@@ -178,6 +178,32 @@ describe('bridge contract', () => {
     expect(bridgeJson(ready)).toBe(true);
   });
 
+  it('keeps ready compatible with legacy values for newly typed manifest fields', () => {
+    const ready = loadJson<{ payload: { manifest: Record<string, unknown> } }>('fixtures/bridge-ready.v1.json');
+    Object.assign(ready.payload.manifest, {
+      maxPlayers: null,
+      assetBudgets: { lazy: { music: false } },
+      portable: { standard: 2, targets: ['web'] },
+    });
+
+    const message = gameToHostSchema.parse(ready);
+    expect(message.t === 'ready' && message.payload.manifest).toMatchObject({
+      maxPlayers: undefined,
+      assetBudgets: undefined,
+      portable: undefined,
+    });
+    expect(bridgeJson(ready)).toBe(true);
+
+    const declarations = {
+      maxPlayers: 2,
+      assetBudgets: { lazy: { music: { desktop: 1024 } } },
+      portable: { standard: 1, targets: ['web'], requires: [], render: { default: { api: 'canvas2d', fit: 'fixed' } } },
+    };
+    Object.assign(ready.payload.manifest, declarations);
+    const supported = gameToHostSchema.parse(ready);
+    expect(supported.t === 'ready' && supported.payload.manifest).toMatchObject(declarations);
+  });
+
   it('accepts a ready whose logo and loading images point at shared blobs', () => {
     const ready = loadJson<{ payload: { manifest: Record<string, unknown> } }>('fixtures/bridge-ready.v1.json');
     const shared = (n: number) => `/a/${String(n).repeat(64)}.png`;

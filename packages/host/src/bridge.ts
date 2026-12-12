@@ -7,6 +7,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
+import { gameManifestSchema } from '@ogm/contracts/game';
 import {
   BridgeError,
   openHostBridge,
@@ -58,37 +59,30 @@ type InboundEnvelope = Envelope<string, unknown> & { [ignoredStartBindings]?: st
 
 function parseInbound(raw: unknown): InboundEnvelope | null {
   const message = gameToHostSchema.safeParse(raw);
-  if (message.success) return message.data;
-  // Start is invalid at authoring time. Recover a built game's handshake so the host can still pause it.
+  if (message.success && (message.data.t !== 'ready' || message.data.payload.manifest.portable)) {
+    return message.data;
+  }
+  // The wire schema drops invalid optional fields. Inspect the original pad before losing its valid bindings.
   const ready = readyPadEnvelope.safeParse(raw);
   if (ready.success) {
     const { payload } = ready.data;
     const { manifest } = payload;
     const { portable } = manifest;
-    const padPath = ['payload', 'manifest', 'portable', 'pad'];
-    const onlyReservedStart = message.error.issues.every(({ code, path }) => {
-      const action = path[padPath.length];
-      return (
-        code === 'invalid_value' &&
-        path.length === padPath.length + 1 &&
-        padPath.every((part, index) => path[index] === part) &&
-        typeof action === 'string' &&
-        portable.pad[action] === 'start'
-      );
-    });
-    if (onlyReservedStart) {
-      const startActions = Object.keys(portable.pad).filter((action) => portable.pad[action] === 'start');
+    const startActions = Object.keys(portable.pad).filter((action) => portable.pad[action] === 'start');
+    if (startActions.length) {
       const pad = { ...portable.pad };
+      // Validate the action names and other values with a legal placeholder before removing Start.
+      for (const action of startActions) pad[action] = 'south';
+      if (!gameManifestSchema.shape.portable.safeParse({ ...portable, pad }).success) return null;
       for (const action of startActions) delete pad[action];
       const recovered = gameToHostSchema.safeParse({
         ...ready.data,
         payload: { ...payload, manifest: { ...manifest, portable: { ...portable, pad } } },
       });
-      if (recovered.success) {
-        return { ...recovered.data, [ignoredStartBindings]: startActions };
-      }
+      return recovered.success ? { ...recovered.data, [ignoredStartBindings]: startActions } : null;
     }
   }
+  if (message.success) return message.data;
   const hello = gameHelloSchema.safeParse(raw);
   return hello.success ? hello.data : null;
 }
