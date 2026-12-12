@@ -88,6 +88,19 @@ it.each(['Back', 'Escape'])('dismisses the loading picker with %s and restores t
   expect(onCommand).not.toHaveBeenCalled();
 });
 
+it('skips focus restoration if the slot is hidden when Back is pressed', () => {
+  const { opener } = renderEditor();
+  fireEvent.click(opener);
+  const back = screen.getByRole('button', { name: 'Back to the editor' });
+  const restoreSlot = vi.spyOn(opener, 'focus');
+
+  opener.closest<HTMLElement>('.editor-inspector')!.hidden = true;
+  fireEvent.click(back);
+
+  expect(back).not.toBeInTheDocument();
+  expect(restoreSlot).not.toHaveBeenCalled();
+});
+
 it('includes the picker in the Studio menu pointer boundary when opened from its inspector', () => {
   const { opener, onUndo, onCommand } = renderEditor({ inStudioMenu: true });
   expect(opener.closest('.studio-menu-control')).not.toBeNull();

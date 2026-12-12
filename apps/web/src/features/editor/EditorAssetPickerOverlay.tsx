@@ -10,6 +10,15 @@ import { createPortal } from 'react-dom';
 
 import { GlassOrb } from '../../components/glass';
 
+function canReturnFocus(target: HTMLElement | undefined): target is HTMLElement {
+  return (
+    target?.isConnected === true &&
+    !target.matches(':disabled') &&
+    !target.closest('[hidden], [inert]') &&
+    target.checkVisibility?.({ visibilityProperty: true }) !== false
+  );
+}
+
 export function EditorAssetPickerOverlay({
   opener,
   onClose,
@@ -31,12 +40,28 @@ export function EditorAssetPickerOverlay({
     returnFocus.current = previous;
     backRef.current?.focus({ preventScroll: true });
     return () => {
-      if (overlay?.contains(document.activeElement)) previous?.focus({ preventScroll: true });
+      if (overlay?.contains(document.activeElement) && canReturnFocus(previous))
+        previous.focus({ preventScroll: true });
     };
   }, [opener]);
 
+  useLayoutEffect(() => {
+    if (!opener) return;
+    const closeIfSlotUnavailable = () => {
+      if (!canReturnFocus(opener)) onClose();
+    };
+    // The picker is portalled to the body. Its invoking inspector can hide or unmount independently.
+    const observer = new MutationObserver(closeIfSlotUnavailable);
+    for (let node: HTMLElement | null = opener; node; node = node.parentElement) {
+      observer.observe(node, { childList: true, attributeFilter: ['hidden', 'inert', 'disabled'] });
+    }
+    closeIfSlotUnavailable();
+    return () => observer.disconnect();
+  }, [opener, onClose]);
+
   const dismiss = useCallback(() => {
-    returnFocus.current?.focus({ preventScroll: true });
+    const target = returnFocus.current;
+    if (canReturnFocus(target)) target.focus({ preventScroll: true });
     onClose();
   }, [onClose]);
 

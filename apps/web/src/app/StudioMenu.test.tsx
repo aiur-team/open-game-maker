@@ -5,7 +5,9 @@ import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
-import type { EnergyView } from '@ogm/contracts/browser';
+import type { EnergyView, GameManifest } from '@ogm/contracts/browser';
+import { EditorChrome } from '../features/editor/EditorChrome';
+import type { EditorSessionState } from '../features/editor/session';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
 
@@ -877,6 +879,78 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.keyDown(document.body, { key: 'Escape' });
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  });
+
+  it.each(['outside control', 'menu shade'])('dismisses the picker with its inspector on %s press', async (target) => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    state.jobs.games = [{ id: 'game-1', title: 'Game', ownerId: 'user-1' }];
+    const manifest = {
+      palette: { categories: [], items: [] },
+      tools: [],
+      controls: [
+        {
+          id: 'scene.music',
+          label: 'Music',
+          scope: 'global',
+          path: '/globals/scene.music',
+          widget: { kind: 'asset', assetKind: 'music' },
+          default: { id: 't3:game/default' },
+        },
+      ],
+    } as unknown as GameManifest;
+    const session = {
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+      selection: [],
+      readOnly: false,
+      saved: 'saved',
+      tool: 'select',
+    } as unknown as EditorSessionState;
+    const onCommand = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <TestStudioMenu />
+        <button type="button">Outside control</button>
+        <QueryClientProvider client={queryClient}>
+          <EditorChrome
+            gameId="game-1"
+            manifest={manifest}
+            session={session}
+            onCommand={onCommand}
+            onUndo={vi.fn()}
+            onRedo={vi.fn()}
+            onTool={vi.fn()}
+            onDelete={vi.fn()}
+            onDuplicate={vi.fn()}
+            onInstanceCount={vi.fn()}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    fireEvent.click(menu);
+    openMore();
+    const slot = screen.getByRole('button', { name: 'Music' });
+    fireEvent.click(slot);
+    const pickerBack = screen.getByRole('button', { name: 'Back to the editor' });
+    expect(pickerBack).toHaveFocus();
+    const restoreSlot = vi.spyOn(slot, 'focus');
+
+    const outside =
+      target === 'menu shade'
+        ? slot.closest('.game-menu-shade')!
+        : screen.getByRole('button', { name: 'Outside control' });
+    fireEvent.pointerDown(outside);
+
+    await waitFor(() => expect(pickerBack).not.toBeInTheDocument());
+    expect(slot).not.toBeVisible();
+    expect(restoreSlot).not.toHaveBeenCalled();
+    expect(menu).toHaveFocus();
+    expect(onCommand).not.toHaveBeenCalled();
+
+    fireEvent.click(menu);
+    openMore();
+    expect(slot).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Back to the editor' })).not.toBeInTheDocument();
   });
 
   it.each([

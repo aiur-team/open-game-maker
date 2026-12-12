@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 
 import {
@@ -107,6 +107,7 @@ export function EditorChrome({
     entityId?: string;
     opener?: HTMLButtonElement;
   }>();
+  const closeAssetPicker = useCallback(() => setAssetSlot(undefined), []);
   const restoredAssetSlot = useRef<string | undefined>(undefined);
   const allControls = useMemo(() => manifestControls(manifest), [manifest]);
   const controls = useMemo(
@@ -237,7 +238,7 @@ export function EditorChrome({
   return (
     <div className="editor-chrome">
       {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext && (
-        <EditorAssetPickerOverlay opener={assetSlot.opener} onClose={() => setAssetSlot(undefined)}>
+        <EditorAssetPickerOverlay opener={assetSlot.opener} onClose={closeAssetPicker}>
           <EditorAssetPicker
             gameId={gameId}
             context={liveAssetContext}
