@@ -321,12 +321,20 @@ export function judgePlay(
       ? `; state ${state.novel.length ? state.novel.slice(0, 3).join(', ') : 'no new field'} over ${state.inputTicks} ticks, idle ${state.idleTicks}`
       : '';
     const measured = `idle ${share(observation.idleChange)}${peak}, input ${share(observation.inputChange)}${stateLine}`;
-    const frameMoved =
-      observation.inputChange - observation.idleChange >= MIN_INPUT_CHANGE ||
-      (observation.inputChange >= MIN_SMALL_INPUT_CHANGE &&
-        observation.inputChange >= INPUT_OVER_IDLE * Math.max(observation.idleChange, observation.idlePeak ?? 0));
+    const maxIdleChange = Math.max(observation.idleChange, observation.idlePeak ?? 0);
+    const smallMoveOverIdle =
+      observation.inputChange >= MIN_SMALL_INPUT_CHANGE && observation.inputChange >= INPUT_OVER_IDLE * maxIdleChange;
+    const frameMoved = observation.inputChange - observation.idleChange >= MIN_INPUT_CHANGE || smallMoveOverIdle;
+    const ambiguousFrameMove =
+      requireInputEvidence &&
+      frameMoved &&
+      !smallMoveOverIdle &&
+      observation.inputChange - maxIdleChange < MIN_INPUT_CHANGE;
     const vetoed = frameMoved && stateUnmoved(state);
-    const moved = (frameMoved && !vetoed) || stateMoved(state, observation.inputChange);
+    // To verify release input from pixels, require a settled frame and account for every sampled idle window.
+    const moved =
+      (frameMoved && !ambiguousFrameMove && !vetoed && (!requireInputEvidence || !observation.unsettled)) ||
+      stateMoved(state, observation.inputChange);
     // Without a host stick or a move key the swipe is a guess at the game's controls: a still frame is not proof it broke.
     if (!moved && observation.input === 'swipe' && !observation.expectsStick) {
       unverifiedInput = `no host stick or move key to try, and a swipe changed nothing (${measured})`;
@@ -339,6 +347,8 @@ export function judgePlay(
       const reason = `the frame never settled before the input, so movement was not judged (${measured})`;
       if (requireInputEvidence) unverifiedInput = reason;
       else failures.push(`inconclusive: ${reason}`);
+    } else if (!moved && ambiguousFrameMove && !vetoed) {
+      unverifiedInput = `the frame moved about as much while idle as it did after input (${measured})`;
     } else if (vetoed)
       failures.push(`one ${observation.input ?? 'input'} changed the frame but not the game state (${measured})`);
     else if (!moved) failures.push(`one ${observation.input ?? 'input'} did not change the frame (${measured})`);

@@ -119,6 +119,9 @@ fi
 if [[ $game == "${OGM_TEST_FAIL_THEN_HOST:-}" ]]; then
   if (( $(wc -l < "$OGM_TEST_CALLS") % 2 )); then case_name=flaky; else case_name=starved; fi
 fi
+if [[ $game == "${OGM_TEST_FAIL_THEN_SILENT:-}" ]]; then
+  if (( $(wc -l < "$OGM_TEST_CALLS") % 2 )); then case_name=flaky; else exit 1; fi
+fi
 if [[ $game == g_bad ]]; then case_name=bad; fi
 python3 - "$out/play-check.json" "$game" "$build" "$case_name" "${7:-}" "${9:-}" << 'PYGM'
 import copy, json, subprocess, sys
@@ -307,6 +310,39 @@ for test_case in missing_release_proof wrong_release_revision; do
   assert_eq 75 "$rc" "a candidate report with $test_case is inconclusive"
   assert_grep 'without a valid game verdict' "$scratch/out"
 done
+
+# Periodic release retries retain the evidence linked from the one host alert and discard unlinked attempts.
+release_attention=$scratch/release-attention
+release_evidence=$stack/assets-local/review/app/play-check/build_candidate
+for iteration in 1 2 3; do
+  rc=0
+  OGM_QA_ROOT="$scratch/retention-state" OGM_TEST_HOST=g_ok \
+    "$check" --db "$db" --repo "$stack" --release-check --release-rev 17 --game ok --build build_candidate \
+    --attention "$release_attention" > "$scratch/out" || rc=$?
+  assert_eq 75 "$rc" "release retry $iteration remains inconclusive"
+done
+assert_eq 1 "$(wc -l < "$release_attention")" 'only one host alert is written'
+linked=$(sed -n 's/^.*; stills //p' "$release_attention")
+[[ -f $linked/play-check.json ]] || fail 'the host alert must point to retained evidence'
+assert_eq 2 "$(find "$release_evidence" -maxdepth 1 -type d -name 'release-*' | wc -l)" \
+  'only passing evidence and the evidence linked from the host alert are retained'
+
+: > "$scratch/calls"
+rc=0
+OGM_TEST_FAIL_THEN_SILENT=g_ok "$check" --db "$db" --repo "$stack" \
+  --release-check --release-rev 17 --game ok --build build_candidate > "$scratch/out" || rc=$?
+assert_eq 75 "$rc" 'a retry that wrote no report cannot reuse the first failure'
+assert_eq 2 "$(wc -l < "$scratch/calls")" 'the initial failure was retried'
+assert_grep 'without a valid report' "$scratch/out"
+assert_eq 2 "$(find "$release_evidence" -maxdepth 1 -type d -name 'release-*' | wc -l)" \
+  'a silent retry does not leave unlinked evidence'
+
+rc=0
+OGM_TEST_REPORT_CASE=flaky "$check" --db "$db" --repo "$stack" --release-check --release-rev 17 --game ok \
+  --build build_candidate --attention "$release_attention" > "$scratch/out" || rc=$?
+assert_eq 1 "$rc" 'a repeated candidate failure stays a failure'
+linked=$(tail -n 1 "$release_attention" | sed -n 's/^.*; stills //p')
+[[ -f $linked/play-check.json ]] || fail 'the confirmed failure must point to retained evidence'
 
 # QA fixtures are available for an explicit rehearsal and still absent from the ordinary sweep.
 "$check" --db "$db" --repo "$stack" --release-check --release-rev 0 --game qa-review --build build_qa > "$scratch/out"

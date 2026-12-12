@@ -585,6 +585,15 @@ describe('qa play-check published build', () => {
     },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, unverifiedInput: true },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, missingStick: true },
+    { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, stickOnly: true },
+    {
+      declared: true,
+      failLandscape: false,
+      requireReplay: false,
+      releaseCheck: true,
+      stickOnly: true,
+      stickDetaches: true,
+    },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, unsettledInput: true },
     {
       declared: true,
@@ -617,7 +626,7 @@ describe('qa play-check published build', () => {
     // #2180: a declared screen that forgot Back.
     { declared: true, failLandscape: false, requireReplay: false, brokenScreen: true },
   ])(
-    'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, tap only $tapOnly, unverified input $unverifiedInput, missing stick $missingStick, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest)',
+    'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, tap only $tapOnly, unverified input $unverifiedInput, missing stick $missingStick, stick only $stickOnly, stick detaches $stickDetaches, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest)',
     async ({
       declared,
       failLandscape,
@@ -636,6 +645,8 @@ describe('qa play-check published build', () => {
       tapOnly,
       unverifiedInput,
       missingStick,
+      stickOnly,
+      stickDetaches,
       unsettledInput,
       failedRequest,
     }) => {
@@ -662,7 +673,7 @@ describe('qa play-check published build', () => {
               ...(tapOnly
                 ? { inputs: { controls: { gameplay: { layout: 'tap', buttons: [{ action: 'descend' }] } } } }
                 : {}),
-              ...(missingStick ? { inputs: { controls: { gameplay: { stick: 'move' } } } } : {}),
+              ...(missingStick || stickOnly ? { inputs: { controls: { gameplay: { stick: 'move' } } } } : {}),
               ...(brokenScreen ? { screens: [{ id: 'lobby', tap: 'Online VS' }] } : {}),
             });
           }),
@@ -703,6 +714,9 @@ describe('qa play-check published build', () => {
           .png()
           .toBuffer();
         let contextCount = 0;
+        const absentBoundingBox = vi.fn(async () => {
+          throw new Error('Playwright waits for an absent locator');
+        });
         let budgetProbes = 0;
         let onResponse: ((response: unknown) => void) | undefined;
         let onPageError: ((error: Error) => void) | undefined;
@@ -787,14 +801,20 @@ describe('qa play-check published build', () => {
               selector === '.game-frame'
                 ? { boundingBox: async () => ({ x: 0, y: 0, width: 100, height: 100 }) }
                 : {
-                    first: () => ({
-                      boundingBox: async () => null,
-                      isVisible: async () => !!tapOnly && selector.startsWith('button[data-action]'),
-                      tap: gameplayTap,
-                      waitFor: async () => {
-                        throw new Error('not visible');
-                      },
-                    }),
+                    first: () => {
+                      const stick = !!stickOnly && selector === '[data-stick="move"]';
+                      return {
+                        boundingBox: stick
+                          ? async () => (stickDetaches ? null : { x: 0, y: 80, width: 10, height: 10 })
+                          : absentBoundingBox,
+                        isVisible: async () => stick || (!!tapOnly && selector.startsWith('button[data-action]')),
+                        dispatchEvent: vi.fn(),
+                        tap: gameplayTap,
+                        waitFor: async () => {
+                          throw new Error('not visible');
+                        },
+                      };
+                    },
                   },
             screenshot: async () => {
               shots += 1;
@@ -853,6 +873,7 @@ describe('qa play-check published build', () => {
                 failLandscape ||
                 unrecorded ||
                 unverifiedInput ||
+                stickDetaches ||
                 (unsettledInput && !noLeaveGame) ||
                 failedRequest
               ? 75
@@ -861,6 +882,7 @@ describe('qa play-check published build', () => {
                 : 0,
         );
         expect(launch).toHaveBeenCalledWith();
+        expect(absentBoundingBox).not.toHaveBeenCalled();
         if (closeStuck)
           expect(ctx.onTestTimeout).toHaveBeenCalledWith(pageError || firstPageError || tapTimeout ? 1 : 75);
         expect(newContext).toHaveBeenCalledWith(
@@ -968,6 +990,9 @@ describe('qa play-check published build', () => {
         } else if (failedRequest) {
           expect(report.verdict).toBe('inconclusive-host');
           expect(report.failures).toEqual([expect.stringContaining('the scoped game returned HTTP 503')]);
+        } else if (stickDetaches) {
+          expect(report.verdict).toBe('inconclusive-host');
+          expect(report.failures).toEqual([expect.stringContaining('a mobile control disappeared before input')]);
         } else if (missingStick) {
           expect(report.failures).toEqual([
             'phone: the check stopped: the required mobile move stick is missing',
@@ -989,9 +1014,13 @@ describe('qa play-check published build', () => {
         /* A build declaring no screen says its Back went unchecked rather than passing in silence. */
         const noScreens = 'phone: no screen between the title and play is declared, so Back was not checked';
         if (!declared) expect(report.unchecked).toContain(noScreens);
-        expect(report.unchecked.filter((line: string) => line !== noScreens)).toHaveLength(
-          !declared || unverifiedInput ? (tapOnly ? 1 : 2) : 0,
-        );
+        const unchecked = report.unchecked.filter((line: string) => line !== noScreens);
+        if (stickOnly && !stickDetaches)
+          expect(unchecked).toEqual([
+            'phone: touch drag used synthetic pointer events',
+            'phone-landscape: touch drag used synthetic pointer events',
+          ]);
+        else expect(unchecked).toHaveLength(!declared || unverifiedInput ? (tapOnly ? 1 : 2) : 0);
         expect(
           report.viewports.every(
             (v: { observation: { tapPathDeclared: boolean } }) => v.observation.tapPathDeclared === declared,

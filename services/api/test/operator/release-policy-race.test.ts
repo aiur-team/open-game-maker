@@ -196,6 +196,103 @@ it('keeps an automatic candidate pending if paid gameplay is disabled during its
   expect(await (await verdict()).json()).toMatchObject({ publishResult: 'failed' });
 });
 
+it.each(['design', 'build'] as const)('does not reject a candidate after its %s is superseded', async (change) => {
+  const { deps, source, commit } = setup();
+  insertBuild(deps, source);
+  const { app } = await makeApp(deps);
+  const initial = await publish(app);
+  expect(initial.status).toBe(201);
+  const { id: initialId } = (await initial.json()) as { id: string };
+  queueCandidate({ deps, source });
+  deps.config.artifactReleaseGate = true;
+  deps.config.gameReleaseCheck = true;
+
+  const started = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  commit.mockImplementationOnce(async () => {
+    started.resolve();
+    await resume.promise;
+    return { ok: false, verdict: { allowed: false, reasons: [{ code: 'pii', detail: 'edit the notes' }] } };
+  });
+  const verdict = (designRev: number) =>
+    app.request(releaseCheckPath(ids.build2), {
+      method: 'POST',
+      headers: operatorHeaders,
+      body: JSON.stringify({ result: 'passed', designRev }),
+    });
+  const inFlight = Promise.resolve(verdict(0));
+  try {
+    expect(await Promise.race([started.promise, inFlight])).toBeUndefined();
+    if (change === 'design') {
+      insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'Update design', buildId: ids.build2 });
+      deps.db.update(schema.branches).set({ headRev: 1 }).where(eq(schema.branches.id, ids.main)).run();
+    } else {
+      const newer = insertBuild(deps, source, { id: 'build_new_candidate' });
+      deps.db.update(schema.branches).set({ latestBuildId: newer }).where(eq(schema.branches.id, ids.main)).run();
+    }
+  } finally {
+    resume.resolve();
+  }
+
+  const response = await inFlight;
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ publishResult: change === 'design' ? 'pending' : 'skipped' });
+  expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBe(initialId);
+  const inventory = await app.request('/internal/operator/release-checks', { headers: operatorHeaders });
+  expect(await inventory.json()).toMatchObject({
+    candidates: change === 'design' ? [{ buildId: ids.build2, designRev: 1 }] : [],
+    rejected: [],
+  });
+  if (change === 'design') expect(await (await verdict(1)).json()).toMatchObject({ publishResult: 'published' });
+});
+
+it.each([
+  ['gate error: TypeError', 'pending'],
+  ['blocklist unavailable', 'pending'],
+  ['github rate limited', 'pending'],
+  ['main moved during design fold', 'pending'],
+  ['file matches a non-redistributable asset', 'failed'],
+] as const)('settles the source gate verdict "%s" as %s', async (detail, expected) => {
+  const { deps, source, commit } = setup();
+  insertBuild(deps, source);
+  const { app } = await makeApp(deps);
+  const initial = await publish(app);
+  expect(initial.status).toBe(201);
+  const { id: initialId } = (await initial.json()) as { id: string };
+  queueCandidate({ deps, source });
+  deps.config.artifactReleaseGate = true;
+  deps.config.gameReleaseCheck = true;
+  deps.db.update(schema.games).set({ repoVisibility: 'public' }).where(eq(schema.games.id, ids.game)).run();
+  insertManualTransaction(deps, {
+    id: ids.tx1,
+    rev: 1,
+    label: 'Adjust gravity',
+    buildId: ids.build2,
+    commands: [{ op: 'set', control: 'world.gravity', targets: 'global', value: 3 }],
+  });
+  deps.db.update(schema.branches).set({ headRev: 1 }).where(eq(schema.branches.id, ids.main)).run();
+  commit.mockImplementationOnce(async (op) => {
+    expect(op.kind).toBe('fold_design');
+    return { ok: false, verdict: { allowed: false, reasons: [{ code: 'denylist', detail }] } };
+  });
+  const report = () =>
+    app.request(releaseCheckPath(ids.build2), {
+      method: 'POST',
+      headers: operatorHeaders,
+      body: JSON.stringify({ result: 'passed', designRev: 1 }),
+    });
+
+  expect(await (await report()).json()).toMatchObject({ publishResult: expected });
+  expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBe(initialId);
+  const inventory = await app.request('/internal/operator/release-checks', { headers: operatorHeaders });
+  const pending = expected === 'pending';
+  expect(await inventory.json()).toMatchObject({
+    candidates: pending ? [{ buildId: ids.build2, designRev: 1 }] : [],
+    rejected: pending ? [] : [{ buildId: ids.build2 }],
+  });
+  expect(await (await report()).json()).toMatchObject({ publishResult: pending ? 'published' : 'failed' });
+});
+
 it('retries automatic recovery if paid gameplay is disabled during predecessor validation', async () => {
   const { deps, source, runtime } = setup();
   insertBuild(deps, source);

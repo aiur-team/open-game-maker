@@ -646,12 +646,14 @@ async function runViewport(
       if (!observation.stopped) await page.waitForTimeout(3_000);
       const frame = observation.stopped ? null : await page.locator('.game-frame').boundingBox();
       const canTryInput = frame && observation.tapFailed === undefined;
+      const visibleControlBox = async (control: ReturnType<PlayPage['locator']>) => {
+        if (!(await control.isVisible())) return null;
+        const box = await control.boundingBox({ timeout: left(5_000) });
+        if (!box) throw new Error('a mobile control disappeared before input');
+        return box;
+      };
       const moveStick = page.locator('[data-stick="move"]').first();
-      const stick = canTryInput
-        ? await (releaseCheck && observation.expectsStick
-            ? moveStick.boundingBox()
-            : moveStick.boundingBox().catch(() => null))
-        : null;
+      const stick = canTryInput ? await visibleControlBox(moveStick) : null;
       if (canTryInput && releaseCheck && observation.expectsStick && !stick)
         observation.stopped = 'the required mobile move stick is missing';
       if (frame && canTryInput && !observation.stopped) {
@@ -696,22 +698,15 @@ async function runViewport(
           baseline.idlePeak,
           !baseline.settled,
         ];
-        const dpad = await page
-          .locator('[data-stick="move"][data-dpad] [data-direction="right"]')
-          .first()
-          .boundingBox()
-          .catch(() => null);
+        const right = page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first();
+        const dpad = stick ? await visibleControlBox(right) : null;
         const key = moveKey(manifest);
         const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
         const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
         const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
         observation.mouseSwipe = input === 'swipe';
         observation.syntheticTouch = input === 'stick';
-        const touchTarget = dpad
-          ? page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first()
-          : stick
-            ? moveStick
-            : null;
+        const touchTarget = dpad ? right : stick ? moveStick : null;
         await keepState();
         if (input === 'key') await page.keyboard.down(key!);
         else if (input === 'tap') await tapButton.tap({ timeout: left(10_000) });

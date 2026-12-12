@@ -358,6 +358,7 @@ export async function applyReleaseCheck(
     if (automatic) updatePublishResult(deps, buildId, privateSkip ? 'skipped_private' : 'skipped');
     return { publishResult: 'skipped', buildId, ...(privateSkip ? { skipReason: 'private' } : {}) };
   }
+  const paidApisAtPromotion = paidApisDuringGameplay(deps.db);
   try {
     const released = await publish(deps, runtime, {
       gameId,
@@ -394,14 +395,44 @@ export async function applyReleaseCheck(
       error instanceof ReleaseError &&
       ['gate_refused', 'rights', 'provider_credential', 'paid_integration'].includes(error.code)
     ) {
-      deps.sqlite
+      const sourceGateUnavailable =
+        error.code === 'gate_refused' &&
+        error.payload &&
+        'verdict' in error.payload &&
+        error.payload.verdict.reasons.some(
+          ({ code, detail }) =>
+            code === 'denylist' &&
+            (detail.startsWith('gate error:') ||
+              detail === 'blocklist unavailable' ||
+              detail === 'github rate limited' ||
+              detail === 'main moved during design fold'),
+        );
+      const publishResult = deps.sqlite
         .transaction(() => {
-          updatePublishResult(deps, buildId, 'failed');
+          const currentBranch = requireGameBranch(deps, gameId, build.branchId);
+          const currentGame = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
+          if (currentBranch.latestBuildId !== buildId || !currentGame || currentGame.delistedAt !== null) {
+            updatePublishResult(deps, buildId, 'skipped');
+            return 'skipped';
+          }
+          // A source outage or a changed revision or policy needs another check.
+          if (
+            sourceGateUnavailable ||
+            currentBranch.headRev !== designRev ||
+            currentGame.visibility !== game.visibility ||
+            currentGame.repoVisibility !== game.repoVisibility ||
+            paidApisDuringGameplay(deps.db) !== paidApisAtPromotion
+          )
+            return 'pending';
+          if (!updatePublishResult(deps, buildId, 'failed') && !promotionRefused(deps, buildId, designRev))
+            return 'skipped';
           recordPromotionRefusal(deps, buildId, designRev);
+          return 'failed';
         })
         .immediate();
-      deps.log({ event: 'build_auto_publish_failed', gameId, buildId, code: error.code });
-      return { publishResult: 'failed', buildId };
+      if (publishResult === 'failed')
+        deps.log({ event: 'build_auto_publish_failed', gameId, buildId, code: error.code });
+      return { publishResult, buildId };
     }
     throw error;
   }
