@@ -3,8 +3,9 @@ import { join } from 'node:path';
 
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
+import type { GameToHost, HostToGame } from '@ogm/contracts/bridge';
 import type { SceneDoc, SceneHead, SceneRevision } from '@ogm/contracts/browser';
-import { commitScene, emptyScene } from '@ogm/design-log';
+import { commitScene, emptyScene, sha256Canonical } from '@ogm/design-log';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
@@ -227,7 +228,7 @@ async function drag(page: Page, cells: readonly (readonly [number, number])[]) {
   await page.mouse.up();
 }
 
-test('places and saves a 3D model scene', async ({ page }, testInfo) => {
+test('places and saves a 3D model scene for the running game to read', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the test uses the desktop viewport');
   await openEditor(page);
   const store = agentScene();
@@ -274,6 +275,65 @@ test('places and saves a 3D model scene', async ({ page }, testInfo) => {
   expect(Object.values(store.head.doc.objects)).toEqual([
     expect.objectContaining({ asset, layer: 'objects', pose: { x: 2, y: 4 }, rotation: 90, lockedBy: 'creator' }),
   ]);
+
+  const pool = '/api/v1/games/game/scenes';
+  const ref = { scene: store.head.doc.scene, rev: store.head.rev, hash: sha256Canonical(store.head.doc) };
+  await page.route(
+    (url) => url.pathname === pool,
+    (route) => route.fulfill({ json: { scenes: [ref] } }),
+  );
+  await page.route(
+    (url) => url.pathname.startsWith(`${pool}/`),
+    (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname !== `${pool}/${ref.scene}`) return route.fulfill({ status: 404 });
+      if (url.searchParams.get('rev') !== String(ref.rev) || url.searchParams.get('hash') !== ref.hash)
+        return route.fulfill({ status: 409 });
+      return route.fulfill({ json: { head: store.head } });
+    },
+  );
+  type Request = Extract<GameToHost, { t: 'scenes.request' }>['payload'];
+  type Result = Extract<HostToGame, { t: 'scenes.result' }>['payload'];
+  type FixtureBridge = {
+    messages: HostToGame[];
+    send(type: 'scenes.request', payload: Request): void;
+  };
+  const game = page.frameLocator('iframe[title="Game"]').locator('body');
+  await expect
+    .poll(() =>
+      game.evaluate(() =>
+        (window as Window & { __fixture?: FixtureBridge }).__fixture?.messages.some(
+          (message) => message.t === 'hello' && message.payload.capabilities.includes('scenes'),
+        ),
+      ),
+    )
+    .toBe(true);
+  const requestScene = async (request: Request, expected: Result) => {
+    await game.evaluate((_, payload) => {
+      (window as Window & { __fixture: FixtureBridge }).__fixture.send('scenes.request', payload);
+    }, request);
+    await expect
+      .poll(() =>
+        game.evaluate((_, requestId) => {
+          const fixture = (window as Window & { __fixture: FixtureBridge }).__fixture;
+          const result = fixture.messages.find(
+            (message): message is Extract<HostToGame, { t: 'scenes.result' }> =>
+              message.t === 'scenes.result' && message.payload.requestId === requestId,
+          );
+          return result?.payload;
+        }, request.requestId),
+      )
+      .toEqual(expected);
+  };
+  await requestScene({ requestId: 'list', kind: 'list' }, { requestId: 'list', ok: true, kind: 'list', scenes: [ref] });
+  await requestScene(
+    { requestId: 'read', kind: 'read', ref },
+    { requestId: 'read', ok: true, kind: 'read', head: store.head },
+  );
+  await requestScene(
+    { requestId: 'missing', kind: 'read', ref: { ...ref, scene: 'missing-room' } },
+    { requestId: 'missing', ok: false },
+  );
 });
 
 async function still(

@@ -466,6 +466,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           for (const callback of saveLoadErrors) callback(failure.message);
           return;
         }
+        if (failure.code === 'boot_failed') closeSceneWork();
         clearLoadStall();
         clearFirstFrameTimer();
         current = { ...current, bridgeState: 'error', error: failure.message, errorCode: failure.code };

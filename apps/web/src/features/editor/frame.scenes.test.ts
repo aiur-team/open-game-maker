@@ -168,7 +168,10 @@ it('renews an idle scene grant in place and stops refreshing when the frame clos
   expect(api).toHaveBeenCalledTimes(count);
 });
 
-it('aborts scene requests and stops renewing access when the host closes a failed frame', async () => {
+it.each([
+  { code: 'ready-timeout', message: 'game did not become ready in time', fatal: true },
+  { code: 'boot_failed', message: 'game rejected its mount', fatal: false },
+])('aborts scene requests and stops renewing access after $code', async ({ code, message, fatal }) => {
   vi.useFakeTimers();
   let frameOptions!: GameFrameOptions;
   const listeners = new Map<string, (payload: never) => void>();
@@ -207,9 +210,9 @@ it('aborts scene requests and stops renewing access when the host closes a faile
   await vi.advanceTimersByTimeAsync(30_000);
   listeners.get('scenes.request')!({ requestId: 'active', kind: 'list' } as never);
   expect(signals).toHaveLength(2);
-  const failure = { code: 'ready-timeout', message: 'game did not become ready in time' };
+  const failure = { code, message };
   frameOptions.onError?.(failure);
-  frameOptions.onFatal?.(failure);
+  if (fatal) frameOptions.onFatal?.(failure);
   expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: failure.code });
   expect(signals.every((signal) => signal.aborted)).toBe(true);
   await vi.advanceTimersByTimeAsync(600_000);
