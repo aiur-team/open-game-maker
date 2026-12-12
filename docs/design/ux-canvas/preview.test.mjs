@@ -87,7 +87,7 @@ it('keeps Credits a placeholder in the More preview', () => {
 it('links only the save slot represented by the history preview', () => {
   const root = preview('Saves.dc.html');
   const links = root.querySelectorAll('.sv .open[href]');
-  expect(Array.from(links, (link) => link.getAttribute('aria-label'))).toEqual(['Open Slot 1']);
+  expect(Array.from(links, (link) => link.getAttribute('aria-label'))).toEqual(['Open the save from Today, 09:10']);
 });
 
 it.each(['phone', 'landscape'])('uses one divided card for all save slots in %s', (layout) => {

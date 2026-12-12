@@ -175,8 +175,8 @@ class Component extends DCLogic {
     var self = this;
     var pct = function (v) { return v ? (Math.round(v * 10) / 10) + '%' : '—'; };
     var B = '/_blob/';
-    /* no still: a gradient from the work card palette (workcard.css .wk-ph g0..g5), fixed per task */
-    var gi = function (id) { var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997; return h % 6; };
+    /* no still: a gradient from the work card palette (workcard.css .wk-ph g0..g11), fixed per task */
+    var gi = function (id) { var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997; return h % 12; };
     var task = function (name, sub, min, gas, img) {
       return { name: name, sub: sub, minTxt: pct(min), gasTxt: pct(gas), gasCls: gas ? '' : 'none', hasMin: true,
         img: img ? B + img : '', hasImg: !!img, hasPh: !img, phCls: 'wk-img wk-ph g' + gi(name), wkCls: 'pic' };
