@@ -1,3 +1,4 @@
+import { addAppPreview } from './app-preview.ts';
 import { publishedPlayLink } from './published-play-link.ts';
 import type { Card, Command, Media } from './cards.ts';
 import { commandCard } from './cards.ts';
@@ -15,6 +16,7 @@ export interface Source {
   repair?: string;
   repairConfig?: string;
   trustedAuthors?: string[];
+  appPreviewOrigin?: string;
 }
 export type Run = (program: string, args: string[], cwd: string) => string;
 
@@ -112,7 +114,12 @@ export function collectCommands(
 }
 
 /** Build supplemental executor cards from a feed of live round entries. */
-export function feedCards(name: string, lines: string, stage: (path: string) => Media | undefined): Card[] {
+export function feedCards(
+  name: string,
+  lines: string,
+  stage: (path: string) => Media | undefined,
+  sources: Source[] = [],
+): Card[] {
   const engineGated = ['weapons', 'armor', 'pixel-preview'].includes(name);
   const feedLabels: Record<string, string> = {
     weapons: 'weapons',
@@ -154,28 +161,29 @@ export function feedCards(name: string, lines: string, stage: (path: string) => 
       );
       const shared = [...new Map(items.map((item) => [item.src, item])).values()];
       const play = entry.preview_url ?? entry.play;
-      if (!shared.length && name !== 'humble' && !play?.startsWith('https://')) return [];
       const labels = entry.view_only ? [] : entry.options?.length ? entry.options : ['Like', 'Dislike'];
-      return [
-        {
-          key: `pack-${name}-${entry.key.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80)}`,
-          repo: entry.repo ?? 'core',
-          ticket: entry.ticket ?? 0,
-          decision: '',
-          title: entry.plain_title
-            ? (entry.title ?? entry.key)
-            : `${entry.title ?? entry.key} — ${feedLabels[name] ?? name}`,
-          at: entry.at ?? '',
-          mode: 'review' as const,
-          shared,
-          ...(play?.startsWith('https://') ? { play } : {}),
-          ...(entry.preview_url?.startsWith('https://') ? { playSource: 'preview' as const } : {}),
-          ...(entry.link?.startsWith('https://') ? { link: entry.link } : {}),
-          ...(name === 'humble' ? { top: 1, big: 1 } : {}),
-          take: [entry.price, entry.licence, entry.notes].filter(Boolean).join(' · '),
-          options: labels.map((label) => ({ id: label.toLowerCase().replace(/[^a-z0-9]/g, '-'), label, media: [] })),
-        },
-      ];
+      const card: Card = {
+        key: `pack-${name}-${entry.key.replace(/[^A-Za-z0-9_-]/g, '-').slice(0, 80)}`,
+        repo: entry.repo ?? 'core',
+        ticket: entry.ticket ?? 0,
+        decision: '',
+        title: entry.plain_title
+          ? (entry.title ?? entry.key)
+          : `${entry.title ?? entry.key} — ${feedLabels[name] ?? name}`,
+        at: entry.at ?? '',
+        mode: 'review',
+        shared,
+        ...(play?.startsWith('https://') ? { play } : {}),
+        ...(entry.preview_url?.startsWith('https://') ? { playSource: 'preview' as const } : {}),
+        ...(entry.link?.startsWith('https://') ? { link: entry.link } : {}),
+        ...(name === 'humble' ? { top: 1, big: 1 } : {}),
+        take: [entry.price, entry.licence, entry.notes].filter(Boolean).join(' · '),
+        options: labels.map((label) => ({ id: label.toLowerCase().replace(/[^a-z0-9]/g, '-'), label, media: [] })),
+      };
+      if (name === 'rounds' && card.link) {
+        addAppPreview(card, sources.find((source) => source.key === card.repo && !source.id)?.appPreviewOrigin, []);
+      }
+      return shared.length || name === 'humble' || card.play || card.appPreview ? [card] : [];
     });
 }
 

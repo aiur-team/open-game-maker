@@ -15,6 +15,7 @@ import {
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { addAppPreview } from './app-preview.ts';
 import { isReviewable, selectCards, renderPage } from './build.ts';
 import { filesDelta } from './bundle.ts';
 import type { Card } from './cards.ts';
@@ -157,7 +158,7 @@ function build(config: Config): void {
   });
   for (const [name, path] of Object.entries(config.feeds ?? {})) {
     if (!existsSync(path)) throw new Error(`Missing feed: ${path}`);
-    open.push(...feedCards(name, readFileSync(path, 'utf8'), (item) => stager.stage(item)));
+    open.push(...feedCards(name, readFileSync(path, 'utf8'), (item) => stager.stage(item), config.sources));
   }
   if (config.playLinks && !existsSync(config.playLinks)) throw new Error('Missing play-links file');
   const playLinks = config.playLinks ? readJson<Record<string, string>>(config.playLinks, {}) : {};
@@ -216,7 +217,9 @@ function build(config: Config): void {
   open.splice(0, open.length, ...oneCardPerRound(open, blockedKeys));
   for (const card of open.filter(isReviewable)) {
     if (!card.ticket) continue;
-    const phase = phaseFor(labelsOf(card));
+    const labels = labelsOf(card);
+    addAppPreview(card, sourceOf(card).appPreviewOrigin, labels);
+    const phase = phaseFor(labels);
     if (phase) card.phase = phase;
   }
   const picks = readJson<Record<string, number>>(join(config.state, 'picks-at.json'), {});

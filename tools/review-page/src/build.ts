@@ -7,6 +7,7 @@ export function isReviewable(card: Card): boolean {
   return !!(
     card.play ||
     card.playUnchecked ||
+    card.appPreview ||
     card.link ||
     card.shared.length ||
     card.options.some((option) => option.media.length) ||
@@ -46,7 +47,8 @@ export function selectCards(
         value.groups,
         value.rows,
         value.shared,
-        value.link,
+        value.appPreview ?? value.link,
+        value.appPreview && value.link !== value.appPreview ? value.link : undefined,
         value.play,
         value.take,
       ]);
