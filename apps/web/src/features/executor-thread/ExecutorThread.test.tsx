@@ -170,7 +170,7 @@ describe('executor thread', () => {
     expect(useThreadStore.getState().journal).toHaveLength(101);
   });
 
-  it('reads the reply to a typed attachment message sent before the first spoken turn', async () => {
+  it('reads the reply to a typed attachment and explains playback failures without ending the call', async () => {
     const start = vi.spyOn(VoiceClient.prototype, 'startFromGesture').mockResolvedValue(undefined);
     const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
     const speak = vi.spyOn(speechQueue, 'enqueueSpeech').mockImplementation(() => {});
@@ -202,7 +202,16 @@ describe('executor thread', () => {
       const journal = within(screen.getByRole('log', { name: '' }));
       expect(journal.getByText('Image kept')).toBeVisible();
       expect(screen.getAllByText('Image kept')).toHaveLength(1);
-      expect(speak).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'Image kept', expect.any(Function));
+      expect(speak).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'Image kept', {
+        onEnd: expect.any(Function),
+        onError: expect.any(Function),
+      });
+      act(() => speak.mock.calls[0]![2]!.onError?.('voice-unavailable'));
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'Could not play the Executor reply. Read it in the conversation. (voice: speech_playback_voice-unavailable)',
+      );
+      expect(composer).toHaveAttribute('data-live-call');
+      expect(journal.getByText('Image kept')).toBeVisible();
       expect(calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST')?.body).toMatchObject({
         attachments: [{ upload_id: 'up_1', kind: 'image', mime_type: 'image/png' }],
       });

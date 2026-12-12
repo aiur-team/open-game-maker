@@ -183,6 +183,7 @@ export function dictationFailure(text: string): string | null {
 }
 
 function replyPlaybackSeconds(frames: readonly string[], played: readonly PlayedAudio[]): number {
+  const greetingTurns = new Set<string>();
   const greeting = new Set<string>();
   const reply = new Set<string>();
   let heardCreator = false;
@@ -195,8 +196,13 @@ function replyPlaybackSeconds(frames: readonly string[], played: readonly Played
     }
     if (frame?.type === 'transcript' && frame.kind === 'final' && typeof frame.text === 'string')
       heardCreator ||= SPOKEN.test(frame.text);
-    if (frame?.type === 'agent_audio' && typeof frame.format === 'string' && typeof frame.data_b64 === 'string')
-      (heardCreator ? reply : greeting).add(`${frame.format}:${frame.data_b64}`);
+    if (frame?.type !== 'agent_text' && frame?.type !== 'agent_audio') continue;
+    const turn = typeof frame.turn_id === 'string' ? frame.turn_id : undefined;
+    if (!heardCreator && turn !== undefined) greetingTurns.add(turn);
+    if (frame.type === 'agent_audio' && typeof frame.format === 'string' && typeof frame.data_b64 === 'string') {
+      const fromGreeting = !heardCreator || (turn !== undefined && greetingTurns.has(turn));
+      (fromGreeting ? greeting : reply).add(`${frame.format}:${frame.data_b64}`);
+    }
   }
   // The player can still have greeting chunks queued when the reply starts arriving.
   return played.reduce((sum, { key, seconds }) => sum + (reply.has(key) && !greeting.has(key) ? seconds : 0), 0);

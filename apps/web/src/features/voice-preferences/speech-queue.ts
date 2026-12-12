@@ -1,6 +1,7 @@
-import { speak, type SpeakHandle } from '@ogm/voice-client';
+import { speak, type SpeakHandle, type SpeakOptions } from '@ogm/voice-client';
 
-type Entry = { owner: symbol; text: string; onEnd?: () => void };
+type PlaybackCallbacks = Pick<SpeakOptions, 'onEnd' | 'onError'>;
+type Entry = { owner: symbol; text: string } & PlaybackCallbacks;
 type Playback = { entry: Entry; handle?: SpeakHandle };
 const queue: Entry[] = [];
 let current: Playback | undefined;
@@ -12,6 +13,7 @@ function next() {
   current = playback;
   try {
     playback.handle = speak(entry.text, {
+      onError: entry.onError,
       onEnd: () => {
         if (current !== playback) return;
         current = undefined;
@@ -21,12 +23,13 @@ function next() {
     });
   } catch {
     if (current === playback) current = undefined;
+    entry.onError?.('failed');
     next();
   }
 }
 
-export function enqueueSpeech(owner: symbol, text: string, onEnd?: () => void) {
-  queue.push({ owner, text, onEnd });
+export function enqueueSpeech(owner: symbol, text: string, callbacks?: PlaybackCallbacks) {
+  queue.push({ owner, text, ...callbacks });
   next();
 }
 

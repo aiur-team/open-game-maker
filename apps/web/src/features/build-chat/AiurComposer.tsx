@@ -384,8 +384,17 @@ export function AiurComposer({
                   throw codedError(available.code ?? 'voice_unavailable', 'Voice is unavailable');
                 setError('');
                 const target = executor ? { ...voiceTarget, session_id: crypto.randomUUID() } : voiceTarget;
+                const showVoiceError = (action: 'voice' | 'send', code: string, message: string, guidance?: string) => {
+                  const failure = describeComposerError({ action, error: codedError(code, message) });
+                  setError(guidance ? `${guidance} ${failure.text}` : failure.text);
+                  reportComposerError(action, failure, target.kind);
+                };
                 const executorSession = executor
-                  ? callbacks.current.openExecutorVoice?.(() => voiceRef.current?.recoverMicrophone())
+                  ? callbacks.current.openExecutorVoice?.({
+                      onEnd: () => voiceRef.current?.recoverMicrophone(),
+                      onError: (code) =>
+                        showVoiceError('voice', `speech_playback_${code}`, 'Executor reply playback failed.'),
+                    })
                   : undefined;
                 const sessionToken = async () => {
                   try {
@@ -398,7 +407,7 @@ export function AiurComposer({
                     throw new VoiceClientError(failure.code, failure.message);
                   }
                 };
-                let executorReady = false;
+                let sessionReady = false;
                 const audio = preparedAudio;
                 preparedAudio = {};
                 window.clearTimeout(preparedTimer);
@@ -408,7 +417,7 @@ export function AiurComposer({
                   token: executor ? sessionToken : available.token,
                   target,
                   reconnectToken: () => {
-                    executorReady = false;
+                    sessionReady = false;
                     return voiceReconnectToken(target);
                   },
                   playAgentAudio: !executor,
@@ -428,14 +437,9 @@ export function AiurComposer({
                     openingPending = '';
                   }
                 };
-                const executorError = (action: 'voice' | 'send', code: string, message: string, guidance?: string) => {
-                  const failure = describeComposerError({ action, error: codedError(code, message) });
-                  setError(guidance ? `${guidance} ${failure.text}` : failure.text);
-                  reportComposerError(action, failure, 'executor');
-                };
                 const openingOutcomeUnknown = (guidance?: string) => {
                   openingPending = '';
-                  executorError('send', 'delivery_unknown', 'The first voice turn was not acknowledged.', guidance);
+                  showVoiceError('send', 'delivery_unknown', 'The first voice turn was not acknowledged.', guidance);
                 };
                 voiceStarting.current = true;
                 const releaseLive = beginLiveVoice();
@@ -476,7 +480,7 @@ export function AiurComposer({
                   voice.on('delivery', (frame) => {
                     if (frame.status === 'failed') {
                       if (frame.input === 'text' && openingPending && openingAttempted) openingOutcomeUnknown();
-                      else executorError('send', 'delivery_unknown', 'The voice turn was not acknowledged.');
+                      else showVoiceError('send', 'delivery_unknown', 'The voice turn was not acknowledged.');
                       if (executorSession?.hasPendingPoint()) voice.end();
                     } else {
                       if (frame.input === 'text' && (frame.status === 'delivered' || frame.status === 'queued'))
@@ -499,21 +503,20 @@ export function AiurComposer({
                     if (executor && voiceRef.current === voice) voice.end();
                   } else if (frame.code === 'mic_lost') {
                     setError(frame.message);
-                  } else if (executor && socketStarted) {
-                    if (frame.code === 'unsupported_frame' && openingAttempted) {
+                  } else if (socketStarted) {
+                    if (executor && frame.code === 'unsupported_frame' && openingAttempted) {
                       restoreOpening();
-                      executorError('send', frame.code, frame.message);
+                      showVoiceError('send', frame.code, frame.message);
                     } else {
-                      executorError('voice', frame.code, frame.message);
-                      if (!executorReady) voice.end();
+                      showVoiceError('voice', frame.code, frame.message);
+                      if (!sessionReady) voice.end();
                     }
                   }
                 });
-                const offState = voice.on('state', (frame) => {
+                voice.on('state', (frame) => {
                   const capabilities = (frame as unknown as { capabilities?: { text?: boolean } }).capabilities;
+                  if (!executor || capabilities?.text) sessionReady = true;
                   if (!capabilities?.text) return;
-                  executorReady = true;
-                  if (!executor) offState();
                   if (openingPending && !openingAttempted && voiceRef.current === voice) {
                     voice.sendText(openingPending);
                     if (executor) openingAttempted = true;

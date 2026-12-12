@@ -4,6 +4,7 @@ import { startExecutorVoiceSession } from './voice-session';
 
 const speech = vi.hoisted(() => ({ enqueueSpeech: vi.fn(), cancelSpeech: vi.fn() }));
 vi.mock('../voice-preferences/speech-queue', () => speech);
+const playback = { onEnd: vi.fn(), onError: vi.fn() };
 
 const customer = 'u_owner';
 const reply = (pos: number, text: string): ThreadMessage => ({
@@ -34,8 +35,7 @@ afterEach(() => vi.restoreAllMocks());
 it('speaks only new Executor replies after the acknowledged operator turn reaches the journal', () => {
   const onPointDelivered = vi.fn();
   const onClose = vi.fn();
-  const onSpoken = vi.fn();
-  const session = startExecutorVoiceSession(customer, vi.fn(), onPointDelivered, onClose, onSpoken);
+  const session = startExecutorVoiceSession(customer, vi.fn(), onPointDelivered, onClose, playback);
   try {
     const prior = [...useThreadStore.getState().journal, reply(2, 'Previous request finished')];
     useThreadStore.setState({ journal: prior, after: 2 });
@@ -52,7 +52,7 @@ it('speaks only new Executor replies after the acknowledged operator turn reache
     expect(speech.enqueueSpeech).toHaveBeenCalledExactlyOnceWith(
       expect.any(Symbol),
       'I adjusted the button.',
-      onSpoken,
+      playback,
     );
     useThreadStore.setState({ journal: [...journal] });
     expect(speech.enqueueSpeech).toHaveBeenCalledOnce();
@@ -66,19 +66,18 @@ it('speaks only new Executor replies after the acknowledged operator turn reache
 });
 
 it('speaks a reply that reached the journal before the delivery receipt', () => {
-  const onSpoken = vi.fn();
-  const session = startExecutorVoiceSession(customer, vi.fn(), vi.fn(), vi.fn(), onSpoken);
+  const session = startExecutorVoiceSession(customer, vi.fn(), vi.fn(), vi.fn(), playback);
   try {
     useThreadStore.setState({ journal: [request, reply(4, 'New reply')], after: 4 });
     session.delivered({ type: 'delivery', v: 1, draft_id: 'turn', status: 'delivered', message_pos: 3 });
-    expect(speech.enqueueSpeech).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'New reply', onSpoken);
+    expect(speech.enqueueSpeech).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'New reply', playback);
   } finally {
     session.close();
   }
 });
 
 it('keeps replies to a queued turn when a later turn is delivered before polling', () => {
-  const session = startExecutorVoiceSession(customer, vi.fn(), vi.fn(), vi.fn(), vi.fn());
+  const session = startExecutorVoiceSession(customer, vi.fn(), vi.fn(), vi.fn(), playback);
   try {
     session.delivered(queued);
     const later = { ...request, id: 'pos_5', pos: 5, request_id: 6, text: 'And the other button.' };
@@ -94,8 +93,7 @@ it('keeps replies to a queued turn when a later turn is delivered before polling
 });
 
 it('anchors a receipt when the journal omits the queued request id', () => {
-  const onSpoken = vi.fn();
-  const session = startExecutorVoiceSession(customer, vi.fn(), vi.fn(), vi.fn(), onSpoken);
+  const session = startExecutorVoiceSession(customer, vi.fn(), vi.fn(), vi.fn(), playback);
   const marker = '89abcd01234567ef';
   try {
     session.delivered({ ...queued, turn_marker: marker });
@@ -114,15 +112,14 @@ it('anchors a receipt when the journal omits the queued request id', () => {
         reply(6, 'Reply to this call'),
       ],
     });
-    expect(speech.enqueueSpeech).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'Reply to this call', onSpoken);
+    expect(speech.enqueueSpeech).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'Reply to this call', playback);
   } finally {
     session.close();
   }
 });
 
 it('uses the typed send boundary when a legacy journal omits its request id', () => {
-  const onSpoken = vi.fn();
-  const session = startExecutorVoiceSession(customer, vi.fn(), vi.fn(), vi.fn(), onSpoken);
+  const session = startExecutorVoiceSession(customer, vi.fn(), vi.fn(), vi.fn(), playback);
   try {
     const earlier = { ...request, request_id: null };
     useThreadStore.setState({ journal: [earlier, reply(4, 'Earlier reply')], after: 4 });
@@ -138,7 +135,7 @@ it('uses the typed send boundary when a legacy journal omits its request id', ()
     useThreadStore.setState({ journal, after: 6 });
     session.delivered(queued);
     useThreadStore.setState({ journal: [...journal] });
-    expect(speech.enqueueSpeech).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'Typed reply', onSpoken);
+    expect(speech.enqueueSpeech).toHaveBeenCalledExactlyOnceWith(expect.any(Symbol), 'Typed reply', playback);
   } finally {
     session.close();
   }

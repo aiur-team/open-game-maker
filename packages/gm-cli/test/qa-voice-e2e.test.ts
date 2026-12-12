@@ -25,8 +25,8 @@ import { gm, tempDir } from './helpers.js';
 afterEach(() => vi.unstubAllGlobals());
 
 const frame = (value: Record<string, unknown>) => JSON.stringify(value);
-const greetingAudio = { type: 'agent_audio', format: 'pcm_16000', data_b64: 'AAABAA==' };
-const replyAudio = { type: 'agent_audio', format: 'pcm_16000', data_b64: 'AQAAAA==' };
+const greetingAudio = { type: 'agent_audio', turn_id: 'greeting', format: 'pcm_16000', data_b64: 'AAABAA==' };
+const replyAudio = { type: 'agent_audio', turn_id: 'reply', format: 'pcm_16000', data_b64: 'AQAAAA==' };
 const playedAudio = (audio: typeof replyAudio) => [{ key: `${audio.format}:${audio.data_b64}`, seconds: 1.2 }];
 
 it('identifies a playing buffer by the original signed PCM bytes', () => {
@@ -453,6 +453,19 @@ describe('verdicts', () => {
     expect(twoWayFailure([greeting, creatorTurn, greeting, reply], playedAudio(greetingAudio))).toBe(
       'the agent audio arrived but the app played none of it',
     );
+  });
+
+  it('ignores fresh audio chunks from a greeting that continues after the final transcript', () => {
+    const greetingStart = frame(greetingAudio);
+    const greetingText = frame({ type: 'agent_text', turn_id: greetingAudio.turn_id, final: true, text: 'Hello!' });
+    const greetingTail = { ...greetingAudio, data_b64: 'AQABAA==' };
+    for (const greeting of [greetingStart, greetingText]) {
+      const frames = [greeting, creatorTurn, frame(greetingTail), reply];
+      expect(twoWayFailure(frames, playedAudio(greetingTail))).toBe(
+        'the agent audio arrived but the app played none of it',
+      );
+      expect(twoWayFailure(frames, heard)).toBeNull();
+    }
   });
 
   it('fails two-way when the host reported an error, even with audio', () => {

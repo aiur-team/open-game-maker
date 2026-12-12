@@ -770,6 +770,32 @@ it('reports an Executor socket startup rejection and keeps words that were never
   expect(await findByRole('alert')).toHaveTextContent('Voice could not start. (voice: internal)');
 });
 
+it.each([false, true])('reports a build voice socket error with an admitted session (%s)', async (ready) => {
+  fake.end.mockClear();
+  const { container } = render(
+    <AiurComposer
+      jobId="job-1"
+      voiceTarget={{ ...voiceTarget, kind: 'build', job_id: 'job-1', ticket: '42' }}
+      postText={vi.fn()}
+    />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.voice).toBeDefined());
+  await act(async () => {
+    await composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: 'Make it brighter.' });
+  });
+  if (!ready) fake.end.mockImplementationOnce(() => fake.listeners.get('voice:ended')?.({ reason: 'user_end' }));
+
+  act(() => {
+    if (ready) fake.listeners.get('voice:state')!({ state: 'listening' });
+    fake.listeners.get('voice:error')!({ code: 'internal', message: 'Internal transport error.' });
+  });
+
+  expect(screen.getByRole('alert')).toHaveTextContent('(voice: internal)');
+  expect(fake.end).toHaveBeenCalledTimes(ready ? 0 : 1);
+  if (!ready) expect(composer.value).toBe('Make it brighter.');
+});
+
 it('ends Executor voice when a replacement socket rejects the session', async () => {
   fake.end.mockClear();
   const { container, findByRole } = render(

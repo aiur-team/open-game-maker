@@ -109,7 +109,7 @@ export function ExecutorThread({
     if (useThreadStore.getState().pointed === point) clearPointed();
   };
 
-  const openExecutorVoice: OpenExecutorVoice = (onSpoken) => {
+  const openExecutorVoice: OpenExecutorVoice = (playback) => {
     const point = useThreadStore.getState().pointed;
     setVoicePoint(point);
     const unlockPoint = () => setVoicePoint((current) => (current === point ? undefined : current));
@@ -128,7 +128,7 @@ export function ExecutorThread({
         if (activeVoice.current === session) activeVoice.current = undefined;
         unlockPoint();
       },
-      onSpoken,
+      playback,
     );
     activeVoice.current = session;
     return { ...session, hasPendingPoint: () => point !== undefined && useThreadStore.getState().pointed === point };
