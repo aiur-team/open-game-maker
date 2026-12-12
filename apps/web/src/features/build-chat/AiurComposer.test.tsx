@@ -739,6 +739,20 @@ it.each(['transport_lost', 'user_end'])('keeps captions after %s and a failed re
   expect(container.querySelector('[aria-label="Live voice conversation"]')).toHaveTextContent('Make the sky purple');
 });
 
+it('returns focus to the microphone when a call drops while Show live voice is focused', async () => {
+  const { container } = render(<AiurComposer jobId="draft" voiceTarget={voiceTarget} postText={vi.fn()} />);
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.voice).toBeDefined());
+  await act(() => composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Back to chat' }));
+  expect(screen.getByRole('button', { name: 'Show live voice' })).toHaveFocus();
+
+  act(() => fake.listeners.get('voice:ended')!({ type: 'ended', reason: 'transport_lost' }));
+
+  expect(composer.shadowRoot!.activeElement).toBe(composer.shadowRoot!.querySelector('[part="mic"]'));
+});
+
 it('restores unsent opening words when voice ends before text is available', async () => {
   const { container } = render(<AiurComposer jobId="draft" voiceTarget={voiceTarget} postText={vi.fn()} />);
   const composer = container.querySelector('aiur-composer') as ComposerElement;

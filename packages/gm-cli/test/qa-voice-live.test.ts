@@ -33,7 +33,7 @@ it('checks the VoiceLive transcript and controls, then verifies the transcript i
   await finishVoiceLiveCall(live, chat, 10, capture);
   expect(actions).toEqual([
     'visible live/log[Live voice transcript]/[data-speaker="user"] > span:not(.voice-live-speaker)',
-    'visible live/log[Live voice transcript]/[data-speaker="user"] ~ [data-speaker="assistant"] > span:not(.voice-live-speaker)',
+    'visible live/log[Live voice transcript]/[data-speaker="user"] ~ [data-speaker="assistant"] > span:not(.voice-live-speaker, :has(.ogm-voice-interim))',
     'capture live',
     'click live/button[Mute]',
     'click live/button[Unmute]',

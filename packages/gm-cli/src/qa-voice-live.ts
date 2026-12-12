@@ -11,10 +11,12 @@ export async function finishVoiceLiveCall(
   const transcript = live.getByRole('log', { name: 'Live voice transcript' });
   const spoken = transcript.locator('[data-speaker="user"] > span:not(.voice-live-speaker)').last();
   const reply = transcript
-    .locator('[data-speaker="user"] ~ [data-speaker="assistant"] > span:not(.voice-live-speaker)')
+    .locator(
+      '[data-speaker="user"] ~ [data-speaker="assistant"] > span:not(.voice-live-speaker, :has(.ogm-voice-interim))',
+    )
     .first();
   await Promise.all([spoken.waitFor({ timeout }), reply.waitFor({ timeout })]);
-  // Match the start of the visible caption because it may continue streaming before the call ends.
+  // Match the start of the finalized caption to identify its row after the call ends.
   const captions = (await Promise.all([spoken.innerText({ timeout }), reply.innerText({ timeout })])).map(leadWords);
   if (captions.some((text) => !text)) throw new Error('VoiceLive displayed an empty transcript');
   await capture();

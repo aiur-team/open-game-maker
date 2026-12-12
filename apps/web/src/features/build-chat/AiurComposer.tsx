@@ -128,7 +128,7 @@ export function AiurComposer({
     if (showVoice || !returnVoiceFocus.current) return;
     returnVoiceFocus.current = false;
     (showVoiceButton.current ?? ref.current?.shadowRoot?.querySelector<HTMLElement>('[part="mic"]'))?.focus();
-  }, [showVoice]);
+  }, [showVoice, voiceStartedAt]);
   useEffect(
     () => () => {
       voiceRef.current?.end();
@@ -482,6 +482,7 @@ export function AiurComposer({
                 voiceRef.current = voice;
                 voice.on('ended', (frame) => {
                   if (voiceRef.current !== voice) return;
+                  if (showVoiceButton.current?.matches(':focus')) returnVoiceFocus.current = true;
                   voiceRef.current = undefined;
                   releaseLive();
                   if (releaseLiveRef.current === releaseLive) releaseLiveRef.current = undefined;

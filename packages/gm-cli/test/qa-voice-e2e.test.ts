@@ -9,8 +9,10 @@ import {
   dictationAttemptHealth,
   dictationSocketHealth,
   elevenLabsUsage,
+  installFakeMic,
   LABELS,
   openNewGameChat,
+  playedReplySeconds,
   startVoiceFromDictation,
   tallyFrames,
   twoWayFailure,
@@ -23,6 +25,28 @@ import { gm, tempDir } from './helpers.js';
 afterEach(() => vi.unstubAllGlobals());
 
 const frame = (value: Record<string, unknown>) => JSON.stringify(value);
+
+it('records the PCM contents of a started speaker buffer', () => {
+  const samples = new Float32Array(320);
+  samples.set([1 / 32768, -2 / 32768]);
+  const pcm = Buffer.alloc(640);
+  pcm.writeInt16LE(1, 0);
+  pcm.writeInt16LE(-2, 2);
+  class Source {
+    context = { state: 'running' };
+    buffer = { duration: 0.02, sampleRate: 16_000, numberOfChannels: 1, getChannelData: () => samples };
+    start() {}
+  }
+  const window = {};
+  vi.stubGlobal('window', window);
+  vi.stubGlobal('navigator', { audioSession: { type: 'auto' } });
+  vi.stubGlobal('AudioBufferSourceNode', Source);
+  installFakeMic({});
+
+  new Source().start();
+
+  expect(window).toHaveProperty('__ogmFakeMic.playedAudio', { [`pcm_16000:${pcm.toString('base64')}`]: 0.02 });
+});
 
 it('requires a final transcript and clean end on the dictation socket', () => {
   const final = frame({ type: 'transcript', kind: 'final', text: 'hello' });
@@ -295,6 +319,26 @@ describe('verdicts', () => {
         { actor: 'agent', text: 'Yes, I can.' },
       ]),
     ).toBe('no agent audio streamed back after the creator spoke');
+  });
+
+  it('requires actual reply playback and a final caption before hanging up', () => {
+    const greeting = frame({ type: 'agent_text', turn_id: 'greeting', text: 'Hi', final: false });
+    const greetingAudio = frame({
+      type: 'agent_audio',
+      turn_id: 'greeting',
+      format: 'pcm_16000',
+      data_b64: 'AQABAA==',
+    });
+    const greetingFinal = frame({ type: 'agent_text', turn_id: 'greeting', text: 'Hi there.', final: true });
+    const partialReply = frame({ type: 'agent_text', turn_id: 'reply-text', text: 'Yes', final: false });
+    const finalReply = frame({ type: 'agent_text', turn_id: 'reply-text', text: 'Yes, I can.', final: true });
+    const frames = [greeting, greetingAudio, creatorTurn, greetingFinal, audio, partialReply];
+    const greetingPlayback = { 'pcm_16000:AQABAA==': 1 };
+    const bothPlayed = { ...greetingPlayback, 'pcm_16000:AAAA': 0.8 };
+
+    expect(playedReplySeconds(frames, bothPlayed)).toBe(0);
+    expect(playedReplySeconds([...frames, finalReply], greetingPlayback)).toBe(0);
+    expect(playedReplySeconds([...frames, finalReply], bothPlayed)).toBe(0.8);
   });
 
   // Frames the app cannot decode never reach the speaker; Kevin would hear nothing, so the check must fail.
