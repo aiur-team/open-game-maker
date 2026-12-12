@@ -7,7 +7,7 @@ import { collectionParts, libraryRoot, rightsForCard } from '@ogm/asset-cards/lo
 import { licenseFor, packOf, type CardIndex, type LicenseRow, type ResolvedCard } from '@ogm/asset-cards';
 import { blobPath } from '@ogm/blob-store';
 import type { AssetsLock, LockEntry } from '@ogm/contracts';
-import { lockEntrySchema } from '@ogm/contracts/assets';
+import { lockAssetIdSchema, lockEntrySchema } from '@ogm/contracts/assets';
 
 import { readLock } from '../lock.js';
 import { entrySource, resolveEntry } from '../resolve.js';
@@ -213,6 +213,7 @@ export function exportBlockers(
     ]);
     const lockedLicense = row?.id ?? entry.license;
     const unverifiedSource = sources.find((id) => {
+      if (!lockAssetIdSchema.safeParse(id).success) return true;
       const source = byId.get(id);
       if (source && (typeof source.license !== 'string' || canonicalLicense(source.license) !== lockedLicense)) {
         return true;

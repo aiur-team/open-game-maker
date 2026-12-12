@@ -343,6 +343,34 @@ describe('gm check assets', () => {
       });
     });
 
+    it('checks sources named by a derived-from relation on the current asset card', async () => {
+      const cwd = tempDir();
+      const root = preparedLibrary();
+      expect((await useOrc(cwd, root)).code).toBe(0);
+      const cards = join(root, 'packs/kenney-mini-dungeon/cards');
+      const derivativePath = join(cards, 'character-orc.card.json');
+      const derivative = JSON.parse(readFileSync(derivativePath, 'utf8')) as AssetCard;
+      derivative.related = [{ rel: 'derived-from', id: WALL }];
+      writeFileSync(derivativePath, JSON.stringify(derivative));
+
+      const check = () =>
+        gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], {
+          cwd,
+          env: { OGM_ASSETS_ROOT: root },
+        });
+      expect(await check()).toMatchObject({ code: 0 });
+
+      const sourcePath = join(cards, 'wall.card.json');
+      const source = JSON.parse(readFileSync(sourcePath, 'utf8')) as AssetCard;
+      writeFileSync(sourcePath, JSON.stringify({ ...source, status: 'rejected' }));
+      const refused = await check();
+      expect(refused.code).toBe(1);
+      expect(BoundaryVerdict.parse(JSON.parse(refused.out[0]!))).toMatchObject({
+        allowed: false,
+        reasons: [expect.objectContaining({ detail: expect.stringContaining(`Source ${WALL} could not be verified`) })],
+      });
+    });
+
     it('accepts a derivative whose current source lives under inspiration', async () => {
       const cwd = tempDir();
       const root = mapsLibrary();

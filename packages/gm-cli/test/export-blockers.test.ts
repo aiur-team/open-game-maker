@@ -265,6 +265,23 @@ describe('exportBlockers', () => {
     ]);
   });
 
+  it('refuses generated provenance that names a collection instead of a source asset', () => {
+    const collectionId = 't1:fixture-pack@1';
+    const asset = entry();
+    const source: ExportSource = { status: 'reviewed', license: asset.license, rights: asset.rights };
+    const currentSources = new Map([
+      [asset.id, { ...source, derivedFrom: [collectionId] }],
+      [collectionId, source],
+    ]);
+    expect(exportBlockers(lock(asset), 'shareable', { currentSources })).toEqual([
+      expect.objectContaining({
+        id: asset.id,
+        code: 'source-unverified',
+        reason: expect.stringContaining(collectionId),
+      }),
+    ]);
+  });
+
   it.each(MODES)('requires a locked game-owned source with usable rights in %s mode', (mode) => {
     const source = entry({ id: 't3:fixture-game/ui/source' });
     const asset = entry({ id: 't3:fixture-game/ui/derived', derived_from: [source.id] });

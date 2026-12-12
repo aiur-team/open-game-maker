@@ -175,8 +175,22 @@ describe('sprite forge', () => {
     expect(refused.code).toBe(1);
     expect(refused.out[0]).toContain(`Source ${recipe.reference_card_ids[0]} could not be verified`);
 
+    const recipePath = join(root, 'sets/example-generated/1/extracted/rock/recipe.json');
+    json(recipePath, { ...recipe, output_sha256: '0'.repeat(64), derived_from: [], reference_card_ids: [] });
+    const unrelatedRecipe = await checkExport();
+    expect(unrelatedRecipe.code).toBe(1);
+    expect(unrelatedRecipe.out[0]).toContain('Current sprite recipe sources could not be verified');
+
+    json(recipePath, { ...recipe, derived_from: [] });
+    const { generated: _generated, ...cardWithoutGeneration } = card;
+    json(cardPath, cardWithoutGeneration);
+    const missingMetadata = await checkExport();
+    expect(missingMetadata.code).toBe(1);
+    expect(missingMetadata.out[0]).toContain('Current card is missing the generated provenance recorded in the lock');
+
+    json(cardPath, card);
     json(sourcePath, source);
-    writeFileSync(join(root, 'sets/example-generated/1/extracted/rock/recipe.json'), 'unreadable JSON');
+    writeFileSync(recipePath, 'unreadable JSON');
     const invalidRecipe = await checkExport();
     expect(invalidRecipe.code).toBe(1);
     expect(invalidRecipe.out[0]).toContain('Current sprite recipe sources could not be verified');

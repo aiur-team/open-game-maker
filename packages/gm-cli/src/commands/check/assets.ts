@@ -108,9 +108,12 @@ const assetIdentitySchema = lockEntrySchema.pick({ id: true }).extend({
 
 async function currentSourceIds(assetsRoot: string, card: ResolvedCard): Promise<string[]> {
   const generated = card.generated;
-  if (!generated) return [];
-  if (generated.method !== '3d-render' || card.library_root !== `sets/${packOf(card.id)}`) {
-    return generated.derived_from;
+  const sources = [
+    ...(generated?.derived_from ?? []),
+    ...(card.related ?? []).flatMap(({ rel, id }) => (rel === 'derived-from' ? [id] : [])),
+  ];
+  if (generated?.method !== '3d-render' || card.library_root !== `sets/${packOf(card.id)}`) {
+    return sources;
   }
 
   // Older Sprite Forge cards omitted rights-bearing reference cards from their generated metadata.
@@ -119,9 +122,15 @@ async function currentSourceIds(assetsRoot: string, card: ResolvedCard): Promise
   if (!extracted) throw new Error('missing sprite recipe directory');
   const { containedFile, readRecipe } = await import('../../sprite-forge.js');
   const recipe = await readRecipe(await containedFile(extracted, generated.recipe.path));
-  if (card.id !== `t1:${recipe.set}/${recipe.slug}@${recipe.version}`)
+  const primary = card.source?.files.find((file) => file.role === 'primary');
+  if (
+    card.id !== `t1:${recipe.set}/${recipe.slug}@${recipe.version}` ||
+    primary?.path !== `${recipe.slug}/${recipe.output}` ||
+    primary.sha256 !== `sha256:${recipe.output_sha256}`
+  ) {
     throw new Error('sprite recipe does not match card');
-  return [...new Set([...generated.derived_from, ...recipe.derived_from, ...recipe.reference_card_ids])];
+  }
+  return [...new Set([...sources, ...recipe.derived_from, ...recipe.reference_card_ids])];
 }
 
 function invalidLockRefusals(error: unknown, checkingExport: boolean): Refusal[] {
@@ -321,6 +330,15 @@ export const command: GmCommand = {
           detail: `${exportPack(entry)} ${entry.license}: Collection status is ${collectionStatus}`,
         });
       }
+      if (exportMode && card && entry.meta?.generated && card.generated?.method !== entry.meta.generated.method) {
+        refusals.push({
+          code: 'rights',
+          rule: 'export',
+          id: entry.id,
+          path: entry.path,
+          detail: `${exportPack(entry)} ${entry.license}: Current card is missing the generated provenance recorded in the lock`,
+        });
+      }
       if (exportMode && card?.generated) {
         const recordedSources = new Set(exportSourceIds(entry));
         const unrecordedSource = card.generated.derived_from.find((id) => !recordedSources.has(id));
@@ -333,15 +351,15 @@ export const command: GmCommand = {
             detail: `${exportPack(entry)} ${entry.license}: Current source ${unrecordedSource} is missing from the lock; refresh it`,
           });
         }
-        if (!(await recordSource(entry.id, card))) {
-          refusals.push({
-            code: 'rights',
-            rule: 'export',
-            id: entry.id,
-            path: entry.path,
-            detail: `${exportPack(entry)} ${entry.license}: Current sprite recipe sources could not be verified`,
-          });
-        }
+      }
+      if (exportMode && card && !(await recordSource(entry.id, card))) {
+        refusals.push({
+          code: 'rights',
+          rule: 'export',
+          id: entry.id,
+          path: entry.path,
+          detail: `${exportPack(entry)} ${entry.license}: Current sprite recipe sources could not be verified`,
+        });
       }
       if (checkFiles) {
         const resolution = await resolveEntry(entry, {
