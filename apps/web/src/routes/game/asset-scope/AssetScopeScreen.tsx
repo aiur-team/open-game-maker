@@ -78,7 +78,7 @@ function ScopeCardRow({
   label,
   count,
   unit,
-  image,
+  images,
   state,
   inScope,
   onClick,
@@ -86,11 +86,13 @@ function ScopeCardRow({
   label: string;
   count: number;
   unit: 'pack' | 'asset';
-  image?: string;
+  images?: string[];
   state: State;
   inScope?: boolean;
   onClick(): void;
 }) {
+  const [failedImages, setFailedImages] = useState<ReadonlySet<string>>();
+  const image = images?.find((candidate) => !failedImages?.has(candidate));
   return (
     <GlassMenuItem
       className="scope-pack-row"
@@ -98,7 +100,17 @@ function ScopeCardRow({
       aria-label={`${label}, ${count} ${unit}${count === 1 ? '' : 's'}${inScope ? ', in scope' : ''}${state ? `, ${stateWords[state]}` : ''}`}
       onClick={onClick}
     >
-      {image ? <img src={image} alt="" loading="lazy" /> : <CatalogueIcon size={28} name="pack" />}
+      {image ? (
+        <img
+          key={image}
+          src={image}
+          alt=""
+          loading="lazy"
+          onError={() => setFailedImages((failed) => new Set(failed).add(image))}
+        />
+      ) : (
+        <CatalogueIcon size={28} name="pack" />
+      )}
       <span className="scope-pack-title">{label}</span>
       <span className="scope-count">{count}</span>
       {state && <CatalogueIcon size={18} name={state === 'in' ? 'check' : 'close'} />}
@@ -106,17 +118,20 @@ function ScopeCardRow({
   );
 }
 
-/** Use the first pictured pack in each group, regardless of the current scope or pack search. */
+/** Keep candidates in catalogue order, regardless of the current scope or pack search. */
 function groupPreviews(packs: PackOption[]) {
-  const artists = new Map<string, string>();
-  const styles = new Map<string, string>();
+  const artists = new Map<string, string[]>();
+  const styles = new Map<string, string[]>();
+  const add = (groups: Map<string, string[]>, id: string, image: string) => {
+    const images = groups.get(id);
+    if (images) images.push(image);
+    else groups.set(id, [image]);
+  };
   for (const pack of packs) {
     const image = pack.previews && previewUrl({ previews: pack.previews });
     if (!image) continue;
-    if (pack.artist && !artists.has(pack.artist)) artists.set(pack.artist, image);
-    for (const style of pack.styles) {
-      if (!styles.has(style)) styles.set(style, image);
-    }
+    if (pack.artist) add(artists, pack.artist, image);
+    for (const style of pack.styles) add(styles, style, image);
   }
   return { artists, styles };
 }
@@ -220,7 +235,7 @@ export function AssetScopeScreen() {
                         label={option.label}
                         count={option.packs}
                         unit="pack"
-                        image={previews[key].get(option.id)}
+                        images={previews[key].get(option.id)}
                         state={stateOf(scope, key, option.id)}
                         onClick={() => toggle(key, option.id)}
                       />
@@ -238,6 +253,7 @@ export function AssetScopeScreen() {
             <ul className="scope-packs">
               {shown.map((pack) => {
                 const included = inScope.has(pack.id);
+                const image = pack.previews && previewUrl({ previews: pack.previews });
                 return (
                   <li key={pack.id}>
                     <GlassPane className={`scope-card scope-pack${included ? ' is-in' : ''}`}>
@@ -245,7 +261,7 @@ export function AssetScopeScreen() {
                         label={pack.title}
                         count={pack.assets}
                         unit="asset"
-                        image={pack.previews ? previewUrl({ previews: pack.previews }) : undefined}
+                        images={image ? [image] : undefined}
                         state={stateOf(scope, 'packs', pack.id)}
                         inScope={included}
                         onClick={() => toggle('packs', pack.id)}

@@ -15,10 +15,10 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
     scope: { version: 1, include: empty, exclude: empty },
     artists: [
       { id: 'kaykit', label: 'KayKit', packs: 1, assets: 10 },
-      { id: 'kenney', label: 'Kenney', packs: 2, assets: 30 },
+      { id: 'kenney', label: 'Kenney', packs: 3, assets: 45 },
     ],
     styles: [
-      { id: 'kenney-lowpoly-3d', label: 'Kenney low poly', packs: 1, assets: 20 },
+      { id: 'kenney-lowpoly-3d', label: 'Kenney low poly', packs: 2, assets: 35 },
       { id: 'kenney-tiny', label: 'Kenney Tiny', packs: 1, assets: 10 },
     ],
     packs: [
@@ -39,6 +39,15 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
         subpacks: [],
         assets: 10,
         previews: null,
+      },
+      {
+        id: 'kenney-village-kit',
+        title: 'Village Kit',
+        artist: 'kenney',
+        styles: ['kenney-lowpoly-3d'],
+        subpacks: [],
+        assets: 15,
+        previews: { sheet: '/api/catalog/assets/village/media/sheet' },
       },
       {
         id: 'kaykit-dungeon-pack',
@@ -69,12 +78,17 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  const kenney = await screen.findByRole('button', { name: 'Kenney, 2 packs' });
-  const lowPoly = screen.getByRole('button', { name: 'Kenney low poly, 1 pack' });
+  const kenney = await screen.findByRole('button', { name: 'Kenney, 3 packs' });
+  const lowPoly = screen.getByRole('button', { name: 'Kenney low poly, 2 packs' });
   for (const card of [kenney, lowPoly]) {
     expect(card).toHaveClass('ogm-glass-menu-item');
     expect(card.closest('.ogm-glass-pane')).toBeInTheDocument();
     expect(card.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
+    fireEvent.error(card.querySelector('img')!);
+    expect(card.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/village/media/sheet');
+    fireEvent.error(card.querySelector('img')!);
+    expect(card.querySelector('img')).toBeNull();
+    expect(card.firstElementChild?.tagName).toBe('svg');
   }
   for (const name of ['KayKit, 1 pack', 'Kenney Tiny, 1 pack']) {
     const card = screen.getByRole('button', { name });
@@ -94,7 +108,7 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
   expect(rawControls()).toEqual([]);
 
   fireEvent.click(kenney);
-  expect(screen.getByRole('button', { name: 'Kenney, 2 packs, included' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('button', { name: 'Kenney, 3 packs, included' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Dungeon Pack, 10 assets' })).toBeInTheDocument();
   const tiny = screen.getByRole('button', { name: 'Kenney Tiny, 1 pack' });
   fireEvent.click(tiny);

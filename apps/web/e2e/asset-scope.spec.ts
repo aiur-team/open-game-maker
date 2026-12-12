@@ -18,6 +18,20 @@ test.beforeEach(async ({ page }) => {
   await installGameApi(page);
 });
 
+test('artist cards still share a row above the compact breakpoint', async ({ page }) => {
+  await page.setViewportSize({ width: 541, height: 844 });
+  await page.route('**/api/v1/games/game/assets/scope', (route) =>
+    route.fulfill({
+      json: { ...scopeView, artists: [...scopeView.artists, { id: 'kaykit', label: 'KayKit', packs: 1, assets: 1 }] },
+    }),
+  );
+  await page.goto('/g/game/assets/scope?test');
+  const artists = page.getByRole('region', { name: 'Artists' }).getByRole('button');
+  await expect(artists).toHaveCount(2);
+  const tops = await artists.evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
+  expect(tops[0]).toBe(tops[1]);
+});
+
 test('owner can edit the scope when the game design fails', async ({ page }) => {
   await page.route('**/api/v1/games/game/branches/main/design*', (route) => route.fulfill({ status: 503 }));
   await page.route('**/api/v1/games/game/assets/scope', (route) => route.fulfill({ json: scopeView }));
