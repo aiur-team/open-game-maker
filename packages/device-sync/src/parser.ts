@@ -1,5 +1,7 @@
-import { parseDeviceRecord, SyncHeaderSchema, type SyncHeader } from '@ogm/contracts/scores';
+import { parseDeviceRecord, SyncHeaderSchema, type SaveRecord, type SyncHeader } from '@ogm/contracts/scores';
 
+import { b64uDecode } from './bytes.js';
+import { verifyRecord } from './sign.js';
 import { usablePathSegment, type LocalRecord } from './store.js';
 
 export type UnsupportedDeviceRecord = { line: number; v: number; id?: string; raw: unknown };
@@ -67,7 +69,7 @@ export function readDataTree(files: Iterable<DataTreeFile>): ParsedOgmsync {
   const result = empty();
   let identity: DataTreeFile | undefined;
   let profiles: DataTreeFile | undefined;
-  const saves = new Map<string, LocalRecord>();
+  const saves = new Map<string, { primary?: SaveRecord; backup?: SaveRecord }>();
 
   for (const file of files) {
     const segments = file.path.replace(/^OGM\//, '').split('/');
@@ -102,13 +104,14 @@ export function readDataTree(files: Iterable<DataTreeFile>): ParsedOgmsync {
       if (scoreLog && record.type === 'score') result.records.push(record);
       if (saveFile && record.type === 'save' && record.profile === profile && record.slot === saveFile[1]) {
         const key = JSON.stringify([game, profile, record.slot]);
-        if (!saves.has(key) || !name?.endsWith('.bak')) saves.set(key, record);
+        const candidates = saves.get(key) ?? {};
+        if (name?.endsWith('.bak')) candidates.backup ??= record;
+        else candidates.primary = record;
+        saves.set(key, candidates);
       }
     }
   }
 
-  for (const save of saves.values()) result.records.push(save);
-  result.records.sort((left, right) => left.seq - right.seq);
   const metadata = unpackJson(identity, null, result.invalid) as Record<string, unknown> | null;
   if (metadata) {
     const header = SyncHeaderSchema.safeParse({
@@ -119,10 +122,30 @@ export function readDataTree(files: Iterable<DataTreeFile>): ParsedOgmsync {
       runtime: metadata.runtime,
       profiles: unpackJson(profiles, [], result.invalid),
       fromSeq: 0,
-      toSeq: result.records[result.records.length - 1]?.seq ?? 0,
+      toSeq: 0,
     });
     if (header.success) result.header = header.data;
     else result.invalid.push({ path: identity?.path, reason: 'Invalid public device metadata' });
   }
+
+  const { header } = result;
+  const publicKey = header && b64uDecode(header.publicKey);
+  for (const { primary, backup } of saves.values()) {
+    let selected = primary ?? backup;
+    // Keep the primary for server-side reporting unless the backup verifies for this card.
+    if (
+      header &&
+      publicKey &&
+      primary &&
+      backup?.device === header.device &&
+      (primary.device !== header.device || !verifyRecord(primary, publicKey)) &&
+      verifyRecord(backup, publicKey)
+    ) {
+      selected = backup;
+    }
+    if (selected) result.records.push(selected);
+  }
+  result.records.sort((left, right) => left.seq - right.seq);
+  if (header) header.toSeq = result.records[result.records.length - 1]?.seq ?? 0;
   return result;
 }

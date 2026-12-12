@@ -197,7 +197,8 @@ export function claimDevice(
 
       const current = {
         userId: claims.sub,
-        name: request.name,
+        name:
+          pairing.deviceId && device?.pairedVia === 'file' && device.revokedAt === null ? device.name : request.name,
         kind: request.kind,
         runtime: request.runtime,
         pairedVia: pairing.deviceId ? ('file' as const) : ('bundle' as const),

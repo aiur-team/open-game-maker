@@ -53,6 +53,27 @@ it('exports only public metadata and signed records and preserves unsupported ve
   expect(preview.header).toMatchObject({ device: store.identity.deviceId, publicKey: store.identity.publicKey });
 });
 
+it('reads a signed backup when card corruption leaves a parseable primary save', () => {
+  const { store, platform, scope, savePath } = makeStore();
+  const input = { ...scope, slot: 'auto', reason: 'pause', baseRevision: 0, saveSchemaVersion: 1 } as const;
+  const backup = store.writeSave({ ...input, data: { level: 1 } });
+  const primary = store.writeSave({ ...input, data: { level: 2 } });
+  const files = [savePath, `${savePath}.bak`, '/OGM/data/device.json', '/OGM/data/profiles.json'].map((path) => ({
+    path: path.slice(1),
+    text: () => platform.fs.readText(path)!,
+  }));
+  expect(readDataTree(files).records).toEqual([primary]);
+
+  const damagedPrimary = { ...primary, data: { level: 3 } };
+  platform.fs.writeAtomic(savePath, JSON.stringify(damagedPrimary));
+  const recovered = readDataTree(files);
+  expect(recovered.records).toEqual([backup]);
+  expect(recovered.header?.toSeq).toBe(backup.seq);
+
+  platform.fs.writeAtomic(`${savePath}.bak`, JSON.stringify({ ...backup, data: { level: 4 } }));
+  expect(readDataTree(files).records).toEqual([damagedPrimary]);
+});
+
 it('retries a committed batch idempotently and persists only verified progress', async () => {
   const { store, platform, scope, scorePath } = makeStore();
   const original = store.appendScore({ ...scope, board: 'high', value: 1 });

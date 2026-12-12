@@ -100,6 +100,12 @@ function ImportCounts({
           <span className="import-row-title">Saves</span>
           <span className="import-count">{(summary.savesApplied + summary.saveConflicts).toLocaleString()}</span>
         </GlassRow>
+        {summary.unsupported > 0 && (
+          <GlassRow>
+            <span className="import-row-title">Newer-format records</span>
+            <span className="import-count">{summary.unsupported.toLocaleString()}</span>
+          </GlassRow>
+        )}
         {canMap ? (
           <GlassButton
             tone="ghost"
@@ -119,6 +125,13 @@ function ImportCounts({
           </GlassRow>
         )}
       </GlassList>
+      {summary.unsupported > 0 && (
+        <p>
+          {editable
+            ? 'Import to keep records that use a newer format.'
+            : 'Newer-format records saved for a future update.'}
+        </p>
+      )}
       {canMap && (
         <GlassList id={playersId} hidden={!playersOpen}>
           {profiles.map((profile) => (
@@ -177,11 +190,15 @@ export function ImportSheet({ userId, onClose, onLinked }: { userId: string; onC
   const unknownDevice = preview?.device.known === false ? preview.device : undefined;
   const knownPreview = preview && 'summary' in preview ? preview : undefined;
   const summary = knownPreview?.summary;
-  const nothingNew =
-    summary && summary.newScores + summary.savesApplied + summary.saveConflicts + summary.flagged === 0;
+  const noImportableRecords =
+    summary &&
+    summary.newScores + summary.savesApplied + summary.saveConflicts + summary.flagged + summary.unsupported === 0;
+  const rejected = (result ?? knownPreview)?.results.filter(({ status }) => status === 'rejected').length ?? 0;
+  const rejectedMessage =
+    rejected === 1 ? '1 record couldn’t be imported.' : `${rejected.toLocaleString()} records couldn’t be imported.`;
   const view = result
     ? 'result'
-    : nothingNew
+    : noImportableRecords
       ? 'nothing'
       : knownPreview
         ? 'preview'
@@ -249,10 +266,10 @@ export function ImportSheet({ userId, onClose, onLinked }: { userId: string; onC
       'Could not finish linking the card. Try again.',
       async (signal) => {
         if (!pairJson) {
-          const linked = await linkDevice(device, unlinkedName, signal);
+          const linked = await linkDevice(device, unlinkedName);
+          onLinked();
           signal.throwIfAborted();
           setPairJson(linked.pairJson);
-          onLinked();
         }
         await refreshPreview(selection.card, signal);
       },
@@ -334,7 +351,12 @@ export function ImportSheet({ userId, onClose, onLinked }: { userId: string; onC
           <ImportCounts data={knownPreview} editable pending={Boolean(pending) || previewStale} onMap={mapProfile} />
         )}
         {view === 'nothing' && (
-          <GlassEmptyState tone="done" message="Nothing new" icon={<Icon name="check" />} role="status" />
+          <GlassEmptyState
+            tone={rejected ? 'glass' : 'done'}
+            message={rejected ? rejectedMessage : 'Nothing new'}
+            icon={rejected ? undefined : <Icon name="check" />}
+            role="status"
+          />
         )}
         {result && (
           <>
@@ -350,6 +372,7 @@ export function ImportSheet({ userId, onClose, onLinked }: { userId: string; onC
             <p>Copy it into the OGM folder on the card to enable Wi-Fi sync.</p>
           </div>
         )}
+        {rejected > 0 && view !== 'nothing' && <p>{rejectedMessage}</p>}
         {pending && <p role="status">{pending}</p>}
         {error && <p role="alert">{error}</p>}
       </div>

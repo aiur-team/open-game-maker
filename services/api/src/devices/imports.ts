@@ -86,7 +86,7 @@ export async function postImport(c: Context<ApiBindings>): Promise<Response> {
   if (device.publicKey !== publicKey) throw new HttpError(409, 'device_key_mismatch');
 
   const bests = new Map<string, { record: ScoreRecord; board: string }>();
-  const { results, profileMappings } = ingestDeviceRecords(deps, {
+  const { results, profileMappings, newUnsupported } = ingestDeviceRecords(deps, {
     device,
     accountUserId: userId,
     source: 'file',
@@ -115,7 +115,7 @@ export async function postImport(c: Context<ApiBindings>): Promise<Response> {
     flagged: 0,
     savesApplied: 0,
     saveConflicts: 0,
-    unsupported: 0,
+    unsupported: newUnsupported,
   };
   for (const [index, result] of results.entries()) {
     const raw = records[index];
@@ -135,9 +135,6 @@ export async function postImport(c: Context<ApiBindings>): Promise<Response> {
         break;
       case 'save_conflict':
         summary.saveConflicts += 1;
-        break;
-      case 'unsupported':
-        summary.unsupported += 1;
         break;
       case 'rejected':
         if (invalid.has(index)) result.reason = 'invalid_json';

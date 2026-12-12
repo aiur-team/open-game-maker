@@ -36,6 +36,7 @@ type IngestResponse = {
   syncedThrough: number;
   batchId: string | null;
   profileMappings: Map<string, string | null>;
+  newUnsupported: number;
 };
 type Candidate = {
   record: ScoreRecord | SaveRecord;
@@ -163,6 +164,7 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
     const playable = new Map<string, boolean>();
     const results: (RecordOutcome | undefined)[] = Array.from({ length: input.records.length });
     let maxSeq: number | undefined;
+    let newUnsupported = 0;
 
     const reused = (record: { id: string; seq: number }): RecordOutcome => {
       seqReuse.add(record.seq);
@@ -179,7 +181,8 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
       const parsed = parseDeviceRecord(raw);
       if (parsed.status === 'unsupported') {
         const rawJson = JSON.stringify(raw);
-        db.insert(schema.deviceUnsupportedRecords)
+        const stored = db
+          .insert(schema.deviceUnsupportedRecords)
           .values({
             id: meta.id ?? `${device.id}:raw:${hash(rawJson)}`,
             deviceId: device.id,
@@ -190,6 +193,7 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
           })
           .onConflictDoNothing()
           .run();
+        newUnsupported += stored.changes;
         results[position] = { status: 'unsupported', id: meta.id };
         continue;
       }
@@ -318,7 +322,7 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
       })
       .run();
     reportDeviceRuntime(db, device, header.runtime);
-    const response = { results: confirmed, syncedThrough, profileMappings: profiles };
+    const response = { results: confirmed, syncedThrough, profileMappings: profiles, newUnsupported };
     if (input.dryRun) throw new PreviewRollback({ ...response, batchId: null });
     return { ...response, batchId };
   });

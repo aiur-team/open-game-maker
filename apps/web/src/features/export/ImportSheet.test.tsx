@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { KnownDeviceImport } from '../../lib/api/devices';
@@ -126,6 +126,58 @@ it('shows the other-account message and still allows another card to be selected
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('lets the owner preserve a card that contains only newer-format records', async () => {
+  vi.mocked(readCardImport).mockResolvedValue(card);
+  const newer: KnownDeviceImport = {
+    ...preview,
+    summary: { ...preview.summary, scores: 0, newScores: 0, savesApplied: 0, saveConflicts: 0, unsupported: 1 },
+    results: [{ status: 'unsupported' }],
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(newer))
+    .mockResolvedValueOnce(Response.json(newer))
+    .mockResolvedValueOnce(Response.json({ ...newer, summary: { ...newer.summary, unsupported: 0 } }));
+  vi.stubGlobal('fetch', fetch);
+
+  const props = { userId: 'owner', onClose: vi.fn(), onLinked: vi.fn() };
+  const { unmount } = render(<ImportSheet {...props} />);
+  chooseFolder();
+  const importButton = await screen.findByRole('button', { name: 'Import' });
+  expect(screen.getByText('Import to keep records that use a newer format.')).toBeVisible();
+  fireEvent.click(importButton);
+  expect(await screen.findByText('Newer-format records saved for a future update.')).toBeVisible();
+  expect(fetch).toHaveBeenLastCalledWith(
+    '/api/v1/me/device-imports',
+    expect.objectContaining({ method: 'POST', body: card.body }),
+  );
+  unmount();
+
+  render(<ImportSheet {...props} />);
+  chooseFolder();
+  expect(await screen.findByText('Nothing new')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+});
+
+it('reports rejected data when no records can be imported', async () => {
+  vi.mocked(readCardImport).mockResolvedValue(card);
+  const fetch = vi.fn().mockResolvedValue(
+    Response.json({
+      ...preview,
+      summary: { ...preview.summary, scores: 1, newScores: 0, savesApplied: 0, saveConflicts: 0 },
+      results: [{ status: 'rejected', reason: 'game_not_playable' }],
+    }),
+  );
+  vi.stubGlobal('fetch', fetch);
+
+  render(<ImportSheet userId="owner" onClose={vi.fn()} onLinked={vi.fn()} />);
+  chooseFolder();
+  expect(await screen.findByText('1 record couldn’t be imported.')).toBeVisible();
+  expect(screen.queryByText('Nothing new')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
+});
+
 it('lets the owner link again when a device was removed before import', async () => {
   vi.mocked(readCardImport).mockResolvedValue(card);
   const pairJson = {
@@ -157,6 +209,33 @@ it('lets the owner link again when a device was removed before import', async ()
   fireEvent.click(linkAgain);
   expect(await screen.findByRole('button', { name: 'Import' })).toBeVisible();
   expect(fetch.mock.calls.map(([url]) => url).filter((url) => url.endsWith('/link'))).toHaveLength(2);
+});
+
+it('refreshes Settings when a device finishes linking after the sheet closes', async () => {
+  vi.mocked(readCardImport).mockResolvedValue(card);
+  let respond!: (response: Response) => void;
+  const linkRequest = new Promise<Response>((resolve) => {
+    respond = resolve;
+  });
+  const fetch = vi.fn().mockResolvedValueOnce(Response.json(unknown)).mockReturnValueOnce(linkRequest);
+  vi.stubGlobal('fetch', fetch);
+  const onLinked = vi.fn();
+  const { unmount } = render(<ImportSheet userId="owner" onClose={vi.fn()} onLinked={onLinked} />);
+  chooseFolder();
+  fireEvent.click(await screen.findByRole('button', { name: 'Link to me' }));
+  unmount();
+
+  await act(async () => {
+    respond(
+      Response.json({
+        device: preview.device,
+        pairJson: { v: 1, claimToken: 'synthetic', apiBase: 'https://example.test', expiresAt: '', account: 'Mia' },
+      }),
+    );
+  });
+
+  expect(onLinked).toHaveBeenCalledOnce();
+  expect(fetch).toHaveBeenCalledTimes(2);
 });
 
 it('rechecks counts before enabling import when a player mapping succeeds but preview fails', async () => {

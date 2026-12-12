@@ -117,8 +117,15 @@ it('links the unknown fixture device and writes only after a mapped preview is c
   expect(await repeat.json()).toMatchObject({
     summary: { newScores: 0, duplicates: 45, savesApplied: 0, saveConflicts: 0, newBests: [] },
   });
+  const renamed = await app.request(`/api/v1/me/devices/${device.deviceId}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json', ...authorization },
+    body: JSON.stringify({ name: 'Mia’s Miyoo' }),
+  });
+  expect(renamed.status).toBe(200);
   const claimed = await claim(device.deviceId);
   expect(claimed.status).toBe(200);
+  expect(findDevice(deps.db, device.deviceId)?.name).toBe('Mia’s Miyoo');
   const { deviceToken } = await claimed.json();
   await expectError(await post(undefined, true, { authorization: `Bearer ${deviceToken}` }), 403, 'forbidden');
   expect((await app.request(`${base}?dryRun=1`, { method: 'POST', headers: authorization })).status).toBe(415);
@@ -157,6 +164,39 @@ it('rejects nested private fields, preserves malformed line outcomes, and checks
     revokedAt: null,
     tokenHash: null,
   });
+});
+
+it('previews and stores newer records once without interpreting their payloads', async () => {
+  const { deps, header, link, post } = fixture();
+  const newer = {
+    v: 2,
+    type: 'score',
+    id: `${header.device}:46`,
+    device: header.device,
+    seq: 46,
+    additionalField: ['future data'],
+  };
+  const body = `${canonicalize(header)}\n${canonicalize(newer)}\n`;
+  const quarantined = () => deps.db.select().from(schema.deviceUnsupportedRecords).all();
+  expect((await link()).status).toBe(200);
+
+  const preview = await post(body);
+  expect(preview.status).toBe(200);
+  expect(await preview.json()).toMatchObject({
+    summary: { newScores: 0, unsupported: 1 },
+    results: [{ id: newer.id, status: 'unsupported' }],
+  });
+  expect(quarantined()).toEqual([]);
+
+  const committed = await post(body, false);
+  expect(committed.status).toBe(200);
+  expect(await committed.json()).toMatchObject({ summary: { newScores: 0, unsupported: 1 } });
+  expect(quarantined()).toMatchObject([{ id: newer.id, v: 2, rawJson: canonicalize(newer) }]);
+
+  const repeat = await post(body);
+  expect(repeat.status).toBe(200);
+  expect(await repeat.json()).toMatchObject({ summary: { newScores: 0, unsupported: 0 } });
+  expect(quarantined()).toHaveLength(1);
 });
 
 it('bounds the import body, rejects ambiguous preview requests and limits linking per user', async () => {
