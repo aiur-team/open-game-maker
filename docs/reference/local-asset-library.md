@@ -24,6 +24,10 @@ one issued before the catalogue was rebuilt, returns `409` with `restart: true`:
 
 Taxonomy tree nodes can include `thumbnail: { url, url2x }` for 256 px and 512 px cover images. A node keeps its cover when the game scope or filters change. The authenticated media route rechecks the depicted catalogue assets and their current rights.
 
+In a game's editor, open Assets and select Asset scope to set which artists, styles, packs and sub-packs the game draws from.
+Choose Artists, Styles, or Packs. Artist and style cards show artwork from their own packs when available. Activate a card
+to cycle through clear, included, and excluded. The Save asset scope check stores the current draft.
+
 ## Layout
 
 ```
