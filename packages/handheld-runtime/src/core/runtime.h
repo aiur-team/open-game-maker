@@ -22,7 +22,6 @@ struct ogm_rt {
   JSValue run_frame;
   JSValue state_json;
   JSValue oom_message;
-  JSValue regexp_oom_message;
   JSValue internal_error_name;
   JSValue syntax_error_name;
   ogm_rejection_t *rejections;
