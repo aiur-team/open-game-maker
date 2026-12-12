@@ -98,29 +98,31 @@ describe('Mini Canvas2D', () => {
 function setupRealm(origin = 'https://game.test', bundleUrl?: string) {
   const bitmap = { width: 8, height: 8, close: vi.fn() };
   const drawImage = vi.fn();
-  const navigator = { getGamepads: vi.fn(() => [{ id: 'test controller' }]) };
+  const navigator = { getGamepads: vi.fn(() => [{ id: 'test controller' }]), gpu: {} };
   // The decoder is mocked, so only the PNG signature and dimensions are needed.
   const header = Uint8Array.from(Buffer.from('89504e470d0a1a0a0000000d494844520000000800000008', 'hex'));
   const fetch = vi.fn(async () => ({ ok: true, blob: async () => new Blob([header]) }));
   const decode = vi.fn(async () => bitmap);
+  const view = {
+    origin,
+    location: { origin: 'https://game.test' },
+    HTMLCanvasElement: { prototype: { getContext: () => ({ drawImage }) } },
+    GPUBufferUsage: { COPY_SRC: 4 },
+    fetch,
+    createImageBitmap: decode,
+    performance: { timeOrigin: 0, now: () => 0 },
+    navigator,
+  };
   const canvas = {
     width: 320,
     height: 240,
     ownerDocument: {
       baseURI: 'https://game.test/',
       createElement: vi.fn(),
-      defaultView: {
-        origin,
-        location: { origin: 'https://game.test' },
-        HTMLCanvasElement: { prototype: { getContext: () => ({ drawImage }) } },
-        fetch,
-        createImageBitmap: decode,
-        performance: { timeOrigin: 0, now: () => 0 },
-        navigator,
-      },
+      defaultView: view,
     },
   } as unknown as HTMLCanvasElement;
-  return { realm: installMiniRealm(canvas, { bundleUrl }), bitmap, drawImage, fetch, decode, navigator };
+  return { realm: installMiniRealm(canvas, { bundleUrl }), bitmap, drawImage, fetch, decode, navigator, view };
 }
 
 it('requires SDK bitmaps for drawing and before registering a font family', async () => {
@@ -149,6 +151,12 @@ it('keeps browser controller polling on the host', () => {
   expect(navigator.getGamepads()).toEqual([]);
 });
 
+it('rejects WebGPU entry points by name in Mini frames', () => {
+  const { navigator, view } = setupRealm();
+  expect(() => navigator.gpu).toThrow('mini subset: navigator.gpu is not available');
+  expect(() => view.GPUBufferUsage).toThrow('mini subset: GPUBufferUsage is not available');
+});
+
 it.each(['https://reader@game.test/bundle/', 'https://:password@game.test/bundle/'])(
   'rejects a bundle URL with credentials before installing the realm (%s)',
   (bundleUrl) => {
@@ -174,6 +182,18 @@ it('decodes Mini PNGs without applying embedded color profiles', async () => {
   await realm.loadImage('sprite.png');
 
   expect(decode).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), { colorSpaceConversion: 'none' });
+});
+
+it('names the bundle PNG when its pixels cannot be decoded', async () => {
+  const { realm, decode } = setupRealm();
+  const cause = new DOMException('The source image could not be decoded.', 'InvalidStateError');
+  decode.mockRejectedValueOnce(cause);
+
+  await expect(realm.loadImage('sprites/broken.png')).rejects.toMatchObject({
+    name: 'TypeError',
+    message: 'mini subset: loadImage sprites/broken.png has invalid PNG pixels',
+    cause,
+  });
 });
 
 it('encodes bundle PNG file names containing spaces and punctuation', async () => {

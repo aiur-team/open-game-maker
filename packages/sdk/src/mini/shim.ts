@@ -175,7 +175,7 @@ export interface MiniRealm {
 }
 
 const installed = new WeakSet<Document>();
-const blockedGlobalFamilies = /^(?:WebGL|CSS|StyleSheet|FontFace|HTML.*Element$|SVG.*Element$|.*Canvas)/;
+const blockedGlobalFamilies = /^(?:WebGL|GPU|CSS|StyleSheet|FontFace|HTML.*Element$|SVG.*Element$|.*Canvas)/;
 const blockedGlobals = new Set([
   'WebAssembly',
   'getComputedStyle',
@@ -252,7 +252,7 @@ function guardWindow(view: Window & typeof globalThis): void {
     configurable: false,
     writable: false,
   });
-  for (const key of ['sendBeacon', 'serviceWorker']) {
+  for (const key of ['gpu', 'sendBeacon', 'serviceWorker']) {
     if (key in view.navigator) blockProperty(view.navigator, key, `navigator.${key}`);
   }
 }
@@ -358,7 +358,9 @@ export function installMiniRealm(
       if (!response.ok) throw new Error(`mini subset: loadImage ${path} failed with HTTP ${response.status}`);
       const blob = await response.blob();
       await checkPng(blob, path);
-      const bitmap = await decode(blob, { colorSpaceConversion: 'none' });
+      const bitmap = await decode(blob, { colorSpaceConversion: 'none' }).catch((cause: unknown) => {
+        throw new TypeError(`mini subset: loadImage ${path} has invalid PNG pixels`, { cause });
+      });
       bitmaps.add(bitmap);
       return bitmap;
     },
