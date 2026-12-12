@@ -314,19 +314,20 @@
   height: 100%;
 }
 
-/* Play, Edit and the settings cog share one touch target size. */
+/* Keep the targets square and leave room for the Edit label at larger text sizes. */
 .games-screen .games-spotlight-actions {
-  --h: 50px;
+  --minimum-action-size: 50px;
+  --action-size: max(var(--minimum-action-size), calc(32px * var(--ogm-text-scale, 1)));
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: var(--h);
+  grid-auto-columns: var(--action-size);
   justify-content: start;
   gap: 10px;
 }
 
 .games-screen .games-spotlight-actions > * {
   width: 100%;
-  height: var(--h);
+  height: var(--action-size);
   padding: 0;
 }
 
@@ -463,7 +464,7 @@
   }
 
   .games-screen .games-spotlight-actions {
-    --h: 56px;
+    --minimum-action-size: 56px;
   }
 
   .games-screen .games-close {
@@ -540,7 +541,7 @@
   }
 
   .games-screen .games-spotlight-actions {
-    --h: 46px;
+    --minimum-action-size: 46px;
     gap: 8px;
   }
 }

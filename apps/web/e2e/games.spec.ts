@@ -301,6 +301,30 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   await expect(create.getByText('New game', { exact: true })).toHaveCount(0);
 });
 
+test('keeps spotlight actions equal and Edit readable at maximum text size', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'phone', 'phone landscape layout assertion');
+  await page.setViewportSize({ width: 667, height: 375 });
+  await page.addInitScript(() => localStorage.setItem('ogm.settings', JSON.stringify({ textScale: 2 })));
+  await page.goto('/all?test&spotlight=g_2');
+
+  const play = page.getByRole('button', { name: 'Play', exact: true });
+  const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  await expect(play).toBeEnabled();
+  await expect(edit).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+
+  const playBox = (await play.boundingBox())!;
+  expect(playBox.width).toBe(playBox.height);
+  expect(await edit.boundingBox()).toMatchObject({ width: playBox.width, height: playBox.height });
+  const { button, text } = await edit.evaluate((element) => {
+    const range = document.createRange();
+    range.selectNodeContents(element);
+    return { button: element.getBoundingClientRect().toJSON(), text: range.getBoundingClientRect().toJSON() };
+  });
+  expect(text.left).toBeGreaterThan(button.left + 1);
+  expect(text.right).toBeLessThan(button.right - 1);
+});
+
 test('orders the library after playing two games', async ({ page }) => {
   const played = new Map<string, string>();
   let sequence = 0;
