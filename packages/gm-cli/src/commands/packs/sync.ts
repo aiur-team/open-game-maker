@@ -6,6 +6,7 @@ import { dirname, join, resolve } from 'node:path';
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
 import { lpcCollectionLicense } from '../../packs/credits-csv.js';
+import { terminalText } from '../../packs/discovery.js';
 import { cloneAtPin } from '../../packs/git.js';
 import { importPack } from '../../packs/importer.js';
 import { validateLicenseMap, type LicenseMap } from '../../packs/license-map.js';
@@ -160,6 +161,7 @@ export async function syncMirror(ctx: GmContext, mirror: Mirror, options: SyncOp
     source: { type: mirror.kind, url: mirror.source, pin: options.pin },
     inspiration: false,
   });
+  if (result.taxonomy_error) ctx.err(`Pack taxonomy: ${terminalText(result.taxonomy_error)}`);
   const payload = {
     mirror: mirror.id,
     pin: options.pin,

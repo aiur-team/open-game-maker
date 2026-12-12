@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, rm, stat, truncate, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, readFile, realpath, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
@@ -66,6 +66,78 @@ async function library() {
   } as unknown as CatalogIndex;
   return { root, path, asset, catalog };
 }
+
+it.skipIf(!available)(
+  'generates catalogue peaks for M4A audio with a trailing index',
+  async () => {
+    const { root, asset, catalog } = await library();
+    try {
+      const source = 'packs/sample/1/extracted/sound.m4a';
+      const path = join(root, source);
+      execFileSync(
+        'ffmpeg',
+        [
+          '-nostdin',
+          '-v',
+          'error',
+          '-filter_threads',
+          '1',
+          '-f',
+          'lavfi',
+          '-i',
+          'sine=frequency=440:sample_rate=44100:duration=6',
+          '-threads',
+          '1',
+          '-c:a',
+          'aac',
+          '-b:a',
+          '128k',
+          path,
+        ],
+        { timeout: 10_000 },
+      );
+      const bytes = await readFile(path);
+      expect(bytes.indexOf('moov')).toBeGreaterThan(bytes.indexOf('mdat'));
+      catalog.recovered.get(asset.id)!.sourcePath = source;
+      const resolved = await realpath(path);
+      const { size, mtimeMs, ctimeMs } = await stat(resolved);
+      const legacyKey = createHash('sha256')
+        .update(JSON.stringify([resolved, size, mtimeMs, ctimeMs, 1]))
+        .digest('hex');
+      const cacheDir = join(root, 'index/waveform-peaks-v1');
+      await mkdir(cacheDir, { recursive: true });
+      await writeFile(join(cacheDir, `${legacyKey}.json`), '[]');
+
+      const sourceHash = `sha256:${createHash('sha256').update(bytes).digest('hex')}`;
+      const card = {
+        id: asset.id,
+        title: asset.title,
+        kind: 'audio',
+        card_type: 'asset',
+        source: { files: [{ path: 'sound.m4a', role: 'primary', sha256: sourceHash }] },
+        resolved: { license: 'CC0', rights: { uses: ['in-game'], audience: 'public', redistribution: 'free' } },
+      } as unknown as ResolvedCard;
+      const audio = toCatalogAsset(card, 'sfx', asset.pack, undefined);
+      catalog.assets = [audio];
+      const intakeDir = join(root, 'packs/sample/derived/waveforms');
+      await mkdir(intakeDir, { recursive: true });
+      await writeFile(
+        join(intakeDir, `${createHash('sha256').update(asset.id).digest('hex')}.json`),
+        JSON.stringify({ sourceHash, size, mtimeMs, ctimeMs, peaks: [] }),
+      );
+
+      const cache = waveformCache(root);
+      expect((await cache.describe(audio, catalog))?.peaks).toBeUndefined();
+      const peaks = await cache.get(audio, catalog);
+      expect(peaks).toHaveLength(WAVEFORM_BUCKETS);
+      expect(peaks?.some((peak) => peak > 0.05)).toBe(true);
+      expect((await waveformCache(root).describe(audio, catalog))?.peaks).toEqual(peaks);
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  60_000,
+);
 
 it('shares decoding, persists it across cache instances, and invalidates changed files', async () => {
   const { root, path, asset, catalog } = await library();

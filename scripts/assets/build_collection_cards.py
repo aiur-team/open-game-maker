@@ -244,7 +244,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                        "input": f"licence table {row['id']}" + confirmation_note}}
     if keep_old:
         describe = copy.deepcopy(old.get("describe", {}))
-        info = old["collection_info"]
+        info = copy.deepcopy(old["collection_info"])
         prov = {**old.get("provenance", {}), "rights": prov["rights"]}
     else:
         if t:

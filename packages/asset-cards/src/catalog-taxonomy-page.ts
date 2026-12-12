@@ -1,14 +1,13 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
 
-import { ATLAS_COLLECTION_ID, ATLAS_PACK, atlasDatabasePath, isAtlasSpriteId, searchAtlasPage } from './atlas.js';
+import { ATLAS_PACK, isAtlasSpriteId, searchAtlasPage } from './atlas.js';
 import { atlasAssignment, atlasRevision, atlasSummary } from './atlas-taxonomy.js';
 import { atlasMonsterSubset } from './atlas-batch.js';
 import { atlasRow } from './catalog-ids.js';
 import { toCatalogAsset, type CatalogAsset, type CatalogIndex } from './catalog.js';
 import { catalogAssetVisible } from './catalog-state.js';
 import { catalogTaxonomy } from './catalog-taxonomy.js';
-import { atlasTaxonomy, taxonomyPackSets } from './catalog-taxonomy-data.js';
+import { atlasTaxonomy, taxonomyAtlas, taxonomyPackSets } from './catalog-taxonomy-data.js';
 import { styleFamiliesRevision } from './families.js';
 import { taxonomyAssetIndex } from './catalog-taxonomy-index.js';
 import { taxonomyScope } from './catalog-taxonomy-scope.js';
@@ -97,9 +96,7 @@ export async function catalogTaxonomyPage(
   const scope = taxonomyScope(options);
   const sets = taxonomyPackSets();
   const assets: TaxonomyPageAsset[] = [];
-  const atlas = index.atlas;
-  const collection = atlas?.cards.collections[ATLAS_COLLECTION_ID];
-  const pack = index.packs.find((entry) => entry.id === ATLAS_PACK);
+  const atlas = taxonomyAtlas(index);
 
   if (initial.phase === 'regular') {
     const candidates = (await taxonomyAssetIndex(index.assets)).byPack.get(branch.pack) ?? [];
@@ -107,7 +104,7 @@ export async function catalogTaxonomyPage(
       if (offset % 512 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
       const asset = candidates[offset]!;
       if (asset.cardType === 'collection' || !catalogAssetVisible(asset) || asset.pack.id !== branch.pack) continue;
-      if (atlas && collection && pack && isAtlasSpriteId(asset.id)) continue;
+      if (atlas && isAtlasSpriteId(asset.id)) continue;
       if (!scope.includes(asset.id, asset.pack.id)) continue;
       const taxonomy = catalogTaxonomy(asset, sets);
       if (!matches(taxonomy, branch, options)) continue;
@@ -116,10 +113,10 @@ export async function catalogTaxonomyPage(
     }
   }
 
-  if (atlas && collection && pack && branch.pack === ATLAS_PACK) {
+  if (atlas && branch.pack === ATLAS_PACK) {
+    const { collection, pack } = atlas;
     const base = atlasTaxonomy(collection, sets);
     if (matches(base, { ...branch, content: undefined }, options)) {
-      if (!existsSync(atlasDatabasePath(atlas.root))) throw new Error('atlas taxonomy is unavailable');
       const { allowedRows: scopedRows, excludedRows: scopedExclusions } = scope.atlasRows();
       if (scopedRows === undefined || scopedRows.length) {
         const summary =

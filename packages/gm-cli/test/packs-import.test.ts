@@ -326,7 +326,7 @@ describe('gm packs import', () => {
     await expect(stat(join(assets, 'packs', 'drive-bad'))).rejects.toMatchObject({ code: 'ENOENT' });
   });
 
-  it('confirms a quarantined collection with a named human and updates intake state', async () => {
+  it('confirms a quarantined collection and updates intake state if taxonomy publication fails', async () => {
     const assets = fresh('gm-pack-confirm-');
     const quarantine = join(assets, 'inbox', 'quarantine', 'confirm-drop');
     await mkdir(join(quarantine, 'files'), { recursive: true });
@@ -370,6 +370,9 @@ describe('gm packs import', () => {
     expect(Object.keys(before).sort()).toEqual(['collection', 'confirmed_by', 'date', 'license', 'rights', 'status']);
     expect(before).toMatchObject({ status: 'awaiting-license', license: null, confirmed_by: null, date: '2026-10-26' });
     expect(before.rights).toMatchObject({ processing: 'local-only' });
+    const taxonomyPath = join(assets, 'packs', 'confirm-test', 'taxonomy.v1.json');
+    await rm(taxonomyPath);
+    await mkdir(taxonomyPath);
 
     const result = await gm(
       [
@@ -386,6 +389,10 @@ describe('gm packs import', () => {
       { env },
     );
     expect(result.code, result.err.join('\n')).toBe(0);
+    expect(JSON.parse(result.out[0])).toMatchObject({
+      status: 'imported',
+      taxonomy_error: expect.stringContaining('taxonomy.v1.json'),
+    });
     const card = JSON.parse(await readFile(join(assets, 'packs', 'confirm-test', 'collection.card.json'), 'utf8'));
     expect(card).toMatchObject({ status: 'draft', license: 'CC0-1.0', rights: { processing: 'any' } });
     expect(card.rights.basis[0]).toMatchObject({ type: 'license', confirmed_by: 'kevin' });

@@ -43,17 +43,24 @@ export function taxonomyView(
   return view;
 }
 
-export function taxonomyCardView(card: ResolvedCard, pack: string, collection?: AssetCard): string | undefined {
+export function taxonomyCardView(
+  card: {
+    sprite?: { drawn_view?: string };
+    provenance?: Record<string, { by?: string; locked?: boolean; tool?: string } | undefined>;
+  },
+  pack: string,
+  collection?: { collection_info?: { drawn_view?: string } },
+): string | undefined {
+  const collectionView = collection?.collection_info?.drawn_view;
   if (card.sprite?.drawn_view !== undefined) {
     const provenance = card.provenance?.['sprite.drawn_view'] ?? card.provenance?.sprite;
-    return taxonomyView(
-      card.sprite.drawn_view,
-      pack,
-      card.provenance?.['*']?.tool,
-      provenance?.locked === true || provenance?.by === 'human',
-    );
+    const tool = card.provenance?.['*']?.tool;
+    if (card.sprite.drawn_view === 'none' && tool === 'gm-intake@0.1' && !provenance && collectionView) {
+      return collectionView;
+    }
+    return taxonomyView(card.sprite.drawn_view, pack, tool, provenance?.locked === true || provenance?.by === 'human');
   }
-  return collection?.collection_info?.drawn_view;
+  return collectionView;
 }
 
 /** Assign a newly ingested card using its own facts and permitted collection inheritance. */

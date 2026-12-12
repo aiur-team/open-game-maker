@@ -314,15 +314,7 @@ export async function importPack(options: ImportOptions) {
     const requestedRow = tier === 1 && requestedLicense ? licenseFor(requestedLicense) : undefined;
     const versionMatch = await hasSameVersion(packRoot, version, hashName, identified.hashManifest, originals);
     if (versionMatch) {
-      let collection = JSON.parse(await readFile(join(packRoot, 'collection.card.json'), 'utf8')) as {
-        id: string;
-        status: string;
-        license: string;
-        style_family?: string;
-        cameras?: string[];
-        rights?: unknown;
-        collection_info?: { counts?: Record<string, number> };
-      };
+      let collection = JSON.parse(await readFile(join(packRoot, 'collection.card.json'), 'utf8')) as AssetCard;
       if (
         collection.id === collectionId &&
         ((options.styleFamily &&
@@ -360,18 +352,11 @@ export async function importPack(options: ImportOptions) {
         });
         if (options.title !== undefined || options.vendor !== undefined) {
           const cardPath = join(packRoot, 'collection.card.json');
-          const card = JSON.parse(await readFile(cardPath, 'utf8')) as {
-            title: string;
-            collection_info: Record<string, unknown>;
-          };
-          if (options.title !== undefined) card.title = options.title;
-          if (options.vendor !== undefined) card.collection_info.vendor = options.vendor;
-          await writeJson(cardPath, card);
+          collection = JSON.parse(await readFile(cardPath, 'utf8')) as AssetCard;
+          if (options.title !== undefined) collection.title = options.title;
+          if (options.vendor !== undefined) collection.collection_info!.vendor = options.vendor;
+          await writeJson(cardPath, collection);
         }
-        const refreshedCollection = JSON.parse(
-          await readFile(join(packRoot, 'collection.card.json'), 'utf8'),
-        ) as AssetCard;
-        await refreshPublishedTaxonomy(packRoot, refreshedCollection, writeJson);
         const status =
           tier === 2
             ? 'imported'
@@ -380,12 +365,13 @@ export async function importPack(options: ImportOptions) {
                 ? 'awaiting-license'
                 : 'quarantined'
               : 'imported';
+        const rights: unknown = collection.rights ?? null;
         if (intakePath) {
           await writeIntakeIfMissing(resolveInside(options.assetsRoot, intakePath), {
             status,
             collection: collection.id,
             license: collection.license === 'NOASSERTION' ? null : collection.license,
-            rights: collection.rights ?? null,
+            rights,
             confirmed_by: status === 'imported' ? (requestedRow?.confirmed?.by ?? null) : null,
             date: dateOnly(manifest?.downloaded_at),
           });
@@ -396,17 +382,19 @@ export async function importPack(options: ImportOptions) {
         } catch (error) {
           if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
         }
+        const taxonomy = await refreshPublishedTaxonomy(packRoot, collection, writeJson);
         return {
           collection: collection.id,
           status,
           license: collection.license === 'NOASSERTION' ? null : collection.license,
-          rights: collection.rights ?? null,
+          rights,
           confirmed_by:
             status === 'imported' ? (tier === 2 ? options.confirmedBy! : (requestedRow?.confirmed?.by ?? null)) : null,
           cards: cardCount,
           counts: collection.collection_info?.counts ?? {},
           flags: [],
           dropped: [...new Set([...identified.dropped, ...licenseDropped])].sort(),
+          ...taxonomy,
         };
       }
       if (versionMatch.kind === 'legacy') {
@@ -505,7 +493,7 @@ export async function importPack(options: ImportOptions) {
         : {}),
     };
     await writeJson(join(stagedPack, 'pack.json'), pack);
-    await publishCards(stagedPack, cards, writeJson, top);
+    let taxonomy = await publishCards(stagedPack, cards, writeJson, top);
 
     try {
       await lstat(packRoot);
@@ -525,7 +513,7 @@ export async function importPack(options: ImportOptions) {
         requires: existingPack.requires ?? [],
         versions: { ...existingPack.versions, ...pack.versions },
       });
-      await publishCards(packRoot, cards, writeJson, top);
+      taxonomy = await publishCards(packRoot, cards, writeJson, top);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
       await rename(stagedPack, packRoot);
@@ -538,12 +526,13 @@ export async function importPack(options: ImportOptions) {
     let confirmedBy: string | null = tier === 2 ? options.confirmedBy! : null;
     const row = tier === 1 && license ? licenseFor(license) : undefined;
     if (tier === 1 && row?.confirmed) {
-      await confirmCollection({
+      const confirmedResult = await confirmCollection({
         assetsRoot: options.assetsRoot,
         collectionId: cards.collection.id,
         license: row.id,
         confirmedBy: row.confirmed.by,
       });
+      taxonomy = confirmedResult.taxonomy_error ? { taxonomy_error: confirmedResult.taxonomy_error } : {};
       status = 'imported';
       license = row.id;
       confirmedBy = row.confirmed.by;
@@ -571,6 +560,7 @@ export async function importPack(options: ImportOptions) {
       counts: cards.collection.collection_info?.counts ?? {},
       flags: cards.validationErrors,
       dropped: [...new Set([...unpacked.dropped, ...identified.dropped, ...licenseDropped])].sort(),
+      ...taxonomy,
     };
   } finally {
     await rm(staging, { recursive: true, force: true });

@@ -4,6 +4,7 @@ import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { basename, resolve } from 'node:path';
 
 import { printJson, requireAssetsRoot } from '../../context.js';
+import { terminalText } from '../../packs/discovery.js';
 import { readLicenseMap } from '../../packs/license-map.js';
 import { refreshIntakeTaxonomyThumbnails } from '../../packs/taxonomy-thumbnail-backfill.js';
 
@@ -50,6 +51,7 @@ export const command: GmCommand = {
         ...(typeof flags.note === 'string' ? { note: flags.note } : {}),
         ...(typeof flags.decision === 'string' ? { decision: flags.decision } : {}),
       });
+      if (result.taxonomy_error) ctx.err(`Pack taxonomy: ${terminalText(result.taxonomy_error)}`);
       const published = await refreshIntakeTaxonomyThumbnails(ctx, assetsRoot, result);
       if (ctx.json) printJson(ctx, published);
       else ctx.out(`${result.collection}  ${result.license}  imported`);
@@ -125,6 +127,7 @@ export const command: GmCommand = {
       if (error instanceof PackRefusal) throw new UsageError(error.message, 'gm help packs import');
       throw error;
     }
+    if (result.taxonomy_error) ctx.err(`Pack taxonomy: ${terminalText(result.taxonomy_error)}`);
     const published =
       flags.inspiration === true ? result : await refreshIntakeTaxonomyThumbnails(ctx, assetsRoot, result);
     if (ctx.json) printJson(ctx, published);

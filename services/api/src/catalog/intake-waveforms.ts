@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import type { Stats } from 'node:fs';
 import { lstat, readFile, realpath } from 'node:fs/promises';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { extname, isAbsolute, join, relative, sep } from 'node:path';
 
 import { catalogAudioSourceHash, isWaveformPeaks, type CatalogAsset } from '@ogm/asset-cards';
 
@@ -43,6 +43,8 @@ export async function readIntakeWaveform(
       !isWaveformPeaks(record.peaks)
     )
       return;
+    // Older piped M4A decodes could report success without reading any samples.
+    if (!record.peaks.length && extname(actualSource).toLowerCase() === '.m4a') return;
     return record.peaks;
   } catch {
     return;

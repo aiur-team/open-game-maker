@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 
 import { catalogTaxonomy, loadCatalog, searchCatalog } from '../src/index.js';
+import { taxonomyThumbnailCandidates } from '../src/taxonomy-thumbnail-selection.js';
+import { taxonomyThumbnailNodeKey } from '../src/taxonomy-thumbnail-store.js';
 import { libraryCopy } from './helpers.js';
 
 it('recovers compatible fields from an older card only after validating its parent rights', async () => {
@@ -42,6 +44,9 @@ it('recovers compatible fields from an older card only after validating its pare
     });
     expect(index.recovered.has(card.id)).toBe(true);
     expect(catalogTaxonomy(recovered!)).toMatchObject({ look: 'pixel-art', content: 'monsters', views: ['iso'] });
+    const thumbnails = await taxonomyThumbnailCandidates(index);
+    const candidate = thumbnails.get(taxonomyThumbnailNodeKey(['visual']))?.candidates.find(({ id }) => id === card.id);
+    expect(candidate?.tags).toEqual(expect.arrayContaining(['orc', 'character', 'playful']));
 
     parent.rights.basis = [];
     writeFileSync(collectionPath, JSON.stringify(parent));

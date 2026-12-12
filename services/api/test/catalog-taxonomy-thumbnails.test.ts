@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { CatalogIndex } from '@ogm/asset-cards';
+import type { CatalogIndex, TaxonomyThumbnail } from '@ogm/asset-cards';
 import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import sharp from 'sharp';
@@ -90,7 +90,7 @@ async function fixture() {
       { root, supportsPrivateTiles: async () => capable },
     ),
   );
-  const store = async (assetIds: string[], background: string, marked = true) => {
+  const store = async (assetIds: string[], background: string, marked = true): Promise<TaxonomyThumbnail> => {
     const write = async (size: number) => {
       const image = sharp({ create: { width: size, height: size, channels: 4, background } }).webp();
       if (marked)
@@ -123,7 +123,7 @@ async function fixture() {
     assets,
     store,
     setCapable: (value: boolean) => (capable = value),
-    writeManifest: (nodes: Record<string, Awaited<ReturnType<typeof store>>>) =>
+    writeManifest: (nodes: Record<string, TaxonomyThumbnail>) =>
       writeFileSync(join(directory, 'manifest.json'), JSON.stringify({ version: 1, nodes })),
   };
 }
@@ -174,6 +174,24 @@ it('serves stable node art across tree scopes while rechecking thumbnail access 
   expect((await f.app.request(imageUrl, cached)).status).toBe(404);
   f.writeManifest({});
   expect((await f.app.request(thumbnail(look).url, { headers: f.headers })).status).toBe(404);
+});
+
+it('serves scene captures only while every contributor retains a game or draft use', async () => {
+  const f = await fixture();
+  const scene = await f.store(['allowed', 'other'], '#aa2244');
+  f.writeManifest({ '["visual"]': { ...scene, kind: 'scene', rights: undefined } });
+  const url = `${f.url}/thumbnails/${scene.digest}`;
+  const cached = { headers: { ...f.headers, 'if-none-match': `"${scene.digest}"` } };
+  const tree = { headers: f.headers };
+
+  f.assets[1]!.rights.uses = ['placeholder', 'vision-input'];
+  expect(await (await f.app.request(f.url, tree)).json()).toMatchObject({ nodes: [{ thumbnail: { url } }] });
+  expect((await f.app.request(url, cached)).status).toBe(304);
+
+  f.assets[1]!.rights.uses = ['vision-input'];
+  expect((await f.app.request(url, cached)).status).toBe(404);
+  const restricted = await f.app.request(f.url, tree);
+  expect(((await restricted.json()) as { nodes: unknown[] }).nodes[0]).not.toHaveProperty('thumbnail');
 });
 
 it('rejects a thumb without the private marker and ignores an invalid manifest', async () => {

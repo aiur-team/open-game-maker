@@ -19,11 +19,14 @@ vi.mock('../src/atlas.js', async (original) => {
 import {
   ATLAS_COLLECTION_ID,
   ATLAS_GENERATION,
+  ATLAS_PACK,
+  atlasCardById,
   atlasDatabasePath,
   buildAtlasDatabase,
   buildCatalog,
   buildIndex,
   catalogTaxonomyPage,
+  catalogTaxonomyTree,
 } from '../src/index.js';
 import { FIXTURE } from './helpers.js';
 
@@ -86,3 +89,38 @@ it('bounds atlas subject filters to a page while preserving content and cursors'
     rmSync(root, { recursive: true, force: true });
   }
 }, 120_000);
+
+it('keeps ordinary and materialized atlas assets browsable without the optional database', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'taxonomy-atlas-missing-'));
+  try {
+    const cards = await buildIndex(FIXTURE);
+    const pack = 'kenney-mini-dungeon';
+    const base = cards.collections[`t1:${pack}@2.0`]!;
+    const collection = {
+      ...base,
+      id: ATLAS_COLLECTION_ID,
+      generation: ATLAS_GENERATION,
+      resolved: { ...base.resolved, style_family: 'pixel-art' as const, set: ATLAS_PACK },
+    };
+    cards.collections[ATLAS_COLLECTION_ID] = collection;
+    buildAtlasDatabase(atlasDatabasePath(root), {
+      captions: ['potion icon'],
+      subjects: ['potion'],
+      storageFiles: [{ path: 'tokens.npy', sha256: `sha256:${'a'.repeat(64)}`, bytes: 1, format: 'npy' }],
+    });
+    const id = `t1:${ATLAS_PACK}/sprites/0@1.4m`;
+    cards.cards.push(atlasCardById(root, cards, id)!);
+    const catalogue = buildCatalog(cards, [{ id: pack }, { id: ATLAS_PACK }]);
+    catalogue.atlas = { root, cards };
+    rmSync(atlasDatabasePath(root));
+
+    const options = { all: true };
+    const tree = await catalogTaxonomyTree(catalogue, options);
+    expect(tree.total).toBeGreaterThan(1);
+    const page = await catalogTaxonomyPage(catalogue, options, { type: 'visual', pack: ATLAS_PACK }, 2);
+    expect(page.assets.map((asset) => asset.id)).toEqual([id]);
+    expect(page.nextCursor).toBeNull();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});

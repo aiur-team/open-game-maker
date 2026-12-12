@@ -1,10 +1,8 @@
-import { existsSync } from 'node:fs';
-
-import { ATLAS_COLLECTION_ID, ATLAS_PACK, atlasDatabasePath, isAtlasSpriteId, searchAtlasPage } from './atlas.js';
+import { isAtlasSpriteId, searchAtlasPage } from './atlas.js';
 import { atlasAssignment, atlasSummary } from './atlas-taxonomy.js';
 import { atlasMonsterSubset } from './atlas-batch.js';
 import { catalogTaxonomy } from './catalog-taxonomy.js';
-import { atlasTaxonomy, taxonomyPackSets } from './catalog-taxonomy-data.js';
+import { atlasTaxonomy, taxonomyAtlas, taxonomyPackSets } from './catalog-taxonomy-data.js';
 import { taxonomyScope } from './catalog-taxonomy-scope.js';
 import { taxonomyAssetIndex } from './catalog-taxonomy-index.js';
 import type { CatalogIndex } from './catalog.js';
@@ -46,27 +44,24 @@ export async function catalogTaxonomyTree(index: CatalogIndex, options: CatalogT
     }
     candidates = [...selected];
   }
-  const atlas = index.atlas;
-  const collection = atlas?.cards.collections[ATLAS_COLLECTION_ID];
-  const pack = index.packs.find((entry) => entry.id === ATLAS_PACK);
+  const atlas = taxonomyAtlas(index);
   for (let offset = 0; offset < candidates.length; offset++) {
     if (offset % 512 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
     const asset = candidates[offset]!;
     if (asset.cardType === 'collection' || !catalogAssetVisible(asset)) continue;
-    if (atlas && collection && pack && isAtlasSpriteId(asset.id)) continue;
+    if (atlas && isAtlasSpriteId(asset.id)) continue;
     if (!scope.includes(asset.id, asset.pack.id)) continue;
     if (filters.license && filters.license !== asset.license) continue;
     builder.add(catalogTaxonomy(asset, packSets));
   }
-  if (atlas && collection && pack) {
-    const assignment = atlasTaxonomy(collection, packSets);
+  if (atlas) {
+    const assignment = atlasTaxonomy(atlas.collection, packSets);
     const { allowedRows, excludedRows } = scope.atlasRows();
     const matches =
       (!filters.view || assignment.views.includes(filters.view)) &&
       (!filters.camera || assignment.cameras.includes(filters.camera)) &&
       (!filters.license || assignment.license === filters.license);
     if (matches && (allowedRows === undefined || allowedRows.length)) {
-      if (!existsSync(atlasDatabasePath(atlas.root))) throw new Error('atlas taxonomy is unavailable');
       const first = searchAtlasPage(atlas.root, atlas.cards, {}, -1, 1, true, false, allowedRows, excludedRows);
       if (first.cards.length) {
         const summary =

@@ -7,13 +7,24 @@ import type { CardSet } from './cards.js';
 import type { AssetCard } from '@ogm/contracts';
 import { prepareAudioPreviews } from './intake-audio-previews.js';
 
+type TaxonomyPublication = { taxonomy_error?: string };
+
+async function tryPublishTaxonomy(publish: () => Promise<void>): Promise<TaxonomyPublication> {
+  try {
+    await publish();
+    return {};
+  } catch (error) {
+    return { taxonomy_error: error instanceof Error ? error.message : String(error) };
+  }
+}
+
 /** Publish card facts and a versioned, reproducible taxonomy assignment for each ingested asset. */
 export async function publishCards(
   packRoot: string,
   cards: CardSet,
   writeJson: (path: string, value: unknown) => Promise<void>,
   top: 'packs' | 'inspiration' = 'packs',
-): Promise<void> {
+): Promise<TaxonomyPublication> {
   const pack = packOf(cards.collection.id);
   if (!pack || !/^[a-z0-9][a-z0-9-]*$/u.test(pack)) throw new Error('Collection has no valid pack ID');
   const collections = { [cards.collection.id]: cards.collection };
@@ -44,7 +55,7 @@ export async function publishCards(
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
   await writeJson(join(packRoot, 'collection.card.json'), cards.collection);
-  await publishTaxonomy(packRoot, cards, writeJson);
+  return tryPublishTaxonomy(() => publishTaxonomy(packRoot, cards, writeJson));
 }
 
 export async function publishTaxonomy(
@@ -76,21 +87,23 @@ export async function refreshPublishedTaxonomy(
   packRoot: string,
   collection: AssetCard,
   writeJson: (path: string, value: unknown) => Promise<void>,
-): Promise<void> {
-  const directory = join(packRoot, 'cards');
-  const entries = await readdir(directory, { withFileTypes: true, recursive: true }).catch(
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return [];
-      throw error;
-    },
-  );
-  const assets: AssetCard[] = [];
-  const paths = entries
-    .filter((item) => item.isFile() && item.name.endsWith('.card.json'))
-    .map((item) => join(item.parentPath, item.name))
-    .sort();
-  for (const path of paths) {
-    assets.push(JSON.parse(await readFile(path, 'utf8')) as AssetCard);
-  }
-  await publishTaxonomy(packRoot, { collection, assets, validationErrors: [] }, writeJson);
+): Promise<TaxonomyPublication> {
+  return tryPublishTaxonomy(async () => {
+    const directory = join(packRoot, 'cards');
+    const entries = await readdir(directory, { withFileTypes: true, recursive: true }).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') return [];
+        throw error;
+      },
+    );
+    const assets: AssetCard[] = [];
+    const paths = entries
+      .filter((item) => item.isFile() && item.name.endsWith('.card.json'))
+      .map((item) => join(item.parentPath, item.name))
+      .sort();
+    for (const path of paths) {
+      assets.push(JSON.parse(await readFile(path, 'utf8')) as AssetCard);
+    }
+    await publishTaxonomy(packRoot, { collection, assets, validationErrors: [] }, writeJson);
+  });
 }
