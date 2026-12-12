@@ -209,8 +209,12 @@ describe('playable review cards', () => {
     ready(mounts.length - 1);
     await advance(4_000);
     expect(mounts.at(-1)!.pause).toHaveBeenCalledTimes(1);
-    expect(screen.getByRole('button', { name: 'Play' })).toBeTruthy();
     // Comparing is a look, not a verdict: the deck is still on its first card.
     expect(screen.getByText('1 of 3')).toBeTruthy();
+    const replay = screen.getByRole('button', { name: 'Play' });
+    expect(replay).toHaveAccessibleDescription('Slow');
+    fireEvent.click(replay);
+    await advance(0);
+    expect(mounts.at(-1)!.options.params).toMatchObject({ speed: 'slow' });
   });
 });

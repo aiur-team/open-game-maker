@@ -49,7 +49,12 @@ export function PlayableCard({ gameId, card, options }: { gameId: string; card: 
       {comparing === null ? null : <p className="review-deck-playable-tag">{withoutLinks(shown.label)}</p>}
       {ended ? (
         <div className="review-deck-playable-ended">
-          <GlassPlayButton className="review-deck-slice-replay" size="fab" onClick={() => restart(null)} />
+          <GlassPlayButton
+            className="review-deck-slice-replay"
+            size="fab"
+            aria-description={withoutLinks(card.label)}
+            onClick={() => restart(null)}
+          />
           {playableCount > 1 ? (
             <GlassOrb
               aria-label="Compare every option"

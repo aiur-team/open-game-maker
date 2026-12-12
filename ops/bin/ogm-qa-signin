@@ -157,7 +157,8 @@ try {
   if (adminState) {
     await page.waitForURL(/\/all/, { timeout: 60_000 });
     await page.getByRole('button', { name: /^Blobs/ }).first().click({ timeout: 60_000 });
-    await page.locator('.games-spotlight').getByRole('button', { name: 'Play', exact: true }).click({ timeout: 60_000 });
+    // The web app deploys separately, so the spotlight may still include the title in its Play label.
+    await page.locator('.games-spotlight').getByRole('button', { name: /^Play(?: Blobs.*)?$/ }).click({ timeout: 60_000 });
     await page.waitForURL(/\/g\//, { timeout: 60_000 });
     await page.locator('.game-frame iframe').waitFor({ state: 'attached', timeout: 60_000 });
     const game = page.frameLocator('.game-frame iframe');
