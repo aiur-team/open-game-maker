@@ -1,5 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { initFocus } from '../../lib/input';
+import { ZONE_EVENT } from '../../lib/input/gamepad';
 import { DevPanelHost, SAVED_LOOK_SETTLE_MS } from './DevPanelHost';
 import { PanelNavigationContext } from './panel-navigation';
 
@@ -211,7 +213,8 @@ it('keeps distinct shipped values when reverting a prefab group', () => {
   ]);
 });
 
-it('opens the existing map chooser and chat from the rail', () => {
+it('makes the map chooser reachable by controller and opens the existing map and chat from the rail', () => {
+  initFocus();
   const map = vi.fn();
   const chat = vi.fn();
   render(
@@ -230,7 +233,17 @@ it('opens the existing map chooser and chat from the rail', () => {
       />
     </PanelNavigationContext.Provider>,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Map' }));
+  const minimize = screen.getByRole('button', { name: 'Minimize editor panels' });
+  const mapButton = screen.getByRole('button', { name: 'Map' });
+  for (const control of [minimize, mapButton]) {
+    vi.spyOn(control, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 40, 40)] as unknown as DOMRectList);
+  }
+  window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: 'next' }));
+  expect(minimize).toHaveFocus();
+  fireEvent.keyDown(minimize, { key: 'ArrowDown' });
+  expect(mapButton).toHaveFocus();
+
+  fireEvent.click(mapButton);
   expect(map).toHaveBeenCalledOnce();
   expect(screen.queryByRole('region', { name: 'Map' })).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Chat' }));

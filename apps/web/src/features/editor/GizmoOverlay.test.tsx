@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
 
@@ -218,6 +218,7 @@ describe('GizmoOverlay', () => {
 
   it('retains consecutive strokes when their projections finish out of order', async () => {
     const test = harness();
+    const pendingEdit = createRef<() => boolean>();
     const state = test.session.getState();
     state.doc = { ...doc, globals: { 'scenery.terrain': [] } };
     const finishes: Array<(value: [number, number, number]) => void> = [];
@@ -232,19 +233,26 @@ describe('GizmoOverlay', () => {
         manifest={{ ...manifest, dimension: '3d', capabilities: ['editor.project'] }}
         session={test.session}
         snap={{ version: 1, enabled: false, grid: 1 }}
+        pendingEditRef={pendingEdit}
       />,
     );
     const canvas = screen.getByLabelText('Editor canvas');
+    expect(pendingEdit.current?.()).toBe(false);
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 10, clientY: 10 });
+    expect(pendingEdit.current?.()).toBe(true);
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 40, clientY: 30 });
     fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 10, clientY: 10 });
     fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 40, clientY: 30 });
     await act(async () => {
       finishes[2]?.([5, 0, 1]);
       finishes[3]?.([6, 0, 1]);
+    });
+    expect(pendingEdit.current?.()).toBe(true);
+    await act(async () => {
       finishes[0]?.([1, 0, 1]);
       finishes[1]?.([2, 0, 1]);
     });
+    expect(pendingEdit.current?.()).toBe(false);
     expect(test.submit).toHaveBeenCalledTimes(2);
     expect(state.doc.globals['scenery.terrain']).toHaveLength(2);
   });

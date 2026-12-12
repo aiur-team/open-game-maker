@@ -506,7 +506,7 @@ export function GameScreen({
     enabled: gameId !== '' && mode === 'edit' && nativePalette !== undefined,
     retry: false,
   });
-  const fallbackActive = nativePaletteEmpty && fallback.isSuccess;
+  const fallbackActive = nativePaletteEmpty && fallback.isSuccess && (noBuild || jobBranch === 'main');
   const fallbackPalette = useMemo(() => {
     const base = fallback.data?.palette.items.length ? fallback.data.palette : starterPalette;
     const panels = (nativePalette?.categories ?? []).filter(
@@ -1074,31 +1074,39 @@ export function GameScreen({
   );
   const leavingRoom = useRef<symbol | undefined>(undefined);
   const [roomLeaving, setRoomLeaving] = useState(false);
+  const isCanvasEditPending = useRef<() => boolean>(null);
   useLayoutEffect(() => {
     setRoomLeaving(false);
     return () => {
       leavingRoom.current = undefined;
     };
   }, [locationKey]);
+  const canLeaveEditor = useCallback(() => {
+    if (isCanvasEditPending.current?.() || editorWritePending(sessionStore?.getState().saved)) {
+      pushToast('Wait for your changes to finish saving.');
+      return false;
+    }
+    return true;
+  }, [sessionStore]);
   const requestMode = useCallback(
     (nextMode: 'play' | 'edit') => {
       if (leavingRoom.current || room.snapshot?.role === 'peer') return;
       if (nextMode === 'edit' && !canEdit) return;
-      if (nextMode === 'play' && editorWritePending(sessionStore?.getState().saved)) return;
+      if (nextMode === 'play' && !canLeaveEditor()) return;
       if (room.snapshot?.role === 'host') {
         room.session?.send({ t: 'phase', to: nextMode === 'play' ? 'playing' : 'editing' });
       }
       setMode(nextMode);
     },
-    [canEdit, room.session, room.snapshot?.role, sessionStore, setMode],
+    [canEdit, canLeaveEditor, room.session, room.snapshot?.role, setMode],
   );
+  const playFromMenu = useCallback(() => {
+    if (editorPlaying) requestMode('play');
+    else if (!leavingRoom.current && canLeaveEditor()) setEditorPlaying(true);
+  }, [canLeaveEditor, editorPlaying, requestMode]);
   const leaveRoom = useCallback(
     async (destination = '/all') => {
-      if (leavingRoom.current) return;
-      if (editorWritePending(sessionStore?.getState().saved)) {
-        pushToast('Wait for your changes to finish saving.');
-        return;
-      }
+      if (leavingRoom.current || !canLeaveEditor()) return;
       const exit = Symbol();
       leavingRoom.current = exit;
       setRoomLeaving(true);
@@ -1114,7 +1122,7 @@ export function GameScreen({
       setRoomLeaving(false);
       void navigate(destination);
     },
-    [navigate, room.session, sessionStore],
+    [canLeaveEditor, navigate, room.session],
   );
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
   const signedIn = session?.user?.id !== undefined;
@@ -1299,10 +1307,7 @@ export function GameScreen({
                       label: 'Play',
                       icon: 'play',
                       disabled: room.snapshot?.role === 'peer' || savingEditorChanges,
-                      onSelect: (): void => {
-                        if (editorPlaying) void requestMode('play');
-                        else setEditorPlaying(true);
-                      },
+                      onSelect: playFromMenu,
                     },
                   ]
                 : []),
@@ -1358,10 +1363,7 @@ export function GameScreen({
                 label: 'Play',
                 icon: 'play',
                 disabled: room.snapshot?.role === 'peer' || savingEditorChanges,
-                onSelect: (): void => {
-                  if (editorPlaying) void requestMode('play');
-                  else setEditorPlaying(true);
-                },
+                onSelect: playFromMenu,
               },
               { id: 'games', label: 'Games', icon: 'games', onSelect: (): void => void leaveRoom() },
               ...preferenceAction,
@@ -1394,7 +1396,6 @@ export function GameScreen({
       captureBugStills,
       captureBugReplay,
       extraProps,
-      editorPlaying,
       gameId,
       frameState.bridgeState,
       frameState.hostPauseVisible,
@@ -1402,6 +1403,7 @@ export function GameScreen({
       fileBug,
       leaveRoom,
       mode,
+      playFromMenu,
       requestMode,
       readBugLog,
       room.snapshot?.role,
@@ -1616,6 +1618,7 @@ export function GameScreen({
             manifest={editorManifest}
             session={sessionStore}
             snap={canvasOptions.snap}
+            pendingEditRef={isCanvasEditPending}
             onRequestPlacement={
               requestOnly && (noBuild || canvasOptions.prefab !== undefined) ? requestFallbackPlacement : undefined
             }

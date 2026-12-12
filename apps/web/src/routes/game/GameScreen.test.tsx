@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { GameManifest } from '@ogm/contracts/browser';
 import {
   createMemoryRouter,
   MemoryRouter,
@@ -284,7 +285,13 @@ function renderGame(
   );
 }
 
-async function readyPlayFrame(playMenuButton?: unknown, saves = false, tools: string[] = [], waitForSettings = true) {
+async function readyPlayFrame(
+  playMenuButton?: unknown,
+  saves = false,
+  tools: string[] = [],
+  waitForSettings = true,
+  palette: GameManifest['palette'] = { categories: [], items: [] },
+) {
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
   act(() => {
     host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
@@ -300,7 +307,7 @@ async function readyPlayFrame(playMenuButton?: unknown, saves = false, tools: st
         view: 'main',
         dimension: '2d',
         capabilities: [],
-        palette: { categories: [], items: [] },
+        palette,
         tools,
         gizmos: {},
         saves,
@@ -1955,6 +1962,34 @@ describe('GameScreen', () => {
     expect(screen.getByRole('button', { name: 'Skeleton' })).toBeVisible();
   }, 10_000);
 
+  it('keeps a released placement while validation is pending when leaving via the editor header', async () => {
+    let validate!: (result: { ok: true }) => void;
+    host.controller.validatePlacement.mockImplementationOnce(() => new Promise((resolve) => (validate = resolve)));
+    renderGame('/g/game?mode=edit');
+    await readyPlayFrame(undefined, false, ['place'], false, {
+      categories: [{ id: 'actors', label: 'Actors', kind: 'items' }],
+      items: [{ prefab: 'skeleton', label: 'Skeleton', category: 'actors' }],
+    });
+    const tools = within(screen.getByRole('toolbar', { name: 'Tools' }));
+    fireEvent.click(tools.getByRole('button', { name: 'Place' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Skeleton' }), { pointerId: 1 });
+    const canvas = screen.getByLabelText('Editor canvas');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 25, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 25, clientY: 50 });
+    expect(host.controller.validatePlacement).toHaveBeenCalledOnce();
+    expect(editorApi.postTransaction).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resources' }));
+    expect(screen.getByTestId('location-search')).toHaveTextContent('mode=edit');
+
+    await act(async () => validate({ ok: true }));
+    await waitFor(() => expect(editorApi.postTransaction).toHaveBeenCalledOnce());
+    fireEvent.click(screen.getByRole('button', { name: 'Resources' }));
+    expect(await screen.findByRole('heading', { name: 'Resources destination' })).toBeVisible();
+  });
+
   it('opens the tools tray when the game only declares an additional tool', async () => {
     editorApi.getFallbackPalette.mockRejectedValue(new Error('unavailable'));
     renderGame('/g/game?mode=edit');
@@ -1964,6 +1999,17 @@ describe('GameScreen', () => {
     await waitFor(() => expect(tools.getByRole('button', { name: 'Select' })).toBeEnabled());
     fireEvent.click(tools.getByRole('button', { name: 'Select' }));
     expect(screen.getByRole('button', { name: 'sculpt' })).toBeVisible();
+  });
+
+  it('keeps fallback placement disabled for a built side branch that cannot accept editor requests', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderGame('/g/game?mode=edit&v=b_side', client);
+    await readyPlayFrame(undefined, false, ['select'], false);
+    await waitFor(() => expect(client.getQueryState(['editor-fallback', 'game'])?.status).toBe('success'));
+
+    const tools = within(screen.getByRole('toolbar', { name: 'Tools' }));
+    expect(tools.getByRole('button', { name: 'Place' })).toBeDisabled();
+    expect(tools.getByRole('button', { name: 'Select' })).toBeEnabled();
   });
 
   // The API files each save under the branch and build that wrote it; the player knows them only here.

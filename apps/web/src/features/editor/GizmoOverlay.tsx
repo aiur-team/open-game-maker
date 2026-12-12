@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import type { StoreApi } from 'zustand/vanilla';
 
 import type { Entity, GameManifest, PlacementResult, Pose, TargetRef } from '@ogm/contracts/browser';
@@ -53,6 +53,7 @@ type GizmoOverlayProps = {
   manifest: GameManifest;
   session: StoreApi<EditorSessionState>;
   snap: SnapPrefs;
+  pendingEditRef?: Ref<() => boolean>;
   onRequestPlacement?(prefab: string, point: { x: number; y: number }, path?: Array<{ x: number; y: number }>): void;
   onRequestDelete?(entity: Entity): void;
   onRequestTransform?(
@@ -71,6 +72,7 @@ export function GizmoOverlay({
   manifest,
   session,
   snap,
+  pendingEditRef,
   onRequestPlacement,
   onRequestDelete,
   onRequestTransform,
@@ -123,6 +125,15 @@ export function GizmoOverlay({
   const selected = selection[0] === undefined ? undefined : doc.entities[selection[0]];
   const canTransform = !readOnly || (allowReadOnlyRequests && onRequestTransform !== undefined);
   const gizmos = selected && canTransform ? (manifest.gizmos[selected.prefab] ?? []) : [];
+
+  useImperativeHandle(
+    pendingEditRef,
+    () => () =>
+      dropRequestedRef.current ||
+      dragRef.current !== undefined ||
+      pinchRef.current !== undefined ||
+      terrain.hasPendingEdit(),
+  );
 
   useEffect(() => {
     const stopPicked = frame.onPicked((targets) => {

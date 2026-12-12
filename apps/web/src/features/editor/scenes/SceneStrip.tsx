@@ -3,6 +3,8 @@ import { useSearchParams } from 'react-router';
 
 import { Icon } from '../../../components/Icon';
 import { GlassOrb, GlassPane } from '../../../components/glass';
+import { FocusZone } from '../../../lib/input';
+import { EDITOR_FOCUS_ZONES } from '../focus';
 import { canCreateScene, isAgent, loadScenes, newScene, scenarioCards, type SceneCard } from './scene-source';
 import './scene-strip.css';
 
@@ -58,7 +60,7 @@ export function SceneStrip({
   /** The chips start hidden behind the map button (Kevin, #1191). */
   const [localOpen, setLocalOpen] = useState(false);
   const shown = panelOpen ?? localOpen;
-  const layer = useRef<HTMLDivElement>(null);
+  const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let current = true;
     void loadScenes(gameId, source).then((loaded) => current && setScenes(loaded));
@@ -70,13 +72,13 @@ export function SceneStrip({
     scene !== null ? card.id === scene : scenario !== null && card.scenario === scenario,
   );
   useEffect(() => {
-    layer.current
+    strip.current
       ?.querySelector('.scene-chip[aria-pressed="true"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [open?.id]);
   if (!available) return null;
   return (
-    <div className="scene-strip-layer" ref={layer}>
+    <FocusZone id={EDITOR_FOCUS_ZONES.scenes} className="scene-strip-layer" domNavigation="horizontal">
       {!hideToggle && (!compactToggle || scenes.length > 0) && (
         <GlassOrb
           className={compactToggle ? 'scene-strip-toggle is-compact' : 'scene-strip-toggle'}
@@ -89,6 +91,7 @@ export function SceneStrip({
         </GlassOrb>
       )}
       <GlassPane
+        ref={strip}
         strong
         className={shown ? 'scene-strip' : 'scene-strip is-hidden'}
         inert={!shown}
@@ -133,7 +136,7 @@ export function SceneStrip({
           );
         })}
       </GlassPane>
-    </div>
+    </FocusZone>
   );
 }
 

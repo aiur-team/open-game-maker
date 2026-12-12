@@ -8,9 +8,11 @@ import {
   GlassEditorPick,
   GlassEditorPicks,
 } from '../../components/glass/GlassDevPanel';
+import { FocusZone } from '../../lib/input';
 import { DevPanel } from './DevPanel';
 import { DevPanelControls } from './DevPanelControls';
 import { SplitCompare } from './SplitCompare';
+import { EDITOR_FOCUS_ZONES } from './focus';
 import { usePanelNavigation } from './panel-navigation';
 import { controlContext, type ControlContext } from './Inspector';
 import type { InstanceCountChange } from './instanceCount';
@@ -211,50 +213,52 @@ export function DevPanelHost({
   if (available.length === 0) return null;
   return (
     <div className="dev-panel-host">
-      <GlassEditorPicks className="dev-panel-picks">
-        <GlassOrb
-          aria-label={railOpen ? 'Minimize editor panels' : 'Show editor panels'}
-          aria-expanded={railOpen}
-          onClick={() => {
-            setRailOpen(!railOpen);
-            if (railOpen) {
-              setSelected(undefined);
-              navigation.closeMap();
-              navigation.closeChat();
-            }
-          }}
-        >
-          <Icon name={railOpen ? 'caretLeft' : 'caretRight'} />
-        </GlassOrb>
-        {railOpen &&
-          available.map((item) => (
-            <GlassEditorPick
-              key={item.id}
-              id={item.id}
-              selected={item.id === panel?.id}
-              onClick={() => {
+      <FocusZone id={EDITOR_FOCUS_ZONES.panels} domNavigation="vertical">
+        <GlassEditorPicks className="dev-panel-picks">
+          <GlassOrb
+            aria-label={railOpen ? 'Minimize editor panels' : 'Show editor panels'}
+            aria-expanded={railOpen}
+            onClick={() => {
+              setRailOpen(!railOpen);
+              if (railOpen) {
+                setSelected(undefined);
+                navigation.closeMap();
                 navigation.closeChat();
-                if (item.id === 'map') {
-                  setSelected(undefined);
-                  navigation.map();
-                } else {
-                  navigation.closeMap();
-                  setSelected(item.id === selected ? undefined : item.id);
-                }
+              }
+            }}
+          >
+            <Icon name={railOpen ? 'caretLeft' : 'caretRight'} />
+          </GlassOrb>
+          {railOpen &&
+            available.map((item) => (
+              <GlassEditorPick
+                key={item.id}
+                id={item.id}
+                selected={item.id === panel?.id}
+                onClick={() => {
+                  navigation.closeChat();
+                  if (item.id === 'map') {
+                    setSelected(undefined);
+                    navigation.map();
+                  } else {
+                    navigation.closeMap();
+                    setSelected(item.id === selected ? undefined : item.id);
+                  }
+                }}
+              />
+            ))}
+          {railOpen && (
+            <GlassEditorPick
+              id="chat"
+              onClick={() => {
+                setSelected(undefined);
+                navigation.closeMap();
+                navigation.chat();
               }}
             />
-          ))}
-        {railOpen && (
-          <GlassEditorPick
-            id="chat"
-            onClick={() => {
-              setSelected(undefined);
-              navigation.closeMap();
-              navigation.chat();
-            }}
-          />
-        )}
-      </GlassEditorPicks>
+          )}
+        </GlassEditorPicks>
+      </FocusZone>
       {panel ? (
         <DevPanel
           key={panel.id}

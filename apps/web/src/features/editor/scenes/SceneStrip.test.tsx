@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router';
 
+import { initFocus, startGamepadPoller } from '../../../lib/input';
+import { ZONE_EVENT } from '../../../lib/input/gamepad';
+
 const getEditorScenes = vi.hoisted(() => vi.fn());
 vi.mock('../api', () => ({ getEditorScenes }));
 
@@ -258,6 +261,55 @@ it('routes the compact trigger through the same open state as the rail', async (
   expect(screen.getByRole('group', { name: 'Scenes' })).not.toHaveAttribute('inert');
   fireEvent.click(trigger);
   expect(onOpenChange).toHaveBeenLastCalledWith(false);
+});
+
+it('opens a scene through the compact trigger with a controller', async () => {
+  initFocus();
+  render(
+    <MemoryRouter initialEntries={['/g/dusk-helm?mode=edit&scenes=fixture']}>
+      <SceneStrip gameId="dusk-helm" compactToggle />
+      <Probe />
+    </MemoryRouter>,
+  );
+  const trigger = await screen.findByRole('button', { name: 'Scenes', pressed: false });
+  const first = screen.getByRole('button', { name: /^Graveyard landmark/, hidden: true });
+  const second = screen.getByRole('button', { name: /^Lush fields/, hidden: true });
+  for (const control of [trigger, first, second]) {
+    vi.spyOn(control, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 40, 40)] as unknown as DOMRectList);
+  }
+
+  window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: 'next' }));
+  expect(trigger).toHaveFocus();
+
+  let tick: FrameRequestCallback | undefined;
+  let pressed = false;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    tick = callback;
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  vi.stubGlobal('navigator', {
+    getGamepads: () => [{ index: 0, axes: [], buttons: [{ pressed, value: Number(pressed) }] }],
+  });
+  const stop = startGamepadPoller();
+  try {
+    pressed = true;
+    act(() => tick?.(16));
+    expect(trigger).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(trigger, { key: 'ArrowRight' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(second).toHaveFocus();
+
+    pressed = false;
+    act(() => tick?.(32));
+    pressed = true;
+    act(() => tick?.(48));
+    expect(new URLSearchParams(search).get('scene')).toBe('lush-fields');
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+  }
 });
 
 it('closes the controlled chooser after selecting a scene', async () => {

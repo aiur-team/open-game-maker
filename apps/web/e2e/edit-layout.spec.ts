@@ -3,6 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
+import { bridgeState, gameFrame } from './support/visibility';
 
 type Box = { x: number; y: number; width: number; height: number };
 
@@ -110,6 +111,34 @@ test('the editor Activity banner leaves Replay usable in phone portrait', async 
   await expect(replay).toBeVisible();
   await replay.getByRole('button', { name: 'Close replay viewer' }).click();
   await expect(replay).toHaveCount(0);
+});
+
+test('the in-game Back control leaves Replay usable without an Activity banner', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'the test sets its own viewport');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openEditor(page);
+  await expect.poll(() => bridgeState(page), { timeout: 30_000 }).toBe('ready');
+  await gameFrame(page)!.evaluate(() => {
+    const { __fixture } = window as unknown as { __fixture: { send(type: string, payload: unknown): void } };
+    __fixture.send('host.back', { enabled: true, label: 'In-game Back' });
+  });
+  await expect(page.getByRole('button', { name: 'In-game Back' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /working on this game/ })).toHaveCount(0);
+
+  for (const viewport of [
+    { width: 1440, height: 900 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
+    await page.setViewportSize(viewport);
+    const back = await box(page, '.edit-game-back');
+    expect(intersects(back, await box(page, '.replay-viewer-toggle'))).toBe(false);
+    await page.getByRole('button', { name: 'Replay', exact: true }).click();
+    expect(intersects(back, await box(page, '.replay-viewer'))).toBe(false);
+    const replay = page.getByRole('region', { name: 'Replay viewer' });
+    await replay.getByRole('button', { name: 'Close replay viewer' }).click();
+    await expect(replay).toHaveCount(0);
+  }
 });
 
 test('the editor menu stays on-screen with large text and full resource balances', async ({ page }, testInfo) => {
