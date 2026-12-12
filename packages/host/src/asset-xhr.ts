@@ -188,7 +188,6 @@ export function installAssetXhr(
       pump();
     });
   };
-  type Handler = ((event: ProgressEvent) => void) | null;
   class AssetXhr extends EventTarget {
     static readonly UNSENT = 0;
     static readonly OPENED = 1;
@@ -200,14 +199,6 @@ export function installAssetXhr(
     readonly HEADERS_RECEIVED = 2;
     readonly LOADING = 3;
     readonly DONE = 4;
-    onreadystatechange: ((event: Event) => void) | null = null;
-    onloadstart: Handler = null;
-    onprogress: Handler = null;
-    onabort: Handler = null;
-    onerror: Handler = null;
-    onload: Handler = null;
-    ontimeout: Handler = null;
-    onloadend: Handler = null;
     readyState = 0;
     status = 0;
     statusText = '';
@@ -261,14 +252,6 @@ export function installAssetXhr(
           ? new NativeEvent(type)
           : new NativeProgress(type, { loaded: bytes, total, lengthComputable: total > 0 });
       this.dispatchEvent(event);
-      const handler = (this as unknown as Record<string, unknown>)[`on${type}`];
-      if (typeof handler === 'function') {
-        try {
-          handler.call(this, event);
-        } catch (error) {
-          report(error);
-        }
-      }
     }
     private state(value: number) {
       this.readyState = value;
@@ -439,6 +422,43 @@ export function installAssetXhr(
     abort(): void {
       this.finish('abort');
     }
+  }
+  const { addEventListener, removeEventListener } = EventTarget.prototype;
+  for (const type of ['readystatechange', 'loadstart', 'progress', 'abort', 'error', 'load', 'timeout', 'loadend']) {
+    const handlers = new WeakMap<AssetXhr, { callback: EventListener; listener: EventListener }>();
+    Object.defineProperty(AssetXhr.prototype, `on${type}`, {
+      configurable: true,
+      enumerable: true,
+      get(this: AssetXhr) {
+        return handlers.get(this)?.callback ?? null;
+      },
+      set(this: AssetXhr, callback: EventListener | null) {
+        const current = handlers.get(this);
+        if (typeof callback !== 'function') {
+          if (current) {
+            removeEventListener.call(this, type, current.listener);
+            handlers.delete(this);
+          }
+          return;
+        }
+        if (current) {
+          current.callback = callback;
+          return;
+        }
+        const handler = {
+          callback,
+          listener: (event: Event) => {
+            try {
+              handler.callback.call(this, event);
+            } catch (error) {
+              report(error);
+            }
+          },
+        };
+        addEventListener.call(this, type, handler.listener);
+        handlers.set(this, handler);
+      },
+    });
   }
   Object.defineProperty(globalThis, 'XMLHttpRequest', { configurable: true, writable: true, value: AssetXhr });
   return {

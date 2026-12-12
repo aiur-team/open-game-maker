@@ -444,6 +444,35 @@ describe('experimental frame runtime', () => {
     runtime.dispose();
   });
 
+  it('loads an inline stylesheet import and resolves its images relative to the imported sheet', async () => {
+    mocks.read.mockResolvedValueOnce(encode('<style>@import "css/layout.css";</style>'));
+    mocks.request.mockImplementation(async (path: string) =>
+      path === 'css/layout.css'
+        ? {
+            status: 200,
+            headers: { 'x-ogm-asset-content-type': 'text/css' },
+            body: encode('p{background:url(scene.png)}'),
+          }
+        : { status: 200, headers: { 'x-ogm-asset-content-type': 'image/png' }, body: encode('image') },
+    );
+    vi.stubGlobal('Blob', NodeBlob);
+    const create = vi
+      .spyOn(URL, 'createObjectURL')
+      .mockReturnValueOnce('blob:scene')
+      .mockReturnValueOnce('blob:layout')
+      .mockReturnValueOnce('blob:inline');
+    vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+
+    const runtime = await startFrameRuntime(options);
+    try {
+      expect(mocks.request.mock.calls.map(([path]) => path)).toEqual(['css/layout.css', 'css/scene.png']);
+      expect(document.querySelector('style')?.textContent).toContain('blob:layout');
+      expect(await (create.mock.calls[1]![0] as NodeBlob).text()).toContain('url(blob:scene)');
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('starts the game when an inline stylesheet references a missing font', async () => {
     mocks.read.mockResolvedValueOnce(
       encode(

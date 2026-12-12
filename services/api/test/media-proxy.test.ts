@@ -58,6 +58,17 @@ it('rejects executable paths and upstream redirects', async () => {
   expect(fetch.mock.calls[0]![1].redirect).toBe('manual');
 });
 
+it('rejects file extensions that are inherited properties of the media type table', async () => {
+  const fetch = vi.fn(async () => new Response('non-media bytes'));
+  vi.stubGlobal('fetch', fetch);
+  vi.mocked(authorizedGrant).mockResolvedValue(true);
+  for (const extension of ['constructor', '__proto__']) {
+    const response = await app.request(`/api/v1/artifacts/media/d/game/build/art/file.${extension}`);
+    expect(response.status).toBe(404);
+  }
+  expect(fetch).not.toHaveBeenCalled();
+});
+
 it('accepts encoded image names while rejecting encoded separators and control characters', async () => {
   const fetch = vi.fn().mockResolvedValue(new Response('image'));
   vi.stubGlobal('fetch', fetch);

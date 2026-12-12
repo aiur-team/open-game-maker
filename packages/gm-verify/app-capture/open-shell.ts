@@ -12,6 +12,7 @@ import { frameBootstrap } from '../../../services/games-host/src/frame-bootstrap
 import { mimeForPath } from '../../../services/games-host/src/mime';
 import { AUTHENTICATED_FRAME, LEGACY_FRAME } from '../src/browser.js';
 import { watchCspViolations } from '../src/csp';
+import { redactCapabilities } from '../src/qa/redact.js';
 
 export { buildId };
 
@@ -97,18 +98,24 @@ async function selectGameFrame(page: Page, expected: ExpectedFrame): Promise<voi
 }
 
 /** The build's own files and the shared files a cache-plan build loads from the games origin. */
-export function isGameFile(url: string, appOrigin: string): boolean {
+export function isGameFile(url: string, expected: ExpectedFrame): boolean {
   // Game scripts execute as Blob URLs in the opaque sandbox. App-owned Blob URLs retain the app origin.
   if (url.startsWith('blob:null/')) return true;
   try {
     const parsed = new URL(url);
-    if (parsed.origin !== appOrigin && AUTHENTICATED_FRAME.test(parsed.pathname)) return true;
+    if (parsed.origin !== expected.origin) return false;
+    if (isGameEntry(url, expected) || SHARED_FILE.test(parsed.pathname)) return true;
+    const buildPath = `/${encodeURIComponent(expected.gameId)}/${encodeURIComponent(expected.build)}/`;
+    if (parsed.pathname.startsWith(`/g${buildPath}`) || parsed.pathname.startsWith(`/p${buildPath}`)) return true;
+    const legacyPrefix = `/d${buildPath}`;
+    return (
+      expected.allowLegacy === true &&
+      parsed.pathname.startsWith(legacyPrefix) &&
+      /^[A-Za-z0-9_-]{43,2048}\/.+$/u.test(parsed.pathname.slice(legacyPrefix.length))
+    );
   } catch {
     return false;
   }
-  if (!url.startsWith(`${GAMES_ORIGIN}/`)) return false;
-  const path = new URL(url).pathname;
-  return path.includes(`/${buildId}/`) || SHARED_FILE.test(path);
 }
 
 /** Model games-host single-byte-range behavior for locally captured files. */
@@ -163,26 +170,36 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
   try {
     if (options.initScript) await context.addInitScript(options.initScript);
     const errors: string[] = [];
-    const shellOrigin =
-      'url' in options.game && options.game.credentialFile
-        ? new URL(options.game.url).origin
-        : new URL(options.server.url).origin;
-    await watchCspViolations(context, (text) => errors.push(text), shellOrigin);
+    const hosted = 'url' in options.game && options.game.credentialFile ? options.game : undefined;
+    const entryUrl = hosted ? new URL(hosted.url) : new URL('g/game?test=1', options.server.url);
+    let expected: ExpectedFrame = { origin: GAMES_ORIGIN, gameId: 'game', build: buildId };
+    if (hosted) {
+      const match = /^\/g\/([^/]+)$/u.exec(entryUrl.pathname);
+      const build = entryUrl.searchParams.get('build');
+      if (!match || !build || !hosted.gamesOrigin) throw new Error('hosted build identity is missing');
+      expected = {
+        origin: hosted.gamesOrigin,
+        gameId: decodeURIComponent(match[1]!),
+        build,
+        allowLegacy: hosted.requireAuthenticated === false,
+      };
+    }
+    const addError = (text: string) => errors.push(redactCapabilities(text));
+    await watchCspViolations(context, addError, entryUrl.origin);
     const recordingStartedAt = Date.now();
     const page = await context.newPage();
-    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('pageerror', (error) => addError(error.message));
     if (options.gameConsole)
       page.on('console', (message) => {
-        if (message.type() === 'error' && isGameFile(message.location().url, shellOrigin))
-          errors.push(`console: ${message.text().slice(0, 200)}`);
+        if (message.type() === 'error' && isGameFile(message.location().url, expected))
+          addError(`console: ${message.text().slice(0, 200)}`);
       });
-    if ('url' in options.game && options.game.credentialFile) {
-      const cookie = JSON.parse(readFileSync(options.game.credentialFile, 'utf8')) as {
+    if (hosted?.credentialFile) {
+      const cookie = JSON.parse(readFileSync(hosted.credentialFile, 'utf8')) as {
         name: string;
         value: string;
         url: string;
       };
-      const entryUrl = new URL(options.game.url);
       if (new URL(cookie.url).origin !== entryUrl.origin) throw new Error('QA session does not match app origin');
       await context.addCookies([cookie]);
       if (options.scenario) entryUrl.searchParams.set('scenario', options.scenario);
@@ -201,15 +218,7 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
         { timeout: 30_000 },
       );
       if ((await state.jsonValue()) !== 'ready') throw new Error('game bridge did not become ready');
-      const match = /^\/g\/([^/]+)$/u.exec(entryUrl.pathname);
-      const build = entryUrl.searchParams.get('build');
-      if (!match || !build || !options.game.gamesOrigin) throw new Error('hosted build identity is missing');
-      await selectGameFrame(page, {
-        origin: options.game.gamesOrigin,
-        gameId: decodeURIComponent(match[1]!),
-        build,
-        allowLegacy: options.game.requireAuthenticated === false,
-      });
+      await selectGameFrame(page, expected);
       if (options.scenario) {
         const declared = await page.evaluate(
           () =>
@@ -320,13 +329,9 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
     await page.route(`${options.server.url}g/game**`, (route) =>
       route.fulfill({ path: resolve(options.web, 'index.html'), contentType: 'text/html' }),
     );
-    const entry = page.waitForResponse(
-      (response) => isGameEntry(response.url(), { origin: GAMES_ORIGIN, gameId: 'game', build: buildId }),
-      {
-        timeout: 30_000,
-      },
-    );
-    const entryUrl = new URL('g/game?test=1', options.server.url);
+    const entry = page.waitForResponse((response) => isGameEntry(response.url(), expected), {
+      timeout: 30_000,
+    });
     if (options.scenario) entryUrl.searchParams.set('scenario', options.scenario);
     if (options.seed !== undefined) entryUrl.searchParams.set('seed', String(options.seed));
     await page.goto(entryUrl.href);
@@ -355,7 +360,7 @@ export async function openShell(browser: Browser, options: ShellOptions): Promis
           `scenario "${options.scenario}" is not declared by this build (declared: ${declared.join(', ') || 'none'})`,
         );
     }
-    await selectGameFrame(page, { origin: GAMES_ORIGIN, gameId: 'game', build: buildId });
+    await selectGameFrame(page, expected);
     console.error(`shell capture: game ready at ${size}`);
     return { context, page, errors, recordingStartedAt };
   } catch (error) {

@@ -104,7 +104,11 @@ const SAFE_FUNCTIONS = new Set([
   'path',
 ]);
 
-function checkInlineCss(value: string, stylesheet: boolean, checkUrl: (url: string) => void): boolean {
+function checkInlineCss(
+  value: string,
+  stylesheet: boolean,
+  checkUrl: (url: string, stylesheet?: boolean) => void,
+): boolean {
   const stack: number[] = [];
   let tokens = 0;
   let hasResource = false;
@@ -140,8 +144,18 @@ function checkInlineCss(value: string, stylesheet: boolean, checkUrl: (url: stri
       checkUrl(node.value);
       hasResource = true;
     }
-    if (node.type === 'Atrule' && !SAFE_AT_RULES.has(ident.decode(node.name).toLowerCase()))
-      throw new Error('unsupported inline CSS at-rule');
+    if (node.type === 'Atrule') {
+      const name = ident.decode(node.name).toLowerCase();
+      if (name === 'import' && stylesheet) {
+        const source = node.prelude?.type === 'AtrulePrelude' ? node.prelude.children.first : undefined;
+        if (node.block || (source?.type !== 'String' && source?.type !== 'Url'))
+          throw new Error('unsupported inline CSS import');
+        checkUrl(source.value, true);
+        hasResource = true;
+      } else if (!SAFE_AT_RULES.has(name)) {
+        throw new Error('unsupported inline CSS at-rule');
+      }
+    }
     if (node.type === 'Function') {
       const name = ident.decode(node.name).toLowerCase();
       if (!SAFE_FUNCTIONS.has(name)) throw new Error('unsupported inline CSS function');
@@ -313,8 +327,8 @@ export function prepareAssetDocument(
       return (code < 32 && code !== 9 && code !== 10 && code !== 13) || code === 127;
     });
     if (control) throw new Error('unsupported inline CSS');
-    return checkInlineCss(value, stylesheet, (url) => {
-      if (!url.startsWith('#') && !/^data:image\/(?:png|gif|jpeg|webp|avif|svg\+xml)(?:;|,)/iu.test(url))
+    return checkInlineCss(value, stylesheet, (url, isImport) => {
+      if (isImport || (!url.startsWith('#') && !/^data:image\/(?:png|gif|jpeg|webp|avif|svg\+xml)(?:;|,)/iu.test(url)))
         scopedUrl(url, true);
     });
   };

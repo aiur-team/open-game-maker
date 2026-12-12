@@ -62,6 +62,32 @@ it('authenticates dynamic script sources before installing their bytes', async (
   expect(revoke).toHaveBeenCalledWith('blob:script');
 });
 
+it('keeps insertion order when an ordered script gets its source after insertion', async () => {
+  let resolveFirst!: (value: AssetResult) => void;
+  const request = vi
+    .fn()
+    .mockImplementationOnce(() => new Promise<AssetResult>((resolve) => (resolveFirst = resolve)))
+    .mockResolvedValueOnce(response('second'));
+  const create = vi.spyOn(URL, 'createObjectURL').mockReturnValueOnce('blob:second').mockReturnValueOnce('blob:first');
+  vi.spyOn(URL, 'revokeObjectURL').mockImplementation(() => undefined);
+  dispose = installAssetScripts(root, { request }).dispose;
+
+  const first = document.createElement('script');
+  first.async = false;
+  first.src = 'first.js';
+  document.body.append(first);
+  const second = document.createElement('script');
+  second.async = false;
+  document.body.append(second);
+  second.src = 'second.js';
+
+  await vi.waitFor(() => expect(create).toHaveBeenCalledOnce());
+  expect(second.getAttribute('src')).toBeNull();
+  resolveFirst(response('first'));
+  await vi.waitFor(() => expect(first.getAttribute('src')).toBe('blob:first'));
+  expect(second.getAttribute('src')).toBe('blob:second');
+});
+
 it('rejects outside URLs and does not install a replaced response', async () => {
   let resolve!: (value: AssetResult) => void;
   const request = vi.fn().mockImplementationOnce(() => new Promise<AssetResult>((done) => (resolve = done)));

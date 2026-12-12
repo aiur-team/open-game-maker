@@ -22,7 +22,7 @@ it('charges authenticated bytes from the parent to the selected build and exclud
   const shared = `/a/${'a'.repeat(64)}.png`;
   const main = { parentFrame: () => null };
   const game = { url: () => frameUrl, parentFrame: () => main };
-  const manifestFiles = { 'loaded.png': 60, [shared]: 60, 'lazy.png': 50 };
+  const manifestFiles = { 'loaded@2x.png': 60, [shared]: 60, 'lazy.png': 50 };
   const manifest = {
     version: 1,
     tiers: ['mobile'],
@@ -43,7 +43,7 @@ it('charges authenticated bytes from the parent to the selected build and exclud
       } as Request);
     };
     complete(game, frameUrl, 10);
-    complete(main, `${prefix}assets/loaded.png`, 60);
+    complete(main, `${prefix}assets/loaded%402x.png`, 60);
     complete(main, `${prefix}${shared.slice(1)}`, 60);
     complete(main, `${prefix.replace('/build/', '/other/')}assets/lazy.png`, 1000);
     complete(main, `${prefix.replace('app.example', 'other.example')}assets/lazy.png`, 1000);

@@ -65,7 +65,7 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
       return c.notFound();
     if (!segments.at(-1)!.includes('.')) return c.notFound();
     extension = segments.at(-1)!.split('.').at(-1)!.toLowerCase();
-    if (!TYPES[extension]) return c.notFound();
+    if (!Object.hasOwn(TYPES, extension)) return c.notFound();
     file = segments.map(encodeURIComponent).join('/');
   } catch {
     return c.notFound();

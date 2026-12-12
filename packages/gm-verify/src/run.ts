@@ -142,7 +142,15 @@ async function lazyBytes(
         : /^\/a\/[0-9a-f]{64}\.[a-z0-9]{1,12}$/u.test(asset.pathname)
           ? asset.pathname.slice(1)
           : undefined;
-      if (path && requested.has(brokerRoot.href + path)) continue;
+      if (path) {
+        try {
+          // Match the broker's per-segment encoding of the requested file.
+          const encoded = path.split('/').map(decodeURIComponent).map(encodeURIComponent).join('/');
+          if (requested.has(brokerRoot.href + encoded)) continue;
+        } catch {
+          // An invalid escape cannot match a broker request.
+        }
+      }
     }
     total += parsed.data.files[file]?.bytes ?? 0;
   }

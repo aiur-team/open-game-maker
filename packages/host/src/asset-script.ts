@@ -98,7 +98,7 @@ export function installAssetScripts(
     release(entry.script);
     dispatch.call(entry.script, new ScriptEvent('error'));
   };
-  const observer = new MutationObserver((records) => {
+  const handleMutations = (records: MutationRecord[]) => {
     for (const record of records) {
       for (const node of record.addedNodes) {
         if (node instanceof HTMLScriptElement) register(node);
@@ -112,10 +112,13 @@ export function installAssetScripts(
         else if (node instanceof Element) node.querySelectorAll('script').forEach(removed);
       }
     }
-  });
+  };
+  const observer = new MutationObserver(handleMutations);
   observer.observe(document, { childList: true, subtree: true });
   const assign = (script: HTMLScriptElement, input: unknown) => {
     const value = `${input as string}`;
+    // A script inserted earlier in this task must enter the ordered queue before this assignment.
+    handleMutations(observer.takeRecords());
     release(script);
     logicalUrls.delete(script);
     removeAttribute.call(script, 'src');

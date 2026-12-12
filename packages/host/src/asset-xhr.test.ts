@@ -74,6 +74,28 @@ it('reports handler exceptions without interrupting the request lifecycle', asyn
   expect(reportError.mock.calls).toEqual([[loadError], [progressError]]);
 });
 
+it('dispatches property handlers with the request as current target at their registration position', async () => {
+  cleanup = installAssetXhr(root, vi.fn().mockResolvedValue(new Response('ok'))).dispose;
+  const xhr = new XMLHttpRequest();
+  const calls: string[] = [];
+  let currentTarget: EventTarget | null = null;
+  xhr.addEventListener('load', () => calls.push('before'));
+  const replaced = vi.fn();
+  xhr.onload = replaced;
+  xhr.addEventListener('load', () => calls.push('after'));
+  xhr.onload = (event) => {
+    currentTarget = event.currentTarget;
+    calls.push('property');
+  };
+  xhr.open('GET', 'text');
+  xhr.send();
+
+  await vi.waitFor(() => expect(calls).toContain('after'));
+  expect(calls).toEqual(['before', 'property', 'after']);
+  expect(currentTarget).toBe(xhr);
+  expect(replaced).not.toHaveBeenCalled();
+});
+
 it('queues reads against an aggregate budget and releases a finalized binary response', async () => {
   let finalize!: () => void;
   class FakeFinalizer {
