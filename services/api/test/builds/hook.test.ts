@@ -417,6 +417,119 @@ describe('before_remove hook to a playable build', () => {
     }
   }, 120_000);
 
+  it('rejects a standalone build that leaves only the npm install output', async () => {
+    const { deps, app } = hookWorld();
+    const api = await serveApi(app);
+    const { dir } = workspace();
+    const bin = mkdtempSync(join(tmpdir(), 'ogm-hook-npm-install-output-'));
+    try {
+      writeFileSync(
+        join(bin, 'npm'),
+        '#!/bin/sh\ncase "$1 $2" in\n  "ci --offline") cp -R web dist && cp -R manifest.json design dist ;;\n  "run build") exit 0 ;;\n  "run test") test -f dist/index.html ;;\n  *) exit 1 ;;\nesac\n',
+        { mode: 0o755 },
+      );
+      writeFileSync(join(dir, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+      writeFileSync(join(dir, 'package-lock.json'), '{}');
+      execFileSync('git', ['-C', dir, 'add', '-A']);
+      execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'npm fork']);
+      const sha = execFileSync('git', ['-C', dir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+      const hook = await runHook(dir, api.base, { PATH: `${bin}:${HOOK_PATH}` });
+      expect(hook.stderr).not.toContain('build upload:');
+      const record = deps.sqlite.prepare('SELECT checks_json FROM publish_checks WHERE git_sha = ?').get(sha) as {
+        checks_json: string;
+      };
+      expect(JSON.parse(record.checks_json)).toEqual(
+        expect.arrayContaining([
+          { name: 'dependency install', result: 'passed' },
+          { name: 'npm run build', result: 'passed' },
+          { name: 'production snapshot', result: 'failed' },
+        ]),
+      );
+    } finally {
+      await api.close();
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(bin, { recursive: true, force: true });
+    }
+  }, 120_000);
+
+  it.each(['npm', 'pnpm'])(
+    'keeps standalone %s smoke reports out of the source check',
+    async (manager) => {
+      const { app } = hookWorld();
+      const api = await serveApi(app);
+      const { dir } = workspace(COPY_WEB, 'gm test');
+      const bin = mkdtempSync(join(tmpdir(), 'ogm-hook-smoke-test-'));
+      try {
+        if (manager === 'npm') {
+          writeFileSync(join(dir, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+          writeFileSync(join(dir, 'package-lock.json'), '{}');
+          const packageFile = join(dir, 'package.json');
+          const pkg = JSON.parse(readFileSync(packageFile, 'utf8'));
+          pkg.scripts['ogm:test-build'] = 'node build.mjs';
+          writeFileSync(packageFile, JSON.stringify(pkg));
+        }
+        writeFileSync(
+          join(bin, manager),
+          [
+            '#!/bin/sh',
+            'case "$1 $2" in',
+            '  "ci --offline") exit 0 ;;',
+            '  "run build"|"run ogm:test-build"|"exec vite") mkdir -p dist && cp -R web/. manifest.json design dist/ ;;',
+            '  "run test")',
+            '    shift 2',
+            `    if [ "$#" -gt 0 ] && [ "${manager}" = npm ]; then [ "$1" = -- ] || exit 1; shift; fi`,
+            '    exec gm test "$@" ;;',
+            '  *) exit 1 ;;',
+            'esac',
+          ].join('\n'),
+          { mode: 0o755 },
+        );
+        writeFileSync(
+          join(bin, 'gm'),
+          [
+            '#!/bin/sh',
+            '[ "$1" = test ] || exit 1',
+            'shift',
+            'out=shots/test',
+            'if [ "$#" -gt 0 ]; then',
+            '  [ "$#" -eq 2 ] && [ "$1" = --out ] && [ -f "$TMPDIR/loopback-ready" ] || exit 1',
+            '  out=$2',
+            'fi',
+            'mkdir -p "$out" && printf "fixture report\n" > "$out/gate.json"',
+          ].join('\n'),
+          { mode: 0o755 },
+        );
+        writeFileSync(
+          join(bin, 'unshare'),
+          '#!/bin/sh\n[ "$1" = -rn ] || exit 1\nshift\nexport TEST_LOOPBACK_NAMESPACE=ready\nexec "$@"\n',
+          { mode: 0o755 },
+        );
+        writeFileSync(
+          join(bin, 'ip'),
+          '#!/bin/sh\n[ "$TEST_LOOPBACK_NAMESPACE" = ready ] && [ "$*" = "link set lo up" ] && touch "$TMPDIR/loopback-ready"\n',
+          { mode: 0o755 },
+        );
+        writeFileSync(join(dir, '.gitignore'), 'dist/\n.gm/\nshots/\n');
+        execFileSync('git', ['-C', dir, 'add', '-A']);
+        execFileSync('git', ['-C', dir, '-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'smoke test']);
+        const hook = await runHook(dir, api.base, { PATH: `${bin}:${HOOK_PATH}` });
+        expect(hook.stderr).toContain('build upload: HTTP 202');
+        expect(existsSync(join(dir, 'shots'))).toBe(false);
+        expect(hook.sandboxArgs.filter((arg) => arg === 'permissions.gamebuilder.network.enabled=true')).toHaveLength(
+          1,
+        );
+        expect(hook.sandboxArgs.filter((arg) => arg === '--sandbox-state-disable-network')).toHaveLength(
+          manager === 'npm' ? 3 : 2,
+        );
+      } finally {
+        await api.close();
+        rmSync(dir, { recursive: true, force: true });
+        rmSync(bin, { recursive: true, force: true });
+      }
+    },
+    120_000,
+  );
+
   it('rejects an npm test build that leaves no fresh output', async () => {
     const { deps, app } = hookWorld();
     const api = await serveApi(app);

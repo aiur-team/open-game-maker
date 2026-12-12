@@ -569,7 +569,7 @@ describe('gm publish', () => {
       );
 
       const pkg = JSON.parse(readFileSync(join(upstream, 'package.json'), 'utf8'));
-      pkg.scripts.test = 'gm test';
+      pkg.scripts.test = 'gm test --out shots/requested';
       pkg.scripts['ogm:test-build'] = 'node test-build.cjs';
       writeFileSync(join(upstream, 'package.json'), JSON.stringify(pkg));
       writeFileSync(
@@ -583,15 +583,18 @@ describe('gm publish', () => {
           '',
         ].join('\n'),
       );
-      writeFileSync(join(bin, 'gm'), '#!/bin/sh\ntest "$1" = test && test -f "$OGM_BUILD_OUTPUT_DIR/test-only"\n', {
-        mode: 0o755,
-      });
+      writeFileSync(
+        join(bin, 'gm'),
+        '#!/bin/sh\nset -eu\ntest "$1" = test\ntest -f "$OGM_BUILD_OUTPUT_DIR/test-only"\nshift\nwhile [ "$#" -gt 0 ]; do test "$1" = --out; out="$2"; shift 2; done\nmkdir -p "$out"\nprintf report > "$out/report.txt"\n',
+        { mode: 0o755 },
+      );
       git(upstream, 'add', '-A');
       git(upstream, 'commit', '-qm', 'add test build');
       const testSha = git(upstream, 'rev-parse', 'HEAD');
       const tested = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', testSha], { home });
       expect(tested.code, tested.err.join('\n')).toBe(0);
       expect(tested.pnpm).toContain('gamebuilder run ogm:test-build');
+      expect(tested.pnpm).toMatch(/gametest run test -- --out .*\/test-reports/);
 
       appendFileSync(
         join(upstream, 'test-build.cjs'),
@@ -602,6 +605,16 @@ describe('gm publish', () => {
       const linked = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', linkedSha], { home });
       expect(linked.code).toBe(1);
       expect(linked.err.join('\n')).toContain('fork publish builds cannot contain symbolic links');
+      expect(requests.some(({ url }) => url.endsWith('/builds'))).toBe(false);
+
+      pkg.scripts = { prepare: pkg.scripts.build, build: 'node -e ""', test: 'node -e ""' };
+      writeFileSync(join(upstream, 'package.json'), JSON.stringify(pkg));
+      git(upstream, 'commit', '-qam', 'move the output step into dependency installation');
+      const installOnlySha = git(upstream, 'rev-parse', 'HEAD');
+      const installOnly = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', installOnlySha], { home });
+      expect(installOnly.pnpm).toContain('gamebuilder run build');
+      expect(installOnly.code, installOnly.err.join('\n')).toBe(1);
+      expect(installOnly.err.join('\n')).toContain('cannot snapshot the production build');
       expect(requests.some(({ url }) => url.endsWith('/builds'))).toBe(false);
     } finally {
       gameRepoPath = 'games/blobs';

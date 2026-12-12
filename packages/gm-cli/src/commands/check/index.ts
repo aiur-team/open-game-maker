@@ -232,12 +232,12 @@ export function printGate(ctx: GmContext, result: GateResult): number {
   return result.ok ? EXIT.ok : EXIT.failed;
 }
 
-function checkGameLocation(cwd: string): { checkDir: string; game: string } {
+export function checkGameLocation(cwd: string): { checkDir: string; game: string; standalone: boolean } {
   try {
     const root = workspaceRoot(cwd, {});
     const game = gameDir(cwd, root);
     const standalone = game === root && existsSync(join(root, 'package.json')) && hasRootGame(root);
-    return { checkDir: standalone ? root : cwd, game };
+    return { checkDir: standalone ? root : cwd, game, standalone };
   } catch (error) {
     rethrowAmbiguousGame(error);
     // Static checks also work outside a git workspace, but a broken worktree must not bypass game selection.
@@ -256,7 +256,7 @@ function checkGameLocation(cwd: string): { checkDir: string; game: string } {
       dir = parent;
     }
   }
-  return { checkDir: cwd, game: cwd };
+  return { checkDir: cwd, game: cwd, standalone: false };
 }
 
 export async function runSelected(ctx: GmContext, checks: RunL0Options): Promise<number> {

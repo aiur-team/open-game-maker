@@ -53,6 +53,26 @@ it('searches a standalone root inventory exactly once', async () => {
   expect((JSON.parse(output[0]!) as { decisions: unknown[] }).decisions).toHaveLength(1);
 });
 
+it('searches a standalone repository before it or its embedded example has an inventory', async () => {
+  const { root, path } = quietWorkRepo();
+  const example = join(root, 'games', 'example');
+  writeFileSync(join(root, 'gm.manifest.json'), '{}');
+  writeFileSync(join(root, 'package.json'), '{}');
+  mkdirSync(example, { recursive: true });
+  writeFileSync(join(example, 'gm.manifest.json'), '{}');
+  const output: string[] = [];
+  const context = {
+    cwd: root,
+    env: { PATH: path },
+    assetsRoot: null,
+    json: true,
+    limit: 10,
+    out: (line: string) => output.push(line),
+  } as GmContext;
+  expect(await command.run(context, ['orc'], {})).toBe(0);
+  expect((JSON.parse(output[0]!) as { decisions: unknown[] }).decisions).toEqual([]);
+});
+
 it('searches both root and nested game inventories when both exist', async () => {
   const { root, path } = quietWorkRepo();
   const game = join(root, 'games', 'example');

@@ -375,6 +375,7 @@ produce `index.html`, `manifest.json`, `design/design.json`, and `credits.json` 
 each invocation a fresh output directory; `gm publish` uses `dist` in a detached worktree at the selected SHA.
 If the test script runs `gm test`, also provide an `ogm:test-build` script that writes that game's test-mode build to
 `OGM_BUILD_OUTPUT_DIR`; the runner does not assume Vite.
+The standalone publish hook uses `unshare` and `ip` on the daemon host to give `gm test` an isolated loopback interface.
 
 The preview, live-build, and publisher paths run `npm ci --offline --include=dev --no-audit --no-fund` and the fork's
 build script in a network-off sandbox; publishing also runs the test script. Provision a compatible npm and seed

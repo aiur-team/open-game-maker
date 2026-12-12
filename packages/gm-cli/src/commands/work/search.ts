@@ -4,7 +4,7 @@ import { join, resolve } from 'node:path';
 import { loadIndex, search, searchCatalogue } from '@ogm/asset-cards';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
-import { inventoryFile, inventoryRecords } from '../../decision-inventory.js';
+import { inventoryCandidates, inventoryFile, inventoryRecords } from '../../decision-inventory.js';
 import { AmbiguousGameError, hasRootGame, workspaceRoot } from '../../outbox.js';
 import { readPreferences, validatePreferences, type Preference } from '../../preferences.js';
 import { terms } from '../../related-work.js';
@@ -71,6 +71,7 @@ function readDecisions(root: string, words: Set<string>): unknown[] {
   }
   const found: unknown[] = [];
   for (const slug of slugs) {
+    if (slug && !inventoryCandidates(slug).some((file) => existsSync(join(root, file)))) continue;
     if (slug && hasStandalone && inventoryFile(root, slug) === standalone) continue;
     for (const { entry: decision, path } of inventoryRecords(root, slug, slug === '' ? true : undefined)) {
       const text = JSON.stringify(decision).toLowerCase();

@@ -44,7 +44,12 @@ import {
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
-import { assertForkBuildOutput, assertRegularBuildFiles, forkBuildRecipe } from '../../fork-build.js';
+import {
+  assertForkBuildOutput,
+  assertRegularBuildFiles,
+  forkBuildRecipe,
+  hasForkMetadataFile,
+} from '../../fork-build.js';
 import {
   failedTestFiles,
   hostSaturated,
@@ -636,7 +641,6 @@ export const command: GmCommand = {
 
       /* At host load 70-100 the offline install outran a fixed 300 s (og#1641, 04:22Z): it gets the build's budget. */
       const buildTimeout = env.OGM_PUBLISH_BUILD_TIMEOUT_MS;
-      if (recipe) rmSync(join(game, 'dist'), { recursive: true, force: true });
       const install = exec(
         manager,
         recipe
@@ -652,6 +656,7 @@ export const command: GmCommand = {
         throw new CommandError(`${manager} install failed in the worktree:\n${install.failure}`);
       }
       checks.push({ name: 'dependency install', result: 'passed' });
+      if (recipe) rmSync(join(game, 'dist'), { recursive: true, force: true });
       const build = exec(
         manager,
         ['run', 'build', ...(!recipe && extra.length ? ['--', ...extra] : [])],
@@ -688,12 +693,7 @@ export const command: GmCommand = {
         cpSync(dist, productionSnapshot, { recursive: true, verbatimSymlinks: true });
         for (const file of recipe ? ['assets.lock.json'] : FROM_REPO) {
           const source = join(game, file);
-          if (standalone) {
-            const stat = lstatSync(source, { throwIfNoEntry: false });
-            if (!stat) continue;
-            if (!stat.isFile() || stat.nlink !== 1 || realpathSync(source) !== join(realpathSync(game), file))
-              throw new CommandError(`fork publish metadata must be a regular file inside its workspace: ${file}`);
-          } else if (!existsSync(source)) continue;
+          if (standalone ? !hasForkMetadataFile(game, file, 'publish') : !existsSync(source)) continue;
           mkdirSync(dirname(join(productionSnapshot, file)), { recursive: true });
           cpSync(source, join(productionSnapshot, file), { verbatimSymlinks: true });
         }
@@ -752,7 +752,15 @@ export const command: GmCommand = {
         testArtifactSha256 = createHash('sha256').update(readFileSync(testArchive)).digest('hex');
         testBuildHash = publishBuildHash(dist);
       }
-      let test = exec(manager, ['run', 'test'], game, buildEnv, buildTimeout, 'gametest');
+      const testReportArgs = standalone && needsTestBuild ? ['--out', join(npmCache, 'test-reports')] : [];
+      const testCommand = (args: string[] = []) => [
+        'run',
+        'test',
+        ...(recipe && (args.length || testReportArgs.length) ? ['--'] : []),
+        ...args,
+        ...testReportArgs,
+      ];
+      let test = exec(manager, testCommand(), game, buildEnv, buildTimeout, 'gametest');
       /* Timeouts on a saturated host: run the timed-out files once more on one worker with a longer timeout (og#1641, #2276). */
       const load = () => loadavg()[0] ?? 0;
       const saturated = () => hostSaturated(load(), availableParallelism(), env.OGM_PUBLISH_SATURATED_LOAD_PCT);
@@ -776,7 +784,7 @@ export const command: GmCommand = {
         test = exec(
           manager,
           /* No `--`: pnpm 10 passes it on to the script, and `vitest run -- <files>` then runs every file. */
-          ['run', 'test', ...(recipe && retryArgs.length ? ['--'] : []), ...retryArgs],
+          testCommand(retryArgs),
           game,
           { ...buildEnv, VITEST_MAX_WORKERS: '1' },
           buildTimeout,

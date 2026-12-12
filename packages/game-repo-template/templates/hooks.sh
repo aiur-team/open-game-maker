@@ -405,7 +405,7 @@ before_remove: |
       process.stdout.write(hash.digest("hex"));
     '
   }
-  # Only the host wrapper sees daemon credentials; game commands run with the fleet's network-off profile.
+  # Only the host wrapper sees daemon credentials; game commands run without external network access.
   game_package() {
     local runtime result denied allowed sandbox_launcher path_entry canonical safe_path=''
     local -a path_entries=()
@@ -421,18 +421,22 @@ before_remove: |
     [ -n "$safe_path" ] || { echo "trusted sandbox PATH unavailable" >&2; return 1; }
     local PATH="$safe_path"
     local -a sandbox_args=()
+    local -a network_args=(--sandbox-state-disable-network) test_runner=()
     local -a deadline=()
     if [ "$build_manager" = npm ]; then deadline=(timeout -k 5s 1800s); fi
-    sandbox_launcher="$(node -e '
-      const fs=require("node:fs"), path=require("node:path"), root=fs.realpathSync(process.argv[1]);
-      const inside=(p)=>{const r=path.relative(root,p);return r==="" || (r!==".." && !r.startsWith(".."+path.sep) && !path.isAbsolute(r))};
-      for (const dir of (process.env.PATH || "").split(path.delimiter)) {
-        if (!path.isAbsolute(dir)) continue;
-        const candidate=path.join(dir,"codex");
-        try {const actual=fs.realpathSync(candidate);if(inside(candidate) || inside(actual) || !fs.statSync(actual).isFile())continue;fs.accessSync(actual,fs.constants.X_OK);process.stdout.write(actual);process.exit(0)} catch {}
-      }
-      process.exit(1);
-    ' "$workspace_root")" || { echo "trusted codex sandbox unavailable" >&2; return 1; }
+    trusted_sandbox_tool() {
+      node -e '
+        const fs=require("node:fs"), path=require("node:path"), root=fs.realpathSync(process.argv[1]), name=process.argv[2];
+        const inside=(p)=>{const r=path.relative(root,p);return r==="" || (r!==".." && !r.startsWith(".."+path.sep) && !path.isAbsolute(r))};
+        for (const dir of (process.env.PATH || "").split(path.delimiter)) {
+          if (!path.isAbsolute(dir)) continue;
+          const candidate=path.join(dir,name);
+          try {const actual=fs.realpathSync(candidate);if(inside(candidate) || inside(actual) || !fs.statSync(actual).isFile())continue;fs.accessSync(actual,fs.constants.X_OK);process.stdout.write(actual);process.exit(0)} catch {}
+        }
+        process.exit(1);
+      ' "$workspace_root" "$1"
+    }
+    sandbox_launcher="$(trusted_sandbox_tool codex)" || { echo "trusted codex sandbox unavailable" >&2; return 1; }
     if [ -n "${stage:-}" ]; then
       denied="$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' "$stage")"
       sandbox_args+=(-c "permissions.gamebuilder.filesystem.${denied}=\"deny\"")
@@ -461,7 +465,24 @@ before_remove: |
         sandbox_args+=(-c "permissions.gamebuilder.filesystem.${denied}=\"deny\"")
       done
     fi
+    if [ "$root" = "$workspace_root" ] && [ "${needs_test_build:-0}" = 1 ] &&
+      [ "$#" = 2 ] && [ "$1" = run ] && [ "$2" = test ]; then
+      # gm test serves its test build on loopback and writes a report that is not source.
+      local namespace_launcher namespace_shell loopback_setup
+      if ! namespace_launcher="$(trusted_sandbox_tool unshare)" ||
+        ! namespace_shell="$(trusted_sandbox_tool sh)" || ! loopback_setup="$(trusted_sandbox_tool ip)"; then
+        echo "trusted loopback namespace tools unavailable" >&2
+        return 1
+      fi
+      sandbox_args+=(-c 'permissions.gamebuilder.network.enabled=true')
+      network_args=()
+      test_runner=("$namespace_launcher" -rn "$namespace_shell" -c 'ip=$1; shift; "$ip" link set lo up && exec "$@"' sh "$loopback_setup")
+    fi
     runtime="$(mktemp -d "$root/.gm-publish-tmp.XXXXXXXX")" || return 1
+    if [ "${#test_runner[@]}" != 0 ]; then
+      if [ "$build_manager" = npm ]; then set -- "$@" --; fi
+      set -- "$@" --out "$runtime/test-reports"
+    fi
     result=0
     run_game_sandbox() {
       env -i PATH="$PATH" HOME="$HOME" CODEX_HOME="${CODEX_HOME:-}" \
@@ -469,7 +490,7 @@ before_remove: |
         OGM_ASSETS_ROOT="${asset_stage:-}" OGM_BLOB_ROOT="${asset_stage:-}/blob-store" \
         GM_ASSET_CACHE_DIR="${cache_stage:-}" GM_VERIFY_SOFTWARE_GL="${GM_VERIFY_SOFTWARE_GL:-}" \
         OGM_BUILD_OUTPUT_DIR="$root/dist" npm_config_cache="${npm_cache_stage:-}" npm_config_logs_max=0 \
-        "${deadline[@]}" "$sandbox_launcher" sandbox "${sandbox_args[@]}" -P gamebuilder --sandbox-state-disable-network -C "$root" -- "$build_manager" "$@"
+        "${deadline[@]}" "$sandbox_launcher" sandbox "${sandbox_args[@]}" -P gamebuilder "${network_args[@]}" -C "$root" -- "${test_runner[@]}" "$build_manager" "$@"
     }
     if [ "$root" = "$workspace_root" ]; then
       (exec {fork_lock_fd}<&-; run_game_sandbox "$@") || result=$?
@@ -736,7 +757,9 @@ before_remove: |
       fi
     fi
     if [ "$assets_ready" = 1 ] && [ "$install_ready" = 1 ]; then build_result=failed; fi
-    if [ "$assets_ready" = 1 ] && [ "$install_ready" = 1 ] && game_package run build >&2; then
+    # npm lifecycle scripts can write dist during install. Only the build should supply its output.
+    if [ "$assets_ready" = 1 ] && [ "$install_ready" = 1 ] &&
+      { [ "$build_manager" != npm ] || rm -rf dist; } && game_package run build >&2; then
       build_result=passed
       snapshot_result=failed
       if build_output_safe "$root/dist"; then

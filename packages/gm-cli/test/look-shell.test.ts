@@ -5,7 +5,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { gm, tempDir } from './helpers.js';
 import { run } from '../src/cli.js';
 import { captureScratch } from '../src/commands/look/shell.js';
-import { verifyBuildArgs } from '../src/play-area-check.js';
+import { buildForkSnapshot } from '../src/fork-build.js';
+import { checkPlayArea, verifyBuildArgs } from '../src/play-area-check.js';
+import type { GmContext } from '../src/command.js';
+
+vi.mock('../src/fork-build.js', async (original) => ({
+  ...(await original<typeof import('../src/fork-build.js')>()),
+  buildForkSnapshot: vi.fn(),
+}));
 
 const capture = vi.hoisted(() => ({
   calls: [] as string[][],
@@ -112,6 +119,36 @@ describe('gm look shell', () => {
     expect(verifyBuildArgs('custom build', 'custom draft')).toEqual(['run', 'build:verify']);
     expect(() => verifyBuildArgs('custom build', 'gm build')).toThrow('nonrecursive');
   });
+
+  it('captures the isolated npm play-area build and keeps the prior dist', async () => {
+    const root = tempDir();
+    try {
+      execFileSync('git', ['-C', root, 'init', '-q']);
+      writeFileSync(join(root, 'package.json'), '{"scripts":{"build":"node build.mjs"}}');
+      writeFileSync(join(root, 'package-lock.json'), '{}');
+      writeFileSync(join(root, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+      mkdirSync(join(root, 'dist'));
+      writeFileSync(join(root, 'dist/index.html'), 'old');
+      const builder = vi.mocked(buildForkSnapshot);
+      builder.mockImplementationOnce(async (_game, _env, output) => {
+        mkdirSync(join(output, 'design'), { recursive: true });
+        writeFileSync(join(output, 'index.html'), 'new');
+        writeFileSync(join(output, 'design/design.json'), '{}');
+        return undefined;
+      });
+
+      const result = await checkPlayArea({ config: { runtimeDir: root }, env: {} } as GmContext, root);
+      expect(result.ok).toBe(true);
+      const build = builder.mock.calls[0]!;
+      expect(build).toEqual([root, expect.anything(), expect.stringContaining(join(root, '.gm/tmp/')), 600_000, 'npm']);
+      expect(capture.calls.at(-1)?.[1]).toBe(build[2]);
+      expect(existsSync(build[2])).toBe(false);
+      expect(readFileSync(join(root, 'dist/index.html'), 'utf8')).toBe('old');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('uses game play-area configuration with explicit flags taking precedence', async () => {
     const root = tempDir();
     mkdirSync(join(root, 'build/web/design'), { recursive: true });

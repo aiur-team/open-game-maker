@@ -90,6 +90,16 @@ export function assertRegularBuildFiles(directory: string, label: string): void 
   }
 }
 
+/** Validate optional repository metadata before copying it into a fork artifact. */
+export function hasForkMetadataFile(game: string, file: string, operation: 'preview' | 'publish'): boolean {
+  const source = join(game, file);
+  const stat = lstatSync(source, { throwIfNoEntry: false });
+  if (!stat) return false;
+  if (!stat.isFile() || stat.nlink !== 1 || realpathSync(source) !== join(realpathSync(game), file))
+    throw new CommandError(`fork ${operation} metadata must be a regular file inside its workspace: ${file}`);
+  return true;
+}
+
 /** Reject a build that substituted a link for the fresh output directory or one of its parents. */
 export function assertForkBuildOutput(game: string, output: string): void {
   try {
@@ -489,6 +499,12 @@ export async function buildForkSnapshot(
           ];
     for (const args of commands) {
       const label = args[0] === 'ci' ? 'install' : 'build';
+      if (manager === 'npm' && label === 'build') {
+        // Install lifecycle scripts can write output too. Only the explicit build should supply the artifact.
+        ensureForkDirectory(game, output);
+        rmSync(output, { recursive: true });
+        mkdirSync(output);
+      }
       await new Promise<void>((resolvePromise, rejectPromise) => {
         const child = spawn(
           sandbox,

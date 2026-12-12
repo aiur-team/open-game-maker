@@ -94,14 +94,12 @@ it('isolates a root pnpm preview and permits ignored injected skills', async () 
     );
   }, 20);
   try {
-    const result = await gm(['preview'], {
-      cwd: root,
-      env: {
-        PATH: `${bin}:${process.env.PATH ?? ''}`,
-        GITHUB_TOKEN: 'host-secret',
-        OGM_FORK_ASSET_HISTORY_DIR: historyRoot,
-      },
-    });
+    const env = {
+      PATH: `${bin}:${process.env.PATH ?? ''}`,
+      GITHUB_TOKEN: 'host-secret',
+      OGM_FORK_ASSET_HISTORY_DIR: historyRoot,
+    };
+    const result = await gm(['preview'], { cwd: root, env });
     expect(result.code, result.err.join('\n')).toBe(0);
     expect(sent).toBe(true);
     expect(existsSync(marker)).toBe(true);
@@ -112,6 +110,16 @@ it('isolates a root pnpm preview and permits ignored injected skills', async () 
     expect(readFileSync(join(historyRoot, history, 'previous-assets/public/a/asset'), 'utf8')).toBe(
       'previous generation',
     );
+
+    mkdirSync(join(root, 'achievements.json'));
+    writeFileSync(join(root, 'achievements.json', 'README.md'), 'This is a directory, not game metadata.');
+    git('add', 'achievements.json');
+    git('commit', '-qm', 'invalid optional metadata');
+    sent = false;
+    const invalid = await gm(['preview'], { cwd: root, env });
+    expect(invalid.code).toBe(1);
+    expect(invalid.err.join('\n')).toContain('fork preview metadata must be a regular file');
+    expect(sent).toBe(false);
   } finally {
     clearInterval(relay);
     rmSync(area, { recursive: true, force: true });

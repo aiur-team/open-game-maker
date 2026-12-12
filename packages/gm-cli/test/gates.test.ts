@@ -162,6 +162,24 @@ describe('gm check', () => {
     }
   });
 
+  it('reports the root controls failure when a standalone fork contains an example with valid controls', async () => {
+    const root = tempDir();
+    const example = join(root, 'examples', 'demo');
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    mkdirSync(example, { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+    writeFileSync(join(root, 'gm.manifest.json'), JSON.stringify({ inputs: { actions: {} } }));
+    writeFileSync(
+      join(example, 'gm.manifest.json'),
+      JSON.stringify({ inputs: { actions: {}, controls: { gameplay: { layout: 'tap', buttons: [] } } } }),
+    );
+
+    const result = await gm(['check', 'controls'], { cwd: example });
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('gm.manifest.json: inputs.controls must declare a gameplay set');
+  });
+
   it('reports an unchecked control profile for an approved target', async () => {
     state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
     const root = tempDir();

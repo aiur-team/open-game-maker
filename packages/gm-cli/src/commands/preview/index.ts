@@ -25,6 +25,7 @@ import {
   buildForkSnapshot,
   ensureForkDirectory,
   forkBuildRecipe,
+  hasForkMetadataFile,
 } from '../../fork-build.js';
 import { previewGame } from '../../preview-game.js';
 import { sandboxPath, trustedExecutable } from '../../publish-sandbox.js';
@@ -149,7 +150,7 @@ export const command: GmCommand = {
       const stage = join(scratch, 'stage');
       cpSync(dist, stage, { recursive: true, verbatimSymlinks: true });
       for (const file of recipe ? [] : ['manifest.json', 'achievements.json']) {
-        if (!existsSync(join(game, file))) continue;
+        if (game === root ? !hasForkMetadataFile(game, file, 'preview') : !existsSync(join(game, file))) continue;
         mkdirSync(dirname(join(stage, file)), { recursive: true });
         cpSync(join(game, file), join(stage, file));
       }

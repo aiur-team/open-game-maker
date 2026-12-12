@@ -133,6 +133,27 @@ it('times out a stuck fork build and removes its private sandbox profile', async
   ).toBe(false);
 });
 
+it('starts the npm build with an empty output directory after installation', async () => {
+  const root = tempDir('fork-npm-install-output-');
+  const bin = join(root, 'bin');
+  const game = join(root, 'game');
+  const output = join(game, '.gm', 'out');
+  mkdirSync(bin);
+  mkdirSync(game);
+  writeFileSync(join(bin, 'codex'), '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n', {
+    mode: 0o755,
+  });
+  writeFileSync(
+    join(bin, 'npm'),
+    '#!/bin/sh\nset -eu\nif [ "$1" = ci ]; then touch "$OGM_BUILD_OUTPUT_DIR/install.html"; fi\n',
+    { mode: 0o755 },
+  );
+
+  await buildForkSnapshot(game, { PATH: `${bin}:/usr/bin:/bin`, HOME: root }, output);
+
+  expect(readdirSync(output)).toEqual([]);
+});
+
 it('never launches the sandbox from a fork-controlled PATH entry', async () => {
   const root = tempDir('fork-launcher-');
   const game = join(root, 'game');
