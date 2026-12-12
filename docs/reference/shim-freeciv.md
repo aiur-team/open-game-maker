@@ -17,8 +17,10 @@ including the data, fonts and audio. Confirm the menu music's provenance before 
 ## Mount the client in a disposable frame
 
 Run this code inside the game frame after preparing its canvas, build-controlled data, optional prior save and host
-callbacks. Use one classic Emscripten client per frame and serve the loader from the game's build. The direct worker
-constructor below is for a published frame or an equivalent same-origin local frame.
+callbacks. Attach the canvas to the game document before mounting. The launcher sets its ID to `canvas` for SDL sizing
+and input. Keep that ID reserved for the game canvas. Use one classic Emscripten client per frame and serve the loader
+from the game's build. The direct worker constructor below is for a published frame or an equivalent same-origin local
+frame.
 
 ```ts
 import { mountFreecivClient } from '@gm/sdk/shim-freeciv';

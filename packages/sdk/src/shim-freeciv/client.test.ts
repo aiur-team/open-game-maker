@@ -114,6 +114,7 @@ describe('Freeciv browser client bootstrap', () => {
     void session.started.then(started, () => undefined);
 
     expect(client.canvas).toBe(harness.canvas);
+    expect(harness.window.document.querySelector('#canvas')).toBe(harness.canvas);
     expect(client.noInitialRun).toBe(true);
     expect(script.src).toBe('https://game.example.test/build/freeciv-sdl2.js');
     expect(script.type).not.toBe('module');
@@ -213,6 +214,28 @@ describe('Freeciv browser client bootstrap', () => {
     harness.window.Module = previous;
     expect(() => harness.mount()).toThrow();
     expect(harness.getModule()).toBe(previous);
+    expect(harness.getScript()).toBeNull();
+  });
+
+  it('rejects a conflicting SDL canvas selector before loading the script', () => {
+    const harness = fixture();
+    const other = harness.window.document.createElement('canvas');
+    other.id = 'canvas';
+    harness.canvas.before(other);
+
+    expect(() => harness.mount()).toThrow(/#canvas/);
+    expect(harness.window.document.querySelector('#canvas')).toBe(other);
+    expect(harness.canvas.id).toBe('');
+    expect(harness.getModule()).toBeUndefined();
+    expect(harness.getScript()).toBeNull();
+  });
+
+  it('rejects a canvas outside the game document tree', () => {
+    const harness = fixture();
+    harness.canvas.remove();
+
+    expect(() => harness.mount()).toThrow(/game document/);
+    expect(harness.getModule()).toBeUndefined();
     expect(harness.getScript()).toBeNull();
   });
 

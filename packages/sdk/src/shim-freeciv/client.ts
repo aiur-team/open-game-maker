@@ -5,6 +5,7 @@ const MAX_INT32 = 2_147_483_647;
 const DEFAULT_STARTUP_TIMEOUT_MS = 30_000;
 
 export interface FreecivClientOptions extends Omit<FreecivWorkerOptions, 'files'> {
+  /** Canvas attached to the game document. The pinned SDL build uses the ID `canvas`. */
   canvas: HTMLCanvasElement;
   /** The build-controlled classic client script, served from the game document's URL origin. */
   clientScriptUrl: string | URL;
@@ -95,6 +96,9 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
   const document = canvas.ownerDocument;
   const frame = document.defaultView as (Window & { Module?: FreecivClientModule }) | null;
   if (!frame || 'Module' in frame) throw new Error('Freeciv requires an unused game frame');
+  if (canvas.getRootNode() !== document) throw new Error('Freeciv canvas must be attached to the game document');
+  const sdlCanvas = document.querySelector('#canvas');
+  if (sdlCanvas && sdlCanvas !== canvas) throw new Error('Freeciv requires #canvas to identify the supplied canvas');
   const url = new URL(clientScriptUrl, document.baseURI);
   if (
     (url.protocol !== 'http:' && url.protocol !== 'https:') ||
@@ -214,6 +218,8 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
 
   script.src = url.href;
   script.onerror = () => stop(new Error('Freeciv client script failed to load'));
+  // SDL resolves #canvas for sizing and input independently of Module.canvas.
+  if (canvas.id !== 'canvas') canvas.id = 'canvas';
   frame.Module = module;
   const timer = setTimeout(() => stop(new Error('Freeciv client startup timed out')), timeoutMs);
   try {
