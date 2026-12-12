@@ -318,6 +318,36 @@ describe('tool discovery inside a game', () => {
     expect(crowded.code, crowded.err.join('\n')).toBe(0);
     expect(crowded.out[0]).toContain(art.id);
     expect(crowded.err.find((line) => line.startsWith(`tool: ${TOOL}`))).toContain(preview);
+
+    writeFileSync(join(assets, 'catalog.json'), JSON.stringify({ packs: [] }));
+    const toolsOnly = await gm(['packs', 'index'], { cwd: root, env });
+    expect(toolsOnly.code, toolsOnly.err.join('\n')).toBe(0);
+    const scopedTools = await gm(['assets', 'search', 'blizzard', '--kind', 'tool', '--pack', 'ogm-tools'], {
+      cwd: game,
+      env,
+    });
+    expect(scopedTools.code, scopedTools.err.join('\n')).toBe(0);
+    expect(scopedTools.out.find((line) => line.startsWith(TOOL))).toContain(preview);
+  }, 60_000);
+
+  it('keeps the family lock when naming a one-game repository from a subdirectory', async () => {
+    const { root, env } = await setup();
+    const solo = join(root, 'solo-game');
+    const nested = join(solo, 'src');
+    mkdirSync(nested, { recursive: true });
+    execFileSync('git', ['init', '-q', solo]);
+    writeFileSync(join(solo, 'gm.manifest.json'), '{}');
+    writeFileSync(join(solo, 'assets.lock.json'), JSON.stringify({ family: 'chunky-low-poly', assets: [] }));
+    const scope = await gm(['assets', 'scope', 'include', 'pack', 'kenney-mini-dungeon'], { cwd: solo, env });
+    expect(scope.code, scope.err.join('\n')).toBe(0);
+
+    const result = await gm(['assets', 'search', 'snow', '--game', 'solo-game', '--kind', 'tool'], {
+      cwd: nested,
+      env,
+    });
+    expect(result.code, result.err.join('\n')).toBe(0);
+    expect(result.out.join('\n')).toContain(ANY_STYLE);
+    expect(result.out.join('\n')).not.toContain(TOOL);
   }, 60_000);
 
   it('discovers tools missing from the catalogue and keeps art search usable with malformed tool metadata', async () => {

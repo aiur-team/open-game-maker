@@ -16,13 +16,11 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
  */
 export function assetScopeLocation(cwd: string, game?: string): { file: string; slug: string; folder: string } {
   const root = workspaceRoot(cwd);
-  let slug = game;
-  if (slug === undefined) {
-    const folder = gameDir(cwd, root);
-    if (!existsSync(join(folder, 'gm.manifest.json')))
-      throw new UsageError('not inside a game workspace', 'run gm from a game folder or pass --game <slug>');
-    slug = basename(folder);
-  }
+  const current = gameDir(cwd, root);
+  const currentSlug = existsSync(join(current, 'gm.manifest.json')) ? basename(current) : undefined;
+  const slug = game ?? currentSlug;
+  if (slug === undefined)
+    throw new UsageError('not inside a game workspace', 'run gm from a game folder or pass --game <slug>');
   if (!SLUG.test(slug)) throw new UsageError('invalid game slug', 'pass --game <slug>, e.g. --game goblin-cellar');
   const file = join(root, 'docs', slug, 'assets.scope.json');
   for (const path of [join(root, 'docs'), join(root, 'docs', slug), file]) {
@@ -33,7 +31,7 @@ export function assetScopeLocation(cwd: string, game?: string): { file: string; 
     }
   }
   const named = join(root, 'games', slug);
-  return { file, slug, folder: game === undefined ? gameDir(cwd, root) : existsSync(named) ? named : cwd };
+  return { file, slug, folder: slug === currentSlug ? current : existsSync(named) ? named : cwd };
 }
 
 /** The scope inside the current game, or undefined outside a game workspace. */

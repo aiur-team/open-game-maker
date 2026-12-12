@@ -9,6 +9,7 @@ import {
   formatCatalogRow,
   formatRow,
   packOf,
+  readToolsPack,
   searchCatalogue,
   setFor,
   TOOLS_PACK,
@@ -23,12 +24,12 @@ import { CARD_KIND_ALIASES, CATALOG_FILTER_FLAGS, FILTER_FLAGS, catalogTag, toQu
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
 
-/** Packs listed in catalog.json; zero (or no file) keeps the card search, as before. */
-function catalogPackCount(root: string): number {
+/** An installed tools pack can supply the first pack in an otherwise empty catalogue. */
+async function hasSearchCatalogue(root: string): Promise<boolean> {
   const file = join(root, 'catalog.json');
-  if (!existsSync(file)) return 0;
-  const parsed = JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown };
-  return Array.isArray(parsed.packs) ? parsed.packs.length : 0;
+  if (!existsSync(file)) return false;
+  const parsed = JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown } | null;
+  return Array.isArray(parsed?.packs) && (parsed.packs.length > 0 || (await readToolsPack(root)) !== undefined);
 }
 
 /** The game's style family and compatibility sets inferred from `./assets.lock.json`. */
@@ -205,7 +206,7 @@ export const command: GmCommand = {
       ...(typeof flags.rights === 'string' ? { rightsFilter: flags.rights as CatalogRightsFilter } : {}),
       ...(flags['ai-generated'] === true ? { aiGenerated: true } : q.excludeAiGenerated ? { aiGenerated: false } : {}),
     };
-    if (catalogQuery && catalogPackCount(assetsRoot)) {
+    if (catalogQuery && (await hasSearchCatalogue(assetsRoot))) {
       const query = {
         words: args.join(' '),
         kind: q.kind as CatalogKind | undefined,

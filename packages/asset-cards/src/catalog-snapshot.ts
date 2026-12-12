@@ -13,20 +13,20 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import process from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { INDEX_PATH } from './index-constants.js';
-import { cardsUnchanged, indexStampsCurrent } from './id-index.js';
+import { cardsUnchanged, indexedCardSources, indexStampsCurrent } from './id-index.js';
 import { catalogSearchState as state, searchCatalog, searchCatalogPage, searchTokens } from './catalog.js';
 import type { CatalogAsset, CatalogIndex, CatalogQuery } from './catalog.js';
 import type { CatalogKind } from './catalog-kind.js';
 import { isPreviewKey } from './catalog-media.js';
 import type { PreparedSearchRank } from './search.js';
-import { TOOLS_PACK_MANIFEST } from './tools-pack.js';
+import { TOOLS_PACK, TOOLS_PACK_MANIFEST } from './tools-pack.js';
 import type { CardIndex, ResolvedCard } from './types.js';
 import { USED_IN_PATH } from './used-in.js';
 import { tagsOfPack } from './pack-tags.js';
@@ -38,7 +38,8 @@ const REBUILD_LOCK = '.catalog-search.lock';
 /** The last detached rebuild's error, removed when one succeeds. */
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '6'; // 6: lean rows carry audio genres (core #1693)
-const TOOL_PROJECTION_VERSION = '3';
+const TOOL_PROJECTION_VERSION = '4';
+const TOOL_CARD_DIRECTORY = `${join('packs', TOOLS_PACK, 'cards')}${sep}`;
 const TOPS = ['packs', 'inspiration', 'sets'];
 
 type Dep = [path: string, mtimeMs: number, size: number];
@@ -119,7 +120,9 @@ function stamp(root: string, path: string): Dep {
 }
 
 /** Inputs whose change invalidates the snapshot; uncarded extracted trees are versioned, so their roots suffice. */
-function dependencies(catalogue: CatalogIndex): Set<string> {
+function dependencies(root: string, catalogue: CatalogIndex, index: CardIndex): Set<string> {
+  // Compatibility or status changes can make a previously filtered tool discoverable.
+  const tools = index.cards.filter((card) => card.card_type === 'asset' && card.kind === 'tool');
   return new Set([
     'catalog.json',
     INDEX_PATH,
@@ -127,6 +130,8 @@ function dependencies(catalogue: CatalogIndex): Set<string> {
     TOOLS_PACK_MANIFEST,
     ...catalogue.packs.map((pack) => join('packs', pack.id, 'pack.json')),
     ...catalogue.uncardedRoots,
+    ...indexedCardSources(root, tools),
+    ...(index.inputs ?? []).filter((path) => path.startsWith(TOOL_CARD_DIRECTORY)),
     ...catalogue.toolRecoveryInputs,
   ]);
 }
@@ -140,7 +145,7 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
   // The card index is derived and rewritten by this same build; card files themselves are checked against `built`.
   // `built` is whole milliseconds (Date.now()) while mtimes carry fractions, so an input written in the same millisecond
   // the build started in, just before it, would read as newer; compare at the clock's resolution instead (#2378).
-  const deps = [...dependencies(catalogue)].map((path) => stamp(root, path));
+  const deps = [...dependencies(root, catalogue, index)].map((path) => stamp(root, path));
   const changed = deps.find(([path, mtimeMs]) => path !== INDEX_PATH && Math.floor(mtimeMs) > built);
   if (changed) throw new Error(`${changed[0]} changed while the catalogue snapshot was being built`);
   const directory = join(root, 'index');
