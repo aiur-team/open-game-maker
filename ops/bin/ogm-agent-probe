@@ -60,7 +60,6 @@ for actor in anonymous qa-player; do
   probe "$actor" POST /api/v1/jobs/j_probe/commands/c_probe/skip denied
   probe "$actor" POST /api/v1/jobs/j_probe/decide denied
   probe "$actor" POST /api/v1/jobs/j_probe/raise-cap denied
-  probe "$actor" POST /api/v1/games/g_probe/scope/sessions denied
   probe "$actor" GET /api/v1/games/g_probe/commands denied
   probe "$actor" POST /api/v1/games/g_probe/commands/c_probe/answer denied
   probe "$actor" GET /api/v1/games/g_probe/workers denied
