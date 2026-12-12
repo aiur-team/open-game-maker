@@ -111,6 +111,38 @@ describe('Play bug report sheet', () => {
     });
   });
 
+  it('keeps the focused draft when dictation becomes available', () => {
+    const props = { log: '', fileBug: vi.fn(), onBack: vi.fn() };
+    const sheet = render(<BugReportSheet {...props} />);
+    expect(screen.getByRole('button', { name: 'Cancel' })).toHaveFocus();
+    const description = screen.getByRole('textbox', { name: 'Describe the issue' });
+    act(() => description.focus());
+    fireEvent.change(description, { target: { value: 'Frozen goblin' } });
+
+    sheet.rerender(<BugReportSheet {...props} dictationOwner={{ gameId: 'g1', creatorId: 'member' }} />);
+
+    expect(description).toBeVisible();
+    expect(description).toHaveFocus();
+    expect(description).toHaveValue('Frozen goblin');
+    expect(screen.getByRole('button', { name: 'Dictate' })).toBeVisible();
+  });
+
+  it.each(['idle', 'listening'])('keeps the dialog focused when %s dictation becomes unavailable', (voiceState) => {
+    const props = { log: '', fileBug: vi.fn(), onBack: vi.fn() };
+    const sheet = render(<BugReportSheet {...props} dictationOwner={{ gameId: 'g1', creatorId: 'member' }} />);
+    const dictate = screen.getByRole('button', { name: 'Dictate' });
+    act(() => dictate.focus());
+    if (voiceState === 'listening') fireEvent.click(dictate);
+
+    sheet.rerender(<BugReportSheet {...props} />);
+
+    expect(screen.getByRole('textbox', { name: 'Describe the issue' })).toBeVisible();
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveFocus();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(props.onBack).toHaveBeenCalledOnce();
+  });
+
   it('stops authorized dictation and keeps the final text', () => {
     const { unmount } = render(
       <BugReportSheet

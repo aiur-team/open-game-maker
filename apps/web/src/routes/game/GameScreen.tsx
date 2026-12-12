@@ -1138,7 +1138,7 @@ export function GameScreen({
     () => bugLog({ gameId, buildId: runningBuildId, mode, frame: frameState }),
     [frameState, gameId, mode, runningBuildId],
   );
-  const captureBugStills = useCallback(async (): Promise<BugCapture[]> => {
+  const captureBugStills = useCallback(async (allowLegacyScreenshot = false): Promise<BugCapture[]> => {
     const frame = frameRef.current;
     if (!frame) return [];
     const requests = [
@@ -1147,8 +1147,13 @@ export function GameScreen({
       [10_000, '−10 s'],
     ] as const;
     const images = await Promise.all(requests.map(([offsetMs]) => frame.captureStill(offsetMs)));
+    if (allowLegacyScreenshot && !images[0]) {
+      const image = await frame.captureReport?.().catch(() => undefined);
+      if (image) images[0] = { image };
+    }
     return requests.flatMap((request, index) => (images[index] ? [{ label: request[1], ...images[index]! }] : []));
   }, []);
+  const capturePlayBugStills = useCallback(() => captureBugStills(true), [captureBugStills]);
   const captureLook = useCallback(async () => (await frameRef.current?.captureStill(0))?.image, []);
   const captureBugReplay = useCallback(
     async (): Promise<BugReplay | undefined> => frameRef.current?.captureReplay?.(),
@@ -1676,7 +1681,7 @@ export function GameScreen({
             }
             onMoreHost={setMoreHost}
             onFileBug={fileBug}
-            captureBugStills={captureBugStills}
+            captureBugStills={capturePlayBugStills}
             captureBugReplay={captureBugReplay}
             bugLog={readBugLog}
             bugVersion={bugVersion}

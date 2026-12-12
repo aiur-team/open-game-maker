@@ -692,6 +692,48 @@ describe('GameScreen', () => {
     vi.unstubAllGlobals();
   });
 
+  it.each(['include', 'exclude'])('can %s a screenshot from a legacy Play build', async (selection) => {
+    mockPublishedBuild();
+    const image = 'data:image/webp;base64,UklGRg==';
+    const captureStill = vi.fn().mockResolvedValue(undefined);
+    const captureReport = vi.fn().mockResolvedValue(image);
+    Object.assign(host.controller, { captureStill, captureReport });
+    const reportRequests: Record<string, unknown>[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url !== '/api/v1/reports') return Response.json({});
+        const report = JSON.parse(String(init.body)) as { captures?: unknown[] };
+        reportRequests.push(report);
+        return Response.json({ reportId: 'r1', capturesStored: report.captures?.length }, { status: 201 });
+      }),
+    );
+    editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'another-player' });
+
+    try {
+      renderGame();
+      await readyPlayFrame();
+      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
+      const screenshot = await screen.findByRole('button', { name: 'Screenshot now', pressed: true });
+      if (selection === 'exclude') fireEvent.click(screenshot);
+      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+        target: { value: 'The door is stuck' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+      expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible();
+      expect(captureReport).toHaveBeenCalledOnce();
+      expect(reportRequests).toHaveLength(1);
+      expect(reportRequests[0]).not.toHaveProperty('screenshot');
+      if (selection === 'include') expect(reportRequests[0]?.captures).toEqual([{ label: 'Now', image }]);
+      else expect(reportRequests[0]).not.toHaveProperty('captures');
+    } finally {
+      Reflect.deleteProperty(host.controller, 'captureStill');
+      Reflect.deleteProperty(host.controller, 'captureReport');
+    }
+  });
+
   it('keeps a Play report available for retry when every screenshot was excluded and delivery fails', async () => {
     mockPublishedBuild();
     const reportRequests: RequestInit[] = [];

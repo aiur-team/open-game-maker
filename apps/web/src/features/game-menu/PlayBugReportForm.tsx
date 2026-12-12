@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { VoiceTarget } from '@ogm/contracts';
 
 import { GlassButton, GlassChatMessage, GlassInput, GlassOrb, GlassTag } from '../../components/glass';
@@ -68,6 +68,12 @@ export function PlayBugReportForm({
     setDraft((current) => [current.trim(), text.trim()].filter(Boolean).join(' ').slice(0, 2000));
     setTyping(true);
   });
+  const focusDialogOnVoiceExit = useCallback((entry: HTMLDivElement | null) => {
+    if (!entry) return;
+    return () => {
+      if (entry.contains(document.activeElement)) entry.closest<HTMLElement>('.play-bug-sheet')?.focus();
+    };
+  }, []);
 
   useLayoutEffect(() => () => submission.current?.abort(), []);
 
@@ -255,7 +261,7 @@ export function PlayBugReportForm({
       )}
       {state === 'compose' &&
         (voice.state === 'idle' && (typing || !voice.available) ? (
-          <form className="play-bug-entry" onSubmit={submit}>
+          <form className="play-bug-entry" onFocus={() => setTyping(true)} onSubmit={submit}>
             <GlassInput
               type="text"
               placeholder="Describe the issue"
@@ -275,7 +281,7 @@ export function PlayBugReportForm({
             </GlassOrb>
           </form>
         ) : (
-          <div className="play-bug-entry">
+          <div ref={focusDialogOnVoiceExit} className="play-bug-entry">
             <span className="play-bug-wave" aria-hidden="true">
               {WAVE_HEIGHTS.map((height, index) => (
                 <i key={index} style={{ height: Math.max(4, height * voice.level) }} />
