@@ -170,7 +170,12 @@ it('serves the intact model render when the preferred thumbnail is missing', asy
     cpSync(f.image, sheet);
     rmSync(f.image);
 
-    const page = await f.app.request('/api/catalog/assets?kind=model&view=tile', { headers: f.headers });
+    const page = await f.app.request('/api/catalog/browser', {
+      method: 'POST',
+      headers: { ...f.headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ path: [], kinds: ['model'], results: true }),
+    });
+    expect(page.status).toBe(200);
     const { assets } = (await page.json()) as { assets: { id: string; previews: { thumb: string } }[] };
     const url = assets.find(({ id }) => id === f.card.id)!.previews.thumb;
     expect((await f.app.request(url)).status).toBe(401);

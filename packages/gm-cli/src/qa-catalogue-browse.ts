@@ -48,13 +48,14 @@ async function requireImages(
   statuses: Map<string, number>,
   label: string,
   timeout: number,
-): Promise<void> {
+): Promise<string[]> {
   await card.scrollIntoViewIfNeeded({ timeout });
   try {
     await images.first().waitFor({ state: 'attached', timeout });
   } catch (error) {
     throw new Error(`${label}: no thumbnail image`, { cause: error });
   }
+  const sources: string[] = [];
   for (const image of await images.all()) {
     const handle = await image.elementHandle({ timeout });
     try {
@@ -66,7 +67,10 @@ async function requireImages(
           ? { width: element.naturalWidth, src: element.currentSrc || element.src }
           : { width: 0, src: '' },
       );
-      if (width > 0 && (await image.isVisible())) continue;
+      if (width > 0 && (await image.isVisible())) {
+        sources.push(src);
+        continue;
+      }
       const status = statuses.get(src);
       if (status !== undefined && status >= 400) throw new CatalogueBrowseHttpError(label, status);
       throw new Error(`${label}: thumbnail did not load visibly`);
@@ -77,6 +81,7 @@ async function requireImages(
       await handle.dispose();
     }
   }
+  return sources;
 }
 
 /** Use the approved, style-first path and a real filter tap in the signed-in phone browser. */
@@ -87,6 +92,7 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
   });
   const crumbs = page.getByRole('navigation', { name: 'Breadcrumbs' });
   const cards = page.locator(categoryCards);
+  const missingCovers: string[] = [];
   const card = (label: string | RegExp) =>
     cards.and(page.getByRole('button', { name: label instanceof RegExp ? label : new RegExp(`^${escape(label)},`) }));
   const browse = async (
@@ -121,7 +127,15 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
   };
   const open = async (label: string | RegExp, path: string[], imageLabel?: string): Promise<BrowsePage> => {
     const tile = card(label);
-    if (imageLabel) await requireImages(page, tile, tile.locator('img'), imageStatuses, imageLabel, timeout);
+    if (imageLabel) {
+      const sources = await requireImages(page, tile, tile.locator('img'), imageStatuses, imageLabel, timeout);
+      // Both generated densities use a content digest. Stock artwork and sample collages use other routes.
+      const generated = sources.some((src) => {
+        const url = new URL(src);
+        return url.origin === app && /^\/api\/.*\/taxonomy\/thumbnails\/[a-f0-9]{64}$/u.test(url.pathname);
+      });
+      if (!generated) missingCovers.push(imageLabel);
+    }
     return browse(path, () => tile.tap({ timeout }));
   };
 
@@ -212,7 +226,7 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
     const tile = tiles.filter({ has: expected }).first();
     await requireImages(page, tile, tile.locator(expected), imageStatuses, 'SIDEKICK Goblin model thumbnail', timeout);
   }
-  return { before, after, models: models.length };
+  return { before, after, models: models.length, missingCovers };
 }
 
 function escape(value: string): string {

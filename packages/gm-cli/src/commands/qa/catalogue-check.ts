@@ -48,9 +48,10 @@ export const command: GmCommand = {
     if (args.length) throw new UsageError('unexpected argument', 'gm help qa catalogue-check');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
     const api = readEnvFile(join(envDir, 'api.env'));
-    const app = (typeof flags.app === 'string' ? flags.app : (api.OGM_APP_ORIGIN ?? '')).replace(/\/$/u, '');
-    if (!matchesConfiguredOrigin(app, api.OGM_APP_ORIGIN))
+    const requested = typeof flags.app === 'string' ? flags.app : (api.OGM_APP_ORIGIN ?? '');
+    if (!matchesConfiguredOrigin(requested, api.OGM_APP_ORIGIN))
       throw new UsageError('--app must match OGM_APP_ORIGIN in api.env', 'gm help qa catalogue-check');
+    const app = new URL(requested).origin;
     const browseOnly = flags['browse-only'] === true;
     const owner = readEnvFile(join(envDir, 'qa-health-owner.env'));
     let ownerProblem: string | undefined;
@@ -129,11 +130,16 @@ export const command: GmCommand = {
           const page = await ownerContext.newPage();
           ctx.out('Phone catalogue browse: checking Visual / Low poly / SIDEKICK Goblin Fighters');
           try {
-            const { before, after, models } = await checkCatalogueBrowse(page, app);
+            const { before, after, models, missingCovers } = await checkCatalogueBrowse(page, app);
             await requireSameDeployment();
-            ctx.out(
-              `Phone catalogue browse: ok (${before} → ${after} assets, ${models} model images, web ${deployment}, API ${catalogue.version}, catalogue ${catalogue.generation})`,
-            );
+            const evidence = `${before} → ${after} assets, ${models} model images, web ${deployment}, API ${catalogue.version}, catalogue ${catalogue.generation}`;
+            if (missingCovers.length) {
+              const message = `Phone catalogue generated cover routes missing: ${missingCovers.join(', ')} (${evidence})`;
+              if (browseOnly) {
+                failures.push('Phone catalogue generated covers');
+                ctx.err(message);
+              } else ctx.out(message);
+            } else ctx.out(`Phone catalogue browse: ok (${evidence})`);
           } catch (error) {
             if (error instanceof AuditIncomplete) throw error;
             if (!browser.isConnected()) throw new AuditIncomplete('phone catalogue browser interrupted');

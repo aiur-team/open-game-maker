@@ -297,7 +297,7 @@ export function AssetBrowser({
   function open(next: readonly string[]) {
     if (onPathChange) onPathChange(next);
     else setPath(next);
-    setPacks([]);
+    if (surface !== 'catalogue' || game || next.length === 0) setPacks([]);
     setTag(undefined);
     if (next[1] !== path[1]) {
       setView(undefined);

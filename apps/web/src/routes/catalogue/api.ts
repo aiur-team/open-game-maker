@@ -92,12 +92,9 @@ export function catalogueMediaUrl(path?: string): string | undefined {
   }
 }
 
-export function previewUrl(asset: Pick<Asset, 'id' | 'kind' | 'previews'>): string | undefined {
-  const path = catalogueMediaUrl(
-    asset.previews.thumb ?? asset.previews.specimen ?? asset.previews.diorama ?? asset.previews.sheet,
-  );
-  if (path && asset.kind === 'model') return `/api/catalog/assets/${encodeURIComponent(asset.id)}/media/tile`;
-  return path;
+export function previewUrl(asset: Pick<Asset, 'previews'>): string | undefined {
+  const path = asset.previews.thumb ?? asset.previews.specimen ?? asset.previews.diorama ?? asset.previews.sheet;
+  return catalogueMediaUrl(path);
 }
 
 export function audioSource(asset: Asset): string | undefined {

@@ -5,11 +5,15 @@ import { checkCatalogueBrowse } from '../src/qa-catalogue-browse.js';
 const app = 'https://app.example.test';
 const packId = 'synty-sidekick-goblin-fighters';
 const packLabel = 'SIDEKICK - Goblin Fighters';
+const cover = `/api/catalog/taxonomy/thumbnails/${'a'.repeat(64)}`;
+const cover2x = `/api/catalog/taxonomy/thumbnails/${'b'.repeat(64)}`;
+const fallback = '/api/catalog/style-sets/lowpoly/poster';
+const otherModelImage = '/api/catalog/media/other.svg';
 const model = {
   title: 'Goblin fighter',
   kind: 'model',
   pack: { id: packId },
-  previews: { thumb: '/api/catalog/media/goblin.webp' },
+  previews: { thumb: '/api/catalog/assets/t1%3Agoblin%2Ffighter/media/tile' },
 };
 const sprite = {
   ...model,
@@ -27,7 +31,8 @@ beforeAll(async () => {
 afterAll(async () => browser?.close());
 
 async function run(
-  variation?: 'no-image' | 'broken-model' | 'no-filter' | 'stale-filter' | 'root-unavailable' | 'second-page',
+  variation?:
+    'no-image' | 'broken-model' | 'no-filter' | 'stale-filter' | 'root-unavailable' | 'second-page' | 'fallback-cover',
 ) {
   const context = await browser.newContext(VIEWPORTS.phone);
   const secondPage = variation === 'second-page';
@@ -59,7 +64,8 @@ async function run(
       });
     }
     if (path === model.previews.thumb && variation === 'broken-model') return route.fulfill({ status: 404 });
-    if (path.startsWith('/api/catalog/media/')) return route.fulfill({ contentType: 'image/svg+xml', body: image });
+    if ([cover, cover2x, fallback, model.previews.thumb, sprite.previews.thumb, otherModelImage].includes(path))
+      return route.fulfill({ contentType: 'image/svg+xml', body: image });
     return route.fulfill({
       contentType: 'text/html',
       body: `<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -98,7 +104,12 @@ async function run(
               card.className = 'asset-browser-category';
               card.setAttribute('aria-label', label + ', ' + count + ' assets');
               card.innerHTML = '<span class="asset-browser-child-count">' + count + '</span>';
-              if ('${variation}' !== 'no-image' || id !== 'visual') card.innerHTML += '<img src="/api/catalog/media/category.svg" alt="">';
+              if ('${variation}' !== 'no-image' || id !== 'visual') {
+                card.innerHTML += '<img src="${cover}" srcset="${cover} 1x, ${cover2x} 2x" alt="">';
+                if ('${variation}' === 'fallback-cover' && id === 'visual') {
+                  card.lastElementChild.srcset = '${cover} 1x, ${fallback} 2x';
+                }
+              }
               card.onclick = () => render([...path, id]);
               return card;
             }), ...assets.map(({title, previews}) => {
@@ -108,7 +119,7 @@ async function run(
               tile.innerHTML = '<img src="' + previews.thumb + '" alt="">';
               if ('${variation}' === 'broken-model') {
                 const other = tile.cloneNode(true);
-                other.firstElementChild.src = '/api/catalog/media/other.svg';
+                other.firstElementChild.src = '${otherModelImage}';
                 const fragment = document.createDocumentFragment();
                 fragment.append(other, tile);
                 return fragment;
@@ -136,11 +147,15 @@ async function run(
 }
 
 it('counts a real pack filter and loads a model image on the style-first phone route', async () => {
-  await expect(run()).resolves.toEqual({ before: 8, after: 1, models: 1 });
+  await expect(run()).resolves.toEqual({ before: 8, after: 1, models: 1, missingCovers: [] });
 });
 
 it('opens a category represented by a sprite and loads the rendered model on page two', async () => {
-  await expect(run('second-page')).resolves.toEqual({ before: 8, after: 2, models: 1 });
+  await expect(run('second-page')).resolves.toEqual({ before: 8, after: 2, models: 1, missingCovers: [] });
+});
+
+it('reports a decoded fallback selected at phone density even when src names a generated cover', async () => {
+  await expect(run('fallback-cover')).resolves.toEqual({ before: 8, after: 1, models: 1, missingCovers: ['Visual'] });
 });
 
 it.each([

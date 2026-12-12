@@ -74,6 +74,44 @@ it('drills through look and family before the asset category, then follows the b
   expect(screen.getByText('/all?sort=recent')).toBeVisible();
 });
 
+it('keeps the selected pack while opening a family and returning to Low poly', async () => {
+  const pack = 'mini-dungeon';
+  const path = [
+    { id: 'visual', label: 'Visual' },
+    { id: 'lowpoly', label: 'Low poly' },
+  ];
+  const family = { id: 'kenney-3d', label: 'Kenney 3D', packs: 2, samples: [] };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/browser')) return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
+      const body = JSON.parse(String(init?.body)) as { path: string[]; packs?: string[]; facetsOnly?: boolean };
+      const narrowed = body.packs?.includes(pack);
+      const packs = { [pack]: 1, 'mini-farm': 1 };
+      if (body.facetsOnly) return page({ packs });
+      if (!body.path.length)
+        return page({ categories: narrowed ? [] : [{ id: 'audio', label: 'Audio', count: 1, packs: 1, samples: [] }] });
+      if (body.path.length === 3)
+        return page({ trail: [...path, family], assets: narrowed ? [asset('orc', 'Orc')] : [asset('pig', 'Pig')] });
+      return page({ trail: path, packs, categories: [{ ...family, count: narrowed ? 1 : 2 }] });
+    }),
+  );
+  renderAt('/all/catalogue?browse=visual&browse=lowpoly');
+  expect(await screen.findByRole('button', { name: 'Kenney 3D, 2 assets' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Filter by pack' }));
+  fireEvent.click(screen.getByRole('button', { name: /mini-dungeon/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' }));
+  expect(await screen.findByRole('button', { name: 'Orc' })).toBeVisible();
+  fireEvent.click(
+    within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('button', { name: 'Low poly' }),
+  );
+  expect(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' })).toBeVisible();
+  fireEvent.click(
+    within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('button', { name: 'Assets' }),
+  );
+  expect(await screen.findByRole('button', { name: 'Audio, 1 assets' })).toBeVisible();
+});
+
 it('uses game approvals by default, exposes all three states and reallows a disliked asset', async () => {
   const assets = [asset('orc', 'Orc'), asset('goblin', 'Goblin'), asset('troll', 'Troll')];
   let disliked = [{ id: 'troll', at: '2026-12-11T18:00:00Z', note: 'Too big', source: 'Game assets' }];

@@ -179,7 +179,8 @@ call the game blank (#2260). Save writes (anything but `GET`/`HEAD`) are aborted
 "Save failed" toast in `menu.png` is expected. See the ops
 runbook for session provisioning and the hourly matrix.
 `gm qa catalogue-check [--app <origin>] [--browse-only]` verifies catalogue thumbnails and the Low poly pack filter in
-phone-sized WebKit with the QA owner session. The full audit also checks the signed-in listings and samples audio
+phone-sized WebKit with the QA owner session. Browse-only mode requires decoded images from the generated taxonomy
+thumbnail route. The full audit reports fallback covers, checks the signed-in listings and samples audio
 playback, including items changed since the last successful audit. The post-deploy review hook queues the full audit
 after catalogue changes on the configured app origin.
 For review reconciliation, use

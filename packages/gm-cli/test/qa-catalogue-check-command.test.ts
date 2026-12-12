@@ -22,7 +22,10 @@ afterEach(() => {
   vi.resetAllMocks();
 });
 
-it('keeps confirmed regular audit failures when the owner browse is forbidden', async () => {
+it.each([
+  ['forbidden owner browse', EXIT.timeout],
+  ['decoded fallback art', EXIT.failed],
+] as const)('keeps regular audit coverage when the phone check finds %s', async (problem, expected) => {
   const app = 'https://app.example.test';
   const envDir = mkdtempSync(join(tmpdir(), 'qa-catalogue-command-'));
   try {
@@ -65,12 +68,18 @@ it('keeps confirmed regular audit failures when the owner browse is forbidden', 
       isConnected: () => true,
       close: vi.fn().mockResolvedValue(undefined),
     });
-    checkCatalogueBrowse.mockRejectedValue(new CatalogueBrowseHttpError('catalogue browse', 403));
+    if (problem === 'forbidden owner browse') {
+      checkCatalogueBrowse.mockRejectedValue(new CatalogueBrowseHttpError('catalogue browse', 403));
+    } else {
+      checkCatalogueBrowse.mockResolvedValue({ before: 2, after: 1, models: 1, missingCovers: ['Visual'] });
+    }
 
-    expect(await command.run(ctx, [], { 'browse-only': true })).toBe(EXIT.timeout);
+    const origin = { app: 'https://APP.EXAMPLE.TEST:443/' };
+    expect(await command.run(ctx, [], { ...origin, 'browse-only': true })).toBe(expected);
+    expect(ctx.out).not.toHaveBeenCalledWith(expect.stringContaining('Phone catalogue browse: ok'));
     expect(get).not.toHaveBeenCalled();
 
-    expect(await command.run(ctx, [], {})).toBe(EXIT.failed);
+    expect(await command.run(ctx, [], origin)).toBe(EXIT.failed);
     expect(context.addCookies).toHaveBeenLastCalledWith([expect.objectContaining({ value: 'regular' })]);
     expect(get).toHaveBeenCalledWith(`${app}/api/catalog/assets?use=all&limit=100&kind=sprite`, expect.anything());
     expect(ctx.err).toHaveBeenCalledWith('Sprites: reading the catalogue failed: catalogue request returned 404');
