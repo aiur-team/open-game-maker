@@ -54,9 +54,9 @@ bytes. Archive verification and expansion belong to the standalone build or its 
 the local server worker. It rejects on startup failure or timeout. Verify the first rendered frame and the restored
 game state separately. The port can fall back to a new game when a save cannot be loaded. `resize` supplies the port's passive
 `wgSize` hook. `onError` also receives worker errors. A hidden viewport with a zero dimension leaves the previous size
-in place. `onSave` supplies a stream of bounded save bytes, including autosaves. For an active game,
-`session.requestSnapshot()` asks the worker to capture state. The protocol has no signal that correlates a save with
-that request.
+in place. `onSave` supplies a stream of bounded save bytes, including autosaves. After the first server socket handoff,
+`session.requestSnapshot()` can ask the active worker to capture state. It returns `false` before that handoff or when
+the worker has stopped. The protocol has no signal that correlates a save with that request.
 
 Call `session.dispose()` and remove the iframe when leaving the game or after a startup failure. The optional
 `onExit` callback is best effort. Use `session.serverExited()` to detect when the port has stopped a previously

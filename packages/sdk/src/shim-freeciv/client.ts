@@ -19,6 +19,7 @@ export interface FreecivClientSession {
   /** Resolves after the initial call to main succeeds and, for restore, the first server socket handoff. */
   readonly started: Promise<void>;
   resize(width: number, height: number): void;
+  /** Requests a snapshot once the client has connected to an active server worker. */
   requestSnapshot(): boolean;
   /** Reports when a previously started local server is no longer active. */
   serverExited(): boolean;
@@ -106,7 +107,8 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
   if (!isPositiveInt32(timeoutMs)) throw new Error('Invalid Freeciv startup timeout');
 
   let startupFiles = copyStartupFiles(files, restore, workerOptions);
-  const args = restore === undefined ? [] : ['--file', RESTORE_PATH];
+  const restoring = restore !== undefined;
+  const args = restoring ? ['--file', RESTORE_PATH] : [];
   const script = document.createElement('script');
   let resolveStarted!: () => void;
   let rejectStarted!: (error: Error) => void;
@@ -117,7 +119,7 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
   let state: 'loading' | 'starting' | 'started' | 'disposed' = 'loading';
   let serverStarted = false;
   let mainReturned = false;
-  let restoreConnected = restore === undefined;
+  let serverConnected = false;
   const bridge = createFreecivWorkerBridge({
     ...workerOptions,
     files: () => startupFiles,
@@ -126,7 +128,7 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
       else workerOptions.onError(error);
     },
     onExit(code) {
-      if (state === 'starting' && !restoreConnected) {
+      if (state === 'starting' && restoring && !serverConnected) {
         stop(new Error(`Freeciv server exited during startup with status ${code}`));
       } else {
         workerOptions.onExit?.(code);
@@ -148,7 +150,7 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
   }
 
   function finishStartup(): void {
-    if (state !== 'starting' || !mainReturned || !restoreConnected) return;
+    if (state !== 'starting' || !mainReturned || (restoring && !serverConnected)) return;
     state = 'started';
     clearTimeout(timer);
     script.onerror = null;
@@ -167,7 +169,7 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
       return true;
     },
     wgStopServer() {
-      if (state === 'starting' && serverStarted && !restoreConnected) {
+      if (state === 'starting' && serverStarted && restoring && !serverConnected) {
         stop(new Error('Freeciv server stopped during startup'));
       } else {
         bridge.hooks.wgStopServer();
@@ -176,8 +178,8 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
     wgPipe: {
       connect(port) {
         const connection = bridge.hooks.wgPipe.connect(port);
-        if (connection && !restoreConnected) {
-          restoreConnected = true;
+        if (connection && !serverConnected) {
+          serverConnected = true;
           finishStartup();
         }
         return connection;
@@ -227,7 +229,7 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
       if (!isPositiveInt32(width) || !isPositiveInt32(height)) throw new Error('Invalid Freeciv viewport dimensions');
       module.wgSize = [width, height];
     },
-    requestSnapshot: bridge.requestSnapshot,
+    requestSnapshot: () => state === 'started' && serverConnected && bridge.requestSnapshot(),
     serverExited: () => serverStarted && bridge.hooks.wgServerExited(),
     dispose: () => stop(),
   };

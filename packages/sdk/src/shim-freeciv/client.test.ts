@@ -53,7 +53,12 @@ function fixture() {
   const onError = vi.fn();
   const onSave = vi.fn();
   const createWorker = vi.fn(() => worker as unknown as Worker);
-  const options = { canvas, files, createWorker, maxFilesBytes: 8, maxSaveBytes: 4, onError, onSave };
+  const channel = {
+    port1: { close: vi.fn(), dispatchEvent: vi.fn() },
+    port2: { close: vi.fn() },
+  } as unknown as MessageChannel;
+  const createChannel = () => channel;
+  const options = { canvas, files, createWorker, createChannel, maxFilesBytes: 8, maxSaveBytes: 4, onError, onSave };
 
   function mount(overrides: Partial<MountOptions> = {}) {
     const mounted = mountFreecivClient({ ...options, clientScriptUrl: './freeciv-sdl2.js', ...overrides });
@@ -81,16 +86,27 @@ function fixture() {
     return { mkdirTree, writeFile, callMain };
   }
 
-  return { window, canvas, files, worker, onError, onSave, createWorker, mount, getModule, getScript, installEngine };
+  return {
+    window,
+    canvas,
+    files,
+    worker,
+    channel,
+    onError,
+    onSave,
+    createWorker,
+    mount,
+    getModule,
+    getScript,
+    installEngine,
+  };
 }
 
 describe('Freeciv browser client bootstrap', () => {
   it('waits for runtime initialization and passes copied, matching data and restore to both file systems', async () => {
     const harness = fixture();
     const restore = new Uint8Array([3, 4]);
-    const port1 = { close: vi.fn(), dispatchEvent: vi.fn() } as unknown as MessagePort;
-    const port2 = { close: vi.fn() } as unknown as MessagePort;
-    const session = harness.mount({ restore, createChannel: () => ({ port1, port2 }) });
+    const session = harness.mount({ restore });
     const client = harness.getModule()!;
     const script = harness.getScript()!;
     const engine = harness.installEngine(client, true);
@@ -112,10 +128,13 @@ describe('Freeciv browser client bootstrap', () => {
     await Promise.resolve();
     expect(started).not.toHaveBeenCalled();
     expect(client.wgPipe.connect(5556)).toBeNull();
+    expect(session.requestSnapshot()).toBe(false);
+    expect(harness.worker.postMessage).toHaveBeenCalledTimes(1);
     harness.worker.send({ type: 'listening', port: 5556 });
     await Promise.resolve();
     expect(started).not.toHaveBeenCalled();
-    expect(client.wgPipe.connect(5556)).toBe(port1);
+    expect(session.requestSnapshot()).toBe(false);
+    expect(client.wgPipe.connect(5556)).toBe(harness.channel.port1);
     await session.started;
     expect(started).toHaveBeenCalledOnce();
     expect(engine.mkdirTree.mock.calls).toEqual(expect.arrayContaining([['/data/ruleset'], ['/wg']]));
@@ -131,6 +150,8 @@ describe('Freeciv browser client bootstrap', () => {
       args: ['--file', '/wg/resume.sav.gz'],
       files: { '/data/ruleset/game.ruleset': new Uint8Array([1, 2]), '/wg/resume.sav.gz': new Uint8Array([3, 4]) },
     });
+    expect(session.requestSnapshot()).toBe(true);
+    expect(harness.worker.postMessage).toHaveBeenLastCalledWith({ type: 'snapshot' });
     client.onRuntimeInitialized();
     expect(engine.callMain).toHaveBeenCalledOnce();
   });
@@ -149,6 +170,10 @@ describe('Freeciv browser client bootstrap', () => {
     await session.started;
     expect(engine.callMain).toHaveBeenCalledExactlyOnceWith([]);
     expect(client.wgStartServer([])).toBe(true);
+    expect(session.requestSnapshot()).toBe(false);
+    expect(harness.worker.postMessage).toHaveBeenCalledTimes(1);
+    harness.worker.send({ type: 'listening', port: 5556 });
+    expect(client.wgPipe.connect(5556)).toBe(harness.channel.port1);
     expect(session.requestSnapshot()).toBe(true);
     expect(harness.worker.postMessage).toHaveBeenLastCalledWith({ type: 'snapshot' });
     harness.worker.send({ type: 'snapshotted' });
@@ -309,7 +334,7 @@ describe('Freeciv browser client bootstrap', () => {
     await vi.advanceTimersByTimeAsync(100);
     expect(harness.onError).not.toHaveBeenCalled();
     expect(harness.worker.terminate).not.toHaveBeenCalled();
-    expect(session.requestSnapshot()).toBe(true);
+    expect(session.serverExited()).toBe(false);
   });
 
   it.each(['script error', 'abort', 'timeout'] as const)('fails and tears down startup on %s', async (cause) => {
