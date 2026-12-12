@@ -279,8 +279,15 @@ export function GameScreen({
     head: SceneHead;
     status: 'loading' | 'loaded' | 'failed';
   }>();
+  const resetSceneFrame = useRef(false);
+  const [scenePlaytest, setScenePlaytest] = useState<{ gameId: string; head: SceneHead }>();
+  const playtestHead =
+    mode === 'play' && scenePlaytest?.gameId === gameId && scenePlaytest.head.doc.scene === sceneSelection
+      ? scenePlaytest.head
+      : undefined;
   const playingScene = sceneFrame !== undefined && sceneFrame.frame === frameController;
-  const isolatedPlay = isSlice || playingScene;
+  const scenePreviewActive = playingScene || playtestHead !== undefined || resetSceneFrame.current;
+  const isolatedPlay = isSlice || scenePreviewActive;
   useEarlyAwayHold(
     mode === 'play' && !isolatedPlay,
     roomId === undefined && !snapshotId ? gameId : '',
@@ -311,16 +318,19 @@ export function GameScreen({
     (head: SceneHead | null) => setSavedScene({ gameId, scene: openScene, head }),
     [gameId, openScene],
   );
-  const liveHead =
+  const editorSceneHead =
     mode === 'edit' && savedScene?.gameId === gameId && savedScene.scene === sceneSelection
       ? savedScene.head
       : undefined;
+  const liveHead = playtestHead ?? editorSceneHead;
   const sceneLoading = frameState.bridgeState === 'ready' && frameState.sceneLoading === true;
   const selectedSceneStatus = playingScene && sceneFrame.head === liveHead ? sceneFrame.status : undefined;
-  const scenePreviewFailed = mode === 'edit' && sceneLoading && (liveHead === null || selectedSceneStatus === 'failed');
+  const scenePreviewFailed =
+    mode === 'edit' &&
+    sceneSelection !== null &&
+    (frameState.bridgeState === 'error' || (sceneLoading && (liveHead === null || selectedSceneStatus === 'failed')));
   const [frameAttempt, setFrameAttempt] = useState(0);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
-  const resetFailedScene = useRef(false);
   const skipRestore = useRef(false);
   const menuOpenRef = useRef(menuOpen);
   const previousMenuOpen = useRef(menuOpen);
@@ -729,6 +739,19 @@ export function GameScreen({
   useEffect(() => setRoomPeer(room.snapshot?.role === 'peer'), [room.snapshot?.role]);
   const roomSessionRef = useRef(room.session);
   roomSessionRef.current = room.session;
+  const exitScenePlaytest = useCallback(() => {
+    resetSceneFrame.current = true;
+    setScenePlaytest(undefined);
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('scene');
+        next.delete('rev');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
   /* Leaving a room for the title remounts only once the URL has dropped the room, so the new game is a solo one. */
   const reloadWhenSolo = useRef(false);
   useEffect(() => {
@@ -756,8 +779,12 @@ export function GameScreen({
       );
       return;
     }
+    if (playtestHead) {
+      exitScenePlaytest();
+      return;
+    }
     setFrameAttempt((attempt) => attempt + 1);
-  }, [setSearchParams]);
+  }, [exitScenePlaytest, playtestHead, setSearchParams]);
   const returnToRootRef = useRef(returnToRoot);
   returnToRootRef.current = returnToRoot;
   const wasMatchPaused = useRef(false);
@@ -816,19 +843,17 @@ export function GameScreen({
       }
     }
     setFrameState(initialFrameState);
-    const restoreOnStart =
+    if (sceneSelection === null) resetSceneFrame.current = false;
+    const restoreStartupState =
       mode === 'play' &&
+      playtestHead === undefined &&
       !isSlice &&
-      snapshotId === undefined &&
       roomId === undefined &&
       !framePreview &&
-      !skipRestore.current &&
-      !freshStart;
+      !skipRestore.current;
+    const restoreOnStart = restoreStartupState && snapshotId === undefined && !freshStart;
     /* Restart from the pause menu plays the build from its start, not the snapshot again. */
-    const openSnapshot =
-      mode === 'play' && !isSlice && roomId === undefined && !framePreview && !skipRestore.current
-        ? snapshotId
-        : undefined;
+    const openSnapshot = restoreStartupState ? snapshotId : undefined;
     const away = restoreOnStart ? readAway(gameId, snapshot.buildId) : undefined;
     if (away) {
       awayHold.current = true;
@@ -943,7 +968,8 @@ export function GameScreen({
    * silent, it fades out once the game is on screen.
    */
   const loadingMusicUrl = (game.data ?? listedGame)?.loadingMusicUrl ?? null;
-  const gameShown = frameState.load?.done === true && frameState.firstFrame === true;
+  const firstFrame = frameState.firstFrame && (!playtestHead || selectedSceneStatus === 'loaded');
+  const gameShown = frameState.load?.done === true && firstFrame === true;
   const gameAudioStarted = audioStartedAttempt === frameAttempt;
   useEffect(() => {
     if (
@@ -1098,11 +1124,27 @@ export function GameScreen({
       if (nextMode === 'play' && scenePreviewFailed) {
         next.delete('scene');
         next.delete('rev');
-        resetFailedScene.current = true;
+        resetSceneFrame.current = true;
       }
+      setScenePlaytest(
+        nextMode === 'play' && !scenePreviewFailed && selectedSceneStatus === 'loaded' && liveHead
+          ? { gameId, head: liveHead }
+          : undefined,
+      );
       setSearchParams(next, { replace: true });
     },
-    [canCreate, canEdit, mode, roomPeer, scenePreviewFailed, searchParams, setSearchParams],
+    [
+      canCreate,
+      canEdit,
+      gameId,
+      liveHead,
+      mode,
+      roomPeer,
+      scenePreviewFailed,
+      searchParams,
+      selectedSceneStatus,
+      setSearchParams,
+    ],
   );
   const requestMode = useCallback(
     (nextMode: 'play' | 'edit') => {
@@ -1117,9 +1159,9 @@ export function GameScreen({
     [canEdit, openingScene, room.session, room.snapshot?.role, setMode],
   );
   const playFromEditor = useCallback(() => {
-    if (editorPlaying || (sceneLoading && sceneSelection !== null)) requestMode('play');
+    if (editorPlaying || (sceneSelection !== null && (sceneLoading || scenePreviewFailed))) requestMode('play');
     else setEditorPlaying(true);
-  }, [editorPlaying, requestMode, sceneLoading, sceneSelection]);
+  }, [editorPlaying, requestMode, sceneLoading, scenePreviewFailed, sceneSelection]);
   const leaveRoom = useCallback(async () => {
     try {
       await room.session?.leave();
@@ -1140,13 +1182,15 @@ export function GameScreen({
       if (
         !frame?.captureSave ||
         frame === sceneFrame?.frame ||
+        playtestHead !== undefined ||
+        resetSceneFrame.current ||
         runningBuildId === undefined ||
         runningBuildId === NO_BUILD_ID
       )
         throw new Error('snapshot_unavailable');
       return captureSnapshot({ gameId, buildId: runningBuildId, name, capture: () => frame.captureSave!() });
     },
-    [gameId, runningBuildId, sceneFrame],
+    [gameId, playtestHead, runningBuildId, sceneFrame],
   );
   const fileBug = useCallback<FileBug>(
     async (text, log, attempt, captures, replay) => {
@@ -1295,7 +1339,7 @@ export function GameScreen({
               id: 'snapshot',
               label: 'Share this moment',
               icon: 'link',
-              disabled: frameState.bridgeState !== 'ready' || playingScene,
+              disabled: frameState.bridgeState !== 'ready' || scenePreviewActive,
               onSelect: (): void => {
                 void keepMoment(snapshotName(game.data?.title)).then(deliverSnapshotLink, () =>
                   pushToast('Could not keep this moment'),
@@ -1304,7 +1348,7 @@ export function GameScreen({
             },
           ]
         : [],
-    [frameState.bridgeState, game.data?.title, keepMoment, playingScene, roomId, signedIn],
+    [frameState.bridgeState, game.data?.title, keepMoment, roomId, scenePreviewActive, signedIn],
   );
   const playMenuControls = useMemo(
     () =>
@@ -1485,13 +1529,28 @@ export function GameScreen({
     };
   }, [frameController, liveHead, sceneLoading]);
   useEffect(() => {
+    if (!playtestHead || frameRef.current !== frameController) return;
+    const unsupported = frameState.bridgeState === 'ready' && !sceneLoading;
+    const failed = selectedSceneStatus === 'failed' || (frameState.bridgeState === 'error' && !autoRetrying);
+    if (unsupported) pushToast('Could not open scene in the game');
+    if (unsupported || failed) exitScenePlaytest();
+  }, [
+    autoRetrying,
+    exitScenePlaytest,
+    frameController,
+    frameState.bridgeState,
+    playtestHead,
+    sceneLoading,
+    selectedSceneStatus,
+  ]);
+  useEffect(() => {
     // A scene test can play in the editor's frame. Leaving the selection restores a fresh game.
-    const failed = mode === 'play' && resetFailedScene.current;
-    if (sceneSelection === null && (failed || (sceneFrame && sceneFrame.frame === frameRef.current))) {
-      resetFailedScene.current = false;
+    if (sceneSelection === null && (resetSceneFrame.current || (sceneFrame && sceneFrame.frame === frameRef.current))) {
+      resetSceneFrame.current = true;
+      setScenePlaytest(undefined);
       setFrameAttempt((attempt) => attempt + 1);
     }
-  }, [mode, sceneSelection, sceneFrame]);
+  }, [sceneSelection, sceneFrame]);
   /** The lighting panel edits the running game, so it hides while the map covers it. */
   const [mapOpen, setMapOpen] = useState(false);
   const playFailed =
@@ -1622,7 +1681,7 @@ export function GameScreen({
             buildId={linkedSnapshot?.buildId ?? activePreview?.buildId ?? activeSnapshot?.buildId}
             metadataReady={!!(game.data ?? listedGame) || game.isError}
             load={frameState.load}
-            firstFrame={frameState.firstFrame}
+            firstFrame={firstFrame}
           />
         ) : null}
         {mode === 'edit' &&
@@ -1706,7 +1765,7 @@ export function GameScreen({
             migratesFrom={frameState.manifest.migratesFrom}
             onLeave={() => void leaveRoom()}
             onRestart={
-              roomId === undefined && !playingScene
+              roomId === undefined && !scenePreviewActive
                 ? () => {
                     suppressMenuStart.current = true;
                     setMenuOpen(false);

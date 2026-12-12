@@ -123,6 +123,25 @@ describe('SceneStrip', () => {
     expect(new URLSearchParams(search).get('scene')).toBe('scene-2');
   });
 
+  it('skips occupied repository ids on a second click after exhausting the first attempt budget', async () => {
+    getEditorScenes.mockResolvedValue({ scenes: [] });
+    const reservedIds = Array.from({ length: 8 }, (_, index) => `scene-${index + 1}`);
+    createEditorScene.mockImplementation((_, id: string) =>
+      reservedIds.includes(id)
+        ? Promise.reject(new ApiError(409, { error: 'scene_conflict' }))
+        : Promise.resolve({ rev: 1, author: 'owner' }),
+    );
+    await renderStrip('/g/cellar?mode=edit', 'cellar', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Scenes' }));
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New scene' })));
+    expect(createEditorScene.mock.calls.map(([, id]) => id)).toEqual(reservedIds);
+
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: 'New scene' })));
+
+    expect(createEditorScene.mock.calls.map(([, id]) => id)).toEqual([...reservedIds, 'scene-9']);
+    expect(new URLSearchParams(search).get('scene')).toBe('scene-9');
+  });
+
   it('enables creation after a temporarily unavailable scene list recovers', async () => {
     vi.useFakeTimers();
     getEditorScenes.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ scenes: [] });

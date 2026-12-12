@@ -50,6 +50,7 @@ export function SceneStrip({
   const [list, setList] = useState<{ scope: string; scenes: SceneCard[] }>();
   const loaded = list?.scope === scope ? list.scenes : undefined;
   const createRequest = useRef<AbortController | undefined>(undefined);
+  const rejectedIds = useRef(new Set<string>());
   const [creating, setCreating] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const creationEnabled = source !== 'fixture' && canCreate;
@@ -71,6 +72,7 @@ export function SceneStrip({
     return () => {
       createRequest.current?.abort();
       createRequest.current = undefined;
+      rejectedIds.current.clear();
     };
   }, [scope]);
   useEffect(() => {
@@ -94,7 +96,8 @@ export function SceneStrip({
     const controller = new AbortController();
     createRequest.current = controller;
     setCreating(true);
-    const unavailableIds = scenes.map(({ id }) => id);
+    // Incomplete repository histories reserve their IDs without appearing in the scene list.
+    const unavailableIds = [...new Set([...scenes.map(({ id }) => id), ...rejectedIds.current])];
     try {
       for (let attempt = 0; attempt < 8; attempt++) {
         const id = newSceneId(unavailableIds);
@@ -108,6 +111,7 @@ export function SceneStrip({
         } catch (error) {
           if (controller.signal.aborted) return;
           if (!(error instanceof ApiError) || error.status !== 409) throw error;
+          rejectedIds.current.add(id);
           unavailableIds.push(id);
         }
       }
