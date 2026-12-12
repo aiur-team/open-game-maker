@@ -39,3 +39,15 @@
   inline-size: 22px;
   block-size: 22px;
 }
+
+.ogm-glass-success-mark {
+  --ogm-action-color: var(--ogm-role-go);
+  display: grid;
+  place-items: center;
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 50%;
+  background: var(--ogm-glass-gloss), var(--ogm-action-color);
+  color: var(--ogm-ink-dark);
+  box-shadow: var(--ogm-component-action-shadow);
+}

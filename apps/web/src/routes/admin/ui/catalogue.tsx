@@ -31,6 +31,7 @@ import {
   GlassSelect,
   GlassSheet,
   GlassStatus,
+  GlassSuccessMark,
   GlassSwitch,
   GlassTag,
   GlassTextarea,
@@ -540,6 +541,16 @@ export const COLLECTIONS: Collection[] = [
             <GlassProgress label="Needs you" value={35} tone="you" />
           </div>
         ),
+      },
+      {
+        id: 'glass-success-mark',
+        name: 'GlassSuccessMark',
+        status: 'use',
+        rule: 'A completed action marked by a green check. Supply its accessible state label.',
+        importLine: lib('GlassSuccessMark'),
+        exports: ['GlassSuccessMark'],
+        material: 'glass',
+        demo: () => <GlassSuccessMark label="Claimed" />,
       },
       {
         id: 'glass-status',

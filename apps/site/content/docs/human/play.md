@@ -27,3 +27,8 @@ For games that support it, open a session replay in the editor to revisit a run 
 ## Handheld export
 
 Coming soon: exporting games to handheld devices is planned, not yet available.
+
+When a paired handheld shows a score QR code, scan it with your phone's camera.
+Sign in with the account that paired the handheld, then tap **Claim** to save
+the displayed score. Scanning again or importing the same score from the
+handheld's SD card keeps a single entry.

@@ -15,6 +15,10 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"
+    },
+    "./qr": {
+      "types": "./dist/qr.d.ts",
+      "default": "./dist/qr.js"
     }
   },
   "scripts": {
@@ -29,10 +33,12 @@
   "dependencies": {
     "@noble/ed25519": "3.2.0",
     "@noble/hashes": "2.4.0",
-    "@ogm/contracts": "workspace:*"
+    "@ogm/contracts": "workspace:*",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "jsqr": "1.4.0",
     "quickjs-emscripten": "0.31.0",
     "vitest": "5.0.5"
   }

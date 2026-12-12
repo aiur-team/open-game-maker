@@ -14,4 +14,6 @@ Use `store.remoteSaveHead(gameId, profileId, slot)` for the base revision of the
 
 Use `claimPairing(platform, http)` to exchange `pair.json` and recover interrupted pairing. The local `data/credential.json` can carry a digest of the consumed claim for cleanup. The helper returns the shared `PairClaimResponse` shape to its caller.
 
+Use `scoreClaimQr(appOrigin, score)` from `@gm/device-sync/qr` to draw a signed local score as a QR. Render the returned dark modules on a light background with an integer scale and a four-module margin. The phone opens the configured app's `/s` route and claims the original record using the paired account. A score that exceeds the QR limit can still sync over Wi-Fi or from its `.ogmsync` file.
+
 Run `pnpm --filter @gm/device-sync test` for the package suite and the QuickJS run. The runtime check also builds the browser entry and enforces the minified device bundle limit of 80,000 bytes.

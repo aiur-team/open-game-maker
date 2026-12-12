@@ -1,0 +1,254 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router';
+
+import type { RecordOutcome } from '@ogm/contracts/scores';
+import type { ScreenRoute } from '../../app/screen';
+import { StudioBackdrop } from '../../app/StudioChrome';
+import { GlassButton, GlassCover, GlassSuccessMark } from '../../components/glass';
+import { api, ApiError } from '../../lib/api/client';
+import { useSession } from '../../lib/api/session';
+import { consumePendingClaim, loadPendingClaim, signInForClaim, storePendingClaim } from './pending-claim';
+import './score-claim.css';
+
+const scoresLinkClass = 'ogm-glass-button ogm-tone-glass ogm-size-lg ogm-block';
+const invalidLink = 'Scan the score QR on your handheld.';
+const retryMessage = 'Could not reach Open Game Maker. Try again.';
+
+type ClaimResponse = {
+  results: RecordOutcome[];
+  device: { name: string };
+  score: {
+    gameId: string;
+    gameTitle: string;
+    coverUrl?: string | null;
+    value: number;
+    playerName?: string | null;
+    at: string;
+  };
+};
+
+type ClaimFailure = { message: string; action?: 'retry' | 'sign-in' };
+
+function requestClaim(payload: string, preview: boolean, signal: AbortSignal) {
+  return api<ClaimResponse>('/me/score-claims', {
+    method: 'POST',
+    json: preview ? { payload, preview: true } : { payload },
+    signal,
+  });
+}
+
+function claimFailure(error: unknown): ClaimFailure {
+  if (error instanceof ApiError) {
+    if (error.status === 401) return { message: 'Sign in to save this score.', action: 'sign-in' };
+    if (error.status === 403 || error.status === 404) {
+      return {
+        message: 'This score is unavailable for your account. Open the link with the account paired to the handheld.',
+      };
+    }
+    if (error.status === 400 || error.status === 413 || error.status === 422) {
+      return { message: 'This score link could not be verified. Scan the QR again on your handheld.' };
+    }
+  }
+  return { message: retryMessage, action: 'retry' };
+}
+
+function formatClaimTime(at: string): string {
+  const played = new Date(at);
+  const now = new Date();
+  const time = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(
+    played,
+  );
+  if (played.toDateString() === now.toDateString()) return `Today, ${time}`;
+  return new Intl.DateTimeFormat(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: played.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(played);
+}
+
+function ScoreClaimRoute() {
+  const { hash, search } = useLocation();
+  const navigate = useNavigate();
+  const { data: session, isPending } = useSession();
+  const nonce = new URLSearchParams(search).get('pending');
+  const stored = hash ? '' : loadPendingClaim(nonce);
+  const payload = hash.slice(1) || stored;
+  const valid = /^[A-Za-z0-9_-]{1,2048}$/.test(payload);
+
+  useEffect(() => {
+    if (isPending || !valid) return;
+    if (!session) {
+      navigate(signInForClaim(stored ? nonce : storePendingClaim(payload)), { replace: true });
+    } else if (nonce && stored) {
+      // Restore the fragment only in the browser. Sign-in callbacks never carry the signed score.
+      navigate(`/s#${stored}`, { replace: true });
+      consumePendingClaim(nonce);
+    }
+  }, [isPending, navigate, nonce, payload, session, stored, valid]);
+
+  return (
+    <main className="score-claim">
+      <StudioBackdrop />
+      <div className="score-claim-page">
+        <header className="score-claim-heading">
+          <h1>Claim a score</h1>
+        </header>
+        {!valid ? (
+          <p className="score-claim-message" role="status">
+            {invalidLink}
+          </p>
+        ) : session && !isPending ? (
+          <ScoreClaim key={`${session.user.id}:${payload}`} payload={payload} />
+        ) : (
+          <p className="score-claim-message" role="status">
+            Loading score…
+          </p>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function ScoreClaim({ payload }: { payload: string }) {
+  const navigate = useNavigate();
+  const [preview, setPreview] = useState<ClaimResponse>();
+  const [failure, setFailure] = useState<ClaimFailure>();
+  const [previewAttempt, setPreviewAttempt] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [claimed, setClaimed] = useState(false);
+  const request = useRef<AbortController | null>(null);
+  const scores = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // Let setup/cleanup replay cancel the abandoned preview before it sends a request.
+    queueMicrotask(() => {
+      if (controller.signal.aborted) return;
+      void requestClaim(payload, true, controller.signal).then(
+        (result) => {
+          if (controller.signal.aborted) return;
+          const outcome = result.results[0];
+          if (outcome?.status === 'rejected' || outcome?.status === 'unsupported') {
+            setFailure({ message: 'This score could not be saved. Sync it from your handheld instead.' });
+            return;
+          }
+          setPreview(result);
+          if (outcome?.status === 'duplicate') setClaimed(true);
+        },
+        (error: unknown) => {
+          if (!controller.signal.aborted) setFailure(claimFailure(error));
+        },
+      );
+    });
+    return () => {
+      controller.abort();
+      request.current?.abort();
+    };
+  }, [payload, previewAttempt]);
+
+  useEffect(() => {
+    if (claimed) scores.current?.focus();
+  }, [claimed]);
+
+  async function claim() {
+    if (!preview || request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setSaving(true);
+    setFailure(undefined);
+    try {
+      const result = await requestClaim(payload, false, controller.signal);
+      if (controller.signal.aborted) return;
+      const outcome = result.results[0];
+      if (outcome?.status === 'accepted' || outcome?.status === 'flagged' || outcome?.status === 'duplicate') {
+        setClaimed(true);
+      } else {
+        setFailure({ message: 'Could not save this score. Sync it from your handheld instead.' });
+      }
+    } catch (error) {
+      if (!controller.signal.aborted) setFailure(claimFailure(error));
+    } finally {
+      request.current = null;
+      if (!controller.signal.aborted) setSaving(false);
+    }
+  }
+
+  function signIn() {
+    navigate(signInForClaim(storePendingClaim(payload), true), { replace: true });
+  }
+
+  function retry() {
+    if (preview) void claim();
+    else {
+      setFailure(undefined);
+      setPreviewAttempt((attempt) => attempt + 1);
+    }
+  }
+
+  return (
+    <>
+      <div className="score-claim-body">
+        {preview && (
+          <>
+            <GlassCover className="score-claim-cover" title={preview.score.gameTitle} image={preview.score.coverUrl} />
+            <div className="score-claim-result">
+              <strong className="score-claim-value">{preview.score.value.toLocaleString()}</strong>
+              <p className="score-claim-detail">
+                {[preview.score.playerName, preview.device.name].filter(Boolean).join(' · ')} ·{' '}
+                <time dateTime={preview.score.at}>{formatClaimTime(preview.score.at)}</time>
+              </p>
+              {claimed && <GlassSuccessMark label="Claimed" />}
+            </div>
+          </>
+        )}
+        {failure ? (
+          <p className="score-claim-message" role="alert">
+            {failure.message}
+          </p>
+        ) : (
+          !preview && (
+            <p className="score-claim-message" role="status">
+              Loading score…
+            </p>
+          )
+        )}
+      </div>
+      <footer className="score-claim-footer">
+        {claimed && preview ? (
+          <Link
+            className={scoresLinkClass}
+            ref={scores}
+            to={`/all?${new URLSearchParams({ spotlight: preview.score.gameId })}`}
+          >
+            Scores
+          </Link>
+        ) : failure?.action === 'sign-in' ? (
+          <GlassButton tone="go" size="lg" block onClick={signIn}>
+            Sign in
+          </GlassButton>
+        ) : failure?.action === 'retry' ? (
+          <GlassButton tone="go" size="lg" block onClick={retry}>
+            Try again
+          </GlassButton>
+        ) : (
+          preview &&
+          !failure && (
+            <GlassButton tone="go" size="lg" block disabled={saving} onClick={() => void claim()}>
+              {saving ? 'Saving…' : 'Claim'}
+            </GlassButton>
+          )
+        )}
+      </footer>
+    </>
+  );
+}
+
+export const route: ScreenRoute = {
+  path: '/s',
+  element: <ScoreClaimRoute />,
+  chrome: 'bare',
+  auth: 'none',
+};

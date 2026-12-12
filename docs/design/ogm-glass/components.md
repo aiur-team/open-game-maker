@@ -55,6 +55,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Audio asset tile | Catalogue audio results | `AudioAssetTile` wraps `AssetTile` with a token-coloured file waveform and a separate play/pause orb; its filled portion follows playback. Missing or unsupported audio is a flat line. |
 | Chat step line | `GlassChatStep` | One progress line in the flat chat thread. Blue dot while running, green check on completion. |
 | Empty state | `GlassEmptyState` | A centred message in a pane, with an optional icon and next action. |
+| Success mark | `GlassSuccessMark` | An accessible green check inside a 64 px glossy circle, as in the Handheld ScoreClaimed artboard. |
 | Want / don't want | `GlassWantButtons` | Two named buttons for asset preferences. Use the sound variant for Like and Dislike. |
 | Adjust tile | `GlassAdjustTile` | Set, pack or asset preview with drill and usage counts, licence and preference buttons. |
 | Drill tally | `GlassDrillTally` | Accessible count of wanted and unwanted items. |

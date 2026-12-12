@@ -291,7 +291,7 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
       input.records.length === 0
         ? sqlite
             .prepare<[string], { max_seq: number | null }>(
-              'SELECT max(max_seq) AS max_seq FROM device_sync_batches WHERE device_id = ?',
+              "SELECT max(max_seq) AS max_seq FROM device_sync_batches WHERE device_id = ? AND source <> 'qr'",
             )
             .get(device.id)?.max_seq
         : undefined;
@@ -309,7 +309,8 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
         ...outcomeCounts(confirmed),
       })
       .run();
-    reportDeviceRuntime(db, device, header.runtime);
+    // A QR carries the signed score without a device sync header.
+    if (source !== 'qr') reportDeviceRuntime(db, device, header.runtime);
     if (input.dryRun) throw new PreviewRollback({ results: confirmed, syncedThrough, batchId: null });
     return { results: confirmed, syncedThrough, batchId };
   });

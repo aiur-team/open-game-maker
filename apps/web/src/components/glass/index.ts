@@ -36,7 +36,7 @@ export { MapPreview } from './catalogue/MapPreview';
 export { ModelPreview } from './catalogue/ModelPreview';
 export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
-export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
+export { GlassChatStep, GlassEmptyState, GlassSuccessMark } from './GlassFeedback';
 export {
   GlassAdjustTile,
   GlassDrillTally,
