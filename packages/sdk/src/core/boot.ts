@@ -284,18 +284,25 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         if (reportCapturesPending === 0) reports.resume();
       },
     };
-    reportScreenshot = () => {
-      if (thumbnails) return thumbnails.current();
-      const frame = reports.atOffset(0)?.image;
-      return frame ? thumbnailFromFrame(frame) : captureSaveThumbnail();
+    const screenshot = () => {
+      const cached = thumbnails?.current();
+      if (cached) return cached;
+      try {
+        // A save can arrive before the first asynchronous frame sample. Use the same masked game capture.
+        const frame = reports.atOffset(0)?.image;
+        return frame ? thumbnailFromFrame(frame) : captureSaveThumbnail();
+      } catch {
+        return undefined;
+      }
     };
+    reportScreenshot = screenshot;
     if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
     runtime.addCleanup(() => reports.dispose());
     const saveMachine = createSaveMachine({
       instance,
       // A scenario run never writes the player's save.
       send: scenario ? () => undefined : send,
-      captureThumbnail: () => thumbnails?.current(),
+      captureThumbnail: thumbnails ? screenshot : undefined,
     });
     saveMachineState.current = saveMachine;
     runtime.addCleanup(() => saveMachine.dispose());

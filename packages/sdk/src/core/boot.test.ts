@@ -222,6 +222,50 @@ describe('boot', () => {
     runtime.dispose();
   });
 
+  it.each([true, false])(
+    'keeps the first checkpoint loadable before a frame is cached (manual slots %s)',
+    async (manualSaveSlots) => {
+      const preview = 'data:image/webp;base64,YWJj';
+      const capture = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockReturnValue(preview);
+      const { runtime } = await start({ manualSaveSlots });
+      const save = runtime.instance.serialize();
+      try {
+        runtime.host.events.emit('checkpoint', {});
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'save.write',
+            payload: { ...save, reason: 'checkpoint', ...(manualSaveSlots ? { thumbnail: preview } : {}) },
+          }),
+        );
+        expect(capture).toHaveBeenCalledTimes(manualSaveSlots ? 1 : 0);
+
+        const request = message('save.capture', {});
+        bridge.onMessage!(request);
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'save.captured',
+            replyTo: request.id,
+            payload: { save: { ...save, thumbnail: preview } },
+          }),
+        );
+
+        if (manualSaveSlots) {
+          capture.mockImplementationOnce(() => {
+            throw new Error('preview unavailable');
+          });
+          runtime.host.events.emit('checkpoint', {});
+          expect(bridge.send.mock.calls.at(-1)?.[0]).toMatchObject({
+            t: 'save.write',
+            payload: { ...save, reason: 'checkpoint' },
+          });
+          expect(bridge.send.mock.calls.at(-1)?.[0].payload).not.toHaveProperty('thumbnail');
+        }
+      } finally {
+        runtime.dispose();
+      }
+    },
+  );
+
   it('serializes the running game for a named snapshot', async () => {
     const { runtime } = await start();
     const request = message('save.capture', {});

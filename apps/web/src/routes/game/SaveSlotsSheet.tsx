@@ -19,10 +19,11 @@ function SaveTime({ savedAt, now }: { savedAt: string; now: Date }) {
   const date = new Date(savedAt);
   if (Number.isNaN(date.getTime())) return null;
   const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
   const lastWeek = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6);
   let text: string;
-  if (date >= today && date <= now) text = `Today, ${clock.format(date)}`;
+  if (date >= today && date < tomorrow) text = `Today, ${clock.format(date)}`;
   else if (date >= yesterday && date < today) text = `Yesterday, ${clock.format(date)}`;
   else if (date >= lastWeek && date < today) text = `${weekday.format(date)}, ${clock.format(date)}`;
   else text = (date.getFullYear() === now.getFullYear() ? monthDay : yearMonthDay).format(date);
