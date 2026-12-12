@@ -355,13 +355,19 @@ describe('declarative menus', () => {
     expect(onBack).toHaveBeenCalledOnce();
   });
 
-  it.each(['stack', 'replace'] as const)(
-    'suppresses the full opening pad sample when a DOM menu uses %s to open Canvas',
-    (transition) => {
+  it.each([
+    { transition: 'stack', backBinding: 'b', backIndex: 1 },
+    { transition: 'replace', backBinding: 'b', backIndex: 1 },
+    { transition: 'stack', backBinding: 'x', backIndex: 2 },
+    { transition: 'replace', backBinding: 'x', backIndex: 2 },
+  ])(
+    'suppresses the full opening pad sample with Back on $backBinding ($transition)',
+    ({ transition, backBinding, backIndex }) => {
       vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
       vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-      const buttons = [{ pressed: false }, { pressed: false }];
-      const pad = { index: 3, connected: true, buttons, axes: [0, 0] } as unknown as Gamepad;
+      const buttons = Array.from({ length: 3 }, () => ({ pressed: false }));
+      const axes = [0, 0, 0, 0];
+      const pad = { index: 3, connected: true, buttons, axes } as unknown as Gamepad;
       const root = document.createElement('div');
       const button = document.createElement('button');
       root.append(button);
@@ -371,35 +377,123 @@ describe('declarative menus', () => {
       const { root: canvas } = miniCanvas();
       const onSelect = vi.fn();
       const onBack = vi.fn();
+      const first = { label: 'OK', onSelect };
+      const second = { label: 'Other', onSelect: vi.fn() };
+      let menu: ReturnType<typeof open>;
       button.addEventListener('click', () => {
         if (transition === 'replace') title.dispose();
-        open({ root: canvas, items: [{ label: 'OK', onSelect }], onBack });
+        menu = open({ root: canvas, items: [first, second], onBack });
       });
       const sendPad = (actions: ActionFrame['actions']) =>
         deliverMenuFrame({
           source: 'gamepad',
           playerIndex: 0,
           tick: 0,
-          browserGamepad: { deviceIndex: 3, bindings: { accept: 'a', cancel: 'b' } },
+          browserGamepad: { deviceIndex: 3, bindings: { accept: 'a', cancel: backBinding, menuMove: 'rightStick' } },
           actions,
         });
 
-      buttons[0]!.pressed = buttons[1]!.pressed = true;
+      buttons[0]!.pressed = buttons[backIndex]!.pressed = true;
+      axes[3] = 1;
       vi.advanceTimersByTime(20);
       sendPad({ ...confirm, ...back });
+      sendPad({ ...confirm, ...back, ...down });
       expect(onSelect).not.toHaveBeenCalled();
       expect(onBack).not.toHaveBeenCalled();
+      expect(menu!.focused).toBe(first);
 
-      buttons[1]!.pressed = false;
+      buttons[backIndex]!.pressed = false;
+      axes[3] = 0;
       vi.advanceTimersByTime(20);
-      sendPad(confirm);
-      buttons[1]!.pressed = true;
+      sendPad({ ...confirm, cancel: false, menuMove: { x: 0, y: 0 } });
+      axes[3] = 1;
+      vi.advanceTimersByTime(20);
+      sendPad({ ...confirm, ...down });
+      expect(menu!.focused).toBe(second);
+      buttons[backIndex]!.pressed = true;
       vi.advanceTimersByTime(20);
       sendPad({ ...confirm, ...back });
       expect(onBack).toHaveBeenCalledOnce();
       expect(onSelect).not.toHaveBeenCalled();
     },
   );
+
+  it('keeps an opening button held when a frame from the previous mapping does not report it', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const buttons = [{ pressed: false }];
+    const pad = { index: 3, connected: true, buttons, axes: [0, 0] } as unknown as Gamepad;
+    const root = document.createElement('div');
+    const button = document.createElement('button');
+    root.append(button);
+    document.body.append(root);
+    const title = createMenu({ root, getGamepads: () => [pad] });
+    menus.push(title);
+    const { root: canvas } = miniCanvas();
+    const onSelect = vi.fn();
+    button.addEventListener('click', () => {
+      title.dispose();
+      open({ root: canvas, items: [{ label: 'OK', onSelect }] });
+    });
+    const sendPad = (binding: string, accept: boolean) =>
+      deliverMenuFrame({
+        source: 'gamepad',
+        playerIndex: 0,
+        tick: 0,
+        browserGamepad: { deviceIndex: 3, bindings: { accept: binding } },
+        actions: { accept },
+      });
+
+    buttons[0]!.pressed = true;
+    vi.advanceTimersByTime(20);
+    sendPad('x', false);
+    sendPad('a', true);
+    expect(onSelect).not.toHaveBeenCalled();
+
+    sendPad('a', false);
+    sendPad('a', true);
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+
+  it('suppresses a queued host copy of the opener after the direct reader sees a release', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    const now = vi.spyOn(performance, 'now').mockReturnValue(10);
+    const buttons = [{ pressed: false }];
+    const pad = { index: 3, connected: true, buttons, axes: [0, 0] } as unknown as Gamepad;
+    const root = document.createElement('div');
+    const button = document.createElement('button');
+    root.append(button);
+    document.body.append(root);
+    menus.push(createMenu({ root, getGamepads: () => [pad] }));
+    const { root: canvas } = miniCanvas();
+    const onSelect = vi.fn();
+    const onBack = vi.fn();
+    button.addEventListener('click', () => open({ root: canvas, items: [{ label: 'OK', onSelect }], onBack }));
+    const sendPad = (time: number, actions: ActionFrame['actions']) => {
+      const browserGamepad = {
+        deviceIndex: 3,
+        bindings: { accept: 'a', cancel: 'x' },
+        sampledAt: performance.timeOrigin + time,
+      };
+      deliverMenuFrame({ source: 'gamepad', playerIndex: 0, tick: time, browserGamepad, actions });
+    };
+
+    buttons[0]!.pressed = true;
+    vi.advanceTimersByTime(20);
+    now.mockReturnValue(30);
+    buttons[0]!.pressed = false;
+    vi.advanceTimersByTime(20);
+    sendPad(5, back);
+    sendPad(20, confirm);
+    expect(onSelect).not.toHaveBeenCalled();
+    expect(onBack).not.toHaveBeenCalled();
+
+    // Only the direct reader saw the release before this new host sample.
+    buttons[0]!.pressed = true;
+    sendPad(40, confirm);
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
 
   it('uses host input again after the last covered DOM menu is disposed', () => {
     const root = document.createElement('div');

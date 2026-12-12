@@ -55,10 +55,12 @@ const STICK_THRESHOLD = 0.5;
 // The host's default pad layout gives declared buttons a, x, b, ... in order; the overlay draws them in that order too.
 const CONFIRM_BUTTON = 0;
 const BACK_BUTTON = 2;
-const PAD = { a: 0, b: 1, up: 12, down: 13, left: 14, right: 15 } as const;
+const PAD_BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, select: 8, start: 9 } as const;
+const PAD_DIRECTIONS = { up: 12, down: 13, left: 14, right: 15 } as const;
 
 type Edge = { confirm: boolean; back: boolean; direction: MenuDirection | null };
 type MenuPress = 'confirm' | 'back' | MenuDirection;
+type PhysicalPress = true | MenuDirection;
 
 type ScreenOptions = MenuScreenOptions & Pick<MenuOptions, 'getGamepads'>;
 
@@ -204,7 +206,15 @@ function reportBackScreen(): void {
 }
 const edges = new Map<string, Edge>();
 let cleanup: (() => void) | undefined;
-let heldDomPad: { index: number; presses: Map<string, MenuPress> } | undefined;
+let heldDomPad:
+  { index: number; openedAt: number; presses: Map<string, { press: PhysicalPress; releasedAt?: number }> } | undefined;
+
+function unmappedMenuPress(binding: string, press: PhysicalPress): MenuPress | undefined {
+  if (binding === 'a') return 'confirm';
+  if (binding === 'b') return 'back';
+  if (press !== true && (binding === 'dpad' || binding === 'leftStick')) return press;
+  return undefined;
+}
 
 function holdsPress(edge: Edge, press: MenuPress): boolean {
   return press === 'confirm' || press === 'back' ? edge[press] : edge.direction === press;
@@ -253,33 +263,59 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
     back: pressed(frame.actions[back ?? '']),
     direction: typeof vector === 'object' ? directionOf(vector.x, vector.y) : null,
   };
+  const key = `${frame.source}:${frame.playerIndex}`;
   const gamepad = frame.browserGamepad;
   const held = frame.source === 'gamepad' && heldDomPad;
   if (!held || (gamepad && gamepad.deviceIndex !== held.index)) {
-    apply(`${frame.source}:${frame.playerIndex}`, edge, act);
+    apply(key, edge, act);
     return;
   }
 
-  // Replacing the last DOM menu stops polling. The matching host frames can also rearm released controls.
-  if (!browserGamepad && !frame.cancelPending) {
-    for (const [binding, press] of held.presses) {
-      const active = gamepad
-        ? Object.entries(gamepad.bindings).some(([action, mapped]) => {
-            if (mapped !== binding) return false;
-            const value = frame.actions[action];
-            return typeof value === 'object' ? directionOf(value.x, value.y) === press : pressed(value);
-          })
-        : holdsPress(edge, press);
-      if (!active) held.presses.delete(binding);
+  const sampledAt = gamepad?.sampledAt;
+  if (sampledAt !== undefined && sampledAt < held.openedAt) {
+    apply(key, edge, false);
+    return;
+  }
+
+  if (!frame.cancelPending) {
+    const previous = edges.get(key);
+    const actions = Object.entries(frame.actions);
+    for (const [binding, { press, releasedAt }] of held.presses) {
+      // A matching host sample can arrive after the raw reader saw the release.
+      if (releasedAt !== undefined && (sampledAt === undefined || sampledAt >= releasedAt)) {
+        held.presses.delete(binding);
+        if (previous && gamepad && sampledAt !== undefined) {
+          if (confirm && gamepad.bindings[confirm] === binding) previous.confirm = false;
+          if (back && gamepad.bindings[back] === binding) previous.back = false;
+          if (stick && gamepad.bindings[stick] === binding) previous.direction = null;
+        }
+        continue;
+      }
+      if (sampledAt === undefined && browserGamepad) continue;
+      if (gamepad) {
+        const values = actions.filter(([action]) => gamepad.bindings[action] === binding).map(([, value]) => value);
+        // A frame from another layout can omit this binding while it is still held.
+        if (
+          values.length &&
+          !values.some((value) =>
+            typeof value === 'object' ? directionOf(value.x, value.y) === press : pressed(value),
+          )
+        )
+          held.presses.delete(binding);
+      } else {
+        const fallback = unmappedMenuPress(binding, press);
+        if (fallback && !holdsPress(edge, fallback)) held.presses.delete(binding);
+      }
     }
     if (!held.presses.size) heldDomPad = undefined;
   }
 
-  apply(`${frame.source}:${frame.playerIndex}`, edge, act, (press) => {
-    if (!gamepad) return [...held.presses.values()].includes(press);
+  apply(key, edge, act, (press) => {
+    if (!gamepad)
+      return [...held.presses].some(([binding, state]) => unmappedMenuPress(binding, state.press) === press);
     const action = press === 'confirm' ? confirm : press === 'back' ? back : stick;
-    const rawPress = action === undefined ? undefined : held.presses.get(gamepad.bindings[action] ?? '');
-    return rawPress !== undefined && (press === 'confirm' || press === 'back' || press === rawPress);
+    const rawPress = action === undefined ? undefined : held.presses.get(gamepad.bindings[action] ?? '')?.press;
+    return rawPress === true || press === rawPress;
   });
 }
 
@@ -303,8 +339,9 @@ function pollPads(act: boolean): void {
   // A Canvas layer may have already received the host copy before the pad became directly readable.
   if (!browserPadConnected && !stack.at(-1)?.dom) act = false;
   browserPadConnected = pads.some((pad) => pad?.connected);
+  const sampledAt = performance.timeOrigin + performance.now();
   if (focused && heldDomPad && !pads.some((pad) => pad?.connected && pad.index === heldDomPad?.index)) {
-    heldDomPad = undefined;
+    for (const state of heldDomPad.presses.values()) state.releasedAt ??= sampledAt;
   }
   const hosted = hasMenuControlInputs();
   for (const pad of pads) {
@@ -312,11 +349,11 @@ function pollPads(act: boolean): void {
     if (!menu) break;
     if (!pad?.connected) continue;
     const button = (index: number) => pad.buttons[index]?.pressed ?? false;
-    const dpadX = Number(button(PAD.right)) - Number(button(PAD.left));
-    const dpadY = Number(button(PAD.down)) - Number(button(PAD.up));
+    const dpadX = Number(button(PAD_DIRECTIONS.right)) - Number(button(PAD_DIRECTIONS.left));
+    const dpadY = Number(button(PAD_DIRECTIONS.down)) - Number(button(PAD_DIRECTIONS.up));
     const edge = {
-      confirm: button(PAD.a),
-      back: button(PAD.b),
+      confirm: button(PAD_BUTTONS.a),
+      back: button(PAD_BUTTONS.b),
       direction: directionOf(dpadX || (pad.axes[0] ?? 0), dpadY || (pad.axes[1] ?? 0)),
     };
     const held = heldDomPad?.index === pad.index ? heldDomPad : undefined;
@@ -324,21 +361,27 @@ function pollPads(act: boolean): void {
     const next = stack.at(-1);
     const openedCanvas = press && hosted && menu.dom && next && !next.dom;
     if (!held && !openedCanvas) continue;
-    const presses = new Map<string, MenuPress>();
+    const presses = new Map<string, PhysicalPress>();
     const dpad = directionOf(dpadX, dpadY);
-    const stick = directionOf(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
-    if (edge.confirm) presses.set('a', 'confirm');
-    if (edge.back) presses.set('b', 'back');
+    const leftStick = directionOf(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
+    const rightStick = directionOf(pad.axes[2] ?? 0, pad.axes[3] ?? 0);
+    for (const [binding, index] of Object.entries(PAD_BUTTONS)) {
+      if (button(index)) presses.set(binding, true);
+    }
     if (dpad) presses.set('dpad', dpad);
-    if (stick) presses.set('leftStick', stick);
+    if (leftStick) presses.set('leftStick', leftStick);
+    if (rightStick) presses.set('rightStick', rightStick);
     if (openedCanvas) {
       // The host copy of the opening sample must not act on the new Canvas screen.
-      heldDomPad = { index: pad.index, presses };
+      heldDomPad = {
+        index: pad.index,
+        openedAt: sampledAt,
+        presses: new Map([...presses].map(([binding, press]) => [binding, { press }])),
+      };
     } else if (held && held === heldDomPad) {
-      for (const [binding, prev] of held.presses) {
-        if (presses.get(binding) !== prev) held.presses.delete(binding);
+      for (const [binding, state] of held.presses) {
+        if (presses.get(binding) !== state.press) state.releasedAt ??= sampledAt;
       }
-      if (!held.presses.size) heldDomPad = undefined;
     }
   }
 }

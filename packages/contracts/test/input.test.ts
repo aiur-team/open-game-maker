@@ -19,11 +19,15 @@ describe('input contract', () => {
     expect(inputJson(doc)).toBe(false);
   });
 
-  it('validates browser pad identity and bindings on gamepad frames', () => {
+  it('validates browser pad identity, bindings, and optional sample time on gamepad frames', () => {
     const browserGamepad = { deviceIndex: 3, bindings: { jump: 'a' } };
     const doc = { ...frame(), source: 'gamepad', browserGamepad };
     expect(actionFrameSchema.parse(doc).browserGamepad).toEqual(browserGamepad);
     expect(inputJson(doc)).toBe(true);
+
+    const timed = { ...doc, browserGamepad: { ...browserGamepad, sampledAt: 1_797_120_000_000.25 } };
+    expect(actionFrameSchema.parse(timed).browserGamepad).toEqual(timed.browserGamepad);
+    expect(inputJson(timed)).toBe(true);
 
     const invalid = { ...doc, browserGamepad: { ...browserGamepad, deviceIndex: -1 } };
     expect(actionFrameSchema.safeParse(invalid).success).toBe(false);

@@ -1127,6 +1127,10 @@
                       "additionalProperties": {
                         "type": "string"
                       }
+                    },
+                    "sampledAt": {
+                      "type": "number",
+                      "minimum": 0
                     }
                   },
                   "required": [
@@ -3536,6 +3540,10 @@
                       "additionalProperties": {
                         "type": "string"
                       }
+                    },
+                    "sampledAt": {
+                      "type": "number",
+                      "minimum": 0
                     }
                   },
                   "required": [
@@ -5507,6 +5515,10 @@
                           "additionalProperties": {
                             "type": "string"
                           }
+                        },
+                        "sampledAt": {
+                          "type": "number",
+                          "minimum": 0
                         }
                       },
                       "required": [

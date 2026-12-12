@@ -160,6 +160,7 @@ export class GamepadPoller {
 
   poll(at = this.now()): void {
     const pads = Array.from(this.getGamepads());
+    const sampledAt = performance.timeOrigin + at;
     const connected = new Set(pads.filter((pad) => pad?.connected).map((pad) => pad!.index));
     for (const [deviceIndex, playerIndex] of this.claims) {
       if (connected.has(deviceIndex)) continue;
@@ -167,7 +168,13 @@ export class GamepadPoller {
       if (this.mode === 'play' && previous) {
         const actions = this.neutralActions(previous.actions);
         if (!this.sameActions(previous.actions, actions)) {
-          const frame: ActionFrame = { playerIndex, tick: Math.max(0, Math.floor(at)), source: 'gamepad', actions };
+          const frame: ActionFrame = {
+            playerIndex,
+            tick: Math.max(0, Math.floor(at)),
+            source: 'gamepad',
+            browserGamepad: { deviceIndex, bindings: { ...this.mapping }, sampledAt },
+            actions,
+          };
           for (const callback of this.frameCallbacks) callback(frame);
         }
       }
@@ -197,7 +204,7 @@ export class GamepadPoller {
         playerIndex,
         tick: Math.max(0, Math.floor(at)),
         source: 'gamepad',
-        browserGamepad: { deviceIndex: pad.index, bindings: { ...this.mapping } },
+        browserGamepad: { deviceIndex: pad.index, bindings: { ...this.mapping }, sampledAt },
         actions,
       };
       for (const callback of this.frameCallbacks) callback(frame);
