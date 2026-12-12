@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import ts from 'typescript';
 import { expect, it } from 'vitest';
 
 import { ICONS } from './icons';
@@ -22,10 +23,47 @@ it('keeps one thin line pencil in the icon set', () => {
   expect(ICONS.edit).toContain('<path d="m48 176-8 40 40-8L200 88l-32-32Z"/>');
 });
 
-it('keeps retired pencil drawings, Unicode substitutes, and inline Edit SVGs out of app source', () => {
+function isPencilLabel(attribute: ts.JsxAttributeLike): boolean {
+  if (!ts.isJsxAttribute(attribute) || !ts.isIdentifier(attribute.name) || attribute.name.text !== 'aria-label') {
+    return false;
+  }
+  const value = attribute.initializer;
+  const label = value && ts.isJsxExpression(value) ? value.expression : value;
+  if (!label) return false;
+  if (ts.isTemplateExpression(label)) return label.head.text === 'Add note for ';
+  return ts.isStringLiteralLike(label) && /^(?:Edit|Game editor|Type it|Add note for .+)$/u.test(label.text);
+}
+
+function findSvg(node: ts.Node): true | undefined {
+  if (ts.isJsxOpeningLikeElement(node) && ts.isIdentifier(node.tagName) && node.tagName.text === 'svg') return true;
+  return ts.forEachChild(node, findSvg);
+}
+
+function hasInlinePencil(source: string): boolean {
+  if (!source.includes('<svg') || !source.includes('aria-label')) return false;
+
+  function visit(node: ts.Node): true | undefined {
+    const tag = ts.isJsxElement(node) ? node.openingElement : node;
+    if (ts.isJsxOpeningLikeElement(tag) && tag.attributes.properties.some(isPencilLabel)) {
+      if (ts.forEachChild(node, findSvg)) return true;
+    }
+    return ts.forEachChild(node, visit);
+  }
+
+  return visit(ts.createSourceFile('source.tsx', source, ts.ScriptTarget.Latest)) === true;
+}
+
+it.each([
+  '<GlassButton aria-label="Edit" onClick={() => edit()}><svg /></GlassButton>',
+  '<GlassButton aria-label={"Edit"}><span className="icon"><svg /></span></GlassButton>',
+  '<GlassOrb aria-label={`Add note for ${cell.label}`}><svg /></GlassOrb>',
+])('detects inline SVGs in pencil controls: %s', (source) => {
+  expect(hasInlinePencil(source)).toBe(true);
+});
+
+it('keeps retired pencil drawings, Unicode substitutes, and inline pencil SVGs out of app source', () => {
   const legacyPencil =
     /[\u270e-\u2710\u{1f589}]|221\.66,90\.34,192,120|M14\.5 4 20 9\.5 9\.5 20H4|<Icon\s+name=["'](?:pencil|sketch|ng-rpg)["']/u;
-  const inlineEdit = /aria-label=["'](?:Edit|Game editor)["'][^>]*>\s*<svg\b/u;
   const src = resolve(process.cwd(), 'src');
   const files = readdirSync(src, { recursive: true, withFileTypes: true });
   const violations: string[] = [];
@@ -33,7 +71,7 @@ it('keeps retired pencil drawings, Unicode substitutes, and inline Edit SVGs out
     if (!file.isFile() || !/\.(?:tsx?|css|svg)$/.test(file.name) || /\.test\./.test(file.name)) continue;
     const path = `${file.parentPath}/${file.name}`;
     const source = readFileSync(path, 'utf8');
-    if (legacyPencil.test(source) || inlineEdit.test(source)) violations.push(path);
+    if (legacyPencil.test(source) || (path.endsWith('.tsx') && hasInlinePencil(source))) violations.push(path);
   }
   expect(violations).toEqual([]);
 });

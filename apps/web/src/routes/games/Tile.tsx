@@ -85,7 +85,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
               <span className="game-tag-icons" aria-label={tags.map((tag) => tag.label).join(', ')}>
                 {tags.map((tag) => (
                   <span key={tag.key} style={{ '--tag-color': tag.color } as CSSProperties}>
-                    <Icon name={tag.key} />
+                    <Icon name={tagArtwork(tag.key)} />
                   </span>
                 ))}
               </span>
