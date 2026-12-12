@@ -117,16 +117,36 @@
 +        return true;
 +    }
 +};
+@@ -862 +911 @@
+-// is a directory. Anything that is neither a file nor a directory is left out.
++// is a directory. Refuse entries that cannot be restored from a world zip.
 @@ -864 +913 @@
 -        std::string &error) {
 +        WorldZipBudget &budget, std::string &error) {
 @@ -866 +915 @@
 -    if (stat(path.c_str(), &st) != 0) {
 +    if (lstat(path.c_str(), &st) != 0) {
-@@ -872,0 +922,2 @@
+@@ -871,2 +920,10 @@
+-    if (!dir && !S_ISREG(st.st_mode))
+-        return true;
++    if (!dir && !S_ISREG(st.st_mode)) {
++        error = "unsupported world archive entry " + arcPath;
++        return false;
++    }
++    if (arcPath.find('\\') != std::string::npos) {
++        error = "unusable world archive path " + arcPath;
++        return false;
++    }
 +    if (!budget.add(arcPath, dir ? 0 : st.st_size, error))
 +        return false;
-@@ -889,2 +940,5 @@
+@@ -875 +932,5 @@
+-    archive_entry_update_pathname_utf8(entry, arcPath.c_str());
++    if (!archive_entry_update_pathname_utf8(entry, arcPath.c_str())) {
++        error = "could not set the world archive path " + arcPath;
++        archive_entry_free(entry);
++        return false;
++    }
+@@ -889,2 +950,5 @@
 -        for (const std::string &name : listDir(path)) {
 -            if (!zipAdd(a, path + "/" + name, arcPath + "/" + name, error))
 +        const auto names = listDir(path, &error, MAX_WORLD_ZIP_ENTRIES - budget.entries);
@@ -134,48 +154,48 @@
 +            return false;
 +        for (const std::string &name : names) {
 +            if (!zipAdd(a, path + "/" + name, arcPath + "/" + name, budget, error))
-@@ -901,3 +955 @@
+@@ -901,3 +965 @@
 -    // A world in play may be written to while it is read. Whatever is there
 -    // is taken as it is: if the file has shrunk, the zip records the size it
 -    // actually got, and if it has grown, the rest is left out.
 +    // Refuse files whose size changes during the snapshot.
-@@ -905,0 +958 @@
+@@ -905,0 +968 @@
 +    off_t copied = 0;
-@@ -908 +961,5 @@
+@@ -908 +971,5 @@
 -        if (got == 0)
 +        if (got == 0) {
 +            if (copied != st.st_size) {
 +                error = "file changed while saving " + path;
 +                ok = false;
 +            }
-@@ -909,0 +967 @@
+@@ -909,0 +977 @@
 +        }
-@@ -915,2 +973,2 @@
+@@ -915,2 +983,8 @@
 -        if (archive_write_data(a, buf.data(), (size_t)got) < 0) {
 -            error = "could not add " + arcPath + ": " + archive_error_string(a);
 +        if (got > st.st_size - copied) {
 +            error = "file changed while saving " + path;
-@@ -919,0 +978,7 @@
-+        if (archive_write_data(a, buf.data(), (size_t)got) != got) {
-+            const char *why = archive_error_string(a);
-+            error = "could not add " + arcPath + ": " + (why ? why : "short archive write");
 +            ok = false;
 +            break;
 +        }
++        if (archive_write_data(a, buf.data(), (size_t)got) != got) {
++            const char *why = archive_error_string(a);
++            error = "could not add " + arcPath + ": " + (why ? why : "short archive write");
+@@ -919,0 +994 @@
 +        copied += got;
-@@ -928,0 +994 @@
-+    struct stat worldMeta;
-@@ -929 +996 @@
+@@ -929 +1004,3 @@
 -    if (!validWorldName(name) || !isDirectory(path)) {
-+    if (!validWorldName(name) || name == "__MACOSX" || !isDirectory(path)) {
-@@ -930,0 +997,2 @@
++    struct stat worldRoot, worldMeta;
++    if (!validWorldName(name) || name == "__MACOSX" ||
++            lstat(path.c_str(), &worldRoot) != 0 || !S_ISDIR(worldRoot.st_mode)) {
+@@ -930,0 +1008,2 @@
 +    } else if (lstat((path + "/world.mt").c_str(), &worldMeta) != 0 || !S_ISREG(worldMeta.st_mode)) {
 +        error = "world " + name + " has no regular world.mt";
-@@ -941 +1009,2 @@
+@@ -941 +1020,2 @@
 -            zipAdd(a, path, name, error);
 +            WorldZipBudget budget;
 +            zipAdd(a, path, name, budget, error);
-@@ -1054,3 +1123,10 @@
+@@ -1054,3 +1134,10 @@
 -    archive_read_support_format_zip(a);
 -    if (archive_read_open_memory(a, data, size) != ARCHIVE_OK) {
 -        error = std::string("not a .zip file (") + archive_error_string(a) + ")";
@@ -183,13 +203,13 @@
 +        error = "could not allocate a world archive reader";
 +        return nullptr;
 +    }
-+    // Validate resource forks as ordinary entries before ignoring them.
-+    if (archive_read_support_format_zip(a) != ARCHIVE_OK ||
++    // Require a complete central directory and read resource forks as ordinary entries.
++    if (archive_read_support_format_zip_seekable(a) != ARCHIVE_OK ||
 +            archive_read_set_format_option(a, "zip", "mac-ext", nullptr) != ARCHIVE_OK ||
 +            archive_read_open_memory(a, data, size) != ARCHIVE_OK) {
 +        const char *why = archive_error_string(a);
 +        error = std::string("could not open the world zip: ") + (why ? why : "unknown error");
-@@ -1074,0 +1151,38 @@
+@@ -1074,0 +1162,38 @@
 +la_int64_t worldZipEntrySize(struct archive_entry *entry) {
 +    return archive_entry_size_is_set(entry) ? archive_entry_size(entry) : -1;
 +}
@@ -228,15 +248,15 @@
 +    }
 +}
 +
-@@ -1081,0 +1196 @@
+@@ -1081,0 +1207 @@
 +    WorldZipBudget budget;
-@@ -1088 +1203 @@
+@@ -1088 +1214 @@
 -        if (r < ARCHIVE_WARN) {
 +        if (r < ARCHIVE_OK) {
-@@ -1093,2 +1207,0 @@
+@@ -1093,2 +1218,0 @@
 -        if (isMacMetadata(p))
 -            continue;
-@@ -1095,0 +1209,17 @@
+@@ -1095,0 +1220,17 @@
 +        const la_int64_t declaredSize = worldZipEntrySize(entry);
 +        if (!budget.add(path, declaredSize, error))
 +            break;
@@ -254,27 +274,27 @@
 +                break;
 +            continue;
 +        }
-@@ -1126,5 +1255,0 @@
+@@ -1126,5 +1266,0 @@
 -        const mode_t type = archive_entry_filetype(entry);
 -        if (type != AE_IFDIR && type != AE_IFREG) {
 -            error = "the .zip file holds something that is not a file or folder: " + path;
 -            break;
 -        }
-@@ -1136,0 +1262,2 @@
+@@ -1136,0 +1273,2 @@
 +        if (!readWorldZipEntry(a, nullptr, declaredSize, error))
 +            break;
-@@ -1151,0 +1279,5 @@
+@@ -1151,0 +1290,5 @@
 +    if (!ext) {
 +        error = "could not allocate a world archive writer";
 +        archive_read_free(a);
 +        return false;
 +    }
-@@ -1157,0 +1290 @@
+@@ -1157,0 +1301 @@
 +    WorldZipBudget budget;
-@@ -1163 +1296 @@
+@@ -1163 +1307 @@
 -        if (r < ARCHIVE_WARN) {
 +        if (r < ARCHIVE_OK) {
-@@ -1168 +1301,7 @@
+@@ -1168 +1312,7 @@
 -        if (isMacMetadata(p))
 +        const std::string relative = p ? p : "";
 +        const la_int64_t declaredSize = worldZipEntrySize(entry);
@@ -283,20 +303,20 @@
 +        if (isMacMetadata(p)) {
 +            if (!readWorldZipEntry(a, nullptr, declaredSize, error))
 +                break;
-@@ -1170 +1309,2 @@
+@@ -1170 +1320,2 @@
 -        const std::string path = LUANTI_WORLDS "/" + std::string(p ? p : "");
 +        }
 +        const std::string path = LUANTI_WORLDS "/" + relative;
-@@ -1172 +1312,4 @@
+@@ -1172 +1323,4 @@
 -        archive_entry_update_pathname_utf8(entry, path.c_str());
 +        if (!archive_entry_update_pathname_utf8(entry, path.c_str())) {
 +            error = "could not set the world archive path " + path;
 +            break;
 +        }
-@@ -1176 +1319 @@
+@@ -1176 +1330 @@
 -        if (archive_write_header(ext, entry) < ARCHIVE_WARN) {
 +        if (archive_write_header(ext, entry) < ARCHIVE_OK) {
-@@ -1180,5 +1323,2 @@
+@@ -1180,5 +1334,2 @@
 -        if (!dir && archive_entry_size(entry) != 0 && copy_data(a, ext) < ARCHIVE_WARN) {
 -            const char *why = archive_error_string(ext);
 -            if (!why)
@@ -304,10 +324,10 @@
 -            error = "could not unpack " + path + ": " + (why ? why : "unknown error");
 +        if (!readWorldZipEntry(a, dir ? nullptr : ext, declaredSize, error)) {
 +            error = "could not unpack " + path + ": " + error;
-@@ -1187 +1327 @@
+@@ -1187 +1338 @@
 -        if (archive_write_finish_entry(ext) < ARCHIVE_WARN) {
 +        if (archive_write_finish_entry(ext) < ARCHIVE_OK) {
-@@ -1192 +1332,4 @@
+@@ -1192 +1343,4 @@
 -    archive_write_close(ext);
 +    if (archive_write_close(ext) < ARCHIVE_OK && error.empty()) {
 +        const char *why = archive_error_string(ext);

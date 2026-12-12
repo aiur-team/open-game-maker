@@ -110,6 +110,7 @@ build_fixture() (
   local site="$spike/site/$variant"
   mkdir -p "$site/runtime" "$site/packs" "$site/sdk"
   cp build/luanti/bin/luanti.{js,wasm} "$site/runtime/"
+  printf '%s\n' "$variant" > "$site/runtime/build.txt"
   cp build/fsroot.tar.zst "$site/packs/base.pack"
   cp "$spike"/packs/*.pack "$site/packs/"
   cp "$ogm"/ops/luanti-spike/{index.html,spike.mjs} "$site/"
@@ -170,15 +171,16 @@ JS
 
 ## Record the desktop proof
 
-1. In desktop Chrome with a fresh profile, open `http://127.0.0.1:43174/baseline/index.html?build=baseline`, choose
+1. In desktop Chrome with a fresh profile, open `http://127.0.0.1:43174/baseline/index.html`, choose
    **Mineclonia**, leave the restore field empty and press **Start**. Record browser version, all five reported
    features, build time, first-frame time and the time the world first becomes playable. The first frame must appear
-   within 30 seconds with a cold cache. Use Chrome Task Manager to record peak memory over the first ten minutes.
+   within 30 seconds with a cold cache. Use Chrome Task Manager to record peak memory over the first ten minutes
+   in a separate, uninterrupted play session.
 2. Walk, dig, place a recognizable block pattern, craft a wooden pickaxe and open inventory. Record play failures
    and median and 1% low browser-presented frame rates from a Performance recording during a representative
    minute of play. Stop if the baseline fails desktop boot or play.
-3. After five minutes of play, record position, inventory and the built pattern. Press Escape to release mouse
-   capture, use **Save and exit** and record the reported archive size. Wait for the file, reload, select the
+3. After five minutes of play, record position, inventory and the built pattern. Press Escape until the pointer is
+   released, use **Save and exit** and record the reported archive size. Wait for the file, reload, select the
    downloaded `.luanti-save` and press **Start** with the same game. Verify position within one node, the inventory
    and the edited terrain. Continue until the world completes a day/night cycle and the player travels 500 nodes.
    After 30 cumulative minutes of play, repeat the save and verification. Choose the other game with the first

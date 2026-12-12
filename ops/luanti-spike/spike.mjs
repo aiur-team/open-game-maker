@@ -4,8 +4,6 @@ const gameRevisions = {
   mineclonia: '7410cf18a231b4dd094bd90dc534951ef17b4275',
   voxelibre: 'a5078bab2efbc8a670b8b10c290ade73aa87be6a',
 };
-const baseline = new URLSearchParams(location.search).get('build') === 'baseline';
-const engineRevision = `27e23e447ba6e0d0c67bd9e63aac19c703d1f3c0+${baseline ? 'baseline' : 'solo'}`;
 const maxWorldBytes = 32 * 1024 * 1024;
 const maxMetadataBytes = 1024;
 const timeoutMs = 30_000;
@@ -15,6 +13,14 @@ const canvas = document.querySelector('canvas');
 const status = document.querySelector('output');
 const saveButton = document.querySelector('#save');
 let adapter;
+
+async function loadBuildVariant() {
+  const response = await fetch('./runtime/build.txt', { signal: AbortSignal.timeout(timeoutMs) });
+  if (!response.ok) throw new Error(`Build identity failed with HTTP ${response.status}`);
+  const variant = (await response.text()).trim();
+  if (variant !== 'baseline' && variant !== 'solo') throw new Error('Unrecognized Luanti build variant');
+  return variant;
+}
 
 async function loadPack(name) {
   const response = await fetch(`./packs/${name}.pack`, { signal: AbortSignal.timeout(timeoutMs) });
@@ -31,7 +37,7 @@ async function readSave(file) {
   return { ...JSON.parse(decoder.decode(bytes.subarray(0, split))), bytes: bytes.subarray(split + 1) };
 }
 
-function loadEngine() {
+function loadEngine(variant) {
   return new Promise((resolve, reject) => {
     const script = document.createElement('script');
     const timer = setTimeout(() => reject(new Error('Engine initialization timed out')), timeoutMs);
@@ -45,7 +51,7 @@ function loadEngine() {
         clearTimeout(timer);
         try {
           const cwrap = globalThis.Module.cwrap.bind(globalThis.Module);
-          if (baseline) cwrap('emsocket_init', null, [])();
+          if (variant === 'baseline') cwrap('emsocket_init', null, [])();
           resolve({
             cwrap,
             malloc: globalThis._malloc,
@@ -81,6 +87,8 @@ form.addEventListener('submit', async (event) => {
   status.value = 'Launching…';
   try {
     const features = detectLuantiFeatures();
+    const variant = await loadBuildVariant();
+    const engineRevision = `27e23e447ba6e0d0c67bd9e63aac19c703d1f3c0+${variant}`;
     console.info('Luanti spike', { features, engineRevision, gameId, ...luantiManifestFields });
     const save = await readSave(file);
     adapter = createLuantiAdapter({
@@ -92,7 +100,7 @@ form.addEventListener('submit', async (event) => {
       timeoutMs,
     });
     const [memory, basePack, gamePack] = await Promise.all([
-      loadLuantiRuntime(features, loadEngine),
+      loadLuantiRuntime(features, () => loadEngine(variant)),
       loadPack('base'),
       loadPack(gameId),
     ]);
@@ -105,6 +113,13 @@ form.addEventListener('submit', async (event) => {
     reportFailure(error);
   }
 });
+
+// The engine captures window input and can relock the canvas on the next mouse or key press.
+const keepSaveInput = (event) => {
+  if (event.target === saveButton) event.stopImmediatePropagation();
+};
+window.addEventListener('mousedown', keepSaveInput, true);
+window.addEventListener('keydown', keepSaveInput, true);
 
 saveButton.addEventListener('click', async () => {
   saveButton.disabled = true;
