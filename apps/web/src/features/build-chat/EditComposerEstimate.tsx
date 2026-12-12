@@ -69,7 +69,7 @@ export function EditComposerEstimate({
     let refreshTimer: number | undefined;
     let inputWidth: number | undefined;
 
-    const syncDraft = () => {
+    const updateEstimate = (expired = false) => {
       const hasVisibleDraft =
         composer.value.trim() !== '' &&
         !composer.hasAttribute('data-recording') &&
@@ -86,13 +86,13 @@ export function EditComposerEstimate({
         return;
       }
       const at = performance.now();
-      if (draftRequest && at - draftRequest.at < ESTIMATE_MAX_AGE_MS) return;
+      if (!expired && draftRequest && at - draftRequest.at < ESTIMATE_MAX_AGE_MS) return;
       draftRequest?.controller?.abort();
       if (draftRequest) setQuote(undefined);
       const controller = new AbortController();
       draftRequest = { controller, at };
       window.clearTimeout(refreshTimer);
-      refreshTimer = window.setTimeout(syncDraft, ESTIMATE_MAX_AGE_MS);
+      refreshTimer = window.setTimeout(() => updateEstimate(true), ESTIMATE_MAX_AGE_MS);
       // Use the edit's fixed complexity without sending the unsent instruction.
       void api<unknown>('/budget/estimate', {
         method: 'POST',
@@ -112,6 +112,7 @@ export function EditComposerEstimate({
         });
     };
 
+    const syncDraft = () => updateEstimate();
     const observer = new MutationObserver(syncDraft);
     observer.observe(composer, { attributes: true, attributeFilter: ['data-recording', 'data-voice-live'] });
     // The asset catalogue keeps the editor mounted and marks its underlay inert without resizing it.

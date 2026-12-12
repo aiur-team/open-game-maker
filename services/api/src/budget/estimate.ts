@@ -66,9 +66,15 @@ export function estimate(
   let rangePercent: NonNullable<Estimate['allowance']>['rangePercent'] = null;
   const dailyUnits = toUnits(balance.dailyMicroUsd, settings).units;
   if (dailyLimitActive && dailyUnits > 0) {
-    // Quote only at the precision of member budget units. Admission compares the raw amounts above.
-    const percent = (microUsd: number) => Math.round((toUnits(microUsd, settings).units / dailyUnits) * 100);
-    rangePercent = [percent(row.p50MicroUsd), percent(row.p80MicroUsd)];
+    // Fall back to budget units when rounding either amount would change the whole-percent quote.
+    const displayPercent = (microUsd: number) => {
+      const unitPercent = Math.round((toUnits(microUsd, settings).units / dailyUnits) * 100);
+      const rawPercent = Math.round((microUsd / balance.dailyMicroUsd) * 100);
+      return unitPercent === rawPercent ? unitPercent : null;
+    };
+    const low = displayPercent(row.p50MicroUsd);
+    const high = displayPercent(row.p80MicroUsd);
+    if (low !== null && high !== null) rangePercent = [low, high];
   }
   return {
     sizeClass,

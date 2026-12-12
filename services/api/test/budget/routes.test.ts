@@ -123,6 +123,31 @@ describe('POST /api/v1/budget/estimate', () => {
     });
   });
 
+  it('quotes in budget units when rounded percentages would make a fitting edit look over balance', async () => {
+    const deps = worked();
+    deps.db.insert(schema.allowances).values({ userId: ids.creator, dailyMicroUsd: 14_900 }).run();
+    deps.db
+      .update(schema.budgetLedger)
+      .set({ amountMicroUsd: 4_900 })
+      .where(eq(schema.budgetLedger.jobId, ids.running))
+      .run();
+    deps.db
+      .update(schema.sizeClasses)
+      .set({ p50MicroUsd: 8_000, p80MicroUsd: 9_000 })
+      .where(and(eq(schema.sizeClasses.kind, 'feature'), eq(schema.sizeClasses.sizeClass, 'medium')))
+      .run();
+    const { app } = await makeApp(deps);
+
+    const response = await request(app, 'fix the jump', 2);
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      rangeUnits: [0.1, 0.1],
+      fits: true,
+      allowance: { rangePercent: null, remainingPercent: 67, overBalance: false },
+    });
+  });
+
   it.each([
     { dailyMicroUsd: 15_000, spentMicroUsd: 10_000, remainingPercent: 33 },
     { dailyMicroUsd: 100, spentMicroUsd: 60, remainingPercent: 40 },

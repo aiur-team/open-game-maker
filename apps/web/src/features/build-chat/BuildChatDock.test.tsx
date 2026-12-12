@@ -384,6 +384,23 @@ describe('BuildChatDock', () => {
     expect(estimateApi).toHaveBeenCalledTimes(2);
   });
 
+  it('refreshes the balance even when the timeout runs just before the measured quote age expires', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const now = vi.spyOn(performance, 'now').mockReturnValue(2_768.2);
+    estimateApi
+      .mockResolvedValueOnce(editEstimate([8, 12], 8, true))
+      .mockResolvedValueOnce(editEstimate([8, 12], 100, false));
+    const composer = openEditDraft();
+    await act(async () => enterDraft(composer, draftText));
+    expect(allowanceChip(composer, '12%')).toBeInTheDocument();
+
+    now.mockReturnValue(32_768.2);
+    await act(async () => vi.advanceTimersByTimeAsync(30_000));
+
+    expect(estimateApi).toHaveBeenCalledTimes(2);
+    expect(allowanceChip(composer, '8–12%')).toBeInTheDocument();
+  });
+
   it('removes an expired warning while its replacement is pending', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
     estimateApi.mockResolvedValueOnce(editEstimate([8, 12], 8, true)).mockReturnValueOnce(new Promise(() => undefined));
