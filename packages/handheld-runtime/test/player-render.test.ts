@@ -70,6 +70,8 @@ describe('Player artwork and list cards', () => {
       rows: [
         { id: 'host', label: 'Host a match', icon: 'host' },
         { id: 'room:ada', label: "Ada's Mini", icon: 'room', detail: 'Blobs VS Blocks', seats: '1/2' },
+        { id: 'room:sam', label: "Sam's Mini", icon: 'room', detail: 'Blobs VS Blocks', seats: '1/2' },
+        { id: 'room:jo', label: "Jo's Mini", icon: 'room', detail: 'Blobs VS Blocks', seats: '2/2', disabled: true },
       ],
       focus: 0,
     } as const;
@@ -77,6 +79,9 @@ describe('Player artwork and list cards', () => {
     render({ ...library, library: false, title: join.title, match: join });
     expect(fillText).toHaveBeenCalledWith('Wi-Fi · Home', expect.any(Number), expect.any(Number));
     expect(fillText).toHaveBeenCalledWith('1/2', expect.any(Number), expect.any(Number));
+    expect(fillText.mock.calls.some(([label]) => label === "Jo's Mini")).toBe(width === 376);
+    render({ ...library, library: false, title: join.title, match: { ...join, focus: 3 } });
+    expect(fillText).toHaveBeenCalledWith("Jo's Mini", expect.any(Number), expect.any(Number));
 
     fillText.mockClear();
     render({

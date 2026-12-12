@@ -15,6 +15,7 @@ export interface MatchRoom {
   detail?: string;
   occupied: number;
   capacity: number;
+  role?: 'maker' | 'player' | 'admin';
 }
 
 export interface MatchSeat {
@@ -71,6 +72,7 @@ export interface MatchRow {
   icon: 'host' | 'manual' | 'room' | 'reconnect' | 'leave';
   detail?: string;
   seats?: string;
+  role?: MatchRoom['role'];
   command?: MatchCommand;
   disabled?: boolean;
 }
@@ -108,7 +110,7 @@ type Choices = Extract<PlayerMatchView, { kind: 'choices' }>['choices'];
 export function matchHint(view: PlayerMatchView | undefined): string | undefined {
   if (!view) return;
   if (view.kind === 'choices') return view.choices[view.focus]?.unavailable ? '' : view.choices[view.focus]?.label;
-  if (view.kind === 'waiting') return view.confirm;
+  if (view.kind === 'waiting') return view.confirm || 'Start';
   if (view.kind === 'result') return 'Return';
   const row = view.rows[view.focus];
   if (!row || row.disabled) return '';
@@ -134,6 +136,7 @@ function matchRows(snapshot: MatchSnapshot): MatchRow[] {
         icon: 'room',
         detail: room.detail,
         seats: `${room.occupied}/${room.capacity}`,
+        role: room.role,
         command: { kind: 'join', roomId: room.id },
         disabled: room.occupied >= room.capacity,
       });

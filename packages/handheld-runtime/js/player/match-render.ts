@@ -25,6 +25,7 @@ export interface PlayerMatchPainter {
 type Choices = Extract<PlayerMatchView, { kind: 'choices' }>;
 type Screen = Exclude<PlayerMatchView, Choices>;
 const half = (pixels: number) => Math.floor(pixels / 2);
+const roomAvatars = { maker: '#d795e4', player: palette.green, admin: '#74c8ed' } as const;
 
 function matchIcon(
   shapes: PlayerShapes,
@@ -245,8 +246,9 @@ function groupRows(p: PlayerMatchPainter, rows: readonly MatchRow[], selected: s
     }
     const iconX = pad + u(10);
     const iconY = center - half(icon);
-    const tile = entry.icon === 'host' ? palette.green : 'rgba(242,234,214,0.10)';
-    const foreground = entry.icon === 'host' ? palette.dark : palette.ink;
+    const tone = entry.role ? roomAvatars[entry.role] : undefined;
+    const tile = entry.icon === 'host' ? palette.green : (tone ?? 'rgba(242,234,214,0.10)');
+    const foreground = entry.icon === 'host' || tone ? palette.dark : palette.ink;
     shapes.round(iconX, iconY, icon, icon, entry.icon === 'room' ? half(icon) : u(12), tile);
     const glyph = u(22);
     const gx = iconX + half(icon - glyph);
@@ -338,7 +340,10 @@ export function drawPlayerMatchBody(p: PlayerMatchPainter, view: Screen) {
     const labelLeft = pad + u(view.mode === 'nearby' ? 32 : 6);
     text(view.label, labelLeft, y + half(small), small, palette.muted, 'left', width - labelLeft - pad);
     y += small + gap;
-    const visible = Math.max(1, Math.floor((height - footer - y - (view.notice ? small + gap : 0)) / row));
+    const visible = Math.min(
+      width >= u(752) ? 3 : 2,
+      Math.max(1, Math.floor((height - footer - y - (view.notice ? small + gap : 0)) / row)),
+    );
     const focusedRoom = rooms.findIndex(({ id }) => id === selected);
     const offset = Math.max(0, focusedRoom - visible + 1);
     groupRows(p, rooms.slice(offset, offset + visible), selected, y);

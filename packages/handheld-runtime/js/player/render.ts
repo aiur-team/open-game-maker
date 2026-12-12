@@ -486,17 +486,18 @@ export function createPlayerRenderer(
       fill(0, height - footer + offset, width, 1, `rgba(15,14,22,${opacity})`);
     }
     let right = width - pad;
-    for (const [label, position] of [
-      [view.backHint, view.confirm === 'east' ? 'south' : 'east'],
-      [view.confirmHint, view.confirm],
+    for (const [label, position, enabled] of [
+      [view.backHint, view.confirm === 'east' ? 'south' : 'east', true],
+      [view.confirmHint, view.confirm, view.match?.kind !== 'waiting' || Boolean(view.match.confirm)],
     ] as const) {
       if (!label) continue;
-      text(label, right, center, small, palette.ink, 'right');
+      const color = enabled ? palette.ink : palette.muted;
+      text(label, right, center, small, color, 'right');
       right -= textWidth(label, small) + hintGap + badgeSize;
       if (label === 'Change') {
         drawPlayerIcon(shapes, 'dpad', right, center - middle(badgeSize), badgeSize, palette.ink);
       } else {
-        drawFaceBadge(shapes, right, center - middle(badgeSize), badgeSize, position);
+        drawFaceBadge(shapes, right, center - middle(badgeSize), badgeSize, position, color);
       }
       right -= u(22);
     }

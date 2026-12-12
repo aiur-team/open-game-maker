@@ -360,7 +360,14 @@ export function drawPlayerIcon(
   for (const points of iconPaths[icon]) shapes.path(points, x, y, size, color);
 }
 
-export function drawFaceBadge(shapes: PlayerShapes, x: number, y: number, size: number, active: 'east' | 'south') {
+export function drawFaceBadge(
+  shapes: PlayerShapes,
+  x: number,
+  y: number,
+  size: number,
+  active: 'east' | 'south',
+  color: string = palette.ink,
+) {
   const middle = Math.round(size / 2);
   const radius = Math.max(2, Math.round(size / 8));
   const centers = [
@@ -371,7 +378,7 @@ export function drawFaceBadge(shapes: PlayerShapes, x: number, y: number, size: 
   ] as const;
 
   for (const [index, [left, top]] of centers.entries()) {
-    shapes.disc(x + left, y + top, radius, palette.ink);
+    shapes.disc(x + left, y + top, radius, color);
     if (index !== (active === 'east' ? 1 : 2)) {
       shapes.disc(x + left, y + top, radius - 1, palette.night);
     }

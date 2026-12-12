@@ -122,6 +122,16 @@ describe('pad-driven Player match UI', () => {
     update({
       kind: 'waiting',
       code: 'K7QX',
+      seats: [{ name: 'A', ready: true, local: true }, null],
+      canReady: false,
+      canStart: false,
+    });
+    expect(matchHint(flow.view())).toBe('Start');
+    flow.press('start');
+    expect(session.send).toHaveBeenCalledTimes(2);
+    update({
+      kind: 'waiting',
+      code: 'K7QX',
       seats: [
         { name: 'A', ready: true, local: true },
         { name: 'B', ready: true },
