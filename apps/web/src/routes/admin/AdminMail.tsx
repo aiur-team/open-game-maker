@@ -5,6 +5,7 @@ import { useLocation, useNavigate, useParams, useSearchParams } from 'react-rout
 import { GlassButton, GlassMenu, GlassMenuItem, GlassPane, GlassSegmented } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { ApiError } from '../../lib/api/client';
+import { useSession } from '../../lib/api/session';
 import kit from '../glass-kit.module.css';
 import { SettingsPage } from '../settings/SettingsPage';
 import { AdminError, isTransientAdminError } from './AdminError';
@@ -95,6 +96,8 @@ function MailMessage({
   onMarked(): void;
 }) {
   const client = useQueryClient();
+  const { data: session } = useSession();
+  const outbox = { queryKey: adminKeys.mailSession(session?.user.id, session?.session?.id) };
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const mark = useMutation({
@@ -102,16 +105,11 @@ function MailMessage({
     networkMode: 'always',
     onSuccess: async (_, id) => {
       onConfirmed(id);
-      const list = { queryKey: adminKeys.mail() };
-      const detail = { queryKey: adminKeys.mailMessage(id) };
-      await Promise.all([client.cancelQueries(list), client.cancelQueries(detail)]);
-      void client.invalidateQueries(list);
-      void client.invalidateQueries(detail);
+      await client.cancelQueries(outbox);
+      void client.invalidateQueries(outbox);
     },
-    onError: (error, id) => {
-      if (!isMessageAccessDenied(error)) return;
-      void client.resetQueries({ queryKey: adminKeys.mail() });
-      void client.resetQueries({ queryKey: adminKeys.mailMessage(id) });
+    onError: (error) => {
+      if (isMessageAccessDenied(error)) void client.resetQueries(outbox);
     },
   });
   if (isMessageAccessDenied(mark.error)) return <p role="alert">This message is no longer available.</p>;
@@ -150,7 +148,6 @@ function MailMessage({
 }
 
 export function AdminMail() {
-  const client = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
   const { messageId } = useParams();
@@ -175,19 +172,7 @@ export function AdminMail() {
   const messages = (unopenedOnly ? unopenedMessages : all.data?.mail) ?? [];
   const message = detail.data?.message;
   const status = current.error instanceof ApiError ? current.error.status : undefined;
-  const accessDenied = status === 401 || status === 403 || (Boolean(messageId) && status === 404);
-  const deniedData = useRef(new WeakSet<object>());
-  const { data, isSuccess } = current;
-  // A transient error after a denial must stay hidden until a read succeeds again.
-  useEffect(() => {
-    // Detail access can change while the outbox queries are still fresh.
-    if (messageId && accessDenied) void client.resetQueries({ queryKey: adminKeys.mail() });
-    if (!data) return;
-    if (accessDenied) deniedData.current.add(data);
-    else if (isSuccess) deniedData.current.delete(data);
-  }, [accessDenied, client, data, isSuccess, messageId]);
-  const refreshFailed =
-    current.isRefetchError && !deniedData.current.has(current.data) && isTransientAdminError(current.error);
+  const refreshFailed = current.isRefetchError && isTransientAdminError(current.error);
 
   let content: ReactNode;
   if (current.isPending) {

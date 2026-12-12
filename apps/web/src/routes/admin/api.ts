@@ -1,4 +1,4 @@
-import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient, type QueryFunctionContext } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 
 import type { BuildTimeline, Rollup } from '@ogm/contracts';
@@ -33,9 +33,11 @@ export const adminKeys = {
   gameplay: () => ['admin', 'gameplay'] as const,
   games: () => ['admin', 'games'] as const,
   mail: () => ['admin', 'mail'] as const,
+  mailSession: (userId?: string, sessionId?: string) => [...adminKeys.mail(), userId, sessionId] as const,
   mailList: (unopened: boolean, userId?: string, sessionId?: string) =>
-    [...adminKeys.mail(), userId, sessionId, unopened] as const,
-  mailMessage: (id: string | undefined) => ['admin', 'mail-message', id] as const,
+    [...adminKeys.mailSession(userId, sessionId), unopened] as const,
+  mailMessage: (id: string | undefined, userId?: string, sessionId?: string) =>
+    [...adminKeys.mailSession(userId, sessionId), 'message', id] as const,
   intake: () => ['admin', 'intake'] as const,
   builds: () => ['admin', 'builds'] as const,
   timeline: (jobId: string) => ['admin', 'timeline', jobId] as const,
@@ -161,20 +163,53 @@ export async function importAdminGame(input: AdminImportGameInput): Promise<Admi
   return game;
 }
 
-function readAdminMail<T>(path: string, signal: AbortSignal) {
-  return withDeadline(signal, (requestSignal) => adminRequest<T>(path, { signal: requestSignal, cache: 'no-store' }));
+async function readAdminMail<T>(
+  path: string,
+  { client, queryKey, signal }: QueryFunctionContext,
+  outboxKey: ReturnType<typeof adminKeys.mailSession>,
+  missingIsDenial = false,
+): Promise<T> {
+  try {
+    return await withDeadline(signal, (requestSignal) =>
+      adminRequest<T>(path, { signal: requestSignal, cache: 'no-store' }),
+    );
+  } catch (error) {
+    if (
+      !signal.aborted &&
+      error instanceof ApiError &&
+      (error.status === 401 || error.status === 403 || (missingIsDenial && error.status === 404))
+    ) {
+      // Drop old data and pending reads. Mark the failed read before resetting siblings so it keeps its error.
+      client.getQueryCache().find({ queryKey })?.setState({ data: undefined, error, status: 'error' });
+      void client.resetQueries({
+        queryKey: outboxKey,
+        predicate: ({ state }) =>
+          state.data !== undefined || (state.fetchStatus !== 'idle' && state.status !== 'error'),
+      });
+    }
+    throw error;
+  }
 }
 
-function fetchAdminMail(unopened: boolean, signal: AbortSignal) {
-  return readAdminMail<{ mail: AdminMailMessage[] }>(unopened ? '/admin/mail?unopened=1' : '/admin/mail', signal);
+function fetchAdminMail(
+  unopened: boolean,
+  context: QueryFunctionContext,
+  outboxKey: ReturnType<typeof adminKeys.mailSession>,
+) {
+  return readAdminMail<{ mail: AdminMailMessage[] }>(
+    unopened ? '/admin/mail?unopened=1' : '/admin/mail',
+    context,
+    outboxKey,
+  );
 }
 
 export function useAdminMail(unopened: boolean, enabled = true) {
   const { data: session } = useSession();
+  const outboxKey = adminKeys.mailSession(session?.user.id, session?.session?.id);
   return useQuery({
     // Mail can contain sign-in links. Keep the cache session-scoped and release it when the reader unmounts.
     queryKey: adminKeys.mailList(unopened, session?.user.id, session?.session?.id),
-    queryFn: ({ signal }) => fetchAdminMail(unopened, signal),
+    queryFn: (context) => fetchAdminMail(unopened, context, outboxKey),
     enabled: enabled && Boolean(session),
     retry: false,
     gcTime: 0,
@@ -183,10 +218,17 @@ export function useAdminMail(unopened: boolean, enabled = true) {
 
 export function useAdminMailMessage(id: string | undefined) {
   const { data: session } = useSession();
+  const outboxKey = adminKeys.mailSession(session?.user.id, session?.session?.id);
   return useQuery({
-    queryKey: [...adminKeys.mailMessage(id), session?.user.id, session?.session?.id],
+    queryKey: adminKeys.mailMessage(id, session?.user.id, session?.session?.id),
     queryFn: id
-      ? ({ signal }) => readAdminMail<{ message: AdminMailMessage }>(`/admin/mail/${encodeURIComponent(id)}`, signal)
+      ? (context) =>
+          readAdminMail<{ message: AdminMailMessage }>(
+            `/admin/mail/${encodeURIComponent(id)}`,
+            context,
+            outboxKey,
+            true,
+          )
       : skipToken,
     enabled: Boolean(session),
     retry: false,
@@ -196,9 +238,10 @@ export function useAdminMailMessage(id: string | undefined) {
 
 export function useAdminUnopenedMailCount() {
   const { data: session } = useSession();
+  const outboxKey = adminKeys.mailSession(session?.user.id, session?.session?.id);
   return useQuery({
-    queryKey: [...adminKeys.mail(), session?.user.id, session?.session?.id, 'unopened-count'],
-    queryFn: async ({ signal }) => (await fetchAdminMail(true, signal)).mail.length,
+    queryKey: [...outboxKey, 'unopened-count'],
+    queryFn: async (context) => (await fetchAdminMail(true, context, outboxKey)).mail.length,
     enabled: Boolean(session),
     retry: false,
   });

@@ -382,7 +382,7 @@ describe('admin mail', () => {
     },
     {
       path: '/admin/mail/m_1',
-      queryKey: adminKeys.mailMessage(message.id),
+      queryKey: adminKeys.mailMessage(message.id, 'u1', 's1'),
       data: { message },
       status: 404,
       notice: 'This message is no longer available.',
@@ -414,6 +414,61 @@ describe('admin mail', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not load mail.');
     expect(screen.queryByText(message.subject)).not.toBeInTheDocument();
     expect(screen.queryByText(message.text)).not.toBeInTheDocument();
+  });
+
+  it.each([false, true])('clears both filters after mail access is denied (unopened: %s)', async (unopened) => {
+    const deniedUrl = unopened ? '/api/v1/admin/mail?unopened=1' : '/api/v1/admin/mail';
+    const otherUrl = unopened ? '/api/v1/admin/mail' : '/api/v1/admin/mail?unopened=1';
+    let accessDenied = false;
+    let restored = false;
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (!accessDenied) return Response.json({ mail: [message] });
+      if (url === deniedUrl) return Response.json({ error: 'unauthenticated' }, { status: 401 });
+      if (url === otherUrl && restored) return Response.json({ mail: [message] });
+      return Response.json({ error: 'unavailable' }, { status: 503 });
+    });
+    const client = renderMail();
+    expect(await screen.findByRole('button', { name: /Game invitation/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Unopened 1' })).toBeVisible();
+
+    accessDenied = true;
+    const queryKey = adminKeys.mailList(unopened, 'u1', 's1');
+    await act(async () => void (await client.invalidateQueries({ queryKey, exact: true })));
+
+    await waitFor(() => {
+      expect(screen.queryByRole('button', { name: /Game invitation/ })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Unopened' })).toBeVisible();
+    });
+
+    if (!unopened) fireEvent.click(screen.getByRole('button', { name: 'Unopened' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load mail.');
+    expect(screen.queryByRole('button', { name: /Game invitation/ })).not.toBeInTheDocument();
+
+    restored = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('button', { name: /Game invitation/ })).toBeVisible();
+  });
+
+  it('discards a pending outbox response that started before access was denied', async () => {
+    let finishRead!: (response: Response) => void;
+    const firstRead = new Promise<Response>((resolve) => (finishRead = resolve));
+    const fetchAll = vi
+      .fn()
+      .mockReturnValueOnce(firstRead)
+      .mockResolvedValue(Response.json({ error: 'unavailable' }, { status: 503 }));
+    vi.stubGlobal('fetch', (url: string) =>
+      url === '/api/v1/admin/mail'
+        ? fetchAll()
+        : Promise.resolve(Response.json({ error: 'unauthenticated' }, { status: 401 })),
+    );
+    const client = renderMail();
+    await waitFor(() => expect(client.getQueryState(adminKeys.mailList(true, 'u1', 's1'))?.status).toBe('error'));
+
+    await act(async () => finishRead(Response.json({ mail: [message] })));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load mail.');
+    expect(screen.queryByRole('button', { name: /Game invitation/ })).not.toBeInTheDocument();
+    expect(fetchAll).toHaveBeenCalledTimes(2);
   });
 
   it('explains that mail is waiting for a connection and loads on reconnect', async () => {
