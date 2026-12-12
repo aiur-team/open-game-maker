@@ -289,7 +289,7 @@ a measured fact. Private collections write derivatives only below `private/previ
 
 ### Taxonomy thumbnails
 
-Confirmed game pack imports refresh taxonomy thumbnails after the cards are installed. If a refresh fails, `thumbnail_error` appears in the import result and in the Drive intake service log for queued imports. Fix the cause, publish the catalogue index, then rerun `gm packs thumbnails --json`. The command uses the host's heavy-job runner when installed and reuses the same content-addressed WebP files on repeat runs.
+Confirmed game pack imports refresh taxonomy thumbnails after the cards are installed. If a refresh fails, `thumbnail_error` appears in the import result and in the Drive intake service log for queued imports. Fix the cause and rerun `gm packs thumbnails --json`. On the asset host, the job runs in `ogm-heavy.slice`. Repeat runs reuse the same content-addressed WebP files.
 
 To use a capture from an owned game or scene, put the still in `private/catalogue-thumbnails/taxonomy-v1/captures/` and add an entry to `scenes.json` in the parent directory. Use the taxonomy path from the catalogue tree and list the current catalogue asset IDs visible in the capture so the API can check their rights. `capture` is the image's file name.
 

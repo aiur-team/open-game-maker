@@ -102,3 +102,37 @@ it('renders an audio node from the existing catalogue waveform cache', async () 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it('fills the grid from a distinct alternate when two cards have the same preferred preview', async () => {
+  const root = libraryCopy();
+  const pack = 'kenney-mini-dungeon';
+  try {
+    await writeFile(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: pack, version: '2.0' }] }));
+    await mkdir(join(root, 'previews/grids'), { recursive: true });
+    for (const [name, background] of [
+      ['shared', '#aa5522'],
+      ['wall', '#1122aa'],
+      ['orc', '#22aa55'],
+    ]) {
+      await sharp({ create: { width: 20, height: 20, channels: 3, background } })
+        .png()
+        .toFile(join(root, `previews/grids/${name}.png`));
+    }
+    const expected = [];
+    for (const [cardName, preview] of [
+      ['wall', 'wall'],
+      ['character-orc', 'orc'],
+    ]) {
+      const path = join(root, 'packs', pack, 'cards', `${cardName}.card.json`);
+      const card = JSON.parse(await readFile(path, 'utf8'));
+      card.previews = { thumb: 'previews/grids/shared.png', sheet: `previews/grids/${preview}.png` };
+      await writeFile(path, JSON.stringify(card));
+      expected.push(card.id);
+    }
+    await backfillTaxonomyThumbnails(root);
+    const manifest = (await readTaxonomyThumbnailManifest(root))!;
+    expect(manifest.nodes[taxonomyThumbnailNodeKey(['visual'])]?.assetIds.sort()).toEqual(expected.sort());
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
