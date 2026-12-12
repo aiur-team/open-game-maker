@@ -610,6 +610,7 @@ it('recovers a failed play, ignores stale failures, and reports a failed reset w
 
 it('reports a failed reset sent while closing a playtest and ignores it after reopening', () => {
   let receive!: (failure: { phase: 'edit' | 'play' | 'reset' | 'close'; operationId: string; message: string }) => void;
+  let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
   let close!: () => void;
   let sequence = 0;
   const send = vi.fn(() => `arena-${++sequence}`);
@@ -619,6 +620,7 @@ it('reports a failed reset sent while closing a playtest and ignores it after re
       receive = callback;
       return vi.fn();
     }),
+    onArenaApplied: (callback: typeof applied) => ((applied = callback), vi.fn()),
     setMode: vi.fn(),
   } as unknown as GameFrameController;
   function Harness() {
@@ -634,6 +636,7 @@ it('reports a failed reset sent while closing a playtest and ignores it after re
   act(() => receive({ phase: 'reset', operationId: reset, message: 'failed' }));
   expect(screen.getByRole('alert')).toHaveTextContent('Could not reset the arena');
 
+  act(() => applied({ phase: 'close', operationId: send.mock.results.at(-1)!.value }));
   fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   act(() => receive({ phase: 'reset', operationId: reset, message: 'late' }));
@@ -741,9 +744,9 @@ it('does not stop a new playtest for a delayed reset failure from a closed sessi
   const oldReset = send.mock.results.at(-1)!.value as string;
   act(() => current.close());
   const oldClose = send.mock.results.at(-1)!.value as string;
-  fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   act(() => applied({ phase: 'close', operationId: oldClose }));
+  fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
   fireEvent.click(screen.getByRole('button', { name: 'Play' }));
   act(() => receive({ phase: 'reset', operationId: oldReset, message: 'failed' }));
   expect(current.playing).toBe(true);
@@ -830,6 +833,96 @@ it('keeps a failed close blocked until recovery is acknowledged', () => {
   expect(send).toHaveBeenLastCalledWith({ phase: 'close', layout: [] });
 });
 
+it('reports an unacknowledged Reset while keeping the editor available for retry', () => {
+  vi.useFakeTimers();
+  let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
+  let sequence = 0;
+  const send = vi.fn(() => `arena-${++sequence}`);
+  const setMode = vi.fn();
+  const frame = {
+    editorArena: send,
+    onArenaApplied: (callback: typeof applied) => ((applied = callback), vi.fn()),
+    setMode,
+  } as unknown as GameFrameController;
+  function Harness() {
+    const arena = useArena(frame, 'game', vi.fn());
+    return <ArenaPanel arena={arena} disabled={false} enemies={[{ id: 'slime', label: 'Slime' }]} />;
+  }
+  try {
+    render(<Harness />);
+    fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    const reset = screen.getByRole('button', { name: 'Reset' });
+    fireEvent.click(reset);
+    const first = send.mock.results.at(-1)!.value;
+    expect(setMode).toHaveBeenLastCalledWith('edit');
+    expect(reset).toBeEnabled();
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(screen.getByRole('alert')).toHaveTextContent('Arena reset timed out. Select Reset to try again.');
+
+    fireEvent.click(reset);
+    const retry = send.mock.results.at(-1)!.value;
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(5_000));
+    act(() => applied({ phase: 'reset', operationId: first }));
+    expect(screen.getByRole('alert')).toHaveTextContent('Arena reset timed out');
+    act(() => applied({ phase: 'reset', operationId: retry }));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    fireEvent.click(reset);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    act(() => vi.advanceTimersByTime(5_000));
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(setMode).toHaveBeenLastCalledWith('play');
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('blocks layout changes during a sent close and preserves the layout on recovery', async () => {
+  let receive!: (failure: { phase: 'close'; operationId: string; message: string }) => void;
+  let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
+  let arena!: ReturnType<typeof useArena>;
+  let sequence = 0;
+  const enemy = { id: 'slime', label: 'Slime' };
+  const send = vi.fn(() => `arena-${++sequence}`);
+  const project = vi.fn().mockResolvedValue([3, 0, 8]);
+  const frame = {
+    editorArena: send,
+    onArenaError: (callback: typeof receive) => ((receive = callback), vi.fn()),
+    onArenaApplied: (callback: typeof applied) => ((applied = callback), vi.fn()),
+    setMode: vi.fn(),
+    project,
+  } as unknown as GameFrameController;
+  function Harness() {
+    arena = useArena(frame, 'game', vi.fn());
+    return <ArenaPanel arena={arena} disabled={false} enemies={[enemy]} />;
+  }
+  render(<Harness />);
+  fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
+  await act(async () => arena.place({ x: 0.4, y: 0.6 }));
+  const layout = arena.layout;
+  act(() => arena.close());
+  const close = send.mock.results.at(-1)!.value;
+  expect(screen.getByRole('button', { name: 'Slime' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Remove Slime (3, 0, 8)' })).toBeDisabled();
+  act(() => {
+    arena.select(enemy);
+    arena.remove(layout[0]!.id);
+    arena.place({ x: 0.6, y: 0.4 });
+  });
+  expect(send).toHaveBeenLastCalledWith({ phase: 'close', layout });
+  expect(project).toHaveBeenCalledTimes(1);
+
+  act(() => receive({ phase: 'close', operationId: close, message: 'failed' }));
+  expect(arena.recoveryRequired).toBe(true);
+  expect(arena.layout).toEqual(layout);
+  act(() => arena.close(true));
+  act(() => applied({ phase: 'close', operationId: send.mock.results.at(-1)!.value }));
+  expect(screen.getByRole('button', { name: 'Slime' })).toBeEnabled();
+  expect(arena.layout).toEqual(layout);
+});
+
 it('pauses play if a close acknowledgement never arrives and accepts a late acknowledgement', () => {
   vi.useFakeTimers();
   let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
@@ -882,8 +975,8 @@ it('does not clear a newer recovery when an older close is acknowledged', () => 
     fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
     act(() => current.close());
     const firstClose = send.mock.results.at(-1)!.value as string;
-    fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
-    act(() => current.close());
+    act(() => vi.advanceTimersByTime(5_001));
+    act(() => current.close(true));
     const secondClose = send.mock.results.at(-1)!.value as string;
     act(() => vi.advanceTimersByTime(5_001));
     expect(current.recoveryRequired).toBe(true);
@@ -980,14 +1073,13 @@ it.each(['reset', 'close'] as const)('notifies about a failed %s after the arena
     expect(toast).toHaveBeenCalledExactlyOnceWith(expected);
     fireEvent.click(screen.getByRole('button', { name: 'Open panel' }));
     expect(screen.getByRole('alert')).toHaveTextContent(expected);
+    if (phase === 'reset') act(() => applied({ phase: 'close', operationId: closeId }));
     fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
     if (phase === 'close') {
       expect(screen.getByRole('alert')).toHaveTextContent(expected);
       expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
     } else {
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
-      act(() => applied({ phase: 'close', operationId: closeId }));
       expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
     }
     act(() => receive({ phase, operationId, message: 'late' }));

@@ -12,6 +12,8 @@ import type { GameFrameController } from './frame';
 type Enemy = NonNullable<NonNullable<GameManifest['editorPanels']>[number]['arena']>['enemies'][number];
 
 const CLOSE_FAILED = 'Could not close the arena. Saving is paused. Use Retry arena close.';
+const RESET_TIMED_OUT = 'Arena reset timed out. Select Reset to try again.';
+const ARENA_ACK_TIMEOUT_MS = 5_000;
 
 export type ArenaControls = {
   active: boolean;
@@ -156,6 +158,7 @@ export function useArena(
           if (operation.current?.id === failure.operationId) operation.current = undefined;
           else if (operation.current?.beforeClose?.id === failure.operationId) delete operation.current.beforeClose;
           if (failure.phase === 'reset') {
+            if (pendingOperation?.timedOut) return;
             if (pendingOperation?.session !== state.arenaSession) {
               pushToast('Could not reset the arena. Try again.');
               return;
@@ -212,8 +215,14 @@ export function useArena(
       frame?.onArenaApplied?.(({ phase, operationId }) => {
         const acknowledged = pendingOperations.current.get(operationId);
         if (current.current.frame !== frame || acknowledged?.phase !== phase) return;
-        if (phase === 'reset') pendingOperations.current.delete(operationId);
-        else {
+        if (phase === 'reset') {
+          if (acknowledged.timer) clearTimeout(acknowledged.timer);
+          pendingOperations.current.delete(operationId);
+          if (operation.current?.id === operationId) {
+            operation.current = undefined;
+            if (acknowledged.timedOut) setError((message) => (message === RESET_TIMED_OUT ? undefined : message));
+          } else if (operation.current?.beforeClose?.id === operationId) delete operation.current.beforeClose;
+        } else {
           for (const id of pendingOperations.current.keys()) {
             const entry = pendingOperations.current.get(id);
             if (entry?.timer) clearTimeout(entry.timer);
@@ -222,6 +231,8 @@ export function useArena(
           }
           updateClosePending();
           if (operation.current?.id === operationId) operation.current = undefined;
+          if (acknowledged.session === current.current.arenaSession)
+            setError((message) => (message === RESET_TIMED_OUT ? undefined : message));
           if (current.current.recoveryRequired && acknowledged.sequence >= recoverySequence.current) {
             current.current.recoveryRequired = false;
             recoverySequence.current = 0;
@@ -285,14 +296,17 @@ export function useArena(
         session: current.current.arenaSession,
         sequence: ++operationSequence.current,
       };
-      if (phase === 'close')
-        entry.timer = setTimeout(() => {
-          if (pendingOperations.current.get(id) !== entry) return;
-          entry.timer = undefined;
-          entry.timedOut = true;
+      entry.timer = setTimeout(() => {
+        if (pendingOperations.current.get(id) !== entry) return;
+        entry.timer = undefined;
+        entry.timedOut = true;
+        if (phase === 'close') {
           updateClosePending();
           failClose(entry.sequence);
-        }, 5_000);
+        } else if (operation.current?.id === id && !current.current.recoveryRequired) {
+          setError(RESET_TIMED_OUT);
+        }
+      }, ARENA_ACK_TIMEOUT_MS);
       pendingOperations.current.set(id, entry);
       if (phase === 'close') updateClosePending();
       if (pendingOperations.current.size > 64) {
@@ -382,34 +396,36 @@ export function useArena(
     layout,
     playing,
     pending: pending + (closePending ? 1 : 0),
-    available,
+    available: available && !closePending,
     focusSuspended: menuOpen,
     recoveryRequired,
     error,
     select(enemy) {
-      if (!available || !current.current.frame || current.current.playing || current.current.recoveryRequired) return;
-      if (!current.current.active) current.current.arenaSession += 1;
-      current.current.closing = false;
-      current.current.frame.setMode('edit');
+      const state = current.current;
+      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
+      if (!state.active) state.arenaSession += 1;
+      state.closing = false;
+      state.frame.setMode('edit');
       setPlaying(false);
-      current.current.active = true;
+      state.active = true;
       setActive(true);
-      current.current.selected = enemy;
+      state.selected = enemy;
       setSelected(enemy);
-      if (!current.current.recoveryRequired) setError(undefined);
-      send('edit', current.current.layout);
+      if (!state.recoveryRequired) setError(undefined);
+      send('edit', state.layout);
     },
     remove(id) {
-      if (!available || !current.current.frame || current.current.playing || current.current.recoveryRequired) return;
-      current.current.closing = false;
-      if (!current.current.active) {
-        current.current.arenaSession += 1;
-        current.current.frame.setMode('edit');
+      const state = current.current;
+      if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
+      state.closing = false;
+      if (!state.active) {
+        state.arenaSession += 1;
+        state.frame.setMode('edit');
         setPlaying(false);
-        current.current.active = true;
+        state.active = true;
         setActive(true);
       }
-      commit(current.current.layout.filter((entry) => entry.id !== id));
+      commit(state.layout.filter((entry) => entry.id !== id));
     },
     play() {
       if (
@@ -467,6 +483,7 @@ export function useArena(
         !enemy ||
         !activeFrame ||
         state.playing ||
+        state.closePending ||
         state.recoveryRequired ||
         state.layout.length >= 500
       )
@@ -480,7 +497,9 @@ export function useArena(
             current.current.generation !== generation ||
             current.current.frame !== activeFrame ||
             current.current.layout.length >= 500 ||
-            current.current.playing
+            current.current.playing ||
+            current.current.closePending ||
+            current.current.recoveryRequired
           )
             return;
           if (!position) {
