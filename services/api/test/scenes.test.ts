@@ -334,7 +334,7 @@ describe('shared scene store', () => {
   });
 
   it('creates a blank model scene through the revisions route and lists the saved head on reload', async () => {
-    const { root } = checkout();
+    const { root, game } = checkout();
     const { app } = await makeApp(setup(root));
     const listUrl = `/api/v1/games/${ids.game}/editor/scenes`;
     const sceneUrl = `${listUrl}/scene-1`;
@@ -365,6 +365,12 @@ describe('shared scene store', () => {
     const reopened = await app.request(sceneUrl, { headers: asUser(ids.creator) });
     expect(reopened.status).toBe(200);
     expect(await reopened.json()).toMatchObject(created);
+
+    renameSync(game, `${game}-offline`);
+    const offlineList = await app.request(listUrl, { headers: asUser(ids.creator) });
+    expect(offlineList.status).toBe(200);
+    expect(await offlineList.json()).toMatchObject({ scenes: [{ id: 'scene-1', rev: 1, author: 'kevin' }] });
+    expect((await app.request(listUrl, { headers: asUser(ids.other) })).status).toBe(404);
   });
 
   it('reserves existing scene files and refuses creation while the game checkout is unavailable', async () => {
@@ -381,6 +387,9 @@ describe('shared scene store', () => {
     expect(results.map(({ status }) => status)).toEqual([409, 409]);
 
     renameSync(game, `${game}-offline`);
+    const list = await app.request(listUrl, { headers: asUser(ids.creator) });
+    expect(list.status).toBe(404);
+    expect(await list.json()).toMatchObject({ error: 'scenery_source_unavailable' });
     const unavailable = await app.request(`${listUrl}/scene-1/revisions`, request);
     expect(unavailable.status).toBe(503);
     expect(await unavailable.json()).toMatchObject({ error: 'scene_source_unavailable' });

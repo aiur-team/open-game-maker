@@ -26,6 +26,7 @@ type MockFrameState = {
 
 type MockMountOptions = {
   hostBack?: boolean;
+  startupRestore?: unknown;
   onRootRequest?(): void;
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
   onState?(state: MockFrameState): void;
@@ -308,6 +309,8 @@ it('loads the scene selected from the real editor chips into the mounted game', 
   expect(host.controller.onSaveWrite).not.toHaveBeenCalled();
   expect(editorApi.getOptionalSaves).not.toHaveBeenCalled();
   expect(host.mountGameFrame).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+  expect(within(screen.getByRole('dialog', { name: 'Paused' })).queryByRole('button', { name: 'Restart' })).toBeNull();
 
   const playLink = screen.getByTestId('location-search').textContent;
   view.unmount();
@@ -342,6 +345,65 @@ it('loads ordinary Play in a fresh frame if a scene preview fails', async () => 
   expect(query.has('scene')).toBe(false);
   expect(query.has('rev')).toBe(false);
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(2));
+});
+
+it('keeps Play available when the scene parameter is empty', async () => {
+  renderGame('/g/game?mode=edit&scene=');
+  await readyPlayFrame(undefined, false, [], false, true);
+
+  expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+  expect(editorApi.getEditorScene).not.toHaveBeenCalled();
+});
+
+it('keeps Play available when the game design fails to load for a selected scene', async () => {
+  editorApi.getDesignSnapshot.mockRejectedValue(new Error('design unavailable'));
+  renderGame('/g/game?mode=edit&scene=room');
+
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+  expect(host.mountGameFrame).not.toHaveBeenCalled();
+});
+
+it('restores ordinary Play in a fresh frame if the initial scene read fails', async () => {
+  mapEditor.real = true;
+  editorApi.getEditorScene.mockRejectedValueOnce(new Error('scene unavailable'));
+  renderGame('/g/game?mode=edit&scene=missing-room');
+  await readyPlayFrame(undefined, false, [], false, true);
+  await waitFor(() => expect(editorApi.getEditorScene).toHaveBeenCalled());
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
+
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(2));
+  expect(host.mountGameFrame.mock.calls.at(-1)?.[0]?.startupRestore).toBeTypeOf('function');
+  expect(host.controller.loadScene).not.toHaveBeenCalled();
+});
+
+it('loads the already-read head when a saved scene replaces its same-ID scenario', async () => {
+  mapEditor.real = true;
+  const doc = {
+    schemaVersion: 1,
+    game: 'game',
+    scene: 'room',
+    packAdapter: 'models-3d',
+    layers: {},
+    objects: {},
+    hd2d: {},
+  };
+  editorApi.getEditorScenes.mockResolvedValueOnce({ scenes: [{ id: 'room', rev: 2, author: 'owner' }] });
+  editorApi.getEditorScene.mockResolvedValueOnce({ doc, rev: 2, author: 'owner', sprites: {} });
+  renderGame('/g/game?mode=edit&scene=room&scenario=room');
+  await readyPlayFrame(undefined, false, ['select'], false, true);
+  fireEvent.click(await screen.findByLabelText('Game editor'));
+  fireEvent.click(await screen.findByRole('button', { name: 'select' }));
+  expect(host.controller.loadScene).not.toHaveBeenCalled();
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Scenes' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Room, changed by you, revision 2' }));
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(2));
+  await readyPlayFrame(undefined, false, ['select'], false, true);
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  expect(screen.getByTestId('location-search')).toHaveTextContent('mode=play');
 });
 
 async function readyPlayFrame(

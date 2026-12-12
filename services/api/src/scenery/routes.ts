@@ -13,6 +13,7 @@ import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
+import type { GameRow } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
 import { listSceneDocs, readGameLock, readSceneryFile, readScenerySource } from './source.js';
@@ -24,14 +25,9 @@ import { listScenes } from '../scenes/store.js';
 export const prefix = '/api/v1';
 
 export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
-  function checkout(c: Parameters<typeof requirePrincipal>[0]) {
-    const deps = c.get('deps');
-    const gameId = c.req.param('gameId');
-    if (!gameId) throw new HttpError(400, 'invalid_request');
-    const game = authorizedGame(c, 'game.edit');
-    const daemon = daemonRowForGame(deps.db, game.id);
-    if (!daemon || game.githubPath == null) throw new HttpError(404, 'scenery_source_unavailable');
-    return { game, path: game.githubPath, checkout: daemon.checkoutPath };
+  function checkout(c: Parameters<typeof requirePrincipal>[0], game: GameRow) {
+    const daemon = daemonRowForGame(c.get('deps').db, game.id);
+    return daemon && game.githubPath != null ? { path: game.githubPath, checkout: daemon.checkoutPath } : undefined;
   }
   async function source(
     c: Parameters<typeof requirePrincipal>[0],
@@ -39,17 +35,19 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     branchName?: string,
     buildId?: string,
   ) {
-    const target = checkout(c);
+    const game = authorizedGame(c, 'game.edit');
+    const target = checkout(c, game);
+    if (!target) throw new HttpError(404, 'scenery_source_unavailable');
     if (buildId) {
       const build = c
         .get('deps')
         .db.select({ gitSha: schema.builds.gitSha })
         .from(schema.builds)
-        .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, target.game.id)))
+        .where(and(eq(schema.builds.id, buildId), eq(schema.builds.gameId, game.id)))
         .get();
       const preview =
         !build && /^preview-[0-9a-f-]{36}$/u.test(buildId)
-          ? (await listEditorPreviews(c.get('deps'), target.game.id)).find((item) => item.buildId === buildId)
+          ? (await listEditorPreviews(c.get('deps'), game.id)).find((item) => item.buildId === buildId)
           : undefined;
       const gitSha = build?.gitSha ?? preview?.sha;
       if (!gitSha) throw new HttpError(404, 'scenery_source_unavailable');
@@ -69,7 +67,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
             .from(schema.branches)
             .where(
               and(
-                eq(schema.branches.gameId, target.game.id),
+                eq(schema.branches.gameId, game.id),
                 or(eq(schema.branches.id, selected), eq(schema.branches.name, selected)),
               ),
             )
@@ -197,18 +195,17 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       return c.json(palette);
     })
     .get('/games/:gameId/editor/scenes', async (c) => {
-      const target = checkout(c);
+      const game = authorizedGame(c, 'game.edit');
+      const target = checkout(c, game);
       c.header('Cache-Control', 'private, no-store');
-      let files;
-      try {
-        files = await listSceneDocs(target.checkout, target.path, target.game.slug ?? undefined);
-      } catch {
-        throw new HttpError(404, 'scenery_source_unavailable');
-      }
-      /* Once a scene is opened, the shared store (#1209) holds its history; the repository copy only lists the rest. */
-      const shared = listScenes(c.get('deps').db, target.game.id);
+      const files = target
+        ? await listSceneDocs(target.checkout, target.path, game.slug ?? undefined).catch(() => undefined)
+        : undefined;
+      /* The shared scene history remains available while the repository checkout is offline. */
+      const shared = listScenes(c.get('deps').db, game.id);
+      if (!files && shared.length === 0) throw new HttpError(404, 'scenery_source_unavailable');
       const ids = new Set(shared.map((scene) => scene.id));
-      const scenes = [...shared, ...files.filter((scene) => !ids.has(scene.id))].sort((a, b) =>
+      const scenes = [...shared, ...(files ?? []).filter((scene) => !ids.has(scene.id))].sort((a, b) =>
         a.id.localeCompare(b.id),
       );
       return c.json({ scenes });

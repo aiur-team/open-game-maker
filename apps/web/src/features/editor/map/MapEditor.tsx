@@ -65,6 +65,7 @@ export function MapEditor({
     pendingSaves.has(key) ? undefined : drafts.get(key),
   );
   const [failed, setFailed] = useState(false);
+  const [reading, setReading] = useState(true);
   const sceneHeadCallback = useRef(onSceneHead);
   useLayoutEffect(() => {
     sceneHeadCallback.current = onSceneHead;
@@ -80,6 +81,7 @@ export function MapEditor({
     const pending = pendingSaves.get(key);
     setDraftState(pending ? undefined : drafts.get(key));
     setFailed(false);
+    setReading(true);
     async function openScene() {
       // A save may still be finishing if this scene was closed and reopened.
       if (pending) await pending.catch(() => undefined);
@@ -96,13 +98,17 @@ export function MapEditor({
       }
       setDraft({ rev: opened.rev, saved: opened.doc, history: historyOf(opened.doc), sprites: opened.sprites });
     }
-    void openScene().catch(() => {
-      if (controller.signal.aborted) return;
-      reportSceneHead(null);
-      const kept = drafts.get(key);
-      if (kept) setDraftState(kept);
-      else setFailed(true);
-    });
+    void openScene()
+      .catch(() => {
+        if (controller.signal.aborted) return;
+        reportSceneHead(null);
+        const kept = drafts.get(key);
+        if (kept) setDraftState(kept);
+        else setFailed(true);
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setReading(false);
+      });
     return () => controller.abort();
     /* reopen only when the scene changes */
   }, [key]);
@@ -128,6 +134,7 @@ export function MapEditor({
       scene={scene}
       draft={draft}
       pack={pack}
+      reading={reading}
       setDraft={setDraft}
       onSceneHead={reportSceneHead}
       onSaving={onSaving}
@@ -140,6 +147,7 @@ function MapEditorReady({
   scene,
   draft,
   pack,
+  reading,
   setDraft,
   onSceneHead,
   onSaving,
@@ -148,6 +156,7 @@ function MapEditorReady({
   scene: string;
   draft: Draft;
   pack: MapPack;
+  reading: boolean;
   setDraft(next: Draft): void;
   onSceneHead(head: SceneHead): void;
   onSaving?(saving: boolean): void;
@@ -269,7 +278,7 @@ function MapEditorReady({
 
   async function save() {
     const key = `${gameId}/${scene}`;
-    if (!dirty || pendingSaves.has(key)) return;
+    if (!dirty || reading || pendingSaves.has(key)) return;
     editorSfx('confirm');
     setSaving(true);
     onSaving?.(true);
@@ -398,10 +407,10 @@ function MapEditorReady({
         <GlassPane strong className="map-pill">
           <GlassOrb
             className="map-save"
-            tone={!dirty || saving ? 'glass' : 'go'}
+            tone={!dirty || reading || saving ? 'glass' : 'go'}
             aria-label={dirty ? 'Save' : 'Saved'}
             aria-busy={saving}
-            disabled={!dirty || saving}
+            disabled={!dirty || reading || saving}
             onClick={() => void save()}
           >
             <Icon name="check" />

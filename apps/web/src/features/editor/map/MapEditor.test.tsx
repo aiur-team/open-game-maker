@@ -174,3 +174,28 @@ it('waits for the pending save when the original scene is reopened', async () =>
     [{ doc: opened.doc, rev: 2 }],
   ]);
 });
+
+it('waits for the current head before saving a cached draft', async () => {
+  const opened = room('vault');
+  vi.mocked(getEditorScene).mockResolvedValueOnce(opened);
+  const first = render(<MapEditor gameId="game" scene="vault" />);
+  await paintStone();
+  first.unmount();
+
+  let finishRead!: (scene: EditorScene) => void;
+  vi.mocked(getEditorScene).mockReturnValueOnce(new Promise((resolve) => (finishRead = resolve)));
+  const saved = { doc: opened.doc, rev: 2, saved: true };
+  vi.mocked(saveEditorScene).mockClear().mockResolvedValueOnce(saved);
+  const onSceneHead = vi.fn();
+  render(<MapEditor gameId="game" scene="vault" onSceneHead={onSceneHead} />);
+
+  const save = screen.getByRole('button', { name: 'Save' });
+  expect(save).toBeDisabled();
+  fireEvent.click(save);
+  expect(saveEditorScene).not.toHaveBeenCalled();
+
+  await act(async () => finishRead(opened));
+  expect(save).toBeEnabled();
+  fireEvent.click(save);
+  await waitFor(() => expect(onSceneHead).toHaveBeenLastCalledWith({ doc: saved.doc, rev: saved.rev }));
+});
