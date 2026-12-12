@@ -23,6 +23,7 @@ typedef struct {
   uint32_t samples;
   uint32_t frame_samples;
   uint32_t trim_start;
+  uint32_t seek_preroll_frames;
 } ogm_mp3_info_t;
 
 /* Indexes the file, which the caller owns for the lifetime of the decoder.

@@ -41,6 +41,7 @@ export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioN
   const warnedMusic = new Set<string | null>();
   const lastOneOf = new Map<string, string>();
   const synths = new Set<string>();
+  const rejectedSynths = new Map<string, { sfxBytes: number; pitchDraw: number }>();
   const introDone = new Set<string>();
   let generation = 0;
   let musicKey: string | null = null;
@@ -189,14 +190,20 @@ export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioN
       if (disposed) return;
       const key = `zzfx:${params.join(',')}`;
       if (!synths.has(key)) {
-        const pcm = generateZzfx(params, random);
+        const rejected = rejectedSynths.get(key);
+        if (rejected && native.stats().sfxBytes >= rejected.sfxBytes) return;
+        // ZzFX draws once for pitch. Reuse that draw if the mixer frees space.
+        const pitchDraw = rejected?.pitchDraw ?? random();
+        const pcm = generateZzfx(params, () => pitchDraw);
         try {
           native.loadPcm(key, pcm, 44_100);
         } catch (error) {
           if (!isAudioBudgetError(error)) throw error;
+          rejectedSynths.set(key, { sfxBytes: native.stats().sfxBytes, pitchDraw });
           warnLoad(key, error);
           return;
         }
+        rejectedSynths.delete(key);
         synths.add(key);
       }
       native.play(key, effectOptions);

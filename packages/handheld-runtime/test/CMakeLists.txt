@@ -56,7 +56,9 @@ add_executable(ogmrt-mix-test c/mix_test.c)
 target_compile_options(ogmrt-mix-test PRIVATE -Wall -Wextra -Werror)
 target_link_libraries(ogmrt-mix-test PRIVATE ogmaudio)
 
-add_test(NAME audio-mixer COMMAND ogmrt-mix-test "${CMAKE_CURRENT_SOURCE_DIR}/audio/tone-10s.mp3")
+add_test(NAME audio-mixer COMMAND ogmrt-mix-test
+    "${CMAKE_CURRENT_SOURCE_DIR}/audio/tone-10s.mp3"
+    "${CMAKE_CURRENT_SOURCE_DIR}/audio/tone-16k.mp3")
 set_tests_properties(audio-mixer PROPERTIES TIMEOUT 120)
 ogm_test(audio-api run_audio)
 ogm_test(audio-loop run_audio)

@@ -12,7 +12,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-enum { READ_BUFFER_BYTES = 16 * 1024, DECODER_DELAY = 529 };
+enum {
+  READ_BUFFER_BYTES = 16 * 1024,
+  DECODER_DELAY = 529,
+  SEEK_MIN_FRAMES = 4,
+  SYNTHESIS_HISTORY_FRAMES = 2,
+};
 
 struct ogm_mp3 {
   FILE *file;
@@ -82,12 +87,16 @@ static bool at_trailer(ogm_mp3_t *mp3, uint32_t offset) {
                   !memcmp(tail, empty, size));
 }
 
+static unsigned main_data_offset(const uint8_t *header) {
+  unsigned side = HDR_TEST_MPEG1(header) ? (HDR_IS_MONO(header) ? 17 : 32)
+                                        : (HDR_IS_MONO(header) ? 9 : 17);
+  return HDR_SIZE + (HDR_IS_CRC(header) ? 2 : 0) + side;
+}
+
 /* Xing/Info frames occupy a slot but carry metadata in place of audio. */
 static bool read_gapless(ogm_mp3_t *mp3, const uint8_t *frame,
                          size_t frame_size) {
-  size_t side = HDR_TEST_MPEG1(frame) ? (HDR_IS_MONO(frame) ? 17 : 32)
-                                      : (HDR_IS_MONO(frame) ? 9 : 17);
-  size_t start = HDR_SIZE + (HDR_IS_CRC(frame) ? 2 : 0) + side;
+  size_t start = main_data_offset(frame);
   if (frame_size < start + 8)
     return false;
   const uint8_t *tag = frame + start;
@@ -157,6 +166,7 @@ static int first_frame_bytes(ogm_mp3_t *mp3, uint32_t offset,
 
 static int scan(ogm_mp3_t *mp3, size_t limit, size_t *needed_samples) {
   bool over_budget = false;
+  uint32_t min_payload = UINT32_MAX;
   for (uint32_t offset = 0; mp3->length - offset >= HDR_SIZE;) {
     const uint8_t *at = peek(mp3, offset, HDR_SIZE);
     if (!at)
@@ -217,6 +227,10 @@ static int scan(ogm_mp3_t *mp3, size_t limit, size_t *needed_samples) {
       int result = record_frame(mp3, offset);
       if (result)
         return result;
+      unsigned start = main_data_offset(header);
+      uint32_t payload = (unsigned)bytes > start ? (unsigned)bytes - start : 0;
+      if (payload < min_payload)
+        min_payload = payload;
     }
     mp3->frames++;
     offset += (uint32_t)bytes;
@@ -234,6 +248,17 @@ static int scan(ogm_mp3_t *mp3, size_t limit, size_t *needed_samples) {
   if (total > UINT32_MAX)
     return OGM_EAUDIO_FORMAT;
   mp3->info.samples = (uint32_t)total;
+  /* Warm up the bit reservoir before decoding the synthesis history. The
+   * smallest payload covers VBR files without extra file reads on each seek. */
+  unsigned reservoir = HDR_TEST_MPEG1(mp3->header) ? MAX_BITRESERVOIR_BYTES : 255;
+  /* With no positive lower bound, decode from the beginning. */
+  mp3->info.seek_preroll_frames = UINT32_MAX;
+  if (min_payload) {
+    unsigned frames = (reservoir + min_payload - 1) / min_payload +
+                      SYNTHESIS_HISTORY_FRAMES;
+    mp3->info.seek_preroll_frames =
+        frames < SEEK_MIN_FRAMES ? SEEK_MIN_FRAMES : frames;
+  }
   return OGM_EAUDIO_OK;
 }
 

@@ -27,6 +27,7 @@ function fakeMixer() {
 function setup() {
   const mixer = fakeMixer();
   const logger = { warn: vi.fn() };
+  const random = vi.fn(() => 0);
   const loader = {
     audio: vi.fn(async () => {
       throw new Error('mini must not decode through Web Audio');
@@ -34,8 +35,8 @@ function setup() {
     resolve: (id: string) => ({ url: `audio/${id}.mp3` }),
   };
   vi.stubGlobal('ogm', { audio: mixer });
-  const audio = createAudio({ rng: () => 0, loader, logger, win: asWindow(new FakeWindow()) });
-  return { audio, mixer, loader, logger };
+  const audio = createAudio({ rng: random, loader, logger, win: asWindow(new FakeWindow()) });
+  return { audio, mixer, loader, logger, random };
 }
 
 describe('handheld SDK audio', () => {
@@ -110,12 +111,14 @@ describe('handheld SDK audio', () => {
   });
 
   it('skips a synth that exceeds the budget and keeps cached effects playable', () => {
-    const { audio, logger, mixer } = setup();
+    const { audio, logger, mixer, random } = setup();
     const cached = [1, 0.05, 220];
     const rejected = [1, 0.05, 330];
     const error = Object.assign(new RangeError('over budget'), { name: 'AudioBudgetError' });
     audio.zzfx(cached);
-    mixer.loadPcm.mockImplementation(() => {
+    const stats = { sfxBytes: 4 * 1024 * 1024, voices: 0, streams: 0, musicPlaying: false };
+    mixer.stats.mockReturnValue(stats);
+    mixer.loadPcm.mockImplementationOnce(() => {
       throw error;
     });
 
@@ -124,9 +127,20 @@ describe('handheld SDK audio', () => {
     audio.zzfx(cached);
 
     const [cachedKey] = mixer.loadPcm.mock.calls[0]!;
-    const [rejectedKey] = mixer.loadPcm.mock.calls[1]!;
+    const [rejectedKey, rejectedPcm] = mixer.loadPcm.mock.calls[1]!;
+    expect(mixer.loadPcm).toHaveBeenCalledTimes(2);
+    expect(random).toHaveBeenCalledTimes(2);
     expect(mixer.play.mock.calls.map(([key]) => key)).toEqual([cachedKey, cachedKey]);
     expect(logger.warn).toHaveBeenCalledExactlyOnceWith('audio', rejectedKey, error);
+
+    mixer.stats.mockReturnValue({ ...stats, sfxBytes: 2 * 1024 * 1024 });
+    audio.zzfx(rejected);
+    audio.zzfx(rejected);
+
+    expect(mixer.loadPcm).toHaveBeenCalledTimes(3);
+    expect(mixer.loadPcm).toHaveBeenLastCalledWith(rejectedKey, rejectedPcm, 44_100);
+    expect(random).toHaveBeenCalledTimes(2);
+    expect(mixer.play.mock.calls.slice(2).map(([key]) => key)).toEqual([rejectedKey, rejectedKey]);
   });
 
   it('keeps rejected loads observable and stops pending playback on stop or dispose', async () => {

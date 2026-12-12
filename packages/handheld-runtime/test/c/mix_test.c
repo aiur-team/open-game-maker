@@ -7,6 +7,7 @@
 
 #include "mix.h"
 #include "mp3.h"
+#include "stream.h"
 
 #define CHECK(condition)                                                       \
   do {                                                                         \
@@ -216,6 +217,30 @@ static void test_trim(const char *path) {
   fclose(untagged);
 }
 
+static void test_low_bitrate_loop(const char *path) {
+  /* This frame needs 232 bytes of history. The previous four hold 157. */
+  enum { START = 32879, LENGTH = 1152 };
+  FILE *file = fopen(path, "rb");
+  CHECK(file);
+  ogm_stream_t *stream;
+  CHECK(ogm_stream_open(file, OGM_AUDIO_HZ, true, (double)START / OGM_AUDIO_HZ,
+                        (double)(START + LENGTH) / OGM_AUDIO_HZ, false,
+                        &stream) == OGM_EAUDIO_OK);
+  int16_t sample, first[LENGTH], repeat[LENGTH];
+  for (int i = 0; i < START; i++)
+    CHECK(ogm_stream_next(stream, &sample));
+  bool audible = false;
+  for (int i = 0; i < LENGTH; i++) {
+    CHECK(ogm_stream_next(stream, &first[i]));
+    audible |= first[i] != 0;
+  }
+  CHECK(audible);
+  for (int i = 0; i < LENGTH; i++)
+    CHECK(ogm_stream_next(stream, &repeat[i]));
+  CHECK(memcmp(first, repeat, sizeof(first)) == 0);
+  ogm_stream_close(stream);
+}
+
 static void test_rejected_crossfade(const char *path) {
   ogm_mix_t *mix = ogm_mix_create(0);
   ogm_mix_t *reference = ogm_mix_create(0);
@@ -263,13 +288,14 @@ static void test_music_read_failure(const char *path) {
 }
 
 int main(int argc, char **argv) {
-  CHECK(argc == 2);
+  CHECK(argc == 3);
   test_playback();
   test_interpolation_and_clipping();
   test_priority_and_bus_gain();
   test_duck_ramp();
   test_replacement_and_budget(argv[1]);
   test_trim(argv[1]);
+  test_low_bitrate_loop(argv[2]);
   test_rejected_crossfade(argv[1]);
   test_music_read_failure(argv[1]);
   return 0;

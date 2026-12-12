@@ -5,8 +5,6 @@
 #include <math.h>
 #include <stdlib.h>
 
-enum { SEEK_PREROLL_FRAMES = 4 };
-
 struct ogm_stream {
   FILE *file;
   ogm_mp3_t *mp3;
@@ -96,7 +94,8 @@ static int16_t read_sample(ogm_stream_t *stream, uint32_t position) {
     uint32_t first = stream->frame + 1;
     if (stream->frame == UINT32_MAX || stream->frame > frame) {
       ogm_mp3_reset(stream->mp3);
-      first = frame > SEEK_PREROLL_FRAMES ? frame - SEEK_PREROLL_FRAMES : 0;
+      uint32_t preroll = stream->info->seek_preroll_frames;
+      first = frame > preroll ? frame - preroll : 0;
     }
     for (uint32_t i = first; i <= frame; i++) {
       stream->previous_last = stream->pcm[width - 1];
