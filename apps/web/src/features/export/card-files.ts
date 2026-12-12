@@ -98,7 +98,11 @@ export async function readCardImport(inputs: readonly (File | CardFile)[]): Prom
   const bytes = [...cardFiles, ...archives].reduce((sum, { file }) => sum + file.size, 0);
   if (bytes > maxImportBytes) throw new CardImportError(tooLarge);
 
-  const tree = await Promise.all(cardFiles.map(async ({ path, file }) => ({ path, text: await file.text() })));
+  const reads = await Promise.allSettled(cardFiles.map(({ file }) => file.text()));
+  const tree = cardFiles.flatMap(({ path }, index) => {
+    const read = reads[index];
+    return read?.status === 'fulfilled' ? [{ path, text: read.value }] : [];
+  });
   const archive = archives[0];
   const parsed = archive ? parseOgmsync(await archive.file.text()) : readDataTree(tree);
   const { header } = parsed;
@@ -107,16 +111,23 @@ export async function readCardImport(inputs: readonly (File | CardFile)[]): Prom
   const records = parsed.records.filter((record) => record.device === header.device);
   // Preserve newer record versions so the server can store their original payloads.
   const unsupported = parsed.unsupported.map(({ raw }) => raw);
-  const lines = [header, ...records, ...unsupported].map((record) => {
+  let rejectedRecords = cardFiles.length - tree.length + parsed.invalid.length + parsed.records.length - records.length;
+  guardSecrets(header);
+  const lines = [canonicalize(header)];
+  for (const record of [...records, ...unsupported]) {
     guardSecrets(record);
-    return canonicalize(record);
-  });
+    try {
+      lines.push(canonicalize(record));
+    } catch {
+      rejectedRecords += 1;
+    }
+  }
   const body = `${lines.join('\n')}\n`;
   if (new Blob([body]).size > maxImportBytes) throw new CardImportError(tooLarge);
 
   return {
     body,
     name: readDeviceName(tree.find(({ path }) => path === 'data/device.json')?.text),
-    rejectedRecords: parsed.invalid.length + (parsed.records.length - records.length),
+    rejectedRecords,
   };
 }

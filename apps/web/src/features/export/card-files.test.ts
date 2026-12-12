@@ -69,6 +69,15 @@ it('counts malformed archive records without putting their contents in the uploa
   expect(await readCardImport([archive])).toMatchObject({ body: `${header}\n`, rejectedRecords: 1 });
 });
 
+it('keeps healthy records when a parsed archive record cannot be canonicalized', async () => {
+  const { records } = parseOgmsync(archiveText);
+  const save = records.find(({ type }) => type === 'save')!;
+  const damaged = JSON.stringify({ ...save, data: { text: '\ud800' } });
+  const archive = new File([archiveText, damaged, '\n'], 'damaged.ogmsync');
+
+  expect(await readCardImport([archive])).toMatchObject({ body: archiveText, rejectedRecords: 1 });
+});
+
 it('counts a malformed complete score line and ignores a torn final line from the card', async () => {
   const folder = 'OGM/data/';
   const identity = readFileSync(join(fixture, 'data/device.json'), 'utf8');
@@ -81,6 +90,17 @@ it('counts a malformed complete score line and ignores a torn final line from th
   expect(rejectedRecords).toBe(1);
   expect(parseOgmsync(body).records).toEqual([]);
   expect(body.trim().split('\n')).toHaveLength(1);
+});
+
+it('uses a readable backup and counts an unreadable primary save', async () => {
+  const files = fixtureFiles('OGM/');
+  const primary = files.find((file) => file.webkitRelativePath.endsWith('/auto.json'))!;
+  const backup = cardFile(`${primary.webkitRelativePath}.bak`, await primary.text());
+  vi.spyOn(primary, 'text').mockRejectedValue(new DOMException('Read failed', 'NotReadableError'));
+
+  const { body, rejectedRecords } = await readCardImport([...files, backup]);
+  expect(parseOgmsync(body).records).toEqual(parseOgmsync(archiveText).records);
+  expect(rejectedRecords).toBe(1);
 });
 
 it('preserves distinct unsupported records for the server to store', async () => {

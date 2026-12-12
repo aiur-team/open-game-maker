@@ -69,9 +69,37 @@ it('reads a signed backup when card corruption leaves a parseable primary save',
   const recovered = readDataTree(files);
   expect(recovered.records).toEqual([backup]);
   expect(recovered.header?.toSeq).toBe(backup.seq);
+  expect(recovered.invalid).toMatchObject([{ path: savePath.slice(1) }]);
 
   platform.fs.writeAtomic(`${savePath}.bak`, JSON.stringify({ ...backup, data: { level: 4 } }));
   expect(readDataTree(files).records).toEqual([damagedPrimary]);
+});
+
+it('reports known records stored under the wrong game, profile, or slot', () => {
+  const { store, platform, scope, scorePath, savePath } = makeStore();
+  const score = store.appendScore({ ...scope, board: 'high', value: 42 });
+  const save = store.writeSave({
+    ...scope,
+    slot: 'auto',
+    reason: 'pause',
+    baseRevision: 0,
+    saveSchemaVersion: 1,
+    data: { level: 1 },
+  });
+  const misplaced = [
+    { path: 'OGM/data/another-game/scores.jsonl', text: `${JSON.stringify(score)}\n` },
+    { path: `OGM/data/${scope.gameId}/saves/another-profile/auto.json`, text: JSON.stringify(save) },
+    { path: savePath.slice(1).replace('auto.json', '1.json'), text: JSON.stringify(save) },
+    { path: scorePath.slice(1), text: `${JSON.stringify(save)}\n${JSON.stringify(score)}\n` },
+  ];
+  const metadata = ['OGM/data/device.json', 'OGM/data/profiles.json'].map((path) => ({
+    path,
+    text: platform.fs.readText(`/${path}`)!,
+  }));
+
+  const parsed = readDataTree([...metadata, ...misplaced]);
+  expect(parsed.records).toEqual([score]);
+  expect(parsed.invalid.map(({ path }) => path)).toEqual(misplaced.map(({ path }) => path));
 });
 
 it('retries a committed batch idempotently and persists only verified progress', async () => {

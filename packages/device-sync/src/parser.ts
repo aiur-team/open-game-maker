@@ -69,7 +69,7 @@ export function readDataTree(files: Iterable<DataTreeFile>): ParsedOgmsync {
   const result = empty();
   let identity: DataTreeFile | undefined;
   let profiles: DataTreeFile | undefined;
-  const saves = new Map<string, { primary?: SaveRecord; backup?: SaveRecord }>();
+  const saves = new Map<string, { primary?: { record: SaveRecord; path: string }; backup?: SaveRecord }>();
 
   for (const file of files) {
     const segments = file.path.replace(/^OGM\//, '').split('/');
@@ -100,14 +100,23 @@ export function readDataTree(files: Iterable<DataTreeFile>): ParsedOgmsync {
     const lines = scoreLog ? text.split('\n').slice(0, -1) : [text];
     for (const [index, line] of lines.entries()) {
       const record = parseLine(line, index + 1, result, false, file.path);
-      if (!record || record.type === 'header' || record.game !== game) continue;
-      if (scoreLog && record.type === 'score') result.records.push(record);
-      if (saveFile && record.type === 'save' && record.profile === profile && record.slot === saveFile[1]) {
+      if (!record || record.type === 'header') continue;
+      if (scoreLog && record.type === 'score' && record.game === game) {
+        result.records.push(record);
+      } else if (
+        saveFile &&
+        record.type === 'save' &&
+        record.game === game &&
+        record.profile === profile &&
+        record.slot === saveFile[1]
+      ) {
         const key = JSON.stringify([game, profile, record.slot]);
         const candidates = saves.get(key) ?? {};
         if (name?.endsWith('.bak')) candidates.backup ??= record;
-        else candidates.primary = record;
+        else candidates.primary = { record, path: file.path };
         saves.set(key, candidates);
+      } else {
+        result.invalid.push({ line: index + 1, path: file.path, reason: 'Device record does not match its file path' });
       }
     }
   }
@@ -130,7 +139,8 @@ export function readDataTree(files: Iterable<DataTreeFile>): ParsedOgmsync {
 
   const { header } = result;
   const publicKey = header && b64uDecode(header.publicKey);
-  for (const { primary, backup } of saves.values()) {
+  for (const { primary: primaryFile, backup } of saves.values()) {
+    const primary = primaryFile?.record;
     let selected = primary ?? backup;
     // Keep the primary for server-side reporting unless the backup verifies for this card.
     if (
@@ -141,6 +151,7 @@ export function readDataTree(files: Iterable<DataTreeFile>): ParsedOgmsync {
       (primary.device !== header.device || !verifyRecord(primary, publicKey)) &&
       verifyRecord(backup, publicKey)
     ) {
+      result.invalid.push({ path: primaryFile.path, reason: 'Primary save failed verification' });
       selected = backup;
     }
     if (selected) result.records.push(selected);
