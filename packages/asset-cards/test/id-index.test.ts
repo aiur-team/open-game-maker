@@ -5,14 +5,16 @@ import {
   readFileSync,
   renameSync,
   rmSync,
+  statSync,
   unlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { buildIndex, loadIdIndex, writeIndex } from '../src/index.js';
-import { publishedCardStamp, readPublishedCards } from '../src/id-index.js';
+import { buildIndex, INDEX_PATH, loadIdIndex, writeIndex } from '../src/index.js';
+import { buildInfo, identityOf, publishedCardStamp, readPublishedCards, writeIdIndex } from '../src/id-index.js';
+import { writeIndexJson } from '../src/index-json.js';
 import { libraryCopy } from './helpers.js';
 
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
@@ -40,6 +42,51 @@ describe('ID index', () => {
       expect(await publishedCardStamp(root)).toBe(stamp);
       expect(await readPublishedCards(root, selection)).toEqual(original);
       expect(await readPublishedCards(root, { ...selection, requireCurrentSources: true })).toBeUndefined();
+
+      const incomplete = join(root, 'index/incomplete.sqlite');
+      const partial = new DatabaseSync(incomplete);
+      partial.exec(
+        "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES ('publishedFormat', '2')",
+      );
+      partial.close();
+      renameSync(incomplete, join(root, 'index/cards.ids.sqlite'));
+      expect(await readPublishedCards(root, selection)).toEqual(original);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('fails a sidecar write when its JSON was replaced before the worker opened it', async () => {
+    const root = libraryCopy();
+    try {
+      const index = await buildIndex(root);
+      mkdirSync(join(root, 'index'));
+      const path = join(root, INDEX_PATH);
+      const offsets = await writeIndexJson(path, index);
+      const identity = identityOf(statSync(path));
+      const replacement = join(root, 'index/replacement.json');
+      copyFileSync(path, replacement);
+      renameSync(replacement, path);
+
+      await expect(writeIdIndex(root, index, buildInfo.get(index)!, offsets, identity, Date.now())).rejects.toThrow(
+        'changed while the card sidecar was being built',
+      );
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('waits for changed pack membership on a current-source read', async () => {
+    const root = libraryCopy();
+    try {
+      const selection = { ids: [ORC], requireCurrentSources: true };
+      await writeIndex(root, await buildIndex(root));
+      expect((await readPublishedCards(root, selection))?.cards.map((card) => card.id)).toEqual([ORC]);
+
+      writeFileSync(join(root, 'packs/kenney-mini-dungeon/cards/.indexignore'), '');
+      expect(await readPublishedCards(root, selection)).toBeUndefined();
+      await writeIndex(root, await buildIndex(root));
+      expect((await readPublishedCards(root, selection))?.cards).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });
     }

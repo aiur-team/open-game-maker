@@ -1,9 +1,11 @@
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
   statSync,
   utimesSync,
@@ -25,6 +27,8 @@ import {
   type CatalogQuery,
 } from '../src/index.js';
 import { catalogCursorScope, encodeCatalogCursor } from '../src/catalog-cursor.js';
+import { isCatalogSnapshotPublished } from '../src/catalog-snapshot.js';
+import { buildIndex, INDEX_PATH, writeIndex } from '../src/build.js';
 import { FIXTURE, libraryCopy } from './helpers.js';
 
 // Searches rebuild the snapshot in a detached process that runs the built package (#2448).
@@ -250,6 +254,42 @@ describe('persisted catalogue search snapshot', () => {
     await writeCatalogSnapshot(root, newer, index, started + 1);
     await writeCatalogSnapshot(root, older, index, started);
     expect(openPublishedCatalog(root)?.generation).toBe(newer.generation);
+    await writeCatalogSnapshot(root, older, { ...index }, started);
+    expect(openPublishedCatalog(root)?.generation).toBe(newer.generation);
+  });
+
+  it('detects a catalogue for an earlier JSON generation even if the new JSON is backdated', async () => {
+    const root = library();
+    const started = Date.now();
+    const index = await loadIndex(root);
+    const catalogue = await loadCatalog(root, index);
+    await writeCatalogSnapshot(root, catalogue, index, started);
+    expect(isCatalogSnapshotPublished(root)).toBe(true);
+
+    await writeIndex(root, await buildIndex(root), Date.now(), started - 1_000);
+    expect(statSync(join(root, INDEX_PATH)).mtimeMs).toBeLessThan(statSync(join(root, CATALOG_SNAPSHOT_PATH)).mtimeMs);
+    expect(isCatalogSnapshotPublished(root)).toBe(false);
+    expect(openPublishedCatalog(root)?.generation).toBe(catalogue.generation);
+  });
+
+  it('rejects and repairs a current-format catalogue missing its word index', async () => {
+    const root = library();
+    const started = Date.now();
+    const index = await loadIndex(root);
+    const catalogue = await loadCatalog(root, index);
+    const path = await writeCatalogSnapshot(root, catalogue, index, started);
+    const incomplete = join(root, 'index/incomplete.sqlite');
+    copyFileSync(path, incomplete);
+    const db = new DatabaseSync(incomplete);
+    db.exec("DROP TABLE words; UPDATE meta SET value = '9999999999999' WHERE key = 'built'");
+    db.close();
+    renameSync(incomplete, path);
+
+    expect(openPublishedCatalog(root)).toBeUndefined();
+    expect(isCatalogSnapshotPublished(root)).toBe(false);
+    await writeCatalogSnapshot(root, catalogue, index, started);
+    expect(isCatalogSnapshotPublished(root)).toBe(true);
+    expect((await openPublishedCatalog(root)?.snapshot.search({ words: 'orc' }, 1))?.assets).toHaveLength(1);
   });
 
   it('streams complete facets and restores the same ranked pages as the in-memory catalogue', async () => {

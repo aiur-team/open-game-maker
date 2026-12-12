@@ -283,9 +283,11 @@ async function publishIndex(root: string, index: CardIndex, started?: number, sa
     const written = await stat(temporary);
     await rename(temporary, path);
     const published = await stat(path);
-    if (published.dev !== written.dev || published.ino !== written.ino) return path;
-    publishedIdentity.set(index, identityOf(published));
-    if (info) await writeIdIndex(root, index, info, offsets, identityOf(published), started ?? Date.now());
+    if (published.dev !== written.dev || published.ino !== written.ino)
+      throw new Error(`${INDEX_PATH} was replaced during publication`);
+    const identity = identityOf(published);
+    if (info) await writeIdIndex(root, index, info, offsets, identity, started ?? Date.now());
+    publishedIdentity.set(index, identity);
   } catch (error) {
     await unlink(temporary).catch(() => undefined);
     throw error;

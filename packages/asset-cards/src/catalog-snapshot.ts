@@ -22,7 +22,7 @@ import { decodeCatalogCursor } from './catalog-cursor.js';
 import { CATALOG_SEARCH_BUSY_EXIT, CatalogSearchBusyError, withFullCatalogSearchLock } from './catalog-search-lock.js';
 import { INDEX_PATH } from './index-constants.js';
 import { legacyInputsUnchanged } from './catalog-inputs.js';
-import { cardsUnchanged, indexStampsCurrent, publishedIdentity, sameIdentity } from './id-index.js';
+import { cardsUnchanged, identityOf, indexStampsCurrent, publishedIdentity, sameIdentity } from './id-index.js';
 import { lockIndex } from './index-lock.js';
 import {
   catalogBrowseStats,
@@ -136,24 +136,16 @@ function dependencies(root: string, catalogue: CatalogIndex): string[] {
   ];
 }
 
-function currentBuild(path: string): number | undefined {
-  let db: DatabaseSync | undefined;
-  try {
-    db = new DatabaseSync(path, { readOnly: true });
-    const get = db.prepare('SELECT value FROM meta WHERE key = ?');
-    if (get.get('version')?.value !== SNAPSHOT_VERSION) return undefined;
-    const built = Number(get.get('built')?.value);
-    return Number.isFinite(built) ? built : undefined;
-  } catch {
-    return undefined;
-  } finally {
-    db?.close();
-  }
-}
-
-/** Check publication metadata without loading the search projection. */
+/** Check the reader's format and its exact card generation without loading asset rows. */
 export function isCatalogSnapshotPublished(root: string): boolean {
-  return currentBuild(join(root, CATALOG_SNAPSHOT_PATH)) !== undefined;
+  const publication = openCatalogPublication(root);
+  if (!publication) return false;
+  try {
+    const json = statSync(join(root, INDEX_PATH), { throwIfNoEntry: false });
+    return json !== undefined && publication.cardIdentity === JSON.stringify(identityOf(json));
+  } finally {
+    publication.db.close();
+  }
 }
 
 /**
@@ -171,6 +163,8 @@ export async function writeCatalogSnapshot(
   // `built` is whole milliseconds (Date.now()) while mtimes carry fractions, so an input written in the same millisecond
   // the build started in, just before it, would read as newer; compare at the clock's resolution instead (#2378).
   const deps = dependencies(root, catalogue).map((path) => stamp(root, path));
+  const identity = publishedIdentity.get(index);
+  const cardIdentity = JSON.stringify(identity ?? null);
   const changed = deps.find(([path, mtimeMs]) => path !== INDEX_PATH && Math.floor(mtimeMs) > built);
   if (changed) throw new Error(`${changed[0]} changed while the catalogue snapshot was being built`);
   const directory = join(root, 'index');
@@ -256,6 +250,7 @@ export async function writeCatalogSnapshot(
       packs: JSON.stringify(catalogue.packs),
       atlas: JSON.stringify(atlas ?? null),
       cardIndex: JSON.stringify({ version: index.version, built: index.built, vocab: index.vocab }),
+      cardIdentity,
       inputs: JSON.stringify(index.inputs ?? []),
       deps: JSON.stringify(deps),
       scope: JSON.stringify({
@@ -271,13 +266,14 @@ export async function writeCatalogSnapshot(
     const release = await lockIndex(root);
     if (!release) throw new Error('Could not lock catalogue snapshot publication');
     try {
-      if ((currentBuild(target) ?? 0) > built) {
+      if (identity && !sameIdentity(statSync(join(root, INDEX_PATH)), identity))
+        throw new Error(`${INDEX_PATH} changed while the catalogue snapshot was being built`);
+      const current = openCatalogPublication(root);
+      current?.db.close();
+      if (current && (!identity || current.cardIdentity === cardIdentity) && current.built > built) {
         unlinkSync(temporary);
         return target;
       }
-      const identity = publishedIdentity.get(index);
-      if (identity && !sameIdentity(statSync(join(root, INDEX_PATH)), identity))
-        throw new Error(`${INDEX_PATH} changed while the catalogue snapshot was being built`);
       const superseded = deps.find(([path, mtime, size]) => {
         const [, currentTime, currentSize] = stamp(root, path);
         return mtime !== currentTime || size !== currentSize;
@@ -391,8 +387,7 @@ function hydrate(asset: CatalogAsset, data: string): CatalogAsset {
   return Object.fromEntries(keys.map((key) => [key, key in rest ? rest[key] : lean[key]])) as CatalogAsset;
 }
 
-/** Open the last snapshot installed by the writer. All lookups stay on the same open SQLite file across replacement. */
-export function openPublishedCatalog(root: string): PublishedCatalog | undefined {
+function openCatalogPublication(root: string) {
   let db: DatabaseSync | undefined;
   try {
     db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH), { readOnly: true });
@@ -404,7 +399,10 @@ export function openPublishedCatalog(root: string): PublishedCatalog | undefined
         }[]
       ).map(({ key, value }) => [key, value]),
     );
-    if (meta.version !== SNAPSHOT_VERSION) throw new Error('Unsupported catalogue snapshot');
+    const built = Number(meta.built);
+    if (meta.version !== SNAPSHOT_VERSION || !Number.isFinite(built)) throw new Error('Unsupported catalogue snapshot');
+    db.prepare('SELECT position, collection, status, kind, lean, id, pack, browse FROM rows LIMIT 0');
+    db.prepare('SELECT rowid FROM words WHERE words MATCH ? LIMIT 0');
     const byId = db.prepare(`SELECT rows.lean, assets.rest FROM rows JOIN assets USING (position)
       WHERE rows.id = ? ORDER BY rows.position LIMIT 1`);
     const media = db.prepare('SELECT data FROM media WHERE id = ?');
@@ -413,7 +411,7 @@ export function openPublishedCatalog(root: string): PublishedCatalog | undefined
     const source = catalogShell(root, meta);
     const connection = db;
     const usedIn = (asset: CatalogAsset) => ({ ...asset, usedIn: source.usedIn?.get(asset.id) ?? [] });
-    return Object.assign(source, {
+    const catalogue = Object.assign(source, {
       snapshot: {
         asset(id: string) {
           const row = byId.get(id) as { lean: string; rest: string } | undefined;
@@ -430,10 +428,16 @@ export function openPublishedCatalog(root: string): PublishedCatalog | undefined
         },
       },
     });
+    return { db, catalogue, built, cardIdentity: meta.cardIdentity };
   } catch {
     db?.close();
     return undefined;
   }
+}
+
+/** Open the last snapshot installed by the writer. All lookups stay on the same open SQLite file across replacement. */
+export function openPublishedCatalog(root: string): PublishedCatalog | undefined {
+  return openCatalogPublication(root)?.catalogue;
 }
 
 async function searchPublishedCatalog(
@@ -469,20 +473,25 @@ async function searchPublishedCatalog(
   else if (query.editorKind)
     whereIn('rows.kind', [query.editorKind, ...(query.editorKind === 'animation' && query.editorRig ? ['model'] : [])]);
   if (stats) conditions.push(query.use === 'in-game' ? 'rows.browse = 3' : 'rows.browse > 0');
+  // A multi-kind filter can require a SQLite sort. Keep JSON payloads out of that sort.
+  const sortedPositions = !tokens.length && !stats;
   const statement = db.prepare(
-    `SELECT rows.position, rows.lean FROM ${
+    `SELECT rows.position${sortedPositions ? '' : ', rows.lean'} FROM ${
       tokens.length ? 'words CROSS JOIN rows ON rows.position = words.rowid' : 'rows'
     }${conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''}${
       tokens.length ? '' : ' ORDER BY rows.collection, rows.status DESC, rows.position'
     }${stats ? ' LIMIT ? OFFSET ?' : ''}`,
   );
+  const readLean = sortedPositions ? db.prepare('SELECT lean FROM rows WHERE position = ?') : undefined;
   const tokenText = ` ${tokens.join(' ')} `;
   const positions = new WeakMap<CatalogAsset, number>();
   const offset = cursor ? (decodeCatalogCursor(cursor)?.ordinary ?? 0) : 0;
   function* candidates() {
     if (stats && offset >= stats.total) return;
     const bindings = stats ? [...parameters, limit, offset] : parameters;
-    for (const { position, lean } of statement.iterate(...bindings) as Iterable<{ position: number; lean: string }>) {
+    for (const row of statement.iterate(...bindings) as Iterable<{ position: number; lean: string }>) {
+      const { position } = row;
+      const { lean } = readLean ? (readLean.get(position) as { lean: string }) : row;
       const asset = restore(JSON.parse(lean) as Row, tokenText);
       positions.set(asset, position);
       yield asset;

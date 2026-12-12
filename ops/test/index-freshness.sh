@@ -13,6 +13,11 @@ g() { git -c user.name=t -c user.email=t@example.invalid "$@"; }
 repo=$tmp/repo root=$tmp/assets
 g init -q -b main "$repo"
 mkdir -p "$repo/scripts/assets" "$repo/packages/asset-cards/src" "$root/index" "$root/packs"
+fixture_pack="$asset_cards/test/fixtures/library/packs/kenney-mini-dungeon"
+test_pack="$root/packs/kenney-mini-dungeon"
+mkdir -p "$test_pack/cards"
+cp "$fixture_pack/collection.card.json" "$test_pack/"
+cp "$fixture_pack/cards/character-orc.card.json" "$test_pack/cards/"
 echo v1 >"$repo/scripts/assets/build_catalog.py"
 echo v1 >"$repo/packages/asset-cards/src/build.ts"
 echo v1 >"$repo/packages/asset-cards/src/maps.ts"
@@ -105,10 +110,28 @@ assert_eq '0:' "$rc:$out" "the repaired formats are fresh"
 cp -p "$root/index/cards.index.json" "$root/index/cards.next.json"
 mv "$root/index/cards.next.json" "$root/index/cards.index.json"
 rc=0; out=$(run check) || rc=$?
-assert_eq '1:index/cards.ids.sqlite has an unsupported format or does not match index/cards.index.json' "$rc:$out" "sidecar for a different JSON generation is stale"
+assert_eq '1:index/cards.ids.sqlite has an unsupported format or does not match index/cards.index.json
+index/catalog-search.sqlite has an unsupported format or does not match index/cards.index.json' "$rc:$out" "sidecars for a different JSON generation are stale"
 run rebuild >/dev/null
 rc=0; out=$(run check) || rc=$?
-assert_eq '0:' "$rc:$out" "the repaired sidecar matches the current JSON"
+assert_eq '0:' "$rc:$out" "the repaired sidecars match the current JSON"
+
+# Intake atomically replaces cards. A matching SQLite publication still needs repairing if its sources changed.
+card="$test_pack/cards/character-orc.card.json"
+node --input-type=module - "$card" <<'NODE'
+import { readFileSync, renameSync, writeFileSync } from 'node:fs';
+const path = process.argv[2];
+const card = JSON.parse(readFileSync(path, 'utf8'));
+writeFileSync(`${path}.next`, JSON.stringify({ ...card, title: 'Updated Orc' }));
+renameSync(`${path}.next`, path);
+NODE
+rc=0; out=$(run check) || rc=$?
+assert_eq '1:index/cards.ids.sqlite predates changes to pack directories or collection cards' "$rc:$out" "an atomic card edit marks the publication stale"
+rm "$tmp/runs"
+run rebuild >/dev/null
+assert_eq "pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "one card build republishes the edited card"
+rc=0; out=$(run check) || rc=$?
+assert_eq '0:' "$rc:$out" "publications are fresh after the edited card is rebuilt"
 
 # A checkout may get this check before building the new helper.
 mv "$repo/packages/asset-cards/dist" "$tmp/dist"

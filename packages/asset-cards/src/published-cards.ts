@@ -1,9 +1,9 @@
 import { stat } from 'node:fs/promises';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
+import type { DatabaseSync } from 'node:sqlite';
 
 import { ATLAS_COLLECTION_ID, isAtlasSpriteId } from './atlas-identity.js';
-import { ID_INDEX_PATH, identityOf, PUBLISHED_CARD_FORMAT, publishedSourcesMatch } from './id-index.js';
+import { ID_INDEX_PATH, identityOf, openPublishedCardIndex, publishedSourcesMatch } from './id-index.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
 import type { LibrarySource } from './library.js';
 import type { CardIndex, ResolvedCard } from './types.js';
@@ -29,7 +29,7 @@ async function matchesCurrentJson(root: string, db: DatabaseSync): Promise<boole
 async function publishedCards(root: string): Promise<Publication | undefined> {
   const stamp = await fileStamp(root, ID_INDEX_PATH);
   if (lastRead?.root === root && lastRead.attempted === stamp) return lastRead.publication;
-  const db = stamp ? openPublishedCards(root) : undefined;
+  const db = stamp ? openPublishedCardIndex(root) : undefined;
   const publication = db && stamp ? { db, stamp } : lastRead?.root === root ? lastRead.publication : undefined;
   // An in-flight request can still hold the previous connection. Its native handle is released with that reference.
   lastRead = { root, attempted: stamp, publication };
@@ -52,19 +52,6 @@ type Payload = { position: number; data: Uint8Array };
 
 function parsePayload({ data }: Payload): ResolvedCard {
   return JSON.parse(Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('utf8')) as ResolvedCard;
-}
-
-function openPublishedCards(root: string): DatabaseSync | undefined {
-  let db: DatabaseSync | undefined;
-  try {
-    db = new DatabaseSync(join(root, ID_INDEX_PATH), { readOnly: true });
-    const format = db.prepare("SELECT value FROM meta WHERE key = 'publishedFormat'").get();
-    if (format?.value === PUBLISHED_CARD_FORMAT) return db;
-  } catch {
-    // A missing or unreadable publication can be replaced only by the writer.
-  }
-  db?.close();
-  return undefined;
 }
 
 /** The last complete publication. Each SQLite connection pins its generation across file replacement. */

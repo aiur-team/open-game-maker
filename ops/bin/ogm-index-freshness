@@ -64,7 +64,7 @@ publication_current() {
 # Prints "<step> <message>" for each stale index. --first-parent dates a builder change by its merge into main, not
 # by its authoring commit, so a branch written before the last build but merged after it still counts.
 stale() {
-  local spec rel step paths built changed sha
+  local spec rel step paths built changed sha problem
   for spec in "${specs[@]}"; do
     IFS='|' read -r rel step paths <<<"$spec"
     # shellcheck disable=SC2086
@@ -83,10 +83,8 @@ stale() {
       printf '%s %s predates catalog.json\n' "$step" "$rel"
     elif [[ $rel == index/*.sqlite && ! -r $publication_checker ]]; then
       printf '%s %s publication check needs the @ogm/asset-cards build\n' "$step" "$rel"
-    elif [[ $rel == index/cards.ids.sqlite ]] && ! publication_current "$rel"; then
-      printf '%s %s has an unsupported format or does not match index/cards.index.json\n' "$step" "$rel"
-    elif [[ $rel == index/catalog-search.sqlite ]] && ! publication_current "$rel"; then
-      printf '%s %s has an unsupported format\n' "$step" "$rel"
+    elif [[ $rel == index/*.sqlite ]] && ! problem=$(publication_current "$rel"); then
+      printf '%s %s %s\n' "$step" "$rel" "${problem:-publication check failed}"
     fi
   done
 }

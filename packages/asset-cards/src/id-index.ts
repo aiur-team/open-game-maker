@@ -1,13 +1,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { open, readFile, stat } from 'node:fs/promises';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 
 import { isAtlasSpriteId } from './atlas-identity.js';
 import { packOf } from './families.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
-import { changedPacks, type LibraryStamps } from './index-stamps.js';
+import { changedPacks, packChanged, type LibraryStamps } from './index-stamps.js';
 import { statusAllowed } from './search.js';
 import type { CardIndex, ResolvedCard } from './types.js';
 
@@ -77,7 +77,7 @@ function writeSidecarFile(
   let db: DatabaseSync | undefined;
   try {
     // A concurrent writer can replace the JSON before this worker opens it.
-    if (!matches(fs.fstatSync(file))) return;
+    if (!matches(fs.fstatSync(file))) throw new Error('card JSON changed while the card sidecar was being built');
     db = new sqlite.DatabaseSync(temporary);
     db.exec(`PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
@@ -119,7 +119,8 @@ function writeSidecarFile(
       COMMIT;`);
     db.close();
     // Keep the preceding complete generation when a newer write took over.
-    if (matches(fs.statSync(source))) fs.renameSync(temporary, target);
+    if (!matches(fs.statSync(source))) throw new Error('card JSON changed while the card sidecar was being built');
+    fs.renameSync(temporary, target);
   } finally {
     if (db?.isOpen) db.close();
     fs.closeSync(file);
@@ -229,20 +230,36 @@ export async function writeIdIndex(
 
 type Sidecar = { db: DatabaseSync; meta: Map<string, string>; identity: Identity };
 
-/** Whether the sidecar has the current publication format and belongs to this JSON generation. */
-export function isIdIndexPublished(root: string, identity: Identity): boolean {
+/** Open a reader-compatible publication, even when it belongs to a preceding JSON generation. */
+export function openPublishedCardIndex(root: string): DatabaseSync | undefined {
   let db: DatabaseSync | undefined;
   try {
     db = new DatabaseSync(join(root, ID_INDEX_PATH), { readOnly: true });
     const get = db.prepare('SELECT value FROM meta WHERE key = ?');
-    return (
-      get.get('publishedFormat')?.value === PUBLISHED_CARD_FORMAT &&
-      get.get('identity')?.value === JSON.stringify(identity)
-    );
+    if (get.get('publishedFormat')?.value !== PUBLISHED_CARD_FORMAT) throw new Error('Unsupported card publication');
+    const header = JSON.parse(String(get.get('published')?.value)) as Partial<CardIndex>;
+    if (header.version !== CARD_INDEX_VERSION || typeof header.built !== 'string' || typeof header.vocab !== 'string')
+      throw new Error('Invalid card publication header');
+    db.prepare(`SELECT c.position, c.id, c.editor_pack, c.editor_set, c.collection_pack, c.path, c.source_digest, p.data
+      FROM cards c JOIN payloads p USING (position) LIMIT 0`);
+    db.prepare('SELECT hash FROM public_thumbs LIMIT 0');
+    return db;
+  } catch {
+    db?.close();
+    return undefined;
+  }
+}
+
+/** Whether the sidecar has the current publication format and belongs to this JSON generation. */
+export function isIdIndexPublished(root: string, identity: Identity): boolean {
+  const db = openPublishedCardIndex(root);
+  if (!db) return false;
+  try {
+    return db.prepare("SELECT value FROM meta WHERE key = 'identity'").get()?.value === JSON.stringify(identity);
   } catch {
     return false;
   } finally {
-    db?.close();
+    db.close();
   }
 }
 
@@ -360,7 +377,7 @@ export async function newerThan(root: string, sources: Iterable<string>, built: 
   return false;
 }
 
-/** Compare only the selected source files with the inputs actually used to resolve their rights. */
+/** Check the sampled bytes and pack membership of the sources used for the selection. */
 export async function publishedSourcesMatch(
   root: string,
   db: DatabaseSync,
@@ -368,9 +385,20 @@ export async function publishedSourcesMatch(
 ): Promise<boolean> {
   const lookup = db.prepare(`SELECT path, source_digest AS digest FROM cards
     WHERE id = ? ORDER BY position DESC LIMIT 1`);
+  const packs = new Set<string>();
   for (const id of ids) {
     const source = lookup.get(id) as CardSource | undefined;
     if (!source || sourceDigest(await readFile(join(root, source.path), 'utf8')) !== source.digest) return false;
+    packs.add(source.path.split(sep, 2).join(sep));
+  }
+  if (packs.size) {
+    const row = db.prepare("SELECT value FROM meta WHERE key = 'stamps'").get();
+    if (typeof row?.value !== 'string') return false;
+    const stamps = JSON.parse(row.value) as LibraryStamps;
+    for (const key of packs) {
+      const stamp = stamps.packs[key];
+      if (!stamp || (await packChanged(root, key, stamp))) return false;
+    }
   }
   return true;
 }
