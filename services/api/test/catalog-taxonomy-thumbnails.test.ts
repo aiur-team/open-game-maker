@@ -59,8 +59,17 @@ async function fixture() {
     clips: [],
   };
   const assets = [
-    { ...asset, id: 'allowed', rights: { uses: ['in-game'] } },
-    { ...asset, id: 'other', license: 'CC-BY-4.0', rights: { uses: ['in-game'] } },
+    {
+      ...asset,
+      id: 'allowed',
+      rights: { uses: ['in-game', 'vision-input'], audience: 'public', redistribution: 'free' },
+    },
+    {
+      ...asset,
+      id: 'other',
+      license: 'CC-BY-4.0',
+      rights: { uses: ['in-game', 'vision-input'], audience: 'public', redistribution: 'free' },
+    },
   ];
   const catalog = { assets, packs: [] } as unknown as CatalogIndex;
   const app = createApp(deps);
@@ -96,6 +105,11 @@ async function fixture() {
     return {
       kind: 'grid',
       assetIds,
+      rights: assetIds.map(() =>
+        createHash('sha256')
+          .update(JSON.stringify(['public', 'free', ['in-game', 'vision-input']]))
+          .digest('hex'),
+      ),
       digest: await write(256),
       digest2x: await write(512),
       source: 'd'.repeat(64),
@@ -149,7 +163,13 @@ it('serves stable node art across tree scopes while rechecking thumbnail access 
 
   f.setCapable(false);
   expect((await f.app.request(imageUrl, cached)).status).toBe(404);
+  const unavailable = await f.app.request(`${f.url}?scope=all`, { headers: f.headers });
+  expect(((await unavailable.json()) as { nodes: unknown[] }).nodes[0]).not.toHaveProperty('thumbnail');
   f.setCapable(true);
+  f.assets[1]!.rights.uses = ['vision-input'];
+  expect((await f.app.request(imageUrl, cached)).status).toBe(404);
+  const restricted = await f.app.request(`${f.url}?scope=all`, { headers: f.headers });
+  expect(((await restricted.json()) as { nodes: unknown[] }).nodes[0]).not.toHaveProperty('thumbnail');
   f.assets[1]!.rights.uses = [];
   expect((await f.app.request(imageUrl, cached)).status).toBe(404);
   f.writeManifest({});

@@ -16,6 +16,11 @@ import { taxonomyThumbnailBytes, taxonomyThumbnailNodes } from './taxonomy-thumb
 
 export type TaxonomyThumbnailConfig = { root: string; supportsPrivateTiles?: () => Promise<boolean> };
 
+function thumbnailServingAvailable(config: TaxonomyThumbnailConfig, deps: ApiBindings['Variables']['deps']) {
+  const { commitInternalUrl, commitServiceToken } = deps.config;
+  return config.supportsPrivateTiles?.() ?? supportsPrivateTiles(commitInternalUrl, commitServiceToken);
+}
+
 export function taxonomyRoutes(
   index: () => Promise<CatalogIndex | undefined>,
   commitFor?: TaxonomyCommitFor,
@@ -39,8 +44,10 @@ export function taxonomyRoutes(
         tree.nodes,
         `${c.req.path}/thumbnails`,
       ).catch(() => tree.nodes);
+      const available =
+        thumbnails && nodes !== tree.nodes && (await thumbnailServingAvailable(thumbnails, c.get('deps')));
       c.header('Cache-Control', 'private, no-store');
-      return c.json({ scope: request.scope, ...tree, nodes });
+      return c.json({ scope: request.scope, ...tree, nodes: available ? nodes : tree.nodes });
     })
     .get('/games/:gameId/assets/taxonomy/thumbnails/:digest', async (c) => {
       authorizedGame(c, 'game.edit');
@@ -50,10 +57,7 @@ export function taxonomyRoutes(
       if (!catalog) return c.json({ error: 'catalog_unavailable' }, 503);
       const bytes = await taxonomyThumbnailBytes(thumbnails.root, catalog, digest).catch(() => undefined);
       if (!bytes) return c.json({ error: 'not_found' }, 404);
-      const { commitInternalUrl, commitServiceToken } = c.get('deps').config;
-      const supports =
-        thumbnails.supportsPrivateTiles ?? (() => supportsPrivateTiles(commitInternalUrl, commitServiceToken));
-      if (!(await supports())) return c.json({ error: 'not_found' }, 404);
+      if (!(await thumbnailServingAvailable(thumbnails, c.get('deps')))) return c.json({ error: 'not_found' }, 404);
       const etag = `"${digest}"`;
       const headers = {
         'Cache-Control': 'private, max-age=0, must-revalidate, immutable',

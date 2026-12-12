@@ -1,7 +1,7 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
@@ -17,19 +17,25 @@ export async function runTaxonomyThumbnailBackfill(
   root: string,
   pack?: CatalogPackInput,
 ): Promise<BackfillReport> {
-  const runner = ctx.home && join(ctx.home, '.local/state/ogm/scratch/heavy-run.sh');
-  const worker = fileURLToPath(new URL('./taxonomy-thumbnail-worker.js', import.meta.url));
-  if (!runner || !existsSync(runner) || !existsSync(worker)) {
+  const runtime = ctx.config.runtimeDir;
+  if (!runtime || !existsSync(join(runtime, 'systemd/private'))) {
     return backfillTaxonomyThumbnails(root, pack ? { pack } : undefined);
   }
 
-  const { stdout } = await execFileAsync(runner, [process.execPath, worker, root, JSON.stringify(pack ?? null)]);
-  const report = stdout
-    .split(/\r?\n/u)
-    .reverse()
-    .find((line) => line.startsWith('{'));
-  if (!report) throw new Error('Thumbnail worker returned no report');
-  return JSON.parse(report) as BackfillReport;
+  const extension = extname(fileURLToPath(import.meta.url));
+  const worker = fileURLToPath(new URL(`./taxonomy-thumbnail-worker${extension}`, import.meta.url));
+  const { stdout } = await execFileAsync('systemd-run', [
+    '--user',
+    '--scope',
+    '--slice=ogm-heavy.slice',
+    '--quiet',
+    '--',
+    process.execPath,
+    worker,
+    root,
+    JSON.stringify(pack ?? null),
+  ]);
+  return JSON.parse(stdout) as BackfillReport;
 }
 
 /** The installed pack can precede the next catalogue index refresh. */

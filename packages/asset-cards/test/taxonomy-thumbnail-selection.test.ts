@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, unlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -27,7 +27,7 @@ import type { TaxonomyNode } from '../src/taxonomy.js';
 import { FIXTURE } from './helpers.js';
 
 function candidate(id: string, tags: string[], path = `${id}.png`): TaxonomyThumbnailCandidate {
-  return { id, pack: 'test-pack', tags, pixelArt: true, source: { kind: 'file', path } };
+  return { id, pack: 'test-pack', tags, pixelArt: true, rights: 'fixture', source: { kind: 'file', path } };
 }
 
 it('selects four distinct previews by uncovered tags with stable ties', () => {
@@ -133,7 +133,7 @@ it('gets bounded candidates for both lazy atlas content branches', async () => {
       subjects,
       storageFiles: [{ path: 'tokens.npy', sha256: `sha256:${'a'.repeat(64)}`, bytes: 1, format: 'npy' }],
     });
-    const index = buildCatalog(cards, [{ id: ATLAS_PACK }]);
+    const index = buildCatalog(cards, [{ id: ATLAS_PACK }, { id: 'kenney-mini-dungeon' }]);
     index.atlas = { root, cards };
     const nodes = await taxonomyThumbnailCandidates(index);
     const key = (content: string) => taxonomyThumbnailNodeKey(['visual', 'pixel-art', ATLAS_PACK, content]);
@@ -142,6 +142,11 @@ it('gets bounded candidates for both lazy atlas content branches', async () => {
       { kind: 'atlas', row: 130 },
       { kind: 'atlas', row: 131 },
     ]);
+    unlinkSync(atlasDatabasePath(root));
+    const withoutAtlas = await taxonomyThumbnailCandidates(index);
+    expect(withoutAtlas.get(taxonomyThumbnailNodeKey(['visual']))?.candidates).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: 't1:kenney-mini-dungeon/character-orc@2.0' })]),
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

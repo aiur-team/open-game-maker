@@ -5,6 +5,8 @@ import { isAbsolute, join, relative, sep } from 'node:path';
 import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { z } from 'zod';
 
+import type { CatalogAsset } from './catalog.js';
+
 export const TAXONOMY_THUMBNAIL_DIR = 'private/catalogue-thumbnails/taxonomy-v1';
 const digestSchema = z.string().regex(/^[a-f0-9]{64}$/u);
 const thumbnailSchema = z.object({
@@ -12,6 +14,7 @@ const thumbnailSchema = z.object({
   digest: digestSchema,
   digest2x: digestSchema,
   assetIds: z.array(z.string().min(1)).min(1),
+  rights: z.array(digestSchema).optional(),
   source: digestSchema,
 });
 const manifestSchema = z.object({ version: z.literal(1), nodes: z.record(z.string(), thumbnailSchema) });
@@ -20,6 +23,14 @@ export type TaxonomyThumbnailManifest = z.infer<typeof manifestSchema>;
 
 export const thumbnailHash = (bytes: string | Buffer) => createHash('sha256').update(bytes).digest('hex');
 export const taxonomyThumbnailNodeKey = (path: readonly string[]) => JSON.stringify(path);
+
+export function thumbnailRightsKey({
+  uses,
+  audience,
+  redistribution,
+}: Pick<CatalogAsset['rights'], 'uses' | 'audience' | 'redistribution'>): string {
+  return thumbnailHash(JSON.stringify([audience, redistribution, [...uses].sort()]));
+}
 
 export const missingThumbnailFile = (error: unknown) =>
   ['ENOENT', 'ENOTDIR'].includes((error as NodeJS.ErrnoException).code ?? '');

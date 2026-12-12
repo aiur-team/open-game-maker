@@ -8,15 +8,18 @@ import { taxonomyAssetIndex } from './catalog-taxonomy-index.js';
 import { catalogTaxonomy } from './catalog-taxonomy.js';
 import type { CatalogIndex } from './catalog.js';
 import { taxonomyThumbnailNodePaths } from './taxonomy-thumbnail-selection.js';
-import { taxonomyThumbnailNodeKey, type TaxonomyThumbnail } from './taxonomy-thumbnail-store.js';
+import { taxonomyThumbnailNodeKey, thumbnailRightsKey, type TaxonomyThumbnail } from './taxonomy-thumbnail-store.js';
 import type { TaxonomyAssignment } from './taxonomy.js';
 
 async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) {
   const sets = taxonomyPackSets();
   const { byId } = await taxonomyAssetIndex(catalog.assets);
-  const assignments = new Map<string, Set<string>>();
-  const record = (source: TaxonomyAssignment) => {
-    assignments.set(source.id, new Set(taxonomyThumbnailNodePaths(source).map(taxonomyThumbnailNodeKey)));
+  const assignments = new Map<string, { nodes: Set<string>; rights: string }>();
+  const record = (source: TaxonomyAssignment, rights: string) => {
+    assignments.set(source.id, {
+      nodes: new Set(taxonomyThumbnailNodePaths(source).map(taxonomyThumbnailNodeKey)),
+      rights,
+    });
   };
 
   const atlas = catalog.atlas;
@@ -30,7 +33,7 @@ async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) 
     }
     const asset = byId.get(id);
     if (asset && asset.cardType !== 'collection' && catalogAssetVisible(asset) && asset.rights.uses.length)
-      record(catalogTaxonomy(asset, sets));
+      record(catalogTaxonomy(asset, sets), thumbnailRightsKey(asset.rights));
   }
   if (
     atlas &&
@@ -45,7 +48,8 @@ async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) 
       atlas.root,
       [...existing].map((id) => atlasRow(id)!),
     );
-    for (const id of existing) record(atlasAssignment(base, id, monsters.has(atlasRow(id)!)));
+    const rights = thumbnailRightsKey(collection.resolved.rights);
+    for (const id of existing) record(atlasAssignment(base, id, monsters.has(atlasRow(id)!)), rights);
   }
   return assignments;
 }
@@ -54,16 +58,27 @@ async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) 
 export async function taxonomyThumbnailEligibility(
   catalog: CatalogIndex,
   entries: Iterable<Pick<TaxonomyThumbnail, 'assetIds'>>,
-): Promise<(key: string, entry: Pick<TaxonomyThumbnail, 'kind' | 'assetIds'>) => boolean> {
+): Promise<(key: string, entry: Pick<TaxonomyThumbnail, 'kind' | 'assetIds' | 'rights'>) => boolean> {
   const ids = new Set<string>();
   for (const entry of entries) for (const id of entry.assetIds) ids.add(id);
   if (!ids.size) return () => false;
   const sources = await eligibleSources(catalog, ids);
   return (key, entry) => {
     if (!entry.assetIds.length) return false;
-    const matches = entry.assetIds.filter((id) => sources.get(id)?.has(key)).length;
-    if (entry.kind === 'grid') return matches === entry.assetIds.length;
+    if (entry.kind === 'grid') {
+      // A grid may include an original raster image. A rights change requires a fresh selection.
+      const { rights } = entry;
+      return (
+        rights?.length === entry.assetIds.length &&
+        entry.assetIds.every((id, index) => {
+          const source = sources.get(id);
+          return source?.nodes.has(key) && source.rights === rights[index];
+        })
+      );
+    }
     // A scene may have dressing from elsewhere, but all depicted assets need current rights.
-    return matches > 0 && entry.assetIds.every((id) => sources.has(id));
+    return (
+      entry.assetIds.some((id) => sources.get(id)?.nodes.has(key)) && entry.assetIds.every((id) => sources.has(id))
+    );
   };
 }
