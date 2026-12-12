@@ -124,7 +124,7 @@ export const hostToGameSchema = z
       'capture.still',
       z.looseObject({
         offsetMs: z.union([z.literal(0), z.literal(5_000), z.literal(10_000)]),
-        fresh: z.boolean().optional(),
+        fresh: z.literal(true).optional(),
       }),
     ),
     envelope('lifecycle.dispose', empty),
@@ -356,7 +356,7 @@ export const gameToHostSchema = z
         marks: z.array(z.tuple([z.string(), z.number()])),
         firstFrameSignal: z.boolean().optional(),
         reportCaptureAsync: z.boolean().optional(),
-        freshStill: z.boolean().optional(),
+        reportCaptureFresh: z.boolean().optional(),
         startupHold: z.boolean().optional(),
       }),
     ),

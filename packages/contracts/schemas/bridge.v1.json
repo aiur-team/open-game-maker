@@ -273,7 +273,8 @@
                   ]
                 },
                 "fresh": {
-                  "type": "boolean"
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [
@@ -4551,7 +4552,7 @@
                 "reportCaptureAsync": {
                   "type": "boolean"
                 },
-                "freshStill": {
+                "reportCaptureFresh": {
                   "type": "boolean"
                 },
                 "startupHold": {

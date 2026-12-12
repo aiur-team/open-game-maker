@@ -166,7 +166,7 @@ describe('boot', () => {
     const game = runtime as RuntimeImpl<unknown, unknown>;
     try {
       expect(bridge.send).toHaveBeenCalledWith(
-        expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ freshStill: true }) }),
+        expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ reportCaptureFresh: true }) }),
       );
       game.render();
       await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
@@ -307,7 +307,8 @@ describe('boot', () => {
     });
     let finish!: () => void;
     vi.spyOn(reportEncoding, 'encodeReportFrame').mockImplementation((_image, hold) => {
-      const release = hold();
+      expect(hold).toBeTypeOf('function');
+      const release = hold!();
       return new Promise((resolve) => {
         finish = () => {
           release();

@@ -209,7 +209,15 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
       let files: Awaited<ReturnType<typeof listSceneDocs>> = [];
       if (target) {
         try {
-          files = await listSceneDocs(target.checkout, target.path, game.slug ?? undefined);
+          const retired = c
+            .get('deps')
+            .db.select({ slug: schema.gameSlugs.slug })
+            .from(schema.gameSlugs)
+            .where(eq(schema.gameSlugs.gameId, game.id))
+            .all();
+          const slugs = new Set(retired.map(({ slug }) => slug));
+          if (game.slug) slugs.add(game.slug);
+          files = await listSceneDocs(target.checkout, target.path, slugs);
         } catch {
           if (shared.length === 0) throw new HttpError(404, 'scenery_source_unavailable');
         }

@@ -39,13 +39,23 @@ it('edits the runtime lighting on the Visuals rail, compares to the saved still,
   });
   vi.stubGlobal('cancelAnimationFrame', vi.fn());
   const tick = () => act(() => frame?.(0));
-  const captureLook = vi.fn(async () => 'data:image/jpeg;base64,saved');
+  let finishCapture!: (image: string) => void;
+  const captureLook = vi.fn((fresh?: boolean) =>
+    fresh
+      ? new Promise<string>((resolve) => (finishCapture = resolve))
+      : Promise.resolve('data:image/jpeg;base64,saved'),
+  );
   const apply = vi.fn();
   const onSave = vi.fn(async () => true);
   const root = document.createElement('div');
   document.body.append(root);
   const doc = { ...HD2D_FOREST_DEFAULTS, focus: { ...HD2D_FOREST_DEFAULTS.focus, mode: 'off' as const } };
-  const config = { ...props(), compareRoot: root, captureLook, lighting: { report: { doc }, apply, onSave } };
+  const config = {
+    ...props(),
+    compareRoot: root,
+    captureLook,
+    lighting: { report: { doc }, apply, onSave },
+  };
   const view = render(<DevPanelHost {...config} />);
   try {
     fireEvent.click(screen.getByRole('button', { name: 'Visuals' }));
@@ -60,24 +70,36 @@ it('edits the runtime lighting on the Visuals rail, compares to the saved still,
     fireEvent.click(panel.getByRole('button', { name: 'Warm' }));
     tick();
     expect(apply).toHaveBeenCalledOnce();
-    const saved = apply.mock.lastCall?.[0];
-    expect(saved).toMatchObject({
+    const preview = apply.mock.lastCall?.[0];
+    expect(preview).toMatchObject({
       focus: { mode: 'depthBands' },
       atmosphere: { pixelArt: { filter: 'nearest', sharp: true } },
       lighting: { ambient: { intensity: 0.34, color: '#ffb36b' }, shafts: { intensity: 0.6 } },
     });
-    expect(saved.lighting.clouds === undefined).toBe(doc.lighting.clouds !== undefined);
+    expect(preview.lighting.clouds === undefined).toBe(doc.lighting.clouds !== undefined);
 
     fireEvent.click(panel.getByRole('button', { name: 'Split' }));
     expect(within(root).getByRole('slider', { name: 'Drag to compare' })).toHaveAttribute('aria-valuenow', '50');
     expect(within(root).getByText('SAVED')).toBeVisible();
     expect(within(root).getByText('NOW')).toBeVisible();
 
+    fireEvent.change(panel.getByRole('slider', { name: 'God rays' }), { target: { value: '0.7' } });
     await act(async () => fireEvent.click(panel.getByRole('button', { name: 'Save as default' })));
+    const saved = apply.mock.lastCall?.[0];
+    expect(saved.lighting.shafts.intensity).toBe(0.7);
     expect(onSave).toHaveBeenCalledExactlyOnceWith(saved);
+    expect(captureLook).toHaveBeenLastCalledWith(true, expect.any(AbortSignal));
+    expect(apply.mock.invocationCallOrder.at(-1)).toBeLessThan(captureLook.mock.invocationCallOrder.at(-1)!);
+    expect(panel.getByRole('slider', { name: 'God rays' })).toBeDisabled();
+    await act(async () => finishCapture('data:image/jpeg;base64,new-default'));
     expect(within(root).queryByText('SAVED')).not.toBeInTheDocument();
 
     fireEvent.change(panel.getByRole('slider', { name: 'God rays' }), { target: { value: '0.8' } });
+    fireEvent.click(panel.getByRole('button', { name: 'Split' }));
+    expect(root.querySelector('.ogm-editor-compare-before')).toHaveAttribute(
+      'src',
+      'data:image/jpeg;base64,new-default',
+    );
     // An unrelated weather report may arrive before the game acknowledges the most recent edits.
     view.rerender(<DevPanelHost {...config} lighting={{ ...config.lighting, report: { doc, weather: 'clear' } }} />);
     expect(panel.getByRole('slider', { name: 'God rays' })).toHaveValue('0.8');
@@ -181,6 +203,39 @@ it.each([false, true])(
     }
   },
 );
+
+it.each([false, true])('keeps multiple Arena clear actions distinguishable at the same count (%s)', (landscape) => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn(() => ({ matches: landscape })),
+  );
+  const config = props();
+  render(
+    <DevPanelHost
+      {...config}
+      panels={[
+        {
+          id: 'arena',
+          controls: [],
+          actions: [
+            { id: 'enemy.clear-goblins', label: 'Clear goblins' },
+            { id: 'enemy.clear-skeletons', label: 'Clear skeletons' },
+          ],
+        },
+      ]}
+      panelState={{ arena: { visible: true, values: { 'enemy.clear-goblins': 2, 'enemy.clear-skeletons': 2 } } }}
+    />,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
+  const arena = within(screen.getByRole('group', { name: 'Arena actions' }));
+  const goblins = arena.getByRole('button', { name: /Clear goblins/i });
+  const skeletons = arena.getByRole('button', { name: /Clear skeletons/i });
+  expect(goblins).toHaveTextContent('Clear goblins (2)');
+  expect(skeletons).toHaveTextContent('Clear skeletons (2)');
+  fireEvent.click(goblins);
+  fireEvent.click(skeletons);
+  expect(config.onAction.mock.calls).toEqual([['enemy.clear-goblins'], ['enemy.clear-skeletons']]);
+});
 
 it('submits declared Visuals defaults together with the edited lighting document', async () => {
   const config = props();

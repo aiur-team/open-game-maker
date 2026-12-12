@@ -1,7 +1,15 @@
-import type { SceneDoc } from '@ogm/contracts/browser';
+import type { SceneDoc, SceneTile } from '@ogm/contracts/browser';
 import { canonical } from '@ogm/design-log/browser';
 
 import type { History } from './edit';
+
+/** The store manages creator locks separately from the map painter's edits. */
+export function canonicalMapTileContent(tile?: SceneTile): string {
+  if (!tile) return 'null';
+  const content = { ...tile };
+  delete content.lockedBy;
+  return canonical(content);
+}
 
 /** Replay the map painter's changed cells onto the authoritative merged head. */
 export function rebaseMapDraft(base: SceneDoc, draft: SceneDoc, head: SceneDoc): SceneDoc {
@@ -19,8 +27,9 @@ export function rebaseMapDraft(base: SceneDoc, draft: SceneDoc, head: SceneDoc):
     for (const cell of new Set([...Object.keys(before), ...Object.keys(after)])) {
       const value = after[cell];
       if (value === before[cell]) continue;
-      const encoded = canonical(value ?? null);
-      if (encoded === canonical(before[cell] ?? null) || encoded === canonical(tiles[cell] ?? null)) continue;
+      const encoded = canonicalMapTileContent(value);
+      if (encoded === canonicalMapTileContent(before[cell]) || encoded === canonicalMapTileContent(tiles[cell]))
+        continue;
       if (value === undefined) delete tiles[cell];
       else tiles[cell] = value;
       edited = true;

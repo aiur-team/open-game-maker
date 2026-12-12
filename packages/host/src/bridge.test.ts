@@ -311,7 +311,7 @@ describe('HostBridge', () => {
     const modern = harness(() => 'owner');
     expect(modern.bridge.supportsFreshStill).toBe(false);
     const message = ready();
-    modern.inbound({ ...message, payload: { ...(message.payload as object), freshStill: true } });
+    modern.inbound({ ...message, payload: { ...(message.payload as object), reportCaptureFresh: true } });
     await modern.bridge.whenReady;
     expect(modern.bridge.supportsFreshStill).toBe(true);
     await expect(modern.bridge.captureStill(0, true)).resolves.toEqual({

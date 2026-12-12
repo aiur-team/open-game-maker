@@ -109,7 +109,7 @@ export class HostBridge {
   }
 
   get supportsFreshStill(): boolean {
-    return this.readyPayload?.freshStill === true;
+    return this.readyPayload?.reportCaptureFresh === true;
   }
 
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
@@ -150,7 +150,7 @@ export class HostBridge {
     fresh = false,
   ): Promise<{ image: string; fallback?: boolean; capturedAt?: number } | undefined> {
     if (!this.readyPayload) return undefined;
-    if (fresh && (offsetMs !== 0 || this.readyPayload.freshStill !== true)) return undefined;
+    if (fresh && (offsetMs !== 0 || !this.supportsFreshStill)) return undefined;
     const parsed = hostToGameSchema.safeParse({
       v: 1,
       id: this.nextId(),

@@ -440,6 +440,36 @@ it('rebases edits and undo onto the merged revision returned while painting', as
   });
 });
 
+it('keeps an independently saved creator lock when a pending edit paints the same tile', async () => {
+  let finishSave: (value: unknown) => void = () => {};
+  saveEditorScene.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishSave = resolve;
+    }),
+  );
+  saveEditorScene.mockImplementationOnce(async (_game, _scene, { doc }) => ({ rev: 4, doc, saved: true }));
+  render(<MapEditor gameId="map-concurrent-lock" scene="cellar" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Paint cell 0' }));
+  const save = screen.getByRole('button', { name: 'Save map' });
+  fireEvent.click(save);
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Save map' })).getByRole('button', { name: 'Save' }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Paint cell 1' }));
+  const sent = saveEditorScene.mock.calls[0]?.[2] as { doc: SceneDoc };
+  const merged = structuredClone(sent.doc);
+  merged.layers.floor!.tiles!['1,0'] = { asset: 'stone', facing: 'E', lockedBy: 'creator' };
+  await act(async () => finishSave({ rev: 3, doc: merged, saved: true }));
+
+  fireEvent.click(screen.getByRole('button', { name: 'Paint cell 2' }));
+  fireEvent.click(save);
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Save map' })).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(save).toHaveAttribute('data-unchanged', 'true'));
+  const next = saveEditorScene.mock.calls[1]?.[2] as { baseRev: number; doc: SceneDoc };
+  expect(next.baseRev).toBe(3);
+  expect(next.doc.layers.floor?.tiles?.['1,0']).toEqual({ asset: 'stone', facing: 'E', lockedBy: 'creator' });
+});
+
 it('preserves a stroke in the reopened map when a save from its previous mount finishes', async () => {
   let finishSave: (value: unknown) => void = () => {};
   saveEditorScene.mockReturnValueOnce(
@@ -556,6 +586,44 @@ it('keeps Undo when a reopened map reads the saved revision before the save comp
   const next = saveEditorScene.mock.calls[1]?.[2] as { baseRev: number; doc: SceneDoc };
   expect(next.baseRev).toBe(2);
   expect(next.doc.layers.floor?.tiles?.['0,0']).toBeUndefined();
+});
+
+it('keeps Undo when the reopened map reads the saved revision after the save completes', async () => {
+  let finishSave: (value: unknown) => void = () => {};
+  saveEditorScene.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishSave = resolve;
+    }),
+  );
+  const gameId = 'map-read-after-save';
+  const editor = render(<MapEditor gameId={gameId} scene="cellar" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Paint cell 0' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save map' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Save map' })).getByRole('button', { name: 'Save' }));
+  const sent = saveEditorScene.mock.calls[0]?.[2] as { doc: SceneDoc };
+  editor.unmount();
+
+  let finishRead: (value: EditorScene) => void = () => {};
+  getEditorScene.mockReturnValueOnce(
+    new Promise<EditorScene>((resolve) => {
+      finishRead = resolve;
+    }),
+  );
+  render(<MapEditor gameId={gameId} scene="cellar" />);
+  const save = screen.getByRole('button', { name: 'Save map' });
+  expect(save).toBeDisabled();
+
+  const merged = structuredClone(sent.doc);
+  merged.layers.floor!.tiles!['0,0']!.lockedBy = 'creator';
+  await act(async () => finishSave({ rev: 2, doc: merged, saved: true }));
+  expect(save).toHaveAttribute('data-unchanged', 'true');
+  await act(async () => finishRead({ ...opened, rev: 2, doc: structuredClone(merged) }));
+
+  const undo = screen.getByRole('button', { name: 'Undo' });
+  expect(undo).toBeEnabled();
+  fireEvent.click(undo);
+  expect(save).toHaveAttribute('data-unchanged', 'false');
 });
 
 it.each([
