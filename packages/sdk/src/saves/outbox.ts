@@ -156,10 +156,18 @@ export class Outbox {
     }
     const previous = prior;
     if (previous && entry.createdAt <= previous.createdAt) entry.createdAt = previous.createdAt + 1;
+    // An acknowledgement rebases only its immediate successor. A later pending snapshot
+    // can still have an older If-Match while it waits for its own predecessor.
+    const awaitingPredecessor =
+      previous &&
+      advanceHead &&
+      previous.predecessorKey !== undefined &&
+      lineage.has(previous.key) &&
+      Number(previous.headers['if-match']) < Number(entry.headers['if-match']);
     const sameChain =
       previous &&
       (previous.writerId === entry.writerId || restoredKey === previous.key) &&
-      previous.headers['if-match'] === entry.headers['if-match'];
+      (previous.headers['if-match'] === entry.headers['if-match'] || awaitingPredecessor);
     if (sameChain) entry.predecessorKey = previous.key;
     const replace =
       sameChain &&

@@ -280,7 +280,13 @@ function renderGame(
   );
 }
 
-async function readyPlayFrame(playMenuButton?: unknown, saves = false, tools: string[] = [], waitForSettings = true) {
+async function readyPlayFrame(
+  playMenuButton?: unknown,
+  saves = false,
+  tools: string[] = [],
+  waitForSettings = true,
+  importedSave?: unknown,
+) {
   await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
   act(() => {
     host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
@@ -300,6 +306,7 @@ async function readyPlayFrame(playMenuButton?: unknown, saves = false, tools: st
         tools,
         gizmos: {},
         saves,
+        importedSave,
         overrides: { aliases: {}, retired: [] },
       },
     });
@@ -569,6 +576,27 @@ describe('GameScreen', () => {
     expect(editorApi.putSave).not.toHaveBeenCalled();
   });
 
+  it('leaves the solo away snapshot intact when a scenario closes', async () => {
+    const stored = JSON.stringify({
+      buildId: 'build',
+      userId: 'owner',
+      branch: 'main',
+      save: { saveSchemaVersion: 1, data: { room: 4 } },
+    });
+    sessionStorage.setItem('ogm.away.game', stored);
+    renderGame('/g/game?mode=play&scenario=combat-chain');
+    await readyPlayFrame(undefined, true);
+    expect(host.controller.pause).not.toHaveBeenCalled();
+    act(() => {
+      window.dispatchEvent(new Event('pagehide'));
+      expect(host.controller.pause).toHaveBeenCalled();
+    });
+    expect(sessionStorage.getItem('ogm.away.game')).toBe(stored);
+    sessionStorage.removeItem('ogm.away.game');
+    act(() => window.dispatchEvent(new Event('pagehide')));
+    expect(sessionStorage.getItem('ogm.away.game')).toBeNull();
+  });
+
   it('starts the play check Back walk at the title instead of restoring the game it just played', async () => {
     renderGame('/g/game?mode=play&test=1&fresh=1');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
@@ -742,6 +770,23 @@ describe('GameScreen', () => {
       Reflect.deleteProperty(host.controller, 'captureSave');
       vi.unstubAllGlobals();
     }
+  });
+
+  it('omits the moment sharing action for binary save builds', async () => {
+    mockPublishedBuild();
+    editorApi.getOptionalSaves.mockResolvedValueOnce({ available: true, value: { slots: [] } });
+    renderGame();
+    await readyPlayFrame(undefined, true, [], true, {
+      upstream: 'upstream',
+      engine: 'engine',
+      game: 'game',
+      mods: [],
+      shim: 'shim',
+      format: 'format',
+      namespace: 'main',
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    expect(screen.queryByRole('button', { name: 'Share this moment' })).not.toBeInTheDocument();
   });
 
   it('opens a snapshot link with its payload and keeps the player saves out of it', async () => {

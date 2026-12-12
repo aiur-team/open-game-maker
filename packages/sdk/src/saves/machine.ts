@@ -5,6 +5,7 @@ export type SaveState =
 export type SaveWriteReason = SaveRevision['reason'];
 export type SaveWrite<S> = SaveData<S> & { reason: SaveWriteReason };
 export type SaveGameInstance<S> = Pick<GameInstance<unknown, S>, 'serialize' | 'serializeAsync' | 'canSaveNow'>;
+type SaveDelivery = void | Promise<boolean>;
 
 export interface SaveMachine<S> {
   markDirty(): void;
@@ -14,6 +15,7 @@ export interface SaveMachine<S> {
   interval(): void;
   restoring(): void;
   restored(save: SaveData<S>): void;
+  restoreFailed(): void;
   migrated(save: SaveData<S>): void;
   savedCloud(): void;
   conflict(): void;
@@ -25,7 +27,7 @@ export interface SaveMachine<S> {
 
 export function createSaveMachine<S>(options: {
   instance: SaveGameInstance<S>;
-  send: (type: 'save.write', payload: SaveWrite<S>) => void;
+  send: (type: 'save.write', payload: SaveWrite<S>) => SaveDelivery;
   onState?: (state: SaveState) => void;
   onSaveWritten?: (save: SaveData<S>) => void;
   intervalMs?: number;
@@ -39,7 +41,7 @@ export function createSaveMachine<S>(options: {
   let dirtyVersion = 0;
   let captureId = 0;
   let inFlight = false;
-  let restoring = false;
+  let pendingRestores = 0;
   let pendingReason: SaveWriteReason | undefined;
   let pendingSave: SaveData<S> | undefined;
   let pendingSaveVersion = 0;
@@ -51,15 +53,26 @@ export function createSaveMachine<S>(options: {
     currentState = state;
     options.onState?.(state);
   };
-  const notifySaveWritten = (save: SaveData<S>) => {
-    try {
-      options.onSaveWritten?.(save);
-    } catch (error) {
-      console.warn('The game could not acknowledge its written save', error);
-    }
+  const notifySaveWritten = (save: SaveData<S>, delivery: SaveDelivery) => {
+    if (!options.onSaveWritten) return;
+    const notify = () => {
+      try {
+        options.onSaveWritten?.(save);
+      } catch (error) {
+        console.warn('The game could not acknowledge its written save', error);
+      }
+    };
+    if (!delivery) notify();
+    else
+      void delivery.then((posted) => {
+        if (posted && !disposed) notify();
+      });
+  };
+  const finishRestore = () => {
+    if (pendingRestores > 0) pendingRestores -= 1;
   };
   const write = (reason: SaveWriteReason, supplied?: SaveData<S>) => {
-    if (disposed || restoring || (!dirty && supplied === undefined)) return;
+    if (disposed || (supplied === undefined && (pendingRestores > 0 || !dirty))) return;
     if (!inFlight && failedMigration && supplied === undefined) {
       const retry = failedMigration;
       const wasDirty = dirty;
@@ -99,11 +112,11 @@ export function createSaveMachine<S>(options: {
         .then((snapshot) => {
           if (disposed || startedCapture !== captureId || pendingSave) return;
           const save = structuredClone(snapshot);
-          options.send('save.write', { ...save, reason });
+          const delivery = options.send('save.write', { ...save, reason });
           lastSafe = structuredClone(save);
           dirty = dirtyVersion !== startedAt;
           transition('saved_local');
-          notifySaveWritten(save);
+          notifySaveWritten(save, delivery);
         })
         .catch((error: unknown) => {
           if (!disposed && startedCapture === captureId) options.onError?.(error);
@@ -151,10 +164,10 @@ export function createSaveMachine<S>(options: {
       lastSafe = structuredClone(save);
     }
     transition('pending_local');
-    options.send('save.write', { ...structuredClone(save), reason });
+    const delivery = options.send('save.write', { ...structuredClone(save), reason });
     dirty = false;
     transition('saved_local');
-    if (serialized) notifySaveWritten(save);
+    if (serialized) notifySaveWritten(save, delivery);
   };
 
   const intervalId = setInterval(() => write('interval'), options.intervalMs ?? 30_000);
@@ -179,21 +192,21 @@ export function createSaveMachine<S>(options: {
       pendingReason = undefined;
       pendingSave = undefined;
       afterMigration = undefined;
-      failedMigration = undefined;
-      restoring = true;
-      dirty = false;
+      pendingRestores += 1;
     },
     restored: (save) => {
+      const snapshot = structuredClone(save);
       captureId += 1;
       inFlight = false;
       pendingReason = undefined;
       pendingSave = undefined;
       afterMigration = undefined;
       failedMigration = undefined;
-      restoring = false;
-      lastSafe = structuredClone(save);
+      finishRestore();
+      lastSafe = snapshot;
       dirty = false;
     },
+    restoreFailed: finishRestore,
     migrated: (save) => write('migration', save),
     savedCloud: () => transition('saved_cloud'),
     conflict: () => transition('conflict'),

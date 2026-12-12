@@ -288,13 +288,19 @@ export function GameScreen({
   );
   const awayHold = useRef(false);
   const requestEarlyRoomPause = useRef<() => void>(() => {});
-  useEarlyAwayHold(mode === 'play' && !isSlice, roomId === undefined && !snapshotId ? gameId : '', awayHold, () => {
-    setMenuOpen(true);
-    if (roomId !== undefined) {
-      requestEarlyRoomPause.current();
-      setCloseLocked(true);
-    }
-  });
+  const awaySaveIsolated = Boolean(isSlice || snapshotId || scenario);
+  useEarlyAwayHold(
+    mode === 'play' && !isSlice,
+    roomId === undefined && !awaySaveIsolated ? gameId : '',
+    awayHold,
+    () => {
+      setMenuOpen(true);
+      if (roomId !== undefined) {
+        requestEarlyRoomPause.current();
+        setCloseLocked(true);
+      }
+    },
+  );
   const [frameController, setFrameController] = useState<GameFrameController>();
   const entryWasHeld = useRef(holdingList);
   const holdingListRef = useRef(holdingList);
@@ -1123,11 +1129,11 @@ export function GameScreen({
   const keepMoment = useCallback(
     async (name: string): Promise<string> => {
       const frame = frameRef.current;
-      if (!frame?.captureSave || runningBuildId === undefined || runningBuildId === NO_BUILD_ID)
+      if (frameState.manifest?.importedSave || !frame?.captureSave || !runningBuildId || runningBuildId === NO_BUILD_ID)
         throw new Error('snapshot_unavailable');
       return captureSnapshot({ gameId, buildId: runningBuildId, name, capture: () => frame.captureSave!() });
     },
-    [gameId, runningBuildId],
+    [frameState.manifest?.importedSave, gameId, runningBuildId],
   );
   const fileBug = useCallback<FileBug>(
     async (text, log, attempt, captures, replay) => {
@@ -1268,7 +1274,7 @@ export function GameScreen({
   /* Keep this moment: a link that reopens the game here, on this build, without touching anyone's save (#2330). */
   const snapshotAction = useMemo(
     () =>
-      signedIn && roomId === undefined
+      signedIn && roomId === undefined && !frameState.manifest?.importedSave
         ? [
             {
               id: 'snapshot',
@@ -1283,7 +1289,7 @@ export function GameScreen({
             },
           ]
         : [],
-    [frameState.bridgeState, game.data?.title, keepMoment, roomId, signedIn],
+    [frameState.bridgeState, frameState.manifest?.importedSave, game.data?.title, keepMoment, roomId, signedIn],
   );
   const playMenuControls = useMemo(
     () =>
@@ -1425,12 +1431,12 @@ export function GameScreen({
     if (snapshotRestored) markSnapshotOpen(snapshotId, 'restored');
   }, [snapshotId, snapshotRestored]);
   const { onSavePersisted: onAwaySavePersisted, resetAway } = useAwayPause({
-    /* A slice and a snapshot run keep no away save: reopening either starts from its link again. */
+    /* Isolated links start from their own payload each time. */
     frame: mode === 'play' && !isSlice && !snapshotId ? frameController : undefined,
-    gameId: isSlice || snapshotId ? '' : gameId,
+    gameId: awaySaveIsolated ? '' : gameId,
     buildId: isSlice || snapshotId ? undefined : runningBuildId,
     solo: roomId === undefined,
-    captureSaves: hudShown && !isSlice && !snapshotId && !scenario,
+    captureSaves: hudShown && !awaySaveIsolated,
     scope: { userId: session?.user?.id ?? '', branch: saveBranch ?? branch },
     menuOpen,
     requestRoomPause: () => requestRoomPause(true),
@@ -1619,7 +1625,7 @@ export function GameScreen({
         frameState.manifest !== undefined &&
         activeSnapshot !== undefined ? (
           <PlatformHud
-            key={`platform-hud-${gameId}`}
+            key={JSON.stringify([gameId, session?.user?.id, saveBranch ?? branch, runningBuildId])}
             build={build}
             frame={frameRef.current}
             gameId={gameId}
@@ -1637,6 +1643,7 @@ export function GameScreen({
                 : room.snapshot?.matchPause !== undefined || (menuOpen && awayHold.current)
             }
             resumeDisabled={roomHeld || checkpointing}
+            checkpointing={checkpointing}
             pauseName={room.snapshot?.matchPause?.name}
             resumeAt={room.snapshot?.matchPause?.resumeAt}
             serverOffsetMs={room.snapshot?.serverOffsetMs}

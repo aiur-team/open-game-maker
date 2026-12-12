@@ -36,7 +36,7 @@ const pathSchema = z
   .max(512)
   .refine(
     (path) =>
-      !/[:\\]/u.test(path) &&
+      !/[<>:"\\|?*]/u.test(path) &&
       !Array.from(path).some((character) => character.charCodeAt(0) < 32 || character.charCodeAt(0) === 127) &&
       path
         .split('/')
@@ -81,9 +81,14 @@ async function digest(bytes: Uint8Array): Promise<string> {
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
-function assertUniquePaths(paths: string[]): void {
-  if (new Set(paths.map((path) => path.normalize('NFC').toLowerCase())).size !== paths.length)
-    throw new Error('duplicate save path');
+function assertNoPathConflicts(paths: string[]): void {
+  const normalizedPaths = new Set(paths.map((path) => path.normalize('NFC').toLowerCase()));
+  if (normalizedPaths.size !== paths.length) throw new Error('duplicate save path');
+  for (const path of normalizedPaths) {
+    for (let separator = path.indexOf('/'); separator !== -1; separator = path.indexOf('/', separator + 1)) {
+      if (normalizedPaths.has(path.slice(0, separator))) throw new Error('save file path is also a directory');
+    }
+  }
 }
 
 /** Captures only the files the adapter explicitly supplies; never include game data or caches. */
@@ -99,7 +104,7 @@ export async function packImportedSave(input: ImportedSave): Promise<Uint8Array>
     bytesTotal += file.bytes.byteLength;
     if (bytesTotal > IMPORTED_SAVE_MAX_BYTES) throw new Error('save too large');
   }
-  assertUniquePaths(input.files.map((file) => file.path));
+  assertNoPathConflicts(input.files.map((file) => file.path));
   const snapshots = input.files.map((file) => ({ path: file.path, bytes: new Uint8Array(file.bytes) }));
   const files = await Promise.all(
     snapshots.map(async (file) => ({
@@ -138,12 +143,12 @@ export async function unpackImportedSave(bytes: Uint8Array): Promise<ImportedSav
   const { sha256, ...content } = manifest;
   if ((await digest(new TextEncoder().encode(JSON.stringify(content)))) !== sha256)
     throw new Error('save manifest digest mismatch');
-  assertUniquePaths(manifest.files.map((file) => file.path));
+  assertNoPathConflicts(manifest.files.map((file) => file.path));
   let offset = start + headerSize;
   const files: ImportedSave['files'] = [];
   for (const file of manifest.files) {
     if (offset + file.size > bytes.length) throw new Error('truncated save file');
-    const content = bytes.slice(offset, offset + file.size);
+    const content = new Uint8Array(bytes.subarray(offset, offset + file.size));
     if ((await digest(content)) !== file.sha256) throw new Error('save digest mismatch');
     files.push({ path: file.path, bytes: content });
     offset += file.size;

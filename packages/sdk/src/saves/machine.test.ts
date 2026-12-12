@@ -104,6 +104,29 @@ describe('save machine', () => {
     machine.dispose();
   });
 
+  it('holds checkpoints until all queued restores have finished', () => {
+    const { machine, send, setSafe } = fixture();
+    try {
+      machine.restoring();
+      machine.restoring();
+      machine.restored({ saveSchemaVersion: 1, data: { value: 42 } });
+      machine.markDirty();
+      setSafe(false);
+      machine.hidden();
+      expect(send).not.toHaveBeenCalled();
+
+      machine.restoreFailed();
+      machine.hidden();
+      expect(send).toHaveBeenCalledExactlyOnceWith('save.write', {
+        saveSchemaVersion: 1,
+        data: { value: 42 },
+        reason: 'hidden',
+      });
+    } finally {
+      machine.dispose();
+    }
+  });
+
   it('retains the screenshot of the last safe state when saving becomes unsafe', () => {
     const instance = {
       serialize: () => ({ saveSchemaVersion: 1, data: {} }),

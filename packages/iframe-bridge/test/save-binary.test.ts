@@ -48,14 +48,19 @@ it('retains the newest checkpoint when binary saves arrive faster than the limit
   const received = vi.fn();
   const sender = attachPort(left, { validate, onMessage: vi.fn() });
   const receiver = attachPort(right, { validate, onMessage: received });
+  const deliveries = [];
   for (let n = 0; n < 6; n++) {
     const bytes = bundle(16);
     bytes[8] = n;
-    sender.send({ v: 1, id: `s${n}`, t: 'save.write', payload: { saveSchemaVersion: 1, data: bytes } });
+    deliveries.push(
+      sender.send({ v: 1, id: `s${n}`, t: 'save.write', payload: { saveSchemaVersion: 1, data: bytes } }),
+    );
     bytes[8] = 99;
   }
   await vi.waitFor(() => expect(received).toHaveBeenCalledTimes(5), { timeout: 2_000 });
   expect(received.mock.calls.at(-1)?.[0].payload.data[8]).toBe(5);
+  expect(await deliveries[4]).toBe(false);
+  expect(await deliveries[5]).toBe(true);
   sender.close();
   receiver.close();
   closePorts(left, right);
@@ -157,12 +162,14 @@ it('discards a delayed checkpoint when the host requests an explicit restore', a
   const gameMessages = vi.fn();
   const sender = attachPort(left, { validate, onMessage: gameMessages });
   const receiver = attachPort(right, { validate, onMessage: received });
-  for (let n = 0; n < 5; n++)
-    sender.send({ v: 1, id: `s${n}`, t: 'save.write', payload: { saveSchemaVersion: 1, data: bundle(16) } });
+  const deliveries = Array.from({ length: 5 }, (_, n) =>
+    sender.send({ v: 1, id: `s${n}`, t: 'save.write', payload: { saveSchemaVersion: 1, data: bundle(16) } }),
+  );
   receiver.send({ v: 1, id: 'restore', t: 'save.restore', payload: { saveSchemaVersion: 1, data: bundle(16) } });
   await vi.waitFor(() => expect(gameMessages).toHaveBeenCalledOnce());
   await new Promise((resolve) => setTimeout(resolve, 400));
   expect(received).toHaveBeenCalledTimes(4);
+  expect(await deliveries[4]).toBe(false);
   sender.close();
   receiver.close();
   closePorts(left, right);

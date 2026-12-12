@@ -92,7 +92,13 @@ describe('save routes', () => {
     });
     expect(created.status).toBe(200);
     const loaded = await app.request(`${base}/auto`, { headers: asUser(ids.user) });
-    expect(Buffer.compare(gunzipSync(Buffer.from(await loaded.arrayBuffer())), Buffer.from(bundle))).toBe(0);
+    const compressed = Buffer.from(await loaded.arrayBuffer());
+    expect(compressed[3]! & 4).toBe(4); // FEXTRA
+    expect(compressed.readUInt16LE(10)).toBe(6); // Identifier, length, and two data bytes
+    expect(compressed.toString('ascii', 12, 14)).toBe('OG');
+    expect(compressed.readUInt16LE(14)).toBe(2);
+    expect(compressed.toString('ascii', 16, 18)).toBe('M1');
+    expect(Buffer.compare(gunzipSync(compressed), Buffer.from(bundle))).toBe(0);
   });
   it('stores a validated binary bundle beyond the JSON save limit and rejects corruption', async () => {
     const { app } = await setup();

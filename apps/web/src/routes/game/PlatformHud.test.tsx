@@ -26,6 +26,7 @@ function frameHarness() {
     }),
     pause: vi.fn(),
     restoreSave: vi.fn(async (save) => save),
+    disableSaving: vi.fn(),
     confirmSaveRecovery: vi.fn(),
     resume: vi.fn(),
     setSettings: vi.fn(),
@@ -777,8 +778,71 @@ describe('PlatformHud', () => {
     await openSettingsSection('Saves');
     fireEvent.click(await screen.findByRole('button', { name: 'Load' }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Load failed; saving is off'));
+    expect(test.frame.disableSaving).toHaveBeenCalledOnce();
     expect(test.frame.confirmSaveRecovery).not.toHaveBeenCalled();
     expect(onResume).not.toHaveBeenCalled();
+  });
+
+  it('keeps writing checkpoints when a manual load cannot read the slot', async () => {
+    const test = frameHarness();
+    const slot = { slotId: 'auto', headRevision: 1, status: 'ok' } as SaveSlot;
+    const toast = vi.fn();
+    const write = vi.fn().mockResolvedValue(undefined);
+    let failRead!: (error: Error) => void;
+    const read = vi.fn(() => new Promise<never>((_, reject) => (failRead = reject)));
+    render(
+      <PlatformHud
+        build="draft"
+        frame={test.frame}
+        gameId="game"
+        paused
+        saveContext={saveContext}
+        saves
+        manualSaveSlots
+        saveApi={{ list: vi.fn().mockResolvedValue({ available: true, value: { slots: [slot] } }), read, write }}
+        onResume={vi.fn()}
+        toast={toast}
+      />,
+    );
+    await openSettingsSection('Saves');
+    fireEvent.click(await screen.findByRole('button', { name: 'Load' }));
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    const checkpoint = { saveSchemaVersion: 1, data: { room: 4 } };
+    act(() => test.saveWrite(checkpoint));
+    await act(async () => failRead(new Error('offline')));
+    expect(test.frame.restoreSave).not.toHaveBeenCalled();
+    expect(test.frame.disableSaving).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith('Load failed');
+    await waitFor(() => expect(write).toHaveBeenCalledWith('game', 'auto', checkpoint, 1, saveContext));
+  });
+
+  it('blocks manual load while the final checkpoint is pending', async () => {
+    const test = frameHarness();
+    const read = vi.fn();
+    const slot = { slotId: 'auto', headRevision: 1, status: 'ok' } as SaveSlot;
+    render(
+      <PlatformHud
+        build="draft"
+        frame={test.frame}
+        gameId="game"
+        paused
+        checkpointing
+        saveContext={saveContext}
+        saves
+        manualSaveSlots
+        saveApi={{
+          list: vi.fn().mockResolvedValue({ available: true, value: { slots: [slot] } }),
+          read,
+          write: vi.fn(),
+        }}
+        onResume={vi.fn()}
+      />,
+    );
+    await openSettingsSection('Saves');
+    const load = await screen.findByRole('button', { name: 'Load' });
+    expect(load).toBeDisabled();
+    fireEvent.click(load);
+    expect(read).not.toHaveBeenCalled();
   });
 
   it('persists a manually migrated save as a migration before resuming', async () => {

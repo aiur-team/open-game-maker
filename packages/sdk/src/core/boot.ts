@@ -6,7 +6,7 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
 import { linkedHd2d, watchHd2d } from './hd2d-link.js';
-import { SdkHostApi, type SendEnvelope } from './host-api.js';
+import { SdkHostApi } from './host-api.js';
 import { RuntimeImpl, type BuildKind, type Runtime } from './runtime.js';
 import { SeededRng } from './rng.js';
 import { GM_PAUSED_FLAG, GM_PAUSE_EVENT } from '../audio/unlock.js';
@@ -137,7 +137,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     rejectHello = reject;
   });
 
-  const send: SendEnvelope = (type, payload, replyTo) => {
+  const send = (type: string, payload: unknown, replyTo?: string) => {
     const envelope: Envelope<string, unknown> = {
       v: 1,
       id: `sdk-${++nextId}`,
@@ -145,7 +145,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       payload,
       ...(replyTo ? { replyTo } : {}),
     };
-    bridge.send(envelope);
+    return bridge.send(envelope);
   };
 
   const handleIncoming = (raw: Envelope<string, unknown>) => {
@@ -682,21 +682,26 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             saveMachineState.current?.restoring();
             void serializeNative(async () => {
               let restored = save as SaveData<S>;
-              if (save.saveSchemaVersion !== currentVersion) {
-                restored = active.instance.migrateAsync
-                  ? await active.instance.migrateAsync(save)
-                  : active.instance.migrate!(save);
-                if (!restored.thumbnail && envelope.payload.thumbnail)
-                  restored = { ...restored, thumbnail: envelope.payload.thumbnail };
+              try {
+                if (save.saveSchemaVersion !== currentVersion) {
+                  restored = active.instance.migrateAsync
+                    ? await active.instance.migrateAsync(save)
+                    : active.instance.migrate!(save);
+                  if (!restored.thumbnail && envelope.payload.thumbnail)
+                    restored = { ...restored, thumbnail: envelope.payload.thumbnail };
+                }
+                if (active.instance.restoreAsync) await active.instance.restoreAsync(restored);
+                else active.instance.restore(restored);
+                saveMachineState.current?.restored(restored);
+              } catch (error) {
+                saveMachineState.current?.restoreFailed();
+                throw error;
               }
-              if (active.instance.restoreAsync) await active.instance.restoreAsync(restored);
-              else active.instance.restore(restored);
-              saveMachineState.current?.restored(restored);
               if (envelope.payload.saveSchemaVersion !== currentVersion) saveMachineState.current?.migrated(restored);
               send('save.restored', { save: restored }, envelope.id);
-            }).catch((error: unknown) =>
-              send('error', { code: 'save_restore_failed', message: String(error) }, envelope.id),
-            );
+            }).catch((error: unknown) => {
+              send('error', { code: 'save_restore_failed', message: String(error) }, envelope.id);
+            });
             return;
           }
           if (save.saveSchemaVersion !== currentVersion) {

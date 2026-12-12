@@ -309,6 +309,42 @@ describe('boot', () => {
     runtime.dispose();
   });
 
+  it.each(['restore', 'migration'])('can checkpoint dirty progress after an async %s fails', async (failure) => {
+    const { runtime } = await start();
+    try {
+      (runtime as RuntimeImpl<unknown, unknown>).advance(100);
+      const save = runtime.instance.serialize();
+      const rejected = new Error('native save unavailable');
+      runtime.instance.serializeAsync = async () => save;
+      runtime.instance.restoreAsync =
+        failure === 'restore' ? vi.fn().mockRejectedValue(rejected) : vi.fn().mockResolvedValue(undefined);
+      if (failure === 'migration') runtime.instance.migrateAsync = vi.fn().mockRejectedValue(rejected);
+      const request = message('save.restore', {
+        ...save,
+        saveSchemaVersion: failure === 'migration' ? save.saveSchemaVersion - 1 : save.saveSchemaVersion,
+      });
+      bridge.onMessage!(request);
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'error',
+            replyTo: request.id,
+            payload: expect.objectContaining({ code: 'save_restore_failed' }),
+          }),
+        ),
+      );
+
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({ t: 'save.write', payload: { ...save, reason: 'pause' } }),
+        ),
+      );
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('does not overlap a named capture with a checkpoint', async () => {
     const { runtime } = await start();
     const save = runtime.instance.serialize();
@@ -355,6 +391,32 @@ describe('boot', () => {
       const writes = bridge.send.mock.calls.filter(([envelope]) => envelope.t === 'save.write');
       expect(writes).toHaveLength(saves ? 1 : 0);
       if (saves) expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith(save);
+      else expect(onSaveWritten).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it.each([true, false])('acknowledges a deferred checkpoint only after it is posted (%s)', async (posted) => {
+    const { runtime } = await start();
+    try {
+      const save = runtime.instance.serialize();
+      const onSaveWritten = vi.fn();
+      runtime.instance.serializeAsync = async () => save;
+      runtime.instance.onSaveWritten = onSaveWritten;
+      let complete!: (posted: boolean) => void;
+      const delivery = new Promise<boolean>((resolve) => {
+        complete = resolve;
+      });
+      bridge.send.mockImplementation((envelope) => (envelope.t === 'save.write' ? delivery : undefined));
+
+      (runtime as RuntimeImpl<unknown, unknown>).advance(100);
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      await vi.waitFor(() => expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' })));
+      expect(onSaveWritten).not.toHaveBeenCalled();
+      complete(posted);
+      await delivery;
+      if (posted) expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith(save);
       else expect(onSaveWritten).not.toHaveBeenCalled();
     } finally {
       runtime.dispose();

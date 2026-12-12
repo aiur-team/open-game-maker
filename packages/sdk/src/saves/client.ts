@@ -371,6 +371,7 @@ export class SaveClient<S> {
   }
 
   private async sendEntry(entry: OutboxEntry): Promise<PutResult> {
+    if (this.suspended || this.disposed) return { state: 'queued' };
     this.sending.add(entry.key);
     try {
       return await this.sendEntryOnce(entry);

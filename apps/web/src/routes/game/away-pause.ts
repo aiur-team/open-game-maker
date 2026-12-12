@@ -115,6 +115,7 @@ function clearAway(gameId: string): void {
 type AwayPauseOptions = {
   /** The running play frame; undefined while editing or before the game is ready. */
   frame: GameFrameController | undefined;
+  /** Empty for play sessions that pause without storing an away state. */
   gameId: string;
   buildId: string | undefined;
   /** Solo play keeps a snapshot for a reload; a room restores from the room instead. */
@@ -180,7 +181,7 @@ export function useAwayPause({
 
   useEffect(() => {
     const key = `${gameId}\n${buildId}\n${scopeUser}\n${scopeBranch}`;
-    if (!frame || buildId === undefined || !solo || restoredFor.current === key) return;
+    if (!gameId || !frame || buildId === undefined || !solo || restoredFor.current === key) return;
     restoredFor.current = key;
     const snapshot = readAway(
       gameId,
@@ -220,7 +221,7 @@ export function useAwayPause({
   useEffect(() => {
     if (!frame || buildId === undefined) return;
     const keep = () => {
-      if (solo) writeAway(gameId, scopedAway(buildId, latestSave.current, scopeUser, scopeBranch));
+      if (gameId && solo) writeAway(gameId, scopedAway(buildId, latestSave.current, scopeUser, scopeBranch));
     };
     const leave = () => {
       away.current = true;
