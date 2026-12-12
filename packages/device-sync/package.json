@@ -19,6 +19,10 @@
     "./qr": {
       "types": "./dist/qr.d.ts",
       "default": "./dist/qr.js"
+    },
+    "./qr-decode": {
+      "types": "./dist/qr-decode.d.ts",
+      "default": "./dist/qr-decode.js"
     }
   },
   "scripts": {

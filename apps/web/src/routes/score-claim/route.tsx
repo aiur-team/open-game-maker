@@ -1,12 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 
 import type { RecordOutcome } from '@ogm/contracts/scores';
 import type { ScreenRoute } from '../../app/screen';
 import { StudioBackdrop } from '../../app/StudioChrome';
 import { GlassButton, GlassCover, GlassSuccessMark } from '../../components/glass';
+import { signOut } from '../../lib/api/auth';
 import { api, ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
+import { usePlayLink } from '../play/api';
 import { consumePendingClaim, loadPendingClaim, signInForClaim, storePendingClaim } from './pending-claim';
 import './score-claim.css';
 
@@ -27,7 +29,7 @@ type ClaimResponse = {
   };
 };
 
-type ClaimFailure = { message: string; action?: 'retry' | 'sign-in' };
+type ClaimFailure = { message: string; action?: 'retry' | 'sign-in' | 'switch-account' };
 
 function requestClaim(payload: string, preview: boolean, signal: AbortSignal) {
   return api<ClaimResponse>('/me/score-claims', {
@@ -43,6 +45,14 @@ function claimFailure(error: unknown): ClaimFailure {
     if (error.status === 403 || error.status === 404) {
       return {
         message: 'This score is unavailable for your account. Open the link with the account paired to the handheld.',
+        action:
+          error.status === 404 &&
+          typeof error.body === 'object' &&
+          error.body !== null &&
+          'error' in error.body &&
+          error.body.error === 'device_not_found'
+            ? 'switch-account'
+            : undefined,
       };
     }
     if (error.status === 400 || error.status === 413 || error.status === 422) {
@@ -74,6 +84,9 @@ function ScoreClaimRoute() {
   const navigate = useNavigate();
   const { data: session, isPending } = useSession();
   const nonce = new URLSearchParams(search).get('pending');
+  // Existing game links can still own the bare /s URL.
+  const shortLink = !hash && nonce === null;
+  const legacyGame = usePlayLink(shortLink && !isPending ? 's' : '');
   const stored = hash ? '' : loadPendingClaim(nonce);
   const payload = hash.slice(1) || stored;
   const valid = /^[A-Za-z0-9_-]{1,2048}$/.test(payload);
@@ -89,6 +102,13 @@ function ScoreClaimRoute() {
     }
   }, [isPending, navigate, nonce, payload, session, stored, valid]);
 
+  if (shortLink && legacyGame.data) {
+    return <Navigate replace to={`/all?${new URLSearchParams({ spotlight: legacyGame.data.id })}`} />;
+  }
+  if (shortLink && !session && legacyGame.error instanceof ApiError && legacyGame.error.status === 401) {
+    return <Navigate replace to="/signin?next=%2Fs" />;
+  }
+
   return (
     <main className="score-claim">
       <StudioBackdrop still />
@@ -98,7 +118,7 @@ function ScoreClaimRoute() {
         </header>
         {!valid ? (
           <p className="score-claim-message" role="status">
-            {invalidLink}
+            {shortLink && legacyGame.isFetching ? 'Loading…' : invalidLink}
           </p>
         ) : session && !isPending ? (
           <ScoreClaim key={`${session.user.id}:${payload}`} payload={payload} />
@@ -180,6 +200,18 @@ function ScoreClaim({ payload }: { payload: string }) {
     navigate(signInForClaim(storePendingClaim(payload), true), { replace: true });
   }
 
+  async function switchAccount() {
+    setSaving(true);
+    const pending = storePendingClaim(payload);
+    try {
+      await signOut(signInForClaim(pending));
+    } catch {
+      if (pending) consumePendingClaim(pending);
+      setFailure({ message: 'Could not sign out. Try again.', action: 'switch-account' });
+      setSaving(false);
+    }
+  }
+
   function retry() {
     if (preview) void claim();
     else {
@@ -228,6 +260,10 @@ function ScoreClaim({ payload }: { payload: string }) {
         ) : failure?.action === 'sign-in' ? (
           <GlassButton tone="go" size="lg" block glow onClick={signIn}>
             Sign in
+          </GlassButton>
+        ) : failure?.action === 'switch-account' ? (
+          <GlassButton tone="go" size="lg" block glow disabled={saving} onClick={() => void switchAccount()}>
+            Switch account
           </GlassButton>
         ) : failure?.action === 'retry' ? (
           <GlassButton tone="go" size="lg" block glow onClick={retry}>

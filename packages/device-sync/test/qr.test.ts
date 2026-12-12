@@ -2,13 +2,8 @@ import jsQR from 'jsqr';
 import { describe, expect, it } from 'vitest';
 
 import { b64uDecode, b64uEncode, canonicalize, verifyRecord } from '../src/device.js';
-import {
-  decodeScoreClaim,
-  encodeScoreClaim,
-  MAX_SCORE_CLAIM_PAYLOAD_LENGTH,
-  scoreClaimQr,
-  scoreClaimUrl,
-} from '../src/qr.js';
+import { encodeScoreClaim, scoreClaimQr, scoreClaimUrl } from '../src/qr.js';
+import { decodeScoreClaim, MAX_SCORE_CLAIM_PAYLOAD_LENGTH } from '../src/qr-decode.js';
 import { makeStore } from './fixture.js';
 
 const appOrigin = 'https://ogm.example';

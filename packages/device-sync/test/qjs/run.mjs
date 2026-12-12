@@ -32,6 +32,10 @@ const vectors = await Promise.all(
   ),
 );
 const scenario = await bundle('test/qjs/selftest.ts', 'iife');
+assert(
+  !Object.keys(scenario.metafile.inputs).some((name) => /(?:^|[/+])zod(?:[/@]|$)/.test(name)),
+  'QuickJS device and score QR bundle included Zod',
+);
 const quickjs = await getQuickJS();
 const context = quickjs.newContext();
 try {

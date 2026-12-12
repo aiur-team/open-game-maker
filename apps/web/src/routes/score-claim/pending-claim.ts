@@ -49,7 +49,7 @@ export function consumePendingClaim(nonce: string) {
 }
 
 export function signInForClaim(nonce: string | null, reauth = false): string {
-  const next = nonce ? `/s?${new URLSearchParams({ pending: nonce })}` : '/s';
+  const next = `/s?${new URLSearchParams({ pending: nonce ?? '' })}`;
   const params = new URLSearchParams({ next });
   if (reauth) params.set('reauth', '1');
   return `/signin?${params}`;

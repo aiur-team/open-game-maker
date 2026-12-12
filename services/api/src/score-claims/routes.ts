@@ -1,4 +1,4 @@
-import { decodeScoreClaim, MAX_SCORE_CLAIM_PAYLOAD_LENGTH } from '@gm/device-sync/qr';
+import { decodeScoreClaim, MAX_SCORE_CLAIM_PAYLOAD_LENGTH } from '@gm/device-sync/qr-decode';
 import type { ScoreRecord } from '@ogm/contracts/scores';
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';

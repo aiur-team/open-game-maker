@@ -73,11 +73,11 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
   }
 }
 
-export async function signOut(): Promise<void> {
+export async function signOut(destination = '/'): Promise<void> {
   const result = await authClient.signOut();
   if (result.error) throw result.error;
   clearViewAs();
-  navigate('/');
+  navigate(destination);
 }
 
 export type GitHubStatus = { connected: boolean; login?: string };
