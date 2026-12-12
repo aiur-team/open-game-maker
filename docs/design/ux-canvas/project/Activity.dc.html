@@ -6,32 +6,70 @@
 <script src="./support.js"></script>
 <link rel="stylesheet" href="glass.css">
 <link rel="stylesheet" href="workcard.css">
+<link rel="stylesheet" href="chat.css">
 </head>
 <body>
 <x-dc>
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* One Activity screen, four views after the aiur dashboard (Kevin 2026-12-11): list, board, timeline (aiur Gantt) and
+   build order (aiur Build order: waves, critical path, what waits on what). aiur stays the source of the ticket views and
+   the ticket modal; this is the OGM skin over them. Clear glass: the dark backdrop shows through every card. */
+.acv .row,.acv .kc,.acv .sq,.acv .gbox,.acv .kcol,.acv .pane:not(.strong),.acv .wv{background:var(--card-gloss),var(--card-fill);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}
+.acv .wk.pic::before{background:var(--card-gloss)}
+.acv .top{align-items:center}
+.seg.vw{flex:none;padding:3px}.seg.vw button{flex:none;width:40px;display:grid;place-items:center;padding:0}
+.scope{position:relative;display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 14px 0 4px;border-radius:24px;color:var(--ink);font:600 17px var(--display);border:0;background:var(--gloss),rgba(26,24,36,.3)}
+.scope img{width:40px;height:40px;border-radius:20px;object-fit:cover}
+.scope svg{color:var(--muted)}
+.ac-body{position:absolute;inset:136px 14px 0;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.ac-scope{position:absolute;left:14px;right:14px;top:76px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ac-scope .scope{min-width:0;gap:8px;font-size:16px;padding-right:12px}
+.ac-scope .scope img{width:40px;height:40px}
 .wr{flex-direction:column;align-items:stretch;gap:8px}
 .wr .hd{display:flex;align-items:baseline;gap:8px}
-/* One Activity screen, three views (Kevin 2026-12-11, after the aiur dashboard's list / board / timeline switch). The
-   timeline is the build order: phases, each ticket's span and progress, what it waits on, and now. */
-.seg button{white-space:nowrap;padding:0 8px}
-.seg.vw{flex:none}.seg.vw button{flex:none;width:40px;display:grid;place-items:center;padding:0}
-.ac-body{position:absolute;inset:76px 14px 0;display:flex;flex-direction:column;gap:16px;overflow:hidden}
+/* phone list rows (wave 3): the still sits on the right; title, bar, tag and note keep the left; only the percent covers the still */
+.lr{gap:12px}
+.lr .wl{flex:1;min-width:0;display:flex;flex-direction:column;gap:8px}
+.lr .wl-f{display:flex;gap:8px;align-items:center;min-width:0}
+.lr .wl-row{flex-direction:row;align-items:center;justify-content:space-between}
+.lr .wp{flex:none}
+.lr.wr:not(.pic) .wp{position:absolute;right:16px;top:12px}
+.lr.wr:not(.pic) .wl>.t{padding-right:60px}
+.lr.wk.pic{padding-left:14px;padding-right:14px;--wk-w:46%}
+.lr.wk.pic>.wk-img{left:auto;right:0;-webkit-mask-image:linear-gradient(270deg,#000 0,#000 34%,rgba(0,0,0,.5) 66%,transparent 100%);mask-image:linear-gradient(270deg,#000 0,#000 34%,rgba(0,0,0,.5) 66%,transparent 100%)}
+.lr.wk.pic .wl{max-width:calc(100% - var(--wk-w) * .62)}
+.lr.wk.pic .wp{position:absolute;right:16px;top:50%;transform:translateY(-50%);font-size:24px}
+.lr.wk.pic .wl-row{max-width:calc(100% - var(--wk-w) * .62)}
 .v-list{display:flex;flex-direction:column;gap:16px}
-.v-kanban{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none;scroll-snap-type:x mandatory}
-.kcol{flex:none;width:250px;display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:20px;background:rgba(15,14,22,.45);scroll-snap-align:start}
-.kcol>.cap{display:flex;align-items:center;gap:8px;padding:2px 4px 4px}
-.g a.kc,.kc{position:relative;display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--gloss),rgba(57,54,67,.5);color:var(--ink);text-decoration:none}
-.kc::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
-.kc .hd{display:flex;align-items:baseline;gap:8px}.kc .t{flex:1;font:600 16px/1.2 var(--display)}
-.kc .ft{display:flex;align-items:center;gap:8px}
-.kc.you{--rim-grad:linear-gradient(180deg,#ff9133,rgba(255,145,51,.45))}
-.kc.wait-on{--rim-grad:linear-gradient(180deg,rgba(247,109,103,.9),rgba(247,109,103,.35))}
-.v-gantt{display:flex;flex-direction:column;gap:12px}
-.bo-sum{padding:12px 16px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
-.gbox{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px;border-radius:20px;background:rgba(15,14,22,.45)}
+/* board: two columns at a time on the phone, square cards */
+.v-kanban{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.kcol{min-width:0;display:flex;flex-direction:column;gap:8px;padding:8px;border-radius:20px;scroll-snap-align:start}
+.kcol>.cap{display:flex;align-items:center;gap:8px;padding:4px 4px 2px}
+.kgrid{display:flex;flex-direction:column;gap:8px}
+.g a.sq,.sq{position:relative;isolation:isolate;overflow:hidden;aspect-ratio:1;display:flex;flex-direction:column;justify-content:flex-end;gap:6px;padding:10px;border-radius:16px;color:var(--ink);text-decoration:none;text-align:center}
+.sq>img{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;z-index:-1;-webkit-mask-image:linear-gradient(180deg,#000 0,#000 30%,rgba(0,0,0,.5) 62%,transparent 92%);mask-image:linear-gradient(180deg,#000 0,#000 30%,rgba(0,0,0,.5) 62%,transparent 92%)}
+.sq::after{content:'';position:absolute;inset:0;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.14) 22%,rgba(0,0,0,.22) 50%,rgba(255,255,255,.14) 78%,rgba(255,255,255,.45)));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.sq .t{font:600 16px/1.15 var(--display);text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 14px rgba(15,14,22,.85)}
+.sq.noimg{justify-content:center}
+.sq.noimg .t{font-size:18px}
+.sq .ft{display:flex;align-items:center;gap:6px}
+.sq .ft .bar{flex:1}.sq .ft .num{font-size:14px}
+.sq.you{--rim-grad:linear-gradient(180deg,#ff9133,rgba(255,145,51,.45))}
+.sq.wait-on{--rim-grad:linear-gradient(180deg,rgba(247,109,103,.9),rgba(247,109,103,.35))}
+.sq .ps{position:absolute;top:8px;right:8px}
+.kdots{display:flex;justify-content:center;gap:2px}
+.g .kdots button{width:32px;height:32px;border:0;padding:0;background:transparent;display:grid;place-items:center}
+.kdots i{width:8px;height:8px;border-radius:4px;background:rgba(242,234,214,.3)}.kdots [aria-pressed="true"] i{width:22px;background:var(--ink)}
+/* timeline (aiur Gantt) */
+.v-gantt{display:flex;flex-direction:column;gap:4px}
+/* timeline: the view is one glass card with the glass rim (Kevin 2026-12-11 wave 3) */
+.acv .gcard{padding:6px 4px 4px;border-radius:24px}
+.acv .gcard .gbox{background:transparent;-webkit-backdrop-filter:none;backdrop-filter:none;padding-top:4px}
+.acv .gcard .bo-sum{padding:10px 12px 6px}
+.bo-sum{padding:12px 16px;display:grid;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:8px;text-align:center}
+.gbox{position:relative;display:flex;flex-direction:column;gap:4px;padding:10px 12px 12px;border-radius:20px}
 .gx{display:flex;justify-content:space-between;margin-left:var(--gn-w,128px);font:800 11px/1 var(--body);color:var(--muted);padding:2px 0 6px}
 .gph{display:flex;align-items:center;gap:10px;padding:8px 2px 2px}
 .gph .bar{flex:1}
@@ -45,56 +83,137 @@
 .gt>b.wait-on::before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(135deg,rgba(247,109,103,.18) 0 6px,transparent 6px 12px)}
 .gdep{position:absolute;top:50%;width:10px;height:2px;margin-top:-1px;background:#f76d67;border-radius:1px}
 .gnow{position:absolute;top:28px;bottom:10px;left:calc(12px + var(--gn-w,128px) + (100% - 24px - var(--gn-w,128px)) * .52);width:2px;border-radius:1px;background:var(--orange);pointer-events:none}
+/* build order (aiur Build order): summary, critical path, waves */
+.v-bo{display:flex;flex-direction:column;gap:14px}
+.crit{display:flex;align-items:center;gap:6px;padding:10px 12px;border-radius:20px;overflow:hidden}
+.crit .cap{margin-right:4px;color:var(--orange);flex:none}
+.crit .ctx{font:700 14px/1.35 var(--body);color:var(--ink)}
+.crit img{width:44px;height:44px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 2px var(--orange)}
+.crit .ni{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:rgba(57,54,67,.7);box-shadow:0 0 0 2px var(--orange);font:700 12px var(--body);color:var(--ink)}
+.crit svg{color:var(--orange)}
+.wv{display:flex;flex-direction:column;gap:8px;padding:10px;border-radius:20px}
+.wv>.cap{display:flex;align-items:center;gap:8px;padding:2px 4px}
+.bo-c{flex-direction:column;align-items:stretch;justify-content:center;gap:6px}
+.bo-c .hd{display:flex;align-items:baseline;gap:8px}
+.bo-c .af{display:flex;align-items:center;gap:6px;font:700 12px/1 var(--body);color:var(--muted)}
+.bo-c .af svg{color:var(--muted)}
+.bo-c.wait-on .af{color:#ff9b8f}.bo-c.wait-on .af svg{color:#ff9b8f}
+.wk.pic.crit-on{--rim-grad:linear-gradient(180deg,#ff9133,rgba(255,145,51,.45))}
+.row.crit-on{border-color:rgba(255,145,51,.6)}
 /* desktop */
-.wide .top{right:460px;height:96px;padding:22px 0 0 28px;align-items:center;gap:14px}
-.wide .ac-body{inset:104px 460px 24px 28px;gap:18px}
-.wide .seg.scope{width:300px}
-.wide .v-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;align-items:start}
-.wide .v-kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));overflow:visible}
-.wide .kcol{width:auto}
+.wide .top{height:96px;padding:0 28px;gap:14px}
+.wide .ac-body{inset:104px 28px 24px 28px;gap:18px}
+.wide .v-list{gap:6px}
+.lhead{display:grid;grid-template-columns:var(--lcols);gap:0 16px;padding:6px 16px;font:800 11px/1 var(--body);letter-spacing:.09em;text-transform:uppercase;color:var(--muted)}
+.lsec{display:flex;align-items:center;gap:8px;padding:12px 16px 4px}
+.wide{--lcols:36px minmax(0,1fr) 150px 120px 220px 220px 64px}
+.g a.lrow,.lrow{display:grid;grid-template-columns:var(--lcols);align-items:center;gap:0 16px;min-height:58px;padding:6px 16px;--wk-w:380px;text-decoration:none}
+.lrow.wk.pic{padding-left:16px;min-height:58px}
+.lrow .qn{font:800 13px/1 var(--body);color:var(--ink-2);text-shadow:0 1px 2px rgba(0,0,0,.9)}
+.lrow .t{text-align:center;font-size:17px}
+.lrow .s{font-size:13px}
+.lrow .pg{display:flex;align-items:center;gap:8px}.lrow .pg .bar{flex:1}.lrow .pg .num{font-size:15px;min-width:42px;text-align:right}
+.lrow .est{font:700 13px var(--body);color:var(--muted);text-align:right}
+.ag{display:inline-flex;align-items:center;gap:6px;font:700 13px var(--body);color:var(--ink-2)}
+.ag i{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;font:800 11px/1 var(--body);font-style:normal;color:var(--dark);background:var(--gloss),var(--k,#d795e4)}
+.wide .v-kanban{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px;overflow:visible}
+.wide .kcol{width:auto;padding:10px}
+.wide .kgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.wide .kdots{display:none}
 .wide .gbox{--gn-w:220px;padding:14px 18px 16px}
 .wide .gn{font-size:15px}.wide .gr{min-height:48px}.wide .gt{height:30px}
 .wide .gn.wk.pic{height:42px}
 .wide .gnow{top:34px;bottom:14px;left:calc(18px + 220px + 10px + (100% - 36px - 230px) * .52)}
 .wide .gx{margin-left:230px}
-.ac-side{position:absolute;right:20px;top:20px;bottom:20px;width:420px;padding:18px;display:flex;flex-direction:column;gap:14px}
-.g button.kc,.g button.gr,.g button.row{font:inherit;border:0;cursor:pointer}
-.kc.sel,.row.sel{box-shadow:0 0 0 3px #74c8ed}
-.gr.sel .gt{box-shadow:0 0 0 2px #74c8ed}</style>
+.bo-map{position:relative;flex:1;min-height:0}
+.bo-map svg.links{position:absolute;inset:0;overflow:visible;pointer-events:none}
+.bo-map .wcap{position:absolute;top:0;display:flex;align-items:center;gap:8px}
+.bo-map .row{position:absolute;--wk-w:240px;justify-content:center}
+.bo-foot{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:14px;padding:14px 18px;border-radius:22px}
+.bo-foot .chain{flex:1;display:flex;align-items:center;gap:10px;min-width:0}
+.bo-foot .chain .row{position:relative;width:220px;min-height:52px;--wk-w:120px;flex:none}
+.bo-foot .chain svg{color:var(--orange)}
+.lg{display:flex;align-items:center;gap:16px;font:700 13px var(--body);color:var(--muted)}
+.lg span{display:inline-flex;align-items:center;gap:8px}
+.lg i{display:inline-block;width:28px;height:0;border-top:2px solid rgba(242,234,214,.5)}
+.lg i.w{border-top:2px dashed #f76d67}.lg i.c{border-top:3px solid #ff9133}
+.g button.sq,.g button.gr,.g button.row{font:inherit;border:0;cursor:pointer}
+/* ticket modal (aiur ticket modal, OGM skin): covers the whole screen, top bar included */
+.tk-scrim{position:absolute;inset:0;z-index:20;background:rgba(10,9,16,.62);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+.tkm{position:absolute;z-index:21;left:120px;right:120px;top:50px;bottom:50px;border-radius:30px;display:flex;flex-direction:column;overflow:hidden}
+.tkm-h{display:flex;align-items:center;gap:14px;padding:14px 16px 14px 14px;border-bottom:1px solid rgba(242,234,214,.08)}
+.tkm-h .th{width:104px;height:60px;border-radius:14px;object-fit:cover;flex:none}
+.tkm-h .tt{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.tkm-h .tt h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tkm-h .tt h2 span{color:var(--muted);font-size:18px;margin-right:8px}
+.tkm-h .meta{display:flex;align-items:center;gap:10px;font:700 13px var(--body);color:var(--muted)}
+.tkm-h .tkm-act{display:flex;align-items:center;gap:8px}
+.achip{display:inline-flex;align-items:center;gap:8px;height:48px;padding:0 4px 0 12px;border-radius:24px;background:var(--gloss),rgba(57,54,67,.55);font:700 15px var(--body)}
+.achip i{width:26px;height:26px;border-radius:13px;display:grid;place-items:center;font:800 12px/1 var(--body);font-style:normal;color:var(--dark);background:var(--gloss),var(--purple)}
+.prl{display:inline-flex;align-items:center;gap:6px;height:48px;padding:0 14px;border-radius:24px;background:var(--gloss),rgba(148,215,66,.16);color:var(--green);font:800 14px var(--body);text-decoration:none}
+.tkm-b{flex:1;min-height:0;display:grid;grid-template-columns:340px minmax(0,1fr)}
+.tkm-side{padding:16px;border-right:1px solid rgba(242,234,214,.08);display:flex;flex-direction:column;gap:16px;overflow:hidden}
+.wph{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.wph li{display:flex;align-items:center;gap:10px;min-height:40px;padding:0 10px;border-radius:12px}
+.wph li .n{flex:1;min-width:0;font:700 15px var(--body)}
+.wph li small{font:700 12px var(--body);color:var(--muted)}
+.wph li.cur{background:rgba(116,200,237,.12)}
+.wph li.todo .n{color:var(--muted)}
+.wph .ic{width:22px;height:22px;border-radius:11px;display:grid;place-items:center;flex:none}
+.wph li.done .ic{background:rgba(148,215,66,.18);color:var(--green)}
+.wph li.cur .ic{background:var(--blue);box-shadow:0 0 12px -2px var(--blue)}
+.wph li.todo .ic{box-shadow:inset 0 0 0 2px rgba(242,234,214,.2)}
+.tkm-chat{position:relative;display:flex;flex-direction:column;min-height:0}
+.tkm-chat .thread{flex:1;min-height:0;overflow:hidden;padding:16px 20px 8px;display:flex;flex-direction:column;gap:10px;justify-content:flex-end}
+.tkm-chat .msg{max-width:70%}
+.tkm-chat .foot{padding:0 16px 16px}
+.wide .top h1.h1{flex:none!important;margin-right:6px}
+.g a.prl{color:var(--green)}
+.minirow{display:flex;align-items:center;gap:10px;min-height:48px}
+.row.sel{box-shadow:0 0 0 3px #74c8ed}</style>
 </helmet>
 <div class="{{rootCls}}" style="{{rootStyle}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="top">
-<a class="orb sm" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
-<h1 class="h1" style="font-size:26px;line-height:40px;flex:1">Activity</h1>
-<sc-if value="{{desk}}" hint-placeholder-val="{{ false }}"><div class="seg scope" role="group" aria-label="Scope"><button aria-pressed="true">Dusk Helm</button><button aria-pressed="false">All my games</button></div><div class="seg vw" role="group" aria-label="View"><sc-for list="{{views}}" as="v" hint-placeholder-count="3"><button type="button" aria-pressed="{{v.pressed}}" aria-label="{{v.label}}" onClick="{{v.pick}}"><sc-if value="{{v.isList}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg></sc-if><sc-if value="{{v.isBoard}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg></sc-if><sc-if value="{{v.isTime}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h8M8 12h10M6 18h7"></path></svg></sc-if></button></sc-for></div></sc-if>
+<a class="orb" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="h1" style="font-size:26px;line-height:48px;flex:1">Activity</h1>
+<sc-if value="{{desk}}" hint-placeholder-val="{{ false }}"><button class="scope" type="button" aria-label="Game: Dusk Helm" aria-haspopup="listbox"><img src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt="">Dusk Helm<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><div style="flex:1"></div></sc-if>
+<sc-if value="{{desk}}" hint-placeholder-val="{{ false }}"><div class="seg vw" role="group" aria-label="View"><sc-for list="{{views}}" as="v" hint-placeholder-count="4"><button type="button" aria-pressed="{{v.pressed}}" aria-label="{{v.label}}" onClick="{{v.pick}}"><sc-if value="{{v.isList}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg></sc-if><sc-if value="{{v.isBoard}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg></sc-if><sc-if value="{{v.isTime}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16"></path><path d="M8 7h7M10 12h10M8 17h6"></path></svg></sc-if><sc-if value="{{v.isBo}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 12.5l9 5 9-5"></path><path d="M3 17l9 5 9-5"></path></svg></sc-if></button></sc-for></div></sc-if><sc-if value="{{phone}}" hint-placeholder-val="{{ true }}"><a class="orb" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></sc-if>
 </div>
+<sc-if value="{{phone}}" hint-placeholder-val="{{ true }}"><div class="ac-scope"><button class="scope" type="button" aria-label="Game: Dusk Helm" aria-haspopup="listbox"><img src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt="">Dusk Helm<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button><div class="seg vw" role="group" aria-label="View"><sc-for list="{{views}}" as="v" hint-placeholder-count="4"><button type="button" aria-pressed="{{v.pressed}}" aria-label="{{v.label}}" onClick="{{v.pick}}"><sc-if value="{{v.isList}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg></sc-if><sc-if value="{{v.isBoard}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg></sc-if><sc-if value="{{v.isTime}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v16"></path><path d="M8 7h7M10 12h10M8 17h6"></path></svg></sc-if><sc-if value="{{v.isBo}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 12.5l9 5 9-5"></path><path d="M3 17l9 5 9-5"></path></svg></sc-if></button></sc-for></div></div></sc-if>
 <div class="ac-body">
-<sc-if value="{{phone}}" hint-placeholder-val="{{ true }}"><div style="display:flex;gap:8px"><div class="seg" style="flex:1" role="group" aria-label="Scope"><button aria-pressed="true">Dusk Helm</button><button aria-pressed="false">All my games</button></div><div class="seg vw" role="group" aria-label="View"><sc-for list="{{views}}" as="v" hint-placeholder-count="3"><button type="button" aria-pressed="{{v.pressed}}" aria-label="{{v.label}}" onClick="{{v.pick}}"><sc-if value="{{v.isList}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11"></path><circle cx="4.5" cy="6" r="1"></circle><circle cx="4.5" cy="12" r="1"></circle><circle cx="4.5" cy="18" r="1"></circle></svg></sc-if><sc-if value="{{v.isBoard}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="5" height="16" rx="1.5"></rect><rect x="10" y="4" width="5" height="11" rx="1.5"></rect><rect x="17" y="4" width="4" height="7" rx="1.5"></rect></svg></sc-if><sc-if value="{{v.isTime}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h8M8 12h10M6 18h7"></path></svg></sc-if></button></sc-for></div></div></sc-if>
 
-<sc-if value="{{isList}}" hint-placeholder-val="{{ true }}"><div class="v-list">
+<sc-if value="{{listPhone}}" hint-placeholder-val="{{ true }}"><div class="v-list">
 <div class="pane" style="padding:14px 16px;display:flex;flex-direction:column;gap:8px">
-<div style="display:flex;align-items:baseline;gap:8px"><span class="h3" style="flex:1">First half playable</span><span class="num" style="color:#74c8ed">64%</span></div>
-<div class="bar"><b style="width:64%"></b></div>
-<div class="sub" style="font-size:13px">7 of 11 done · 3 working</div>
+<div style="display:flex;align-items:baseline;gap:8px"><span class="h3" style="flex:1">First half playable</span><span class="num" style="color:#74c8ed">{{sum.pctTxt}}</span></div>
+<div class="bar"><b style="{{sum.barStyle}}"></b></div>
+<div class="sub" style="font-size:13px">{{sum.line}}</div>
 </div>
 <sc-for list="{{groups}}" as="gr" hint-placeholder-count="4"><div class="sec"><div class="cap">{{gr.label}} <span class="cnt">{{gr.n}}</span></div>
 <sc-for list="{{gr.items}}" as="t" hint-placeholder-count="2">
-<sc-if value="{{t.big}}" hint-placeholder-val="{{ true }}"><a class="{{t.rowCls}}" href="{{t.href}}" onClick="{{t.pick}}" style="{{t.rimStyle}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><div class="hd wk-t"><span class="t" style="flex:1">{{t.name}}</span><span class="num" style="{{t.numStyle}}">{{t.pctTxt}}</span></div><div class="bar"><b style="{{t.barStyle}}"></b></div><div style="display:flex;gap:8px;align-items:center;min-width:0"><span class="{{t.pillCls}}">{{t.pill}}</span><span class="s">{{t.note}}</span></div></a></sc-if>
-<sc-if value="{{t.small}}" hint-placeholder-val="{{ false }}"><a class="{{t.rowCls}}" href="{{t.href}}" onClick="{{t.pick}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><span class="t grow wk-t" style="font-size:16px">{{t.name}}</span><span class="{{t.pillCls}}">{{t.pill}}</span></a></sc-if>
+<sc-if value="{{t.big}}" hint-placeholder-val="{{ true }}"><a class="{{t.rowCls}}" href="{{t.href}}" style="{{t.rimStyle}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><div class="wl"><span class="t">{{t.name}}</span><div class="bar"><b style="{{t.barStyle}}"></b></div><div class="wl-f"><span class="{{t.pillCls}}">{{t.pill}}</span><span class="s">{{t.note}}</span></div></div><span class="num wp" style="{{t.numStyle}}">{{t.pctTxt}}</span></a></sc-if>
+<sc-if value="{{t.small}}" hint-placeholder-val="{{ false }}"><a class="{{t.rowCls}}" href="{{t.href}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><div class="wl wl-row"><span class="t" style="font-size:16px">{{t.name}}</span><span class="{{t.pillCls}}">{{t.pill}}</span></div></a></sc-if>
 </sc-for>
 </div></sc-for>
 </div></sc-if>
 
-<sc-if value="{{isBoard}}" hint-placeholder-val="{{ false }}"><div class="v-kanban"><sc-for list="{{groups}}" as="gr" hint-placeholder-count="4"><section class="kcol" aria-label="{{gr.label}}"><div class="cap">{{gr.label}} <span class="cnt">{{gr.n}}</span></div>
-<sc-for list="{{gr.items}}" as="t" hint-placeholder-count="2"><a class="{{t.kcCls}}" href="{{t.href}}" onClick="{{t.pick}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><div class="hd wk-t"><span class="t">{{t.name}}</span><sc-if value="{{t.showPct}}" hint-placeholder-val="{{ true }}"><span class="num" style="{{t.numStyleSm}}">{{t.pctTxt}}</span></sc-if></div><sc-if value="{{t.showPct}}" hint-placeholder-val="{{ true }}"><div class="bar thin"><b style="{{t.barStyle}}"></b></div></sc-if><div class="ft"><span class="{{t.pillCls}}">{{t.pill}}</span></div></a></sc-for>
-</section></sc-for></div></sc-if>
+<sc-if value="{{listDesk}}" hint-placeholder-val="{{ false }}"><div class="v-list">
+<div class="lhead" aria-hidden="true"><span>#</span><span style="text-align:center">Ticket</span><span>State</span><span>Agent</span><span>Progress</span><span>Waits on</span><span style="text-align:right">Est</span></div>
+<sc-for list="{{orderSecs}}" as="os" hint-placeholder-count="3"><div class="lsec"><span class="cap">{{os.label}}</span><span class="cnt">{{os.n}}</span></div>
+<sc-for list="{{os.items}}" as="t" hint-placeholder-count="3"><a class="{{t.lrowCls}}" href="{{t.href}}" onClick="{{t.pick}}" style="{{t.rimStyle}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><span class="qn">{{t.qn}}</span><span class="t wk-t">{{t.name}}</span><span><span class="{{t.pillCls}}">{{t.pill}}</span></span><span class="ag" style="{{t.agStyle}}"><sc-if value="{{t.hasAgent}}" hint-placeholder-val="{{ true }}"><i>{{t.agMono}}</i></sc-if>{{t.agName}}</span><span class="pg"><span class="bar thin"><b style="{{t.barStyle}}"></b></span><span class="num" style="{{t.numStyle}}">{{t.pctTxt}}</span></span><span class="s">{{t.waitTxt}}</span><span class="est">{{t.estTxt}}</span></a></sc-for>
+</sc-for>
+</div></sc-if>
 
-<sc-if value="{{isTime}}" hint-placeholder-val="{{ false }}"><div class="v-gantt">
-<div class="pane bo-sum">
-<div><div class="num" style="color:#74c8ed">64%</div><div class="cap" style="margin-top:6px">Done</div></div>
-<div><div class="num">3</div><div class="cap" style="margin-top:6px">Working</div></div>
-<div><div class="num">~6 h</div><div class="cap" style="margin-top:6px">Estimate</div></div>
+<sc-if value="{{isBoard}}" hint-placeholder-val="{{ false }}"><div class="v-kanban"><sc-for list="{{boardCols}}" as="gr" hint-placeholder-count="4"><section class="kcol" aria-label="{{gr.label}}"><div class="cap">{{gr.label}} <span class="cnt">{{gr.n}}</span></div><div class="kgrid">
+<sc-for list="{{gr.items}}" as="t" hint-placeholder-count="2"><a class="{{t.sqCls}}" href="{{t.href}}" onClick="{{t.pick}}" aria-label="{{t.aria}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img src="{{t.img}}" alt=""></sc-if><span class="t">{{t.name}}</span><sc-if value="{{t.showPct}}" hint-placeholder-val="{{ true }}"><span class="ft"><span class="bar thin"><b style="{{t.barStyle}}"></b></span><span class="num" style="{{t.numStyle}}">{{t.pctTxt}}</span></span></sc-if><sc-if value="{{t.showPill}}" hint-placeholder-val="{{ false }}"><span class="ft" style="justify-content:center"><span class="{{t.pillCls}}">{{t.pill}}</span></span></sc-if></a></sc-for>
+</div></section></sc-for></div>
+<div class="kdots" role="group" aria-label="Columns"><sc-for list="{{pairs}}" as="pr" hint-placeholder-count="2"><button type="button" aria-label="{{pr.label}}" aria-pressed="{{pr.pressed}}" onClick="{{pr.pick}}"><i></i></button></sc-for></div></sc-if>
+
+<sc-if value="{{isTime}}" hint-placeholder-val="{{ false }}"><div class="v-gantt pane gcard">
+<div class="bo-sum">
+<div><div class="num" style="color:#74c8ed">{{sum.pctTxt}}</div><div class="cap" style="margin-top:6px">Done</div></div>
+<div><div class="num">{{sum.working}}</div><div class="cap" style="margin-top:6px">Working</div></div>
+<div><div class="num">{{sum.left}}</div><div class="cap" style="margin-top:6px">Estimate</div></div>
 </div>
 <div class="gbox">
 <div class="gx" aria-hidden="true"><span>9:00</span><span>12:00</span><span>15:00</span><span>18:00</span></div>
@@ -105,58 +224,116 @@
 <i class="gnow" aria-hidden="true"></i>
 </div>
 </div></sc-if>
+
+<sc-if value="{{isBo}}" hint-placeholder-val="{{ false }}"><div class="v-bo" style="{{boStyle}}">
+<div class="pane bo-sum" style="{{sumStyle}}">
+<div><div class="num" style="color:#74c8ed">{{sum.pctTxt}}</div><div class="cap" style="margin-top:6px">Complete</div></div>
+<sc-if value="{{desk}}" hint-placeholder-val="{{ false }}"><div><div class="num">{{sum.done}}</div><div class="cap" style="margin-top:6px">Done</div></div></sc-if>
+<div><div class="num">{{sum.open}}</div><div class="cap" style="margin-top:6px">Open</div></div>
+<div><div class="num" style="color:#ff9b8f">{{sum.waiting}}</div><div class="cap" style="margin-top:6px">Waiting</div></div>
+<sc-if value="{{desk}}" hint-placeholder-val="{{ false }}"><div><div class="num">{{sum.total}}</div><div class="cap" style="margin-top:6px">Total</div></div></sc-if>
+<div><div class="num" style="color:#ff9133">{{sum.crit}}</div><div class="cap" style="margin-top:6px">Critical path</div></div>
+</div>
+<sc-if value="{{phone}}" hint-placeholder-val="{{ true }}"><div class="pane crit"><span class="cap">Path</span><span class="ctx">{{critTxt}}</span></div>
+<sc-for list="{{waves}}" as="w" hint-placeholder-count="3"><section class="wv" aria-label="{{w.label}}"><div class="cap">{{w.label}} <span class="cnt">{{w.n}}</span></div>
+<sc-for list="{{w.items}}" as="t" hint-placeholder-count="3"><a class="{{t.boCls}}" href="{{t.href}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><div class="hd wk-t"><span class="t" style="flex:1;font-size:16px">{{t.name}}</span><span class="{{t.pillCls}}">{{t.pill}}</span></div><sc-if value="{{t.hasDep}}" hint-placeholder-val="{{ false }}"><span class="af wk-t" style="justify-content:center"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7v4a4 4 0 0 0 4 4h12M16 11l4 4-4 4"></path></svg>{{t.depTxt}}</span></sc-if></a></sc-for>
+</section></sc-for></sc-if>
+<sc-if value="{{desk}}" hint-placeholder-val="{{ false }}"><div class="bo-map">
+<svg class="links" aria-hidden="true"><path d="{{linkD}}" fill="none" stroke="rgba(242,234,214,.35)" stroke-width="2"></path><path d="{{waitD}}" fill="none" stroke="#f76d67" stroke-width="2" stroke-dasharray="6 5"></path><path d="{{critD}}" fill="none" stroke="#ff9133" stroke-width="3"></path></svg>
+<sc-for list="{{waveCaps}}" as="w" hint-placeholder-count="3"><div class="wcap" style="{{w.style}}"><span class="cap">{{w.label}}</span><span class="cnt">{{w.n}}</span><span class="sub" style="font-size:12px">{{w.est}}</span></div></sc-for>
+<sc-for list="{{boCards}}" as="t" hint-placeholder-count="9"><a class="{{t.boCls}}" href="{{t.href}}" onClick="{{t.pick}}" style="{{t.boStyle}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><div class="hd wk-t"><span class="t" style="flex:1;font-size:16px">{{t.name}}</span><span class="{{t.pillCls}}">{{t.pill}}</span></div><div class="af wk-t" style="justify-content:center">{{t.estTxt}}</div></a></sc-for>
+<div class="pane bo-foot"><span class="cap" style="color:#ff9133">Critical path</span><div class="chain"><sc-for list="{{critRows}}" as="c" hint-placeholder-count="3"><sc-if value="{{c.arrow}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></sc-if><sc-if value="{{c.card}}" hint-placeholder-val="{{ true }}"><a class="{{c.cls}}" href="TicketChat.dc.html"><sc-if value="{{c.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{c.img}}" alt=""></sc-if><span class="t grow wk-t" style="font-size:15px">{{c.name}}</span></a></sc-if></sc-for></div><div class="lg" aria-hidden="true"><span><i></i>After</span><span><i class="w"></i>Waits on</span><span><i class="c"></i>Critical path</span></div></div>
+</div></sc-if>
+</div></sc-if>
 </div>
 
-<sc-if value="{{desk}}" hint-placeholder-val="{{ false }}"><aside class="pane strong ac-side">
-<div style="display:flex;align-items:center;gap:10px"><span class="sub">#{{sel.id}}</span><h2 class="h2" style="flex:1">{{sel.name}}</h2><span class="num" style="{{sel.numStyle}}">{{sel.pctTxt}}</span></div>
+<sc-if value="{{modal}}" hint-placeholder-val="{{ false }}"><div class="tk-scrim" onClick="{{closeModal}}"></div>
+<section class="pane strong tkm" role="dialog" aria-modal="true" aria-label="{{sel.name}}">
+<header class="tkm-h">
+<sc-if value="{{sel.hasImg}}" hint-placeholder-val="{{ true }}"><img class="th" src="{{sel.img}}" alt=""></sc-if>
+<div class="tt"><h2 class="h2"><span>#{{sel.id}}</span>{{sel.name}}</h2><div class="meta"><span class="{{sel.pillCls}}">{{sel.pill}}</span><span class="num" style="{{sel.numStyleSm}}">{{sel.pctTxt}}</span><span>{{sel.phaseTxt}}</span><span>{{sel.estTxt}}</span></div></div>
+<div class="tkm-act">
+<sc-if value="{{sel.hasAgent}}" hint-placeholder-val="{{ true }}"><span class="achip" style="{{sel.agStyle}}"><i>{{sel.agMono}}</i>{{sel.agName}}<button class="orb sm" type="button" aria-label="Pause agent"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1"></rect><rect x="14" y="5" width="4" height="14" rx="1"></rect></svg></button></span></sc-if>
+<a class="orb" href="https://github.com" aria-label="Issue on GitHub"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M12 2.5a9.5 9.5 0 0 0-3 18.5c.5.1.7-.2.7-.5v-1.7c-2.6.6-3.2-1.2-3.2-1.2-.4-1.1-1-1.4-1-1.4-.9-.6 0-.6 0-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.3 1 2.9.8.1-.6.3-1 .6-1.3-2.1-.2-4.3-1-4.3-4.7 0-1 .4-1.9 1-2.6-.1-.2-.4-1.2.1-2.5 0 0 .8-.3 2.6 1a9 9 0 0 1 4.8 0c1.8-1.3 2.6-1 2.6-1 .5 1.3.2 2.3.1 2.5.6.7 1 1.6 1 2.6 0 3.7-2.2 4.5-4.3 4.7.3.3.6.9.6 1.8v2.7c0 .3.2.6.7.5A9.5 9.5 0 0 0 12 2.5z"></path></svg></a>
+<sc-if value="{{sel.hasPr}}" hint-placeholder-val="{{ true }}"><a class="prl" href="https://github.com" aria-label="{{sel.prAria}}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"></circle><circle cx="6" cy="18" r="2.5"></circle><circle cx="18" cy="18" r="2.5"></circle><path d="M6 8.5v7M18 15.5V10a3 3 0 0 0-3-3h-4M13 4.5 10.5 7 13 9.5"></path></svg>{{sel.prTxt}}</a></sc-if>
+<button class="orb" type="button" aria-label="Copy link"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"></path><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></button>
+<button class="orb" type="button" aria-label="Close" onClick="{{closeModal}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></button>
+</div>
+</header>
+<div class="tkm-b">
+<aside class="tkm-side">
 <div class="bar"><b style="{{sel.barStyle}}"></b></div>
-<sc-if value="{{sel.hasImg}}" hint-placeholder-val="{{ true }}"><img src="{{sel.img}}" alt="Latest round" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:16px"></sc-if>
-<div style="display:flex;gap:8px;align-items:center"><span class="{{sel.pillCls}}">{{sel.pill}}</span><span class="sub">{{sel.note}}</span></div>
-<sc-if value="{{sel.hasAfter}}" hint-placeholder-val="{{ true }}"><div class="sec"><div class="cap">After</div><div class="row" style="min-height:44px"><span class="{{sel.after.pillCls}}">{{sel.after.pill}}</span><span class="t grow" style="font-size:15px">{{sel.after.name}}</span></div></div></sc-if>
-<sc-if value="{{sel.hasUnblocks}}" hint-placeholder-val="{{ true }}"><div class="sec"><div class="cap">Unblocks</div><sc-for list="{{sel.unblocks}}" as="u" hint-placeholder-count="1"><div class="row" style="min-height:44px"><span class="{{u.pillCls}}">{{u.pill}}</span><span class="t grow" style="font-size:15px">{{u.name}}</span></div></sc-for></div></sc-if>
-<div style="display:flex;gap:10px;margin-top:auto"><a class="btn info" href="{{sel.href}}" style="flex:2">Open chat</a><a class="btn" href="https://github.com" style="flex:1" aria-label="Open the issue"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"></path></svg></a></div>
-</aside></sc-if>
+<ol class="wph" aria-label="Work phases"><sc-for list="{{sel.phasesList}}" as="p" hint-placeholder-count="8"><li class="{{p.cls}}"><span class="ic"><sc-if value="{{p.isDone}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if></span><span class="n">{{p.name}}</span><small>{{p.detail}}</small></li></sc-for></ol>
+<sc-if value="{{sel.hasAfter}}" hint-placeholder-val="{{ true }}"><div class="sec"><div class="cap">Waits on</div><a class="{{sel.after.cls}}" href="TicketChat.dc.html"><sc-if value="{{sel.after.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{sel.after.img}}" alt=""></sc-if><span class="t grow wk-t" style="font-size:15px">{{sel.after.name}}</span><span class="{{sel.after.pillCls}}">{{sel.after.pill}}</span></a></div></sc-if>
+<sc-if value="{{sel.hasUnblocks}}" hint-placeholder-val="{{ true }}"><div class="sec"><div class="cap">Unblocks</div><sc-for list="{{sel.unblocks}}" as="u" hint-placeholder-count="1"><a class="{{u.cls}}" href="TicketChat.dc.html"><sc-if value="{{u.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{u.img}}" alt=""></sc-if><span class="t grow wk-t" style="font-size:15px">{{u.name}}</span><span class="{{u.pillCls}}">{{u.pill}}</span></a></sc-for></div></sc-if>
+</aside>
+<div class="tkm-chat chat">
+<div class="thread">
+<div class="msg sys">Started from the plan · step 4 of 11</div>
+<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Searched 2,117 map layouts for forest roads</div>
+<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Laid the road from the approved forest set</div>
+<div class="msg a">Round 2 is up.<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Forest road round 2" style="height:240px"></div>
+<div class="msg me">Make the bend wider near the camp</div>
+<div class="step"><span class="pulse" style="width:8px;height:8px;background:#74c8ed;box-shadow:none"></span>{{sel.note}}</div>
+</div>
+<div class="foot"><dc-import name="ChatComposer" placeholder="Message the agent" hint-size="100%,52px"></dc-import></div>
+</div>
+</div>
+</section></sc-if>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["list","kanban","gantt"],"default":"list"},"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["list","kanban","gantt","build"],"default":"list"},"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"ticket":{"editor":"text","default":""},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
   renderVals() {
     var s = this.state || {};
     var self = this;
     var desk = (this.props.layout ?? 'phone') === 'desktop';
     var view = s.view || this.props.view || 'list';
-    var selId = s.sel || '41';
+    var selId = s.sel || this.props.ticket || '41';
+    var modal = desk && (s.modal != null ? s.modal : !!this.props.ticket);
     var B = '/_blob/';
     var IMG = { camp: '61ce756c37a2d33cfa09b46f8efab54c', dusk: '6542c56dab71e4c9e3fd37eae85f52d4', road: '872297a93885b712cae462724579bd64', torch: '846b7bcff6d10e45d6296458c240c867', cave: 'e53607da92b7d30a4a5d9f5b91e12059' };
     var K = { done: '#94d742', you: '#ff9133', work: '#74c8ed', queued: '#5a5566' };
     var PILL = { done: ['pill done', 'Done'], you: ['pill you', 'Waiting on you'], work: ['pill work', 'Working'], queued: ['pill wait', 'Queued'] };
+    var AG = { codex: ['C', 'Codex', '#74c8ed'], claude: ['A', 'Claude', '#ff9133'] };
     var T = [
-      { id: '8', name: 'Hero base bodies', phase: 1, st: 'done', pct: 100, a: 0, w: 16, href: 'TicketChat.dc.html', note: 'Shipped this morning' },
-      { id: '9', name: 'Roadside camp', phase: 1, st: 'done', pct: 100, a: 4, w: 18, img: 'camp', href: 'TicketChat.dc.html', note: 'Shipped this morning', play: true },
-      { id: '969', name: 'Dusk and torch', phase: 2, st: 'you', pct: 80, a: 18, w: 40, img: 'dusk', after: '9', href: 'Review.dc.html', note: 'Warmer torch or cooler dusk?' },
-      { id: '41', name: 'Forest road', phase: 2, st: 'work', pct: 55, a: 24, w: 44, img: 'road', after: '9', href: 'TicketChat.dc.html', note: 'Placing tree clusters' },
-      { id: '1012', name: 'Warmer torches', phase: 2, st: 'work', pct: 30, a: 44, w: 32, img: 'torch', href: 'AgentChat.dc.html', note: 'Your chat · rendering two looks' },
-      { id: '22', name: 'First half playable', phase: 2, st: 'work', pct: 40, a: 30, w: 46, after: '8', href: 'TicketChat.dc.html', note: 'Wiring the first quest' },
-      { id: '44', name: 'Merchant stall', phase: 2, st: 'queued', pct: 0, a: 70, w: 18, waits: '41', href: 'TicketChat.dc.html', note: 'Waits on Forest road' },
-      { id: '51', name: 'Cave entrance', phase: 3, st: 'queued', pct: 0, a: 78, w: 22, img: 'cave', waits: '22', href: 'TicketChat.dc.html', note: 'Waits on First half playable' },
-      { id: '52', name: 'Boss door', phase: 3, st: 'queued', pct: 0, a: 80, w: 20, waits: '22', href: 'TicketChat.dc.html', note: 'Waits on First half playable' }
+      { id: '8', name: 'Hero base bodies', phase: 1, wave: 1, st: 'done', pct: 100, a: 0, w: 16, est: 2, href: 'TicketChat.dc.html', note: 'Shipped this morning', pr: 2140 },
+      { id: '9', name: 'Roadside camp', phase: 1, wave: 1, st: 'done', pct: 100, a: 4, w: 18, est: 3, img: 'camp', href: 'TicketChat.dc.html', note: 'Shipped this morning', pr: 2144 },
+      { id: '1012', name: 'Warmer torches', phase: 2, wave: 1, st: 'work', pct: 30, a: 44, w: 32, est: 2, img: 'torch', agent: 'claude', href: 'AgentChat.dc.html', note: 'Rendering two looks' },
+      { id: '22', name: 'First half playable', phase: 2, wave: 2, st: 'work', pct: 40, a: 30, w: 46, est: 6, dep: '8', agent: 'codex', href: 'TicketChat.dc.html', note: 'Wiring the first quest', pr: 2171 },
+      { id: '41', name: 'Forest road', phase: 2, wave: 2, st: 'work', pct: 55, a: 24, w: 44, est: 4, img: 'road', dep: '9', agent: 'codex', href: 'TicketChat.dc.html', note: 'Placing tree clusters', pr: 2168 },
+      { id: '969', name: 'Dusk and torch', phase: 2, wave: 2, st: 'you', pct: 80, a: 18, w: 40, est: 2, img: 'dusk', dep: '9', agent: 'codex', href: 'Review.dc.html', note: 'Warmer torch or cooler dusk?', pr: 2160 },
+      { id: '51', name: 'Cave entrance', phase: 3, wave: 3, st: 'queued', pct: 0, a: 78, w: 22, est: 3, img: 'cave', dep: '22', href: 'TicketChat.dc.html', note: 'Waits on First half playable' },
+      { id: '52', name: 'Boss door', phase: 3, wave: 3, st: 'queued', pct: 0, a: 80, w: 20, est: 3, dep: '22', href: 'TicketChat.dc.html', note: 'Waits on First half playable' },
+      { id: '44', name: 'Merchant stall', phase: 2, wave: 3, st: 'queued', pct: 0, a: 70, w: 18, est: 2, dep: '41', href: 'TicketChat.dc.html', note: 'Waits on Forest road' }
     ];
+    var CRIT = ['8', '22', '51'];
     var byId = {}; T.forEach(function (t) { byId[t.id] = t; });
+    var queue = ['44', '51', '52'];
     var deco = function (t) {
-      var k = K[t.st]; var p = PILL[t.st]; var dep = t.waits ? byId[t.waits] : null;
+      var k = K[t.st]; var p = PILL[t.st]; var dep = t.dep ? byId[t.dep] : null; var waiting = !!(dep && dep.st !== 'done');
+      var ag = t.agent ? AG[t.agent] : null; var crit = CRIT.indexOf(t.id) >= 0; var pic = !!t.img; var cur = desk && t.id === selId && modal;
+      var qi = queue.indexOf(t.id);
       return {
-        id: t.id, name: t.name, note: t.note, hasImg: !!t.img, img: t.img ? B + IMG[t.img] : '',
-        href: t.href, pick: desk ? function (e) { e.preventDefault && e.preventDefault(); self.setState({ sel: t.id }); } : null,
-        pctTxt: t.pct + '%', showPct: t.st !== 'queued' && t.st !== 'done', pillCls: p[0], pill: p[1],
-        numStyle: 'color:' + (t.st === 'you' ? '#ff9133' : '#74c8ed'), numStyleSm: 'font-size:16px;color:' + (t.st === 'you' ? '#ff9133' : '#74c8ed'),
+        id: t.id, name: t.name, note: t.note, hasImg: pic, img: pic ? B + IMG[t.img] : '',
+        href: t.href, pick: desk ? function (e) { if (e && e.preventDefault) e.preventDefault(); self.setState({ sel: t.id, modal: true }); } : null,
+        pctTxt: t.pct + '%', showPct: t.st === 'work' || t.st === 'you', showPill: t.st === 'queued' || t.st === 'done', pillCls: p[0], pill: p[1],
+        numStyle: 'color:' + (t.st === 'you' ? '#ff9133' : t.st === 'done' ? '#94d742' : t.st === 'queued' ? '#c4beb0' : '#74c8ed'), numStyleSm: 'font-size:16px;color:' + (t.st === 'you' ? '#ff9133' : '#74c8ed'),
         barStyle: 'width:' + t.pct + '%;background:' + k, rimStyle: t.st === 'you' ? '--rim-grad:linear-gradient(180deg,#ff9133,rgba(255,145,51,.45))' : '',
         big: t.st === 'you' || t.st === 'work', small: !(t.st === 'you' || t.st === 'work'),
-        rowCls: 'row wk' + (t.img ? ' pic' : '') + ((t.st === 'you' || t.st === 'work') ? ' wr' : '') + (desk && t.id === selId ? ' sel' : ''),
-        kcCls: 'kc wk' + (t.img ? ' pic' : '') + (t.st === 'you' ? ' you' : '') + (t.waits ? ' wait-on' : '') + (desk && t.id === selId ? ' sel' : ''),
-        grCls: 'gr' + (desk && t.id === selId ? ' sel' : ''), gnCls: 'gn' + (t.img ? ' wk pic' : ''),
-        aria: t.name + ', ' + p[1] + (t.st === 'queued' ? '' : ', ' + t.pct + '%') + (dep ? ', waits on ' + dep.name : ''),
-        waits: !!dep, depStyle: dep ? 'left:calc(' + (t.a) + '% - 12px)' : '',
-        barCls: t.waits ? 'wait-on' : '', spanStyle: 'left:' + t.a + '%;width:' + t.w + '%;--k:' + k, fillStyle: 'width:' + (t.st === 'queued' ? 0 : t.pct) + '%'
+        rowCls: 'row lr wk' + (pic ? ' pic' : '') + ((t.st === 'you' || t.st === 'work') ? ' wr' : ''),
+        lrowCls: 'row lrow wk' + (pic ? ' pic' : '') + (cur ? ' sel' : ''),
+        sqCls: 'sq' + (pic ? '' : ' noimg') + (t.st === 'you' ? ' you' : '') + (waiting ? ' wait-on' : ''),
+        boCls: 'row bo-c wk' + (pic ? ' pic' : '') + (crit ? ' crit-on' : '') + (waiting ? ' wait-on' : ''),
+        grCls: 'gr', gnCls: 'gn' + (pic ? ' wk pic' : ''),
+        aria: t.name + ', ' + p[1] + (t.st === 'queued' || t.st === 'done' ? '' : ', ' + t.pct + '%') + (waiting ? ', waits on ' + dep.name : ''),
+        waits: waiting, depStyle: waiting ? 'left:calc(' + t.a + '% - 12px)' : '',
+        barCls: waiting ? 'wait-on' : '', spanStyle: 'left:' + t.a + '%;width:' + t.w + '%;--k:' + k, fillStyle: 'width:' + (t.st === 'queued' ? 0 : t.pct) + '%',
+        hasDep: !!dep, depTxt: dep ? (waiting ? 'Waits on ' : 'After ') + dep.name : '', waitTxt: waiting ? dep.name : '',
+        hasAgent: !!ag, agMono: ag ? ag[0] : '', agName: ag ? ag[1] : '', agStyle: ag ? '--k:' + ag[2] : '',
+        qn: qi >= 0 ? 'Q' + (qi + 1) : '', estTxt: '~' + t.est + ' h',
+        hasPr: !!t.pr, prTxt: t.pr ? '#' + t.pr : '', prAria: t.pr ? 'Pull request ' + t.pr : '',
+        phaseTxt: 'Wave ' + t.wave, st: t.st
       };
     };
     var D = T.map(deco); var dById = {}; D.forEach(function (d) { dById[d.id] = d; });
@@ -165,24 +342,62 @@ class Component extends DCLogic {
       { label: 'Needs you', items: pick(['969']) },
       { label: 'Working', items: pick(['41', '1012', '22']) },
       { label: 'Next', items: pick(['44', '51', '52']) },
-      { label: 'Done today', items: pick(['9', '8']) }
+      { label: 'Done', items: pick(['9', '8']) }
+    ].map(function (g) { return Object.assign(g, { n: g.items.length }); });
+    var pair = s.pair || 0;
+    var boardCols = desk ? groups : groups.slice(pair * 2, pair * 2 + 2);
+    var pairs = [0, 1].map(function (n) { return { label: groups[n * 2].label + ' and ' + groups[n * 2 + 1].label, pressed: pair === n ? 'true' : 'false', pick: function () { self.setState({ pair: n }); } }; });
+    var orderSecs = [
+      { label: 'Live', items: pick(['969', '41', '1012', '22']) },
+      { label: 'Planned, in build order', items: pick(queue) },
+      { label: 'Done', items: pick(['9', '8']) }
     ].map(function (g) { return Object.assign(g, { n: g.items.length }); });
     var phases = [1, 2, 3].map(function (n) {
       var its = T.filter(function (t) { return t.phase === n; });
       var pct = Math.round(its.reduce(function (a, t) { return a + t.pct; }, 0) / its.length);
       return { label: 'Phase ' + n, pctTxt: pct + '%', barStyle: 'width:' + pct + '%;background:' + (pct === 100 ? '#94d742' : '#74c8ed'), items: pick(its.map(function (t) { return t.id; })) };
     });
-    var views = [['list', 'List'], ['kanban', 'Board'], ['gantt', 'Timeline']].map(function (v) {
-      return { label: v[1], pressed: view === v[0] ? 'true' : 'false', isList: v[0] === 'list', isBoard: v[0] === 'kanban', isTime: v[0] === 'gantt', pick: function () { self.setState({ view: v[0] }); } };
+    var waveIds = [1, 2, 3].map(function (n) { return T.filter(function (t) { return t.wave === n; }).map(function (t) { return t.id; }); });
+    var waves = waveIds.map(function (ids, i) { return { label: 'Wave ' + (i + 1), n: ids.length, items: pick(ids) }; });
+    var pctAll = Math.round(T.reduce(function (a, t) { return a + t.pct; }, 0) / T.length);
+    var left = 0; CRIT.forEach(function (id) { var t = byId[id]; left += t.est * (1 - t.pct / 100); });
+    var nDone = T.filter(function (t) { return t.st === 'done'; }).length;
+    var nWork = T.filter(function (t) { return t.st === 'work'; }).length;
+    var nWait = T.filter(function (t) { return t.dep && byId[t.dep].st !== 'done'; }).length;
+    var sum = { pctTxt: pctAll + '%', barStyle: 'width:' + pctAll + '%', line: nDone + ' of ' + T.length + ' done · ' + nWork + ' working', working: nWork, left: '~' + Math.round(left) + ' h',
+      done: nDone, open: T.length - nDone, waiting: nWait, total: T.length, crit: '~' + Math.round(left) + ' h' };
+    // desktop build-order map: waves as columns, links between cards (aiur Build order relations: depends on, critical path)
+    var CW = 400, CH = 104, GAP = 22, TOP = 34, MAPW = 1384, colGap = (MAPW - 3 * CW) / 2;
+    var pos = {};
+    waveIds.forEach(function (ids, c) { ids.forEach(function (id, r) { pos[id] = { x: c * (CW + colGap), y: TOP + r * (CH + GAP) }; }); });
+    var curve = function (a, b) { var x1 = a.x + CW, y1 = a.y + CH / 2, x2 = b.x, y2 = b.y + CH / 2, m = (x1 + x2) / 2; return 'M' + x1 + ' ' + y1 + 'C' + m + ' ' + y1 + ' ' + m + ' ' + y2 + ' ' + x2 + ' ' + y2; };
+    var linkD = '', waitD = '', critD = '';
+    T.forEach(function (t) { if (!t.dep) return; var d = curve(pos[t.dep], pos[t.id]); var onCrit = CRIT.indexOf(t.id) > 0 && CRIT.indexOf(t.dep) >= 0;
+      if (onCrit) critD += d; else if (byId[t.dep].st !== 'done') waitD += d; else linkD += d; });
+    var boCards = T.map(function (t) { return Object.assign({}, dById[t.id], { boStyle: 'left:' + pos[t.id].x + 'px;top:' + pos[t.id].y + 'px;width:' + CW + 'px;height:' + CH + 'px;' + (dById[t.id].rimStyle || '') }); });
+    var waveCaps = waveIds.map(function (ids, c) { var h = ids.reduce(function (a, id) { return a + byId[id].est; }, 0); return { label: 'Wave ' + (c + 1), n: ids.length, est: '~' + h + ' h', style: 'left:' + (c * (CW + colGap) + 6) + 'px' }; });
+    var critRows = [];
+    CRIT.forEach(function (id, i) { var t = byId[id]; if (i) critRows.push({ arrow: true, card: false }); critRows.push({ arrow: false, card: true, name: t.name, hasImg: !!t.img, img: t.img ? B + IMG[t.img] : '', cls: 'row wk' + (t.img ? ' pic' : '') }); });
+    var views = [['list', 'List'], ['kanban', 'Board'], ['gantt', 'Timeline'], ['build', 'Build order']].map(function (v) {
+      return { label: v[1], pressed: view === v[0] ? 'true' : 'false', isList: v[0] === 'list', isBoard: v[0] === 'kanban', isTime: v[0] === 'gantt', isBo: v[0] === 'build', pick: function () { self.setState({ view: v[0] }); } };
     });
     var st = byId[selId]; var sd = dById[selId];
-    var unb = T.filter(function (t) { return t.waits === selId; }).map(function (t) { return { name: '#' + t.id + ' ' + t.name, pillCls: PILL[t.st][0], pill: PILL[t.st][1] }; });
-    var aft = st.after ? byId[st.after] : (st.waits ? byId[st.waits] : null);
-    var sel = Object.assign({}, sd, { href: st.href, hasAfter: !!aft, after: aft ? { name: '#' + aft.id + ' ' + aft.name, pillCls: PILL[aft.st][0], pill: PILL[aft.st][1] } : {}, unblocks: unb, hasUnblocks: unb.length > 0 });
+    var mini = function (t) { var d = dById[t.id]; return { name: t.name, hasImg: !!t.img, img: d.img, cls: 'row minirow wk' + (t.img ? ' pic' : ''), pillCls: PILL[t.st][0], pill: PILL[t.st][1] }; };
+    var unb = T.filter(function (t) { return t.dep === selId; }).map(mini);
+    var aft = st.dep ? byId[st.dep] : null;
+    var PH = [['Reading ticket', ''], ['Plan', ''], ['Progress', '6 edits'], ['Commits', ''], ['Testing', ''], ['CI', ''], ['Review', ''], ['Merge', '']];
+    var curIx = st.st === 'done' ? 8 : st.st === 'queued' ? 0 : st.st === 'you' ? 6 : (st.pct >= 50 ? 3 : 2);
+    var phasesList = PH.map(function (p, i) { return { name: p[0], detail: i < curIx ? (i === 2 ? '6 edits' : i === 3 ? '3 commits' : '') : (i === curIx ? (p[1] || 'now') : ''), cls: i < curIx ? 'done' : i === curIx ? 'cur' : 'todo', isDone: i < curIx }; });
+    var sel = Object.assign({}, sd, { hasAfter: !!aft, after: aft ? mini(aft) : {}, unblocks: unb, hasUnblocks: unb.length > 0, phasesList: phasesList });
     return {
-      desk: desk, phone: !desk, sel: sel, views: views, 
-      rootCls: desk ? 'g wide rim' : 'g phone rim', rootStyle: desk ? 'width:1440px;height:900px' : '',
-      isList: view === 'list', isBoard: view === 'kanban', isTime: view === 'gantt', groups: groups, phases: phases
+      desk: desk, phone: !desk, sel: sel, views: views, modal: modal,
+      closeModal: function () { self.setState({ modal: false }); },
+      rootCls: (desk ? 'g wide rim acv' : 'g phone rim acv'), rootStyle: desk ? 'width:1440px;height:900px' : '',
+      isList: view === 'list', listPhone: view === 'list' && !desk, listDesk: view === 'list' && desk,
+      boardCols: boardCols, pairs: pairs, isBoard: view === 'kanban', isTime: view === 'gantt', isBo: view === 'build', groups: groups, orderSecs: orderSecs, phases: phases, sum: sum,
+      waves: waves, critTxt: CRIT.map(function (id) { return byId[id].name; }).join(' → '),
+      boStyle: desk ? 'height:100%' : '', sumStyle: desk ? '--n:6' : '--n:4',
+      linkD: linkD || 'M0 0', waitD: waitD || 'M0 0', critD: critD || 'M0 0', boCards: boCards, waveCaps: waveCaps, critRows: critRows
     };
   }
 }

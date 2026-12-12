@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>5 Players</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+.pickn i{width:16px;height:16px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(242,234,214,.4);transition:background .2s,box-shadow .2s}
+.cat .qt[aria-disabled="true"]{opacity:.45}
+.pickn i.on{background:#74c8ed;box-shadow:inset 0 0 0 2px #74c8ed,0 0 12px rgba(116,200,237,.5)}</style>
+</helmet>
+<div class="g cat phone rim" ref="{{wire}}">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top" style="align-items:center;height:84px;padding:14px 14px 0 14px"><a class="gb round" href="NgWorld.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px"><h1 class="h1" style="font-size:24px;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%">Players</h1><div class="dots" aria-label="Step 5 of 11"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i><i class=""></i></div></div><span style="width:44px;flex:none"></span></div><div role="group" aria-label="Who plays?" style="position:absolute;left:14px;right:14px;top:104px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px"><button class="qt" style="height:132px;font-size:16px" aria-pressed="true"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"></circle><path d="M4 21a8 8 0 0 1 16 0"></path></svg>Solo</button><button class="qt" style="height:132px;font-size:16px" aria-pressed="false"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20a6.5 6.5 0 0 1 13 0"></path><circle cx="17" cy="9" r="2.8"></circle><path d="M16 14.2a5.5 5.5 0 0 1 6 5.8"></path></svg>Multiplayer</button><button class="qt" style="height:132px;font-size:16px" aria-pressed="false"><svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>Other</button></div><div style="position:absolute;left:14px;right:14px;bottom:26px;display:flex;align-items:center;gap:10px"><button class="gb" style="height:56px;padding:0 22px">Skip</button><a class="gb acc" href="NgAdjust.dc.html" style="flex:1;height:56px;font:600 20px Fredoka" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { wire: function(root){if(!root||root.__pk)return;root.__pk=1;var MAX=1;function sync(){var n=root.querySelectorAll('.qt[aria-pressed="true"]').length;var dots=root.querySelectorAll('.pickn i');for(var k=0;k<dots.length;k++)dots[k].className=k<n?'on':'';var box=root.querySelector('.pickn');if(box)box.setAttribute('aria-label',n+' of '+MAX+' picked');var all=root.querySelectorAll('.qt');for(var j=0;j<all.length;j++){var off=MAX>1&&n>=MAX&&all[j].getAttribute('aria-pressed')!=='true';if(off)all[j].setAttribute('aria-disabled','true');else all[j].removeAttribute('aria-disabled');}}root.addEventListener('click',function(e){var b=e.target.closest&&e.target.closest('.qt');if(!b)return;var on=b.getAttribute('aria-pressed')==='true';if(MAX===1){var a=root.querySelectorAll('.qt');for(var i=0;i<a.length;i++)a[i].setAttribute('aria-pressed','false');b.setAttribute('aria-pressed',on?'false':'true');sync();return;}if(!on&&root.querySelectorAll('.qt[aria-pressed="true"]').length>=MAX)return;b.setAttribute('aria-pressed',on?'false':'true');sync();});sync();} };
+  }
+}
+</script>
+</body>
+</html>
