@@ -1868,9 +1868,10 @@ export function GameScreen({
           editing={mode === 'edit'}
           onPanelMap={() => setPicksQuery((value) => (value === null ? '' : null))}
           onPanelMapClose={() => setPicksQuery(null)}
-          strip={
+          strip={(visible) => (
             <EditorAssetStrip
               gameId={gameId}
+              visible={visible}
               build={runningBuildId}
               scenarios={frameState.manifest?.scenarios}
               scenesVisible={frameState.editorPanels?.map?.visible !== false}
@@ -1890,7 +1891,7 @@ export function GameScreen({
               onOpenPicks={setPicksQuery}
               onClosePicks={() => setPicksQuery(null)}
             />
-          }
+          )}
           game={gameStage}
           conversation={{
             gameId,

@@ -64,7 +64,8 @@ export function Chat({
     : (draft ?? { gameId: '', branchId: 'main', title: '' });
   const canPost = streamId !== undefined && !(job && job.id === streamId && isTerminal(job.state));
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
-  const [tab, setTab] = useState<'chat' | 'reviews'>('chat');
+  const [reviewedJobId, setReviewedJobId] = useState<string>();
+  const tab = job?.aiurIssueNumber != null && reviewedJobId === job.id ? 'reviews' : 'chat';
   const [pendingText, setPendingText] = useState('');
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
@@ -211,7 +212,7 @@ export function Chat({
             label="Conversation"
             value={tab}
             options={CONVERSATION_TABS}
-            onValueChange={(value) => setTab(value as typeof tab)}
+            onValueChange={(value) => setReviewedJobId(value === 'reviews' ? job.id : undefined)}
           />
         </div>
       )}

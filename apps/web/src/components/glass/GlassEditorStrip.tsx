@@ -87,7 +87,11 @@ export function GlassEditorStrip({
                     onError={(event) => (event.currentTarget.hidden = true)}
                   />
                 )}
-                {fallback && <span className="ogm-editor-strip-fallback">{fallback}</span>}
+                {fallback && (
+                  <span className="ogm-editor-strip-fallback" data-text={typeof fallback === 'string' || undefined}>
+                    {fallback}
+                  </span>
+                )}
               </StripButton>
             ))}
           </div>

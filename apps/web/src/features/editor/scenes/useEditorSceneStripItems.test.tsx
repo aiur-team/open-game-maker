@@ -62,6 +62,21 @@ it('loads scene documents and starts scenarios from the combined strip in edit m
   expect(Object.fromEntries(query)).toEqual({ mode: 'edit', keep: '1', scene: 'tavern' });
 });
 
+it('shows distinct names for saved scenes without thumbnails', async () => {
+  getEditorScenes.mockResolvedValue({
+    scenes: [
+      { id: 'goblin-cave', rev: 1, author: 'kevin' },
+      { id: 'goblin-cellar', rev: 1, author: 'kevin' },
+    ],
+  });
+  render(view());
+
+  const cave = await screen.findByRole('button', { name: /^Goblin cave,/ });
+  const cellar = screen.getByRole('button', { name: /^Goblin cellar,/ });
+  expect(within(cave).getByText('Goblin cave')).toBeVisible();
+  expect(within(cellar).getByText('Goblin cellar')).toBeVisible();
+});
+
 it('keeps a running build’s scenarios through a remount and clears them for a new build', async () => {
   const { rerender } = render(view({ scenarios: cavernScenarios }));
   const title = { name: 'Crypt, changed by an agent' };

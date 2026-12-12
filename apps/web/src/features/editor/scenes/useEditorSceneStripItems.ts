@@ -49,7 +49,7 @@ export function useEditorSceneStripItems(
   return scenes.map((scene) => ({
     id: `scene:${scene.id}`,
     label: sceneChipLabel(scene),
-    fallback: scene.title.charAt(0),
+    fallback: scene.title,
     pressed: sceneId !== null ? scene.id === sceneId : scenario !== null && scene.scenario === scenario,
     onSelect: () => openScene(scene),
   }));

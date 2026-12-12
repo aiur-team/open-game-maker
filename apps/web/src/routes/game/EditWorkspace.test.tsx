@@ -1,8 +1,11 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { createElement, type ComponentProps } from 'react';
 import { GlassOrb } from '../../components/glass';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
+import { EditorAssetStrip } from '../../features/editor/library/EditorAssetStrip';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import type { ConversationView } from './EditConversation';
 import { EditPlayBar, EditWorkspace, GameEditWorkspace } from './EditWorkspace';
@@ -35,6 +38,8 @@ function renderChat({ open, unread, onOpen, onClose, threadId }: ConversationVie
     </>
   );
 }
+
+const renderStrip = (visible: boolean) => (visible ? <div>Assets</div> : null);
 
 /* The real conversation streams from the API; the test plays its messages in directly. */
 let emitMessages: ((messages: StreamedChatMessage[]) => void) | undefined;
@@ -147,31 +152,54 @@ it('marks the orb unread when the agent replies while chat is minimised and clea
 });
 
 it('keeps both editing controls out of play mode', () => {
-  render(<EditWorkspace game={<div>Game</div>} chat={renderChat} strip={<div>Assets</div>} editing={false} />);
+  render(<EditWorkspace game={<div>Game</div>} chat={renderChat} strip={renderStrip} editing={false} />);
   expect(screen.getByText('Game')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
   expect(screen.queryByRole('textbox')).toBeNull();
   expect(screen.queryByText('Assets')).toBeNull();
 });
 
-it('starts with the conversation docked in landscape and keeps the composer mounted when minimised', () => {
+it.each([844, 1440])('keeps only the visible strip registered with a %spx chat dock', (width) => {
   vi.stubGlobal(
     'matchMedia',
-    vi.fn().mockReturnValue({
-      matches: true,
+    vi.fn((query: string) => ({
+      matches: query.includes('min-width: 760px') || (width >= 1024 && query.includes('min-width: 1024px')),
       addEventListener: vi.fn(),
       removeEventListener: vi.fn(),
-    }),
+    })),
   );
-  const { container } = render(<EditWorkspace game={<div>Game</div>} chat={renderChat} strip={<div>Assets</div>} />);
+  const { container } = render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <EditWorkspace
+          game={<div>Game</div>}
+          chat={renderChat}
+          strip={(visible) => (
+            <EditorAssetStrip
+              gameId="game"
+              visible={visible}
+              scenesVisible={false}
+              assetsReady={false}
+              picksQuery={null}
+              onOpenPicks={vi.fn()}
+              onClosePicks={vi.fn()}
+            />
+          )}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
   const workspace = container.querySelector('.edit-workspace');
   const composer = screen.getByRole('textbox');
+  const stripZone = () => workspace?.querySelector('.edit-workspace-strip [data-focus-zone]');
   expect(workspace).toHaveAttribute('data-chat-docked');
   expect(screen.getByText('Conversation')).toBeVisible();
   expect(screen.getByText('Game')).toBeVisible();
+  if (width < 1024) expect(stripZone()).toBeNull();
+  else expect(stripZone()).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Minimise' }));
   expect(workspace).not.toHaveAttribute('data-chat-docked');
-  expect(screen.getByText('Assets')).toBeVisible();
+  expect(stripZone()).toBeInTheDocument();
   expect(screen.getByRole('textbox')).toBe(composer);
 });
 
@@ -191,7 +219,7 @@ it('reports how much space the inline strip and a growing composer need', () => 
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
     return { height: this.classList.contains('edit-workspace-actions') ? height : 0 } as DOMRect;
   });
-  const { container } = render(<EditWorkspace game={<div />} chat={renderChat} strip={<div>Assets</div>} />);
+  const { container } = render(<EditWorkspace game={<div />} chat={renderChat} strip={renderStrip} />);
   const workspace = container.querySelector<HTMLElement>('.edit-workspace')!;
   expect(workspace.style.getPropertyValue('--edit-bottom-controls')).toBe('136px');
   height = 180;

@@ -21,7 +21,7 @@ type EditWorkspaceProps = {
   game: ReactNode;
   chat(view: ConversationView): ReactNode;
   editor?: ReactNode;
-  strip?: ReactNode;
+  strip?(visible: boolean): ReactNode;
   editing?: boolean;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
@@ -30,17 +30,26 @@ type EditWorkspaceProps = {
 };
 
 const DOCKED_CHAT = '(min-width: 760px) and (orientation: landscape)';
+const WIDE_DOCKED_CHAT = '(min-width: 1024px) and (orientation: landscape)';
 const SWIPE_CLOSE = 48;
 
 function useDockedChat() {
-  const [docked, setDocked] = useState(() => window.matchMedia?.(DOCKED_CHAT).matches ?? false);
+  const [layout, setLayout] = useState(() => ({
+    docked: window.matchMedia?.(DOCKED_CHAT).matches ?? false,
+    wide: window.matchMedia?.(WIDE_DOCKED_CHAT).matches ?? false,
+  }));
   useEffect(() => {
-    const media = window.matchMedia?.(DOCKED_CHAT);
-    const update = () => setDocked(media?.matches ?? false);
-    media?.addEventListener('change', update);
-    return () => media?.removeEventListener('change', update);
+    const docked = window.matchMedia?.(DOCKED_CHAT);
+    const wide = window.matchMedia?.(WIDE_DOCKED_CHAT);
+    const update = () => setLayout({ docked: docked?.matches ?? false, wide: wide?.matches ?? false });
+    docked?.addEventListener('change', update);
+    wide?.addEventListener('change', update);
+    return () => {
+      docked?.removeEventListener('change', update);
+      wide?.removeEventListener('change', update);
+    };
   }, []);
-  return docked;
+  return layout;
 }
 
 export function EditWorkspace({
@@ -53,9 +62,10 @@ export function EditWorkspace({
   onPanelMapClose,
   lastReply = 0,
 }: EditWorkspaceProps) {
-  const docked = useDockedChat();
+  const { docked, wide } = useDockedChat();
   const [override, setOverride] = useState<boolean>();
   const open = override ?? docked;
+  const stripVisible = !open || wide;
   const [seen, setSeen] = useState(lastReply);
   const threadId = useId();
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -80,7 +90,7 @@ export function EditWorkspace({
   useEffect(() => {
     const workspace = workspaceRef.current;
     const controls = open ? stripRef.current : controlsRef.current;
-    if (!workspace || !controls || !editing || (open && !docked)) return;
+    if (!workspace || !controls || !editing || !stripVisible) return;
     const property = open ? '--edit-measured-strip-height' : '--edit-bottom-controls';
     const measure = () =>
       workspace.style.setProperty(property, `${Math.ceil(controls.getBoundingClientRect().height)}px`);
@@ -91,7 +101,7 @@ export function EditWorkspace({
       observer?.disconnect();
       workspace.style.removeProperty(property);
     };
-  }, [docked, editing, open, strip != null]);
+  }, [editing, open, strip != null, stripVisible]);
 
   const onOpen = () => {
     restoreFocus.current = true;
@@ -122,7 +132,7 @@ export function EditWorkspace({
           <div ref={controlsRef} className="edit-workspace-actions" data-chat-open={open ? '' : undefined}>
             {strip != null && (
               <div ref={stripRef} className="edit-workspace-strip">
-                {strip}
+                {strip(stripVisible)}
               </div>
             )}
             <FocusContext.Provider value={chatZone.focusKey}>
@@ -199,7 +209,7 @@ export function GameEditWorkspace({
 }: {
   game: ReactNode;
   editor?: ReactNode;
-  strip?: ReactNode;
+  strip?(visible: boolean): ReactNode;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
   conversation: Omit<ComponentProps<typeof EditConversation>, 'view' | 'onMessages'>;

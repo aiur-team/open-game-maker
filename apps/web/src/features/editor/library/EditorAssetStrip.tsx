@@ -11,6 +11,7 @@ const EMPTY_CARDS: readonly EditorLibraryItem[] = [];
 
 export function EditorAssetStrip({
   gameId,
+  visible = true,
   build,
   scenarios,
   scenesVisible,
@@ -23,6 +24,7 @@ export function EditorAssetStrip({
   onClosePicks,
 }: {
   gameId: string;
+  visible?: boolean;
   build?: string;
   scenarios?: readonly string[];
   scenesVisible: boolean;
@@ -78,12 +80,14 @@ export function EditorAssetStrip({
 
   return (
     <>
-      <GlassEditorStrip
-        items={[...scenes, ...assets]}
-        revealItemId={scenes.find(({ pressed }) => pressed)?.id}
-        onSearch={() => onOpenPicks('')}
-        searchExpanded={picksQuery !== null}
-      />
+      {visible && (
+        <GlassEditorStrip
+          items={[...scenes, ...assets]}
+          revealItemId={scenes.find(({ pressed }) => pressed)?.id}
+          onSearch={() => onOpenPicks('')}
+          searchExpanded={picksQuery !== null}
+        />
+      )}
       {picksQuery !== null && (
         <GlassDialog title="Map" className="ogm-bottom editor-picks-dialog" onClose={onClosePicks}>
           <div

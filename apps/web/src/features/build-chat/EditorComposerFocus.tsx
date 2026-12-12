@@ -3,6 +3,7 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { useFocusable } from '../../lib/input';
 
 const COMPOSER_BUTTONS = 'button:is([part="attach"], [part="mic"], [part="voice"], [part="cancel"], [part="send"])';
+type ComposerControl = HTMLButtonElement | HTMLTextAreaElement;
 
 /** Register the pinned composer’s real controls with the editor’s spatial focus zone. */
 export function EditorComposerFocus({
@@ -12,7 +13,7 @@ export function EditorComposerFocus({
   composerRef: RefObject<ComposerElement | null>;
   open: boolean;
 }) {
-  const [buttons, setButtons] = useState<HTMLButtonElement[]>([]);
+  const [focusableControls, setFocusableControls] = useState<ComposerControl[]>([]);
   useEffect(() => {
     const composer = composerRef.current;
     if (!composer) return;
@@ -23,13 +24,15 @@ export function EditorComposerFocus({
       if (!mounted || !shadow) return;
       const shadowButtons = [...shadow.querySelectorAll<HTMLButtonElement>(COMPOSER_BUTTONS)];
       const chat = composer.querySelector<HTMLButtonElement>('button[slot="editor-chat"]');
-      const controls = chat ? [chat, ...shadowButtons] : shadowButtons;
+      const controls: ComposerControl[] = chat ? [chat, ...shadowButtons] : shadowButtons;
+      const input = shadow.querySelector('textarea');
+      if (input) controls.push(input);
       const update = () => {
         const visible = controls.filter(
-          (button) => !button.hidden && !button.disabled && getComputedStyle(button).display !== 'none',
+          (control) => !control.hidden && !control.disabled && getComputedStyle(control).display !== 'none',
         );
-        setButtons((previous) =>
-          previous.length === visible.length && previous.every((button, index) => button === visible[index])
+        setFocusableControls((previous) =>
+          previous.length === visible.length && previous.every((control, index) => control === visible[index])
             ? previous
             : visible,
         );
@@ -40,17 +43,8 @@ export function EditorComposerFocus({
         attributes: true,
         attributeFilter: ['data-recording', 'data-voice-live', 'data-voice-starting'],
       });
-      const input = shadow.querySelector('textarea');
-      const preserveCaret = (event: KeyboardEvent) => {
-        // Native arrows edit text; synthetic gamepad arrows move spatial focus.
-        if (event.isTrusted && event.key.startsWith('Arrow')) event.stopPropagation();
-      };
-      input?.addEventListener('keydown', preserveCaret);
       update();
-      cleanup = () => {
-        observer.disconnect();
-        input?.removeEventListener('keydown', preserveCaret);
-      };
+      cleanup = () => observer.disconnect();
     }
     if (composer.shadowRoot) connect();
     else void customElements.whenDefined(composer.localName).then(connect);
@@ -61,28 +55,35 @@ export function EditorComposerFocus({
     // Opening or minimising the conversation swaps the slotted Chat orb.
   }, [composerRef, open]);
 
-  return buttons.map((button) => <SpatialButton key={button.getAttribute('part') ?? 'chat'} button={button} />);
+  return focusableControls.map((control) => (
+    <SpatialControl key={control.getAttribute('part') ?? 'chat'} control={control} />
+  ));
 }
 
-function SpatialButton({ button }: { button: HTMLButtonElement }) {
+function SpatialControl({ control }: { control: HTMLElement }) {
   const { ref, focusSelf } = useFocusable();
   useLayoutEffect(() => {
-    ref.current = button;
-  }, [button, ref]);
+    ref.current = control;
+  }, [control, ref]);
   useEffect(() => {
     const onFocus = () => focusSelf();
-    const preserveEnter = (event: KeyboardEvent) => {
-      // Native Enter and the gamepad poller already activate the focused button.
-      if (event.key === 'Enter') event.stopPropagation();
+    const preserveNativeKeys = (event: KeyboardEvent) => {
+      // The focused control handles Enter. Native arrows in the textarea move the caret.
+      if (
+        event.key === 'Enter' ||
+        (control instanceof HTMLTextAreaElement && event.isTrusted && event.key.startsWith('Arrow'))
+      ) {
+        event.stopPropagation();
+      }
     };
-    button.addEventListener('focus', onFocus);
-    button.addEventListener('keydown', preserveEnter);
-    const root = button.getRootNode();
-    if ((root instanceof Document || root instanceof ShadowRoot) && root.activeElement === button) onFocus();
+    control.addEventListener('focus', onFocus);
+    control.addEventListener('keydown', preserveNativeKeys);
+    const root = control.getRootNode();
+    if ((root instanceof Document || root instanceof ShadowRoot) && root.activeElement === control) onFocus();
     return () => {
-      button.removeEventListener('focus', onFocus);
-      button.removeEventListener('keydown', preserveEnter);
+      control.removeEventListener('focus', onFocus);
+      control.removeEventListener('keydown', preserveNativeKeys);
     };
-  }, [button, focusSelf]);
+  }, [control, focusSelf]);
   return null;
 }
