@@ -1800,6 +1800,7 @@ describe('GameScreen', () => {
         expect.objectContaining({
           commands: [expect.objectContaining({ op: 'reset', control: 'hero.speed' })],
         }),
+        undefined,
       ),
     );
   }, 15000);

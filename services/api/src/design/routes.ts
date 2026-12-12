@@ -11,6 +11,8 @@ import {
   StableIdSchema,
   TransactionSchema,
   type ControlDecl,
+  type DesignDoc,
+  type EditorCommand,
   type Principal,
   type Transaction,
 } from '@ogm/contracts';
@@ -29,7 +31,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { FsBaseDocSource, type BaseDocSource } from './base-doc.js';
-import { acquireLease, heartbeatLease, LeaseMismatch, releaseLease } from './lease.js';
+import { acquireLease, assertLeaseForWrite, heartbeatLease, LeaseMismatch, releaseLease } from './lease.js';
 import {
   AnswerConflict,
   answerReport,
@@ -39,7 +41,15 @@ import {
   switchBranchBuild,
   effectiveTransactions,
 } from './reapply.js';
-import { createSlotAssetLocker, slotAssetIds, type SlotAssetLocker } from './slot-assets.js';
+import {
+  createSlotAssetLocker,
+  patchedSlotAssets,
+  rawSlotValue,
+  sameSlotValue,
+  slotAssetIds,
+  type AssetSlot,
+  type SlotAssetLocker,
+} from './slot-assets.js';
 import { snapshotAt } from './snapshot.js';
 import { inverseCommandsForControls } from './inverse-commands.js';
 import { publishedSnapshot } from './published-snapshot.js';
@@ -134,6 +144,49 @@ function ownedGame(c: Parameters<typeof requirePrincipal>[0]): {
   return { principal, game };
 }
 
+async function refreshEditorPrincipal(c: Parameters<typeof requirePrincipal>[0], userId: string): Promise<void> {
+  for (const resolve of c.get('deps').registry.principalResolvers) {
+    const principal = await resolve(c);
+    if (!principal) continue;
+    if (principal.kind !== 'user' || principal.userId !== userId) throw new HttpError(403, 'forbidden');
+    c.set('principal', principal);
+    return;
+  }
+  throw new HttpError(403, 'forbidden');
+}
+
+function selectsCatalogueAsset(commands: readonly EditorCommand[]): boolean {
+  return commands.some((command) => {
+    if (command.op !== 'set' || typeof command.value !== 'object' || command.value === null) return false;
+    const id = (command.value as { id?: unknown }).id;
+    return typeof id === 'string' && /^t[12]:/u.test(id);
+  });
+}
+
+function containsCatalogueId(value: unknown, key?: string | number): boolean {
+  const pending: Array<{ value: unknown; key?: string | number }> = [{ value, key }];
+  while (pending.length > 0) {
+    const current = pending.pop()!;
+    if (current.key === 'id' && typeof current.value === 'string' && /^t[12]:/u.test(current.value)) return true;
+    if (typeof current.value === 'object' && current.value !== null) {
+      pending.push(...Object.entries(current.value).map(([key, value]) => ({ key, value })));
+    }
+  }
+  return false;
+}
+
+function resetsSlot(commands: readonly EditorCommand[], slot: AssetSlot): boolean {
+  const command = [...commands]
+    .reverse()
+    .find(
+      (candidate) =>
+        candidate.op !== 'invoke' &&
+        candidate.control === slot.control.id &&
+        (candidate.targets === 'global' ? slot.target === 'global' : candidate.targets.includes(slot.target)),
+    );
+  return command?.op === 'reset';
+}
+
 function readableGame(c: Parameters<typeof requirePrincipal>[0]): GameRow {
   const principal = requirePrincipal(c, ['user']);
   const game = findVisibleGame(c.get('deps').db, routeParam(c, 'gameId'), actorFromPrincipal(principal));
@@ -175,7 +228,8 @@ async function validateTransaction(
   runtime: DesignRuntime,
   branch: ReturnType<typeof resolveBranch>,
   body: z.output<typeof transactionBody>,
-): Promise<ControlDecl[]> {
+  inspectPatches: boolean,
+): Promise<{ controls: ControlDecl[]; doc?: DesignDoc }> {
   try {
     for (const [field, value] of [
       ['patches', body.patches],
@@ -192,7 +246,7 @@ async function validateTransaction(
     throw error;
   }
 
-  if (branch.latestBuildId === null || body.commands.length === 0) return [];
+  if (branch.latestBuildId === null || (body.commands.length === 0 && !inspectPatches)) return { controls: [] };
   const restores = body.commands.filter((command) => command.op === 'invoke' && command.command === 'entity.restore');
   if (restores.length) {
     const txs = effectiveTransactions(readChain(deps.sqlite, branch.id));
@@ -290,7 +344,7 @@ async function validateTransaction(
   if (!controlsResult.success) throw new HttpError(422, 'invalid_transaction', undefined, controlsResult.error.issues);
   const commands = validateCommands(controlsResult.data, doc, body.commands);
   if (!commands.ok) throw new HttpError(422, 'invalid_transaction', undefined, commands.errors);
-  return controlsResult.data;
+  return { controls: controlsResult.data, doc };
 }
 
 function effectiveAfter(c: Parameters<typeof parseQuery>[0], queryAfter: number): number {
@@ -416,9 +470,29 @@ const routes = new Hono<ApiBindings>()
     }
     const branch = branchFor(c, gameId);
     validateBodyPath(body, gameId, branch.id, routeParam(c, 'branch'));
+    const patchHasCatalogueId = body.patches.some((patch) => containsCatalogueId(patch.value, patch.path.at(-1)));
+    const inspectPatches = patchHasCatalogueId;
+    // Fence older tabs before any validation or lock can wait long enough for a proxy timeout.
+    if (
+      principal.kind === 'user' &&
+      branch.latestBuildId !== null &&
+      c.req.header('x-ogm-asset-lock-recovery') !== 'snapshot-v1' &&
+      (selectsCatalogueAsset(body.commands) || patchHasCatalogueId)
+    ) {
+      if (body.sessionId) {
+        releaseLease(deps.sqlite, {
+          gameId,
+          branchId: branch.id,
+          userId: actor,
+          sessionId: body.sessionId,
+          token: body.leaseToken,
+        });
+      }
+      return c.json({ holder: 'read-only mode; reload to continue' }, 423);
+    }
     if (branch.headRev !== body.baseRev) return c.json({ headRev: branch.headRev }, 409);
     const runtime = getDesignRuntime(deps);
-    const controls = await validateTransaction(deps, runtime, branch, body);
+    const { controls, doc } = await validateTransaction(deps, runtime, branch, body, inspectPatches);
     let inverseCommands;
     if (branch.latestBuildId && body.commands.length && body.commands.every((command) => command.op !== 'invoke')) {
       const baseDoc = await runtime.source.load(gameId, branch.latestBuildId);
@@ -432,7 +506,75 @@ const routes = new Hono<ApiBindings>()
       inverseCommands = inverseCommandsForControls(body.commands, prior);
     }
 
+    let patchSlotIds: string[] = [];
+    if (doc && inspectPatches && controls.some((control) => control.widget.kind === 'asset')) {
+      let patchSlots: ReturnType<typeof patchedSlotAssets>;
+      try {
+        patchSlots = patchedSlotAssets(controls, doc, body.patches);
+      } catch {
+        throw new HttpError(422, 'invalid_transaction');
+      }
+      if (patchSlots.changed.length > 0 && branch.latestBuildId) {
+        const baseDoc = patchSlots.changed.some((slot) => resetsSlot(body.commands, slot))
+          ? await runtime.source.load(gameId, branch.latestBuildId)
+          : undefined;
+        patchSlotIds = patchSlots.changed.flatMap((slot) => {
+          const value = rawSlotValue(patchSlots.doc, slot);
+          const previousValue = rawSlotValue(doc, slot);
+          const id = typeof value === 'object' && value !== null ? (value as { id?: unknown }).id : undefined;
+          const oldId =
+            typeof previousValue === 'object' && previousValue !== null
+              ? (previousValue as { id?: unknown }).id
+              : undefined;
+          if (typeof id !== 'string' || !/^t[12]:/u.test(id) || id === oldId) return [];
+          if (
+            baseDoc &&
+            resetsSlot(body.commands, slot) &&
+            sameSlotValue(rawSlotValue(patchSlots.doc, slot), rawSlotValue(baseDoc, slot))
+          )
+            return [];
+          return [id];
+        });
+      }
+    }
+    const slotIds = [...new Set([...slotAssetIds(controls, body.commands), ...patchSlotIds])];
+    let lockedSlots = false;
     try {
+      if (slotIds.length > 0) {
+        // Check before the external commit as well as inside appendTransaction after it.
+        if (branch.status !== 'active') throw new BranchArchived();
+        if (body.kind === 'manual' || body.sessionId !== undefined) {
+          if (!body.sessionId) throw new LeaseMismatch();
+          assertLeaseForWrite(deps.sqlite, {
+            gameId,
+            branchId: branch.id,
+            userId: actor,
+            sessionId: body.sessionId,
+            token: body.leaseToken,
+          });
+        }
+        const locked = await runtime.lockSlotAssets(gameId, slotIds);
+        if (locked === 'refused') throw new HttpError(422, 'slot_asset_refused');
+        if (locked !== 'locked') {
+          deps.log({ event: 'design.slot_assets_not_attached', gameId, ids: slotIds, reason: 'lock_unavailable' });
+          throw new HttpError(503, 'slot_asset_unavailable');
+        }
+        lockedSlots = true;
+        if (principal.kind === 'user') {
+          try {
+            await refreshEditorPrincipal(c, principal.userId);
+            ownedGame(c);
+          } catch (error) {
+            deps.log({
+              event: 'design.slot_assets_not_attached',
+              gameId,
+              ids: slotIds,
+              reason: 'authorization_changed',
+            });
+            throw error;
+          }
+        }
+      }
       const transaction = appendTransaction(deps.sqlite, {
         gameId,
         branchId: branch.id,
@@ -448,11 +590,14 @@ const routes = new Hono<ApiBindings>()
         sessionId: body.sessionId,
       });
       runtime.stream.publish(branch.id, transaction);
-      /* The swapped asset ships only once it is locked (#2341); the commit runs after the response. */
-      const slotIds = slotAssetIds(controls, body.commands);
-      if (slotIds.length > 0) void runtime.lockSlotAssets(gameId, slotIds);
       return c.json({ rev: transaction.rev, ...(inverseCommands ? { inverseCommands } : {}) });
     } catch (error) {
+      if (
+        lockedSlots &&
+        (error instanceof StaleBaseRev || error instanceof LeaseMismatch || error instanceof BranchArchived)
+      ) {
+        deps.log({ event: 'design.slot_assets_not_attached', gameId, ids: slotIds, reason: error.name });
+      }
       if (error instanceof StaleBaseRev) return c.json({ headRev: error.headRev }, 409);
       if (error instanceof LeaseMismatch) return c.json({ holder: 'other-session' }, 423);
       if (error instanceof BranchArchived) return c.json({ error: 'branch_archived' }, 409);

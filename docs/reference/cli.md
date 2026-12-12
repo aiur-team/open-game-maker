@@ -31,6 +31,13 @@ reads. A set id (for example `limezu-modern`) is refused with its family named; 
 `--set` must name a set in that registry and, when `--family` is present, belong to the chosen family. It records the
 set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
 
+## Import an external game
+
+`gm games import --recipe <file> --owner <github-owner> --checkout <new-path>` forks a pinned external repository.
+`gm games import-build --checkout <path> --sandbox <native-codex-binary>` runs the reviewed install/build recipe, and `gm games import-status
+--checkout <path> --json` reports provenance and status. See [the import recipe reference](external-game-import.md)
+for the schema, isolation and rights requirements, and registration steps.
+
 ## Prune failed game creates
 
 ```text
@@ -125,6 +132,8 @@ The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link and `O
 1,800,000 (30 minutes). A timed-out build reports its deadline directly and is not reported as missing `dist/` output.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
+
+For a review relay, add `--require-qa` to verify that the private storage state belongs to an operator-provisioned account with the read-only `qa` platform role. For a live preview that the QA role cannot access, `--require-session` verifies an already-authorized account instead. Any supplied storage state is checked for an active session, even without either flag; omit it for an anonymous check. The check fails closed if the required session is missing or expired, and reports access denial, a missing Play button and missing frame evidence separately. It does not grant access or change game visibility.
 
 For a dedicated non-owner QA creator, `gm qa review-e2e --creator-only` checks ticket details, review reads and decoded media,
 and `gm qa ticket-chat --creator-only` checks message delivery. Both verify the owner-only Command feed denies that
@@ -891,6 +900,9 @@ Measured audio cards are searchable before model tagging and their text rows sho
 `--exclude-ai-generated` removes every card with that typed marker.
 
 `--allowed` restricts results to the current game's allowlist, before applying the result limit.
+
+Searches can read the saved catalogue in parallel. If a search needs to load or rebuild the full catalogue and
+another search is already doing so, retry after it finishes.
 
 ## Catalogue a tool
 

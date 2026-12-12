@@ -1,0 +1,16 @@
+{
+  "id": "purposeful-room-dressing",
+  "date": "2026-12-11",
+  "quote": "there's way too much stuff just strewn about without much reason or care. we need to improve the goblin cellar level design skill to place items more thoughtfully to dress the scene and make it cohesive. use set elements sparingly but well.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2484",
+  "scope": "role:setting",
+  "topic": "purposeful-room-dressing",
+  "value": "purposeful-grouped-props-complete-sparse-set-pieces",
+  "owner_ticket": 2484,
+  "compatible_with": ["natural-environments"],
+  "check": {
+    "kind": "review-only",
+    "reason": "The inventory audit measures counts and declared completeness; a reviewer must inspect the actual room and its reference for purpose, grouping, and complete structures."
+  },
+  "status": "active"
+}

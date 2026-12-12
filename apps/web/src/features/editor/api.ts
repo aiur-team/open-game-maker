@@ -86,6 +86,7 @@ export type TransactionPostResult =
   | { ok: false; kind: 'conflict'; headRev: number }
   | { ok: false; kind: 'lease-lost'; holder: string }
   | { ok: false; kind: 'retryable'; message: string }
+  | { ok: false; kind: 'asset-unavailable'; message: string }
   | { ok: false; kind: 'invalid'; reason: 'patch_too_large' | 'invalid_patches' }
   | { ok: false; kind: 'failure'; status: number; message: string };
 
@@ -109,9 +110,10 @@ export function postAnalyticsEvent(event: ActivityEvent): Promise<IngestResponse
   return api('/analytics/events', { method: 'POST', json: { events: [event] } });
 }
 
-export async function getDesignSnapshot(gameId: string, branch: string): Promise<DesignSnapshot> {
+export async function getDesignSnapshot(gameId: string, branch: string, signal?: AbortSignal): Promise<DesignSnapshot> {
   const snapshot = await api<{ rev: number; buildId: string | null; doc: DesignDoc }>(
     branchPath(gameId, branch, '/design'),
+    signal ? { signal } : undefined,
   );
   return { ...snapshot, buildId: snapshot.buildId ?? NO_BUILD_ID };
 }
@@ -222,6 +224,7 @@ export async function postTransaction(
   gameId: string,
   branch: string,
   body: TransactionBody,
+  signal?: AbortSignal,
 ): Promise<TransactionPostResult> {
   try {
     for (const candidate of [body.patches, body.inverse]) {
@@ -237,6 +240,8 @@ export async function postTransaction(
     return await api<{ rev: number; inverseCommands?: EditorCommand[] }>(branchPath(gameId, branch, '/transactions'), {
       method: 'POST',
       json: body,
+      signal,
+      headers: { 'x-ogm-asset-lock-recovery': 'snapshot-v1' },
     }).then(({ rev, inverseCommands }) => ({
       ok: true as const,
       rev,
@@ -248,6 +253,28 @@ export async function postTransaction(
     }
     if (error instanceof ApiError && error.status === 423) {
       return { ok: false, kind: 'lease-lost', holder: stringField(error.body, 'holder', 'other-session') };
+    }
+    if (
+      error instanceof ApiError &&
+      error.status === 422 &&
+      stringField(error.body, 'error', '') === 'slot_asset_refused'
+    ) {
+      return {
+        ok: false,
+        kind: 'asset-unavailable',
+        message: 'This asset could not be added. Choose another or report it, then retry your changes.',
+      };
+    }
+    if (
+      error instanceof ApiError &&
+      error.status === 503 &&
+      stringField(error.body, 'error', '') === 'slot_asset_unavailable'
+    ) {
+      return {
+        ok: false,
+        kind: 'asset-unavailable',
+        message: 'Could not save this asset. Please try your changes again.',
+      };
     }
     if (error instanceof ApiError) {
       return { ok: false, kind: 'failure', status: error.status, message: error.message };

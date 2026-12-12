@@ -1,13 +1,14 @@
 import { libraryLockEntry } from '@ogm/asset-cards/lock-entry';
 import { loadIdIndex } from '@ogm/asset-cards/lookup';
-import { SLOT_MUSIC_PHASE, type ControlDecl, type EditorCommand } from '@ogm/contracts';
+import { SLOT_MUSIC_PHASE, type ControlDecl, type DesignDoc, type EditorCommand, type Patch } from '@ogm/contracts';
 import type { LockEntry } from '@ogm/contracts/assets';
+import { apply, canonical } from '@ogm/design-log';
 
 import type { LogLine } from '../app/types.js';
 import type { CommitClient } from '../releases/commit-client.js';
 
-/** Locks the catalogue assets a design transaction set into a game's `asset` slots; never throws. */
-export type SlotAssetLocker = (gameId: string, ids: readonly string[]) => Promise<void>;
+/** Reports whether every selected catalogue asset was locked; never throws. */
+export type SlotAssetLocker = (gameId: string, ids: readonly string[]) => Promise<'locked' | 'refused' | 'unavailable'>;
 
 /** Catalogue ids the commands set into `asset` controls. A `t3:` id is the game's own file, already in its lock. */
 export function slotAssetIds(controls: readonly ControlDecl[], commands: readonly EditorCommand[]): string[] {
@@ -18,6 +19,43 @@ export function slotAssetIds(controls: readonly ControlDecl[], commands: readonl
     return typeof value?.id === 'string' && !value.id.startsWith('t3:') ? [value.id] : [];
   });
   return [...new Set(ids)];
+}
+
+export type AssetSlot = { control: ControlDecl; target: string };
+
+export function rawSlotValue(doc: DesignDoc, slot: AssetSlot): unknown {
+  return slot.target === 'global' ? doc.globals[slot.control.id] : doc.entities[slot.target]?.props?.[slot.control.id];
+}
+
+export function sameSlotValue(left: unknown, right: unknown): boolean {
+  return left === undefined ? right === undefined : right !== undefined && canonical(left) === canonical(right);
+}
+
+/** Find asset selections introduced by the forward patches, including ancestor replacements and entity creation. */
+export function patchedSlotAssets(
+  controls: readonly ControlDecl[],
+  before: DesignDoc,
+  patches: readonly Patch[],
+): { doc: DesignDoc; changed: AssetSlot[] } {
+  const after = apply(before, patches);
+  const changed: AssetSlot[] = [];
+  const check = (slot: AssetSlot) => {
+    const previous = rawSlotValue(before, slot);
+    const next = rawSlotValue(after, slot);
+    if (sameSlotValue(previous, next)) return;
+    changed.push(slot);
+  };
+  for (const control of controls) {
+    if (control.widget.kind !== 'asset') continue;
+    if (control.scope === 'global') {
+      check({ control, target: 'global' });
+      continue;
+    }
+    for (const id of Object.keys(after.entities)) {
+      check({ control, target: id });
+    }
+  }
+  return { doc: after, changed };
 }
 
 /*
@@ -31,15 +69,18 @@ export function createSlotAssetLocker(options: {
   log: (line: LogLine) => void;
   today?: () => string;
 }): SlotAssetLocker {
-  const locked = new Set<string>();
   const today = options.today ?? (() => new Date().toISOString().slice(0, 10));
   return async (gameId, ids) => {
-    const wanted = ids.filter((id) => !locked.has(`${gameId}\0${id}`));
-    if (wanted.length === 0) return;
+    const wanted = [...new Set(ids)];
+    if (wanted.length === 0) return 'locked';
+    if (wanted.length > 20) {
+      options.log({ event: 'design.slot_assets_refused', gameId, ids: wanted, reason: 'too_many_assets' });
+      return 'refused';
+    }
     try {
       if (options.assetsRoot === undefined) {
         options.log({ event: 'design.slot_assets_unlocked', gameId, ids: wanted, reason: 'no_asset_library' });
-        return;
+        return 'unavailable';
       }
       const index = await loadIdIndex(options.assetsRoot, wanted);
       const entries: LockEntry[] = [];
@@ -49,16 +90,26 @@ export function createSlotAssetLocker(options: {
           const card = index.cards.find((candidate) => candidate.id === id);
           const music = card?.kind === 'audio' && /^music(?:\/|$)/u.test(card.subkind ?? '');
           entries.push(music ? { ...built.entry, phase: SLOT_MUSIC_PHASE } : built.entry);
-        } else options.log({ event: 'design.slot_asset_refused', gameId, id, rule: built.refusal.rule });
+        } else {
+          options.log({ event: 'design.slot_asset_refused', gameId, id, rule: built.refusal.rule });
+          return 'refused';
+        }
       }
-      if (entries.length === 0) return;
       const result = await options.commit().execute({ kind: 'lock_slot_assets', gameId, entries });
       if (!result.ok) {
         options.log({ event: 'design.slot_assets_refused', gameId, reasons: result.verdict.reasons });
-        return;
+        return result.verdict.reasons.some(
+          (reason) =>
+            reason.detail.startsWith('gate error:') ||
+            reason.detail === 'blocklist unavailable' ||
+            reason.detail === 'github rate limited' ||
+            reason.detail === 'main moved during slot asset lock',
+        )
+          ? 'unavailable'
+          : 'refused';
       }
-      for (const entry of entries) locked.add(`${gameId}\0${entry.id}`);
       options.log({ event: 'design.slot_assets_locked', gameId, ids: entries.map(({ id }) => id), sha: result.sha });
+      return 'locked';
     } catch (error) {
       options.log({
         event: 'design.slot_assets_unlocked',
@@ -66,6 +117,7 @@ export function createSlotAssetLocker(options: {
         ids: wanted,
         reason: error instanceof Error ? error.name : 'unknown',
       });
+      return 'unavailable';
     }
   };
 }

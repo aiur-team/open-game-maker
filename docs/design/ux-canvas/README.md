@@ -3,9 +3,9 @@
 This is an export of the Claude Design canvas "OGM app: full UX":
 https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr
 
-- Exported 2026-12-11 from version 1797016371-0661.
-- On 2026-12-11 the prod stills were fixed and republished as version 1797019117-333a. Those fixed files are included here.
-- 15 pages and 182 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
+- Re-exported 2026-12-12 from version 1797068688-cfe1 (earlier exports: 1797016371-0661, 1797031595-de98,
+  1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729).
+- 16 pages and 270 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
   holds the layout, notes and page order.
 
 Other files in this folder:
@@ -13,6 +13,7 @@ Other files in this folder:
 - `gaps.md`: each artboard against prod, with picks and the Open choices.
 - `components.md`: the canvas components against the UI library.
 - `consolidation.md`: purposes that more than one UI serves.
+- `signoff.md`: Kevin's verdict on each page and artboard.
 
 ## Viewing offline
 
@@ -20,17 +21,28 @@ Other files in this folder:
 cd docs/design/ux-canvas && python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
-Open http://127.0.0.1:8765/ for `index.html`, which shows every artboard by page. Serve this folder as the root,
-because the images are absolute `/_blob/<id>` paths.
+Open http://127.0.0.1:8765/ for `index.html`, which shows every artboard by page (generated from
+`project/canvas.json`). An artboard also opens straight from disk (`file://…/project/<Name>.dc.html`) when Chromium runs
+with `--allow-file-access-from-files`; support.js then points the absolute `/_blob/<id>` paths at this folder's `_blob/`.
 
 `project/support.js` is a local stand-in for the canvas runtime, which the artifact supplies at serve time. It does
-three things:
+these things:
 
-- fills the `{{holes}}` from each artboard's script
-- runs the `ref` wiring
+- fills the `{{holes}}` from each artboard's script and re-renders on `setState()`
+- runs `<sc-if>`, `<sc-for>`, `onClick="{{fn}}"` and `ref="{{fn}}"`
+- mounts `<dc-import name="X">` components from `X.dc.html`, with their attributes as props (the AB* and
+  Resources* artboards use these)
 - re-types the SVG blobs, which have no file extension
+- applies each artboard's `data-props` defaults, so ChatComposer opened alone shows its idle "Message" state on a
+  plain page
 
 Small runtime differences from the canvas are possible.
+
+Run the browserless preview and handoff regression tests from the repository root:
+
+```sh
+pnpm exec vitest run --root docs/design/ux-canvas --maxWorkers=2 preview.test.mjs export.test.mjs
+```
 
 ## Files kept out of git (over 1 MB)
 
@@ -46,19 +58,141 @@ Copy them in to see those images and hear those tracks.
 
 - **Start** (11): Main, TitleSound, SignIn, Join, Account, ProdTitle, ProdSignin, ProdJoinInvalid, ProdWelcome, ProdConnectGithub, ProdTitleSignedin
 - **Games** (14): Games, GamesOpen, GamesOpenPlayer, AccessEntry, Versions, Access, ProdGames, ProdGamesMenu, ProdGamesDetailGc, ProdGamesDetailTags, ProdSlugGc, ProdVersionsGc, ProdReleasesGc, ProdMergeGc
-- **New Game** (17): NgGenre, NgLook, NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NewGameChat, ProdNewGenre, ProdNewVibe, ProdNewFamily, ProdNewWorld, ProdNewPlayers, ProdNewView
-- **New Game: sound** (13): NgSoundA, NgSoundALandscape, NgSoundAEffects, NgSoundAEffectsLandscape, NgSoundB, NgSoundBLandscape, NgSoundFilters, NgMusicA, NgMusicALandscape, NgMusicB, NgMusicBLandscape, NgMusicC, NgMusicCLandscape
+- **New Game** (23): NgGenre, NgLook, NgAdjust, NgAdjustPacks, NgAdjustAssets, NgSummary, NgFonts, NgFontsSearch, NgFontsFilter, NgFontsPicked, NewGameChat, ProdNewGenre, ProdNewVibe, ProdNewFamily, ProdNewWorld, ProdNewPlayers, ProdNewView, NgVibe, NgWorld, NgPlayers, NgLogo, NgLogoLandscape, NgLogoDesktop
+- **New Game: sound** (13): round 2 (latest): NgSoundA, NgSoundALandscape, NgSoundAEffects, NgSoundAEffectsLandscape, NgSoundB, NgSoundBLandscape, NgSoundFilters; round 1, superseded: NgMusicA, NgMusicALandscape, NgMusicB, NgMusicBLandscape, NgMusicC, NgMusicCLandscape
 - **Play** (13): PlayView, PauseMenuPlayer, PauseMenu, BugReport, LimitReached, ProdPlayGc, ProdPlayGcMenu, ProdSliceGc, ProdPlayRef, ProdShowcase, ProdLive, ProdNotFound, ProdPlayGcBug
-- **Edit** (15): Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820
+- **Edit** (20): Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver
 - **Play / Edit test** (14): CellarLinks, CellarPlay, CellarPlayLandscape, CellarPlayTablet, CellarVictoryPortrait, CellarDefeatPortrait, CellarVictoryLandscape, CellarDefeatLandscape, CellarVictoryTablet, CellarDefeatTablet, CellarStates, ProdPlayGcPe, ProdPlayGcMenuPe, ProdSliceGcPe
-- **Review & activity** (6): Review, Activity, TicketChat, BuildOrder, ProdReviewQa, ProdReviewBlobs
-- **Catalogue** (11): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters
-- **Settings & admin** (18): Settings, Resources, Admin, Users, UsersInvite, UserType, ProdSettings, ProdSettingsCredits, ProdSettingsEnergy, ProdAdmin, ProdAdminMembers, ProdAdminInvites, ProdAdminUsers, ProdAdminBudgets, ProdAdminEnergy, ProdAdminBuilds, ProdAdminBuildDetail, ProdAdminIntake
-- **Future** (5): Saves, Forks, MapBrowse, ExternalGames, ModelSettings
-- **Landscape & desktop** (32): TitleSoundLandscape, GamesLandscape, PauseLandscape, EditorLandscape, ArenaLandscape, AccessLandscape, UsersLandscape, CatHomeLandscape, NgAdjustLandscape, NgFontsLandscape, EditorDesktop, BuildOrderDesktop, CatHomeDesktop, NgAdjustDesktop, NgFontsDesktop, DevPanelKit, ProdGamesLandscape, ProdPlayGcLandscape, ProdEditGcLandscape, ProdCatalogueLandscape, ProdSettingsLandscape, ProdGamesDesktop, ProdPlayGcDesktop, ProdEditGcDesktop, ProdCatalogueDesktop, ProdSettingsDesktop, ProdAdminDesktop, ProdAdminMembersDesktop, ProdAdminInvitesDesktop, ProdAdminBudgetsDesktop, ProdAdminBuildsDesktop, ProdAdminBuildDetailDesktop
+- **Review & activity** (12): Review, Activity ("Activity · list"), ActivityBoard, TicketChat, BuildOrder ("Activity · timeline"), ActivityBuildOrder, ActivityListDesktop, ActivityBoardDesktop, BuildOrderDesktop ("Activity · timeline, desktop"), ActivityBuildOrderDesktop, ProdReviewQa, ProdReviewBlobs
+- **Catalogue** (19): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters, AssetBrowser, ABCatalogue, ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop
+- **Settings & admin** (31): Settings, Resources, Admin, Users, UsersInvite, UserType, ProdSettings, ProdSettingsCredits, ProdSettingsEnergy, ProdAdmin, ProdAdminMembers, ProdAdminInvites, ProdAdminUsers, ProdAdminBudgets, ProdAdminEnergy, ProdAdminBuilds, ProdAdminBuildDetail, ProdAdminIntake, ResourcesGames, ResourcesAdmin, ResourcesDesktop, ResourcesGamesDesktop, ResourcesAdminDesktop, SettingsGithubOff, AdminImport, AdminImportError, AdminImportDone, AdminMail, AdminMailOpen, AdminImportDesktop, AdminMailDesktop
+- **Future** (8): Saves, Forks, MapBrowse, ExternalGames, ModelSettings, SavesSlot, SavesLandscape, SavesDesktop
+- **Landscape & desktop** (31): TitleSoundLandscape, GamesLandscape, PauseLandscape, EditorLandscape, ArenaLandscape, AccessLandscape, UsersLandscape, CatHomeLandscape, NgAdjustLandscape, NgFontsLandscape, EditorDesktop, CatHomeDesktop, NgAdjustDesktop, NgFontsDesktop, DevPanelKit, ProdGamesLandscape, ProdPlayGcLandscape, ProdEditGcLandscape, ProdCatalogueLandscape, ProdSettingsLandscape, ProdGamesDesktop, ProdPlayGcDesktop, ProdEditGcDesktop, ProdCatalogueDesktop, ProdSettingsDesktop, ProdAdminDesktop, ProdAdminMembersDesktop, ProdAdminInvitesDesktop, ProdAdminBudgetsDesktop, ProdAdminBuildsDesktop, ProdAdminBuildDetailDesktop
 - **Open choices** (9): BannerA, BannerB, BannerC, ChatA, ChatB, StartA, StartB, PicksTabs, PanelDrawer
 - **Coverage** (1): Coverage
-- **System** (3): Tokens, Components, CatKit
+- **System** (6): Tokens, Components, CatKit, ChatComposer, Themes, ThemeOptions
+- **Handheld** (45, new): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged
+
+## Changes in 1797068688-cfe1 (this export)
+
+The handheld design pass adds a new **Handheld** page with 45 artboards. The Executor designed them on 2026-12-12, and
+Kevin has not looked at them yet (see `signoff.md`):
+
+- **Download from the game menu: device, check and choose, rights blocked, not a handheld game, downloaded and the install guide (phone, landscape, desktop)** (#2664): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop.
+- **Handheld player: library and settings, at 752×560 and 640×480** (#2657): Player, PlayerSettings, PlayerLibrary640, PlayerSettings640.
+- **Multiplayer: play online or nearby, rooms, Minis, waiting for players (752×560 and 640×480)** (#2691): PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640.
+- **Letter grid name entry (752×560 and 640×480)** (#2711): PlayerName, PlayerName640.
+- **Pointer: touch-drag, drag held, gamepad, portrait** (#2701): Cursor, CursorDrag, CursorPad, CursorPortrait.
+- **On-screen controls in Settings and the play menu** (#2640): SettingsControls, SettingsControlsHide, GameControls.
+- **Write to SD card: writing, done** (#2668): ExportSdWriting, ExportSdWritten.
+- **Steam Deck: live device, installer guide** (#2683): ExportDeck, ExportDeckDone.
+- **Import from a card: drop, preview counts, unknown device, nothing new** (#2667): ImportDrop, Sync, ImportUnknown, ImportNothing.
+- **Saves: copy from device** (#2670): SavesFromDevice.
+- **Score claim by QR: claim, claimed** (#2671): ScoreClaim, ScoreClaimed.
+- **Owner review: flagged scores** (#2672): ScoresFlagged.
+
+The canvas update adds the Handheld page and notes in `canvas.json`. No new `_blob/` file is referenced. The same 17
+logo alt texts read "Open Game Maker".
+
+The repository preview carries local corrections to the canvas files. `Export.dc.html` links to the matching
+layout and device artboards, keeps Credits as a placeholder and shows the selected firmware label, zip and launcher folder.
+`Saves.dc.html`, `Admin.dc.html` and `AdminImport.dc.html` link only the rows represented by the available save history,
+member and mail detail artboards. `AdminImport.dc.html` and `Sync.dc.html` keep the Rat King and Dot Chase actions disabled
+until the matching destination artboards exist.
+
+## Changes in 1797066771-e729
+
+The held-screens design pass. The Executor designed these screens on 2026-12-12, and Kevin has not looked at them yet
+(see `signoff.md`). 22 new artboards:
+
+- **Two-way voice, full screen** (#2617): VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop (Edit page).
+- **Composer cost estimate** (#2622): ComposerCost and ComposerCostOver (Edit page): the Minerals range beside Send once
+  there is text, and the over-balance state. ChatComposer and `chat.css` changed with it.
+- **Cloud saves** (#2618): Saves is now "Cloud saves (#2618)", plus SavesSlot, SavesLandscape and SavesDesktop (Future).
+- **GitHub in Settings** (#2616): SettingsGithubOff; Settings gained a GitHub row and grew to 390×970.
+- **Admin import and mail** (#2621): AdminImport, AdminImportError, AdminImportDone, AdminImportDesktop, AdminMail,
+  AdminMailOpen, AdminMailDesktop (the mail views are AdminImport with `view="mail"`). Admin changed with them.
+- **New Game steps** (#2580): NgVibe, NgWorld and NgPlayers; NgGenre and NgLook changed.
+- **New Game logo** (#2590): NgLogo, NgLogoLandscape, NgLogoDesktop.
+- **Resources** (#2539): Resources changed.
+- No handheld design pass was live in this version. No new `_blob/` file is referenced. The same 17 logo alt texts read
+  "Open Game Maker"; every other file matches the canvas's sha256.
+
+## Changes since 1797062506-120d
+
+- **Settings, wave 4** (#2583): one user list component for every list of users. `glass.css` adds `.ulist` (one glass
+  card with divided rows) and `.ua` avatars coloured by role (admin blue, maker purple, player green, owner yellow).
+  Users, UsersLandscape, Admin, Access and AccessLandscape use it, and Components shows it.
+- The held-screens design pass (#2617, #2618, #2621, #2622, #2616, #2580, #2590, #2539) had not published anything
+  when this version was taken: no other file changed.
+- The same 17 logo alt texts read "Open Game Maker" here (the canvas has the retired name). Every other file matches the
+  canvas's sha256.
+
+## Changes since 1797047536-afb5
+
+Themes wave 2 and the wave 3 passes on Activity, Games and menus, the asset browser and Settings:
+
+- **Themes, wave 2** (#2489): new **ThemeOptions** artboard ("Theme options", System page): Dark, Light A · Sunrise and
+  Light C · Prism, with the input options on light (A, a lighter wash, recommended; B, a darker wash) and the progress
+  edge options. `themes.css` gained the wave 2 rules: bright buttons and orbs keep their coloured glow in every theme,
+  flat inputs on light.
+- **Shared card tokens** (wave 3): `glass.css` defines `--card-fill`, `--card-fill-hi` and `--card-gloss`, darker card
+  fills that replace the old `rgba(57,54,67,…)` fills on rows, wells, meters, rim rows and the sound album cards.
+  `workcard.css`, `catalogue.css` and `asset-browser.css` use them. Bright orbs and action pills (`.orb.go/new/rec/live`,
+  `.act.go/danger`) glow in their own colour.
+- **Activity** (#2502): five new artboards, all importing Activity: ActivityBoard (`view="kanban"`), ActivityBuildOrder
+  (`view="build"`), ActivityListDesktop, ActivityBoardDesktop (a ticket open) and ActivityBuildOrderDesktop. Activity is
+  now "Activity · list". BuildOrder and BuildOrderDesktop changed too, and BuildOrderDesktop moved from Landscape &
+  desktop to Review & activity.
+- **Chat**: ChatComposer and `chat.css`, with Editor, EditorLandscape, EditorDesktop and VoiceLive.
+- **Games and menus** (#2551): GamesOpen and GamesOpenPlayer (Play is a play icon), PauseMenu (work cards), EditMenu,
+  LimitReached, Components and Tokens.
+- **Asset browser and sound** (#2538): AssetBrowser, the four NgSoundA* artboards, `asset-browser.css`.
+- **Settings** (#2583): Settings, Admin, Users, UsersInvite, UserType and UsersLandscape share one header: no GM logo,
+  Back level with the menu orb, the title centred.
+- The same 17 artboards carry the retired product name in their logo alt text on the canvas, and this export again
+  changes it to "Open Game Maker". Every other file matches the canvas's sha256. No new `_blob/` file is referenced.
+
+## Changes since 1797031595-de98
+
+Four design passes, then asset browser round 3:
+
+- **Pass A, round 2** (Games, SignIn, Components): menu rows are flat, like prod; Toast, orbs and pills on Components.
+- **Pass b** (AssetBrowser, the NgSound* artboards, ABSound): `asset-browser.css` changed; NgSoundAEffects no longer
+  uses `_blob/b4a06fdf…` (kept, now unreferenced).
+- **Pass C** (Activity, chat, gas icon): BuildOrder and BuildOrderDesktop became Activity's Timeline view (they import
+  Activity with `view="gantt"`). New **ChatComposer** artboard and `chat.css`: the one chat bar, imported by AgentChat,
+  ChatA, ChatB, VoiceLive, TicketChat, NewGameChat, ABChat, Editor, EditorLandscape, EditorDesktop and Components.
+- **Pass D** (themes): new **Themes** artboard (Dark, Light A · Sunrise, Light C · Prism) with `project/themes.css` and
+  the images in `project/assets/lib/` (dungeon.png, gas.svg, minerals.svg, goblin-fight.webp, goblin-play.webp). Tokens
+  grew to 1440×2000 and also loads `themes.css`.
+- **Asset browser round 3** (1797046918-4b5c, then `asset-browser.css` again in 1797047536-afb5).
+- The canvas note over sound round 1 now reads "Round 1 · Superseded".
+- The canvas put the retired product name back in 17 artboards' logo alt text. This export changes it to "Open Game
+  Maker", so those 17 files differ from the canvas by that text only. Every other file matches the canvas's sha256.
+
+## Changes in 1797031595-de98
+
+- **One asset browser** (catalogue page, note "One asset browser"): AssetBrowser plus seven host artboards (ABCatalogue,
+  ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop), with `asset-browser.css`. This folds in
+  the `asset-browser/` copy from PR #2557. Kevin's review on 2026-12-11 (#2538) is applied on the canvas:
+  - An allowed asset gets a green thumbs-up circle and a selected one a blue checkbox. There is no "In-game" tag.
+  - The selection bar is icon-only: thumbs up, thumbs down, and a message icon that attaches the selection to chat.
+  - Prod's glossy glass border on the artboards and the chat chips.
+  - A pack sub-filter and a sort control beside the breadcrumbs.
+  - Category cards show a scene thumbnail, else a 2×2 sprite mosaic when the card holds more than 4 items.
+  - Dusk Helm's thumbnail (`_blob/4397239b…`) is a crop of its goblin cave.
+- **Resources** (Settings & admin, #2539): Resources is now "Resources · game editor", and there are five new artboards
+  (ResourcesGames, ResourcesAdmin and the three Desktop variants), with `resources.css` and `workcard.css`. Ticket lists
+  use work cards: the screenshot on the left, fading into the card, and the title centred over the right. Per game, the
+  card uses the game thumbnail and title. Gas uses prod's icon.
+- **Picks from #2502** applied on the canvas (#2551): toast Play orb and glossy rim, menu-row icons with prod's glass,
+  "Pick up to 3" circles on NgGenre, album nesting with prod cards on NgSound, the List/Board/Timeline switch on
+  Activity. Games, SignIn and the game cover were changed to match prod.
+- `glass.css` gained an opt-in `rim` class (prod's glass rim and gloss) and the nested sound cards. The Activity and TicketChat artboards use work cards.
+- `_blob/3a9e82c6…` (the gas icon, an SVG) was served only as text. It was rebuilt byte for byte from its source SVG,
+  and its sha256 matches the canvas.
+- The retired name in the image alt text now reads "Open Game Maker".
 
 ## Prod stills recaptured 2026-12-11
 
