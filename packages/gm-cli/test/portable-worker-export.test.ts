@@ -28,6 +28,10 @@ it('checks, exports and packs the declared worker under the name the game starts
   await writeFile(join(cwd, 'src/main.mini.js'), `host.worker.start(${JSON.stringify(worker.file)});`);
   await writeFile(join(cwd, 'tsconfig.json'), JSON.stringify({ compilerOptions: { verbatimModuleSyntax: true } }));
   await writeFile(
+    join(cwd, 'src/mini/tsconfig.json'),
+    JSON.stringify({ extends: '../../tsconfig.json', compilerOptions: { useDefineForClassFields: false } }),
+  );
+  await writeFile(
     join(cwd, worker.entry),
     `import type { ActionFrame } from '@ogm/contracts';
 import { type GameModule } from '@ogm/contracts/browser';
@@ -40,7 +44,12 @@ globalThis.onmessage = ({ data }) => globalThis.postMessage(calculate(data));`,
   await writeFile(
     join(cwd, 'src/mini/calculate.ts'),
     `import settings from '../../design/worker.json' with { type: 'json' };
-export const apply = (value: number) => value * settings.multiplier;`,
+let multiplier = 0;
+class Settings {}
+Object.defineProperty(Settings.prototype, 'multiplier', { set(value: number) { multiplier = value; } });
+class WorkerSettings extends Settings { multiplier = settings.multiplier; }
+new WorkerSettings();
+export const apply = (value: number) => value * multiplier;`,
   );
   const settings = join(cwd, 'design/worker.json');
   await writeFile(settings, JSON.stringify({ multiplier: 2 }));

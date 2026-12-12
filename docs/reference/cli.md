@@ -193,9 +193,10 @@ to pass to `host.worker.start('cpu-worker.mjs')`. The filename starts with a low
 
 Run `gm check portable --profile mini` to check the worker and its dependencies. Use static relative imports of
 `.js`, `.mjs`, `.ts`, `.mts` or `.json` from the checked game source. Type-only imports and `export type` declarations
-can reference types from packages. `gm export --profile mini` bundles the worker as `game/cpu-worker.mjs` and counts
-its bytes toward the Mini bundle and boot budgets. The Mini publish step places it at the package root and records its
-size and hash. Running the worker requires a Mini player with HX-57 worker support.
+can reference types from packages. The worker build uses the `tsconfig.json` closest to its entry in the game snapshot.
+`gm export --profile mini` bundles the worker as `game/cpu-worker.mjs` and counts its bytes toward the Mini bundle and
+boot budgets. The Mini publish step places it at the package root and records its size and hash. Running the worker
+requires a Mini player with HX-57 worker support.
 
 ## Verify a game
 

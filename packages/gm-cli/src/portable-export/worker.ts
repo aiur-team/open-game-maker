@@ -1,16 +1,36 @@
-import { realpath } from 'node:fs/promises';
-import { join, relative } from 'node:path';
+import { existsSync } from 'node:fs';
+import { readFile, realpath } from 'node:fs/promises';
+import { dirname, join, relative } from 'node:path';
 
 import { build } from 'esbuild';
+import ts from 'typescript';
 
 import { assertNoSymlinks } from '../commands/build/assets/files.js';
-import { resolvePortableWorkerModule } from '../portable-check-source.js';
+import { isInlineTypeOnlyImport, resolvePortableWorkerModule } from '../portable-check-source.js';
+
+function markInlineTypeImports(path: string, text: string): string {
+  const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
+  let contents = '';
+  let offset = 0;
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement) || !isInlineTypeOnlyImport(statement)) continue;
+    const afterImport = statement.getStart(source) + 'import'.length;
+    contents += `${text.slice(offset, afterImport)} type`;
+    offset = afterImport;
+  }
+  return contents + text.slice(offset);
+}
 
 /** Produce one import-free module from the same checked game snapshot as the Mini entry. */
 export async function buildPortableWorker(cwd: string, worker: { entry: string; file: string }): Promise<Buffer> {
   const root = await realpath(cwd);
   const entry = join(root, worker.entry);
   await assertNoSymlinks(root, entry);
+  const tsconfig = ts.findConfigFile(
+    dirname(entry),
+    (file) => !relative(root, file).startsWith('..') && existsSync(file),
+  );
+  if (tsconfig) await assertNoSymlinks(root, tsconfig);
   const result = await build({
     absWorkingDir: root,
     entryPoints: [entry],
@@ -19,8 +39,8 @@ export async function buildPortableWorker(cwd: string, worker: { entry: string; 
     platform: 'browser',
     target: 'es2020',
     supported: { 'top-level-await': true },
-    // Type-only specifiers must not preserve side-effect imports from the project's TypeScript settings.
-    tsconfigRaw: { compilerOptions: { verbatimModuleSyntax: false } },
+    // Apply the worker entry's project settings across the modules resolved by the plugin.
+    ...(tsconfig ? { tsconfig } : { tsconfigRaw: {} }),
     bundle: true,
     write: false,
     metafile: true,
@@ -29,6 +49,12 @@ export async function buildPortableWorker(cwd: string, worker: { entry: string; 
       {
         name: 'portable-worker-source',
         setup(builder) {
+          // Mark the imports the checker treats as type-only and let esbuild parse and erase them.
+          builder.onLoad({ filter: /\.m?ts$/ }, async ({ path }) => ({
+            contents: markInlineTypeImports(path, await readFile(path, 'utf8')),
+            loader: 'ts',
+            resolveDir: dirname(path),
+          }));
           builder.onResolve({ filter: /.*/ }, ({ importer, kind, path }) => {
             if (kind === 'entry-point') return;
             const from = relative(root, importer);

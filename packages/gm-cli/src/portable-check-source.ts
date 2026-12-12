@@ -120,21 +120,24 @@ export function resolvePortableWorkerModule(root: string, from: string, specifie
   }
 }
 
-function isTypeOnlyModule(node: ts.Node): boolean {
-  if (ts.isTypeOnlyImportOrExportDeclaration(node)) return true;
-  // esbuild resolves an inline `export { type T } from ...` as an ESM dependency.
-  if (ts.isExportDeclaration(node)) return node.isTypeOnly;
-  if (!ts.isImportDeclaration(node)) return false;
-  const clause = node.importClause;
-  if (clause?.isTypeOnly) return true;
+export function isInlineTypeOnlyImport({ importClause: clause, moduleSpecifier }: ts.ImportDeclaration): boolean {
   const bindings = clause?.namedBindings;
   return Boolean(
+    ts.isStringLiteral(moduleSpecifier) &&
+    !clause?.isTypeOnly &&
     !clause?.name &&
     bindings &&
     ts.isNamedImports(bindings) &&
     bindings.elements.length &&
     bindings.elements.every((specifier) => specifier.isTypeOnly),
   );
+}
+
+function isTypeOnlyModule(node: ts.Node): boolean {
+  if (ts.isTypeOnlyImportOrExportDeclaration(node)) return true;
+  // esbuild resolves an inline `export { type T } from ...` as an ESM dependency.
+  if (ts.isExportDeclaration(node)) return node.isTypeOnly;
+  return ts.isImportDeclaration(node) && (node.importClause?.isTypeOnly === true || isInlineTypeOnlyImport(node));
 }
 
 export function checkPortableSource(
