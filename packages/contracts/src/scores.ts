@@ -134,23 +134,44 @@ export const ScoreRecordSchema = z
   .superRefine(checkRecordId);
 export type ScoreRecord = z.infer<typeof ScoreRecordSchema>;
 
-// Parsed JSON can contain overflowing exponents and unpaired surrogates that JCS rejects.
+// Accept JSON values without rebuilding the tree or changing the data signed by the device.
 const saveData = z.unknown().refine((data) => {
-  const pending = [data];
-  const checked = new WeakSet<object>();
+  const pending: { value: unknown; childrenChecked?: true }[] = [{ value: data }];
+  const visited = new WeakMap<object, 'visiting' | 'checked'>();
   while (pending.length > 0) {
-    const value = pending.pop();
-    if (typeof value === 'number' && !Number.isFinite(value)) return false;
-    if (typeof value === 'string' && !unicodePattern.test(value)) return false;
-    if (value === null || typeof value !== 'object' || checked.has(value)) continue;
-    checked.add(value);
-    for (const [key, child] of Object.entries(value)) {
-      if (!unicodePattern.test(key)) return false;
-      pending.push(child);
+    const { value, childrenChecked } = pending.pop()!;
+    if (value === null || typeof value === 'boolean') continue;
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) return false;
+      continue;
+    }
+    if (typeof value === 'string') {
+      if (!unicodePattern.test(value)) return false;
+      continue;
+    }
+    if (typeof value !== 'object') return false;
+    if (childrenChecked) {
+      visited.set(value, 'checked');
+      continue;
+    }
+    const priorVisit = visited.get(value);
+    if (priorVisit === 'visiting') return false;
+    if (priorVisit === 'checked') continue;
+
+    const array = Array.isArray(value);
+    const prototype = Object.getPrototypeOf(value);
+    if (!array && prototype !== Object.prototype && prototype !== null) return false;
+    const entries = Object.entries(value);
+    if (array && entries.length !== value.length) return false;
+    visited.set(value, 'visiting');
+    pending.push({ value, childrenChecked: true });
+    for (const [index, [key, child]] of entries.entries()) {
+      if (array ? key !== String(index) : !unicodePattern.test(key)) return false;
+      pending.push({ value: child });
     }
   }
   return true;
-}, 'Save data must contain finite numbers and well-formed Unicode');
+}, 'Save data must be JSON with finite numbers and well-formed Unicode');
 
 export const SaveRecordSchema = z
   .strictObject({

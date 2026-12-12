@@ -108,13 +108,33 @@ describe('device record parsing', () => {
 
   it('preserves game save JSON for signature verification', () => {
     const save = fixture('scores/save-record') as Record<string, unknown>;
-    const data: unknown = JSON.parse('{"__proto__":{"level":2},"position":[3,4.5],"🎮":"🎉"}');
+    const data = JSON.parse('{"__proto__":{"level":2},"position":[3,4.5],"🎮":"🎉"}') as Record<string, unknown>;
+    const position = { x: 2, y: 4.5 };
+    data.active = position;
+    data.checkpoints = [position];
     const record = { ...save, data };
     const result = parseDeviceRecord(record);
     expect(result).toMatchObject({ status: 'ok' });
     expect(result.status === 'ok' && result.record.type === 'save' && JSON.stringify(result.record.data)).toBe(
       JSON.stringify(data),
     );
+  });
+
+  const cyclicData: { next?: unknown } = {};
+  cyclicData.next = cyclicData;
+  it.each([
+    ['an undefined payload', undefined],
+    ['a nested undefined value', { inventory: [undefined] }],
+    ['a bigint', { coins: 2n }],
+    ['a Map', { inventory: new Map([['coins', 2]]) }],
+    ['a sparse array', Array<unknown>(1)],
+    ['a cycle', cyclicData],
+  ])('rejects %s instead of accepting a save that cannot round-trip through JSON', (_label, data) => {
+    const save = fixture('scores/save-record') as Record<string, unknown>;
+    expect(parseDeviceRecord({ ...save, data })).toMatchObject({
+      status: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ path: ['data'] })]),
+    });
   });
 
   it('rejects save payloads that cannot be canonicalized for signature verification', () => {
