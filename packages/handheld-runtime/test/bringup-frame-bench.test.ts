@@ -21,10 +21,10 @@ vi.mock('../js/bringup/runtime.js', () => ({
   runtime: { canvas, loadImage, sys: { bringupMetrics: readMetrics } },
 }));
 
-function setDisplay(width: number, height: number, scale: number): void {
+function setDisplay(width: number, height: number, scale: number): BringupMetrics {
   canvas.width = width;
   canvas.height = height;
-  readMetrics.mockReturnValue({
+  const metrics: BringupMetrics = {
     workUnits: 0,
     memAvailableKb: 80000,
     clockMHz: 1400,
@@ -35,7 +35,20 @@ function setDisplay(width: number, height: number, scale: number): void {
     rotate180: false,
     firstFrameMs: 1,
     audioSink: 'null',
+  };
+  readMetrics.mockReturnValue(metrics);
+  return metrics;
+}
+
+function useFrameClock(): (ms: number) => void {
+  let now = 0;
+  vi.stubGlobal('performance', { now: () => now });
+  vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => {
+    queueMicrotask(() => draw((now += 20)));
   });
+  return (ms) => {
+    now += ms;
+  };
 }
 
 afterEach(() => {
@@ -46,11 +59,7 @@ afterEach(() => {
 describe('native 752×560 frame benchmark', () => {
   it('draws each frame at full logical resolution and 1× scale', async () => {
     setDisplay(752, 560, 1);
-    let now = 0;
-    vi.stubGlobal('performance', { now: () => now });
-    vi.stubGlobal('requestAnimationFrame', (draw: FrameRequestCallback) => {
-      queueMicrotask(() => draw((now += 20)));
-    });
+    useFrameClock();
 
     await expect(runFrameBench('752x560', 'game', 1400)).resolves.toMatchObject({
       mode: '752x560',
@@ -67,4 +76,15 @@ describe('native 752×560 frame benchmark', () => {
     await expect(runFrameBench('752x560', 'game', 1400)).resolves.toBeNull();
     expect(loadImage).not.toHaveBeenCalled();
   });
+});
+
+it('keeps over-cap clock readings and excludes the midpoint clock probe from frame timings', async () => {
+  const metrics = setDisplay(320, 240, 2);
+  const elapse = useFrameClock();
+  readMetrics.mockReturnValueOnce(metrics).mockImplementationOnce(() => {
+    elapse(100);
+    return { ...metrics, clockMHz: 1400.4 };
+  });
+
+  await expect(runFrameBench('640x480', 'game', 1400)).resolves.toMatchObject({ clockMHz: 1401, p95Ms: 20, fps: 50 });
 });

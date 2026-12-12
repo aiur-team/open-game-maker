@@ -39,12 +39,10 @@ export function runCpuBench(emulated: boolean): BringupSteps['cpu'] {
   elapsedMs += performance.now() - start;
   const final = runtime.sys.bringupMetrics();
   const workUnits = final.workUnits - initial.workUnits;
-  const clocks = [initial.clockMHz, midClockMHz, final.clockMHz].map((clock) =>
-    clock === null ? null : Math.ceil(clock),
-  );
+  const clockMHz = initial.clockMHz;
   console.log(`CPU calibration checksum ${checksum}`);
   return {
-    clockMHz: clocks.every((clock) => clock === clocks[0]) ? clocks[0] : null,
+    clockMHz: clockMHz !== null && clockMHz === midClockMHz && clockMHz === final.clockMHz ? Math.ceil(clockMHz) : null,
     msPerTick: elapsedMs / CPU_TICKS,
     workUnits,
     msPerWorkUnit: workUnits > 0 ? elapsedMs / workUnits : null,
@@ -112,8 +110,13 @@ export async function runFrameBench(
         const y = (index * 23 + frame * (1 + (index % 5))) % (height - 15);
         ctx.drawImage(sprite, x, y);
       }
-      const midpoint = frame === FRAME_COUNT / 2 && !emulated ? runtime.sys.bringupMetrics() : undefined;
-      if (midpoint) midClockMHz = midpoint.clockMHz;
+      let midpoint: BringupMetrics | undefined;
+      if (frame === FRAME_COUNT / 2 && !emulated) {
+        const probeStarted = performance.now();
+        midpoint = runtime.sys.bringupMetrics();
+        previous += performance.now() - probeStarted;
+        midClockMHz = midpoint.clockMHz;
+      }
       onFrame?.(frame, midpoint);
       frame++;
       requestAnimationFrame(draw);
@@ -138,7 +141,7 @@ export async function runFrameBench(
     clockMHz:
       clockMHz === null || midClockMHz === null || finalPresenter.clockMHz === null
         ? null
-        : Math.round(Math.max(clockMHz, midClockMHz, finalPresenter.clockMHz)),
+        : Math.ceil(Math.max(clockMHz, midClockMHz, finalPresenter.clockMHz)),
     p50Ms: percentile(samples, 0.5),
     p95Ms: percentile(samples, 0.95),
     fps: (1000 * samples.length) / samples.reduce((total, ms) => total + ms, 0),

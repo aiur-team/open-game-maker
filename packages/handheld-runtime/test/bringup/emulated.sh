@@ -35,6 +35,7 @@ printf 'emulated-4.7.0\n' > "$card/spruce/spruce"
 unzip -Z -l "$archive" > "$scratch/archive-listing.txt"
 awk '/[.]sh$/ { count++; if ($1 != "-rwxr-xr-x") exit 1 } END { if (!count) exit 1 }' "$scratch/archive-listing.txt"
 unzip -q "$archive" -d "$card"
+[ -x "$card/App/OGM-Bringup/read-clock.sh" ]
 [ "$(cat "$card/App/OGM/config.json")" = 'existing App' ]
 [ "$(cat "$card/OGM/runtime/current")" = '9.0.0' ]
 find "$card" -name '*.sh' -exec sh -c '

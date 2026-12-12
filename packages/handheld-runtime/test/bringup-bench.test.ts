@@ -45,6 +45,15 @@ describe('QuickJS calibration', () => {
     expect(runCpuBench(false)).toMatchObject({ clockMHz: null, workUnits: 120 });
   });
 
+  it('rejects different measured frequencies that round to the same MHz', () => {
+    readMetrics
+      .mockReturnValueOnce({ clockMHz: 1399.1, workUnits: 20 })
+      .mockReturnValueOnce({ clockMHz: 1399.5, workUnits: 80 })
+      .mockReturnValueOnce({ clockMHz: 1400, workUnits: 140 });
+
+    expect(runCpuBench(false).clockMHz).toBeNull();
+  });
+
   it('ranks a usable game-clock sample above slower or unqualified calibration', () => {
     const sample = { clockMHz: 1400, msPerTick: 1, workUnits: 10, msPerWorkUnit: 0.1 };
     expect(calibrationClock(sample)).toBeGreaterThan(calibrationClock({ ...sample, clockMHz: 1344 }));

@@ -47,7 +47,7 @@ trap 'rm -rf -- "$scratch"' 0
 trap 'exit 1' HUP INT TERM
 
 pkg="$root/pkg/bringup"
-for source in "$pkg/launch.sh" "$pkg/probe.sh" "$pkg/run-with-deadline.sh"; do
+for source in "$pkg/launch.sh" "$pkg/probe.sh" "$pkg/read-clock.sh" "$pkg/run-with-deadline.sh"; do
     if grep -q "$(printf '\r')" "$source"; then
         fail "$(basename "$source"): CRLF line endings"
     fi
@@ -84,7 +84,7 @@ node "$root/scripts/pack-runtime.mjs" "$runtime" "$rt_version-bringup"
 
 mkdir -p "$app" "$bringup/bench"
 install -m 644 "$pkg/config.json" "$root/pkg/miyoo/icon.png" "$app/"
-install -m 755 "$pkg/launch.sh" "$pkg/probe.sh" "$pkg/run-with-deadline.sh" "$app/"
+install -m 755 "$pkg/launch.sh" "$pkg/probe.sh" "$pkg/read-clock.sh" "$pkg/run-with-deadline.sh" "$app/"
 install -m 644 "$root/js/bringup/bench/sprite.png" "$bringup/bench/"
 if [ -n "$api" ]; then
     printf 'api=%s\n' "$api" > "$bringup/config.txt"

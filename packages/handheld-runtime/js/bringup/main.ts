@@ -100,19 +100,20 @@ async function measure(steps: BringupSteps, name: 'fbdev' | 'sdl2'): Promise<voi
     throw new Error('Invalid bring-up bench mode or clock');
   }
   screen(7, 'Bench', `${mode} ${name} ${clock} clock`);
+  // The presenter publishes its metrics after the first tick's JS jobs.
+  await nextFrame();
   await nextFrame();
   const metrics = sys.bringupMetrics();
   const matches = emulated || metrics.presenter === name;
   if (!matches) {
     console.warn(`${name} fell back to ${metrics.presenter}; no ${name} timing recorded`);
   }
-  const clockMHz = metrics.clockMHz === null ? null : Math.round(metrics.clockMHz);
   let ram: number | null = null;
   if (matches) {
     const result = await runFrameBench(
       mode,
       clock,
-      clockMHz,
+      metrics.clockMHz,
       (frame, sample) => {
         const width = runtime.canvas.width;
         const bottom = runtime.canvas.height - 7;
@@ -122,7 +123,11 @@ async function measure(steps: BringupSteps, name: 'fbdev' | 'sdl2'): Promise<voi
       },
       emulated,
     );
-    if (result) steps.presenters[name].frames.push(result);
+    if (result) {
+      const presenter = steps.presenters[name];
+      presenter.available = true;
+      presenter.frames.push(result);
+    }
     if (result && clock === 'game' && mode === '640x480' && ram !== null) {
       steps.memAvailableDuringBenchKb = Math.min(steps.memAvailableDuringBenchKb ?? ram, ram);
     }

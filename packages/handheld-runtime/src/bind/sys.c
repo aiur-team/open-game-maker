@@ -69,7 +69,7 @@ static JSValue lid(JSContext *ctx, JSValueConst this_val, int argc,
   return JS_NewInt32(ctx, state);
 }
 
-static bool battery_json(const char *path, char *text, size_t size) {
+static bool read_command_output(const char *path, char *text, size_t size) {
   if (access(path, X_OK) < 0)
     return false;
   int pipefd[2];
@@ -135,7 +135,7 @@ static void refresh_battery(ogm_rt_t *rt) {
   char path[PATH_MAX], text[4096];
   rt->battery_percent = -1;
   if (!device_path(rt->ctx, path, AXP_TEST) ||
-      !battery_json(path, text, sizeof(text)))
+      !read_command_output(path, text, sizeof(text)))
     return;
 
   JSContext *ctx = rt->ctx;
@@ -363,15 +363,12 @@ static JSValue mem_available(JSContext *ctx) {
 }
 
 static JSValue current_clock(JSContext *ctx) {
-  char path[PATH_MAX], line[32];
-  const char *pinned = getenv("OGM_BRINGUP_BLOBS_CPU");
-  const char *frequency =
-      pinned && !strcmp(pinned, "1")
-          ? "/sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq"
-          : "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq";
+  const char *reader = getenv("OGM_BRINGUP_CLOCK_READER");
+  char line[32], newline, extra;
   unsigned khz;
-  if (!device_path(ctx, path, frequency) ||
-      !read_line(path, line, sizeof(line)) || sscanf(line, "%u", &khz) != 1 ||
+  if (!reader || *reader != '/' ||
+      !read_command_output(reader, line, sizeof(line)) ||
+      sscanf(line, "%u%c%c", &khz, &newline, &extra) != 2 || newline != '\n' ||
       !khz)
     return JS_NULL;
   return JS_NewFloat64(ctx, (double)khz / 1000);

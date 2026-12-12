@@ -22,16 +22,18 @@ emulated=${OGM_BRINGUP_EMULATED:-0}
 binary="$OGM_RUNTIME/bin/ogmrt"
 bundle="$OGM_BRINGUP/bringup.js"
 governor=/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor
-clock_tool=
+clock_reader="$OGM_APP/read-clock.sh"
 original_clock=
 original_governor=
+clock_touched=0
+unset OGM_BRINGUP_CLOCK_READER OGM_BRINGUP_CLOCK_TOOL
 
 cleanup() {
-    if [ -n "$clock_tool" ]; then
-        "$clock_tool" "$original_clock" >/dev/null 2>&1 || :
-        if [ -n "$original_governor" ] && [ -w "$governor" ]; then
-            (printf '%s\n' "$original_governor" > "$governor") 2>/dev/null || :
-        fi
+    if [ "$clock_touched" = 1 ]; then
+        "$OGM_BRINGUP_CLOCK_TOOL" "$original_clock" >/dev/null 2>&1 ||
+            printf 'Could not restore the original CPU clock (%s MHz)\n' "$original_clock"
+        (printf '%s\n' "$original_governor" > "$governor") 2>/dev/null ||
+            printf 'Could not restore the original CPU governor (%s)\n' "$original_governor"
     fi
     rm -rf -- "$OGM_RUN"
 }
@@ -77,21 +79,11 @@ else
         "$audioserver" >/dev/null 2>&1 &
     fi
 
-    # Only change the clock when the original value can be restored.
-    clock_khz=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq 2>/dev/null) || clock_khz=
-    case $clock_khz in
-        ''|*[!0-9]*) ;;
-        *)
-            original_clock=$((clock_khz / 1000))
-            if [ "$original_clock" -gt 0 ]; then
-                clock_tool=$(command -v cpuclock) || clock_tool=
-                if [ -z "$clock_tool" ] && [ -x "$card/spruce/miyoomini/bin/cpuclock" ]; then
-                    clock_tool="$card/spruce/miyoomini/bin/cpuclock"
-                fi
-            fi
-            ;;
-    esac
-    original_governor=$(cat "$governor" 2>/dev/null) || original_governor=
+    OGM_BRINGUP_CLOCK_TOOL=$(command -v cpuclock) || OGM_BRINGUP_CLOCK_TOOL=
+    if [ -z "$OGM_BRINGUP_CLOCK_TOOL" ] && [ -x "$card/spruce/miyoomini/bin/cpuclock" ]; then
+        OGM_BRINGUP_CLOCK_TOOL="$card/spruce/miyoomini/bin/cpuclock"
+    fi
+    export OGM_BRINGUP_CLOCK_TOOL
 fi
 export OGM_FIRMWARE OGM_AUDIO OGM_BRINGUP_PADSP
 export LD_LIBRARY_PATH="$OGM_RUNTIME/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
@@ -103,16 +95,15 @@ if [ ! -x "$binary" ]; then
 fi
 
 set_clock() {
-    if [ -z "$clock_tool" ]; then
+    if [ -z "$original_clock" ] || [ -z "$original_governor" ]; then
         printf 'cpuclock or a restorable clock setting unavailable\n'
         return
     fi
-    if [ -n "$original_governor" ] && [ -w "$governor" ]; then
-        (printf 'performance\n' > "$governor") 2>/dev/null || :
-    fi
-    if "$clock_tool" "$1"; then
-        current=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null) || current=unavailable
-        printf 'cpuclock requested %s MHz; scaling_cur_freq=%s kHz\n' "$1" "$current"
+    clock_touched=1
+    (printf 'performance\n' > "$governor") 2>/dev/null || :
+    if "$OGM_BRINGUP_CLOCK_TOOL" "$1"; then
+        current=$("$clock_reader") || current=unavailable
+        printf 'cpuclock requested %s MHz; read-back in kHz: %s\n' "$1" "$current"
     else
         printf 'cpuclock %s failed\n' "$1"
     fi
@@ -139,6 +130,9 @@ run_leg() (
     shift 5
     export OGM_BRINGUP_STEP="$step" OGM_BRINGUP_PRESENTER="$requested"
     export OGM_BRINGUP_CLOCK="$clock" OGM_BRINGUP_MODE="$mode"
+    if [ "$step" = bench ] && [ -n "${OGM_BRINGUP_CLOCK_TOOL:-}" ]; then
+        export OGM_BRINGUP_CLOCK_READER="$clock_reader"
+    fi
     presenter=$requested
     if [ "$emulated" = 1 ]; then
         presenter=none
@@ -204,6 +198,13 @@ if [ -s "$OGM_RUN/preferred-presenter" ]; then
 fi
 run_leg controls "$ui" ui 640x480 0
 
+# The CPU PLL can differ from sysfs's policy caps. Capture the physical clock
+# immediately before benchmarking and only change it when we can restore it.
+if [ "$emulated" != 1 ] && [ -w "$governor" ] && original_khz=$("$clock_reader"); then
+    original_clock=$(((original_khz + 500) / 1000))
+    original_governor=$(cat "$governor" 2>/dev/null) || original_governor=
+fi
+
 for clock in game ui; do
     case $clock in
         game) set_clock 1400 ;;
@@ -224,6 +225,9 @@ run_spike() (
     set -- "$binary" "$OGM_BRINGUP/blobs-spike.js" --real-time --uncapped \
         --presenter none --logical 320x240 --ticks 600 --quiet
     if [ "$emulated" != 1 ]; then
+        if [ -n "${OGM_BRINGUP_CLOCK_TOOL:-}" ]; then
+            export OGM_BRINGUP_CLOCK_READER="$clock_reader"
+        fi
         if command -v taskset >/dev/null 2>&1 && taskset 2 sh -c : >/dev/null 2>&1; then
             export OGM_BRINGUP_BLOBS_CPU=1
             set -- taskset 2 "$@"
