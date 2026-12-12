@@ -158,6 +158,41 @@ class Library(unittest.TestCase):
                 self.assertIn('rebuild would change confirmed rights', report['failures'][pid][0])
                 self.assertEqual(path.read_bytes(), original)
 
+    def test_creative_commons_rebuild_keeps_equivalent_intake_rights(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-ND-4.0')
+        path = pack / 'collection.card.json'
+        rights = card['rights']
+        rights['basis'][0]['uses'].reverse()
+        rights['basis'][0]['forbids'] = []
+        rights['uses'] = rights['uses'][1:] + rights['uses'][:1]
+        manifest['usage_rights'].update(rights)
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertEqual(report['failures'], {})
+        self.assertEqual(card_of(self.root, pack.name)['rights'], rights)
+
+    def test_creative_commons_rebuild_keeps_rejected_status(self):
+        pack, _, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        path = pack / 'collection.card.json'
+        card['status'] = 'rejected'
+        card['describe'].update(objects=['slime'], roles=['enemy'])
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        builder = mock.Mock(return_value=[])
+        with mock.patch.dict(bcc.ITEM_BUILDERS, {'acme': {pack.name: builder}}):
+            report = bcc.run(self.root, only=pack.name)
+
+        builder.assert_not_called()
+        self.assertEqual(report['failures'], {})
+        rebuilt = card_of(self.root, pack.name)
+        self.assertEqual(rebuilt['status'], 'rejected')
+        self.assertEqual(rebuilt['rights'], card['rights'])
+
     def test_creative_commons_intake_with_malformed_uses_fails_per_pack(self):
         pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
         self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})

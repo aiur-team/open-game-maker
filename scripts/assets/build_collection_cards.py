@@ -138,6 +138,11 @@ def effective(basis: list) -> dict:
     return {"uses": uses, "audience": audience, "redistribution": redistribution, "attribution": attribution}
 
 
+def same_uses(recorded: object, expected: list[str]) -> bool:
+    """Match a list of distinct expected uses by membership, as rightsAgree does."""
+    return isinstance(recorded, list) and len(recorded) == len(expected) and all(use in recorded for use in expected)
+
+
 def processing_for(row: dict, status: str) -> str:
     """The row's processing; quarantined cards are always local-only (defaultProcessing in packages/contracts/src/rights.ts)."""
     return "local-only" if status == "quarantined" else row["processing"]
@@ -230,7 +235,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     # unchanged licence ceiling; stale confirmations must never widen rights.
     if same_licence and old.get('id') == f't1:{pid}@{ver}' and not row.get('confirmed') and row['id'] != 'NOASSERTION':
         expected = basis[0]
-        fields = ('license', 'ref', 'uses', 'forbids', 'audience', 'redistribution', 'attribution')
+        fields = ('license', 'ref', 'audience', 'redistribution', 'attribution')
         intake = m.get('usage_rights')
         credit = old_rights.get('attribution')
         uses = old_rights.get('uses')
@@ -242,8 +247,12 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             # Black Friday intake copied this rights block to the card, including the creator's specific credit.
             expected = {**expected, 'attribution': credit, 'confirmed_by': 'kevin'}
             fields += ('confirmed_by',)
+        else:
+            fields += ('uses', 'forbids')
         confirmed = next((b for b in old_rights.get('basis', [])
                           if b.get('type') == 'license' and b.get('confirmed_by')
+                          and (not intake_credit or (same_uses(b.get('uses'), expected['uses'])
+                               and same_uses(b.get('forbids', []), expected.get('forbids', []))))
                           and all(b.get(k) == expected.get(k) for k in fields)), None)
         if confirmed:
             basis = [copy.deepcopy(confirmed)]
@@ -337,8 +346,12 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             out["provenance"][path] = entry
 
     restore_locks()
-    out["status"] = status_for(out["describe"])  # derived from the content actually written, locks included
+    # Rebuilds can refresh descriptions, but a rejected card is retained only for hash matching.
+    out["status"] = ('rejected' if intake_credit_confirmed and old.get('status') == 'rejected'
+                     else status_for(out["describe"]))
     out["rights"] = {**effective(basis), "processing": processing_for(row, out["status"]), "basis": basis}
+    if intake_credit_confirmed and same_uses(old_rights["uses"], out["rights"]["uses"]):
+        out["rights"]["uses"] = old_rights["uses"]
     restore_locks()  # a locked status or rights block stays as it was
     if (row['id'] in CC_LICENSES_WITH_CREDIT and not row.get('confirmed') and same_licence
             and old.get('id') == f't1:{pid}@{ver}' and old_rights != out['rights']
@@ -395,6 +408,8 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
                 raise ValueError('source-card backfill requires an existing collection card')
             built[pid] = (json.loads(cc.read_text()) if source_backfill
                           else card(pj, tags, table, json.loads(cc.read_text()) if cc.exists() else None))
+            if built[pid]["status"] == "rejected":
+                continue
             if pid in smallscaleint.PACKS:
                 items[pid] = smallscaleint.build_cards(pj.parent, built[pid])
             elif builder and (not is_source or source_backfill):
