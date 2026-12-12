@@ -11,7 +11,7 @@ vi.mock('./card-files', async (load) => ({
 }));
 
 const deviceId = 'dev_01JF0000000000000000000000';
-const card = { body: '{"sanitized":true}\n', name: 'Travel Miyoo' };
+const card = { body: '{"sanitized":true}\n', name: 'Travel Miyoo', rejectedRecords: 0 };
 const unknown = { device: { deviceId, publicKey: 'fixture-public-key', known: false } };
 const preview: KnownDeviceImport = {
   device: { deviceId, name: card.name, known: true },
@@ -175,6 +175,25 @@ it('reports rejected data when no records can be imported', async () => {
   expect(await screen.findByText('1 record couldn’t be imported.')).toBeVisible();
   expect(screen.queryByText('Nothing new')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Import' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
+});
+
+it('reports records rejected by the card reader even when the server receives no records', async () => {
+  vi.mocked(readCardImport).mockResolvedValue({ ...card, rejectedRecords: 1 });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValue(
+      Response.json({
+        ...preview,
+        summary: { ...preview.summary, scores: 0, newScores: 0, savesApplied: 0, saveConflicts: 0 },
+      }),
+    ),
+  );
+
+  render(<ImportSheet userId="owner" onClose={vi.fn()} onLinked={vi.fn()} />);
+  chooseFolder();
+  expect(await screen.findByText('1 record couldn’t be imported.')).toBeVisible();
+  expect(screen.queryByText('Nothing new')).toBeNull();
   expect(screen.getByRole('button', { name: 'Done' })).toBeVisible();
 });
 

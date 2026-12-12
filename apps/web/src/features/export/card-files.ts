@@ -1,7 +1,7 @@
 import { canonicalize, parseOgmsync, readDataTree } from '@gm/device-sync';
 
 export type CardFile = { path: string; file: File };
-export type CardImport = { body: string; name?: string };
+export type CardImport = { body: string; name?: string; rejectedRecords: number };
 export class CardImportError extends Error {}
 
 const maxImportBytes = 8 * 1024 * 1024;
@@ -114,5 +114,9 @@ export async function readCardImport(inputs: readonly (File | CardFile)[]): Prom
   const body = `${lines.join('\n')}\n`;
   if (new Blob([body]).size > maxImportBytes) throw new CardImportError(tooLarge);
 
-  return { body, name: readDeviceName(tree.find(({ path }) => path === 'data/device.json')?.text) };
+  return {
+    body,
+    name: readDeviceName(tree.find(({ path }) => path === 'data/device.json')?.text),
+    rejectedRecords: parsed.invalid.length + (parsed.records.length - records.length),
+  };
 }

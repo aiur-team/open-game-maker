@@ -193,7 +193,9 @@ export function ImportSheet({ userId, onClose, onLinked }: { userId: string; onC
   const noImportableRecords =
     summary &&
     summary.newScores + summary.savesApplied + summary.saveConflicts + summary.flagged + summary.unsupported === 0;
-  const rejected = (result ?? knownPreview)?.results.filter(({ status }) => status === 'rejected').length ?? 0;
+  const rejected =
+    (selection?.card.rejectedRecords ?? 0) +
+    ((result ?? knownPreview)?.results.filter(({ status }) => status === 'rejected').length ?? 0);
   const rejectedMessage =
     rejected === 1 ? '1 record couldn’t be imported.' : `${rejected.toLocaleString()} records couldn’t be imported.`;
   const view = result

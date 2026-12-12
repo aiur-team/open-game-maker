@@ -42,7 +42,7 @@ it('only reads allowed paths and serializes the same signed records as the compa
   expect(publicFiles).toHaveLength(8);
   expect(publicFiles.some(({ path }) => path.endsWith('/auto.json'))).toBe(true);
 
-  const { body } = await readCardImport([...files, ...ignored]);
+  const { body, rejectedRecords } = await readCardImport([...files, ...ignored]);
   const parsed = parseOgmsync(body);
   const archive = parseOgmsync(archiveText);
   expect(parsed.header).not.toHaveProperty('sig');
@@ -50,6 +50,7 @@ it('only reads allowed paths and serializes the same signed records as the compa
   expect(parsed.records).toEqual(archive.records);
   expect(parsed.records.filter(({ type }) => type === 'score')).toHaveLength(41);
   expect(parsed.records.filter(({ type }) => type === 'save')).toHaveLength(4);
+  expect(rejectedRecords).toBe(0);
   expect(body).not.toContain('ignored fixture contents');
   for (const spy of neverRead) expect(spy).not.toHaveBeenCalled();
 });
@@ -59,6 +60,27 @@ it('accepts a data folder and a standalone sync file with its signed header', as
   const archive = new File([archiveText], 'example.ogmsync');
   expect((await readCardImport([archive])).body).toBe(archiveText);
   expect(parseOgmsync((await readCardImport(files)).body).records).toEqual(parseOgmsync(archiveText).records);
+});
+
+it('counts malformed archive records without putting their contents in the upload', async () => {
+  const header = archiveText.split('\n')[0];
+  const archive = new File([`${header}\ninvalid record\n`], 'damaged.ogmsync');
+
+  expect(await readCardImport([archive])).toMatchObject({ body: `${header}\n`, rejectedRecords: 1 });
+});
+
+it('counts a malformed complete score line and ignores a torn final line from the card', async () => {
+  const folder = 'OGM/data/';
+  const identity = readFileSync(join(fixture, 'data/device.json'), 'utf8');
+  const files = [
+    cardFile(`${folder}device.json`, identity),
+    cardFile(`${folder}rocket-run/scores.jsonl`, 'invalid record\n{"v":'),
+  ];
+
+  const { body, rejectedRecords } = await readCardImport(files);
+  expect(rejectedRecords).toBe(1);
+  expect(parseOgmsync(body).records).toEqual([]);
+  expect(body.trim().split('\n')).toHaveLength(1);
 });
 
 it('preserves distinct unsupported records for the server to store', async () => {
