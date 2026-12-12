@@ -192,7 +192,7 @@ export function createPlayerRenderer(
 
   function drawGameLogo(bitmap: ImageBitmap, x: number, y: number, boxWidth: number, boxHeight: number) {
     // Mini Canvas only permits integer upscaling. The file loader already downsamples large pack icons.
-    const scale = Math.min(4, Math.floor(boxWidth / bitmap.width), Math.floor(boxHeight / bitmap.height));
+    const scale = Math.min(Math.floor(boxWidth / bitmap.width), Math.floor(boxHeight / bitmap.height));
     if (scale < 1) return false;
     const fittedWidth = bitmap.width * scale;
     const fittedHeight = bitmap.height * scale;

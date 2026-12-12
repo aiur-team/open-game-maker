@@ -81,7 +81,7 @@ describe('Player artwork and list cards', () => {
       expect(context.drawImage).toHaveBeenNthCalledWith(3, logo, iconX, iconY, iconWidth, iconHeight);
       expect(rectangles).toContainEqual({ x: pad, y: focusY, w: 2, h: 1, color: '#6fd6b4' });
       expect(
-        rectangles.filter(({ w, color }) => w === width - 2 * pad && color === 'rgba(14,13,20,0.30)'),
+        rectangles.filter(({ w, h, color }) => w === width - 2 * pad && h > 1 && color === 'rgba(14,13,20,0.30)'),
       ).toHaveLength(2);
       expect(fillText).not.toHaveBeenCalledWith('OGM', expect.any(Number), expect.any(Number));
       expect(fillText).not.toHaveBeenCalledWith('Dot Chase', expect.any(Number), expect.any(Number));
@@ -103,6 +103,13 @@ describe('Player artwork and list cards', () => {
     render({ ...library, rows: [...games, ...library.rows.slice(2)], focus: games.length - 1 });
     expect(fillText).toHaveBeenCalledWith('Game 12', expect.any(Number), expect.any(Number));
     expect(fillText).not.toHaveBeenCalledWith('Game 1', expect.any(Number), expect.any(Number));
+  });
+
+  it('uses the largest fitted integer scale for small game artwork', () => {
+    const { render, context } = surface(376, 280);
+    const smallLogo = { width: 5, height: 2 } as ImageBitmap;
+    render({ ...library, rows: library.rows.map((row) => row.kind === 'game' ? { ...row, icon: smallLogo } : row) });
+    expect(context.drawImage).toHaveBeenCalledWith(smallLogo, 24, 65, 85, 34);
   });
 
   it('keeps an unpaired settings screen and focused controls visible', () => {
