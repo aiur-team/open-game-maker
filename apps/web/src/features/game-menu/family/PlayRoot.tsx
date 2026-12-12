@@ -16,7 +16,6 @@ export function PlayRoot({
   settings,
   onSettings,
   resumeRef,
-  moreRef,
   resumeDisabled,
   editDisabled,
   onResume,
@@ -31,7 +30,6 @@ export function PlayRoot({
   settings: PlayerSettings;
   onSettings(patch: Partial<PlayerSettings>): void;
   resumeRef: Ref<HTMLButtonElement>;
-  moreRef: Ref<HTMLButtonElement>;
   resumeDisabled?: boolean;
   editDisabled?: boolean;
   onResume(): void;
@@ -96,7 +94,7 @@ export function PlayRoot({
             <Icon name="bug" />
           </GlassOrb>
         ) : null}
-        <GlassOrb ref={moreRef} aria-label="More" onClick={onMore}>
+        <GlassOrb aria-label="More" onClick={onMore}>
           <Icon name="more" />
         </GlassOrb>
       </div>

@@ -1601,21 +1601,6 @@ export function GameScreen({
             resumeAt={room.snapshot?.matchPause?.resumeAt}
             serverOffsetMs={room.snapshot?.serverOffsetMs}
             saveContext={{ branch, buildId: runningBuildId ?? activeSnapshot.buildId }}
-            exportBuildId={
-              isSlice || snapshotId || scenario || linkedBuild || searchParams.has('test')
-                ? undefined
-                : game.data?.exportBuildId
-            }
-            ownsGame={ownsGame}
-            requires3d={frameState.manifest.dimension === '3d' || frameState.manifest.wasmRuntime?.webgl2 === true}
-            deckRequirements={
-              frameState.manifest.portable?.entries?.deck?.requires ?? frameState.manifest.portable?.requires
-            }
-            isGbaRom={frameState.manifest.portable?.kind === 'rom'}
-            onAskAgent={() => {
-              closeMenu();
-              askForChange();
-            }}
             saves={!isSlice && !snapshotId && frameState.manifest.saves}
             saveWritesDisabled={frameState.startupSaveError}
             manualLoadDisabled={frameState.startupRecoveryUnavailable}

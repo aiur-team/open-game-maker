@@ -24,7 +24,6 @@ export async function installGameApi(
   page: Page,
   initialDesign?: DesignDoc,
   title = 'Goblin Cellar',
-  gameId = 'game',
 ): Promise<GameApiFixture> {
   let rev = 4;
   let doc = initialDesign ?? (JSON.parse(readFileSync(buildDesign, 'utf8')) as DesignDoc);
@@ -40,14 +39,13 @@ export async function installGameApi(
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname.slice('/api/v1'.length);
-    const gamePath = `/games/${gameId}`;
     if (path === '/me') return json(route, { user: { id: 'u1' }, platformRole: 'none', capability: 'creator' });
     if (path === '/artifacts/grant' && request.method() === 'POST') return json(route, { grant: 'fixture-grant' });
     if (path === '/notifications/stream') return eventStream(route);
     if (path === '/notifications' && request.method() === 'GET') return json(route, []);
-    if (path === gamePath && request.method() === 'GET') {
+    if (path === '/games/game' && request.method() === 'GET') {
       return json(route, {
-        id: gameId,
+        id: 'game',
         ownerId: 'u1',
         title,
         canEdit: true,
@@ -56,31 +54,31 @@ export async function installGameApi(
       });
     }
     if (path === '/jobs' && request.method() === 'GET') return json(route, { jobs: [] });
-    if (path === `${gamePath}/workers` && request.method() === 'GET') return json(route, { workers: [] });
-    if (path === `${gamePath}/editor/fallback` && request.method() === 'GET')
+    if (path === '/games/game/workers' && request.method() === 'GET') return json(route, { workers: [] });
+    if (path === '/games/game/editor/fallback' && request.method() === 'GET')
       return json(route, { mode: 'request', palette: { categories: [], items: [] } });
-    if (path === `${gamePath}/editor/scenes` && request.method() === 'GET') return json(route, { scenes: [] });
-    if (path === `${gamePath}/editor/library` && request.method() === 'GET')
+    if (path === '/games/game/editor/scenes' && request.method() === 'GET') return json(route, { scenes: [] });
+    if (path === '/games/game/editor/library' && request.method() === 'GET')
       return json(route, { groups: [], packs: [], items: [] });
-    if (path === `${gamePath}/published`) return json(route, { error: 'not_found' }, 404);
-    if (path === `${gamePath}/saves`) return json(route, { error: 'not_found' }, 404);
-    if (path === `${gamePath}/branches/main/design` && request.method() === 'GET') {
+    if (path === '/games/game/published') return json(route, { error: 'not_found' }, 404);
+    if (path === '/games/game/saves') return json(route, { error: 'not_found' }, 404);
+    if (path === '/games/game/branches/main/design' && request.method() === 'GET') {
       return json(route, { rev, buildId, doc });
     }
-    if (path === `${gamePath}/branches/main/lease`) {
+    if (path === '/games/game/branches/main/lease') {
       if (request.method() === 'POST' || request.method() === 'DELETE') {
         return json(route, { token: 7, expiresAt: '2026-11-02T03:00:00.000Z' });
       }
     }
-    if (path === `${gamePath}/branches/main/lease/heartbeat` && request.method() === 'POST') {
+    if (path === '/games/game/branches/main/lease/heartbeat' && request.method() === 'POST') {
       return json(route, { token: 7, expiresAt: '2026-11-02T03:01:00.000Z' });
     }
-    if (path === `${gamePath}/branches/main/transactions` && request.method() === 'GET') {
+    if (path === '/games/game/branches/main/transactions' && request.method() === 'GET') {
       await eventStream(route);
       markTransactionStreamReady();
       return;
     }
-    if (path === `${gamePath}/branches/main/transactions` && request.method() === 'POST') {
+    if (path === '/games/game/branches/main/transactions' && request.method() === 'POST') {
       const body = request.postDataJSON() as TransactionBody;
       attempts.push(body);
       const result = scripted.shift() ?? 'success';

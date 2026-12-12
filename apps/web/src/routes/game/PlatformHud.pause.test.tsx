@@ -155,31 +155,6 @@ describe('PlatformHud pause panel', () => {
     expect(resume).not.toHaveAttribute('data-programmatic-focus');
   });
 
-  it.each([false, true])(
-    'reaches the handheld picker using controller keys (Resume disabled: %s)',
-    (resumeDisabled) => {
-      renderPaused({ build: 'published', exportBuildId: saveContext.buildId, resumeDisabled, saves: false });
-      const resume = screen.getByRole('button', { name: 'Resume' });
-      const more = screen.getByRole('button', { name: 'More' });
-      if (!resumeDisabled) {
-        expect(resume).toHaveFocus();
-        fireEvent.keyDown(resume, { key: 'ArrowUp' });
-      }
-
-      expect(more).toHaveFocus();
-      fireEvent.keyDown(more, { key: 'Enter' });
-      fireEvent.keyDown(screen.getByRole('button', { name: 'Back' }), { key: 'ArrowUp' });
-      const credits = screen.getByRole('button', { name: 'Credits' });
-      expect(credits).toHaveFocus();
-      fireEvent.keyDown(credits, { key: 'ArrowUp' });
-
-      const download = screen.getByRole('button', { name: 'Download' });
-      expect(download).toHaveFocus();
-      fireEvent.keyDown(download, { key: 'Enter' });
-      expect(screen.getByRole('button', { name: 'Miyoo Mini Flip' })).toHaveFocus();
-    },
-  );
-
   it('draws the pause panel as the library glass sheet, titled with the game', () => {
     renderPaused({ gameTitle: 'Goblin Cellar' });
 

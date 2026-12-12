@@ -48,6 +48,7 @@ import {
   viewerTrailerUrl,
 } from './public-card.js';
 import { gameAccesses, playGrants } from './access-batch.js';
+import { exportGameMetadata } from '../exports/artifact.js';
 
 export const prefix = '/api/v1';
 
@@ -332,7 +333,8 @@ const routes = new Hono<ApiBindings>()
   .get('/games/:id', async (c) => {
     c.header('Cache-Control', 'no-store');
     const principal = requirePrincipal(c, ['user']);
-    const game = findVisibleGame(c.get('deps').db, c.req.param('id'), actorFromPrincipal(principal));
+    const deps = c.get('deps');
+    const game = findVisibleGame(deps.db, c.req.param('id'), actorFromPrincipal(principal));
     const gameAccess = getGameAccess(c.get('deps').db, game.id, principal.userId);
     requireAuthorization(
       authorize(actorFromPrincipal(principal), 'game.play', {
@@ -343,9 +345,11 @@ const routes = new Hono<ApiBindings>()
         gameAccess,
       }),
     );
-    const [viewerMediaByGame, cardMediaByGame] = await Promise.all([
-      gameMedia(c.get('deps'), [game.id], { principal, headers: c.req.raw.headers }),
-      game.releaseState === 'coming_soon' ? gameMedia(c.get('deps'), [game.id]) : undefined,
+    const exportBuildId = principal.platformRole === 'qa' ? undefined : currentPublishedBuild(deps, game.id);
+    const [viewerMediaByGame, cardMediaByGame, exportGame] = await Promise.all([
+      gameMedia(deps, [game.id], { principal, headers: c.req.raw.headers }),
+      game.releaseState === 'coming_soon' ? gameMedia(deps, [game.id]) : undefined,
+      exportBuildId ? exportGameMetadata(deps, game.id, exportBuildId).catch(() => undefined) : undefined,
     ]);
     const viewerMedia = viewerMediaByGame.get(game.id);
     const card = cardMediaByGame?.get(game.id);
@@ -365,7 +369,8 @@ const routes = new Hono<ApiBindings>()
     const stats = gameStats(c.get('deps').db, [game]);
     return c.json({
       ...gameResponse(game),
-      exportBuildId: principal.platformRole === 'qa' ? undefined : currentPublishedBuild(c.get('deps'), game.id),
+      exportBuildId,
+      exportGame,
       creatorName: gameCreatorName(c.get('deps').db, game),
       canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
         ownerId: game.ownerId,

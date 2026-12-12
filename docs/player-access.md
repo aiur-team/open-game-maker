@@ -14,4 +14,4 @@ With the release gate enabled, Players receive the published build and its saved
 
 ## Play on a handheld
 
-Open a published game's menu and choose **More → Download → Miyoo Mini Flip**. OGM checks the game type, asset rights and size. **For my devices** includes account pairing. Game owners can choose **Shareable** when the asset licences permit redistribution. Choose your firmware under **Card system**, then download the ZIP and follow the three steps shown on screen. Steam Deck, Android handhelds and other handhelds are listed as Soon.
+Select a game in the library and choose **Settings → Download → Miyoo Mini Flip**. OGM checks the game type, asset rights and size. **For my devices** includes a private pairing file. Game owners can choose **Shareable** when the asset licences permit redistribution. Choose your firmware under **Card system**, then download the ZIP and follow the three steps shown on screen. Steam Deck, Android handhelds and other handhelds are listed as Soon.

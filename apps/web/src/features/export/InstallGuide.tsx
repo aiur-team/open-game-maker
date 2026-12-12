@@ -20,9 +20,9 @@ export function InstallGuide({ result, isGbaRom = false }: { result: ExportRespo
             <div className="handheld-export-filename">{result.fileName}</div>
             <div className="ogm-list-detail handheld-export-file-detail">
               {formatExportBytes(result.sizeBytes)}
-              {result.includesPairing && !isGbaRom && (
+              {result.includesPairing && (
                 <GlassTag>
-                  <HandheldGlyph name="link" size={13} /> Pairs to you
+                  <HandheldGlyph name="link" size={13} /> {isGbaRom ? 'Private pairing file' : 'Pairs to you'}
                 </GlassTag>
               )}
             </div>

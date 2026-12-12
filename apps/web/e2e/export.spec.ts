@@ -1,18 +1,15 @@
-import { readFileSync } from 'node:fs';
-
 import { expect, test, type Page, type TestInfo } from '@playwright/test';
-import type { DesignDoc, GameManifest } from '@ogm/contracts/browser';
 import type { ExportBlocker, ExportCompat, ExportRequest, ExportResponse } from '@ogm/contracts/handheld';
 
+import type { GameMetadata } from '../src/features/editor/api';
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { buildId, installGameApi } from './support/mock-game-api';
+import { mockGamesRoutes } from './fixtures/games-routes';
 
 const gameId = 'g_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+const buildId = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 const exportId = 'ex_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 const gamePath = `/api/v1/games/${gameId}`;
 const downloadPath = `${gamePath}/exports/${exportId}/download`;
-const fixtureDesign = new URL('./fixtures/bridge-game/design/design.json', import.meta.url);
-const fixtureManifest = new URL('./fixtures/bridge-game/manifest.json', import.meta.url);
 const bytes = 1_887_437;
 const limit = 24 * 1024 * 1024;
 const hardLimit = 30 * 1024 * 1024;
@@ -26,7 +23,7 @@ type Replies = {
   published?: boolean | 'legacy';
   owner?: boolean;
   qa?: boolean;
-  manifest?: Partial<GameManifest>;
+  exportGame?: GameMetadata['exportGame'];
   compatGate?: Promise<void>;
   compat?: ExportCompat;
   createErrors?: Array<{ status: number; body: object }>;
@@ -80,47 +77,52 @@ function exported(request: ExportRequest): ExportResponse {
   };
 }
 
-async function openMore(
+async function openGameSelect(
   page: Page,
   {
     published = true,
     owner = true,
     qa = false,
-    manifest,
+    exportGame,
     compat = compatibility({ owner }),
     compatGate,
     createErrors = [],
   }: Replies = {},
 ) {
-  const doc = JSON.parse(readFileSync(fixtureDesign, 'utf8')) as DesignDoc;
   await installAuthRoutes(page, { signedIn: true });
-  await installGameApi(page, doc, 'Dot Chase', gameId);
-  if (published === true) {
-    await page.route(`**${gamePath}/published`, (route) => route.fulfill({ json: { buildId } }));
-  }
+  await mockGamesRoutes(page);
+  const game = {
+    id: gameId,
+    title: 'Dot Chase',
+    ownerId: owner ? 'u1' : 'someone-else',
+    slug: 'dot-chase',
+    repo: null,
+    visibility: 'listed',
+    repoVisibility: 'private',
+    releaseState: 'released',
+    canPlay: true,
+    canEdit: owner,
+    canManageAccess: owner,
+    canManageRelease: owner,
+    publishedReleaseId: published === true ? 'rel_01BX5ZZKBKACTAV9WEVGEMMVRZ' : null,
+    createdAt: '2026-11-01T05:00:00Z',
+  };
+  await page.route('**/api/v1/me', (route) =>
+    route.fulfill({
+      json: { user: { id: 'u1' }, platformRole: qa ? 'qa' : 'none', capability: owner ? 'creator' : 'player' },
+    }),
+  );
+  await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games: [game] } }));
+  await page.route(`**${gamePath}/branches`, (route) => route.fulfill({ json: { branches: [] } }));
+  await page.route(`**${gamePath}/access`, (route) => route.fulfill({ json: { users: [] } }));
   await page.route(`**${gamePath}`, (route) =>
     route.fulfill({
       json: {
-        id: gameId,
-        title: 'Dot Chase',
-        ownerId: owner ? 'u1' : 'someone-else',
-        canEdit: owner,
-        ...(published ? { exportBuildId: buildId } : {}),
+        ...game,
+        ...(published && !qa ? { exportBuildId: buildId, exportGame } : {}),
       },
     }),
   );
-  if (!owner) {
-    await page.route(`**${gamePath}/builds/${buildId}/design`, (route) =>
-      route.fulfill({ json: { rev: 4, buildId, doc } }),
-    );
-  }
-  if (manifest) {
-    const base = JSON.parse(readFileSync(fixtureManifest, 'utf8')) as GameManifest;
-    await page.route(
-      (url) => /^\/[dg]\/.*\/manifest\.json$/u.test(url.pathname),
-      (route) => route.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { ...base, ...manifest } }),
-    );
-  }
 
   const checks: string[] = [];
   const requests: ExportRequest[] = [];
@@ -148,20 +150,23 @@ async function openMore(
     });
   });
 
-  await page.goto(`/g/${gameId}${qa ? '?test' : ''}`);
-  await expect(page.locator('.platform-hud')).toBeAttached();
-  const orb = page.getByRole('button', { name: 'Menu', exact: true });
-  const moreButton = page
-    .getByRole('dialog', { name: /^(Paused|Game menu)$/ })
-    .getByRole('button', { name: 'More', exact: true });
-  await expect(orb.or(moreButton).first()).toBeVisible();
-  if (!(await moreButton.isVisible())) await orb.click();
-  await moreButton.click();
-  return { more: page.getByRole('dialog', { name: 'More' }), checks, requests };
+  await page.goto(`/all?spotlight=${gameId}`);
+  const spotlight = page.getByRole('region', { name: 'Dot Chase spotlight' });
+  await expect(spotlight.getByRole('button', { name: 'Play Dot Chase' })).toBeVisible();
+  return { spotlight, checks, requests };
+}
+
+async function openSettings(page: Page, replies?: Replies) {
+  const setup = await openGameSelect(page, replies);
+  await setup.spotlight.getByRole('button', { name: 'Dot Chase settings' }).click();
+  return setup;
 }
 
 async function openPicker(page: Page) {
-  await page.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Download', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Dot Chase spotlight' })
+    .getByRole('button', { name: 'Download', exact: true })
+    .click();
   return page.getByRole('dialog', { name: 'Play on a handheld' });
 }
 
@@ -199,8 +204,9 @@ for (const { name, width, height, project } of captureViewports) {
     const compatGate = new Promise<void>((resolve) => {
       showChecks = resolve;
     });
-    const { checks, requests } = await openMore(page, { compatGate });
-    await attachScreenshot(page, testInfo, `ExportMore-${name}`);
+    const { checks, requests, spotlight } = await openSettings(page, { compatGate });
+    await expect(spotlight.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+    await attachScreenshot(page, testInfo, `ExportSettings-${name}`);
     const sheet = await openPicker(page);
     for (const device of ['Steam Deck', 'Android handheld', 'Other handhelds']) {
       const tile = sheet.getByRole('button', { name: new RegExp(device) });
@@ -224,6 +230,7 @@ for (const { name, width, height, project } of captureViewports) {
     const received = page.waitForEvent('download');
     await downloadButton(page).click();
     expect((await received).suggestedFilename()).toBe('dot-chase-1.4.0-spruce-personal.zip');
+    await expect(page).toHaveURL(new RegExp(`/all\\?spotlight=${gameId}$`));
     expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'personal', firmware: 'spruce' }]);
     expect(checks).toEqual(['miyoo-mini']);
     for (const step of ['Unzip to the card', 'Card into the Flip', 'Open Apps → OGM']) {
@@ -238,20 +245,27 @@ for (const { name, width, height, project } of captureViewports) {
   });
 }
 
-test('only offers Download on a published game outside a QA launch', async ({ page }) => {
-  const { more } = await openMore(page, { published: false });
-  await expect(more.getByRole('button', { name: 'Credits' })).toBeVisible();
-  await expect(more.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
-  await openMore(page, { published: 'legacy' });
-  await expect(more.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
-  await openMore(page, { qa: true });
-  await expect(more.getByRole('button', { name: 'Credits' })).toBeVisible();
-  await expect(more.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
+test('keeps the owner settings available without offering Download before a playable build exists', async ({
+  page,
+}) => {
+  const { spotlight } = await openSettings(page, { published: false });
+  await expect(spotlight.getByRole('button', { name: 'Activity', exact: true })).toBeVisible();
+  await expect(spotlight.getByRole('button', { name: 'Download', exact: true })).toHaveCount(0);
+});
+
+test('offers Download for a playable legacy build without a release record', async ({ page }) => {
+  const { spotlight } = await openSettings(page, { published: 'legacy' });
+  await expect(spotlight.getByRole('button', { name: 'Download', exact: true })).toBeVisible();
+});
+
+test('hides the export cog for a read-only QA viewer', async ({ page }) => {
+  const { spotlight } = await openGameSelect(page, { owner: false, qa: true });
+  await expect(spotlight.getByRole('button', { name: 'Dot Chase settings' })).toHaveCount(0);
 });
 
 test('explains 3D incompatibility and offers Steam Deck for later', async ({ page }, testInfo) => {
-  await openMore(page, {
-    manifest: { dimension: '3d' },
+  await openSettings(page, {
+    exportGame: { requires3d: true, isGbaRom: false },
     compat: {
       ...compatibility(),
       compatible: false,
@@ -271,7 +285,7 @@ test('explains 3D incompatibility and offers Steam Deck for later', async ({ pag
 });
 
 test('lists the blocked packs and lets the owner switch back to personal', async ({ page }, testInfo) => {
-  const { checks, requests } = await openMore(page, { compat: compatibility({ shareableAllowed: false }) });
+  const { checks, requests } = await openSettings(page, { compat: compatibility({ shareableAllowed: false }) });
   const sheet = await chooseMini(page);
   await sheet.getByRole('button', { name: 'Shareable', exact: true }).click();
   for (const blocker of blockers) {
@@ -287,7 +301,7 @@ test('lists the blocked packs and lets the owner switch back to personal', async
 });
 
 test('keeps the archive unavailable when both modes are blocked', async ({ page }) => {
-  await openMore(page, { compat: compatibility({ personalAllowed: false, shareableAllowed: false }) });
+  await openSettings(page, { compat: compatibility({ personalAllowed: false, shareableAllowed: false }) });
   const sheet = await chooseMini(page);
   await expect(sheet.getByText('Pixel Dungeon Tiles')).toBeVisible();
   await expect(downloadButton(page)).toHaveCount(0);
@@ -295,21 +309,22 @@ test('keeps the archive unavailable when both modes are blocked', async ({ page 
 });
 
 test('lets a player download for their own devices only', async ({ page }) => {
-  await openMore(page, { owner: false });
+  const { spotlight } = await openSettings(page, { owner: false });
+  await expect(spotlight.getByRole('button', { name: 'Activity', exact: true })).toHaveCount(0);
   const sheet = await chooseMini(page);
   await expect(sheet.getByRole('button', { name: /^Shareable/ })).toBeDisabled();
   await expect(downloadButton(page)).toBeEnabled();
 });
 
 test('explains an oversized package without offering a download', async ({ page }) => {
-  await openMore(page, { compat: compatibility({ size: 32 * 1024 * 1024 }) });
+  await openSettings(page, { compat: compatibility({ size: 32 * 1024 * 1024 }) });
   const sheet = await chooseMini(page);
   await expect(sheet.getByText(/32(?:\.\d+)? MB of 24(?:\.\d+)? MB/)).toBeVisible();
   await expect(downloadButton(page)).toHaveCount(0);
 });
 
 test('uses structured blockers returned when rights change during export', async ({ page }) => {
-  await openMore(page, {
+  await openSettings(page, {
     createErrors: [
       { status: 409, body: { error: 'export_blocked', message: 'Export blocked', details: { blockers } } },
     ],
@@ -322,7 +337,7 @@ test('uses structured blockers returned when rights change during export', async
 
 test('retries a failed export or opens the existing report composer', async ({ page }) => {
   const error = { status: 503, body: { error: 'player_unavailable' } };
-  const { requests } = await openMore(page, { createErrors: [error, error] });
+  const { requests } = await openSettings(page, { createErrors: [error, error] });
   const sheet = await chooseMini(page);
   await downloadButton(page).click();
   await sheet.getByRole('button', { name: 'Try again' }).click();
@@ -338,7 +353,7 @@ test('retries a failed export or opens the existing report composer', async ({ p
 });
 
 test('downloads a shareable ZIP for the selected card system', async ({ page }) => {
-  const { requests } = await openMore(page);
+  const { requests } = await openSettings(page);
   const sheet = await chooseMini(page);
   await sheet.getByRole('button', { name: 'Shareable', exact: true }).click();
   await sheet.getByRole('button', { name: 'Card system: spruceOS' }).click();
@@ -351,9 +366,21 @@ test('downloads a shareable ZIP for the selected card system', async ({ page }) 
   await expect(sheet.getByText('Pairs to you')).toHaveCount(0);
 });
 
+test('uses the selected build’s native Game Boy Advance instructions', async ({ page }) => {
+  await openSettings(page, { exportGame: { requires3d: false, isGbaRom: true } });
+  const sheet = await chooseMini(page);
+  await expect(sheet.getByText('Game Boy Advance', { exact: true })).toBeVisible();
+  const received = page.waitForEvent('download');
+  await downloadButton(page).click();
+  await received;
+  await expect(sheet.getByText('Open Game Boy Advance', { exact: true })).toBeVisible();
+  await expect(sheet.getByText('Skip replacing existing .sav or .srm files.')).toBeVisible();
+  await expect(sheet.getByText('Pairs to you')).toHaveCount(0);
+});
+
 type PadTestWindow = typeof window & { pressExportPad(index: number): Promise<void> };
 
-test('moves across device tiles with a controller and returns one step with B', async ({ page }) => {
+test('reaches Download from the game-select cog by controller and returns one step with B', async ({ page }) => {
   await page.addInitScript(() => {
     const buttons = Array.from({ length: 16 }, () => ({ value: 0, pressed: false }));
     const pad = { index: 0, id: 'Export test pad', mapping: 'standard', connected: true, axes: [0, 0], buttons };
@@ -368,8 +395,23 @@ test('moves across device tiles with a controller and returns one step with B', 
     };
   });
   const press = (index: number) => page.evaluate((button) => (window as PadTestWindow).pressExportPad(button), index);
-  const { checks } = await openMore(page);
-  const sheet = await openPicker(page);
+  const { checks, spotlight } = await openGameSelect(page);
+  const settings = spotlight.getByRole('button', { name: 'Dot Chase settings' });
+  await expect(settings).toBeVisible();
+  await expect(spotlight.getByRole('button', { name: 'Close game' })).toBeFocused();
+  await press(13);
+  await expect(spotlight.getByRole('button', { name: 'Play Dot Chase' })).toBeFocused();
+  await press(13);
+  await expect(spotlight.getByRole('button', { name: 'Edit Dot Chase' })).toBeFocused();
+  await press(13);
+  await expect(settings).toBeFocused();
+  await press(0);
+  await expect(spotlight.getByRole('button', { name: 'Activity', exact: true })).toBeFocused();
+  await press(12);
+  const download = spotlight.getByRole('button', { name: 'Download', exact: true });
+  await expect(download).toBeFocused();
+  await press(0);
+  const sheet = page.getByRole('dialog', { name: 'Play on a handheld' });
   const mini = sheet.getByRole('button', { name: 'Miyoo Mini Flip' });
   await expect(mini).toBeFocused();
   await press(15);
@@ -383,4 +425,7 @@ test('moves across device tiles with a controller and returns one step with B', 
   await expect(downloadButton(page)).toBeEnabled();
   await press(1);
   await expect(mini).toBeFocused();
+  await press(1);
+  await expect(sheet).toBeHidden();
+  await expect(download).toBeFocused();
 });

@@ -1,3 +1,7 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { gameManifestSchema, type GameManifest } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -42,6 +46,57 @@ describe('artifact release gate', () => {
     const gatedDetail = await details();
     expect(gatedDetail.status).toBe(200);
     expect(await gatedDetail.json()).not.toHaveProperty('exportBuildId');
+  });
+
+  it('projects handheld details from the export build and diagnoses its Mini requirements', async () => {
+    const { deps, source } = gated(false);
+    insertBuild(deps, source, { id: ids.build2 });
+    const manifest = {
+      id: 'castle-game',
+      sdk: '1.0.0',
+      title: 'Game',
+      inputs: { actions: {} },
+      presentation: { orientation: 'any', minLogical: { w: 240, h: 160 }, fit: 'fixed' },
+      view: 'iso',
+      dimension: '3d',
+      capabilities: [],
+      palette: { categories: [], items: [] },
+      tools: [],
+      gizmos: {},
+      saves: false,
+      overrides: { aliases: {}, retired: [] },
+      portable: {
+        standard: 1,
+        targets: ['mini', 'deck'],
+        requires: ['webgl2'],
+        entries: {
+          mini: { entry: 'mini.js', requires: ['keyboard'] },
+          deck: { entry: 'deck.js', requires: ['webgl2', 'keyboard'] },
+        },
+        render: { default: { api: 'webgl2', fit: 'fixed' } },
+      },
+    } satisfies GameManifest;
+    writeFileSync(
+      join(deps.config.gamesRoot, ids.game, ids.build, 'manifest.json'),
+      JSON.stringify(gameManifestSchema.parse(manifest)),
+    );
+    writeFileSync(
+      join(deps.config.gamesRoot, ids.game, ids.build2, 'manifest.json'),
+      JSON.stringify({ ...manifest, dimension: '2d', portable: undefined }),
+    );
+    const { app } = await makeApp(deps);
+    const init = { headers: asUser(ids.user) };
+    const detail = await app.request(`/api/v1/games/${ids.game}`, init);
+    expect(await detail.json()).toMatchObject({
+      exportBuildId: ids.build,
+      exportGame: { requires3d: true, deckRequirements: ['webgl2', 'keyboard'], isGbaRom: false },
+    });
+
+    const compat = await app.request(`/api/v1/games/${ids.game}/exports/compat?target=miyoo-mini`, init);
+    expect(await compat.json()).toMatchObject({
+      buildId: ids.build,
+      checks: [{ key: 'kind', ok: false, reason: 'Requires keyboard' }],
+    });
   });
 
   it('leaves export unavailable to a read-only QA player', async () => {

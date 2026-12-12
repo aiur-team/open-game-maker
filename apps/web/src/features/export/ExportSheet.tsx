@@ -110,7 +110,7 @@ export function ExportSheet({
   deckRequirements,
   isGbaRom,
   onBack,
-  onResume,
+  onClose,
   onAskAgent,
   onReport,
 }: {
@@ -121,7 +121,7 @@ export function ExportSheet({
   deckRequirements?: readonly PortableCapability[];
   isGbaRom: boolean;
   onBack(): void;
-  onResume?(): void;
+  onClose?(): void;
   onAskAgent?(): void;
   onReport?(): void;
 }) {
@@ -151,7 +151,10 @@ export function ExportSheet({
   }
 
   const changedBuild = () =>
-    setStage({ step: 'error', failure: { message: 'The published game changed. Reopen the game.', retry: undefined } });
+    setStage({
+      step: 'error',
+      failure: { message: 'The published game changed. Select the game again.', retry: undefined },
+    });
 
   async function check() {
     if (pending.current) return;
@@ -353,12 +356,12 @@ export function ExportSheet({
 
   return (
     <MenuPanel
-      className={`platform-pause-dialog handheld-export handheld-export-step-${stage.step}`}
+      className={`handheld-export handheld-export-step-${stage.step}`}
       title="Play on a handheld"
       label="Play on a handheld"
       onBack={back}
       backRef={backRef}
-      onClose={onResume}
+      onClose={onClose}
       onKeyDown={navigate}
     >
       {stage.step === 'device' ? (
@@ -413,7 +416,7 @@ export function ExportSheet({
             <InstallGuide result={stage.result} isGbaRom={isGbaRom} />
           </div>
           <div className="handheld-export-footer">
-            <GlassButton ref={primaryRef} tone="go" size="lg" block onClick={onResume} disabled={!onResume}>
+            <GlassButton ref={primaryRef} tone="go" size="lg" block onClick={onClose ?? onBack}>
               Done
             </GlassButton>
             {downloadAvailable ? (

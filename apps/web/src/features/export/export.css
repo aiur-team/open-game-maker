@@ -1,3 +1,9 @@
+.handheld-export-overlay {
+  display: grid;
+  align-items: start;
+  justify-items: center;
+}
+
 .mf.mf-panel.handheld-export {
   left: calc((var(--safe-l) - var(--safe-r)) / 2);
   width: calc(100% - 20px - var(--safe-l) - var(--safe-r));

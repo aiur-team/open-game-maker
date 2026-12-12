@@ -1,7 +1,7 @@
 import type { KeyboardEvent } from 'react';
 
 /** Keep tab focus in the menu and translate the app's pad arrow events to focus moves. */
-export function moveMenuFocus(event: KeyboardEvent<HTMLDivElement>) {
+export function moveMenuFocus(event: KeyboardEvent<HTMLElement>) {
   if (event.defaultPrevented) return;
   if (
     event.key === 'Enter' &&

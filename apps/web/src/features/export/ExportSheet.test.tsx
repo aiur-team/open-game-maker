@@ -33,6 +33,13 @@ afterEach(() => {
 it.each([
   { reason: 'Requires keyboard', label: 'Requires keyboard', requires3d: false, suggestDeck: false },
   {
+    reason: 'Requires keyboard',
+    label: 'Requires keyboard',
+    requires3d: true,
+    deckRequirements: ['webgl2', 'keyboard'] as const,
+    suggestDeck: false,
+  },
+  {
     reason: 'Requires webgl2',
     label: 'Needs 3D graphics',
     requires3d: true,
@@ -125,15 +132,19 @@ it('keeps the selected mode and firmware when going back after a download', asyn
   expect(screen.getByRole('button', { name: 'Download' })).toHaveFocus();
 });
 
-it('tells native GBA players to keep their saves and omits the Player pairing badge', () => {
+it('tells native GBA players to keep their saves and identifies a private pairing file', () => {
   const result = exportResponseSchema.parse(exportResponse);
   const { rerender } = render(<InstallGuide result={result} isGbaRom />);
 
   expect(screen.getByText('Skip replacing existing .sav or .srm files.')).toBeVisible();
+  expect(screen.getByText('Private pairing file')).toBeVisible();
   expect(screen.queryByText('Pairs to you')).toBeNull();
 
   rerender(<InstallGuide result={result} />);
   expect(screen.getByText('Pairs to you')).toBeVisible();
+
+  rerender(<InstallGuide result={{ ...result, mode: 'shareable', includesPairing: false }} isGbaRom />);
+  expect(screen.queryByText('Private pairing file')).toBeNull();
 });
 
 it('retries a rate-limited export with the selected mode and card system', async () => {

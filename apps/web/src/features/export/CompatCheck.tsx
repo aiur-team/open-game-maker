@@ -18,9 +18,10 @@ function checkState(passed: boolean | undefined): 'skip' | 'pass' | 'fail' {
 }
 
 function kindFailure(reason: string | undefined, requires3d: boolean) {
-  if (requires3d || (reason && /webgl|three\.js|3d/i.test(reason))) return 'Needs 3D graphics';
-  if (!reason || reason === 'No published Mini package') return 'Not built for handhelds yet';
-  return reason;
+  if (reason && reason !== 'No published Mini package') {
+    return /webgl|three\.js|3d/i.test(reason) ? 'Needs 3D graphics' : reason;
+  }
+  return requires3d ? 'Needs 3D graphics' : 'Not built for handhelds yet';
 }
 
 function packDetails(blockers: readonly ExportBlocker[]) {

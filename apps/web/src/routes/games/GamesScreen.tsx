@@ -1,10 +1,14 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
 
 import { registerTestApi } from '../../app/testHook';
 import { GlassButton, GlassOrb } from '../../components/glass';
 import { useAdminMe } from '../admin/api';
 import { useSession } from '../../lib/api/session';
+import { useDock } from '../../features/build-chat/dock';
+import { getGame } from '../../features/editor/api';
+import { GameExportDialog } from '../../features/export/GameExportDialog';
 import { ApiError } from '../../lib/api/client';
 import { set as setMusic } from '../../lib/sound';
 import { GameCell } from './GameCell';
@@ -54,6 +58,8 @@ export function GamesScreen({
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
+  const [exportInvoker, setExportInvoker] = useState<{ selectionKey: string; button: HTMLButtonElement }>();
+  useEffect(() => setExportInvoker(undefined), [location.key]);
   const spotlightDismissed = isSpotlightDismissed(location.state);
 
   const { data: session } = useSession();
@@ -159,6 +165,24 @@ export function GamesScreen({
       ? goblin
       : null
     : selected;
+  const gameDetails = useQuery({
+    queryKey: ['game-export-menu', userId, sessionId, target?.id],
+    enabled: Boolean(userId && role && target && target.canPlay !== false && !editLoading),
+    queryFn: ({ signal }) => getGame(target!.id, signal),
+    retry: false,
+  });
+  const exportBuildId = gameDetails.isSuccess && gameDetails.data.exportBuildId;
+  const handheldExport =
+    exportBuildId && role && !editLoading && target?.canPlay !== false
+      ? {
+          gameId: gameDetails.data.id,
+          buildId: exportBuildId,
+          isOwner: gameDetails.data.ownerId === userId,
+          requires3d: gameDetails.data.exportGame?.requires3d ?? false,
+          deckRequirements: gameDetails.data.exportGame?.deckRequirements,
+          isGbaRom: gameDetails.data.exportGame?.isGbaRom ?? false,
+        }
+      : undefined;
   const branchesQuery = useBranches(target?.id ?? null);
   const branches = branchesQuery.data ?? [];
   const gridRef = useRef<HTMLDivElement>(null);
@@ -452,6 +476,11 @@ export function GamesScreen({
                           sharedCover
                           onPlay={() => open(selectedIndex ?? -1, 'play')}
                           onEdit={canCreate && selected.canEdit ? () => open(selectedIndex ?? -1, 'edit') : undefined}
+                          onDownload={
+                            handheldExport
+                              ? (button) => setExportInvoker({ selectionKey: location.key, button })
+                              : undefined
+                          }
                           editLoading={editLoading}
                           canManage={canManage}
                           onClose={close}
@@ -474,6 +503,26 @@ export function GamesScreen({
             </svg>
           </span>
         </GlassOrb>
+      )}
+      {selected && handheldExport && exportInvoker?.selectionKey === location.key && (
+        <GameExportDialog
+          key={`${handheldExport.gameId}:${handheldExport.buildId}`}
+          {...handheldExport}
+          onClose={() => {
+            setExportInvoker(undefined);
+            exportInvoker.button.focus({ preventScroll: true });
+          }}
+          onAskAgent={
+            canCreate && selected.canEdit && branch
+              ? () =>
+                  useDock.getState().startEdit({
+                    gameId: handheldExport.gameId,
+                    branchId: branch.id,
+                    title: selected.title,
+                  })
+              : undefined
+          }
+        />
       )}
     </div>
   );
