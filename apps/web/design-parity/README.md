@@ -8,16 +8,16 @@ inventory entries and selects a screen when its source, a declared resource, or 
 commits from the merge base of the supplied revision and HEAD, not uncommitted files. Add a screen only after its design is approved and its
 fixture and offline resources are reproducible.
 
-The New Game entry uses the exported genre canvas in `prototypes/ogm-glass/NgGenre.html`. Kevin approved this direction
-with a selection indicator and label on 2026-12-11; the updated canvas has not yet been exported into this repository
-(#2551). The inventory's `pendingDesignUpdate` records that limitation, and the report cannot pass until an updated
-source replaces it and the field is removed. The current export still produces an advisory comparison and a sheet; it
-must not be presented as the completed approved design. Its fixture signs in a synthetic creator, mocks the app APIs, visits `/new`,
-and chooses Adventure and RPG as in the artboard. It removes only the initial title-screen poster and its preloads from
+The New Game entry uses the approved [Genre canvas](../../../docs/design/ux-canvas/project/NgGenre.dc.html) at
+390×844. Its tracked `support.js` renders the artboard with `glass.css`, `catalogue.css` and the local fonts described
+below. The export includes the “Pick up to 3” label and selection circles. [Kevin's Genre approval in #2551](https://github.com/its-everdred/open-game-maker/issues/2551#issuecomment-7647427195)
+
+The fixture signs in a synthetic creator, mocks the app APIs, visits `/new`, and chooses Adventure and RPG as in the
+artboard. Parity compares the header, choices and selection circles. The fixture removes the initial title-screen poster and its preloads from
 the served app shell; those are gone by the time this route is visible and need host-local title-town assets. The app's
 JavaScript, CSS and route are otherwise the built app. Unexpected API calls, failed resources, external requests and
 missing parts are errors. Inline image data, including CSS backgrounds, is rejected because it cannot be verified by
-the resource capture. The original prototype stays unchanged.
+the resource capture.
 
 The Fredoka and Nunito font files are from the Google Fonts repository at commit
 `97b86ff6f36da243cc5de16185f9e82eebec2970`; each font's SIL Open Font License is alongside it. During capture the

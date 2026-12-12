@@ -76,7 +76,7 @@ it('preserves the existing game-only output unless --app is requested', async ()
   expect(JSON.parse(result.out.join('\n'))).toEqual([{ app: true, screen: 'new-game' }]);
 });
 
-it('selects the real app screen when shared visible icons, backdrop or boot files change', async () => {
+it('selects the real app screen when its canvas, offline resources or visible app files change', async () => {
   const { root, git, commit } = repo();
   const realInventory = fileURLToPath(new URL('../../../apps/web/design-parity/screens.json', import.meta.url));
   commit({ 'apps/web/design-parity/screens.json': readFileSync(realInventory, 'utf8') });
@@ -88,16 +88,25 @@ it('selects the real app screen when shared visible icons, backdrop or boot file
     'apps/web/src/features/commands-inbox/review-glass.css',
     'apps/web/src/features/settings/text-scale.ts',
     'apps/web/src/features/editor/hud/settings.ts',
-    'prototypes/ogm-glass/NgGenre.html',
-    'prototypes/ogm-glass/catalogue.css',
+    'docs/design/ux-canvas/project/NgGenre.dc.html',
+    'docs/design/ux-canvas/project/catalogue.css',
+    'docs/design/ux-canvas/project/glass.css',
+    'docs/design/ux-canvas/project/support.js',
+    'apps/web/design-parity/fonts/Nunito.ttf',
     'apps/web/public/brand/gm.webp',
     'apps/web/index.html',
     'apps/web/src/main.tsx',
   ]) {
     const before = git('rev-parse', 'HEAD');
     commit({ [path]: 'changed' });
-    expect((await gm(['design', 'changed', before, '--app'], { cwd: root })).out).toEqual(['app new-game']);
+    expect((await gm(['design', 'changed', before, '--app'], { cwd: root })).out, path).toEqual(['app new-game']);
   }
+  const before = git('rev-parse', 'HEAD');
+  commit({
+    'prototypes/ogm-glass/NgGenre.html': 'old export',
+    'docs/design/ux-canvas/project/SignIn.dc.html': 'unregistered artboard',
+  });
+  expect((await gm(['design', 'changed', before, '--app'], { cwd: root })).out).toEqual([]);
 });
 
 it('rejects app routes that could escape the local app origin', async () => {

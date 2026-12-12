@@ -1,10 +1,9 @@
 {
   "screens": {
     "new-game": {
-      "source": "prototypes/ogm-glass/NgGenre.html",
+      "source": "docs/design/ux-canvas/project/NgGenre.dc.html",
       "route": "/new",
       "fixture": "new-game",
-      "pendingDesignUpdate": "The approved genre selection indicator and label are not in this export; see #2551.",
       "fonts": ["Fredoka", "Nunito"],
       "viewports": ["390x844"],
       "implementation": [
@@ -25,13 +24,15 @@
         "apps/web/src/tokens.css"
       ],
       "resources": [
-        "prototypes/ogm-glass/glass.css",
-        "prototypes/ogm-glass/catalogue.css",
+        "docs/design/ux-canvas/project/support.js",
+        "docs/design/ux-canvas/project/glass.css",
+        "docs/design/ux-canvas/project/catalogue.css",
         "apps/web/design-parity/fonts/"
       ],
       "parts": {
         "header": { "design": ".top", "live": ".new-game-head" },
-        "choices": { "design": "div[role='group']", "live": ".new-option-grid" }
+        "choices": { "design": "div[role='group']", "live": ".new-option-grid" },
+        "capacity": { "design": ".pickn", "live": ".new-pick-capacity" }
       }
     }
   }
