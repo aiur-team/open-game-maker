@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { glassActivation } from './activation';
 import './glass.css';
+import './glass-device-option.css';
 
 const classes = (...items: (string | undefined | false)[]) => items.filter(Boolean).join(' ');
 type Accent = 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
@@ -8,9 +9,10 @@ type Accent = 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
 type OptionProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-pressed'> & {
   label: string;
   icon: ReactNode;
-  selected: boolean;
+  selected?: boolean;
   accent: Accent;
-  material?: 'catalogue';
+  material?: 'catalogue' | 'device';
+  orientation?: 'vertical' | 'horizontal';
   /** A marker the caller places over the tile, such as a suggestion badge. */
   badge?: ReactNode;
 };
@@ -21,6 +23,7 @@ export function GlassOption({
   selected,
   accent,
   material,
+  orientation = 'vertical',
   badge,
   className,
   type = 'button',
@@ -33,7 +36,13 @@ export function GlassOption({
       type={type}
       aria-pressed={selected}
       onClick={glassActivation(props['aria-disabled'], onClick)}
-      className={classes('ogm-glass-option', `ogm-tone-${accent}`, material && `ogm-option-${material}`, className)}
+      className={classes(
+        'ogm-glass-option',
+        `ogm-tone-${accent}`,
+        material && `ogm-option-${material}`,
+        orientation === 'horizontal' && 'ogm-option-horizontal',
+        className,
+      )}
     >
       <span className="ogm-option-icon" aria-hidden="true">
         {icon}

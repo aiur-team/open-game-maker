@@ -1,0 +1,13 @@
+.ogm-glass-progress[data-indeterminate] > span {
+  width: 38%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ogm-glass-progress[data-indeterminate] > span {
+    animation: ogm-progress-indeterminate 1.6s ease-in-out infinite alternate;
+  }
+}
+@keyframes ogm-progress-indeterminate {
+  to {
+    transform: translateX(163%);
+  }
+}

@@ -108,6 +108,7 @@ const games = [
 ];
 
 let gamesResponse: GameSummary[] = games;
+let exportBuildId: string | undefined;
 
 const jobs: JobView[] = [
   {
@@ -151,7 +152,9 @@ function LocationProbe() {
   const navigate = useNavigate();
   return (
     <>
-      <button onClick={() => navigate(-1)}>Back</button>
+      <button data-testid="history-back" onClick={() => navigate(-1)}>
+        Back
+      </button>
       <output data-testid="location">{`${location.pathname}${location.search}`}</output>
       <output data-testid="location-state">{JSON.stringify(location.state ?? null)}</output>
     </>
@@ -172,13 +175,13 @@ function MenuProbe() {
 }
 
 function renderGames(
-  entry: InitialEntry = '/all',
+  entry: InitialEntry | InitialEntry[] = '/all',
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
   props: Parameters<typeof GamesScreen>[0] = {},
 ) {
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[entry]}>
+      <MemoryRouter initialEntries={Array.isArray(entry) ? entry : [entry]}>
         <GameMenuProvider>
           <GamesScreen {...props} />
           <LocationProbe />
@@ -222,6 +225,7 @@ beforeEach(() => {
   session.refetch.mockClear();
   localStorage.clear();
   gamesResponse = games;
+  exportBuildId = undefined;
   jobsResponse = jobs;
   commandsResponse = [];
   vi.stubGlobal(
@@ -234,6 +238,7 @@ beforeEach(() => {
         return json(gamesResponse.find((game) => game.id === 'g_2'));
       }
       if (url.endsWith('/api/v1/games')) return json({ games: gamesResponse });
+      if (url.endsWith('/api/v1/games/g_2')) return json({ ...games[1], exportBuildId });
       if (url.includes('/api/v1/jobs')) return json({ jobs: jobsResponse });
       if (url.endsWith('/commands')) return json({ commands: commandsResponse });
       if (url.endsWith('/api/v1/games/g_2/branches')) return json({ branches });
@@ -264,6 +269,55 @@ it('hides creation and editing for a player while leaving play available', async
   expect(screen.queryByRole('button', { name: 'Edit Goblin Cellar' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
   expect(screen.queryByRole('button', { name: 'New game' })).toBeNull();
+});
+
+it('opens handheld export before play through the game settings cog for an eligible player', async () => {
+  session.userId = 'u_2';
+  session.capability = 'player';
+  gamesResponse = games.map((game) => ({ ...game, canEdit: false }));
+  exportBuildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+  const fetchGame = globalThis.fetch;
+  let exportRequest: AbortSignal | null | undefined;
+  vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+    if (String(input).includes('/exports/compat')) {
+      exportRequest = init?.signal;
+      return new Promise<Response>((_resolve, reject) => {
+        exportRequest?.addEventListener('abort', () => reject(exportRequest?.reason), { once: true });
+      });
+    }
+    return fetchGame(input, init);
+  });
+  renderGames(['/all', '/all?spotlight=g_2']);
+
+  const settings = await screen.findByRole('button', { name: 'Goblin Cellar settings' });
+  const close = screen.getByRole('button', { name: 'Close game' });
+  close.focus();
+  fireEvent.keyDown(close, { key: 'ArrowRight' });
+  expect(screen.getByRole('button', { name: 'Play Goblin Cellar' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'ArrowRight' });
+  expect(settings).toHaveFocus();
+  fireEvent.keyDown(settings, { key: 'Enter' });
+  const download = screen.getByRole('button', { name: 'Download' });
+  expect(download).toHaveFocus();
+  for (const tool of ['Activity', 'Versions', 'Variants', 'Access']) {
+    expect(screen.queryByRole('button', { name: tool })).not.toBeInTheDocument();
+  }
+  fireEvent.keyDown(download, { key: 'Enter' });
+  expect(screen.getByRole('dialog', { name: 'Play on a handheld' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Miyoo Mini Flip' })).toHaveFocus();
+  expect(screen.getByTestId('location')).toHaveTextContent('/all?spotlight=g_2');
+
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
+  expect(download).toHaveFocus();
+
+  fireEvent.click(download);
+  fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
+  expect(exportRequest?.aborted).toBe(false);
+  fireEvent.click(screen.getByTestId('history-back'));
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/all$/u);
+  expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
+  expect(exportRequest?.aborted).toBe(true);
 });
 
 afterEach(() => {

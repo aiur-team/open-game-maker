@@ -19,3 +19,7 @@ Connect the Miyoo SD card to your computer and open **Settings → Devices → I
 If the card is from an unlinked Miyoo, choose **Link to me**. For Wi-Fi sync, download `pair.json` and copy it into the `OGM` folder on the device’s SD card. The browser leaves the device’s private key and credentials on the card.
 
 To download a fresh `pair.json` later, use the download button beside the linked device in **Settings → Devices**.
+
+## Play on a handheld
+
+Select a game in the library and choose **Settings → Download → Miyoo Mini Flip**. OGM checks the game type, asset rights and size. **For my devices** includes a private pairing file. Game owners can choose **Shareable** when the asset licences permit redistribution. Choose your firmware under **Card system**, then download the ZIP and follow the three steps shown on screen. Steam Deck, Android handhelds and other handhelds are listed as Soon.

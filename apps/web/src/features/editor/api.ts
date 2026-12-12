@@ -9,6 +9,7 @@ import type {
   ReapplyReport,
   PlaySnapshot,
   PlaySnapshotWithSave,
+  PortableCapability,
   Release,
   SaveData,
   SaveRevision,
@@ -72,6 +73,8 @@ export type GameMetadata = {
   canEdit?: boolean;
   canManageRelease?: boolean;
   releaseState?: 'released' | 'coming_soon';
+  exportBuildId?: string;
+  exportGame?: { requires3d: boolean; deckRequirements?: PortableCapability[]; isGbaRom: boolean };
   title: string;
   visibility: 'listed' | 'private';
   repoVisibility: 'public' | 'private';
@@ -134,8 +137,8 @@ export type PublishedCapability =
   | { available: true; modified: false; etag?: string }
   | { available: true; modified: true; etag?: string; value: Release };
 
-export function getGame(gameId: string): Promise<GameMetadata> {
-  return api(`/games/${segment(gameId)}`);
+export function getGame(gameId: string, signal?: AbortSignal): Promise<GameMetadata> {
+  return api(`/games/${segment(gameId)}`, { signal });
 }
 
 export function postAnalyticsEvent(event: ActivityEvent): Promise<IngestResponse> {

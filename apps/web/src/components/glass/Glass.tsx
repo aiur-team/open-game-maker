@@ -9,6 +9,7 @@ import type {
 
 import { glassActivation } from './activation';
 import './glass.css';
+import './glass-progress.css';
 
 type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy';
 type Size = 'sm' | 'md' | 'lg';
@@ -182,12 +183,13 @@ export function GlassTextarea({ className, ...props }: TextareaHTMLAttributes<HT
 }
 
 type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
-  value: number;
+  /** Leave unset when the work has no measurable percentage. */
+  value?: number;
   label: string;
   tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
 };
 export function GlassProgress({ value, label, tone = 'work', className, ...props }: ProgressProps) {
-  const percent = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
+  const percent = value === undefined ? undefined : Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
   return (
     <div
       {...props}
@@ -196,9 +198,10 @@ export function GlassProgress({ value, label, tone = 'work', className, ...props
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
+      data-indeterminate={percent === undefined || undefined}
       className={classes('ogm-glass-progress', `ogm-progress-${tone}`, className)}
     >
-      <span style={{ width: `${percent}%` }} />
+      <span style={percent === undefined ? undefined : { width: `${percent}%` }} />
     </div>
   );
 }

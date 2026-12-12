@@ -47,7 +47,8 @@ function playableGame(c: ApiContext) {
       gameAccess: getGameAccess(deps.db, game.id, principal.userId),
     }),
   );
-  return { deps, game, userId: principal.userId, mayShare: game.ownerId === principal.userId };
+  const mayShare = game.ownerId === principal.userId && authorize(actor, 'game.publish', { ownerId: game.ownerId }).ok;
+  return { deps, game, userId: principal.userId, mayShare };
 }
 
 function allowExport(deps: AppDeps, userId: string): boolean {

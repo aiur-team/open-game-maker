@@ -116,8 +116,21 @@ export async function miniIncompatibility(build: PublishedExport): Promise<strin
   const parsed = gameManifestSchema.safeParse(await readJson(join(build.root, 'manifest.json')));
   if (!parsed.success || !parsed.data.portable) return 'No published Mini package';
   const portable = parsed.data.portable;
-  const unsupported = portable.requires.find((capability) => !PROFILES.mini.capabilities.includes(capability));
+  const requires = portable.entries?.mini?.requires ?? portable.requires;
+  const unsupported = requires.find((capability) => !PROFILES.mini.capabilities.includes(capability));
   return unsupported ? `Requires ${unsupported}` : 'No published Mini package';
+}
+
+export async function exportGameMetadata(deps: AppDeps, gameId: string, buildId: string) {
+  const root = buildDir(deps.config.gamesRoot, gameId, buildId);
+  const parsed = gameManifestSchema.safeParse(await readJson(join(root, 'manifest.json')));
+  if (!parsed.success) return undefined;
+  const { dimension, wasmRuntime, portable } = parsed.data;
+  return {
+    requires3d: dimension === '3d' || wasmRuntime?.webgl2 === true,
+    deckRequirements: portable?.entries?.deck?.requires ?? portable?.requires,
+    isGbaRom: portable?.kind === 'rom',
+  };
 }
 
 export async function checkExportRights(

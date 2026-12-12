@@ -21,7 +21,16 @@ import { gameIdsForUser } from '../src/devices/store.js';
 import { assemble } from '../src/exports/assemble.js';
 import { playerArchiveName, playerRelease, putPlayerRelease, readRecord } from '../src/exports/store.js';
 import { createGmRunner, gmBin, type RightsRunner } from '../src/releases/rights.js';
-import { asUser, INTERNAL_TOKEN, installUsers, makeApp, makeDeps, seedAccounts, type TestUser } from './helpers.js';
+import {
+  asUser,
+  demoteToPlayer,
+  INTERNAL_TOKEN,
+  installUsers,
+  makeApp,
+  makeDeps,
+  seedAccounts,
+  type TestUser,
+} from './helpers.js';
 
 const owner: TestUser = {
   kind: 'user',
@@ -293,6 +302,14 @@ describe('handheld export API', () => {
         })
       ).status,
     ).toBe(404);
+  });
+
+  it('requires publish permission for a shareable export even when the player still owns the game', async () => {
+    const { deps, post } = await fixture();
+    demoteToPlayer(deps, owner.email);
+
+    await expectError(await post(owner.userId, 'shareable'), 403, 'forbidden');
+    await expectError(await post(owner.userId, 'personal'), 404, 'no_playable_build');
   });
 
   it('reports a released game without a Mini package and refuses invalid Player uploads', async () => {
