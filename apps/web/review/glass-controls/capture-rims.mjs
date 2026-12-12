@@ -18,7 +18,8 @@ const cases = {
   modal: { selector: '.ogm-dialog', pseudo: '::before' },
   pause: { selector: '.mf-panel', pseudo: '::before' },
 };
-await mkdir(output, { recursive: true });
+await mkdir(path.dirname(output), { recursive: true });
+await mkdir(output);
 const args =
   process.env.RIM_SOFTWARE === '1'
     ? ['--disable-gpu', '--disable-gpu-compositing', '--disable-software-rasterizer']
@@ -60,16 +61,7 @@ try {
   }
   const mismatch = sources.find((source, index) => local[index] !== served[index]);
   if (mismatch) throw new Error(`Vite source differs from this checkout: ${mismatch}`);
-  await writeFile(
-    path.join(output, 'manifest.json'),
-    JSON.stringify(
-      Object.fromEntries(
-        sources.map((source, index) => [source, createHash('sha256').update(local[index]).digest('hex')]),
-      ),
-      null,
-      2,
-    ) + '\n',
-  );
+  const backdrops = {};
   for (const backdrop of ['dark', 'light']) {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
@@ -85,6 +77,20 @@ try {
         await page.goto(url.href, { waitUntil: 'networkidle' });
         const specimen = page.locator(selector);
         await specimen.waitFor({ state: 'visible' });
+        if (!(backdrop in backdrops)) {
+          const appearance = await page.evaluate(() => {
+            const { backgroundColor, backgroundImage } = getComputedStyle(document.body);
+            const { colorScheme } = getComputedStyle(document.documentElement);
+            return { backgroundColor, backgroundImage, colorScheme };
+          });
+          const themed = appearance.backgroundImage !== 'none';
+          if (themed && appearance.colorScheme !== backdrop) {
+            throw new Error(`Expected ${backdrop} theme, browser computed ${appearance.colorScheme}`);
+          }
+          const mode = themed ? 'theme palette A' : 'flat backdrop';
+          backdrops[backdrop] = { mode, ...appearance };
+          console.log(`${backdrop}: ${mode}`);
+        }
         const usesSharedRim = await specimen.evaluate((element, pseudoElement) => {
           const probe = document.createElement('span');
           probe.style.backgroundImage = 'var(--ogm-component-rim)';
@@ -122,6 +128,19 @@ try {
       await page.close();
     }
   }
+  await writeFile(
+    path.join(output, 'manifest.json'),
+    JSON.stringify(
+      {
+        backdrops,
+        sources: Object.fromEntries(
+          sources.map((source, index) => [source, createHash('sha256').update(local[index]).digest('hex')]),
+        ),
+      },
+      null,
+      2,
+    ) + '\n',
+  );
 } finally {
   await browser.close();
 }

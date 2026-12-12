@@ -1,6 +1,7 @@
 import { mkdir, readFile } from 'node:fs/promises';
 import path from 'node:path';
 import process from 'node:process';
+import { isDeepStrictEqual } from 'node:util';
 import sharp from 'sharp';
 
 const [references, before, after, output] = process.argv.slice(2);
@@ -8,6 +9,15 @@ if (!references || !before || !after || !output) {
   throw new Error(
     'Usage: node compare-rims.mjs <reference-crops> <before-captures> <after-captures> <output-directory>',
   );
+}
+
+const [beforeManifest, afterManifest] = await Promise.all(
+  [before, after].map(async (directory) => JSON.parse(await readFile(path.join(directory, 'manifest.json'), 'utf8'))),
+);
+if (!beforeManifest.backdrops || !afterManifest.backdrops) {
+  console.warn('Older capture manifest. Check that the backdrops match or recapture both revisions for review.');
+} else if (!isDeepStrictEqual(beforeManifest.backdrops, afterManifest.backdrops)) {
+  throw new Error('Before and after backdrops differ. Recapture both revisions under the same theme or flat backdrop.');
 }
 
 const referenceLabels = JSON.parse(await readFile(path.join(references, 'labels.json'), 'utf8'));
