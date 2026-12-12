@@ -11,3 +11,11 @@ An owner can explicitly hide a catalogue game from a Player using the game's acc
 Game grants are required by default in both the API and games host; the games host refuses to start with `OGM_REQUIRE_GAME_GRANTS=false`. Configure `OGM_API_INTERNAL_URL` for the games host and keep grants enabled in the API. This disables public `/g/` build and `/a/` blob URLs; the app uses session-bound `/d/` URLs instead. Deploy the API, web app and games host together and verify both games, their media and creator previews before inviting Players. The existing release gate is separate and is not a substitute for this setting.
 
 With the release gate enabled, Players receive the published build and its saved design snapshot. Until a legacy game has releases enabled, its tested main build and current main-branch overrides remain its live version.
+
+## Import from a handheld
+
+Connect the Miyoo SD card to your computer and open **Settings → Devices → Import from SD card**. Drop or choose the card’s `OGM` folder, or choose a `.ogmsync` file. Review the score, save and player counts, then choose **Import**. Open **Players** to mark your profile as **This is me**. A conflicting save is kept as a copy for you to review in the game’s **Saves**.
+
+If the card is from an unlinked Miyoo, choose **Link to me**. For Wi-Fi sync, download `pair.json` and copy it into the `OGM` folder on the device’s SD card. The browser leaves the device’s private key and credentials on the card.
+
+To download a fresh `pair.json` later, use the download button beside the linked device in **Settings → Devices**.

@@ -54,7 +54,9 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Tasks scope switch | TasksScopeChat, TasksScopeGame, TasksScopeAll artboards, `.seg.scope` | Not built (#1663). Segmented switch under the Tasks header: This chat, the game's name, All games. A game groups cards by part of the game; all games groups by section and names the game in each card's meta line. |
 | Audio asset tile | Catalogue audio results | `AudioAssetTile` wraps `AssetTile` with a token-coloured file waveform and a separate play/pause orb; its filled portion follows playback. Missing or unsupported audio is a flat line. |
 | Chat step line | `GlassChatStep` | One progress line in the flat chat thread. Blue dot while running, green check on completion. |
-| Empty state | `GlassEmptyState` | A centred message in a pane, with an optional icon and next action. |
+| Empty state | `GlassEmptyState` | Centred text with an optional icon and next action. The `done` tone shows a green confirmation disc in a sheet. |
+| Grouped rows | `GlassList`, `GlassRow` | Rows share a glass surface with thin separators, as in the card import counts. |
+| File drop | `GlassDropZone` | A dashed surface for dropping files or folders. Pair with keyboard-accessible file picker controls. |
 | Want / don't want | `GlassWantButtons` | Two named buttons for asset preferences. Use the sound variant for Like and Dislike. |
 | Adjust tile | `GlassAdjustTile` | Set, pack or asset preview with drill and usage counts, licence and preference buttons. |
 | Drill tally | `GlassDrillTally` | Accessible count of wanted and unwanted items. |

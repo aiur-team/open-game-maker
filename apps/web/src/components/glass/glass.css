@@ -335,6 +335,48 @@
   background: var(--ogm-component-row-fill);
   text-align: left;
 }
+.ogm-glass-list {
+  position: relative;
+  border-radius: var(--ogm-radius-lg);
+  padding: 1px;
+  background: var(--ogm-component-card-gloss), var(--ogm-component-card-fill);
+  overflow: hidden;
+}
+.ogm-glass-list::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: var(--ogm-component-rim-width);
+  content: '';
+  pointer-events: none;
+  background: var(--ogm-component-rim);
+  -webkit-mask:
+    var(--ogm-component-mask-gradient) content-box,
+    var(--ogm-component-mask-gradient);
+  -webkit-mask-composite: xor;
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+.ogm-glass-list > .ogm-glass-button.ogm-embedded,
+.ogm-glass-list > .ogm-glass-row {
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 60px;
+  padding: 10px 10px 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--ogm-ink-ink);
+  text-align: start;
+}
+.ogm-glass-list > * + :is(.ogm-glass-row, .ogm-glass-button.ogm-embedded) {
+  border-block-start: 1px solid var(--ogm-component-row-edge);
+}
+.ogm-glass-list > .ogm-glass-button.ogm-embedded:focus-visible {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
+  border-radius: inherit;
+}
 .ogm-glass-input {
   width: 100%;
   height: var(--ogm-pill-md);
@@ -647,6 +689,9 @@ textarea.ogm-glass-input {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
   box-shadow: var(--ogm-component-shadow-soft);
+}
+.ogm-glass-button.ogm-tone-go:not(.ogm-embedded) {
+  box-shadow: var(--ogm-component-action-shadow);
 }
 .ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
   content: none;

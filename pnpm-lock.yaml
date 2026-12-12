@@ -60,6 +60,9 @@ importers:
       '@colyseus/sdk':
         specifier: 0.18.9
         version: 0.18.9(@colyseus/core@0.18.24)(typescript@6.0.3)(zod@4.6.7)
+      '@gm/device-sync':
+        specifier: workspace:*
+        version: link:../../packages/device-sync
       '@gm/host':
         specifier: workspace:*
         version: link:../../packages/host

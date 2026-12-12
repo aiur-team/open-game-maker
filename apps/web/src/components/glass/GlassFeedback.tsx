@@ -35,11 +35,16 @@ type EmptyStateProps = Omit<ComponentPropsWithRef<'div'>, 'children'> & {
   message: string;
   icon?: ReactNode;
   action?: ReactNode;
+  tone?: 'glass' | 'done';
 };
 
-export function GlassEmptyState({ message, icon, action, className, ...props }: EmptyStateProps) {
+export function GlassEmptyState({ message, icon, action, className, tone = 'glass', ...props }: EmptyStateProps) {
+  const Surface = tone === 'done' ? 'div' : GlassPane;
   return (
-    <GlassPane {...props} className={['ogm-glass-empty-state', className].filter(Boolean).join(' ')}>
+    <Surface
+      {...props}
+      className={['ogm-glass-empty-state', tone === 'done' && 'ogm-empty-done', className].filter(Boolean).join(' ')}
+    >
       {icon != null && (
         <span className="ogm-glass-empty-icon" aria-hidden="true">
           {icon}
@@ -47,6 +52,10 @@ export function GlassEmptyState({ message, icon, action, className, ...props }: 
       )}
       <span>{message}</span>
       {action}
-    </GlassPane>
+    </Surface>
   );
+}
+
+export function GlassDropZone({ className, ...props }: ComponentPropsWithRef<'div'>) {
+  return <div {...props} className={['ogm-glass-drop-zone', className].filter(Boolean).join(' ')} />;
 }

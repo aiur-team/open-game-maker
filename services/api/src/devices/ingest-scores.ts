@@ -1,4 +1,4 @@
-import type { RecordOutcome, ScoreRecord } from '@ogm/contracts/scores';
+import type { RecordOutcome, ScoreboardDef, ScoreRecord } from '@ogm/contracts/scores';
 
 import type { AppDeps } from '../app/types.js';
 import { scoreboardsForBuild } from '../scores/boards.js';
@@ -15,6 +15,7 @@ type ScoreContext = {
   recordJson: string;
   digest: string;
   burst: boolean;
+  onNewBest?: (record: ScoreRecord, board: ScoreboardDef) => void;
 };
 
 export function ingestScore(deps: AppDeps, record: ScoreRecord, context: ScoreContext): RecordOutcome {
@@ -72,5 +73,12 @@ export function ingestScore(deps: AppDeps, record: ScoreRecord, context: ScoreCo
     runJson: record.run ? JSON.stringify(record.run) : null,
   });
   if (!applied) throw new Error('Device score identity was already occupied without a matching receipt');
+  if (
+    flags.length === 0 &&
+    board &&
+    (previousBest === undefined || (board.order === 'asc' ? record.value < previousBest : record.value > previousBest))
+  ) {
+    context.onNewBest?.(record, board);
+  }
   return { id: record.id, status: flags.length ? 'flagged' : 'accepted', flags };
 }

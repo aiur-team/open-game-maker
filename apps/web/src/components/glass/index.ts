@@ -1,6 +1,7 @@
 export {
   GlassButton,
   GlassInput,
+  GlassList,
   GlassOrb,
   GlassPane,
   GlassProgress,
@@ -36,7 +37,7 @@ export { MapPreview } from './catalogue/MapPreview';
 export { ModelPreview } from './catalogue/ModelPreview';
 export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
-export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
+export { GlassChatStep, GlassDropZone, GlassEmptyState } from './GlassFeedback';
 export {
   GlassAdjustTile,
   GlassDrillTally,

@@ -21,6 +21,7 @@ import { parseBody, parseQuery } from '../app/validate.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
 import { installedPlayer } from '../exports/store.js';
 import { fileResponse, libraryCacheControl, matchesIfNoneMatch } from './download.js';
+import { postImport, postLink } from './imports.js';
 import { buildLibrary, libraryETag, libraryPak, targetForKind } from './library.js';
 import { claimDevice, mintClaimToken } from './pairing.js';
 import {
@@ -47,6 +48,10 @@ const syncBodyLimit = bodyLimit({
   onError: (c) => c.json({ error: 'payload_too_large' }, 413),
 });
 const profileBodyLimit = bodyLimit({ maxSize: 1024, onError: (c) => c.json({ error: 'payload_too_large' }, 413) });
+const importBodyLimit = bodyLimit({
+  maxSize: 8 * 1024 * 1024,
+  onError: (c) => c.json({ error: 'payload_too_large' }, 413),
+});
 const ClaimBodySchema = PairClaimRequestSchema.extend({
   publicKey: z.unknown(),
 });
@@ -135,6 +140,8 @@ export default new Hono<ApiBindings>()
     c.header('cache-control', 'no-store');
     return postSync(c, currentDevice(c).device);
   })
+  .post('/me/device-imports', importBodyLimit, postImport)
+  .post('/me/device-imports/link', profileBodyLimit, postLink)
   .get('/devices/me/state', (c) => {
     c.header('cache-control', 'no-store');
     return getState(c, currentDevice(c).device);

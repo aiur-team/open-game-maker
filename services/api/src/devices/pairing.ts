@@ -22,11 +22,13 @@ import { deviceDisplayName, findDevice, hashDeviceToken } from './store.js';
 
 const DAY_SECONDS = 24 * 60 * 60;
 const RETRY_WINDOW_MS = 10 * 60_000;
+const ClaimGameIdsSchema = PairGameIdsSchema.or(z.tuple([]));
+const BoundPairTokenRequestSchema = PairTokenRequestSchema.extend({ gameIds: ClaimGameIdsSchema });
 const ClaimSchema = z.strictObject({
   jti: z.string().regex(/^dpr_[0-7][0-9A-HJKMNP-TV-Z]{25}$/u),
   sub: z.string().min(1).max(200),
   exp: z.number().int().positive(),
-  games: PairGameIdsSchema,
+  games: ClaimGameIdsSchema,
 });
 const BoundDeviceSchema = z.strictObject({ deviceId: DeviceIdSchema, publicKey: DevicePublicKeySchema });
 
@@ -75,7 +77,7 @@ export function mintClaimToken(
   nowMs = Date.now(),
 ): { claimToken: string; expiresAt: string; pairJson: PairJson } {
   const { userId, device } = input;
-  const request = PairTokenRequestSchema.parse({
+  const request = (device ? BoundPairTokenRequestSchema : PairTokenRequestSchema).parse({
     gameIds: input.gameIds,
     exportId: input.exportId,
     ttlDays: input.ttlDays,

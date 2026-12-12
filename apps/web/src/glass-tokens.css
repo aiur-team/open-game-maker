@@ -69,6 +69,13 @@
   --ogm-component-action-edge: rgba(255, 255, 255, 0.55);
   --ogm-component-pane-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
   --ogm-component-row-fill: rgba(57, 54, 67, 0.5);
+  --ogm-component-card-fill: rgba(14, 13, 20, 0.3);
+  --ogm-component-card-gloss: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(255, 255, 255, 0) 80%
+  );
   --ogm-component-row-edge: rgba(242, 234, 214, 0.08);
   --ogm-component-field-fill: rgba(15, 14, 22, 0.45);
   --ogm-component-placeholder: rgba(242, 234, 214, 0.45);

@@ -2,7 +2,6 @@ import type {
   ButtonHTMLAttributes,
   ComponentPropsWithRef,
   HTMLAttributes,
-  InputHTMLAttributes,
   ReactNode,
   Ref,
   TextareaHTMLAttributes,
@@ -150,6 +149,10 @@ export function GlassRow({ className, ...props }: HTMLAttributes<HTMLDivElement>
   return <div {...props} className={classes('ogm-glass-row', className)} />;
 }
 
+export function GlassList({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
+  return <div {...props} className={classes('ogm-glass-list', className)} />;
+}
+
 type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'aria-checked' | 'onChange'> & {
   checked: boolean;
   onCheckedChange: (checked: boolean) => void;
@@ -170,7 +173,7 @@ export function GlassSwitch({ checked, onCheckedChange, className, type = 'butto
   );
 }
 
-export function GlassInput({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+export function GlassInput({ className, ...props }: ComponentPropsWithRef<'input'>) {
   return <input {...props} className={classes('ogm-glass-input', className)} />;
 }
 

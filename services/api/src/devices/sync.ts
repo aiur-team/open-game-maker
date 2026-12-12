@@ -1,4 +1,5 @@
 import { DeviceSyncRequestSchema, type DeviceStateResponse } from '@ogm/contracts/scores';
+import { StableIdSchema } from '@ogm/contracts';
 import type { Context } from 'hono';
 import { z } from 'zod';
 
@@ -29,6 +30,7 @@ const stateQuery = z.strictObject({
 });
 const profileMapping = z.strictObject({
   userId: z.string().min(1).max(200).nullable(),
+  name: z.string().min(1).max(24).optional(),
 });
 
 export function setupSync(deps: AppDeps): void {
@@ -130,19 +132,30 @@ export async function getState(c: DevicesContext, device: DeviceRow): Promise<Re
 
 export async function patchProfile(c: DevicesContext): Promise<Response> {
   const owner = requirePrincipal(c, ['user']).userId;
-  const { userId } = await parseBody(c, profileMapping);
+  const { userId, name } = await parseBody(c, profileMapping);
   const deviceId = c.req.param('deviceId');
   const profileId = c.req.param('profileId');
   if (!deviceId || !profileId) throw new HttpError(404, 'device_profile_not_found');
   if (userId !== null && userId !== owner) throw new HttpError(403, 'profile_user_not_allowed');
-  const profile = c
-    .get('deps')
-    .sqlite.prepare<[string | null, string, string, string], Profile>(
+  const { sqlite } = c.get('deps');
+  let profile = sqlite
+    .prepare<[string | null, string, string, string], Profile>(
       `UPDATE device_profiles SET user_id = ? WHERE device_id = ? AND profile_id = ?
      AND EXISTS (SELECT 1 FROM devices WHERE id = device_profiles.device_id AND user_id = ? AND revoked_at IS NULL)
      RETURNING profile_id AS profileId, name, user_id AS userId`,
     )
     .get(userId, deviceId, profileId, owner);
+  if (!profile && name !== undefined && StableIdSchema.safeParse(profileId).success) {
+    // A first-time SD preview rolled back the new profile. Persist the user's explicit mapping for the next preview.
+    profile = sqlite
+      .prepare<[string, string, string, string | null, string, string, string], Profile>(
+        `INSERT INTO device_profiles (device_id, profile_id, name, user_id, created_at)
+         SELECT ?, ?, ?, ?, ? FROM devices WHERE id = ? AND user_id = ? AND revoked_at IS NULL
+         ON CONFLICT(device_id, profile_id) DO UPDATE SET user_id = excluded.user_id
+         RETURNING profile_id AS profileId, name, user_id AS userId`,
+      )
+      .get(deviceId, profileId, name, userId, new Date().toISOString(), deviceId, owner);
+  }
   if (!profile) throw new HttpError(404, 'device_profile_not_found');
   return c.json(profile);
 }

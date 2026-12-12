@@ -14,8 +14,10 @@ import {
   GlassChoice,
   GlassCover,
   GlassDialog,
+  GlassDropZone,
   GlassField,
   GlassInput,
+  GlassList,
   GlassMenu,
   GlassMenuItem,
   GlassNoteField,
@@ -359,6 +361,16 @@ export const COLLECTIONS: Collection[] = [
       },
       EMPTY_STATE_ENTRY,
       {
+        id: 'glass-drop-zone',
+        name: 'GlassDropZone',
+        status: 'use',
+        rule: 'Pair a file drop surface with an accessible picker.',
+        importLine: lib('GlassDropZone'),
+        exports: ['GlassDropZone'],
+        material: 'glass',
+        demo: () => <GlassDropZone>Drop the OGM folder</GlassDropZone>,
+      },
+      {
         id: 'glass-activity-banner',
         name: 'GlassActivityBanner',
         status: 'use',
@@ -647,6 +659,21 @@ export const COLLECTIONS: Collection[] = [
               <GlassTag>Off</GlassTag>
             </GlassRow>
           </div>
+        ),
+      },
+      {
+        id: 'glass-list',
+        name: 'GlassList',
+        status: 'use',
+        rule: 'Group GlassRow children in one glass container.',
+        importLine: lib('GlassList', 'GlassRow'),
+        exports: ['GlassList'],
+        material: 'glass',
+        demo: () => (
+          <GlassList>
+            <GlassRow>Scores</GlassRow>
+            <GlassRow>Saves</GlassRow>
+          </GlassList>
         ),
       },
       {

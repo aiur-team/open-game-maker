@@ -6,7 +6,14 @@ import type { DeviceKind, DeviceListResponse, DeviceSummary } from '@ogm/contrac
 
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassDialog, GlassInput, GlassOrb, GlassRow } from '../../components/glass';
-import { type devicesQueryKey, removeDevice, renameDevice, useDevices } from '../../lib/api/devices';
+import { ImportSheet } from '../../features/export/ImportSheet';
+import {
+  type devicesQueryKey,
+  downloadDevicePair,
+  removeDevice,
+  renameDevice,
+  useDevices,
+} from '../../lib/api/devices';
 import { SettingsPage } from './SettingsPage';
 
 const KIND_LABELS: Record<DeviceKind, string> = { miyoo: 'Miyoo', steamdeck: 'Steam Deck', other: 'Other device' };
@@ -61,6 +68,7 @@ function DeviceRow({
 }) {
   const queryClient = useQueryClient();
   const [draft, setDraft] = useState<string>();
+  const pairing = useMutation({ mutationFn: () => downloadDevicePair(device.deviceId) });
   const name = draft ?? device.name;
   const rename = useMutation({
     mutationFn: () => renameDevice(device.deviceId, name.trim()),
@@ -115,7 +123,18 @@ function DeviceRow({
           {device.lastSeenAt ? <time dateTime={device.lastSeenAt}>{lastSeen(device.lastSeenAt)}</time> : 'Never seen'}
         </small>
         {rename.isError && <small role="alert">Could not save the device name. Try again.</small>}
+        {pairing.isError && <small role="alert">Could not download pair.json. Try again.</small>}
       </div>
+      {device.pairedVia === 'file' && (
+        <GlassOrb
+          size="sm"
+          aria-label={`Download pair.json for ${device.name}`}
+          aria-disabled={pairing.isPending}
+          onClick={() => pairing.mutate()}
+        >
+          <Icon name="download" />
+        </GlassOrb>
+      )}
       <GlassOrb size="sm" aria-label={`Remove ${device.name}`} disabled={rename.isPending} onClick={onRemove}>
         <Icon name="trash" />
       </GlassOrb>
@@ -124,8 +143,9 @@ function DeviceRow({
 }
 
 export function SettingsDevices() {
-  const { devices, queryKey } = useDevices();
+  const { devices, queryKey, userId } = useDevices();
   const queryClient = useQueryClient();
+  const [importOpen, setImportOpen] = useState(false);
   const [confirmation, setConfirmation] = useState<DeviceSummary | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const remove = useMutation({
@@ -145,6 +165,15 @@ export function SettingsDevices() {
 
   return (
     <SettingsPage title="Devices" back="/settings">
+      {userId && (
+        <GlassButton className="settings-row" shape="card" block onClick={() => setImportOpen(true)}>
+          <span className="settings-icon" aria-hidden="true">
+            <Icon name="link" />
+          </span>
+          <span className="settings-grow">Import from SD card</span>
+          <Icon name="caretRight" />
+        </GlassButton>
+      )}
       <div
         className="settings-column settings-device-list"
         role="region"
@@ -176,6 +205,14 @@ export function SettingsDevices() {
           </div>
         )}
       </div>
+      {userId && importOpen && (
+        <ImportSheet
+          key={userId}
+          userId={userId}
+          onClose={() => setImportOpen(false)}
+          onLinked={() => void queryClient.invalidateQueries({ queryKey, exact: true })}
+        />
+      )}
       {confirmation && (
         <GlassDialog
           className="settings-device-confirm"

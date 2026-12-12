@@ -39,3 +39,40 @@
   inline-size: 22px;
   block-size: 22px;
 }
+
+.ogm-empty-done {
+  padding: 40px 18px;
+  color: var(--ogm-ink-ink);
+}
+
+.ogm-empty-done .ogm-glass-empty-icon {
+  display: grid;
+  place-items: center;
+  inline-size: 64px;
+  block-size: 64px;
+  border-radius: 50%;
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-role-go);
+  --ogm-action-color: var(--ogm-role-go);
+  box-shadow: var(--ogm-component-action-shadow);
+}
+
+.ogm-empty-done .ogm-glass-empty-icon svg {
+  inline-size: 30px;
+  block-size: 30px;
+}
+
+.ogm-glass-drop-zone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px;
+  border-radius: var(--ogm-radius-lg);
+  border: 2px dashed color-mix(in srgb, var(--ogm-ink-ink) 28%, transparent);
+  background: var(--ogm-component-card-fill);
+  color: var(--ogm-ink-ink-2);
+  font: 600 calc(18px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  text-align: center;
+}

@@ -6,6 +6,7 @@ import {
   recordId,
   type RecordOutcome,
   type SaveRecord,
+  type ScoreboardDef,
   type ScoreRecord,
   type SyncHeader,
 } from '@ogm/contracts/scores';
@@ -28,8 +29,14 @@ type IngestRequest = {
   records: readonly unknown[];
   now?: Date;
   dryRun?: boolean;
+  onNewBest?: (record: ScoreRecord, board: ScoreboardDef) => void;
 };
-type IngestResponse = { results: RecordOutcome[]; syncedThrough: number; batchId: string | null };
+type IngestResponse = {
+  results: RecordOutcome[];
+  syncedThrough: number;
+  batchId: string | null;
+  profileMappings: Map<string, string | null>;
+};
 type Candidate = {
   record: ScoreRecord | SaveRecord;
   position: number;
@@ -271,6 +278,7 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
           recordJson,
           digest,
           burst: bursts.has(scoreIndex++),
+          onNewBest: input.onNewBest,
         });
       } else if (newest.get(saveSlotKey(record)) !== record.seq) {
         outcome = { id: record.id, status: 'duplicate', reason: 'superseded' };
@@ -310,8 +318,9 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
       })
       .run();
     reportDeviceRuntime(db, device, header.runtime);
-    if (input.dryRun) throw new PreviewRollback({ results: confirmed, syncedThrough, batchId: null });
-    return { results: confirmed, syncedThrough, batchId };
+    const response = { results: confirmed, syncedThrough, profileMappings: profiles };
+    if (input.dryRun) throw new PreviewRollback({ ...response, batchId: null });
+    return { ...response, batchId };
   });
   try {
     const committed = result.immediate();

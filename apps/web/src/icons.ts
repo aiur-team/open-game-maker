@@ -323,6 +323,7 @@ const artwork: Record<string, string> = {
   undo: line('<path d="M80 136 32 88l48-48"/><path d="M32 88h128a56 56 0 0 1 0 112H88"/>'),
   redo: line('<path d="m176 136 48-48-48-48"/><path d="M224 88H96a56 56 0 0 0 0 112h72"/>'),
   check: line('<path d="m40 136 56 56L216 72"/>'),
+  download: line('<path d="M128 40v120m-48-48 48 48 48-48M40 168v48h176v-48"/>'),
   rotate: line('<path d="M176 96h48V48"/><path d="M190 184a80 80 0 1 1 2-112l32 24"/>'),
   copy: line('<path d="M168 168h48V40H88v48"/><rect x="40" y="88" width="128" height="128" rx="8"/>'),
   trash: line(
