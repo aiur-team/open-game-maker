@@ -1,5 +1,6 @@
 import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import { migrate, openDb, schema, type Db } from '@ogm/db';
+import { skillPack } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -7,6 +8,7 @@ import { OutcomeUnknownError, type IssuesClient } from '../../src/github/issues.
 import { createIntake } from '../../src/intake/file-job.js';
 
 const NOW = new Date('2026-11-01T18:00:00.000Z');
+const shippedPack = skillPack();
 
 function plan(twoTickets = false) {
   return {
@@ -15,7 +17,7 @@ function plan(twoTickets = false) {
     scope: { included: ['camp'], excluded: ['wall jump'] },
     tickets: [
       { key: 'T1', skills: ['gm-core'], dependsOn: [], acceptanceCriteria: ['loads'] },
-      ...(twoTickets ? [{ key: 'T2', skills: ['gm-core'], dependsOn: ['T1'], acceptanceCriteria: ['saves'] }] : []),
+      ...(twoTickets ? [{ key: 'T2', skills: ['gm-core'], dependsOn: ['T1'], acceptanceCriteria: ['continues'] }] : []),
     ],
   };
 }
@@ -98,6 +100,8 @@ function harness(twoTickets = false, kind: 'feature' | 'scope' = 'feature', prot
   migrate({ sqlite });
   seed(db, twoTickets, kind);
   const calls: string[] = [];
+  const labelsByIssue = new Map<number, string[]>();
+  const currentLabels = (number: number) => labelsByIssue.get(number) ?? ['complexity:3', 'feature:gm-j_1'];
   let issueNumber = 0;
   const issues: IssuesClient = {
     hasDesignLoopSkill: vi.fn().mockResolvedValue(true),
@@ -111,11 +115,17 @@ function harness(twoTickets = false, kind: 'feature' | 'scope' = 'feature', prot
       expect(issue.labels).toEqual(
         expect.arrayContaining([`complexity:${kind === 'scope' ? 1 : 3}`, 'feature:gm-j_1']),
       );
+      labelsByIssue.set(issueNumber, [...issue.labels]);
       return { number: issueNumber, url: `https://github.com/owner/game/issues/${issueNumber}` };
     }),
-    labels: vi.fn(async () => ['complexity:3', 'feature:gm-j_1']),
+    labels: vi.fn(async (_repo, number) => [...currentLabels(number)]),
     addLabel: vi.fn(async (_repo, number, label) => {
       calls.push(`label:${number}:${label}`);
+      labelsByIssue.set(number, [...new Set([...currentLabels(number), label])]);
+    }),
+    addLabels: vi.fn(async (_repo, number, names) => {
+      calls.push(`label-batch:${number}`);
+      labelsByIssue.set(number, [...new Set([...currentLabels(number), ...names])]);
     }),
     removeLabel: vi.fn(async () => undefined),
     setStateLabel: vi.fn(async () => undefined),
@@ -157,14 +167,16 @@ function harness(twoTickets = false, kind: 'feature' | 'scope' = 'feature', prot
     fleet,
     issues,
     aiurForGame,
-    shippedSkills: ['gm-core', 'gm-verify', ...(prototypeShipped ? ['gm-design-loop'] : [])],
+    skillPack: prototypeShipped
+      ? shippedPack
+      : { ...shippedPack, discovery: shippedPack.discovery.filter(({ name }) => name !== 'gm-design-loop') },
     coreRepo: 'example/core',
     failJob,
     now: () => NOW,
     sleep: async () => undefined,
     alert: (event) => alerts.push(event),
   });
-  return { sqlite, db, calls, issues, aiur, aiurForGame, fleet, intake, alerts, failJob };
+  return { sqlite, db, calls, issues, aiur, aiurForGame, fleet, intake, alerts, failJob, labelsByIssue };
 }
 
 function close(input: Harness) {
@@ -172,7 +184,131 @@ function close(input: Harness) {
   input.sqlite.close();
 }
 
+function routedFeature(skills = ['gm-core']): ReturnType<typeof plan> {
+  return {
+    ...plan(),
+    title: 'Add sound to the pause menu and settings sheet',
+    scope: { included: ['use the existing audio'], excluded: ['palette changes'] },
+    tickets: [{ key: 'T1', skills, dependsOn: [], acceptanceCriteria: ['keep the existing appearance'] }],
+  };
+}
+
+function setFeaturePlan(input: Harness, feature = routedFeature()) {
+  input.db
+    .update(schema.jobs)
+    .set({ plan: JSON.stringify(feature) })
+    .where(eq(schema.jobs.id, 'j_1'))
+    .run();
+}
+
 describe('fileJob', () => {
+  it('routes the feature title to game roles before creating and dispatching the issue', async () => {
+    const input = harness();
+    try {
+      setFeaturePlan(input);
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+
+      const [, issue] = vi.mocked(input.issues.create).mock.calls[0]!;
+      expect(issue.labels.filter((label) => label.startsWith('role:')).sort()).toEqual(['role:audio', 'role:ui']);
+      expect(issue.labels).toContain('phase:mock');
+      expect(issue.labels).not.toContain('build-lane:web');
+      expect(issue.labels).not.toContain('design:approved');
+      for (const role of ['role:audio', 'role:ui']) {
+        expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', role);
+        expect(input.calls.indexOf(`ensure:${role}`)).toBeLessThan(input.calls.indexOf('create:1'));
+      }
+      expect(input.calls.indexOf('create:1')).toBeLessThan(input.calls.indexOf('label:1:castle-run:todo'));
+      expect(input.issues.addLabels).not.toHaveBeenCalled();
+    } finally {
+      close(input);
+    }
+  });
+
+  it('retries feature filing before dispatch when a routed role label cannot be ensured', async () => {
+    const input = harness();
+    try {
+      setFeaturePlan(input);
+      await vi.mocked(input.issues.ensureLabel).withImplementation(
+        async (_repo, label) => {
+          if (label === 'role:ui') throw new Error('role label unavailable');
+        },
+        async () => {
+          await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'github' });
+        },
+      );
+      expect(input.issues.create).not.toHaveBeenCalled();
+      expect(input.issues.addLabel).not.toHaveBeenCalled();
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+      expect(input.issues.create).toHaveBeenCalledTimes(1);
+      expect(input.issues.create).toHaveBeenCalledWith(
+        'owner/game',
+        expect.objectContaining({ labels: expect.arrayContaining(['role:audio', 'role:ui']) }),
+      );
+    } finally {
+      close(input);
+    }
+  });
+
+  it('honours a mapped role explicitly selected in a feature plan', async () => {
+    const input = harness();
+    try {
+      setFeaturePlan(input, routedFeature(['gm-core', 'role:visual']));
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+
+      const [, issue] = vi.mocked(input.issues.create).mock.calls[0]!;
+      expect(issue.labels.filter((label) => label.startsWith('role:'))).toEqual(['role:visual']);
+      expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', 'role:visual');
+    } finally {
+      close(input);
+    }
+  });
+
+  it('routes the full voice ask when the first line matches a different role', async () => {
+    const input = harness();
+    try {
+      const ask = 'Adjust attack timing.\nAdd a pause menu.';
+      setFeaturePlan(input, {
+        title: 'Adjust attack timing.',
+        summary: ask,
+        scope: { included: [], excluded: [] },
+        tickets: [{ key: 'voice', skills: [], dependsOn: [], acceptanceCriteria: [ask] }],
+      });
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+
+      const [, issue] = vi.mocked(input.issues.create).mock.calls[0]!;
+      expect(issue.labels.filter((label) => label.startsWith('role:')).sort()).toEqual(['role:combat', 'role:ui']);
+    } finally {
+      close(input);
+    }
+  });
+
+  it('routes each ticket by its acceptance criteria when the feature title is generic', async () => {
+    const input = harness(true);
+    try {
+      setFeaturePlan(input, {
+        ...plan(true),
+        title: 'Tighten the presentation',
+        tickets: [
+          { key: 'T1', skills: [], dependsOn: [], acceptanceCriteria: ['Make the pause menu easier to read'] },
+          { key: 'T2', skills: [], dependsOn: ['T1'], acceptanceCriteria: ['Replace the background palette'] },
+        ],
+      });
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1, 2] });
+
+      const labels = vi
+        .mocked(input.issues.create)
+        .mock.calls.map(([, issue]) => issue.labels.filter((label) => label.startsWith('role:')));
+      expect(labels).toEqual([['role:ui'], ['role:visual']]);
+    } finally {
+      close(input);
+    }
+  });
+
   it('does not finalize filing if cancellation arrives during the nudge', async () => {
     const input = harness();
     vi.mocked(input.aiur.nudgeTodo).mockImplementation(async () => {
@@ -460,6 +596,69 @@ describe('fileJob', () => {
       filedAt: NOW.toISOString(),
     });
     close(input);
+  });
+
+  it('retries routing a recovered issue before making it runnable', async () => {
+    const input = harness();
+    try {
+      setFeaturePlan(input);
+      input.db
+        .insert(schema.jobTickets)
+        .values({ jobId: 'j_1', key: 'T1', issueNumber: 7, repo: 'owner/game', sig: 'sig' })
+        .run();
+      const addLabels = vi.mocked(input.issues.addLabels);
+      addLabels.mockRejectedValueOnce(new Error('label write unavailable'));
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'github' });
+      expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 7, 'castle-run:todo');
+      expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+      expect(input.db.select().from(schema.jobTickets).get()?.todoAt).toBeNull();
+      addLabels.mockClear();
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [7] });
+
+      expect(input.issues.create).not.toHaveBeenCalled();
+      expect(addLabels).toHaveBeenCalledTimes(1);
+      const [repo, number, roles] = addLabels.mock.calls[0]!;
+      expect([repo, number, [...roles].sort()]).toEqual(['owner/game', 7, ['role:audio', 'role:ui']]);
+      const batch = input.calls.indexOf('label-batch:7');
+      for (const role of roles) {
+        expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', role);
+        expect(input.calls.lastIndexOf(`ensure:${role}`)).toBeLessThan(batch);
+      }
+      expect(input.calls.indexOf('label:7:castle-run:todo')).toBeGreaterThan(batch);
+    } finally {
+      close(input);
+    }
+  });
+
+  it('preserves existing roles and lifecycle states during recovery', async () => {
+    const input = harness();
+    try {
+      const feature = routedFeature();
+      const keys = ['T1', 'T2', 'T3', 'T4'];
+      setFeaturePlan(input, { ...feature, tickets: keys.map((key) => ({ ...feature.tickets[0]!, key })) });
+      input.db
+        .insert(schema.jobTickets)
+        .values(keys.map((key, index) => ({ jobId: 'j_1', key, issueNumber: 7 + index, repo: 'owner/game', sig: key })))
+        .run();
+      input.labelsByIssue.set(8, ['role:visual']);
+      input.labelsByIssue.set(9, ['castle-run:todo', 'slot:creator', 'priority:1']);
+      input.labelsByIssue.set(10, ['castle-run:in-progress', 'slot:creator', 'priority:1']);
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [7, 8, 9, 10] });
+
+      const addLabels = vi.mocked(input.issues.addLabels);
+      expect(addLabels).toHaveBeenCalledTimes(1);
+      expect(addLabels).toHaveBeenCalledWith('owner/game', 7, expect.arrayContaining(['role:audio', 'role:ui']));
+      expect(input.labelsByIssue.get(8)?.filter((label) => label.startsWith('role:'))).toEqual(['role:visual']);
+      expect(input.labelsByIssue.get(9)).toEqual(['castle-run:todo', 'slot:creator', 'priority:1']);
+      expect(input.labelsByIssue.get(10)).toEqual(['castle-run:in-progress', 'slot:creator', 'priority:1']);
+      expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 9, expect.any(String));
+      expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 10, expect.any(String));
+    } finally {
+      close(input);
+    }
   });
 
   it('labels recovered creator tickets for the reserved lane before making them runnable', async () => {

@@ -564,6 +564,11 @@ of work it read as, with its labels and the words that matched. A filer adds tho
 without anyone remembering them. It matches whole words only, and exits 1 when no kind matches; then pick roles from
 `roles.md` by hand. `--json` prints `{ labels, routes }`.
 
+The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
+supplied and otherwise reads the title and the individual ticket's acceptance text. It applies the roles before
+dispatch. If the combined skills exceed the preload limit, the builder gives UI and approved-source roles priority
+and leaves out roles whose skills would push it over the limit.
+
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.
 

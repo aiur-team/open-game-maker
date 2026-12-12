@@ -1,5 +1,6 @@
 import type { AiurClient } from '@ogm/aiur-client';
 import type { Db } from '@ogm/db';
+import type { SkillPack } from '@ogm/game-repo-template';
 
 import type { IssuesClient } from '../github/issues.js';
 import type { EnsureResult, Fleet } from '../fleet/fleet.js';
@@ -28,7 +29,7 @@ export type IntakeDeps = {
   issues: IssuesClient;
   // Keyed by the daemon the game resolved to: its own, or the registered daemon its repository shares.
   aiurForGame: (daemonSlug: string) => Promise<Pick<AiurClient, 'setSpendCap' | 'nudgeTodo'>>;
-  shippedSkills: readonly string[];
+  skillPack: SkillPack;
   plannerTicketLimit?: number;
   coreRepo?: string;
   failJob: (jobId: string) => void;

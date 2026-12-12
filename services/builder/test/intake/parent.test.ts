@@ -1,6 +1,6 @@
 import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import { migrate, openDb, schema, type Db } from '@ogm/db';
-import { isDaemonLabel } from '@ogm/game-repo-template';
+import { isDaemonLabel, skillPack } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
@@ -12,6 +12,7 @@ import { renderAiurConfig } from '../../src/policy/render.js';
 
 const NOW = new Date('2026-11-04T18:00:00.000Z');
 const SESSION_ID = 's_88000000-0000-4000-8000-000000000042';
+const shippedPack = skillPack();
 
 const CHOICES = {
   genre: 'platformer',
@@ -132,6 +133,7 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
     addLabel: vi.fn(async (_repo, number, label) => {
       calls.push(`label:${number}:${label}`);
     }),
+    addLabels: vi.fn(async () => undefined),
     removeLabel: vi.fn(async () => undefined),
     blockBy: vi.fn(async (_repo, number, parent) => {
       calls.push(`block:${number}:${parent}`);
@@ -178,7 +180,10 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
     fleet,
     issues,
     aiurForGame: async () => aiur,
-    shippedSkills: ['gm-core', 'gm-verify', 'gm-design-loop', ...(plannerShipped ? ['gm-new-game'] : [])],
+    skillPack: {
+      ...shippedPack,
+      discovery: shippedPack.discovery.filter(({ name }) => plannerShipped || name !== 'gm-new-game'),
+    },
     coreRepo: 'example/core',
     failJob,
     now: () => NOW,

@@ -2,9 +2,15 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { readRoles, skillsConfig } from '@ogm/game-repo-template';
+import {
+  checkCapabilities,
+  readCapabilities,
+  readRoles,
+  routeAsk,
+  routeLabels,
+  skillsConfig,
+} from '@ogm/game-repo-template';
 
-import { checkCapabilities, readCapabilities, routeAsk, routeLabels } from '../src/skills/route.js';
 import { gm } from './helpers.js';
 
 const SKILLS = fileURLToPath(new URL('../../../skills/', import.meta.url));

@@ -1,0 +1,72 @@
+import {
+  gameLabelSkills,
+  readCapabilities,
+  readRoles,
+  routeAsk,
+  routeLabels,
+  skillsConfig,
+  type SkillPack,
+} from '@ogm/game-repo-template';
+
+const UI_ROLES = ['role:ui', 'role:design'];
+
+export function createFeatureRoleRouter(pack: SkillPack) {
+  const capabilities = readCapabilities();
+  const roles = readRoles();
+  const config = skillsConfig(roles);
+  const skillsByRole = new Map(roles.map(({ label, skills }) => [label, skills]));
+  const gameSkills = gameLabelSkills({ slug: 'feature' });
+  const phaseSkills = Object.entries(config.by_label)
+    .filter(([label]) => label.startsWith('phase:'))
+    .map(([, skills]) => skills);
+  const sets = pack.discovery.map(({ name }) => name).filter((name) => name.startsWith('gm-set-'));
+  const requiredSkills = new Set([
+    ...gameSkills,
+    ...phaseSkills.flat(),
+    ...roles.flatMap(({ skills }) => skills),
+    ...sets,
+  ]);
+  const sizes = instructionSizes(pack, requiredSkills);
+  const bytesFor = (skills: Iterable<string>) => {
+    let bytes = 0;
+    for (const skill of skills) bytes += sizes.get(skill) ?? Infinity;
+    return bytes;
+  };
+  const largestSetBytes = Math.max(0, ...sets.map((name) => bytesFor([name])));
+
+  return (title: string, criteria: readonly string[], skills: readonly string[]): string[] => {
+    const explicit = [...new Set(skills.filter((label) => skillsByRole.has(label)))];
+    const candidates = explicit.length
+      ? explicit
+      : routeLabels(routeAsk([title, ...criteria].join('\n'), capabilities)).filter((label) => skillsByRole.has(label));
+    const ranked = [
+      ...UI_ROLES.filter((label) => candidates.includes(label)),
+      ...candidates.filter((label) => !UI_ROLES.includes(label)),
+    ];
+    const selected: string[] = [];
+    let loaded = new Set(gameSkills);
+    for (const label of ranked) {
+      const candidate = new Set([...loaded, ...skillsByRole.get(label)!]);
+      // These labels persist as the ticket advances, but only one phase's skills load at a time.
+      const fits = phaseSkills.every(
+        (phase) => bytesFor(new Set([...candidate, ...phase])) + largestSetBytes <= config.preload_max_bytes,
+      );
+      if (!fits) continue;
+      selected.push(label);
+      loaded = candidate;
+    }
+    return selected;
+  };
+}
+
+function instructionSizes(pack: SkillPack, required: ReadonlySet<string>): Map<string, number> {
+  const byPath = new Map(
+    pack.discovery.filter(({ name }) => required.has(name)).map(({ name, target }) => [`${target}/SKILL.md`, name]),
+  );
+  const sizes = new Map<string, number>();
+  for (const { path, content } of pack.files) {
+    const name = byPath.get(path);
+    if (name !== undefined) sizes.set(name, Buffer.byteLength(content));
+  }
+  return sizes;
+}

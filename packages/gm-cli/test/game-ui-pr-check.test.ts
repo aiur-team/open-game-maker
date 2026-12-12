@@ -158,19 +158,17 @@ it('does not treat a component mentioned in a comment as library use', async () 
   expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
 });
 
-it('fails closed when linked ticket labels cannot be read for changed game code', async () => {
-  const f = fixture();
-  f.file('games/cellar/src/ui/panel.ts', 'export const text = "panel";\n');
-  f.commit();
-  f.file('bin/gh', '#!/bin/sh\necho unavailable >&2\nexit 1\n');
-  expect(await f.check()).toBe(1);
-  expect(f.errors.join('\n')).toContain('Could not read linked ticket labels');
-  f.git('rm', 'games/cellar/src/ui/panel.ts');
-  f.file('games/cellar/src/engine.ts', 'export const speed = 2;\n');
-  f.commit();
-  expect(await f.check()).toBe(1);
-  expect(f.errors.join('\n')).toContain('Could not read linked ticket labels');
-});
+it.each(['src/ui/panel.ts', 'src/engine.ts', 'assets/pause.png'])(
+  'fails closed when linked ticket labels cannot be read for a change to %s',
+  async (path) => {
+    const f = fixture();
+    f.file(`games/cellar/${path}`, 'updated file\n');
+    f.commit();
+    f.file('bin/gh', '#!/bin/sh\necho unavailable >&2\nexit 1\n');
+    expect(await f.check()).toBe(1);
+    expect(f.errors.join('\n')).toContain('Could not read linked ticket labels');
+  },
+);
 
 it('checks critique and approved exports even if the game has no library', async () => {
   const f = fixture(false);
@@ -400,7 +398,7 @@ it('checks raw colours added to declared design library sources', async () => {
   expect(f.errors.join('\n')).toContain('raw hex colour');
 });
 
-it('requires review evidence for asset-only UI changes and checks SVG colours', async () => {
+it('requires review evidence for changed UI source SVGs and checks their colours', async () => {
   const f = fixture();
   f.file('games/cellar/src/ui/icon.svg', '<svg class="gc-chip" fill="#123456"></svg>\n');
   f.commit();
@@ -408,6 +406,41 @@ it('requires review evidence for asset-only UI changes and checks SVG colours', 
   expect(await f.check()).toBe(1);
   expect(f.errors.join('\n')).toContain('Impeccable');
   expect(f.errors.join('\n')).toContain('raw hex colour');
+});
+
+it('requires library use and rejects added raw colours in instance SVG assets', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(icon, '<svg fill="#123456"></svg>\n');
+  f.commit();
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+
+  f.file(icon, '<svg class="gc-chip" fill="currentColor"></svg>\n');
+  f.commit();
+  expect(await f.check()).toBe(0);
+});
+
+it('requires critique and approved export evidence for asset-only UI changes', async () => {
+  const f = fixture();
+  const exportPath = 'games/cellar/design/ui/gallery.html';
+  f.file('games/cellar/assets/pause.png', 'updated image\n');
+  f.commit();
+  f.issue(['role:ui', 'design:approved'], `Design: ${exportPath}`);
+  f.file('pr.md', f.body.replace(/\n## UI review[\s\S]*/, ''));
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('Impeccable');
+  expect(f.errors.join('\n')).toContain('UI review needs Design:');
+
+  f.file('pr.md', `${f.body}Design: ${exportPath}\n`);
+  expect(await f.check()).toBe(0);
+
+  f.issue(['role:visual']);
+  f.file('pr.md', f.body.replace(/\n## UI review[\s\S]*/, ''));
+  expect(await f.check()).toBe(0);
 });
 
 it('does not confuse compound CSS selectors for colours', async () => {

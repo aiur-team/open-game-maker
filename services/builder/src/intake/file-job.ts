@@ -3,11 +3,12 @@ import { CompleteTriage, JobPlan, Reservation, type TriageResult } from '@ogm/co
 import { schema } from '@ogm/db';
 import { and, eq, exists, inArray, isNotNull, isNull, lte, notExists, or, sql } from 'drizzle-orm';
 
-import { isDaemonLabel } from '@ogm/game-repo-template';
+import { isDaemonLabel, STATE_SUFFIXES } from '@ogm/game-repo-template';
 
 import { OutcomeUnknownError } from '../github/issues.js';
 import { scopeTicketForJob } from '../scope/file.js';
 import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } from './parent.js';
+import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, plannerIssue } from './planner-issue.js';
 import { withJobDispatchLock } from './job-lock.js';
 import { renderIssue, renderRepairIssue, usdFromMicro } from './render.js';
@@ -21,6 +22,8 @@ export function createIntake(deps: IntakeDeps) {
   const now = deps.now ?? (() => new Date());
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const sweepMs = deps.sweepMs ?? DEFAULT_SWEEP_MS;
+  const shippedSkills = deps.skillPack.discovery.map(({ name }) => name);
+  const routedRoles = createFeatureRoleRouter(deps.skillPack);
   const inFlight = new Map<string, Promise<FileResult>>();
   let unsubscribe: (() => void) | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -170,7 +173,7 @@ export function createIntake(deps: IntakeDeps) {
     if (!gameSlug) return failPreflight(found.job, ['game slug is missing']);
 
     if (found.job.kind === 'feature') {
-      if (!deps.shippedSkills.includes('gm-design-loop')) {
+      if (!shippedSkills.includes('gm-design-loop')) {
         await notify({
           code: 'preflight_failed',
           jobId,
@@ -197,7 +200,7 @@ export function createIntake(deps: IntakeDeps) {
     const todo = `${fleetResult.labelPrefix ?? gameSlug}:todo`;
 
     if (found.job.kind === 'new_game') {
-      if (!deps.shippedSkills.includes('gm-new-game')) {
+      if (!shippedSkills.includes('gm-new-game')) {
         await notify({
           code: 'preflight_failed',
           jobId,
@@ -282,6 +285,16 @@ export function createIntake(deps: IntakeDeps) {
         .map((row) => [row.key, row]),
     );
     const issueNumbers: number[] = [];
+    const ensuredRoles = new Set<string>();
+    const rolesFor = (ticket: JobPlan['tickets'][number]) =>
+      found.job.kind === 'feature' && !planner ? routedRoles(plan.title, ticket.acceptanceCriteria, ticket.skills) : [];
+    const ensureRoles = async (roles: string[]) => {
+      for (const label of roles) {
+        if (ensuredRoles.has(label)) continue;
+        await deps.issues.ensureLabel(repo, label);
+        ensuredRoles.add(label);
+      }
+    };
 
     // Create and durably record the complete job before making any ticket runnable.
     for (const ticket of tickets) {
@@ -296,7 +309,7 @@ export function createIntake(deps: IntakeDeps) {
               plan,
               ticket,
               blockedBy,
-              shippedSkills: deps.shippedSkills,
+              shippedSkills,
               planner,
             }));
       let row = rows.get(ticket.key);
@@ -306,6 +319,9 @@ export function createIntake(deps: IntakeDeps) {
         try {
           issue = await deps.issues.findByMarkers(repo, jobId, ticket.key);
           if (!issue) {
+            const roles = rolesFor(ticket);
+            await ensureRoles(roles);
+            rendered.labels.push(...roles);
             try {
               issue = await deps.issues.create(repo, {
                 ...rendered,
@@ -485,21 +501,28 @@ export function createIntake(deps: IntakeDeps) {
 
       if (row.todoAt === null) {
         try {
+          const stillAdmitted = () =>
+            deps.db.select({ state: schema.jobs.state }).from(schema.jobs).where(eq(schema.jobs.id, jobId)).get()
+              ?.state === 'admitted' && !cancellationRequested(jobId);
           const labels = await deps.issues.labels(repo, row.issueNumber);
-          const stateAfterLabels = deps.db
-            .select({ state: schema.jobs.state })
-            .from(schema.jobs)
-            .where(eq(schema.jobs.id, jobId))
-            .get()?.state;
-          if (
-            (queuedPlannerChild ? stateAfterLabels !== 'queued' : stateAfterLabels !== 'admitted') ||
-            cancellationRequested(jobId)
-          )
-            return { skipped: 'cancellation_requested' };
+          if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
+          const statePrefix = todo.slice(0, -'todo'.length);
+          const hasState = labels.some(
+            (label) => label.startsWith(statePrefix) && STATE_SUFFIXES.includes(label.slice(statePrefix.length)),
+          );
+          if (!hasState && !labels.some((label) => label.toLowerCase().startsWith('role:'))) {
+            const roles = rolesFor(ticket);
+            if (roles.length > 0) {
+              await ensureRoles(roles);
+              if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
+              await deps.issues.addLabels(repo, row.issueNumber, roles);
+            }
+          }
           for (const label of CREATOR_LANE_LABELS) {
             if (!labels.includes(label)) await deps.issues.addLabel(repo, row.issueNumber, label);
           }
-          if (!labels.includes(todo)) await deps.issues.addLabel(repo, row.issueNumber, todo);
+          if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
+          if (!hasState) await deps.issues.addLabel(repo, row.issueNumber, todo);
         } catch (error) {
           await notify({ code: 'github_failed', jobId, reasons: [message(error)] });
           return { deferred: 'github' };
