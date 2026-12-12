@@ -667,16 +667,16 @@ only that abandoned directory. Do not weaken the namespace isolation if the host
 
 ## Check voice on prod
 
-`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, edit-chat dictation and two-way voice in the deployed
-app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a build named `QA voice` (filed and released,
-so the build takes no job slot and no daemon runs it), opens New Game chat and the build chat from the menu's builds
-sheet, and replaces the microphone with recorded speech (`packages/gm-cli/qa/voice-e2e/`, 4.84 s in all):
+`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, ticket-chat dictation and two-way voice in the deployed
+app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a ticket named `QA voice`. Open the ticket's
+conversation from Activity. The check replaces the microphone with recorded speech from
+`packages/gm-cli/qa/voice-e2e/` (4.84 s in all).
 
 1. In New Game, tap Voice, dictate "Make the sky blue.", and tap Send. The complete phrase must reach the seeded QA
    draft and the dictation socket must close cleanly.
-2. In edit chat, repeat those steps in the seeded QA build. These two fixture messages do not create work.
-3. Tap Voice, then Talk live. Play "Hello, can you hear me?" once the call is listening. Check that the app plays the
-   audio streamed back over the socket and that the spoken turn appears in the build chat. Tap Close voice to hang up.
+2. In the QA ticket conversation, repeat those steps. Both messages go to QA fixtures.
+3. Tap Voice, then Talk live. Play "Hello, can you hear me?" once the call is listening. The check looks for the final
+   transcript and subsequent agent audio on the live socket and measures audio playback. Tap Close voice to hang up.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, saves a still per step and `voice-e2e.json` (steps, socket tally, cost) in

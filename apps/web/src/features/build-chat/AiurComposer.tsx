@@ -291,6 +291,7 @@ export function AiurComposer({
                 setCaption();
                 const replacesDraft = input?.selectionStart === 0 && input.selectionEnd === input.value.length;
                 let hadDictationText = false;
+                let stopRequested = false;
                 let resolveCancelled: () => void = () => {};
                 let cleanup: () => void = () => {};
                 let offLevel = () => {};
@@ -312,7 +313,9 @@ export function AiurComposer({
                     resolve(value.text);
                   });
                   const offError = dictation.on('error', (value) => {
-                    dictationFailed.current ||= hadDictationText;
+                    // The composer tries to send the remaining draft even if stopping dictation failed.
+                    dictationFailed.current ||=
+                      hadDictationText || stopRequested || value.code === 'dictation_interrupted';
                     cleanup();
                     reject(codedError(value.code, value.message));
                     // Stop without posting so an interrupted transcript can be reviewed.
@@ -337,6 +340,7 @@ export function AiurComposer({
                 dictation.pressStart();
                 return {
                   stop: () => {
+                    stopRequested = true;
                     dictation.pressEnd();
                     return result;
                   },

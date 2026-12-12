@@ -212,6 +212,15 @@ defmodule OgmVoice.E2EFakeProviderTest do
 
   @tag api_status: 404, api_delay_ms: 100, api_body: ~s({"error":"voice_target_not_found"})
   test "Executor voice reports an expired API binding without retrying its queued turns", %{port: port} do
+    assert_executor_terminal_error(port, "The voice session expired. Start another call.")
+  end
+
+  @tag api_status: 403, api_delay_ms: 100, api_body: ~s({"error":"voice_access_revoked"})
+  test "Executor voice reports revoked access without retrying its queued turns", %{port: port} do
+    assert_executor_terminal_error(port, "Access to this voice session was revoked.")
+  end
+
+  defp assert_executor_terminal_error(port, message) do
     target = %{
       "kind" => "executor",
       "game_id" => "core",
@@ -232,7 +241,7 @@ defmodule OgmVoice.E2EFakeProviderTest do
     assert %{
              "type" => "error",
              "code" => "session_expired",
-             "message" => "The voice session expired. Start another call."
+             "message" => ^message
            } =
              error
 

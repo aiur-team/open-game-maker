@@ -363,20 +363,31 @@ describe('Dictation', () => {
     ]);
   });
 
-  it('stops the provider and closes capture when the page is hidden', async () => {
-    const dictation = new Dictation({
-      connection: async () => ({ token: 'token', url: 'ws://127.0.0.1/ws/voice?mode=dictate' }),
-    });
+  it.each([false, true])(
+    'reports interruption and stops dictation when hidden (commit pending: %s)',
+    async (committing) => {
+      const dictation = new Dictation({
+        connection: async () => ({ token: 'token', url: 'ws://127.0.0.1/ws/voice?mode=dictate' }),
+      });
+      const error = vi.fn();
+      const transcript = vi.fn();
+      dictation.on('error', error);
+      dictation.on('transcript', transcript);
 
-    dictation.pressStart();
-    await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
-    const socket = FakeWebSocket.instances[0]!;
-    socket.open();
-    visibility.visibilityState = 'hidden';
-    visibility.dispatchEvent(new Event('visibilitychange'));
+      dictation.pressStart();
+      await vi.waitFor(() => expect(FakeWebSocket.instances).toHaveLength(1));
+      const socket = FakeWebSocket.instances[0]!;
+      socket.open();
+      audio.onChunk?.(SPOKEN_CHUNK);
+      if (committing) dictation.pressEnd();
+      visibility.visibilityState = 'hidden';
+      visibility.dispatchEvent(new Event('visibilitychange'));
 
-    expect(socket.sent.map((frame) => JSON.parse(frame))).toContainEqual({ v: 1, type: 'stop' });
-    expect(audio.stop).toHaveBeenCalledOnce();
-    expect(socket.close).toHaveBeenCalledOnce();
-  });
+      expect(error).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ code: 'dictation_interrupted' }));
+      expect(transcript).not.toHaveBeenCalled();
+      expect(socket.sent.map((frame) => JSON.parse(frame))).toContainEqual({ v: 1, type: 'stop' });
+      expect(audio.stop).toHaveBeenCalledOnce();
+      expect(socket.close).toHaveBeenCalledOnce();
+    },
+  );
 });

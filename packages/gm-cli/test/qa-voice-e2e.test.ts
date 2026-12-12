@@ -175,7 +175,7 @@ it('fails the two-way check when the end voice control is unavailable', async ()
   );
 });
 
-it('checks the dictation POST to the running ticket opened by the QA account', async () => {
+it('checks the ticket dictation POST and live reply without a stored build transcript', async () => {
   type FakeResponse = {
     url(): string;
     request(): { method(): string; postDataJSON(): { text: string } };
@@ -194,17 +194,25 @@ it('checks the dictation POST to the running ticket opened by the QA account', a
       throw new Error('The check did not wait for the QA voice ticket POST');
     return item;
   });
+  let connectVoice: (socket: unknown) => void;
+  let emitLive: (item: { payload: string }) => void;
   const locator = {
     and: () => locator,
     click: async () => {},
     dispatchEvent: async () => {},
     getAttribute: async () => 'true',
     getByRole: (_role: string, options: { pressed?: boolean }) =>
-      options.pressed !== undefined
+      options.pressed === true
         ? {
-            tap: async () => {},
             waitFor: async () => {
-              throw new Error('End stubbed live step');
+              connectVoice({
+                url: () => `${origin}/ws/voice`,
+                on: (_event: string, emit: typeof emitLive) => {
+                  emitLive = emit;
+                  emitLive({ payload: frame({ type: 'state', state: 'listening' }) });
+                  emitLive({ payload: frame({ type: 'agent_audio', data_b64: 'AAAA' }) });
+                },
+              });
             },
           }
         : locator,
@@ -222,6 +230,7 @@ it('checks the dictation POST to the running ticket opened by the QA account', a
     locator: () => locator,
     on: (event: string, connect: (socket: unknown) => void) => {
       if (event !== 'websocket') return;
+      connectVoice = connect;
       page.evaluate
         .mockImplementationOnce(async () => 0)
         .mockImplementationOnce(async () => {
@@ -232,7 +241,15 @@ it('checks the dictation POST to the running ticket opened by the QA account', a
               emit({ payload: frame({ type: 'ended' }) });
             },
           });
-        });
+        })
+        .mockImplementationOnce(async () => 1)
+        .mockImplementationOnce(async () => {
+          emitLive({ payload: frame({ type: 'transcript', kind: 'final', text: 'Hello, can you hear me?' }) });
+          emitLive({ payload: frame({ type: 'agent_text', final: true, text: 'Yes.' }) });
+          emitLive({ payload: frame({ type: 'agent_audio', data_b64: 'AAAA' }) });
+          return 2;
+        })
+        .mockResolvedValue(2);
     },
     screenshot: async () => {},
     url: () => `${origin}/all`,
@@ -251,7 +268,11 @@ it('checks the dictation POST to the running ticket opened by the QA account', a
   const browser = { newContext: async () => context } as unknown as Parameters<typeof voiceE2e>[0];
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => Response.json({ draftId: 'd_qa-voice', gameId: 'qa-game', jobId: 'j_qa-voice' })),
+    vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+      if (init?.method === 'POST') return Response.json({ draftId: 'd_qa-voice', gameId: 'qa-game' });
+      if (init?.method === 'DELETE') return Response.json({});
+      throw new Error('Ticket voice does not store a build transcript');
+    }),
   );
 
   const result = await voiceE2e(browser, {
@@ -265,6 +286,7 @@ it('checks the dictation POST to the running ticket opened by the QA account', a
   });
   expect(waitForResponse).toHaveBeenCalledOnce();
   expect(result.steps[1]).toEqual({ name: 'dictation', ok: true, detail: text });
+  expect(result.steps[2]).toMatchObject({ name: 'two-way', ok: true });
 });
 
 it.each([false, true])('records each voice failure even when screenshot capture fails: %s', async (captureFails) => {
@@ -374,41 +396,31 @@ describe('verdicts', () => {
     expect(dictationFailure('Hello there')).toMatch(/not the clip's words/);
   });
 
-  const heard = tallyFrames([frame({ type: 'agent_audio', turn_id: 't', format: 'pcm', data_b64: 'AAAA' })]);
+  const creatorTurn = frame({ type: 'transcript', kind: 'final', text: 'Hello, can you hear me?' });
+  const replyAudio = frame({ type: 'agent_audio', turn_id: 't', format: 'pcm_16000', data_b64: 'AAAA' });
 
-  it('passes two-way only when audio came back, played, and the creator turn is stored in the chat', () => {
-    expect(twoWayFailure(heard, 1.2, [{ actor: 'creator', text: 'Hello, can you hear me?' }])).toBeNull();
-    expect(twoWayFailure(tallyFrames([]), 0, [{ actor: 'creator', text: 'Hello, can you hear me?' }])).toBe(
-      'no agent audio streamed back',
+  it('requires the final live phrase and audio after it rather than the greeting', () => {
+    expect(twoWayFailure([creatorTurn, replyAudio], 1.2)).toBeNull();
+    expect(twoWayFailure([replyAudio, creatorTurn], 1.2)).toBe("no agent audio followed the creator's spoken turn");
+    expect(twoWayFailure([replyAudio], 1.2)).toBe("the voice socket did not transcribe the creator's spoken turn");
+    const dictated = frame({ type: 'transcript', kind: 'final', text: 'Make the sky blue.' });
+    expect(twoWayFailure([dictated, replyAudio], 1.2)).toBe(
+      "the voice socket did not transcribe the creator's spoken turn",
     );
-    expect(twoWayFailure(heard, 1.2, [])).toBe("no transcript of the creator's turn was stored in the chat");
-    expect(twoWayFailure(heard, 1.2, [{ actor: 'creator', text: ' ' }])).toBe(
-      "no transcript of the creator's turn was stored in the chat",
-    );
-    expect(twoWayFailure(heard, 1.2, [{ actor: 'creator', text: 'Make the sky blue.' }])).toBe(
-      "no transcript of the creator's turn was stored in the chat",
-    );
-    // An agent greeting is stored even when the clip was never heard, so it alone must not pass.
-    expect(twoWayFailure(heard, 1.2, [{ actor: 'agent', text: 'Hi there' }])).toBe(
-      "no transcript of the creator's turn was stored in the chat",
+    const partial = frame({ type: 'transcript', kind: 'partial', text: 'Hello, can you hear me?' });
+    expect(twoWayFailure([partial, replyAudio], 1.2)).toBe(
+      "the voice socket did not transcribe the creator's spoken turn",
     );
   });
 
   // Frames the app cannot decode never reach the speaker; Kevin would hear nothing, so the check must fail.
   it('fails two-way when audio frames arrived but the app played none of them', () => {
-    expect(twoWayFailure(heard, 0, [{ actor: 'creator', text: 'Hello, can you hear me?' }])).toBe(
-      'the agent audio arrived but the app played none of it',
-    );
+    expect(twoWayFailure([creatorTurn, replyAudio], 0)).toBe('the agent audio arrived but the app played none of it');
   });
 
   it('fails two-way when the host reported an error, even with audio', () => {
-    const tally = tallyFrames([
-      frame({ type: 'agent_audio', turn_id: 't', format: 'pcm', data_b64: 'AAAA' }),
-      frame({ type: 'error', code: 'transcript_store_failed' }),
-    ]);
-    expect(twoWayFailure(tally, 1, [{ actor: 'creator', text: 'Hello, can you hear me?' }])).toBe(
-      'the voice socket sent errors: transcript_store_failed',
-    );
+    const frames = [creatorTurn, replyAudio, frame({ type: 'error', code: 'transcript_store_failed' })];
+    expect(twoWayFailure(frames, 1)).toBe('the voice socket sent errors: transcript_store_failed');
   });
 });
 

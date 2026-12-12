@@ -80,7 +80,7 @@ defmodule OgmVoice.TranscriptDelivery do
         queue: :queue.new(),
         delivering?: false,
         ended?: false,
-        expired?: false,
+        terminal_error: nil,
         ready?: target["kind"] != "edit" or not is_nil(target["job_id"]),
         pending_agent: []
       }
@@ -182,7 +182,7 @@ defmodule OgmVoice.TranscriptDelivery do
       {empty, _conversations} when empty == "" or (is_nil(input) and empty in ["…", "..."]) ->
         state
 
-      {_text, %{^conversation_id => %{ended?: false, expired?: false} = conversation}} ->
+      {_text, %{^conversation_id => %{ended?: false, terminal_error: nil} = conversation}} ->
         sequence = conversation.user_sequence + 1
 
         payload = %{
@@ -245,9 +245,9 @@ defmodule OgmVoice.TranscriptDelivery do
         send(self(), {:deliver, conversation_id})
         {:noreply, put_conversation(state, conversation_id, conversation)}
 
-      :session_expired ->
-        notify_expiration(conversation.socket, conversation_id)
-        deliver(conversation_id, %{conversation | expired?: true, queue: :queue.new()}, state)
+      {:terminal, message} ->
+        notify_expiration(conversation.socket, conversation_id, message)
+        deliver(conversation_id, %{conversation | terminal_error: message, queue: :queue.new()}, state)
 
       _failure ->
         retry_or_drop(conversation_id, conversation, item, state)
@@ -306,11 +306,17 @@ defmodule OgmVoice.TranscriptDelivery do
     end
   end
 
-  # Only an explicit missing binding is terminal. A proxy or old deployment can also return 404.
-  defp delivery_result({:ok, 404, body}, %{"kind" => "executor"}) when is_binary(body) do
-    case Jason.decode(body) do
-      {:ok, %{"error" => "voice_target_not_found"}} -> :session_expired
-      _other -> :error
+  # A proxy or old deployment can also return 403 or 404. End the call for the API's explicit terminal errors.
+  defp delivery_result({:ok, status, body}, %{"kind" => "executor"}) when status in [403, 404] and is_binary(body) do
+    case {status, Jason.decode(body)} do
+      {403, {:ok, %{"error" => "voice_access_revoked"}}} ->
+        {:terminal, "Access to this voice session was revoked."}
+
+      {404, {:ok, %{"error" => "voice_target_not_found"}}} ->
+        {:terminal, "The voice session expired. Start another call."}
+
+      _other ->
+        :error
     end
   end
 
@@ -330,13 +336,13 @@ defmodule OgmVoice.TranscriptDelivery do
 
   defp notify_socket(conversation, _conversation_id, _item, _receipt), do: conversation
 
-  defp notify_expiration(socket, conversation_id) when is_pid(socket),
-    do: send(socket, {:executor_session_expired, conversation_id})
+  defp notify_expiration(socket, conversation_id, message) when is_pid(socket),
+    do: send(socket, {:executor_session_expired, conversation_id, message})
 
-  defp notify_expiration(_socket, _conversation_id), do: :ok
+  defp notify_expiration(_socket, _conversation_id, _message), do: :ok
 
-  defp replay_receipts(%{expired?: true}, conversation_id, socket),
-    do: notify_expiration(socket, conversation_id)
+  defp replay_receipts(%{terminal_error: message}, conversation_id, socket) when is_binary(message),
+    do: notify_expiration(socket, conversation_id, message)
 
   defp replay_receipts(conversation, conversation_id, socket) when is_pid(socket) do
     for receipt <- Enum.uniq([conversation.first_receipt, conversation.last_receipt]),

@@ -290,7 +290,9 @@ export class Dictation {
   }
 
   private readonly handleVisibility = () => {
-    if (document.visibilityState === 'hidden') this.cancel();
+    if (document.visibilityState !== 'hidden' || !this.started) return;
+    this.cancel();
+    this.emit('error', { code: 'dictation_interrupted', message: 'Dictation stopped when the page was hidden.' });
   };
 
   private watchVisibility(): void {

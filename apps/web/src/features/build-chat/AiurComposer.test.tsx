@@ -422,6 +422,29 @@ it('keeps an unconfirmed dictation blocked when the job connects', async () => {
   expect(postText).not.toHaveBeenCalled();
 });
 
+it('keeps a typed draft when dictation fails during send before any transcript arrives', async () => {
+  const postText = vi.fn();
+  const { container } = render(
+    <AiurComposer jobId="executor-thread" voiceTarget={executorTarget} postText={postText} />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  const input = composer.shadowRoot!.querySelector('textarea')!;
+  fireEvent.input(input, { target: { value: 'Make this button' } });
+  await act(async () => void fireEvent.click(micButton(composer)));
+
+  await act(async () => {
+    const sending = composer.send();
+    fake.listeners.get('error')!({ code: 'socket_error', message: 'Dictation connection closed' });
+    expect(await sending).toBe(false);
+  });
+  expect(postText).not.toHaveBeenCalled();
+  expect(composer.value).toBe('Make this button');
+  expect(screen.getByRole('alert')).toHaveTextContent('Review the dictation before continuing.');
+  fireEvent.input(input, { target: { value: 'Make this button larger' } });
+  await act(async () => void (await composer.send()));
+  expect(postText).toHaveBeenCalledExactlyOnceWith('executor-thread', 'Make this button larger', undefined);
+});
+
 it.each([true, false])('allows complete re-dictation when it replaces the interrupted draft: %s', async (replace) => {
   const postText = vi.fn();
   const { container } = render(
