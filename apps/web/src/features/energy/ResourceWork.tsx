@@ -164,30 +164,24 @@ function useTrackerWorkImages(
   return tasks.map((task) => ({ ...task, imageUrl: query.data?.get(task.ticketIds?.[0] ?? '') ?? null }));
 }
 
-function PreviousWork({ game, period }: { game: ResourceGame; period?: WorkPeriod }) {
+function PreviousWork({ game, history }: { game: ResourceGame; history: ReturnType<typeof usePastTickets> }) {
   const id = useId();
   const [expanded, setExpanded] = useState(false);
   const { data: session } = useSession();
-  const history = usePastTickets(period ? [game] : [], session?.user.id);
   const linked = linkedTickets(game.previous);
-  const start = period ? Date.parse(period.startsAt) : 0;
-  const end = period ? Math.min(Date.now(), Date.parse(period.resetsAt)) : 0;
-  const trackerOnly = history.tickets.flatMap(({ ticket, title, outcome, closedAt }) => {
-    const closed = Date.parse(closedAt);
-    return outcome === 'Completed' && !linked.has(ticket) && closed >= start && closed <= end
-      ? [
-          trackerTask(
-            ticket,
-            title,
-            `Shipped ${new Date(closed).toLocaleDateString(undefined, {
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric',
-            })}`,
-          ),
-        ]
-      : [];
-  });
+  const trackerOnly = history.tickets
+    .filter(({ ticket }) => !linked.has(ticket))
+    .map(({ ticket, title, closedAt }) =>
+      trackerTask(
+        ticket,
+        title,
+        `Shipped ${new Date(closedAt).toLocaleDateString(undefined, {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+        })}`,
+      ),
+    );
   const trackerTasks = useTrackerWorkImages(game, session?.user.id, trackerOnly, { enabled: expanded });
   const tasks = [...game.previous, ...trackerTasks];
   const count = history.loading || history.error ? null : tasks.length;
@@ -241,10 +235,22 @@ export function GameWork({
 }) {
   const { data: session } = useSession();
   const workers = useWorkers(period ? [game] : [], game.id, session?.user.id, game.canReadActivity, 30_000);
+  const history = usePastTickets(period ? [game] : [], session?.user.id);
   const linked = linkedTickets([...game.active, ...game.previous]);
-  const activeWorkers = workers.activity.filter(
+  const activeCandidates = workers.activity.filter(
     ({ worker }) => worker.running || ACTIVE_TICKET_STATES.has(worker.state ?? ''),
   );
+  const start = period ? Date.parse(period.startsAt) : 0;
+  const end = period ? Math.min(Date.now(), Date.parse(period.resetsAt)) : 0;
+  const startedAt = new Map(activeCandidates.map(({ worker }) => [worker.ticket, worker.startedAt]));
+  // The open and completed feeds refresh independently. A completion supersedes an older worker observation.
+  const completed = history.tickets.filter(({ ticket, outcome, closedAt }) => {
+    const closed = Date.parse(closedAt);
+    const restarted = Date.parse(startedAt.get(ticket) ?? '') > closed;
+    return outcome === 'Completed' && closed >= start && closed <= end && !restarted;
+  });
+  const completedIds = new Set(completed.map(({ ticket }) => ticket));
+  const activeWorkers = activeCandidates.filter(({ worker }) => !completedIds.has(worker.ticket));
   const trackerOnly = activeWorkers
     .filter(({ worker }) => !linked.has(worker.ticket))
     .map(({ worker }) => trackerTask(worker.ticket, worker.title, workerDetail(worker)));
@@ -269,7 +275,7 @@ export function GameWork({
       )}
     </div>
   );
-  const previousWork = <PreviousWork game={game} period={period} />;
+  const previousWork = <PreviousWork game={game} history={{ ...history, tickets: completed }} />;
   if (!editor)
     return (
       <div className="resource-work-section resource-work-detail">

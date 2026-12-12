@@ -12,7 +12,7 @@ import { recordUsage } from '../../src/budget/ledger.js';
 import { aiurReadings, falReading, providerReadings, type ProviderReading } from '../../src/energy/providers.js';
 import { resourceAssets } from '../../src/energy/resource-assets.js';
 import { ids, insertJob, NOW, plan, worked, ZONE } from '../budget/fixture.js';
-import { asUser, makeApp, seedAccounts } from '../helpers.js';
+import { asUser, installUsers, makeApp, seedAccounts, type TestUser } from '../helpers.js';
 
 const ROOT = '/api/v1/energy/resources';
 const SHIPPED = 'j_18000000-0000-4000-8000-000000000002';
@@ -281,6 +281,60 @@ describe('contextual Resources API', () => {
       },
       { kind: 'rigging', count: 1, gasPercent: 6.25 },
     ]);
+  });
+
+  it('keeps Admin usage available to maintainers and restricts task details to games they can edit', async () => {
+    const deps = fixture();
+    const maintainer: TestUser = {
+      kind: 'user',
+      userId: 'u_18000000-0000-4000-8000-000000000004',
+      email: 'maintainer@example.test',
+      platformRole: 'maintainer',
+      capability: 'creator',
+    };
+    installUsers(deps, [maintainer]);
+    seedAccounts(deps, [maintainer]);
+    const { app } = await makeApp(deps);
+    const read = async () => {
+      const response = await app.request(`${ROOT}/admin`, { headers: asUser(maintainer.userId) });
+      expect(response.status).toBe(200);
+      return ResourceAdminContexts.parse(await response.json());
+    };
+
+    const restricted = await read();
+    const player = restricted.players.find(({ id }) => id === ids.creator);
+    expect(player).toMatchObject({ mineralsPercent: 75, gasPercent: 18.75 });
+    expect(player?.games[0]?.previous[0]).toMatchObject({
+      id: SHIPPED,
+      title: 'Build job',
+      ticketIds: [],
+      imageUrl: null,
+      mineralsPercent: 50,
+      gasPercent: 12.5,
+    });
+    const booking = (body: ResourceAdminContexts) => body.assets.find(({ kind }) => kind === 'models')?.items[0];
+    expect(booking(restricted)).toMatchObject({ label: 'Build job', gasPercent: 12.5 });
+
+    deps.db
+      .insert(schema.gameAccess)
+      .values({
+        gameId: ids.game,
+        email: maintainer.email,
+        access: 'edit',
+        updatedBy: ids.creator,
+        updatedAt: NOW.toISOString(),
+      })
+      .run();
+
+    const editable = await read();
+    const shipped = editable.players.find(({ id }) => id === ids.creator)?.games[0]?.previous[0];
+    expect(shipped).toMatchObject({
+      id: SHIPPED,
+      title: 'Shipped camp',
+      ticketIds: ['42', '43'],
+      imageUrl: `https://app.example.test/blobs/sha256/${STILL.slice(7)}`,
+    });
+    expect(booking(editable)).toMatchObject({ label: 'Shipped camp', gasPercent: 12.5 });
   });
 
   it('preserves unknown attribution when readings are unavailable', async () => {

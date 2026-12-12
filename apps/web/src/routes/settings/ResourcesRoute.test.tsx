@@ -1,3 +1,4 @@
+import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import type { ResourceContexts } from '@ogm/contracts/browser';
@@ -12,6 +13,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }))
 
 afterEach(() => {
   cleanup();
+  destroy();
   vi.unstubAllGlobals();
 });
 
@@ -86,6 +88,7 @@ it.each(['/settings', '/settings/'])('returns to %s without reopening Resources 
 });
 
 it('moves focus with controller arrows and backs through the game drill-down before leaving Resources', async () => {
+  init({ shouldFocusDOMNode: true });
   const meter = { usedPercent: null, resetsAt: null, period: null, basis: 'unknown' } as const;
   const share = { mineralsPercent: null, gasPercent: null };
   const router = mountResources(['/all'], {
@@ -104,6 +107,8 @@ it('moves focus with controller arrows and backs through the game drill-down bef
 
   fireEvent.keyDown(back, { key: 'ArrowDown' });
   expect(game).toHaveFocus();
+  // The gamepad poller clicks the focused control only when Enter was not cancelled.
+  expect(fireEvent.keyDown(game, { key: 'Enter' })).toBe(true);
   fireEvent.click(game);
   const drillBack = screen.getByRole('button', { name: 'All games' });
   expect(drillBack).toHaveFocus();

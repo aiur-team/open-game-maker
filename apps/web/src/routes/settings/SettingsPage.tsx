@@ -6,6 +6,7 @@ import kit from '../glass-kit.module.css';
 import './settings.css';
 
 const MODAL = '[aria-modal="true"]';
+const FOCUS_CONTROL = 'button:not(:disabled), a[href]';
 
 /** The ground every app settings page sits on: back orb, centred title, rows straight on the page. */
 export function SettingsPage({
@@ -61,6 +62,12 @@ export function SettingsPage({
       const modal = target.closest(MODAL);
       if (modal && modal !== menuPanel) return;
 
+      if (event.key === 'Enter' && target.matches(FOCUS_CONTROL)) {
+        // Keep spatial navigation from cancelling native Enter or the gamepad's fallback click.
+        event.stopPropagation();
+        return;
+      }
+
       if (event.key === 'Escape' && !menuOpen) {
         event.preventDefault();
         (page.querySelector<HTMLButtonElement>('[data-resource-back]') ?? backButton).click();
@@ -70,7 +77,7 @@ export function SettingsPage({
       const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
       if (!horizontal && event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
       const step = event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1 : 1;
-      const controls = [...scope.querySelectorAll<HTMLElement>('button:not(:disabled), a[href]')];
+      const controls = [...scope.querySelectorAll<HTMLElement>(FOCUS_CONTROL)];
       if (!menuOpen && menu && horizontal) controls.splice(1, 0, menu);
       const visible = controls.filter(
         (control) => control.tabIndex >= 0 && !control.closest('[hidden], [inert], [aria-hidden="true"]'),
@@ -80,6 +87,7 @@ export function SettingsPage({
       const next = visible[Math.max(0, Math.min(visible.length - 1, current + step))];
       if (!next) return;
       event.preventDefault();
+      event.stopPropagation();
       next.focus();
     };
     document.addEventListener('keydown', onKeyDown);

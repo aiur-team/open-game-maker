@@ -3,7 +3,10 @@ import { expect, it } from 'vitest';
 import { accountWindows } from '../../src/energy/account-windows.js';
 import { resourceMeters } from '../../src/energy/resource-meters.js';
 
-it('uses the current Codex ledger window for Minerals accounting', async () => {
+it.each([
+  { harness: 'codex', freshness: 'ledger', observedAt: null },
+  { harness: 'claude', freshness: 'cached', observedAt: '2026-11-09T11:58:30.000Z' },
+])('uses $harness $freshness windows for Minerals', async ({ harness, freshness, observedAt }) => {
   const now = new Date('2026-11-09T12:00:00.000Z');
   const resetsAt = '2026-11-09T15:00:00.000Z';
   const read = accountWindows(
@@ -20,10 +23,10 @@ it('uses the current Codex ledger window for Minerals accounting', async () => {
           accounts: [
             {
               name: 'default',
-              harness: 'codex',
-              freshness: 'ledger',
+              harness,
+              freshness,
               age_ms: 90_000,
-              observed_at: null,
+              observed_at: observedAt,
               weekly_percent: 38,
               weekly_resets_at: '2026-11-13T12:00:00.000Z',
               five_hour_percent: 67,

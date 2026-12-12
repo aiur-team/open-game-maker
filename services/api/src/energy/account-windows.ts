@@ -20,8 +20,8 @@ export function accountWindows(deps: ProviderReadingsDeps, ttl: number, timeout:
       const result = UsageAccountsSchema.safeParse(await response.json());
       if (!result.success) return [];
       return result.data.accounts.flatMap((account) => {
-        // Aiur's single-account Codex fallback labels current provider observations from its ledger separately.
-        const current = account.freshness === 'fresh' || account.freshness === 'ledger';
+        // Aiur labels still-current cached observations and single-account Codex ledger windows separately.
+        const current = ['fresh', 'cached', 'ledger'].includes(account.freshness);
         if (!current || (account.harness !== 'claude' && account.harness !== 'codex')) return [];
         const windows = [
           { name: 'seven_day', minutes: 10_080, used: account.weekly_percent, resetsAt: iso(account.weekly_resets_at) },

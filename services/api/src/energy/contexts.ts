@@ -4,9 +4,11 @@ import { inArray } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
 import { sessionDisplayName } from '../auth/principal.js';
-import { canReadActivityGame } from '../games/authorize.js';
+import { gameAccesses } from '../games/access-batch.js';
+import { canReadActivityGame, isCurrentGameEditor } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
 import { gameMedia } from '../games/media.js';
+import { isReviewAdmin } from '../games/review-admin.js';
 import type { ProviderReading } from './providers.js';
 import { resourceAssets } from './resource-assets.js';
 import { resourceTaskDetails } from './resource-images.js';
@@ -85,7 +87,6 @@ export async function adminResources(
   now: Date,
 ): Promise<ResourceAdminContexts> {
   const { meters, attribution, work, share, gasSpend, gasLedger } = resourceData(deps, readings, now);
-  const taskDetails = resourceTaskDetails(deps.db, deps.config.appOrigin, work);
   const games = new Map(
     deps.db
       .select()
@@ -93,9 +94,25 @@ export async function adminResources(
       .all()
       .map((game) => [game.id, game]),
   );
-  const images = await imagesFor(deps, workGames(work, games), viewer);
+  const gamesWithWork = workGames(work, games);
+  const { principal } = viewer;
+  // Budget access covers all games. Job plans and review media still require job read access.
+  const reviewAdmin = isReviewAdmin(deps, principal);
+  const access = reviewAdmin ? undefined : gameAccesses(deps.db, principal.userId);
+  const readableGameIds = new Set(
+    gamesWithWork
+      .filter((game) => reviewAdmin || isCurrentGameEditor(deps, game, principal, access))
+      .map(({ id }) => id),
+  );
+  const taskDetails = resourceTaskDetails(
+    deps.db,
+    deps.config.appOrigin,
+    work.filter(({ gameId }) => readableGameIds.has(gameId)),
+  );
+  const images = await imagesFor(deps, gamesWithWork, viewer);
+  const displayWork = work.map((item) => (readableGameIds.has(item.gameId) ? item : { ...item, title: 'Build job' }));
   const byPlayer = new Map<string, typeof work>();
-  for (const item of work) {
+  for (const item of displayWork) {
     const group = byPlayer.get(item.creatorId) ?? [];
     group.push(item);
     byPlayer.set(item.creatorId, group);
@@ -120,7 +137,7 @@ export async function adminResources(
         a.name.localeCompare(b.name),
     );
   const jobs = new Map(
-    work.map(({ id, title, gameId, creatorId }) => [
+    displayWork.map(({ id, title, gameId, creatorId }) => [
       id,
       { title, context: [games.get(gameId)?.title, names.get(creatorId)].filter(Boolean).join(' · ') },
     ]),
