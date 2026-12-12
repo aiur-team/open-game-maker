@@ -15,8 +15,8 @@ it('keeps directional focus in VoiceLive and sends Back to the conversation', ()
       onChat={onChat}
     />,
   );
-  const mute = screen.getByRole('button', { name: 'Mute', exact: true });
-  const end = screen.getByRole('button', { name: 'End', exact: true });
+  const mute = screen.getByRole('button', { name: 'Mute' });
+  const end = screen.getByRole('button', { name: 'End' });
   const back = screen.getByRole('button', { name: 'Back to chat' });
 
   expect(mute).toHaveFocus();
