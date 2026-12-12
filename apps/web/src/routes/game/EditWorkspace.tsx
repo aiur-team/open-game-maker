@@ -102,6 +102,7 @@ export function EditWorkspace({
     <PanelNavigationContext.Provider
       value={{
         chat: () => setOpen((was) => !was),
+        openChat: () => setOpen(true),
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),

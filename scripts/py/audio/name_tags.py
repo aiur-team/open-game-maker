@@ -140,6 +140,11 @@ def is_music(pack):
     return any(fnmatch.fnmatch(pack, pattern) for pattern in MUSIC_PACKS)
 
 
+def is_metadata_only(pack):
+    """The Sonniss GameAudioGDC EULA forbids model processing."""
+    return pack.startswith("sonniss-")
+
+
 def is_loop_pack(pack):
     """True when the pack's whole point is seamless loops, so loop points are worth searching for on every file."""
     return bool({"loop", "loops"} & set(pack.split("-")))

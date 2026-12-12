@@ -8,6 +8,7 @@
  *
  *   node apps/web/tools/ui-lint.mjs                  check against the baseline (CI)
  *   node apps/web/tools/ui-lint.mjs --base <ref>     also refuse a baseline that grew since <ref>
+ *   --baseline-since <ref>                          also compare first-parent baselines from <ref> (empty: all)
  *   node apps/web/tools/ui-lint.mjs --update         lower the baseline to the current counts (never raises one)
  *   node apps/web/tools/ui-lint.mjs --card <ref>     JSON for a review card: library components and violations on
  *                                                    lines changed since the merge base with <ref>
@@ -235,8 +236,20 @@ function main(argv) {
   }
 
   let failed = false;
-  const base = option('--base');
-  if (base && !/^0+$/.test(base)) {
+  const bases = new Set([option('--base')]);
+  const since = option('--baseline-since');
+  if (since !== undefined) {
+    const range = since ? `${since}..HEAD` : 'HEAD';
+    const revisions = git(root, ['log', '--first-parent', '--format=%H', range, '--', BASELINE]);
+    if (revisions === undefined) {
+      console.error(`ui-lint: cannot read baseline history for ${range}`);
+      return 1;
+    }
+    bases.add(since);
+    for (const revision of revisions.trim().split('\n')) bases.add(revision);
+  }
+  for (const base of bases) {
+    if (!base || /^0+$/.test(base)) continue;
     const previous = readJson(git(root, ['show', `${base}:${BASELINE}`]) ?? '');
     if (previous) {
       for (const { file, rule, was, now } of growth(previous, baseline)) {

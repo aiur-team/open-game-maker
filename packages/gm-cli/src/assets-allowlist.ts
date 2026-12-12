@@ -15,10 +15,13 @@ import { basename, dirname, join } from 'node:path';
 
 import {
   AssetAllowlist,
+  AssetDecisions,
   AssetPackRules,
   serializeAssetAllowlist,
+  serializeAssetDecisions,
   serializeAssetPackRules,
   type AssetAllowlist as List,
+  type AssetDecisions as Decisions,
   type AssetPackRules as Rules,
 } from '@ogm/contracts';
 
@@ -112,20 +115,61 @@ export function writePackRules(file: string, rules: Rules): void {
   }
 }
 
-/** A journal makes interrupted two-file changes fail closed and replay on the next write. */
-export function writeSelection(file: string, list: List, rules: Rules): void {
+function decisionsPath(file: string): string {
+  const path = join(dirname(file), 'assets.decisions.json');
+  try {
+    if (lstatSync(path).isSymbolicLink()) throw new CommandError(`asset decisions path is a symbolic link: ${path}`);
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+  }
+  return path;
+}
+
+export function readAssetDecisions(file: string): Decisions {
+  if (existsSync(`${file}.transaction`)) throw new CommandError('incomplete asset selection update');
+  const path = decisionsPath(file);
+  try {
+    return AssetDecisions.parse(JSON.parse(readFileSync(path, 'utf8')));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { version: 1, assets: [] };
+    throw new CommandError(`invalid asset decisions: ${path}`);
+  }
+}
+
+function writeAssetDecisions(file: string, decisions: Decisions): void {
+  const path = decisionsPath(file);
+  const temporary = join(dirname(path), `.assets.decisions.${randomUUID()}.tmp`);
+  try {
+    writeFileSync(temporary, serializeAssetDecisions(decisions), { flag: 'wx' });
+    renameSync(temporary, path);
+  } finally {
+    rmSync(temporary, { force: true });
+  }
+}
+
+/** A journal makes interrupted selection changes fail closed and replay on the next write. */
+export function writeSelection(file: string, list: List, rules: Rules, decisions?: Decisions): void {
   const transaction = `${file}.transaction`;
   const temporary = `${transaction}.${randomUUID()}.tmp`;
   const revisedRules = AssetPackRules.parse({ ...rules, revision: randomUUID() });
   try {
-    writeFileSync(temporary, JSON.stringify({ list: AssetAllowlist.parse(list), rules: revisedRules }), {
-      flag: 'wx',
-    });
+    writeFileSync(
+      temporary,
+      JSON.stringify({
+        list: AssetAllowlist.parse(list),
+        rules: revisedRules,
+        ...(decisions ? { decisions: AssetDecisions.parse(decisions) } : {}),
+      }),
+      {
+        flag: 'wx',
+      },
+    );
     linkSync(temporary, transaction);
   } finally {
     rmSync(temporary, { force: true });
   }
   writePackRules(file, revisedRules);
+  if (decisions) writeAssetDecisions(file, decisions);
   writeAllowlist(file, list);
   rmSync(transaction);
 }
@@ -144,19 +188,36 @@ export function readSelection(
   throw new CommandError('asset selection changed while reading; retry the command');
 }
 
+/** Read decisions with the same stable selection revision used by the search path. */
+export function readDecisionSelection(file: string): { list: List; rules: Rules; decisions: Decisions } {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const before = readPackRules(file);
+    const list = readAllowlist(file);
+    const decisions = readAssetDecisions(file);
+    const after = readPackRules(file);
+    if (JSON.stringify(before) === JSON.stringify(after)) return { list, rules: after, decisions };
+  }
+  throw new CommandError('asset selection changed while reading; retry the command');
+}
+
 function recoverSelection(file: string): void {
   const transaction = `${file}.transaction`;
   if (!existsSync(transaction)) return;
   if (lstatSync(transaction).isSymbolicLink())
     throw new CommandError(`asset selection transaction is a symbolic link: ${transaction}`);
-  let saved: { list: List; rules: Rules };
+  let saved: { list: List; rules: Rules; decisions?: Decisions };
   try {
-    const raw = JSON.parse(readFileSync(transaction, 'utf8')) as { list: unknown; rules: unknown };
-    saved = { list: AssetAllowlist.parse(raw.list), rules: AssetPackRules.parse(raw.rules) };
+    const raw = JSON.parse(readFileSync(transaction, 'utf8')) as { list: unknown; rules: unknown; decisions?: unknown };
+    saved = {
+      list: AssetAllowlist.parse(raw.list),
+      rules: AssetPackRules.parse(raw.rules),
+      ...(raw.decisions === undefined ? {} : { decisions: AssetDecisions.parse(raw.decisions) }),
+    };
   } catch {
     throw new CommandError(`invalid asset selection transaction: ${transaction}`);
   }
   writePackRules(file, saved.rules);
+  if (saved.decisions) writeAssetDecisions(file, saved.decisions);
   writeAllowlist(file, saved.list);
   rmSync(transaction);
 }

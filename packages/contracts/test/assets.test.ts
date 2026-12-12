@@ -24,6 +24,28 @@ describe('assets contract', () => {
     expect(emittedValidator('cache-plan.v1')(doc)).toBe(true);
   });
 
+  it('accepts mini cache plans with mini totals and reports when totals are missing', () => {
+    const webPlan = cachePlanSchema.parse(loadJson('fixtures/cache-plan.v1.json'));
+    const miniPlan = {
+      ...webPlan,
+      tiers: ['mini'],
+      totals: { ...webPlan.totals, mini: webPlan.totals.low },
+      lineage: {
+        previousBuildId: 'previous',
+        added: [],
+        removed: [],
+        addedBytes: { desktop: 0, mobile: 0, low: 0, mini: 0 },
+      },
+    };
+    expect(cachePlanSchema.safeParse(miniPlan).success).toBe(true);
+    expect(emittedValidator('cache-plan.v1')(miniPlan)).toBe(true);
+    expect(cachePlanSchema.safeParse({ ...miniPlan, totals: webPlan.totals }).error?.issues[0]?.path).toEqual([
+      'totals',
+      'mini',
+    ]);
+    expect(emittedValidator('cache-plan.v1')({ ...miniPlan, totals: webPlan.totals })).toBe(false);
+  });
+
   it('accepts the golden manifest in both Zod and the emitted JSON Schema', () => {
     const doc = loadJson('fixtures/assets.v1.json');
     expect(assetManifestSchema.safeParse(doc).success).toBe(true);

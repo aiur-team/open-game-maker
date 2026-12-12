@@ -282,6 +282,38 @@
   inset: 42.65dvh 0 0;
   pointer-events: auto;
 }
+
+.editor-asset-browser-overlay {
+  position: fixed;
+  z-index: 51;
+  inset: 0;
+  pointer-events: none;
+}
+
+.editor-asset-browser-back {
+  position: absolute;
+  top: max(10px, var(--safe-t));
+  left: max(10px, var(--safe-l));
+  pointer-events: auto;
+}
+
+.ogm-glass-sheet.editor-asset-browser {
+  top: 29.62dvh;
+  pointer-events: auto;
+  overflow: hidden;
+}
+
+@media (max-height: 540px) {
+  .ogm-glass-sheet.editor-asset-browser {
+    top: max(52px, var(--safe-t));
+  }
+}
+
+@media (min-width: 700px) {
+  .ogm-glass-sheet.editor-asset-browser {
+    inset-inline: max(10px, calc((100% - 780px) / 2));
+  }
+}
 @media (max-height: 540px) {
   .editor-asset-picker {
     top: 0;
