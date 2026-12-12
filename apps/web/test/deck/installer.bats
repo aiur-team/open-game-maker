@@ -167,6 +167,21 @@ assert_same_bytes() {
   grep -Fxq 'LATER=value' "$OVERRIDE"
 }
 
+@test "uninstall restores a udev permission in a CRLF override and preserves later preferences" {
+  mkdir -p -- "${OVERRIDE%/*}"
+  printf '[Context]\r\nfilesystems=!/run/udev\r\n' > "$OVERRIDE"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -eq 0 ]
+  wait_for_steam
+  printf '[Context]\r\nfilesystems=/run/udev:ro\r\n\r\n[Environment]\r\nLATER=value\r\n' > "$OVERRIDE"
+
+  run bash "$state/uninstall.sh"
+  [ "$status" -eq 0 ]
+  printf '[Context]\r\nfilesystems=!/run/udev\r\n\r\n[Environment]\r\nLATER=value\r\n' > "$BATS_TEST_TMPDIR/restored.override"
+  assert_same_bytes "$BATS_TEST_TMPDIR/restored.override" "$OVERRIDE"
+}
+
 @test "rerunning after a Chrome reset repairs the grant and restores the latest user preferences" {
   mkdir -p -- "${OVERRIDE%/*}"
   printf '[Context]\nfilesystems=home;!/run/udev;\n' > "$OVERRIDE"

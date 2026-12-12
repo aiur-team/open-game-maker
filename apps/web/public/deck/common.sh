@@ -111,6 +111,8 @@ udev_override() {
     }
     END {
       if (entry_line) {
+        # AWK splits at LF, so remove and remember the CR in a CRLF line.
+        cr = sub(/\r$/, "", entry) ? "\r" : ""
         separator = index(entry, "=")
         entries = substr(entry, separator + 1)
         match(entries, /^[[:space:]]*/)
@@ -140,7 +142,7 @@ udev_override() {
       } else if (mode == "granted") {
         if (granted) print "yes"
       } else {
-        if (result != "" || shadowed) lines[entry_line] = prefix result
+        if (result != "" || shadowed) lines[entry_line] = prefix result cr
         else delete lines[entry_line]
         for (i = 1; i <= NR; i++) if (i in lines) print lines[i]
       }
