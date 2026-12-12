@@ -106,6 +106,9 @@
 .sec>.row:has(+.row),.rows>.row:has(+.row){border-bottom-left-radius:0;border-bottom-right-radius:0;border-bottom-color:transparent}
 .sec>.row+.row,.rows>.row+.row{margin-top:calc(-1 * var(--lgap,8px));border-top-left-radius:0;border-top-right-radius:0;border-top-color:rgba(242,234,214,.08)}
 .rim .sec>.row+.row,.rim .rows>.row+.row{background:var(--card-fill)}
+.rim :is(.sec,.rows)>.row:has(+.row)::after{clip-path:inset(0 0 1px)}
+.rim :is(.sec,.rows)>.row+.row::after{clip-path:inset(1px 0 0)}
+.rim :is(.sec,.rows)>.row+.row:has(+.row)::after{clip-path:inset(1px 0)}
 
 /* forms */
 .field{display:flex;flex-direction:column;gap:6px}

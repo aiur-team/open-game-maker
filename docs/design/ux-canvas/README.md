@@ -109,8 +109,9 @@ Kevin's review notes of 2026-12-12 on the handheld and held screens. Every chang
    (the Aa button opens an in-chat preview of the font picker); the generated options in the reply; the shared composer.
 
 Six artboards are new and `canvas.json` gained their frames and new titles. The repository's local corrections to
-`Export.dc.html` and `Saves.dc.html` are now on the canvas too. Player uses the Goblin Cellar logo
-(`_blob/cf800d79…`, over 1 MB, kept in `assets-local`). The same 17 logo alt texts read "Open Game Maker".
+`Export.dc.html` and `Saves.dc.html` are now on the canvas too. The offline Player preview includes a lossless WebP copy
+of the Goblin Cellar logo at `project/previews/goblin-cellar-logo.webp`. The same 17 logo alt texts read
+"Open Game Maker".
 
 The repository preview also carries local review corrections to the shared list spacing, export navigation and
 personal-use toggle, score claim link, PC control labels, and logo composer.

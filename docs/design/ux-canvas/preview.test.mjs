@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { expect, it } from 'vitest';
@@ -7,13 +7,18 @@ import { expect, it } from 'vitest';
 const project = resolve('docs/design/ux-canvas/project');
 const runtime = readFileSync(resolve(project, 'support.js'), 'utf8');
 
-function preview(file, props = {}) {
+function preview(file, props = {}, connectedDoc) {
   const parser = new DOMParser();
   const location = new URL(file, 'https://preview.test/project/');
-  const doc = parser.parseFromString(
+  const parsed = parser.parseFromString(
     readFileSync(resolve(project, '..', '.' + location.pathname), 'utf8'),
     'text/html',
   );
+  const doc = connectedDoc ?? parsed;
+  if (connectedDoc) {
+    doc.head.replaceChildren(...parsed.head.childNodes);
+    doc.body.replaceChildren(...parsed.body.childNodes);
+  }
   const script = doc.querySelector('[data-dc-script]');
   const spec = JSON.parse(script.getAttribute('data-props'));
   for (const [name, value] of Object.entries(props)) {
@@ -83,6 +88,12 @@ it('links only the save slot represented by the history preview', () => {
   const root = preview('Saves.dc.html');
   const links = root.querySelectorAll('.sv .open[href]');
   expect(Array.from(links, (link) => link.getAttribute('aria-label'))).toEqual(['Open Slot 1']);
+});
+
+it.each(['phone', 'landscape'])('uses one divided card for all save slots in %s', (layout) => {
+  const root = preview('Saves.dc.html', { layout });
+  expect(root.querySelectorAll('.ulist > .u.sv')).toHaveLength(4);
+  expect(root.querySelectorAll('.ulist .sv .act[disabled]')).toHaveLength(1);
 });
 
 it('links only the message represented by the open mail preview', () => {
@@ -155,7 +166,7 @@ it.each([
   for (const checked of [initiallyChecked, !initiallyChecked, initiallyChecked]) {
     expect(flag().checked).toBe(checked);
     if (checked) {
-      expect(download().getAttribute('href')).toBe('ExportDone.dc.html');
+      expect(download().getAttribute('href')).toBe('ExportDone.dc.html?exportRights=personal');
     } else {
       expect(download().matches('button:disabled')).toBe(true);
     }
@@ -163,8 +174,27 @@ it.each([
   }
 });
 
+it('keeps the personal-use choice and player context when going back after a download', () => {
+  const blocked = preview('ExportBlocked.dc.html?exportFrom=player');
+  blocked.querySelector('input[aria-label="Personal use only"]').click();
+  const done = preview(blocked.querySelector('a.btn.go').getAttribute('href'));
+  const check = preview(done.querySelector('[aria-label="Back"]').getAttribute('href'));
+  expect(check.querySelector('input[aria-label="Personal use only"]').checked).toBe(true);
+  expect(check.querySelector('[aria-label="Close"]').getAttribute('href')).toBe('GamesOpenPlayer.dc.html');
+});
+
 it('says nearby play runs over Wi-Fi', () => {
-  expect(preview('Player.dc.html', { view: 'nearby' }).textContent).toContain('Wi-Fi');
+  expect(preview('PlayerNearby.dc.html').querySelector('.pl-body .cap')?.textContent).toContain('Wi-Fi');
+});
+
+it.each(['Player.dc.html', 'PlayerLibrary640.dc.html'])('ships all library logos for %s', (file) => {
+  const root = preview(file);
+  const logos = Array.from(root.querySelectorAll('.lst .lg img'));
+  expect(logos.map((logo) => logo.alt)).toEqual(['Blobs VS Blocks', 'Goblin Cellar', 'Dusk Helm', 'Restore Bound']);
+  for (const logo of logos) {
+    const path = new URL(logo.getAttribute('src'), 'https://preview.test/project/').pathname;
+    expect(existsSync(resolve(project, '..', '.' + path)), logo.alt).toBe(true);
+  }
 });
 
 it.each(['PlayerScoreQR.dc.html', 'PlayerScoreQR640.dc.html'])('offers the phone claim preview from %s', (file) => {
@@ -175,7 +205,7 @@ it.each(['PlayerScoreQR.dc.html', 'PlayerScoreQR640.dc.html'])('offers the phone
   expect(preview(claim.getAttribute('href')).textContent).toContain('Claim');
 });
 
-it('leaves the existing game covers outside the shared card list spacing rule', () => {
+it('joins the rims of Activity rows and leaves game covers outside the card list rules', () => {
   const style = document.createElement('style');
   style.textContent = readFileSync(resolve(project, 'glass.css'), 'utf8');
   document.head.append(style);
@@ -188,6 +218,11 @@ it('leaves the existing game covers outside the shared card list spacing rule', 
     const section = rules.find((rule) => rule.selectorText === '.sec');
     expect(section.style.getPropertyValue('--lgap').trim()).toBe('8px');
     expect(section.style.getPropertyValue('gap')).toBe('var(--lgap)');
+
+    const middleRim = rules.find((rule) => rule.style.getPropertyValue('clip-path') === 'inset(1px 0)');
+    expect(middleRim?.selectorText).toBeDefined();
+    const activity = preview('Activity.dc.html');
+    expect(activity.querySelector(middleRim.selectorText.replace(/::after$/, ''))).not.toBeNull();
   } finally {
     style.remove();
   }
@@ -208,6 +243,30 @@ it.each(['NgLogo.dc.html', 'NgLogoLandscape.dc.html', 'NgLogoDesktop.dc.html'])(
     expect(Array.from(root.querySelectorAll('.fchip'), (chip) => chip.textContent.trim())).toEqual(['Luckiest Guy']);
   },
 );
+
+it.each(['Escape', 'Cancel', 'Add to chat'])('returns focus to Fonts after %s', (action) => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const doc = iframe.contentDocument;
+    const root = preview('NgLogo.dc.html', {}, doc);
+    const launcher = () => root.querySelector('button[aria-label="Fonts from the catalogue"]');
+    launcher().focus();
+    launcher().click();
+    const picker = root.querySelector('form[role="dialog"]');
+    expect(doc.activeElement).toBe(picker.elements.like);
+    if (action === 'Escape') {
+      picker.elements.like.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    } else if (action === 'Cancel') {
+      picker.querySelector('button[type="button"]').click();
+    } else {
+      picker.dispatchEvent(new Event('submit', { cancelable: true }));
+    }
+    expect(doc.activeElement).toBe(launcher());
+  } finally {
+    iframe.remove();
+  }
+});
 
 it('lets voice mode expand the logo composer inside the chat column', () => {
   const root = preview('NgLogo.dc.html');

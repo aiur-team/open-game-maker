@@ -249,24 +249,29 @@ class Component extends DCLogic {
   renderVals() {
     var layout = this.props.layout || 'phone';
     var step = this.props.step || 'check';
+    var params = new URLSearchParams(typeof location === 'undefined' ? '' : location.search);
+    var returnToPersonal = params.get('exportRights') === 'personal';
+    if (step === 'check' && returnToPersonal) step = 'personal';
     var showAck = step === 'blocked' || step === 'personal';
     if (showAck && this.state && typeof this.state.personalUse === 'boolean') {
       step = this.state.personalUse ? 'personal' : 'blocked';
     }
     var land = layout === 'landscape';
     var firmware = this.props.firmware === 'minui' ? 'minui' : 'spruce';
-    var from = typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('exportFrom');
+    var from = params.get('exportFrom');
     var isPlayer = this.props.role === 'player' || from === 'player';
     var fromAccess = from === 'access';
     var suffix = isPlayer ? '?exportFrom=player' : (fromAccess ? '?exportFrom=access' : '');
     var settingsHref = isPlayer ? 'ExportMorePlayer.dc.html' : (fromAccess ? 'AccessEntry.dc.html' : 'ExportMore.dc.html');
     var gamesHref = isPlayer ? 'GamesOpenPlayer.dc.html' : 'GamesOpen.dc.html';
     var pickerHref = (land ? 'ExportDeviceLandscape.dc.html' : 'ExportDevice.dc.html') + suffix;
-    var checkHref = { phone: 'Export.dc.html', landscape: 'ExportCheckLandscape.dc.html', desktop: 'ExportCheckDesktop.dc.html' }[layout] + suffix;
-    var doneHref = { phone: 'ExportDone.dc.html', landscape: 'ExportDoneLandscape.dc.html', desktop: 'ExportDoneDesktop.dc.html' }[layout] + suffix;
+    var checkFile = { phone: 'Export.dc.html', landscape: 'ExportCheckLandscape.dc.html', desktop: 'ExportCheckDesktop.dc.html' }[layout];
+    var personalDownload = step === 'personal' || (step === 'done' && returnToPersonal);
+    var downloadSuffix = personalDownload ? (suffix ? suffix + '&' : '?') + 'exportRights=personal' : suffix;
+    var doneHref = { phone: 'ExportDone.dc.html', landscape: 'ExportDoneLandscape.dc.html', desktop: 'ExportDoneDesktop.dc.html' }[layout] + downloadSuffix;
     var backHref = {
       device: settingsHref, deck: settingsHref,
-      done: checkHref, deckdone: 'ExportDeck.dc.html' + suffix
+      done: checkFile + downloadSuffix, deckdone: 'ExportDeck.dc.html' + suffix
     }[step] || pickerHref;
     var dims = { phone: [390, 844], landscape: [844, 390], desktop: [1440, 900] }[layout];
     var sheet = { phone: step === 'settings' ? 'top:auto' : 'top:60px', landscape: 'left:50%;right:auto;width:700px;margin-left:-350px;top:8px;bottom:8px', desktop: 'left:50%;right:auto;top:50%;bottom:auto;width:560px;margin:-' + (step === 'done' ? 340 : 262) + 'px 0 0 -280px;height:auto' }[layout];
@@ -284,7 +289,7 @@ class Component extends DCLogic {
       rootStyle: 'width:' + dims[0] + 'px;height:' + dims[1] + 'px',
       sheetStyle: sheet,
       title: 'Play on a handheld',
-      backHref: backHref, pickerHref: pickerHref, checkHref: checkHref, doneHref: doneHref,
+      backHref: backHref, pickerHref: pickerHref, checkHref: checkFile + suffix, doneHref: doneHref,
       deckDoneHref: 'ExportDeckDone.dc.html' + suffix, gamesHref: gamesHref,
       isMore: step === 'more', isSettings: step === 'settings', isOwner: !isPlayer, hasSubHd: step !== 'more' && step !== 'settings',
       isDevice: step === 'device', isChecking: step === 'checking' || step === 'sdwriting', progLabel: step === 'sdwriting' ? 'Writing to the card' : 'Checking the game',

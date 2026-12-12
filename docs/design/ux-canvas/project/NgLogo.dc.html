@@ -57,7 +57,7 @@
 <div class="msg a lg-a"><span class="lg-gen" role="group" aria-label="Generated logos"><sc-for list="{{opts}}" as="o" hint-placeholder-count="2"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}"><span class="lgo"><span class="{{o.cls}}" style="font-size:{{thumbPx}}px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></button></sc-for></span></div>
 </div>
 </div>
-<div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
+<div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}" ref="{{fontButtonRef}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
 </div>
 <div style="position:absolute;left:14px;right:14px;bottom:26px"><div class="lg-foot"><button class="gb" style="height:56px;padding:0 22px">Skip</button><a class="gb acc" href="NgSoundA.dc.html" style="flex:1;height:56px" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
 </div>
@@ -71,7 +71,7 @@
 <div class="msg a lg-a"><span class="lg-gen" role="group" aria-label="Generated logos"><sc-for list="{{opts}}" as="o" hint-placeholder-count="2"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}"><span class="lgo"><span class="{{o.cls}}" style="font-size:{{thumbPx}}px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></button></sc-for></span></div>
 </div>
 </div>
-<div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1;min-width:0"><div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
+<div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1;min-width:0"><div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}" ref="{{fontButtonRef}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
 </div><a class="gb acc" href="NgSoundA.dc.html" style="height:52px;width:64px;flex:none" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
 </div>
 </sc-if>
@@ -85,7 +85,7 @@
 <div class="msg a lg-a"><span class="lg-gen" role="group" aria-label="Generated logos"><sc-for list="{{opts}}" as="o" hint-placeholder-count="2"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}"><span class="lgo"><span class="{{o.cls}}" style="font-size:{{thumbPx}}px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></button></sc-for></span></div>
 </div>
 </div>
-<div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
+<div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}" ref="{{fontButtonRef}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
 <div class="lg-foot" style="margin-top:4px"><button class="gb" style="height:56px;padding:0 22px">Skip</button><a class="gb acc" href="NgSoundA.dc.html" style="flex:1;height:56px" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
 </div>
 </div>
@@ -129,7 +129,10 @@ class Component extends DCLogic {
     });
     var likedFont = s.likedFont || 'Lilita One';
     var dislikedFont = s.dislikedFont || 'Cinzel Decorative';
-    function closeFonts() { self.setState({ choosingFonts: false }); }
+    function finishFonts(fonts) {
+      self.restoreFontFocus = true;
+      self.setState(Object.assign({ choosingFonts: false }, fonts));
+    }
     var dims = { phone: [390, 844], landscape: [844, 390], desktop: [1440, 900] }[layout];
     return {
       rootCls: 'g cat rim' + (layout === 'landscape' ? ' lg-land' : '') + (layout === 'desktop' ? ' lg-desk wide' : ''),
@@ -140,14 +143,20 @@ class Component extends DCLogic {
       likedFont: likedFont, dislikedFont: dislikedFont, hasLikedFont: likedFont !== 'None', hasDislikedFont: dislikedFont !== 'None',
       choosingFonts: !!s.choosingFonts, chatInert: s.choosingFonts ? '' : null,
       openFonts: function () { self.setState({ choosingFonts: true }); },
-      closeFonts: closeFonts,
+      closeFonts: function () { finishFonts(); },
+      fontButtonRef: function (el) {
+        if (self.restoreFontFocus) {
+          self.restoreFontFocus = false;
+          el.focus();
+        }
+      },
       initLikedFont: function (el) { el.value = likedFont; el.focus(); },
       initDislikedFont: function (el) { el.value = dislikedFont; },
-      fontKeys: function (e) { if (e.key === 'Escape') closeFonts(); },
+      fontKeys: function (e) { if (e.key === 'Escape') finishFonts(); },
       attachFonts: function (e) {
         e.preventDefault();
         var form = e.currentTarget.elements;
-        self.setState({ likedFont: form.like.value, dislikedFont: form.dislike.value, choosingFonts: false });
+        finishFonts({ likedFont: form.like.value, dislikedFont: form.dislike.value });
       },
       thumbPx: layout === 'desktop' ? 30 : (layout === 'landscape' ? 18 : 22)
     };
