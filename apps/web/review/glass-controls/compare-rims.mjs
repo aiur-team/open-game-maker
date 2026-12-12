@@ -14,10 +14,21 @@ if (!references || !before || !after || !output) {
 const [beforeManifest, afterManifest] = await Promise.all(
   [before, after].map(async (directory) => JSON.parse(await readFile(path.join(directory, 'manifest.json'), 'utf8'))),
 );
-if (!beforeManifest.backdrops || !afterManifest.backdrops) {
+const { backdrops: beforeBackdrops, themedClipOrigins: beforeOrigins } = beforeManifest;
+const { backdrops: afterBackdrops, themedClipOrigins: afterOrigins } = afterManifest;
+const hasTheme = (backdrops) =>
+  Object.values(backdrops ?? {}).some(({ backgroundImage }) => backgroundImage !== 'none');
+if (!beforeBackdrops || !afterBackdrops) {
+  if (hasTheme(beforeBackdrops ?? afterBackdrops)) {
+    throw new Error('Older capture manifests can only be compared with flat backdrops. Recapture both revisions.');
+  }
   console.warn('Older capture manifest. Check that the backdrops match or recapture both revisions for review.');
-} else if (!isDeepStrictEqual(beforeManifest.backdrops, afterManifest.backdrops)) {
+} else if (!isDeepStrictEqual(beforeBackdrops, afterBackdrops)) {
   throw new Error('Before and after backdrops differ. Recapture both revisions under the same theme or flat backdrop.');
+} else if (hasTheme(beforeBackdrops) && (!beforeOrigins || !isDeepStrictEqual(beforeOrigins, afterOrigins))) {
+  throw new Error(
+    'Compare the same themed crop origins. Recapture both revisions with the specimens in the same positions.',
+  );
 }
 
 const referenceLabels = JSON.parse(await readFile(path.join(references, 'labels.json'), 'utf8'));

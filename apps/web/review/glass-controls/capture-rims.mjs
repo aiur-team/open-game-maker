@@ -62,6 +62,7 @@ try {
   const mismatch = sources.find((source, index) => local[index] !== served[index]);
   if (mismatch) throw new Error(`Vite source differs from this checkout: ${mismatch}`);
   const backdrops = {};
+  const themedClipOrigins = {};
   for (const backdrop of ['dark', 'light']) {
     const page = await browser.newPage({
       viewport: { width: 390, height: 844 },
@@ -109,6 +110,9 @@ try {
         const right = Math.min(390, Math.ceil(box.x + box.width + 8));
         const bottom = Math.min(844, Math.ceil(box.y + box.height + 8));
         const name = `${backdrop}-${kind}`;
+        if (backdrops[backdrop].backgroundImage !== 'none') {
+          themedClipOrigins[name] = { x: left, y: top };
+        }
         const capture = path.join(output, `${name}-2x.png`);
         await page.screenshot({
           path: capture,
@@ -133,6 +137,7 @@ try {
     JSON.stringify(
       {
         backdrops,
+        themedClipOrigins,
         sources: Object.fromEntries(
           sources.map((source, index) => [source, createHash('sha256').update(local[index]).digest('hex')]),
         ),

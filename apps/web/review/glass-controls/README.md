@@ -62,8 +62,9 @@ Each output places the reference, before and after at the supplied 1x or 2x CSS-
 native 2x captures. The tinted-card sheet reuses the card reference. The script requires all eight reference pairs and
 refuses before/after images with different sizes or 2x images whose dimensions are not twice their 1x companions.
 Capture both revisions with the same theme or flat backdrop so that the rim is the visual difference. The comparator
-checks the backdrops recorded in the capture manifests. For older manifests without backdrop values, verify them
-visually or recapture. Inspect every sheet and record the source, crop, density and any missing exact references with
-the review card. The relay limits staged image width to 1600 px. Include edge crops within that limit and provide the
-original PNGs alongside the card so reviewers can inspect the rim at 100% zoom. Keep reference crops under
-`assets-local`. Apply the tuned token to the app after Kevin approves the comparison.
+checks the recorded backdrops and requires matching crop positions for themed captures. For older manifests without
+backdrop values, use a flat backdrop and verify the match visually, or recapture both revisions. Inspect every sheet
+and record the source, crop, density and any missing exact references with the review card. The relay limits staged
+image width to 1600 px. Include edge crops within that limit and provide the original PNGs alongside the card so
+reviewers can inspect the rim at 100% zoom. Keep reference crops under `assets-local`. Apply the tuned token to the app
+after Kevin approves the comparison.
