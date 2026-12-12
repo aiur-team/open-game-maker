@@ -28,7 +28,7 @@ vi.mock('../../lib/api/client', () => ({
             gates: [],
             waves: [
               { index: 1, label: 'Wave 1', tickets: ['11', '12'] },
-              { index: 2, label: 'Wave 2', tickets: ['10'] },
+              { index: 2, label: 'Wave 2', tickets: ['10', '11'] },
             ],
             critical_path: { status: 'unknown' },
             tickets: [
@@ -112,21 +112,27 @@ it('drops a selected feature when it is no longer in the refreshed list', async 
   );
 }, 45_000);
 
-it('renders published Activity waves and opens their tickets without dependency tags', async () => {
-  const client = new QueryClient();
-  const { container } = render(
-    <QueryClientProvider client={client}>
-      <BuildOrder gameId="game" creatorId="owner" presentation="activity" />
-    </QueryClientProvider>,
-  );
-  const card = await screen.findByRole('button', { name: /Road ticket/ });
-  expect(card.closest('[aria-label="Wave 2"]')).toBeTruthy();
-  expect(screen.getByRole('region', { name: 'Wave 1' })).toBeInTheDocument();
-  expect(container.querySelector('.build-order-connections')).toHaveAttribute('data-direction', 'vertical');
-  expect(screen.queryByText(/^Needs$|^Blocks$/i)).not.toBeInTheDocument();
-  fireEvent.click(card);
-  expect(screen.getByText('Chat: Road ticket')).toBeInTheDocument();
-});
+it.each([false, true])(
+  'opens Activity wave tickets in visual order without dependency tags on desktop=%s',
+  async (desktop) => {
+    const client = new QueryClient();
+    const { container } = render(
+      <QueryClientProvider client={client}>
+        <BuildOrder gameId="game" creatorId="owner" presentation="activity" activityDesktop={desktop} />
+      </QueryClientProvider>,
+    );
+    const card = await screen.findByRole('button', { name: /Road ticket/ });
+    expect(card.closest('[aria-label="Wave 2"]')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Wave 1' })).toBeInTheDocument();
+    expect(container.querySelectorAll('[data-build-ticket="11"]')).toHaveLength(1);
+    const panes = Array.from(container.querySelectorAll('.activity-build-path, .activity-build-graph'));
+    expect(panes[0]).toHaveClass(desktop ? 'activity-build-graph' : 'activity-build-path');
+    expect(container.querySelector('.build-order-connections')).toHaveAttribute('data-direction', 'vertical');
+    expect(screen.queryByText(/^Needs$|^Blocks$/i)).not.toBeInTheDocument();
+    fireEvent.click(card);
+    expect(screen.getByText('Chat: Road ticket')).toBeInTheDocument();
+  },
+);
 
 it('opens desktop ticket details before chat', async () => {
   let viewportChange: ((event: MediaQueryListEvent) => void) | undefined;

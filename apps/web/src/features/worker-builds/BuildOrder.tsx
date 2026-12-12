@@ -15,6 +15,7 @@ export function BuildOrder({
   onClose,
   presentation,
   activityMedia,
+  activityDesktop = false,
   onActivityTicket,
 }: {
   gameId: string;
@@ -23,6 +24,7 @@ export function BuildOrder({
   onClose?: () => void;
   presentation?: 'activity';
   activityMedia?: ActivityBuildMedia;
+  activityDesktop?: boolean;
   onActivityTicket?: (gameId: string, ticket: string, title: string) => void;
 }) {
   const [selected, setSelected] = useState<string>();
@@ -125,6 +127,7 @@ export function BuildOrder({
           gameId={gameId}
           order={parsedOrder}
           media={activityMedia}
+          desktop={activityDesktop}
           onOpen={(ticket) => {
             if (ticket.number == null) return;
             if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title);

@@ -328,7 +328,6 @@
     font-size: calc(20px * var(--ogm-text-scale, 1));
   }
   .activity-build-path {
-    grid-row: 2;
     grid-template-columns: auto 1fr;
     align-items: center;
   }

@@ -44,16 +44,48 @@ export function ticketEntry(
     },
     ...published,
     boardColumn:
-      published?.boardColumn ??
-      (bucket === 'next' && published?.bucket !== 'work' && published?.bucket !== 'you' && ticket.status !== 'queued'
-        ? 'backlog'
-        : undefined),
+      published?.boardColumn ?? (!published && bucket === 'next' && ticket.status !== 'queued' ? 'backlog' : undefined),
     estimate: ticket.estimate_hours,
     start: activityTime(ticket.started_at) ?? published?.start,
     end: activityTime(ticket.ended_at) ?? published?.end,
     issueUrl: published?.issueUrl ?? ticket.url,
     percent: published?.percent ?? ticket.progress_percent ?? (done ? 100 : queued ? 0 : undefined),
   };
+}
+
+export function activityWithPlan(
+  entries: ActivityEntry[],
+  order: BuildOrderDocument,
+  gameId: string,
+  openTicket: (gameId: string, ticket: string, title: string) => void,
+) {
+  const merged = [...entries];
+  const existing = new Map(
+    entries.flatMap((entry, index) =>
+      entry.gameId === gameId && entry.ticket ? [[entry.ticket, index] as const] : [],
+    ),
+  );
+  const scheduled = new Set(order.waves.flatMap((wave) => wave.tickets));
+  const ids = new Set([...scheduled, ...order.tickets.map((ticket) => ticket.id)]);
+  const seen = new Set<string>();
+  let queuePosition = 0;
+  for (const id of ids) {
+    const ticket = order.byId.get(id);
+    if (ticket?.number == null || ticket.kind === 'umbrella' || ticket.kind === 'capstone') continue;
+    const number = String(ticket.number);
+    if (seen.has(number)) continue;
+    seen.add(number);
+    const index = existing.get(number);
+    const previous = index == null ? undefined : merged[index];
+    const entry = ticketEntry(ticket, gameId, previous, openTicket);
+    const queued = entry.bucket === 'next' && scheduled.has(id);
+    if (queued) queuePosition += 1;
+    entry.queuePosition =
+      entry.bucket === 'next' ? (previous?.queuePosition ?? (queued ? queuePosition : undefined)) : undefined;
+    if (index == null) merged.push(entry);
+    else merged[index] = entry;
+  }
+  return merged;
 }
 
 export function relatedEntries(

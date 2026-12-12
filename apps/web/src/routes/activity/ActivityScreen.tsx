@@ -19,7 +19,7 @@ import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
-import { activityTime, ticketEntry } from './activity-order';
+import { activityTime, activityWithPlan } from './activity-order';
 import { ActivityTimeline } from './ActivityTimeline';
 import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import './activity.css';
@@ -258,27 +258,10 @@ export function ActivityScreen() {
     }
   }
   const order = build.document;
-  if (order && scopedGameId) {
-    const scheduled = new Set(order.waves.flatMap((wave) => wave.tickets));
-    const positions = new Map(
-      [...scheduled]
-        .filter((id) => ['open', 'planned', 'queued'].includes(order.byId.get(id)?.status ?? ''))
-        .map((id, index) => [id, index + 1]),
-    );
-    const existing = new Map(work.map((entry, index) => [entry.ticket, index]));
-    for (const ticket of order.tickets) {
-      if (ticket.number == null || ['umbrella', 'capstone'].includes(ticket.kind)) continue;
-      const index = existing.get(String(ticket.number));
-      const previous = index == null ? undefined : work[index];
-      const entry = ticketEntry(ticket, scopedGameId, previous, openTicket);
-      entry.queuePosition = positions.get(ticket.id) ?? previous?.queuePosition;
-      entry.image ??= cardMedia.get(entry.key)?.image;
-      if (index == null) work.push(entry);
-      else work[index] = entry;
-    }
-  }
-  const entries = work.map((entry) => ({
+  const orderedWork = order && scopedGameId ? activityWithPlan(work, order, scopedGameId, openTicket) : work;
+  const entries = orderedWork.map((entry) => ({
     ...entry,
+    image: entry.image ?? cardMedia.get(entry.key)?.image,
     gameTitle: scopedGames.length > 1 ? gameNames.get(entry.gameId) : undefined,
   }));
   const scopedGame = games.find((game) => game.id === requestedGame);
@@ -363,6 +346,7 @@ export function ActivityScreen() {
                 creatorId={creatorId}
                 presentation="activity"
                 activityMedia={cardMedia}
+                activityDesktop={desktop}
                 onActivityTicket={openTicket}
               />
             ) : (
