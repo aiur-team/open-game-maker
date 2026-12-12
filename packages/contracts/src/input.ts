@@ -4,6 +4,32 @@ import { z } from 'zod';
 export const MAX_PLAYERS = 8;
 export const MAX_ACTIONS_PER_FRAME = 32;
 
+/** Positional names in W3C standard gamepad button order. */
+export const HOST_BUTTONS = [
+  'south',
+  'east',
+  'west',
+  'north',
+  'l1',
+  'r1',
+  'l2',
+  'r2',
+  'select',
+  'start',
+  'l3',
+  'r3',
+  'up',
+  'down',
+  'left',
+  'right',
+  'menu',
+] as const;
+export type HostButton = (typeof HOST_BUTTONS)[number];
+export const hostButtonSchema = z.enum(HOST_BUTTONS);
+export const HOST_STICK_BINDINGS = ['leftStick', 'rightStick', 'dpad'] as const;
+export const hostBindingSchema = z.union([hostButtonSchema, z.enum(HOST_STICK_BINDINGS)]);
+export type HostBinding = z.infer<typeof hostBindingSchema>;
+
 export const vec3Schema = z.tuple([z.number(), z.number(), z.number()]);
 export type Vec3 = z.infer<typeof vec3Schema>;
 
@@ -47,7 +73,7 @@ export type ViewId = z.infer<typeof viewIdSchema>;
 export const rigInputMappingSchema = z.looseObject({
   keyboard: z.record(z.string(), z.string()),
   touch: z.enum(['stick', 'two-stick', 'tap']),
-  gamepad: z.record(z.string(), z.string()),
+  gamepad: z.record(z.string(), hostBindingSchema),
   pointerLock: z.boolean(),
   pointer: z.object({ buttons: z.record(z.string(), z.string()) }).optional(),
 });

@@ -1,0 +1,844 @@
+{
+  "version": 1,
+  "epic": "epic:portable-game-standard",
+  "capstone": "PGS-30",
+  "source": "docs/plans/2026-12-11-handheld-export/portable-game-standard.md",
+  "features": [
+    {
+      "id": "feature:contracts-and-checks",
+      "children": [
+        "PGS-01",
+        "PGS-02"
+      ]
+    },
+    {
+      "id": "feature:host-input",
+      "children": [
+        "PGS-03",
+        "PGS-04",
+        "PGS-07"
+      ]
+    },
+    {
+      "id": "feature:sdk-persistence",
+      "children": [
+        "PGS-06"
+      ]
+    },
+    {
+      "id": "feature:mini-subset",
+      "children": [
+        "PGS-10",
+        "PGS-11"
+      ]
+    },
+    {
+      "id": "feature:assets-export",
+      "children": [
+        "PGS-08",
+        "PGS-12"
+      ]
+    },
+    {
+      "id": "feature:verification",
+      "children": [
+        "PGS-09"
+      ]
+    },
+    {
+      "id": "feature:skills-template",
+      "children": [
+        "PGS-13",
+        "PGS-14"
+      ]
+    },
+    {
+      "id": "feature:game-conformance",
+      "children": [
+        "PGS-20",
+        "PGS-21",
+        "PGS-22",
+        "PGS-23",
+        "PGS-24",
+        "PGS-25"
+      ]
+    },
+    {
+      "id": "feature:acceptance",
+      "children": [
+        "PGS-30"
+      ]
+    }
+  ],
+  "contains": [
+    {
+      "parent": "epic:portable-game-standard",
+      "children": [
+        "feature:contracts-and-checks",
+        "feature:host-input",
+        "feature:sdk-persistence",
+        "feature:mini-subset",
+        "feature:assets-export",
+        "feature:verification",
+        "feature:skills-template",
+        "feature:game-conformance",
+        "feature:acceptance"
+      ]
+    }
+  ],
+  "gates": [
+    {
+      "id": "arch:T1",
+      "what": "Architecture T1 positional host button names (research/controller-onscreen-controls.md)"
+    },
+    {
+      "id": "arch:T3",
+      "what": "Architecture T3 profile-aware binding: face labels, D-pad as stick"
+    },
+    {
+      "id": "arch:T5",
+      "what": "Architecture T5 Auto/Show/Hide on-screen controls setting"
+    },
+    {
+      "id": "arch:T8",
+      "what": "Architecture T8 handheld QA journey profile option (PGS-09 builds on it)"
+    },
+    {
+      "id": "arch:H3",
+      "what": "Architecture H3 browser high scores (packages/sdk/src/scores.ts), on H1 contracts (research/saves-scores-sync.md)"
+    },
+    {
+      "id": "arch-runtime-review",
+      "what": "The handheld export architecture doc picks the Mini runtime and reviews the mini subset (PGS-10) against it"
+    },
+    {
+      "id": "arch-packaging-contract",
+      "what": "The architecture doc's packagers (Onion app, PortMaster, Electron, APK) accept the bundle layout in standard §6"
+    }
+  ],
+  "validation": {
+    "waves": {
+      "W0": [
+        "PGS-01"
+      ],
+      "W1": [
+        "PGS-02",
+        "PGS-03",
+        "PGS-04",
+        "PGS-06",
+        "PGS-07",
+        "PGS-08",
+        "PGS-09",
+        "PGS-10"
+      ],
+      "W2": [
+        "PGS-11",
+        "PGS-12",
+        "PGS-13",
+        "PGS-21",
+        "PGS-22",
+        "PGS-23",
+        "PGS-24"
+      ],
+      "W3": [
+        "PGS-14",
+        "PGS-20",
+        "PGS-25"
+      ],
+      "W4": [
+        "PGS-30"
+      ]
+    },
+    "critical_path": [
+      "PGS-01",
+      "PGS-10",
+      "PGS-11",
+      "PGS-25",
+      "PGS-30"
+    ],
+    "critical_path_weight": 16,
+    "orphans": [],
+    "cycles": [],
+    "missing_refs": []
+  },
+  "tickets": [
+    {
+      "id": "PGS-01",
+      "title": "Portable contracts: profiles, manifest block, bridge messages",
+      "lane": "foundation",
+      "phase": "mvp",
+      "complexity": 3,
+      "risk": "medium",
+      "repo": "open-game-maker",
+      "goal": "One reviewed contract every later ticket builds on, so they can run in parallel without editing the same schema files.",
+      "scope": [
+        "packages/contracts/src/portable.ts (new): profileSchema, PROFILES registry (web, mini, handheld-linux, handheld-android, deck) with the standard §1 rows, capability vocabulary §1.2, budgets §1.3, input sets §1.1",
+        "packages/contracts/src/game.ts: add optional `portable` (standard §3.2), promote `assetBudgets` and `maxPlayers`; Viewport.controlsInset (onScreenControls and scoreboards are architecture T5/H1)",
+        "portable.pad values use T1's HOST_BUTTONS names (south/east/west/north/l1/r1/l2/r2/select); if T1 has not landed, define the enum in portable.ts and let T1 re-export it",
+        "packages/contracts/src/bridge.ts: message schemas lifecycle.suspend (+ack), host.quit, host.textEntry (open/result); score.* and the save record are architecture H1",
+        "packages/contracts/src/assets.ts: add `mini` to tierSchema",
+        "Pattern: copy netManifestSchema (packages/contracts/src/net.ts:34-40) for a nested optional block"
+      ],
+      "acceptance": [
+        "Blobs' current gm.manifest.json and the standard §3.2 example both parse; a manifest with `portable.targets: ['psp']` fails with the profile name",
+        "PROFILES.mini.capabilities excludes webgl2 and dom; PROFILES.deck.screen is 1280×800",
+        "`a`→`south` alias resolves; `start` is marked reserved",
+        "All existing contracts tests pass; `pnpm -r typecheck` green"
+      ],
+      "test_plan": [
+        "vitest: packages/contracts/src/portable.test.ts (parse fixtures for each game manifest copied from open-games, invalid targets, reserved start)",
+        "pnpm --filter @ogm/contracts test && pnpm -r typecheck"
+      ],
+      "depends_on": [],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null
+    },
+    {
+      "id": "PGS-02",
+      "title": "gm check portable --profile",
+      "lane": "tooling",
+      "phase": "mvp",
+      "complexity": 3,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "A static gate that tells an agent, before any build, whether a game can claim a profile and exactly why not.",
+      "scope": [
+        "packages/gm-cli/src/portable-check.ts (new), wired as `gm check portable [--profile p]`; pattern: packages/gm-cli/src/controls-check.ts",
+        "Checks (standard §3.2 rules): requires ⊆ capabilities; every action reachable on the profile input set; pad collisions; `start` bound; `axis` actions on handheld targets; sim/no-DOM import lint over portable.sim and no-DOM entries; `<input>`/prompt()/raw key listeners in src; undeclared score tables; saveSchema present; budget rows vs last `gm build assets` report"
+      ],
+      "acceptance": [
+        "On open-games at 6ef1ed5: Dusk Helm fails `--profile deck` naming the map/inventory RB collision; Goblin Cellar fails naming potion/block on RB; Goblin Cellar fails naming the initials <input> at src/ui.ts",
+        "House of Loki with `portable.kind: rom` passes every profile",
+        "Exit code non-zero on any error; JSON output with --json"
+      ],
+      "test_plan": [
+        "vitest fixtures per rule (packages/gm-cli/src/portable-check.test.ts)",
+        "Run against copies of the five game manifests; snapshot the findings"
+      ],
+      "depends_on": [
+        "PGS-01"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null
+    },
+    {
+      "id": "PGS-03",
+      "title": "Host pad deltas: >6 buttons and manifest portable.pad",
+      "lane": "host",
+      "phase": "mvp",
+      "complexity": 2,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "Games with more than six button actions get distinct buttons, and a game's declared pad map wins; the rest of the pad work is architecture T1/T3/T6.",
+      "scope": [
+        "packages/host/src/gamepad.ts defaultGamepadMapping: after the six face/shoulder buttons fill l2, r2, select instead of clamping on RB (:41-46)",
+        "packages/host/src/frame.ts (bindControlSet extracted by T3): apply manifest portable.pad over derived bindings; ignore and log a `start` binding",
+        "Do not re-do positional names, faceLabels, D-pad→stick or system buttons: those are architecture T1, T3, T6"
+      ],
+      "acceptance": [
+        "Dusk Helm's 7 actions map to 7 distinct buttons; Goblin Cellar's potion and block no longer share a button",
+        "portable.pad overrides derived bindings; a start binding is ignored with a console error and pause still opens",
+        "Existing host gamepad tests pass"
+      ],
+      "test_plan": [
+        "vitest packages/host/src/gamepad.test.ts, frame.controls.test.ts additions"
+      ],
+      "depends_on": [
+        "PGS-01"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "arch:T1",
+        "arch:T3"
+      ],
+      "tracker": null
+    },
+    {
+      "id": "PGS-04",
+      "title": "Viewport controlsInset",
+      "lane": "host",
+      "phase": "later",
+      "complexity": 2,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "Games lay out around the visible on-screen controls instead of reserving fixed bands; the Auto/Show/Hide setting itself is architecture T5.",
+      "scope": [
+        "packages/contracts Viewport.controlsInset (declared in PGS-01); packages/host/src/viewport.ts + overlay.ts emit it whenever T5's visibility changes",
+        "skills/gm-ui-hud: one rule line pointing at controlsInset (owning skill)"
+      ],
+      "acceptance": [
+        "controlsInset is zero with Hide and covers the button cluster with Show or Auto-visible",
+        "A viewport message fires on every visibility change"
+      ],
+      "test_plan": [
+        "vitest viewport.test.ts, overlay.test.ts",
+        "Playwright phone viewport: toggle each value and screenshot"
+      ],
+      "depends_on": [
+        "PGS-01"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "arch:T5"
+      ],
+      "tracker": null,
+      "phase_before_d19": "mvp"
+    },
+    {
+      "id": "PGS-06",
+      "title": "Local-only saves, save envelope and suspend flush",
+      "lane": "sdk",
+      "phase": "mvp",
+      "complexity": 3,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "Exported games keep progress with no OGM server, and saves carry the envelope that sync and devices share.",
+      "scope": [
+        "packages/sdk/src/saves/client.ts: `mode: 'local'` (no network, outbox kept for later sync); store adapter interface",
+        "packages/sdk/src/saves/machine.ts: handle lifecycle.suspend → immediate write + ack within 250 ms",
+        "Local slots written in the save record shape of research/saves-scores-sync.md §2.3 (unsigned in browsers); maxBytes per profile",
+        "Overlaps #1482 E3: this ticket supersedes it if E3 has not started"
+      ],
+      "acceptance": [
+        "Local mode: save, reload, restore equal; zero fetch calls (spy)",
+        "Suspend message → save written and acked < 250 ms in tests",
+        "Save over maxBytes reports an error naming the size"
+      ],
+      "test_plan": [
+        "vitest client.test.ts, machine.test.ts additions",
+        "Playwright: a fixture game in the offline host survives reload"
+      ],
+      "depends_on": [
+        "PGS-01"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null
+    },
+    {
+      "id": "PGS-07",
+      "title": "host.textEntry: pad-driven letter grid",
+      "lane": "host",
+      "phase": "later",
+      "complexity": 2,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "Initials, names and codes are entered with a pad on every profile, so no game needs an <input>.",
+      "scope": [
+        "packages/host/src/text-entry.ts (new) + bridge handling; SDK `host.textEntry?.open()` typing in packages/sdk/src/game.ts HostApi",
+        "Grid kinds initials/name/code, charset, maxLength; D-pad moves, confirm types, back deletes, Start accepts; icons per controller-icons preference",
+        "Deck OSK hook left as an interface (later)"
+      ],
+      "acceptance": [
+        "Entering 'KEV' with D-pad and confirm resolves 'KEV'; back on empty cancels to null",
+        "Works with keyboard and touch too",
+        "Menu input is suspended while the grid is open"
+      ],
+      "test_plan": [
+        "vitest text-entry.test.ts",
+        "Playwright: injected gamepad enters initials on a 640×480 viewport; screenshot"
+      ],
+      "depends_on": [
+        "PGS-01"
+      ],
+      "serializes_with": [],
+      "suggested_after": [
+        "PGS-03"
+      ],
+      "gates": [],
+      "tracker": null,
+      "phase_before_d19": "mvp"
+    },
+    {
+      "id": "PGS-08",
+      "title": "mini asset tier and per-profile budgets",
+      "lane": "assets",
+      "phase": "mvp",
+      "complexity": 3,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "`gm build assets` produces a mini tier and reports bundle/boot totals per profile against standard §1.3.",
+      "scope": [
+        "packages/gm-cli/src/commands/build/assets/{image.ts,audio.ts,budget.ts,model.ts}: mini tier (1× pixel art ≤512 px lossless, no models/KTX2, mono 22.05 kHz ~64 kbps MP3)",
+        "budget.ts: per-profile rows from PROFILES; totals from the cache plan (packages/contracts/src/assets.ts:68-87); warn at budget, fail at 1.25× (standard S7)",
+        "Per-ratio art key `handheld-4x3` accepted"
+      ],
+      "acceptance": [
+        "`gm build assets --tier mini` on a fixture writes mini files and a budget report listing bundle and boot bytes",
+        "A fixture over the mini bundle by 30% fails naming the largest files",
+        "Existing tiers byte-identical"
+      ],
+      "test_plan": [
+        "vitest budget.test.ts, image/audio recipe tests",
+        "Run on goblin-cellar fixture copy; record report in PR"
+      ],
+      "depends_on": [
+        "PGS-01"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null
+    },
+    {
+      "id": "PGS-09",
+      "title": "gm verify profile: Playwright profile harness",
+      "lane": "verification",
+      "phase": "mvp",
+      "complexity": 3,
+      "risk": "medium",
+      "repo": "open-game-maker",
+      "goal": "Agents prove a profile claim with one command: pad-only, offline, no-GPU where relevant, memory and text checks.",
+      "scope": [
+        "packages/gm-verify/src/profile/ (new): profile launch configs per standard §7 (viewports, hasTouch, --disable-webgl/--disable-3d-apis, CDP CPU throttle, setOffline, memory probe)",
+        "Injected standard gamepad shim (init script) with faceLabels; journey runner reusing gm-qa journeys (games/<slug>/qa/journeys/profile-<p>.json)",
+        "packages/gm-verify/src/browser.ts:27-31: add profile viewports",
+        "packages/sdk-conformance: C13 boots without multiplayer, C14 suspend flush",
+        "Mini lane loads the mini-subset shim (PGS-10) when present"
+      ],
+      "acceptance": [
+        "`gm verify profile deck --game blobs` runs the 11-step journey and reports pass/fail per step with screenshots",
+        "Mini lane fails a WebGL game at boot with 'requires webgl2' rather than timing out",
+        "Peak memory and smallest glyph are reported in JSON"
+      ],
+      "test_plan": [
+        "vitest for config builders; one Playwright self-test against a fixture game in CI"
+      ],
+      "depends_on": [
+        "PGS-01"
+      ],
+      "serializes_with": [],
+      "suggested_after": [
+        "PGS-02"
+      ],
+      "gates": [
+        "arch:T8"
+      ],
+      "tracker": null
+    },
+    {
+      "id": "PGS-10",
+      "title": "Mini API subset spec and browser shim realm",
+      "lane": "runtime-contract",
+      "phase": "mvp",
+      "complexity": 4,
+      "risk": "high",
+      "repo": "open-game-maker",
+      "goal": "A testable definition of what a Mini game may call, enforced in the browser today and implemented by whatever Mini runtime the architecture picks.",
+      "scope": [
+        "docs reference: packages/sdk/src/mini/SUBSET.md (API list from standard §4.7)",
+        "packages/sdk/src/mini/shim.ts (new): wraps the 2D context and globals so non-subset calls throw with the call name; blocks WebGL, WASM, DOM creation, CSS",
+        "Bitmap font helper for fillText; integer-transform guard",
+        "Complexity 4 reason: it is the public contract a native runtime will implement, so it needs review with the architecture doc"
+      ],
+      "acceptance": [
+        "A fixture using drawImage/fillRect/bitmap text runs under the shim; calling ctx.filter or document.createElement('div') throws naming the API",
+        "Shim overhead < 5% in a 500-sprite benchmark on desktop",
+        "SUBSET.md lists every allowed call and the architecture doc links it"
+      ],
+      "test_plan": [
+        "vitest + Playwright fixture under packages/sdk/src/mini/"
+      ],
+      "depends_on": [
+        "PGS-01"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "arch-runtime-review"
+      ],
+      "tracker": null
+    },
+    {
+      "id": "PGS-11",
+      "title": "Canvas backend for @gm/sdk/menu",
+      "lane": "sdk",
+      "phase": "mvp",
+      "complexity": 3,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "Menus built with createMenu work on profiles with no DOM, so games keep one menu definition.",
+      "scope": [
+        "packages/sdk/src/menu/: renderer interface; canvas backend drawing focusable items within the mini subset; same createMenu({ root, onBack }) API with a declarative item list",
+        "Focus model shared with the DOM backend; data-gm-primary equivalent"
+      ],
+      "acceptance": [
+        "A title/options/confirm menu renders and navigates under the mini shim with D-pad + confirm/back",
+        "DOM backend behaviour unchanged (existing tests pass)"
+      ],
+      "test_plan": [
+        "vitest menu tests for both backends; Playwright screenshot at 320×240×2"
+      ],
+      "depends_on": [
+        "PGS-10"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null
+    },
+    {
+      "id": "PGS-12",
+      "title": "gm export --profile: bundle contract",
+      "lane": "export",
+      "phase": "mvp",
+      "complexity": 3,
+      "risk": "medium",
+      "repo": "open-game-maker",
+      "goal": "One command produces the per-profile bundle the architecture doc's packagers (Onion app, PortMaster, Electron, APK) consume.",
+      "scope": [
+        "packages/gm-cli/src/commands/export/ (new): layout per standard §6 (portable.json, game/, credits.json, rights.json, budget-report.json, media/)",
+        "Rewrite root-absolute /a/<sha> URLs (packages/gm-cli/src/commands/build/assets/manifest.ts:17) to relative; only the profile tier's assets",
+        "Run gm check portable and the #1482 E2 rights gate; fail closed with reasons",
+        "ROM passthrough: portable.kind rom copies the cart and a converted save",
+        "Offline host: reuse #1482 E1 if landed; otherwise depend on the architecture doc's host ticket"
+      ],
+      "acceptance": [
+        "`gm export --profile mini` on the portable-2d fixture writes the tree; portable.json validates against PGS-01",
+        "No `/a/` reference remains under game/",
+        "A fixture with a private-audience asset is refused naming asset and pack"
+      ],
+      "test_plan": [
+        "vitest export tests; unzip-and-serve Playwright smoke for the fixture"
+      ],
+      "depends_on": [
+        "PGS-01",
+        "PGS-08"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "arch-packaging-contract"
+      ],
+      "tracker": null
+    },
+    {
+      "id": "PGS-13",
+      "title": "Skills carry the standard",
+      "lane": "skills",
+      "phase": "later",
+      "complexity": 2,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "In-app agents (which read skills, not docs) build to the standard by default.",
+      "scope": [
+        "skills/gm-input: positional pad, portable.pad, Start reserved, textEntry, controlsInset",
+        "skills/gm-performance: profile budgets and real low tiers",
+        "skills/gm-ui-hud: controlsInset, glyph minimums per profile",
+        "skills/gm-progression: scoreboards and createScores (architecture H3) and the save envelope",
+        "skills/gm-audio: streamed music on handheld profiles",
+        "skills/gm-core Load-when index: `portable` / handheld export entry; gm-multiplayer-ready: network-optional rule",
+        "Pointers to docs/plans/2026-12-11-handheld-export/portable-game-standard.md"
+      ],
+      "acceptance": [
+        "Each rule appears in exactly one owning skill (CLAUDE.md rule); `gm skills search handheld` finds them",
+        "Skill lint/evals in repo pass"
+      ],
+      "test_plan": [
+        "Run the repo's skill checks (evals/ if present)"
+      ],
+      "depends_on": [
+        "PGS-02",
+        "PGS-03",
+        "PGS-04",
+        "PGS-06",
+        "PGS-07",
+        "PGS-08",
+        "PGS-09"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "arch:H3"
+      ],
+      "tracker": null,
+      "phase_before_d19": "mvp"
+    },
+    {
+      "id": "PGS-14",
+      "title": "portable-2d template (mini-ready reference game)",
+      "lane": "template",
+      "phase": "later",
+      "complexity": 3,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "Future games get every profile for free by starting from a template that already meets the standard.",
+      "scope": [
+        "packages/game-repo-template: `portable-2d` template: renderer-free src/sim/, src/main.ts (web) and src/main.mini.ts (mini subset), canvas menu, scores table, local saves, portable block targeting all five profiles, profile journeys",
+        "Logical 320×240 integer fit; mini asset tier; synth SFX"
+      ],
+      "acceptance": [
+        "A generated game passes gm check portable and gm verify profile for web, mini (shim lane) and deck",
+        "gm export --profile mini output is under 2 MB for the template"
+      ],
+      "test_plan": [
+        "Template generation test + the three verify runs in CI"
+      ],
+      "depends_on": [
+        "PGS-06",
+        "PGS-08",
+        "PGS-09",
+        "PGS-11"
+      ],
+      "serializes_with": [],
+      "suggested_after": [
+        "PGS-12"
+      ],
+      "gates": [
+        "arch:H3"
+      ],
+      "tracker": null,
+      "phase_before_d19": "mvp"
+    },
+    {
+      "id": "PGS-20",
+      "title": "House of Loki: ROM passthrough export",
+      "lane": "game",
+      "phase": "later",
+      "complexity": 2,
+      "risk": "low",
+      "repo": "open-games",
+      "goal": "The first real Mini export: the GBA ROM and its save, no new runtime.",
+      "scope": [
+        "games/house-of-loki/gm.manifest.json: portable { kind: rom, rom: { system: gba, file: HouseOfLoki.gba, sram: srm }, targets all }",
+        "Save conversion: SDK base64 SRAM (src/game.ts:47-50) ↔ raw 32 KB .srm in the envelope",
+        "Bump the game's core pin to a core with PGS-12"
+      ],
+      "acceptance": [
+        "gm export --profile mini writes the .gba, a 32 KB .srm and portable.json",
+        "Round trip: .srm → envelope → SDK restore boots at the same save",
+        "Export stays private while RIGHTS.md lists the music source as unidentified"
+      ],
+      "test_plan": [
+        "gm verify profile web (existing journey); conversion unit test; on-device smoke by Kevin on the Flip (operator)"
+      ],
+      "depends_on": [
+        "PGS-06",
+        "PGS-12"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "phase_before_d19": "mvp"
+    },
+    {
+      "id": "PGS-21",
+      "title": "Blobs: deck and Android-handheld conformance",
+      "lane": "game",
+      "phase": "later",
+      "complexity": 2,
+      "risk": "low",
+      "repo": "open-games",
+      "goal": "Blobs passes deck and handheld-android profiles.",
+      "scope": [
+        "games/blobs: remove own Gamepad poller and raw touch/pointer listeners (src/ui/controls.ts:462,349; src/ui/touch.ts:45-48; src/input/gamepad.ts)",
+        "Room code → host.textEntry (src/ui/lobby.ts:214); hide online without multiplayer",
+        "Scores: consume HX-55 (Blobs profile tables -> @gm/sdk/scores moved into the handheld MVP, decision D25)",
+        "portable block per standard-gaps/blobs.md"
+      ],
+      "acceptance": [
+        "gm check portable --profile deck and handheld-android pass",
+        "gm verify profile deck and handheld-android pass all journey steps",
+        "Uses the HX-55 scores boards unchanged"
+      ],
+      "test_plan": [
+        "Game vitest; the two profile journeys; existing phone-touch and laptop-keys journeys still pass"
+      ],
+      "depends_on": [
+        "PGS-03",
+        "PGS-06",
+        "PGS-07",
+        "PGS-09"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "arch:H3"
+      ],
+      "tracker": null
+    },
+    {
+      "id": "PGS-22",
+      "title": "Goblin Cellar: pad map, scores, real low tier",
+      "lane": "game",
+      "phase": "later",
+      "complexity": 3,
+      "risk": "low",
+      "repo": "open-games",
+      "goal": "Goblin Cellar passes deck and handheld-android profiles and its low tier cuts GPU cost.",
+      "scope": [
+        "games/goblin-cellar: portable.pad per standard-gaps/goblin-cellar.md; remove rig map (src/main.ts:198-199)",
+        "Initials → textEntry (src/ui.ts:81-94); top 10 → scores (src/features/score.mjs)",
+        "low tier: shadows, blur pass, torch point lights off (src/scene.ts, src/view-blur.ts, src/lighting.ts)",
+        "Skip /game-cache.js registration outside /g/ (src/main.ts:332); 640×480 HUD reflow; handheld-4x3 art (review round)"
+      ],
+      "acceptance": [
+        "gm check portable deck/handheld-android pass; verify profiles pass",
+        "low tier frame time at 4× throttle improves ≥ 30% vs today (gm perf report)"
+      ],
+      "test_plan": [
+        "Game vitest; profile journeys; gm perf before/after"
+      ],
+      "depends_on": [
+        "PGS-03",
+        "PGS-06",
+        "PGS-07",
+        "PGS-09"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [
+        "arch:H3"
+      ],
+      "tracker": null
+    },
+    {
+      "id": "PGS-23",
+      "title": "Dusk Helm: 7-button pad, controlsInset, streamed music",
+      "lane": "game",
+      "phase": "later",
+      "complexity": 3,
+      "risk": "low",
+      "repo": "open-games",
+      "goal": "Dusk Helm passes deck and handheld-android profiles without the touch band or decoded-music memory.",
+      "scope": [
+        "games/dusk-helm: portable.pad (map→select etc.); remove rig map (src/main.ts:566)",
+        "src/ui/layout.ts: controlsInset instead of the 230 px band",
+        "src/audio/soundtrack.ts: stream/chunk and evict",
+        "package.json build tiers add low; title PNGs through the pipeline; handheld-4x3 art; SDK local saves"
+      ],
+      "acceptance": [
+        "Verify profiles deck/handheld-android pass; peak decoded audio ≤ 32 MB",
+        "No game UI under controlsInset with Show"
+      ],
+      "test_plan": [
+        "Game tests; profile journeys; memory report"
+      ],
+      "depends_on": [
+        "PGS-03",
+        "PGS-04",
+        "PGS-06",
+        "PGS-08",
+        "PGS-09"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null
+    },
+    {
+      "id": "PGS-24",
+      "title": "RestoreBound: pad start gate, textEntry names, SDK saves",
+      "lane": "game",
+      "phase": "later",
+      "complexity": 2,
+      "risk": "low",
+      "repo": "open-games",
+      "goal": "RestoreBound plays start to finish on a pad and saves through the SDK.",
+      "scope": [
+        "games/restorebound: start gate accepts confirm (public/page.js:12-19); names via textEntry (public/game.js:425-450); saves: true with {scene, flags} and migration from localStorage key restorebound.save.v1",
+        "Action adapter instead of synthetic KeyboardEvents (src/host-input.ts)"
+      ],
+      "acceptance": [
+        "Verify profiles deck and handheld-android pass; save survives reload offline"
+      ],
+      "test_plan": [
+        "Game tests; profile journeys"
+      ],
+      "depends_on": [
+        "PGS-06",
+        "PGS-07",
+        "PGS-09"
+      ],
+      "serializes_with": [
+        "PGS-25"
+      ],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null
+    },
+    {
+      "id": "PGS-25",
+      "title": "Spike → port: RestoreBound on the mini subset",
+      "lane": "game",
+      "phase": "later",
+      "complexity": 4,
+      "risk": "high",
+      "repo": "open-games",
+      "goal": "Decide go/no-go on running an existing web game on the Mini, using the game best shaped for it.",
+      "scope": [
+        "games/restorebound/src/main.mini.ts: Kaboom-shaped facade over the mini subset at 1× 320×240; sprites.js rasterised at build; bitmap font; oscillator audio through SDK audio",
+        "Spike first: inventory of Kaboom APIs game.js uses; written go/no-go in docs before full port",
+        "Complexity 4 reason: uncertainty in Kaboom API coverage"
+      ],
+      "acceptance": [
+        "Go/no-go note with API coverage list",
+        "If go: gm verify profile mini (shim lane) passes title → first scene → save; peak ≤ 48 MB"
+      ],
+      "test_plan": [
+        "Shim-lane journey; memory report; on-device run once the runtime exists"
+      ],
+      "depends_on": [
+        "PGS-09",
+        "PGS-10",
+        "PGS-11"
+      ],
+      "serializes_with": [
+        "PGS-24"
+      ],
+      "suggested_after": [],
+      "gates": [
+        "arch-runtime-review"
+      ],
+      "tracker": null,
+      "phase_before_d19": "mvp-stretch"
+    },
+    {
+      "id": "PGS-30",
+      "title": "Capstone: portable standard acceptance",
+      "lane": "capstone",
+      "phase": "later",
+      "complexity": 2,
+      "risk": "low",
+      "repo": "open-game-maker",
+      "goal": "The standard is live: tooling, SDK, skills and the template work together, and the gap table reflects measured results.",
+      "scope": [
+        "Run gm check portable and gm verify profile for every game's declared targets",
+        "Refresh standard-gaps/*.md and the §9 table with measured sizes, memory and pass/fail",
+        "Kevin on-device smoke list: House of Loki and the template export on the Flip"
+      ],
+      "acceptance": [
+        "Every MVP ticket merged; mini lane green for the template and House of Loki",
+        "Gap table updated with measured numbers; open questions answered or carried"
+      ],
+      "test_plan": [
+        "Scripted run over open-games; PR with reports"
+      ],
+      "depends_on": [
+        "PGS-12",
+        "PGS-13",
+        "PGS-14",
+        "PGS-20",
+        "PGS-21",
+        "PGS-22",
+        "PGS-23",
+        "PGS-24",
+        "PGS-25"
+      ],
+      "serializes_with": [],
+      "suggested_after": [],
+      "gates": [],
+      "tracker": null,
+      "phase_before_d19": "mvp"
+    }
+  ],
+  "mvp_note": "Since decision D19 (architecture decisions.md, 2026-12-11: \"blobs on flip is my MVP\") the handheld MVP subject is Blobs VS Blocks. PGS-04, PGS-07, PGS-13, PGS-14, PGS-20, PGS-25 and PGS-30 moved to later; phase_before_d19 keeps the old value."
+}
