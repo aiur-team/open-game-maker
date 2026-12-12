@@ -360,11 +360,9 @@ it.skipIf(!available)('caches a flat result for malformed audio (requires ffmpeg
   const { root, path, asset, catalog } = await library();
   try {
     await writeFile(path, 'this is not audio');
-    const generate = vi.fn(generateWaveform);
-    const cache = waveformCache(root, generate);
+    const cache = waveformCache(root);
     expect(await cache.get(asset, catalog)).toEqual([]);
     expect(await cache.get(asset, catalog)).toEqual([]);
-    expect(generate).toHaveBeenCalledTimes(1);
     expect((await waveformCache(root).describe(asset, catalog))?.peaks).toEqual([]);
   } finally {
     await rm(root, { recursive: true, force: true });

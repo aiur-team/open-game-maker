@@ -113,11 +113,12 @@ export async function generateIntakeWaveform(path: string): Promise<number[]> {
         'f32le',
         'pipe:1',
       ],
-      { stdio: ['pipe', 'pipe', 'ignore'] },
+      { stdio: ['pipe', 'pipe', 'pipe'] },
     );
     const input = createReadStream(path);
     const chunks: Buffer[] = [];
     let bytes = 0;
+    let stderr = '';
     let finished = false;
     const fail = (error: Error) => {
       if (finished) return;
@@ -131,6 +132,10 @@ export async function generateIntakeWaveform(path: string): Promise<number[]> {
     input.once('error', fail);
     child.once('error', fail);
     child.stdout.once('error', fail);
+    child.stderr.once('error', fail);
+    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+      stderr = (stderr + chunk).slice(-4096);
+    });
     child.stdin.on('error', (error: NodeJS.ErrnoException) => {
       if (error.code === 'EPIPE') input.destroy();
       else fail(error);
@@ -140,12 +145,13 @@ export async function generateIntakeWaveform(path: string): Promise<number[]> {
       if (bytes > maxOutput) fail(new Error('Audio decoder output exceeded its limit'));
       else chunks.push(chunk);
     });
-    child.once('close', (code) => {
+    child.once('close', (code, signal) => {
       if (finished) return;
       finished = true;
       clearTimeout(timeout);
       input.destroy();
-      if (code !== 0) reject(new Error('Audio decoder could not read the input'));
+      if (code !== 0)
+        reject(Object.assign(new Error('Audio decoder could not read the input'), { code, signal, stderr }));
       else resolve(Buffer.concat(chunks, bytes));
     });
     input.pipe(child.stdin);
