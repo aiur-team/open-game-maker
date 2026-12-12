@@ -267,6 +267,7 @@ export function ingestDeviceRecords(deps: AppDeps, input: IngestRequest): Ingest
           accountUserId: profileUserId ?? accountUserId,
           publicKey: device.publicKey,
           source,
+          fromSeq: header.fromSeq,
           now,
           recordJson,
           digest,

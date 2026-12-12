@@ -205,14 +205,14 @@ function ScoreClaim({ payload }: { payload: string }) {
   }
 
   function signIn() {
-    navigate(signInForClaim(storePendingClaim(payload), true), { replace: true });
+    navigate(signInForClaim(storePendingClaim(payload), 'reauth'), { replace: true });
   }
 
   async function switchAccount() {
     setSaving(true);
     const pending = storePendingClaim(payload);
     try {
-      await signOut(signInForClaim(pending));
+      await signOut(signInForClaim(pending, 'switch-account'));
     } catch {
       if (pending) consumePendingClaim(pending);
       setFailure({ message: 'Could not sign out. Try again.', action: 'switch-account' });

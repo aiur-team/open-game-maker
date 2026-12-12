@@ -93,7 +93,9 @@ it('retains the scanned score through signing out from the wrong account', async
   expect(init?.method).toBe('POST');
   const destination = replace.mock.calls[0]![0];
   expect(destination).toMatch(/^\/signin\?/);
-  const next = new URL(destination, 'https://ogm.example').searchParams.get('next');
+  const params = new URL(destination, 'https://ogm.example').searchParams;
+  expect(params.get('switch-account')).toBe('1');
+  const next = params.get('next');
   expect(next).toMatch(/^\/s\?pending=[0-9a-f-]{36}$/);
   expect(destination).not.toContain('signed-score');
 

@@ -49,7 +49,7 @@ export function encodeScoreClaim(record: ScoreRecord): string {
 
 export function scoreClaimUrl(appBase: string, record: ScoreRecord): string {
   // QuickJS does not provide the browser URL global. Accept an ASCII HTTP(S) origin only.
-  const origin = /^https?:\/\/(?:[a-z\d.-]+|\[[a-f\d:.]+\])(?::(\d{1,5}))?\/?$/iu.exec(appBase);
+  const origin = /^https?:\/\/(?:[a-z\d.-]+|\[[a-f\d:.]+\])(?::(\d{1,5}))?\/?$/i.exec(appBase);
   if (!origin || origin[0] !== appBase || Number(origin[1]) > 65_535)
     throw new TypeError('Invalid score claim app origin');
   const url = `${appBase.replace(/\/$/u, '')}/s#${encodeScoreClaim(record)}`;
