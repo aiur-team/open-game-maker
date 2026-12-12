@@ -140,6 +140,13 @@
   --ogm-component-motion-visible: 1;
   --ogm-component-segment-fill: rgba(15, 14, 22, 0.5);
   --ogm-component-segment-font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  --ogm-component-segment-mode-fill: rgba(24, 22, 32, 0.6);
+  --ogm-component-segment-mode-gloss: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24),
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0) 51%
+  );
   --ogm-component-slider-height: 26px;
   --ogm-component-slider-track-height: 8px;
   --ogm-component-slider-knob-offset: -9px;

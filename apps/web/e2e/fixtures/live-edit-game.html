@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Live edit bridge fixture</title>
+  </head>
+  <body>
+    <div>Live edit fixture</div>
+    <script id="fixture-config" type="application/json">
+      __FIXTURE_CONFIG__
+    </script>
+    <script>
+      const { hostOrigin, manifest } = JSON.parse(document.getElementById('fixture-config').textContent);
+      const { dataset } = document.body;
+      dataset.liveEditInstance = crypto.getRandomValues(new Uint32Array(2)).join('-');
+      dataset.pauseRequests = '0';
+      const modes = [];
+      let port;
+      let next = 0;
+      const message = (t, payload, replyTo) =>
+        JSON.stringify({ v: 1, id: `fixture-${++next}`, t, payload, ...(replyTo ? { replyTo } : {}) });
+      const send = (t, payload, replyTo) => port.postMessage(message(t, payload, replyTo));
+      function receive(value) {
+        if (value.t === 'hello') {
+          send('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true }, value.id);
+          send('load.frame', {});
+          send('host.back', { enabled: true, label: 'In-game Back' });
+        } else if (value.t === 'mode:edit' || value.t === 'mode:play') {
+          const mode = value.t === 'mode:edit' ? 'edit' : 'play';
+          modes.push(mode);
+          dataset.liveEditModes = modes.join(' ');
+          send('mode.changed', { mode, ok: true }, value.id);
+        } else if (value.t === 'lifecycle.pause') {
+          dataset.pauseRequests = String(Number(dataset.pauseRequests) + 1);
+        } else if (value.t === 'scene.apply') {
+          send('scene.applied', { ok: true }, value.id);
+        } else if (value.t === 'design.apply') {
+          dataset.liveEditDesign = JSON.stringify(value.payload.doc);
+          send('design.applied', { rev: value.payload.rev, result: 'live' }, value.id);
+        } else if (value.t === 'editor.validatePlacement') {
+          send('editor.placement', { ok: true }, value.id);
+        }
+      }
+      addEventListener('message', (event) => {
+        if (event.source !== parent || event.origin !== hostOrigin || !event.ports[0] || typeof event.data !== 'string')
+          return;
+        const value = JSON.parse(event.data);
+        if (value.t !== 'hello') return;
+        port = event.ports[0];
+        port.onmessage = ({ data }) => {
+          if (typeof data === 'string') receive(JSON.parse(data));
+        };
+        port.start();
+        receive(value);
+      });
+      const hello = message('hello', { protocol: 1 });
+      const announce = () => parent.postMessage(hello, hostOrigin);
+      const timer = setInterval(() => (port ? clearInterval(timer) : announce()), 100);
+      announce();
+    </script>
+  </body>
+</html>

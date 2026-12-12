@@ -5,7 +5,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport } from '@ogm/contracts/browser';
+import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport, SceneDoc } from '@ogm/contracts/browser';
 import type { ReplayRecord } from '@gm/host';
 
 import type { OgmHost } from '../../app/testHook';
@@ -41,7 +41,7 @@ import type { Hd2dDoc } from '../../features/editor/hd2d/controls';
 import { hd2dSaveRequest } from '../../features/editor/hd2d/save';
 import { AssetLibrary } from '../../features/editor/library/AssetLibrary';
 import { fallbackEditRequest, previewEditRequest } from '../../features/editor/fallback-request';
-import { GizmoOverlay } from '../../features/editor/GizmoOverlay';
+import { GizmoOverlay, type GizmoOverlayHandle } from '../../features/editor/GizmoOverlay';
 import { changeInstanceCount } from '../../features/editor/instanceCount';
 import {
   hidesHostPause,
@@ -146,6 +146,8 @@ export function GameScreen({
   const queryClient = useQueryClient();
   const { gameId = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
+  const latestSearchParams = useRef(searchParams);
+  latestSearchParams.current = searchParams;
   const isSlice = searchParams.get('slice') === '1';
   const navigate = useNavigate();
   const { key: locationKey } = useLocation();
@@ -199,7 +201,56 @@ export function GameScreen({
   const accessFailed = (wantsEdit || !isGameRoute) && (game.isError || me.isError || account.isError);
   /* A room peer follows the host into a read-only edit view, so it needs no edit access; set once the room is known. */
   const [roomPeer, setRoomPeer] = useState(false);
-  const mode: 'play' | 'edit' = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
+  const [frameController, setFrameController] = useState<GameFrameController>();
+  const [frameState, setFrameState] = useState(initialFrameState);
+  const liveEditAllowed = useRef(false);
+  liveEditAllowed.current = canEdit && roomId === undefined && !requestedBuild && !snapshotId && !isSlice;
+  const liveEdit = liveEditAllowed.current && frameState.manifest?.capabilities.includes('live-edit') === true;
+  const sceneSession = JSON.stringify([session?.user?.id, session?.session?.id]);
+  const runScope = JSON.stringify([gameId, branch, scenario, seed, freshStart, sceneSession]);
+  const latestRunScope = useRef(runScope);
+  latestRunScope.current = runScope;
+  const [liveFrameMode, setLiveFrameMode] = useState<{
+    frame: GameFrameController;
+    scope: string;
+    mode: 'edit' | 'play';
+  }>();
+  const acknowledgedMode =
+    liveEdit && liveFrameMode?.frame === frameController && liveFrameMode?.scope === runScope
+      ? liveFrameMode.mode
+      : undefined;
+  const liveEditReady = acknowledgedMode === 'edit';
+  const routeMode = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
+  // Keep the editor and its lease mounted until a same-run history transition has saved and released the hold.
+  const mode = (isGameRoute ? acknowledgedMode : undefined) ?? routeMode;
+  const latestRouteMode = useRef(routeMode);
+  latestRouteMode.current = routeMode;
+  const requestedScene = searchParams.get('scene');
+  const editingScene = useRef<{ scope: string; scene: string | null }>(undefined);
+  useLayoutEffect(() => {
+    if (routeMode === 'edit') editingScene.current = { scope: runScope, scene: requestedScene };
+  }, [requestedScene, routeMode, runScope]);
+  // History can drop the scene parameter and request Play in the same navigation.
+  const openScene =
+    routeMode === 'play' && liveEditReady && mode === 'edit' && editingScene.current?.scope === runScope
+      ? editingScene.current.scene
+      : requestedScene;
+  const setMode = useCallback(
+    (nextMode: 'play' | 'edit', restoreScene?: string | null) => {
+      if (latestRouteMode.current === nextMode) return;
+      /* A room starts in its editing phase and the room layer follows the phase, but only an account that can open
+         edit mode (as `mode` below decides) may follow it there. `?mode=edit` is a creator page: a player who hosted
+         or joined a room was sent to the games list by the router; a creator hosting a game it cannot edit swapped
+         `mode=edit` and `mode=play` with the access effect thousands of times (open-games issue 1528, 2026-12-10). */
+      if (nextMode === 'edit' && !(canCreate && (canEdit || roomPeer))) return;
+      const next = new URLSearchParams(latestSearchParams.current);
+      next.set('mode', nextMode);
+      if (restoreScene === null) next.delete('scene');
+      else if (restoreScene !== undefined) next.set('scene', restoreScene);
+      setSearchParams(next, { replace: true });
+    },
+    [canCreate, canEdit, roomPeer, setSearchParams],
+  );
   useEffect(() => {
     if (holdingList || accessFailed) return;
     if (!wantsEdit || !game.data || accessPending || canEdit || roomPeer) return;
@@ -281,11 +332,69 @@ export function GameScreen({
       setCloseLocked(true);
     }
   });
-  const [frameController, setFrameController] = useState<GameFrameController>();
+  const gizmoRef = useRef<GizmoOverlayHandle>(null);
+  const modeChanging = useRef(false);
+  const historyPlay = useRef<URLSearchParams | undefined>(undefined);
+  const recoveringPlay = useRef(false);
+  const [modePending, setModePending] = useState(false);
+  const screenMounted = useRef(true);
+  useEffect(() => {
+    screenMounted.current = true;
+    return () => {
+      screenMounted.current = false;
+    };
+  }, []);
   const entryWasHeld = useRef(holdingList);
   const holdingListRef = useRef(holdingList);
   holdingListRef.current = holdingList;
-  const [frameState, setFrameState] = useState(initialFrameState);
+  const activeSceneSession = useRef(sceneSession);
+  activeSceneSession.current = sceneSession;
+  const canWriteScene = useCallback(
+    () => screenMounted.current && activeSceneSession.current === sceneSession && liveEditAllowed.current,
+    [sceneSession],
+  );
+  const sceneFlush = useRef<{
+    frame: GameFrameController;
+    scope: string;
+    scenes: Map<string, () => Promise<SceneDoc | null | undefined>>;
+  }>(undefined);
+  const registerSceneFlush = useCallback(
+    (flush: (() => Promise<SceneDoc | null | undefined>) | undefined) => {
+      if (!flush || !openScene || !frameController || frameRef.current !== frameController) return;
+      if (sceneFlush.current?.frame !== frameController || sceneFlush.current.scope !== runScope)
+        sceneFlush.current = { frame: frameController, scope: runScope, scenes: new Map() };
+      // History can unmount a map before its autosave settles. Keep its flush until this run resumes.
+      sceneFlush.current.scenes.delete(openScene);
+      sceneFlush.current.scenes.set(openScene, flush);
+    },
+    [frameController, openScene, runScope],
+  );
+  const flushLiveScenes = useCallback(async (frame: GameFrameController | undefined) => {
+    const registered = sceneFlush.current;
+    if (!registered || registered.frame !== frame || registered.scope !== latestRunScope.current) return true;
+    for (const flush of [...registered.scenes.values()]) {
+      const saved = await flush().catch(() => undefined);
+      if (saved === undefined || frameRef.current !== frame || registered.scope !== latestRunScope.current)
+        return false;
+      if (saved) frame.applyScene?.(saved);
+    }
+    return true;
+  }, []);
+  const flushBeforeSceneChange = useCallback(async () => {
+    if (modeChanging.current) return false;
+    if (!sceneFlush.current) return true;
+    const frame = frameRef.current;
+    modeChanging.current = true;
+    setModePending(true);
+    try {
+      if (await flushLiveScenes(frame)) return true;
+      pushToast('Could not save your changes');
+      return false;
+    } finally {
+      modeChanging.current = false;
+      if (screenMounted.current) setModePending(false);
+    }
+  }, [flushLiveScenes]);
   const [frameAttempt, setFrameAttempt] = useState(0);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
   const skipRestore = useRef(false);
@@ -299,10 +408,10 @@ export function GameScreen({
   menuOpenRef.current = menuOpen;
   useEffect(() => {
     if (!previousMenuOpen.current && menuOpen)
-      menuNeedsStart.current = mode === 'play' || (mode === 'edit' && editorPlaying);
+      menuNeedsStart.current = mode === 'play' || (mode === 'edit' && editorPlaying && !liveEdit);
     if (previousMenuOpen.current && !menuOpen) {
       if (
-        (mode === 'play' || (mode === 'edit' && editorPlaying)) &&
+        (mode === 'play' || (mode === 'edit' && editorPlaying && !liveEdit)) &&
         frameState.bridgeState === 'ready' &&
         menuNeedsStart.current &&
         !suppressMenuStart.current
@@ -313,7 +422,7 @@ export function GameScreen({
       suppressMenuStart.current = false;
     }
     previousMenuOpen.current = menuOpen;
-  }, [editorPlaying, frameState.bridgeState, menuOpen, mode]);
+  }, [editorPlaying, frameState.bridgeState, liveEdit, menuOpen, mode]);
   roomIdRef.current = roomId;
   const [canvasOptions, setCanvasOptions] = useState<{ prefab?: string; snap: SnapPrefs }>();
   const [panelMapOpen, setPanelMapOpen] = useState(false);
@@ -790,6 +899,7 @@ export function GameScreen({
       }
     }
     setFrameState(initialFrameState);
+    recoveringPlay.current = false;
     const restoreOnStart =
       mode === 'play' &&
       !isSlice &&
@@ -828,6 +938,16 @@ export function GameScreen({
               ...(framePreview ? { preview: true } : {}),
               ...(needsGrant && !framePreview && frameGrant ? { draftGrant: frameGrant } : {}),
               mode: mode === 'edit' ? 'play' : mode,
+              allowLiveEdit: () => liveEditAllowed.current,
+              onLiveEditError: () => pushToast('Could not update the running game'),
+              onLiveEditUnrecoverable: (recoveryMode) => {
+                if (recoveryMode === 'play') {
+                  recoveringPlay.current = true;
+                  setLiveFrameMode({ frame: controller, scope: runScope, mode: 'play' });
+                  setMode('play');
+                }
+                setFrameAttempt((attempt) => attempt + 1);
+              },
               ...(recordReplay || enableReplay ? { replay: { seed: replaySeed } } : {}),
               gateEntryAudio: holdingListRef.current || entryWasHeld.current,
               ...(scenario === null && seed === null && !recordReplay && !enableReplay
@@ -875,6 +995,7 @@ export function GameScreen({
       const context = bugContext();
       if (context.gameId === gameId && context.buildHash === reportBuildId) setBugContext({});
       if (frameRef.current === controller) frameRef.current = undefined;
+      if (sceneFlush.current?.frame === controller) sceneFlush.current = undefined;
       setFrameController((current) => (current === controller ? undefined : current));
     };
   }, [
@@ -967,8 +1088,9 @@ export function GameScreen({
   }, [frameController, mode]);
 
   useEffect(() => {
+    if (liveEdit) return;
     frameController?.setMode(mode === 'edit' && editorPlaying && isGameRoute ? 'play' : mode);
-  }, [frameController, mode, editorPlaying, isGameRoute]);
+  }, [frameController, mode, editorPlaying, isGameRoute, liveEdit]);
 
   useEffect(() => {
     if (mode !== 'edit' || isGameRoute || !frameController || roomId !== undefined) return;
@@ -1003,12 +1125,13 @@ export function GameScreen({
   const { sessionStore, sessionView, editStartup } = useEditorSession({
     gameId,
     branch,
-    mode,
+    mode: mode === 'edit' && liveEdit && !liveEditReady ? 'play' : mode,
     role: room.snapshot?.role,
     /* A linked build is shown read-only: no branch lease, so the head design never replaces it in the frame. */
     activeSnapshot: otherBuild ? undefined : activeSnapshot,
     requestOnlySnapshot: otherBuild ? linkedSnapshot : requestOnlySnapshot,
     previewOnly: otherBuild ? false : sidePreview,
+    refreshOnOpen: liveEdit,
     source: otherBuild ? undefined : previewSource,
     frameRef,
     setAdopted,
@@ -1058,20 +1181,6 @@ export function GameScreen({
     };
   }, [searchParams]);
 
-  const setMode = useCallback(
-    (nextMode: 'play' | 'edit') => {
-      if (mode === nextMode) return;
-      /* A room starts in its editing phase and the room layer follows the phase, but only an account that can open
-         edit mode (as `mode` below decides) may follow it there. `?mode=edit` is a creator page: a player who hosted
-         or joined a room was sent to the games list by the router; a creator hosting a game it cannot edit swapped
-         `mode=edit` and `mode=play` with the access effect thousands of times (open-games #1528, 2026-12-10). */
-      if (nextMode === 'edit' && !(canCreate && (canEdit || roomPeer))) return;
-      const next = new URLSearchParams(searchParams);
-      next.set('mode', nextMode);
-      setSearchParams(next, { replace: true });
-    },
-    [canCreate, canEdit, mode, roomPeer, searchParams, setSearchParams],
-  );
   const leavingRoom = useRef<symbol | undefined>(undefined);
   const [roomLeaving, setRoomLeaving] = useState(false);
   const isCanvasEditPending = useRef<() => boolean>(null);
@@ -1088,41 +1197,154 @@ export function GameScreen({
     }
     return true;
   }, [sessionStore]);
+  useEffect(() => {
+    if (!liveEdit || !frameController?.switchLiveMode || (mode === 'play' && routeMode === 'play')) {
+      setLiveFrameMode(undefined);
+      return;
+    }
+    if (mode !== 'edit' || liveEditReady) return;
+    let active = true;
+    void frameController.switchLiveMode('edit').then(
+      () => {
+        // Even if history already requested Play, release an acknowledged hold through the save path below.
+        if (
+          screenMounted.current &&
+          frameRef.current === frameController &&
+          latestRunScope.current === runScope &&
+          liveEditAllowed.current
+        )
+          setLiveFrameMode({ frame: frameController, scope: runScope, mode: 'edit' });
+      },
+      () => {
+        if (active) setMode('play');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [frameController, liveEdit, liveEditReady, mode, routeMode, runScope, setMode]);
   const requestMode = useCallback(
-    (nextMode: 'play' | 'edit') => {
+    async (nextMode: 'play' | 'edit', fromHistory = false) => {
       if (leavingRoom.current || room.snapshot?.role === 'peer') return;
       if (nextMode === 'edit' && !canEdit) return;
-      if (nextMode === 'play' && !canLeaveEditor()) return;
+      if (mode === nextMode) return;
+      if (modeChanging.current) return;
+      if (nextMode === 'play' && !liveEdit && !canLeaveEditor()) return;
+      if (liveEdit && frameController?.switchLiveMode) {
+        const startingSearch = latestSearchParams.current;
+        modeChanging.current = true;
+        setModePending(true);
+        let switched = false;
+        try {
+          if (nextMode === 'play') gizmoRef.current?.cancelUnreleased();
+          if (nextMode === 'play' && sessionStore && !(await sessionStore.getState().flush())) {
+            pushToast(sessionStore.getState().error ?? 'Could not save your changes');
+            return;
+          }
+          if (nextMode === 'play' && !(await flushLiveScenes(frameController))) {
+            pushToast('Could not save your changes');
+            return;
+          }
+          await frameController.switchLiveMode(nextMode);
+          switched = true;
+        } catch {
+          return;
+        } finally {
+          modeChanging.current = false;
+          if (screenMounted.current) setModePending(false);
+          if (
+            !switched &&
+            nextMode === 'play' &&
+            screenMounted.current &&
+            !recoveringPlay.current &&
+            liveEditAllowed.current &&
+            frameRef.current === frameController &&
+            latestRunScope.current === runScope &&
+            latestRouteMode.current === 'play'
+          )
+            setMode('edit', openScene);
+        }
+        if (!screenMounted.current || frameRef.current !== frameController || latestRunScope.current !== runScope)
+          return;
+        if (nextMode === 'play') sceneFlush.current = undefined;
+        if (nextMode === 'play' && (fromHistory || latestSearchParams.current !== startingSearch)) {
+          // Release the acknowledged hold and let the latest URL decide whether to enter Edit again.
+          setLiveFrameMode(undefined);
+          return;
+        }
+        if (nextMode === 'play') setLiveFrameMode({ frame: frameController, scope: runScope, mode: 'play' });
+      }
       if (room.snapshot?.role === 'host') {
         room.session?.send({ t: 'phase', to: nextMode === 'play' ? 'playing' : 'editing' });
       }
       setMode(nextMode);
     },
-    [canEdit, canLeaveEditor, room.session, room.snapshot?.role, setMode],
+    [
+      canEdit,
+      canLeaveEditor,
+      flushLiveScenes,
+      frameController,
+      liveEdit,
+      mode,
+      openScene,
+      room.session,
+      room.snapshot?.role,
+      runScope,
+      sessionStore,
+      setMode,
+    ],
   );
+  useEffect(() => {
+    if (!liveEditReady || mode !== 'edit' || routeMode !== 'play' || modePending || modeChanging.current) return;
+    if (historyPlay.current === searchParams) return;
+    historyPlay.current = searchParams;
+    void requestMode('play', true);
+  }, [liveEditReady, mode, routeMode, modePending, requestMode, searchParams]);
   const playFromMenu = useCallback(() => {
-    if (editorPlaying) requestMode('play');
+    if (editorPlaying || liveEdit) void requestMode('play');
     else if (!leavingRoom.current && canLeaveEditor()) setEditorPlaying(true);
-  }, [canLeaveEditor, editorPlaying, requestMode]);
+  }, [canLeaveEditor, editorPlaying, liveEdit, requestMode]);
   const leaveRoom = useCallback(
     async (destination = '/all') => {
-      if (leavingRoom.current || !canLeaveEditor()) return;
+      if (leavingRoom.current || modeChanging.current || !canLeaveEditor()) return;
       const exit = Symbol();
       leavingRoom.current = exit;
       setRoomLeaving(true);
       try {
-        await room.session?.leave();
-      } catch {
-        if (leavingRoom.current === exit) pushToast('Could not close room cleanly');
+        if (
+          liveEdit &&
+          sessionStore &&
+          !(await sessionStore
+            .getState()
+            .flush()
+            .catch(() => false))
+        ) {
+          if (leavingRoom.current === exit) pushToast(sessionStore.getState().error ?? 'Could not save your changes');
+          return;
+        }
+        if (leavingRoom.current !== exit) return;
+        if (liveEdit && !(await flushLiveScenes(frameRef.current))) {
+          if (leavingRoom.current === exit) pushToast('Could not save your changes');
+          return;
+        }
+        if (leavingRoom.current !== exit) return;
+        try {
+          await room.session?.leave();
+        } catch {
+          if (leavingRoom.current === exit) pushToast('Could not close room cleanly');
+        }
+        if (leavingRoom.current !== exit) return;
+        clearRoomGrant();
+        frameRef.current?.dispose();
+        void navigate(destination);
+      } finally {
+        if (leavingRoom.current === exit) {
+          leavingRoom.current = undefined;
+          setRoomLeaving(false);
+        }
       }
-      if (leavingRoom.current !== exit) return;
-      clearRoomGrant();
-      frameRef.current?.dispose();
-      leavingRoom.current = undefined;
-      setRoomLeaving(false);
-      void navigate(destination);
     },
-    [canLeaveEditor, navigate, room.session],
+    [canLeaveEditor, flushLiveScenes, liveEdit, navigate, room.session, sessionStore],
   );
   const ownsGame = Boolean(canCreate && session && game.data && game.data.ownerId === session.user?.id);
   const signedIn = session?.user?.id !== undefined;
@@ -1306,7 +1528,7 @@ export function GameScreen({
                       id: 'play',
                       label: 'Play',
                       icon: 'play',
-                      disabled: room.snapshot?.role === 'peer' || savingEditorChanges,
+                      disabled: room.snapshot?.role === 'peer' || (savingEditorChanges && !liveEdit) || modePending,
                       onSelect: playFromMenu,
                     },
                   ]
@@ -1362,7 +1584,7 @@ export function GameScreen({
                 id: 'play',
                 label: 'Play',
                 icon: 'play',
-                disabled: room.snapshot?.role === 'peer' || savingEditorChanges,
+                disabled: room.snapshot?.role === 'peer' || (savingEditorChanges && !liveEdit) || modePending,
                 onSelect: playFromMenu,
               },
               { id: 'games', label: 'Games', icon: 'games', onSelect: (): void => void leaveRoom() },
@@ -1396,6 +1618,8 @@ export function GameScreen({
       captureBugStills,
       captureBugReplay,
       extraProps,
+      liveEdit,
+      modePending,
       gameId,
       frameState.bridgeState,
       frameState.hostPauseVisible,
@@ -1416,10 +1640,11 @@ export function GameScreen({
     () => ({
       ...playMenuControls,
       editor:
-        isGameRoute && mode === 'edit'
+        isGameRoute && (mode === 'edit' || liveEdit)
           ? {
               mode,
-              modeDisabled: room.snapshot?.role === 'peer' || savingEditorChanges || roomLeaving,
+              modeDisabled:
+                room.snapshot?.role === 'peer' || (savingEditorChanges && !liveEdit) || roomLeaving || modePending,
               title: game.data?.title,
               onModeChange: requestMode,
               onBack: () => void leaveRoom(),
@@ -1431,7 +1656,9 @@ export function GameScreen({
       game.data?.title,
       isGameRoute,
       leaveRoom,
+      liveEdit,
       mode,
+      modePending,
       playMenuControls,
       requestMode,
       room.snapshot?.role,
@@ -1476,10 +1703,9 @@ export function GameScreen({
     },
   });
 
-  /** A scene document opened from the scene chips; the map maker covers the game while it is open (#1209). */
-  const openScene = searchParams.get('scene');
   /** The lighting panel edits the running game, so it hides while the map covers it. */
   const [mapOpen, setMapOpen] = useState(false);
+  const applyLiveScene = useCallback((doc: SceneDoc) => frameRef.current?.applyScene?.(doc), []);
   const playFailed =
     (accessFailed ||
       (frameState.bridgeState === 'error' && !autoRetrying) ||
@@ -1535,12 +1761,15 @@ export function GameScreen({
   const mapPanelAvailable =
     !!frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map') &&
     !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc);
+  const replayFrame = mode === 'edit' && !liveEdit && frameController?.seekReplay ? frameController : undefined;
   const gameStage = (
     <div className="game-stage-area" data-edit-frame={mode === 'edit' ? '' : undefined}>
-      {mode === 'edit' && scenesVisible && (
+      {mode === 'edit' && (!liveEdit || liveEditReady) && scenesVisible && (
         <SceneStrip
           key={gameId}
           gameId={gameId}
+          preserveRun={liveEdit}
+          beforeOpen={liveEdit ? flushBeforeSceneChange : undefined}
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={panelMapOpen}
@@ -1554,7 +1783,7 @@ export function GameScreen({
         <Hd2dPanel report={frameState.hd2d} apply={frameController?.applyHd2d} onSave={saveLighting} />
       )}
       <div className="game-stage" ref={setStageElement}>
-        {mode === 'edit' && frameController?.seekReplay ? (
+        {replayFrame ? (
           <GlassButton
             className="replay-viewer-toggle"
             onClick={() => setReplayViewerOpen((open) => !open)}
@@ -1563,8 +1792,8 @@ export function GameScreen({
             Replay
           </GlassButton>
         ) : null}
-        {mode === 'edit' && replayViewerOpen && frameController?.seekReplay ? (
-          <ReplayViewer frame={frameController} onClose={() => setReplayViewerOpen(false)} />
+        {replayFrame && replayViewerOpen ? (
+          <ReplayViewer frame={replayFrame} onClose={() => setReplayViewerOpen(false)} />
         ) : null}
         {frameState.bridgeState === 'ready' &&
         frameState.firstFrame &&
@@ -1572,7 +1801,7 @@ export function GameScreen({
         !menuOpen &&
         room.snapshot?.matchPause === undefined ? (
           <GlassOrb
-            className={`studio-back-button studio-menu-button${mode === 'edit' ? ' edit-game-back' : ''}`}
+            className={`studio-back-button studio-menu-button${mode === 'edit' || liveEdit ? ' edit-game-back' : ''}`}
             data-game-play="true"
             aria-label={frameState.back.label ?? 'Back'}
             onClick={() => frameRef.current?.back?.()}
@@ -1582,7 +1811,18 @@ export function GameScreen({
         ) : null}
         <div className="game-frame" ref={containerRef} />
         {mode === 'edit' && !mapOpen && !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
-        {mode === 'edit' && openScene ? <MapEditor gameId={gameId} scene={openScene} onOpen={setMapOpen} /> : null}
+        {mode === 'edit' && (!liveEdit || liveEditReady) && openScene ? (
+          <MapEditor
+            key={JSON.stringify([sceneSession, gameId, openScene])}
+            gameId={gameId}
+            scene={openScene}
+            onOpen={setMapOpen}
+            onLiveScene={liveEdit ? applyLiveScene : undefined}
+            sessionKey={sceneSession}
+            canWrite={canWriteScene}
+            registerFlush={registerSceneFlush}
+          />
+        ) : null}
         {mode === 'play' && frameController !== undefined ? (
           <DiagnosticsOverlay
             enabled={searchParams.get('net') === '1'}
@@ -1607,12 +1847,13 @@ export function GameScreen({
           />
         ) : null}
         {mode === 'edit' &&
-        !editorPlaying &&
+        (!editorPlaying || liveEdit) &&
         frameRef.current !== undefined &&
         editorManifest !== undefined &&
         sessionStore !== undefined &&
         canvasOptions !== undefined ? (
           <GizmoOverlay
+            ref={gizmoRef}
             activePrefab={canvasOptions.prefab}
             frame={frameRef.current}
             manifest={editorManifest}
@@ -1775,7 +2016,7 @@ export function GameScreen({
         manifest={editorManifest}
         editorSearch={searchParams.toString()}
         onCatalogueNavigate={(path) => navigate(path)}
-        suspendEditorPortals={!isGameRoute || roomLeaving}
+        suspendEditorPortals={!isGameRoute || roomLeaving || modePending}
         requestedAssetSlot={
           searchParams.has('assetPicker')
             ? {
@@ -1810,7 +2051,7 @@ export function GameScreen({
         onPanelAction={(id) => {
           frameRef.current?.setMode('edit');
           frameRef.current?.editorAction?.(id);
-          if (editorPlaying) frameRef.current?.setMode('play');
+          if (editorPlaying && !liveEdit) frameRef.current?.setMode('play');
         }}
         panelState={frameState.editorPanels}
         captureLook={captureLook}
@@ -1913,7 +2154,9 @@ export function GameScreen({
             );
             return Promise.resolve({ ok: true });
           }
-          return changeInstanceCount(change, frameState.manifest!, frameRef.current!, sessionStore);
+          const work = changeInstanceCount(change, frameState.manifest!, frameRef.current!, sessionStore);
+          sessionStore.getState().trackGesture?.(work);
+          return work;
         }}
         onCanvasChange={setCanvasOptions}
       />
@@ -1942,6 +2185,8 @@ export function GameScreen({
     <section
       className={`game-screen is-${mode === 'edit' ? 'editing' : 'playing'}${frameState.manifest?.capabilities.includes('scenery') ? ' is-scenery' : ''}${['not-saved', 'read-only', 'retrying'].includes(editStartup ?? sessionView?.saved ?? '') ? ' is-unsaved' : ''}`}
       aria-label="Play and edit"
+      aria-busy={modePending || undefined}
+      inert={modePending || undefined}
     >
       <div
         data-game-underlay
@@ -1950,7 +2195,7 @@ export function GameScreen({
       >
         {mode === 'edit' && <EditorSaveStatus saved={savedLabel(editStartup ?? sessionView?.saved)} />}
         <GameEditWorkspace
-          editing={mode === 'edit'}
+          editing={mode === 'edit' && (!liveEdit || liveEditReady)}
           onPanelMap={() => openScenes(!panelMapOpen)}
           onPanelMapClose={() => setPanelMapOpen(false)}
           panelChat={

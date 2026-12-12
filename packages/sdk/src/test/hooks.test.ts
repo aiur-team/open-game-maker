@@ -26,8 +26,17 @@ let id = 0;
 const hostMessage = <T extends HostToGame['t']>(t: T, payload: Extract<HostToGame, { t: T }>['payload']) =>
   ({ v: 1, id: `host-${++id}`, t, payload }) as Extract<HostToGame, { t: T }>;
 
-async function start() {
+async function start(liveEdit = false) {
   const fixture = createCounterGame();
+  if (liveEdit) {
+    const game = fixture.module;
+    game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+    const mount = game.mount;
+    game.mount = async (...args) => ({
+      ...(await mount(...args)),
+      liveEdit: { setMode: vi.fn(), applyScene: vi.fn() },
+    });
+  }
   const pending = boot(fixture.module, { hostOrigin: 'https://app.test', headless: true });
   await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
   bridge.onMessage!(
@@ -137,6 +146,25 @@ describe('runtime hooks', () => {
     expect(runtime.clock.tick).toBe(150);
     expect(runtime.clock.paused).toBe(true);
     expect(pausedDuringRender.at(-1)).toBe(true);
+  });
+
+  it('renders the current tick and rejects seeks while live edit holds the clock', async () => {
+    const { metrics, runtime } = await start(true);
+    runtime.hooks.advanceTime(1000);
+    const render = vi.fn();
+    runtime.onFrame(render);
+    bridge.onMessage!(hostMessage('mode:edit', {}));
+
+    runtime.hooks.renderAt(1000);
+    expect(render).toHaveBeenCalledOnce();
+    expect(() => runtime.hooks.renderAt(2000)).toThrow('live edit');
+    expect(() => runtime.hooks.renderAt(0)).toThrow('live edit');
+    expect(metrics.restoreCalls).toHaveLength(0);
+    expect(runtime.clock.tick).toBe(60);
+
+    bridge.onMessage!(hostMessage('mode:play', {}));
+    expect(runtime.clock.paused).toBe(false);
+    runtime.dispose();
   });
 
   it('rejects rewinds older than the retained history window', async () => {

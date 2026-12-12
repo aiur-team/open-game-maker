@@ -10,6 +10,7 @@ import {
   GlassDevPanel,
   GlassDevSwatches,
   GlassDrillTally,
+  GlassEditorMode,
   GlassEditorPick,
   GlassEditorPicks,
   GlassEmptyState,
@@ -454,6 +455,14 @@ export const EDITOR_COLLECTION: Collection = {
   rule: 'Controls and actions for tuning a game live.',
   entries: [
     entry(
+      'glass-editor-mode',
+      ['GlassEditorMode'],
+      'Switch a running game between Play and Edit. Short landscape shows the next action as a single orb.',
+      'glass',
+      () => <EditorModeDemo />,
+      'preferred',
+    ),
+    entry(
       'glass-dev-controls',
       ['GlassDevControl', 'GlassDevSwatches', 'GlassDevAction'],
       'Pair a labelled setting with an input and show changes from its default.',
@@ -477,6 +486,11 @@ export const EDITOR_COLLECTION: Collection = {
     ),
   ],
 };
+
+function EditorModeDemo() {
+  const [mode, setMode] = useState<'play' | 'edit'>('edit');
+  return <GlassEditorMode mode={mode} onModeChange={setMode} />;
+}
 
 export const CHAT_STEP_ENTRY = entry(
   'glass-chat-step',

@@ -83,6 +83,9 @@ export interface GameFrame {
   pick(x: number, y: number): ReturnType<HostBridge['pick']>;
   on<T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void): () => void;
   setMode(mode: 'play' | 'edit'): void;
+  changeLiveMode: HostBridge['changeLiveMode'];
+  applyScene: HostBridge['applyScene'];
+  applyLiveDesign: HostBridge['applyLiveDesign'];
   setSettings(settings: Settings): void;
   /** Connect host-owned game audio held by `gateEntryAudio`. */
   releaseAudio(): void;
@@ -433,6 +436,13 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
     on: bridge.on.bind(bridge) as GameFrame['on'],
+    changeLiveMode: async (mode) => {
+      await bridge.changeLiveMode(mode);
+      // The input recording cannot reproduce edits inside the running world.
+      if (mode === 'edit') recorder?.markNonReplayable();
+    },
+    applyScene: bridge.applyScene.bind(bridge),
+    applyLiveDesign: bridge.applyLiveDesign.bind(bridge),
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;
       frameMode = mode;

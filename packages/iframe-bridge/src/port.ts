@@ -9,13 +9,14 @@ import { TokenBucket } from './limits.js';
 import type { Bridge, BridgeStats, Validator } from './types.js';
 
 // prettier-ignore
-export interface PortOptions { validate: Validator; onMessage: (env: Envelope<string, unknown>) => void; now?: () => number; }
+export interface PortOptions { validate: Validator; onMessage: (env: Envelope<string, unknown>) => void; now?: () => number; allowLargeScene?: boolean; }
 // prettier-ignore
 interface HandshakeOptions extends PortOptions { localWindow: Window; origin: string; source?: MessageEventSource | null; cleanup?: () => void; }
 // prettier-ignore
 type Pending = { resolve: (value: unknown) => void; reject: (error: BridgeError) => void; timer: ReturnType<typeof setTimeout>; type: string; };
 type Drop = keyof BridgeStats['dropped'];
 const zeroStats = (): BridgeStats => ({ dropped: { tooLarge: 0, rateLimited: 0, invalid: 0 }, sent: 0, received: 0 });
+const LARGE_SCENE_MAX_CHARS = 16_777_216;
 
 // prettier-ignore
 export class PortBridge implements Bridge {
@@ -56,7 +57,9 @@ export class PortBridge implements Bridge {
     if (!this.port) throw new BridgeError(this.closed ? 'closed' : 'not_ready');
     const data = JSON.stringify(env);
     const captureLimit = REPORT_CAPTURE_MAX_CHARS + 1024;
-    if (data.length > BRIDGE_MAX_BYTES && (env.t !== 'capture.frame' || !env.replyTo || data.length > captureLimit)) throw new BridgeError('too_large');
+    const largeCapture = env.t === 'capture.frame' && env.replyTo && data.length <= captureLimit;
+    const largeScene = env.t === 'scene.apply' && data.length <= LARGE_SCENE_MAX_CHARS;
+    if (data.length > BRIDGE_MAX_BYTES && !largeCapture && !largeScene) throw new BridgeError('too_large');
     this.port.postMessage(data);
     this.state.sent += 1;
   }
@@ -94,14 +97,18 @@ export class PortBridge implements Bridge {
     if (this.closed) return;
     if (typeof data !== 'string') return this.drop('invalid');
     const large = data.length > BRIDGE_MAX_BYTES;
-    if (large && (data.length > REPORT_CAPTURE_MAX_CHARS + 1024 || !Array.from(this.pending.values()).some((pending) => pending.type === 'capture.still'))) return this.drop('tooLarge');
+    const couldBeCapture = data.length <= REPORT_CAPTURE_MAX_CHARS + 1024 && Array.from(this.pending.values()).some((pending) => pending.type === 'capture.still');
+    const couldBeScene = this.opts.allowLargeScene && data.length <= LARGE_SCENE_MAX_CHARS;
+    if (large && !couldBeCapture && !couldBeScene) return this.drop('tooLarge');
     if (large && !this.captureBucket.take(this.now())) return this.drop('rateLimited');
     if (!this.bucket.take(this.now())) return this.drop('rateLimited');
     let env: Envelope<string, unknown> | null;
     try { env = this.opts.validate(JSON.parse(data)); }
-    catch { return this.drop('invalid'); }
-    if (!env) return this.drop('invalid');
-    if (large && (env.t !== 'capture.frame' || !env.replyTo || this.pending.get(env.replyTo)?.type !== 'capture.still')) return this.drop('tooLarge');
+    catch { return this.drop(large ? 'tooLarge' : 'invalid'); }
+    if (!env) return this.drop(large ? 'tooLarge' : 'invalid');
+    const isCapture = couldBeCapture && env.t === 'capture.frame' && env.replyTo && this.pending.get(env.replyTo)?.type === 'capture.still';
+    const isScene = couldBeScene && env.t === 'scene.apply' && !env.replyTo;
+    if (large && !isCapture && !isScene) return this.drop('tooLarge');
     this.state.received += 1;
     const request = env.replyTo ? this.pending.get(env.replyTo) : undefined;
     if (!request) return this.opts.onMessage(env);

@@ -90,6 +90,53 @@ describe('scene source', () => {
 });
 
 describe('SceneStrip', () => {
+  it('keeps the current map open if saving fails before switching to a scenario', async () => {
+    getEditorScenes.mockResolvedValue({
+      scenes: [{ id: 'cave', rev: 1, author: 'kevin', updatedAt: '2026-11-20T00:00:00.000Z', agents: {} }],
+    });
+    let finishSave!: (saved: boolean) => void;
+    const beforeOpen = vi.fn(
+      () =>
+        new Promise<boolean>((resolve) => {
+          finishSave = resolve;
+        }),
+    );
+    render(
+      <MemoryRouter initialEntries={['/g/dusk-helm?mode=edit&scene=cave&scenario=current']}>
+        <SceneStrip gameId="dusk-helm" scenarios={['other']} preserveRun beforeOpen={beforeOpen} />
+        <Probe />
+      </MemoryRouter>,
+    );
+    const cave = await screen.findByRole('button', { name: 'Cave, changed by you, revision 1' });
+    const other = screen.getByRole('button', { name: 'Other, changed by an agent' });
+    fireEvent.click(other);
+    expect(new URLSearchParams(search).get('scene')).toBe('cave');
+    await act(async () => finishSave(false));
+    expect(cave).toHaveAttribute('aria-pressed', 'true');
+    expect(new URLSearchParams(search).get('scenario')).toBe('current');
+
+    fireEvent.click(other);
+    await act(async () => finishSave(true));
+    expect(other).toHaveAttribute('aria-pressed', 'true');
+    expect(new URLSearchParams(search).get('scene')).toBe('other');
+    expect(new URLSearchParams(search).get('scenario')).toBe('other');
+  });
+
+  it('opens a saved scene without restarting the current live-edit scenario', async () => {
+    getEditorScenes.mockResolvedValue({
+      scenes: [{ id: 'cave', rev: 1, author: 'kevin', updatedAt: '2026-11-20T00:00:00.000Z', agents: {} }],
+    });
+    render(
+      <MemoryRouter initialEntries={['/g/dusk-helm?mode=edit&scenario=current']}>
+        <SceneStrip gameId="dusk-helm" preserveRun />
+        <Probe />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Cave, changed by you, revision 1' }));
+    expect(new URLSearchParams(search).get('scene')).toBe('cave');
+    expect(new URLSearchParams(search).get('scenario')).toBe('current');
+  });
+
   it('stays out of the edit page when the game has no scenes to list', async () => {
     await renderStrip('/g/dusk-helm?mode=edit');
     expect(screen.queryByRole('group', { name: 'Scenes' })).not.toBeInTheDocument();

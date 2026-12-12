@@ -1,0 +1,269 @@
+import type { Envelope } from '@ogm/contracts';
+import { beforeEach, expect, it, vi } from 'vitest';
+import { boot } from './boot.js';
+import { createCounterGame } from '../test/fixtures/counter-game.js';
+
+const bridge = vi.hoisted(() => ({
+  onMessage: undefined as ((message: Envelope<string, unknown>) => void) | undefined,
+  send: vi.fn(),
+}));
+vi.mock('@ogm/iframe-bridge', () => ({
+  openGameBridge: vi.fn((options: { onMessage: (message: Envelope<string, unknown>) => void }) => {
+    bridge.onMessage = options.onMessage;
+    return { ready: Promise.resolve(), send: bridge.send, close: vi.fn(), request: vi.fn() };
+  }),
+}));
+
+const message = (id: string, t: string, payload: unknown = {}): Envelope<string, unknown> => ({
+  v: 1,
+  id,
+  t,
+  payload,
+});
+// Imported games may have a registered scene slug different from the manifest id.
+const scene = {
+  schemaVersion: 1,
+  game: 'registered-slug',
+  scene: 'room',
+  packAdapter: 'test',
+  layers: {},
+  objects: {},
+  hd2d: {},
+};
+
+beforeEach(() => {
+  bridge.onMessage = undefined;
+  bridge.send.mockReset();
+});
+
+it('holds simulation while rendering and applies a live scene without reopening the game', async () => {
+  const game = createCounterGame().module;
+  game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+  const applyScene = vi.fn();
+  const setMode = vi.fn();
+  const mount = game.mount;
+  game.mount = async (...args) => ({ ...(await mount(...args)), liveEdit: { setMode, applyScene } });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  runtime.clock.advance(100);
+  const tick = runtime.clock.tick;
+  bridge.onMessage!(message('edit', 'mode:edit'));
+  runtime.clock.advance(100);
+  expect(runtime.clock.tick).toBe(tick);
+  const render = vi.fn();
+  runtime.onFrame(render);
+  (runtime as typeof runtime & { render(): void }).render();
+  expect(render).toHaveBeenCalledOnce();
+  bridge.onMessage!(message('scene', 'scene.apply', { doc: scene }));
+  expect(applyScene).toHaveBeenCalledWith(scene);
+  expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'scene.applied', replyTo: 'scene' }));
+  bridge.onMessage!(message('play', 'mode:play'));
+  runtime.clock.advance(100);
+  expect(runtime.clock.tick).toBeGreaterThan(tick);
+  expect(setMode.mock.calls.map(([mode]) => mode)).toEqual(['edit', 'play']);
+  expect(bridge.send).toHaveBeenCalledWith(
+    expect.objectContaining({ t: 'mode.changed', replyTo: 'edit', payload: { mode: 'edit', ok: true } }),
+  );
+  runtime.dispose();
+});
+
+it('does not resume an ordinary pause when switching back to play', async () => {
+  const game = createCounterGame().module;
+  game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+  const mount = game.mount;
+  game.mount = async (...args) => ({ ...(await mount(...args)), liveEdit: { setMode: vi.fn(), applyScene: vi.fn() } });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  bridge.onMessage!(message('edit', 'mode:edit'));
+  expect(runtime.clock.paused).toBe(true);
+  bridge.onMessage!(message('pause', 'lifecycle.pause'));
+  bridge.onMessage!(message('play', 'mode:play'));
+  expect(runtime.clock.paused).toBe(true);
+  bridge.onMessage!(message('resume', 'lifecycle.resume'));
+  expect(runtime.clock.paused).toBe(false);
+  runtime.dispose();
+});
+
+it('rejects scene updates until the live edit hold is active', async () => {
+  const game = createCounterGame().module;
+  game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+  const applyScene = vi.fn();
+  const mount = game.mount;
+  game.mount = async (...args) => ({ ...(await mount(...args)), liveEdit: { setMode: vi.fn(), applyScene } });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  bridge.onMessage!(message('legacy', 'mode.set', { mode: 'edit' }));
+  bridge.onMessage!(message('scene-early', 'scene.apply', { doc: scene }));
+  expect(applyScene).not.toHaveBeenCalled();
+  expect(bridge.send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      t: 'scene.applied',
+      replyTo: 'scene-early',
+      payload: expect.objectContaining({ ok: false }),
+    }),
+  );
+  runtime.dispose();
+});
+
+it('waits for an asynchronous scene edit before acknowledging it or resuming play', async () => {
+  const game = createCounterGame().module;
+  game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+  let finish!: () => void;
+  const applyScene = vi.fn(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const setMode = vi.fn();
+  const mount = game.mount;
+  game.mount = async (...args) => ({ ...(await mount(...args)), liveEdit: { setMode, applyScene } });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  bridge.onMessage!(message('edit', 'mode:edit'));
+  await vi.waitFor(() =>
+    expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'mode.changed', replyTo: 'edit' })),
+  );
+  bridge.onMessage!(message('scene', 'scene.apply', { doc: scene }));
+  bridge.onMessage!(message('play', 'mode:play'));
+  await vi.waitFor(() => expect(applyScene).toHaveBeenCalledOnce());
+  expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'scene.applied', replyTo: 'scene' }));
+  expect(setMode).not.toHaveBeenCalledWith('play');
+  finish();
+  await vi.waitFor(() =>
+    expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'mode.changed', replyTo: 'play' })),
+  );
+  expect(bridge.send).toHaveBeenCalledWith(
+    expect.objectContaining({ t: 'scene.applied', replyTo: 'scene', payload: { ok: true } }),
+  );
+  runtime.dispose();
+});
+
+it.each(['mode', 'scene'])('discards queued live edits when disposed during an asynchronous %s hook', async (hook) => {
+  const { module: game, metrics } = createCounterGame();
+  game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+  let finish!: () => void;
+  const hookPending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const setMode = vi.fn((mode: 'play' | 'edit') => (hook === 'mode' && mode === 'edit' ? hookPending : undefined));
+  const applyScene = vi.fn(() => (hook === 'scene' ? hookPending : undefined));
+  const mount = game.mount;
+  game.mount = async (...args) => ({ ...(await mount(...args)), liveEdit: { setMode, applyScene } });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  bridge.onMessage!(message('edit', 'mode:edit'));
+  bridge.onMessage!(message('scene', 'scene.apply', { doc: scene }));
+  bridge.onMessage!(message('play', 'mode:play'));
+  bridge.onMessage!(message('dispose', 'lifecycle.dispose'));
+  expect(metrics.disposed).toBe(1);
+  const modeAtDisposal = runtime.mode;
+  bridge.send.mockClear();
+
+  finish();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  expect(runtime.mode).toBe(modeAtDisposal);
+  expect(setMode.mock.calls).toEqual([['edit']]);
+  expect(applyScene).toHaveBeenCalledTimes(hook === 'scene' ? 1 : 0);
+  expect(bridge.send).not.toHaveBeenCalled();
+});
+
+it('discards local gameplay input received while an asynchronous switch to play is pending', async () => {
+  const game = createCounterGame().module;
+  game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+  let finishPlay!: () => void;
+  const playReady = new Promise<void>((resolve) => {
+    finishPlay = resolve;
+  });
+  const setMode = (mode: 'play' | 'edit') => (mode === 'play' ? playReady : undefined);
+  const mount = game.mount;
+  game.mount = async (...args) => ({ ...(await mount(...args)), liveEdit: { setMode, applyScene: vi.fn() } });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  try {
+    const canvas = document.createElement('canvas');
+    runtime.attachInput({
+      canvas,
+      mapping: { keyboard: { KeyG: 'go' }, touch: 'stick', gamepad: {}, pointerLock: false },
+    });
+    const tap = () => {
+      canvas.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG' }));
+      canvas.dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyG' }));
+    };
+
+    bridge.onMessage!(message('edit', 'mode:edit'));
+    bridge.onMessage!(message('play', 'mode:play'));
+    tap();
+    expect(runtime.clock.advance(17)).toBe(0);
+    finishPlay();
+    await vi.waitFor(() =>
+      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'mode.changed', replyTo: 'play' })),
+    );
+
+    runtime.clock.advance(17);
+    expect(runtime.instance.serialize().data.counter).toBe(0);
+    tap();
+    runtime.clock.advance(17);
+    expect(runtime.instance.serialize().data.counter).toBe(1);
+  } finally {
+    runtime.dispose();
+  }
+});
+
+it('reports a rejected asynchronous scene hook as a failed acknowledgement', async () => {
+  const game = createCounterGame().module;
+  game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+  const mount = game.mount;
+  game.mount = async (...args) => ({
+    ...(await mount(...args)),
+    liveEdit: {
+      setMode: vi.fn(),
+      applyScene: async () => {
+        throw new Error('failed');
+      },
+    },
+  });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  bridge.onMessage!(message('edit', 'mode:edit'));
+  bridge.onMessage!(message('scene-failure', 'scene.apply', { doc: scene }));
+  await vi.waitFor(() =>
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'scene.applied',
+        replyTo: 'scene-failure',
+        payload: expect.objectContaining({ ok: false }),
+      }),
+    ),
+  );
+  runtime.dispose();
+});

@@ -642,6 +642,39 @@ describe('StudioMenu', () => {
     }
   });
 
+  it('hides the live mode bar behind game dialogs and restores it afterward', () => {
+    const controls: GameMenuControls = {
+      actions: [],
+      extras: [],
+      editor: { mode: 'play', modeDisabled: false, onModeChange: vi.fn(), onBack: vi.fn(), onNavigate: vi.fn() },
+    };
+    function GameControls() {
+      const { setPausePanelVisible } = useGameMenu();
+      useGameMenuControls(controls);
+      return (
+        <>
+          <button onClick={() => setPausePanelVisible(true)}>Open game dialog</button>
+          <button onClick={() => setPausePanelVisible(false)}>Close game dialog</button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=play']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <GameControls />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('group', { name: 'Mode' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Open game dialog' }));
+    expect(screen.queryByRole('group', { name: 'Mode' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close game dialog' }));
+    expect(screen.getByRole('group', { name: 'Mode' })).toBeVisible();
+  });
+
   it('does not describe build progress while a creator is playing', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     state.workers = [{ ticket: '12', title: 'Forest backdrop', percent: 50, etaSeconds: 10 }];

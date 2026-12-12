@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import type { GameManifest, SaveSlot } from '@ogm/contracts/browser';
 
 import type { GameFrameController } from '../../features/editor/frame';
+import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { PlatformHud } from './PlatformHud';
 
 function frameHarness() {
@@ -39,6 +40,11 @@ function frameHarness() {
 }
 
 const saveContext = { branch: 'main', buildId: 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ' };
+
+function MenuVisibility() {
+  const { pausePanelVisible } = useGameMenu();
+  return <output data-testid="pause-panel-visible">{String(pausePanelVisible)}</output>;
+}
 
 /** Saves and credits live in More, not on the pause panel itself. */
 async function openSettingsSection(name: string) {
@@ -149,6 +155,32 @@ describe('PlatformHud', () => {
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(close).toHaveBeenCalledWith(false);
+  });
+  it('hides game chrome while the run-start sheet is open', () => {
+    const test = frameHarness();
+    const hud = (showOptions: boolean) => (
+      <MemoryRouter>
+        <GameMenuProvider>
+          <MenuVisibility />
+          <PlatformHud
+            build="draft"
+            frame={test.frame}
+            gameId="game"
+            paused={false}
+            saveContext={saveContext}
+            saves={false}
+            gameOptions={[{ id: 'hints', label: 'Hints', kind: 'toggle', default: true }]}
+            runOptions={showOptions ? { title: 'Endless', options: ['hints'] } : undefined}
+            onResume={vi.fn()}
+          />
+        </GameMenuProvider>
+      </MemoryRouter>
+    );
+    const view = render(hud(true));
+    expect(screen.getByRole('dialog', { name: 'Endless' })).toBeVisible();
+    expect(screen.getByTestId('pause-panel-visible')).toHaveTextContent('true');
+    view.rerender(hud(false));
+    expect(screen.getByTestId('pause-panel-visible')).toHaveTextContent('false');
   });
   it('shows settings during live room play and persists game switches', async () => {
     localStorage.clear();

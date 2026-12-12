@@ -28,6 +28,8 @@ type Options = {
   activeSnapshot?: DesignSnapshot;
   requestOnlySnapshot?: DesignSnapshot;
   previewOnly?: boolean;
+  /** Refresh the branch design before opening the editor on a retained game frame. */
+  refreshOnOpen?: boolean;
   source?: ScenerySource;
   frameRef: RefObject<GameFrameController | undefined>;
   setAdopted: Dispatch<SetStateAction<Adoption | undefined>>;
@@ -41,6 +43,7 @@ export function useEditorSession({
   activeSnapshot,
   requestOnlySnapshot,
   previewOnly = false,
+  refreshOnOpen = false,
   source,
   frameRef,
   setAdopted,
@@ -82,6 +85,7 @@ export function useEditorSession({
     setEditStartup('saving');
     const snapshot = activeSnapshot;
     const sessionId = globalThis.crypto.randomUUID();
+    const refresh = refreshOnOpen ? new AbortController() : undefined;
     let active = true;
     let stream: ReturnType<typeof connectTransactionStream> | undefined;
     let editor: StoreApi<EditorSessionState> | undefined;
@@ -116,6 +120,18 @@ export function useEditorSession({
         }
         if (!result.ok) return;
         let initial = snapshot;
+        if (refresh && snapshot.buildId !== NO_BUILD_ID) {
+          const signal = AbortSignal.any([refresh.signal, AbortSignal.timeout(10_000)]);
+          initial = await getDesignSnapshot(gameId, branch, signal);
+          if (!active || lease.token === undefined) return;
+          // A design for a newer build must go through the existing build adoption flow.
+          if (initial.buildId !== snapshot.buildId) {
+            setEditStartup('read-only');
+            await lease.stop();
+            return;
+          }
+          if (initial.rev < snapshot.rev) throw new Error('The design changed during refresh');
+        }
         if (snapshot.buildId === NO_BUILD_ID) {
           initial = await getDesignSnapshot(gameId, branch);
           if (initial.buildId !== NO_BUILD_ID) {
@@ -140,7 +156,17 @@ export function useEditorSession({
         }
         if (!active) return;
         frameRef.current?.applyDesign(initial.rev, initial.doc, []);
-        editor = createSession(gameId, branch, sessionId, result.lease.token, initial, frameRef, false, () => active);
+        editor = createSession(
+          gameId,
+          branch,
+          sessionId,
+          result.lease.token,
+          initial,
+          frameRef,
+          false,
+          () => active,
+          refreshOnOpen,
+        );
         setSessionStore(editor);
         setEditStartup(undefined);
         stream = connectTransactionStream({
@@ -157,11 +183,24 @@ export function useEditorSession({
 
     return () => {
       active = false;
+      refresh?.abort();
       stream?.close();
       void lease.stop();
       setSessionStore(undefined);
     };
-  }, [activeSnapshot, requestOnlySnapshot, previewOnly, branch, gameId, mode, role, source, frameRef, setAdopted]);
+  }, [
+    activeSnapshot,
+    requestOnlySnapshot,
+    previewOnly,
+    refreshOnOpen,
+    branch,
+    gameId,
+    mode,
+    role,
+    source,
+    frameRef,
+    setAdopted,
+  ]);
 
   useEffect(() => {
     if (sessionStore === undefined) {
@@ -184,6 +223,7 @@ function createSession(
   frameRef: RefObject<GameFrameController | undefined>,
   previewOnly = false,
   isActive?: () => boolean,
+  liveEdit = false,
 ) {
   let previewRev = snapshot.rev;
   return createEditorSession({
@@ -191,6 +231,7 @@ function createSession(
     leaseToken,
     snapshot,
     ephemeral: previewOnly,
+    liveEdit,
     isActive,
     api: {
       postTransaction: (body, signal) =>
@@ -198,7 +239,7 @@ function createSession(
           ? Promise.resolve({ ok: true as const, rev: ++previewRev })
           : postTransaction(gameId, branch, body, signal),
       getSnapshot: (signal) => getDesignSnapshot(gameId, branch, signal),
-      resetInstances: previewOnly ? undefined : (body) => resetInstanceCount(gameId, branch, body),
+      resetInstances: previewOnly ? undefined : (body, signal) => resetInstanceCount(gameId, branch, body, signal),
     },
     applyDesign: (doc, patches, rev) => {
       if (isActive?.() !== false) frameRef.current?.applyDesign(rev, doc, patches);

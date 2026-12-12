@@ -1,6 +1,7 @@
 import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, Viewport } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
+import { SceneDocSchema } from '@ogm/contracts/browser';
 import { openGameBridge } from '@ogm/iframe-bridge';
 
 import { EventRing } from './events.js';
@@ -77,7 +78,15 @@ function readyManifest<D, S>(
   inScenario: boolean,
 ): GameManifest {
   const names = declaredScenarios(module);
-  const manifest: GameManifest = names.length ? { ...module.manifest, scenarios: names } : module.manifest;
+  let manifest: GameManifest = names.length ? { ...module.manifest, scenarios: names } : module.manifest;
+  if (
+    (!instance.liveEdit ||
+      typeof instance.liveEdit.setMode !== 'function' ||
+      typeof instance.liveEdit.applyScene !== 'function') &&
+    manifest.capabilities.includes('live-edit')
+  ) {
+    manifest = { ...manifest, capabilities: manifest.capabilities.filter((capability) => capability !== 'live-edit') };
+  }
   /* A scenario run is a slice, not the player's game: the host neither restores nor keeps its saves. */
   if (inScenario) return { ...manifest, saves: false, manualSaveSlots: false };
   if (!manifest.saves) return manifest;
@@ -105,6 +114,25 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   let reportScreenshot: (() => string | undefined) | undefined;
   let eventCursor = 0;
   let lifecyclePaused = false;
+  let editHeld = false;
+  let livePending: Promise<void> | undefined;
+  const enqueueLive = (task: () => void | Promise<void>) => {
+    const start = () => {
+      if (!runtimeState.current) return;
+      try {
+        return task();
+      } catch {
+        return undefined;
+      }
+    };
+    const result = livePending ? livePending.then(start) : start();
+    if (!result) return;
+    const pending = Promise.resolve(result).catch(() => undefined);
+    livePending = pending;
+    void pending.then(() => {
+      if (livePending === pending) livePending = undefined;
+    });
+  };
   let menuResumePending = false;
   const deliverMenuResume = () => {
     if (!menuResumePending || typeof window === 'undefined') return;
@@ -151,6 +179,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
 
   const bridge = openGameBridge({
     hostOrigin,
+    allowLargeScene: module.manifest.capabilities.includes('live-edit'),
     validate: (raw) => {
       const parsed = hostToGameSchema.safeParse(raw);
       return parsed.success ? parsed.data : null;
@@ -234,6 +263,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtime.setLocalPlayerIndex(hello.payload.playerIndex);
     runtimeState.current = runtime;
     runtime.addCleanup(() => {
+      runtimeState.current = undefined;
       cancelPausePreparation?.();
       if (networkResumeTimer !== undefined) clearTimeout(networkResumeTimer);
     });
@@ -498,6 +528,71 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'mode.set':
           active.setMode(envelope.payload.mode);
           return;
+        case 'mode:edit':
+        case 'mode:play': {
+          const mode = envelope.t === 'mode:edit' ? 'edit' : 'play';
+          enqueueLive(() => {
+            if (!module.manifest.capabilities.includes('live-edit') || !active.instance.liveEdit) {
+              send('mode.changed', { mode, ok: false, error: 'live edit is unavailable' }, envelope.id);
+              return;
+            }
+            const wasHeld = editHeld;
+            if (mode === 'edit') {
+              active.discardPendingInput();
+              active.clock.setEditHeld(true);
+            }
+            const success = () => {
+              if (runtimeState.current !== active) return;
+              if (mode === 'play') active.discardPendingInput();
+              editHeld = mode === 'edit';
+              active.clock.setEditHeld(editHeld);
+              active.setMode(mode);
+              send('mode.changed', { mode, ok: true }, envelope.id);
+            };
+            const failure = () => {
+              if (runtimeState.current !== active) return;
+              active.clock.setEditHeld(wasHeld);
+              send('mode.changed', { mode, ok: false, error: 'mode change failed' }, envelope.id);
+            };
+            try {
+              const pending = active.instance.liveEdit.setMode(mode);
+              if (pending) return Promise.resolve(pending).then(success, failure);
+              success();
+            } catch {
+              failure();
+            }
+          });
+          return;
+        }
+        case 'scene.apply': {
+          enqueueLive(() => {
+            const scene = SceneDocSchema.safeParse(envelope.payload.doc);
+            if (
+              !module.manifest.capabilities.includes('live-edit') ||
+              !active.instance.liveEdit ||
+              !editHeld ||
+              !scene.success
+            ) {
+              send('scene.applied', { ok: false, error: 'scene edit is unavailable or invalid' }, envelope.id);
+              return;
+            }
+            const success = () => {
+              if (runtimeState.current === active) send('scene.applied', { ok: true }, envelope.id);
+            };
+            const failure = () => {
+              if (runtimeState.current === active)
+                send('scene.applied', { ok: false, error: 'scene edit failed' }, envelope.id);
+            };
+            try {
+              const pending = active.instance.liveEdit.applyScene(scene.data);
+              if (pending) return Promise.resolve(pending).then(success, failure);
+              success();
+            } catch {
+              failure();
+            }
+          });
+          return;
+        }
         case 'design.apply': {
           const design = module.designSchema.safeParse(envelope.payload.doc);
           if (!design.success) {

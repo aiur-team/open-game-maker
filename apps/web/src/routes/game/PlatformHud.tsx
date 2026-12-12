@@ -192,10 +192,6 @@ export function PlatformHud({
   }, [setHostsPlayMenu]);
   // The game's own extras (a room invite) sit in More; players never get them (#1420).
   const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
-  useLayoutEffect(() => {
-    setPausePanelVisible?.(visible);
-    return () => setPausePanelVisible?.(false);
-  }, [setPausePanelVisible, visible]);
   const [slots, setSlots] = useState<SaveSlot[]>();
   const [savesAvailable, setSavesAvailable] = useState(false);
   const [loadingSave, setLoadingSave] = useState(false);
@@ -353,6 +349,10 @@ export function PlatformHud({
     ? runOptions.options.flatMap((id) => gameOptions?.find((option) => option.id === id) ?? [])
     : [];
   const runSheet = runOptions !== undefined && runOptionList.length > 0 && !visible;
+  useLayoutEffect(() => {
+    setPausePanelVisible?.(visible || runSheet);
+    return () => setPausePanelVisible?.(false);
+  }, [runSheet, setPausePanelVisible, visible]);
   /* A request naming no declared option has nothing to show: answer it so the game falls back to its own screen. */
   const runOptionsUnknown = runOptions !== undefined && runOptionList.length === 0;
   useEffect(() => {

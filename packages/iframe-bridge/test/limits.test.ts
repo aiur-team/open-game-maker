@@ -53,6 +53,27 @@ describe('bridge limits', () => {
     expect(bridge.stats().sent).toBe(0);
   });
 
+  it('allows a bounded large scene only to a game that opted in', async () => {
+    const [sender, receiver] = ports();
+    opened.push(sender, receiver);
+    const onMessage = vi.fn();
+    const game = attachPort(receiver, { validate, onMessage, allowLargeScene: true });
+    const host = attachPort(sender, { validate, onMessage: vi.fn() });
+    const scene = { v: 1 as const, id: 'scene', t: 'scene.apply', payload: { doc: 'x'.repeat(BRIDGE_MAX_BYTES) } };
+    host.send(scene);
+    await vi.waitFor(() => expect(onMessage).toHaveBeenCalledWith(scene));
+    expect(game.stats().dropped.tooLarge).toBe(0);
+    expect(() => host.send({ ...scene, t: 'other' })).toThrowError(new BridgeError('too_large'));
+    expect(() => host.send({ ...scene, payload: { doc: 'x'.repeat(16_777_216) } })).toThrowError(
+      new BridgeError('too_large'),
+    );
+    const [legacyPort, legacyPeer] = ports();
+    opened.push(legacyPort, legacyPeer);
+    const legacy = attachPort(legacyPort, { validate, onMessage: vi.fn() });
+    legacyPeer.postMessage(JSON.stringify(scene));
+    await vi.waitFor(() => expect(legacy.stats().dropped.tooLarge).toBe(1));
+  });
+
   it('accepts a large frame only as the reply to a pending still request', async () => {
     const [local, peer] = ports();
     opened.push(local, peer);

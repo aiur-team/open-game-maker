@@ -21,6 +21,8 @@ export function SceneStrip({
   compactToggle = false,
   onOpenChange,
   onAvailabilityChange,
+  preserveRun = false,
+  beforeOpen,
 }: {
   gameId: string;
   /** The running build; its scenarios are only offered while it runs. */
@@ -32,21 +34,19 @@ export function SceneStrip({
   compactToggle?: boolean;
   onOpenChange?(open: boolean): void;
   onAvailabilityChange?(available: boolean): void;
+  /** Opening a saved scene in a live session must not restart its running scenario. */
+  preserveRun?: boolean;
+  /** Finish saving the current scene before selecting another chip. */
+  beforeOpen?(): Promise<boolean>;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const currentSearch = useRef(searchParams);
+  currentSearch.current = searchParams;
   /** `fixture` shows the sample scenes. */
   const source = searchParams.get('scenes');
   /** The open scene; without one, the game's running scenario picks the card until the game loads scene documents. */
   const scene = searchParams.get('scene');
   const scenario = searchParams.get('scenario');
-  const onOpen = (card: SceneCard) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('scene', card.id);
-    if (card.scenario === undefined) next.delete('scenario');
-    else next.set('scenario', card.scenario);
-    setSearchParams(next, { replace: true });
-    onOpenChange?.(false);
-  };
   const [loaded, setScenes] = useState<SceneCard[]>([]);
   /* The list outlives the frame: picking a scenario remounts the game, which reports its scenarios again once ready.
      It belongs to one build, so another build's chips never start a scenario this one lacks. */
@@ -76,6 +76,22 @@ export function SceneStrip({
       ?.querySelector('.scene-chip[aria-pressed="true"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [open?.id]);
+  const onOpen = async (card: SceneCard, add = false) => {
+    const next = new URLSearchParams(searchParams);
+    next.set('scene', card.id);
+    if (card.scenario === undefined) {
+      if (!preserveRun) next.delete('scenario');
+    } else next.set('scenario', card.scenario);
+    if (next.toString() === searchParams.toString()) {
+      onOpenChange?.(false);
+      return;
+    }
+    if (beforeOpen && (!(await beforeOpen()) || !strip.current || currentSearch.current !== searchParams)) return;
+    if (add) setScenes((previous) => [...previous, card]);
+    setSearchParams(next, { replace: true });
+    onOpenChange?.(false);
+  };
+
   if (!available) return null;
   return (
     <FocusZone id={EDITOR_FOCUS_ZONES.scenes} className="scene-strip-layer" domNavigation="horizontal">
@@ -102,11 +118,7 @@ export function SceneStrip({
           className="scene-strip-add"
           aria-label="New scene"
           disabled={!canCreateScene()}
-          onClick={() => {
-            const card = newScene(scenes);
-            setScenes([...loaded, card]);
-            onOpen(card);
-          }}
+          onClick={() => void onOpen(newScene(scenes), true)}
         >
           <Icon name="plus" />
         </GlassOrb>
@@ -119,7 +131,7 @@ export function SceneStrip({
               type="button"
               aria-pressed={card === open}
               aria-label={chipLabel(card, agent)}
-              onClick={() => onOpen(card)}
+              onClick={() => void onOpen(card)}
             >
               <span className="scene-chip-picture">
                 {card.thumbnail ? (

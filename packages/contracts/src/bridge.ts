@@ -136,6 +136,10 @@ export const hostToGameSchema = z
       }),
     ),
     envelope('mode.set', z.looseObject({ mode: playMode })),
+    envelope('mode:edit', empty),
+    envelope('mode:play', empty),
+    /** A complete scene snapshot; the game validates its contents before applying it. */
+    envelope('scene.apply', z.looseObject({ doc: z.unknown() })),
     /** The run-start sheet closed: `play` when the player pressed Play, false when they backed out. */
     envelope('run.options.closed', z.looseObject({ play: z.boolean() })),
     /** Host-validated effective design; the host checks the sender's role before forwarding. */
@@ -387,6 +391,8 @@ export const gameToHostSchema = z
       'design.applied',
       z.looseObject({ rev: z.number().int().min(0), result: z.enum(['live', 'restart-scene']) }),
     ),
+    envelope('mode.changed', z.looseObject({ mode: playMode, ok: z.boolean(), error: z.string().optional() })),
+    envelope('scene.applied', z.looseObject({ ok: z.boolean(), error: z.string().optional() })),
     envelope('editor.picked', z.looseObject({ targets: z.array(targetRefSchema) })),
     envelope(
       'editor.panels.set',

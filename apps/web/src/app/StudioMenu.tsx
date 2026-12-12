@@ -911,7 +911,7 @@ export function StudioMenu() {
         ) : null}
       </GlassOrb>
       {editor && (
-        <div data-studio-menu-boundary>
+        <div data-studio-menu-boundary hidden={pausePanelVisible}>
           <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="studio-editor-bar" domNavigation="horizontal">
             <GlassEditorTopBar
               {...editor}
@@ -921,7 +921,7 @@ export function StudioMenu() {
               onMenu={toggleMenu}
               resources={canCreate && <ResourceChip onToggle={() => editor.onNavigate('/settings/energy')} />}
             />
-            {!open && gameId && (
+            {!open && gameId && editor.mode === 'edit' && (
               <GlassEditorActivityBanner
                 className="studio-editor-activity"
                 count={editorWorkers.filter((worker) => worker.running).length}

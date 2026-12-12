@@ -127,6 +127,44 @@ describe('createGameFrame', () => {
     frame.dispose();
   });
 
+  it('marks a deterministic recording non-replayable after entering live edit', async () => {
+    const on = vi.spyOn(HostBridge.prototype, 'on');
+    const request = vi.spyOn(HostBridge.prototype, 'request').mockResolvedValue({ tick: 60, state: { score: 0 } });
+    const changeLiveMode = vi
+      .spyOn(HostBridge.prototype, 'changeLiveMode')
+      .mockRejectedValueOnce(new Error('edit refused'))
+      .mockResolvedValue(undefined);
+    const frame = createGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g1',
+      buildId: 'b1',
+      build: 'draft',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'owner',
+      replay: { seed: 42 },
+    });
+    try {
+      const ready = on.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
+      ready({ manifest: { deterministic: true, capabilities: ['live-edit'], inputs: { actions: {} } }, marks: [] });
+
+      await expect(frame.changeLiveMode('edit')).rejects.toThrow('edit refused');
+      expect((await frame.captureReplay())?.meta.replayable).toBe(true);
+
+      await frame.changeLiveMode('edit');
+      await frame.changeLiveMode('play');
+      expect((await frame.captureReplay())?.meta.replayable).toBe(false);
+    } finally {
+      frame.dispose();
+      changeLiveMode.mockRestore();
+      request.mockRestore();
+      on.mockRestore();
+    }
+  });
+
   it('keeps a live build in an opaque frame pinned to its generation', () => {
     const frame = createGameFrame({
       container: document.createElement('div'),

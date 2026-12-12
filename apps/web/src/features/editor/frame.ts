@@ -21,9 +21,11 @@ import type {
   PlayerSettings,
   Pose,
   SaveData,
+  SceneDoc,
   TargetRef,
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
+import { BridgeError } from '@ogm/iframe-bridge';
 
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { breadcrumb } from '../telemetry/telemetry';
@@ -40,7 +42,12 @@ type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSet
   project?: GameFrame['project'];
   pick?: GameFrame['pick'];
   releaseAudio?: GameFrame['releaseAudio'];
+  changeLiveMode?: GameFrame['changeLiveMode'];
+  applyScene?: GameFrame['applyScene'];
+  applyLiveDesign?: GameFrame['applyLiveDesign'];
 };
+
+type LiveDesign = Extract<HostToGame, { t: 'design.apply' }>['payload'];
 
 export type GameLoadProgress = Extract<GameLoadEvent, { t: 'load.progress' }>['payload'];
 export type GameLoadDone = Extract<GameLoadEvent, { t: 'load.done' }>['payload'];
@@ -83,9 +90,13 @@ export type GameFrameController = {
   state(): GameFrameState;
   releaseEntryAudio?(): void;
   setMode(mode: 'play' | 'edit'): void;
+  switchLiveMode?(mode: 'play' | 'edit'): Promise<void>;
+  applyScene?(doc: SceneDoc): void;
   setSettings(settings: PlayerSettings): void;
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
+  /** Show a transient transform while keeping the acknowledged design queue bounded. */
+  previewDesign?(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
   editorAction?(id: string): void;
   pick(x: number, y: number): void;
   pickAt(x: number, y: number): Promise<TargetRef[]>;
@@ -151,6 +162,10 @@ export type MountGameFrameOptions = {
   onRootRequest?: () => void;
   draftGrant?: string;
   mode: 'play' | 'edit';
+  /** Only a creator's solo session may use the live edit bridge. */
+  allowLiveEdit?: boolean | (() => boolean);
+  onLiveEditError?(): void;
+  onLiveEditUnrecoverable?(recoverTo?: 'play'): void;
   gateEntryAudio?: boolean;
   design: { rev: number; doc: DesignDoc };
   build?: 'draft' | 'test' | 'published';
@@ -212,6 +227,140 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let saveWriteSubscribers = 0;
   let startupWriteWindow = true;
   let currentMode = options.mode;
+  let requestedLiveMode = options.mode;
+  let liveEditing = false;
+  let liveQueue = Promise.resolve();
+  let modeTransition = Promise.resolve();
+  let transitionSequence = 0;
+  let transitionPending = false;
+  const pendingScenes = new Map<string, { doc: SceneDoc }>();
+  let sceneWorkerScheduled = false;
+  let nextSceneSendAt = 0;
+  let unconfirmedDesign: LiveDesign | undefined;
+  let pendingDesignPreview: { payload: LiveDesign } | undefined;
+  const liveAllowed = () =>
+    typeof options.allowLiveEdit === 'function' ? options.allowLiveEdit() : options.allowLiveEdit === true;
+  const requireReplayAvailable = () => {
+    if (liveEditing || (transitionPending && requestedLiveMode === 'edit'))
+      throw new Error('Replay cannot replace the running game during live edit');
+  };
+  const usesLiveDesignQueue = () =>
+    frame.applyLiveDesign !== undefined &&
+    current.manifest?.capabilities.includes('live-edit') === true &&
+    (liveAllowed() || liveEditing || requestedLiveMode === 'edit');
+  const enqueueLive = (task: () => Promise<void>) => {
+    const result = liveQueue.then(async () => {
+      if (disposed) throw new Error('game frame is closed');
+      await task();
+    });
+    liveQueue = result.catch(() => undefined);
+    return result;
+  };
+  const reportLiveFailure = () => {
+    if (!disposed) options.onLiveEditError?.();
+  };
+  const confirmDesign = async (payload: LiveDesign) => {
+    if (!liveAllowed() || !frame.applyLiveDesign) throw new Error('live edit is unavailable');
+    // A persisted revision can reuse the optimistic document with no patches. Retry any unconfirmed work for it.
+    const next =
+      !payload.patches.length && unconfirmedDesign && unconfirmedDesign.doc === payload.doc
+        ? { ...payload, patches: unconfirmedDesign.patches }
+        : payload;
+    unconfirmedDesign = next;
+    await frame.applyLiveDesign(next);
+    unconfirmedDesign = undefined;
+  };
+  const drainScenes = async () => {
+    let rejection: { error: unknown } | undefined;
+    for (const [scene, pending] of pendingScenes) {
+      if (!liveEditing || !liveAllowed() || !frame.applyScene) throw new Error('live edit mode is unavailable');
+      const delay = nextSceneSendAt - Date.now();
+      if (delay > 0) await new Promise<void>((resolve) => setTimeout(resolve, delay));
+      if (disposed || !liveAllowed()) throw new Error('edit access was revoked');
+      if (pendingScenes.get(scene) !== pending) continue;
+      nextSceneSendAt = Date.now() + 200;
+      try {
+        await frame.applyScene(pending.doc);
+        if (pendingScenes.get(scene) === pending) pendingScenes.delete(scene);
+      } catch (error) {
+        // A transport failure can leave every later hook waiting behind this one.
+        if (error instanceof BridgeError && (error.code === 'timeout' || error.code === 'closed')) throw error;
+        rejection ??= { error };
+      }
+    }
+    if (rejection && pendingScenes.size) throw rejection.error;
+  };
+  const switchLiveMode = (mode: 'play' | 'edit'): Promise<void> => {
+    if (
+      !current.manifest?.capabilities.includes('live-edit') ||
+      !frame.changeLiveMode ||
+      (mode === 'edit' && !liveAllowed())
+    )
+      return Promise.reject(new Error('live edit is unavailable'));
+    if (requestedLiveMode === mode) return transitionPending ? modeTransition : Promise.resolve();
+    requestedLiveMode = mode;
+    if (mode === 'play') pendingDesignPreview = undefined;
+    const sequence = ++transitionSequence;
+    transitionPending = true;
+    modeTransition = enqueueLive(async () => {
+      if (mode === 'play' && liveAllowed()) {
+        try {
+          await drainScenes();
+          if (unconfirmedDesign && liveAllowed()) await confirmDesign(unconfirmedDesign);
+        } catch (error) {
+          // The game may be waiting for an edit hook that will never settle.
+          if (!disposed && error instanceof BridgeError && (error.code === 'timeout' || error.code === 'closed'))
+            options.onLiveEditUnrecoverable?.('play');
+          throw error;
+        }
+      }
+      if (mode === 'edit' && !liveAllowed()) throw new Error('edit access was revoked');
+      try {
+        await frame.changeLiveMode!(mode);
+      } catch (error) {
+        // The game may have changed mode even if its acknowledgement was lost.
+        try {
+          let restoredMode: 'edit' | 'play' = liveEditing && liveAllowed() ? 'edit' : 'play';
+          await frame.changeLiveMode!(restoredMode);
+          if (restoredMode === 'edit' && !liveAllowed()) {
+            await frame.changeLiveMode!('play');
+            restoredMode = 'play';
+          }
+          if (restoredMode === 'play') {
+            liveEditing = false;
+            currentMode = 'play';
+            frame.setMode('play');
+          }
+        } catch {
+          if (!disposed) options.onLiveEditUnrecoverable?.();
+        }
+        throw error;
+      }
+      if (disposed) throw new Error('game frame is closed');
+      if (mode === 'edit' && !liveAllowed()) {
+        try {
+          await frame.changeLiveMode!('play');
+          frame.setMode('play');
+        } catch {
+          if (!disposed) options.onLiveEditUnrecoverable?.();
+        }
+        throw new Error('edit access was revoked');
+      }
+      liveEditing = mode === 'edit';
+      if (!liveEditing) unconfirmedDesign = undefined;
+      currentMode = mode;
+      frame.setMode(mode);
+    })
+      .catch((error: unknown) => {
+        if (requestedLiveMode === mode) requestedLiveMode = liveEditing ? 'edit' : 'play';
+        reportLiveFailure();
+        throw error;
+      })
+      .finally(() => {
+        if (transitionSequence === sequence) transitionPending = false;
+      });
+    return modeTransition;
+  };
   let roomMessageSequence = 0;
   const emitRoomMessage = (type: GameToHost['t'], payload: unknown) => {
     roomMessageSequence += 1;
@@ -578,6 +727,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     captureSave: () => frame.captureSave?.() ?? Promise.reject(new Error('Snapshot capture unavailable')),
     captureReplay: () => frame.captureReplay?.() ?? Promise.resolve(undefined),
     seekReplay: async (replay, targetTick) => {
+      requireReplayAvailable();
       if (!frame.request) throw new Error('game frame does not support replay');
       const record = parseReplay(replay);
       if (!record.meta.replayable) throw new Error('replay is marked non-replayable');
@@ -601,6 +751,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       });
     },
     verifyReplay: async (replay) => {
+      requireReplayAvailable();
       if (!frame.request) throw new Error('game frame does not support replay');
       const record = parseReplay(replay);
       if (record.meta.game !== options.gameId || record.meta.buildId !== options.buildId)
@@ -624,12 +775,40 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       }
     },
     setMode: (mode) => {
-      currentMode = mode;
       if (mode !== 'play') {
         startupWrites.length = 0;
         startupWriteWindow = false;
       }
-      frame.setMode(mode);
+      if (
+        (liveAllowed() || liveEditing || requestedLiveMode === 'edit') &&
+        current.manifest?.capabilities.includes('live-edit') &&
+        frame.changeLiveMode
+      )
+        void switchLiveMode(mode).catch(() => undefined);
+      else {
+        currentMode = mode;
+        frame.setMode(mode);
+      }
+    },
+    switchLiveMode,
+    applyScene: (doc) => {
+      if (
+        requestedLiveMode !== 'edit' ||
+        !liveAllowed() ||
+        !current.manifest?.capabilities.includes('live-edit') ||
+        !frame.applyScene
+      )
+        return;
+      // Coalesce updates to this scene and retain the order of the remaining snapshots.
+      pendingScenes.delete(doc.scene);
+      pendingScenes.set(doc.scene, { doc });
+      if (sceneWorkerScheduled) return;
+      sceneWorkerScheduled = true;
+      void enqueueLive(drainScenes)
+        .catch(reportLiveFailure)
+        .finally(() => {
+          sceneWorkerScheduled = false;
+        });
     },
     setSettings: (settings) => {
       currentSettings = settings;
@@ -641,10 +820,42 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       sendSettings();
     },
     applyDesign: (rev, doc, patches) => {
-      frame.send('design.apply', { rev, doc, patches: [...patches] });
+      const payload = { rev, doc, patches: [...patches] };
+      pendingDesignPreview = undefined;
+      if (usesLiveDesignQueue()) void enqueueLive(() => confirmDesign(payload)).catch(reportLiveFailure);
+      else frame.send('design.apply', payload);
+    },
+    previewDesign: (rev, doc, patches) => {
+      const payload = { rev, doc, patches: [...patches] };
+      if (!usesLiveDesignQueue()) {
+        frame.send('design.apply', payload);
+        return;
+      }
+      if (!liveAllowed() || requestedLiveMode !== 'edit') return;
+      if (pendingDesignPreview) {
+        pendingDesignPreview.payload = payload;
+        return;
+      }
+      const preview = { payload };
+      pendingDesignPreview = preview;
+      void enqueueLive(async () => {
+        if (pendingDesignPreview !== preview) return;
+        pendingDesignPreview = undefined;
+        if (liveEditing && liveAllowed()) await frame.applyLiveDesign?.(preview.payload);
+      }).catch(reportLiveFailure);
     },
     editorAction: (id) => {
-      frame.send('editor.action', { id });
+      const send = () => frame.send('editor.action', { id });
+      if (
+        liveAllowed() &&
+        current.manifest?.capabilities.includes('live-edit') &&
+        (liveEditing || requestedLiveMode === 'edit')
+      )
+        void enqueueLive(async () => {
+          if (!liveEditing || !liveAllowed()) throw new Error('live edit is unavailable');
+          send();
+        }).catch(reportLiveFailure);
+      else send();
     },
     pick: (x, y) => {
       frame.send('editor.pick', { x, y });
