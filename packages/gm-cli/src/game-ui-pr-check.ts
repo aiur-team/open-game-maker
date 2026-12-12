@@ -75,11 +75,13 @@ export async function gameUiPrCheck(
   for (const prefix of prefixes) {
     const game = prefix ? prefix.split('/')[1]! : 'game';
     const pointer = `${prefix}design/ui-library.json`;
-    const gameFiles = relevant.filter((file) => {
-      if (!file.startsWith(prefix)) return false;
-      const local = file.slice(prefix.length);
-      return (prefix ? gameSource.test(local) : !local.startsWith('design/')) && code.test(file);
-    });
+    const gameFiles = new Set(
+      relevant.filter((file) => {
+        if (!file.startsWith(prefix)) return false;
+        const local = file.slice(prefix.length);
+        return (prefix ? gameSource.test(local) : !local.startsWith('design/')) && code.test(file);
+      }),
+    );
     const show = async (revision: string, file: string) => {
       const entries = await workRead(ctx, 'git', ['-C', ctx.cwd, 'ls-tree', '--name-only', '-z', revision, '--', file]);
       if (!entries.split('\0').includes(file)) return null;
@@ -116,9 +118,11 @@ export async function gameUiPrCheck(
           (source) => file === source || file.startsWith(`${source}/`),
         ),
     );
-    for (const file of [...new Set([...gameFiles, ...designSources])]) {
+    let changedGameSource = false;
+    for (const file of new Set([...gameFiles, ...designSources])) {
       const content = await show('HEAD', file);
       if (content === null) continue; // A deletion cannot introduce a new colour or use a component.
+      if (gameFiles.has(file)) changedGameSource = true;
       const diff = await workRead(ctx, 'git', [
         '-C',
         ctx.cwd,
@@ -134,7 +138,7 @@ export async function gameUiPrCheck(
       if (hasAddedRawHex(file, content, diff, withinLibrary(file)))
         problems.push(`${game}: raw hex colour added outside UI token definitions in ${file}`);
     }
-    if (gameFiles.length && !used) problems.push(`${game}: UI change must touch or use its declared UI library`);
+    if (changedGameSource && !used) problems.push(`${game}: UI change must touch or use its declared UI library`);
   }
   if (prefixes.length) {
     const review = markdownSection(body, 'UI review') ?? '';

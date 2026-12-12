@@ -45,6 +45,14 @@ describe('feature role routing', () => {
     expect(route('Improve movement and update the sprite sheet', [], [])).toEqual(['role:sprite', 'role:gameplay']);
   });
 
+  it('reserves room for set skills only when the daemon may preload them', () => {
+    const title = 'Add a pause menu, smooth movement, and adjust attack timing';
+
+    // With the shipped pack these roles and the largest phase use 162,818 bytes before set skills.
+    expect(route(title, [], [])).toEqual(['role:ui', 'role:combat', 'role:gameplay']);
+    expect(route(title, [], [], true)).toEqual(['role:ui', 'role:combat']);
+  });
+
   it('keeps UI and design roles when the full candidate set exceeds the real preload budget', () => {
     const title = 'Tune attack damage, enemies, bosses, sword, shield and hit feedback';
     const criteria = [
@@ -53,7 +61,7 @@ describe('feature role routing', () => {
       'Add playtests, asset variants and visual polish to that concept',
     ];
     const roles = readRoles();
-    const config = skillsConfig(roles, [{ slug: 'fixture' }]);
+    const config = skillsConfig(roles);
     const available = new Set(roles.map(({ label }) => label));
     const all = routeLabels(routeAsk([title, ...criteria].join('\n'), readCapabilities())).filter((label) =>
       available.has(label),
@@ -63,12 +71,11 @@ describe('feature role routing', () => {
     const sizes = new Map(
       pack.discovery.map(({ name, target }) => [name, Buffer.byteLength(files.get(`${target}/SKILL.md`)!)]),
     );
-    const largestSet = Math.max(...[...sizes].filter(([name]) => name.startsWith('gm-set-')).map(([, bytes]) => bytes));
     const preloadBytes = (labels: string[]) =>
       Math.max(
         ...['phase:mock', 'phase:prototype', 'phase:build', 'phase:polish'].map((phase) => {
-          const skills = new Set(['game:fixture', phase, ...labels].flatMap((label) => config.by_label[label]!));
-          return [...skills].reduce((total, skill) => total + sizes.get(skill)!, largestSet);
+          const skills = new Set([phase, ...labels].flatMap((label) => config.by_label[label]!));
+          return [...skills].reduce((total, skill) => total + sizes.get(skill)!, 0);
         }),
       );
 

@@ -5,6 +5,12 @@ const hex =
 const hashHex = /#[a-f\d]{8}(?![\w-])|#[a-f\d]{6}(?![\w-])|#[a-f\d]{4}(?![\w-])|#[a-f\d]{3}(?![\w-])/i;
 const numericHex = /\b0x[a-f\d]{6}(?:[a-f\d]{2})?(?![\w-])/i;
 
+function withoutCssUrls(text: string): string {
+  return text.replace(/"[^"]*"|'[^']*'|\burl\((?:[^)"']|"[^"]*"|'[^']*')*\)/gi, (token) =>
+    token.startsWith('"') || token.startsWith("'") ? token : token.replace(/[^\n]/g, ' '),
+  );
+}
+
 /** Preserve line numbers and quoted text while removing comments from source evidence. */
 function withoutComments(text: string, file: string): string {
   let result = '';
@@ -103,7 +109,8 @@ function* svgTags(markup: string) {
       previousValue = start;
       values.push({ name: attribute[1]!, value, line });
     }
-    yield { tag: name, attributes: values };
+    const lastLine = tagLine + tag[0].split('\n').length - 1;
+    yield { tag: name, attributes: values, firstLine: tagLine, lastLine };
   }
 }
 
@@ -187,15 +194,15 @@ export function referencesLibrary(
     if (/\brel\s*=\s*["']stylesheet["']/i.test(link[0]) && declaredSource(link[1]!)) return true;
   }
   if (/\.svg$/i.test(file)) {
-    for (const { tag, attributes } of svgTags(clean)) {
+    for (const { tag, attributes, firstLine, lastLine } of svgTags(clean)) {
       if (tag !== 'use') continue;
       const href =
         attributes.find(({ name }) => name === 'href') ?? attributes.find(({ name }) => name === 'xlink:href');
       if (!href) continue;
       const source = href.value.trim().split(/[?#]/, 1)[0];
       if (!source || /^(?:\/|[a-z][\w+.-]*:)/i.test(source)) continue;
-      const sourceLine = href.line + /^\s*/.exec(href.value)![0].split('\n').length - 1;
-      if (added.has(sourceLine) && declaredSource(source)) return true;
+      if (!declaredSource(source)) continue;
+      for (let line = firstLine; line <= lastLine; line++) if (added.has(line)) return true;
     }
   }
   // A previously imported binding counts only when the changed lines use it.
@@ -229,19 +236,24 @@ export function referencesLibrary(
 export function hasAddedRawHex(file: string, text: string, diff: string, librarySource: boolean): boolean {
   const added = addedLineNumbers(diff);
   const clean = withoutComments(text, file);
-  const lines = clean.split('\n');
   const css = /\.(?:css|scss)$/i.test(file);
   const svg = /\.svg$/i.test(file);
   const html = svg || /\.html$/i.test(file);
+  const lines = (
+    svg
+      ? clean.replace(
+          /(<style\b[^>]*>)([\s\S]*?)(<\/style\s*>)/gi,
+          (_element, open: string, contents: string, close: string) => `${open}${withoutCssUrls(contents)}${close}`,
+        )
+      : clean
+  ).split('\n');
   // Dedicated palette/token modules are the definitions consumed by components.
   if (librarySource && /\/(?:tokens?|palette|colou?rs?)\.[cm]?[jt]sx?$/i.test(file)) return false;
   if (svg) {
     for (const { attributes } of svgTags(clean)) {
       for (const { name, value, line } of attributes) {
         if (!/^(?:fill|stroke|style|(?:[\w-]+-)?colou?r)$/i.test(name)) continue;
-        const paint = value.replace(/\/\*[\s\S]*?\*\/|\burl\((?:[^)"']|"[^"]*"|'[^']*')*\)/gi, (match) =>
-          match.replace(/[^\n]/g, ' '),
-        );
+        const paint = withoutCssUrls(value.replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' ')));
         if (paint.split('\n').some((row, offset) => added.has(line + offset) && hashHex.test(row))) return true;
       }
     }

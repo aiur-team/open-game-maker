@@ -38,7 +38,12 @@ export function createFeatureRoleRouter(pack: SkillPack) {
   };
   const largestSetBytes = Math.max(0, ...sets.map((name) => bytesFor([name])));
 
-  return (title: string, criteria: readonly string[], skills: readonly string[]): string[] => {
+  return (
+    title: string,
+    criteria: readonly string[],
+    skills: readonly string[],
+    includeGameSkills = false,
+  ): string[] => {
     const explicit = [...new Set(skills.filter((label) => skillsByRole.has(label)))];
     const candidates = explicit.length
       ? explicit
@@ -48,12 +53,14 @@ export function createFeatureRoleRouter(pack: SkillPack) {
       ...candidates.filter((label) => !UI_ROLES.includes(label)),
     ];
     const selected: string[] = [];
-    let loaded = new Set(gameSkills);
+    // Standard fleet daemons do not map the game label to skills.
+    let loaded = new Set(includeGameSkills ? gameSkills : []);
+    const setBytes = includeGameSkills ? largestSetBytes : 0;
     for (const label of ranked) {
       const candidate = new Set([...loaded, ...skillsByRole.get(label)!]);
       // These labels persist as the ticket advances, but only one phase's skills load at a time.
       const fits = phaseSkills.every(
-        (phase) => bytesFor(new Set([...candidate, ...phase])) + largestSetBytes <= config.preload_max_bytes,
+        (phase) => bytesFor(new Set([...candidate, ...phase])) + setBytes <= config.preload_max_bytes,
       );
       if (!fits) continue;
       selected.push(label);

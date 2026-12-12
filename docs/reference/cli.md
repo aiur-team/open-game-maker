@@ -565,10 +565,10 @@ without anyone remembering them. It matches whole words only, and exits 1 when n
 `roles.md` by hand. `--json` prints `{ labels, routes }`.
 
 The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
-supplied and otherwise reads the title and the individual ticket's acceptance text. A single-ticket plan with no
-acceptance criteria uses the plan summary with the title. The builder applies the roles before dispatch. If the
-combined skills exceed the preload limit, it gives UI and approved-source roles priority and leaves out roles whose
-skills would push it over the limit.
+supplied and otherwise reads the title and the individual ticket's acceptance text. It includes the plan summary
+when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
+preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
+limit.
 
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.

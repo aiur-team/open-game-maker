@@ -130,13 +130,13 @@ function harness(twoTickets = false, kind: 'feature' | 'scope' = 'feature', prot
     removeLabel: vi.fn(async () => undefined),
     setStateLabel: vi.fn(async () => undefined),
   };
-  const aiur: Pick<AiurClient, 'setSpendCap' | 'enqueueTodo'> = {
+  const aiur: Pick<AiurClient, 'setSpendCap' | 'refresh'> = {
     setSpendCap: vi.fn(async (id, usd) => {
       calls.push(`cap:${id}:${usd}`);
       return { amount: usd, currency: 'USD' };
     }),
-    enqueueTodo: vi.fn(async (ids) => {
-      calls.push(`nudge:${ids.join(',')}`);
+    refresh: vi.fn(async () => {
+      calls.push('refresh');
     }),
   };
   const alerts: unknown[] = [];
@@ -211,12 +211,13 @@ describe('fileJob', () => {
 
       const [, issue] = vi.mocked(input.issues.create).mock.calls[0]!;
       expect(issue.labels.filter((label) => label.startsWith('role:')).sort()).toEqual(['role:audio', 'role:ui']);
+      expect(issue.labels).toContain('game:castle-run');
       expect(issue.labels).toContain('phase:mock');
       expect(issue.labels).not.toContain('build-lane:web');
       expect(issue.labels).not.toContain('design:approved');
-      for (const role of ['role:audio', 'role:ui']) {
-        expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', role);
-        expect(input.calls.indexOf(`ensure:${role}`)).toBeLessThan(input.calls.indexOf('create:1'));
+      for (const label of ['role:audio', 'role:ui', 'game:castle-run']) {
+        expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', label);
+        expect(input.calls.indexOf(`ensure:${label}`)).toBeLessThan(input.calls.indexOf('create:1'));
       }
       expect(input.calls.indexOf('create:1')).toBeLessThan(input.calls.indexOf('label:1:castle-run:todo'));
       expect(input.issues.addLabels).not.toHaveBeenCalled();
@@ -286,25 +287,28 @@ describe('fileJob', () => {
     }
   });
 
-  it('uses the feature summary when a single ticket leaves its acceptance criteria empty', async () => {
-    const input = harness();
-    try {
-      setFeaturePlan(input, {
-        ...plan(),
-        title: 'Improve the game',
-        summary: 'Add a pause menu',
-        tickets: [{ key: 'T1', skills: [], dependsOn: [], acceptanceCriteria: [] }],
-      });
+  it.each([{ criteria: [] }, { criteria: ['The player can return to play'] }])(
+    'uses the single-ticket feature summary with acceptance criteria $criteria',
+    async ({ criteria }) => {
+      const input = harness();
+      try {
+        setFeaturePlan(input, {
+          ...plan(),
+          title: 'Improve the game',
+          summary: 'Add a pause menu',
+          tickets: [{ key: 'T1', skills: [], dependsOn: [], acceptanceCriteria: criteria }],
+        });
 
-      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
-      expect(input.issues.create).toHaveBeenCalledWith(
-        'owner/game',
-        expect.objectContaining({ labels: expect.arrayContaining(['role:ui']) }),
-      );
-    } finally {
-      close(input);
-    }
-  });
+        await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+        expect(input.issues.create).toHaveBeenCalledWith(
+          'owner/game',
+          expect.objectContaining({ labels: expect.arrayContaining(['role:ui']) }),
+        );
+      } finally {
+        close(input);
+      }
+    },
+  );
 
   it('routes each ticket by its acceptance criteria when the feature title is generic', async () => {
     const input = harness(true);
@@ -329,9 +333,9 @@ describe('fileJob', () => {
     }
   });
 
-  it('does not finalize filing if cancellation arrives during the nudge', async () => {
+  it('does not finalize filing if cancellation arrives during the daemon refresh', async () => {
     const input = harness();
-    vi.mocked(input.aiur.enqueueTodo).mockImplementation(async () => {
+    vi.mocked(input.aiur.refresh).mockImplementation(async () => {
       input.db
         .update(schema.jobTickets)
         .set({ cancelRequestedAt: NOW.toISOString() })
@@ -370,7 +374,7 @@ describe('fileJob', () => {
 
     await input.intake.fileJob('j_1');
     expect(input.db.select().from(schema.jobs).get()?.state).toBe('admitted');
-    expect(input.aiur.enqueueTodo).not.toHaveBeenCalled();
+    expect(input.aiur.refresh).not.toHaveBeenCalled();
     close(input);
   });
   it('does not make a ticket runnable if cancellation arrives while reading its labels', async () => {
@@ -520,7 +524,7 @@ describe('fileJob', () => {
       'label:1:slot:creator',
       'label:1:priority:1',
       'label:1:castle-run:todo',
-      'nudge:1',
+      'refresh',
     ]);
     expect(input.db.select().from(schema.scopeSessions).get()?.ticket).toBe('1');
     // The daemon is keyed by the game's slug, not its repository: two games in one instance repo get their own daemon.
@@ -528,7 +532,7 @@ describe('fileJob', () => {
     close(input);
   });
 
-  it('files every ticket with spend caps before todo, then nudges once and marks the job filed', async () => {
+  it('files every ticket with spend caps before todo, then refreshes once and marks the job filed', async () => {
     const input = harness(true);
 
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1, 2] });
@@ -550,7 +554,7 @@ describe('fileJob', () => {
       'label:2:slot:creator',
       'label:2:priority:1',
       'label:2:castle-run:todo',
-      'nudge:1,2',
+      'refresh',
     ]);
     expect(input.db.select().from(schema.jobs).where(eq(schema.jobs.id, 'j_1')).get()).toMatchObject({
       state: 'filed',
@@ -567,8 +571,30 @@ describe('fileJob', () => {
     close(input);
   });
 
+  it('leaves an earlier ticket in error when it advances during filing', async () => {
+    const input = harness(true);
+    try {
+      const setSpendCap = vi.mocked(input.aiur.setSpendCap);
+      setSpendCap.mockImplementation(async (id, amount) => {
+        if (id === '2') {
+          const labels = input.labelsByIssue.get(1)!;
+          expect(labels).toContain('castle-run:todo');
+          input.labelsByIssue.set(1, [...labels.filter((label) => label !== 'castle-run:todo'), 'castle-run:error']);
+        }
+        return { amount, currency: 'USD' };
+      });
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1, 2] });
+      expect(input.aiur.refresh).toHaveBeenCalledExactlyOnceWith();
+      expect(input.labelsByIssue.get(1)).toContain('castle-run:error');
+      expect(input.labelsByIssue.get(1)).not.toContain('castle-run:todo');
+    } finally {
+      close(input);
+    }
+  });
+
   // #1270: Dusk Helm shares the open-games daemon (`blobs`), which reads `agent:` labels. A `dusk-helm:todo` ticket
-  // would sit unworked, and the cap and nudge must reach the daemon that will work it.
+  // would sit unworked, and the cap and refresh must reach the daemon that will work it.
   it('files a game that shares a registered daemon with that daemon’s label prefix and client', async () => {
     const input = harness();
     const running = await input.fleet.ensureDaemon();
@@ -586,7 +612,7 @@ describe('fileJob', () => {
     close(input);
   });
 
-  it('resumes from a durable issue row with cap, todo, and nudge only', async () => {
+  it('resumes from a durable issue row with cap, todo, and a refresh only', async () => {
     const input = harness();
     input.db
       .insert(schema.jobTickets)
@@ -607,7 +633,7 @@ describe('fileJob', () => {
       'label:7:slot:creator',
       'label:7:priority:1',
       'label:7:castle-run:todo',
-      'nudge:7',
+      'refresh',
     ]);
     expect(input.db.select().from(schema.jobTickets).get()).toMatchObject({
       issueNumber: 7,
@@ -631,7 +657,7 @@ describe('fileJob', () => {
 
       await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'github' });
       expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 7, 'castle-run:todo');
-      expect(input.aiur.enqueueTodo).not.toHaveBeenCalled();
+      expect(input.aiur.refresh).not.toHaveBeenCalled();
       expect(input.db.select().from(schema.jobTickets).get()?.todoAt).toBeNull();
       addLabels.mockClear();
 
@@ -639,12 +665,16 @@ describe('fileJob', () => {
 
       expect(input.issues.create).not.toHaveBeenCalled();
       expect(addLabels).toHaveBeenCalledTimes(1);
-      const [repo, number, roles] = addLabels.mock.calls[0]!;
-      expect([repo, number, [...roles].sort()]).toEqual(['owner/game', 7, ['role:audio', 'role:ui']]);
+      const [repo, number, labels] = addLabels.mock.calls[0]!;
+      expect([repo, number, [...labels].sort()]).toEqual([
+        'owner/game',
+        7,
+        ['game:castle-run', 'role:audio', 'role:ui'],
+      ]);
       const batch = input.calls.indexOf('label-batch:7');
-      for (const role of roles) {
-        expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', role);
-        expect(input.calls.lastIndexOf(`ensure:${role}`)).toBeLessThan(batch);
+      for (const label of labels) {
+        expect(input.issues.ensureLabel).toHaveBeenCalledWith('owner/game', label);
+        expect(input.calls.lastIndexOf(`ensure:${label}`)).toBeLessThan(batch);
       }
       expect(input.calls.indexOf('label:7:castle-run:todo')).toBeGreaterThan(batch);
     } finally {
@@ -691,7 +721,8 @@ describe('fileJob', () => {
       expect(input.labelsByIssue.get(13)).toEqual(['castle-run:closed', 'slot:creator', 'priority:1']);
       expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 9, expect.any(String));
       expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 10, expect.any(String));
-      expect(input.aiur.enqueueTodo).toHaveBeenCalledExactlyOnceWith(['7', '8', '9', '14']);
+      expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 14, expect.any(String));
+      expect(input.aiur.refresh).toHaveBeenCalledExactlyOnceWith();
     } finally {
       close(input);
     }
@@ -732,7 +763,7 @@ describe('fileJob', () => {
       'label:12:slot:creator',
       'label:12:priority:1',
       'label:12:castle-run:todo',
-      'nudge:12',
+      'refresh',
     ]);
     close(input);
   });
@@ -775,7 +806,7 @@ describe('fileJob', () => {
     await input.intake.sweep();
 
     expect(input.db.select().from(schema.jobs).get()?.state).toBe('filed');
-    expect(input.calls).toContain('nudge:1');
+    expect(input.calls).toContain('refresh');
     close(input);
   });
 
@@ -823,9 +854,9 @@ describe('fileJob', () => {
     close(input);
   });
 
-  it('marks the job filed when the best-effort nudge fails', async () => {
+  it('marks the job filed when the best-effort refresh fails', async () => {
     const input = harness();
-    vi.mocked(input.aiur.enqueueTodo).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(input.aiur.refresh).mockRejectedValueOnce(new Error('offline'));
 
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
     expect(input.db.select().from(schema.jobs).get()?.state).toBe('filed');

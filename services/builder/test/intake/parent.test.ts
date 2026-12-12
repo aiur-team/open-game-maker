@@ -144,13 +144,13 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
     close: vi.fn(async () => undefined),
     setStateLabel: vi.fn(async () => undefined),
   };
-  const aiur: Pick<AiurClient, 'setSpendCap' | 'enqueueTodo'> = {
+  const aiur: Pick<AiurClient, 'setSpendCap' | 'refresh'> = {
     setSpendCap: vi.fn(async (id, usd) => {
       calls.push(`cap:${id}:${usd}`);
       return { amount: usd, currency: 'USD' };
     }),
-    enqueueTodo: vi.fn(async (ids) => {
-      calls.push(`nudge:${ids.join(',')}`);
+    refresh: vi.fn(async () => {
+      calls.push('refresh');
     }),
   };
   const alerts: unknown[] = [];
@@ -331,7 +331,7 @@ describe('New Game parent issue', () => {
     ).toBe(1);
     expect(input.calls).toContain('cap:2:9.000001');
     expect(input.calls).toContain('label:2:lantern-bay:todo');
-    expect(input.calls).toContain('nudge:2');
+    expect(input.calls).toContain('refresh');
     expect(input.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.key, 'new-game')).get()).toMatchObject({
       jobId: 'j_1',
       key: 'new-game',
@@ -449,7 +449,7 @@ describe('New Game parent issue', () => {
     });
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ skipped: 'state:cancelled' });
     expect(input.issues.addLabel).not.toHaveBeenCalled();
-    expect(input.aiur.enqueueTodo).not.toHaveBeenCalled();
+    expect(input.aiur.refresh).not.toHaveBeenCalled();
     close(input);
   });
 
@@ -458,7 +458,7 @@ describe('New Game parent issue', () => {
     vi.mocked(input.aiur.setSpendCap).mockRejectedValueOnce(new Error('offline'));
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'aiur' });
     expect(input.issues.addLabel).not.toHaveBeenCalled();
-    expect(input.aiur.enqueueTodo).not.toHaveBeenCalled();
+    expect(input.aiur.refresh).not.toHaveBeenCalled();
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1, 2] });
     expect(input.issues.create).toHaveBeenCalledTimes(2);
     close(input);
@@ -484,7 +484,7 @@ describe('New Game parent issue', () => {
       'label:1:slot:creator',
       'label:1:priority:1',
       'label:1:lantern-bay:todo',
-      'nudge:1',
+      'refresh',
     ]);
     close(input);
   });
@@ -525,7 +525,7 @@ describe('New Game parent issue', () => {
     expect(input.calls).toContain('label:1:lantern-bay:todo');
     expect(input.calls.indexOf('cap:1:9.000001')).toBeLessThan(input.calls.indexOf('block:1:42'));
     expect(input.calls.indexOf('block:1:42')).toBeLessThan(input.calls.indexOf('label:1:lantern-bay:todo'));
-    expect(input.calls).not.toContain('nudge:1');
+    expect(input.calls).not.toContain('refresh');
     input.db.update(schema.games).set({ githubRepo: 'new-game' }).where(eq(schema.games.id, 'g_1')).run();
     // A cancellation projection can survive a restart before the parent job row is updated.
     input.db
@@ -575,8 +575,8 @@ describe('New Game parent issue', () => {
     await input.intake.fileJob('j_1');
     input.db.update(schema.jobs).set({ state: 'admitted' }).where(eq(schema.jobs.id, 'j_1')).run();
     vi.mocked(input.issues.labels).mockResolvedValueOnce(['lantern-bay:todo']);
-    vi.mocked(input.aiur.enqueueTodo).mockImplementationOnce(async (ids) => {
-      input.calls.push(`nudge:${ids.join(',')}`);
+    vi.mocked(input.aiur.refresh).mockImplementationOnce(async () => {
+      input.calls.push('refresh');
       input.db.update(schema.jobs).set({ state: 'running' }).where(eq(schema.jobs.id, 'j_1')).run();
     });
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
@@ -742,7 +742,7 @@ describe('New Game parent issue', () => {
     await input.intake.fileJob('j_1');
     await promoted;
     expect(input.calls).toContain('label:1:lantern-bay:todo');
-    expect(input.calls).toContain('nudge:1');
+    expect(input.calls).toContain('refresh');
     expect(input.created).toHaveLength(1);
     close(input);
   });

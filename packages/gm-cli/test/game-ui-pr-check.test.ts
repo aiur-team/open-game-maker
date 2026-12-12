@@ -453,6 +453,36 @@ it('accepts an SVG asset that references a declared library sprite', async () =>
   f.commit();
   expect(await f.check()).toBe(1);
   expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+
+  const sprite = (width: number) => `<use\n  href="../src/ui/sprite.svg#abc"\n  width="${width}"\n/>`;
+  f.file(icon, svg(`${sprite(16)}\n<path d="M0 0 h1 v1 z"/>`));
+  f.commit();
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  f.file(icon, svg(`${sprite(24)}\n<path d="M0 0 h1 v1 z"/>`));
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(icon, svg(`${sprite(16)}\n<path d="M0 0 h2 v2 z"/>`));
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+});
+
+it('requires UI review evidence when removing an obsolete SVG asset', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/obsolete.svg';
+  f.file(icon, '<svg xmlns="http://www.w3.org/2000/svg"/>\n');
+  f.commit();
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  f.git('rm', icon);
+  f.git('commit', '-qm', 'remove obsolete SVG');
+
+  expect(await f.check()).toBe(0);
+
+  f.file('pr.md', f.body.replace(/\n## UI review[\s\S]*/, ''));
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('Impeccable');
 });
 
 it('rejects raw SVG colours when the attribute value is on the next line', async () => {
@@ -471,6 +501,25 @@ it('rejects raw SVG colours when the attribute value is on the next line', async
   );
   f.commit();
   expect(await f.check()).toBe(0);
+});
+
+it('distinguishes SVG CSS resource fragments from hex colours', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file('games/cellar/src/ui/sprite.svg', '<svg><mask id="fade"><rect width="1" height="1"/></mask></svg>\n');
+  f.commit();
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  f.file(icon, '<svg class="gc-chip">\n<style>.gc-chip { mask: url(../src/ui/sprite.svg#fade); }</style>\n</svg>\n');
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(
+    icon,
+    '<svg class="gc-chip">\n<text>url(</text>\n<style>.gc-chip { fill: url(#paint) #aabbcc; }</style>\n</svg>\n',
+  );
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
 });
 
 it('requires critique and approved export evidence for asset-only UI changes', async () => {

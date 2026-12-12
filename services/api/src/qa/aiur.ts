@@ -139,6 +139,7 @@ export function createQaAiurClient(
       return true;
     },
     state: unsupported,
+    refresh: unsupported,
     async issue(id) {
       if (id === QA_DAEMON_TICKET) return real().issue(id);
       return unsupported();
