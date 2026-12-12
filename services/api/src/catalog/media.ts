@@ -14,6 +14,7 @@ import sharp from 'sharp';
 
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
+import type { CatalogSource } from './cache.js';
 import { streamMedia, type MediaFile } from './byte-range.js';
 import { optimizedThumbnail, type ThumbnailSource } from './thumbnail-cache.js';
 import { supportsPrivateTiles } from './private-tile-capability.js';
@@ -181,11 +182,11 @@ async function atlasThumbnail(
 /** Resolve the same rights-checked media for playback and derived previews. */
 export async function resolveCatalogMediaFile(
   assetsRoot: string,
-  catalogue: CatalogIndex,
+  catalogue: CatalogSource,
   id: string,
   role: string,
 ): Promise<MediaFile | undefined> {
-  const recovered = catalogue.recovered.get(id);
+  const recovered = catalogue.snapshot?.media(id) ?? catalogue.recovered.get(id);
   const clipThumb = /^clip-thumb-(0|[1-9]\d*)$/.exec(role);
   const sourceFile = /^source-file-(0|[1-9]\d*)$/.exec(role);
   let file: MediaFile | undefined;
@@ -234,14 +235,14 @@ export async function resolveCatalogMediaFile(
 /** Resolve exactly the same rights-checked preview for prewarming and live tile requests. */
 export async function tileSource(
   root: string,
-  catalogue: CatalogIndex,
+  catalogue: CatalogSource,
   id: string,
 ): Promise<{ input: ThumbnailSource; role: string } | undefined> {
   if (catalogue.atlas?.cards) {
     const atlas = await atlasSource(root, id, catalogue.atlas.cards);
     if (atlas) return { ...atlas, role: 'thumb' };
   }
-  const recovered = catalogue.recovered.get(id);
+  const recovered = catalogue.snapshot?.media(id) ?? catalogue.recovered.get(id);
   if (!recovered?.rights.uses.length) return;
   const role = (['thumb', 'specimen', 'diorama', 'sheet'] as const).find((name) => recovered.previews[name]);
   if (!role) return;
@@ -252,7 +253,7 @@ export async function tileSource(
 
 export function catalogMediaRoutes(
   assetsRoot: string | undefined,
-  index: () => Promise<CatalogIndex | undefined>,
+  index: () => Promise<CatalogSource | undefined>,
   capability?: () => Promise<boolean>,
 ): Hono<ApiBindings> {
   return new Hono<ApiBindings>().get('/assets/:id/media/:role', async (c) => {

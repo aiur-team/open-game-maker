@@ -9,6 +9,9 @@ import { readIndexJson, writeIndexJson } from './index-json.js';
 import {
   buildInfo,
   identityOf,
+  isIdIndexPublished,
+  publishedIdentity,
+  publishedIndexStarted,
   readBuildInfo,
   restampIdIndex,
   sameIdentity,
@@ -247,32 +250,42 @@ export async function writeIndex(
   started?: number,
   sampledAt?: number,
 ): Promise<string> {
+  const release = await lockIndex(root);
+  if (!release) throw new Error('could not acquire the card index publication lock');
+  try {
+    return await publishIndex(root, index, started, sampledAt);
+  } finally {
+    await release();
+  }
+}
+
+async function publishIndex(root: string, index: CardIndex, started?: number, sampledAt?: number): Promise<string> {
   const path = join(root, INDEX_PATH);
   const directory = join(root, 'index');
   const temporary = join(directory, `.cards.index.${process.pid}.${randomUUID()}.tmp`);
+  const info = buildInfo.get(index);
+  if (info && started !== undefined && publishedIndexStarted(root) > started) {
+    throw new Error('a newer card index build has already published');
+  }
   await mkdir(directory, { recursive: true });
   try {
     if (started !== undefined && (await newerEquivalent(path, temporary, index, started))) {
-      await unlink(temporary);
-      return path;
+      const existing = identityOf(await stat(path));
+      if (!info || isIdIndexPublished(root, existing)) {
+        await unlink(temporary);
+        publishedIdentity.set(index, existing);
+        return path;
+      }
     }
     await unlink(temporary).catch(() => undefined);
     const offsets = await writeIndexJson(temporary, index);
     if (sampledAt !== undefined) await utimes(temporary, new Date(), new Date(sampledAt));
     const written = await stat(temporary);
     await rename(temporary, path);
-    const info = buildInfo.get(index);
     const published = await stat(path);
-    if (info && published.dev === written.dev && published.ino === written.ino) {
-      try {
-        await writeIdIndex(root, index, info, offsets, identityOf(published));
-      } catch (error) {
-        process.emitWarning(
-          `could not write the card ID index: ${error instanceof Error ? error.message : String(error)}`,
-          { code: 'OGM_ASSET_ID_INDEX_NOT_WRITTEN' },
-        );
-      }
-    }
+    if (published.dev !== written.dev || published.ino !== written.ino) return path;
+    publishedIdentity.set(index, identityOf(published));
+    if (info) await writeIdIndex(root, index, info, offsets, identityOf(published), started ?? Date.now());
   } catch (error) {
     await unlink(temporary).catch(() => undefined);
     throw error;
@@ -401,6 +414,7 @@ export async function loadIndex(root: string): Promise<CardIndex> {
   if (seen && seen.changed.length === 0) {
     // Every file was just checked, so the stamps taken before that check are safe for the fast readers.
     await restampIdIndex(root, seen.identity, seen.stamps);
+    publishedIdentity.set(seen.index, seen.identity);
     return seen.index;
   }
   const release = await lockIndex(root);
@@ -411,7 +425,10 @@ export async function loadIndex(root: string): Promise<CardIndex> {
       const now = await stat(join(root, INDEX_PATH)).catch(() => undefined);
       if (!base || !now || !sameIdentity(identityOf(now), base.identity)) {
         base = await examine(root);
-        if (base && base.changed.length === 0) return base.index;
+        if (base && base.changed.length === 0) {
+          publishedIdentity.set(base.index, base.identity);
+          return base.index;
+        }
       }
     }
     const started = Date.now();
@@ -422,7 +439,8 @@ export async function loadIndex(root: string): Promise<CardIndex> {
         : undefined;
     const index = refreshed ?? (await buildIndex(root));
     try {
-      await writeIndex(root, index, started, refreshed ? base!.sampledAt : undefined);
+      // The refresh already holds the same lock as the explicit index writer.
+      if (release) await publishIndex(root, index, started, refreshed ? base!.sampledAt : undefined);
     } catch (error) {
       process.emitWarning(
         `asset card index is stale and could not be written; using a fresh in-memory index (${error instanceof Error ? error.message : String(error)})`,
@@ -431,6 +449,6 @@ export async function loadIndex(root: string): Promise<CardIndex> {
     }
     return index;
   } finally {
-    release?.();
+    await release?.();
   }
 }

@@ -1,13 +1,67 @@
 import { join } from 'node:path';
-import { copyFileSync, mkdirSync, readFileSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  unlinkSync,
+  utimesSync,
+  writeFileSync,
+} from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { buildIndex, loadIdIndex, writeIndex } from '../src/index.js';
+import { publishedCardStamp, readPublishedCards } from '../src/id-index.js';
 import { libraryCopy } from './helpers.js';
 
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
 
 describe('ID index', () => {
+  it('keeps serving the prior card generation independently of the replacement JSON and its sources', async () => {
+    const root = libraryCopy();
+    try {
+      const full = await buildIndex(root);
+      await writeIndex(root, full);
+      const selection = { ids: [ORC, 'unknown'], collectionPacks: ['kenney-mini-dungeon'] };
+      const original = await readPublishedCards(root, selection);
+      expect(original?.cards).toEqual(full.cards.filter((card) => card.id === ORC));
+      expect(Object.keys(original?.collections ?? {})).toEqual(['t1:kenney-mini-dungeon@2.0']);
+      const stamp = await publishedCardStamp(root);
+      writeFileSync(join(root, 'index/cards.index.json'), 'the next generation has yet to publish its sidecar');
+      rmSync(join(root, 'packs'), { recursive: true });
+      expect(await publishedCardStamp(root)).toBe(stamp);
+      expect(await readPublishedCards(root, selection)).toEqual(original);
+      const legacy = join(root, 'index/legacy.sqlite');
+      const db = new DatabaseSync(legacy);
+      db.exec("CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES ('format', '2')");
+      db.close();
+      renameSync(legacy, join(root, 'index/cards.ids.sqlite'));
+      expect(await publishedCardStamp(root)).toBe(stamp);
+      expect(await readPublishedCards(root, selection)).toEqual(original);
+      expect(await readPublishedCards(root, { ...selection, requireCurrentSources: true })).toBeUndefined();
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  it('keeps both indexes of the newest build when an older writer finishes late', async () => {
+    const root = libraryCopy();
+    try {
+      const older = await buildIndex(root);
+      const newer = await buildIndex(root);
+      const card = newer.cards.find(({ id }) => id === ORC)!;
+      card.title = 'Newer orc';
+      const started = Date.now();
+      await writeIndex(root, newer, started);
+      await expect(writeIndex(root, older, started - 1)).rejects.toThrow('a newer card index build');
+      expect((await readPublishedCards(root, { ids: [ORC] }))?.cards[0]?.title).toBe('Newer orc');
+      expect((await loadIdIndex(root, [ORC])).cards[0]?.title).toBe('Newer orc');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('reads only requested cards while preserving collection metadata', async () => {
     const root = libraryCopy();
     const full = await buildIndex(root);

@@ -732,47 +732,26 @@ export function searchCatalog(index: CatalogIndex, query: CatalogQuery, usePosti
 }
 
 const NO_RIGS = new Set<string>();
-/** Merge indexed and atlas assets. The snapshot may stream token-verified candidates for its first page. */
-export function searchCatalogPage(
-  index: CatalogIndex,
-  query: CatalogQuery,
-  limit: number,
-  cursor?: string,
-  includeFacets = true,
-  verifiedCandidates?: Iterable<CatalogAsset>,
-) {
-  const words = (query.words ?? '').split(/\s+/).filter(Boolean);
-  const normalized = searchTokens(query.words ?? '');
-  const ranked = normalized.length > 0;
-  const filter = verifiedCandidates && catalogFilter(query, normalized);
-  const rows = rankCatalogMatches(
-    verifiedCandidates ?? searchCatalog(index, query, includeFacets),
-    (asset) => catalogRank(asset, rankDocuments.get(asset), words, normalized, searchTokens),
-    ranked,
-    verifiedCandidates ? limit : undefined,
-    filter && ((asset) => filter(asset, true)),
-  );
-  const { ranked: ordinary, matches, total } = rows;
-  const scope = catalogCursorScope(query, index.generation);
-  const position = cursor ? decodeCatalogCursor(cursor) : { ordinary: 0, atlas: -1, scope };
-  if (!position) throw new RangeError('invalid catalogue cursor');
-  if (position.scope !== scope) throw new CatalogCursorExpired();
-  const facets: Record<string, Record<string, number>> = {
-    kind: Object.fromEntries(CATALOG_KINDS.map((value) => [value, 0])),
-    pack: Object.create(null) as Record<string, number>,
-    style: Object.create(null) as Record<string, number>,
-    type: Object.create(null) as Record<string, number>,
-    genre: Object.create(null) as Record<string, number>,
-    license: Object.create(null) as Record<string, number>,
-    use: Object.create(null) as Record<string, number>,
-    tag: Object.create(null) as Record<string, number>,
-    aiGenerated: Object.create(null) as Record<string, number>,
-  };
+
+type Facets = Record<string, Record<string, number>>;
+export type CatalogBrowseStats = { facets: Facets; matches: Record<string, number>; total: number };
+
+export function catalogBrowseStats(existing?: CatalogBrowseStats) {
+  const stats: CatalogBrowseStats = existing
+    ? structuredClone(existing)
+    : { facets: emptyFacets(), matches: Object.create(null) as Record<string, number>, total: 0 };
+  if (existing) {
+    const tags: Record<string, number> = Object.create(null);
+    for (const [pack, count] of Object.entries(stats.facets.pack ?? {})) {
+      for (const tag of tagsOfPack(pack)) tags[tag] = (tags[tag] ?? 0) + count;
+    }
+    stats.facets.tag = tags;
+  }
   const packTags = new Map<string, string[]>();
   const count = (asset: CatalogAsset, amount: number) => {
     if (asset.cardType === 'collection') return;
     const add = (name: string, value: string) => {
-      const bucket = facets[name]!;
+      const bucket = stats.facets[name]!;
       bucket[value] = (bucket[value] ?? 0) + amount;
     };
     if (asset.kind) add('kind', asset.kind);
@@ -787,7 +766,75 @@ export function searchCatalogPage(
     if (!tags) packTags.set(asset.pack.id, (tags = tagsOfPack(asset.pack.id)));
     for (const tag of tags) add('tag', tag);
   };
-  if (includeFacets) for (const { asset } of ordinary) count(asset, 1);
+  return {
+    stats,
+    count,
+    add(asset: CatalogAsset) {
+      stats.total++;
+      const id = asset.pack.id;
+      stats.matches[id] = (stats.matches[id] ?? 0) + 1;
+      count(asset, 1);
+    },
+  };
+}
+
+function emptyFacets(): Facets {
+  return {
+    kind: Object.fromEntries(CATALOG_KINDS.map((value) => [value, 0])),
+    pack: Object.create(null) as Record<string, number>,
+    style: Object.create(null) as Record<string, number>,
+    type: Object.create(null) as Record<string, number>,
+    genre: Object.create(null) as Record<string, number>,
+    license: Object.create(null) as Record<string, number>,
+    use: Object.create(null) as Record<string, number>,
+    tag: Object.create(null) as Record<string, number>,
+    aiGenerated: Object.create(null) as Record<string, number>,
+  };
+}
+
+/** Merge indexed and atlas assets. The snapshot may stream token-verified candidates. */
+function* searchCatalogPageSteps(
+  index: CatalogIndex,
+  query: CatalogQuery,
+  limit: number,
+  cursor?: string,
+  includeFacets = true,
+  verifiedCandidates?: Iterable<CatalogAsset>,
+  orderedBrowse = false,
+  cachedBrowse?: CatalogBrowseStats,
+  project?: (asset: CatalogAsset) => CatalogAsset,
+) {
+  const words = (query.words ?? '').split(/\s+/).filter(Boolean);
+  const normalized = searchTokens(query.words ?? '');
+  const ranked = normalized.length > 0;
+  const filter = verifiedCandidates && catalogFilter(query, normalized);
+  const scope = catalogCursorScope(query, index.generation);
+  const position = cursor ? decodeCatalogCursor(cursor) : { ordinary: 0, atlas: -1, scope };
+  if (!position) throw new RangeError('invalid catalogue cursor');
+  if (position.scope !== scope) throw new CatalogCursorExpired();
+  const ordinaryStart = orderedBrowse ? position.ordinary : 0;
+  // Sorting compact rows once is cheaper than maintaining large, repeatedly spliced per-pack lists on deep pages.
+  const window = position.ordinary + limit;
+  const retained = orderedBrowse ? limit : verifiedCandidates && (!project || window <= 512) ? window : undefined;
+  const rank = (asset: CatalogAsset) => catalogRank(asset, rankDocuments.get(asset), words, normalized, searchTokens);
+  const { stats, count } = catalogBrowseStats(cachedBrowse);
+  const { facets } = stats;
+  const {
+    ranked: ordinary,
+    matches,
+    total,
+  } = cachedBrowse
+    ? { ranked: [...verifiedCandidates!].map((asset) => ({ asset, rank: rank(asset) })), ...stats }
+    : yield* rankCatalogMatches(
+        verifiedCandidates ?? searchCatalog(index, query, includeFacets),
+        rank,
+        ranked,
+        retained,
+        filter && ((asset) => filter(asset, true)),
+        includeFacets ? (asset) => count(asset, 1) : undefined,
+        orderedBrowse ? ordinaryStart : undefined,
+        project,
+      );
   const pack = index.packs.find((item) => item.id === ATLAS_PACK);
   const collection = index.atlas?.cards.collections[ATLAS_COLLECTION_ID];
   const atlas: RankedCatalogAsset[] = [];
@@ -850,8 +897,8 @@ export function searchCatalogPage(
   const assets: CatalogAsset[] = [];
   const next = { ordinary: position.ordinary, atlas: position.atlas };
   let atlasPosition = 0;
-  while (assets.length < limit && (next.ordinary < ordinary.length || atlasPosition < atlas.length)) {
-    const head = ordinary[next.ordinary];
+  while (assets.length < limit && (next.ordinary - ordinaryStart < ordinary.length || atlasPosition < atlas.length)) {
+    const head = ordinary[next.ordinary - ordinaryStart];
     const candidate = atlas[atlasPosition];
     if (candidate && (!head || compareCatalogRank(candidate.rank, head.rank) < 0)) {
       assets.push(candidate.asset);
@@ -866,4 +913,22 @@ export function searchCatalogPage(
   // Every match per pack, so a caller can say what the page left out (#1665).
   if (atlasTotal > 0 && pack) matches[pack.id] = (matches[pack.id] ?? 0) + atlasTotal;
   return { assets, facets, nextCursor: hasMore ? encodeCatalogCursor(next, scope) : null, matches };
+}
+
+export function searchCatalogPage(...args: Parameters<typeof searchCatalogPageSteps>) {
+  const steps = searchCatalogPageSteps(...args);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
+}
+
+/** Yield between batches when serving a streamed snapshot query alongside other API requests. */
+export async function searchCatalogPageAsync(...args: Parameters<typeof searchCatalogPageSteps>) {
+  const steps = searchCatalogPageSteps(...args);
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
 }

@@ -8,6 +8,7 @@ import { expect, it } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
 /*
  * #2157: the catalogue's filters are multi-select ("Characters + Roads shows both"), so a repeated parameter must
@@ -35,6 +36,7 @@ it('reads repeated kind, pack and style parameters as any-of filters', async () 
       },
     ]);
     const app = createApp(deps);
+    await publishCatalog(root);
     app.route(prefix, catalogRoutes({ assetsRoot: root }));
     const ids = async (query: string) => {
       const response = await app.request(`/api/catalog/assets?use=all&limit=100&${query}`, {

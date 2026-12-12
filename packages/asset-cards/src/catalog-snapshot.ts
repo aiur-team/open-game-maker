@@ -18,12 +18,23 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 
 import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
+import { decodeCatalogCursor } from './catalog-cursor.js';
 import { CATALOG_SEARCH_BUSY_EXIT, CatalogSearchBusyError, withFullCatalogSearchLock } from './catalog-search-lock.js';
 import { INDEX_PATH } from './index-constants.js';
 import { legacyInputsUnchanged } from './catalog-inputs.js';
-import { cardsUnchanged, indexStampsCurrent } from './id-index.js';
-import { catalogSearchState as state, searchCatalog, searchCatalogPage, searchTokens } from './catalog.js';
-import type { CatalogAsset, CatalogIndex, CatalogQuery } from './catalog.js';
+import { cardsUnchanged, indexStampsCurrent, publishedIdentity, sameIdentity } from './id-index.js';
+import { lockIndex } from './index-lock.js';
+import {
+  catalogBrowseStats,
+  catalogSearchState as state,
+  searchCatalog,
+  searchCatalogPage,
+  searchCatalogPageAsync,
+  searchTokens,
+} from './catalog.js';
+import type { CatalogAsset, CatalogBrowseStats, CatalogIndex, CatalogQuery } from './catalog.js';
+import { catalogScopeDetails } from './catalog-scope.js';
+import type { RecoveredMedia } from './catalog-recover.js';
 import type { CatalogKind } from './catalog-kind.js';
 import type { PreparedSearchRank } from './search.js';
 import type { CardIndex, ResolvedCard } from './types.js';
@@ -36,7 +47,7 @@ export const CATALOG_SNAPSHOT_PATH = join('index', 'catalog-search.sqlite');
 const REBUILD_LOCK = '.catalog-search.lock';
 /** The last detached rebuild's error, removed when one succeeds. */
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
-const SNAPSHOT_VERSION = '7'; // 7: catalogue entries identify assets missing from the validated card index.
+const SNAPSHOT_VERSION = '8'; // 8: point lookups and rights-checked media for API readers.
 
 type Dep = [path: string, mtimeMs: number, size: number];
 type RowState = {
@@ -49,6 +60,18 @@ type RowState = {
 };
 type Row = { asset: CatalogAsset; state: RowState };
 export type CatalogHit = { asset: CatalogAsset; card?: ResolvedCard };
+type Page = ReturnType<typeof searchCatalogPage>;
+type Scope = ReturnType<typeof catalogScopeDetails>;
+type SavedScope = { [K in keyof Scope]: Scope[K] extends Map<infer A, infer B> ? [A, B][] : never };
+type SavedBrowse = { all: CatalogBrowseStats; game: CatalogBrowseStats };
+export type PublishedCatalog = CatalogIndex & {
+  snapshot: {
+    asset(id: string): CatalogAsset | undefined;
+    media(id: string): RecoveredMedia | undefined;
+    scope: Scope;
+    search(query: CatalogQuery, limit: number, cursor?: string): Promise<Page>;
+  };
+};
 
 const LEAN_REDUCED = ['tags', 'previews', 'usedIn', 'clips', 'pack'];
 /** Only what filtering and ranking read; media, clips and the card load for the final page alone. */
@@ -65,6 +88,7 @@ function leanOf(asset: CatalogAsset): CatalogAsset {
     aiGenerated,
     style,
     genres,
+    type,
     unindexed,
     rigId,
     targetRigId,
@@ -84,6 +108,7 @@ function leanOf(asset: CatalogAsset): CatalogAsset {
     aiGenerated,
     style,
     ...(genres ? { genres } : {}),
+    ...(type ? { type } : {}),
     tags: [],
     previews: unindexed ? {} : { source: asset.previews.source, loop: asset.previews.loop, clip: asset.previews.clip },
     usedIn: [],
@@ -111,12 +136,30 @@ function dependencies(root: string, catalogue: CatalogIndex): string[] {
   ];
 }
 
+function lastBuild(path: string): number {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(path, { readOnly: true });
+    const row = db.prepare("SELECT value FROM meta WHERE key = 'built'").get() as { value: string } | undefined;
+    return row ? Number(row.value) : 0;
+  } catch {
+    return 0;
+  } finally {
+    db?.close();
+  }
+}
+
 /**
  * Write the snapshot atomically beside the card index. `built` is when the caller started reading the inputs: an
  * input changed after it was read during the build, so the write is refused rather than stamped fresh (#1771 review).
  * Throws when the library is read-only or an input changed.
  */
-export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, index: CardIndex, built: number): string {
+export async function writeCatalogSnapshot(
+  root: string,
+  catalogue: CatalogIndex,
+  index: CardIndex,
+  built: number,
+): Promise<string> {
   // The card index is derived and rewritten by this same build; card files themselves are checked against `built`.
   // `built` is whole milliseconds (Date.now()) while mtimes carry fractions, so an input written in the same millisecond
   // the build started in, just before it, would read as newer; compare at the clock's resolution instead (#2378).
@@ -133,17 +176,24 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
       CREATE TABLE rows (
         position INTEGER PRIMARY KEY, collection INTEGER NOT NULL, status INTEGER NOT NULL, kind TEXT NOT NULL,
-        lean TEXT NOT NULL);
+        lean TEXT NOT NULL, id TEXT NOT NULL, pack TEXT NOT NULL, browse INTEGER NOT NULL);
       CREATE TABLE assets (position INTEGER PRIMARY KEY, rest TEXT NOT NULL);
       CREATE TABLE cards (id TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE media (id TEXT PRIMARY KEY, data TEXT NOT NULL) WITHOUT ROWID;
       CREATE VIRTUAL TABLE words USING fts5(text, content='', detail=none);`);
     db.exec('BEGIN');
-    const row = db.prepare('INSERT INTO rows (position, collection, status, kind, lean) VALUES (?, ?, ?, ?, ?)');
+    const row = db.prepare('INSERT INTO rows VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
     const full = db.prepare('INSERT INTO assets (position, rest) VALUES (?, ?)');
     const word = db.prepare('INSERT INTO words (rowid, text) VALUES (?, ?)');
     const card = db.prepare('INSERT OR IGNORE INTO cards (id, data) VALUES (?, ?)');
+    const media = db.prepare('INSERT INTO media (id, data) VALUES (?, ?)');
+    for (const [id, { rights, previews, clipThumbs, sourcePath, sourceFiles }] of catalogue.recovered) {
+      media.run(id, JSON.stringify({ rights, previews, clipThumbs, sourcePath, sourceFiles }));
+    }
     const assetIds = new Set(catalogue.assets.map((asset) => asset.id));
     for (const resolved of index.cards) if (assetIds.has(resolved.id)) card.run(resolved.id, JSON.stringify(resolved));
+    const all = catalogBrowseStats();
+    const game = catalogBrowseStats();
     catalogue.assets.forEach((asset, position) => {
       const text = state.textOf(asset);
       const rank = state.rankDocuments.get(asset);
@@ -165,6 +215,10 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
       const rest = Object.fromEntries(
         Object.entries(asset).filter(([key]) => !(key in lean) || LEAN_REDUCED.includes(key)),
       );
+      const browsable = saved.status !== false;
+      const inGame = browsable && asset.rights.uses.includes('in-game');
+      if (browsable) all.add(asset);
+      if (inGame) game.add(asset);
       // Unranked (uncarded) rows rank as collection 0, status 2 when there are no words (catalogRank).
       row.run(
         position,
@@ -172,13 +226,21 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
         rank?.status ?? 2,
         asset.cardType === 'collection' ? '*' : (asset.kind ?? ''),
         JSON.stringify({ asset: lean, state: saved } satisfies Row),
+        asset.id,
+        asset.pack.id,
+        inGame ? 3 : browsable ? 1 : 0,
       );
       full.run(position, JSON.stringify([Object.keys(asset), rest]));
       word.run(position, text);
     });
     db.exec(`CREATE INDEX rows_unranked ON rows (collection, status DESC, position);
-      CREATE INDEX rows_kind ON rows (kind, collection, status DESC, position);`);
+      CREATE INDEX rows_kind ON rows (kind, collection, status DESC, position);
+      CREATE INDEX rows_id ON rows (id, position);
+      CREATE INDEX rows_pack ON rows (pack);
+      CREATE INDEX rows_browse_all ON rows (collection, status DESC, position) WHERE browse > 0;
+      CREATE INDEX rows_browse_game ON rows (collection, status DESC, position) WHERE browse = 3;`);
     const atlas = index.collections[ATLAS_COLLECTION_ID];
+    const scope = catalogScopeDetails(catalogue.assets, catalogue.packs);
     const meta = {
       version: SNAPSHOT_VERSION,
       built: String(built),
@@ -189,12 +251,35 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
       cardIndex: JSON.stringify({ version: index.version, built: index.built, vocab: index.vocab }),
       inputs: JSON.stringify(index.inputs ?? []),
       deps: JSON.stringify(deps),
+      scope: JSON.stringify({
+        previews: [...scope.previews],
+        subpackAssets: [...scope.subpackAssets],
+      } satisfies SavedScope),
+      browse: JSON.stringify({ all: all.stats, game: game.stats } satisfies SavedBrowse),
     };
     const put = db.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
     for (const [key, value] of Object.entries(meta)) put.run(key, value);
     db.exec('COMMIT');
     db.close();
-    renameSync(temporary, target);
+    const release = await lockIndex(root);
+    if (!release) throw new Error('Could not lock catalogue snapshot publication');
+    try {
+      if (lastBuild(target) > built) {
+        unlinkSync(temporary);
+        return target;
+      }
+      const identity = publishedIdentity.get(index);
+      if (identity && !sameIdentity(statSync(join(root, INDEX_PATH)), identity))
+        throw new Error(`${INDEX_PATH} changed while the catalogue snapshot was being built`);
+      const superseded = deps.find(([path, mtime, size]) => {
+        const [, currentTime, currentSize] = stamp(root, path);
+        return mtime !== currentTime || size !== currentSize;
+      });
+      if (superseded) throw new Error(`${superseded[0]} changed while the catalogue snapshot was being built`);
+      renameSync(temporary, target);
+    } finally {
+      await release();
+    }
   } catch (error) {
     if (db.isOpen) db.close();
     try {
@@ -270,6 +355,161 @@ function catalogueFtsMatch(tokens: string[], query: CatalogQuery): string {
   return `${words} AND (${alternatives.map((clause) => `(${clause})`).join(' OR ')})`;
 }
 
+function catalogShell(root: string, meta: Record<string, string>): CatalogIndex {
+  const atlas = JSON.parse(meta.atlas!) as ResolvedCard | null;
+  return {
+    assets: [],
+    packs: (JSON.parse(meta.packs!) as CatalogIndex['packs']).map((pack) => ({ ...pack, tags: tagsOfPack(pack.id) })),
+    catalogPackCount: Number(meta.catalogPackCount),
+    recovered: new Map(),
+    collectionStyles: new Map(),
+    uncardedRoots: [],
+    atlas: {
+      root,
+      cards: {
+        ...(JSON.parse(meta.cardIndex!) as Pick<CardIndex, 'version' | 'built' | 'vocab'>),
+        cards: [],
+        collections: atlas ? { [ATLAS_COLLECTION_ID]: atlas } : {},
+        soundSets: [],
+        errors: [],
+      },
+    },
+    generation: meta.generation!,
+  };
+}
+
+function hydrate(asset: CatalogAsset, data: string): CatalogAsset {
+  const [keys, rest] = JSON.parse(data) as [string[], Record<string, unknown>];
+  const lean = asset as Record<string, unknown>;
+  return Object.fromEntries(keys.map((key) => [key, key in rest ? rest[key] : lean[key]])) as CatalogAsset;
+}
+
+/** Open the last snapshot installed by the writer. All lookups stay on the same open SQLite file across replacement. */
+export function openPublishedCatalog(root: string): PublishedCatalog | undefined {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(join(root, CATALOG_SNAPSHOT_PATH), { readOnly: true });
+    const meta = Object.fromEntries(
+      (
+        db.prepare("SELECT key, value FROM meta WHERE key NOT IN ('inputs', 'deps')").all() as {
+          key: string;
+          value: string;
+        }[]
+      ).map(({ key, value }) => [key, value]),
+    );
+    if (meta.version !== SNAPSHOT_VERSION) throw new Error('Unsupported catalogue snapshot');
+    const byId = db.prepare(`SELECT rows.lean, assets.rest FROM rows JOIN assets USING (position)
+      WHERE rows.id = ? ORDER BY rows.position LIMIT 1`);
+    const media = db.prepare('SELECT data FROM media WHERE id = ?');
+    const { previews, subpackAssets } = JSON.parse(meta.scope!) as SavedScope;
+    const browse = JSON.parse(meta.browse!) as SavedBrowse;
+    const source = catalogShell(root, meta);
+    const connection = db;
+    const usedIn = (asset: CatalogAsset) => ({ ...asset, usedIn: source.usedIn?.get(asset.id) ?? [] });
+    return Object.assign(source, {
+      snapshot: {
+        asset(id: string) {
+          const row = byId.get(id) as { lean: string; rest: string } | undefined;
+          return row && usedIn(hydrate((JSON.parse(row.lean) as Row).asset, row.rest));
+        },
+        media(id: string) {
+          const row = media.get(id) as { data: string } | undefined;
+          return row && (JSON.parse(row.data) as RecoveredMedia);
+        },
+        scope: { previews: new Map(previews), subpackAssets: new Map(subpackAssets) },
+        async search(query: CatalogQuery, limit: number, cursor?: string) {
+          const page = await searchPublishedCatalog(connection, source, browse, query, limit, cursor);
+          return { ...page, assets: page.assets.map(usedIn) };
+        },
+      },
+    });
+  } catch {
+    db?.close();
+    return undefined;
+  }
+}
+
+async function searchPublishedCatalog(
+  db: DatabaseSync,
+  source: CatalogIndex,
+  browse: SavedBrowse,
+  query: CatalogQuery,
+  limit: number,
+  cursor?: string,
+): Promise<Page> {
+  const tokens = [...new Set(searchTokens(query.words ?? ''))];
+  if (query.words?.trim() && !tokens.length) return searchCatalogPage(source, query, limit, cursor);
+  const defaultBrowse =
+    (query.use === undefined || query.use === 'in-game') &&
+    Object.entries(query).every(([field, value]) => field === 'use' || value === undefined);
+  const stats = defaultBrowse ? (query.use === 'in-game' ? browse.game : browse.all) : undefined;
+  const parameters: string[] = [];
+  const conditions: string[] = [];
+  const whereIn = (column: string, values: string[]) => {
+    if (!values.length) return;
+    conditions.push(`${column} IN (${values.map(() => '?').join(', ')})`);
+    parameters.push(...values);
+  };
+  if (tokens.length) {
+    conditions.push('words MATCH ?');
+    parameters.push(catalogueFtsMatch(tokens, query));
+  }
+  const packs = query.packs?.length ? query.packs : query.pack ? [query.pack] : [];
+  whereIn('rows.pack', packs);
+  const kinds: string[] = query.kinds?.length ? query.kinds : query.kind ? [query.kind] : [];
+  if (kinds.length)
+    whereIn('rows.kind', [...new Set([...kinds, '*', ...(kinds.includes('sprite') ? ['tile', 'sheet'] : [])])]);
+  else if (query.editorKind)
+    whereIn('rows.kind', [query.editorKind, ...(query.editorKind === 'animation' && query.editorRig ? ['model'] : [])]);
+  if (stats) conditions.push(query.use === 'in-game' ? 'rows.browse = 3' : 'rows.browse > 0');
+  const statement = db.prepare(
+    `SELECT rows.position, rows.lean FROM ${
+      tokens.length ? 'words CROSS JOIN rows ON rows.position = words.rowid' : 'rows'
+    }${conditions.length ? ` WHERE ${conditions.join(' AND ')}` : ''}${
+      tokens.length ? '' : ' ORDER BY rows.collection, rows.status DESC, rows.position'
+    }${stats ? ' LIMIT ? OFFSET ?' : ''}`,
+  );
+  const tokenText = ` ${tokens.join(' ')} `;
+  const positions = new WeakMap<CatalogAsset, number>();
+  const offset = cursor ? (decodeCatalogCursor(cursor)?.ordinary ?? 0) : 0;
+  function* candidates() {
+    if (stats && offset >= stats.total) return;
+    const bindings = stats ? [...parameters, limit, offset] : parameters;
+    for (const { position, lean } of statement.iterate(...bindings) as Iterable<{ position: number; lean: string }>) {
+      const asset = restore(JSON.parse(lean) as Row, tokenText);
+      positions.set(asset, position);
+      yield asset;
+    }
+  }
+  const compact = (asset: CatalogAsset): CatalogAsset => {
+    // Ranking and tie spreading need only the identities after filtering and facet counting.
+    const key = { id: asset.id, pack: { id: asset.pack.id } } as CatalogAsset;
+    positions.set(key, positions.get(asset)!);
+    return key;
+  };
+  const page = await searchCatalogPageAsync(
+    source,
+    query,
+    limit,
+    cursor,
+    true,
+    candidates(),
+    tokens.length === 0,
+    stats,
+    tokens.length ? compact : undefined,
+  );
+  const full = db.prepare('SELECT rows.lean, assets.rest FROM rows JOIN assets USING (position) WHERE position = ?');
+  return {
+    ...page,
+    assets: page.assets.map((hit) => {
+      const position = positions.get(hit);
+      if (position === undefined) return hit;
+      const row = full.get(position) as { lean: string; rest: string };
+      return hydrate((JSON.parse(row.lean) as Row).asset, row.rest);
+    }),
+  };
+}
+
 /** Search the snapshot: FTS narrows the rows, then the shared catalogue search ranks them exactly as in memory. */
 function searchSnapshot(
   root: string,
@@ -295,29 +535,9 @@ function searchSnapshot(
     positions.set(asset, position);
     return asset;
   };
-  const atlas = JSON.parse(meta.atlas!) as ResolvedCard | null;
-  const shell: CardIndex = {
-    ...(JSON.parse(meta.cardIndex!) as Pick<CardIndex, 'version' | 'built' | 'vocab'>),
-    cards: [],
-    collections: atlas ? { [ATLAS_COLLECTION_ID]: atlas } : {},
-    soundSets: [],
-    errors: [],
-  };
-  // Use tags come from the curated file, not the snapshot, so a snapshot from before a tag edit still filters right.
-  const packs = (JSON.parse(meta.packs!) as CatalogIndex['packs']).map((pack) => ({
-    ...pack,
-    tags: tagsOfPack(pack.id),
-  }));
-  const catalogue = (assets: CatalogAsset[]): CatalogIndex => ({
-    assets,
-    packs,
-    catalogPackCount: Number(meta.catalogPackCount),
-    recovered: new Map(),
-    collectionStyles: new Map(),
-    uncardedRoots: [],
-    atlas: { root, cards: shell },
-    generation: meta.generation!,
-  });
+  const source = catalogShell(root, meta);
+  const shell = source.atlas!.cards;
+  const catalogue = (assets: CatalogAsset[]): CatalogIndex => ({ ...source, assets });
   // A superset of searchCatalog's kind test: collections ('*') match through their member kinds.
   const kinds = !query.kind ? [] : query.kind === 'sprite' ? ['sprite', 'tile', 'sheet', '*'] : [query.kind, '*'];
   const kindFilter = kinds.length ? `kind IN (${kinds.map(() => '?').join(', ')})` : '1';
@@ -359,12 +579,7 @@ function searchSnapshot(
     const position = positions.get(hit);
     let asset = hit;
     if (position !== undefined) {
-      const [keys, rest] = JSON.parse((fullAsset.get(position) as { rest: string }).rest) as [
-        string[],
-        Record<string, unknown>,
-      ];
-      const lean = hit as Record<string, unknown>;
-      asset = Object.fromEntries(keys.map((key) => [key, key in rest ? rest[key] : lean[key]])) as CatalogAsset;
+      asset = hydrate(hit, (fullAsset.get(position) as { rest: string }).rest);
     }
     const card = fullCard.get(asset.id) as { data: string } | undefined;
     return { asset, card: card ? (JSON.parse(card.data) as ResolvedCard) : cardById(root, shell, asset.id) };
@@ -393,7 +608,7 @@ export async function refreshCatalogSnapshot(root: string, requested: number): P
     // Directory stamps miss in-place card edits, so `fresh` alone cannot prove the requested change is in it.
     if (open?.fresh && Number(open.meta.built) >= requested) return;
     const { index, catalogue, started } = await loadInputs(root);
-    writeCatalogSnapshot(root, catalogue, index, started);
+    await writeCatalogSnapshot(root, catalogue, index, started);
     rmSync(log, { force: true });
   } catch (error) {
     writeFileSync(log, `${error instanceof Error ? error.message : String(error)}\n`);
@@ -501,7 +716,7 @@ export async function searchCatalogue(
   return withFullCatalogSearchLock(root, async () => {
     const { index, catalogue, started } = await loadInputs(root);
     try {
-      writeCatalogSnapshot(root, catalogue, index, started);
+      await writeCatalogSnapshot(root, catalogue, index, started);
     } catch (error) {
       process.emitWarning(
         `catalogue search snapshot not written; searching in memory (${error instanceof Error ? error.message : String(error)})`,

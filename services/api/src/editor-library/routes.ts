@@ -1,11 +1,11 @@
-import { sharedCardIndex } from '../catalog/card-index-cache.js';
 import { readFile, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
 
 import { Hono, type Context } from 'hono';
 import sharp from 'sharp';
 
-import { editorLibrary, packOf } from '@ogm/asset-cards';
+import { editorLibrary, packOf, type LibrarySource } from '@ogm/asset-cards';
+import { publishedCardStamp, readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import { loadEnv } from '@ogm/config';
 import type { EditorLibrary } from '@ogm/contracts';
 
@@ -33,7 +33,7 @@ type Built = { library: EditorLibrary; thumbs: Map<string, string> };
  * Thumbnails are licensed pack art, so they go only to someone who may edit the game, by card id, never by path.
  */
 export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
-  const cache = new Map<string, { at: number; entry: Promise<Built> }>();
+  const cache = new Map<string, { at: number; stamp: string; entry: Promise<Built> }>();
   const pictures = new Map<string, Promise<Buffer>>();
 
   async function libraryFor(c: Context<ApiBindings>): Promise<Built> {
@@ -41,18 +41,21 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     /* A game in a shared repository (Dusk Helm in open-games) has no daemon of its own slug. */
     const daemon = daemonRowForGame(c.get('deps').db, game.id);
     if (!assetsRoot || !daemon || game.githubPath == null) throw new HttpError(404, 'editor_library_unavailable');
-    /* One build per game per cache period: every thumbnail request reads it, so it must not reread the locks. */
+    /* Thumbnails share the projection with the library route. A newly published generation invalidates it. */
+    const stamp = await publishedCardStamp(assetsRoot);
+    if (stamp === undefined) throw new HttpError(503, 'editor_library_unavailable');
     const key = game.id;
     const now = Date.now();
     const current = cache.get(key);
-    if (current && now - current.at <= CACHE_MS) return current.entry;
+    if (current && current.stamp === stamp && now - current.at <= CACHE_MS) return current.entry;
     for (const [old, entry] of cache) if (now - entry.at > CACHE_MS) cache.delete(old);
     const checkout = daemon.checkoutPath;
     const gamePath = game.githubPath;
     const next = {
       at: now,
+      stamp,
       entry: (async () => {
-        let source: { set?: string; packs: string[] };
+        let source: LibrarySource;
         try {
           const { root, lock } = await readGameLock(checkout, gamePath);
           const packs = lock.assets.map((asset) => packOf(asset.id)).filter((pack) => pack !== undefined);
@@ -60,7 +63,9 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
         } catch {
           throw new HttpError(404, 'editor_library_unavailable');
         }
-        return editorLibrary(await sharedCardIndex(assetsRoot), source);
+        const index = await readPublishedCards(assetsRoot, { editor: source });
+        if (!index) throw new HttpError(503, 'editor_library_unavailable');
+        return editorLibrary(index, source);
       })(),
     };
     cache.set(key, next);

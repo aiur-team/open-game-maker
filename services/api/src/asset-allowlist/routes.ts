@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import type { CatalogSource } from '../catalog/cache.js';
 import { productionCatalog } from '../catalog/production.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { CommitUnavailable, HttpCommitClient, type CommitClient } from '../releases/commit-client.js';
@@ -33,7 +34,9 @@ const assetIds = new WeakMap<
   { length: number; byId: Map<string, CatalogIndex['assets'][number]> }
 >();
 
-function assetById(index: CatalogIndex, id: string) {
+function assetById(index: CatalogSource, id: string) {
+  const published = index.snapshot?.asset(id);
+  if (published) return published;
   let ids = assetIds.get(index.assets);
   if (ids?.length !== index.assets.length) {
     ids = { length: index.assets.length, byId: new Map() };
@@ -60,7 +63,7 @@ function assetById(index: CatalogIndex, id: string) {
 }
 
 export function allowlistRoutes(
-  index: () => Promise<CatalogIndex | undefined>,
+  index: () => Promise<CatalogSource | undefined>,
   commitFor?: (c: ApiBindings['Variables']['deps']) => CommitClient,
 ): Hono<ApiBindings> {
   return new Hono<ApiBindings>()

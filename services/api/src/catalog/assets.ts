@@ -19,6 +19,7 @@ import { Hono } from 'hono';
 
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
+import type { CatalogSource } from './cache.js';
 import { catalogueUsageCount } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
 
@@ -55,7 +56,7 @@ function editorTileAsset(asset: CatalogAsset) {
 }
 
 export function catalogAssetRoutes(
-  index: () => Promise<CatalogIndex | undefined>,
+  index: () => Promise<CatalogSource | undefined>,
   waveforms?: ReturnType<typeof waveformCache>,
 ): Hono<ApiBindings> {
   const withWaveform = async (asset: CatalogIndex['assets'][number], catalog: CatalogIndex) => {
@@ -73,7 +74,11 @@ export function catalogAssetRoutes(
   };
   // Most pages request many waveforms at once; index only audio entries once per catalogue generation.
   const audioIndexes = new WeakMap<CatalogIndex, Map<string, CatalogIndex['assets'][number]>>();
-  const audioAsset = (catalog: CatalogIndex, id: string) => {
+  const audioAsset = (catalog: CatalogSource, id: string) => {
+    if (catalog.snapshot) {
+      const asset = catalog.snapshot.asset(id);
+      return asset && audioRole(asset) ? asset : undefined;
+    }
     let assets = audioIndexes.get(catalog);
     if (!assets) {
       assets = new Map();
@@ -158,7 +163,9 @@ export function catalogAssetRoutes(
       const cursor = c.req.query('cursor');
       if (cursor && !decodeCatalogCursor(cursor)) return c.json({ error: 'invalid_cursor' }, 400);
       try {
-        const page = searchCatalogPage(source, query, limit, cursor);
+        const page = source.snapshot
+          ? await source.snapshot.search(query, limit, cursor)
+          : searchCatalogPage(source, query, limit, cursor);
         if (view !== 'tile')
           return c.json({
             ...page,
@@ -201,7 +208,8 @@ export function catalogAssetRoutes(
       requirePrincipal(c, ['user']);
       const source = await index();
       if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
-      let asset = source.assets.find((item) => item.id === c.req.param('id'));
+      const id = c.req.param('id');
+      let asset = source.snapshot?.asset(id) ?? source.assets.find((item) => item.id === id);
       if (!asset && source.atlas) {
         const card = cardById(source.atlas.root, source.atlas.cards, c.req.param('id'));
         const pack = source.packs.find((item) => item.id === 'angais-pixel-art-atlas');

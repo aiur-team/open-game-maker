@@ -45,9 +45,12 @@ root=${root:-$repo/assets-local}
 lock=${OGM_INDEX_LOCK:-$HOME/.local/state/ogm/index-rebuild.lock}
 
 # index | rebuild step | builder paths. Rebuild order follows the table: the card index's search snapshot reads catalog.json.
+card_builders='packages/asset-cards/src/build.ts packages/asset-cards/src/id-index.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-load.ts packages/asset-cards/src/catalog-scope.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs packages/gm-cli/src/commands/packs/index.ts'
 specs=(
   'catalog.json|catalog|scripts/assets/build_catalog.py'
-  'index/cards.index.json|cards|packages/asset-cards/src/build.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs'
+  "index/cards.index.json|cards|$card_builders"
+  "index/cards.ids.sqlite|cards|$card_builders"
+  "index/catalog-search.sqlite|cards|$card_builders"
   'index/maps.index.json|maps|packages/asset-cards/src/maps.ts packages/gm-cli/src/commands/maps packages/gm-cli/src/maps scripts/py/maps'
 )
 
@@ -67,8 +70,13 @@ stale() {
       continue
     fi
     built=$(stat -c %Y "$root/$rel")
-    ((built < changed)) &&
+    if ((built < changed)); then
       printf '%s %s built %s is older than its builder change %s %s\n' "$step" "$rel" "$(utc "$built")" "$sha" "$(utc "$changed")"
+    elif [[ $rel == index/*.sqlite && $root/$rel -ot $root/index/cards.index.json ]]; then
+      printf '%s %s predates index/cards.index.json\n' "$step" "$rel"
+    elif [[ $rel == index/catalog-search.sqlite && $root/$rel -ot $root/catalog.json ]]; then
+      printf '%s %s predates catalog.json\n' "$step" "$rel"
+    fi
   done
 }
 

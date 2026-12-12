@@ -5,8 +5,10 @@ import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
 
 import { isAtlasSpriteId } from './atlas-identity.js';
+import { packOf } from './families.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
 import { changedPacks, type LibraryStamps } from './index-stamps.js';
+import { statusAllowed } from './search.js';
 import type { CardIndex, ResolvedCard } from './types.js';
 
 /**
@@ -16,6 +18,7 @@ import type { CardIndex, ResolvedCard } from './types.js';
  */
 export const ID_INDEX_PATH = join('index', 'cards.ids.sqlite');
 const FORMAT = '2';
+export const PUBLISHED_CARD_FORMAT = '1';
 
 export type Identity = { dev: number; ino: number; size: number; mtimeMs: number; ctimeMs: number };
 /** Facts known while building, keyed by pack (`<top>/<id>`) or parallel to the index's arrays. */
@@ -31,6 +34,8 @@ export type Offset = { offset: number; length: number };
 
 /** Build facts for an index object; spreading the index drops them, so a modified copy is written without a sidecar. */
 export const buildInfo = new WeakMap<CardIndex, BuildInfo>();
+/** The JSON generation a writer published or verified on disk. */
+export const publishedIdentity = new WeakMap<CardIndex, Identity>();
 
 export function identityOf(info: Identity): Identity {
   return { dev: info.dev, ino: info.ino, size: info.size, mtimeMs: info.mtimeMs, ctimeMs: info.ctimeMs };
@@ -40,33 +45,78 @@ export function sameIdentity(a: Identity, b: Identity): boolean {
   return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
 }
 
+type SidecarRow = [
+  id: string,
+  offset: number,
+  length: number,
+  path: string,
+  editorPack: string | null,
+  editorSet: string | null,
+  collectionPack: string | null,
+];
+
 /** Self-contained so the writer worker can run its source text. */
-export function writeSidecarFile(
+function writeSidecarFile(
   sqlite: { DatabaseSync: typeof DatabaseSync },
-  fs: { renameSync: (from: string, to: string) => void; rmSync: (path: string, options: { force: boolean }) => void },
+  fs: typeof import('node:fs'),
+  source: string,
   target: string,
   temporary: string,
-  rows: Array<[string, number, number, string]>,
+  rows: SidecarRow[],
   meta: Record<string, string>,
+  publicThumbs: string[],
 ): void {
-  const db = new sqlite.DatabaseSync(temporary);
+  const matches = (info: Identity) => JSON.stringify(identityOf(info)) === meta.identity;
+  const file = fs.openSync(source, 'r');
+  let db: DatabaseSync | undefined;
   try {
+    // A concurrent writer can replace the JSON before this worker opens it.
+    if (!matches(fs.fstatSync(file))) return;
+    db = new sqlite.DatabaseSync(temporary);
     db.exec(`PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE cards (position INTEGER PRIMARY KEY, id TEXT NOT NULL, offset INTEGER NOT NULL,
-        length INTEGER NOT NULL, path TEXT NOT NULL);
+        length INTEGER NOT NULL, path TEXT NOT NULL, editor_pack TEXT, editor_set TEXT, collection_pack TEXT);
+      CREATE TABLE payloads (position INTEGER PRIMARY KEY, data BLOB NOT NULL);
+      CREATE TABLE public_thumbs (hash TEXT PRIMARY KEY) WITHOUT ROWID;
       BEGIN;`);
-    const card = db.prepare('INSERT INTO cards VALUES (?, ?, ?, ?, ?)');
-    rows.forEach(([id, offset, length, path], position) => card.run(position, id, offset, length, path));
+    const card = db.prepare('INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    const payload = db.prepare('INSERT INTO payloads VALUES (?, ?)');
+    const bytes = Buffer.allocUnsafe(128 * 1024);
+    let start = 0;
+    let end = 0;
+    rows.forEach((row, position) => {
+      const [, offset, length] = row;
+      card.run(position, ...row);
+      if (length > bytes.length) {
+        const large = Buffer.allocUnsafe(length);
+        if (fs.readSync(file, large, 0, length, offset) !== length) throw new Error('short card index read');
+        payload.run(position, large);
+        return;
+      }
+      if (offset < start || offset + length > end) {
+        start = offset;
+        end = start + fs.readSync(file, bytes, 0, bytes.length, start);
+        if (offset + length > end) throw new Error('short card index read');
+      }
+      payload.run(position, bytes.subarray(offset - start, offset - start + length));
+    });
     const put = db.prepare('INSERT INTO meta VALUES (?, ?)');
     for (const [key, value] of Object.entries(meta)) put.run(key, value);
-    db.exec('CREATE INDEX cards_id ON cards (id, position); COMMIT;');
+    const thumb = db.prepare('INSERT OR IGNORE INTO public_thumbs VALUES (?)');
+    for (const hash of publicThumbs) thumb.run(hash);
+    db.exec(`CREATE INDEX cards_id ON cards (id, position);
+      CREATE INDEX cards_editor_pack ON cards (editor_pack) WHERE editor_pack IS NOT NULL;
+      CREATE INDEX cards_editor_set ON cards (editor_set) WHERE editor_set IS NOT NULL;
+      CREATE INDEX cards_collection_pack ON cards (collection_pack) WHERE collection_pack IS NOT NULL;
+      COMMIT;`);
     db.close();
-    fs.renameSync(temporary, target);
-  } catch (error) {
-    if (db.isOpen) db.close();
+    // Keep the preceding complete generation when a newer write took over.
+    if (matches(fs.statSync(source))) fs.renameSync(temporary, target);
+  } finally {
+    if (db?.isOpen) db.close();
+    fs.closeSync(file);
     fs.rmSync(temporary, { force: true });
-    throw error;
   }
 }
 
@@ -74,12 +124,14 @@ const writer = `
 const { parentPort, workerData } = require('node:worker_threads');
 const sqlite = require('node:sqlite');
 const fs = require('node:fs');
+const identityOf = ${identityOf.toString()};
 const writeSidecarFile = ${writeSidecarFile.toString()};
 const rows = [];
 parentPort.on('message', (message) => {
   if (message.rows) return rows.push(...message.rows);
   try {
-    writeSidecarFile(sqlite, fs, workerData.target, workerData.temporary, rows, workerData.meta);
+    writeSidecarFile(sqlite, fs, workerData.source, workerData.target, workerData.temporary, rows, workerData.meta,
+      workerData.publicThumbs);
     parentPort.postMessage({ ok: true });
   } catch (error) {
     parentPort.postMessage({ error: error instanceof Error ? error.message : String(error) });
@@ -94,6 +146,7 @@ export async function writeIdIndex(
   info: BuildInfo,
   offsets: Offset[],
   json: Identity,
+  started: number,
 ): Promise<void> {
   if (offsets.length !== index.cards.length || info.paths.length !== index.cards.length)
     throw new Error('sidecar rows do not match the index cards');
@@ -101,24 +154,29 @@ export async function writeIdIndex(
   const meta = {
     format: FORMAT,
     identity: JSON.stringify(identityOf(json)),
+    started: String(started),
+    publishedFormat: PUBLISHED_CARD_FORMAT,
+    published: JSON.stringify({ version: index.version, built: index.built, vocab: index.vocab }),
     shell: JSON.stringify(shell),
     stamps: JSON.stringify(info.stamps),
     packs: JSON.stringify(info.packs),
     errorPacks: JSON.stringify(info.errorPacks),
     soundSetPacks: JSON.stringify(info.soundSetPacks),
   };
+  const source = join(root, INDEX_PATH);
   const target = join(root, ID_INDEX_PATH);
   const temporary = join(root, 'index', `.cards.ids.${process.pid}.${randomUUID()}.tmp`);
-  const rows = index.cards.map(
-    (card, at) =>
-      [card.id, offsets[at]!.offset, offsets[at]!.length, info.paths[at]!] as [string, number, number, string],
-  );
+  const publicThumbs = Object.values(index.collections).flatMap((card) => {
+    const previews = card.previews as (typeof card.previews & { blob?: { thumb?: string } }) | undefined;
+    const hash = previews?.blob?.thumb;
+    return hash && card.visibility !== 'private' && card.resolved.rights.audience === 'public' ? [hash] : [];
+  });
   await new Promise<void>((resolve, reject) => {
     // Off the caller's thread: 250k inserts would otherwise stall the API's event loop.
     const worker = new Worker(writer, {
       eval: true,
       execArgv: process.execArgv.filter((arg) => !arg.startsWith('--input-type')),
-      workerData: { target, temporary, meta },
+      workerData: { source, target, temporary, meta, publicThumbs },
     });
     let finished = false;
     const finish = (error?: Error) => {
@@ -133,8 +191,26 @@ export async function writeIdIndex(
     worker.once('error', finish);
     worker.once('exit', (code) => finish(new Error(`card ID index writer exited early (${code})`)));
     void (async () => {
-      for (let at = 0; at < rows.length && !finished; at += 4096) {
-        worker.postMessage({ rows: rows.slice(at, at + 4096) });
+      for (let at = 0; at < index.cards.length && !finished; at += 4096) {
+        const rows = index.cards.slice(at, at + 4096).map((card, offset): SidecarRow => {
+          const position = at + offset;
+          const pack = packOf(card.id) ?? null;
+          const editorCard =
+            card.card_type === 'asset' &&
+            (card.kind === 'sprite' || card.kind === 'model') &&
+            statusAllowed(card.kind, card.status) &&
+            card.resolved.rights.uses.includes('in-game');
+          return [
+            card.id,
+            offsets[position]!.offset,
+            offsets[position]!.length,
+            info.paths[position]!,
+            editorCard ? pack : null,
+            editorCard ? (card.resolved.set ?? null) : null,
+            card.card_type === 'collection' ? pack : null,
+          ];
+        });
+        worker.postMessage({ rows });
         await new Promise<void>((next) => setImmediate(next));
       }
       if (!finished) worker.postMessage({ done: true });
@@ -143,6 +219,35 @@ export async function writeIdIndex(
 }
 
 type Sidecar = { db: DatabaseSync; meta: Map<string, string>; identity: Identity };
+
+/** Used by the writer before skipping an equivalent JSON generation. */
+export function isIdIndexPublished(root: string, identity: Identity): boolean {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(join(root, ID_INDEX_PATH), { readOnly: true });
+    const get = db.prepare('SELECT value FROM meta WHERE key = ?');
+    return (
+      get.get('publishedFormat')?.value === PUBLISHED_CARD_FORMAT &&
+      get.get('identity')?.value === JSON.stringify(identity)
+    );
+  } catch {
+    return false;
+  } finally {
+    db?.close();
+  }
+}
+
+export function publishedIndexStarted(root: string): number {
+  let db: DatabaseSync | undefined;
+  try {
+    db = new DatabaseSync(join(root, ID_INDEX_PATH), { readOnly: true });
+    return Number(db.prepare("SELECT value FROM meta WHERE key = 'started'").get()?.value ?? 0);
+  } catch {
+    return 0;
+  } finally {
+    db?.close();
+  }
+}
 
 /** The sidecar when it belongs to the current `cards.index.json`; undefined otherwise. Caller closes `db`. */
 function openSidecar(root: string, current: Identity): Sidecar | undefined {
@@ -229,7 +334,7 @@ export async function indexStampsCurrent(root: string): Promise<boolean | undefi
 }
 
 /** The card's source file, and its collection's when the collection is indexed, by the last card with each id. */
-function sourcesOf(db: DatabaseSync, cards: readonly ResolvedCard[]): Set<string> {
+export function sourcesOf(db: DatabaseSync, cards: readonly ResolvedCard[]): Set<string> {
   const lookup = db.prepare('SELECT path FROM cards WHERE id = ? ORDER BY position DESC LIMIT 1');
   const sources = new Set<string>();
   for (const card of cards) {
@@ -241,7 +346,7 @@ function sourcesOf(db: DatabaseSync, cards: readonly ResolvedCard[]): Set<string
   return sources;
 }
 
-async function newerThan(root: string, sources: Iterable<string>, built: number): Promise<boolean> {
+export async function newerThan(root: string, sources: Iterable<string>, built: number): Promise<boolean> {
   for (const source of sources) if ((await stat(join(root, source))).mtimeMs > built) return true;
   return false;
 }
@@ -319,3 +424,5 @@ export async function loadIdIndex(root: string, ids: readonly string[]): Promise
     sidecar?.db.close();
   }
 }
+
+export { isPublishedPublicThumbnail, publishedCardStamp, readPublishedCards } from './published-cards.js';

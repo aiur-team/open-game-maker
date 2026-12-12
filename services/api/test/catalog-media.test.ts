@@ -11,7 +11,6 @@ import {
   buildAtlasDatabase,
   buildIndex,
   catalogMedia,
-  writeIndex,
 } from '@ogm/asset-cards';
 import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { afterEach, expect, it } from 'vitest';
@@ -20,6 +19,7 @@ import { createApp } from '../src/app/app.js';
 import { catalogRoutes, prefix } from '../src/catalog/routes.js';
 import { safeMediaFile } from '../src/catalog/media.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
+import { publishCatalog } from './publish-catalog.js';
 
 const fixture = fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url));
 const roots: string[] = [];
@@ -63,7 +63,7 @@ it('serves only indexed media to signed-in users with byte ranges', async () => 
   const path = join(root, card.previews!.thumb!);
   mkdirSync(dirname(path), { recursive: true });
   writeFileSync(path, Buffer.from([1, 2, 3, 4]));
-  await writeIndex(root, index);
+  await publishCatalog(root, index);
   const deps = makeDeps();
   installUsers(deps, [
     {
@@ -142,6 +142,7 @@ it('serves a recovered card only when its original rights are valid', async () =
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const url = `/api/catalog/assets/${encodeURIComponent(card.id)}/media/source`;
   const response = await app.request(url, { headers: { ...asUser('u_media'), range: 'bytes=1-2' } });
@@ -182,6 +183,7 @@ it('lists and serves an owned recovered font only to a signed-in user', async ()
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const url = `/api/catalog/assets/${encodeURIComponent(card.id)}/media/source`;
   expect((await app.request(url)).status).toBe(401);
@@ -234,6 +236,7 @@ it('denies original image bytes for a reference-only uncarded asset', async () =
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const headers = asUser('u_media');
   const listing = await app.request('/api/catalog/assets?use=all', { headers });
@@ -285,6 +288,7 @@ it('does not serve a hard-linked source as a reference-only card preview', async
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const url = `/api/catalog/assets/${encodeURIComponent(card.id)}/media`;
   expect((await app.request(`${url}/thumb`, { headers: asUser('u_media') })).status).toBe(404);
@@ -311,7 +315,6 @@ it('serves a private thumbnail for an atlas result without materializing files',
   };
   index.collections[collection.id] = collection;
   index.cards.push(collection);
-  await writeIndex(root, index);
   buildAtlasDatabase(atlasDatabasePath(root), {
     captions: ['red potion'],
     subjects: ['potion'],
@@ -321,6 +324,7 @@ it('serves a private thumbnail for an atlas result without materializing files',
     join(root, 'catalog.json'),
     JSON.stringify({ packs: [{ id: 'angais-pixel-art-atlas', store_url: 'https://example.test/atlas' }] }),
   );
+  await publishCatalog(root, index);
   const deps = makeDeps();
   installUsers(deps, [
     {
@@ -398,6 +402,7 @@ it('serves only same-pack thumbnail references for recovered animation clips', a
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const detail = await app.request(`/api/catalog/assets/${encodeURIComponent(card.id)}`, {
     headers: asUser('u_media'),
@@ -459,6 +464,7 @@ it('serves a separate reference-only clip preview only while its source can be c
     },
   ]);
   const app = createApp(deps);
+  await publishCatalog(root);
   app.route(prefix, catalogRoutes({ assetsRoot: root }));
   const base = `/api/catalog/assets/${encodeURIComponent(card.id)}`;
   const detail = await app.request(base, { headers: asUser('u_media') });
@@ -485,7 +491,7 @@ it('serves a clip thumbnail from a valid indexed card without exposing its libra
   writeFileSync(thumb, Buffer.from([7, 8, 9]));
   const index = await buildIndex(root);
   expect(index.errors.some((error) => error.path.endsWith('character-orc.card.json'))).toBe(false);
-  await writeIndex(root, index);
+  await publishCatalog(root, index);
   const deps = makeDeps();
   installUsers(deps, [
     {
@@ -522,7 +528,7 @@ it('serves a card portrait clip to signed-in users only', async () => {
   card.previews = { ...card.previews, phone: 'review/pack-renders/orc/orc-phone.mp4' };
   mkdirSync(join(root, 'review/pack-renders/orc'), { recursive: true });
   writeFileSync(join(root, 'review/pack-renders/orc/orc-phone.mp4'), Buffer.from([5, 6]));
-  await writeIndex(root, index);
+  await publishCatalog(root, index);
   const deps = makeDeps();
   installUsers(deps, [
     {

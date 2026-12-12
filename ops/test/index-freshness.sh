@@ -17,7 +17,7 @@ echo v1 >"$repo/packages/asset-cards/src/build.ts"
 echo v1 >"$repo/packages/asset-cards/src/maps.ts"
 g -C "$repo" add -A
 GIT_COMMITTER_DATE='2026-11-20T00:00:00Z' g -C "$repo" commit -qm builders
-for f in catalog.json index/cards.index.json index/maps.index.json; do
+for f in catalog.json index/cards.index.json index/cards.ids.sqlite index/catalog-search.sqlite index/maps.index.json; do
   echo '{}' >"$root/$f" && touch -d '2026-11-24T00:00:00Z' "$root/$f"
 done
 
@@ -25,7 +25,8 @@ done
 cat >"$tmp/run" <<EOS
 #!/usr/bin/env bash
 echo "\$*" >>"$tmp/runs"
-case "\$*" in *maps\ index*) touch "$root/index/maps.index.json" ;; *index:build*) touch "$root/index/cards.index.json" ;;
+case "\$*" in *maps\ index*) touch "$root/index/maps.index.json" ;;
+  *index:build*) touch "$root/index/cards.index.json" "$root/index/cards.ids.sqlite" "$root/index/catalog-search.sqlite" ;;
   *build_catalog*) touch "$root/catalog.json" ;; esac
 EOS
 cat >"$tmp/gm" <<EOS
@@ -64,6 +65,15 @@ touch -d '2026-11-24T00:00:00Z' "$root/catalog.json"
 run rebuild >/dev/null
 assert_eq "python3 -I scripts/assets/build_catalog.py
 pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "catalog then card index"
+
+# An interrupted card publication must be repaired even when its JSON is newer than the builders.
+rm "$tmp/runs" "$root/index/cards.ids.sqlite"
+touch -d '2026-11-24T00:00:00Z' "$root/index/catalog-search.sqlite"
+rc=0; out=$(run check) || rc=$?
+[[ $rc == 1 && $out == *"index/cards.ids.sqlite is missing"* && $out == *"index/catalog-search.sqlite predates index/cards.index.json"* ]] ||
+  fail "incomplete SQLite publication: $rc $out"
+run rebuild >/dev/null
+assert_eq "pnpm --filter @ogm/asset-cards index:build -- $root" "$(cat "$tmp/runs")" "one build repairs both snapshots"
 
 # A missing index is stale; an empty map search fails the rebuild and the smoke check.
 rm "$root/index/maps.index.json"

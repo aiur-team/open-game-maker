@@ -4,7 +4,7 @@ import { readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
-import { buildPackIndex } from '@ogm/asset-cards';
+import { readPublishedCards } from '@ogm/asset-cards/id-lookup';
 import type { BlobStore } from '@ogm/blob-store';
 import {
   AssetsLockSchema,
@@ -270,8 +270,9 @@ export async function readSceneryFile(options: {
       if (!match) throw new Error('invalid library asset');
       const slug = match[1]!;
       const version = match[2]!;
-      const index = await buildPackIndex(options.assetsRoot, [slug]);
-      const collection = index.collections[entry.id.replace(/\/.*@/, '@')];
+      const collectionId = entry.id.replace(/\/.*@/, '@');
+      const index = await readPublishedCards(options.assetsRoot, { ids: [collectionId] });
+      const collection = index?.collections[collectionId];
       const manifest = collection?.collection_info?.pack_manifest?.replace(/^assets-local\//, '');
       const candidates = [
         ...(manifest ? [join(options.assetsRoot, dirname(manifest), version, 'extracted')] : []),

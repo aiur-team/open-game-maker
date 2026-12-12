@@ -1,4 +1,4 @@
-import { cpSync, mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -98,7 +98,7 @@ describe('GET /api/v1/credits', () => {
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({ version: 1, packs: [generated] });
   });
-  it('badges an AI pack in credits from a legacy build using catalog provenance', async () => {
+  it('badges a legacy AI pack from the published snapshot while intake changes the source cards', async () => {
     const { deps } = await setup();
     const root = mkdtempSync(join(tmpdir(), 'ogm-credit-catalog-'));
     cpSync(fileURLToPath(new URL('../../../packages/asset-cards/test/fixtures/library', import.meta.url)), root, {
@@ -108,14 +108,19 @@ describe('GET /api/v1/credits', () => {
     const card = Object.values(index.collections)[0]!;
     card.generation = { method: 'ai', tool: 'fixture generator' };
     await writeIndex(root, index);
+    const published = join(root, 'index', 'cards.index.json');
+    const { ino } = statSync(published);
+    rmSync(join(root, 'packs'), { recursive: true });
     const packId = card.id.slice(3).split('@')[0]!;
     addGame(deps, 'g_one', 'build_one', [pack(packId), pack('authored')]);
     const app = createApp(deps);
     app.route('/api/v1', creditsRoutes(root));
     const response = await app.request('/api/v1/credits', { headers: asUser(owner) });
+    expect(response.status).toBe(200);
     const body = (await response.json()) as { packs: Array<{ pack: string; aiGenerated?: boolean }> };
     expect(body.packs.find((item) => item.pack === packId)?.aiGenerated).toBe(true);
     expect(body.packs.find((item) => item.pack === 'authored')?.aiGenerated).toBeUndefined();
+    expect(statSync(published).ino).toBe(ino);
   });
   it('deduplicates packs from every game the caller may see and keeps private packs visible', async () => {
     const { app, deps } = await setup();
