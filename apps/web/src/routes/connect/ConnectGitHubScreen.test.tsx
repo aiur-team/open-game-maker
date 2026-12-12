@@ -1,8 +1,10 @@
+import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const auth = vi.hoisted(() => ({
+  REPO_VISIBILITY_KEY: 'ogm.repoVisibility',
   authErrorMessage: (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback),
   connectGitHubInstallation: vi.fn(),
   getGitHubStatus: vi.fn(),
@@ -11,6 +13,7 @@ const auth = vi.hoisted(() => ({
   readGitHubInstallState: vi.fn(),
   safeNext: (value: string | null, fallback: string) => value ?? fallback,
   setRepoVisibilityDefault: vi.fn(),
+  useSession: () => ({ data: { user: { id: 'creator' } } }),
 }));
 const assign = vi.fn();
 
@@ -37,6 +40,7 @@ function renderConnect(entry = '/connect/github') {
           }
         />
         <Route path="/all" element={<h1>Games destination</h1>} />
+        <Route path="/settings" element={<h1>Settings destination</h1>} />
       </Routes>
     </MemoryRouter>,
   );
@@ -61,26 +65,40 @@ afterEach(() => {
 
 describe('ConnectGitHubScreen', () => {
   it('sends the creator to the GitHub App installation, carrying next', async () => {
-    renderConnect('/connect/github?next=%2Fall');
+    renderConnect('/connect/github?next=%2Fsettings');
 
     fireEvent.click(await screen.findByRole('button', { name: 'Connect GitHub' }));
 
-    expect(auth.gitHubInstallUrl).toHaveBeenCalledWith('/all');
-    expect(assign).toHaveBeenCalledWith('https://github.com/apps/ogm/installations/new?state=%2Fall');
+    expect(auth.gitHubInstallUrl).toHaveBeenCalledWith('/settings', 'creator');
+    expect(assign).toHaveBeenCalledWith('https://github.com/apps/ogm/installations/new?state=%2Fsettings');
   });
 
-  it('connects the installation GitHub returns with and shows the login', async () => {
-    renderConnect('/connect/github?installation_id=4242&code=code-abc&setup_action=install&state=nonce%3A%2Fall');
+  it('preserves native Enter activation with spatial navigation enabled', async () => {
+    init({ shouldFocusDOMNode: true });
+    try {
+      renderConnect('/connect/github?next=%2Fsettings');
+      const button = await screen.findByRole('button', { name: 'Connect GitHub' });
+      button.focus();
+
+      expect(fireEvent.keyDown(button, { key: 'Enter', code: 'Enter', keyCode: 13 })).toBe(true);
+    } finally {
+      destroy();
+    }
+  });
+
+  it('connects the installation GitHub returns with and continues back to Settings', async () => {
+    auth.readGitHubInstallState.mockReturnValueOnce('/settings');
+    renderConnect('/connect/github?installation_id=4242&code=code-abc&setup_action=install&state=nonce%3A%2Fsettings');
 
     expect(await screen.findByText('@octocat')).toBeVisible();
-    expect(auth.readGitHubInstallState).toHaveBeenCalledWith('nonce:/all');
+    expect(auth.readGitHubInstallState).toHaveBeenCalledWith('nonce:/settings', 'creator');
     expect(auth.connectGitHubInstallation).toHaveBeenCalledTimes(1);
-    expect(auth.connectGitHubInstallation).toHaveBeenCalledWith('4242', 'code-abc');
+    expect(auth.connectGitHubInstallation).toHaveBeenCalledWith('4242', 'code-abc', 'creator');
     expect(auth.getGitHubStatus).not.toHaveBeenCalled();
-    expect(screen.getByTestId('location')).toHaveTextContent('/connect/github?next=%2Fall');
+    expect(screen.getByTestId('location')).toHaveTextContent('/connect/github?next=%2Fsettings');
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
-    await waitFor(() => expect(screen.getByRole('heading', { name: 'Games destination' })).toBeVisible());
+    expect(await screen.findByRole('heading', { name: 'Settings destination' })).toBeVisible();
   });
 
   it('refuses a callback GitHub returned without an OAuth code', async () => {
@@ -116,7 +134,7 @@ describe('ConnectGitHubScreen', () => {
     renderConnect('/connect/github?installation_id=4242&code=code-abc&state=nonce%3A%2Fall');
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not connect GitHub.');
-    expect(auth.connectGitHubInstallation).toHaveBeenCalledWith('4242', 'code-abc');
+    expect(auth.connectGitHubInstallation).toHaveBeenCalledWith('4242', 'code-abc', 'creator');
     fireEvent.click(screen.getByRole('button', { name: 'Connect GitHub' }));
     expect(assign).toHaveBeenCalledTimes(1);
   });
@@ -143,6 +161,33 @@ describe('ConnectGitHubScreen', () => {
 
     expect(auth.setRepoVisibilityDefault).toHaveBeenCalledWith('public');
     expect(screen.getByRole('button', { name: 'Public' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the saved visibility after a failed write and lets the creator retry', async () => {
+    auth.getGitHubStatus.mockResolvedValue({ connected: true, login: 'octocat' });
+    auth.setRepoVisibilityDefault.mockImplementationOnce(() => {
+      throw new DOMException('Storage access denied', 'SecurityError');
+    });
+    renderConnect('/connect/github?next=%2Fsettings');
+
+    const publicOption = await screen.findByRole('button', { name: 'Public' });
+    fireEvent.click(publicOption);
+    expect(screen.getByRole('button', { name: 'Private', pressed: true })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save the default game visibility.');
+
+    fireEvent.click(publicOption);
+    expect(publicOption).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('reflects visibility changes saved in another tab', async () => {
+    auth.getGitHubStatus.mockResolvedValue({ connected: true, login: 'octocat' });
+    renderConnect('/connect/github?next=%2Fsettings');
+
+    expect(await screen.findByRole('button', { name: 'Private', pressed: true })).toBeVisible();
+    auth.getRepoVisibilityDefault.mockReturnValue('public');
+    fireEvent(window, new StorageEvent('storage', { key: 'ogm.repoVisibility' }));
+    expect(screen.getByRole('button', { name: 'Public', pressed: true })).toBeVisible();
   });
 
   it('keeps visibility tiles to a bare label like the prototype option tiles', async () => {

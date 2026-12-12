@@ -12,7 +12,7 @@ const mapping: RigInputMapping = {
     Escape: 'host.pause',
   },
   touch: 'stick',
-  gamepad: { leftStick: 'move' },
+  gamepad: { move: 'leftStick' },
   pointerLock: false,
 };
 

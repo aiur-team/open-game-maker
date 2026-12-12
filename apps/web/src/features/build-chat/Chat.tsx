@@ -18,11 +18,12 @@ import { Composer } from './Composer';
 import { AiurComposer } from './AiurComposer';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
-import { useEditComposerEstimate } from './useEditComposerEstimate';
+import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageList } from './MessageList';
 import { ConversationReviews } from '../worker-builds/ConversationReviews';
 import { reduceMessages, subscribeChat, type StreamedChatMessage } from './stream';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 import './chat.css';
 
 type Refusal = Extract<AdmissionResult, { kind: 'refused' }>;
@@ -92,6 +93,7 @@ export function Chat({
     enabled: waitingForAdmin,
     refetchInterval: waitingForAdmin ? 30_000 : false,
   });
+  const paused = job && budgetPauseLabel(job);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -230,6 +232,7 @@ export function Chat({
           />
         </div>
       )}
+      {paused && <p role="status">{paused}</p>}
       {job?.aiurIssueNumber != null && (
         <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
           <ConversationReviews
