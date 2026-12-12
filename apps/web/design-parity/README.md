@@ -9,7 +9,7 @@ commits from the merge base of the supplied revision and HEAD, not uncommitted f
 fixture and offline resources are reproducible.
 
 The New Game entry uses the exported genre canvas in `prototypes/ogm-glass/NgGenre.html`. Kevin approved this direction
-with a selection indicator and label on 2026-12-11; the updated canvas has not yet been exported into this repository
+with a selection indicator and label on 2026-12-11. The updated canvas still needs registration for offline parity capture
 (#2551). The inventory's `pendingDesignUpdate` records that limitation, and the report cannot pass until an updated
 source replaces it and the field is removed. The current export still produces an advisory comparison and a sheet; it
 must not be presented as the completed approved design. Its fixture signs in a synthetic creator, mocks the app APIs, visits `/new`,
@@ -40,23 +40,12 @@ The report records the Git head, whether the checkout is dirty, source and desig
 the supplied app build, frame and part scores, errors and `pass`. `app-build` runs the web build and records its HEAD
 and output fingerprint in the build directory. Parity cannot pass if that receipt is absent, stale, or does not match
 the captured build. Design resources must be committed files. A `pendingDesignUpdate`, missing resource or capture error cannot pass. A dirty tree cannot pass either. The command
-returns 1 for visual differences and tool errors; a CI caller must keep both advisory:
+returns 1 for visual differences and tool errors.
 
-```sh
-if screens=$(gm design changed origin/main --app); then
-  if [ -n "$screens" ]; then
-    gm design app-build || echo 'App parity build failed'
-  fi
-  while read -r kind screen; do
-    [ "$kind" = app ] || continue
-    gm design parity --app --screen "$screen" || echo "App parity reported differences or an error: $screen"
-  done <<EOF
-$screens
-EOF
-else
-  echo 'App parity selection failed'
-fi
-```
+Core CI selects app screens against the pull request's base commit. When selection returns at least one screen, the
+**App design parity (advisory)** job builds the app once and compares each selected screen at its declared viewports.
+Look for warnings in the job and download the JSON reports and available comparison sheets from the `app-design-parity` artifact. Parity
+results and job failures are advisory. Pull requests with an empty selection skip the job.
 
 The plain selection format is `app <screen>`; with `--json` it is an array of `{ "app": true, "screen": "..." }`.
 Without `--app`, selection and parity retain the existing game interface and behavior.

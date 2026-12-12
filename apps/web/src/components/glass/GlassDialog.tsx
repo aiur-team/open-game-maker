@@ -13,6 +13,8 @@ export function GlassDialog({
   onClose,
   className,
   backdropClassName,
+  closeOnBackdrop,
+  placement,
   role,
   variant = 'sheet',
   children,
@@ -21,6 +23,8 @@ export function GlassDialog({
   onClose(): void;
   className?: string;
   backdropClassName?: string;
+  closeOnBackdrop?: boolean;
+  placement?: 'bottom';
   role?: 'dialog' | 'alertdialog';
   variant?: 'sheet' | 'live-voice';
   children?: ReactNode;
@@ -31,6 +35,7 @@ export function GlassDialog({
       onClose={onClose}
       className={[
         variant === 'live-voice' ? 'ogm-voice-dialog' : 'ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog',
+        variant === 'sheet' && placement === 'bottom' && 'ogm-bottom',
         className,
       ]
         .filter(Boolean)
@@ -38,6 +43,7 @@ export function GlassDialog({
       backdropClassName={['ogm-glass-scrim', variant === 'live-voice' && 'ogm-voice-scrim', backdropClassName]
         .filter(Boolean)
         .join(' ')}
+      closeOnBackdrop={closeOnBackdrop}
       role={role}
       isolateEvents={variant === 'live-voice'}
     >

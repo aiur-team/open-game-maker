@@ -13,6 +13,7 @@ export function Dialog({
   backdropClassName,
   onClose,
   children,
+  closeOnBackdrop = false,
   role = 'dialog',
   isolateEvents = false,
 }: {
@@ -21,6 +22,7 @@ export function Dialog({
   backdropClassName: string;
   onClose(): void;
   children?: ReactNode;
+  closeOnBackdrop?: boolean;
   /** `alertdialog` for a question that interrupts (a destructive confirm). */
   role?: 'dialog' | 'alertdialog';
   /** Keep portalled pointer events from reaching the screen underneath. */
@@ -47,6 +49,7 @@ export function Dialog({
       return;
     }
     if (event.key !== 'Tab') return;
+    event.stopPropagation();
     const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     if (focusable.length === 0) {
       event.preventDefault();
@@ -77,7 +80,14 @@ export function Dialog({
   return createPortal(
     <div
       className={backdropClassName}
-      onClick={isolateEvents ? (event) => event.stopPropagation() : undefined}
+      onClick={
+        closeOnBackdrop || isolateEvents
+          ? (event) => {
+              if (isolateEvents) event.stopPropagation();
+              if (closeOnBackdrop && event.target === event.currentTarget) onClose();
+            }
+          : undefined
+      }
       onPointerDown={isolateEvents ? (event) => event.stopPropagation() : undefined}
     >
       <section

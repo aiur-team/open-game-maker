@@ -1,0 +1,38 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "target": {
+      "type": "string",
+      "enum": [
+        "miyoo-mini",
+        "steam-deck",
+        "android-handheld",
+        "linux-handheld"
+      ]
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "personal",
+        "shareable"
+      ]
+    },
+    "firmware": {
+      "type": "string",
+      "enum": [
+        "spruce",
+        "onion",
+        "minui",
+        "allium"
+      ]
+    }
+  },
+  "required": [
+    "target",
+    "mode",
+    "firmware"
+  ],
+  "additionalProperties": false,
+  "$id": "https://open-game-maker-2000.local/schemas/handheld.export-request.v1.json"
+}

@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
@@ -58,7 +58,7 @@ function withLowPoly(packs: CatalogPackFixture[], views = ['follow', 'fps']) {
     ...catalog,
     {
       ...catalog[0]!,
-      id: 'low-poly-3d',
+      id: 'chunky-low-poly',
       label: 'Low poly',
       dimension: '3d',
       views,
@@ -79,6 +79,7 @@ beforeEach(() => {
   vi.stubGlobal(
     'fetch',
     vi.fn().mockImplementation((input: RequestInfo | URL) => {
+      if (String(input).endsWith('/api/catalog/browser')) return Promise.resolve(Response.json(browserPage()));
       if (String(input).endsWith('/api/catalog/audio-styles')) {
         return Promise.resolve(
           new Response(JSON.stringify({ families: [] }), {
@@ -123,8 +124,10 @@ function renderScreen(entry = '/new?step=genre') {
   );
 }
 
+const browserPage = (page = {}) => ({ assets: [], categories: [], packs: {}, trail: [], nextCursor: null, ...page });
+
 function button(label: string): HTMLButtonElement {
-  return screen.getByText(label, { selector: 'button, button *' }).closest('button') as HTMLButtonElement;
+  return screen.getByRole<HTMLButtonElement>('button', { name: label });
 }
 
 describe('NewGameScreen', () => {
@@ -160,28 +163,33 @@ describe('NewGameScreen', () => {
     expect(button('Shooter').querySelectorAll('circle')).toHaveLength(2);
   });
 
-  it('reports an unavailable Adjust catalogue and retries it', async () => {
+  it('reports an unavailable shared asset catalogue and retries it', async () => {
     let attempts = 0;
     vi.stubGlobal(
       'fetch',
       vi.fn().mockImplementation((input: RequestInfo | URL) => {
-        if (String(input).endsWith('/api/catalog/audio-styles'))
-          return Promise.resolve(Response.json({ families: [] }));
-        if (String(input).includes('/api/catalog/usage?')) return Promise.resolve(Response.json({ count: 0 }));
-        if (String(input).endsWith('/api/catalog/packs')) return Promise.resolve(Response.json({ packs: [] }));
-        if (String(input).includes('/api/catalog/assets?'))
+        const url = String(input);
+        if (url.endsWith('/api/catalog/browser')) {
+          attempts += 1;
           return Promise.resolve(
-            Response.json({ assets: [], facets: { pack: { 'smallscaleint-knight': 1 } }, nextCursor: null }),
+            attempts === 1
+              ? new Response('', { status: 503 })
+              : Response.json(
+                  browserPage({
+                    categories: [{ id: 'smallscaleint', label: 'SmallScaleInt', count: 1, packs: 1, samples: [] }],
+                  }),
+                ),
           );
-        attempts += 1;
-        return Promise.resolve(attempts === 1 ? new Response('', { status: 503 }) : Response.json(catalog));
+        }
+        if (url.endsWith('/api/catalog/packs')) return Promise.resolve(Response.json({ packs: [] }));
+        return Promise.resolve(Response.json(catalog));
       }),
     );
     renderScreen('/new?step=adjust');
-    expect(await screen.findByRole('alert')).toHaveTextContent('Asset choices are unavailable.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not load the catalogue.');
     expect(screen.getByRole('button', { name: 'Retry' })).toHaveClass('ogm-glass-button');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(await screen.findByRole('button', { name: 'SmallScaleInt' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'SmallScaleInt, 1 assets' })).toBeVisible();
   });
 
   it('shows the pick limit and rejects a fourth pick', async () => {
@@ -254,7 +262,7 @@ describe('NewGameScreen', () => {
     fireEvent.click(button('Solo'));
     fireEvent.click(button('Next'));
 
-    expect(await screen.findByRole('heading', { name: 'Adjust' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Assets' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Start with' })).toBeVisible();
     await waitFor(() => expect(button('Skip')).toBeEnabled());
@@ -282,6 +290,9 @@ describe('NewGameScreen', () => {
     expect(screen.getByRole('heading', { name: 'World' })).toBeVisible();
     expect(button('Fantasy')).toBeEnabled();
     expect(button('Sci-fi')).toBeEnabled();
+    fireEvent.click(button('Skip'));
+    fireEvent.click(button('Skip'));
+    expect(screen.getByRole('navigation', { name: 'Breadcrumbs' })).toHaveTextContent('Low poly');
   });
 
   it('leads the Art step with tabletop styles once Tabletop is the genre', async () => {
@@ -465,123 +476,78 @@ describe('NewGameScreen', () => {
     });
   });
 
-  it('lists owned songs by artist, plays one and records a like as a wanted asset (#1693)', async () => {
-    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
-    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
-    const song = (id: string, title: string, seconds: number) => ({
-      id,
-      title,
+  it('browses sound by category, plays a track with its art and waveform, and stores checked assets', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
+    const song = {
+      id: 't1:wilder',
+      title: 'Wilder',
       kind: 'music',
       pack: { id: 'sidetrax-42', title: 'Serenity', vendor: 'sidetrax' },
       license: 'sidetrax-royalty-free',
       rights: { uses: ['in-game'], attribution: null },
       aiGenerated: false,
       usedIn: [],
-      genres: ['ambient'],
-      previews: { clip: `/api/catalog/assets/${id}/media/clip` },
-      durationSeconds: seconds,
+      previews: { thumb: '/api/catalog/serenity.webp', source: '/api/catalog/wilder.ogg' },
+      waveform: { url: '/api/catalog/wilder.json', peaks: [0.3, 0.7] },
+      durationSeconds: 111,
+    };
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(input);
+      if (path.endsWith('/api/catalog/packs')) {
+        return Response.json({ packs: [{ id: 'sidetrax-42', title: 'Serenity' }] });
+      }
+      if (path.endsWith('/api/catalog/browser')) {
+        const browse = JSON.parse(String(init?.body));
+        if (browse.path.length === 1) {
+          return Response.json(
+            browserPage({
+              categories: [{ id: 'music', label: 'Music', count: 2, packs: 1, samples: [song] }],
+            }),
+          );
+        }
+        return Response.json(browserPage({ assets: [song], packs: { 'sidetrax-42': 1 } }));
+      }
+      return Response.json(catalogResponse);
     });
-    const requests: string[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((input: RequestInfo | URL) => {
-        const path = String(input);
-        requests.push(path);
-        if (path.endsWith('/api/catalog/packs'))
-          return Promise.resolve(
-            Response.json({
-              packs: [
-                { id: 'sidetrax-42', title: 'Serenity', vendor: 'sidetrax' },
-                { id: 'kenney-loops', title: 'Music Loops', vendor: 'kenney' },
-              ],
-            }),
-          );
-        if (path.includes('/api/catalog/assets?') && path.includes('pack=sidetrax-42'))
-          return Promise.resolve(
-            Response.json({
-              assets: [song('t1:b', 'Wilder', 111), song('t1:a', 'Streamer', 392)],
-              facets: {},
-              nextCursor: null,
-            }),
-          );
-        if (path.includes('/api/catalog/assets?'))
-          return Promise.resolve(
-            Response.json({
-              assets: [],
-              facets: { pack: { 'sidetrax-42': 2, 'kenney-loops': 5 }, genre: { ambient: 2, chiptune: 5 } },
-              nextCursor: null,
-            }),
-          );
-        return Promise.resolve(Response.json(catalogResponse));
-      }),
-    );
-    renderScreen('/new?step=sound');
+    vi.stubGlobal('fetch', fetcher);
+    const { container } = renderScreen('/new?step=sound');
 
-    expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'Sound' })).toBeVisible();
     expect(document.querySelector('.new-dots')).toHaveAttribute('aria-label', 'Step 9 of 10');
-    // Artists are the packs' vendors, A–Z; each pack shows how many of its songs match.
-    const artists = (await screen.findAllByRole('heading', { level: 2 }, { timeout: 10_000 })).map(
-      (node) => node.textContent,
-    );
-    expect(artists).toEqual(['Kenney', 'Sidetrax']);
-    expect(requests.some((path) => path.includes('kind=music') && path.includes('use=in-game'))).toBe(true);
-    expect(requests.some((path) => path.includes('use=all'))).toBe(false);
-
-    expect(screen.getByRole('button', { name: /Serenity/ })).toHaveClass('ogm-glass-row', 'ogm-glass-menu-item');
-    fireEvent.click(screen.getByRole('button', { name: /Serenity/ }));
-    const rows = await screen.findAllByRole('button', { name: /^Play / }, { timeout: 10_000 });
-    expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(['Play Streamer', 'Play Wilder']);
-    expect(screen.getByText('6:32')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Play Wilder' }));
-    expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
-    expect(screen.getByRole('button', { name: 'Pause Wilder' })).toHaveAttribute('aria-pressed', 'true');
-    expect(screen.getByRole('button', { name: 'Pause Wilder' })).toHaveClass('ogm-glass-orb', 'ogm-tone-live');
-    expect(screen.getByRole('button', { name: 'Play Streamer' })).toHaveClass('ogm-glass-orb', 'ogm-tone-glass');
+    fireEvent.click(await screen.findByRole('button', { name: 'Music, 2 assets' }));
+    const preview = await screen.findByRole('button', { name: 'Play Wilder' });
+    expect(preview.querySelector('img')).toHaveAttribute('src', song.previews.thumb);
+    expect(container.querySelector('.asset-browser-tracks .asset-browser-track-wave')).toBeVisible();
+    expect(screen.getByText('1:51')).toBeVisible();
+    const audio = container.querySelector('audio')!;
+    fireEvent.click(preview);
+    expect(play).toHaveBeenCalled();
+    expect(audio.getAttribute('src')).toBe(song.previews.source);
+    fireEvent.click(button('Review Wilder'));
+    fireEvent.click(button('Details'));
+    expect(pause).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back' })[0]!);
 
     expect(button('Skip')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Like Wilder' }));
-    expect(screen.getByRole('button', { name: 'Like Wilder' })).toHaveAttribute('aria-pressed', 'true');
-    // A like is a choice the creator made here, so the step moves on with Next rather than Skip.
+    fireEvent.click(button('Select Wilder'));
+    expect(button('Select Wilder')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Add a note to the selection')).toBeVisible();
+    fireEvent.click(button('Filter by pack'));
+    fireEvent.click(button('Serenity'));
+    await waitFor(() =>
+      expect(fetcher).toHaveBeenCalledWith(
+        '/api/catalog/browser',
+        expect.objectContaining({
+          body: expect.stringContaining('"packs":["sidetrax-42"]'),
+        }),
+      ),
+    );
+    for (const [path, init] of fetcher.mock.calls) {
+      if (String(path).endsWith('/api/catalog/browser')) expect(JSON.parse(String(init?.body)).use).toBe('in-game');
+    }
     fireEvent.click(button('Next'));
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
-  });
-
-  it('narrows the Sound list by genre from the sort and filter sheet (#1693)', async () => {
-    const requests: string[] = [];
-    vi.stubGlobal(
-      'fetch',
-      vi.fn().mockImplementation((input: RequestInfo | URL) => {
-        const path = String(input);
-        requests.push(path);
-        if (path.endsWith('/api/catalog/packs'))
-          return Promise.resolve(
-            Response.json({ packs: [{ id: 'kenney-loops', title: 'Music Loops', vendor: 'kenney' }] }),
-          );
-        if (path.includes('/api/catalog/assets?'))
-          return Promise.resolve(
-            Response.json({
-              assets: [],
-              facets: { pack: { 'kenney-loops': 5 }, genre: { ambient: 2, chiptune: 5 } },
-              nextCursor: null,
-            }),
-          );
-        return Promise.resolve(Response.json(catalogResponse));
-      }),
-    );
-    renderScreen('/new?step=sound');
-    fireEvent.click(await screen.findByRole('button', { name: 'Genre: Genre' }, { timeout: 10_000 }));
-    const sheet = await screen.findByRole('dialog', { name: 'Sort and filter' });
-    expect(sheet).toHaveClass('ogm-glass-sheet', 'ogm-bottom');
-    expect(within(sheet).getByRole('button', { name: 'Close' })).toHaveClass('ogm-glass-orb');
-    const artist = within(sheet).getByRole('checkbox', { name: /Kenney/ });
-    expect(artist.closest('label')).toHaveClass('ogm-glass-checkbox');
-    expect(artist).not.toBeChecked();
-    fireEvent.click(artist);
-    expect(artist).toBeChecked();
-    fireEvent.click(artist);
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Chiptune' }));
-    fireEvent.click(within(sheet).getByRole('button', { name: 'Apply' }));
-    expect(await screen.findByRole('button', { name: 'Genre: Chiptune' })).toHaveAttribute('aria-pressed', 'true');
-    await waitFor(() => expect(requests.some((path) => path.includes('genre=chiptune'))).toBe(true));
   });
 });
