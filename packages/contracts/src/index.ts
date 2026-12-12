@@ -69,4 +69,7 @@ export * from './private-catalogue-tile.js';
 export * from './supported-games.js';
 export * from './owned-data.js';
 export * from './repository-binding.js';
+export * from './portable.js';
+export * from './handheld.js';
+export * from './input-profile.js';
 export * from './executor-thread.js';

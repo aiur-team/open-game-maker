@@ -29,6 +29,9 @@ import { buildModel } from './assets/model.js';
 import { planBuild } from './assets/plan.js';
 import type { AssetBudgetReport, BuildFailure, BuildJob, CompletedJob, FreshJobResult } from './assets/types.js';
 
+// PGS-08 supplies the Mini encoding recipes. Until then this command builds the existing tiers.
+const buildTierSchema = tierSchema.exclude(['mini']);
+
 function parseTiers(value: unknown): Tier[] {
   if (typeof value !== 'string') throw new UsageError('--tier needs a comma-separated list', 'gm build assets');
   const tiers = [
@@ -39,14 +42,14 @@ function parseTiers(value: unknown): Tier[] {
         .filter(Boolean),
     ),
   ];
-  if (tiers.length === 0 || tiers.some((tier) => !tierSchema.safeParse(tier).success)) {
+  if (tiers.length === 0 || tiers.some((tier) => !buildTierSchema.safeParse(tier).success)) {
     throw new UsageError('--tier must contain desktop, mobile, or low', 'gm build assets --tier desktop,mobile,low');
   }
   return tiers as Tier[];
 }
 
 function parseBudget(value: unknown, tiers: Tier[]): Tier {
-  const parsed = tierSchema.safeParse(value);
+  const parsed = buildTierSchema.safeParse(value);
   if (!parsed.success)
     throw new UsageError('--budget must be desktop, mobile, or low', 'gm build assets --budget mobile');
   if (!tiers.includes(parsed.data)) {
