@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import type { SupportedGame } from '@ogm/contracts';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
-import { printJson } from '../../context.js';
+import { printSafeJson } from '../../context.js';
 import { loadSupportedGamesCatalog } from '../../external-import/catalog.js';
 
 function describeGame(game: SupportedGame, out: (line: string) => void): void {
@@ -42,14 +42,16 @@ export const command: GmCommand = {
     if (id !== undefined) {
       const game = catalog.games.find((entry) => entry.id === id);
       if (!game) throw new UsageError('unknown supported-game ID', 'gm games supported --catalog <file>');
-      if (ctx.json) printJson(ctx, { game });
+      if (ctx.json) printSafeJson(ctx, { game });
       else describeGame(game, out);
     } else if (ctx.json) {
-      printJson(ctx, catalog);
+      printSafeJson(ctx, catalog);
     } else if (catalog.games.length === 0) {
       out('No supported games in this catalog.');
     } else {
-      for (const game of catalog.games) out(`${game.id}  ${game.title}`);
+      for (const game of catalog.games.slice(0, ctx.limit)) out(`${game.id}  ${game.title}`);
+      if (catalog.games.length > ctx.limit)
+        out(`+${catalog.games.length - ctx.limit} more  (--limit ${catalog.games.length})`);
     }
     return EXIT.ok;
   },

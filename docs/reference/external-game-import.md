@@ -72,9 +72,9 @@ gm games import-status --checkout <new-checkout> --json
 ```
 
 For a release from the [supported-games catalog](supported-games.md), use its authenticated catalog export and the
-operator-reviewed recipe at the listed commit and path. Save the exact bytes, for example with
-`git cat-file blob '<recipe-commit>:<recipe-path>' > '<recipe.json>'` from the integration checkout. Pass all three
-selection flags:
+operator-reviewed recipe at the listed commit and path. Save the exact bytes to a new file with the
+[catalog recipe extraction command](supported-games.md#supported-external-games-catalog). Pass all three selection
+flags:
 
 ```sh
 gm games import --catalog <catalog.json> --entry <game-id> --release <release-version> \

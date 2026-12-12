@@ -30,10 +30,13 @@ Each game has an id, title, description and attributed, real screenshots or clip
 
 Media and evidence links must be safe to share without credentials or private data. Review the recipe, its patch
 references and the resolved shim versions together before curating a release. To extract and hash the committed
-recipe from a checkout of the integration repository, run:
+recipe from a checkout of the integration repository, choose a new output path and run:
 
 ```sh
-git cat-file blob '<recipe-commit>:<recipe-path>' > '<recipe.json>' && sha256sum '<recipe.json>'
+(
+  set -C
+  git cat-file blob '<recipe-commit>:<recipe-path>' > '<recipe.json>'
+) && sha256sum '<recipe.json>'
 ```
 
 ## Find and import a release
@@ -45,6 +48,9 @@ Use that export to list game IDs or inspect one entry and its releases:
 gm games supported --catalog <catalog.json>
 gm games supported <game-id> --catalog <catalog.json>
 ```
+
+The text listing shows ten titles by default. Use `--limit <n>` to change that count. The JSON listing contains the
+complete catalog.
 
 Select a supported release and review its recipe from the listed integration commit. The catalog-aware fork command
 checks the selected release's recipe digest and upstream repository and commit before contacting GitHub. See

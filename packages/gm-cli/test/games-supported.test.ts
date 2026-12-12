@@ -80,6 +80,30 @@ it('prints the list and detail API shapes in JSON output', async () => {
   expect(detail.out.map((line) => JSON.parse(line))).toEqual([{ game }]);
 });
 
+it('escapes terminal controls in JSON without changing the catalog values', async () => {
+  const entry = { ...game, title: 'Fixture\u0085game\u200e title' };
+  const data = { ...catalog, games: [entry] };
+  const options = saveCatalog(data);
+  const flags = ['--catalog', 'catalog.json', '--json'];
+
+  const list = await gm(['games', 'supported', ...flags], options);
+  const detail = await gm(['games', 'supported', game.id, ...flags], options);
+  expect(list.out.map((line) => JSON.parse(line))).toEqual([data]);
+  expect(detail.out.map((line) => JSON.parse(line))).toEqual([{ game: entry }]);
+  expect([...list.out, ...detail.out].join('')).not.toMatch(/[\p{Cc}\p{Cf}]/u);
+});
+
+it('limits the text listing while keeping the JSON catalog intact', async () => {
+  const data = { ...catalog, games: [game, { ...game, id: 'another-game' }] };
+  const options = saveCatalog(data);
+  const args = ['games', 'supported', '--catalog', 'catalog.json', '--limit', '1'];
+
+  const list = await gm(args, options);
+  const json = await gm([...args, '--json'], options);
+  expect(list).toEqual({ code: 0, err: [], out: ['fixture-game  Fixture game', '+1 more  (--limit 2)'] });
+  expect(json.out.map((line) => JSON.parse(line))).toEqual([data]);
+});
+
 it('handles an empty catalog and reports an unknown entry without printing a result', async () => {
   const options = saveCatalog(emptyCatalog);
   const list = await gm(['games', 'supported', '--catalog', 'catalog.json'], options);
