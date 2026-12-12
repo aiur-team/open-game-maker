@@ -3,9 +3,10 @@ import { mkdir, mkdtemp, readFile, realpath, rm, symlink, writeFile } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import sharp from 'sharp';
 import { expect, it } from 'vitest';
 
-import { logoLookReferences } from '../../src/new-game/logo-broker.js';
+import { logoLookReferences, readLogoSheet } from '../../src/new-game/logo-broker.js';
 
 const fixture = new URL(
   '../../../../packages/asset-cards/test/fixtures/library/packs/kenney-mini-dungeon/',
@@ -150,5 +151,36 @@ it('allows a symlinked packs root but keeps each reference in its own pack', asy
     ]);
   } finally {
     await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('accepts separated logos and rejects artwork crossing the cell boundaries', async () => {
+  const workspace = await mkdtemp(join(tmpdir(), 'ogm-logo-sheet-'));
+  try {
+    const done = join(workspace, '.gm-mock', 'done');
+    const output = join(workspace, '.gm-mock', 'new-game-logos');
+    await Promise.all([mkdir(done, { recursive: true }), mkdir(output, { recursive: true })]);
+    await writeFile(join(done, 'logo.json'), JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }));
+    const logo = await sharp({ create: { width: 64, height: 64, channels: 4, background: 'red' } })
+      .png()
+      .toBuffer();
+    const writeSheet = (offset: number, stride: number) =>
+      sharp({ create: { width: 256, height: 256, channels: 4, background: '#00000000' } })
+        .composite(
+          Array.from({ length: 4 }, (_, index) => ({
+            input: logo,
+            left: offset + (index % 2) * stride,
+            top: offset + Math.floor(index / 2) * stride,
+          })),
+        )
+        .png()
+        .toFile(join(output, 'logo.png'));
+
+    await writeSheet(32, 128);
+    expect((await readLogoSheet(workspace, 'logo')).state).toBe('ready');
+    await writeSheet(64, 64);
+    expect((await readLogoSheet(workspace, 'logo')).state).toBe('failed');
+  } finally {
+    await rm(workspace, { recursive: true, force: true });
   }
 });

@@ -133,17 +133,24 @@ export async function readLogoSheet(workspace: string, id: string): Promise<Logo
           .toBuffer(),
       ),
     );
+    const padding = 12;
     const images = await Promise.all(
       cells.map(async (cell) => {
         const crop = sharp(cell);
         const alpha = (await crop.stats()).channels[3];
         // A stray pixel from a neighboring cell should not turn a missing logo into a selectable tile.
         if (!alpha || alpha.min > 12 || alpha.max < 32 || alpha.mean < 255 * 0.005) return null;
-        return crop
+        const { data, info } = await crop
           .trim({ background: '#00000000', threshold: 1 })
-          .extend({ top: 12, bottom: 12, left: 12, right: 12, background: '#00000000' })
+          .extend({ top: padding, bottom: padding, left: padding, right: padding, background: '#00000000' })
           .png()
-          .toBuffer();
+          .toBuffer({ resolveWithObject: true });
+        // If artwork reaches the edge, the cell may contain only part of a logo.
+        const left = -(info.trimOffsetLeft ?? 0);
+        const top = -(info.trimOffsetTop ?? 0);
+        const right = left + info.width - padding * 2;
+        const bottom = top + info.height - padding * 2;
+        return left > 0 && top > 0 && right < cellWidth && bottom < cellHeight ? data : null;
       }),
     );
     if (images.some((image) => image === null)) return { state: 'failed' };

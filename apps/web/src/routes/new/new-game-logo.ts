@@ -28,7 +28,7 @@ export function useNewGameLogo(enabled: boolean, suggestion: string, look: LogoL
   const [titleInput, setTitle] = useState<string>();
   const [request, setRequest] = useState<{ title: string; round: number; lookKey: string }>();
   const [pick, setPick] = useState<{ requestId: string; index: number; options: LogoBatch['options'] }>();
-  const [confirmed, setConfirmed] = useState<{ title: string; selection: LogoSelection }>();
+  const [confirmed, setConfirmed] = useState<{ title: string; lookKey: string; selection: LogoSelection }>();
   const title = titleInput ?? suggestion;
   const cleanTitle = title.trim();
   const lookKey = JSON.stringify([look.lookId, look.vibe]);
@@ -87,12 +87,16 @@ export function useNewGameLogo(enabled: boolean, suggestion: string, look: LogoL
     select: (index: number) => {
       if (requestId) setPick({ requestId, index, options });
     },
-    confirmed,
+    confirmed: confirmed && {
+      title: confirmed.title,
+      selection: confirmed.lookKey === lookKey ? confirmed.selection : look,
+    },
     confirm: (index?: number) => {
       const approvedTitle = cleanTitle || suggestion;
       if (matchesTitle && requestId && index !== undefined) setPick({ requestId, index, options });
       setConfirmed({
         title: approvedTitle,
+        lookKey,
         // Skip can reach Talk before a preview request has returned. Game creation can generate the default directly.
         selection:
           approvedTitle === requestedTitle && requestId

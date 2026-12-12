@@ -271,3 +271,25 @@ it('requests options for the new suggestion after the creator changes the look',
   await waitFor(() => expect(result.current.options[0]?.url).toContain('Moonlit Bay'));
   expect(JSON.parse(String(fetch.mock.lastCall?.[1]?.body))).toEqual({ title: 'Moonlit Bay', lookId: 'moonlight' });
 });
+
+it('uses the new look’s default if the creator returns to Talk without confirming a new logo', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json(batch('lantern-logos', 'ready', true))),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { result, rerender } = renderHook(({ enabled, lookId }) => useNewGameLogo(enabled, 'Lantern Bay', { lookId }), {
+    initialProps: { enabled: true, lookId: 'lantern' },
+    wrapper: ({ children }: PropsWithChildren) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+  });
+  await waitFor(() => expect(result.current.options).toHaveLength(4));
+  act(() => result.current.confirm(5));
+  expect(result.current.confirmed).toEqual({
+    title: 'Lantern Bay',
+    selection: { requestId: 'lantern-logos', index: 5 },
+  });
+
+  rerender({ enabled: false, lookId: 'forest' });
+
+  expect(result.current.confirmed).toEqual({ title: 'Lantern Bay', selection: { lookId: 'forest' } });
+});
