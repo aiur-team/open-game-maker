@@ -71,19 +71,24 @@ export function PlayBugReportForm({
   useLayoutEffect(() => () => submission.current?.abort(), []);
 
   useEffect(() => {
-    let current = true;
     replayRequest.current = captureReplay?.().catch(() => undefined);
-    if (captureStills) {
-      setCapturePending(true);
-      void captureStills()
-        .catch(() => [])
-        .then((result) => {
-          if (!current) return;
-          setCaptures(result);
-          setSelected(new Set(result.filter(({ label }) => label !== '−10 s').map(({ label }) => label)));
-          setCapturePending(false);
-        });
+    if (!captureStills) {
+      setCaptures([]);
+      setSelected(new Set());
+      setCapturePending(false);
+      return;
     }
+
+    let current = true;
+    setCapturePending(true);
+    void captureStills()
+      .catch(() => [])
+      .then((result) => {
+        if (!current) return;
+        setCaptures(result);
+        setSelected(new Set(result.filter(({ label }) => label !== '−10 s').map(({ label }) => label)));
+        setCapturePending(false);
+      });
     return () => {
       current = false;
     };

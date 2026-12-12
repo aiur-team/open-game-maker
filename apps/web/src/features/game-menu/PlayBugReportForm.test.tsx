@@ -74,6 +74,38 @@ describe('Play bug report sheet', () => {
     });
   });
 
+  it.each(['pending', 'ready'])('can send without screenshots if capture access ends while %s', async (stage) => {
+    const fileBug = vi.fn().mockResolvedValue({});
+    const captures = [{ label: 'Now', image: 'data:image/webp;base64,screenshot' }];
+    let finishCapture!: (result: typeof captures) => void;
+    const pending = new Promise<typeof captures>((resolve) => {
+      finishCapture = resolve;
+    });
+    const props = { log: 'game g1', fileBug, onBack: vi.fn() };
+    const sheet = render(<BugReportSheet {...props} captureStills={() => pending} />);
+    if (stage === 'ready') {
+      await act(async () => finishCapture(captures));
+      expect(screen.getByRole('button', { name: 'Screenshot now', pressed: true })).toBeVisible();
+    } else {
+      expect(screen.getByText('Preparing recent screenshots…')).toBeVisible();
+    }
+
+    sheet.rerender(<BugReportSheet {...props} />);
+    await act(async () => finishCapture(captures));
+
+    expect(screen.queryByRole('group', { name: 'Recent game screenshots' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Preparing recent screenshots…')).not.toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+      target: { value: 'Frozen goblin' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible();
+    expect(fileBug).toHaveBeenCalledWith('Frozen goblin', 'game g1', expect.any(String), [], undefined, {
+      signal: expect.any(AbortSignal),
+    });
+  });
+
   it('stops authorized dictation and keeps the final text', () => {
     const { unmount } = render(
       <BugReportSheet

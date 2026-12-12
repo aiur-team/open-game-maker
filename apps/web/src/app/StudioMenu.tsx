@@ -277,7 +277,9 @@ export function StudioMenu() {
     admin.attested !== false &&
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
-  const isPlayView = !editRequested && (isShowcase || Boolean(matchPath('/g/:gameId', location.pathname)));
+  const isPlayView =
+    !editRequested &&
+    Boolean(matchPath('/g/:gameId', location.pathname) || matchPath('/g/showcase/:id', location.pathname));
   useEffect(() => {
     if (isEdit) setGameMenuOpen(open);
   }, [isEdit, open, setGameMenuOpen]);
