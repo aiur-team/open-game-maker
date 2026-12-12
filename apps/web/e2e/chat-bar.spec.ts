@@ -101,7 +101,8 @@ test('opens the Executor thread and sends text', async ({ page, hasTouch }, test
   await expect(point).toBeVisible();
   await page.getByRole('button', { name: 'New game', exact: true }).click({ trial: true });
   await testInfo.attach('pinned bar', { body: await page.screenshot(), contentType: 'image/png' });
-  await page.locator('.executor-chat-bar').getByRole('button', { name: 'Open the Executor chat' }).first().click();
+  const opener = page.locator('.executor-chat-bar').getByRole('button', { name: 'Open the Executor chat' }).first();
+  await opener.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Executor' });
   const mic = dialog.getByRole('button', { name: 'Voice', exact: true });
   const send = dialog.getByRole('button', { name: 'Send' });
@@ -127,8 +128,9 @@ test('opens the Executor thread and sends text', async ({ page, hasTouch }, test
   expect(sent).toMatchObject([{ text: 'Hello Executor' }]);
   await expect(point).toHaveCount(0);
   await testInfo.attach('expanded thread', { body: await page.screenshot(), contentType: 'image/png' });
-  await dialog.getByRole('button', { name: 'Close' }).click();
+  await dialog.getByRole('button', { name: 'Close' }).press('Escape');
   await expect(point).toBeVisible();
+  await expect(opener).toBeFocused();
 });
 
 test('attaches a pointed library component and can inspect a catalogue dialog', async ({

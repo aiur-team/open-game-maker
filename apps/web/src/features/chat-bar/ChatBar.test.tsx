@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { markSeen, useThreadStore } from '../executor-thread/thread';
+import { closeThread, markSeen, useThreadStore } from '../executor-thread/thread';
 import { ChatBar } from './ChatBar';
 import { PointOverlay } from './PointOverlay';
 import * as pointCapture from './point-capture';
@@ -25,9 +25,14 @@ it('opens the existing conversation from its newest line', () => {
     journal: [{ id: '1', pos: 1, role: 'executor', text: 'Ready for review', attachments: [] }],
   });
   render(<ChatBar creatorId="owner" />);
-  expect(screen.getByText('Ready for review')).toBeTruthy();
-  fireEvent.click(screen.getByText('Ready for review'));
+  const newest = screen.getByText('Ready for review');
+  expect(document.body).toHaveClass('has-executor-chat-bar');
+  fireEvent.click(newest);
   expect(useThreadStore.getState().open).toBe(true);
+  expect(newest).not.toBeVisible();
+  expect(document.body).not.toHaveClass('has-executor-chat-bar');
+  act(() => closeThread());
+  expect(newest).toBeVisible();
 });
 
 it('enters point mode and can cancel it', () => {

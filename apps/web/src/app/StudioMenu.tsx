@@ -53,7 +53,6 @@ import {
   useNewestThreadText,
   useThreadAccess,
   useThreadPolling,
-  useThreadStore,
   useUnreadReplies,
 } from '../features/executor-thread/thread';
 import { signOut } from '../lib/api/auth';
@@ -250,7 +249,6 @@ export function StudioMenu() {
   const blocked = canCreate && decisions.commands.some((command) => command.blocking);
   // The menu's unread count and chat previews share the instance owner's Executor thread.
   const threadAccess = useThreadAccess(actionPrincipal, session?.session?.id);
-  const threadOpen = useThreadStore((state) => state.open);
   const dockView = useDock((state) => state.view);
   useThreadPolling(actionPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
@@ -1066,15 +1064,7 @@ export function StudioMenu() {
       ) : null}
       {createPortal(tray, trayHost)}
       {canCreate && reviewPrincipal ? <JobConversationModal /> : null}
-      {canCreate &&
-      threadAccess &&
-      creatorId &&
-      !isGameView &&
-      !threadOpen &&
-      dockView === 'collapsed' &&
-      !open &&
-      !deck &&
-      !questions
+      {canCreate && threadAccess && creatorId && !isGameView && dockView === 'collapsed' && !open && !deck && !questions
         ? createPortal(<ChatBar key={location.pathname} creatorId={creatorId} />, document.body)
         : null}
       {canCreate && threadAccess && creatorId ? (

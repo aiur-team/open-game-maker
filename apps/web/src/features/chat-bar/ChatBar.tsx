@@ -2,22 +2,25 @@ import { useEffect, useState } from 'react';
 
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb, GlassPane } from '../../components/glass';
-import { openThread, useNewestThreadText, useUnreadReplies } from '../executor-thread/thread';
+import { openThread, useNewestThreadText, useThreadStore, useUnreadReplies } from '../executor-thread/thread';
 import { PointOverlay } from './PointOverlay';
 import './chat-bar.css';
 
 export function ChatBar({ creatorId }: { creatorId: string }) {
   const [pointing, setPointing] = useState<'closed' | 'open' | 'return-focus'>('closed');
+  const threadOpen = useThreadStore((state) => state.open);
   const unread = useUnreadReplies(creatorId);
   const newest = useNewestThreadText(creatorId);
   useEffect(() => {
+    if (threadOpen) return;
     document.body.classList.add('has-executor-chat-bar');
     return () => document.body.classList.remove('has-executor-chat-bar');
-  }, []);
-  if (pointing === 'open')
+  }, [threadOpen]);
+  if (!threadOpen && pointing === 'open')
     return <PointOverlay onClose={(restoreFocus) => setPointing(restoreFocus ? 'return-focus' : 'closed')} />;
+  // The dialog returns focus to the same button when it closes.
   return (
-    <GlassPane strong className="executor-chat-bar">
+    <GlassPane strong className="executor-chat-bar" hidden={threadOpen}>
       <GlassOrb aria-label="Open the Executor chat" badge={unread || undefined} onClick={openThread}>
         <Icon name="chat" />
       </GlassOrb>
