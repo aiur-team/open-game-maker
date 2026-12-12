@@ -5,6 +5,7 @@ import { AudioPreview } from './AudioPreview';
 const calls = vi.hoisted(() => ({
   play: vi.fn().mockResolvedValue(undefined),
   pause: vi.fn(),
+  addTrack: vi.fn(),
   select: vi.fn(),
   seek: vi.fn().mockResolvedValue(undefined),
   dispose: vi.fn(),
@@ -16,6 +17,7 @@ vi.mock('./audio-preview-engine', () => ({
     position = 0;
     play = calls.play;
     pause = calls.pause;
+    addTrack = calls.addTrack;
     select = calls.select;
     seek = calls.seek;
     dispose = calls.dispose;

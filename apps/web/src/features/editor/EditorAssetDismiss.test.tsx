@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import type { GameManifest } from '@ogm/contracts/browser';
@@ -56,18 +56,21 @@ function renderEditor({ inStudioMenu = false } = {}) {
           </div>
         </div>
       )}
-      <EditorChrome
-        gameId="game"
-        manifest={manifest}
-        session={session}
-        onCommand={onCommand}
-        onUndo={onUndo}
-        onTool={vi.fn()}
-        onRedo={vi.fn()}
-        onDelete={vi.fn()}
-        onDuplicate={vi.fn()}
-        onInstanceCount={vi.fn()}
-      />
+      <details open>
+        <summary>Game editor</summary>
+        <EditorChrome
+          gameId="game"
+          manifest={manifest}
+          session={session}
+          onCommand={onCommand}
+          onUndo={onUndo}
+          onTool={vi.fn()}
+          onRedo={vi.fn()}
+          onDelete={vi.fn()}
+          onDuplicate={vi.fn()}
+          onInstanceCount={vi.fn()}
+        />
+      </details>
     </QueryClientProvider>,
   );
   return { opener: screen.getByRole('button', { name: 'Music' }), onCommand, onUndo };
@@ -98,6 +101,18 @@ it('skips focus restoration if the slot is hidden when Back is pressed', () => {
   fireEvent.click(back);
 
   expect(back).not.toBeInTheDocument();
+  expect(restoreSlot).not.toHaveBeenCalled();
+});
+
+it('dismisses when the editor drawer containing its slot closes', async () => {
+  const { opener } = renderEditor();
+  fireEvent.click(opener);
+  const back = screen.getByRole('button', { name: 'Back to the editor' });
+  const restoreSlot = vi.spyOn(opener, 'focus');
+
+  fireEvent.click(screen.getByText('Game editor'));
+
+  await waitFor(() => expect(back).not.toBeInTheDocument());
   expect(restoreSlot).not.toHaveBeenCalled();
 });
 

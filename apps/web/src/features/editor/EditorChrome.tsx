@@ -17,7 +17,7 @@ import { DevPanelHost, type PanelChange } from './DevPanelHost';
 import { HintStrip } from './HintStrip';
 import { Inspector, controlContext, type ControlContext } from './Inspector';
 import { EditorAssetPicker } from './EditorAssetPicker';
-import { EditorAssetPickerOverlay } from './EditorAssetPickerOverlay';
+import { EditorAssetPickerOverlay, useCloseWhenAssetSlotUnavailable } from './EditorAssetPickerOverlay';
 import { editorAssetCatalogueUrl } from './asset-picker-navigation';
 import type { InstanceCountChange } from './instanceCount';
 import { Palette } from './Palette';
@@ -115,9 +115,13 @@ export function EditorChrome({
     entityId?: string;
     opener?: HTMLButtonElement;
   }>();
-  const closeAssetPicker = useCallback(() => setAssetSlot(undefined), []);
   const restoredAssetSlot = useRef<string | undefined>(undefined);
   const [addingAssets, setAddingAssets] = useState(false);
+  const closeAssetPicker = useCallback(() => {
+    setAddingAssets(false);
+    setAssetSlot(undefined);
+  }, []);
+  useCloseWhenAssetSlotUnavailable(suspendEditorPortals ? undefined : assetSlot?.opener, closeAssetPicker);
   const { openChat } = usePanelNavigation();
   const allControls = useMemo(() => manifestControls(manifest), [manifest]);
   const controls = useMemo(
@@ -165,9 +169,10 @@ export function EditorChrome({
       ? session.doc.entities[assetSlot.entityId]
       : undefined;
   useEffect(() => {
-    if (session.readOnly) setAssetSlot(undefined);
-  }, [session.readOnly]);
+    if (session.readOnly) closeAssetPicker();
+  }, [session.readOnly, closeAssetPicker]);
   const liveAssetContext = assetSlot && controlContext(assetSlot.context.control, session.doc, assetEntity);
+  const assetOverlayHost = assetSlot?.opener?.closest<HTMLElement>('[data-editor-asset-overlay-host]');
   const palette = useMemo(() => {
     if (!session.doc.globals['scenery.backdrop'] || !sceneryAssets) return manifest.palette;
     const images = sceneryAssets.filter((asset) => /\.(png|jpe?g|webp)(?:\?|$)/i.test(asset.url));
@@ -252,6 +257,7 @@ export function EditorChrome({
           createPortal(
             <div
               className="editor-asset-browser-overlay"
+              data-editor-asset-overlay
               onKeyDown={(event) => {
                 if (event.key !== 'Escape' || event.defaultPrevented) return;
                 event.stopPropagation();
@@ -273,17 +279,24 @@ export function EditorChrome({
                   use="in-game"
                   onAttach={(items) => {
                     onAttachAssets?.(items);
-                    setAddingAssets(false);
-                    setAssetSlot(undefined);
+                    closeAssetPicker();
                     openChat?.();
                   }}
                 />
               </GlassSheet>
             </div>,
-            document.body,
+            assetOverlayHost ?? document.body,
           )
         ) : (
-          <EditorAssetPickerOverlay opener={assetSlot.opener} onClose={closeAssetPicker}>
+          <EditorAssetPickerOverlay
+            key={JSON.stringify([
+              liveAssetContext.control.id,
+              liveAssetContext.targets === 'global' ? null : assetSlot.entityId,
+            ])}
+            opener={assetSlot.opener}
+            host={assetOverlayHost ?? document.body}
+            onClose={closeAssetPicker}
+          >
             <EditorAssetPicker
               gameId={gameId}
               context={liveAssetContext}

@@ -881,7 +881,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
   });
 
-  it.each(['outside control', 'menu shade'])('dismisses the picker with its inspector on %s press', async (target) => {
+  function openEditorPickerFromMenu() {
     state.session = { data: { user: { id: 'user-1' } } };
     state.jobs.games = [{ id: 'game-1', title: 'Game', ownerId: 'user-1' }];
     const manifest = {
@@ -933,6 +933,11 @@ describe('StudioMenu', () => {
     fireEvent.click(slot);
     const pickerBack = screen.getByRole('button', { name: 'Back to the editor' });
     expect(pickerBack).toHaveFocus();
+    return { menu, slot, pickerBack, onCommand };
+  }
+
+  it.each(['outside control', 'menu shade'])('dismisses the picker with its inspector on %s press', async (target) => {
+    const { menu, slot, pickerBack, onCommand } = openEditorPickerFromMenu();
     const restoreSlot = vi.spyOn(slot, 'focus');
 
     const outside =
@@ -951,6 +956,38 @@ describe('StudioMenu', () => {
     openMore();
     expect(slot).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Back to the editor' })).not.toBeInTheDocument();
+  });
+
+  it('keeps picker and inline catalogue focus inside the invoking Studio dialog', () => {
+    queryClient.setQueryData(['editor-picker-allowlist', 'game-1', 'user-1'], { assets: [] });
+    try {
+      const { slot, pickerBack, onCommand } = openEditorPickerFromMenu();
+      const dialog = screen.getByRole('dialog', { name: 'Menu' });
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(dialog).toContainElement(pickerBack);
+      const picker = within(dialog).getByRole('group', { name: 'Music' });
+      const undo = within(picker).getByRole('button', { name: 'Undo' });
+      const visible = { length: 1 } as DOMRectList;
+      vi.spyOn(pickerBack, 'getClientRects').mockReturnValue(visible);
+      vi.spyOn(undo, 'getClientRects').mockReturnValue(visible);
+      expect(fireEvent.keyDown(pickerBack, { key: 'Tab', shiftKey: true })).toBe(false);
+      expect(undo).toHaveFocus();
+      expect(fireEvent.keyDown(undo, { key: 'Tab' })).toBe(false);
+      expect(pickerBack).toHaveFocus();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add from the catalogue' }));
+      const browserBack = within(dialog).getByRole('button', { name: 'Back to the editor' });
+      fireEvent.pointerDown(browserBack);
+      fireEvent.click(browserBack);
+
+      const returnedBack = within(dialog).getByRole('button', { name: 'Back to the editor' });
+      expect(returnedBack).toHaveFocus();
+      fireEvent.click(returnedBack);
+      expect(slot).toHaveFocus();
+      expect(onCommand).not.toHaveBeenCalled();
+    } finally {
+      queryClient.removeQueries({ queryKey: ['editor-picker-allowlist', 'game-1', 'user-1'] });
+    }
   });
 
   it.each([

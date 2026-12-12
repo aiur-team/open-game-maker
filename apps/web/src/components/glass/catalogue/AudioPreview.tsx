@@ -58,37 +58,51 @@ export function AudioPreview({
     setSelected(0);
     setLoop(true);
     setTime(0);
-    Promise.allSettled(
-      urls.split('\n').map(async (url) => {
+    const reportError = () => {
+      if (live) setError(true);
+    };
+    const loads = urls.split('\n').map(async (url) => {
+      try {
         const response = await fetch(url, { signal: controller.signal });
         if (!response.ok) throw new Error('Audio unavailable');
-        return context.decodeAudioData(await response.arrayBuffer());
-      }),
-    )
-      .then(async (results) => {
-        if (!live) return;
-        const decoded = results.map((result) => (result.status === 'fulfilled' ? result.value : undefined));
-        const playable = decoded.filter((buffer) => buffer !== undefined);
-        if (!playable.length) throw new Error('Audio unavailable');
-        if (playable.length < decoded.length) setError(true);
+        return await context.decodeAudioData(await response.arrayBuffer());
+      } catch {
+        reportError();
+        return undefined;
+      }
+    });
+    const startPreview = async () => {
+      const preferred = autoPlay === true ? 1 : 0;
+      const other = preferred === 0 ? 1 : 0;
+      const preferredBuffer = await loads[preferred];
+      const firstBuffer = preferredBuffer ?? (await loads[other]);
+      if (!live || !firstBuffer) return;
 
-        const current = new AudioPreviewEngine(context, playable);
-        engine.current = current;
-        setBuffers(decoded);
-        const autoPlayIndex = autoPlay === 'first' ? 0 : 1;
-        const shouldAutoPlay = autoPlay && decoded[autoPlayIndex] !== undefined;
-        const selectedIndex = shouldAutoPlay ? autoPlayIndex : decoded[0] ? 0 : 1;
-        // A lone B stays in its display slot and plays as the engine's first buffer.
-        if (selectedIndex === 1 && decoded[0]) current.select(1);
-        setSelected(selectedIndex);
-        if (shouldAutoPlay) {
-          await current.play();
-          if (live && engine.current === current) setPlaying(true);
-        }
-      })
-      .catch(() => {
-        if (live) setError(true);
-      });
+      const selectedIndex = preferredBuffer ? preferred : other;
+      const decoded = selectedIndex === 0 ? [firstBuffer, undefined] : [undefined, firstBuffer];
+      const current = new AudioPreviewEngine(context, decoded);
+      current.select(selectedIndex);
+      engine.current = current;
+      setSelected(selectedIndex);
+      setBuffers([...decoded]);
+
+      if (preferredBuffer) {
+        // The other track can join the same clock once its download and decode finish.
+        void loads[other]
+          ?.then((buffer) => {
+            if (!live || !buffer) return;
+            current.addTrack(other, buffer);
+            decoded[other] = buffer;
+            setBuffers([...decoded]);
+          })
+          .catch(reportError);
+      }
+      if (autoPlay && preferredBuffer) {
+        await current.play();
+        if (live) setPlaying(true);
+      }
+    };
+    void startPreview().catch(reportError);
     return () => {
       live = false;
       controller.abort();

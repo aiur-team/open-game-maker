@@ -14,17 +14,34 @@ function canReturnFocus(target: HTMLElement | undefined): target is HTMLElement 
   return (
     target?.isConnected === true &&
     !target.matches(':disabled') &&
-    !target.closest('[hidden], [inert]') &&
+    !target.closest('[hidden], [inert], details:not([open])') &&
     target.checkVisibility?.({ visibilityProperty: true }) !== false
   );
 }
 
+export function useCloseWhenAssetSlotUnavailable(opener: HTMLButtonElement | undefined, onClose: () => void) {
+  useLayoutEffect(() => {
+    if (!opener) return;
+    const closeIfSlotUnavailable = () => {
+      if (!canReturnFocus(opener)) onClose();
+    };
+    const observer = new MutationObserver(closeIfSlotUnavailable);
+    for (let node: HTMLElement | null = opener; node; node = node.parentElement) {
+      observer.observe(node, { childList: true, attributeFilter: ['hidden', 'inert', 'disabled', 'open'] });
+    }
+    closeIfSlotUnavailable();
+    return () => observer.disconnect();
+  }, [opener, onClose]);
+}
+
 export function EditorAssetPickerOverlay({
   opener,
+  host,
   onClose,
   children,
 }: {
   opener?: HTMLButtonElement;
+  host: HTMLElement;
   onClose(): void;
   children: ReactNode;
 }) {
@@ -44,20 +61,6 @@ export function EditorAssetPickerOverlay({
         previous.focus({ preventScroll: true });
     };
   }, [opener]);
-
-  useLayoutEffect(() => {
-    if (!opener) return;
-    const closeIfSlotUnavailable = () => {
-      if (!canReturnFocus(opener)) onClose();
-    };
-    // The picker is portalled to the body. Its invoking inspector can hide or unmount independently.
-    const observer = new MutationObserver(closeIfSlotUnavailable);
-    for (let node: HTMLElement | null = opener; node; node = node.parentElement) {
-      observer.observe(node, { childList: true, attributeFilter: ['hidden', 'inert', 'disabled'] });
-    }
-    closeIfSlotUnavailable();
-    return () => observer.disconnect();
-  }, [opener, onClose]);
 
   const dismiss = useCallback(() => {
     const target = returnFocus.current;
@@ -91,6 +94,7 @@ export function EditorAssetPickerOverlay({
     <div
       ref={overlayRef}
       className="editor-asset-picker-overlay"
+      data-editor-asset-overlay
       data-studio-menu-boundary={fromStudioMenu ? 'editor-asset-picker' : undefined}
       onKeyDown={dismissOnEscape}
     >
@@ -111,6 +115,6 @@ export function EditorAssetPickerOverlay({
       </GlassOrb>
       <div className="editor-asset-picker">{children}</div>
     </div>,
-    document.body,
+    host,
   );
 }
