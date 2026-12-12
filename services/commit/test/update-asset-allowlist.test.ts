@@ -58,6 +58,56 @@ describe('update asset allowlist', () => {
       dislikes: [],
     });
     expect(files.has(root + 'assets.pack-rules.json')).toBe(false);
+
+    await updateAssetAllowlist({ ...op, dislikes: [dislike], exclusions: ['one'] }, context);
+    request.mockClear();
+    const staleApproval = { id: 'one', state: 'allowed' as const, at: '2026-12-10T00:00:00Z', decidedBy: 'editor' };
+    const approve = { ...op, additions: [{ id: 'one', addedBy: 'editor' }], restore: ['one'], includePackRules: true };
+    expect(await updateAssetAllowlist({ ...approve, decisions: [staleApproval] }, context)).toMatchObject({
+      sha: 'base',
+      allowlist: { assets: [] },
+      dislikes: [dislike],
+      packRules: { excluded: ['one'] },
+    });
+    expect(request.mock.calls.some(([route]) => route.includes('/git/trees'))).toBe(false);
+
+    const explicit = { ...staleApproval, state: 'disliked' as const, at: '2026-12-12T00:00:00Z', note: dislike.note };
+    const fromBrowser = { ...dislike, at: explicit.at };
+    expect(
+      await updateAssetAllowlist(
+        { ...op, dislikes: [fromBrowser], decisions: [explicit], includeDecisions: true },
+        context,
+      ),
+    ).toMatchObject({ dislikes: [fromBrowser], decisions: { assets: [explicit] } });
+    const writes = request.mock.calls.find(([route]) => route.includes('/git/trees'))?.[1].tree as { path: string }[];
+    expect(writes.map(({ path }) => path)).toEqual([root + 'assets.dislikes.json', root + 'assets.decisions.json']);
+    const restore = { ...op, restore: ['one'], includePackRules: true, includeDecisions: true };
+    const staleReset = { ...staleApproval, state: 'not-yet' as const };
+    expect(await updateAssetAllowlist({ ...restore, decisions: [staleReset] }, context)).toMatchObject({
+      sha: 'base',
+      dislikes: [fromBrowser],
+      decisions: { assets: [explicit] },
+      packRules: { excluded: ['one'] },
+    });
+    const reset = { ...staleReset, at: '2026-12-12T00:00:30Z' };
+    expect(await updateAssetAllowlist({ ...restore, decisions: [reset] }, context)).toMatchObject({
+      allowlist: { assets: [] },
+      dislikes: [],
+      decisions: { assets: [reset] },
+      packRules: { excluded: [] },
+    });
+
+    const freshApproval = { ...staleApproval, at: '2026-12-12T00:01:00Z' };
+    expect(await updateAssetAllowlist({ ...approve, decisions: [freshApproval] }, context)).toMatchObject({
+      allowlist: { assets: [{ id: 'one' }] },
+      dislikes: [],
+      packRules: { excluded: [] },
+    });
+    const canonicalDislike = { ...explicit, at: '2026-12-12T00:02:00Z' };
+    await updateAssetAllowlist({ ...op, decisions: [canonicalDislike], removals: ['one'] }, context);
+    expect(await updateAssetAllowlist(op, context)).toMatchObject({
+      dislikes: [{ id: 'one', at: '2026-12-12T00:02:00.000Z', source: 'Asset decision', note: dislike.note }],
+    });
   });
 
   it('keeps legacy commit responses unchanged unless pack rules are requested', async () => {

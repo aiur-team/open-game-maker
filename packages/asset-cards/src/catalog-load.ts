@@ -13,10 +13,12 @@ import {
   prepareCatalogAsync,
   sortCatalogAssets,
   type CatalogIndex,
+  type CatalogPackInput,
 } from './catalog.js';
 import { loadCatalogLinks } from './catalog-links.js';
 import { recoverCatalogCards } from './catalog-recover.js';
 import { indexUncardedPacks } from './catalog-uncarded.js';
+import { packOf } from './families.js';
 import type { CardIndex } from './types.js';
 import { NO_USAGE, readUsedIn, usedInByAsset } from './used-in.js';
 
@@ -45,6 +47,7 @@ export async function loadCatalog(
   existingIndex?: CardIndex,
   indexLoader: typeof loadIndex = loadIndex,
   usageLoader: typeof readUsedIn = readUsedIn,
+  intakePack?: CatalogPackInput,
 ): Promise<CatalogIndex> {
   if (!existingIndex) {
     try {
@@ -54,7 +57,7 @@ export async function loadCatalog(
       // Libraries without the optional atlas need no vocabulary counts.
     }
   }
-  const result = await readProjection(root, existingIndex, indexLoader, usageLoader);
+  const result = await readProjection(root, existingIndex, indexLoader, usageLoader, intakePack);
   if (existingIndex) await sortCatalogAssets(result);
   else await prepareCatalogAsync(result);
   return result;
@@ -65,12 +68,40 @@ async function readProjection(
   existingIndex: CardIndex | undefined,
   indexLoader: typeof loadIndex,
   usageLoader: typeof readUsedIn,
+  intakePack?: CatalogPackInput,
 ): Promise<CatalogIndex> {
   const [index, raw] = await Promise.all([
     existingIndex ?? indexLoader(root),
-    readFile(join(root, 'catalog.json'), 'utf8'),
+    readFile(join(root, 'catalog.json'), 'utf8').catch((error: NodeJS.ErrnoException) => {
+      if (intakePack && error.code === 'ENOENT') return '{"packs":[]}';
+      throw error;
+    }),
   ]);
   const parsed = catalogueSchema.parse(JSON.parse(raw));
+  if (intakePack) {
+    // Intake can finish before catalog.json has been republished.
+    const packs = new Map(parsed.packs.map((pack) => [pack.id, pack]));
+    packs.set(intakePack.id, { ...packs.get(intakePack.id), ...intakePack });
+    for (const card of Object.values(index.collections)) {
+      const id = packOf(card.id);
+      if (
+        !id ||
+        packs.has(id) ||
+        card.library_root !== `packs/${id}` ||
+        card.status === 'quarantined' ||
+        card.status === 'rejected'
+      )
+        continue;
+      packs.set(id, {
+        id,
+        title: card.title,
+        vendor: card.collection_info?.vendor,
+        version: card.collection_info?.version,
+        license: card.resolved.license,
+      });
+    }
+    parsed.packs = [...packs.values()];
+  }
   const result = await buildCatalogAsync(index, parsed.packs, !existingIndex);
   const atlasCollection = index.collections[ATLAS_COLLECTION_ID];
   result.atlas = {

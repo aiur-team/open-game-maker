@@ -8,6 +8,7 @@ export function isGameAllowlistPath(path: string, gamePath: string): boolean {
       `docs/${match[1]}/assets.pack-rules.json`,
       `docs/${match[1]}/assets.dislikes.json`,
       `docs/${match[1]}/assets.scope.json`,
+      `docs/${match[1]}/assets.decisions.json`,
     ].includes(path)
   );
 }

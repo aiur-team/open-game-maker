@@ -171,6 +171,11 @@ export async function createCards(options: CreateCardsOptions): Promise<CardSet>
         version: options.version,
         origin: options.origin,
         counts,
+        ...(options.styleFamily === 'isometric-2d' &&
+        (!options.cameras || options.cameras.every((camera) => camera === 'isometric')) &&
+        options.items.some((item) => item.kind === 'sprite')
+          ? { drawn_view: 'iso' as const }
+          : {}),
         pack_manifest: `${options.top}/${options.id}/pack.json`,
         hash_manifest: `${options.top}/${options.id}/${options.version}/${options.hashManifest}`,
         files_total: options.filesTotal,

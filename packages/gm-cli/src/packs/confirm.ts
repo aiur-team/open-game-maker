@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path';
 
 import { licenseFor } from '@ogm/asset-cards';
 import { effectiveRights, validateCard, type AssetCard, type RightsBasis } from '@ogm/contracts';
+import { refreshPublishedTaxonomy } from './importer-publish.js';
 
 export type ConfirmOptions = {
   assetsRoot: string;
@@ -125,6 +126,7 @@ export async function confirmCollection(
   pack.license = row.id;
   pack.license_source = row.ref;
   await atomicJson(packPath, pack);
+  await refreshPublishedTaxonomy(packRoot, card, atomicJson);
   if (pack.source?.intake_path) {
     const intakePath = join(options.assetsRoot, ...pack.source.intake_path.split('/'));
     await atomicJson(intakePath, {
