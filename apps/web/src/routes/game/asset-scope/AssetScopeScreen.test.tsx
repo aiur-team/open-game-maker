@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -147,6 +147,63 @@ it('switches scope panes, cycles tiles and saves catalogue IDs', async () => {
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled());
   select('Artists');
   expect(screen.getByRole('button', { name: 'Kenney, 3 packs, included' })).toBeInTheDocument();
+});
+
+it('keeps a newer draft through an earlier save and a catalogue refresh', async () => {
+  type Scope = {
+    version: 1;
+    include: Record<keyof typeof empty, string[]>;
+    exclude: Record<keyof typeof empty, string[]>;
+  };
+  let saved: Scope = { version: 1, include: empty, exclude: empty };
+  let releaseSave: (response: Response) => void = () => {};
+  const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    if (url.endsWith('/assets/scope') && init?.method === 'PUT') {
+      saved = JSON.parse(String(init.body)).scope;
+      return new Promise<Response>((resolve) => {
+        releaseSave = resolve;
+      });
+    }
+    if (url.endsWith('/assets/scope'))
+      return Response.json({
+        scope: saved,
+        artists: [
+          { id: 'kenney', label: 'Kenney', packs: 1, assets: 5 },
+          { id: 'kaykit', label: 'KayKit', packs: 1, assets: 5 },
+        ],
+        styles: [],
+        packs: [],
+      });
+    if (url.endsWith('/games/game')) return Response.json({ id: 'game', title: 'Sample' });
+    return Response.json(null);
+  });
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
+        <Routes>
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Kenney, 1 pack' }));
+  const save = screen.getByRole('button', { name: 'Save asset scope' });
+  fireEvent.click(save);
+  await waitFor(() => expect(saved.include.artists).toEqual(['kenney']));
+  expect(save).toBeDisabled();
+  fireEvent.click(screen.getByRole('button', { name: 'KayKit, 1 pack' }));
+  await act(async () => releaseSave(Response.json({ scope: saved })));
+  await waitFor(() => expect(save).toBeEnabled());
+  expect(screen.getByRole('button', { name: 'Kenney, 1 pack, included' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'KayKit, 1 pack, included' })).toBeInTheDocument();
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['asset-scope', 'game'] });
+  });
+  expect(screen.getByRole('button', { name: 'KayKit, 1 pack, included' })).toBeInTheDocument();
+  expect(save).toBeEnabled();
 });
 
 it('explains when the scope is inaccessible', async () => {

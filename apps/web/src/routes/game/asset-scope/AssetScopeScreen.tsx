@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { normalizeAssetScope, resolveAssetScope, type AssetScope } from '@ogm/contracts/browser';
@@ -37,6 +37,14 @@ type Key = keyof AssetScope['include'];
 type State = 'in' | 'out' | undefined;
 type ScopeTab = Exclude<Key, 'subpacks'>;
 
+const wideToolbarQuery = '(min-width: 760px)';
+const readWideToolbar = () => window.matchMedia?.(wideToolbarQuery).matches ?? false;
+function watchWideToolbar(onChange: () => void) {
+  const media = window.matchMedia?.(wideToolbarQuery);
+  media?.addEventListener('change', onChange);
+  return () => media?.removeEventListener('change', onChange);
+}
+
 const stateOf = (scope: AssetScope, key: Key, id: string): State =>
   scope.include[key].includes(id) ? 'in' : scope.exclude[key].includes(id) ? 'out' : undefined;
 
@@ -50,6 +58,9 @@ function cycle(scope: AssetScope, key: Key, id: string): AssetScope {
     exclude: { ...scope.exclude, [key]: state === 'in' ? [...scope.exclude[key], id] : drop(scope.exclude[key]) },
   };
 }
+
+const sameScope = (a: AssetScope, b: AssetScope) =>
+  JSON.stringify(normalizeAssetScope(a)) === JSON.stringify(normalizeAssetScope(b));
 
 const stateWords = { in: 'included', out: 'excluded' } as const;
 const tabs: { value: ScopeTab; label: string }[] = [
@@ -200,16 +211,14 @@ export function AssetScopeScreen() {
   const game = useQuery({ queryKey: ['allowlist-game', gameId, userId], queryFn: () => getGame(gameId) });
   const view = useQuery({
     queryKey: ['asset-scope', gameId, userId],
-    queryFn: () => api<ScopeView>(path),
+    queryFn: ({ signal }) => api<ScopeView>(path, { signal }),
     enabled: !readOnly,
   });
   const identity = JSON.stringify([gameId, userId]);
   const [draft, setDraft] = useState<{ identity: string; scope: AssetScope }>();
   const [query, setQuery] = useState('');
   const [tab, setTab] = useState<ScopeTab>('artists');
-  useEffect(() => {
-    if (view.data) setDraft({ identity, scope: view.data.scope });
-  }, [identity, view.data]);
+  const wideToolbar = useSyncExternalStore(watchWideToolbar, readWideToolbar, () => false);
   const scope = draft?.identity === identity ? draft.scope : view.data?.scope;
   const packs = useMemo(() => view.data?.packs ?? [], [view.data]);
   const previews = useMemo(() => groupPreviews(packs), [packs]);
@@ -230,25 +239,46 @@ export function AssetScopeScreen() {
     [scope, packs],
   );
   const inScope = new Set(resolved?.packs ?? []);
-  const dirty =
-    !!scope &&
-    !!view.data &&
-    JSON.stringify(normalizeAssetScope(scope)) !== JSON.stringify(normalizeAssetScope(view.data.scope));
+  const dirty = !!scope && !!view.data && !sameScope(scope, view.data.scope);
   const save = useMutation({
-    mutationFn: () => api<{ scope: AssetScope }>(path, { method: 'PUT', json: { scope: normalizeAssetScope(scope!) } }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['asset-scope', gameId] });
+    mutationFn: (submitted: { path: string; identity: string; queryKey: readonly unknown[]; scope: AssetScope }) =>
+      api<{ scope: AssetScope }>(submitted.path, { method: 'PUT', json: { scope: submitted.scope } }),
+    onSuccess: async ({ scope: confirmed }, submitted) => {
+      await queryClient.cancelQueries({ queryKey: submitted.queryKey, exact: true });
+      queryClient.setQueryData<ScopeView>(submitted.queryKey, (current) => current && { ...current, scope: confirmed });
+      setDraft((current) =>
+        current?.identity === submitted.identity && sameScope(current.scope, submitted.scope) ? undefined : current,
+      );
+      await queryClient.invalidateQueries({ queryKey: submitted.queryKey, exact: true });
     },
   });
   const words = query.trim().toLowerCase();
   const shown = packs
     .filter((pack) => !words || `${pack.title} ${pack.id}`.toLowerCase().includes(words))
     .sort((a, b) => Number(inScope.has(b.id)) - Number(inScope.has(a.id)));
-  const toggle = (key: Key, id: string) => scope && setDraft({ identity, scope: cycle(scope, key, id) });
+  const toggle = (key: Key, id: string) => {
+    const saved = view.data?.scope;
+    if (!saved) return;
+    setDraft((current) => ({
+      identity,
+      scope: cycle(current?.identity === identity ? current.scope : saved, key, id),
+    }));
+  };
   const noAccess =
     (!accessUnavailable && readOnly) ||
     (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404));
   const ready = !noAccess && !accessUnavailable && scope && view.data;
+  const sectionSwitch = ready && (
+    <div className="scope-tabs">
+      <GlassSegmented
+        label="Scope by"
+        value={tab}
+        options={tabs}
+        variant="catalogue"
+        onValueChange={(value) => setTab(value as ScopeTab)}
+      />
+    </div>
+  );
   return (
     <section className="cat allowlist-screen scope-screen">
       <div className="glows" aria-hidden="true">
@@ -266,26 +296,25 @@ export function AssetScopeScreen() {
           <CatalogueIcon size={20} name="back" />
         </GlassOrb>
         <h1>{game.data?.title ?? ''}</h1>
-        {ready && (
-          <div className="scope-tabs">
-            <GlassSegmented
-              label="Scope by"
-              value={tab}
-              options={tabs}
-              variant="catalogue"
-              onValueChange={(value) => setTab(value as ScopeTab)}
-            />
-          </div>
-        )}
+        {wideToolbar && sectionSwitch}
         <GlassOrb
           className="scope-save"
           tone="info"
           aria-label="Save asset scope"
           disabled={noAccess || accessUnavailable || !dirty || save.isPending}
-          onClick={() => save.mutate()}
+          onClick={() =>
+            scope &&
+            save.mutate({
+              path,
+              identity,
+              queryKey: ['asset-scope', gameId, userId],
+              scope: normalizeAssetScope(scope),
+            })
+          }
         >
           <CatalogueIcon size={20} name="check" />
         </GlassOrb>
+        {!wideToolbar && sectionSwitch}
       </header>
       {ready && scope && (
         <div className="scope-body" key={tab}>

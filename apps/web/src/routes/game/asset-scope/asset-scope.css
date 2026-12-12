@@ -42,7 +42,7 @@
 .scope-choice-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 14px 12px;
+  gap: 10px;
   align-content: start;
   list-style: none;
   margin: 0;
@@ -58,7 +58,7 @@
     padding-top: calc(var(--safe-t) + 10px);
   }
   .scope-tabs {
-    min-width: 240px;
+    min-width: 230px;
   }
   .scope-body {
     padding-top: 10px;
