@@ -140,7 +140,18 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
     const gets = fetcher.mock.calls.filter(([url, init]) => String(url).endsWith('/assets/allowlist') && !init?.method);
     expect(gets.length).toBeGreaterThanOrEqual(2);
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Play New track' }));
+  const audition = screen.getByRole('button', { name: 'Play New track' });
+  audition.focus();
+  fireEvent.click(audition);
+  const swap = screen.getByRole('button', { name: 'Swap to New track' });
+  const picker = screen.getByRole('group', { name: 'Music' });
+  expect(picker).toHaveFocus();
+  fireEvent.keyDown(picker, { key: 'Escape' });
+  expect(swap).not.toBeInTheDocument();
+  expect(onCommand).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play New track' }));
   fireEvent.click(screen.getByRole('button', { name: 'Swap to New track' }));
   expect(onCommand).toHaveBeenCalledWith({
     op: 'set',

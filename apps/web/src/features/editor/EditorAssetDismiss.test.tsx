@@ -1,0 +1,115 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import type { GameManifest } from '@ogm/contracts/browser';
+
+import { startGamepadPoller } from '../../lib/input';
+import { EditorChrome } from './EditorChrome';
+import type { EditorSessionState } from './session';
+
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+function renderEditor() {
+  const manifest = {
+    palette: { categories: [], items: [] },
+    tools: [],
+    controls: [
+      {
+        id: 'scene.music',
+        label: 'Music',
+        scope: 'global',
+        path: '/globals/scene.music',
+        widget: { kind: 'asset', assetKind: 'music' },
+        default: { id: 't3:game/default' },
+      },
+    ],
+  } as unknown as GameManifest;
+  const session = {
+    doc: { schemaVersion: 1, globals: {}, entities: {} },
+    selection: [],
+    readOnly: false,
+    saved: 'saved',
+    tool: 'select',
+    canUndo: true,
+    canRedo: false,
+  } as unknown as EditorSessionState;
+  const onCommand = vi.fn();
+  const onUndo = vi.fn();
+  // Opening must provide a way back before the allowlist request returns.
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>(() => {})),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <EditorChrome
+        gameId="game"
+        manifest={manifest}
+        session={session}
+        onCommand={onCommand}
+        onUndo={onUndo}
+        onTool={vi.fn()}
+        onRedo={vi.fn()}
+        onDelete={vi.fn()}
+        onDuplicate={vi.fn()}
+        onInstanceCount={vi.fn()}
+      />
+    </QueryClientProvider>,
+  );
+  return { opener: screen.getByRole('button', { name: 'Music' }), onCommand, onUndo };
+}
+
+it.each(['Back', 'Escape'])('dismisses the loading picker with %s and restores the slot focus', (method) => {
+  const { opener, onUndo, onCommand } = renderEditor();
+  fireEvent.click(opener);
+  const back = screen.getByRole('button', { name: 'Back to the editor' });
+  expect(back).toHaveFocus();
+
+  if (method === 'Back') fireEvent.click(back);
+  else expect(fireEvent.keyDown(back, { key: 'Escape' })).toBe(false);
+
+  expect(back).not.toBeInTheDocument();
+  expect(opener).toHaveFocus();
+  expect(onUndo).not.toHaveBeenCalled();
+  expect(onCommand).not.toHaveBeenCalled();
+});
+
+it('opens with controller A on the slot and closes with controller B', () => {
+  const { opener, onUndo, onCommand } = renderEditor();
+  opener.focus();
+  const buttons = [
+    { pressed: true, value: 1 },
+    { pressed: false, value: 0 },
+  ];
+  vi.stubGlobal('navigator', { getGamepads: () => [{ index: 0, axes: [], buttons }] });
+  let nextFrame: FrameRequestCallback = () => {};
+  vi.stubGlobal('requestAnimationFrame', (frame: FrameRequestCallback) => {
+    nextFrame = frame;
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  const stop = startGamepadPoller();
+  try {
+    act(() => nextFrame(0));
+    const back = screen.getByRole('button', { name: 'Back to the editor' });
+    expect(back).toHaveFocus();
+
+    buttons[0] = { pressed: false, value: 0 };
+    buttons[1] = { pressed: true, value: 1 };
+    act(() => nextFrame(16));
+
+    expect(back).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(onUndo).not.toHaveBeenCalled();
+    expect(onCommand).not.toHaveBeenCalled();
+  } finally {
+    stop();
+  }
+});

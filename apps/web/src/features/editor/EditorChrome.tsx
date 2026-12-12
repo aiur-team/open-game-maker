@@ -16,6 +16,7 @@ import { DevPanelHost, type PanelChange } from './DevPanelHost';
 import { HintStrip } from './HintStrip';
 import { Inspector, controlContext, type ControlContext } from './Inspector';
 import { EditorAssetPicker } from './EditorAssetPicker';
+import { EditorAssetPickerOverlay } from './EditorAssetPickerOverlay';
 import { editorAssetCatalogueUrl } from './asset-picker-navigation';
 import type { InstanceCountChange } from './instanceCount';
 import { Palette } from './Palette';
@@ -101,7 +102,11 @@ export function EditorChrome({
   const [pickedPrefab, setPickedPrefab] = useState<string>();
   const [snap, setSnap] = useState<SnapPrefs>(() => loadSnapPrefs(gameId, manifest.grid?.size ?? 1));
   const [toolsTarget, setToolsTarget] = useState<HTMLElement | null>(null);
-  const [assetSlot, setAssetSlot] = useState<{ context: ControlContext; entityId?: string }>();
+  const [assetSlot, setAssetSlot] = useState<{
+    context: ControlContext;
+    entityId?: string;
+    opener?: HTMLButtonElement;
+  }>();
   const restoredAssetSlot = useRef<string | undefined>(undefined);
   const allControls = useMemo(() => manifestControls(manifest), [manifest]);
   const controls = useMemo(
@@ -131,7 +136,15 @@ export function EditorChrome({
           session.setSelection([entity.id]);
           onSelection?.([entity.id]);
         }
-        setAssetSlot({ context, entityId: entity?.id });
+        setAssetSlot((previous) => ({
+          context,
+          entityId: entity?.id,
+          opener:
+            previous?.context.control.id === control.id &&
+            (control.scope === 'global' || previous.entityId === entity?.id)
+              ? previous.opener
+              : undefined,
+        }));
       }
     }
     onAssetSlotRestored?.();
@@ -205,10 +218,11 @@ export function EditorChrome({
       onPickAsset={
         session.readOnly
           ? undefined
-          : (context) =>
+          : (context, opener) =>
               setAssetSlot({
                 context,
                 entityId: session.selection.find((id) => Object.hasOwn(session.doc.entities, id)),
+                opener,
               })
       }
       onDelete={onDelete}
@@ -222,41 +236,38 @@ export function EditorChrome({
   );
   return (
     <div className="editor-chrome">
-      {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext
-        ? createPortal(
-            <div className="editor-asset-picker">
-              <EditorAssetPicker
-                gameId={gameId}
-                context={liveAssetContext}
-                addDisabled={session.ephemeral || session.saved !== 'saved'}
-                onAdd={() => {
-                  const path = editorAssetCatalogueUrl(
-                    gameId,
-                    liveAssetContext,
-                    assetSlot.entityId,
-                    editorSearch ?? window.location.search,
-                  );
-                  if (onCatalogueNavigate) onCatalogueNavigate(path);
-                  else window.location.assign(path);
-                }}
-                onUndo={() => {
-                  onUndo();
-                  setAssetSlot(undefined);
-                }}
-                onSwap={(value) => {
-                  onCommand({
-                    op: 'set',
-                    control: liveAssetContext.control.id,
-                    targets: liveAssetContext.targets,
-                    value,
-                  });
-                  setAssetSlot(undefined);
-                }}
-              />
-            </div>,
-            document.body,
-          )
-        : null}
+      {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext && (
+        <EditorAssetPickerOverlay opener={assetSlot.opener} onClose={() => setAssetSlot(undefined)}>
+          <EditorAssetPicker
+            gameId={gameId}
+            context={liveAssetContext}
+            addDisabled={session.ephemeral || session.saved !== 'saved'}
+            onAdd={() => {
+              const path = editorAssetCatalogueUrl(
+                gameId,
+                liveAssetContext,
+                assetSlot.entityId,
+                editorSearch ?? window.location.search,
+              );
+              if (onCatalogueNavigate) onCatalogueNavigate(path);
+              else window.location.assign(path);
+            }}
+            onUndo={() => {
+              onUndo();
+              setAssetSlot(undefined);
+            }}
+            onSwap={(value) => {
+              onCommand({
+                op: 'set',
+                control: liveAssetContext.control.id,
+                targets: liveAssetContext.targets,
+                value,
+              });
+              setAssetSlot(undefined);
+            }}
+          />
+        </EditorAssetPickerOverlay>
+      )}
       {manifest.editorPanels && defaults && onPanelAction && onPanelRevert && onPanelSave
         ? createPortal(
             <div hidden={suspendEditorPortals}>

@@ -19,8 +19,9 @@ export function AudioPreview({
   kind?: 'music' | 'sfx' | 'voice';
   onKindChange?(kind: 'music' | 'sfx' | 'voice'): void;
   candidates?: readonly Track[];
-  onChoose?(track: Track): void;
-  autoPlay?: boolean;
+  onChoose?(track: Track, trigger: HTMLButtonElement): void;
+  /** `true` starts the comparison track. Use `'first'` to start the primary track. */
+  autoPlay?: boolean | 'first';
   /** The editor picker's layout (CatEditorMusic.html): A/B rows without panes, times or licences. */
   compact?: boolean;
 }) {
@@ -73,10 +74,11 @@ export function AudioPreview({
         if (second?.status === 'rejected') setError(true);
         engine.current = new AudioPreviewEngine(context, decoded);
         setBuffers(decoded);
-        if (autoPlay && decoded.length > 1) {
+        const autoPlayIndex = autoPlay === 'first' ? 0 : 1;
+        if (autoPlay && decoded[autoPlayIndex]) {
           const current = engine.current;
-          current.select(1);
-          setSelected(1);
+          current.select(autoPlayIndex);
+          setSelected(autoPlayIndex);
           await current.play();
           if (live && engine.current === current) setPlaying(true);
         }
@@ -257,7 +259,7 @@ export function AudioPreview({
                 <GlassButton
                   embedded={compact}
                   aria-label={`Play ${candidate.title}`}
-                  onClick={() => onChoose(candidate)}
+                  onClick={(event) => onChoose(candidate, event.currentTarget)}
                 >
                   <PreviewIcon name="play" />
                 </GlassButton>

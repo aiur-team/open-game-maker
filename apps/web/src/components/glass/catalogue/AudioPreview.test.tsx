@@ -78,8 +78,9 @@ it('lets the user choose an audio type and a different comparison track', () => 
   );
   fireEvent.click(screen.getByRole('button', { name: 'SFX' }));
   expect(type).toHaveBeenCalledWith('sfx');
-  fireEvent.click(screen.getByRole('button', { name: 'Play Third song' }));
-  expect(choose).toHaveBeenCalledWith(third);
+  const candidate = screen.getByRole('button', { name: 'Play Third song' });
+  fireEvent.click(candidate);
+  expect(choose).toHaveBeenCalledWith(third, candidate);
   expect(screen.getByText('1:05')).toBeVisible();
 });
 

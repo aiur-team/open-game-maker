@@ -25,3 +25,5 @@ Use art and sound made by people: from asset stores, artists you know, or your o
 ## Make changes
 
 In the editor, available panels let you tune your game while it plays. For supported scenes, the map maker lets you place and move pieces, undo changes and save.
+
+If your game has an Attack or Music slot, open it, preview a choice and use Swap to save it. Use Back to the editor or press Escape to close the picker without saving a swap.
