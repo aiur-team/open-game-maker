@@ -16,6 +16,7 @@ const state = vi.hoisted(() => ({
   closedJob: false,
   adminQuery: null as null | (() => Promise<unknown>),
   workCount: 1,
+  workerState: undefined as string | undefined,
   detailCount: 0,
   detailsError: false,
 }));
@@ -49,7 +50,7 @@ vi.mock('../../features/worker-builds/useWorkers', () => ({
       ? games.flatMap((game) =>
           Array.from({ length: state.workCount }, (_, index) => ({
             gameId: game.id,
-            worker: { ticket: String(12 + index), title: `${game.id} ticket`, percent: 50 },
+            worker: { ticket: String(12 + index), title: `${game.id} ticket`, percent: 50, state: state.workerState },
           })),
         )
       : [],
@@ -158,6 +159,29 @@ describe('Activity', () => {
     fireEvent.click(screen.getByRole('button', { name: /own ticket/i }));
     expect(screen.getByRole('dialog')).toHaveTextContent('own:12');
   });
+  it.each([
+    { workerState: 'ci-wait', label: 'Waiting for checks', showStatus: true },
+    { workerState: 'error', label: 'Stopped', showStatus: true },
+    { workerState: 'running', label: 'Working', showStatus: false },
+    { workerState: 'human-review', label: 'Waiting on you', showStatus: false },
+  ])(
+    'shows progress and the expected status for Board worker state $workerState',
+    ({ workerState, label, showStatus }) => {
+      state.workerState = workerState;
+      try {
+        render(
+          <MemoryRouter initialEntries={['/all/activity?view=kanban']}>
+            <ActivityScreen />
+          </MemoryRouter>,
+        );
+        const card = screen.getByRole('button', { name: /own ticket/i });
+        expect(card).toHaveTextContent('50%');
+        expect(card.textContent?.includes(label)).toBe(showStatus);
+      } finally {
+        state.workerState = undefined;
+      }
+    },
+  );
   it('loads administrator job history using each visible game', async () => {
     state.admin = true;
     state.reviewGames = true;

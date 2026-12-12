@@ -157,6 +157,12 @@ export function ActivityWorkViews({
             <div className={board ? 'activity-board-cards' : 'activity-group'}>
               {rows.map((entry) => {
                 const active = entry.bucket === 'work' || entry.bucket === 'you';
+                const progressOnly =
+                  board &&
+                  active &&
+                  entry.percent != null &&
+                  entry.status !== 'Waiting for checks' &&
+                  entry.status !== 'Stopped';
                 return (
                   <div className="activity-work-item" key={entry.key}>
                     <GlassWorkCard
@@ -167,7 +173,7 @@ export function ActivityWorkViews({
                       variant={board ? 'board' : 'activity'}
                       progress={active ? entry.percent : undefined}
                       progressTone={entry.bucket === 'you' ? 'you' : 'work'}
-                      status={board && active && entry.percent != null ? undefined : <ActivityStatus entry={entry} />}
+                      status={progressOnly ? undefined : <ActivityStatus entry={entry} />}
                       blocked={board && !!entry.ticket && blocked.has(entry.ticket)}
                       selected={desktop ? selected?.key === entry.key : undefined}
                       onSelect={desktop ? () => onSelection(entry.key) : (entry.review ?? entry.open)}
