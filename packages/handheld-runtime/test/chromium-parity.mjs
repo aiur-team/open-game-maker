@@ -50,7 +50,7 @@ try {
       await page.route(`${origin}/**`, async (route) => {
         const { pathname } = new URL(route.request().url());
         if (pathname === '/') return route.fulfill({ body: '<!doctype html>', contentType: 'text/html' });
-        if (/^\/assets\/[a-z0-9.-]+\.png$/i.test(pathname)) {
+        if (/^\/[\w.-][\w./-]*\.png$/i.test(pathname) && !pathname.split('/').includes('..')) {
           try {
             const body = await readFile(join(fixtures, pathname.slice(1)));
             return route.fulfill({ body, contentType: 'image/png' });

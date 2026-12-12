@@ -64,6 +64,8 @@ int ogm_drain_jobs(ogm_rt_t *rt);
 int ogm_oom(ogm_rt_t *rt, bool startup);
 int ogm_report_exception(ogm_rt_t *rt);
 int ogm_report_error(ogm_rt_t *rt, JSValueConst error);
+JSValue ogm_throw_message(JSContext *ctx, JSValue error, const char *message,
+                          size_t length);
 bool ogm_error_is(ogm_rt_t *rt, JSValueConst error, const char *property,
                   JSValueConst expected);
 

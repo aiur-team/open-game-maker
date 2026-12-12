@@ -27,6 +27,7 @@
   "HTMLCanvasElement", \
   "HTMLDivElement", \
   "Image", \
+  "ImageBitmap", \
   "ImageData", \
   "Node", \
   "OffscreenCanvas", \
@@ -60,6 +61,7 @@
 #define OGM_MINI_BLOCKED_NAVIGATOR { "navigator.sendBeacon", "navigator.serviceWorker" }
 #define OGM_MINI_MAX_IMAGE_EDGE 512
 #define OGM_MINI_MAX_SAVE_DEPTH 32
-#define OGM_MINI_UNAVAILABLE_FMT "mini subset: %s is not available"
+#define OGM_MINI_UNAVAILABLE_PREFIX "mini subset: "
+#define OGM_MINI_UNAVAILABLE_SUFFIX " is not available"
 
 #endif

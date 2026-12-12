@@ -117,6 +117,22 @@ int ogm_report_exception(ogm_rt_t *rt) {
   return status;
 }
 
+JSValue ogm_throw_message(JSContext *ctx, JSValue error, const char *message,
+                          size_t length) {
+  if (JS_IsException(error))
+    return error;
+  // QuickJS's formatted error constructors truncate messages to 255 bytes.
+  JSValue text = JS_NewStringLen(ctx, message, length);
+  if (JS_IsException(text) ||
+      JS_DefinePropertyValueStr(ctx, error, "message", text,
+                               JS_PROP_WRITABLE | JS_PROP_CONFIGURABLE |
+                                   JS_PROP_THROW) < 0) {
+    JS_FreeValue(ctx, error);
+    return JS_EXCEPTION;
+  }
+  return JS_Throw(ctx, error);
+}
+
 static int interrupt(JSContext *ctx, void *opaque) {
   (void)ctx;
   ogm_rt_t *rt = opaque;

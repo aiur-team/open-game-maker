@@ -6,8 +6,28 @@
 #include "runtime.h"
 #include "subset_gen.h"
 
+static JSValue unavailable_name(JSContext *ctx, const char *scope,
+                                const char *before, const char *name,
+                                size_t length, const char *after) {
+  size_t capacity = sizeof(OGM_MINI_UNAVAILABLE_PREFIX OGM_MINI_UNAVAILABLE_SUFFIX) +
+                    strlen(scope) + strlen(before) + length + strlen(after);
+  char *message = js_malloc(ctx, capacity);
+  if (!message)
+    return JS_EXCEPTION;
+  size_t start = (size_t)snprintf(message, capacity, "%s%s%s",
+                                 OGM_MINI_UNAVAILABLE_PREFIX, scope, before);
+  memcpy(message + start, name, length);
+  size_t end = start + length;
+  snprintf(message + end, capacity - end, "%s%s", after,
+           OGM_MINI_UNAVAILABLE_SUFFIX);
+  JSValue result = ogm_throw_message(ctx, JS_NewTypeError(ctx, "%s", ""),
+                                     message, capacity - 1);
+  js_free(ctx, message);
+  return result;
+}
+
 JSValue ogm_canvas_unavailable(JSContext *ctx, const char *api) {
-  return JS_ThrowTypeError(ctx, OGM_MINI_UNAVAILABLE_FMT, api);
+  return unavailable_name(ctx, "", "", api, strlen(api), "");
 }
 
 static const char *display_name(JSContext *ctx, JSValueConst value,
@@ -40,14 +60,9 @@ static JSValue unavailable_property(JSContext *ctx, JSValueConst this_val,
   const char *name = display_name(ctx, key, &length);
   JSValue result = JS_EXCEPTION;
   if (name) {
-    size_t capacity = strlen(scope) + length + sizeof(".Symbol()");
-    char *api = js_malloc(ctx, capacity);
-    if (api) {
-      snprintf(api, capacity, JS_IsSymbol(key) ? "%s.Symbol(%s)" : "%s.%s",
-               scope, name);
-      result = ogm_canvas_unavailable(ctx, api);
-      js_free(ctx, api);
-    }
+    bool symbol = JS_IsSymbol(key);
+    result = unavailable_name(ctx, scope, symbol ? ".Symbol(" : ".", name,
+                              length, symbol ? ")" : "");
     JS_FreeCString(ctx, name);
   }
   JS_FreeCString(ctx, scope);
@@ -219,19 +234,13 @@ static JSValue get_context(JSContext *ctx, JSValueConst this_val, int argc,
   const char *kind = display_name(ctx, arg, &length);
   if (!kind)
     return JS_EXCEPTION;
-  JSValue result = JS_EXCEPTION;
+  JSValue result;
   if (JS_IsString(arg) && length == 2 && memcmp(kind, "2d", 2) == 0) {
     result = JS_DupValue(ctx, data[0]);
   } else {
-    size_t capacity = length + sizeof("canvas.getContext('Symbol()')");
-    char *api = js_malloc(ctx, capacity);
-    if (api) {
-      snprintf(api, capacity, JS_IsSymbol(arg) ? "canvas.getContext('Symbol(%s)')"
-                                              : "canvas.getContext('%s')",
-               kind);
-      result = ogm_canvas_unavailable(ctx, api);
-      js_free(ctx, api);
-    }
+    bool symbol = JS_IsSymbol(arg);
+    result = unavailable_name(ctx, "canvas.getContext", symbol ? "('Symbol(" : "('",
+                              kind, length, symbol ? ")')" : "')");
   }
   JS_FreeCString(ctx, kind);
   return result;

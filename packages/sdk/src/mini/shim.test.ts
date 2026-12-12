@@ -160,6 +160,7 @@ function setupRealm(origin: string) {
 
 it('guards explicitly blocked globals even when the browser lacks them', () => {
   const { view } = setupRealm('http://games.test');
+  expect(() => Reflect.get(view, 'ImageBitmap')).toThrow(new TypeError('mini subset: ImageBitmap is not available'));
   for (const member of subset.blockedGlobals) {
     const expected = new TypeError(`mini subset: ${member} is not available`);
     expect(() => Reflect.get(view, member)).toThrow(expected);

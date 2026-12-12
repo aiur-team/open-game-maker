@@ -28,6 +28,9 @@ function tick() {
     ctx.filter = 'blur(2px)';
   }, 'CanvasRenderingContext2D.filter');
   await unavailable(() => ctx.arc(0, 0, 1, 0, 1), 'CanvasRenderingContext2D.arc');
+  const unsupportedName = 'method'.repeat(70);
+  await unavailable(() => ctx[unsupportedName](), `CanvasRenderingContext2D.${unsupportedName}`);
+  await unavailable(() => ctx['filter\0extra'], 'CanvasRenderingContext2D.filter\0extra');
   await unavailable(() => ctx.measureText('a'), 'CanvasRenderingContext2D.measureText');
   await unavailable(() => {
     ctx.imageSmoothingEnabled = true;
@@ -36,6 +39,7 @@ function tick() {
     ctx.globalCompositeOperation = 'copy';
   }, 'CanvasRenderingContext2D.globalCompositeOperation');
   await unavailable(() => canvas.getContext('webgl2'), "canvas.getContext('webgl2')");
+  await unavailable(() => canvas.getContext('2d\0extra'), "canvas.getContext('2d\0extra')");
   await unavailable(() => document.createElement('div'), 'document.createElement');
   await unavailable(() => new DOMParser(), 'DOMParser');
   await unavailable(() => HTMLDivElement, 'HTMLDivElement');
@@ -44,6 +48,7 @@ function tick() {
   await unavailable(() => CanvasPattern, 'CanvasPattern');
   await unavailable(() => WebGLProgram, 'WebGLProgram');
   await unavailable(() => new Image(), 'Image');
+  await unavailable(() => globalThis.ImageBitmap, 'ImageBitmap');
   await unavailable(() => createImageBitmap(atlas), 'createImageBitmap');
   await unavailable(() => new ImageData(1, 1), 'ImageData');
   await unavailable(() => new Path2D(), 'Path2D');
@@ -109,14 +114,20 @@ function tick() {
     'mini subset: loadImage assets/too-wide.png is 513x1 and exceeds 512 px',
   );
   await rejects(
-    () => ogm.loadImage('assets/not-png.png'),
+    () => ogm.loadImage('assets/errors/not_png.png'),
     TypeError,
-    'mini subset: loadImage assets/not-png.png must contain a PNG image',
+    'mini subset: loadImage assets/errors/not_png.png must contain a PNG image',
   );
   await rejects(
     () => ogm.loadImage('assets/missing.png'),
     Error,
     'mini subset: loadImage assets/missing.png failed with HTTP 404',
+  );
+  const missingImage = `assets/${'x'.repeat(229)}.png`;
+  await rejects(
+    () => globalThis.ogm.loadImage(missingImage),
+    Error,
+    `mini subset: loadImage ${missingImage} failed with HTTP 404`,
   );
 
   requestAnimationFrame(() => {
@@ -127,8 +138,6 @@ function tick() {
   await new Promise((resolve) => requestAnimationFrame(resolve));
   if (tickCount !== 1) throw new Error(`Expected the entry's tick hook to run once, got ${tickCount}`);
 
-  ctx.fillStyle = '#fff';
-  ctx.fillRect(157, 117, 6, 6);
   ogm.registerBitmapFont(
     {
       family: 'conformance',
@@ -144,4 +153,6 @@ function tick() {
   atlas.close();
   await rejects(() => ctx.drawImage(atlas, 0, 0), TypeError, 'mini subset: drawImage requires an open bitmap');
   await rejects(() => ctx.fillText('A', -10, -10), TypeError, 'mini subset: fillText() needs an open bitmap atlas');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(157, 117, 6, 6);
 })();

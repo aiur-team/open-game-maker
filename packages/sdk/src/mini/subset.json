@@ -39,6 +39,7 @@
     "HTMLCanvasElement",
     "HTMLDivElement",
     "Image",
+    "ImageBitmap",
     "ImageData",
     "Node",
     "OffscreenCanvas",

@@ -3,6 +3,7 @@
 #include <errno.h>
 #include <inttypes.h>
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -111,6 +112,22 @@ static uint32_t read_be32(const uint8_t *bytes) {
          (uint32_t)bytes[2] << 8 | bytes[3];
 }
 
+static JSValue image_error(JSContext *ctx, JSValue error, const char *prefix,
+                           const char *path, const char *suffix) {
+  if (JS_IsException(error))
+    return error;
+  size_t length = strlen(prefix) + strlen(path) + strlen(suffix);
+  char *message = js_malloc(ctx, length + 1);
+  if (!message) {
+    JS_FreeValue(ctx, error);
+    return JS_EXCEPTION;
+  }
+  snprintf(message, length + 1, "%s%s%s", prefix, path, suffix);
+  JSValue result = ogm_throw_message(ctx, error, message, length);
+  js_free(ctx, message);
+  return result;
+}
+
 static JSValue decode_png(JSContext *ctx, const char *path,
                           JSValueConst buffer) {
   static const uint8_t signature[] = {
@@ -122,21 +139,23 @@ static JSValue decode_png(JSContext *ctx, const char *path,
   if (!bytes)
     return JS_EXCEPTION;
   if (length < 24 || memcmp(bytes, signature, sizeof(signature)))
-    return JS_ThrowTypeError(
-        ctx, "mini subset: loadImage %s must contain a PNG image", path);
+    return image_error(ctx, JS_NewTypeError(ctx, "%s", ""),
+                       "mini subset: loadImage ", path, " must contain a PNG image");
   uint32_t width = read_be32(bytes + 16);
   uint32_t height = read_be32(bytes + 20);
-  if (width > OGM_MINI_MAX_IMAGE_EDGE || height > OGM_MINI_MAX_IMAGE_EDGE)
-    return JS_ThrowRangeError(ctx,
-                              "mini subset: loadImage %s is %" PRIu32
-                              "x%" PRIu32 " and exceeds %d px",
-                              path, width, height, OGM_MINI_MAX_IMAGE_EDGE);
+  if (width > OGM_MINI_MAX_IMAGE_EDGE || height > OGM_MINI_MAX_IMAGE_EDGE) {
+    char detail[80];
+    snprintf(detail, sizeof(detail), " is %" PRIu32 "x%" PRIu32 " and exceeds %d px",
+             width, height, OGM_MINI_MAX_IMAGE_EDGE);
+    return image_error(ctx, JS_NewRangeError(ctx, "%s", ""),
+                       "mini subset: loadImage ", path, detail);
+  }
 
   ogm_rt_t *rt = JS_GetContextOpaque(ctx);
   size_t size = (size_t)width * height * sizeof(uint32_t);
   if (size > rt->image_limit - rt->image_bytes)
-    return JS_ThrowRangeError(
-        ctx, "mini subset: image memory limit exceeded loading %s", path);
+    return image_error(ctx, JS_NewRangeError(ctx, "%s", ""),
+                       "mini subset: image memory limit exceeded loading ", path, "");
   int w, h, channels;
   uint8_t *rgba =
       length <= INT_MAX
@@ -144,8 +163,8 @@ static JSValue decode_png(JSContext *ctx, const char *path,
           : NULL;
   if (!rgba || w != (int)width || h != (int)height) {
     stbi_image_free(rgba);
-    return JS_ThrowTypeError(
-        ctx, "mini subset: loadImage %s has invalid PNG pixels", path);
+    return image_error(ctx, JS_NewTypeError(ctx, "%s", ""),
+                       "mini subset: loadImage ", path, " has invalid PNG pixels");
   }
 
   JSValue bitmap = JS_NewObjectClass(ctx, rt->image_class);
@@ -189,8 +208,8 @@ static JSValue read_bitmap(JSContext *ctx, JSValueConst value) {
   } else {
     JSValue buffer = ogm_read_bundle_asset(ctx, path);
     if (JS_IsNull(buffer))
-      result = JS_ThrowPlainError(
-          ctx, "mini subset: loadImage %s failed with HTTP 404", path);
+      result = image_error(ctx, JS_NewPlainError(ctx, "%s", ""),
+                           "mini subset: loadImage ", path, " failed with HTTP 404");
     else
       result = JS_IsException(buffer) ? buffer : decode_png(ctx, path, buffer);
     JS_FreeValue(ctx, buffer);
