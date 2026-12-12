@@ -11,6 +11,8 @@ import type { GameFrameController } from './frame';
 
 type Enemy = NonNullable<NonNullable<GameManifest['editorPanels']>[number]['arena']>['enemies'][number];
 
+const CLOSE_FAILED = 'Could not close the arena. Saving is paused. Use Retry arena close.';
+
 export type ArenaControls = {
   active: boolean;
   selected?: string;
@@ -103,9 +105,8 @@ export function useArena(
     setArenaPlaying(false);
     setPlaying(false);
     setRecoveryRequired(true);
-    const message = 'Could not close the arena. Saving is paused; close the panel to retry.';
-    setError(message);
-    pushToast(message);
+    setError(CLOSE_FAILED);
+    pushToast(CLOSE_FAILED);
   };
   useEffect(() => {
     current.current.generation += 1;
@@ -263,9 +264,7 @@ export function useArena(
         setSelected(undefined);
         setPlaying(false);
         setRecoveryRequired(!recovered);
-        const message = recovered
-          ? 'Arena playtests are unavailable in multiplayer rooms.'
-          : 'Could not close the arena. Saving is paused; close the panel to retry.';
+        const message = recovered ? 'Arena playtests are unavailable in multiplayer rooms.' : CLOSE_FAILED;
         setError(recovered ? undefined : message);
         pushToast(message);
       }),

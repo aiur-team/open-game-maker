@@ -1949,7 +1949,8 @@ export function GameScreen({
       >
         {mode === 'edit' ? (
           <EditPlayBar
-            disabled={room.snapshot?.role === 'peer' || arena.pending > 0 || arena.recoveryRequired}
+            disabled={arena.pending > 0 || (!arena.recoveryRequired && room.snapshot?.role === 'peer')}
+            onRetryArenaClose={arena.recoveryRequired ? () => arena.close(true) : undefined}
             onPlay={() =>
               arena.active && !arena.playing
                 ? arena.play()

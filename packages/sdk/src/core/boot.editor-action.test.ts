@@ -333,7 +333,7 @@ it('acknowledges successful reset and close operations', async () => {
   runtime.dispose();
 });
 
-it('restores the random stream and invalidates rewind history after arena play', async () => {
+it('restores the clock and random stream and invalidates rewind history after arena play', async () => {
   const game = createCounterGame().module;
   const mount = game.mount;
   game.manifest.editorPanels = [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }];
@@ -344,13 +344,17 @@ it('restores the random stream and invalidates rewind history after arena play',
   const runtime = await pending;
   runtime.rng.setSeed(42);
   const expected = new SeededRng(42).next();
-  runtime.hooks.advanceTime(1100);
+  runtime.hooks.advanceTime(1105);
+  const openingTick = runtime.clock.tick;
   bridge.onMessage!(message('editor.arena', { phase: 'edit', layout: [] }));
   runtime.rng.next();
   runtime.hooks.advanceTime(100);
   bridge.onMessage!(message('editor.arena', { phase: 'close', layout: [] }));
+  expect(runtime.clock.tick).toBe(openingTick);
   expect(runtime.rng.next()).toBe(expected);
   expect(() => runtime.hooks.renderAt(0)).toThrow('predates retained rewind history');
+  runtime.hooks.advanceTime(12);
+  expect(runtime.clock.tick).toBe(openingTick + 1);
   runtime.dispose();
 });
 
@@ -494,11 +498,20 @@ it('discards a deferred room that detaches before arena rollback', async () => {
   runtime.onNet(received);
 
   bridge.onMessage!(message('editor.arena', { phase: 'edit', layout: [] }));
+  const roomFailed = vi.fn();
+  const roomRequest = runtime.net.createRoom(2).catch(roomFailed);
+  expect(bridge.send).toHaveBeenLastCalledWith(
+    expect.objectContaining({ t: 'net.room.create', payload: { requestId: 'room-1', maxPlayers: 2 } }),
+  );
   bridge.onMessage!(message('net.role', { role: 'host' }));
+  bridge.onMessage!(message('net.room.result', { requestId: 'room-1', ok: true, invite: '/join/token' }));
   bridge.onMessage!(message('net.room.detached', {}));
   expect(runtime.clock.tick).toBe(1);
   expect(runtime.clock.paused).toBe(true);
-  expect(received).not.toHaveBeenCalled();
+  expect(received.mock.calls.map(([type]) => type)).toEqual(['net.room.result']);
+  await roomRequest;
+  expect(roomFailed).toHaveBeenCalledWith(new Error('Room disconnected before arena recovery'));
+  received.mockClear();
 
   fail = false;
   bridge.onMessage!(message('editor.arena', { phase: 'close', layout: [], operationId: 'retry' }));
@@ -688,7 +701,7 @@ it('keeps non-hook failures distinct from recoverable arena hook errors', async 
 });
 
 it.each(['missing hook', 'unknown enemy', 'wrong mode'] as const)(
-  'reports a correlated arena failure for %s and holds gameplay input',
+  'holds gameplay input after an arena failure for %s and releases it on close',
   async (reason) => {
     const game = createCounterGame().module;
     const mount = game.mount;
@@ -725,6 +738,15 @@ it.each(['missing hook', 'unknown enemy', 'wrong mode'] as const)(
     expect(input).toHaveBeenLastCalledWith(false);
     bridge.onMessage!(message('input.frame', { playerIndex: 0, tick: 0, source: 'gamepad', actions: { go: true } }));
     expect(accepts).not.toHaveBeenCalled();
+    bridge.onMessage!(message('editor.arena', { phase: 'close', layout, operationId: 'close-rejected-arena' }));
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'editor.arenaApplied',
+        payload: { phase: 'close', operationId: 'close-rejected-arena' },
+      }),
+    );
+    bridge.onMessage!(message('input.frame', { playerIndex: 0, tick: 0, source: 'gamepad', actions: { go: true } }));
+    expect(accepts).toHaveBeenCalledOnce();
     runtime.dispose();
   },
 );

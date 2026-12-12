@@ -1988,14 +1988,19 @@ describe('GameScreen', () => {
     expect(container.querySelector('.game-screen.is-editing')).toBeVisible();
   });
 
-  it('returns to the editor and blocks play after a failed arena close', async () => {
+  it('offers a rollback retry after the game hides the arena and its close fails', async () => {
     let receive!: (failure: {
       phase: 'edit' | 'play' | 'reset' | 'close';
       operationId: string;
       message: string;
     }) => void;
     host.controller.onArenaError.mockImplementationOnce((callback) => ((receive = callback), vi.fn()));
-    host.controller.editorArena.mockReturnValueOnce('edit-1').mockReturnValueOnce('close-1');
+    let applied!: (result: { phase: 'reset' | 'close'; operationId: string }) => void;
+    host.controller.onArenaApplied.mockImplementationOnce((callback) => ((applied = callback), vi.fn()));
+    host.controller.editorArena
+      .mockReturnValueOnce('edit-1')
+      .mockReturnValueOnce('close-1')
+      .mockReturnValueOnce('retry-1');
     const { container } = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     const manifest = {
@@ -2017,16 +2022,25 @@ describe('GameScreen', () => {
     act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({ bridgeState: 'ready', dropped: 0, manifest }));
     fireEvent.click(await screen.findByRole('button', { name: 'Arena' }));
     fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
+    act(() =>
+      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
+        bridgeState: 'ready',
+        dropped: 0,
+        manifest,
+        editorPanels: { arena: { visible: false } },
+      }),
+    );
+    expect(screen.queryByRole('button', { name: 'Arena' })).not.toBeInTheDocument();
     expect(container.querySelector<HTMLButtonElement>('.editor-play-button')).toBeDisabled();
     act(() => receive({ phase: 'close', operationId: 'close-1', message: 'restore failed' }));
     await waitFor(() => expect(container.querySelector('.game-screen.is-editing')).toBeVisible());
-    expect(container.querySelector<HTMLButtonElement>('.editor-play-button')).toBeDisabled();
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Arena' }));
-    expect(screen.getByRole('alert')).toHaveTextContent('Saving is paused');
-    fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
-    expect(container.querySelector<HTMLButtonElement>('.editor-play-button')).toBeDisabled();
+    const retry = screen.getByRole('button', { name: 'Retry arena close' });
+    expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
+    fireEvent.click(retry);
+    expect(retry).toBeDisabled();
+    expect(host.controller.editorArena).toHaveBeenLastCalledWith({ phase: 'close', layout: [] });
+    act(() => applied({ phase: 'close', operationId: 'retry-1' }));
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
   }, 15000);
 
   it('waits for arena close before entering ordinary play', async () => {

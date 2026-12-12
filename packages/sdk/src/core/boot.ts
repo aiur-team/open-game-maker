@@ -3,6 +3,7 @@ import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, 
 import type { ActionFrame } from '@ogm/contracts/input';
 import { openGameBridge } from '@ogm/iframe-bridge';
 
+import { STEP_MS } from './clock.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
 import { linkedHd2d, watchHd2d } from './hd2d-link.js';
@@ -109,9 +110,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   let arenaSessionActive = false;
   let arenaRecoveryRequired = false;
   let arenaRecoveryNeedsResume = false;
-  let arenaSnapshot: SaveData<S> | undefined;
+  let arenaSnapshot: { save: SaveData<S>; rng: RngState; tick: number; accumulatorMs: number } | undefined;
   let arenaCloseCompleted = false;
-  let arenaRng: RngState | undefined;
   let designRevision = 0;
   let arenaDesignRevision = 0;
   let arenaDesignPatches: Extract<HostToGame, { t: 'design.apply' }>['payload']['patches'] = [];
@@ -417,15 +417,28 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     throw error;
   }
 
+  function rejectDeferredRoomRequest(active: RuntimeImpl<D, S>, envelope: HostToGame): void {
+    if (envelope.t !== 'net.room.result') return;
+    const { requestId, ok } = envelope.payload;
+    active.handleNet(
+      envelope.t,
+      ok ? { requestId, ok: false, error: 'Room disconnected before arena recovery' } : envelope.payload,
+    );
+  }
+
   function dispatchRuntime(envelope: HostToGame): void {
     const active = runtimeState.current;
     if (!active) return;
-    if (roomDisconnecting && envelope.t.startsWith('net.') && envelope.t !== 'net.room.detached') return;
+    if (roomDisconnecting && envelope.t.startsWith('net.') && envelope.t !== 'net.room.detached') {
+      rejectDeferredRoomRequest(active, envelope);
+      return;
+    }
     if (deferredRoomMessages.length && envelope.t.startsWith('net.') && envelope.t !== 'net.room.detached') {
       // Room state must not be applied to a game whose pre-arena snapshot has not been restored yet.
       if (deferredRoomMessages.length === 128) {
-        deferredRoomMessages.length = 0;
         roomDisconnecting = true;
+        for (const pending of deferredRoomMessages.splice(0)) rejectDeferredRoomRequest(active, pending);
+        rejectDeferredRoomRequest(active, envelope);
         send('net.room.leave', { requestId: 'arena-recovery-disconnect' });
       } else {
         deferredRoomMessages.push(envelope);
@@ -643,19 +656,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             reportArenaFailure('arena recovery must finish before editing', true);
             return;
           }
-          if (
-            !declaration ||
-            !active.instance.editorArena ||
-            layout.some((item) => !declared.has(item.enemy)) ||
-            (phase !== 'reset' && phase !== 'close' && active.mode !== 'edit')
-          ) {
-            try {
-              reportArenaFailure('arena is unavailable');
-            } catch (error) {
-              send('error', { code: 'editor_action_failed', message: String(error) }, envelope.id);
-            }
-            return;
-          }
           try {
             if (phase === 'close' && !arenaSessionActive) {
               arenaInputHeld = false;
@@ -663,11 +663,24 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
               acknowledge();
               return;
             }
+            if (
+              !declaration ||
+              !active.instance.editorArena ||
+              layout.some((item) => !declared.has(item.enemy)) ||
+              (phase !== 'reset' && phase !== 'close' && active.mode !== 'edit')
+            ) {
+              reportArenaFailure('arena is unavailable');
+              return;
+            }
             if (phase !== 'close' && !arenaSessionActive) {
               try {
                 if (active.instance.canSaveNow?.() === false) throw new Error('game state is not safe to save');
-                arenaSnapshot = structuredClone(active.instance.serialize());
-                arenaRng = active.rng.snapshot();
+                arenaSnapshot = {
+                  save: structuredClone(active.instance.serialize()),
+                  rng: active.rng.snapshot(),
+                  tick: active.clock.tick,
+                  accumulatorMs: active.clock.alpha * STEP_MS,
+                };
                 arenaDesignRevision = designRevision;
                 arenaDesignPatches = [];
                 arenaCloseCompleted = false;
@@ -685,8 +698,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
                 if (phase === 'close') arenaCloseCompleted = true;
               }
               if (phase === 'close' && arenaSnapshot) {
-                active.instance.restore(structuredClone(arenaSnapshot));
-                if (arenaRng) active.rng.restore(arenaRng);
+                active.clock.reset(arenaSnapshot.tick, arenaSnapshot.accumulatorMs);
+                active.instance.restore(structuredClone(arenaSnapshot.save));
+                active.rng.restore(arenaSnapshot.rng);
                 if (arenaDesignRevision !== designRevision && 'current' in designState)
                   active.instance.applyDesign(
                     structuredClone(designState.current as D),
@@ -712,7 +726,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
               lastArenaCloseAt = performance.now();
               awaitingArenaRestoreFrame = true;
               arenaSnapshot = undefined;
-              arenaRng = undefined;
               arenaDesignPatches = [];
               arenaCloseCompleted = false;
               arenaSessionActive = false;
@@ -867,7 +880,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           const attachmentDeferred = roomDisconnecting || deferredRoomMessages.length > 0;
           roomAttached = false;
           roomDisconnecting = false;
-          deferredRoomMessages.length = 0;
+          for (const pending of deferredRoomMessages.splice(0)) rejectDeferredRoomRequest(active, pending);
           const wasNetworkPaused = networkPaused || cancelPausePreparation !== undefined;
           networkPaused = false;
           networkProbing = false;

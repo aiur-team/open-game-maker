@@ -851,7 +851,7 @@ it('pauses play if a close acknowledgement never arrives and accepts a late ackn
     expect(current.pending).toBe(1);
     act(() => vi.advanceTimersByTime(5_001));
     expect(current.recoveryRequired).toBe(true);
-    expect(toast).toHaveBeenCalledWith('Could not close the arena. Saving is paused; close the panel to retry.');
+    expect(toast).toHaveBeenCalledWith('Could not close the arena. Saving is paused. Use Retry arena close.');
     act(() => applied({ phase: 'close', operationId: 'arena-close' }));
     expect(current.recoveryRequired).toBe(false);
     expect(current.active).toBe(false);
@@ -975,7 +975,7 @@ it.each(['reset', 'close'] as const)('notifies about a failed %s after the arena
     act(() => receive({ phase, operationId, message: 'failed' }));
     const expected =
       phase === 'close'
-        ? 'Could not close the arena. Saving is paused; close the panel to retry.'
+        ? 'Could not close the arena. Saving is paused. Use Retry arena close.'
         : 'Could not reset the arena. Try again.';
     expect(toast).toHaveBeenCalledExactlyOnceWith(expected);
     fireEvent.click(screen.getByRole('button', { name: 'Open panel' }));
