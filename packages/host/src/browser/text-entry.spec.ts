@@ -49,6 +49,7 @@ test('enters initials on the 640×480 Mini layout while the game menu is suspend
   const { dialog, entry, play, result } = await openFixture(page);
   const key = (name: string) => dialog.getByRole('button', { name, exact: true });
 
+  expect((await dialog.locator('.ogm-text-entry-slots').boundingBox())?.y).toBe(58);
   await expect(key('Q')).toBeFocused();
   await pressPad(page, 'down');
   for (let steps = 0; steps < 7; steps += 1) await pressPad(page, 'right');

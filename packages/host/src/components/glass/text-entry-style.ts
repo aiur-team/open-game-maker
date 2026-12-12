@@ -98,7 +98,7 @@ export const TEXT_ENTRY_CSS = `
   gap: var(--te-group-gap);
   width: 100%;
   max-width: 716px;
-  margin: auto;
+  margin: 0 auto;
   padding: 6px 0 16px;
 }
 .ogm-text-entry-slots {

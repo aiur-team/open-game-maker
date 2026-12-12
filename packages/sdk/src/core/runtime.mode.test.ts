@@ -135,7 +135,11 @@ describe('the runtime seam', () => {
     expect(dispatched).toEqual([[remote]]);
   });
 
-  it('keeps a per-seat release on the wire while text entry holds local controls', () => {
+  it.each([
+    { timing: 'while text entry is open', dismissBeforeSend: false },
+    { timing: 'after text entry closes before the send tick', dismissBeforeSend: true },
+    { timing: 'alongside fresh host input after dismissal', dismissBeforeSend: true, freshMove: -1 },
+  ])('keeps a per-seat release on the wire $timing', ({ dismissBeforeSend, freshMove }) => {
     const { runtime, controller, sent } = harness(perSeatManifest);
     runtime.setLocalPlayerIndex(1);
     controller.handleMessage('net.start', start());
@@ -144,14 +148,19 @@ describe('the runtime seam', () => {
     runtime.advance(STEP_MS);
 
     runtime.setLocalInputHeld(true, true);
-    runtime.advance(STEP_MS * 2);
+    runtime.advance(STEP_MS);
+    if (dismissBeforeSend) runtime.setLocalInputHeld(false);
+    if (freshMove !== undefined) {
+      runtime.acceptHostFrame({ playerIndex: 1, tick: 101, source: 'gamepad', actions: { move: freshMove } });
+    }
+    runtime.advance(STEP_MS);
 
     expect(sent.filter(({ type }) => type === 'net.inputs').at(-1)?.payload).toEqual({
       epoch: 'epoch-1',
       seat: 1,
       firstTick: 4,
       frames: [
-        { seq: 3, tick: 4, axes: [0], buttons: 0 },
+        { seq: 3, tick: 4, axes: [freshMove ?? 0], buttons: 0 },
         { seq: 2, tick: 3, axes: [0], buttons: 0 },
         { seq: 1, tick: 2, axes: [1], buttons: 0 },
       ],

@@ -60,6 +60,13 @@ describe('text entry', () => {
     expect(grid.onButton('back')).toBe('cancel');
   });
 
+  it.each(['initials', 'name'] as const)('preserves lowercase letters when prefilling %s', (kind) => {
+    const grid = createTextEntry({ kind, maxLength: 3, initial: 'KeV' });
+
+    expect(grid.onButton('start')).toBe('accept');
+    expect(grid.value).toBe('KeV');
+  });
+
   it('navigates to the double-width Done cell from either column above it', () => {
     const grid = createTextEntry({ kind: 'code', maxLength: 4 });
 

@@ -85,12 +85,13 @@ export function createTextEntry(options: TextEntryOptions) {
   let lowercase = false;
   const value: string[] = [];
 
-  function type(character: string): TextEntryEffect | undefined {
+  function type(character: string, prefill = false): TextEntryEffect | undefined {
     const allowed = characters.includes(character)
       ? character
       : characters.find((candidate) => candidate.toUpperCase() === character.toUpperCase());
     if (allowed === undefined || value.length >= options.maxLength) return;
-    value.push(lowercase ? allowed.toLowerCase() : allowed);
+    const lower = allowed.toLowerCase();
+    value.push(lowercase || (prefill && useLetterLayout && character === lower) ? lower : allowed);
     return 'type';
   }
 
@@ -149,7 +150,7 @@ export function createTextEntry(options: TextEntryOptions) {
     }
   }
 
-  for (const character of options.initial ?? '') type(character);
+  for (const character of options.initial ?? '') type(character, true);
   return {
     cells: cells as readonly TextEntryCell[],
     get selected() {

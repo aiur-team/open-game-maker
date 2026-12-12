@@ -72,6 +72,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private replayingInput = false;
   private localInputHeld: 'all' | 'seat' | undefined;
   private releaseLocalActions = false;
+  private sampleAfterTextEntry = false;
   private readonly localActionReleases = new Map<number, Map<string, ActionRelease>>();
   private currentLocalPlayerIndex = 0;
   private readonly pendingHostFrames: ActionFrame[] = [];
@@ -115,20 +116,25 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
         for (const listener of this.hostInputListeners) listener(hostFrames, this.clock.tick, true);
         frames.push(...hostFrames);
       }
+      const sampleForTextEntry = this.localInputHeld === 'all' || this.releaseLocalActions;
       this.updateLocalActionReleases(frames);
-      // Per-seat transport batches input every other tick. Keep sampling while the dialog owns the local controls.
-      if (
-        this.localInputHeld === 'all' &&
-        this.netController?.mode === 'per-seat' &&
-        !frames.some(({ playerIndex }) => playerIndex === this.currentLocalPlayerIndex)
-      ) {
-        frames.push({
-          playerIndex: this.currentLocalPlayerIndex,
-          tick: this.clock.tick,
-          source: 'keyboard',
-          actions: {},
-        });
+      // Per-seat transport batches every other tick. One extra sample flushes a release recorded on an odd tick.
+      if ((sampleForTextEntry || this.sampleAfterTextEntry) && this.netController?.mode === 'per-seat') {
+        const localIndex = frames.findIndex(({ playerIndex }) => playerIndex === this.currentLocalPlayerIndex);
+        const local = frames[localIndex];
+        if (local) {
+          // A host frame carries its poll timestamp. The send cadence uses the fixed-step tick.
+          frames[localIndex] = { ...local, tick: this.clock.tick };
+        } else {
+          frames.push({
+            playerIndex: this.currentLocalPlayerIndex,
+            tick: this.clock.tick,
+            source: 'keyboard',
+            actions: {},
+          });
+        }
       }
+      this.sampleAfterTextEntry = sampleForTextEntry;
       this.netController?.beforeStep(this.clock.tick, frames);
       if (this.netController && !this.netController.stepLocally) {
         this.netController.handleLocalFrames(frames);
