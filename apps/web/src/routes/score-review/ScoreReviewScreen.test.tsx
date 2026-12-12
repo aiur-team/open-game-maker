@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -52,6 +52,7 @@ function renderReview(queryClient = new QueryClient()) {
 
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   clearViewAs();
   vi.restoreAllMocks();
 });
@@ -229,6 +230,35 @@ it('goes back on Escape when no score control has focus', async () => {
   expect(screen.getByText('Library')).toBeVisible();
 });
 
+it('stays on the review screen on Enter after Back loses focus', async () => {
+  initFocus();
+  vi.spyOn(client, 'api').mockResolvedValue({ entries: [] });
+  renderReview();
+
+  await screen.findByText('No scores need review.');
+  screen.getByRole('button', { name: 'Back' }).blur();
+  expect(document.body).toHaveFocus();
+
+  fireEvent.keyDown(document.body, { key: 'Enter' });
+  expect(screen.getByRole('heading', { name: 'Review scores' })).toBeVisible();
+});
+
+it('does not retry on Enter after Try again loses focus', async () => {
+  initFocus();
+  const api = vi.spyOn(client, 'api').mockRejectedValue(new client.ApiError(500, {}));
+  renderReview();
+
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  retry.focus();
+  retry.blur();
+  expect(document.body).toHaveFocus();
+
+  await act(async () => {
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+  });
+  expect(api).toHaveBeenCalledTimes(1);
+});
+
 it.each(['Approve', 'Hide'])('does not %s a score on Enter after its button loses focus', async (action) => {
   initFocus();
   const api = vi.spyOn(client, 'api').mockResolvedValue({ entries: [entries[0]] });
@@ -259,6 +289,36 @@ it('clears the visible queue if a decision finds that the signed-in account chan
   );
   expect(screen.queryByRole('list', { name: 'Scores awaiting review' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+});
+
+it.each([
+  ['normal view', `${basePath}/review`],
+  ['View As Creator', '/games/g1'],
+])('offers a retry when opening the review screen offline in %s', async (view, path) => {
+  if (view === 'View As Creator') setViewAs('owner', 'creator');
+  onlineManager.setOnline(false);
+  const api = vi.spyOn(client, 'api').mockRejectedValue(new TypeError('Network unavailable'));
+  renderReview();
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t load the scores.');
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
+  expect(api).toHaveBeenCalledWith(path, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+});
+
+it('reports a failed offline decision immediately so the reviewer can retry it', async () => {
+  const api = vi.spyOn(client, 'api').mockImplementation(async (_path, init) => {
+    if (init?.method === 'PATCH') throw new TypeError('Network unavailable');
+    return { entries: [entries[0]] };
+  });
+  renderReview();
+  const approve = await screen.findByRole('button', { name: 'Approve score by Sam' });
+
+  act(() => onlineManager.setOnline(false));
+  fireEvent.click(approve);
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save that decision. Try again.');
+  expect(approve).toHaveAttribute('aria-disabled', 'false');
+  expect(api).toHaveBeenCalledWith(`${basePath}/device%3A25`, expect.objectContaining({ method: 'PATCH' }));
 });
 
 it('lets the owner retry when a score decision stalls', async () => {

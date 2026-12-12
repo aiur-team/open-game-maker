@@ -78,7 +78,12 @@ export function ScoreReviewScreen() {
     document.addEventListener('keydown', onKeyDown);
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [goBack]);
-  const back = useFocusable({ focusKey: 'score-review-back', onEnterPress: goBack });
+  const back = useFocusable({
+    focusKey: 'score-review-back',
+    onEnterPress: () => {
+      if (back.ref.current === document.activeElement) goBack();
+    },
+  });
   const client = useQueryClient();
   const path = scoresPath(gameId);
   const key = ['score-review', gameId, userId, sessionId] as const;
@@ -95,6 +100,7 @@ export function ScoreReviewScreen() {
       ),
     enabled: !!userId && viewingAsCreator,
     gcTime: 0,
+    networkMode: 'always',
     staleTime: 0,
     retry: false,
   });
@@ -105,11 +111,14 @@ export function ScoreReviewScreen() {
       withDeadline(signal, (requestSignal) => api<ReviewQueue>(`${path}/review`, { headers, signal: requestSignal })),
     enabled: !!userId && !viewingAsPlayer && (!viewingAsCreator || canReviewAsCreator),
     gcTime: 0,
+    networkMode: 'always',
     staleTime: 0,
     retry: false,
   });
   const decide = useMutation({
     mutationKey: key,
+    // Start the request deadline as soon as the reviewer acts, even when offline.
+    networkMode: 'always',
     mutationFn: ({ id, action }: { id: string; action: ReviewAction }) =>
       withDeadline(new AbortController().signal, (signal) =>
         api(`${path}/${encodeURIComponent(id)}`, { method: 'PATCH', json: { action }, headers, signal }),
@@ -202,7 +211,11 @@ export function ScoreReviewScreen() {
 }
 
 function RetryButton({ onRetry }: { onRetry(): void }) {
-  const retry = useFocusable({ onEnterPress: onRetry });
+  const retry = useFocusable({
+    onEnterPress: () => {
+      if (retry.ref.current === document.activeElement) onRetry();
+    },
+  });
   return (
     <GlassButton ref={retry.ref} size="sm" onClick={onRetry} onFocus={() => retry.focusSelf()}>
       Try again
