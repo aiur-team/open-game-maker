@@ -20,6 +20,7 @@ import type {
   AssetBrowserVote,
 } from '../glass/asset-browser/types';
 import { asBrowserItem, browserAllowed, browserPage, type AllowlistResult, type BrowseParams } from './data';
+import { categoryTaxonomyThumbnail, thumbnailTaxonomyPath } from './taxonomy-thumbnails';
 
 export type SoundReview = Pick<AssetBrowserItem, 'id' | 'name' | 'image'> & {
   kind?: AssetBrowserVote;
@@ -131,7 +132,8 @@ export function AssetBrowser({
   soundReviewsLocked,
   reviewQueue,
 }: Props) {
-  const user = useSession().data?.user.id;
+  const session = useSession();
+  const user = session.data?.user.id;
   const [localPath, setPath] = useState(initialPath);
   const path = onPathChange ? initialPath : localPath;
   const [scope, setScope] = useState(initialScope);
@@ -185,6 +187,16 @@ export function AssetBrowser({
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (page) => page.nextCursor ?? undefined,
     enabled,
+    staleTime: 30_000,
+    retry: false,
+  });
+  const browseThumbnails =
+    Boolean(game) && !browseInput.results && (path.length === 0 || thumbnailTaxonomyPath(path) !== undefined);
+  const taxonomy = useQuery({
+    queryKey: ['asset-browser-thumbnails', user, game?.id, scope],
+    queryFn: ({ signal }) =>
+      api<unknown>(`/games/${encodeURIComponent(game!.id)}/assets/taxonomy?scope=${scope}`, { signal }),
+    enabled: browseThumbnails && Boolean(user),
     staleTime: 30_000,
     retry: false,
   });
@@ -305,6 +317,7 @@ export function AssetBrowser({
       await Promise.all([
         client.invalidateQueries({ queryKey: ['allowlist', game?.id] }),
         client.invalidateQueries({ queryKey: ['editor-picker-allowlist', game?.id] }),
+        client.invalidateQueries({ queryKey: ['asset-browser-thumbnails', user, game?.id, 'allowed'] }),
       ]);
       const resolved = new Set(items.map(({ id }) => id));
       choose(selectedRef.current.filter(({ id }) => !resolved.has(id)));
@@ -324,11 +337,17 @@ export function AssetBrowser({
     const firstStop = set?.showcase?.stops[0];
     const scene = firstStop?.region?.posterUrl ?? firstStop?.tileFallbackUrl;
     const categoryPath = [...path, category.id];
+    const thumbnailPath = browseThumbnails ? thumbnailTaxonomyPath(categoryPath) : undefined;
     return {
       ...category,
       icon: icons[category.id] ?? sample?.kind,
       subtitle: category.packs === 1 ? '1 pack' : `${category.packs} packs`,
       thumb: path.length && scene?.startsWith('/api/catalog/style-sets/') ? { src: scene, mode: 'cover' } : undefined,
+      thumbnail:
+        game && user && thumbnailPath && !taxonomy.isError
+          ? categoryTaxonomyThumbnail(taxonomy.data, game.id, scope, thumbnailPath)
+          : undefined,
+      thumbnailPending: Boolean(thumbnailPath && (session.isPending || (user && taxonomy.isPending))),
       images: samples.flatMap((item) => (item.image ? [{ src: item.image, mode: item.imageMode }] : [])),
       varied: path.length === 0,
       waveform: path.length && sample?.audio ? (sample.audio.waveform ?? []) : undefined,
@@ -628,6 +647,7 @@ export function AssetBrowser({
           await Promise.all([
             client.invalidateQueries({ queryKey: ['allowlist', game?.id] }),
             client.invalidateQueries({ queryKey: ['editor-picker-allowlist', game?.id] }),
+            client.invalidateQueries({ queryKey: ['asset-browser-thumbnails', user, game?.id, 'allowed'] }),
           ]);
       }
       onAttach(pendingReviews.map(({ item, vote, note }) => ({ ...item, review: vote, note })));

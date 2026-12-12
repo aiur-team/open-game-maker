@@ -8,6 +8,47 @@ import type { AssetBrowserItem } from './types';
 const assets = [{ id: 'assets', label: 'Assets', onClick: () => undefined }];
 
 describe('shared Glass asset browser', () => {
+  it('uses a single protected responsive image, and restores the stock scene only on load failure', () => {
+    const open = vi.fn();
+    const category = {
+      id: 'visual',
+      label: 'Visual',
+      count: 9,
+      varied: true,
+      images: [{ src: '/sample.png' }, { src: '/another-sample.png' }],
+      thumb: { src: '/signed-scene.png' },
+      onClick: open,
+    };
+    const browser = (
+      media: Partial<typeof category> & { thumbnailPending?: boolean; thumbnail?: { src: string; src2x: string } },
+    ) => (
+      <GlassAssetBrowser
+        breadcrumbs={assets}
+        categories={[{ ...category, ...media }]}
+        selected={[]}
+        onToggle={vi.fn()}
+        onClear={vi.fn()}
+      />
+    );
+    const { rerender } = render(browser({ thumbnailPending: true }));
+    const tile = screen.getByRole('button', { name: 'Visual, 9 assets' });
+    expect(tile.querySelector('img')).toBeNull();
+    fireEvent.click(tile);
+    expect(open).toHaveBeenCalledOnce();
+    rerender(
+      browser({
+        varied: false,
+        thumbnail: { src: '/generated-256.webp', src2x: '/generated-512.webp' },
+      }),
+    );
+    expect(tile.querySelectorAll('img')).toHaveLength(1);
+    expect(tile.querySelector('img')).toHaveAttribute('src', '/generated-256.webp');
+    expect(tile.querySelector('img')).toHaveAttribute('srcset', '/generated-256.webp 1x, /generated-512.webp 2x');
+    const protectedImage = tile.querySelector('img')!;
+    fireEvent.error(protectedImage);
+    expect(protectedImage).not.toHaveAttribute('srcset');
+    expect(tile.querySelector('img')).toHaveAttribute('src', '/signed-scene.png');
+  });
   it('renders the scene thumbnail before the four-piece fallback and opens a category', () => {
     const open = vi.fn();
     const images = Array.from({ length: 4 }, (_, index) => ({ src: `/sprite-${index}.png` }));

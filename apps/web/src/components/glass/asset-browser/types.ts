@@ -4,7 +4,7 @@ import type { LicenceKind } from '../Catalogue';
 export type AssetBrowserSurface = 'catalogue' | 'newgame' | 'picks' | 'drawer' | 'allowlist';
 export type AssetBrowserScope = 'allowed' | 'all';
 export type AssetBrowserSort = 'pack' | 'az' | 'za';
-export type AssetBrowserImage = { src: string; mode?: 'pixel' | 'contain' | 'cover' };
+export type AssetBrowserImage = { src: string; src2x?: string; mode?: 'pixel' | 'contain' | 'cover' };
 
 export type AssetBrowserItem = {
   id: string;
@@ -32,6 +32,8 @@ export type AssetBrowserCategory = {
   count: number;
   icon?: string;
   thumb?: AssetBrowserImage;
+  thumbnail?: AssetBrowserImage;
+  thumbnailPending?: boolean;
   images?: readonly AssetBrowserImage[];
   varied?: boolean;
   waveform?: readonly number[];

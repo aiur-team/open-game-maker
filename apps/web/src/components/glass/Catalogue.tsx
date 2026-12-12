@@ -38,15 +38,29 @@ export function UsedInBadge({ count, unit = 'game' }: { count: number; unit?: 'g
   );
 }
 
-export function CatalogueTileImage({ src, className }: { src: string; className?: string }) {
+export function CatalogueTileImage({
+  src,
+  srcSet,
+  className,
+  onError,
+}: {
+  src: string;
+  srcSet?: string;
+  className?: string;
+  onError?: () => void;
+}) {
   const ref = useRef<HTMLImageElement>(null);
   useLayoutEffect(() => {
     const image = ref.current;
     if (!image) return;
+    if (srcSet && image.getAttribute('srcset') !== srcSet) image.setAttribute('srcset', srcSet);
     if (image.getAttribute('src') !== src) image.setAttribute('src', src);
-    return () => image.removeAttribute('src');
-  }, [src]);
-  return <img ref={ref} src={src} alt="" loading="lazy" className={className} />;
+    return () => {
+      image.removeAttribute('srcset');
+      image.removeAttribute('src');
+    };
+  }, [src, srcSet]);
+  return <img ref={ref} srcSet={srcSet} src={src} alt="" loading="lazy" className={className} onError={onError} />;
 }
 
 export function CatalogueTileFrame({
