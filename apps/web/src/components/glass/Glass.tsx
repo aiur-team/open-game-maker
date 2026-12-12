@@ -19,6 +19,7 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   tone?: Tone;
   size?: Size;
   block?: boolean;
+  compactAction?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   /** card: a pressable card (radius lg, content laid out by the screen) instead of a pill. */
@@ -30,6 +31,7 @@ export function GlassButton({
   tone = 'glass',
   size = 'md',
   block,
+  compactAction,
   embedded,
   accent,
   shape = 'pill',
@@ -50,6 +52,7 @@ export function GlassButton({
         `ogm-tone-${tone}`,
         `ogm-size-${size}`,
         block && 'ogm-block',
+        compactAction && 'ogm-compact-action',
         embedded && 'ogm-embedded',
         shape === 'card' && 'ogm-shape-card',
         tone === 'glassy' && accent && `ogm-accent-${accent}`,
@@ -107,15 +110,17 @@ export function GlassOrb({
 
 type PaneProps = ComponentPropsWithRef<'div'> & {
   strong?: boolean;
+  variant?: 'card';
   tint?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
 };
-export function GlassPane({ strong, tint, className, ...props }: PaneProps) {
+export function GlassPane({ strong, variant, tint, className, ...props }: PaneProps) {
   return (
     <div
       {...props}
       className={classes(
         'ogm-glass-pane',
         strong && 'ogm-strong',
+        variant === 'card' && 'ogm-pane-card',
         tint && 'ogm-tint',
         tint && `ogm-tone-${tint}`,
         className,
@@ -127,11 +132,13 @@ export function GlassPane({ strong, tint, className, ...props }: PaneProps) {
 export function GlassSheet({
   className,
   placement = 'inset',
+  modal,
   ...props
-}: ComponentPropsWithRef<'div'> & { placement?: 'inset' | 'bottom' }) {
+}: ComponentPropsWithRef<'div'> & { placement?: 'inset' | 'bottom'; modal?: boolean }) {
   return (
     <GlassPane
       {...props}
+      {...(modal ? { role: 'dialog', 'aria-modal': true } : {})}
       strong
       className={classes('ogm-glass-sheet', placement === 'bottom' && 'ogm-bottom', className)}
     />
@@ -146,8 +153,8 @@ export function GlassStatus({ tone, className, ...props }: StatusProps) {
   return <span {...props} className={classes('ogm-glass-status', `ogm-status-${tone}`, className)} />;
 }
 
-export function GlassRow({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={classes('ogm-glass-row', className)} />;
+export function GlassRow({ className, joined, ...props }: HTMLAttributes<HTMLDivElement> & { joined?: boolean }) {
+  return <div {...props} className={classes('ogm-glass-row', joined && 'ogm-row-joined', className)} />;
 }
 
 type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'aria-checked' | 'onChange'> & {

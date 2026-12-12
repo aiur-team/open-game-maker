@@ -9,6 +9,7 @@ import { assertPlayLease } from './lease.js';
 
 export type SaveSlotId = SaveSlot['slotId'];
 export type SaveReason = SaveRevision['reason'];
+export const MAX_SAVE_BYTES = 512 * 1024;
 
 export type PutSaveRevisionInput = {
   userId: string;
@@ -21,6 +22,8 @@ export type PutSaveRevisionInput = {
   releaseId?: string;
   saveSchemaVersion: number;
   deviceId: string;
+  /** A browser applying a handheld copy writes under its own lease and keeps the source device on the revision. */
+  leaseDeviceId?: string;
   clientSeq: number;
   reason: SaveReason;
   label?: string;
@@ -111,7 +114,7 @@ export function putSaveRevision(sqlite: Sqlite, input: PutSaveRevisionInput): { 
       assertPlayLease(sqlite, {
         userId: input.userId,
         gameId: input.gameId,
-        deviceId: input.deviceId,
+        deviceId: input.leaseDeviceId ?? input.deviceId,
         now,
       });
       const replay = sqlite

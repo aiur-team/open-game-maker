@@ -76,6 +76,48 @@ describe('PlatformHud', () => {
     view.unmount();
     expect(test.frame.resume).toHaveBeenCalledOnce();
   });
+
+  it('offers device copies for an auto-only game and keeps a copy visible when Use fails', async () => {
+    const { frame } = frameHarness();
+    const resolveImport = vi.fn().mockRejectedValueOnce(new Error('lease held')).mockResolvedValueOnce('resolved');
+    const list = vi.fn().mockResolvedValue({ available: true, value: { slots: [] } });
+    const toast = vi.fn();
+    render(
+      <PlatformHud
+        build="published"
+        frame={frame}
+        gameId="game"
+        paused
+        saveContext={saveContext}
+        saves
+        toast={toast}
+        saveApi={{
+          list,
+          read: vi.fn(),
+          write: vi.fn(),
+          listImports: vi.fn().mockResolvedValue({
+            available: true,
+            value: {
+              imports: [{ id: 'copy', deviceName: 'Mini', slotId: 'auto', savedAt: '2026-12-12T08:12:00Z', schema: 1 }],
+            },
+          }),
+          resolveImport,
+        }}
+        onResume={vi.fn()}
+      />,
+    );
+    await openSettingsSection('Saves');
+    expect(screen.getByText('From Mini')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Use' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Could not copy the device save. Try again.'));
+    expect(screen.getByText('From Mini')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Use' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Use' }));
+    await waitFor(() => expect(screen.queryByText('From Mini')).not.toBeInTheDocument());
+    expect(resolveImport).toHaveBeenLastCalledWith('game', 'copy', 'use');
+    expect(list).toHaveBeenCalledTimes(2);
+    expect(frame.restoreSave).not.toHaveBeenCalled();
+  });
   /* A run starts with the options the game asked for; Play must answer only after the picked values reach the game. */
   it('shows the run-start sheet, sends picks before Play, and answers Play', async () => {
     localStorage.clear();
@@ -420,7 +462,7 @@ describe('PlatformHud', () => {
       />,
     );
     await openSettingsSection('Saves');
-    expect(await screen.findByRole('button', { name: 'Load' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Load Auto save' })).toBeEnabled();
     await act(async () => {
       test.saveWrite({ saveSchemaVersion: 1, data: {} });
       await Promise.resolve();
@@ -448,7 +490,8 @@ describe('PlatformHud', () => {
       />,
     );
     await openSettingsSection('Saves');
-    expect(await screen.findByRole('button', { name: 'Update game to load' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('Update game to load');
+    expect(screen.getByRole('button', { name: 'Load Auto save' })).toBeDisabled();
   });
 
   // A slot the running build cannot read must not offer Load: the SDK would refuse the restore and the host used to
@@ -476,17 +519,13 @@ describe('PlatformHud', () => {
       />,
     );
     await openSettingsSection('Saves');
-    const load = await screen.findByRole('button', { name: 'Load' });
-
-    expect(load).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Save slot 1' }));
-    expect(load).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Save slot 2' }));
-    expect(load).toBeDisabled();
-    fireEvent.click(load);
+    expect(screen.getByRole('button', { name: 'Load Auto save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Load Slot 1' })).toBeEnabled();
+    const incompatible = screen.getByRole('button', { name: 'Load Slot 2' });
+    expect(incompatible).toBeDisabled();
+    fireEvent.click(incompatible);
     expect(read).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Save slot 3' }));
-    expect(load).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Load Slot 3' })).toBeDisabled();
   });
 
   it('sends the running build save facts on the list request', async () => {
@@ -555,7 +594,7 @@ describe('PlatformHud', () => {
       />,
     );
     await openSettingsSection('Saves');
-    fireEvent.click(await screen.findByRole('button', { name: 'Load' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Load Auto save' }));
 
     await waitFor(() => expect(test.frame.restoreSave).toHaveBeenCalledWith(save));
     expect(onResume).toHaveBeenCalledOnce();
@@ -591,16 +630,16 @@ describe('PlatformHud', () => {
     );
 
     await openSettingsSection('Saves');
-    expect(await screen.findByRole('button', { name: /Auto save/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Select Auto save for saves' })).toBeVisible();
     expect(document.querySelector('time')).toHaveAttribute('datetime', '2026-11-01T16:00:00.000Z');
-    expect(screen.getByRole('button', { name: /Auto save/ }).querySelector('img')).toHaveAttribute(
+    expect(screen.getByRole('button', { name: 'Select Auto save for saves' }).querySelector('img')).toHaveAttribute(
       'src',
       'data:image/webp;base64,YWJj',
     );
-    expect(screen.getByRole('button', { name: 'Save slot 1' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save slot 2' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Save slot 3' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Save slot 3' }));
+    expect(screen.getByRole('button', { name: 'Select Slot 1 for saves' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Select Slot 2 for saves' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Select Slot 3 for saves' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Select Slot 3 for saves' }));
     test.saveWrite({ saveSchemaVersion: 1, data: { checkpoint: 2 } });
 
     await waitFor(() => expect(write).toHaveBeenCalledWith('game', 'auto', expect.anything(), 4, saveContext));
@@ -642,11 +681,11 @@ describe('PlatformHud', () => {
       />,
     );
     await openSettingsSection('Saves');
-    fireEvent.click(await screen.findByRole('button', { name: 'Save slot 1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Select Slot 1 for saves' }));
     await waitFor(() => expect(test.frame.onSaveWrite).toHaveBeenCalledOnce());
     test.saveWrite({ saveSchemaVersion: 1, data: { checkpoint: 1 } });
     await waitFor(() => expect(write).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole('button', { name: 'Save slot 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Slot 2 for saves' }));
     finishAuto();
     await waitFor(() => expect(write).toHaveBeenCalledTimes(2));
     expect(write.mock.calls[1]?.[1]).toBe('1');
@@ -711,14 +750,13 @@ describe('PlatformHud', () => {
     await waitFor(() => expect(test.frame.onSaveWrite).toHaveBeenCalledOnce());
     test.saveWrite(old);
     await waitFor(() => expect(write).toHaveBeenCalledOnce());
-    fireEvent.click(screen.getByRole('button', { name: /Save slot 1/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Load Slot 1' }));
     expect(setCloseLocked).toHaveBeenCalledWith(true);
-    expect(screen.getByRole('button', { name: 'Save slot 2' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Select Slot 2 for saves' })).toBeDisabled();
     expect(read).not.toHaveBeenCalled();
     finishOld();
     await waitFor(() => expect(test.frame.restoreSave).toHaveBeenCalled());
-    fireEvent.click(screen.getByRole('button', { name: 'Save slot 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Select Slot 2 for saves' }));
     test.saveWrite(loaded);
     finishRestore(loaded);
     await waitFor(() => expect(onResume).toHaveBeenCalledOnce());
@@ -754,7 +792,7 @@ describe('PlatformHud', () => {
       />,
     );
     await openSettingsSection('Saves');
-    fireEvent.click(await screen.findByRole('button', { name: 'Load' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Load Auto save' }));
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Load failed'));
     expect(test.frame.confirmSaveRecovery).not.toHaveBeenCalled();
     expect(onResume).not.toHaveBeenCalled();

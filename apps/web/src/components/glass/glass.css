@@ -1135,6 +1135,42 @@ div.ogm-choice-picture {
 .ogm-glass-pane::before {
   background: var(--ogm-component-rim);
 }
+
+.ogm-glass-pane.ogm-pane-card {
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 45%, transparent 80%),
+    color-mix(in srgb, var(--ogm-ground-night) 30%, transparent);
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.ogm-glass-row.ogm-row-joined {
+  min-height: 60px;
+  padding: 8px 10px 8px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ogm-row-joined + .ogm-row-joined {
+  box-shadow: inset 0 1px 0 var(--ogm-component-row-edge);
+}
+
+.ogm-glass-button.ogm-compact-action {
+  min-height: 44px;
+  padding: 0 14px;
+  font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  border-color: var(--ogm-component-button-edge);
+}
+
+.ogm-glass-button.ogm-compact-action.ogm-tone-go {
+  border-color: var(--ogm-component-action-edge);
+  box-shadow: var(--ogm-component-action-shadow);
+}
+
+.ogm-glass-button.ogm-compact-action::after {
+  content: none;
+}
 .glass-controls:not([data-theme='light']) {
   --control-rim: var(--ogm-component-rim);
 }

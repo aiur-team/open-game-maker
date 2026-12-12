@@ -11,6 +11,7 @@ import type {
   PlaySnapshotWithSave,
   Release,
   SaveData,
+  SaveImport,
   SaveRevision,
   SaveSlot,
   SceneDoc,
@@ -26,6 +27,7 @@ import {
 import {
   PlaySnapshotSaveSchema,
   SaveRevisionSchema,
+  savesImportsPath,
   savesListPath,
   savesPath,
   snapshotsPath,
@@ -341,8 +343,33 @@ export function listJobs(gameId: string): Promise<{ jobs: MemberJob[] }> {
 export function getOptionalSaves(
   gameId: string,
   query?: SaveListQuery,
+  signal?: AbortSignal,
 ): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
-  return optionalApi(query === undefined ? savesPath(gameId) : savesListPath(gameId, query));
+  return optionalApi(query === undefined ? savesPath(gameId) : savesListPath(gameId, query), { signal });
+}
+
+export function getOptionalSaveImports(gameId: string): Promise<OptionalCapability<{ imports: SaveImport[] }>> {
+  return optionalApi(savesImportsPath(gameId), { signal: AbortSignal.timeout(10_000) });
+}
+
+export async function resolveSaveImport(
+  gameId: string,
+  id: string,
+  action: 'use' | 'dismiss',
+): Promise<'resolved' | 'already-resolved'> {
+  try {
+    await api(savesImportsPath(gameId), {
+      method: 'POST',
+      json: action === 'use' ? { id, action, deviceId: saveDeviceId(), tabId } : { id, action },
+      signal: AbortSignal.timeout(10_000),
+    });
+    return 'resolved';
+  } catch (error) {
+    if (error instanceof ApiError && stringField(error.body, 'error', '') === 'save_import_resolved') {
+      return 'already-resolved';
+    }
+    throw error;
+  }
 }
 
 /** The branch (`main` or a branch id) and build the player is running; the API records both on each save. */

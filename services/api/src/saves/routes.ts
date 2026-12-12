@@ -1,7 +1,7 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { SAVES_ROUTE, StableIdSchema, type Principal } from '@ogm/contracts';
+import { ResolveSaveImportSchema, SAVES_ROUTE, StableIdSchema, type Principal } from '@ogm/contracts';
 import { authorize } from '@ogm/policy';
 
 import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
@@ -11,9 +11,11 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { resolveBranch } from '../design/store.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
+import { listSaveImports, resolveSaveImport } from './imports.js';
 import { LeaseHeld, LeaseMismatch, acquirePlayLease, heartbeatPlayLease } from './lease.js';
 import { deriveSaveStatus } from './status.js';
 import {
+  MAX_SAVE_BYTES,
   SaveNotFound,
   StaleRevision,
   getSaveRevision,
@@ -25,7 +27,6 @@ import {
 
 export const prefix = '/api/v1';
 
-const MAX_SAVE_BYTES = 512 * 1024;
 const slotSchema = z.enum(['auto', '1', '2', '3']);
 const reasonSchema = z.enum(['pause', 'checkpoint', 'interval', 'hidden', 'manual', 'migration', 'update']);
 /** The web player lists without `schema` (it learns the game's save schema only when the game saves). */
@@ -239,6 +240,23 @@ saves.post('/lease/heartbeat', async (c) => {
 });
 
 const routes = new Hono<ApiBindings>();
+// Mount this before the slot routes, which also accept one segment after /saves.
+routes.get(`${SAVES_ROUTE}/imports`, (c) => {
+  const { principal, gameId } = playableGame(c);
+  c.header('cache-control', 'no-store');
+  return c.json({ imports: listSaveImports(c.get('deps').db, principal.userId, gameId) });
+});
+routes.post(`${SAVES_ROUTE}/imports`, async (c) => {
+  const { principal, gameId } = playableGame(c);
+  const request = await parseBody(c, ResolveSaveImportSchema);
+  try {
+    resolveSaveImport(c.get('deps'), principal.userId, gameId, request);
+    return c.body(null, 204);
+  } catch (error) {
+    if (error instanceof LeaseHeld) return c.json({ heldBy: error.heldBy }, 423);
+    throw error;
+  }
+});
 routes.route(SAVES_ROUTE, saves);
 /** Pre-#281 path that released game builds still call; remove after one release. */
 routes.route('/saves/:gameId', saves);

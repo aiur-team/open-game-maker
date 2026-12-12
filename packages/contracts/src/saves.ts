@@ -96,6 +96,21 @@ export const savesSchemas = {
 /** Saves live under their game: `/games/:gameId/saves[/:slotId]`, relative to the `/api/v1` prefix. */
 export const SAVES_ROUTE = '/games/:gameId/saves';
 
+/** A pending handheld copy. savedAt is the server's import time because device clocks may be untrusted. */
+export type SaveImport = {
+  id: string;
+  deviceName: string;
+  savedAt: string;
+  slotId: SaveSlot['slotId'];
+  schema: number;
+};
+
+export const ResolveSaveImportSchema = z.discriminatedUnion('action', [
+  z.strictObject({ id: StableIdSchema, action: z.literal('use'), deviceId: StableIdSchema, tabId: StableIdSchema }),
+  z.strictObject({ id: StableIdSchema, action: z.literal('dismiss') }),
+]);
+export type ResolveSaveImportRequest = z.infer<typeof ResolveSaveImportSchema>;
+
 /**
  * The running build's save facts. The API judges each stored slot against the build that is playing, so a slot the
  * build cannot read is reported as such instead of comparing the slot with its own head schema.
@@ -105,6 +120,10 @@ export type SaveListQuery = { schema: number; migratesFrom?: number };
 export function savesPath(gameId: string, slotId?: SaveSlot['slotId']): string {
   const base = `/games/${encodeURIComponent(gameId)}/saves`;
   return slotId === undefined ? base : `${base}/${encodeURIComponent(slotId)}`;
+}
+
+export function savesImportsPath(gameId: string): string {
+  return `${savesPath(gameId)}/imports`;
 }
 
 /** `savesPath` plus the build's schema, as the list route reads it. */

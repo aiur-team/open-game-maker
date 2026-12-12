@@ -231,6 +231,14 @@ export const COLLECTIONS: Collection[] = [
                 Off
               </GlassButton>
             </Row>
+            <Row>
+              <GlassButton size="sm" compactAction>
+                Dismiss
+              </GlassButton>
+              <GlassButton size="sm" compactAction tone="go">
+                Use
+              </GlassButton>
+            </Row>
           </>
         ),
       },
@@ -339,6 +347,9 @@ export const COLLECTIONS: Collection[] = [
             </GlassPane>
             <GlassPane tint="go" className="ui-demo-card">
               Tint
+            </GlassPane>
+            <GlassPane variant="card" className="ui-demo-card">
+              Card
             </GlassPane>
           </Row>
         ),
@@ -646,6 +657,10 @@ export const COLLECTIONS: Collection[] = [
               <span>Effects</span>
               <GlassTag>Off</GlassTag>
             </GlassRow>
+            <GlassPane variant="card">
+              <GlassRow joined>Auto save</GlassRow>
+              <GlassRow joined>Slot 1</GlassRow>
+            </GlassPane>
           </div>
         ),
       },

@@ -1,0 +1,112 @@
+.platform-pause-shade.ogm-glass-scrim {
+  pointer-events: auto;
+}
+
+.platform-pause-shade .platform-device-saves {
+  inset: max(60px, var(--safe-t)) max(10px, var(--safe-r)) max(10px, var(--safe-b)) max(10px, var(--safe-l));
+  max-width: 560px;
+  margin-inline: auto;
+  overflow: hidden;
+  color: var(--ogm-ink-ink);
+}
+
+.device-saves-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px 10px 18px;
+}
+
+.device-saves-head h2 {
+  flex: 1;
+  margin: 0;
+  font: var(--ogm-component-sheet-title-font);
+}
+
+.device-saves-body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 14px 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.device-saves-body > * {
+  flex: none;
+}
+
+.device-save-card {
+  display: grid;
+  gap: 12px;
+  padding: 14px;
+}
+
+.device-save-summary,
+.device-save-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.device-save-actions {
+  gap: 8px;
+}
+
+.device-save-actions > * {
+  flex: 1;
+}
+
+.device-save-icon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-role-create);
+}
+
+.device-save-copy {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.device-save-title,
+.device-save-detail {
+  display: block;
+  margin: 0;
+}
+
+.device-save-title {
+  font: var(--ogm-component-row-title-font);
+}
+
+.device-save-detail {
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+}
+
+.device-save-select.ogm-glass-button {
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  padding: 0;
+  text-align: start;
+}
+
+.device-save-select img {
+  width: 40px;
+  height: 28px;
+  border-radius: var(--ogm-radius-xs);
+  object-fit: cover;
+}
+
+.device-save-select[aria-pressed='true'] .device-save-title {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
