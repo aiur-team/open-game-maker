@@ -1,18 +1,149 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { env, execPath } from 'node:process';
+import { fileURLToPath } from 'node:url';
 
 import { expect, test } from '@playwright/test';
+import { build as bundle } from 'esbuild';
 
 import { startLocalApi } from '../../../services/api/test/system/local-api';
 import { localProvisioner } from '../../../services/api/test/system/local-provisioner';
+import { registerScoreFixture, scoreFixtureBuild } from '../../../services/api/test/system/score-game';
 import { startLocalGamesHost } from '../../../services/games-host/test/system/local-host';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { createLocalInstance } from './support/local-instance';
 
 const webOrigin = 'http://127.0.0.1:43179';
+
+test('published scores survive a reload and an offline submit syncs on reconnect', async ({ browser }) => {
+  test.setTimeout(150_000);
+  const root = mkdtempSync(join(tmpdir(), 'ogm-scores-system-'));
+  let api: Awaited<ReturnType<typeof startLocalApi>> | undefined;
+  let host: Awaited<ReturnType<typeof startLocalGamesHost>> | undefined;
+  let web: ChildProcess | undefined;
+  try {
+    api = await startLocalApi(root);
+    const { config } = api.deps;
+    const { gameId, buildId } = scoreFixtureBuild;
+    const doc = { schemaVersion: 1, globals: {}, entities: {} };
+    const artifactPath = join(config.gamesRoot, gameId, buildId);
+    const fixture = new URL('./fixtures/score-game/', import.meta.url);
+    mkdirSync(join(artifactPath, 'design'), { recursive: true });
+    writeFileSync(join(artifactPath, '.complete'), '');
+    writeFileSync(join(artifactPath, 'design/design.json'), JSON.stringify(doc));
+    for (const file of ['index.html', 'manifest.json']) copyFileSync(new URL(file, fixture), join(artifactPath, file));
+    await bundle({
+      entryPoints: [fileURLToPath(new URL('game.ts', fixture))],
+      bundle: true,
+      format: 'esm',
+      target: 'es2022',
+      define: { __GM_BUILD__: JSON.stringify('published') },
+      outfile: join(artifactPath, 'game.js'),
+    });
+    const storedScores = registerScoreFixture(api.deps, api.userId, artifactPath);
+
+    host = await startLocalGamesHost(config.gamesRoot, webOrigin);
+    web = await startWeb(api.origin);
+    const context = await browser.newContext({
+      serviceWorkers: 'block',
+      reducedMotion: 'reduce',
+      extraHTTPHeaders: { 'x-test-user': api.userId },
+    });
+    context.setDefaultTimeout(20_000);
+    try {
+      const page = await context.newPage();
+      const accountId = api.userId;
+      const apiOrigin = api.origin;
+      await context.route(`${webOrigin}/api/**`, async (route) => {
+        const url = new URL(route.request().url());
+        if (url.pathname === '/api/v1/notifications/stream') return route.fulfill({ status: 204 });
+        await route.fulfill({
+          response: await route.fetch({
+            url: `${apiOrigin}${url.pathname}${url.search}`,
+            headers: { ...route.request().headers(), 'x-test-user': accountId },
+          }),
+        });
+      });
+      await page.route('**/auth/get-session*', (route) =>
+        route.fulfill({
+          json: {
+            user: { id: accountId, name: 'Score Player', email: 'creator@example.test' },
+            session: { id: 's-scores', userId: accountId, expiresAt: new Date(Date.now() + 86_400_000).toISOString() },
+          },
+        }),
+      );
+      await page.route('**/api/v1/artifacts/grant', (route) => route.fulfill({ json: { grant: 'g'.repeat(43) } }));
+      const gamesOrigin = host.origin;
+      await context.route(
+        (url) => url.hostname === '127.0.0.1' && url.origin !== webOrigin && url.origin !== apiOrigin,
+        async (route) => {
+          const url = new URL(route.request().url());
+          await route.fulfill({ response: await route.fetch({ url: `${gamesOrigin}${url.pathname}${url.search}` }) });
+        },
+      );
+      const playUrl = `${webOrigin}/g/${gameId}`;
+      await page.goto(playUrl, { waitUntil: 'domcontentloaded' });
+      const frame = page.frameLocator('iframe').first();
+      // The shell may replace a loading draft frame while it resolves the published build.
+      const published = frame.locator('body[data-score-host="persistent"]');
+      const input = published.getByLabel('Score', { exact: true });
+      const submit = published.getByRole('button', { name: 'Submit score' });
+      const status = published.getByLabel('Submission status');
+      const best = published.getByLabel('Personal best');
+      const resume = page.getByRole('dialog', { name: 'Paused' }).getByRole('button', { name: 'Resume' });
+      const run = { durationMs: 2000, difficulty: 'fixture' };
+      const publishedScores = [
+        { value: 300, run },
+        { value: 500, run },
+      ];
+      await test.step('store a score and reload it during game mount', async () => {
+        await expect(submit).toBeEnabled({ timeout: 60_000 });
+        await input.fill('300');
+        await submit.click();
+        await expect(status).toHaveText('accepted');
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(best).toHaveText('300', { timeout: 30_000 });
+      });
+      await test.step('queue an offline score and drain it on reconnect', async () => {
+        await resume.click();
+        await submit.click({ trial: true });
+        await context.setOffline(true);
+        await input.fill('500');
+        await submit.click();
+        await expect(status).toHaveText('pending');
+        expect(storedScores()).toEqual(publishedScores.slice(0, 1));
+        await context.setOffline(false);
+        await expect.poll(storedScores).toEqual(publishedScores);
+        await page.reload({ waitUntil: 'domcontentloaded' });
+        await expect(best).toHaveText('500', { timeout: 30_000 });
+      });
+      await test.step('keep a test run out of the published scoreboard', async () => {
+        await page.goto(`${playUrl}?test=1`, { waitUntil: 'domcontentloaded' });
+        const local = frame.locator('body[data-score-host="local"]');
+        const localSubmit = local.getByRole('button', { name: 'Submit score' });
+        await expect(localSubmit).toBeEnabled({ timeout: 30_000 });
+        await resume.click();
+        await local.getByLabel('Score', { exact: true }).fill('800');
+        await localSubmit.click();
+        await expect(local.getByLabel('Submission status')).toHaveText('test');
+        expect(storedScores()).toEqual(publishedScores);
+      });
+    } finally {
+      await context.close();
+    }
+  } finally {
+    if (web && web.exitCode === null && web.signalCode === null) {
+      const closed = new Promise<void>((done) => web!.once('close', () => done()));
+      web.kill();
+      await closed;
+    }
+    await host?.close();
+    await api?.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
 
 async function startWeb(apiOrigin: string): Promise<ChildProcess> {
   const child = spawn(

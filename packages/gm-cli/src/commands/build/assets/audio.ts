@@ -16,24 +16,25 @@ const execFileAsync = promisify(execFile);
 export type Mp3Encoder = (source: string, target: string, gainDb: number | null) => Promise<unknown>;
 
 // A full music track encodes at ~0.3x real time when the host is loaded (load 85+): 120 s killed a 154 s track, failing three Goblin Cellar publishes on 2026-12-02.
-const ffmpeg: Mp3Encoder = (source, target, gainDb) =>
-  execFileAsync(
-    'ffmpeg',
-    [
-      '-nostdin',
-      '-y',
-      '-i',
-      source,
-      '-af',
-      gainDb === null ? 'loudnorm=I=-16:TP=-1.5' : `volume=${gainDb.toFixed(3)}dB`,
-      '-codec:a',
-      'libmp3lame',
-      '-q:a',
-      '4',
-      target,
-    ],
-    { maxBuffer: 4 * 1024 * 1024, timeout: 900_000, killSignal: 'SIGKILL' },
-  );
+const ffmpeg =
+  (mini: boolean): Mp3Encoder =>
+  (source, target, gainDb) =>
+    execFileAsync(
+      'ffmpeg',
+      [
+        '-nostdin',
+        '-y',
+        '-i',
+        source,
+        '-af',
+        gainDb === null ? 'loudnorm=I=-16:TP=-1.5' : `volume=${gainDb.toFixed(3)}dB`,
+        '-codec:a',
+        'libmp3lame',
+        ...(mini ? ['-ac', '1', '-ar', '22050', '-b:a', '64k'] : ['-q:a', '4']),
+        target,
+      ],
+      { maxBuffer: 4 * 1024 * 1024, timeout: 900_000, killSignal: 'SIGKILL' },
+    );
 
 export type PeakProbe = (source: string) => Promise<number | null>;
 
@@ -93,10 +94,12 @@ async function attempt(source: string, target: string, encode: Mp3Encoder, gainD
 export async function buildAudio(
   job: BuildJob,
   log: (line: string) => void = () => {},
-  encode: Mp3Encoder = ffmpeg,
+  encode?: Mp3Encoder,
   measurePeak: PeakProbe = probePeak,
 ): Promise<FreshJobResult> {
   const item = job.items[0]!;
+  const mini = job.tiers.includes('mini');
+  const encodeMp3 = encode ?? ffmpeg(mini);
   const scratch = await mkdtemp(join(tmpdir(), 'gm-build-audio-'));
   const target = join(scratch, 'output.mp3');
   try {
@@ -119,11 +122,11 @@ export async function buildAudio(
     }
     let bytes: Buffer;
     try {
-      bytes = await attempt(item.source, target, encode, gainDb);
+      bytes = await attempt(item.source, target, encodeMp3, gainDb);
     } catch (first) {
       log(`${item.entry.id}: ffmpeg failed, retrying once. stderr:\n${(first as Error).message}`);
       try {
-        bytes = await attempt(item.source, target, encode, gainDb);
+        bytes = await attempt(item.source, target, encodeMp3, gainDb);
       } catch (second) {
         const detail = (second as Error).message;
         log(`${item.entry.id}: ffmpeg retry failed. stderr:\n${detail}`);
@@ -136,7 +139,7 @@ export async function buildAudio(
     const name = outputName(bytes, 'mp3');
     return {
       files: { [name]: { bytes: bytes.length, decoders: [] } },
-      assets: { [item.entry.id]: manifestAsset(item, { '*': name }) },
+      assets: { [item.entry.id]: manifestAsset(item, { [mini ? 'mini' : '*']: name }) },
       buffers: { [name]: bytes },
     };
   } finally {

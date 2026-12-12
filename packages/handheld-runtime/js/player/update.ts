@@ -1,0 +1,831 @@
+import { readInstalledGame } from './library.js';
+import {
+  buildIdPattern,
+  checkLibrary,
+  compareVersions,
+  isoTime,
+  jsonObject,
+  pakManifestMaxBytes,
+  parseClaim,
+  parseCredential,
+  parseHttpUrl,
+  parsePair,
+  runtimeVersion,
+  sha256Pattern,
+  slugPattern,
+  validIdentity,
+  type Credential,
+  type Library,
+  type LibraryGame,
+} from './library-check.js';
+import type { NetClient, NetErrorCode } from './net.js';
+
+export interface OgmFs {
+  readText(path: string): string | null;
+  writeAtomic(path: string, contents: string): void;
+  rename(from: string, to: string): void;
+  remove(path: string, options?: { recursive?: boolean }): void;
+  list(path: string): string[];
+  stat(path: string): { size: number; isDir: boolean } | null;
+  mkdirp(path: string): void;
+  free(path: string): number;
+  sha256(path: string): string | null;
+}
+
+export interface OgmSys {
+  env(name: string): string | null;
+  net(): { up: boolean };
+  battery(): { percent: number; charging: boolean } | null;
+}
+
+export interface UpdatePlatform {
+  fs: OgmFs;
+  sys: OgmSys;
+  net: NetClient;
+  nowMs(): number;
+  identity(): Promise<{ deviceId: string; publicKey: string }>;
+}
+
+export type UpdateErrorCode =
+  NetErrorCode | 'battery' | 'pairing_invalid' | 'pairing_used' | 'pairing_expired' | 'pairing_key';
+
+export type UpdateItem = {
+  kind: 'game' | 'runtime';
+  key: string;
+  title: string;
+  from: string | null;
+  to: string;
+  buildId?: string;
+  url: string;
+  sha256: string;
+  sizeBytes: number;
+  status: 'queued' | 'downloading' | 'verifying' | 'staged' | 'installed' | 'failed' | 'deferred';
+  receivedBytes: number;
+  error?: UpdateErrorCode;
+};
+
+export interface UpdateState {
+  phase:
+    | 'idle'
+    | 'offline'
+    | 'unpaired'
+    | 'checking'
+    | 'upToDate'
+    | 'available'
+    | 'downloading'
+    | 'ready'
+    | 'installing'
+    | 'restarting'
+    | 'error';
+  items: UpdateItem[];
+  lastCheckedAt: string | null;
+  account: string | null;
+  error?: { code: UpdateErrorCode; message: string };
+  notice?: string;
+}
+
+export interface UpdateSettings {
+  autoDownload: boolean;
+  installOnStart: boolean;
+}
+
+export interface Updater {
+  state(): UpdateState;
+  invalidateCredential(token: string): void;
+  stagedUpdates(): { games: string[]; runtime?: string };
+  onChange(cb: (state: UpdateState) => void): () => void;
+  applyStagedOnStart(): Promise<{ restart: boolean }>;
+  backgroundCheck(): Promise<void>;
+  updateAll(): Promise<{ restart: boolean }>;
+  markHealthy(): void;
+}
+
+const messages: Record<UpdateErrorCode, string> = {
+  offline: 'Wi-Fi is offline.',
+  tls: 'Could not verify the OGM server. Check the device date.',
+  auth: 'Pairing removed. Re-export from OGM.',
+  notfound: 'The update could not be found.',
+  server: 'OGM could not check for updates.',
+  timeout: 'The update timed out.',
+  checksum: 'The update did not pass verification.',
+  space: 'Free some space on the SD card to update.',
+  io: 'Could not read or write the update.',
+  battery: 'Plug in to update.',
+  pairing_invalid: 'This pairing file is invalid. Re-export from OGM.',
+  pairing_used: 'This pairing file has already been used. Re-export from OGM.',
+  pairing_expired: 'This pairing file has expired. Re-export from OGM.',
+  pairing_key: 'Could not verify this device. Re-export from OGM.',
+};
+
+const pairErrors = new Map<number, UpdateErrorCode>([
+  [401, 'pairing_invalid'],
+  [409, 'pairing_used'],
+  [410, 'pairing_expired'],
+  [422, 'pairing_key'],
+]);
+
+type GameStage = { dir: string; slug: string; buildId: string; title: string; installedAt: string };
+const noRestart = { restart: false };
+
+export function createUpdater(platform: UpdatePlatform, settings: Partial<UpdateSettings> = {}): Updater {
+  const { fs, sys, net } = platform;
+  const root = (sys.env('OGM_ROOT') ?? '/mnt/SDCARD/OGM').replace(/\/+$/, '');
+  const run = (sys.env('OGM_RUN') ?? '/tmp/ogm-run').replace(/\/+$/, '');
+  const cache = `${root}/cache`;
+  const downloads = `${cache}/downloads`;
+  const staged = `${cache}/staged`;
+  const games = `${root}/games`;
+  const data = `${root}/data`;
+  const runtimes = `${root}/runtime`;
+  const statePath = `${data}/update-state.json`;
+  const pendingPath = `${runtimes}/pending`;
+  const credentialPath = `${data}/credential.json`;
+  const allowHttp = sys.env('OGM_ALLOW_HTTP') === '1';
+  const running = sys.env('OGM_RUNTIME')?.split('/').filter(Boolean).pop();
+  const skippedRuntime = sys.env('OGM_SKIPPED_RUNTIME');
+  const listeners = new Set<(state: UpdateState) => void>();
+  let queue: Promise<unknown> = Promise.resolve();
+  let background: Promise<void> | undefined;
+  let backgroundRequested = false;
+  let credential: Credential | null = null;
+  let library: Library | null = null;
+  let nextCheckAt = -Infinity;
+
+  function readJson(path: string, maximum = 512 * 1024): unknown {
+    const stat = fs.stat(path);
+    if (!stat || stat.isDir || stat.size > maximum) return null;
+    const contents = fs.readText(path);
+    try {
+      return contents === null ? null : JSON.parse(contents);
+    } catch {
+      return null;
+    }
+  }
+
+  function firstLine(path: string): string | null {
+    const stat = fs.stat(path);
+    if (!stat || stat.isDir || stat.size > 256) return null;
+    return fs.readText(path)?.split('\n', 1)[0]?.trim() || null;
+  }
+
+  function pointer(dir: string, name: string, pattern: RegExp): string | null {
+    const value = firstLine(`${dir}/${name}`);
+    return value && pattern.test(value) ? value : null;
+  }
+
+  function runtimeInUse(): string {
+    return (
+      (running && runtimeVersion.test(running) ? running : null) ??
+      pointer(runtimes, 'current', runtimeVersion) ??
+      pointer(runtimes, 'previous', runtimeVersion) ??
+      '0.0.0'
+    );
+  }
+
+  function pendingVersion(): string | null {
+    const pending = firstLine(pendingPath);
+    if (pending === null) return null;
+    return fs.readText(pendingPath)?.split('\n')[1]?.trim() || pointer(runtimes, 'current', runtimeVersion);
+  }
+
+  function badVersions(): string[] {
+    const path = `${runtimes}/bad`;
+    const stat = fs.stat(path);
+    if (!stat || stat.isDir || stat.size > 64 * 1024) return [];
+    return (fs.readText(path) ?? '')
+      .split('\n')
+      .map((version) => version.trim())
+      .filter((version) => runtimeVersion.test(version));
+  }
+
+  let state: UpdateState = { phase: 'idle', items: [], lastCheckedAt: null, account: null };
+  let seenRollback: string | undefined;
+  try {
+    const saved = jsonObject(readJson(statePath));
+    credential = parseCredential(readJson(credentialPath), allowHttp);
+    state.lastCheckedAt = isoTime(saved?.lastCheckedAt) ? saved.lastCheckedAt : null;
+    state.account = credential?.displayName ?? null;
+    seenRollback = typeof saved?.seenRollback === 'string' ? saved.seenRollback : undefined;
+    const [bad] = badVersions();
+    if (bad && bad !== seenRollback) {
+      state.notice = `Player ${bad} didn't start. Back on ${runtimeInUse()}.`;
+      seenRollback = bad;
+    } else if (pendingVersion() === runtimeInUse() && typeof saved?.notice === 'string') {
+      state.notice = saved.notice;
+    }
+  } catch {
+    state = { ...state, phase: 'error', error: { code: 'io', message: messages.io } };
+  }
+
+  function snapshot(): UpdateState {
+    return { ...state, items: state.items.map((item) => ({ ...item })), error: state.error && { ...state.error } };
+  }
+
+  function change(next: Partial<UpdateState>): void {
+    state = { ...state, ...next };
+    for (const listener of listeners) listener(snapshot());
+  }
+
+  function fail(code: UpdateErrorCode): void {
+    if (code === 'offline' || code === 'timeout') nextCheckAt = -Infinity;
+    change({ phase: code === 'offline' ? 'offline' : 'error', error: { code, message: messages[code] } });
+  }
+
+  function persist(): void {
+    try {
+      fs.mkdirp(data);
+      fs.writeAtomic(statePath, JSON.stringify({ ...state, seenRollback }));
+    } catch {
+      // Status is secondary to a committed pointer swap, which still needs
+      // to restart the Player even if this optional write fails.
+      change({ error: { code: 'io', message: messages.io } });
+    }
+  }
+
+  function enqueue<T>(operation: () => Promise<T> | T, fallback: T): Promise<T> {
+    const result = queue.then(operation).catch(() => {
+      fail('io');
+      return fallback;
+    });
+    queue = result;
+    return result;
+  }
+
+  function gameCurrent(slug: string): string | null {
+    return readInstalledGame(fs, `${games}/${slug}`, slug)?.buildId ?? null;
+  }
+
+  function inspectStage(dir: string, slug: string, buildId: string): GameStage | null {
+    const marker = jsonObject(readJson(`${dir}/.ok`, 1024));
+    const stamp = jsonObject(readJson(`${dir}/game.json`, 4096));
+    if (
+      !marker ||
+      !stamp ||
+      stamp.slug !== slug ||
+      stamp.buildId !== buildId ||
+      typeof marker.sha256 !== 'string' ||
+      !sha256Pattern.test(marker.sha256) ||
+      stamp.pakSha256 !== marker.sha256 ||
+      typeof stamp.title !== 'string' ||
+      !isoTime(stamp.installedAt) ||
+      fs.stat(`${dir}/ogmpak.json`)?.isDir !== false
+    ) {
+      return null;
+    }
+    if (
+      typeof marker.minRuntime === 'string' &&
+      runtimeVersion.test(marker.minRuntime) &&
+      compareVersions(marker.minRuntime, runtimeInUse()) > 0
+    ) {
+      return null;
+    }
+    return {
+      dir,
+      slug,
+      buildId,
+      title: typeof stamp.version === 'string' ? `${stamp.title} ${stamp.version}` : stamp.title,
+      installedAt: stamp.installedAt,
+    };
+  }
+
+  function gameStages(slug: string): GameStage[] {
+    const candidates: GameStage[] = [];
+    // A power cut can happen after the verified tree moves but before the pointer write completes.
+    for (const dir of [`${staged}/${slug}`, `${games}/${slug}`]) {
+      for (const buildId of fs.list(dir)) {
+        if (!buildIdPattern.test(buildId)) continue;
+        const path = `${dir}/${buildId}`;
+        if (!fs.stat(`${path}/.ok`)) continue;
+        const stage = inspectStage(path, slug, buildId);
+        if (stage) candidates.push(stage);
+      }
+    }
+    return candidates.sort((a, b) => b.installedAt.localeCompare(a.installedAt) || b.buildId.localeCompare(a.buildId));
+  }
+
+  function gameSlugs(): string[] {
+    return [...new Set([...fs.list(staged), ...fs.list(games)])].filter((slug) => slugPattern.test(slug));
+  }
+
+  function installGames(): string[] {
+    const installed: string[] = [];
+    for (const slug of gameSlugs()) {
+      const stages = gameStages(slug);
+      if (!stages.length) continue;
+      const gameDir = `${games}/${slug}`;
+      const stagedDir = `${staged}/${slug}`;
+      const current = gameCurrent(slug);
+      if (current && fs.stat(`${gameDir}/${current}/.ok`)) fs.remove(`${gameDir}/${current}/.ok`);
+      const candidates = stages.filter((stage) => stage.buildId !== current);
+      const selected = candidates[0];
+      if (!selected) continue;
+      const target = `${gameDir}/${selected.buildId}`;
+      fs.mkdirp(gameDir);
+      if (selected.dir !== target) {
+        fs.remove(target, { recursive: true });
+        fs.rename(selected.dir, target);
+      }
+      for (const other of candidates.slice(1)) {
+        if (other.dir.startsWith(`${stagedDir}/`) && fs.stat(other.dir)) fs.remove(other.dir, { recursive: true });
+      }
+      if (current) fs.writeAtomic(`${gameDir}/previous`, `${current}\n`);
+      fs.writeAtomic(`${gameDir}/current`, `${selected.buildId}\n`);
+      const previous = pointer(gameDir, 'previous', buildIdPattern);
+      for (const name of fs.list(gameDir)) {
+        if (buildIdPattern.test(name) && name !== selected.buildId && name !== previous)
+          fs.remove(`${gameDir}/${name}`, { recursive: true });
+      }
+      fs.remove(`${target}/.ok`);
+      const item = state.items.find(
+        (candidate) => candidate.kind === 'game' && candidate.key === slug && candidate.buildId === selected.buildId,
+      );
+      if (item) item.status = 'installed';
+      installed.push(selected.title);
+    }
+    return installed;
+  }
+
+  function validRuntime(dir: string, version: string): boolean {
+    const manifest = jsonObject(readJson(`${dir}/runtime.json`, 128 * 1024));
+    return (
+      manifest?.v === 1 &&
+      manifest.version === version &&
+      manifest.target === 'miyoo-mini' &&
+      fs.stat(`${dir}/run.sh`)?.isDir === false
+    );
+  }
+
+  function selectStagedRuntime(): string | undefined {
+    const current = runtimeInUse();
+    const bad = new Set(badVersions());
+    return fs
+      .list(runtimes)
+      .filter(
+        (version) =>
+          runtimeVersion.test(version) &&
+          version !== skippedRuntime &&
+          !bad.has(version) &&
+          compareVersions(version, current) > 0,
+      )
+      .sort((a, b) => compareVersions(b, a))
+      .find((version) => {
+        const dir = `${runtimes}/${version}`;
+        const digest = jsonObject(readJson(`${dir}/.ok`, 1024))?.sha256;
+        return typeof digest === 'string' && sha256Pattern.test(digest) && validRuntime(dir, version);
+      });
+  }
+
+  function install(): { restart: boolean } {
+    if (pendingVersion() === runtimeInUse()) return noRestart;
+    const version = selectStagedRuntime();
+    const installed = installGames();
+    if (version) {
+      const previous = runtimeInUse();
+      if (fs.stat(`${runtimes}/${previous}/run.sh`)?.isDir !== false) throw new Error('No fallback runtime');
+      fs.writeAtomic(`${runtimes}/previous`, `${previous}\n`);
+      // The trampoline only counts this marker when its version matches
+      // current. Publishing it first keeps either side of the swap bootable.
+      fs.writeAtomic(pendingPath, `0\n${version}\n`);
+      fs.writeAtomic(`${runtimes}/current`, `${version}\n`);
+      const item = state.items.find((candidate) => candidate.kind === 'runtime' && candidate.to === version);
+      if (item) item.status = 'installed';
+      installed.push(`Player ${version}`);
+    }
+    if (installed.length) {
+      change({ phase: version ? 'restarting' : 'upToDate', notice: `Updated ${installed.join(' · ')}` });
+    }
+    return { restart: version !== undefined };
+  }
+
+  function revoke(): void {
+    fs.remove(credentialPath);
+    fs.remove(`${run}/net/auth.hdr`);
+    fs.remove(`${run}/net/auth.origin`);
+    credential = null;
+    library = null;
+    change({ account: null });
+  }
+
+  async function pair(): Promise<Credential | null> {
+    const path = `${root}/pair.json`;
+    if (!fs.stat(path)) {
+      change({ phase: 'unpaired' });
+      return null;
+    }
+    const pair = parsePair(readJson(path), allowHttp);
+    if (!pair) {
+      fs.rename(path, `${root}/pair.rejected.json`);
+      fail('pairing_invalid');
+      return null;
+    }
+    let identity: Awaited<ReturnType<UpdatePlatform['identity']>>;
+    try {
+      identity = await platform.identity();
+      if (!validIdentity(identity)) throw new Error('Invalid device identity');
+    } catch {
+      fail('pairing_key');
+      return null;
+    }
+    fs.mkdirp(`${run}/net`);
+    const request = `${run}/net/pair-claim.json`;
+    const response = `${run}/net/pair-response.json`;
+    fs.writeAtomic(
+      request,
+      JSON.stringify({
+        ...identity,
+        claimToken: pair.claimToken,
+        kind: 'miyoo',
+        name: 'Miyoo Mini Flip',
+        runtime: `ogm-miyoo/${runtimeInUse()}`,
+      }),
+    );
+    try {
+      const result = await net.post(`${pair.apiBase}/devices/pair/claim`, request, response, { maxtime: 20 });
+      if (result.status === 'error') {
+        const rejection = pairErrors.get(result.http);
+        if (rejection) fs.rename(path, `${root}/pair.rejected.json`);
+        fail(rejection ?? result.code ?? 'io');
+        return null;
+      }
+      const paired = parseClaim(readJson(response), identity.deviceId, allowHttp);
+      if (!paired || paired.apiBase !== pair.apiBase) {
+        fail('pairing_invalid');
+        return null;
+      }
+      fs.mkdirp(data);
+      fs.writeAtomic(credentialPath, JSON.stringify(paired));
+      fs.remove(path);
+      return paired;
+    } finally {
+      fs.remove(request);
+      fs.remove(response);
+      fs.remove(`${response}.part`);
+    }
+  }
+
+  function stagePath(item: UpdateItem): string {
+    return item.kind === 'runtime' ? `${runtimes}/${item.to}` : `${staged}/${item.key}/${item.buildId}`;
+  }
+
+  function downloadPath(item: UpdateItem): string {
+    return `${downloads}/${item.sha256}.ogmpak`;
+  }
+
+  function removeObsoleteDownloads(items: UpdateItem[]): void {
+    const needed = new Set(items.map((item) => item.sha256));
+    for (const name of fs.list(downloads)) {
+      const match = /^([0-9a-f]{64})\.ogmpak(?:\.part)?$/.exec(name);
+      const path = `${downloads}/${name}`;
+      if (match && !needed.has(match[1]) && fs.stat(path)?.isDir === false) fs.remove(path);
+    }
+  }
+
+  function isDeferred(minRuntime?: string): boolean {
+    return !!minRuntime && compareVersions(minRuntime, runtimeInUse()) > 0;
+  }
+
+  function alreadyStaged(item: UpdateItem): boolean {
+    return jsonObject(readJson(`${stagePath(item)}/.ok`, 1024))?.sha256 === item.sha256;
+  }
+
+  function plan(result: Library): UpdateItem[] {
+    const items: UpdateItem[] = [];
+    for (const game of result.games) {
+      const { slug, title, buildId, url, sha256, sizeBytes } = game;
+      const dir = `${games}/${slug}`;
+      const current = gameCurrent(slug);
+      if (current === buildId) continue;
+      const stamp = current ? jsonObject(readJson(`${dir}/${current}/game.json`, 4096)) : null;
+      const item: UpdateItem = {
+        kind: 'game',
+        key: slug,
+        title,
+        buildId,
+        from: typeof stamp?.version === 'string' ? stamp.version : current,
+        to: game.version ?? buildId,
+        url,
+        sha256,
+        sizeBytes,
+        status: 'queued',
+        receivedBytes: 0,
+      };
+      if (alreadyStaged(item)) {
+        item.status = isDeferred(game.minRuntime) ? 'deferred' : 'staged';
+        item.receivedBytes = item.sizeBytes;
+      } else if (isDeferred(game.minRuntime)) {
+        item.status = 'deferred';
+      }
+      items.push(item);
+    }
+    const runtime = result.runtime;
+    const current = runtimeInUse();
+    if (
+      runtime &&
+      runtime.version !== skippedRuntime &&
+      compareVersions(runtime.version, current) > 0 &&
+      !badVersions().includes(runtime.version)
+    ) {
+      const item: UpdateItem = {
+        kind: 'runtime',
+        key: 'runtime',
+        title: 'Player',
+        from: current,
+        to: runtime.version,
+        url: runtime.url,
+        sha256: runtime.sha256,
+        sizeBytes: runtime.sizeBytes,
+        status: 'queued',
+        receivedBytes: 0,
+      };
+      if (alreadyStaged(item)) {
+        item.status = 'staged';
+        item.receivedBytes = item.sizeBytes;
+      }
+      items.push(item);
+    }
+    return items;
+  }
+
+  function windowAfter(seconds: number): number {
+    return platform.nowMs() + seconds * 1000;
+  }
+
+  async function check(): Promise<void> {
+    if (!sys.net().up) {
+      fail('offline');
+      return;
+    }
+    change({ phase: 'checking', error: undefined });
+    nextCheckAt = windowAfter(30);
+    credential ??= await pair();
+    if (!credential) return;
+    const auth = credential.apiBase;
+    const origin = parseHttpUrl(auth, allowHttp)?.origin;
+    fs.mkdirp(`${run}/net`);
+    fs.writeAtomic(`${run}/net/auth.hdr`, `Authorization: Bearer ${credential.deviceToken}\n`);
+    fs.writeAtomic(`${run}/net/auth.origin`, `${origin}\n`);
+    fs.mkdirp(cache);
+    const path = `${cache}/library.json`;
+    const result = await net.get(`${auth}/devices/me/library?target=miyoo-mini&runtime=${runtimeInUse()}`, path, {
+      auth: true,
+      apiBase: auth,
+      maxtime: 20,
+    });
+    if (result.status === 'error') {
+      if (result.code === 'auth') revoke();
+      fail(result.code ?? 'io');
+      return;
+    }
+    const parsed = readJson(path);
+    if (!checkLibrary(parsed, allowHttp)) {
+      fail('server');
+      return;
+    }
+    const items = plan(parsed);
+    removeObsoleteDownloads(items);
+    library = parsed;
+    nextCheckAt = windowAfter(parsed.checkAfterSec);
+    change({
+      items,
+      phase: items.some((item) => item.status === 'staged') ? 'ready' : items.length ? 'available' : 'upToDate',
+      lastCheckedAt: new Date(platform.nowMs()).toISOString(),
+      account: parsed.account.displayName,
+    });
+    persist();
+  }
+
+  function writeGameStamp(dir: string, game: LibraryGame): boolean {
+    const manifest = jsonObject(readJson(`${dir}/ogmpak.json`, pakManifestMaxBytes));
+    if (manifest?.v !== 1 || manifest.slug !== game.slug || manifest.kind !== game.kind) return false;
+    fs.writeAtomic(
+      `${dir}/game.json`,
+      JSON.stringify({
+        v: 1,
+        gameId: game.gameId,
+        slug: game.slug,
+        title: game.title,
+        kind: game.kind,
+        buildId: game.buildId,
+        releaseId: game.releaseId,
+        releaseSeq: game.releaseSeq,
+        version: game.version,
+        pakSha256: game.sha256,
+        pakSizeBytes: game.sizeBytes,
+        installedAt: new Date(platform.nowMs()).toISOString(),
+      }),
+    );
+    return true;
+  }
+
+  function setItem(item: UpdateItem, patch: Partial<UpdateItem>): void {
+    Object.assign(item, patch);
+    change({});
+  }
+
+  async function fetchPak(item: UpdateItem, auth: Credential, file: string): Promise<UpdateErrorCode | undefined> {
+    const url = parseHttpUrl(item.url, allowHttp);
+    const api = parseHttpUrl(auth.apiBase, allowHttp);
+    if (!url || !api) return 'server';
+    const authorized = url.origin === api.origin;
+    for (let attempt = 0; attempt < 2; ++attempt) {
+      if (!fs.stat(file)) {
+        setItem(item, { status: 'downloading', receivedBytes: net.progress(file, item.sizeBytes), error: undefined });
+        const timer = setInterval(() => {
+          const bytes = net.progress(file, item.sizeBytes);
+          if (bytes !== item.receivedBytes) setItem(item, { receivedBytes: bytes });
+        }, 250);
+        try {
+          const result = await net.get(url.href, file, {
+            auth: authorized,
+            apiBase: auth.apiBase,
+            resume: true,
+            maxtime: 0,
+          });
+          if (result.status === 'error') {
+            if (authorized && result.code === 'auth') revoke();
+            return result.code ?? 'io';
+          }
+        } finally {
+          clearInterval(timer);
+        }
+      }
+      setItem(item, { status: 'verifying', receivedBytes: item.sizeBytes });
+      if (fs.stat(file)?.size === item.sizeBytes && fs.sha256(file) === item.sha256) return undefined;
+      fs.remove(file);
+      fs.remove(`${file}.part`);
+    }
+    return 'checksum';
+  }
+
+  async function stage(item: UpdateItem, auth: Credential): Promise<UpdateErrorCode | undefined> {
+    const file = downloadPath(item);
+    fs.mkdirp(downloads);
+    const fetchError = await fetchPak(item, auth, file);
+    if (fetchError) return fetchError;
+    const dir = stagePath(item);
+    const game = item.kind === 'game' ? library?.games.find((entry) => entry.slug === item.key) : undefined;
+    fs.mkdirp(dir.slice(0, dir.lastIndexOf('/')));
+    fs.remove(dir, { recursive: true });
+    const result = await net.unpak(file, dir);
+    if (result.status === 'error') {
+      if (result.code === 'checksum') fs.remove(file);
+      return result.code ?? 'io';
+    }
+    if (!(game ? writeGameStamp(dir, game) : validRuntime(dir, item.to))) {
+      fs.remove(file);
+      fs.remove(dir, { recursive: true });
+      return 'checksum';
+    }
+    fs.writeAtomic(`${dir}/.ok`, JSON.stringify({ sha256: item.sha256, minRuntime: game?.minRuntime }));
+    if (game) {
+      const parent = `${staged}/${item.key}`;
+      for (const build of fs.list(parent)) {
+        if (build !== item.buildId && buildIdPattern.test(build)) fs.remove(`${parent}/${build}`, { recursive: true });
+      }
+    }
+    fs.remove(file);
+    setItem(item, { status: isDeferred(game?.minRuntime) ? 'deferred' : 'staged', error: undefined });
+    return undefined;
+  }
+
+  async function download(manual: boolean): Promise<void> {
+    const items = state.items.filter((item) => item.status !== 'installed' && !alreadyStaged(item));
+    if (!items.length || !credential) return;
+    if (!sys.net().up) {
+      fail('offline');
+      return;
+    }
+    const battery = sys.battery();
+    if (!manual && battery && !battery.charging && battery.percent < 20) return;
+    let need = 8 * 1024 * 1024;
+    for (const item of items) {
+      // The free-space reading already excludes these bytes. An interrupted
+      // transfer must be able to resume with the same extraction reserve.
+      const file = downloadPath(item);
+      const existing = fs.stat(file) ?? fs.stat(`${file}.part`);
+      const retained = existing && !existing.isDir ? Math.min(existing.size, item.sizeBytes) : 0;
+      need += item.sizeBytes * 2.2 - retained;
+      fs.remove(`${stagePath(item)}.tmp`, { recursive: true });
+    }
+    if (fs.free(root) < need) {
+      fail('space');
+      return;
+    }
+    change({ phase: 'downloading', error: undefined });
+    for (const item of items) {
+      if (!credential) break;
+      let error: UpdateErrorCode | undefined;
+      try {
+        error = await stage(item, credential);
+      } catch {
+        error = 'io';
+      }
+      // A Wi-Fi reconnect should retry unfinished transfers even while the
+      // last successful library response is still fresh.
+      if (error === 'offline' || error === 'timeout') nextCheckAt = -Infinity;
+      if (error) setItem(item, { status: 'failed', error });
+    }
+    const failed = state.items.find((item) => item.error);
+    if (state.items.some((item) => item.status === 'staged')) change({ phase: 'ready' });
+    else if (failed?.error) fail(failed.error);
+    else change({ phase: 'available' });
+    persist();
+  }
+
+  function markHealthy(): void {
+    try {
+      const version = runtimeInUse();
+      if (pendingVersion() === version && pointer(runtimes, 'current', runtimeVersion) === version) {
+        fs.remove(pendingPath);
+        fs.remove(`${runtimes}/${version}/.ok`);
+        const previous = pointer(runtimes, 'previous', runtimeVersion);
+        for (const name of fs.list(runtimes)) {
+          if (runtimeVersion.test(name) && name !== version && name !== previous && compareVersions(name, version) < 0)
+            fs.remove(`${runtimes}/${name}`, { recursive: true });
+        }
+        const installed = installGames();
+        if (installed.length) {
+          const latest = `Updated ${installed.join(' · ')}`;
+          change({ phase: 'upToDate', notice: state.notice ? `${state.notice} · ${latest}` : latest });
+        }
+      }
+      if (state.notice) persist();
+    } catch {
+      fail('io');
+    }
+  }
+
+  return {
+    state: snapshot,
+    invalidateCredential(token) {
+      if (parseCredential(readJson(credentialPath), allowHttp)?.deviceToken !== token) return;
+      revoke();
+      change({ phase: 'unpaired' });
+    },
+    stagedUpdates() {
+      try {
+        return {
+          games: gameSlugs().filter((slug) => {
+            const candidates = gameStages(slug);
+            if (candidates.length === 0) return false;
+            const current = gameCurrent(slug);
+            return candidates.some((stage) => stage.buildId !== current);
+          }),
+          runtime: selectStagedRuntime(),
+        };
+      } catch {
+        return { games: [] };
+      }
+    },
+    onChange(callback) {
+      listeners.add(callback);
+      return () => listeners.delete(callback);
+    },
+    applyStagedOnStart() {
+      return enqueue(() => {
+        if (settings.installOnStart === false) return noRestart;
+        const result = install();
+        if (state.notice) persist();
+        return result;
+      }, noRestart);
+    },
+    backgroundCheck() {
+      if (background) {
+        // Retain a reconnect until the active request reports its result.
+        backgroundRequested = true;
+        return background;
+      }
+      background = enqueue(async () => {
+        do {
+          backgroundRequested = false;
+          if (platform.nowMs() < nextCheckAt) return;
+          await check();
+          if (settings.autoDownload !== false && (state.phase === 'available' || state.phase === 'ready'))
+            await download(false);
+        } while (backgroundRequested && sys.net().up);
+      }, undefined).finally(() => {
+        background = undefined;
+      });
+      return background;
+    },
+    updateAll() {
+      return enqueue(async () => {
+        const battery = sys.battery();
+        if (battery && !battery.charging && battery.percent < 10) {
+          fail('battery');
+          return noRestart;
+        }
+        if (state.error?.code === 'battery') change({ error: undefined });
+        if (!library && sys.net().up) await check();
+        if (library && credential) await download(true);
+        const phase = state.phase;
+        change({ phase: 'installing' });
+        const result = install();
+        if (state.phase === 'installing') change({ phase });
+        persist();
+        return result;
+      }, noRestart);
+    },
+    markHealthy,
+  };
+}

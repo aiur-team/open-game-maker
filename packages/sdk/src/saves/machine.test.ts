@@ -5,7 +5,7 @@ import { createSaveMachine } from './machine.js';
 
 type State = { value: number };
 
-function fixture() {
+function fixture(captureThumbnail?: () => string | undefined) {
   let value = 0;
   let safe = true;
   const instance = {
@@ -14,7 +14,7 @@ function fixture() {
   } as unknown as GameInstance<unknown, State>;
   const send = vi.fn();
   const states: string[] = [];
-  const machine = createSaveMachine({ instance, send, onState: (state) => states.push(state) });
+  const machine = createSaveMachine({ instance, send, captureThumbnail, onState: (state) => states.push(state) });
   return {
     instance,
     machine,
@@ -51,6 +51,73 @@ describe('save machine', () => {
     machine.markDirty();
     vi.advanceTimersByTime(30_000);
     expect(send).toHaveBeenCalledWith('save.write', expect.objectContaining({ reason: 'interval' }));
+    machine.dispose();
+  });
+
+  it('writes a fresh snapshot before acknowledging suspend, even with no dirty flag', () => {
+    const captureThumbnail = vi.fn();
+    const { machine, send, setValue } = fixture(captureThumbnail);
+    const acknowledge = vi.fn(() => {
+      expect(send).toHaveBeenCalledWith('save.write', { saveSchemaVersion: 1, data: { value: 7 }, reason: 'hidden' });
+    });
+    setValue(7);
+
+    const started = performance.now();
+    machine.suspend(acknowledge);
+
+    expect(acknowledge).toHaveBeenCalledOnce();
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(captureThumbnail).not.toHaveBeenCalled();
+    machine.dispose();
+  });
+
+  it('flushes the last safe snapshot when a suspend arrives during an unsafe transition', () => {
+    const { machine, send, setSafe, setValue } = fixture();
+    machine.restored({ saveSchemaVersion: 1, data: { value: 8 } });
+    setValue(9);
+    setSafe(false);
+
+    machine.suspend(vi.fn());
+
+    expect(send).toHaveBeenCalledWith('save.write', { saveSchemaVersion: 1, data: { value: 8 }, reason: 'hidden' });
+    machine.dispose();
+  });
+
+  it('preserves the stored slot when suspend arrives before the first safe snapshot', () => {
+    const instance = {
+      serialize: vi.fn(() => ({ saveSchemaVersion: 1, data: { value: 7 } })),
+      canSaveNow: vi.fn().mockReturnValue(false),
+    };
+    const send = vi.fn();
+    const acknowledge = vi.fn();
+    const machine = createSaveMachine({ instance, send });
+    try {
+      machine.suspend(acknowledge);
+
+      expect(instance.serialize).not.toHaveBeenCalled();
+      expect(send).not.toHaveBeenCalled();
+      expect(acknowledge).toHaveBeenCalledOnce();
+
+      instance.canSaveNow.mockReturnValue(true);
+      machine.suspend(acknowledge);
+      expect(send).toHaveBeenCalledWith('save.write', { saveSchemaVersion: 1, data: { value: 7 }, reason: 'hidden' });
+      expect(acknowledge).toHaveBeenCalledTimes(2);
+    } finally {
+      machine.dispose();
+    }
+  });
+
+  it('withholds the suspend acknowledgement if sending the save throws', () => {
+    const { machine, send } = fixture();
+    const acknowledge = vi.fn();
+    send.mockImplementationOnce(() => {
+      throw new Error('write failed');
+    });
+
+    expect(() => machine.suspend(acknowledge)).toThrow('write failed');
+    expect(acknowledge).not.toHaveBeenCalled();
+    machine.suspend(acknowledge);
+    expect(acknowledge).toHaveBeenCalledOnce();
     machine.dispose();
   });
 
@@ -105,15 +172,17 @@ describe('save machine', () => {
   });
 
   it('retains the screenshot of the last safe state when saving becomes unsafe', () => {
+    let safe = true;
     const instance = {
       serialize: () => ({ saveSchemaVersion: 1, data: {} }),
-      canSaveNow: vi.fn().mockReturnValueOnce(true).mockReturnValue(false),
+      canSaveNow: () => safe,
     };
     const send = vi.fn();
     const captureThumbnail = vi.fn().mockReturnValue('data:image/webp;base64,YWJj');
     const machine = createSaveMachine({ instance, send, captureThumbnail });
     machine.markDirty();
     machine.checkpoint();
+    safe = false;
     machine.markDirty();
     machine.hidden();
     expect(captureThumbnail).toHaveBeenCalledOnce();

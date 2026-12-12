@@ -1,0 +1,167 @@
+import { createHash } from 'node:crypto';
+
+import type { Principal, ScoreSubmitResult, WebScoreSubmit } from '@ogm/contracts';
+import { ScoreListQuerySchema, WebScoreSubmitSchema } from '@ogm/contracts/scores';
+import { authorize } from '@ogm/policy';
+import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { z } from 'zod';
+
+import { actorFromPrincipal, requireAuthorization } from '../accounts/actor.js';
+import { HttpError } from '../app/errors.js';
+import { requirePrincipal } from '../app/principal.js';
+import type { ApiBindings, AppDeps } from '../app/types.js';
+import { parseBody, parseQuery } from '../app/validate.js';
+import { currentPublishedBuild, recentlySupersededBuild } from '../artifacts/published.js';
+import { createRateLimiter } from '../auth/rate-limit.js';
+import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
+import { scoreboardsForBuild } from './boards.js';
+import { scorePlausibility } from './plausibility.js';
+import { bestFor, findScore, householdRank, insertScore, listScores } from './store.js';
+
+export const prefix = '/api/v1';
+
+const scoreQuery = ScoreListQuerySchema.extend({
+  limit: z.preprocess(
+    (value) => (typeof value === 'string' && /^\d+$/u.test(value) ? Number(value) : value),
+    ScoreListQuerySchema.shape.limit,
+  ),
+});
+const limitByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+
+export function setup(deps: AppDeps): void {
+  limitByApp.set(deps, createRateLimiter(30, 60_000));
+}
+
+type UserPrincipal = Extract<Principal, { kind: 'user' }>;
+type WebScoreResult = ScoreSubmitResult & { flags: string[] };
+
+function playableGame(c: Parameters<typeof requirePrincipal>[0]): { principal: UserPrincipal; game: GameRow } {
+  const principal = requirePrincipal(c, ['user']);
+  const expectedAccount = c.req.header('x-ogm-score-account');
+  if (expectedAccount && expectedAccount !== principal.userId) throw new HttpError(409, 'account_changed');
+  const actor = actorFromPrincipal(principal);
+  const { db } = c.get('deps');
+  const gameId = c.req.param('gameId');
+  if (!gameId) throw new HttpError(400, 'invalid_request');
+  const game = findVisibleGame(db, gameId, actor);
+  requireAuthorization(
+    authorize(actor, 'game.play', {
+      ownerId: game.ownerId,
+      visibility: game.visibility,
+      releaseState: game.releaseState,
+      granted: hasGameGrant(db, game.id, principal.userId),
+      gameAccess: getGameAccess(db, game.id, principal.userId),
+    }),
+  );
+  return { principal, game };
+}
+
+// HX-29 replaces this RFC 8785 subset when its shared canonicalizer is available. The web DTO contains
+// only objects, strings and safe integers, and the JSON parser has already excluded undefined values.
+function canonicalize(value: unknown): string {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  const fields = value as Record<string, unknown>;
+  return `{${Object.keys(fields)
+    .sort()
+    .map((key) => `${JSON.stringify(key)}:${canonicalize(fields[key])}`)
+    .join(',')}}`;
+}
+
+function releaseForBuild(deps: AppDeps, gameId: string, body: WebScoreSubmit): string | null {
+  const row = deps.sqlite
+    .prepare<[string, string, string | null, string | null], { id: string }>(
+      'SELECT id FROM releases WHERE game_id = ? AND build_id = ? AND (? IS NULL OR id = ?) ORDER BY seq DESC LIMIT 1',
+    )
+    .get(gameId, body.buildId, body.releaseId ?? null, body.releaseId ?? null);
+  if (body.releaseId && !row) throw new HttpError(422, 'unknown_release');
+  return row?.id ?? null;
+}
+
+function persistScore(deps: AppDeps, game: GameRow, principal: UserPrincipal, body: WebScoreSubmit): WebScoreResult {
+  const { db, sqlite } = deps;
+  const digest = createHash('sha256').update(canonicalize(body)).digest('hex');
+  return sqlite
+    .transaction((): WebScoreResult => {
+      const existing = findScore(db, body.id);
+      if (existing) {
+        if (
+          existing.gameId !== game.id ||
+          existing.accountUserId !== principal.userId ||
+          existing.contentSha256 !== digest
+        )
+          throw new HttpError(409, 'id_reused');
+        return {
+          id: body.id,
+          status: 'duplicate',
+          personalBest: false,
+          flags: existing.flags ? JSON.parse(existing.flags) : [],
+        };
+      }
+
+      if (
+        currentPublishedBuild(deps, game.id) !== body.buildId &&
+        !recentlySupersededBuild(deps, game.id, body.buildId)
+      ) {
+        deps.log({ event: 'score_not_published', gameId: game.id, buildId: body.buildId });
+        throw new HttpError(422, 'not_published');
+      }
+      const board = scoreboardsForBuild(deps, game.id, body.buildId).find(({ key }) => key === body.board);
+      if (!board) throw new HttpError(422, 'unknown_board');
+      const releaseId = releaseForBuild(deps, game.id, body);
+      const previous = bestFor(sqlite, game.id, board, principal.userId);
+      const flags = scorePlausibility(body, board, previous?.value);
+      const now = new Date().toISOString();
+      insertScore(db, {
+        id: body.id,
+        gameId: game.id,
+        boardKey: body.board,
+        accountUserId: principal.userId,
+        playerName: body.player ?? principal.displayName ?? 'Player',
+        value: body.value,
+        releaseId,
+        buildId: body.buildId,
+        contentSha256: digest,
+        source: 'web',
+        signature: 'session',
+        flags: flags.length ? JSON.stringify(flags) : '',
+        achievedAt: now,
+        clockTrusted: true,
+        receivedAt: now,
+        runJson: body.run ? JSON.stringify(body.run) : null,
+      });
+      const rank = householdRank(sqlite, game.id, board, body.id);
+      const personalBest =
+        flags.length === 0 &&
+        (!previous || (board.order === 'asc' ? body.value < previous.value : body.value > previous.value));
+      return {
+        id: body.id,
+        status: flags.length ? 'flagged' : 'accepted',
+        flags,
+        personalBest,
+        ...(rank === undefined ? {} : { rank }),
+      };
+    })
+    .immediate();
+}
+
+const routes = new Hono<ApiBindings>()
+  .post('/games/:gameId/scores', bodyLimit({ maxSize: 4096 }), async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const { principal, game } = playableGame(c);
+    const deps = c.get('deps');
+    if (limitByApp.get(deps)?.(`${principal.userId}:${game.id}`) === false) throw new HttpError(429, 'rate_limited');
+    return c.json(persistScore(deps, game, principal, await parseBody(c, WebScoreSubmitSchema)));
+  })
+  .get('/games/:gameId/scores', (c) => {
+    c.header('Cache-Control', 'no-store');
+    const { principal, game } = playableGame(c);
+    const { board, scope = 'mine', limit = 20 } = parseQuery(c, scoreQuery);
+    const deps = c.get('deps');
+    const buildId = currentPublishedBuild(deps, game.id);
+    const definition = buildId && scoreboardsForBuild(deps, game.id, buildId).find(({ key }) => key === board);
+    if (!definition) throw new HttpError(422, 'unknown_board');
+    return c.json(listScores(deps.sqlite, game.id, definition, principal.userId, scope, limit));
+  });
+
+export default routes;

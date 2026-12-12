@@ -47,7 +47,7 @@ describe('pickTier', () => {
   });
 
   it('exposes the researched DPR caps', () => {
-    expect(DPR_CAP).toEqual({ desktop: 2, mobile: 1.5, low: 1 });
+    expect(DPR_CAP).toEqual({ desktop: 2, mobile: 1.5, low: 1, mini: 1 });
   });
 });
 
@@ -96,6 +96,19 @@ describe('browser tier signals', () => {
     } as unknown as Window;
 
     expect(readSignals(win)).toMatchObject({ override: null, remembered: null });
+  });
+
+  it('keeps Mini out of browser tier selection', () => {
+    const win = {
+      devicePixelRatio: 1,
+      location: { search: '?tier=mini' },
+      localStorage: { getItem: vi.fn(() => 'mini') },
+      matchMedia: vi.fn(() => ({ matches: false })),
+      navigator: { hardwareConcurrency: 8, maxTouchPoints: 0, userAgent: 'Desktop' },
+    } as unknown as Window;
+
+    expect(readSignals(win)).toMatchObject({ override: null, remembered: null });
+    expect(pickTier(readSignals(win))).toBe('desktop');
   });
 
   it('remembers a computed tier but never the testing override', () => {

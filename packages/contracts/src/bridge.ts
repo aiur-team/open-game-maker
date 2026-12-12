@@ -2,8 +2,14 @@ import { z } from 'zod';
 
 import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
-import { REPORT_CAPTURE_MAX_CHARS } from './reports.js';
-export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
+import { REPORT_CAPTURE_MAX_CHARS } from './bridge-limits.js';
+export {
+  SDK_PROTOCOL,
+  BRIDGE_MAX_BYTES,
+  BRIDGE_MAX_MSGS_PER_S,
+  REPORT_CAPTURE_MAX_CHARS,
+  REPORT_CAPTURE_MAX_DIMENSION,
+} from './bridge-limits.js';
 import { gameManifestSchema, ownedDataSchema, poseSchema, targetRefSchema, wasmRuntimeSchema } from './game.js';
 import {
   actionFrameSchema,
@@ -24,12 +30,12 @@ import {
   netStartSchema,
   netStatePayloadSchema,
 } from './net.js';
+import { patchSchema } from './patch.js';
+import { textEntryKindSchema } from './portable.js';
+import { ScoreEntryInputSchema, ScoreRowSchema, ScoreScopeSchema, ScoreSubmitResultSchema } from './scores.js';
 
-/** Wire-protocol major; separate from the npm version. */
-export const SDK_PROTOCOL = 1;
-/** Host-side caps the OGM-021 bridge enforces; saves are routed separately. */
-export const BRIDGE_MAX_BYTES = 262_144;
-export const BRIDGE_MAX_MSGS_PER_S = 120;
+export { patchSchema, type Patch } from './patch.js';
+
 /** A 64 KiB snapshot or event, base64-encoded (the wire is a JSON string). */
 export const NET_DATA_MAX_CHARS = Math.ceil(65_536 / 3) * 4;
 
@@ -52,14 +58,6 @@ export function envelope<T extends string, P extends z.ZodType>(t: T, payload: P
   });
 }
 
-/** T08 §4 patch (Immer / RFC 6902 subset). OGM-040 re-exports this rather than redefining it. */
-export const patchSchema = z.looseObject({
-  op: z.enum(['replace', 'add', 'remove']),
-  path: z.array(z.union([z.string(), z.number().int().min(0)])),
-  value: z.unknown().optional(),
-});
-export type Patch = z.infer<typeof patchSchema>;
-
 /*
  * Copied from T07 §4.1, owned by OGM-050 (`room.ts`). Copy, never import, so engine packages
  * stay free of room code; `test/bridge.test.ts` asserts the emitted shapes stay equal.
@@ -77,6 +75,7 @@ export const phaseSchema = z.enum(['editing', 'migrating', 'playing', 'pausedFor
 export type Phase = z.infer<typeof phaseSchema>;
 
 const empty = z.looseObject({});
+const textEntryLength = 256;
 const webpData = z
   .string()
   .max(32_768)
@@ -84,6 +83,7 @@ const webpData = z
 const netData = z.string().max(NET_DATA_MAX_CHARS);
 const netSnapshot = z.looseObject({ seq: z.number().int().min(0), tick: z.number().int().min(0), data: netData });
 const netEvent = z.looseObject({ seq: z.number().int().min(0), data: netData });
+const scoreboardKey = z.string().min(1).max(64);
 const save = z.looseObject({
   saveSchemaVersion: z.number().int().min(0),
   data: z.unknown(),
@@ -120,6 +120,11 @@ export const hostToGameSchema = z
     envelope('navigation.menuResume', empty),
     envelope('lifecycle.pause', empty),
     envelope('lifecycle.resume', empty),
+    envelope('lifecycle.suspend', empty),
+    envelope('host.quit', empty),
+    envelope('host.textEntry.result', z.looseObject({ value: z.string().max(textEntryLength).nullable() })).extend({
+      replyTo: messageId,
+    }),
     envelope(
       'capture.still',
       z.looseObject({ offsetMs: z.union([z.literal(0), z.literal(5_000), z.literal(10_000)]) }),
@@ -173,6 +178,7 @@ export const hostToGameSchema = z
         dpr: z.number().positive(),
         orientation: z.enum(['landscape', 'portrait']),
         safe: insetsSchema,
+        controlsInset: insetsSchema.optional(),
       }),
     ),
     envelope(
@@ -197,6 +203,16 @@ export const hostToGameSchema = z
     envelope('save.restore', save),
     /** Serialize now for a named snapshot (#2330); the game answers `save.captured`, or an `error` when it cannot. */
     envelope('save.capture', empty),
+    envelope(
+      'score.result',
+      z.looseObject({
+        requestId: messageId,
+        ok: z.boolean(),
+        submit: ScoreSubmitResultSchema.loose().optional(),
+        rows: z.array(ScoreRowSchema.loose()).max(50).optional(),
+        error: z.string().max(128).optional(),
+      }),
+    ),
     envelope('report.capture', empty),
     envelope(
       'net.players',
@@ -336,6 +352,16 @@ const readyManifestSchema = gameManifestSchema.extend({
 
 export const gameToHostSchema = z
   .discriminatedUnion('t', [
+    envelope('lifecycle.suspend.ack', empty).extend({ replyTo: messageId }),
+    envelope(
+      'host.textEntry.open',
+      z.looseObject({
+        kind: textEntryKindSchema,
+        maxLength: z.number().int().min(1).max(textEntryLength),
+        charset: z.string().min(1).max(textEntryLength).optional(),
+        initial: z.string().max(textEntryLength).optional(),
+      }),
+    ),
     envelope(
       'haptics.pulse',
       z.looseObject({
@@ -459,6 +485,24 @@ export const gameToHostSchema = z
     envelope('save.write', save),
     envelope('save.restored', z.looseObject({ save: save.optional() })),
     envelope('save.captured', z.looseObject({ save })),
+    envelope(
+      'score.submit',
+      z.looseObject({
+        requestId: messageId,
+        board: scoreboardKey,
+        ...ScoreEntryInputSchema.shape,
+      }),
+    ),
+    envelope(
+      'score.query',
+      z.looseObject({
+        requestId: messageId,
+        board: scoreboardKey,
+        kind: z.enum(['best', 'top']),
+        scope: ScoreScopeSchema.optional(),
+        limit: z.number().int().min(1).max(50).optional(),
+      }),
+    ),
     envelope('report.captured', z.looseObject({ screenshot: save.shape.thumbnail })),
     envelope(
       'capture.frame',

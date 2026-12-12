@@ -1,9 +1,28 @@
-import { chromium, webkit } from 'playwright';
+import { chromium, webkit, type Browser } from 'playwright';
 import { afterEach, expect, it, vi } from 'vitest';
 
-import { launch, launchWebkit } from '../src/browser.js';
+import { launch, launchWebkit, openGame, type OpenGameOptions } from '../src/browser.js';
+import { measureLoad, type PerfOptions } from '../src/perf.js';
 
 afterEach(() => vi.restoreAllMocks());
+
+it('refuses Mini before opening a game context in the ordinary web runner', async () => {
+  const newContext = vi.fn().mockRejectedValue(new Error('unexpected browser context'));
+  const browser = { newContext } as unknown as Browser;
+  await expect(
+    openGame(browser, 'http://127.0.0.1:1/', { viewport: 'phone', tier: 'mini' as OpenGameOptions['tier'] }),
+  ).rejects.toThrow('browser capture tier');
+  expect(newContext).not.toHaveBeenCalled();
+});
+
+it('refuses Mini before opening a load-profiling context for an ordinary web game', async () => {
+  const newContext = vi.fn().mockRejectedValue(new Error('unexpected browser context'));
+  const browser = { newContext } as unknown as Browser;
+  await expect(measureLoad(browser, 'http://127.0.0.1:1/', { tier: 'mini' as PerfOptions['tier'] })).rejects.toThrow(
+    'browser capture tier',
+  );
+  expect(newContext).not.toHaveBeenCalled();
+});
 
 it('uses software compositing only for the L1 software browser', async () => {
   const start = vi.spyOn(chromium, 'launch').mockResolvedValue({} as never);

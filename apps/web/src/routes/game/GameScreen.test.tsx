@@ -53,9 +53,11 @@ const editorApi = vi.hoisted(() => ({
   getOptionalReapply: vi.fn(),
   getOptionalSaves: vi.fn(),
   getSave: vi.fn(),
+  getScores: vi.fn(),
   heartbeatLease: vi.fn(),
   listJobs: vi.fn(),
   openTransactionStream: vi.fn(),
+  postScore: vi.fn(),
   postTransaction: vi.fn(),
   postAnalyticsEvent: vi.fn(),
   putSave: vi.fn(),
@@ -480,7 +482,9 @@ describe('GameScreen', () => {
     renderGame('/g/game?build=draft');
     await waitFor(() => expect(editorApi.getBuildDesign).toHaveBeenCalledWith('game', 'published'));
     await waitFor(() =>
-      expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'published' })),
+      expect(host.mountGameFrame).toHaveBeenCalledWith(
+        expect.objectContaining({ buildId: 'published', onScoreRequest: expect.any(Function) }),
+      ),
     );
     expect(editorApi.getOptionalPublished).toHaveBeenCalledTimes(1);
     expect(editorApi.getBuildDesign).not.toHaveBeenCalledWith('game', 'draft');
@@ -583,7 +587,7 @@ describe('GameScreen', () => {
     await waitFor(() => expect(editorApi.getDesignSnapshot).toHaveBeenCalledWith('game', 'main'));
     await waitFor(() =>
       expect(host.mountGameFrame).toHaveBeenCalledWith(
-        expect.objectContaining({ buildId: 'build', draftGrant: 'test-grant' }),
+        expect.objectContaining({ buildId: 'build', draftGrant: 'test-grant', onScoreRequest: undefined }),
       ),
     );
     expect(editorApi.getDesignSnapshot).not.toHaveBeenCalledWith('game', 'private-branch');

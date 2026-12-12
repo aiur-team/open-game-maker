@@ -43,6 +43,7 @@ import {
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
+import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import {
   failedTestFiles,
   hostSaturated,
@@ -732,27 +733,20 @@ export const command: GmCommand = {
         await failCheck('production build integrity');
         throw new CommandError('the game checks changed the production build');
       }
-      const currentHead = exec('git', ['rev-parse', 'HEAD'], work);
-      const sourceDiff = exec('git', ['diff', '--quiet', 'HEAD', '--'], work);
-      const sourceStatus = exec(
-        'git',
-        [
-          'status',
-          '--porcelain',
-          '--untracked-files=all',
-          '--',
-          '.',
-          `:(exclude)${basename(buildEnv.GM_ASSET_CACHE_DIR)}`,
-        ],
-        work,
-      );
-      if (
-        !currentHead.ok ||
-        currentHead.out.trim() !== commit ||
-        !sourceDiff.ok ||
-        !sourceStatus.ok ||
-        sourceStatus.out
-      ) {
+      const sourceIntact = (extraOutputs: string[] = []) => {
+        const currentHead = exec('git', ['rev-parse', 'HEAD'], work);
+        const sourceDiff = exec('git', ['diff', '--quiet', 'HEAD', '--'], work);
+        const exclusions = [basename(buildEnv.GM_ASSET_CACHE_DIR), ...extraOutputs].map((path) => `:(exclude)${path}`);
+        const sourceStatus = exec(
+          'git',
+          ['status', '--porcelain', '--untracked-files=all', '--', '.', ...exclusions],
+          work,
+        );
+        return (
+          currentHead.ok && currentHead.out.trim() === commit && sourceDiff.ok && sourceStatus.ok && !sourceStatus.out
+        );
+      };
+      if (!sourceIntact()) {
         await failCheck('source integrity');
         throw new CommandError('the game checks changed the source commit or tracked files');
       }
@@ -764,6 +758,42 @@ export const command: GmCommand = {
         await record(checks);
         throw new CommandError(problems[0]!);
       }
+
+      await stageMiniForPublish({
+        snapshot: productionSnapshot,
+        scratch,
+        checkout: work,
+        slug: facts.slug,
+        ogmrt:
+          ctx.env?.OGMRT_BIN ||
+          resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/handheld-runtime/build/x86/ogmrt'),
+        passCheck: (name) => checks.push({ name, result: 'passed' }),
+        failCheck,
+        warn: ctx.err,
+        exportBundle: (out) => {
+          const gm = [join(game, 'node_modules', '.bin', 'gm'), join(work, 'node_modules', '.bin', 'gm')].find(
+            existsSync,
+          );
+          if (!gm)
+            throw new CommandError(
+              'The game has no installed gm CLI. Install a pinned core that supports Mini export.',
+            );
+          const result = exec(
+            'pnpm',
+            ['exec', gm, 'export', '--profile', 'mini', '--out', out],
+            game,
+            buildEnv,
+            buildTimeout,
+          );
+          if (!result.ok) throw new CommandError(result.failure);
+          if (
+            !sourceIntact([basename(dirname(out))]) ||
+            publishBuildHash(dist) !== (needsTestBuild ? testBuildHash : productionHash)
+          ) {
+            throw new CommandError('the Mini export changed the tested source or build');
+          }
+        },
+      });
 
       stage = mkdtempSync(join(workRoot, `${facts.slug}-stage.`));
       cpSync(productionSnapshot, stage, { recursive: true, verbatimSymlinks: true });

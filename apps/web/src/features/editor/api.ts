@@ -18,6 +18,12 @@ import type {
 } from '@ogm/contracts/browser';
 import type { Scenery } from '@ogm/contracts/scenery';
 import {
+  ScoreListResponseSchema,
+  ScoreSubmitResultSchema,
+  scoresPath,
+  type WebScoreSubmit,
+} from '@ogm/contracts/scores';
+import {
   PlaySnapshotSaveSchema,
   SaveRevisionSchema,
   savesListPath,
@@ -32,6 +38,32 @@ import { createStableId } from './transactions';
 
 export function requestDraftGrant(gameId: string, buildId: string): Promise<{ grant: string }> {
   return api('/artifacts/grant', { method: 'POST', json: { gameId, buildId } });
+}
+
+export async function postScore(gameId: string, accountId: string, body: WebScoreSubmit, signal: AbortSignal) {
+  const result = await api<unknown>(scoresPath(gameId), {
+    method: 'POST',
+    headers: { 'x-ogm-score-account': accountId },
+    json: body,
+    signal,
+  });
+  return ScoreSubmitResultSchema.strip().parse(result);
+}
+
+export async function getScores(
+  gameId: string,
+  accountId: string,
+  { board, scope, limit }: { board: string; scope: 'mine' | 'household'; limit?: number },
+  signal: AbortSignal,
+) {
+  const query = new URLSearchParams({ board, scope });
+  if (limit !== undefined) query.set('limit', String(limit));
+  return ScoreListResponseSchema.parse(
+    await api<unknown>(`${scoresPath(gameId)}?${query}`, {
+      headers: { 'x-ogm-score-account': accountId },
+      signal,
+    }),
+  );
 }
 
 export type GameMetadata = {

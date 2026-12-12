@@ -1,8 +1,12 @@
 #define _POSIX_C_SOURCE 200809L
 
+#include "audio_out.h"
 #include "cli_game.h"
-#include "ogm.h"
+#include "cli_present.h"
+#include "input.h"
+#include "pak.h"
 #include "replay.h"
+#include "runtime.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -15,6 +19,7 @@
 typedef struct {
   uint32_t tick;
   const char *path;
+  bool screen;
 } dump_t;
 
 typedef struct {
@@ -22,13 +27,20 @@ typedef struct {
   const char *game_dir;
   const char *host;
   const char *replay;
+  const char *presenter;
+  const char *input;
+  const char *input_replay;
   const char *trace;
   const char *stats;
   uint32_t ticks;
   dump_t *dumps;
   size_t dump_count;
+  int screen_w;
+  int screen_h;
+  bool rotate180;
   bool state_json;
   bool explicit_size;
+  bool player;
   bool quiet;
   bool version;
   ogm_opts_t runtime;
@@ -48,8 +60,10 @@ static void usage(void) {
         "  --host <host.js>  --replay <r.bin|record.json>  --ticks <N>\n"
         "  --dump <T>:<path.png|.ppm>  --state-json  --trace <file.jsonl>  "
         "--stats-json <file>\n"
-        "  --logical <W>x<H>  --seed <u32>  --pad-id <profile>\n"
-        "  --test-api  --real-time  --quiet  --version\n",
+        "  --dump-screen <T>:<path.png|.ppm>  --screen 640x480|752x560  --rotate180\n"
+        "  --logical <W>x<H>  --player  --seed <u32>  --pad-id <profile>\n"
+        "  --presenter fbdev|sdl2|none  --input <device>  --input-replay <file>\n"
+        "  --test-api  --real-time  --worker-sync  --quiet  --version\n",
         stderr);
 }
 
@@ -91,12 +105,25 @@ static bool parse_logical(cli_t *cli, const char *value) {
   return true;
 }
 
-static bool parse_dump(cli_t *cli, const char *value) {
-  dump_t dump;
+static bool parse_dump(cli_t *cli, const char *value, bool screen) {
+  dump_t dump = {.screen = screen};
   if (!parse_uint(value, ':', &dump.path, &dump.tick) ||
       (!suffix(dump.path, ".png") && !suffix(dump.path, ".ppm")))
     return false;
   cli->dumps[cli->dump_count++] = dump;
+  return true;
+}
+
+static bool parse_screen(cli_t *cli, const char *value) {
+  if (!strcmp(value, "640x480")) {
+    cli->screen_w = 640;
+    cli->screen_h = 480;
+  } else if (!strcmp(value, "752x560")) {
+    cli->screen_w = 752;
+    cli->screen_h = 560;
+  } else {
+    return false;
+  }
   return true;
 }
 
@@ -109,7 +136,10 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
       {"--quiet", &cli->quiet},
       {"--test-api", &cli->runtime.test_api},
       {"--real-time", &cli->runtime.real_time},
+      {"--rotate180", &cli->rotate180},
+      {"--worker-sync", &cli->runtime.worker_sync},
       {"--version", &cli->version},
+      {"--player", &cli->player},
   };
   const struct {
     const char *name;
@@ -117,6 +147,8 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
   } paths[] = {
       {"--game", &cli->game_dir},    {"--host", &cli->host},
       {"--replay", &cli->replay},    {"--trace", &cli->trace},
+      {"--presenter", &cli->presenter}, {"--input", &cli->input},
+      {"--input-replay", &cli->input_replay},
       {"--stats-json", &cli->stats}, {"--pad-id", &cli->runtime.pad_id},
   };
   for (int arg = 1; arg < argc; arg++) {
@@ -147,7 +179,10 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
       *paths[index].value = value;
     } else if (!strcmp(flag, "--logical") && parse_logical(cli, value)) {
       continue;
-    } else if (!strcmp(flag, "--dump") && parse_dump(cli, value)) {
+    } else if ((!strcmp(flag, "--dump") || !strcmp(flag, "--dump-screen")) &&
+               parse_dump(cli, value, !strcmp(flag, "--dump-screen"))) {
+      continue;
+    } else if (!strcmp(flag, "--screen") && parse_screen(cli, value)) {
       continue;
     } else if (!strcmp(flag, "--ticks") &&
                parse_uint(value, '\0', NULL, &cli->ticks)) {
@@ -163,6 +198,17 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
     return argc == 2 ? NULL : "--version";
   if ((cli->bundle != NULL) == (cli->game_dir != NULL))
     return "specify a bundle path or --game";
+  if (cli->player && (cli->game_dir || cli->host))
+    return "--player requires a standalone Player bundle";
+  if (!cli->presenter)
+    cli->presenter = getenv("OGM_PRESENTER");
+  if (!cli->presenter || !*cli->presenter)
+    cli->presenter = "none";
+  if (strcmp(cli->presenter, "none") && strcmp(cli->presenter, "fbdev") &&
+      strcmp(cli->presenter, "sdl2"))
+    return "--presenter must be fbdev, sdl2 or none";
+  if (cli->input && cli->input_replay)
+    return "specify --input or --input-replay";
   uint32_t limit = cli->ticks ? cli->ticks : UINT32_MAX;
   for (size_t i = 0; i < cli->dump_count; i++) {
     if (cli->dumps[i].tick >= limit)
@@ -198,9 +244,9 @@ static int write_stats(const cli_t *cli, const stats_t *stats) {
   return ok ? 0 : 1;
 }
 
-static bool pace_tick(const struct timespec *start, uint32_t tick) {
+static bool pace_tick(const struct timespec *start, uint32_t tick, uint32_t fps) {
   const uint64_t ns_per_sec = UINT64_C(1000000000);
-  uint64_t ns = tick * ns_per_sec / 60 + (uint64_t)start->tv_nsec;
+  uint64_t ns = tick * ns_per_sec / fps + (uint64_t)start->tv_nsec;
   struct timespec deadline = {start->tv_sec + (time_t)(ns / ns_per_sec),
                               (long)(ns % ns_per_sec)};
   int status;
@@ -217,6 +263,8 @@ static int run_ticks(const cli_t *cli, stats_t *stats, ogm_rt_t *rt,
   uint32_t limit = cli->ticks ? cli->ticks : UINT32_MAX;
   uint64_t last_window = 0;
   size_t next_dump = 0;
+  uint32_t paced_tick = 0;
+  uint32_t fps = rt->target_fps;
   struct timespec start;
   if (cli->runtime.real_time && clock_gettime(CLOCK_MONOTONIC, &start) != 0) {
     perror("ogmrt: tick clock");
@@ -225,16 +273,33 @@ static int run_ticks(const cli_t *cli, stats_t *stats, ogm_rt_t *rt,
   for (uint32_t tick = 0; tick < limit; tick++) {
     if (ogm_rt_exit_requested(rt, NULL))
       break;
-    if (cli->runtime.real_time && !pace_tick(&start, tick))
+    if (cli->runtime.real_time) {
+      if (fps != rt->target_fps) {
+        fps = rt->target_fps;
+        paced_tick = 0;
+        if (clock_gettime(CLOCK_MONOTONIC, &start) != 0)
+          return OGM_ERROR;
+      }
+      if (fps && !pace_tick(&start, paced_tick++, fps))
+        return OGM_ERROR;
+    }
+    if (cli->replay)
+      ogm_rt_set_pad(rt, ogm_replay_mask(replay, tick));
+    if (ogm_input_tick(rt->input, tick) < 0)
       return OGM_ERROR;
-    ogm_rt_set_pad(rt, ogm_replay_mask(replay, tick));
     int status = ogm_run_tick(rt, tick);
     stats->work = ogm_rt_work_units(rt) - stats->boot;
     if (status)
       return status;
     stats->ticks = tick + 1;
     while (next_dump < cli->dump_count && cli->dumps[next_dump].tick == tick) {
-      status = ogm_fb_dump(ogm_rt_fb(rt), cli->dumps[next_dump++].path);
+      const dump_t *dump = &cli->dumps[next_dump++];
+      const ogm_fb_t *fb = ogm_rt_fb(rt);
+      status = dump->screen
+                   ? ogm_fb_dump_screen_overlay(fb, ogm_rt_player_overlay(rt),
+                                                dump->path, cli->screen_w,
+                                                cli->screen_h, cli->rotate180)
+                   : ogm_fb_dump(fb, dump->path);
       if (status)
         return status;
     }
@@ -265,10 +330,17 @@ static int run_ticks(const cli_t *cli, stats_t *stats, ogm_rt_t *rt,
 }
 
 static int run_game(const cli_t *cli, stats_t *stats, ogm_rt_t *rt,
-                    const char *entry) {
+                    const char *entry, cli_present_t *display) {
   ogm_replay_t replay = {0};
-  int status = 0;
-  if (cli->replay) {
+  ogm_input_t input;
+  int status = ogm_input_open(&input, cli->input, cli->input_replay) < 0
+                   ? OGM_ERROR
+                   : OGM_OK;
+  rt->audio_out =
+      ogm_audio_out_open(getenv("OGM_AUDIO"), NULL, &rt->audio_sample_rate);
+  rt->input = &input;
+  rt->pad_replay = cli->replay != NULL;
+  if (!status && cli->replay) {
     if (suffix(cli->replay, ".json"))
       status = ogm_rt_load_replay_record(rt, cli->replay);
     else
@@ -290,7 +362,11 @@ static int run_game(const cli_t *cli, stats_t *stats, ogm_rt_t *rt,
     }
   }
   if (!status)
+    status = cli_present_attach(display, rt, cli->presenter, cli->rotate180);
+  if (!status)
     status = run_ticks(cli, stats, rt, &replay, trace);
+  if (!status)
+    status = ogm_player_finish(rt);
   if (trace && fclose(trace) != 0 && !status) {
     perror(cli->trace);
     status = 1;
@@ -315,12 +391,18 @@ static int run_game(const cli_t *cli, stats_t *stats, ogm_rt_t *rt,
     stats->outcome = status ? "error" : "ok";
   else
     stats->outcome = status == OGM_OOM ? "oom" : status ? "error" : "ok";
+  ogm_input_close(&input);
+  rt->input = NULL;
   return status;
 }
 
 int main(int argc, char **argv) {
+  if (argc > 1 && !strcmp(argv[1], "--tool"))
+    return ogm_tool(argc, argv);
   cli_t cli = {
       .ticks = 600,
+      .screen_w = 640,
+      .screen_h = 480,
       .runtime = {.w = 320, .h = 240, .seed = 1, .pad_id = "generic-standard"}};
   cli.dumps = calloc((size_t)argc, sizeof(*cli.dumps));
   if (!cli.dumps) {
@@ -344,6 +426,16 @@ int main(int argc, char **argv) {
   ogm_cli_game_t game = {.w = cli.runtime.w, .h = cli.runtime.h};
   int status =
       ogm_cli_game_resolve(&game, cli.game_dir, cli.bundle, cli.explicit_size);
+  cli_present_t display = {0};
+  if (!status && cli.player && !cli.explicit_size) {
+    status = cli_present_open(&display, cli.presenter, cli.rotate180);
+    // Fill both supported panels at the same integer scale, including replays.
+    if ((!display.w && cli.screen_w == 752) ||
+        (display.w == 752 && display.h == 560)) {
+      game.w = 376;
+      game.h = 280;
+    }
+  }
   if (!status) {
     cli.runtime.bundle_dir = game.dir;
     if (cli.game_dir) {
@@ -356,12 +448,13 @@ int main(int argc, char **argv) {
     qsort(cli.dumps, cli.dump_count, sizeof(*cli.dumps), compare_dumps);
     ogm_rt_t *rt = ogm_rt_new(&cli.runtime);
     if (rt) {
-      status = run_game(&cli, &stats, rt, game.entry);
+      status = run_game(&cli, &stats, rt, game.entry, &display);
       ogm_rt_free(rt);
     } else {
       stats.outcome = status == OGM_OOM ? "oom" : "error";
     }
   }
+  cli_present_close(&display);
   ogm_cli_game_free(&game);
   free(cli.dumps);
   if (fflush(stdout) != 0 && !status) {

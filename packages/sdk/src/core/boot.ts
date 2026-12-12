@@ -1,5 +1,13 @@
 import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
-import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, Viewport } from '@ogm/contracts/game';
+import type {
+  GameInstance,
+  GameManifest,
+  GameModule,
+  GameWorker,
+  PlayerSettings,
+  SaveData,
+  Viewport,
+} from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
 import { openGameBridge } from '@ogm/iframe-bridge';
 
@@ -96,7 +104,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const queued: HostToGame[] = [];
   const events = new EventRing();
   const runtimeState: { current?: RuntimeImpl<D, S> } = {};
+  let mountingHost: SdkHostApi | undefined;
   const saveMachineState: { current?: SaveMachine<S> } = {};
+  let flushSuspend: SaveMachine<S>['suspend'] | undefined;
+  let awaitingStartupSave = false;
   let captureCache: { pause(): void; resume(): void } | undefined;
   let reportCache: ReturnType<typeof createReportFrameRing> | undefined;
   let reportCapturesPending = 0;
@@ -145,8 +156,14 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       resolveHello(envelope);
       return;
     }
-    if (!runtimeState.current) queued.push(envelope);
-    else dispatchRuntime(envelope);
+    if (envelope.t === 'score.result' && mountingHost) {
+      mountingHost.resolveScoreResult(envelope.payload);
+      return;
+    }
+    if (runtimeState.current) dispatchRuntime(envelope);
+    // Mounting may outlast the suspend deadline. Preserve the stored slot until a runtime can save.
+    else if (envelope.t === 'lifecycle.suspend') send('lifecycle.suspend.ack', {}, envelope.id);
+    else queued.push(envelope);
   };
 
   const bridge = openGameBridge({
@@ -172,6 +189,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     throw new Error(`unsupported host protocol ${hello.payload.protocol}`);
   }
 
+  const isMini = hello.payload.tier === 'mini';
   const build: BuildKind = compiledBuild() === 'published' ? 'published' : (options.build ?? compiledBuild());
   const replayEnabled = new URLSearchParams(location.search).get('replay') === '1';
   const replayMode = replayEnabled && new URLSearchParams(location.search).get('replayMode') === '1';
@@ -182,7 +200,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   }
 
   if (module.manifest.wasmRuntime) {
-    const missing = missingWasmRequirement(module.manifest.wasmRuntime);
+    const missing = isMini ? 'WebAssembly' : missingWasmRequirement(module.manifest.wasmRuntime);
     if (missing) {
       const message = `Required browser feature is unavailable: ${missing}`;
       try {
@@ -199,7 +217,13 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       ? installFaultRelay(window, (fault) => send('fault', fault))
       : () => undefined;
   const rng = runtimeRng();
-  const host = new SdkHostApi(send, (kind, payload) => events.push(++eventCursor, kind, payload), rng);
+  // Mini hosts inject their bundle-local mailbox into the game realm before evaluating its entry point.
+  const miniWorker =
+    isMini && typeof window !== 'undefined'
+      ? (window as Window & { __ogmMiniWorker?: GameWorker }).__ogmMiniWorker
+      : undefined;
+  const host = new SdkHostApi(send, (kind, payload) => events.push(++eventCursor, kind, payload), rng, miniWorker);
+  mountingHost = host;
   const designState: { current?: D } = {};
   try {
     host.setCapabilities(hello.payload.capabilities);
@@ -233,6 +257,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtime.addCleanup(installQa(instance));
     runtime.setLocalPlayerIndex(hello.payload.playerIndex);
     runtimeState.current = runtime;
+    mountingHost = undefined;
     runtime.addCleanup(() => {
       cancelPausePreparation?.();
       if (networkResumeTimer !== undefined) clearTimeout(networkResumeTimer);
@@ -269,28 +294,30 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     };
     // Only manual save slots show a thumbnail; other games must not pay for one every second.
     const thumbnails =
-      !scenario && module.manifest.saves && module.manifest.manualSaveSlots
+      !isMini && !scenario && module.manifest.saves && module.manifest.manualSaveSlots
         ? createSaveThumbnailCache({ onFrame })
         : undefined;
-    const reports = createReportFrameRing({ onFrame, snapshot: snapshotReportFrame });
-    reportCache = reports;
-    captureCache = {
-      pause: () => {
-        thumbnails?.pause();
-        reports.pause();
-      },
-      resume: () => {
-        thumbnails?.resume();
-        if (reportCapturesPending === 0) reports.resume();
-      },
-    };
-    reportScreenshot = () => {
-      if (thumbnails) return thumbnails.current();
-      const frame = reports.atOffset(0)?.image;
-      return frame ? thumbnailFromFrame(frame) : captureSaveThumbnail();
-    };
-    if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
-    runtime.addCleanup(() => reports.dispose());
+    if (!isMini) {
+      const reports = createReportFrameRing({ onFrame, snapshot: snapshotReportFrame });
+      reportCache = reports;
+      captureCache = {
+        pause: () => {
+          thumbnails?.pause();
+          reports.pause();
+        },
+        resume: () => {
+          thumbnails?.resume();
+          if (reportCapturesPending === 0) reports.resume();
+        },
+      };
+      reportScreenshot = () => {
+        if (thumbnails) return thumbnails.current();
+        const frame = reports.atOffset(0)?.image;
+        return frame ? thumbnailFromFrame(frame) : captureSaveThumbnail();
+      };
+      if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
+      runtime.addCleanup(() => reports.dispose());
+    }
     const saveMachine = createSaveMachine({
       instance,
       // A scenario run never writes the player's save.
@@ -301,15 +328,18 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       captureThumbnail: () => thumbnails?.current(),
     });
     saveMachineState.current = saveMachine;
+    if (!scenario && module.manifest.saves) flushSuspend = saveMachine.suspend;
     runtime.addCleanup(() => saveMachine.dispose());
     runtime.onStep(() => saveMachine.markDirty());
     host.setSaveHandler(() => {
+      if (awaitingStartupSave) return;
       saveMachine.markDirty();
       saveMachine.checkpoint();
     });
 
     // Hold before announcing readiness, so no simulation step can race an initial restore.
     if (hello.payload.startupHold) {
+      awaitingStartupSave = true;
       lifecyclePaused = true;
       announcePause(true);
       captureCache?.pause();
@@ -347,7 +377,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      reportCaptureAsync: true,
+      ...(!isMini ? { reportCaptureAsync: true } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -385,7 +415,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     }
     try {
       if (runtimeState.current) runtimeState.current.dispose();
-      else bridge.close();
+      else {
+        host.dispose();
+        bridge.close();
+      }
     } catch {
       // Teardown is best-effort on a failed boot; preserve the boot error.
     }
@@ -464,6 +497,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'run.options.closed':
           host.closeRunOptions(envelope.payload.play);
           return;
+        case 'score.result':
+          host.resolveScoreResult(envelope.payload);
+          return;
         case 'navigation.menuResume':
           menuResumePending = true;
           if (!lifecyclePaused && !networkPaused && !cancelPausePreparation) deliverMenuResume();
@@ -480,7 +516,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           active.instance.pause();
           events.push(++eventCursor, 'pause');
           return;
+        case 'lifecycle.suspend': {
+          const acknowledge = () => send('lifecycle.suspend.ack', {}, envelope.id);
+          // The host may still be loading the slot. Leave it intact until startup restores or resumes.
+          if (awaitingStartupSave || !flushSuspend) acknowledge();
+          else flushSuspend(acknowledge);
+          return;
+        }
         case 'lifecycle.resume':
+          awaitingStartupSave = false;
           if (lifecyclePaused) announcePause(false);
           lifecyclePaused = false;
           if (networkPaused) return;
@@ -653,6 +697,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           if (envelope.payload.saveSchemaVersion !== currentVersion) {
             saveMachineState.current?.migrated(save as SaveData<S>);
           }
+          awaitingStartupSave = false;
           send('save.restored', { save }, envelope.id);
           return;
         }

@@ -14,6 +14,9 @@ import { sameSecret } from '../app/internal-auth.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
+import { currentPublishedBuild } from '../artifacts/published.js';
+import { scoreboardsForBuild } from '../scores/boards.js';
+import { bestFor, scoredGames } from '../scores/store.js';
 import {
   GameProvisioningOutcomeUnknown,
   createGameRow,
@@ -224,7 +227,8 @@ const routes = new Hono<ApiBindings>()
   .get('/games', async (c) => {
     c.header('Cache-Control', 'no-store');
     const principal = requirePrincipal(c, ['user']);
-    const db = c.get('deps').db;
+    const deps = c.get('deps');
+    const { db, sqlite } = deps;
     const games =
       principal.platformRole === 'qa'
         ? db
@@ -293,11 +297,25 @@ const routes = new Hono<ApiBindings>()
       else missing.push(game.id);
     }
     for (const [gameId, trailer] of await mainTrailers(c.get('deps'), missing)) trailers.set(gameId, trailer.url);
+    const gamesWithScores = scoredGames(sqlite, principal.userId);
     const responseGames = games.map((game) => {
       const canPlay = canPlayByGame.get(game.id) === true;
       const viewerMedia = media.get(game.id);
       const card = cardMedia.get(game.id);
       const trailerUrl = trailers.get(game.id);
+      const scoreBuild =
+        canPlay && game.releaseState === 'released' && gamesWithScores.has(game.id)
+          ? currentPublishedBuild(deps, game.id)
+          : undefined;
+      let bestScore: { title: string; unit: string; value: number } | undefined;
+      if (scoreBuild) {
+        for (const board of scoreboardsForBuild(deps, game.id, scoreBuild)) {
+          const best = bestFor(sqlite, game.id, board, principal.userId);
+          if (!best) continue;
+          bestScore = { title: board.title, unit: board.unit, value: best.value };
+          break;
+        }
+      }
       return {
         ...gameResponse(game),
         creatorName: creatorNames.get(game.id),
@@ -322,6 +340,7 @@ const routes = new Hono<ApiBindings>()
             }
           : viewerMedia),
         stats: stats.get(game.id),
+        ...(bestScore ? { bestScore } : {}),
         lastPlayedAt: playedAt.get(game.id) ?? null,
         live: live.has(game.id),
       };

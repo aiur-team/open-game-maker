@@ -208,6 +208,21 @@ describe('HostBridge', () => {
     test.bridge.close();
   });
 
+  it('returns a score lookup during game mount without releasing queued editor commands', async () => {
+    const { bridge, inbound, sent } = harness(() => 'owner');
+    try {
+      bridge.send('editor.action', { id: 'enemy.clear' });
+      bridge.send('score.result', { requestId: 's1', ok: true, rows: [{ player: 'Mia', value: 300 }] });
+      await Promise.resolve();
+      expect(sent.map(({ t }) => t)).toEqual(['score.result']);
+      inbound(ready());
+      await bridge.whenReady;
+      expect(sent.map(({ t }) => t)).toEqual(['score.result', 'editor.action']);
+    } finally {
+      bridge.close();
+    }
+  });
+
   // HD-2D edits change the scene the way a design edit does: a room watcher must not relight it for everyone.
   it('blocks hd2d.apply for a watcher and sends it for an editor', async () => {
     const watcherError = vi.fn();

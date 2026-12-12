@@ -6,6 +6,27 @@ import { Tile } from './Tile';
 
 afterEach(cleanup);
 
+it('shows the signed-in viewer’s personal best as a labelled tile score', () => {
+  const { container } = render(
+    <Tile
+      game={{
+        id: 'g-score',
+        ownerId: 'o',
+        repo: null,
+        createdAt: '',
+        title: 'Speed',
+        bestScore: { value: 800, unit: 'ms', title: 'Fastest time' },
+      }}
+      selected={false}
+      tabIndex={0}
+      onClick={vi.fn()}
+      onFocus={vi.fn()}
+    />,
+  );
+  expect(container.querySelector('[data-best-score="800"]')).toHaveTextContent('Fastest time 800 ms');
+  expect(screen.getByRole('button', { name: 'Speed, Fastest time 800 ms' })).toBeInTheDocument();
+});
+
 it.each([false, true])('shows one centered fallback title with demo badge %s', (demo) => {
   const game = {
     id: 'g',

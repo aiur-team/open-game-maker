@@ -77,6 +77,29 @@ it('relays pause requests only while the frame is mounted', () => {
   expect(onPauseRequest).toHaveBeenCalledOnce();
 });
 
+it('relays the controller system pause through the mounted frame pause handler', () => {
+  const { controller, onPauseRequest, options } = mount();
+  options!.onSystemButton!('pause');
+  expect(onPauseRequest).toHaveBeenCalledOnce();
+  controller.dispose();
+  options!.onSystemButton!('pause');
+  expect(onPauseRequest).toHaveBeenCalledOnce();
+});
+
+it('sends a controller system Back only while the game has enabled host Back', () => {
+  const { controller, frame, options, tellBack } = mount();
+  options!.onSystemButton!('back');
+  expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
+  tellBack(true);
+  options!.onSystemButton!('back');
+  expect(frame.send.mock.calls.filter(([type]) => type === 'navigation.back')).toEqual([['navigation.back', {}]]);
+  tellBack(false);
+  options!.onSystemButton!('back');
+  controller.dispose();
+  options!.onSystemButton!('back');
+  expect(frame.send.mock.calls.filter(([type]) => type === 'navigation.back')).toHaveLength(1);
+});
+
 it('forwards the host menu resume to the game', () => {
   const { controller, frame } = mount();
   controller.menuResume?.();

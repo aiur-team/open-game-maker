@@ -23,7 +23,9 @@ import {
   getEditorStage,
   getPreviewDesign,
   getScenerySource,
+  getScores,
   postAnalyticsEvent,
+  postScore,
   requestDraftGrant,
   NO_BUILD_ID,
   submitReapply,
@@ -33,6 +35,7 @@ import { EditorChrome } from '../../features/editor/EditorChrome';
 import { ReplayViewer } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { loadSettings } from '../../features/editor/hud/settings';
+import { createWebScoreHost } from '../../features/editor/hud/scores';
 import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
 import { Hd2dPanel } from '../../features/editor/hd2d/Hd2dPanel';
 import type { Hd2dDoc } from '../../features/editor/hd2d/controls';
@@ -457,6 +460,10 @@ export function GameScreen({
     (publishedBuildId !== undefined && publishedBuildId === runningBuildId)
       ? 'published'
       : 'draft';
+  const scoreAccount =
+    verified && build === 'published' && mode === 'play' && !isSlice && !searchParams.has('test')
+      ? session?.user?.id
+      : undefined;
   const needsGrant =
     build === 'draft' || game.data?.visibility === 'private' || account.data?.requireGameGrants !== false;
   const draftGrant = useQuery({
@@ -791,6 +798,19 @@ export function GameScreen({
       setMenuOpen(true);
     }
     skipRestore.current = false;
+    // Register before the frame boots so a game can query its best score during initialization.
+    const scoreHost =
+      scoreAccount && !framePreview && !frameStage && snapshot.buildId !== NO_BUILD_ID
+        ? createWebScoreHost({
+            gameId,
+            buildId: snapshot.buildId,
+            accountId: scoreAccount,
+            api: { post: postScore, get: getScores },
+            online: () => navigator.onLine,
+            target: window,
+            onStored: () => void queryClient.invalidateQueries({ queryKey: ['games', scoreAccount] }),
+          })
+        : undefined;
     let controller: GameFrameController;
     try {
       const recordReplay = mode === 'play' && !isSlice && roomId === undefined && !framePreview;
@@ -803,6 +823,7 @@ export function GameScreen({
               hostBack: true,
               /* The play HUD shows the run-start sheet; the editor has no HUD to answer it. */
               runOptions: mode === 'play',
+              onScoreRequest: scoreHost?.handle,
               container,
               gamesOrigin,
               gameId,
@@ -835,7 +856,9 @@ export function GameScreen({
               onState: setFrameState,
               onSaveWrite: () => setLastSaveAt(new Date().toISOString()),
               onFault: reportFault,
-              onPauseRequest: () => setMenuOpen(true),
+              onPauseRequest: () => {
+                if (!menuOpenRef.current) setMenuOpen(true);
+              },
               onRootRequest: () => void returnToRootRef.current(),
               onRoomMessage: room.handleGameMessage,
               onLoadDone: (measurement) => reportGameLoad(measurement, 'ok'),
@@ -843,6 +866,7 @@ export function GameScreen({
               onAudioStart: () => setAudioStartedAttempt(frameAttempt),
             });
     } catch {
+      scoreHost?.dispose();
       setFrameState({ bridgeState: 'error', dropped: 0 });
       return;
     }
@@ -854,6 +878,7 @@ export function GameScreen({
     setWatcherCamera('follow');
     return () => {
       controller.dispose();
+      scoreHost?.dispose();
       const context = bugContext();
       if (context.gameId === gameId && context.buildHash === reportBuildId) setBugContext({});
       if (frameRef.current === controller) frameRef.current = undefined;
@@ -866,6 +891,8 @@ export function GameScreen({
     accessPending,
     branch,
     build,
+    scoreAccount,
+    queryClient,
     needsGrant,
     frameAttempt,
     freshStart,

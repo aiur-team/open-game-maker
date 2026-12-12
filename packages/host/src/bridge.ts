@@ -119,6 +119,15 @@ export class HostBridge {
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: type, payload });
     if (!parsed.success) throw new TypeError(`invalid ${type} payload`);
     if (!this.readyPayload) {
+      // A game's mount can await a score lookup before the runtime reports ready.
+      if (type === 'score.result') {
+        void this.transport.ready
+          .then(() => {
+            if (!this.closed) this.transport.send(parsed.data);
+          })
+          .catch(() => undefined);
+        return true;
+      }
       this.queued.push(parsed.data);
       return true;
     }

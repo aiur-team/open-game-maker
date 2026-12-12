@@ -1,0 +1,6 @@
+{
+  "label": "OGM",
+  "icon": "icon.png",
+  "launch": "launch.sh",
+  "description": "Open Game Maker games"
+}

@@ -38562,6 +38562,8 @@ typedef enum BCTagEnum {
     BC_TAG_MAP,
     BC_TAG_SET,
     BC_TAG_SYMBOL,
+    BC_TAG_CLONE_OBJECT,
+    BC_TAG_CLONE_ARRAY,
 } BCTagEnum;
 
 #define BC_VERSION 29
@@ -38574,6 +38576,7 @@ typedef struct BCWriterState {
     bool allow_reference;
     bool allow_source;
     bool allow_debug;
+    bool structured_clone;
     uint32_t first_atom;
     uint32_t *atom_to_idx;
     int atom_to_idx_size;
@@ -38613,6 +38616,8 @@ static const char * const bc_tag_str[] = {
     "Map",
     "Set",
     "Symbol",
+    "CloneObject",
+    "CloneArray",
 };
 
 static const char *bc_tag_name(uint8_t tag)
@@ -38690,6 +38695,8 @@ static int bc_atom_to_idx(BCWriterState *s, uint32_t *pres, JSAtom atom)
 
     v = s->idx_to_atom_count++;
     s->idx_to_atom[v] = atom + s->first_atom;
+    if (s->structured_clone)
+        JS_DupAtom(s->ctx, s->idx_to_atom[v]);
     v += s->first_atom;
     s->atom_to_idx[atom] = v;
     *pres = v;
@@ -38988,6 +38995,44 @@ static int JS_WriteModule(BCWriterState *s, JSValueConst obj)
     return -1;
 }
 
+static int JS_WriteCloneProperties(BCWriterState *s, JSValueConst obj)
+{
+    JSContext *ctx = s->ctx;
+    JSPropertyEnum *props;
+    uint32_t len, count = 0;
+    size_t count_pos = s->dbuf.size;
+    int ret = -1;
+
+    if (JS_GetOwnPropertyNames(ctx, &props, &len, obj,
+                               JS_GPN_STRING_MASK | JS_GPN_ENUM_ONLY) < 0)
+        return -1;
+    bc_put_u32(s, 0);
+    for (uint32_t i = 0; i < len; i++) {
+        JSAtom atom = props[i].atom;
+        // Earlier getters can delete a key. Avoid reading it from the prototype.
+        int own = JS_GetOwnProperty(ctx, NULL, obj, atom);
+        if (own < 0)
+            goto done;
+        if (!own)
+            continue;
+        JSValue value = JS_GetProperty(ctx, obj, atom);
+        if (JS_IsException(value))
+            goto done;
+        int written = bc_put_atom(s, atom) || JS_WriteObjectRec(s, value);
+        JS_FreeValue(ctx, value);
+        if (written)
+            goto done;
+        count++;
+    }
+    if (!dbuf_error(&s->dbuf)) {
+        put_u32(s->dbuf.buf + count_pos, count);
+        ret = 0;
+    }
+ done:
+    JS_FreePropertyEnum(ctx, props, len);
+    return ret;
+}
+
 static int JS_WriteArray(BCWriterState *s, JSValueConst obj)
 {
     JSObject *p = JS_VALUE_GET_OBJ(obj);
@@ -38996,6 +39041,13 @@ static int JS_WriteArray(BCWriterState *s, JSValueConst obj)
     int ret;
     bool is_template;
 
+    if (s->structured_clone) {
+        if (js_get_length32(s->ctx, &len, obj))
+            return -1;
+        bc_put_u8(s, BC_TAG_CLONE_ARRAY);
+        bc_put_leb128(s, len);
+        return JS_WriteCloneProperties(s, obj);
+    }
     if (s->allow_bytecode && !p->extensible) {
         /* not extensible array: we consider it is a
            template when we are saving bytecode */
@@ -39040,6 +39092,10 @@ static int JS_WriteObjectTag(BCWriterState *s, JSValueConst obj)
     int pass;
     JSAtom atom;
 
+    if (s->structured_clone) {
+        bc_put_u8(s, BC_TAG_CLONE_OBJECT);
+        return JS_WriteCloneProperties(s, obj);
+    }
     bc_put_u8(s, BC_TAG_OBJECT);
     prop_count = 0;
     sh = p->shape;
@@ -39068,14 +39124,26 @@ static int JS_WriteObjectTag(BCWriterState *s, JSValueConst obj)
     return -1;
 }
 
+static JSValue js_throw_clone_error(JSContext *ctx)
+{
+    return JS_ThrowDOMException(ctx, "DataCloneError", "Value could not be cloned");
+}
+
+static bool typed_array_is_oob(JSObject *p);
+
 static int JS_WriteTypedArray(BCWriterState *s, JSValueConst obj)
 {
     JSObject *p = JS_VALUE_GET_OBJ(obj);
     JSTypedArray *ta = p->u.typed_array;
 
+    if (s->structured_clone && typed_array_is_oob(p)) {
+        js_throw_clone_error(s->ctx);
+        return -1;
+    }
     bc_put_u8(s, BC_TAG_TYPED_ARRAY);
     bc_put_u8(s, p->class_id - JS_CLASS_UINT8C_ARRAY);
-    bc_put_leb128(s, p->u.array.count);
+    bc_put_leb128(s, s->structured_clone && ta->track_rab ?
+                  UINT32_MAX : p->u.array.count);
     bc_put_leb128(s, ta->offset);
     if (JS_WriteObjectRec(s, JS_MKPTR(JS_TAG_OBJECT, ta->buffer)))
         return -1;
@@ -39087,7 +39155,10 @@ static int JS_WriteArrayBuffer(BCWriterState *s, JSValueConst obj)
     JSObject *p = JS_VALUE_GET_OBJ(obj);
     JSArrayBuffer *abuf = p->u.array_buffer;
     if (abuf->detached) {
-        JS_ThrowTypeErrorDetachedArrayBuffer(s->ctx);
+        if (s->structured_clone)
+            js_throw_clone_error(s->ctx);
+        else
+            JS_ThrowTypeErrorDetachedArrayBuffer(s->ctx);
         return -1;
     }
     bc_put_u8(s, BC_TAG_ARRAY_BUFFER);
@@ -39204,6 +39275,9 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
                 } else {
                     if (js_object_list_add(s->ctx, &s->object_list, p))
                         goto fail;
+                    // Getters can release objects already in the reference table.
+                    if (s->structured_clone)
+                        JS_DupValue(s->ctx, obj);
                 }
             } else {
                 if (p->tmp_mark) {
@@ -39253,6 +39327,8 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
             default:
                 if (is_typed_array(p->class_id)) {
                     ret = JS_WriteTypedArray(s, obj);
+                } else if (s->structured_clone) {
+                    goto invalid_tag;
                 } else {
                     JS_ThrowTypeError(s->ctx, "unsupported object class");
                     ret = -1;
@@ -39272,6 +39348,8 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
     case JS_TAG_SYMBOL:
         {
             JSAtomStruct *p = JS_VALUE_GET_PTR(obj);
+            if (s->structured_clone)
+                goto invalid_tag;
             if (p->atom_type != JS_ATOM_TYPE_GLOBAL_SYMBOL && p->atom_type != JS_ATOM_TYPE_SYMBOL) {
                 JS_ThrowTypeError(s->ctx, "unsupported symbol type");
                 goto fail;
@@ -39283,7 +39361,10 @@ static int JS_WriteObjectRec(BCWriterState *s, JSValueConst obj)
         break;
     default:
     invalid_tag:
-        JS_ThrowInternalError(s->ctx, "unsupported tag (%d)", tag);
+        if (s->structured_clone)
+            js_throw_clone_error(s->ctx);
+        else
+            JS_ThrowInternalError(s->ctx, "unsupported tag (%d)", tag);
         goto fail;
     }
     return 0;
@@ -39322,7 +39403,8 @@ static int JS_WriteObjectAtoms(BCWriterState *s)
             JS_WriteString(s, p);
         }
     }
-    /* XXX: should check for OOM in above phase */
+    if (s->structured_clone && dbuf_error(&s->dbuf))
+        goto fail;
 
     /* move the atoms at the start */
     /* XXX: could just append dbuf1 data, but it uses more memory if
@@ -39341,6 +39423,21 @@ static int JS_WriteObjectAtoms(BCWriterState *s)
     return -1;
 }
 
+static void bc_writer_free_references(BCWriterState *s)
+{
+    JSContext *ctx = s->ctx;
+    if (s->structured_clone) {
+        for (int i = 0; i < s->object_list.object_count; i++)
+            JS_FreeValue(ctx, JS_MKPTR(JS_TAG_OBJECT,
+                                      s->object_list.object_tab[i].obj));
+        for (int i = 0; i < s->idx_to_atom_count; i++)
+            JS_FreeAtom(ctx, s->idx_to_atom[i]);
+    }
+    js_object_list_end(ctx, &s->object_list);
+    js_free(ctx, s->atom_to_idx);
+    js_free(ctx, s->idx_to_atom);
+}
+
 uint8_t *JS_WriteObject2(JSContext *ctx, size_t *psize, JSValueConst obj,
                          int flags, JSSABTab *psab_tab)
 {
@@ -39355,6 +39452,12 @@ uint8_t *JS_WriteObject2(JSContext *ctx, size_t *psize, JSValueConst obj,
     s->allow_reference = ((flags & JS_WRITE_OBJ_REFERENCE) != 0);
     s->allow_source = ((flags & JS_WRITE_OBJ_STRIP_SOURCE) == 0);
     s->allow_debug = ((flags & JS_WRITE_OBJ_STRIP_DEBUG) == 0);
+    s->structured_clone = ((flags & JS_WRITE_OBJ_STRUCTURED_CLONE) != 0);
+    if (s->structured_clone) {
+        s->allow_reference = true;
+        s->allow_bytecode = false;
+        s->allow_sab = false;
+    }
     /* XXX: could use a different version when bytecode is included */
     if (s->allow_bytecode)
         s->first_atom = JS_ATOM_END;
@@ -39363,13 +39466,12 @@ uint8_t *JS_WriteObject2(JSContext *ctx, size_t *psize, JSValueConst obj,
     js_dbuf_init(ctx, &s->dbuf);
     js_object_list_init(&s->object_list);
 
-    if (JS_WriteObjectRec(s, obj))
+    if (JS_WriteObjectRec(s, obj) ||
+        (s->structured_clone && dbuf_error(&s->dbuf)))
         goto fail;
     if (JS_WriteObjectAtoms(s))
         goto fail;
-    js_object_list_end(ctx, &s->object_list);
-    js_free(ctx, s->atom_to_idx);
-    js_free(ctx, s->idx_to_atom);
+    bc_writer_free_references(s);
     *psize = s->dbuf.size;
     if (psab_tab) {
         psab_tab->tab = s->sab_tab;
@@ -39383,9 +39485,9 @@ uint8_t *JS_WriteObject2(JSContext *ctx, size_t *psize, JSValueConst obj,
     put_u32(&d->buf[1], h);
     return d->buf;
  fail:
-    js_object_list_end(ctx, &s->object_list);
-    js_free(ctx, s->atom_to_idx);
-    js_free(ctx, s->idx_to_atom);
+    if (s->structured_clone && !JS_HasException(ctx))
+        JS_ThrowOutOfMemory(ctx);
+    bc_writer_free_references(s);
     dbuf_free(&s->dbuf);
     *psize = 0;
     if (psab_tab) {
@@ -39411,6 +39513,7 @@ typedef struct BCReaderState {
     bool allow_sab;
     bool allow_bytecode;
     bool allow_reference;
+    bool structured_clone;
     /* object references */
     JSObject **objects;
     int objects_count;
@@ -40130,19 +40233,28 @@ static JSValue JS_ReadModule(BCReaderState *s)
     return JS_EXCEPTION;
 }
 
-static JSValue JS_ReadObjectTag(BCReaderState *s)
+static JSValue JS_ReadObjectTag(BCReaderState *s, int tag)
 {
     JSContext *ctx = s->ctx;
     JSValue obj;
-    uint32_t prop_count, i;
+    uint32_t prop_count, i, len;
     JSAtom atom;
     JSValue val;
     int ret;
 
-    obj = JS_NewObject(ctx);
-    if (BC_add_object_ref(s, obj))
+    if (tag == BC_TAG_CLONE_ARRAY) {
+        if (bc_get_leb128(s, &len))
+            return JS_EXCEPTION;
+        obj = JS_NewArray(ctx);
+        if (JS_IsException(obj) || JS_SetLength(ctx, obj, len) < 0)
+            goto fail;
+    } else {
+        obj = JS_NewObject(ctx);
+    }
+    if (JS_IsException(obj) || BC_add_object_ref(s, obj))
         goto fail;
-    if (bc_get_leb128(s, &prop_count))
+    if (tag == BC_TAG_OBJECT ? bc_get_leb128(s, &prop_count) :
+                              bc_get_u32(s, &prop_count))
         goto fail;
     for(i = 0; i < prop_count; i++) {
         if (bc_get_atom(s, &atom))
@@ -40245,7 +40357,8 @@ static JSValue JS_ReadTypedArray(BCReaderState *s)
     }
     args[0] = array_buffer;
     args[1] = js_int64(offset);
-    args[2] = js_int64(len);
+    args[2] = s->structured_clone && len == UINT32_MAX ?
+              JS_UNDEFINED : js_int64(len);
     obj = js_typed_array_constructor(ctx, JS_UNDEFINED,
                                      3, args,
                                      JS_CLASS_UINT8C_ARRAY + array_tag);
@@ -40487,7 +40600,11 @@ static JSValue JS_ReadObjectRec(BCReaderState *s)
         obj = JS_ReadModule(s);
         break;
     case BC_TAG_OBJECT:
-        obj = JS_ReadObjectTag(s);
+    case BC_TAG_CLONE_OBJECT:
+    case BC_TAG_CLONE_ARRAY:
+        if (tag != BC_TAG_OBJECT && !s->structured_clone)
+            goto invalid_tag;
+        obj = JS_ReadObjectTag(s, tag);
         break;
     case BC_TAG_ARRAY:
     case BC_TAG_TEMPLATE_OBJECT:
@@ -40658,6 +40775,12 @@ JSValue JS_ReadObject2(JSContext *ctx, const uint8_t *buf, size_t buf_len,
     s->allow_bytecode = ((flags & JS_READ_OBJ_BYTECODE) != 0);
     s->allow_sab = ((flags & JS_READ_OBJ_SAB) != 0);
     s->allow_reference = ((flags & JS_READ_OBJ_REFERENCE) != 0);
+    s->structured_clone = ((flags & JS_READ_OBJ_STRUCTURED_CLONE) != 0);
+    if (s->structured_clone) {
+        s->allow_reference = true;
+        s->allow_bytecode = false;
+        s->allow_sab = false;
+    }
     if (s->allow_bytecode)
         s->first_atom = JS_ATOM_END;
     else
@@ -54151,12 +54274,51 @@ static JSValue js_map_read(BCReaderState *s, int magic)
     return JS_EXCEPTION;
 }
 
+static int js_map_write_clone(BCWriterState *s, JSMapState *map_state, int magic)
+{
+    JSContext *ctx = s->ctx;
+    uint32_t count = map_state ? map_state->record_count : 0;
+    unsigned stride = magic & MAGIC_SET ? 1 : 2;
+    struct list_head *el;
+    size_t filled = 0;
+    int ret = 0;
+
+    bc_put_leb128(s, count);
+    if (!count)
+        return 0;
+    if (count > SIZE_MAX / sizeof(JSValue) / stride) {
+        JS_ThrowOutOfMemory(ctx);
+        return -1;
+    }
+    JSValue *snapshot = js_malloc(ctx, (size_t)count * stride * sizeof(*snapshot));
+    if (!snapshot)
+        return -1;
+    // A nested getter can mutate this collection during serialization.
+    list_for_each(el, &map_state->records) {
+        JSMapRecord *record = list_entry(el, JSMapRecord, link);
+        if (record->empty)
+            continue;
+        snapshot[filled++] = JS_DupValue(ctx, record->key);
+        if (stride == 2)
+            snapshot[filled++] = JS_DupValue(ctx, record->value);
+    }
+    for (size_t i = 0; i < filled; i++) {
+        if (!ret)
+            ret = JS_WriteObjectRec(s, snapshot[i]);
+        JS_FreeValue(ctx, snapshot[i]);
+    }
+    js_free(ctx, snapshot);
+    return ret;
+}
+
 static int js_map_write(BCWriterState *s, struct JSMapState *map_state,
                         int magic)
 {
     struct list_head *el;
     JSMapRecord *mr;
 
+    if (s->structured_clone)
+        return js_map_write_clone(s, map_state, magic);
     bc_put_leb128(s, map_state ? map_state->record_count : 0);
     if (map_state) {
         list_for_each(el, &map_state->records) {

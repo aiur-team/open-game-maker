@@ -1,4 +1,5 @@
 #include "fb.h"
+#include "gfx.h"
 
 #include <limits.h>
 #include <stdio.h>
@@ -71,4 +72,39 @@ int ogm_fb_dump(const ogm_fb_t *fb, const char *path) {
   if (!ok)
     fprintf(stderr, "ogmrt: could not write frame dump: %s\n", path);
   return ok ? 0 : 1;
+}
+
+int ogm_fb_dump_screen(const ogm_fb_t *fb, const char *path, int w, int h,
+                       bool rotate180) {
+  return ogm_fb_dump_screen_overlay(fb, NULL, path, w, h, rotate180);
+}
+
+int ogm_fb_dump_screen_overlay(const ogm_fb_t *fb, const ogm_fb_t *overlay,
+                              const char *path, int w, int h, bool rotate180) {
+  if (!ogm_fb_valid_size(w, h) || fb->w > w / 2 || fb->h > h / 2) {
+    fprintf(stderr, "ogmrt: screen %dx%d cannot fit logical %dx%d at 2x\n", w,
+            h, fb->w, fb->h);
+    return 1;
+  }
+  ogm_fb_t screen;
+  if (ogm_fb_init(&screen, w, h))
+    return 1;
+  size_t count = (size_t)w * h;
+  uint16_t *pixels = malloc(count * sizeof(*pixels));
+  if (!pixels) {
+    ogm_fb_free(&screen);
+    return 1;
+  }
+  ogm_present_rgb565_overlay(fb, overlay, pixels, w, h, w, 2, rotate180);
+  for (size_t i = 0; i < count; i++) {
+    uint32_t r = pixels[i] >> 11;
+    uint32_t g = (pixels[i] >> 5) & 63;
+    uint32_t b = pixels[i] & 31;
+    screen.px[i] = ((r << 3 | r >> 2) << 16) | ((g << 2 | g >> 4) << 8) |
+                   (b << 3 | b >> 2);
+  }
+  free(pixels);
+  int status = ogm_fb_dump(&screen, path);
+  ogm_fb_free(&screen);
+  return status;
 }

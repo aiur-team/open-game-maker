@@ -12,6 +12,10 @@ export type ViewportId = keyof typeof VIEWPORTS;
 export const VIEWPORT_IDS: readonly ViewportId[] = Object.keys(VIEWPORTS) as ViewportId[];
 export const REVIEW_VIEWPORTS: readonly ViewportId[] = VIEWPORT_IDS.filter((id) => id !== 'desktop');
 
+const variantBoxes = { ...VIEWPORTS, 'handheld-4x3': { width: 320, height: 240 } } as const;
+export type ImageVariantId = keyof typeof variantBoxes;
+const variantViewports = Object.keys(variantBoxes) as ImageVariantId[];
+
 export const IMAGE_RULES: {
   safeMargin: number;
   minTextPx: number;
@@ -41,13 +45,13 @@ export type SlotId = (typeof SLOT_IDS)[number];
 type DisplayBox = { width: number; height: number };
 type ImageSlot = {
   viewports: readonly ViewportId[];
-  display: Record<ViewportId, DisplayBox>;
+  display: Record<ImageVariantId, DisplayBox>;
   fit?: 'contain';
 };
 
 const allViewports = VIEWPORT_IDS;
-const displayBoxes = (width: number, height: number): Record<ViewportId, DisplayBox> =>
-  Object.fromEntries(VIEWPORT_IDS.map((id) => [id, { width, height }])) as Record<ViewportId, DisplayBox>;
+const displayBoxes = (width: number, height: number): Record<ImageVariantId, DisplayBox> =>
+  Object.fromEntries(variantViewports.map((id) => [id, { width, height }])) as Record<ImageVariantId, DisplayBox>;
 
 // Display boxes follow Cover.tsx's responsive sizes; safe area is CSS env(safe-area-inset-*) plus safeMargin on each edge.
 export const IMAGE_SLOTS: Record<SlotId, ImageSlot> = {
@@ -60,6 +64,7 @@ export const IMAGE_SLOTS: Record<SlotId, ImageSlot> = {
       'tablet-portrait': { width: 205, height: 115.313 },
       'tablet-landscape': { width: 240, height: 135 },
       desktop: { width: 240, height: 135 },
+      'handheld-4x3': { width: 240, height: 135 },
     },
   },
   // Logos keep their source aspect ratio and fit inside these boxes with object-fit: contain.
@@ -72,33 +77,34 @@ export const IMAGE_SLOTS: Record<SlotId, ImageSlot> = {
       'tablet-portrait': { width: 320, height: 320 },
       'tablet-landscape': { width: 320, height: 320 },
       desktop: { width: 320, height: 320 },
+      'handheld-4x3': { width: 320, height: 320 },
     },
   },
   // Full viewport display boxes.
-  loading: { viewports: allViewports, display: { ...VIEWPORTS } },
+  loading: { viewports: allViewports, display: { ...variantBoxes } },
   // Full viewport display boxes.
-  title: { viewports: allViewports, display: { ...VIEWPORTS } },
+  title: { viewports: allViewports, display: { ...variantBoxes } },
   // Store artwork is delivered at native viewport size.
   'store-icon': { viewports: allViewports, display: { ...displayBoxes(512, 512) } },
   // Review media is captured at the four review viewport sizes.
-  'review-media': { viewports: REVIEW_VIEWPORTS, display: { ...VIEWPORTS } },
+  'review-media': { viewports: REVIEW_VIEWPORTS, display: { ...variantBoxes } },
   // HUD panels are rendered against each viewport's CSS pixel dimensions.
-  'hud-panel': { viewports: allViewports, display: { ...VIEWPORTS } },
+  'hud-panel': { viewports: allViewports, display: { ...variantBoxes } },
   // Backgrounds fill each viewport.
-  background: { viewports: allViewports, display: { ...VIEWPORTS } },
+  background: { viewports: allViewports, display: { ...variantBoxes } },
 };
 
 const mediaPath = z.string().regex(/^media\/[a-zA-Z0-9_/-]+\.(png|jpe?g|webp)$/);
 const anchor = z
   .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), width: z.number().positive().max(1) })
   .strict();
-const viewportAnchors = z.partialRecord(z.enum(VIEWPORT_IDS), anchor);
+const viewportAnchors = z.partialRecord(z.enum(variantViewports), anchor);
 
 export const ImageSlotEntry = z.discriminatedUnion('mode', [
   z
     .object({
       mode: z.literal('per-ratio'),
-      variants: z.partialRecord(z.enum(VIEWPORT_IDS), mediaPath),
+      variants: z.partialRecord(z.enum(variantViewports), mediaPath),
       text: z
         .object({
           capHeight: z.number().positive().max(1),
@@ -120,7 +126,7 @@ export const ImageSlotEntry = z.discriminatedUnion('mode', [
       mode: z.literal('layered'),
       plate: mediaPath.optional(),
       layers: z.array(z.object({ src: mediaPath, anchors: viewportAnchors }).strict()),
-      variants: z.partialRecord(z.enum(VIEWPORT_IDS), mediaPath).optional(),
+      variants: z.partialRecord(z.enum(variantViewports), mediaPath).optional(),
     })
     .strict(),
 ]);

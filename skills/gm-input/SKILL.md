@@ -40,7 +40,7 @@ so all three reach every mechanic and every screen's way forward:
 - Use `stick` or `button` for anything a player must reach: `axis` actions get no touch or gamepad default.
 - Keyboard: the default map binds WASD and arrows to `move`, Space to `jump`, and E or Enter to `use`. Give every
   other action a key: pass `{ keyboard: { KeyF: 'fire' } }` as the second argument to `defaultInputMapping`.
-- The default gamepad map assigns the left and right sticks and uses the button positions `south`, `west`, `east`, `north`, `l1`, `r1` in declaration order.
+- The default gamepad map assigns the left and right sticks and uses the button positions `south`, `west`, `east`, `north`, `l1`, `r1` in declaration order. The left stick action also reads the D-pad unless the game gives the D-pad its own action. Leave Start to the host. Start and a handheld's dedicated Menu open host pause. Select acts as host Back when the game enables Back and leaves Select unbound.
 - The overlay shows only on a coarse pointer and hides for 2 s after keyboard or gamepad input.
 
 Never claim universal device support. Say which devices and viewports a journey actually demonstrated.

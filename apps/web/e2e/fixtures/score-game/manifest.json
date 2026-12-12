@@ -1,0 +1,16 @@
+{
+  "id": "score-fixture",
+  "sdk": "^1.0.0",
+  "title": "Score Fixture",
+  "inputs": { "actions": {} },
+  "presentation": { "orientation": "any", "minLogical": { "w": 320, "h": 240 }, "fit": "responsive" },
+  "view": "fixed",
+  "dimension": "2d",
+  "capabilities": [],
+  "palette": { "categories": [], "items": [] },
+  "tools": [],
+  "gizmos": {},
+  "saves": false,
+  "overrides": { "aliases": {}, "retired": [] },
+  "scoreboards": [{ "key": "high", "title": "High score", "order": "desc", "unit": "points" }]
+}

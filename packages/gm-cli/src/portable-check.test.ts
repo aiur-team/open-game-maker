@@ -1,0 +1,261 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+import { profileSchema } from '@ogm/contracts';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+
+import { checkPortable } from './portable-check.js';
+
+let game: string;
+const canvas = { api: 'canvas2d-subset', fit: 'integer' };
+
+function write(path: string, data: unknown): void {
+  const file = join(game, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, typeof data === 'string' ? data : JSON.stringify(data));
+}
+
+function portable(overrides: Record<string, unknown> = {}) {
+  return { standard: 1, targets: ['mini'], requires: ['canvas2d-subset'], render: { default: canvas }, ...overrides };
+}
+
+function manifest(overrides: Record<string, unknown> = {}) {
+  write('gm.manifest.json', {
+    id: 'portable-fixture',
+    inputs: { actions: { move: 'stick', jump: 'button' } },
+    saves: true,
+    saveSchema: 1,
+    portable: portable(),
+    ...overrides,
+  });
+}
+
+beforeEach(() => {
+  game = mkdtempSync(join(tmpdir(), 'ogm-check-portable-'));
+  write('src/main.ts', 'export const entry = true;');
+});
+
+afterEach(() => rmSync(game, { recursive: true, force: true }));
+
+describe('profile selection and inputs', () => {
+  it('uses declared targets by default and evaluates an explicitly requested candidate', () => {
+    manifest({ portable: portable({ targets: ['mini', 'deck', 'mini'] }) });
+    expect(checkPortable(game)).toMatchObject({ ok: true, profiles: ['mini', 'deck'] });
+    expect(checkPortable(game, 'handheld-android')).toMatchObject({ ok: true, profiles: ['handheld-android'] });
+  });
+
+  it('checks per-profile requirements and renderer against guaranteed capabilities', () => {
+    manifest({
+      portable: portable({
+        requires: ['dom'],
+        entries: { mini: { entry: 'src/main.ts', requires: ['network'] } },
+        render: { default: { api: 'webgl2', fit: 'responsive' } },
+      }),
+    });
+    const result = checkPortable(game, 'mini');
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          code: 'capability-missing',
+          profile: 'mini',
+          message: expect.stringContaining('network'),
+        }),
+        expect.objectContaining({
+          code: 'renderer-unavailable',
+          profile: 'mini',
+          message: expect.stringContaining('webgl2'),
+        }),
+      ]),
+    );
+    expect(result.findings.some(({ message }) => message.includes('"dom"'))).toBe(false);
+  });
+
+  it('names the legacy RB collision and accepts an explicit deck remap', () => {
+    const actions = {
+      attack: 'button',
+      block: 'button',
+      charge: 'button',
+      use: 'button',
+      roll: 'button',
+      map: 'button',
+      inventory: 'button',
+    };
+    manifest({ inputs: { actions }, portable: undefined });
+    const legacy = checkPortable(game, 'deck');
+    expect(legacy.ok).toBe(false);
+    expect(legacy.findings).toContainEqual(
+      expect.objectContaining({ code: 'pad-collision', message: expect.stringMatching(/RB.*map.*inventory/u) }),
+    );
+    manifest({ inputs: { actions }, portable: portable({ pad: { inventory: 'r2' } }) });
+    expect(checkPortable(game, 'deck').ok).toBe(true);
+  });
+
+  it('keeps a named set reachable when a later action takes an early default position', () => {
+    const controls = {
+      gameplay: {
+        layout: 'tap',
+        buttons: [
+          { action: 'jump', icon: 'jump', label: 'Jump', behavior: 'tap' },
+          { action: 'confirm', icon: 'confirm', label: 'Confirm', behavior: 'tap' },
+        ],
+      },
+    };
+    manifest({
+      inputs: { actions: { jump: 'button', confirm: 'button' }, controls },
+      portable: portable({ pad: { confirm: 'south' } }),
+    });
+    expect(checkPortable(game, 'mini').ok).toBe(true);
+    manifest({
+      inputs: { actions: { jump: 'button', confirm: 'button' }, controls },
+      portable: portable({ pad: { confirm: 'south', jump: 'south' } }),
+    });
+    expect(checkPortable(game, 'mini').findings).toContainEqual(
+      expect.objectContaining({ code: 'pad-collision', message: expect.stringContaining('gameplay') }),
+    );
+  });
+
+  it('reports Start, handheld axis, a second stick and optional-only triggers', () => {
+    manifest({
+      inputs: { actions: { move: 'stick', aim: 'stick', throttle: 'axis', jump: 'button' } },
+      portable: portable({ pad: { jump: 'start' } }),
+    });
+    expect(checkPortable(game, 'mini').findings.map(({ code }) => code)).toEqual(
+      expect.arrayContaining(['reserved-button', 'handheld-axis', 'unreachable-stick']),
+    );
+    manifest({ portable: portable({ pad: { jump: 'r2' } }) });
+    expect(checkPortable(game, 'mini').findings).toContainEqual(
+      expect.objectContaining({ code: 'unreachable-button', message: expect.stringContaining('r2') }),
+    );
+    expect(checkPortable(game, 'deck').ok).toBe(true);
+  });
+});
+
+describe('source eligibility and persistence', () => {
+  it('follows local renderer imports from simulation and no-DOM entries', () => {
+    manifest({ portable: portable({ sim: ['src/sim/**'] }) });
+    write('src/main.ts', "import './paint.js'; import './entry.mjs'; import './fallback.cjs'; import './style.css';");
+    write('src/paint.tsx', 'export const paint = <div>{window.location.href}</div>;');
+    write('src/entry.mts', 'export const path = document.baseURI;');
+    write('src/fallback.cts', 'export const path = location; export const href = window.location.href;');
+    write('src/sim/entry.ts', "import { engine } from './rules.js'; export const tick = engine;");
+    write('src/sim/rules.ts', "export { Scene as engine } from 'three';");
+    const findings = checkPortable(game, 'mini').findings;
+    expect(findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'forbidden-import', file: 'src/main.ts', line: 1, profile: 'mini' }),
+        expect.objectContaining({ code: 'dom-global', file: 'src/paint.tsx', line: 1, profile: 'mini' }),
+        expect.objectContaining({ code: 'dom-global', file: 'src/entry.mts', line: 1, profile: 'mini' }),
+        expect.objectContaining({ code: 'dom-global', file: 'src/fallback.cts', line: 1, profile: 'mini' }),
+        expect.objectContaining({ code: 'forbidden-import', file: 'src/sim/rules.ts', line: 1 }),
+      ]),
+    );
+  });
+
+  it('rejects invalid restricted source paths without following symlinks or outside paths', () => {
+    manifest({ portable: portable({ sim: ['../src/**'], entries: { mini: { entry: '../main.ts', requires: [] } } }) });
+    expect(checkPortable(game, 'mini').findings.map(({ code }) => code)).toEqual(
+      expect.arrayContaining(['sim-source-missing', 'profile-entry-missing']),
+    );
+  });
+
+  it('finds text input, prompt, raw key events and undeclared score submissions by line', () => {
+    manifest({ scoreboards: [{ key: 'score', title: 'Score', order: 'desc', unit: 'points' }] });
+    write(
+      'src/menu.tsx',
+      [
+        '// <input> in a comment',
+        'const markup = <input />;',
+        "const initials = document.createElement('input');",
+        "window.prompt('initials');",
+        "initials.addEventListener('keydown', () => {});",
+        "host.scores.submit('wrong-board', 1);",
+        "host.scores.submit('score', 1);",
+      ].join('\n'),
+    );
+    const findings = checkPortable(game, 'deck').findings.filter(({ file }) => file === 'src/menu.tsx');
+    expect(findings.map(({ code, line }) => [code, line])).toEqual([
+      ['text-input', 2],
+      ['text-input', 3],
+      ['text-prompt', 4],
+      ['raw-key-listener', 5],
+      ['undeclared-scoreboard', 6],
+    ]);
+  });
+
+  it('requires a handheld save version and relates migrations to the declared version', () => {
+    manifest({ saveSchema: undefined, migratesFrom: 2 });
+    expect(checkPortable(game, 'mini').findings.map(({ code }) => code)).toEqual(
+      expect.arrayContaining(['save-schema-missing', 'save-migration-invalid']),
+    );
+    manifest({ saveSchema: 3, migratesFrom: 2 });
+    expect(checkPortable(game, 'mini').findings).toContainEqual(
+      expect.objectContaining({ code: 'save-migration-missing' }),
+    );
+    write('src/main.ts', 'export const game = { migrate(previous) { return previous; } };');
+    expect(checkPortable(game, 'mini').ok).toBe(true);
+  });
+
+  it('validates ROM metadata and evaluates every profile without web presentation checks', () => {
+    manifest({
+      portable: portable({ kind: 'rom', rom: { system: 'gba', file: 'cart/game.gba', sram: 'srm' } }),
+      saveSchema: undefined,
+    });
+    write('src/main.ts', "window.addEventListener('keydown', () => {});");
+    for (const profile of profileSchema.options)
+      expect(checkPortable(game, profile)).toEqual({ ok: true, profiles: [profile], findings: [] });
+    manifest({ portable: portable({ kind: 'rom', rom: { system: 'gba', file: '../cart.gba', sram: 'srm' } }) });
+    expect(checkPortable(game, 'mini').ok).toBe(false);
+  });
+});
+
+describe('build asset budget evidence', () => {
+  it('uses the requested tier and tightens the threshold with the declared budget', () => {
+    manifest({ portable: portable({ budgets: { mini: { boot: 100 } } }) });
+    expect(checkPortable(game, 'mini')).toMatchObject({
+      ok: true,
+      findings: [expect.objectContaining({ code: 'budget-report-missing' })],
+    });
+    write('public/assets/budget-report.json', [
+      { profile: 'web', tier: 'desktop', bootBytes: 1000, bundleBytes: 1000 },
+      { profile: 'mini', tier: 'mini', bootBytes: 110, bundleBytes: 1000 },
+    ]);
+    expect(checkPortable(game, 'mini')).toMatchObject({
+      ok: true,
+      findings: [expect.objectContaining({ code: 'asset-budget', severity: 'warning' })],
+    });
+    write('public/assets/budget-report.json', [{ profile: 'mini', tier: 'mini', bootBytes: 126, bundleBytes: 1000 }]);
+    expect(checkPortable(game, 'mini')).toMatchObject({
+      ok: false,
+      findings: [expect.objectContaining({ code: 'asset-budget', severity: 'error' })],
+    });
+  });
+
+  it('uses legacy boot tier metrics and refuses a malformed newer report', () => {
+    manifest();
+    write('public/assets/budget.json', [{ tier: 'desktop', phase: 'boot', bytes: 100, gpuTexMB: 2, maxTexture: 4096 }]);
+    expect(checkPortable(game, 'deck').findings).toContainEqual(
+      expect.objectContaining({ code: 'asset-budget', message: expect.stringContaining('maxTexture') }),
+    );
+    write('public/assets/budget-report.json', [{ profile: 'deck', tier: 'desktop', bootBytes: 'broken' }]);
+    expect(checkPortable(game, 'deck').findings).toContainEqual(
+      expect.objectContaining({ code: 'budget-report-invalid' }),
+    );
+  });
+
+  it('checks legacy texture metrics even when the profile budget report supplies bytes', () => {
+    manifest();
+    write('public/assets/budget-report.json', [{ profile: 'deck', tier: 'desktop', bootBytes: 100, bundleBytes: 100 }]);
+    write('public/assets/budget.json', [{ tier: 'desktop', phase: 'boot', bytes: 1e9, gpuTexMB: 2, maxTexture: 4096 }]);
+    const result = checkPortable(game, 'deck');
+    expect(result.ok).toBe(false);
+    expect(result.findings).toEqual([
+      expect.objectContaining({
+        code: 'asset-budget',
+        file: 'public/assets/budget.json',
+        message: expect.stringContaining('maxTexture'),
+      }),
+    ]);
+  });
+});

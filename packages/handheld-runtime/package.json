@@ -4,14 +4,26 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "lint": "eslint 'test/*.test.ts'",
-    "pretypecheck": "pnpm --filter @ogm/contracts build",
+    "build": "node js/build.mjs",
+    "lint": "eslint 'test/**/*.test.ts' 'js/host/**/*.ts' 'js/player/**/*.ts'",
+    "pretypecheck": "pnpm --filter @ogm/contracts build && pnpm --filter @gm/device-sync build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pretest": "pnpm --filter @ogm/contracts build",
+    "pretest": "pnpm --filter @ogm/contracts build && pnpm --filter @gm/device-sync build",
     "test": "vitest run",
-    "test:native": "cmake --workflow --preset x86"
+    "test:browser": "cmake --preset x86-release && cmake --build --preset x86-release --parallel 2 && ctest --preset x86 -R '^(gfx-kernels|canvas-)' && node test/chromium-parity.mjs && pnpm --filter @ogm/contracts build && pnpm --filter @ogm/iframe-bridge build && pnpm --filter @gm/device-sync build && node test/host/run.mjs && pnpm test:player && node test/player/browser.mjs",
+    "test:native": "cmake --workflow --preset x86",
+    "test:player": "node js/build.mjs && node test/player/goldens.mjs",
+    "test:host": "node test/host/run.mjs"
+  },
+  "dependencies": {
+    "@gm/device-sync": "workspace:*",
+    "@ogm/contracts": "workspace:*"
   },
   "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "esbuild": "0.28.2",
+    "pixelmatch": "7.1.0",
+    "pngjs": "7.0.0",
     "vitest": "5.0.5",
     "zod": "4.6.7"
   }

@@ -1,0 +1,25 @@
+include("${CMAKE_CURRENT_LIST_DIR}/common.cmake")
+
+file(READ "${CMAKE_CURRENT_LIST_DIR}/conformance/matrix.json" matrix)
+string(JSON ticks GET "${matrix}" "${PAGE}" ticks)
+string(JSON expected GET "${matrix}" "${PAGE}" ppm)
+math(EXPR final_tick "${ticks} - 1")
+
+set(RUNTIME_ENV --unset=OGM_IMAGE_KB)
+set(frame "${SCRATCH}/frame.ppm")
+file(REMOVE "${frame}")
+run_runtime(0 "${CMAKE_CURRENT_LIST_DIR}/conformance/${PAGE}.js" --logical 320x240
+  --ticks "${ticks}" --dump "${final_tick}:${frame}")
+file(SHA256 "${frame}" hash)
+if(NOT hash STREQUAL expected)
+  message(FATAL_ERROR "${PAGE}: expected frame hash ${expected}, got ${hash}")
+endif()
+
+string(JSON cap ERROR_VARIABLE no_cap GET "${matrix}" "${PAGE}" maxWorkUnits)
+if(NOT no_cap)
+  string(REGEX MATCH "max_wu_per60=([0-9]+)" window "${OUTPUT}")
+  set(work "${CMAKE_MATCH_1}")
+  if(NOT window OR work EQUAL 0 OR work GREATER cap)
+    message(FATAL_ERROR "${PAGE}: expected between one and ${cap} work units per 60 ticks:\n${OUTPUT}")
+  endif()
+endif()

@@ -4,12 +4,13 @@ import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
 import {
+  PROFILES,
   assetManifestSchema,
   cachePlanSchema,
   type AssetManifest,
   type CachePlan,
   type LoadPhase,
-  type Tier,
+  type LockEntry,
 } from '@ogm/contracts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
@@ -146,12 +147,30 @@ function plan(cwd: string): CachePlan {
   return cachePlanSchema.parse(JSON.parse(readFileSync(join(cwd, 'public/assets/cache-plan.json'), 'utf8')));
 }
 
+function addFixtureAsset(cwd: string, entry: Partial<LockEntry>): void {
+  const path = join(cwd, 'assets.lock.json');
+  const lock = JSON.parse(readFileSync(path, 'utf8')) as { assets: LockEntry[] };
+  lock.assets.unshift({ ...lock.assets[0]!, ...entry });
+  writeFileSync(path, JSON.stringify(lock));
+}
+
+function addBudgetFiller(cwd: string, bytes: number, phase: LockEntry['phase']): string {
+  const path = 'assets/font/filler.woff2';
+  // The font recipe copies bytes, which makes a synthetic payload sufficient to exercise the gate.
+  const font = Buffer.alloc(bytes);
+  const digest = sha256(font);
+  mkdirSync(join(cwd, 'assets/font'), { recursive: true });
+  writeFileSync(join(cwd, path), font);
+  addFixtureAsset(cwd, { id: 't3:fixture/font/filler', path, sha256: digest, phase });
+  return digest;
+}
+
 function expectContentAddresses(cwd: string, assetManifest: AssetManifest, cachePlan: CachePlan): void {
   const urls = Object.keys(assetManifest.files).sort();
   expect(cachePlan.entries.map((entry) => entry.url).sort()).toEqual(urls);
   for (const entry of cachePlan.entries) {
     const bytes = readFileSync(join(cwd, 'public', entry.url.slice(1)));
-    expect(entry.url).toMatch(/^\/a\/[0-9a-f]{64}\.(glb|mp3|webp|ttf|otf|woff|woff2)$/);
+    expect(entry.url).toMatch(/^\/a\/[0-9a-f]{64}\.(glb|mp3|png|webp|ttf|otf|woff|woff2)$/);
     expect(basename(entry.url).split('.')[0]).toBe(sha256(bytes));
     expect(entry.sha256).toBe(sha256(bytes));
     expect(entry.bytes).toBe(bytes.length);
@@ -161,7 +180,7 @@ function expectContentAddresses(cwd: string, assetManifest: AssetManifest, cache
       const entries = cachePlan.entries.filter(
         (entry) => entry.phase === phase && (entry.tiers.includes('*') || entry.tiers.includes(tier)),
       );
-      expect(cachePlan.totals[tier as Tier][phase]).toEqual({
+      expect(cachePlan.totals[tier]?.[phase]).toEqual({
         bytes: entries.reduce((sum, entry) => sum + entry.bytes, 0),
         files: entries.length,
       });
@@ -170,6 +189,44 @@ function expectContentAddresses(cwd: string, assetManifest: AssetManifest, cache
 }
 
 describe('gm build assets content addresses', () => {
+  it('builds a Mini-only fixture and budgets its boot files without resolving models', async () => {
+    const cwd = await game();
+    addFixtureAsset(cwd, { id: 't3:fixture/model', path: 'assets/model/missing.glb' });
+
+    const result = await gm(['build', 'assets', '--tier', 'mini', '--no-cache', '--json'], { cwd });
+    expect(result, JSON.stringify(result.err)).toMatchObject({ code: 0 });
+    const built = manifest(cwd);
+    expect(built.tiers).toEqual(['mini']);
+    expect(built.assets['t3:fixture/model']).toBeUndefined();
+    const file = built.assets['t3:fixture/sprite/hero']!.file.mini!;
+    expect(file).toMatch(/\.png$/);
+    const bytes = built.files[file]!.bytes;
+    expectContentAddresses(cwd, built, plan(cwd));
+    const profileReports = JSON.parse(readFileSync(join(cwd, 'public/assets/budget-report.json'), 'utf8'));
+    expect(profileReports).toEqual(JSON.parse(result.out[0]!).profileReports);
+    expect(profileReports).toMatchObject([{ profile: 'mini', tier: 'mini', bundleBytes: bytes, bootBytes: bytes }]);
+    expect(plan(cwd).totals.mini?.ready).toEqual({ bytes, files: 1 });
+  });
+
+  it('warns above the Mini boot budget without failing below 1.25 times the limit', async () => {
+    const cwd = await game();
+    addBudgetFiller(cwd, Math.ceil(PROFILES.mini.budgets.boot! * 1.1), 'boot');
+
+    const result = await gm(['build', 'assets', '--tier', 'mini', '--no-cache'], { cwd });
+    expect(result.code).toBe(0);
+    expect(result.err.join('\n')).toMatch(/mini budget exceeded: mini boot .* warn/);
+  });
+
+  it('fails a Mini bundle 30 percent over budget and names the largest lazy file', async () => {
+    const cwd = await game();
+    const digest = addBudgetFiller(cwd, Math.ceil(PROFILES.mini.budgets.bundle! * 1.3), 'lazy:font');
+
+    const result = await gm(['build', 'assets', '--tier', 'mini', '--no-cache'], { cwd });
+    expect(result.code).toBe(1);
+    expect(result.err.join('\n')).toContain('mini budget exceeded: mini bundle');
+    expect(result.err.join('\n')).toContain(`Largest files: /a/${digest}.woff2 [t3:fixture/font/filler]`);
+  });
+
   it('always checks shared sprite addresses and cache-plan totals without ffmpeg', async () => {
     const first = await game();
     const second = await game();

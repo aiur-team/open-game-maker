@@ -2,9 +2,9 @@ import { z } from 'zod';
 
 import { Id, IsoTime } from './api.js';
 
-/** A report frame stays below the bridge message limit, including its envelope. */
-export const REPORT_CAPTURE_MAX_CHARS = 3_145_728;
-export const REPORT_CAPTURE_MAX_DIMENSION = 3072;
+import { REPORT_CAPTURE_MAX_CHARS } from './bridge-limits.js';
+
+export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './bridge-limits.js';
 
 export const ReportFrame = z.object({
   file: z.string().max(300),

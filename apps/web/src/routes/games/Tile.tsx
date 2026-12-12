@@ -31,6 +31,10 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
   const unavailable = game.creationStatus === 'creating' || game.creationStatus === 'failed';
   const comingSoon = game.releaseState === 'coming_soon';
   const statusLabel = game.creationStatus === 'creating' ? 'Creating' : 'Setup failed';
+  const score = game.bestScore;
+  const scoreLabel = score ? `${score.title} ${score.value.toLocaleString()}${score.unit === 'ms' ? ' ms' : ''}` : '';
+  const scoreTag =
+    score && !comingSoon && !unavailable ? <GlassTag data-best-score={score.value}>{scoreLabel}</GlassTag> : null;
   const accessibleName = comingSoon
     ? `${game.title}: Coming soon`
     : unavailable
@@ -44,7 +48,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       <button
         type="button"
         className="game-tile showcase-tile"
-        aria-label={`${unavailable || comingSoon ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}`}
+        aria-label={`${unavailable || comingSoon ? accessibleName : `${game.title}: ${game.showcase.tagline}`}${game.demo ? ', Demo' : ''}${scoreTag ? `, ${scoreLabel}` : ''}`}
         aria-pressed={selected}
         disabled={unavailable && !comingSoon}
         tabIndex={tabIndex}
@@ -91,6 +95,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
               </span>
               <span className="showcase-rating">{game.showcase.rating ? `★ ${game.showcase.rating}` : 'New'}</span>
             </span>
+            {scoreTag}
           </span>
         </span>
       </button>
@@ -111,7 +116,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
     <button
       type="button"
       className="game-tile"
-      aria-label={`${label}${game.demo ? ', Demo' : ''}`}
+      aria-label={`${label}${game.demo ? ', Demo' : ''}${scoreTag ? `, ${scoreLabel}` : ''}`}
       aria-pressed={selected}
       disabled={unavailable && !comingSoon}
       tabIndex={tabIndex}
@@ -144,6 +149,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
         )}
         <span className="game-tile-meta">
           {!game.logoInArt && !game.logoUrl && game.coverUrl && <strong>{game.title}</strong>}
+          {scoreTag}
           {tags.length > 0 && (
             <span className="game-tag-icons" aria-label={tags.join(', ')}>
               {tags.map((tag) => (

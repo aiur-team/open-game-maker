@@ -7,7 +7,12 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "clone.h"
 #include "runtime.h"
+#include "audio_out.h"
+#include "canvas.h"
+#include "image.h"
+#include "worker.h"
 
 #define DEFAULT_MEM_KB 65536u
 #define DEFAULT_EPOCH_MS 1767225600000.0
@@ -206,12 +211,17 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
     return startup_failure(NULL, OGM_OOM, opts->startup_status);
   }
   rt->api = rt->run_frame = rt->state_json = JS_UNDEFINED;
+  rt->on_player_rejection = rt->before_player_exit = JS_UNDEFINED;
+  rt->target_fps = 60;
   rt->oom_message = rt->internal_error_name = rt->syntax_error_name =
       JS_UNDEFINED;
   rt->bundle_fd = -1;
   rt->epoch_ms = epoch_ms;
   rt->mem_kb = mem_kb;
+  rt->seed = opts->seed;
   rt->real_time = opts->real_time;
+  rt->test_api = opts->test_api;
+  rt->worker_sync = opts->worker_sync;
   rt->measuring_work = true;
   rt->wall_origin_ms = ogm_monotonic_ms();
 
@@ -240,9 +250,12 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
       return startup_failure(rt, status, opts->startup_status);
     rt->bundle_dir_fixed = true;
   }
-  if (ogm_install_bindings(rt, opts) < 0 ||
+  if (ogm_install_bindings(rt, opts) < 0 || ogm_install_clone(rt->ctx) < 0 ||
+      ogm_install_worker(rt) < 0 ||
+      ogm_install_images(rt) < 0 ||
       install_script(rt, ogm_prelude_js, ogm_prelude_js_len, "ogm:prelude") <
           0 ||
+      ogm_install_canvas(rt) < 0 ||
       install_script(rt, ogm_fingerprint_js, ogm_fingerprint_js_len,
                      "ogm:fingerprint") < 0 ||
       capture_functions(rt) < 0) {
@@ -390,6 +403,10 @@ void ogm_rt_add_module(ogm_rt_t *rt, ogm_bind_fn bind) {
 
 ogm_fb_t *ogm_rt_fb(ogm_rt_t *rt) { return &rt->fb; }
 
+const ogm_fb_t *ogm_rt_player_overlay(const ogm_rt_t *rt) {
+  return rt->player_overlay.px ? &rt->player_overlay : NULL;
+}
+
 JSContext *ogm_rt_ctx(ogm_rt_t *rt) { return rt->ctx; }
 
 void ogm_rt_set_pad(ogm_rt_t *rt, uint32_t mask) { rt->pad = mask; }
@@ -415,6 +432,8 @@ bool ogm_rt_exit_requested(const ogm_rt_t *rt, int *code) {
 void ogm_rt_free(ogm_rt_t *rt) {
   if (!rt)
     return;
+  ogm_audio_out_close(rt->audio_out);
+  ogm_worker_free(rt);
   if (rt->ctx) {
     JSContext *ctx = rt->ctx;
     JS_SetHostPromiseRejectionTracker(rt->js, NULL, NULL);
@@ -428,6 +447,8 @@ void ogm_rt_free(ogm_rt_t *rt) {
     JS_FreeValue(ctx, rt->api);
     JS_FreeValue(ctx, rt->run_frame);
     JS_FreeValue(ctx, rt->state_json);
+    JS_FreeValue(ctx, rt->on_player_rejection);
+    JS_FreeValue(ctx, rt->before_player_exit);
     JS_FreeValue(ctx, rt->oom_message);
     JS_FreeValue(ctx, rt->internal_error_name);
     JS_FreeValue(ctx, rt->syntax_error_name);
@@ -440,5 +461,6 @@ void ogm_rt_free(ogm_rt_t *rt) {
   free(rt->bundle_dir);
   free(rt->hooks);
   ogm_fb_free(&rt->fb);
+  ogm_fb_free(&rt->player_overlay);
   free(rt);
 }

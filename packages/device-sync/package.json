@@ -1,0 +1,39 @@
+{
+  "name": "@gm/device-sync",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./device": {
+      "types": "./dist/device.d.ts",
+      "default": "./dist/device.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "default": "./dist/node.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -b",
+    "pretypecheck": "pnpm --filter @ogm/contracts build",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "pnpm --filter @ogm/contracts build",
+    "test": "vitest run && pnpm run test:qjs",
+    "test:qjs": "node test/qjs/run.mjs",
+    "lint": "eslint src"
+  },
+  "dependencies": {
+    "@noble/ed25519": "3.2.0",
+    "@noble/hashes": "2.4.0",
+    "@ogm/contracts": "workspace:*"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "quickjs-emscripten": "0.31.0",
+    "vitest": "5.0.5"
+  }
+}

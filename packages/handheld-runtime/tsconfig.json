@@ -4,5 +4,5 @@
     "composite": false,
     "noEmit": true
   },
-  "include": ["test/**/*.test.ts"]
+  "include": ["js/host/**/*.ts", "js/player/**/*.ts", "test/**/*.test.ts", "test/host/*.ts", "test/player/*.ts"]
 }

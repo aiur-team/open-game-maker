@@ -2,9 +2,10 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assetManifestSchema, cachePlanSchema, type Tier, type ViewId } from '@ogm/contracts';
+import { assetManifestSchema, cachePlanSchema, type ViewId } from '@ogm/contracts';
 import type { Browser, Request } from 'playwright';
 
+import { requireBrowserCaptureTier, type BrowserCaptureTier } from './browser-tier.js';
 import { measureBudgets, type Measured, type TierBudgetOverrides } from './budgets.js';
 import { hostFrameUrl, launch, openGame, type AppFrame, type OpenedGame } from './browser.js';
 import { pageExceededMemory } from './browser-scope.js';
@@ -37,6 +38,7 @@ import { acquireSlot, type SemaphoreOptions } from './semaphore.js';
 import { serveStatic } from './server.js';
 
 export const RUN_TIMEOUT_MS = 10 * 60_000;
+export { browserCaptureTierSchema } from './browser-tier.js';
 
 export type RunVerifyOptions = ActivityContext & {
   url: string;
@@ -50,7 +52,7 @@ export type RunVerifyOptions = ActivityContext & {
   app?: { url: string; storageState: string };
   /** Retained for callers that supply a title to the host frame. */
   title?: string;
-  tier: Tier;
+  tier: BrowserCaptureTier;
   rig?: ViewId;
   frames?: number[];
   timeline?: { from: number; to: number; step: number };
@@ -93,7 +95,7 @@ export function newRunId(): string {
 async function lazyBytes(
   game: OpenedGame,
   url: string,
-  tier: Tier,
+  tier: BrowserCaptureTier,
   requested: Set<string>,
 ): Promise<number | undefined> {
   const manifestUrl = new URL('assets/manifest.json', url).href;
@@ -171,6 +173,7 @@ export async function runVerify(options: RunVerifyOptions): Promise<RunVerifyRes
   let slot: Awaited<ReturnType<typeof acquireSlot>> | undefined;
   let timer: NodeJS.Timeout | undefined;
   try {
+    requireBrowserCaptureTier(options.tier);
     slot = await acquireSlot(options.slots);
     timer = setTimeout(() => {
       timedOut = true;

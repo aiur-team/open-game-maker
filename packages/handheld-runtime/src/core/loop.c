@@ -39,14 +39,22 @@ int ogm_drain_jobs(ogm_rt_t *rt) {
     return ogm_report_exception(rt);
   if (rt->rejection_alloc_failed)
     return ogm_oom(rt, false);
-  if (rt->rejections) {
+  while (rt->rejections) {
     ogm_rejection_t *item = rt->rejections;
     rt->rejections = item->next;
-    status = ogm_report_error(rt, item->reason);
+    if (JS_IsUndefined(rt->on_player_rejection)) {
+      status = ogm_report_error(rt, item->reason);
+    } else {
+      JSValue result = JS_Call(rt->ctx, rt->on_player_rejection, JS_UNDEFINED,
+                               1, &item->reason);
+      status = JS_IsException(result) ? ogm_report_exception(rt) : OGM_OK;
+      JS_FreeValue(rt->ctx, result);
+    }
     JS_FreeValue(rt->ctx, item->promise);
     JS_FreeValue(rt->ctx, item->reason);
     js_free_rt(rt->js, item);
-    return status;
+    if (status != OGM_OK)
+      return status;
   }
   return OGM_OK;
 }

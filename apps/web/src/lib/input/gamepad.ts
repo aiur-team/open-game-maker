@@ -1,6 +1,6 @@
 // The app's only gamepad reader. Every animation frame it hands a snapshot of each pad to onFrame subscribers (OGM-075
 // forwards them into a game) and, while no game is in play mode, turns presses into the key presses the menus already
-// understand: d-pad or left stick to arrows, A to Enter, B to Escape, LB/RB to the previous/next focus zone.
+// understand: d-pad or left stick to arrows, A to Enter, B or Start to Escape, LB/RB to the previous/next focus zone.
 export type GamepadSnapshot = {
   index: number;
   axes: number[];
@@ -14,7 +14,7 @@ type PadState = { buttons: boolean[]; held: Partial<Record<Dir, { since: number;
 const DEAD_ZONE = 0.5;
 const REPEAT_AFTER = 400;
 const REPEAT_EVERY = 120;
-const BUTTON_KEYS: Record<number, string> = { 0: 'Enter', 1: 'Escape' };
+const BUTTON_KEYS: Record<number, string> = { 0: 'Enter', 1: 'Escape', 9: 'Escape' };
 const ZONE_BUTTONS: Record<number, 'prev' | 'next'> = { 4: 'prev', 5: 'next' };
 export const ZONE_EVENT = 'ogm:zone';
 

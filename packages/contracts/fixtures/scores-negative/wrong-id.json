@@ -1,0 +1,22 @@
+{
+  "v": 1,
+  "type": "score",
+  "id": "dev_01JF0000000000000000000000:1041",
+  "device": "dev_01JF0000000000000000000000",
+  "seq": 1042,
+  "game": "g-rr",
+  "release": "rel_01J00000000000000000000000",
+  "build": "bld_01J00000000000000000000000",
+  "profile": "prf_01JF0000000000000000000000",
+  "player": "Mia",
+  "board": "high",
+  "value": 48200,
+  "run": {
+    "durationMs": 312000,
+    "mode": "classic",
+    "seed": 91233
+  },
+  "at": "2026-12-11T14:03:22Z",
+  "clock": "untrusted",
+  "prev": ""
+}

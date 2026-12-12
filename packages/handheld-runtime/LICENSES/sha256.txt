@@ -1,0 +1,4 @@
+SHA-256 by Brad Conte, from https://github.com/B-Con/crypto-algorithms.
+
+This code is released into the public domain free of any restrictions.
+Provided as is, without any guarantees.

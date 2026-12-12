@@ -17,6 +17,7 @@ export * as three from './three/index.js';
 export * as achievements from './achievements.js';
 export * as analytics from './analytics.js';
 export { createAchievements, type AchievementHooks, type AchievementsApi } from './achievements.js';
+export { createScores, type ScoresApi } from './scores.js';
 export {
   createAnalytics,
   PLATFORM_ANALYTICS_EVENTS,

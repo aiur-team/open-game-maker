@@ -1,0 +1,21 @@
+{
+  "at": "2026-12-12T12:00:00.000Z",
+  "baseRevision": 3,
+  "build": "bld_00000000000000000000000001",
+  "clock": "untrusted",
+  "data": {
+    "level": 1
+  },
+  "device": "dev_01M9N1ZMG0041061050R3GG28A",
+  "game": "g_00000000000000000000000001",
+  "id": "dev_01M9N1ZMG0041061050R3GG28A:42",
+  "profile": "prf_00000000000000000000000001",
+  "reason": "pause",
+  "release": "rel_00000000000000000000000001",
+  "saveSchemaVersion": 1,
+  "seq": 42,
+  "sig": "gLVymzvltLmUW6lEqNRwgqe3A8NAFwfpnQ8v3yxyUT18gdn4Xs12bBQUQU2M5guDNv95iTmsOgSFGsdIjWH-Bw",
+  "slot": "auto",
+  "type": "save",
+  "v": 1
+}

@@ -27,6 +27,7 @@ import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contrac
 
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { breadcrumb } from '../telemetry/telemetry';
+import { draftScoreResult, type ScoreRequest, type ScoreResult } from './hud/scores';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings' | 'restoreSave'> & {
   iframe?: HTMLIFrameElement;
@@ -147,6 +148,7 @@ export type MountGameFrameOptions = {
   hostBack?: boolean;
   /** The embedding surface shows `host.runOptions` sheets (`state().runOptions`) and answers `closeRunOptions`. */
   runOptions?: boolean;
+  onScoreRequest?(request: ScoreRequest): Promise<ScoreResult>;
   /** Back had no handler in the game: reload it at its root screen. */
   onRootRequest?: () => void;
   draftGrant?: string;
@@ -338,6 +340,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         ...(options.hostBack ? ['host.back'] : []),
         ...(options.onPauseRequest ? ['host.pause', 'host.menuResume'] : []),
         ...(options.runOptions ? ['host.runOptions'] : []),
+        ...(options.onScoreRequest ? ['host.scores'] : []),
       ],
       ...(hostAudio
         ? {
@@ -355,6 +358,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
        * have their own 20 s stall timer, so this only guards a frame that never answers.
        */
       readyTimeoutMs: 30_000,
+      onSystemButton: (button) => {
+        if (disposed) return;
+        if (button === 'pause') options.onPauseRequest?.();
+        else if (current.back?.enabled) frame.send('navigation.back', {});
+      },
       onReady: (manifest, marks, startupHold) => {
         if (current.bridgeState === 'error') return;
         /* A game built on a newer core than this app: it plays with today's controls; the note rides with any crash. */
@@ -557,6 +565,18 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       'net.pause.position',
     ] as const
   ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
+
+  const respondToScore = async (request: ScoreRequest) => {
+    let result: ScoreResult;
+    try {
+      result = options.onScoreRequest ? await options.onScoreRequest(request) : draftScoreResult(request);
+    } catch {
+      result = { ok: false, error: 'score_unavailable' };
+    }
+    if (!disposed) frame.send('score.result', { ...result, requestId: request.payload.requestId });
+  };
+  const stopScoreSubmit = frame.on('score.submit', (payload) => void respondToScore({ t: 'score.submit', payload }));
+  const stopScoreQuery = frame.on('score.query', (payload) => void respondToScore({ t: 'score.query', payload }));
 
   let currentSettings: PlayerSettings | undefined;
   let editorMusicMuted = false;
@@ -768,6 +788,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopRootRequest();
       stopHd2d();
       stopEditorPanels();
+      stopScoreSubmit();
+      stopScoreQuery();
       for (const stop of stopRoomMessages) stop();
       if (activePlacement !== undefined) {
         clearTimeout(activePlacement.timer);

@@ -1,11 +1,11 @@
 import { lstat, mkdir, readFile, realpath } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, relative, resolve, sep } from 'node:path';
 
-import { IMAGE_SLOTS, ImageSlots, type SlotId, type ViewportId } from '@ogm/contracts';
+import { IMAGE_SLOTS, ImageSlots, type SlotId, type ImageVariantId } from '@ogm/contracts';
 import sharp, { type OverlayOptions } from 'sharp';
 
 type Anchor = { x: number; y: number; width: number };
-type Layer = { src: string; anchors: Partial<Record<ViewportId, Anchor>> };
+type Layer = { src: string; anchors: Partial<Record<ImageVariantId, Anchor>> };
 
 function publicPath(publicRoot: string, path: string): string {
   if (isAbsolute(path)) throw new Error(`${path}: image path must be relative to public`);
@@ -65,7 +65,7 @@ export async function composeSlots(game: string): Promise<string[]> {
   for (const [slotName, entry] of Object.entries(parsed.data) as [SlotId, (typeof parsed.data)[SlotId]][]) {
     if (!entry || entry.mode !== 'layered' || !entry.variants) continue;
     const viewports = [
-      ...new Set([...IMAGE_SLOTS[slotName].viewports, ...(Object.keys(entry.variants) as ViewportId[])]),
+      ...new Set([...IMAGE_SLOTS[slotName].viewports, ...(Object.keys(entry.variants) as ImageVariantId[])]),
     ];
     const missing = viewports.find((viewport) => !entry.variants?.[viewport]);
     if (missing) throw new Error(`images.${slotName}: missing variant for ${missing}`);
@@ -98,7 +98,7 @@ export async function composeSlots(game: string): Promise<string[]> {
   for (const [slotName, entry] of Object.entries(parsed.data) as [SlotId, (typeof parsed.data)[SlotId]][]) {
     if (!entry || entry.mode !== 'layered') continue;
     const slot = IMAGE_SLOTS[slotName];
-    const viewports = [...new Set([...slot.viewports, ...(Object.keys(entry.variants ?? {}) as ViewportId[])])];
+    const viewports = [...new Set([...slot.viewports, ...(Object.keys(entry.variants ?? {}) as ImageVariantId[])])];
     for (const viewport of viewports) {
       const display = slot.display[viewport];
       const width = Math.round(display.width * 2);

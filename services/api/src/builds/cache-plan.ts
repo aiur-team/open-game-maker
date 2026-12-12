@@ -54,8 +54,10 @@ export async function storeDisplayImageBlobs(
           tiers: ['*'],
         });
         for (const tier of plan.tiers) {
-          plan.totals[tier].boot.bytes += bytes.length;
-          plan.totals[tier].boot.files += 1;
+          const boot = plan.totals[tier]?.boot;
+          if (!boot) throw new BuildCacheError('cache_plan_invalid');
+          boot.bytes += bytes.length;
+          boot.files += 1;
         }
         known.add(sha256);
       }
@@ -378,11 +380,12 @@ function totalsFor(tiers: CachePlan['tiers'], entries: CachePlanEntry[]): CacheP
     mobile: phaseTotals(),
     low: phaseTotals(),
   };
-  for (const entry of entries) {
-    for (const tier of tiers) {
+  for (const tier of tiers) {
+    const tierTotals = (totals[tier] ??= phaseTotals());
+    for (const entry of entries) {
       if (!entry.tiers.includes('*') && !entry.tiers.includes(tier)) continue;
-      totals[tier][entry.phase].bytes += entry.bytes;
-      totals[tier][entry.phase].files += 1;
+      tierTotals[entry.phase].bytes += entry.bytes;
+      tierTotals[entry.phase].files += 1;
     }
   }
   return totals;
@@ -393,17 +396,15 @@ function lineageFor(previousBuildId: string, previous: CachePlan | null, current
   const currentHashes = new Set(current.entries.map(({ sha256 }) => sha256));
   const added = [...currentHashes].filter((sha256) => !previousHashes.has(sha256)).sort();
   const removed = [...previousHashes].filter((sha256) => !currentHashes.has(sha256)).sort();
-  const addedBytes = { desktop: 0, mobile: 0, low: 0 } satisfies Record<Tier, number>;
+  const tiers = new Set(current.tiers);
+  const addedBytes = { desktop: 0, mobile: 0, low: 0, ...(tiers.has('mini') ? { mini: 0 } : {}) };
   for (const sha256 of added) {
     const matching = current.entries.filter((entry) => entry.sha256 === sha256);
     const bytes = matching[0]?.bytes ?? 0;
     if (matching.some((entry) => entry.bytes !== bytes)) throw new BuildCacheError('cache_plan_hash_size_mismatch');
-    for (const tier of TIERS) {
-      if (
-        current.tiers.includes(tier) &&
-        matching.some((entry) => entry.tiers.includes('*') || entry.tiers.includes(tier))
-      ) {
-        addedBytes[tier] += bytes;
+    for (const tier of tiers) {
+      if (matching.some((entry) => entry.tiers.includes('*') || entry.tiers.includes(tier))) {
+        addedBytes[tier] = (addedBytes[tier] ?? 0) + bytes;
       }
     }
   }

@@ -12,6 +12,7 @@ import {
   SDK_PROTOCOL,
 } from '../src/bridge.js';
 import { InputFrameSchema, PhaseSchema } from '../src/room.js';
+import { WebScoreSubmitSchema } from '../src/scores.js';
 import { loadJson } from './helpers.js';
 import { emittedValidator } from './json-schema.js';
 
@@ -89,6 +90,73 @@ describe('bridge contract', () => {
   it('carries the hello tier the host picked', () => {
     const hello = hostToGameSchema.parse(loadJson('fixtures/bridge.v1.json'));
     expect(hello.t === 'hello' && hello.payload.tier).toBe('mobile');
+  });
+
+  it('accepts score submissions from the game', () => {
+    const submit = {
+      v: 1,
+      id: 'm1',
+      t: 'score.submit',
+      payload: { requestId: 'r1', board: 'high', value: 48_200, run: { durationMs: 312_000, difficulty: 'expert' } },
+    };
+    expect(gameToHostSchema.parse(submit)).toEqual(submit);
+    expect(hostToGameSchema.safeParse(submit).success).toBe(false);
+    expect(bridgeJson(submit)).toBe(true);
+  });
+
+  it('uses the same run metadata rules for bridge and web score submissions', () => {
+    const entry = { board: 'high', value: 48_200, run: { durationMs: 312_000, bonus: true } };
+    const submit = { v: 1, id: 'm1', t: 'score.submit', payload: { requestId: 'r1', ...entry } };
+    const webSubmit = { id: 'web_01JF0000000000000000000000', buildId: 'build-1', ...entry };
+    expect(issuePaths(WebScoreSubmitSchema, webSubmit)).toEqual(['run']);
+    expect(issuePaths(gameToHostSchema, submit)).toEqual(['payload.run']);
+    expect(bridgeJson(submit)).toBe(false);
+  });
+
+  it('rejects run metadata that becomes a non-object when forwarded as JSON', () => {
+    const submit = {
+      v: 1,
+      id: 'm1',
+      t: 'score.submit',
+      payload: { requestId: 'r1', board: 'high', value: 48_200, run: new Date(0) },
+    };
+    expect(issuePaths(gameToHostSchema, structuredClone(submit))).toEqual(['payload.run']);
+  });
+
+  it('accepts household score queries from the game', () => {
+    const query = {
+      v: 1,
+      id: 'm2',
+      t: 'score.query',
+      payload: { requestId: 'r2', board: 'high', kind: 'top', scope: 'household', limit: 10 },
+    };
+    expect(gameToHostSchema.parse(query)).toEqual(query);
+    expect(bridgeJson(query)).toBe(true);
+    const publicQuery = { ...query, payload: { ...query.payload, scope: 'everyone' } };
+    expect(issuePaths(gameToHostSchema, publicQuery)).toEqual(['payload.scope']);
+    expect(bridgeJson(publicQuery)).toBe(false);
+  });
+
+  it('returns the submission result for the matching request from the host', () => {
+    const result = {
+      v: 1,
+      id: 'm3',
+      t: 'score.result',
+      payload: {
+        requestId: 'r1',
+        ok: true,
+        submit: { id: 'web_01JF0000000000000000000000', status: 'accepted', personalBest: true, rank: 1, flags: [] },
+      },
+    };
+    expect(hostToGameSchema.parse(result)).toEqual(result);
+    expect(gameToHostSchema.safeParse(result).success).toBe(false);
+    expect(bridgeJson(result)).toBe(true);
+  });
+
+  it('rejects negative submissions at the score value', () => {
+    const submit = { v: 1, id: 'm1', t: 'score.submit', payload: { requestId: 'r1', board: 'high', value: -1 } };
+    expect(issuePaths(gameToHostSchema, submit)).toEqual(['payload.value']);
+    expect(bridgeJson(submit)).toBe(false);
   });
 
   it('accepts load progress and completion messages from a game', () => {

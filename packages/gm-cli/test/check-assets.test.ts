@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import type { AssetsLock } from '@ogm/contracts';
+import { BoundaryVerdict, type AssetCard, type AssetsLock } from '@ogm/contracts';
 
 import { gm, tempDir } from './helpers.js';
 import { ORC, SYNTY, WALL, preparedLibrary, useOrc } from './assets-fixture.js';
@@ -188,6 +188,215 @@ describe('gm check assets', () => {
     const result = await gm(['check', 'assets'], { cwd, env: { OGM_ASSETS_ROOT: root } });
     expect(result.code).toBe(1);
     expect(result.err).toContain('assets/extra.png  unknown-id  file is not represented in assets.lock.json');
+  });
+
+  describe('--export', () => {
+    it('returns a rights refusal with the asset, pack and licence for a private asset in a shareable build', async () => {
+      const cwd = tempDir();
+      const root = preparedLibrary();
+      const options = { cwd, env: { OGM_ASSETS_ROOT: root } };
+      const used = await gm(['assets', 'use', SYNTY, '--family', 'detailed-low-poly', '--pov', 'iso'], options);
+      expect(used.code).toBe(0);
+
+      const result = await gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], options);
+
+      expect(result.code).toBe(1);
+      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+        allowed: false,
+        reasons: [
+          {
+            code: 'rights',
+            path: 'FBX/Buildings/SM_Bld_Prop_Torch_01.fbx',
+            detail: expect.stringContaining(`${SYNTY} export synty-polygon-goblin-war-camp LicenseRef-synty-personal`),
+          },
+        ],
+      });
+    });
+
+    it.each(['personal', 'shareable'])('allows a public CC0 asset in a %s build', async (mode) => {
+      const cwd = tempDir();
+      const root = preparedLibrary();
+      expect((await useOrc(cwd, root)).code).toBe(0);
+
+      const result = await gm(['check', 'assets', '--artifact', '--export', mode, '--json'], {
+        cwd,
+        env: { OGM_ASSETS_ROOT: root },
+      });
+
+      expect(result.code).toBe(0);
+      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({ allowed: true, reasons: [] });
+    });
+
+    it('rechecks a derived asset against the current source card even when only the derivative is locked', async () => {
+      const cwd = tempDir();
+      const root = preparedLibrary();
+      writeBlobLock(cwd, 'door-bytes');
+      const lockPath = join(cwd, 'assets.lock.json');
+      const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as AssetsLock;
+      const derivative = lock.assets[0]!;
+      derivative.license = 'CC0-1.0';
+      derivative.derived_from = [ORC];
+      writeFileSync(lockPath, JSON.stringify(lock));
+      const check = () =>
+        gm(['check', 'assets', '--artifact', '--export', 'personal', '--json'], {
+          cwd,
+          env: { OGM_ASSETS_ROOT: root },
+        });
+      expect((await check()).code).toBe(0);
+
+      const collectionPath = join(root, 'packs/kenney-mini-dungeon/collection.card.json');
+      const collection = JSON.parse(readFileSync(collectionPath, 'utf8')) as AssetCard;
+      collection.rights!.redistribution = 'none';
+      collection.rights!.basis[0]!.redistribution = 'none';
+      writeFileSync(collectionPath, JSON.stringify(collection));
+      const result = await check();
+
+      expect(result.code).toBe(1);
+      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+        allowed: false,
+        reasons: [
+          {
+            code: 'rights',
+            path: derivative.path,
+            detail: `${derivative.id} export kenney-mini-dungeon CC0-1.0: Effective rights prohibit redistribution`,
+          },
+        ],
+      });
+    });
+
+    it.each(['missing card', 'missing library', 'changed licence', 'quarantined card'])(
+      'refuses a derivative with a %s for its source',
+      async (problem) => {
+        const cwd = tempDir();
+        const root = preparedLibrary();
+        writeBlobLock(cwd, 'door-bytes');
+        const lockPath = join(cwd, 'assets.lock.json');
+        const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as AssetsLock;
+        const derivative = lock.assets[0]!;
+        derivative.license = 'CC0-1.0';
+        derivative.derived_from = [ORC];
+        writeFileSync(lockPath, JSON.stringify(lock));
+
+        const sourcePath = join(root, 'packs/kenney-mini-dungeon/cards/character-orc.card.json');
+        if (problem === 'missing card') rmSync(sourcePath);
+        if (problem === 'changed licence' || problem === 'quarantined card') {
+          const source = JSON.parse(readFileSync(sourcePath, 'utf8')) as AssetCard;
+          if (problem === 'changed licence') source.license = 'LicenseRef-caseportman-royalty-free';
+          else source.status = 'quarantined';
+          writeFileSync(sourcePath, JSON.stringify(source));
+        }
+
+        const result = await gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], {
+          cwd,
+          env: problem === 'missing library' ? {} : { OGM_ASSETS_ROOT: root },
+        });
+
+        expect(result.code).toBe(1);
+        expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+          allowed: false,
+          reasons: [
+            {
+              code: 'rights',
+              path: derivative.path,
+              detail: expect.stringContaining(`${derivative.id} export kenney-mini-dungeon CC0-1.0: Source ${ORC}`),
+            },
+          ],
+        });
+      },
+    );
+
+    it('checks the current Pixabay card for a legacy soundtrack source id containing underscores', async () => {
+      const cwd = tempDir();
+      const root = preparedLibrary();
+      const collectionPath = join(root, 'packs/kenney-mini-dungeon/collection.card.json');
+      const collection = JSON.parse(readFileSync(collectionPath, 'utf8')) as AssetCard;
+      const sourcePath = join(root, 'packs/kenney-mini-dungeon/cards/character-orc.card.json');
+      const source = JSON.parse(readFileSync(sourcePath, 'utf8')) as AssetCard;
+      const packPath = join(root, 'packs/pixabay-music-curated');
+      collection.id = 't1:pixabay-music-curated@2026-11-03';
+      collection.license = 'LicenseRef-Pixabay-Content-License';
+      source.id = 't1:pixabay-music-curated/fixture-artist-song-116998@2026-11-03';
+      source.collection = collection.id;
+      source.license = collection.license;
+      mkdirSync(join(packPath, 'cards'), { recursive: true });
+      writeFileSync(join(packPath, 'collection.card.json'), JSON.stringify(collection));
+      writeFileSync(join(packPath, 'cards/song.card.json'), JSON.stringify(source));
+
+      writeBlobLock(cwd, 'track-bytes');
+      const lockPath = join(cwd, 'assets.lock.json');
+      const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as AssetsLock;
+      const track = lock.assets[0]!;
+      track.id = 't3:blobs/audio/soundtrack/fixture-song';
+      track.license = collection.license;
+      track.derived_from = ['t1:pixabay-music-curated/fixture_artist-song-116998@2026-11-03'];
+      track.credit!.licenseSource = 'https://pixabay.com/service/license-summary/';
+      writeFileSync(lockPath, JSON.stringify(lock));
+
+      const check = () =>
+        gm(['check', 'assets', '--artifact', '--export', 'personal', '--json'], {
+          cwd,
+          env: { OGM_ASSETS_ROOT: root },
+        });
+      expect((await check()).code).toBe(0);
+
+      collection.rights!.redistribution = 'none';
+      collection.rights!.basis[0]!.redistribution = 'none';
+      writeFileSync(join(packPath, 'collection.card.json'), JSON.stringify(collection));
+      const refused = await check();
+      expect(refused.code).toBe(1);
+      expect(refused.out[0]).toContain('Effective rights prohibit redistribution');
+    });
+
+    it.each([
+      ['missing', undefined],
+      ['invalid', { redistribution: 'sometimes' }],
+    ])('names the asset and pack when its lock rights are %s', async (_description, rights) => {
+      const cwd = tempDir();
+      const root = preparedLibrary();
+      expect((await useOrc(cwd, root)).code).toBe(0);
+      const lockPath = join(cwd, 'assets.lock.json');
+      const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as AssetsLock;
+      const [asset] = lock.assets;
+      writeFileSync(lockPath, JSON.stringify({ ...lock, assets: [{ ...asset, rights }] }));
+
+      const result = await gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], {
+        cwd,
+        env: { OGM_ASSETS_ROOT: root },
+      });
+
+      expect(result.code).toBe(1);
+      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+        allowed: false,
+        reasons: [
+          {
+            code: 'rights',
+            path: asset!.path,
+            detail: `${ORC} export kenney-mini-dungeon CC0-1.0: Asset has missing or invalid rights`,
+          },
+        ],
+      });
+    });
+
+    it('requires an explicit lock for a built export even without web assets', async () => {
+      const cwd = tempDir();
+      mkdirSync(join(cwd, 'handheld'));
+      writeFileSync(join(cwd, 'handheld', 'game-mini.ogmpak'), 'handheld bundle');
+      expect((await gm(['check', 'assets', '--artifact'], { cwd })).code).toBe(0);
+
+      const result = await gm(['check', 'assets', '--artifact', '--export', 'personal', '--json'], { cwd });
+
+      expect(result.code).toBe(1);
+      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+        allowed: false,
+        reasons: [{ code: 'rights', path: 'assets.lock.json', detail: expect.stringContaining('export') }],
+      });
+    });
+
+    it('rejects an unknown export mode as a usage error', async () => {
+      const result = await gm(['check', 'assets', '--export', 'shared']);
+      expect(result.code).toBe(2);
+      expect(result.err[0]).toContain('--export must be personal or shareable');
+    });
   });
 
   describe('--artifact (the API release rights check runs it in the build output)', () => {

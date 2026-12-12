@@ -25,6 +25,7 @@ typedef struct {
   bool test_api;
   bool real_time;
   int *startup_status;
+  bool worker_sync;
 } ogm_opts_t;
 
 // A binding runs immediately after registration. Return -1 with a pending JS
@@ -38,6 +39,7 @@ int ogm_rt_eval_host(ogm_rt_t *rt, const char *path);
 int ogm_rt_load_replay_record(ogm_rt_t *rt, const char *path);
 int ogm_run_tick(ogm_rt_t *rt, uint32_t tick);
 ogm_fb_t *ogm_rt_fb(ogm_rt_t *rt);
+const ogm_fb_t *ogm_rt_player_overlay(const ogm_rt_t *rt);
 JSContext *ogm_rt_ctx(ogm_rt_t *rt);
 void ogm_rt_set_pad(ogm_rt_t *rt, uint32_t mask);
 uint64_t ogm_rt_work_units(const ogm_rt_t *rt);

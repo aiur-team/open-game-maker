@@ -64,7 +64,7 @@
   }
 
   globalThis.window = globalThis.self = globalThis;
-  globalThis.performance = { now };
+  globalThis.performance = { now, timeOrigin: native.__realTime ? Date.now() - now() : native.__epoch };
   globalThis.setTimeout = (callback, delay, ...args) => schedule(callback, delay, args, false);
   globalThis.setInterval = (callback, delay, ...args) => schedule(callback, delay, args, true);
   globalThis.clearTimeout = globalThis.clearInterval = clearTimer;

@@ -1,8 +1,20 @@
-import type { ActionFrame, ActionValue, GmTestHooks, HostApi, PlayerSettings, Viewport } from '@ogm/contracts';
+import type {
+  ActionFrame,
+  ActionValue,
+  GameToHost,
+  GmTestHooks,
+  HostApi,
+  HostToGame,
+  PlayerSettings,
+  Viewport,
+} from '@ogm/contracts';
 import { controlGlyph, currentBackScreen, onBackScreen, setMenuControlLayout } from '../menu/host-frames.js';
 import { SeededRng } from './rng.js';
 
 export type SendEnvelope = (type: string, payload: unknown, replyTo?: string) => void;
+
+type ScoreRequest = 'score.submit' | 'score.query';
+type ScoreReply = Extract<HostToGame, { t: 'score.result' }>['payload'];
 
 const defaultViewport: Viewport = {
   w: 0,
@@ -30,6 +42,7 @@ export class SdkHostApi implements HostApi {
     private readonly send: SendEnvelope,
     private readonly recordEvent: (kind: string, payload: unknown) => void,
     readonly rng: HostApi['rng'] = new SeededRng(),
+    readonly worker?: HostApi['worker'],
   ) {
     if (currentBackScreen()) this.sendBack();
   }
@@ -53,6 +66,9 @@ export class SdkHostApi implements HostApi {
 
   dispose(): void {
     this.stopBackScreen();
+    this.disposed = true;
+    for (const settle of this.scoreAnswers.values()) settle();
+    this.worker?.terminate();
   }
 
   readonly haptics: HostApi['haptics'] = {
@@ -168,6 +184,55 @@ export class SdkHostApi implements HostApi {
     const answer = this.runOptionsAnswer;
     this.runOptionsAnswer = undefined;
     answer?.(play);
+  }
+
+  private disposed = false;
+  private scoreSequence = 0;
+  private readonly scoreAnswers = new Map<string, (reply?: ScoreReply) => void>();
+
+  readonly scores: NonNullable<HostApi['scores']> = {
+    submit: async (board, entry) => {
+      const requestId = `s${++this.scoreSequence}`;
+      const reply = await this.requestScore('score.submit', { ...entry, requestId, board });
+      if (reply?.ok && reply.submit) return reply.submit;
+      if (reply && !reply.ok) throw new Error(reply.error ?? 'Score submission failed');
+      return { id: requestId, status: 'pending', personalBest: false };
+    },
+    best: async (board, scope) => {
+      const requestId = `s${++this.scoreSequence}`;
+      const reply = await this.requestScore('score.query', { requestId, kind: 'best', board, scope });
+      return reply?.ok ? (reply.rows?.[0] ?? null) : null;
+    },
+    top: async (board, { scope, limit } = {}) => {
+      const requestId = `s${++this.scoreSequence}`;
+      const reply = await this.requestScore('score.query', { requestId, kind: 'top', board, scope, limit });
+      return reply?.ok ? (reply.rows ?? []) : [];
+    },
+  };
+
+  private requestScore<T extends ScoreRequest>(
+    type: T,
+    payload: Extract<GameToHost, { t: T }>['payload'] & { requestId: string },
+  ): Promise<ScoreReply | undefined> {
+    if (this.disposed || !this.capabilities.has('host.scores')) return Promise.resolve(undefined);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => settle(), 10_000);
+      const settle = (reply?: ScoreReply) => {
+        clearTimeout(timer);
+        this.scoreAnswers.delete(payload.requestId);
+        resolve(reply);
+      };
+      this.scoreAnswers.set(payload.requestId, settle);
+      try {
+        this.send(type, payload);
+      } catch {
+        settle();
+      }
+    });
+  }
+
+  resolveScoreResult(reply: ScoreReply): void {
+    this.scoreAnswers.get(reply.requestId)?.(reply);
   }
 
   registeredHooks(): GmTestHooks | undefined {

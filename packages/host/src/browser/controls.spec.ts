@@ -45,6 +45,46 @@ test('a menu layout keeps the stick, A and B and hides the rest', async ({ page 
   await expect(page.locator('[data-action="block"]')).toBeHidden();
 });
 
+for (const { title, profile, claim, pause } of [
+  { title: 'Start', profile: 'generic-standard', claim: 0, pause: 9 },
+  { title: 'Miyoo Menu', profile: 'miyoo-mini-flip', claim: 2, pause: 16 },
+]) {
+  test(`${title} emits a single host pause`, async ({ page }) => {
+    await page.addInitScript(() => {
+      if (window.top !== window) return;
+      const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+      const pad = {
+        id: 'controls-spec-pad',
+        index: 0,
+        connected: true,
+        mapping: 'standard',
+        timestamp: 0,
+        axes: [0, 0, 0, 0],
+        buttons,
+      };
+      Object.defineProperty(navigator, 'getGamepads', { value: () => [pad] });
+    });
+    await open(page, `controls=menu&profile=${profile}`);
+    const setButton = (index: number, down: boolean) =>
+      page.evaluate(
+        async ({ index, down }) => {
+          const button = navigator.getGamepads()[0]!.buttons[index]!;
+          Object.assign(button, { pressed: down, touched: down, value: Number(down) });
+          await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+        },
+        { index, down },
+      );
+    await setButton(claim, true);
+    await setButton(claim, false);
+    expect(await page.evaluate(() => window.__host.system)).toEqual([]);
+    await setButton(pause, true);
+    await expect.poll(() => page.evaluate(() => window.__host.system)).toEqual(['pause']);
+    await setButton(pause, true);
+    await setButton(pause, false);
+    expect(await page.evaluate(() => window.__host.system)).toEqual(['pause']);
+  });
+}
+
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 844, height: 390 },

@@ -122,24 +122,9 @@ static void *resize_asset(JSRuntime *rt, void *opaque, void *ptr, size_t size) {
   return js_realloc_rt(rt, ptr, size);
 }
 
-JSValue ogm_read_asset(JSContext *ctx, JSValueConst this_val, int argc,
-                       JSValueConst *argv) {
-  (void)this_val;
+JSValue ogm_read_bundle_asset(JSContext *ctx, const char *path) {
   ogm_rt_t *rt = JS_GetContextOpaque(ctx);
-  size_t length;
-  const char *path =
-      JS_ToCStringLen(ctx, &length, argc ? argv[0] : JS_UNDEFINED);
-  if (!path)
-    return JS_EXCEPTION;
-  if (path[0] == '/' || strstr(path, "..") || strchr(path, ':') ||
-      strchr(path, '\\') || strlen(path) != length) {
-    JSValue result = JS_ThrowTypeError(
-        ctx, "ogmrt: fetch only reads bundle files (%s)", path);
-    JS_FreeCString(ctx, path);
-    return result;
-  }
   char *relative = strdup(path);
-  JS_FreeCString(ctx, path);
   if (!relative)
     return JS_ThrowOutOfMemory(ctx);
   int fd = rt->bundle_fd < 0 ? -1 : open_asset(rt->bundle_fd, relative);
@@ -182,6 +167,26 @@ JSValue ogm_read_asset(JSContext *ctx, JSValueConst this_val, int argc,
       JS_NewArrayBuffer(ctx, bytes, (size_t)size, 0, resize_asset, NULL, false);
   if (JS_IsException(result))
     js_free(ctx, bytes);
+  return result;
+}
+
+JSValue ogm_read_asset(JSContext *ctx, JSValueConst this_val, int argc,
+                       JSValueConst *argv) {
+  (void)this_val;
+  size_t length;
+  const char *path =
+      JS_ToCStringLen(ctx, &length, argc ? argv[0] : JS_UNDEFINED);
+  if (!path)
+    return JS_EXCEPTION;
+  JSValue result;
+  if (path[0] == '/' || strstr(path, "..") || strchr(path, ':') ||
+      strchr(path, '\\') || strlen(path) != length) {
+    result = JS_ThrowTypeError(ctx, "ogmrt: fetch only reads bundle files (%s)",
+                               path);
+  } else {
+    result = ogm_read_bundle_asset(ctx, path);
+  }
+  JS_FreeCString(ctx, path);
   return result;
 }
 

@@ -71,15 +71,17 @@ export async function planBuild(
   const jobs: BuildJob[] = [];
   const failures: BuildFailure[] = [];
   const modelItems: BuildItem[] = [];
+  const modelTiers = tiers.filter((tier) => tier !== 'mini');
 
   for (const entry of lock.assets) {
+    const extension = extname(entry.path).toLowerCase();
+    if (MODEL.has(extension) && modelTiers.length === 0) continue;
     const resolution = await resolveEntry(entry, locations);
     if (!resolution.ok) {
       failures.push({ id: entry.id, message: `${resolution.detail}. Try: ${resolution.fix}` });
       continue;
     }
     const source = resolution.primary;
-    const extension = extname(entry.path).toLowerCase();
     const meta = entry.meta;
     const item: BuildItem = { entry, source, ...(meta === undefined ? {} : { meta }) };
     if (MODEL.has(extension)) {
@@ -125,9 +127,9 @@ export async function planBuild(
         cacheKind: 'model',
         slug: slugFromId(item.entry.id),
         items: [item],
-        tiers,
+        tiers: modelTiers,
         /* `lod` changes the cache key so a build cached without LOD files is not reused for --lod. */
-        recipe: { ...recipe('model', tiers, [item]), ...(options.lod ? { lod: true } : {}) },
+        recipe: { ...recipe('model', modelTiers, [item]), ...(options.lod ? { lod: true } : {}) },
         ...(options.lod ? { lod: true } : {}),
       });
       continue;
@@ -145,8 +147,8 @@ export async function planBuild(
       cacheKind: 'model',
       slug: kitFolder(items[0]!).split('/').at(-1) ?? 'kit',
       items: sortedItems,
-      tiers,
-      recipe: recipe('kit', tiers, sortedItems),
+      tiers: modelTiers,
+      recipe: recipe('kit', modelTiers, sortedItems),
     });
   }
 

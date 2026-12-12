@@ -41,15 +41,24 @@ add_custom_command(
 
 file(GLOB core_sources CONFIGURE_DEPENDS "src/core/*.c")
 list(REMOVE_ITEM core_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/core/main.c")
-add_library(ogmcore STATIC ${core_sources} "${embedded_js}")
+file(GLOB gfx_sources CONFIGURE_DEPENDS "src/gfx/*.c" "src/bind/*.c")
+list(REMOVE_ITEM core_sources "${CMAKE_CURRENT_SOURCE_DIR}/src/core/cli_present.c")
+file(GLOB input_sources CONFIGURE_DEPENDS "src/input/*.c")
+file(GLOB presenter_sources CONFIGURE_DEPENDS "src/present/*.c")
+file(GLOB audio_out_sources CONFIGURE_DEPENDS "src/audio_out/*.c")
+add_library(ogmcore STATIC ${core_sources} ${gfx_sources} ${input_sources}
+    ${audio_out_sources} vendor/sha256/sha256.c "${embedded_js}")
 target_compile_options(ogmcore PRIVATE -Wall -Wextra -Werror -O2 -ffp-contract=off)
-target_include_directories(ogmcore PUBLIC src/core)
+target_include_directories(ogmcore PUBLIC src/core src/gfx PRIVATE src/bind src/input src/audio_out)
 target_include_directories(ogmcore SYSTEM PRIVATE vendor/stb)
 target_link_libraries(ogmcore PUBLIC qjs_vendor)
 
-add_executable(ogmrt src/core/main.c)
+add_executable(ogmrt src/core/main.c src/core/cli_present.c ${presenter_sources}
+    src/tools/pak.c src/tools/pak_manifest.c)
+target_include_directories(ogmrt PRIVATE src/present src/input src/audio_out src/bind
+    src/tools vendor/sha256)
 target_compile_options(ogmrt PRIVATE -Wall -Wextra -Werror -O2 -ffp-contract=off)
-target_link_libraries(ogmrt PRIVATE ogmcore)
+target_link_libraries(ogmrt PRIVATE ogmcore ${CMAKE_DL_LIBS})
 
 if(BUILD_TESTING)
     add_subdirectory(test)

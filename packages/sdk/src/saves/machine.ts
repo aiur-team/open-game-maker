@@ -10,6 +10,7 @@ export interface SaveMachine<S> {
   pause(): void;
   checkpoint(): void;
   hidden(): void;
+  suspend(acknowledge: () => void): void;
   interval(): void;
   restored(save: SaveData<S>): void;
   migrated(save: SaveData<S>): void;
@@ -33,22 +34,27 @@ export function createSaveMachine<S>(options: {
   let currentState: SaveState = 'idle';
   let dirty = false;
   let disposed = false;
-  let lastSafe = structuredClone(options.instance.serialize());
+  let lastSafe = options.instance.canSaveNow?.() === false ? undefined : structuredClone(options.instance.serialize());
 
   const transition = (state: SaveState) => {
     currentState = state;
     options.onState?.(state);
   };
-  const write = (reason: SaveWriteReason, supplied?: SaveData<S>) => {
-    if (disposed || (!dirty && supplied === undefined)) return;
+  const write = (
+    reason: SaveWriteReason,
+    { supplied, suspend = false }: { supplied?: SaveData<S>; suspend?: boolean } = {},
+  ) => {
+    if (disposed || (!suspend && !dirty && supplied === undefined)) return;
     let save = supplied;
     let serialized = false;
     if (save === undefined) {
-      if (options.instance.canSaveNow?.() === false) save = structuredClone(lastSafe);
-      else {
+      if (options.instance.canSaveNow?.() === false) {
+        if (lastSafe === undefined) return;
+        save = lastSafe;
+      } else {
         save = options.instance.serialize();
         serialized = true;
-        const thumbnail = options.captureThumbnail?.();
+        const thumbnail = suspend ? undefined : options.captureThumbnail?.();
         if (thumbnail) {
           const pictured = { ...save, thumbnail };
           // Leave room for the bridge envelope and do not make a previously valid large save too big.
@@ -86,12 +92,17 @@ export function createSaveMachine<S>(options: {
     pause: () => write('pause'),
     checkpoint: () => write('checkpoint'),
     hidden: () => write('hidden'),
+    suspend: (acknowledge) => {
+      if (disposed) return;
+      write('hidden', { suspend: true });
+      acknowledge();
+    },
     interval: () => write('interval'),
     restored: (save) => {
       lastSafe = structuredClone(save);
       dirty = false;
     },
-    migrated: (save) => write('migration', save),
+    migrated: (save) => write('migration', { supplied: save }),
     savedCloud: () => transition('saved_cloud'),
     conflict: () => transition('conflict'),
     queued: () => transition('queued'),

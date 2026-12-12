@@ -1,0 +1,33 @@
+{
+  "alpha-ramp": {
+    "ticks": 1,
+    "exact": false,
+    "ppm": "feed78a09f8d09c63ec0b522af632547432e62158a5137834e8ead391abf3f91"
+  },
+  "bench-1000": {
+    "ticks": 60,
+    "exact": false,
+    "ppm": "b2d3ca67a990485746c1366700187b2ca001e1f0385fd1d4c18a4abec82a5b2a",
+    "maxWorkUnits": 40
+  },
+  "errors": {
+    "ticks": 1,
+    "exact": true,
+    "ppm": "31b4a9b6d939c70ec6658f8023faab992025d9edef24b4ce4f4a5a6916f69faf"
+  },
+  "rectangles": {
+    "ticks": 1,
+    "exact": true,
+    "ppm": "e2428ff3ecd3fe21da515da8156185577b52dc135bf437ed583ba7c164b266df"
+  },
+  "sprites": {
+    "ticks": 1,
+    "exact": true,
+    "ppm": "33b14604d468b65228335961f167330c61ce17de905c37004a61b85560700e25"
+  },
+  "text": {
+    "ticks": 1,
+    "exact": true,
+    "ppm": "ef51cc148dec380ed95c4dd58b32f88fb53fb812df251a71d1b4977c42bf9185"
+  }
+}
