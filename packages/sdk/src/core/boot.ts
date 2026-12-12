@@ -651,7 +651,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'save.restore': {
           let save = envelope.payload as SaveData<unknown>;
           const currentVersion = active.instance.serialize().saveSchemaVersion;
-          if (save.saveSchemaVersion !== currentVersion) {
+          const requiresMigration = save.saveSchemaVersion !== currentVersion;
+          if (requiresMigration) {
             if (save.saveSchemaVersion !== currentVersion - 1 || !active.instance.migrate) {
               send('error', { code: 'save_unsupported', message: 'save version is not supported' }, envelope.id);
               return;
@@ -665,7 +666,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           }
           active.instance.restore(save as SaveData<S>);
           saveMachineState.current?.restored(save as SaveData<S>);
-          if (envelope.payload.saveSchemaVersion !== currentVersion) {
+          if (requiresMigration) {
             saveMachineState.current?.migrated(save as SaveData<S>);
           }
           awaitingStartupSave = false;

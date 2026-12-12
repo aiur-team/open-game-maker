@@ -4,7 +4,15 @@ import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
 import { REPORT_CAPTURE_MAX_CHARS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
-import { gameManifestSchema, ownedDataSchema, poseSchema, targetRefSchema, wasmRuntimeSchema } from './game.js';
+import {
+  builtGameManifestSchema,
+  compatibleManifestField,
+  gameManifestSchema,
+  ownedDataSchema,
+  poseSchema,
+  targetRefSchema,
+  wasmRuntimeSchema,
+} from './game.js';
 import {
   actionFrameSchema,
   controlsLayoutSchema,
@@ -315,19 +323,9 @@ export type HostToGame = z.infer<typeof hostToGameSchema>;
  */
 const sharedMedia = (extensions: string) => z.string().regex(new RegExp(`^/a/[0-9a-f]{64}\\.(${extensions})$`, 'u'));
 const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
-// Published bundles can send older values or declarations this host predates. Keep the wire fields loose.
-function hostManifestField<T extends z.ZodType>(schema: T) {
-  const field = z.unknown().transform((value) => schema.safeParse(value).data);
-  field._zod.toJSONSchema = () => ({});
-  return field.optional();
-}
-
-const readyManifestSchema = gameManifestSchema.extend({
-  wasmRuntime: hostManifestField(wasmRuntimeSchema),
-  ownedData: hostManifestField(ownedDataSchema),
-  maxPlayers: hostManifestField(gameManifestSchema.shape.maxPlayers),
-  assetBudgets: hostManifestField(gameManifestSchema.shape.assetBudgets),
-  portable: hostManifestField(gameManifestSchema.shape.portable),
+const readyManifestSchema = builtGameManifestSchema.extend({
+  wasmRuntime: compatibleManifestField(wasmRuntimeSchema),
+  ownedData: compatibleManifestField(ownedDataSchema),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.
   inputs: gameManifestSchema.shape.inputs.extend({
     touch: z.literal('self').optional(),

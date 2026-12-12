@@ -66,6 +66,34 @@ describe('save client', () => {
     );
   });
 
+  it('reads cloud connection settings from the original options', async () => {
+    const name = `ogm-client-test-${crypto.randomUUID()}`;
+    databases.push(name);
+    const fetch = vi.fn(async () => Response.json({ revision: 1 }));
+    class CloudOptions {
+      readonly gameId = ids.game;
+      readonly deviceId = ids.device;
+      readonly tabId = ids.tab;
+      readonly branchId = ids.branch;
+      readonly buildId = ids.build;
+      readonly fetch = fetch;
+      readonly onlineTarget = new EventTarget();
+      readonly encode = async () => new Uint8Array([1]);
+
+      constructor(readonly outbox: Outbox) {}
+
+      get baseUrl() {
+        return 'https://app.test/api/v1';
+      }
+    }
+    const client = new SaveClient(new CloudOptions(await Outbox.open(name)));
+    clients.push(client);
+
+    await client.put('auto', { saveSchemaVersion: 1, data: { hp: 3 }, reason: 'interval' });
+
+    expect(fetch).toHaveBeenCalledWith(`https://app.test/api/v1/saves/${ids.game}/auto`, expect.anything());
+  });
+
   it('keeps a local copy on 409 and leaves the cloud head untouched', async () => {
     const fetch = vi.fn(async () => Response.json({ headRevision: 7 }, { status: 409 }));
     const { client, outbox } = await setup(fetch as typeof globalThis.fetch);
@@ -434,7 +462,7 @@ describe('local save client', () => {
       queueMicrotask(() => {
         data.hp = 5;
       });
-      return { saveSchemaVersion: 2, data };
+      return { saveSchemaVersion: 2, data, thumbnail: 'data:image/webp;base64,UklGRg==' };
     };
     const migrated = { saveSchemaVersion: 2, data: { hp: 4 } };
     expect(await client.load('auto', { schema: 2, migratesFrom: 1, migrate })).toEqual({

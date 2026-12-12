@@ -79,7 +79,9 @@ function decodeJson<S>(bytes: Uint8Array): SaveData<S> {
 export class SaveClient<S> {
   private readonly states = new Map<SaveSlotId, SaveState>();
   private readonly heads = new Map<SaveSlotId, number>();
-  private readonly hosted?: CloudSaveOptions & Required<Pick<CloudSaveOptions, 'fetch' | 'onlineTarget' | 'encode'>>;
+  private readonly hosted?: { options: CloudSaveOptions } & Required<
+    Pick<CloudSaveOptions, 'fetch' | 'onlineTarget' | 'encode'>
+  >;
   private sequence = 0;
   private draining: Promise<void> | undefined;
   private retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -89,7 +91,7 @@ export class SaveClient<S> {
   constructor(private readonly options: SaveClientOptions) {
     if (options.mode === 'local') return;
     this.hosted = {
-      ...options,
+      options,
       fetch: options.fetch ?? globalThis.fetch.bind(globalThis),
       onlineTarget: options.onlineTarget ?? window,
       encode: options.encode ?? gzipJson,
@@ -147,10 +149,10 @@ export class SaveClient<S> {
       const record = await this.putLocal(this.options, slotId, save, options.ifMatch);
       return { state: 'saved_local', revision: record.baseRevision };
     }
-    const cloud = this.cloud;
+    const { options: cloud, encode } = this.cloud;
     this.transition(slotId, 'pending_local');
     const sequence = this.nextSequence();
-    const body = await cloud.encode({ saveSchemaVersion: save.saveSchemaVersion, data: save.data });
+    const body = await encode({ saveSchemaVersion: save.saveSchemaVersion, data: save.data });
     const headers: Record<string, string> = {
       'content-type': 'application/octet-stream',
       'content-encoding': 'gzip',
@@ -257,7 +259,8 @@ export class SaveClient<S> {
   }
 
   private async sendEntry(entry: OutboxEntry): Promise<PutResult> {
-    const { outbox, baseUrl, fetch } = this.cloud;
+    const { options, fetch } = this.cloud;
+    const { outbox, baseUrl } = options;
     try {
       const body = entry.body.buffer.slice(
         entry.body.byteOffset,
@@ -312,7 +315,7 @@ export class SaveClient<S> {
     if (this.options.mode === 'local') return;
     if (this.draining) return this.draining;
     this.draining = (async () => {
-      for (const entry of await this.cloud.outbox.pending()) {
+      for (const entry of await this.cloud.options.outbox.pending()) {
         if (this.state(entry.slotId) === 'read_only') continue;
         if (!force && entry.nextAttemptAt > this.now()) continue;
         await this.sendEntry(entry);
@@ -327,7 +330,8 @@ export class SaveClient<S> {
 
   async load(slotId: SaveSlotId, context: LoadContext<S>): Promise<LoadResult<S>> {
     if (this.options.mode === 'local') return this.loadLocal(this.options, slotId, context);
-    const { baseUrl, fetch, gameId } = this.cloud;
+    const { options, fetch } = this.cloud;
+    const { baseUrl, gameId } = options;
     const query = new URLSearchParams({ schema: String(context.schema) });
     if (context.migratesFrom !== undefined) query.set('migratesFrom', String(context.migratesFrom));
     const listResponse = await fetch(`${baseUrl}/saves/${encodeURIComponent(gameId)}?${query}`);
@@ -371,15 +375,10 @@ export class SaveClient<S> {
       if (migrated.saveSchemaVersion !== context.schema) {
         throw new Error(`Save migration returned schema ${migrated.saveSchemaVersion}, expected ${context.schema}`);
       }
-      const { thumbnail } = migrated;
       const committed = await this.putLocal(options, slotId, { ...migrated, reason: 'migration' }, revision, record.id);
       return {
         status: 'needs_migration',
-        save: {
-          saveSchemaVersion: committed.saveSchemaVersion,
-          data: committed.data as S,
-          ...(thumbnail === undefined ? {} : { thumbnail }),
-        },
+        save: { saveSchemaVersion: committed.saveSchemaVersion, data: committed.data as S },
         revision: committed.baseRevision,
       };
     }
@@ -390,7 +389,8 @@ export class SaveClient<S> {
   }
 
   async lease(takeover = false): Promise<{ expiresAt: string; previousHolder?: string }> {
-    const { fetch, baseUrl, gameId, deviceId, tabId } = this.cloud;
+    const { options, fetch } = this.cloud;
+    const { baseUrl, gameId, deviceId, tabId } = options;
     const response = await fetch(`${baseUrl}/saves/${gameId}/lease`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -409,7 +409,8 @@ export class SaveClient<S> {
   }
 
   private async heartbeat(): Promise<void> {
-    const { fetch, baseUrl, gameId, deviceId, tabId } = this.cloud;
+    const { options, fetch } = this.cloud;
+    const { baseUrl, gameId, deviceId, tabId } = options;
     await fetch(`${baseUrl}/saves/${gameId}/lease/heartbeat`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
@@ -427,6 +428,6 @@ export class SaveClient<S> {
     this.cloud.onlineTarget.removeEventListener('online', this.onOnline);
     if (this.retryTimer !== undefined) clearTimeout(this.retryTimer);
     if (this.heartbeatTimer !== undefined) clearInterval(this.heartbeatTimer);
-    this.cloud.outbox.close();
+    this.cloud.options.outbox.close();
   }
 }
