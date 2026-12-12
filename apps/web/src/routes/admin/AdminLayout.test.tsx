@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Link, MemoryRouter, Route, Routes } from 'react-router';
 import { expect, it, vi } from 'vitest';
 
 import { startGamepadPoller } from '../../lib/input';
@@ -70,6 +70,46 @@ it('keeps an import draft during a temporary role check failure and hides it aft
     access.error = undefined;
     rerender(importRoute());
     expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('');
+  } finally {
+    access.error = undefined;
+  }
+});
+
+it('lets an open outbox navigate between its list and detail during a temporary role check failure', () => {
+  function mailRoute() {
+    return (
+      <MemoryRouter initialEntries={['/admin/mail']}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route
+              path="mail"
+              element={
+                <>
+                  <Link to="/admin/mail/m_1">Read message</Link>
+                  <Link to="/admin/import">Import a game</Link>
+                </>
+              }
+            />
+            <Route path="mail/:messageId" element={<Link to="/admin/mail">Back to outbox</Link>} />
+            <Route path="import" element={<h1>Import form</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  const { rerender } = render(mailRoute());
+
+  try {
+    access.error = new ApiError(503, {});
+    rerender(mailRoute());
+    fireEvent.click(screen.getByRole('link', { name: 'Read message' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to outbox' }));
+    expect(screen.getByRole('link', { name: 'Read message' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Import a game' }));
+    expect(screen.getByText('Not allowed')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Import form' })).not.toBeInTheDocument();
   } finally {
     access.error = undefined;
   }

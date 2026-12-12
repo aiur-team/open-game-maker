@@ -24,11 +24,11 @@ export function AdminLayout() {
   const me = useAdminMe();
   const { pathname } = useLocation();
   const [needsSignIn, setNeedsSignIn] = useState(false);
-  const isAdminTool = Boolean(matchPath('/admin/import', pathname) || matchPath('/admin/mail/*', pathname));
+  const tool = matchPath('/admin/mail/*', pathname) ? 'mail' : matchPath('/admin/import', pathname) ? 'import' : null;
   const { data, error, isError, isPending, isRefetchError } = me;
   const authorized = requireAdmin(data ?? null) === 'ok';
   const transientRefetchError = isRefetchError && isTransientAdminError(error);
-  const lastAuthorizedTool = useRef<{ pathname: string; data: typeof data } | null>(null);
+  const lastAuthorizedTool = useRef<{ tool: NonNullable<typeof tool>; data: typeof data } | null>(null);
 
   useEffect(registerAdminTestApi, []);
   useEffect(() => {
@@ -39,25 +39,23 @@ export function AdminLayout() {
 
   useEffect(() => {
     // Retain only the tool that was visible before the transient error.
-    if (!isAdminTool || !authorized || needsSignIn || (isError && !transientRefetchError)) {
+    if (!tool || !authorized || needsSignIn || (isError && !transientRefetchError)) {
       lastAuthorizedTool.current = null;
     } else if (!isPending && !isError) {
-      lastAuthorizedTool.current = { pathname, data };
-    } else if (lastAuthorizedTool.current?.pathname !== pathname || lastAuthorizedTool.current?.data !== data) {
+      lastAuthorizedTool.current = { tool, data };
+    } else if (lastAuthorizedTool.current?.tool !== tool || lastAuthorizedTool.current?.data !== data) {
       lastAuthorizedTool.current = null;
     }
-  }, [authorized, data, isAdminTool, isError, isPending, needsSignIn, pathname, transientRefetchError]);
+  }, [authorized, data, isError, isPending, needsSignIn, tool, transientRefetchError]);
 
   if (needsSignIn) return <FreshSignIn />;
   if (isPending) return <p className="admin-state">Loading admin…</p>;
   const keepOpenTool =
-    transientRefetchError &&
-    lastAuthorizedTool.current?.pathname === pathname &&
-    lastAuthorizedTool.current.data === data;
+    transientRefetchError && lastAuthorizedTool.current?.tool === tool && lastAuthorizedTool.current.data === data;
   if (isError && !keepOpenTool) return <AdminError errors={[error]} />;
   if (!authorized) return <Navigate replace to="/all" />;
   /* These screens lay out their own full-width pages. */
-  if (isAdminTool || ['/admin/users', '/admin/ui'].some((path) => matchPath(path, pathname))) return <Outlet />;
+  if (tool || ['/admin/users', '/admin/ui'].some((path) => matchPath(path, pathname))) return <Outlet />;
 
   return (
     <div className="admin-shell">
