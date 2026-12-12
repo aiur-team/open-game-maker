@@ -173,8 +173,11 @@ export function MapEditor({
       .then((opened: EditorScene) => {
         if (!current) return;
         const held = drafts.get(key);
-        /* Keep dirty work and a save that finished after this read started. */
-        if (held && (held.history.present !== held.saved || held.rev > opened.rev)) {
+        /* An Undo can match the saved draft while an earlier write still needs confirmation. */
+        if (
+          held &&
+          (held.history.present !== held.saved || held.rev > opened.rev || autosaves.get(key)?.queue.hasPendingWrite)
+        ) {
           setDraft({ ...held, sprites: opened.sprites });
           return;
         }

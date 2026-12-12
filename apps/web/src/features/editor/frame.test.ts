@@ -543,6 +543,7 @@ describe('game frame adapter', () => {
     await vi.waitFor(() => expect(events).toEqual(['edit']));
     releaseEdit();
     await vi.waitFor(() => expect(events).toEqual(['edit', 'scene', 'play']));
+    expect(frame.setMode).not.toHaveBeenCalled();
     controller.dispose();
   });
 

@@ -1040,6 +1040,38 @@ describe('GameScreen', () => {
     expect(host.controller.dispose).not.toHaveBeenCalled();
     expect(host.controller.pause).not.toHaveBeenCalled();
   });
+  it('retains the live frame and editor lease across a same-build design refresh', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container } = renderGame('/g/game?mode=play', client);
+    await readyPlayFrame(undefined, false, [], false, ['live-edit']);
+    const mode = within(screen.getByRole('group', { name: 'Mode' }));
+    fireEvent.click(mode.getByRole('button', { name: 'Edit' }));
+    await waitFor(() => expect(editorApi.openTransactionStream).toHaveBeenCalledWith('game', 'main', 4));
+
+    const doc = { schemaVersion: 1, globals: { speed: 3 }, entities: {} };
+    editorApi.getDesignSnapshot.mockResolvedValue({ rev: 5, buildId: 'build', doc });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['design', 'game'] });
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
+    expect(editorApi.acquireLease).toHaveBeenCalledTimes(1);
+    expect(editorApi.releaseLease).not.toHaveBeenCalled();
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(container.querySelector('.game-screen.is-playing')).toBeVisible());
+    expect(host.controller.switchLiveMode).toHaveBeenLastCalledWith('play');
+    expect(host.controller.dispose).not.toHaveBeenCalled();
+
+    editorApi.getDesignSnapshot.mockResolvedValue({ rev: 5, buildId: 'new-build', doc });
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: ['design', 'game'] });
+    });
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'new-build' })),
+    );
+    expect(host.controller.dispose).toHaveBeenCalledOnce();
+  });
   it('persists a save emitted on live resume behind any write already in flight', async () => {
     const subscribers = new Set<(save: unknown) => void>();
     await host.controller.onSaveWrite.withImplementation(

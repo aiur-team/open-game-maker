@@ -128,6 +128,61 @@ it('sends and saves a painted scene even if the editor closes while the save is 
   await expect(registerFlush.mock.lastCall?.[0]!()).resolves.toEqual(apply.mock.lastCall?.[0]);
 });
 
+it('preserves an undone paint when reopening a scene after its save acknowledgement was lost', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const doc: SceneDoc = {
+    schemaVersion: 1,
+    game: 'undo-game',
+    scene: 'room',
+    packAdapter: 'test',
+    layers: { floor: { kind: 'tiles', order: 0 } },
+    objects: {},
+    hd2d: {},
+  };
+  const sprites = { stone: { facings: { E: '/stone.png' } } };
+  vi.mocked(getEditorScene).mockResolvedValueOnce({ rev: 1, author: null, doc, sprites });
+  let loseReply!: (error: Error) => void;
+  vi.mocked(saveEditorScene)
+    .mockReset()
+    .mockImplementationOnce(() => new Promise((_resolve, reject) => (loseReply = reject)));
+  const registerFlush = vi.fn<(flush: (() => Promise<SceneDoc | null | undefined>) | undefined) => void>();
+  const map = <MapEditor gameId="undo-game" scene="room" onLiveScene={vi.fn()} registerFlush={registerFlush} />;
+  const mounted = render(map);
+  fireEvent.click(await screen.findByRole('option', { name: 'stone' }));
+  const pointer = { point: { x: 0, y: 0 }, cell: { x: 1, y: 2 } };
+  act(() => {
+    canvas.current!.onPress(pointer);
+    canvas.current!.onRelease(pointer);
+  });
+  await waitFor(() => expect(saveEditorScene).toHaveBeenCalledTimes(1));
+  const painted = vi.mocked(saveEditorScene).mock.calls[0]![2].doc;
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  await act(async () => loseReply(new TypeError('connection lost')));
+  mounted.unmount();
+
+  vi.mocked(getEditorScene).mockResolvedValueOnce({ rev: 2, author: null, doc: painted, sprites });
+  vi.mocked(saveEditorScene)
+    .mockResolvedValueOnce({ rev: 2, doc: painted, saved: false })
+    .mockImplementationOnce(async (_game, _scene, body) => ({ rev: 3, doc: body.doc, saved: true }));
+  await act(async () => void render(map));
+  const flush = registerFlush.mock.lastCall?.[0];
+  expect(flush).toBeTypeOf('function');
+
+  let saved: SceneDoc | null | undefined;
+  await act(async () => {
+    saved = await flush!();
+  });
+  expect(saveEditorScene).toHaveBeenCalledTimes(3);
+  expect(vi.mocked(saveEditorScene).mock.calls[2]![2].baseRev).toBe(2);
+  expect(saved?.layers.floor?.tiles).toEqual({});
+});
+
 it('preserves a concurrently merged tile through an active stroke and undo', async () => {
   vi.stubGlobal(
     'ResizeObserver',

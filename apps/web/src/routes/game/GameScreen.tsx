@@ -438,6 +438,15 @@ export function GameScreen({
   const [watcherCamera, setWatcherCamera] = useState<'follow' | 'free'>('follow');
   const activeSnapshot =
     canEdit && adopted?.gameId === gameId && adopted.branch === branch ? adopted.snapshot : design.data?.snapshot;
+  const mountedSnapshot = useRef<{ scope: string; attempt: number; snapshot: DesignSnapshot }>(undefined);
+  // Same-build revisions reach the live editor through its refresh and transaction stream.
+  const frameSnapshot =
+    liveEdit &&
+    mountedSnapshot.current?.scope === runScope &&
+    mountedSnapshot.current.attempt === frameAttempt &&
+    mountedSnapshot.current.snapshot.buildId === activeSnapshot?.buildId
+      ? mountedSnapshot.current.snapshot
+      : activeSnapshot;
   const updateGate = useRef({ scope: launchScope, opened: false });
   if (updateGate.current.scope !== launchScope) updateGate.current = { scope: launchScope, opened: false };
   if (activeSnapshot && !accessPending && (canInspect || !design.isFetching)) updateGate.current.opened = true;
@@ -494,7 +503,7 @@ export function GameScreen({
   useLayoutEffect(() => {
     setFrameState(initialFrameState);
     setAudioStartedAttempt(null);
-  }, [gameId, branch, activeSnapshot, linkedSnapshot, activePreview?.accessId, frameAttempt]);
+  }, [gameId, branch, frameSnapshot, linkedSnapshot, activePreview?.accessId, frameAttempt]);
   /*
    * Retry once if the entry module, assets, or first-frame observer stalled on a busy host.
    */
@@ -852,7 +861,7 @@ export function GameScreen({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (container === null || activeSnapshot === undefined || gameId === '') return;
+    if (container === null || frameSnapshot === undefined || gameId === '') return;
     if (unavailableSliceBuild) {
       setFrameState({ bridgeState: 'error', dropped: 0 });
       return;
@@ -862,7 +871,7 @@ export function GameScreen({
       return;
     }
     if (otherBuild && linkedSnapshot === undefined) return;
-    const snapshot = linkedSnapshot ?? activeSnapshot;
+    const snapshot = linkedSnapshot ?? frameSnapshot;
     /* A linked build plays as it was built: no request-only preview, stage or scenery stands in for it. */
     const framePreview = linkedSnapshot ? undefined : activePreview;
     const frameStage = linkedSnapshot ? undefined : activeStage;
@@ -968,6 +977,7 @@ export function GameScreen({
     }
     if (mode === 'edit') controller.setEditorMusicMuted?.(true, loadSettings());
     frameRef.current = controller;
+    mountedSnapshot.current = { scope: runScope, attempt: frameAttempt, snapshot };
     const reportBuildId = framePreview?.buildId ?? snapshot.buildId;
     setBugContext({ gameId, buildHash: reportBuildId });
     setFrameController(controller);
@@ -981,7 +991,7 @@ export function GameScreen({
       setFrameController((current) => (current === controller ? undefined : current));
     };
   }, [
-    activeSnapshot,
+    frameSnapshot,
     unavailableSliceBuild,
     isSlice,
     accessPending,
@@ -989,6 +999,7 @@ export function GameScreen({
     build,
     needsGrant,
     frameAttempt,
+    runScope,
     freshStart,
     gameId,
     gamesOrigin,
@@ -1110,7 +1121,7 @@ export function GameScreen({
     mode: mode === 'edit' && liveEdit && !liveEditReady ? 'play' : mode,
     role: room.snapshot?.role,
     /* A linked build is shown read-only: no branch lease, so the head design never replaces it in the frame. */
-    activeSnapshot: otherBuild ? undefined : activeSnapshot,
+    activeSnapshot: otherBuild ? undefined : frameSnapshot,
     requestOnlySnapshot: otherBuild ? linkedSnapshot : requestOnlySnapshot,
     previewOnly: otherBuild ? false : sidePreview,
     refreshOnOpen: liveEdit,

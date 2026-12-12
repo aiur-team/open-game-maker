@@ -299,6 +299,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   let controlInputs: GameManifest['inputs'] | undefined;
   let legacySelfControls = false;
   let frameMode = options.mode;
+  const updateInputMode = (mode: 'play' | 'edit') => {
+    frameMode = mode;
+    gamepads.setMode(mode);
+    overlay.setEnabled(mode === 'play' && !legacySelfControls);
+  };
   let controlLayout = 'gameplay';
   const updateGamepad = (contextChanged = false) => {
     if (!controlInputs) return;
@@ -438,6 +443,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     on: bridge.on.bind(bridge) as GameFrame['on'],
     changeLiveMode: async (mode) => {
       await bridge.changeLiveMode(mode);
+      updateInputMode(mode);
       // The input recording cannot reproduce edits inside the running world.
       if (mode === 'edit') recorder?.markNonReplayable();
     },
@@ -445,9 +451,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     applyLiveDesign: bridge.applyLiveDesign.bind(bridge),
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;
-      frameMode = mode;
-      gamepads.setMode(mode);
-      overlay.setEnabled(mode === 'play' && !legacySelfControls);
+      updateInputMode(mode);
     },
     setSettings: (value) => {
       haptics.setSettings(value);

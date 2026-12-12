@@ -127,7 +127,7 @@ describe('createGameFrame', () => {
     frame.dispose();
   });
 
-  it('marks a deterministic recording non-replayable after entering live edit', async () => {
+  it('switches host controls after live mode acknowledgements and marks the recording non-replayable', async () => {
     const on = vi.spyOn(HostBridge.prototype, 'on');
     const request = vi.spyOn(HostBridge.prototype, 'request').mockResolvedValue({ tick: 60, state: { score: 0 } });
     const changeLiveMode = vi
@@ -148,14 +148,23 @@ describe('createGameFrame', () => {
       replay: { seed: 42 },
     });
     try {
+      const setPadMode = vi.spyOn(frame.gamepads, 'setMode');
+      const setOverlayEnabled = vi.spyOn(frame.overlay, 'setEnabled');
       const ready = on.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
       ready({ manifest: { deterministic: true, capabilities: ['live-edit'], inputs: { actions: {} } }, marks: [] });
+      setOverlayEnabled.mockClear();
 
       await expect(frame.changeLiveMode('edit')).rejects.toThrow('edit refused');
+      expect(setPadMode).not.toHaveBeenCalled();
+      expect(setOverlayEnabled).not.toHaveBeenCalled();
       expect((await frame.captureReplay())?.meta.replayable).toBe(true);
 
       await frame.changeLiveMode('edit');
+      expect(setPadMode).toHaveBeenLastCalledWith('edit');
+      expect(setOverlayEnabled).toHaveBeenLastCalledWith(false);
       await frame.changeLiveMode('play');
+      expect(setPadMode).toHaveBeenLastCalledWith('play');
+      expect(setOverlayEnabled).toHaveBeenLastCalledWith(true);
       expect((await frame.captureReplay())?.meta.replayable).toBe(false);
     } finally {
       frame.dispose();

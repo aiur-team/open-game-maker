@@ -329,7 +329,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           if (restoredMode === 'play') {
             liveEditing = false;
             currentMode = 'play';
-            frame.setMode('play');
           }
         } catch {
           if (!disposed) options.onLiveEditUnrecoverable?.();
@@ -340,7 +339,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       if (mode === 'edit' && !liveAllowed()) {
         try {
           await frame.changeLiveMode!('play');
-          frame.setMode('play');
         } catch {
           if (!disposed) options.onLiveEditUnrecoverable?.();
         }
@@ -349,7 +347,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       liveEditing = mode === 'edit';
       if (!liveEditing) unconfirmedDesign = undefined;
       currentMode = mode;
-      frame.setMode(mode);
     })
       .catch((error: unknown) => {
         if (requestedLiveMode === mode) requestedLiveMode = liveEditing ? 'edit' : 'play';

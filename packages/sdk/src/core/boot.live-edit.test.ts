@@ -200,14 +200,14 @@ it.each(['mode', 'scene'])('discards queued live edits when disposed during an a
   expect(bridge.send).not.toHaveBeenCalled();
 });
 
-it('discards local gameplay input received while an asynchronous switch to play is pending', async () => {
+it.each(['play', 'edit'] as const)('discards input during a pending %s transition', async (target) => {
   const game = createCounterGame().module;
   game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
-  let finishPlay!: () => void;
-  const playReady = new Promise<void>((resolve) => {
-    finishPlay = resolve;
+  let finish!: () => void;
+  const modeReady = new Promise<void>((resolve, reject) => {
+    finish = target === 'play' ? resolve : () => reject(new Error('edit unavailable'));
   });
-  const setMode = (mode: 'play' | 'edit') => (mode === 'play' ? playReady : undefined);
+  const setMode = (mode: 'play' | 'edit') => (mode === target ? modeReady : undefined);
   const mount = game.mount;
   game.mount = async (...args) => ({ ...(await mount(...args)), liveEdit: { setMode, applyScene: vi.fn() } });
   const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
@@ -228,12 +228,18 @@ it('discards local gameplay input received while an asynchronous switch to play 
     };
 
     bridge.onMessage!(message('edit', 'mode:edit'));
-    bridge.onMessage!(message('play', 'mode:play'));
+    if (target === 'play') bridge.onMessage!(message('play', 'mode:play'));
     tap();
     expect(runtime.clock.advance(17)).toBe(0);
-    finishPlay();
+    finish();
     await vi.waitFor(() =>
-      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'mode.changed', replyTo: 'play' })),
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'mode.changed',
+          replyTo: target,
+          payload: expect.objectContaining({ mode: target, ok: target === 'play' }),
+        }),
+      ),
     );
 
     runtime.clock.advance(17);

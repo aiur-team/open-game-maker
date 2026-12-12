@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react';
+import { useSyncExternalStore, type KeyboardEvent } from 'react';
 import { useFocusable } from '../../lib/input';
 import { GlassOrb } from './Glass';
 import { GlassSegmented } from './GlassForms';
@@ -17,6 +17,14 @@ function subscribeToCompactMode(onChange: () => void) {
   const viewport = window.matchMedia(compactQuery);
   viewport.addEventListener('change', onChange);
   return () => viewport.removeEventListener('change', onChange);
+}
+
+function activateOnEnter(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.key !== 'Enter' || !(event.target instanceof HTMLButtonElement) || event.target.disabled) return;
+  // Spatial navigation consumes Enter at the window, including Enter sent by the gamepad.
+  event.preventDefault();
+  event.stopPropagation();
+  event.target.click();
 }
 
 function ModeIcon({ mode }: { mode: EditorMode }) {
@@ -55,7 +63,7 @@ export function GlassEditorMode({
   const compactAction = useFocusable({ focusable: compact && !disabled });
   if (compact) {
     return (
-      <div className="ogm-glass-editor-mode" role="group" aria-label="Mode">
+      <div className="ogm-glass-editor-mode" role="group" aria-label="Mode" onKeyDown={activateOnEnter}>
         <GlassOrb
           ref={compactAction.ref}
           className="ogm-glass-editor-mode-compact"
@@ -71,7 +79,7 @@ export function GlassEditorMode({
     );
   }
   return (
-    <div className="ogm-glass-editor-mode">
+    <div className="ogm-glass-editor-mode" onKeyDown={activateOnEnter}>
       <GlassSegmented
         label="Mode"
         value={mode}

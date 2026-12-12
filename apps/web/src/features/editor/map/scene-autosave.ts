@@ -82,6 +82,10 @@ export class SceneAutosave<T> {
     private readonly timeoutMs = 15_000,
   ) {}
 
+  get hasPendingWrite(): boolean {
+    return this.running !== undefined || this.unconfirmed !== undefined;
+  }
+
   flush(): Promise<boolean> {
     if (this.running) return this.running;
     this.running = Promise.resolve().then(async () => {

@@ -549,6 +549,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             };
             const failure = () => {
               if (runtimeState.current !== active) return;
+              if (mode === 'edit' && !wasHeld) active.discardPendingInput();
               active.clock.setEditHeld(wasHeld);
               send('mode.changed', { mode, ok: false, error: 'mode change failed' }, envelope.id);
             };
