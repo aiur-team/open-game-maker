@@ -156,9 +156,23 @@ function matchRows(snapshot: MatchSnapshot): MatchRow[] {
   return [];
 }
 
+function waitingCommand(snapshot: Extract<MatchSnapshot, { kind: 'waiting' }>): MatchCommand | undefined {
+  if (snapshot.canStart) return { kind: 'start' };
+  if (snapshot.canReady) return { kind: 'ready', value: !snapshot.seats.some((seat) => seat?.local && seat.ready) };
+}
+
+function commandKey(command: MatchCommand | undefined): string | undefined {
+  if (!command) return;
+  if (command.kind === 'join') return `join:${command.roomId}`;
+  if (command.kind === 'manual') return `manual:${command.entry}`;
+  if (command.kind === 'ready') return `ready:${command.value}`;
+  return command.kind;
+}
+
 export function createPlayerMatchFlow(service: PlayerMatchService, changed: () => void) {
   let selection: { game: InstalledGame; choices: Choices; focus: number; solo: () => void } | undefined;
   let active: { mode: MatchMode; session: PlayerMatchSession; unsubscribe: () => void } | undefined;
+  let painted: { session: PlayerMatchSession; kind: MatchSnapshot['kind']; command?: string } | undefined;
   let rowId: string | undefined;
   let notice: string | undefined;
 
@@ -172,6 +186,7 @@ export function createPlayerMatchFlow(service: PlayerMatchService, changed: () =
   function leave(returnToChoices: boolean) {
     const previous = active;
     active = undefined;
+    painted = undefined;
     rowId = undefined;
     notice = undefined;
     if (!returnToChoices) selection = undefined;
@@ -184,6 +199,27 @@ export function createPlayerMatchFlow(service: PlayerMatchService, changed: () =
         changed();
       }
     }
+  }
+
+  function readSnapshot(): MatchSnapshot | undefined {
+    try {
+      return active?.session.snapshot();
+    } catch {
+      try {
+        leave(true);
+      } catch {
+        // The adapter can already be gone. The Player has released this reference.
+      }
+      notice = 'Could not read that match. Try again.';
+    }
+  }
+
+  function sendPainted(session: PlayerMatchSession, kind: MatchSnapshot['kind'], command: MatchCommand | undefined) {
+    if (!command || painted?.session !== session || painted.kind !== kind || painted.command !== commandKey(command))
+      return;
+    // A refresh can replace an action between frames. Confirm only the action that was shown.
+    painted = undefined;
+    session.send(command);
   }
 
   function open(game: InstalledGame, mode: MatchMode) {
@@ -209,22 +245,26 @@ export function createPlayerMatchFlow(service: PlayerMatchService, changed: () =
   function show(): PlayerMatchView | undefined {
     if (!selection) return;
     const { game, focus, choices } = selection;
-    if (!active) {
+    const snapshot = readSnapshot();
+    if (!active || !snapshot) {
       return { kind: 'choices', game: game.slug, focus, choices, notice: notice ?? choices[focus]?.unavailable };
     }
-    const snapshot = active.session.snapshot();
     if (snapshot.kind === 'waiting') {
-      const confirm = snapshot.canStart
-        ? 'Start'
-        : snapshot.canReady
-          ? snapshot.seats.some((seat) => seat?.local && seat.ready)
-            ? 'Not ready'
-            : 'Ready'
-          : '';
+      const command = waitingCommand(snapshot);
+      painted = { session: active.session, kind: snapshot.kind, command: commandKey(command) };
+      const confirm =
+        command?.kind === 'start' ? 'Start' : command?.kind === 'ready' ? (command.value ? 'Ready' : 'Not ready') : '';
       return { ...snapshot, title: game.title, confirm, notice: notice ?? snapshot.notice };
     }
     const rows = matchRows(snapshot);
     const selected = selectedRow(rows);
+    const row = rows[selected];
+    rowId = row?.id;
+    painted = {
+      session: active.session,
+      kind: snapshot.kind,
+      command: commandKey(row?.disabled ? undefined : row?.command),
+    };
     if (snapshot.kind === 'rooms') {
       const mode = active.mode;
       return {
@@ -294,14 +334,15 @@ export function createPlayerMatchFlow(service: PlayerMatchService, changed: () =
           }
         } else {
           const { session } = active;
-          const snapshot = session.snapshot();
+          const snapshot = readSnapshot();
+          if (!snapshot) return true;
           if (button === 'back') leave(snapshot.kind === 'rooms' || snapshot.kind === 'waiting');
-          else if (snapshot.kind === 'result' && button === 'confirm') leave(false);
-          else if (snapshot.kind === 'waiting') {
-            if ((button === 'start' || button === 'confirm') && snapshot.canStart) session.send({ kind: 'start' });
-            else if (button === 'confirm' && snapshot.canReady) {
-              const ready = snapshot.seats.some((seat) => seat?.local && seat.ready);
-              session.send({ kind: 'ready', value: !ready });
+          else if (snapshot.kind === 'result' && button === 'confirm') {
+            if (painted?.session === session && painted.kind === 'result') leave(false);
+          } else if (snapshot.kind === 'waiting') {
+            const command = waitingCommand(snapshot);
+            if (button === 'confirm' || (button === 'start' && command?.kind === 'start')) {
+              sendPainted(session, snapshot.kind, command);
             }
           } else {
             const rows = matchRows(snapshot);
@@ -311,7 +352,7 @@ export function createPlayerMatchFlow(service: PlayerMatchService, changed: () =
             }
             if (button === 'confirm') {
               const row = rows[focus];
-              if (row?.command && !row.disabled) session.send(row.command);
+              sendPainted(session, snapshot.kind, row?.disabled ? undefined : row?.command);
             }
           }
         }

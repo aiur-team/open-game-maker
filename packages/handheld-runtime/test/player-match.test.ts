@@ -87,9 +87,11 @@ describe('pad-driven Player match UI', () => {
     expect(service.open).toHaveBeenCalledWith(game, 'nearby');
     expect(flow.view()).toMatchObject({ kind: 'rooms', title: 'Play nearby', label: 'Wi-Fi · Local test Wi-Fi' });
     flow.press('down');
+    expect(matchHint(flow.view())).toBe('Enter');
     flow.press('confirm');
     expect(session.send).toHaveBeenLastCalledWith({ kind: 'manual', entry: 'address' });
     flow.press('down');
+    expect(matchHint(flow.view())).toBe('Join');
     flow.press('confirm');
     expect(session.send).toHaveBeenLastCalledWith({ kind: 'join', roomId: 'nearby' });
 
@@ -106,6 +108,7 @@ describe('pad-driven Player match UI', () => {
     flow.press('right');
     flow.press('confirm');
     expect(service.open).toHaveBeenCalledWith(game, 'online');
+    expect(matchHint(flow.view())).toBe('Host');
     flow.press('confirm');
     expect(session.send).toHaveBeenLastCalledWith({ kind: 'host' });
 
@@ -139,6 +142,7 @@ describe('pad-driven Player match UI', () => {
       canReady: true,
       canStart: true,
     });
+    expect(matchHint(flow.view())).toBe('Start');
     flow.press('start');
     expect(session.send).toHaveBeenLastCalledWith({ kind: 'start' });
 
@@ -147,6 +151,7 @@ describe('pad-driven Player match UI', () => {
     flow.press('confirm');
     expect(session.send).toHaveBeenLastCalledWith({ kind: 'reconnect' });
     flow.press('down');
+    expect(matchHint(flow.view())).toBe('Forfeit');
     flow.press('confirm');
     expect(session.send).toHaveBeenLastCalledWith({ kind: 'forfeit' });
     update({ kind: 'result', notice: 'Match forfeited.' });
@@ -157,5 +162,52 @@ describe('pad-driven Player match UI', () => {
     changed.mockClear();
     update({ kind: 'result', notice: 'A late event.' });
     expect(changed).not.toHaveBeenCalled();
+  });
+
+  it('waits for repaint when a refresh replaces a visible room or Ready becomes Start', () => {
+    const { flow, session, solo, update } = fixture();
+    const rooms = (id: string, name: string): MatchSnapshot => ({
+      kind: 'rooms',
+      canHost: false,
+      rooms: [{ id, name, occupied: 1, capacity: 2 }],
+    });
+    update(rooms('first', 'First room'));
+    flow.choose(game, solo);
+    flow.press('right');
+    flow.press('confirm');
+    expect(flow.view()).toMatchObject({ kind: 'rooms', rows: [{ label: 'First room' }] });
+    update(rooms('second', 'Second room'));
+    flow.press('confirm');
+    expect(session.send).not.toHaveBeenCalled();
+    expect(flow.view()).toMatchObject({ kind: 'rooms', rows: [{ label: 'Second room' }] });
+    flow.press('confirm');
+    expect(session.send).toHaveBeenLastCalledWith({ kind: 'join', roomId: 'second' });
+
+    update({ kind: 'waiting', seats: [null, null], canReady: true, canStart: false });
+    expect(matchHint(flow.view())).toBe('Ready');
+    update({ kind: 'waiting', seats: [null, null], canReady: false, canStart: true });
+    flow.press('confirm');
+    expect(session.send).toHaveBeenCalledTimes(1);
+    expect(matchHint(flow.view())).toBe('Start');
+    flow.press('confirm');
+    expect(session.send).toHaveBeenLastCalledWith({ kind: 'start' });
+  });
+
+  it('returns to the initiating choice with an explanation if a session snapshot fails during paint', () => {
+    const { flow, session, solo } = fixture();
+    flow.choose(game, solo);
+    flow.press('right');
+    flow.press('confirm');
+    expect(flow.view()?.kind).toBe('rooms');
+    vi.spyOn(session, 'snapshot').mockImplementationOnce(() => {
+      throw new Error('Fixture session is closed');
+    });
+    expect(flow.view()).toMatchObject({
+      kind: 'choices',
+      game: 'blobs',
+      focus: 1,
+      notice: 'Could not read that match. Try again.',
+    });
+    expect(session.leave).toHaveBeenCalledOnce();
   });
 });
