@@ -41,6 +41,7 @@ it('serves authorized game-scoped taxonomy counts with pack exclusions', async (
     kind: 'sprite',
     style: 'pixel-art',
     license: 'CC0-1.0',
+    rights: { uses: ['in-game'] },
     pack: { id: 'pack' },
     previews: {},
     tags: [],
@@ -275,4 +276,19 @@ it('serves authorized game-scoped taxonomy counts with pack exclusions', async (
       decisions: [expect.objectContaining({ id: 'one', state: 'allowed', sourceCard: 'review-43' })],
     }),
   );
+  const oldDislike = { id: 'two', at: '2026-12-10T20:00:00.000Z', source: 'Game assets', note: 'Old rating' };
+  const snapshot = await execute();
+  execute.mockResolvedValue({
+    ...snapshot,
+    decisions: { version: 1, assets: [] },
+    dislikes: [oldDislike],
+  } as typeof snapshot);
+  const fallback = await app.request(`${decisionUrl}?id=two`, { headers: asUser(creator) });
+  expect(await fallback.json()).toMatchObject({
+    assets: [
+      { id: 'two', state: 'disliked', at: oldDislike.at, note: oldDislike.note, decidedBy: null, sourceCard: null },
+    ],
+  });
+  const legacyPage = await app.request(`${branch}&scope=all&state=disliked`, { headers: asUser(creator) });
+  expect(await legacyPage.json()).toMatchObject({ assets: [{ id: 'two' }], nextCursor: null });
 }, 60_000);

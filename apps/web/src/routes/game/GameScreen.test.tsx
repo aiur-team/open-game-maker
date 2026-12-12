@@ -175,7 +175,10 @@ vi.mock('../../features/room/useRoomRuntime', async (importOriginal) => {
     },
   };
 });
-vi.mock('../games/useBranches', () => ({ useBranches: () => ({ data: branchList.value }) }));
+vi.mock('../games/useBranches', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../games/useBranches')>()),
+  useBranches: () => ({ data: branchList.value }),
+}));
 vi.mock('../../features/editor/frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/editor/frame')>()),
   ...host,

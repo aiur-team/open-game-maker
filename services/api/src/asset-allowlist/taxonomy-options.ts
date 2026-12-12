@@ -1,4 +1,5 @@
 import { POV_IDS, type CatalogTaxonomyOptions, type PovId } from '@ogm/asset-cards';
+import { assetDislikesForDecisions } from '@ogm/contracts';
 import type { Context } from 'hono';
 
 import type { ApiBindings } from '../app/types.js';
@@ -38,7 +39,7 @@ export async function taxonomyOptions(
         additions: [],
         removals: [],
         includePackRules: true,
-        ...(state !== undefined ? { includeDecisions: true } : {}),
+        ...(state !== undefined ? { includeDecisions: true, includeDislikes: true } : {}),
       })
       .catch((error: unknown) => {
         if (error instanceof CommitUnavailable) return null;
@@ -50,9 +51,8 @@ export async function taxonomyOptions(
     options.allowedIds = result.allowlist.assets.map((entry) => entry.id);
     options.allowedPacks = result.packRules?.packs.map((entry) => entry.id) ?? [];
     options.excludedIds = result.packRules?.excluded ?? [];
-    options.dislikedIds = result.decisions?.assets
-      .filter((entry) => entry.state === 'disliked')
-      .map((entry) => entry.id);
+    if (result.decisions)
+      options.dislikedIds = assetDislikesForDecisions(result.dislikes ?? [], result.decisions).map((entry) => entry.id);
   }
   return { scope, gameSlug: game.slug, options };
 }

@@ -116,4 +116,6 @@ replaces that row of stills with real artboards on their page.
 | Usage (creator and admin, Minerals and Gas) | `DsUsage01`–`07` | pending review | `usage-2158/` | #2158 |
 | Workflow indicator in chat | `DsWorkflowinchat01`–`05` | pending review | [prototype](https://claude.ai/artifact/6Nzcdw1BwVajqb8tCJ311c), `workflow-2159/` | #2159 |
 
-Catalogue audio result tiles use `AudioAssetTile` with each file's cached waveform and playback progress (core #2517); the canvas artboard update is an Executor follow-up.
+The catalogue, New Game assets step, editor asset sheet, game allowlist and chat drawer use `GlassAssetBrowser` (core #2538). Start with asset type, then drill down with breadcrumbs. Visual assets group by look, style family and category. Pack filters and sorting stay available below the top level. Game-context browsers start on Allowed and can switch to All assets. Audio results show album art and the file's cached waveform and playback progress (core #2517). The Wave 3 approved artboards are pinned in PR #2603 at canvas `1797062506-120d`. Game-scoped cards use protected taxonomy thumbnails at 1x or 2x when available. The existing art and varied samples remain the fallback. Review controls open above the current screen, and phone selection separates running vote totals from the selected group.
+
+Chat's plus orb opens the shared asset browser in a bottom drawer (`ABChat`, core #2538). Select assets and press the message orb to add removable tags to the draft. The file attachment action remains in the drawer.

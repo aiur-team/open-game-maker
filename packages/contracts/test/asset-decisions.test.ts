@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AssetDecisions,
   assetDecisionResolver,
+  assetDislikesForDecisions,
   changedSelectionDecisions,
   updateAssetDecisions,
 } from '../src/asset-decisions.js';
@@ -46,6 +47,31 @@ describe('game asset decisions', () => {
     const removal = { id, state: 'not-yet' as const, at: dislike.at, decidedBy: 'agent' };
     expect(changedSelectionDecisions(list, list, excluded, excluded, [removal])).toEqual([]);
     expect(changedSelectionDecisions(list, list, allowed, excluded, [removal])).toEqual([removal]);
+  });
+
+  it('projects prior dislikes without an invented actor and honors explicit states', () => {
+    const old = { id: 'old', at: '2026-12-10T20:00:00Z', source: 'Game assets', note: 'Too loud' };
+    const list = { version: 1 as const, assets: [] };
+    const rules = { version: 1 as const, packs: [], excluded: [] };
+    const time = '2026-12-11T21:00:00+01:00';
+    const notYet = { id: 'old', state: 'not-yet' as const, at: time, decidedBy: 'editor' };
+    const disliked = { ...notYet, id: 'new', state: 'disliked' as const, note: 'Poor fit' };
+    const canonical = { version: 1 as const, assets: [notYet, disliked] };
+    expect(assetDecisionResolver(list, rules, { version: 1, assets: [] }, [old])('old', undefined)).toEqual({
+      id: 'old',
+      state: 'disliked',
+      at: old.at,
+      note: old.note,
+      sourceCard: null,
+      decidedBy: null,
+    });
+    expect(assetDecisionResolver(list, rules, canonical, [old])('old', undefined)).toMatchObject({
+      state: 'not-yet',
+      decidedBy: 'editor',
+    });
+    expect(assetDislikesForDecisions([old], canonical)).toEqual([
+      { id: 'new', at: '2026-12-11T20:00:00.000Z', note: 'Poor fit', source: 'Asset decision' },
+    ]);
   });
 
   it.each([1, 2, 3])('records a removal from an allowed pack for tier %i', (tier) => {
