@@ -156,9 +156,8 @@ export function StudioMenu() {
   // `/all?menu=reviews[&review=<card>]` (#2275) opens the Tasks list, and that card, for the creator signed in.
   const [tasksLink, setTasksLink] = useState<{ creatorId: string; card?: string }>();
   const navigate = useNavigate();
-  const isShowcase = Boolean(matchPath('/g/showcase/:id', location.pathname));
-  const game = isShowcase ? null : matchPath('/g/:gameId/*', location.pathname);
-  const isGameView = Boolean(game || isShowcase);
+  const game = matchPath('/g/:gameId/*', location.pathname);
+  const isGameView = Boolean(game);
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
@@ -171,7 +170,7 @@ export function StudioMenu() {
     );
     return () => setGlobalOpen(false);
   }, [isGameView, controls, location.search, open, setGlobalOpen]);
-  const ownedGames = isShowcase || !actionPrincipal ? [] : builds.games.filter((item) => item.ownerId === creatorId);
+  const ownedGames = actionPrincipal ? builds.games.filter((item) => item.ownerId === creatorId) : [];
   // In a game, builds, reviews and Commands are that game's only; the core's and other games' stay on the library.
   const trackedGames = gameId === undefined ? ownedGames : ownedGames.filter((item) => item.id === gameId);
   const {
@@ -227,12 +226,11 @@ export function StudioMenu() {
   );
   const carded = oneCardPerRound(reviews, reviewCommands);
   const { finished, dismiss: dismissFinished } = useWorkerFinishes(workers, feeds, reviewPrincipal);
-  const visibleFinished =
-    isShowcase || !reviewPrincipal
-      ? []
-      : gameId
-        ? finished.filter(({ ticket }) => ticket.startsWith(gameId + ':'))
-        : finished;
+  const visibleFinished = !reviewPrincipal
+    ? []
+    : gameId
+      ? finished.filter(({ ticket }) => ticket.startsWith(gameId + ':'))
+      : finished;
   const gameTitles = useMemo(
     () => new Map([...builds.games, ...(adminReviewGames.data?.games ?? [])].map(({ id, title }) => [id, title])),
     [builds.games, adminReviewGames.data],
@@ -243,17 +241,13 @@ export function StudioMenu() {
     () => statusGroups(groupBuilds(visibleBuilds, gameTitles), ownedGames),
     [gameTitles, ownedGames, visibleBuilds],
   );
-  const scopedBuildGroups = isShowcase
-    ? []
-    : gameId === undefined
-      ? buildGroups
-      : buildGroups.filter((group) => group.gameId === gameId);
+  const scopedBuildGroups = gameId === undefined ? buildGroups : buildGroups.filter((group) => group.gameId === gameId);
   const buildingJobs = useMemo(() => visibleJobs.filter(isBuilding), [visibleJobs]);
   // Blocking still controls the menu state; its badge uses the approved orange for every open review.
   const blocked = canCreate && decisions.commands.some((command) => command.blocking);
   // The instance owner's thread with the Executor. A reply only raises a count, never text over the screen; its text
   // shows when the owner opens the thread.
-  const threadAccess = useThreadAccess(isShowcase ? undefined : actionPrincipal, session?.session?.id);
+  const threadAccess = useThreadAccess(actionPrincipal, session?.session?.id);
   useThreadPolling(actionPrincipal, threadAccess, session?.session?.id);
   const unreadReplies = useUnreadReplies(threadAccess ? reviewPrincipal : undefined);
   const newestThreadText = useNewestThreadText(threadAccess ? actionPrincipal : undefined);
@@ -599,7 +593,7 @@ export function StudioMenu() {
     );
   } else if (sheet === 'energy' && session) {
     sheetContent = <EnergyDetail close={close} />;
-  } else if (sheet === 'builds' && canCreate && !isShowcase) {
+  } else if (sheet === 'builds' && canCreate) {
     sheetContent = (
       <>
         <BuildPanel
@@ -789,7 +783,7 @@ export function StudioMenu() {
               <Icon name="bug" /> Report a problem
             </GlassMenuItem>
           )}
-          {canCreate && !inPause && !isShowcase ? (
+          {canCreate && !inPause ? (
             <>
               {reviewEntry}
               <div className={libraryMenu ? 'studio-library-places' : undefined}>
@@ -988,10 +982,10 @@ export function StudioMenu() {
           key={reviewPrincipal ? reviewViewKey : 'no-review'}
           open={open}
           onClose={close}
-          reviewsEntry={open && canCreate && !isShowcase ? reviewEntry : undefined}
-          cards={isShowcase ? [] : editCards}
-          sessions={isShowcase ? [] : editSessions}
-          decisions={isShowcase ? [] : editDecisions}
+          reviewsEntry={open && canCreate ? reviewEntry : undefined}
+          cards={editCards}
+          sessions={editSessions}
+          decisions={editDecisions}
           inbox={{
             workers,
             reviews: carded.reviews,
@@ -1012,7 +1006,7 @@ export function StudioMenu() {
           title={(gameId && gameTitles.get(gameId)) || 'Menu'}
           onBug={() => toggleSheet('bug')}
           onActivity={
-            canCreate && !isShowcase
+            canCreate
               ? () => {
                   readUpdates(gameId);
                   if (visibleFinished.length)
@@ -1041,9 +1035,7 @@ export function StudioMenu() {
           sound={{ volume, muted: sound === 'off', onVolume: changeVolume, onMute: setMuted }}
           utility={<div ref={traySlot} style={{ display: 'contents' }} />}
           canCreate={
-            canCreate &&
-            !isShowcase &&
-            (!gameId || controls?.editorGameId === gameId || ownedGames.some((item) => item.id === gameId))
+            canCreate && (!gameId || controls?.editorGameId === gameId || ownedGames.some((item) => item.id === gameId))
           }
           admin={requireAdmin(admin.data ?? null) === 'ok'}
           signedIn={Boolean(session)}
