@@ -74,16 +74,17 @@ describe('UI library catalogue', () => {
     expect(specimens.every((s) => s.classList.contains('is-light') && s.classList.contains('is-phone'))).toBe(true);
   });
 
-  it('shows the shared pencil in the Edit icon specimen', () => {
+  it('shows the shared pencil in the Edit and RPG option specimens', () => {
     render(
       <MemoryRouter>
         <UiLibrary />
       </MemoryRouter>,
     );
-    const specimen = within(screen.getByTestId('specimen-edit-icon'));
-    const edit = specimen.getByRole('button', { name: 'Edit' });
-    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
-    expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
+    const edit = within(screen.getByTestId('specimen-edit-icon')).getByRole('button', { name: 'Edit' });
+    const rpg = within(screen.getByTestId('specimen-glass-option')).getByRole('button', { name: 'RPG' });
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
+    expect(edit.querySelector('svg')?.outerHTML).toBe(pencil);
+    expect(rpg.querySelector('svg')?.outerHTML).toBe(pencil);
   });
 
   it('opens the picker stories on demand and preserves swaps and undo during catalogue failures', async () => {
