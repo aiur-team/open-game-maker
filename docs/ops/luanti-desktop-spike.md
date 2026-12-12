@@ -104,13 +104,18 @@ build_fixture() (
   git -C sources/luanti apply "$patches/port-exit-save.patch"
   if [ "$variant" = solo ]; then
     git -C sources/webshims apply "$patches/webshims-solo.patch"
+  else
+    git -C sources/webshims apply "$patches/webshims-baseline.patch"
+    node "$ogm/ops/luanti-spike/check-baseline-proxy.mjs" sources/webshims/src/emsocket/proxy.js
   fi
   "${heavy[@]}" bash -c 'time -p ./build_all.sh'
 
   local site="$spike/site/$variant"
   mkdir -p "$site/runtime" "$site/packs" "$site/sdk"
   cp build/luanti/bin/luanti.{js,wasm} "$site/runtime/"
-  printf '%s\n' "$variant" > "$site/runtime/build.txt"
+  local build_digest
+  build_digest=$(cd "$site/runtime" && sha256sum luanti.js luanti.wasm | sha256sum | cut -d ' ' -f 1)
+  printf '%s\n%s\n' "$variant" "$build_digest" > "$site/runtime/build.txt"
   cp build/fsroot.tar.zst "$site/packs/base.pack"
   cp "$spike"/packs/*.pack "$site/packs/"
   cp "$ogm"/ops/luanti-spike/{index.html,spike.mjs} "$site/"
@@ -129,10 +134,13 @@ build_fixture baseline
 
 The fixture binds the SDK callbacks before loading the classic engine script and passes the canvas through `Module`.
 Its `emloop_ready` callback reads the current heap globals and initializes the baseline socket shim without configuring
-a proxy. Filesystem, pack, restore, archive, first-frame and exit callbacks go through the SDK. The fixture uses
-memory storage, which bypasses volume and OPFS callbacks. The upstream launcher has inline handlers and probes
-external proxies. This fixture loads the engine directly under a same-origin CSP. Its smoke path excludes the
-terminal, screenshot and disk-usage commands. Confirm Emscripten, SDL input and worker behavior during the host run.
+a proxy. The baseline patch keeps UDP proxy activation off when both proxy URLs are empty, so idle local UDP sockets
+can wait for datagrams. The staged build marker identifies the variant and contains a digest of the staged JS and WASM.
+Restore requires that engine build identity, so keep the staged runtime used to create each save. Filesystem, pack,
+restore, archive, first-frame and exit callbacks go through the SDK. The fixture uses memory storage, which bypasses
+volume and OPFS callbacks. The upstream launcher has inline handlers and probes external proxies. This fixture loads
+the engine directly under a same-origin CSP. Its smoke path excludes the terminal, screenshot and disk-usage commands.
+Confirm Emscripten, SDL input and worker behavior during the host run.
 
 ## Serve the static fixture
 

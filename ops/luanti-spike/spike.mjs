@@ -14,12 +14,14 @@ const status = document.querySelector('output');
 const saveButton = document.querySelector('#save');
 let adapter;
 
-async function loadBuildVariant() {
+async function loadBuildIdentity() {
   const response = await fetch('./runtime/build.txt', { signal: AbortSignal.timeout(timeoutMs) });
   if (!response.ok) throw new Error(`Build identity failed with HTTP ${response.status}`);
-  const variant = (await response.text()).trim();
+  const [variant, digest, ...extra] = (await response.text()).trim().split(/\r?\n/u);
   if (variant !== 'baseline' && variant !== 'solo') throw new Error('Unrecognized Luanti build variant');
-  return variant;
+  if (extra.length || !/^[a-f0-9]{64}$/u.test(digest ?? '')) throw new Error('Invalid Luanti build digest');
+  const engineRevision = `27e23e447ba6e0d0c67bd9e63aac19c703d1f3c0+${variant}+${digest}`;
+  return { variant, engineRevision };
 }
 
 async function loadPack(name) {
@@ -47,6 +49,13 @@ function loadEngine(variant) {
         console.info(decoder.decode(globalThis.HEAPU8.slice(pointer, pointer + length)));
       },
       emloop_storage_error: reportFailure,
+      emloop_exited: (exitStatus) => {
+        adapter.callbacks.emloop_exited(exitStatus);
+        // Launch and Save already report their own result while the button is disabled.
+        if (saveButton.disabled) return;
+        saveButton.disabled = true;
+        status.value = `Luanti exited (${exitStatus}). Reload this page to start again.`;
+      },
       emloop_ready: () => {
         clearTimeout(timer);
         try {
@@ -87,8 +96,7 @@ form.addEventListener('submit', async (event) => {
   status.value = 'Launching…';
   try {
     const features = detectLuantiFeatures();
-    const variant = await loadBuildVariant();
-    const engineRevision = `27e23e447ba6e0d0c67bd9e63aac19c703d1f3c0+${variant}`;
+    const { variant, engineRevision } = await loadBuildIdentity();
     console.info('Luanti spike', { features, engineRevision, gameId, ...luantiManifestFields });
     const save = await readSave(file);
     adapter = createLuantiAdapter({
