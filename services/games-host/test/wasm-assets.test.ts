@@ -32,6 +32,11 @@ it('serves staged Wasm and data Brotli sidecars under their original URLs and MI
       expect(compressed.headers.get('Content-Type')).toBe(mime);
       expect(compressed.headers.get('Vary')).toContain('Accept-Encoding');
       expect(brotliDecompressSync(Buffer.from(await compressed.arrayBuffer()))).toEqual(bytes);
+      const prefersGzip = await host.request(requestPath, {
+        headers: { 'Accept-Encoding': 'gzip, br;q=0.5, identity;q=0' },
+      });
+      expect(prefersGzip.headers.get('Content-Encoding')).toBe('br');
+      expect(brotliDecompressSync(Buffer.from(await prefersGzip.arrayBuffer()))).toEqual(bytes);
       const raw = await host.request(requestPath);
       expect(raw.headers.has('Content-Encoding')).toBe(false);
       expect(Buffer.from(await raw.arrayBuffer())).toEqual(bytes);

@@ -19,6 +19,34 @@ afterEach(() => {
 });
 
 describe('game frame adapter', () => {
+  it('opts game previews into the parent document’s isolation policy', () => {
+    vi.stubGlobal('crossOriginIsolated', true);
+    const create = vi.fn(() => ({
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    }));
+    try {
+      const controller = mountGameFrame({
+        container: document.createElement('div'),
+        gamesOrigin: 'http://127.0.0.1:10001',
+        gameId: 'game',
+        buildId: 'build',
+        mode: 'play',
+        build: 'test',
+        design: { rev: 1, doc: {} as DesignDoc },
+        create,
+      });
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ wasmThreads: true }));
+      controller.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('seeks a replay from the nearest prior keyframe using absolute ticks', async () => {
     const request = vi.fn(async (type: string, payload: unknown) => {
       void type;
@@ -345,6 +373,59 @@ describe('game frame adapter', () => {
     const onSaveWrite = vi.fn();
     controller.onSaveWrite(onSaveWrite);
     expect(onSaveWrite).toHaveBeenCalledWith(save);
+    controller.dispose();
+  });
+  it.each([false, true])('preserves a terminal runtime failure during startup restore (sent: %s)', async (sent) => {
+    vi.useFakeTimers();
+    let options: GameFrameOptions | undefined;
+    const save = { saveSchemaVersion: 1, data: { room: 'crypt' } };
+    let resolveSave!: (value: typeof save) => void;
+    const restore = new Promise<typeof save>((resolve) => {
+      resolveSave = resolve;
+    });
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const onStartupRestoreError = vi.fn();
+    const onRoomMessage = vi.fn();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+      startupRestore: () => restore,
+      onStartupRestoreError,
+      onRoomMessage,
+    });
+    options?.onReady?.(manifest, [], true);
+    if (sent) resolveSave(save);
+    await vi.advanceTimersByTimeAsync(0);
+
+    options?.onError?.({ code: 'runtime-out-of-memory', message: 'Could not allocate memory' });
+    if (!sent) resolveSave(save);
+    await vi.advanceTimersByTimeAsync(35_000);
+
+    expect(controller.state()).toMatchObject({
+      bridgeState: 'error',
+      errorCode: 'runtime-out-of-memory',
+      error: 'Could not allocate memory',
+    });
+    expect(frame.send.mock.calls.map(([type]) => type)).toEqual(
+      sent ? ['design.apply', 'save.restore'] : ['design.apply'],
+    );
+    expect(onStartupRestoreError).not.toHaveBeenCalled();
+    expect(onRoomMessage).not.toHaveBeenCalled();
     controller.dispose();
   });
   it('protects an existing save when a legacy game cannot hold startup', async () => {

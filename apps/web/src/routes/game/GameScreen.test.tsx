@@ -1375,6 +1375,35 @@ describe('GameScreen', () => {
     }
   });
 
+  it('records a single play when the current game switches to an uncached branch', async () => {
+    const recordPlay = vi.spyOn(playActivity, 'recordPlay').mockResolvedValue(undefined);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter(
+      [{ path: '/g/:gameId', element: <GameMenuProvider>{gameRoute.element}</GameMenuProvider> }],
+      { initialEntries: ['/g/game'] },
+    );
+    render(
+      <QueryClientProvider client={client}>
+        <App router={router} />
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(recordPlay).toHaveBeenCalledOnce());
+
+    let resolveDesign!: (value: object) => void;
+    editorApi.getDesignSnapshot.mockImplementationOnce(() => new Promise((resolve) => (resolveDesign = resolve)));
+    await act(async () => {
+      await router.navigate('/g/game?v=room-branch');
+    });
+    await waitFor(() => expect(editorApi.getDesignSnapshot).toHaveBeenCalledWith('game', 'room-branch'));
+    await act(async () => {
+      resolveDesign({ rev: 5, buildId: 'room-build', doc: { schemaVersion: 1, globals: {}, entities: {} } });
+    });
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ buildId: 'room-build' })),
+    );
+    expect(recordPlay).toHaveBeenCalledOnce();
+  });
+
   it.each([false, true])('mounts a threaded frame only if the opted-in shell is isolated (%s)', async (isolated) => {
     const oldLocation = window.location.href;
     window.history.replaceState(null, '', '/g/game?wasmThreads=1');

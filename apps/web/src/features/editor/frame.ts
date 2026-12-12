@@ -209,6 +209,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let stopPlacement: () => void = () => undefined;
   const saveLoadErrors = new Set<(message: string) => void>();
   let pendingStartupRestore: { resolve(): void; reject(error: Error): void } | undefined;
+  let cancelStartupRestore: (() => void) | undefined;
   const startupWrites: SaveData<unknown>[] = [];
   let saveWriteSubscribers = 0;
   let startupWriteWindow = true;
@@ -221,6 +222,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
 
   const snapshot = (): GameFrameState => ({ ...current, dropped: frame.bridge.dropped + wrongOriginDrops });
   const publish = () => options.onState?.(snapshot());
+  const startupStopped = () =>
+    disposed || current.errorCode === 'runtime-unsupported' || current.errorCode === 'runtime-out-of-memory';
   const clearLoadStall = () => {
     if (loadStallTimer !== undefined) clearTimeout(loadStallTimer);
     loadStallTimer = undefined;
@@ -331,7 +334,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       build: options.build ?? 'draft',
       ...(options.params === undefined ? {} : { params: options.params }),
       mode: options.mode,
-      wasmThreads: options.wasmThreads,
+      // Merge previews also need COEP when opened within an isolated game document.
+      wasmThreads: options.wasmThreads ?? window.crossOriginIsolated === true,
       ...(options.replay ? { replay: options.replay } : {}),
       gateEntryAudio: options.gateEntryAudio,
       ...(options.startupRestore ? { startupHold: true } : {}),
@@ -369,7 +373,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         expectsFirstFrame = true;
         frame.send('design.apply', { rev: options.design.rev, doc: options.design.doc, patches: [] });
         const finish = () => {
-          if (disposed) return;
+          if (startupStopped()) return;
           if (startupHold && (options.resumeAfterStartup?.() ?? true)) frame.send('lifecycle.resume', {});
           current = {
             ...current,
@@ -386,13 +390,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           return;
         }
         let timer: ReturnType<typeof setTimeout>;
-        const deadline = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('save restore timed out')), 10_000);
-        });
         let restoring = true;
+        const deadline = new Promise<void>((resolve, reject) => {
+          timer = setTimeout(() => reject(new Error('save restore timed out')), 10_000);
+          cancelStartupRestore = () => {
+            restoring = false;
+            pendingStartupRestore?.resolve();
+            resolve();
+          };
+        });
         const restore = Promise.resolve().then(async () => {
+          if (startupStopped()) return;
           const save = await options.startupRestore!(manifest);
-          if (!restoring || disposed || currentMode !== 'play' || !save) return;
+          if (!restoring || startupStopped() || currentMode !== 'play' || !save) return;
           if (!startupHold) {
             current = { ...current, startupRecoveryUnavailable: true };
             throw new Error('game cannot hold startup');
@@ -404,7 +414,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         });
         void Promise.race([restore, deadline])
           .catch((error: unknown) => {
-            if (!disposed) {
+            if (!startupStopped()) {
               current = {
                 ...current,
                 startupSaveError: true,
@@ -419,6 +429,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             restoring = false;
             clearTimeout(timer);
             pendingStartupRestore = undefined;
+            cancelStartupRestore = undefined;
             finish();
           });
       },
@@ -445,6 +456,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         clearLoadStall();
         clearFirstFrameTimer();
         current = { ...current, bridgeState: 'error', error: failure.message, errorCode: failure.code };
+        if (startupStopped()) cancelStartupRestore?.();
         publish();
       },
     });
@@ -756,6 +768,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     dispose: () => {
       if (disposed) return;
       disposed = true;
+      cancelStartupRestore?.();
       clearLoadStall();
       clearFirstFrameTimer();
       saveLoadErrors.clear();

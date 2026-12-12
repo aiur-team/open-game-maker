@@ -457,14 +457,24 @@ export function GameScreen({
     !requestsIsolatedGameShell(window.location.pathname, new URLSearchParams(window.location.search));
   const playDocumentPending =
     !activeSnapshot || (otherBuild && !linkedSnapshot) || waitingForPreview || requestIsolation;
+  // A new branch or build can reload the metadata during the same play entry.
+  const playGameId = isGameRoute && mode === 'play' && loadedGameId === gameId ? loadedGameId : undefined;
+  const playRequest = useRef<AbortController>(undefined);
+  useEffect(
+    () => () => {
+      playRequest.current?.abort();
+      playRequest.current = undefined;
+    },
+    [playGameId],
+  );
   useEffect(() => {
-    if (!isGameRoute || mode !== 'play' || loadedGameId !== gameId || !gameId || playDocumentPending) return;
+    if (!playGameId || playDocumentPending || playRequest.current) return;
     const controller = new AbortController();
-    void recordPlay(gameId, controller.signal)
+    playRequest.current = controller;
+    void recordPlay(playGameId, controller.signal)
       .then(() => queryClient.invalidateQueries({ queryKey: ['games'] }))
       .catch(() => {});
-    return () => controller.abort();
-  }, [gameId, isGameRoute, loadedGameId, mode, playDocumentPending, queryClient]);
+  }, [playGameId, playDocumentPending, queryClient]);
   const requestOnlySnapshot = useMemo(
     () =>
       activePreview && previewDesign.data

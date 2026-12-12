@@ -671,7 +671,12 @@ function isWasmRuntimeAsset(file: string): boolean {
 }
 
 async function findBrotliSidecar(context: Context, file: string): Promise<Stats | null> {
-  if (preferredEncoding(context.req.header('Accept-Encoding')) !== 'br') return null;
+  const compressible = isCompressiblePath(file);
+  if (
+    (!compressible && !isWasmRuntimeAsset(file)) ||
+    preferredEncoding(context.req.header('Accept-Encoding'), { gzip: compressible }) !== 'br'
+  )
+    return null;
   try {
     // A sidecar is adjacent to the resolved build file and must be a regular file itself.
     const sidecar = await lstat(`${file}.br`);
@@ -694,7 +699,7 @@ async function regularFileStat(file: string): Promise<Stats | null> {
   }
 }
 
-function preferredEncoding(header: string | undefined): 'br' | 'gzip' | null {
+function preferredEncoding(header: string | undefined, { gzip: allowGzip = true } = {}): 'br' | 'gzip' | null {
   if (header === undefined) {
     return null;
   }
@@ -716,7 +721,7 @@ function preferredEncoding(header: string | undefined): 'br' | 'gzip' | null {
 
   const wildcard = qualities.get('*') ?? 0;
   const brotli = qualities.get('br') ?? wildcard;
-  const gzip = qualities.get('gzip') ?? wildcard;
+  const gzip = allowGzip ? (qualities.get('gzip') ?? wildcard) : 0;
   if (brotli <= 0 && gzip <= 0) {
     return null;
   }
