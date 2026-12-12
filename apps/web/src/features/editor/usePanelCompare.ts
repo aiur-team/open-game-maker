@@ -2,10 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react';
 
 /** Wait for a saved look to replace an edited image in the game's five-second report ring. */
 export const SAVED_LOOK_SETTLE_MS = 6_000;
+const CAPTURE_RETRY_DELAYS = [250, SAVED_LOOK_SETTLE_MS];
 
 type Capture = () => Promise<string | undefined>;
 type Source = { root: HTMLElement; capture: Capture; baseline: unknown };
-type Look = Source & { unsaved: boolean; settledAt: number; pending?: boolean; image?: string };
+type Look = Source & { unsaved: boolean; settledAt: number; retries: number; pending?: boolean; image?: string };
 
 export function usePanelCompare(
   panel: string | undefined,
@@ -16,6 +17,7 @@ export function usePanelCompare(
 ) {
   const looks = useRef(new Map<string, Look>());
   const [images, setImages] = useState<ReadonlyMap<string, Look>>(() => new Map());
+  const [retry, setRetry] = useState(0);
   const [split, setSplit] = useState(false);
 
   useLayoutEffect(() => () => looks.current.clear(), []);
@@ -29,7 +31,14 @@ export function usePanelCompare(
     const look: Look =
       sameBaseline && !mustSettle
         ? previous
-        : { root, capture, baseline, unsaved, settledAt: mustSettle ? Date.now() + SAVED_LOOK_SETTLE_MS : 0 };
+        : {
+            root,
+            capture,
+            baseline,
+            unsaved,
+            settledAt: mustSettle ? Date.now() + SAVED_LOOK_SETTLE_MS : 0,
+            retries: 0,
+          };
     look.unsaved = unsaved;
     if (look !== previous) {
       looks.current.set(panel, look);
@@ -42,21 +51,26 @@ export function usePanelCompare(
     }
     if (unsaved || look.pending || look.image) return;
 
+    const received = (image?: string) => {
+      look.pending = false;
+      if (looks.current.get(panel) !== look) return;
+      if (!image) {
+        // A cold editor can open before the game has sampled its first frame.
+        const delay = CAPTURE_RETRY_DELAYS[look.retries];
+        if (look.unsaved || delay === undefined) return;
+        look.retries += 1;
+        look.settledAt = Date.now() + delay;
+        setRetry((count) => count + 1);
+        return;
+      }
+      look.image = image;
+      setImages((current) => new Map(current).set(panel, look));
+    };
     const request = () => {
       look.pending = true;
       // The request freezes the report ring before edits sent on the same port can reach the game.
       // Its reply may arrive after an immediate edit while retaining that saved snapshot.
-      void capture().then(
-        (image) => {
-          look.pending = false;
-          if (looks.current.get(panel) !== look || !image) return;
-          look.image = image;
-          setImages((current) => new Map(current).set(panel, look));
-        },
-        () => {
-          look.pending = false;
-        },
-      );
+      void capture().then(received, () => received());
     };
     const delay = look.settledAt - Date.now();
     if (delay <= 0) {
@@ -65,7 +79,7 @@ export function usePanelCompare(
     }
     const timer = setTimeout(request, delay);
     return () => clearTimeout(timer);
-  }, [baseline, capture, panel, root, unsaved]);
+  }, [baseline, capture, panel, retry, root, unsaved]);
 
   useLayoutEffect(() => {
     if (!panel || !unsaved) setSplit(false);

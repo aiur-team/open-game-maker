@@ -100,6 +100,7 @@ describe('migrate', () => {
         '20261210041448_drop_families.sql',
         '20261210221222_variant_offers.sql',
         '20261211004418_play_snapshots.sql',
+        '20261212170133_scene_names.sql',
       ],
     });
     expect(migrate({ sqlite })).toEqual({ applied: [] });
@@ -186,6 +187,40 @@ describe('migrate', () => {
       'migration:20261210041448_drop_families.sql',
       'migration:20261210221222_variant_offers.sql',
       'migration:20261211004418_play_snapshots.sql',
+      'migration:20261212170133_scene_names.sql',
+    ]);
+    sqlite.close();
+  });
+
+  it('removes embedded titles from the revision log while preserving existing scene names', () => {
+    const dir = tempDir();
+    const migration = '20261212170133_scene_names.sql';
+    for (const file of readdirSync(MIGRATIONS_DIR).filter((file) => file.endsWith('.sql') && file < migration)) {
+      copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    }
+    const { sqlite } = openDb(':memory:');
+    migrate({ sqlite, dir });
+    sqlite.exec(`
+      INSERT INTO games (id, owner_id, title, visibility, repo_visibility, created_at)
+      VALUES ('g1', 'u1', 'Game', 'private', 'private', 't');
+      INSERT INTO scene_heads (game_id, scene, rev, doc, updated_at) VALUES
+        ('g1', 'copy', 2, '{}', 't'), ('g1', 'source', 1, '{}', 't');
+      INSERT INTO scene_revisions (game_id, scene, rev, revision) VALUES
+        ('g1', 'copy', 1, '{"rev":1,"label":"灯籠の間!","name":"灯籠の間!"}'),
+        ('g1', 'copy', 2, '{"rev":2,"label":"Map maker"}'),
+        ('g1', 'source', 1, '{"rev":1,"label":"Agent seed"}');
+    `);
+
+    copyFileSync(join(MIGRATIONS_DIR, migration), join(dir, migration));
+    expect(migrate({ sqlite, dir }).applied).toEqual([migration]);
+    expect(sqlite.prepare('SELECT scene, name FROM scene_heads ORDER BY scene').all()).toEqual([
+      { scene: 'copy', name: '灯籠の間!' },
+      { scene: 'source', name: null },
+    ]);
+    expect(sqlite.prepare('SELECT revision FROM scene_revisions ORDER BY scene, rev').pluck().all()).toEqual([
+      '{"rev":1,"label":"灯籠の間!"}',
+      '{"rev":2,"label":"Map maker"}',
+      '{"rev":1,"label":"Agent seed"}',
     ]);
     sqlite.close();
   });

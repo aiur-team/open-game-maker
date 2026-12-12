@@ -1,5 +1,4 @@
 import { and, asc, eq } from 'drizzle-orm';
-import { z } from 'zod';
 
 import {
   SceneDocSchema,
@@ -23,11 +22,6 @@ export type SceneStore = { head: SceneHead; log: SceneRevision[]; name?: string 
 /** The database or a transaction on it. */
 type Conn = Pick<Db, 'select' | 'insert'>;
 
-/** The creator's title is stored on the first revision in the database. The revision exchanged with agents is unchanged. */
-const StoredSceneRevisionSchema = SceneRevisionSchema.extend({
-  name: z.string().trim().min(1).max(200).optional(),
-}).transform(({ name, ...revision }) => ({ name, revision }));
-
 export function readScene(db: Conn, gameId: string, scene: string): SceneStore | undefined {
   const head = db
     .select()
@@ -35,17 +29,17 @@ export function readScene(db: Conn, gameId: string, scene: string): SceneStore |
     .where(and(eq(schema.sceneHeads.gameId, gameId), eq(schema.sceneHeads.scene, scene)))
     .get();
   if (!head) return undefined;
-  const revisions = db
+  const log = db
     .select({ revision: schema.sceneRevisions.revision })
     .from(schema.sceneRevisions)
     .where(and(eq(schema.sceneRevisions.gameId, gameId), eq(schema.sceneRevisions.scene, scene)))
     .orderBy(asc(schema.sceneRevisions.rev))
     .all()
-    .map((row) => StoredSceneRevisionSchema.parse(JSON.parse(row.revision)));
+    .map((row) => SceneRevisionSchema.parse(JSON.parse(row.revision)));
   return {
     head: { rev: head.rev, doc: SceneDocSchema.parse(JSON.parse(head.doc)) },
-    log: revisions.map(({ revision }) => revision),
-    name: revisions[0]?.name,
+    log,
+    name: head.name ?? undefined,
   };
 }
 
@@ -103,7 +97,14 @@ function insertStore(db: Conn, gameId: string, store: SceneStore, now: Date): vo
       .run();
   }
   db.insert(schema.sceneHeads)
-    .values({ gameId, scene, rev: store.head.rev, doc: JSON.stringify(store.head.doc), updatedAt: now.toISOString() })
+    .values({
+      gameId,
+      scene,
+      rev: store.head.rev,
+      doc: JSON.stringify(store.head.doc),
+      updatedAt: now.toISOString(),
+      name: store.name,
+    })
     .run();
 }
 
@@ -133,20 +134,19 @@ export function writeScene(db: Db, gameId: string, write: SceneWrite): CommitSce
     };
     const result = commitScene({ head, log: store?.log ?? [], ...write });
     if (!result.ok || !result.revision) return result;
-    const name = write.createOnly ? write.label.trim() : '';
-    const revision = name ? { ...result.revision, name } : result.revision;
     tx.insert(schema.sceneRevisions)
       .values({
         gameId,
         scene: write.doc.scene,
         rev: result.revision.rev,
-        revision: JSON.stringify(revision),
+        revision: JSON.stringify(result.revision),
       })
       .run();
     const doc = JSON.stringify(result.head.doc);
     const updatedAt = write.now.toISOString();
+    const name = write.createOnly ? write.label.trim() || undefined : undefined;
     tx.insert(schema.sceneHeads)
-      .values({ gameId, scene: write.doc.scene, rev: result.head.rev, doc, updatedAt })
+      .values({ gameId, scene: write.doc.scene, rev: result.head.rev, doc, updatedAt, name })
       .onConflictDoUpdate({
         target: [schema.sceneHeads.gameId, schema.sceneHeads.scene],
         set: { rev: result.head.rev, doc, updatedAt },

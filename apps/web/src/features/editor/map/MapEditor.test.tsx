@@ -6,6 +6,7 @@ import type { SceneDoc } from '@ogm/contracts/browser';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { MemoryRouter, useSearchParams } from 'react-router';
 import { ApiError } from '../../../lib/api/client';
+import type { EditorScene } from '../api';
 
 const { getEditorScene, getEditorScenes, saveEditorScene } = vi.hoisted(() => ({
   getEditorScene: vi.fn(),
@@ -27,6 +28,7 @@ vi.mock('./map-palette', async (load) => {
 
 vi.mock('./MapCanvas', () => ({
   MapCanvas: ({
+    doc,
     children,
     onPress,
     onRelease,
@@ -42,9 +44,11 @@ vi.mock('./MapCanvas', () => ({
         onHover({ point: cell, cell });
       }}
     >
-      {[0, 1].map((x) => {
+      {[0, 1, 2].map((x) => {
         const cell = { x, y: 0 };
-        const at = { point: cell, cell };
+        const key = `${x},0`;
+        const pick = doc.layers.floor?.tiles?.[key] ? { layer: 'floor', cell: key } : undefined;
+        const at = { point: cell, cell, pick };
         return (
           <button
             key={x}
@@ -71,13 +75,17 @@ vi.mock('./pack', () => ({
 import { MapEditor } from './MapEditor';
 import { SceneStrip } from '../scenes/SceneStrip';
 
-const opened = {
+const opened: EditorScene = {
   rev: 1,
   author: 'kevin',
   doc: {
+    schemaVersion: 1,
     game: 'game',
     scene: 'cellar',
+    packAdapter: 'smallscaleint',
     layers: { floor: { kind: 'tiles', order: 0 }, decor: { kind: 'tiles', order: 1 } },
+    objects: {},
+    hd2d: {},
   },
   sprites: { stone: { facings: { E: '/stone.png' } } },
 };
@@ -433,4 +441,38 @@ it('waits for a pending save before saving edits from a reopened map', async () 
   const next = saveEditorScene.mock.calls[1]?.[2] as { baseRev: number; doc: SceneDoc };
   expect(next.baseRev).toBe(2);
   expect(next.doc.layers.floor?.tiles).toEqual({ '1,0': { asset: 'stone', facing: 'E' } });
+});
+
+it.each([
+  { asset: 'agent-stone', unchanged: 'true' },
+  { asset: 'stone', unchanged: 'false' },
+])('handles a drag when the merged head returns $asset at its source', async ({ asset, unchanged }) => {
+  const original = structuredClone(opened.doc);
+  original.layers.floor!.tiles = { '0,0': { asset: 'stone', facing: 'E' } };
+  getEditorScene.mockResolvedValue({ ...opened, doc: original });
+  let finishSave: (value: unknown) => void = () => {};
+  saveEditorScene.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishSave = resolve;
+    }),
+  );
+  const gameId = `map-drag-${asset}`;
+  const editor = render(<MapEditor gameId={gameId} scene="cellar" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Paint cell 1' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save map' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Save map' })).getByRole('button', { name: 'Save' }));
+  const sent = saveEditorScene.mock.calls[0]?.[2] as { doc: SceneDoc };
+
+  editor.unmount();
+  render(<MapEditor gameId={gameId} scene="cellar" />);
+  fireEvent.pointerDown(screen.getByRole('button', { name: 'Paint cell 0' }));
+  expect(screen.getByRole('toolbar', { name: 'Selected piece' })).toBeVisible();
+
+  const merged = structuredClone(sent.doc);
+  merged.layers.floor!.tiles!['0,0'] = { asset, facing: 'E', ...(asset === 'stone' ? { lockedBy: 'creator' } : {}) };
+  await act(async () => finishSave({ rev: 2, doc: merged, saved: true }));
+  expect(screen.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'true');
+  fireEvent.pointerUp(screen.getByRole('button', { name: 'Paint cell 2' }));
+  expect(screen.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', unchanged);
 });

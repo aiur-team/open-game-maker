@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { EditorLibrary, SceneDoc } from '@ogm/contracts/browser';
+import type { EditorLibrary, SceneDoc, SceneTile } from '@ogm/contracts/browser';
+import { canonical } from '@ogm/design-log/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassButton, GlassDevPanel, GlassMenuItem, GlassOrb, GlassPane } from '../../../components/glass';
@@ -273,6 +274,13 @@ function MapEditorReady({
     setDragTo(undefined);
     if (!current) return;
     if (current.dragging) {
+      const picked = tileAt(current.start, current.dragging);
+      const latest = tileAt(doc, current.dragging);
+      // The merged save may replace the tile under the pointer during the drag.
+      if (picked !== latest && canonical(tileContent(picked)) !== canonical(tileContent(latest))) {
+        setSelected(undefined);
+        return;
+      }
       const to = at.cell ?? current.to;
       if (!to || cellKey(to) === current.dragging.cell) return;
       const next = move(doc, adapter, current.dragging, to);
@@ -494,4 +502,11 @@ function MapEditorReady({
 
 function sameCell(left?: Cell, right?: Cell): boolean {
   return left?.x === right?.x && left?.y === right?.y;
+}
+
+function tileContent(tile?: SceneTile): SceneTile | null {
+  if (!tile) return null;
+  const content = { ...tile };
+  delete content.lockedBy;
+  return content;
 }

@@ -86,6 +86,49 @@ describe('before/after split', () => {
     expect(root.querySelector('.ogm-editor-compare-before')).toHaveAttribute('src', 'data:image/jpeg;base64,saved');
   });
 
+  it('retries a missing first still while Visuals is unchanged', async () => {
+    vi.useFakeTimers();
+    const capture = vi.fn().mockResolvedValueOnce(undefined).mockResolvedValue('data:image/jpeg;base64,saved');
+    const { root, rerender } = setup(capture);
+    await act(async () => undefined);
+
+    await act(() => vi.runOnlyPendingTimersAsync());
+    expect(capture).toHaveBeenCalledTimes(2);
+    rerender(changed);
+    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+    expect(root.querySelector('.ogm-editor-compare-before')).toHaveAttribute('src', 'data:image/jpeg;base64,saved');
+  });
+
+  it('cancels a pending retry when the creator edits the scene', async () => {
+    vi.useFakeTimers();
+    const capture = vi.fn().mockResolvedValue(undefined);
+    const { rerender } = setup(capture);
+    await act(async () => undefined);
+
+    rerender(changed);
+    await act(() => vi.runOnlyPendingTimersAsync());
+    expect(capture).toHaveBeenCalledOnce();
+  });
+
+  it('retries an empty capture when Visuals was reopened before the reply', async () => {
+    vi.useFakeTimers();
+    let resolve!: (image?: string) => void;
+    const capture = vi.fn(() => new Promise<string | undefined>((done) => (resolve = done)));
+    const { root, rerender } = setup(capture);
+    const visuals = screen.getByRole('button', { name: 'Visuals' });
+    fireEvent.click(visuals);
+    fireEvent.click(visuals);
+    expect(capture).toHaveBeenCalledOnce();
+
+    await act(async () => resolve());
+    await act(() => vi.runOnlyPendingTimersAsync());
+    expect(capture).toHaveBeenCalledTimes(2);
+    rerender(changed);
+    await act(async () => resolve('data:image/jpeg;base64,saved'));
+    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+    expect(root.querySelector('.ogm-editor-compare-before')).toHaveAttribute('src', 'data:image/jpeg;base64,saved');
+  });
+
   it('keeps the divider above a bottom-right Visuals panel in a compact window', async () => {
     const capture = vi.fn().mockResolvedValue('data:image/jpeg;base64,saved');
     const { root, rerender } = setup(capture);

@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { SceneDoc, SceneRevision } from '@ogm/contracts';
+import { SceneRevisionSchema, type SceneDoc, type SceneRevision } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { commitScene, emptyScene } from '@ogm/design-log';
+import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
@@ -225,6 +226,12 @@ describe('shared scene store', () => {
       app.request(`${url}/revisions`, request),
     ]);
     expect(first.map((response) => response.status).sort()).toEqual([200, 409]);
+    const persisted = deps.db
+      .select({ revision: schema.sceneRevisions.revision })
+      .from(schema.sceneRevisions)
+      .where(eq(schema.sceneRevisions.scene, doc.scene))
+      .get()!;
+    expect(SceneRevisionSchema.parse(JSON.parse(persisted.revision))).toMatchObject({ rev: 1, label: name });
 
     const listed = await app.request(scenesUrl, { headers: owner });
     expect(await listed.json()).toMatchObject({

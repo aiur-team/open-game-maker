@@ -17,6 +17,7 @@ export const sceneHeads = sqliteTable(
     rev: integer('rev').notNull(),
     doc: text('doc').notNull(),
     updatedAt: text('updated_at').notNull(),
+    name: text('name'),
   },
   (table) => [
     primaryKey({ columns: [table.gameId, table.scene] }),
