@@ -131,7 +131,8 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   await expect(list).toHaveAttribute('aria-pressed', 'true');
   await expect(scope).toHaveValue(gameId);
   await expect(page.getByText('Forest backdrop', { exact: true }).first()).toBeVisible();
-  const cardImage = page.getByRole('button', { name: /^Forest backdrop/ }).locator('img');
+  const card = page.getByRole('button', { name: /^Forest backdrop/ });
+  const cardImage = (isMobile ? card : page.getByRole('row').filter({ has: card })).locator('img');
   await cardImage.scrollIntoViewIfNeeded();
   await expect
     .poll(() => cardImage.evaluate((element: HTMLImageElement) => element.naturalWidth), { timeout: 15_000 })
