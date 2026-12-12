@@ -85,7 +85,7 @@ describe('Play bug report sheet', () => {
     const sheet = render(<BugReportSheet {...props} captureStills={() => pending} />);
     if (stage === 'ready') {
       await act(async () => finishCapture(captures));
-      expect(screen.getByRole('button', { name: 'Screenshot now', pressed: true })).toBeVisible();
+      screen.getByRole('button', { name: 'Screenshot now', pressed: true }).focus();
     } else {
       expect(screen.getByText('Preparing recent screenshots…')).toBeVisible();
     }
@@ -95,6 +95,11 @@ describe('Play bug report sheet', () => {
 
     expect(screen.queryByRole('group', { name: 'Recent game screenshots' })).not.toBeInTheDocument();
     expect(screen.queryByText('Preparing recent screenshots…')).not.toBeInTheDocument();
+    if (stage === 'ready') {
+      expect(screen.getByRole('dialog')).toHaveFocus();
+      fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+      expect(props.onBack).toHaveBeenCalledOnce();
+    }
     fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
       target: { value: 'Frozen goblin' },
     });

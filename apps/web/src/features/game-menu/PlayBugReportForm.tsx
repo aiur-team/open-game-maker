@@ -48,6 +48,7 @@ export function PlayBugReportForm({
   const [sent, setSent] = useState<Report>();
   const submission = useRef<AbortController | null>(null);
   const sendingStatus = useRef<HTMLParagraphElement>(null);
+  const stills = useRef<HTMLDivElement>(null);
   const [bugId] = useState(() => crypto.randomUUID());
   const [captures, setCaptures] = useState<BugCapture[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -73,6 +74,9 @@ export function PlayBugReportForm({
   useEffect(() => {
     replayRequest.current = captureReplay?.().catch(() => undefined);
     if (!captureStills) {
+      if (stills.current?.contains(document.activeElement)) {
+        stills.current.closest<HTMLElement>('.play-bug-sheet')?.focus();
+      }
       setCaptures([]);
       setSelected(new Set());
       setCapturePending(false);
@@ -137,7 +141,7 @@ export function PlayBugReportForm({
     <>
       <div className="play-bug-evidence">
         {captures.length > 0 && (
-          <div className="play-bug-stills" role="group" aria-label="Recent game screenshots">
+          <div ref={stills} className="play-bug-stills" role="group" aria-label="Recent game screenshots">
             {captures.map(({ label, image }) => (
               <GlassButton
                 key={label}
