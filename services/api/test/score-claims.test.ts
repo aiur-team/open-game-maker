@@ -127,3 +127,30 @@ it('accepts the first score in a file after the second score was claimed by QR',
     { id: best.id, status: 'duplicate' },
   ]);
 });
+
+it('claims successive bests by QR even when a score in between has yet to sync', async () => {
+  const { deps, store, device, post } = await fixture();
+  const scope = { gameId: ids.game, build: ids.build, profileId: store.profiles()[0]!.profileId, board: 'high' };
+  const first = store.appendScore({ ...scope, value: 1_000 });
+  const middle = store.appendScore({ ...scope, value: 900 });
+  const best = store.appendScore({ ...scope, value: 2_000 });
+
+  for (const score of [first, best]) {
+    const claim = await post({ payload: encodeScoreClaim(score) });
+    expect(await claim.json()).toMatchObject({ results: [{ id: score.id, status: 'accepted' }] });
+  }
+
+  const file = parseOgmsync(writeOgmsync(store));
+  const imported = ingestDeviceRecords(deps, {
+    device,
+    accountUserId: owner.userId,
+    source: 'file',
+    header: file.header!,
+    records: file.records,
+  });
+  expect(imported.results).toEqual([
+    { id: first.id, status: 'duplicate' },
+    { id: middle.id, status: 'accepted', flags: [] },
+    { id: best.id, status: 'duplicate' },
+  ]);
+});

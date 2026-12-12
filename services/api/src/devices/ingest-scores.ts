@@ -22,17 +22,19 @@ export function ingestScore(deps: AppDeps, record: ScoreRecord, context: ScoreCo
   const { db, sqlite } = deps;
   const board = scoreboardsForBuild(deps, record.game, record.build).find(({ key }) => key === record.board);
   const previousBest = board && bestFor(sqlite, record.game, board, accountUserId)?.value;
-  const predecessor =
-    sqlite
-      .prepare<[string, string, number], { record_json: string }>(
-        `SELECT record_json FROM game_scores
+  const earlier = sqlite
+    .prepare<[string, string, number], { record_json: string; client_seq: number }>(
+      `SELECT record_json, client_seq FROM game_scores
      WHERE device_id = ? AND game_id = ? AND client_seq < ? AND record_json IS NOT NULL
      ORDER BY client_seq DESC LIMIT 1`,
-      )
-      .get(record.device, record.game, record.seq)?.record_json ?? null;
+    )
+    .get(record.device, record.game, record.seq);
+  // A QR may skip unsynced scores. A device sequence gap makes the immediate predecessor unknown.
+  const predecessor =
+    earlier && (source !== 'qr' || earlier.client_seq === record.seq - 1) ? earlier.record_json : null;
   // An ordered sync can establish a genesis. A QR can arrive ahead of the rest of the chain.
   const hasEarlier =
-    predecessor !== null ||
+    earlier !== undefined ||
     (record.prev === '' &&
       Boolean(
         sqlite

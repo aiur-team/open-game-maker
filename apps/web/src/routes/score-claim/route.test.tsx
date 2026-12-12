@@ -63,6 +63,13 @@ it('signs in a visitor following the legacy short link to a coming-soon game', a
   expect(new URLSearchParams(router.state.location.search).get('next')).toBe('/s');
 });
 
+it('shows the game denial for a signed-in visitor following the legacy short link', async () => {
+  vi.mocked(api).mockRejectedValue(new ApiError(403, { error: 'coming_soon' }));
+  open('/s');
+
+  expect(await screen.findByText('Coming Soon')).toBeVisible();
+});
+
 it('keeps expired sign-in callbacks on the score scan prompt', async () => {
   open('/s?pending=');
 
