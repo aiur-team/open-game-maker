@@ -45,31 +45,67 @@ no flow from a saved map scene to the game; how each nav behaves per orientation
 
 ### 1. Nav model: four slots, never all four at once
 
-Slots: **Top** (editor bar), **Bottom** (category drawer), **Left** and **Right** (side panels). The pinned chat
-is not a nav: it is always there, under everything (section 2).
+Kevin's follow-up (2026-12-12, verbatim): "we also need standardized editor controls in one nav, maybe side. select,
+hand, trash, edit. include in review cards the hierarchy of categories for each buttons and settings. brainstorm all
+nav bar options for all games". And: "make top level line art default only until a better more relevant in game
+screenshot is added for it".
 
-| Context | Top | Bottom | Left | Right |
+Slots: **Top** (editor bar + category nav), **Left** (standard tool nav), **Bottom** (subcategories + catalogue
+drawer), **Right** (catalogue / properties panel on wide screens). The pinned chat is not a nav: it is always there,
+under everything (section 2).
+
+| Context | Top | Left | Bottom | Right |
 |---|---|---|---|---|
-| Phone portrait (390×844) | editor bar + top-level category icons | subcategory chips + catalogue tray (drawer, 3 heights: closed / tray / half) | one side panel at a time, closed by default | (same slot as left: only one side open) |
-| Phone landscape (844×390) | slim editor bar, top-level icons in it | none (no vertical room) | subcategories + catalogue panel | Settings / inspector panel, only when opened; opening it collapses Left to its icon strip |
-| Tablet / desktop (≥1024 wide) | editor bar + top-level category icons | none | subcategories + catalogue panel | Settings / inspector, opens on select or Settings |
+| Phone portrait (390×844) | editor bar; category nav as a second row | tool nav (slim, 52 px) | subcategory chips + catalogue tray; Edit properties and Settings open here | never |
+| Phone landscape (844×390) | one slim row: bar + category icons | tool nav | never (no vertical room) | subcategories + catalogue, or properties/Settings in its place |
+| Tablet / desktop (≥1024 wide) | bar + category nav | tool nav | never | subcategories + catalogue (top) and properties/Settings (below it, or as a tab when short) |
 
 Rules:
-- **At most three navs visible**: top plus two others. Portrait never shows two side panels: opening one closes the
-  other (Kevin: "one at a time").
-- **Every nav collapses and expands** with one chevron button (line-art, 44 px target, label in `aria-label`). A
-  collapsed side panel leaves a 48 px icon strip; a collapsed bottom drawer leaves only its chips row; a collapsed top
-  bar leaves the mode switch and an expand orb. Collapsed state is remembered per game per device size.
-- **When the second side appears (the "if we need the space" logic):** the right panel exists only for content that
-  must sit beside the catalogue: the inspector for a selected entity, and the Settings tab. It opens when the user
-  selects a placed entity or taps Settings, and only when the viewport is ≥ 800 px wide; below that, the same content
-  shows in the bottom drawer instead. If a game declares no inspector fields and the user never opens Settings, the
-  right panel never appears. So on phones in portrait there is effectively one side, and the design should prove that
-  first.
-- **The permanent tool rail retires.** Drag from the catalogue places; tapping a placed entity selects it and shows a
-  small floating context bar on the canvas (move, rotate, duplicate, delete). Paint and erase appear only as a brush
-  toggle inside subcategories that are paintable (floors, ground, water). Undo and Redo move to the top bar. This frees
-  the left edge for the catalogue.
+- **At most three navs visible**, always Top + Left + one of Bottom/Right. Portrait uses Bottom, landscape and desktop
+  use Right; a context never shows both, so all four never appear. That is the "one side at a time" logic: the tool nav
+  owns the left edge everywhere, and the catalogue moves between bottom (portrait) and right (landscape, desktop).
+- **Every nav collapses and expands** with one chevron (line-art, 44 px target, `aria-label` words):
+  - Tool nav collapses to one orb showing the active tool's icon; tapping the orb re-expands it. In portrait it
+    auto-collapses while the user drags from the catalogue, so the drop area is free.
+  - Category nav collapses to the active category's tile; tapping it re-expands the row.
+  - Bottom drawer has three heights: chips only / tray / half sheet; swipe or chevron.
+  - Right panel collapses to a 48 px strip of its subcategory icons.
+  - Collapsed state is remembered per game per device size.
+
+### 1a. The standard tool nav (same in every game)
+
+Four tools, in this order, one active at a time, icons only (words in `aria-label`):
+
+1. **Select** (`cursor-arrow`): tap a placed entity to select it (handles for move and rotate on the canvas); drag on
+   empty ground for a box select. Default tool.
+2. **Hand** (`hand`): pan and zoom the canvas (one-finger drag, pinch); taps never change anything. On desktop, Space
+   held is a temporary Hand.
+3. **Trash** (`trash`): tap entities to delete them; drag a selection onto the Trash button to delete it. Undo restores.
+4. **Edit** (`pencil-square`): tap an entity to open its properties (the inspector) in the bottom drawer (portrait) or
+   right panel (landscape, desktop). With one entity already selected, pressing Edit opens it at once.
+
+Placement is not a tool: dragging a catalogue card onto the canvas places it whatever tool is active, then Select
+becomes active on the new entity. Paintable subcategories (floors, ground, water) add a brush toggle in their chip row,
+not in the tool nav. Undo/Redo live in the top bar, not the tool nav. Games without placeable content (House of Loki,
+RestoreBound) show no tool nav.
+
+Alternatives considered for the tool nav:
+- *Right side:* rejected; the right edge is where the catalogue and properties land on wide screens, and thumbs reach
+  the drawer from the bottom on phones anyway. Left also matches v1's rail position, so muscle memory carries over.
+- *Bottom row above the chat:* rejected; it fights the catalogue drawer and the chat for the thumb zone in portrait.
+- *Floating context bar on selection only (my first draft):* rejected by Kevin; tools must be standard and always
+  findable.
+- *Keep v1's six tools (Select, Place, Paint, Erase, Undo, Tools):* rejected; Place is drag, Paint is per subcategory,
+  Erase is Trash, Undo is in the top bar, "Tools" was a catch-all.
+
+### 1b. Category nav (per game) and its tiles
+
+- Top-level categories sit in the top nav as tiles. A tile shows a **relevant in-game screenshot** when the game
+  supplies one (e.g. a still of the Goblin Cellar arena with goblins); **line art is only the default** until that
+  screenshot exists. The design pass draws both states.
+- Alternatives considered: *left rail of categories* (v1's EditorPicks): rejected, the left edge is the tool nav;
+  *categories as the first level of the bottom drawer*: rejected, it hides the top level behind a drawer and costs a
+  tap on every switch; *category tabs in the right panel*: works on desktop only, so it would split behaviour by size.
 
 ### 2. Chat pinned at the bottom
 
@@ -79,13 +115,14 @@ Rules:
   chat ("make these goblins faster"), so "just say what you want" works on what is selected.
 - Tapping the bar expands the conversation as the existing half sheet (ChatA) over the canvas; the navs stay put.
 
-### 3. Top-level categories are per game, each with a line-art icon
+### 3. Top-level categories are per game (screenshot tile, line-art fallback)
 
-- A game declares its editor categories (id, label, line-art icon name, subcategories, settings fields) in its
-  manifest; the host draws them. No game draws editor chrome. A game with one category shows no category icons (just
-  its subcategories); a game with none shows play + chat only (the editor-mode baseline from 2026-11-19).
-- Icons are line-art, one stroke weight, from the glass icon set; one accent colour for the active category (single
-  accent rule); words only in `aria-label`.
+- A game declares its editor categories (id, label, line-art icon name, optional in-game screenshot,
+  subcategories, settings fields) in its manifest; the host draws them. No game draws editor chrome. A game with one
+  category shows no category nav (just its subcategories); a game with none shows play + chat only (the editor-mode
+  baseline from 2026-11-19).
+- Tiles use the screenshot when present, else the line-art icon (one stroke weight, glass icon set); one accent colour
+  for the active category (single accent rule); words only in `aria-label`.
 - Choosing a category swaps the subcategory chips, catalogue-style: breadcrumbs `Arena › Monsters`, cards like the
   catalogue's (one card family, core #2844).
 
@@ -130,52 +167,181 @@ Rules:
 - Undo/Redo in the top bar cover placement, moves, deletes and settings changes as editor transactions; Undo after a
   save still works within the session; the scene's revision history (#1207) covers older states.
 
-## Per-game spec
+## Per-game nav hierarchy
 
-Games in `open-games/games/`: Goblin Cellar, Blobs VS Blocks, Dusk Helm, The House of Loki, RestoreBound.
+Games in `open-games/games/` (all five): Goblin Cellar, Blobs VS Blocks, Dusk Helm, The House of Loki, RestoreBound.
+Each outline is written to be shown as-is on a review card. Notation: `[icon]` is the line-art fallback; a tile shows
+an in-game screenshot instead when the game has one. `›` chips are subcategories; `·` lines are catalogue items or
+filters; `⚙ Settings` is the last chip of each category.
+
+### Shared by every game with an editor
+
+```
+Top nav
+  Back to Games [chevron-left] · Play/Edit switch · Undo [undo] · Redo [redo] · Minerals/Gas chip · Menu orb (badge)
+  Category nav (row 2 in portrait, inline in landscape/desktop): the game's categories below
+Tool nav (left; hidden for games with nothing placeable)
+  Select [cursor-arrow] · Hand [hand] · Trash [trash] · Edit [pencil-square] · collapse [chevron]
+Bottom drawer (portrait) / Right panel (landscape, desktop)
+  breadcrumb (Category › Subcategory) · search · facets · catalogue cards (game scope; last card: More from the catalogue)
+  Edit properties of the selected entity · ⚙ Settings of the category
+Pinned chat (every context): ChatComposer, attach selection
+```
+
+Alternatives considered for the top nav: *mode switch in the menu* (rejected: play-testing is the most frequent action);
+*Undo/Redo in the tool nav* (rejected: they are not tools and must stay reachable when the tool nav is collapsed);
+*resources chip hidden in edit* (rejected: edits cost Minerals/Gas when they go to agents via chat).
 
 ### Goblin Cellar (3D iso, Kenney low poly; og #1800, #1801, #1808, #1731, #1777)
 
-| Top-level (icon) | Subcategories | Settings tab |
-|---|---|---|
-| **Arena** (`swords-crossed`) | Monsters (Goblin Scout, Brute, Chief; boss), Items (potion, coin, chest, crate, crate-bottles, key; items live in Arena per Kevin), Environment (Walls, Set dressing: torches, pillars, rocks, tables, chairs, pots), Mechanics (spike traps, saw, lever/plate gate, bridges) | Enemy AI on/off, enemy count and Near/Ring placement for quick spawn, hero health/god mode, attack tunables (damage, hit-stop, knockback, fire duration), boss shield window and hits (open decisions boss-shield-*), Reset layout, Save layout |
-| **Map** (`map-folded`) | Scenes (+ New scene), Floors & walls (floor, wall, dig a hole, start stairs; paintable), Set dressing: Cave (boulders, standing stones, mushrooms), Crypt (gravestones, iron fence), Mine (rails, carts, timber, ore), Decor; Mechanics; Interactables (crate, crate-bottles only) | Scene type (room / dressing set / start area), size, exits, theme (cave, crypt, mine; start-area biome: forest, island, desert, swamp, snow, graveyard from #1731), floors 1–9, how often, In the pool, Try it; with no scene open: Floors count (`editor.floors`) and floor being viewed |
+```
+Goblin Cellar
+├─ Arena [swords-crossed]  (screenshot: arena room with goblins)
+│  ├─ › Monsters
+│  │    · Goblin Scout · Goblin Brute · Goblin Chief · Boss
+│  │    filters: type (melee/ranged/boss) · floor it appears on
+│  ├─ › Items
+│  │    · Potion · Coin · Chest · Key · Crate · Crate with bottles
+│  │    filters: pickup / breakable / container
+│  ├─ › Environment
+│  │    › Walls: wall · floor · doorway · dig a hole
+│  │    › Set dressing: torch · pillar · rocks · table · chair · pot · boulders · standing stones · mushrooms
+│  ├─ › Mechanics
+│  │    · Spike trap · Spike block · Saw · Bomb · Lever · Pressure plate · Barred gate · Lock + key · Plank bridge
+│  └─ ⚙ Settings
+│       Enemy AI (on/off) · Quick spawn: count 1–5, placement Near/Ring · Hero: health, god mode
+│       Combat: damage ×, hit-stop ms, knockback, fire duration · Boss: shield window, hits to break
+│       Layout: Reset · Save layout · Load layout
+│  Edit (entity): position, facing, enemy level, patrol on/off, drops
+└─ Map [map-folded]  (screenshot: a generated floor from above)
+   ├─ › Scenes
+   │    · + New scene · saved scenes (pool dot / draft warning) · History per scene
+   │    filters: type (room / dressing set / start area) · theme · in pool
+   ├─ › Floors & walls  (brush toggle)
+   │    · floor · wall · doorway · dig a hole · start stairs
+   ├─ › Set dressing
+   │    › Cave: boulders · standing stones · mushrooms
+   │    › Crypt: gravestones · iron fence
+   │    › Mine: rails · damaged rails · carts · timber poles · planks · crystals · ore rock · tools
+   │    › Decor: torch · table · chair · pot · rocks
+   ├─ › Mechanics  (same set as Arena)
+   ├─ › Interactables
+   │    · Crate · Crate with bottles
+   ├─ › Start area  (outdoor scenes, og #1731)
+   │    › Forest · Island · Desert · Swamp · Snowy pass · Graveyard: biome pieces · dungeon entrance · training dummy
+   └─ ⚙ Settings
+        Scene open: name · type · size · exits/doors · theme · floors 1–9 · how often (Rare/Sometimes/Often)
+                    · In the pool · Validate · Try it
+        No scene open: number of floors · floor shown · scene frequency overall
+   Edit (entity): position, rotation, variant, breakable on/off
+```
 
-Never offered (Kevin's rejections, #1777): depth-halls banners/pillars set, interact-treasure, interact-trader,
-other breakables (barrel, strong/item crates). The scope filter must hide them, not just sort them last.
+Never offered (#1777 rejections): depth-halls banners/pillars set, interact-treasure, interact-trader, barrels and
+other breakables. The scope filter hides them.
 
-### Blobs VS Blocks (3D iso puzzle; palette arena/props/trees/rocks/ground/light, audio panel)
+Alternatives considered: *Items as its own top-level* (rejected by Kevin: items are part of the Arena); *Monsters as
+a top-level* (rejected: monsters are only placed for testing in the Arena; real runs spawn them by the generator);
+*a third "Start area" top-level* (rejected: a start area is a map scene with type Start area, same tools and pool);
+*Sound/Visuals top-levels* (deferred: no tunable look or music controls in the game yet; music is decided by review).
 
-| Top-level (icon) | Subcategories | Settings tab |
-|---|---|---|
-| **Stage** (`mountain`) | Seats (seat anchors), Props (lantern, mushroom), Trees (pine, bush, shrub, grass), Rocks, Ground (grass, path, water; paintable), Light | Light preset and time of day, camera framing check (board never covered, board-max-size rule), Reset stage |
-| **Sound** (`music-note`) | Menu track, Match track, Battle playlist (six tracks, decision audio-battle-playlist) | Volume per bus |
+### Blobs VS Blocks (3D iso puzzle; palette arena/props/trees/rocks/ground/light; audio panel)
 
-No Arena or Map: a match board is not placeable. The anime-battle redesign (og #1253, #1854) may replace the forest
-stage; Stage then holds whatever that design's backdrop pieces are (open question 7).
+```
+Blobs VS Blocks
+├─ Stage [mountain]  (screenshot: a match with the stage around the board)
+│  ├─ › Seats  · seat anchors (one per player, up to 4)
+│  ├─ › Props  · lantern · mushroom
+│  ├─ › Trees  · pine · bush · shrub · grass
+│  ├─ › Rocks  · rock variants
+│  ├─ › Ground (brush toggle)  · grass · path · water
+│  ├─ › Light  · presets
+│  └─ ⚙ Settings
+│       Light preset · time of day · camera framing check (board never covered) · Reset stage
+│  Edit (entity): position, yaw (the game's gizmos: translate + rotateYaw)
+├─ Rules [dice]  (screenshot: a mid-chain board)
+│  ├─ › Modes  · Blobs · Blocks · Both
+│  ├─ › Opponents  · CPU level · CPU board size
+│  └─ ⚙ Settings
+│       Drop speed · garbage on/off · hold slot on/off · countdown style
+└─ Sound [music-note]
+   ├─ › Menu track · › Match track · › Battle playlist (six tracks, rotate per battle)
+   │    catalogue: the game's approved tracks (art + waveform, #2538)
+   └─ ⚙ Settings  Music, SFX and voice volume
+```
 
-### Dusk Helm (2D iso pixel, SmallScaleInt HD; scenes `goblin-cave`, `rocky-cliffs`; og #1861, #1204, #994, #1797)
+No Arena or Map: a match board is not placeable. Tool nav shows (Stage pieces are placeable); in Rules and Sound it
+dims Select/Trash/Edit and keeps Hand.
 
-| Top-level (icon) | Subcategories | Settings tab |
-|---|---|---|
-| **Arena** (`swords-crossed`) | Monsters (goblins, skeletons, fields wildlife, elites, mini-boss, final boss), Heroes (Warrior, Wizard, Ranger and their looks), Items (weapons and props from the #994 item library, rarity tiers; potions), Environment (cliffs, ruins, foliage, set dressing) | Weapon swap, class, combat tunables (move/roll speed, attack and hurt durations, input buffer), status effects (poison, burn, slow), knockback, Enemy AI, Reset |
-| **Map** (`map-folded`) | Scenes (goblin-cave, rocky-cliffs, + New scene), Ground & cliffs (granite, sandstone, slate, turf), Walls & ruins, Trees & foliage, Set dressing, Camps | Area type (town, fields, forest, cave, crypt), size, exits to neighbouring areas (#1869 streaming), how often, In the pool, Try it |
-| **Visuals** (`sun`) | Lighting (HD-2D, crisp normals option C, #1797), Effects (particles, light, blur, #1807), Finish | SAVED/NOW compare, Revert, Save as default |
+Alternatives considered: *play + chat only* (the 11-19 baseline; rejected now that the stage has placeable pieces and an
+audio panel exists); *Rules as Settings of Stage* (rejected: rules are not about the stage, and Kevin asks rule
+questions often, e.g. Puyo garbage rules); *a Faces/Pieces category* (deferred: piece looks are review decisions, not
+editor knobs, and the redesign is open).
 
-Characters stay SmallScaleInt HD sprites (never generated); the scope filter enforces it.
+### Dusk Helm (2D iso pixel, SmallScaleInt HD; scenes goblin-cave, rocky-cliffs; og #1861, #1204, #994, #1797, #1807)
+
+```
+Dusk Helm
+├─ Arena [swords-crossed]  (screenshot: combat arena)
+│  ├─ › Monsters  · goblins · skeletons · fields wildlife · elites · mini-boss · final boss
+│  │    filters: area (fields, forest, cave, crypt) · stars (elite 1–3)
+│  ├─ › Heroes  · Warrior (HD Knight, Barbarian, Nomad; Paladin at mastery 5) · Wizard · Ranger (Longbow, Barbarian archer, Bowman)
+│  ├─ › Items  · weapons · armour · potions · throwables (item library, rarity tiers)
+│  │    filters: rarity · class
+│  ├─ › Environment  › Cliffs · Ruins · Foliage · Set dressing
+│  └─ ⚙ Settings
+│       Class · weapon swap · combat: move speed, roll speed, roll duration, attack/hurt duration, input buffer
+│       Effects: poison, burn, slow (duration, stacks) · knockback · Enemy AI · Reset · Save layout
+│  Edit (entity): position, facing, level, elite stars, abilities
+├─ Map [map-folded]  (screenshot: goblin-cave scene)
+│  ├─ › Scenes  · goblin-cave · rocky-cliffs · + New scene · History
+│  ├─ › Ground & cliffs (brush toggle)  · granite · sandstone · slate · turf
+│  ├─ › Walls & ruins · › Trees & foliage · › Set dressing · › Camps
+│  └─ ⚙ Settings
+│       Scene open: name · area type (town, fields, forest, cave, crypt) · size · exits to neighbours
+│                   · how often · In the pool · Validate · Try it
+│       No scene open: area streaming radius (#1869)
+│  Edit (entity): position, variant, walkable footprint (fixes like #1858)
+├─ Visuals [sun]  (screenshot: HD-2D lit forest)
+│  ├─ › Lighting  · presets (crisp normals option C default) · god rays · cloud shadows
+│  ├─ › Effects  · particles · light · blur
+│  ├─ › Finish  · pixel finish presets
+│  └─ ⚙ Settings  SAVED/NOW compare · Revert · Save as default
+└─ Run [route]  (screenshot: run map)
+   ├─ › Difficulty  · Easy · Medium · Hard
+   ├─ › Progression  · starting points · XP per level · max run level · mastery
+   └─ ⚙ Settings  Start at (town, fields, mini-dungeon, forest, crypt, final boss) · god mode · New run
+```
+
+Characters stay SmallScaleInt HD sprites; the scope filter enforces it.
+
+Alternatives considered: *Characters top-level* (v1 rail; rejected: heroes are only swapped to test, which is Arena);
+*Run tuning under Arena Settings* (rejected: progression is not combat and has many knobs, `progressionDefaults`);
+*Audio top-level* (deferred: no music/voice knobs exposed yet; townsfolk voices are review decisions).
 
 ### The House of Loki (GBA ROM; editorPanels `tuning`; og #1274)
 
-| Top-level (icon) | Subcategories | Settings tab |
-|---|---|---|
-| **Tuning** (`sliders`) | none: one category, so no category icons and no catalogue | difficulty, start floor, auto-aim, god mode, max stats, bosses only, music and SFX volume; New run, Clear save |
+```
+The House of Loki
+└─ Tuning [sliders]  (only category: no category nav, no tool nav, no catalogue)
+   ├─ › Run  · difficulty · start floor · bosses only · New run · Clear save
+   ├─ › Cheats  · auto-aim · god mode · max stats
+   └─ › Sound  · music volume · SFX volume
+```
 
-Nothing is placeable (a ROM). The right/bottom panel holds the controls directly.
+The content shows in the bottom drawer (portrait) or right panel. Alternatives considered: *catalogue of ROM sprites*
+(rejected: the ROM is Adam's game, read-only, and edits go through SRAM only); *play + chat only* (rejected: #1274 ships
+real knobs).
 
-### RestoreBound (Kaboom.js import; no editor declarations; og #1821, #1844)
+### RestoreBound (Kaboom.js import from finn; no editor declarations; og #1821, #1844)
 
-No categories today: play + chat only, no category nav. Edits go through chat. A later ticket may add a Tuning
-category (battle speed, text speed); not in this pass.
+```
+RestoreBound
+└─ (no categories) play + pinned chat only; no tool nav, no category nav, no drawer
+   Candidate later: Tuning [sliders] › Battle (speed, difficulty) › Text (speed) › Sound (volumes)
+```
+
+Alternatives considered: *add Tuning now* (rejected: no editor hooks exist and the game's script is an imported family
+game; a ticket can add hooks later); *map editor over Kaboom rooms* (rejected: rooms are code, not scene documents).
 
 ## Flows
 
@@ -185,7 +351,8 @@ category (battle speed, text speed); not in this pass.
    Mechanics · Settings, Monsters selected.
 3. The catalogue tray shows the game's approved monsters as catalogue cards. Long-press Goblin Brute, drag onto the
    floor; the ghost snaps to the grid and turns red on walls.
-4. Release: the brute appears frozen, idling. A context bar floats above it (move, rotate, duplicate, delete).
+4. Release: the brute appears frozen, idling, selected (Select becomes active; move and rotate handles show). The
+   tool nav was collapsed during the drag and re-expands. Edit opens its properties in the drawer; Trash deletes it.
 5. Tap Play (mode switch). The brute attacks; the user fights. Tap Edit, then Settings › Reset layout to restore.
 
 **Build a map scene and add it to the pool**
@@ -207,7 +374,7 @@ attaches it.
 
 ## Approaches considered
 
-- **A. Category-first (recommended):** per-game top-level categories, catalogue as the picker, tools only in context.
+- **A. Category-first (recommended):** per-game top-level categories, catalogue as the picker, one standard four-tool nav for every game.
   Matches Kevin's words directly and reuses the asset browser.
 - **B. Tool-first (v1):** a permanent rail of Select/Place/Paint/Erase with a generic picker. Familiar from engine
   editors, but generic across games and it spends an edge on tools that drag-and-drop already covers.
@@ -217,12 +384,13 @@ attaches it.
 
 ## Open questions (each with the default that ships if unanswered)
 
-1. **Do we need both side panels?** Default: design phones with one side only; the right panel exists only ≥ 800 px
-   wide, for the inspector and Settings. The design pass proceeds with this.
-2. **Where do top-level categories sit in phone landscape?** Default: in the slim top bar as icons (not a left rail),
-   so the left panel is the catalogue. Proceeds.
-3. **Does the tool rail retire?** Default: yes; drag places, tap selects with a context bar, brush toggle only in
-   paintable subcategories, Undo/Redo in the top bar. Proceeds; v1 keeps its rail.
+1. **Do we need both side panels?** Answered by the layout: the left edge is always the tool nav; the catalogue and
+   properties use the bottom drawer in portrait and the right panel in landscape and desktop. Never four navs.
+2. **Tool nav side.** Default: left, collapsing to an orb with the active tool; auto-collapses during a catalogue drag
+   in portrait. A left-handed setting could mirror it (Settings already has a touch-side control); default not mirrored.
+3. **Tool set.** Kevin's four: Select, Hand, Trash, Edit, the same in every game. Placement is drag from the
+   catalogue; paint is a brush toggle in paintable subcategories; Undo/Redo in the top bar. (Reverses the first
+   draft, which retired the tool rail for a floating context bar.)
 4. **Settings as a chip or a top-level?** Default: last chip in each category's row, contents by context. Proceeds.
 5. **Do Arena layouts persist into real runs?** Default: no; Arena is a sandbox; "Save layout" keeps named test
    layouts. Only Map scenes change runs. Proceeds.
@@ -242,9 +410,10 @@ attaches it.
   ChatComposer and conversation sheet (#2490, #2525), the live mode bridge (#2521) and edit-freeze (og #1808), arena
   Play/Reset (#2487), scene documents, revisions and pool contract (#1207, #1209, #1212, #2486, #2607), DevPanelKit
   controls (Revert / Save as default), glass tokens and icons.
-- New in v2: per-game category declarations with icons and settings fields, the nav slot rules and collapse, catalogue
-  drag-and-drop placement, the context bar, scene pool settings and Try it.
-- Retired in v2 (after Kevin approves): the fixed category rail, the permanent tool rail, the separate map picker sheet,
+- New in v2: per-game category declarations with screenshot tiles (line-art fallback) and settings fields, the
+  standard tool nav (Select, Hand, Trash, Edit), the nav slot rules and collapse, catalogue drag-and-drop placement,
+  scene pool settings and Try it.
+- Retired in v2 (after Kevin approves): the fixed category rail, v1's six-tool rail (replaced by the four-tool nav), the separate map picker sheet,
   the PicksTabs/PanelDrawer open choice (answered by the nav table).
 
 ## Design pass acceptance
@@ -259,3 +428,7 @@ each game's real approved assets:
   closed) to show "one at a time"; desktop with inspector open (three navs, never four).
 - RestoreBound: play + chat only, to show a game with no categories.
 - A note per artboard of which v1 component it reuses.
+- The standard tool nav (Select, Hand, Trash, Edit) on every placeable game's artboards, expanded and collapsed, and
+  during a drag in portrait.
+- Category tiles in both states: in-game screenshot, and the line-art fallback.
+- A review card per game that shows that game's nav hierarchy outline from this doc as-is, beside its artboards.
