@@ -177,6 +177,58 @@ class Library(unittest.TestCase):
         self.assertEqual(report['failures'], {})
         self.assertEqual(card_of(self.root, pack.name)['rights'], rights)
 
+    def test_creative_commons_rebuild_keeps_intake_basis_order(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        basis = card['rights']['basis']
+        basis.insert(0, {'type': 'decision', 'uses': ['vision-input'], 'audience': 'private', 'redistribution': 'none',
+                         'set_by': {'role': 'admin', 'name': 'kevin'}, 'date': '2026-11-28', 'note': 'Local review only'})
+        card['rights'].update(bcc.effective(basis))
+        manifest['usage_rights'].update(card['rights'])
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path = pack / 'collection.card.json'
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertEqual(report['failures'], {})
+        self.assertEqual(card_of(self.root, pack.name)['rights'], card['rights'])
+
+    def test_creative_commons_rebuild_keeps_collection_previews(self):
+        pack, _, card = add_confirmed_cc_intake(self.root, 'CC-BY-SA-4.0')
+        card['previews'] = {'sheet': 'private/previews/aa/audio-sheet.webp', 'clip': 'private/previews/ab/medley.ogg'}
+        card['provenance']['previews.clip'] = {**card['provenance']['*'], 'input': 'Audio medley'}
+        card.pop('flags')
+        (pack / 'icon.png').write_bytes(png(1, 1))
+        path = pack / 'collection.card.json'
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertEqual(report['failures'], {})
+        rebuilt = card_of(self.root, pack.name)
+        self.assertEqual(rebuilt['previews'], {**card['previews'], 'thumb': f'packs/{pack.name}/icon.png'})
+        self.assertEqual(rebuilt['provenance']['previews.clip'], card['provenance']['previews.clip'])
+
+    def test_creative_commons_rebuild_keeps_review_status_for_unchanged_tags(self):
+        pack, _, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        card['status'] = 'reviewed'
+        card['describe'].update(objects=['slime'], roles=['enemy'])
+        path = pack / 'collection.card.json'
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        self.assertEqual(card_of(self.root, pack.name)['status'], 'reviewed')
+
+        tags = self.root / 'tags.jsonl'
+        tags.write_text(json.dumps({'id': pack.name, 'd': 'A new description', 'o': ['slime'], 'e': [], 's': [],
+                                    'r': ['enemy'], 'sf': 'pixel-art', 'pov': []}) + '\n')
+        with mock.patch.object(bcc, 'TAGS', tags):
+            self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        self.assertEqual(card_of(self.root, pack.name)['status'], 'tagged')
+
     def test_creative_commons_rebuild_keeps_rejected_status(self):
         pack, _, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
         path = pack / 'collection.card.json'

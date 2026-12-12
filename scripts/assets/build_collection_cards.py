@@ -227,7 +227,8 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     # Decisions only narrow, so they always survive; an interpretation belongs to the licence it was made for.
     same_licence = old is not None and table.get(str(old.get("license", "")).lower(), {}).get("id") == row["id"]
     old_rights = (old or {}).get("rights", {})
-    kept = [b for b in old_rights.get("basis", [])
+    old_basis = old_rights.get("basis", [])
+    kept = [b for b in old_basis
             if b["type"] == "decision" or (b["type"] == "interpretation" and same_licence)]
     basis = basis_from_row(row, ref, day)
     intake_credit_confirmed = False
@@ -249,7 +250,7 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             fields += ('confirmed_by',)
         else:
             fields += ('uses', 'forbids')
-        confirmed = next((b for b in old_rights.get('basis', [])
+        confirmed = next((b for b in old_basis
                           if b.get('type') == 'license' and b.get('confirmed_by')
                           and (not intake_credit or (same_uses(b.get('uses'), expected['uses'])
                                and same_uses(b.get('forbids', []), expected.get('forbids', []))))
@@ -258,6 +259,9 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             basis = [copy.deepcopy(confirmed)]
             intake_credit_confirmed = intake_credit
     basis += kept
+    if intake_credit_confirmed and len(basis) == len(old_basis):
+        # The matching licence and retained entries account for the entire intake record.
+        basis = copy.deepcopy(old_basis)
     t = tags.get(pid)
     # An importer's card (Sidetrax) keeps its describe and collection info; a tags row or this tool's own card is rebuilt.
     keep_old = old is not None and t is None and not old["provenance"]["*"].get("tool", "").startswith("build_collection_cards")
@@ -336,10 +340,18 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
         for k in ("previews", "flags"):
             if k in old:
                 out[k] = old[k]
-    elif (pj.parent / "icon.png").exists():
-        out["previews"] = {"thumb": f"packs/{pid}/icon.png"}
     else:
-        out["flags"] = ["missing-preview"]
+        previews = {}
+        if intake_credit_confirmed:
+            previews = copy.deepcopy(old.get("previews", {}))
+            prov.update({key: entry for key, entry in old["provenance"].items()
+                         if key == "previews" or key.startswith("previews.")})
+        if (pj.parent / "icon.png").exists():
+            previews.setdefault("thumb", f"packs/{pid}/icon.png")
+        if previews:
+            out["previews"] = previews
+        else:
+            out["flags"] = ["missing-preview"]
     smallscaleint.decorate_collection(out, pid, pj.parent)
     locks = {path: entry for path, entry in (old or {}).get("provenance", {}).items() if entry.get("locked") and path != "*"}
 
@@ -350,16 +362,19 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
 
     restore_locks()
     out["status"] = status_for(out["describe"])
-    # Rebuilding metadata must keep quarantined and rejected intake cards out of search.
-    if intake_credit_confirmed and old.get("status") in ("quarantined", "rejected"):
-        out["status"] = old["status"]
+    if intake_credit_confirmed:
+        prior_status = old.get("status")
+        # Keep excluded cards out of search and retain human review for unchanged tags.
+        if (prior_status in ("quarantined", "rejected")
+                or (prior_status == "reviewed" and out["describe"] == old.get("describe"))):
+            out["status"] = prior_status
     out["rights"] = {**effective(basis), "processing": processing_for(row, out["status"]), "basis": basis}
     if intake_credit_confirmed and same_uses(old_rights["uses"], out["rights"]["uses"]):
         out["rights"]["uses"] = old_rights["uses"]
     restore_locks()  # a locked status or rights block stays as it was
     if (row['id'] in CC_LICENSES_WITH_CREDIT and not row.get('confirmed') and same_licence
             and old.get('id') == f't1:{pid}@{ver}' and old_rights != out['rights']
-            and any(b.get('type') == 'license' and b.get('confirmed_by') for b in old_rights.get('basis', []))):
+            and any(b.get('type') == 'license' and b.get('confirmed_by') for b in old_basis)):
         # Generic CC rows can disagree with a pack's confirmed rights or credit.
         raise ValueError('rebuild would change confirmed rights; card unchanged')
     return old if old and without_at(old) == without_at(out) else out  # equal content keeps the old timestamps
