@@ -45,7 +45,8 @@ load_error=$(printf '%s\n' "$program_headers" | awk -v file_size="$file_size" '
         offset = hex($2)
         address = hex($3)
         size = hex($5)
-        if (offset < 0 || size < 0 || address < 0)
+        memory_size = hex($6)
+        if (offset < 0 || address < 0 || size < 0 || memory_size < size)
             invalid = 1
         else if (size > 0 && offset + size > file_size)
             truncated = 1

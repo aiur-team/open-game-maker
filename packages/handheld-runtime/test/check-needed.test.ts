@@ -11,7 +11,10 @@ const packageTest = fileURLToPath(new URL('./pkg-run.sh', import.meta.url));
 const runMiyoo = fileURLToPath(new URL('../pkg/miyoo/run.sh', import.meta.url));
 const codeAddress = 0x10000;
 
-function armExecutable(entry: number, { codeSize = 4, availableBytes = 4, truncatedDataSegment = false } = {}): Buffer {
+function armExecutable(
+  entry: number,
+  { codeSize = 4, availableBytes = 4, codeMemorySize = 8, truncatedDataSegment = false } = {},
+): Buffer {
   const headerSize = 52;
   const programHeaderSize = 32;
   const pageSize = 0x1000;
@@ -24,13 +27,13 @@ function armExecutable(entry: number, { codeSize = 4, availableBytes = 4, trunca
   binary.writeUInt32LE(entry, 24);
   binary.writeUInt32LE(0x05000400, 36); // EABI5, hard-float ABI
   binary.writeUInt16LE(headerSize, 40);
-  function writeLoad(header: number, offset: number, address: number, size: number, flags: number) {
+  function writeLoad(header: number, offset: number, address: number, size: number, memorySize: number, flags: number) {
     binary.writeUInt32LE(1, header); // PT_LOAD
     binary.writeUInt32LE(offset, header + 4);
     binary.writeUInt32LE(address, header + 8);
     binary.writeUInt32LE(address, header + 12);
     binary.writeUInt32LE(size, header + 16);
-    binary.writeUInt32LE(size + 4, header + 20); // Unbacked memory after the file bytes
+    binary.writeUInt32LE(memorySize, header + 20);
     binary.writeUInt32LE(flags, header + 24);
     binary.writeUInt32LE(pageSize, header + 28);
   }
@@ -38,9 +41,9 @@ function armExecutable(entry: number, { codeSize = 4, availableBytes = 4, trunca
     binary.writeUInt32LE(headerSize, 28); // Program header offset
     binary.writeUInt16LE(programHeaderSize, 42);
     binary.writeUInt16LE(truncatedDataSegment ? 2 : 1, 44);
-    writeLoad(headerSize, codeOffset, codeAddress, codeSize, 5); // PF_R | PF_X
+    writeLoad(headerSize, codeOffset, codeAddress, codeSize, codeMemorySize, 5); // PF_R | PF_X
     if (truncatedDataSegment) {
-      writeLoad(headerSize + programHeaderSize, codeOffset + pageSize, codeAddress + pageSize, 4, 4); // PF_R
+      writeLoad(headerSize + programHeaderSize, codeOffset + pageSize, codeAddress + pageSize, 4, 8, 4); // PF_R
     }
   }
   return binary;
@@ -72,6 +75,11 @@ test.each([
     'with a truncated data segment',
     armExecutable(codeAddress, { truncatedDataSegment: true }),
     'LOAD segment extends past end of file',
+  ],
+  [
+    'with a file-backed segment larger than its memory image',
+    armExecutable(codeAddress, { codeMemorySize: 2 }),
+    'invalid LOAD segment',
   ],
 ])('rejects an ARM executable %s', (_description, bytes, diagnostic) => {
   const result = checkExecutable(bytes);
