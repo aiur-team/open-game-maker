@@ -533,14 +533,16 @@ describe('NewGameScreen', () => {
               ],
             }),
           );
-        if (path.includes('/api/catalog/assets?') && path.includes('pack=sidetrax-42'))
+        if (path.includes('/api/catalog/assets?') && path.includes('pack=sidetrax-42')) {
+          const songs = [song('t1:b', 'Wilder', 111), song('t1:a', 'Streamer', 392)];
           return Promise.resolve(
             Response.json({
-              assets: [song('t1:b', 'Wilder', 111), song('t1:a', 'Streamer', 392)],
+              assets: path.includes('audioSort=title-asc') ? songs.reverse() : songs,
               facets: {},
               nextCursor: null,
             }),
           );
+        }
         if (path.includes('/api/catalog/assets?'))
           return Promise.resolve(
             Response.json({
@@ -570,11 +572,11 @@ describe('NewGameScreen', () => {
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(['Play Wilder', 'Play Streamer']);
     fireEvent.click(screen.getByRole('button', { name: 'Sort: pack order' }));
     expect(screen.getByRole('button', { name: 'Sort: A to Z' })).toHaveTextContent('A–Z');
-    expect(
-      within(album)
-        .getAllByRole('button', { name: /^Play / })
-        .map((row) => row.getAttribute('aria-label')),
-    ).toEqual(['Play Streamer', 'Play Wilder']);
+    const sortedRows = await within(album).findAllByRole('button', { name: /^Play / });
+    expect(requests.some((path) => path.includes('pack=sidetrax-42') && path.includes('audioSort=title-asc'))).toBe(
+      true,
+    );
+    expect(sortedRows.map((row) => row.getAttribute('aria-label'))).toEqual(['Play Streamer', 'Play Wilder']);
     expect(screen.getByText('6:32')).toBeVisible();
     await waitFor(() => {
       const waveforms = Array.from(album.querySelectorAll('.catalogue-waveform-base'), (wave) =>
@@ -589,7 +591,9 @@ describe('NewGameScreen', () => {
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Pause Wilder' })).toHaveAttribute('aria-pressed', 'true');
     expect(
-      rows.every((row) => row.querySelector('img')?.getAttribute('src') === '/api/catalog/assets/serenity/media/thumb'),
+      sortedRows.every(
+        (row) => row.querySelector('img')?.getAttribute('src') === '/api/catalog/assets/serenity/media/thumb',
+      ),
     ).toBe(true);
 
     expect(button('Skip')).toBeVisible();

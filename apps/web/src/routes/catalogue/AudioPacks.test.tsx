@@ -217,17 +217,19 @@ it('keeps all tracks selected when returning to a paginated album', async () => 
 
 it('refreshes cached whole-album membership when an unpaged track changes', async () => {
   let generation = 'before';
+  const other = { id: 'other', title: 'Other Sounds' };
+  const click = { ...assets[1], id: 'click', title: 'Click', pack: other };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const fetch = vi.fn(async (input: string) => {
     const url = new URL(input, 'http://localhost');
-    if (url.pathname.endsWith('/packs')) return Response.json({ packs: [pack] });
-    const inPack = url.searchParams.get('pack') === pack.id;
+    if (url.pathname.endsWith('/packs')) return Response.json({ packs: [pack, other] });
+    const packId = url.searchParams.get('pack');
     const cursor = url.searchParams.get('cursor');
     const tail = generation === 'before' ? { id: 'clack', title: 'Clack' } : { id: 'snap', title: 'Snap' };
     return Response.json({
-      assets: inPack ? (cursor ? [{ ...assets[1], ...tail }] : assets) : [],
-      facets: { pack: { [pack.id]: 2 } },
-      nextCursor: inPack && !cursor ? generation : null,
+      assets: packId === pack.id ? (cursor ? [{ ...assets[1], ...tail }] : assets) : packId === other.id ? [click] : [],
+      facets: { pack: { [pack.id]: 2, [other.id]: 1 } },
+      nextCursor: packId === pack.id && !cursor ? generation : null,
       generation,
     });
   });
@@ -242,6 +244,7 @@ it('refreshes cached whole-album membership when an unpaged track changes', asyn
   await screen.findByRole('checkbox', { name: 'Select Thud' });
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Impact Sounds' }));
   expect(await screen.findByRole('checkbox', { name: 'Deselect Impact Sounds' })).toBeChecked();
+  fireEvent.click(await screen.findByRole('checkbox', { name: 'Select Click' }));
 
   generation = 'after';
   await act(async () => {
@@ -251,12 +254,15 @@ it('refreshes cached whole-album membership when an unpaged track changes', asyn
     'aria-checked',
     'mixed',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Clear the selection' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Select Impact Sounds' }));
   await screen.findByRole('checkbox', { name: 'Deselect Impact Sounds' });
   fireEvent.click(screen.getByRole('button', { name: 'Thumbs up on the selection' }));
   expect(onRate).toHaveBeenCalledWith(
-    [expect.objectContaining({ title: 'Thud' }), expect.objectContaining({ title: 'Snap' })],
+    [
+      expect.objectContaining({ title: 'Thud' }),
+      expect.objectContaining({ title: 'Click' }),
+      expect.objectContaining({ title: 'Snap' }),
+    ],
     'want',
   );
 });

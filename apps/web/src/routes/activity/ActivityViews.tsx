@@ -8,6 +8,7 @@ import {
   GlassSegmented,
   GlassStatus,
 } from '../../components/glass';
+import { useFocusable } from '../../lib/input/focus';
 import type { Bucket } from './useActivityGames';
 
 export type ActivityEntry = {
@@ -36,10 +37,12 @@ function statusTone(entry: ActivityEntry) {
   return entry.bucket === 'next' ? 'wait' : entry.bucket;
 }
 
-function ActivityPlay({ entry }: { entry: ActivityEntry }) {
-  if (!entry.canPlay) return null;
+function ActivityPlay({ entry, focusable = false }: { entry: ActivityEntry; focusable?: boolean }) {
+  const { ref, focusSelf } = useFocusable({ focusable });
   return (
     <Link
+      ref={ref}
+      onFocus={focusable ? () => focusSelf() : undefined}
       className="ogm-glass-button ogm-tone-go ogm-size-sm"
       to={`/g/${encodeURIComponent(entry.gameId)}`}
       aria-label={`Play ${entry.title}${entry.gameTitle ? ` in ${entry.gameTitle}` : ''}`}
@@ -135,6 +138,7 @@ export function ActivityBoard({ entries }: { entries: readonly ActivityEntry[] }
       {BOARD_COLUMNS.map(([bucket, label]) => {
         const column = entries.filter((entry) => entry.bucket === bucket && currentByKey.get(entry.key) === entry);
         const visibleInPair = pair === (bucket === 'you' || bucket === 'work' ? 'active' : 'later');
+        const focusable = wideBoard || visibleInPair;
         return (
           <GlassPane
             className="activity-board-column"
@@ -153,8 +157,8 @@ export function ActivityBoard({ entries }: { entries: readonly ActivityEntry[] }
             <div className="activity-board-cards">
               {column.map((entry) => (
                 <div className="activity-board-item" key={entry.key}>
-                  <ActivityBoardTicket entry={entry} />
-                  <ActivityPlay entry={entry} />
+                  <ActivityBoardTicket entry={entry} focusable={focusable} />
+                  {entry.canPlay && <ActivityPlay entry={entry} focusable={focusable} />}
                 </div>
               ))}
             </div>
@@ -177,11 +181,14 @@ export function ActivityBoard({ entries }: { entries: readonly ActivityEntry[] }
   );
 }
 
-function ActivityBoardTicket({ entry }: { entry: ActivityEntry }) {
+function ActivityBoardTicket({ entry, focusable }: { entry: ActivityEntry; focusable: boolean }) {
+  const { ref, focusSelf } = useFocusable({ focusable });
   const status = entry.bucket === 'you' ? 'Waiting on you' : entry.status;
   const percent = entry.bucket === 'you' || entry.bucket === 'work' ? entry.percent : undefined;
   return (
     <GlassMenuItem
+      ref={ref}
+      onFocus={() => focusSelf()}
       className="activity-board-ticket"
       card={{ image: entry.image, emphasis: entry.bucket === 'you' ? 'attention' : undefined }}
       onClick={entry.open}
@@ -216,6 +223,31 @@ const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-d
 const day = new Intl.DateTimeFormat(undefined, { month: 'numeric', day: 'numeric' });
 const dateAndTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'short', timeStyle: 'short' });
 
+function ActivityTimelineTicket({ entry }: { entry: ActivityEntry }) {
+  const { ref, focusSelf } = useFocusable();
+  return (
+    <GlassButton
+      ref={ref}
+      onFocus={() => focusSelf()}
+      tone="ghost"
+      size="sm"
+      embedded
+      className="activity-timeline-title"
+      onClick={entry.open}
+      aria-label={[entry.title, entry.gameTitle, entry.status].filter(Boolean).join(', ')}
+    >
+      <span title={entry.title}>
+        {entry.title}
+        {entry.gameTitle && (
+          <small className="activity-entry-game" title={entry.gameTitle}>
+            {entry.gameTitle}
+          </small>
+        )}
+      </span>
+    </GlassButton>
+  );
+}
+
 export function ActivityTimeline({ entries }: { entries: readonly ActivityEntry[] }) {
   const spans = entries
     .map((entry) => {
@@ -249,23 +281,7 @@ export function ActivityTimeline({ entries }: { entries: readonly ActivityEntry[
       )}
       {spans.map(({ entry, start, end }) => (
         <div className="activity-timeline-row" key={`${entry.bucket === 'closed' ? 'closed' : 'live'}:${entry.key}`}>
-          <GlassButton
-            tone="ghost"
-            size="sm"
-            embedded
-            className="activity-timeline-title"
-            onClick={entry.open}
-            aria-label={[entry.title, entry.gameTitle, entry.status].filter(Boolean).join(', ')}
-          >
-            <span title={entry.title}>
-              {entry.title}
-              {entry.gameTitle && (
-                <small className="activity-entry-game" title={entry.gameTitle}>
-                  {entry.gameTitle}
-                </small>
-              )}
-            </span>
-          </GlassButton>
+          <ActivityTimelineTicket entry={entry} />
           <div className="activity-timeline-track" data-status={statusTone(entry)}>
             {start !== undefined && end !== undefined && (
               <time
@@ -283,7 +299,7 @@ export function ActivityTimeline({ entries }: { entries: readonly ActivityEntry[
               </time>
             )}
           </div>
-          <ActivityPlay entry={entry} />
+          {entry.canPlay && <ActivityPlay entry={entry} focusable />}
         </div>
       ))}
     </GlassPane>

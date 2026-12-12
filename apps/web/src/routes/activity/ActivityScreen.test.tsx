@@ -206,11 +206,15 @@ describe('Activity', () => {
     state.otherWorkerState = undefined;
   });
 
-  it('uses a controller to reach the view switch and the board pager', () => {
+  it('uses a controller to switch views, open tickets and page the board', () => {
     const positions: Record<string, [number, number]> = {
       List: [20, 0],
       Board: [60, 0],
       Timeline: [100, 0],
+      'own ticket, Working, 50%': [60, 48],
+      'own ticket, Working': [100, 48],
+      'Finished task, Done': [60, 24],
+      'Play Finished task': [100, 56],
       'Needs you and Working': [60, 96],
       'Next and Completed': [100, 96],
     };
@@ -246,6 +250,7 @@ describe('Activity', () => {
     };
 
     try {
+      state.completed = true;
       render(
         <MemoryRouter>
           <ActivityScreen />
@@ -256,8 +261,26 @@ describe('Activity', () => {
       expect(screen.getByRole('button', { name: 'List' })).toHaveFocus();
       press(15);
       expect(screen.getByRole('button', { name: 'Board' })).toHaveFocus();
+      press(15);
+      expect(screen.getByRole('button', { name: 'Timeline' })).toHaveFocus();
       press(0); // A.
+      press(13);
+      expect(screen.getByRole('button', { name: 'own ticket, Working' })).toHaveFocus();
+      press(0);
+      const timelineDialog = screen.getByRole('dialog', { name: 'own ticket' });
+      fireEvent.click(within(timelineDialog).getByRole('button', { name: 'Close' }));
+
+      press(12);
+      press(14);
+      expect(screen.getByRole('button', { name: 'Board' })).toHaveFocus();
+      press(0);
       expect(screen.getByRole('region', { name: 'Activity board' })).toBeInTheDocument();
+
+      press(13);
+      expect(screen.getByRole('button', { name: 'own ticket, Working, 50%' })).toHaveFocus();
+      press(0);
+      const boardDialog = screen.getByRole('dialog', { name: 'own ticket' });
+      fireEvent.click(within(boardDialog).getByRole('button', { name: 'Close' }));
 
       press(13); // D-pad down reaches the first pair.
       expect(screen.getByRole('button', { name: 'Needs you and Working' })).toHaveFocus();
@@ -266,7 +289,10 @@ describe('Activity', () => {
       expect(later).toHaveFocus();
       press(0);
       expect(later).toHaveAttribute('aria-pressed', 'true');
+      press(12);
+      expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveFocus();
     } finally {
+      state.completed = false;
       stop();
       destroy();
       bounds.mockRestore();

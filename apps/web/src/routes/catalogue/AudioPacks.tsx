@@ -21,7 +21,7 @@ export type AudioCrumb = { label: string; icon?: string; onClick?(): void };
 type Choices = Readonly<Record<string, 'want' | 'avoid'>>;
 type SelectedSound = Pick<Asset, 'id' | 'title' | 'pack'>;
 type TrackPick = { asset: SelectedSound; cover?: string };
-type Picks = ReadonlyMap<string, TrackPick>;
+type Picks = ReadonlyMap<string, TrackPick & { albumKey: string }>;
 type AlbumMembership = { generation: string; picks: readonly TrackPick[] };
 type Album = { id: string; title: string; artist?: string; cover?: string; count: number };
 type BrowserCategory = { name: 'Genre' | 'Type'; query: Query; onSelect(value: string): void };
@@ -123,11 +123,18 @@ export function AudioPacks({
     .sort((a, b) => (sort === 'pack' ? a.id.localeCompare(b.id) : sortByTitle(sort, a, b)));
   const shown = albums.filter(({ id }) => (albumId ? id === albumId : !packFilter.length || packFilter.includes(id)));
   const selectedItems = [...selected.values()];
-  const toggle = (picks: readonly TrackPick[], select: boolean) =>
+  const toggle = (picks: readonly TrackPick[], select: boolean, albumKey: string, wholeAlbum = false) =>
     setSelected((current) => {
       const next = new Map(current);
+      if (wholeAlbum) {
+        // A refreshed album can lose tracks. Picks made in another album or filter still belong to that selection.
+        const albumIds = new Set(picks.map(({ asset }) => asset.id));
+        for (const [id, pick] of current) {
+          if (pick.albumKey === albumKey && !albumIds.has(id)) next.delete(id);
+        }
+      }
       for (const item of picks) {
-        if (select) next.set(item.asset.id, item);
+        if (select) next.set(item.asset.id, { ...item, albumKey: current.get(item.asset.id)?.albumKey ?? albumKey });
         else next.delete(item.asset.id);
       }
       return next;
@@ -213,7 +220,7 @@ export function AudioPacks({
                 }
                 selectionGeneration={selectionGeneration}
                 choices={review?.choices}
-                onSelect={toggle}
+                onSelect={(picks, select, wholeAlbum) => toggle(picks, select, key, wholeAlbum)}
                 onOpen={onOpenAlbum && !albumId ? () => onOpenAlbum(album.id, album.title) : undefined}
               />
             );
@@ -366,7 +373,7 @@ type AlbumProps = {
   setCachedAlbum(membership: AlbumMembership | undefined): void;
   selectionGeneration: RefObject<number>;
   choices?: Choices;
-  onSelect(picks: readonly TrackPick[], select: boolean): void;
+  onSelect(picks: readonly TrackPick[], select: boolean, wholeAlbum?: boolean): void;
   onOpen?(): void;
 };
 
@@ -412,7 +419,7 @@ function AlbumTracks({
     if (selectionRequest.current) return;
     setSelectError(false);
     if (completeAlbum) {
-      onSelect(completeAlbum, !all);
+      onSelect(completeAlbum, !all, true);
       return;
     }
     const generation = selectionGeneration.current;
@@ -434,7 +441,7 @@ function AlbumTracks({
       if (!stillSelecting()) return;
       const picks = [...byId.values()].map((asset) => ({ asset, cover }));
       if (catalogueGeneration !== undefined) setCachedAlbum({ generation: catalogueGeneration, picks });
-      onSelect(picks, !all);
+      onSelect(picks, !all, true);
     } catch (error) {
       if (!stillSelecting()) return;
       if (error instanceof ApiError && error.status === 409) {
