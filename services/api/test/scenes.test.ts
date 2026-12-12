@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -331,6 +331,59 @@ describe('shared scene store', () => {
     const ok = await seed([revision(1, 'agent:1208')]);
     expect(ok.status).toBe(200);
     expect(((await ok.json()) as { head: { rev: number } }).head.rev).toBe(1);
+  });
+
+  it('creates a blank model scene through the revisions route and lists the saved head on reload', async () => {
+    const { root } = checkout();
+    const { app } = await makeApp(setup(root));
+    const listUrl = `/api/v1/games/${ids.game}/editor/scenes`;
+    const sceneUrl = `${listUrl}/scene-1`;
+    const revisionsUrl = `${sceneUrl}/revisions`;
+    const request = { baseRev: 0, createOnly: true };
+    expect((await app.request(revisionsUrl, json(request, asUser(ids.other)))).status).toBe(404);
+
+    const responses = await Promise.all([
+      app.request(revisionsUrl, json(request, asUser(ids.creator))),
+      app.request(revisionsUrl, json(request, asUser(ids.creator))),
+    ]);
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    const created = (await responses.find(({ status }) => status === 201)!.json()) as {
+      rev: number;
+      author: string;
+      doc: SceneDoc;
+    };
+    expect(created).toMatchObject({
+      rev: 1,
+      author: 'kevin',
+      doc: { game: 'dusk-helm', scene: 'scene-1', packAdapter: 'models-3d', layers: { objects: { kind: 'objects' } } },
+    });
+
+    const list = await app.request(listUrl, { headers: asUser(ids.creator) });
+    expect(await list.json()).toMatchObject({
+      scenes: expect.arrayContaining([expect.objectContaining({ id: 'scene-1', rev: 1, author: 'kevin' })]),
+    });
+    const reopened = await app.request(sceneUrl, { headers: asUser(ids.creator) });
+    expect(reopened.status).toBe(200);
+    expect(await reopened.json()).toMatchObject(created);
+  });
+
+  it('reserves existing scene files and refuses creation while the game checkout is unavailable', async () => {
+    const { root, game } = checkout();
+    const { app } = await makeApp(setup(root));
+    const listUrl = `/api/v1/games/${ids.game}/editor/scenes`;
+    const request = json({ baseRev: 0, createOnly: true }, asUser(ids.creator));
+    // Even an incomplete or unreadable history reserves the repository's scene ID.
+    writeFileSync(join(game, 'scenes', 'work-in-progress.revs.jsonl'), '');
+    const results = await Promise.all([
+      app.request(`${listUrl}/goblin-cave/revisions`, request),
+      app.request(`${listUrl}/work-in-progress/revisions`, request),
+    ]);
+    expect(results.map(({ status }) => status)).toEqual([409, 409]);
+
+    renameSync(game, `${game}-offline`);
+    const unavailable = await app.request(`${listUrl}/scene-1/revisions`, request);
+    expect(unavailable.status).toBe(503);
+    expect(await unavailable.json()).toMatchObject({ error: 'scene_source_unavailable' });
   });
 
   it('names the creator by a slug of their display name', () => {

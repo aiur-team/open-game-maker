@@ -108,6 +108,14 @@
       "types": "./dist/scenery/index.d.ts",
       "import": "./dist/scenery/index.js"
     },
+    "./shim-core": {
+      "types": "./dist/shim-core/index.d.ts",
+      "import": "./dist/shim-core/index.js"
+    },
+    "./shim-core/stage": {
+      "types": "./dist/shim-core/stage.d.ts",
+      "import": "./dist/shim-core/stage.js"
+    },
     "./shim-freeciv": {
       "types": "./dist/shim-freeciv/index.d.ts",
       "import": "./dist/shim-freeciv/index.js"

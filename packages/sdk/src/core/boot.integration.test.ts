@@ -1,5 +1,12 @@
 import { JSDOM } from 'jsdom';
-import { envelope, gameManifestSchema, gameToHostSchema, type Envelope, type SceneHead } from '@ogm/contracts';
+import {
+  BRIDGE_MAX_BYTES,
+  envelope,
+  gameManifestSchema,
+  gameToHostSchema,
+  type Envelope,
+  type SceneHead,
+} from '@ogm/contracts';
 import { openHostBridge } from '@ogm/iframe-bridge';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -106,11 +113,13 @@ describe('boot bridge integration', () => {
     const onMessage = vi.fn();
     const { host, hostDom, gameDom } = connectWindows('edit', onMessage);
     const { module } = createCounterGame();
+    const loaded = vi.fn();
     const mount = module.mount;
     module.mount = async (...args) => {
       const instance = await mount(...args);
       instance.loadScene = ({ rev, doc }) => {
         if (doc.packAdapter !== 'counter') throw new Error('Unsupported scene adapter');
+        loaded(doc);
         instance.restore({ saveSchemaVersion: 1, data: { counter: rev, entities: {}, players: [] } });
       };
       return instance;
@@ -123,7 +132,13 @@ describe('boot bridge integration', () => {
         game: 'counter',
         scene: 'room',
         packAdapter: 'counter',
-        layers: {},
+        layers: {
+          floor: {
+            kind: 'tiles',
+            order: 0,
+            tiles: { '0,0': { asset: 'stone', props: { data: 'x'.repeat(BRIDGE_MAX_BYTES) } } },
+          },
+        },
         objects: {},
         hd2d: {},
       },
@@ -141,6 +156,7 @@ describe('boot bridge integration', () => {
         payload: { ok: true },
       });
       expect(runtime.instance.serialize().data.counter).toBe(4);
+      expect(loaded).toHaveBeenCalledExactlyOnceWith(head.doc);
       await expect(
         open('invalid-adapter', { rev: 5, doc: { ...head.doc, packAdapter: 'other' } }),
       ).resolves.toMatchObject({

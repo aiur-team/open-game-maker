@@ -33,14 +33,18 @@ const FIXTURES: Record<string, readonly Omit<SceneCard, 'title'>[]> = {
 };
 
 /** `source` is the page's `?scenes=` value. */
-export async function loadScenes(gameId: string, source: string | null): Promise<SceneCard[]> {
+export async function loadScenes(
+  gameId: string,
+  source: string | null,
+  signal?: AbortSignal,
+): Promise<SceneCard[] | undefined> {
   if (source === 'fixture') return (FIXTURES[gameId] ?? []).map((scene) => ({ ...scene, title: sceneTitle(scene.id) }));
   try {
-    const { scenes } = await getEditorScenes(gameId);
+    const { scenes } = await getEditorScenes(gameId, signal);
     return scenes.map(({ id, rev, author, ticket }) => ({ id, title: sceneTitle(id), rev, author, ticket }));
   } catch {
-    /* A game with no checkout to read has no scenes to list; the strip stays out of the way. */
-    return [];
+    /* Until the list is available, the editor cannot choose a new scene id. */
+    return undefined;
   }
 }
 
@@ -55,20 +59,12 @@ export function scenarioCards(scenarios: readonly string[], scenes: readonly Sce
     .map((name) => ({ id: name, title: sceneTitle(name.replace('/', ' ')), rev: 0, author: 'agent:', scenario: name }));
 }
 
-/**
- * Whether + can make a scene. Not yet: the editor can't write a scene document, and the game can't load one, so a new
- * chip would vanish on reload while the game kept showing the last scenario.
- */
-export function canCreateScene(): boolean {
-  return false;
-}
-
-/** A new, empty scene owned by the creator. */
-export function newScene(existing: readonly SceneCard[]): SceneCard {
-  const ids = new Set(existing.map((scene) => scene.id));
+/** An unused slug among the saved scenes and the build's declared scenarios. */
+export function newSceneId(existing: readonly string[]): string {
+  const ids = new Set(existing);
   let n = existing.length + 1;
   while (ids.has(`scene-${n}`)) n += 1;
-  return { id: `scene-${n}`, title: `Scene ${n}`, rev: 0, author: 'kevin' };
+  return `scene-${n}`;
 }
 
 export function isAgent(author: string): boolean {

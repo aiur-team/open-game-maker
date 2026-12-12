@@ -5,6 +5,9 @@ import { IsoTime } from './api.js';
 /** The newest scene document version; `migrateScene` in `@ogm/design-log` brings older files up to it. */
 export const SCENE_SCHEMA_VERSION = 1;
 
+/** Generic grid-based adapter for a scene made from locked 3D models. */
+export const SCENE_MODEL_PACK_ADAPTER = 'models-3d';
+
 /** Readable ids: agents write scene files by hand. */
 export const SceneIdSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,63}$/);
 export const SceneCellSchema = z.string().regex(/^-?\d+,-?\d+$/);

@@ -58,7 +58,7 @@ function smallScaleInt(sprites: Sprites): MapPack {
   };
 }
 
-export function packFor(doc: SceneDoc, sprites: Sprites): MapPack | undefined {
+export function packFor(doc: Pick<SceneDoc, 'packAdapter'>, sprites: Sprites): MapPack | undefined {
   return doc.packAdapter === SMALLSCALEINT_SCENE_ADAPTER ? smallScaleInt(sprites) : undefined;
 }
 

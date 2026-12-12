@@ -1,25 +1,38 @@
-import { eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
-import { SceneDocSchema, SceneIdSchema, type AssetsLock, type SceneDoc } from '@ogm/contracts';
-import { schema } from '@ogm/db';
-import { InvalidSceneError, SceneBaseUnavailableError } from '@ogm/design-log';
+import {
+  SCENE_MODEL_PACK_ADAPTER,
+  SceneDocSchema,
+  SceneIdSchema,
+  type AssetsLock,
+  type SceneDoc,
+} from '@ogm/contracts';
+import { emptyScene, InvalidSceneError, SceneBaseUnavailableError } from '@ogm/design-log';
 
 import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGame } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
-import { readGameLock, readSceneFiles } from '../scenery/source.js';
-import { creatorAuthor, readScene, seedRefusal, seedScene, writeScene, type SceneStore } from './store.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
+import { readGameLock, readSceneFiles, sceneFilesExist } from '../scenery/source.js';
+import {
+  creatorAuthor,
+  readScene,
+  SceneAlreadyExistsError,
+  seedRefusal,
+  seedScene,
+  writeScene,
+  type SceneStore,
+} from './store.js';
 
 export const prefix = '/api/v1';
 
 /** The game's main checkout, where scenes committed to the repository are read from on first open. */
 function checkoutOf(c: { get(key: 'deps'): ApiBindings['Variables']['deps'] }, game: GameRow) {
   if (!game.slug || game.githubPath == null) return undefined;
-  const daemon = c.get('deps').db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get();
+  const daemon = daemonRowForGame(c.get('deps').db, game.id);
   return daemon ? { checkout: daemon.checkoutPath, path: game.githubPath } : undefined;
 }
 
@@ -79,6 +92,49 @@ const SaveSchema = z.strictObject({
   doc: SceneDocSchema,
   label: z.string().max(200).optional(),
 });
+const RevisionRequestSchema = z.union([
+  SaveSchema,
+  z.strictObject({ baseRev: z.literal(0), createOnly: z.literal(true) }),
+]);
+
+async function createBlankModelScene(
+  c: { get(key: 'deps'): ApiBindings['Variables']['deps'] },
+  game: GameRow,
+  scene: string,
+  author: string,
+) {
+  if (!game.slug) throw new HttpError(400, 'invalid_request');
+  const db = c.get('deps').db;
+  if (readScene(db, game.id, scene)) throw new HttpError(409, 'scene_conflict');
+  const target = checkoutOf(c, game);
+  if (!target) throw new HttpError(503, 'scene_source_unavailable');
+  const reserved = await sceneFilesExist(target.checkout, target.path, scene).catch(() => {
+    throw new HttpError(503, 'scene_source_unavailable');
+  });
+  if (reserved) throw new HttpError(409, 'scene_conflict');
+  const doc: SceneDoc = {
+    ...emptyScene(game.slug, scene, SCENE_MODEL_PACK_ADAPTER),
+    bounds: { width: 16, height: 16 },
+    layers: { objects: { kind: 'objects', order: 0 } },
+  };
+  let result;
+  try {
+    result = writeScene(db, game.id, {
+      doc,
+      baseRev: 0,
+      author,
+      source: 'editor',
+      label: 'New scene',
+      now: new Date(),
+      createOnly: true,
+    });
+  } catch (error) {
+    if (error instanceof SceneAlreadyExistsError) throw new HttpError(409, 'scene_conflict');
+    throw error;
+  }
+  if (!result.ok || !result.revision) throw new HttpError(409, 'scene_conflict');
+  return { ...result.head, author };
+}
 
 export default new Hono<ApiBindings>()
   .get('/games/:gameId/editor/scenes/:scene', async (c) => {
@@ -108,8 +164,14 @@ export default new Hono<ApiBindings>()
     const game = authorizedGame(c, 'game.edit');
     const principal = requirePrincipal(c, ['user']);
     const scene = SceneIdSchema.safeParse(c.req.param('scene'));
-    const body = SaveSchema.safeParse(await c.req.json().catch(() => undefined));
+    const body = RevisionRequestSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!scene.success || !body.success) throw new HttpError(400, 'invalid_request');
+    const author = creatorAuthor(principal.displayName);
+    if ('createOnly' in body.data) {
+      const created = await createBlankModelScene(c, game, scene.data, author);
+      c.header('Cache-Control', 'private, no-store');
+      return c.json(created, 201);
+    }
     const { doc, baseRev, label } = body.data;
     const existing = await sharedScene(c, game, scene.data);
     if (!existing) throw new HttpError(404, 'scene_not_found');
@@ -119,7 +181,7 @@ export default new Hono<ApiBindings>()
       result = writeScene(c.get('deps').db, game.id, {
         doc,
         baseRev,
-        author: creatorAuthor(principal.displayName),
+        author,
         source: 'editor',
         label: label ?? '',
         now: new Date(),

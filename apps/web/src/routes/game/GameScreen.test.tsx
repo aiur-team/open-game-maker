@@ -288,6 +288,8 @@ it('loads the scene selected from the real editor chips into the mounted game', 
   });
   let finishRead!: (head: unknown) => void;
   editorApi.getEditorScene.mockReturnValueOnce(new Promise((resolve) => (finishRead = resolve)));
+  let finishLoad!: () => void;
+  host.controller.loadScene.mockReturnValueOnce(new Promise<void>((resolve) => (finishLoad = resolve)));
 
   editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
   const view = renderGame('/g/game?mode=edit');
@@ -298,7 +300,9 @@ it('loads the scene selected from the real editor chips into the mounted game', 
   expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   await act(async () => finishRead({ doc, rev: 2, author: 'owner', sprites: {} }));
   await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 2 }));
-  expect(editorApi.getEditorScene).toHaveBeenCalledExactlyOnceWith('game', 'new-room');
+  expect(editorApi.getEditorScene).toHaveBeenCalledExactlyOnceWith('game', 'new-room', expect.any(AbortSignal));
+  expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+  await act(async () => finishLoad());
   await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
   expect(screen.getByTestId('location-search')).toHaveTextContent('mode=play');
   expect(host.controller.onSaveWrite).not.toHaveBeenCalled();
@@ -312,6 +316,32 @@ it('loads the scene selected from the real editor chips into the mounted game', 
   await readyPlayFrame(undefined, true);
   await waitFor(() => expect(host.controller.onSaveWrite).toHaveBeenCalled());
   expect(host.controller.loadScene).toHaveBeenCalledOnce();
+});
+
+it('loads ordinary Play in a fresh frame if a scene preview fails', async () => {
+  mapEditor.real = true;
+  const doc = {
+    schemaVersion: 1,
+    game: 'game',
+    scene: 'unavailable-room',
+    packAdapter: 'models-3d',
+    bounds: { width: 16, height: 16 },
+    layers: {},
+    objects: {},
+    hd2d: {},
+  };
+  editorApi.getEditorScene.mockResolvedValueOnce({ doc, rev: 1, author: 'owner', sprites: {} });
+  host.controller.loadScene.mockRejectedValueOnce(new Error('scene unavailable'));
+  renderGame('/g/game?mode=edit&scene=unavailable-room&rev=1');
+  await readyPlayFrame(undefined, false, [], false, true);
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledWith({ doc, rev: 1 }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Play' })));
+  const query = new URLSearchParams(screen.getByTestId('location-search').textContent ?? '');
+  expect(query.get('mode')).toBe('play');
+  expect(query.has('scene')).toBe(false);
+  expect(query.has('rev')).toBe(false);
+  await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(2));
 });
 
 async function readyPlayFrame(

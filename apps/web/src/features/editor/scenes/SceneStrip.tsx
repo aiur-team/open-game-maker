@@ -3,7 +3,10 @@ import { useSearchParams } from 'react-router';
 
 import { Icon } from '../../../components/Icon';
 import { GlassOrb, GlassPane } from '../../../components/glass';
-import { canCreateScene, isAgent, loadScenes, newScene, scenarioCards, type SceneCard } from './scene-source';
+import { ApiError } from '../../../lib/api/client';
+import { pushToast } from '../../../lib/notify/slice';
+import { createEditorScene } from '../api';
+import { isAgent, loadScenes, newSceneId, scenarioCards, sceneTitle, type SceneCard } from './scene-source';
 import './scene-strip.css';
 
 /**
@@ -16,6 +19,7 @@ export function SceneStrip({
   scenarios,
   panelOpen,
   hideToggle = false,
+  canCreate = false,
 }: {
   gameId: string;
   /** The running build; its scenarios are only offered while it runs. */
@@ -23,6 +27,7 @@ export function SceneStrip({
   scenarios?: readonly string[];
   panelOpen?: boolean;
   hideToggle?: boolean;
+  canCreate?: boolean;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   /** `fixture` shows the sample scenes. */
@@ -30,21 +35,31 @@ export function SceneStrip({
   /** The open scene; without one, the game's running scenario picks the card until the game loads scene documents. */
   const scene = searchParams.get('scene');
   const scenario = searchParams.get('scenario');
-  const onOpen = (card: SceneCard) => {
+  const onOpen = (card: Pick<SceneCard, 'id' | 'scenario'>) => {
     const next = new URLSearchParams(searchParams);
+    if (next.get('scene') !== card.id) next.delete('rev');
     next.set('scene', card.id);
     if (card.scenario === undefined) next.delete('scenario');
     else next.set('scenario', card.scenario);
     setSearchParams(next, { replace: true });
   };
-  const [loaded, setScenes] = useState<SceneCard[]>([]);
+  const scope = JSON.stringify([gameId, source]);
+  const search = searchParams.toString();
+  const currentSearch = useRef(search);
+  currentSearch.current = search;
+  const [list, setList] = useState<{ scope: string; scenes: SceneCard[] }>();
+  const loaded = list?.scope === scope ? list.scenes : undefined;
+  const createRequest = useRef<AbortController | undefined>(undefined);
+  const [creating, setCreating] = useState(false);
+  const [refresh, setRefresh] = useState(0);
+  const creationEnabled = source !== 'fixture' && canCreate;
   /* The list outlives the frame: picking a scenario remounts the game, which reports its scenarios again once ready.
      It belongs to one build, so another build's chips never start a scenario this one lacks. */
   const [declared, setDeclared] = useState<{ build?: string; names: readonly string[] }>({ names: [] });
   useEffect(() => {
     if (scenarios?.length) setDeclared({ build, names: scenarios });
   }, [build, scenarios]);
-  const scenes = [...loaded, ...scenarioCards(declared.build === build ? declared.names : [], loaded)];
+  const scenes = [...(loaded ?? []), ...scenarioCards(declared.build === build ? declared.names : [], loaded ?? [])];
   /** The chips start hidden behind the map button (Kevin, #1191). */
   const [shown, setShown] = useState(false);
   useEffect(() => {
@@ -52,12 +67,62 @@ export function SceneStrip({
   }, [panelOpen]);
   const layer = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    let current = true;
-    void loadScenes(gameId, source).then((loaded) => current && setScenes(loaded));
+    setCreating(false);
     return () => {
-      current = false;
+      createRequest.current?.abort();
+      createRequest.current = undefined;
     };
-  }, [gameId, source]);
+  }, [scope]);
+  useEffect(() => {
+    const controller = new AbortController();
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    const read = async (attempt: number) => {
+      const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]);
+      const scenes = await loadScenes(gameId, source, signal);
+      if (controller.signal.aborted) return;
+      if (scenes) setList({ scope, scenes });
+      else if (attempt < 3) retry = setTimeout(() => void read(attempt + 1), 5_000);
+    };
+    void read(1);
+    return () => {
+      controller.abort();
+      clearTimeout(retry);
+    };
+  }, [gameId, source, scope, refresh]);
+  const create = async () => {
+    if (!creationEnabled || !loaded || createRequest.current) return;
+    const controller = new AbortController();
+    createRequest.current = controller;
+    setCreating(true);
+    const unavailableIds = scenes.map(({ id }) => id);
+    try {
+      for (let attempt = 0; attempt < 8; attempt++) {
+        const id = newSceneId(unavailableIds);
+        const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(8_000)]);
+        try {
+          const { rev, author } = await createEditorScene(gameId, id, signal);
+          if (controller.signal.aborted) return;
+          setList({ scope, scenes: [...loaded, { id, rev, author, title: sceneTitle(id) }] });
+          if (currentSearch.current === search) onOpen({ id });
+          return;
+        } catch (error) {
+          if (controller.signal.aborted) return;
+          if (!(error instanceof ApiError) || error.status !== 409) throw error;
+          unavailableIds.push(id);
+        }
+      }
+      throw new Error('No scene id available');
+    } catch {
+      setList(undefined);
+      setRefresh((value) => value + 1);
+      pushToast('Could not create scene');
+    } finally {
+      if (createRequest.current === controller) {
+        createRequest.current = undefined;
+        setCreating(false);
+      }
+    }
+  };
   const open = scenes.find((card) =>
     scene !== null ? card.id === scene : scenario !== null && card.scenario === scenario,
   );
@@ -66,7 +131,7 @@ export function SceneStrip({
       ?.querySelector('.scene-chip[aria-pressed="true"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
   }, [open?.id]);
-  if (scenes.length === 0 && !panelOpen) return null;
+  if (scenes.length === 0 && !panelOpen && !creationEnabled) return null;
   return (
     <div className="scene-strip-layer" ref={layer}>
       {!hideToggle && (
@@ -89,12 +154,8 @@ export function SceneStrip({
         <GlassOrb
           className="scene-strip-add"
           aria-label="New scene"
-          disabled={!canCreateScene()}
-          onClick={() => {
-            const card = newScene(scenes);
-            setScenes([...loaded, card]);
-            onOpen(card);
-          }}
+          disabled={!creationEnabled || !loaded || creating}
+          onClick={() => void create()}
         >
           <Icon name="plus" />
         </GlassOrb>

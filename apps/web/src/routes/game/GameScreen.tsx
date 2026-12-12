@@ -274,7 +274,11 @@ export function GameScreen({
   const awayHold = useRef(false);
   const requestEarlyRoomPause = useRef<() => void>(() => {});
   const [frameController, setFrameController] = useState<GameFrameController>();
-  const [sceneFrame, setSceneFrame] = useState<{ frame: GameFrameController; head: SceneHead }>();
+  const [sceneFrame, setSceneFrame] = useState<{
+    frame: GameFrameController;
+    head: SceneHead;
+    status: 'loading' | 'loaded' | 'failed';
+  }>();
   const playingScene = sceneFrame !== undefined && sceneFrame.frame === frameController;
   const isolatedPlay = isSlice || playingScene;
   useEarlyAwayHold(
@@ -294,6 +298,15 @@ export function GameScreen({
   holdingListRef.current = holdingList;
   const [frameState, setFrameState] = useState(initialFrameState);
   const [savedScene, setSavedScene] = useState<{ gameId: string; scene: string | null; head: SceneHead | null }>();
+  const [savingScene, setSavingScene] = useState<{ gameId: string; scene: string | null }>();
+  const onSceneSaving = useCallback(
+    (saving: boolean) =>
+      setSavingScene((current) => {
+        if (saving) return { gameId, scene: openScene };
+        return current?.gameId === gameId && current.scene === openScene ? undefined : current;
+      }),
+    [gameId, openScene],
+  );
   const onSceneHead = useCallback(
     (head: SceneHead | null) => setSavedScene({ gameId, scene: openScene, head }),
     [gameId, openScene],
@@ -303,11 +316,15 @@ export function GameScreen({
       ? savedScene.head
       : undefined;
   const sceneLoading = frameState.bridgeState === 'ready' && frameState.sceneLoading === true;
+  const selectedSceneStatus = playingScene && sceneFrame.head === liveHead ? sceneFrame.status : undefined;
+  const scenePreviewFailed = mode === 'edit' && sceneLoading && (liveHead === null || selectedSceneStatus === 'failed');
   const openingScene =
     mode === 'edit' &&
     sceneSelection !== null &&
     (frameState.bridgeState === 'connecting' ||
-      (sceneLoading && liveHead !== null && (!playingScene || sceneFrame.head !== liveHead)));
+      (sceneLoading &&
+        ((savingScene?.gameId === gameId && savingScene.scene === sceneSelection) ||
+          (!scenePreviewFailed && selectedSceneStatus !== 'loaded'))));
   const [frameAttempt, setFrameAttempt] = useState(0);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
   const skipRestore = useRef(false);
@@ -1077,20 +1094,25 @@ export function GameScreen({
       if (nextMode === 'edit' && !(canCreate && (canEdit || roomPeer))) return;
       const next = new URLSearchParams(searchParams);
       next.set('mode', nextMode);
+      if (nextMode === 'play' && scenePreviewFailed) {
+        next.delete('scene');
+        next.delete('rev');
+      }
       setSearchParams(next, { replace: true });
     },
-    [canCreate, canEdit, mode, roomPeer, searchParams, setSearchParams],
+    [canCreate, canEdit, mode, roomPeer, scenePreviewFailed, searchParams, setSearchParams],
   );
   const requestMode = useCallback(
     (nextMode: 'play' | 'edit') => {
       if (room.snapshot?.role === 'peer') return;
+      if (nextMode === 'play' && openingScene) return;
       if (nextMode === 'edit' && !canEdit) return;
       if (room.snapshot?.role === 'host') {
         room.session?.send({ t: 'phase', to: nextMode === 'play' ? 'playing' : 'editing' });
       }
       setMode(nextMode);
     },
-    [canEdit, room.session, room.snapshot?.role, setMode],
+    [canEdit, openingScene, room.session, room.snapshot?.role, setMode],
   );
   const leaveRoom = useCallback(async () => {
     try {
@@ -1440,12 +1462,24 @@ export function GameScreen({
 
   useEffect(() => setSavedScene(undefined), [gameId, mode, sceneSelection]);
   useEffect(() => {
+    if (sceneLoading && liveHead === null) pushToast('Could not read scene');
     if (!sceneLoading || !liveHead || !frameController?.loadScene || frameRef.current !== frameController) return;
     let current = true;
-    setSceneFrame({ frame: frameController, head: liveHead });
-    void frameController.loadScene(liveHead).catch(() => {
-      if (current && frameRef.current === frameController) pushToast('Could not open scene in the game');
-    });
+    // Isolate the frame from player saves as soon as a load can change the live game.
+    setSceneFrame({ frame: frameController, head: liveHead, status: 'loading' });
+    void frameController.loadScene(liveHead).then(
+      () => {
+        if (current && frameRef.current === frameController) {
+          setSceneFrame({ frame: frameController, head: liveHead, status: 'loaded' });
+        }
+      },
+      () => {
+        if (current && frameRef.current === frameController) {
+          setSceneFrame({ frame: frameController, head: liveHead, status: 'failed' });
+          pushToast('Could not open scene in the game');
+        }
+      },
+    );
     return () => {
       current = false;
     };
@@ -1514,6 +1548,7 @@ export function GameScreen({
       {mode === 'edit' && frameState.editorPanels?.map?.visible !== false && (
         <SceneStrip
           gameId={gameId}
+          canCreate={canEdit && roomId === undefined && sceneLoading && frameState.manifest?.dimension === '3d'}
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map') ? panelMapOpen : undefined}
@@ -1562,6 +1597,7 @@ export function GameScreen({
             scene={openScene}
             onOpen={setMapOpen}
             onSceneHead={onSceneHead}
+            onSaving={onSceneSaving}
           />
         ) : null}
         {mode === 'play' && frameController !== undefined ? (
@@ -1744,20 +1780,8 @@ export function GameScreen({
       </div>
     </div>
   );
-  const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
-  const hasEditor =
-    noBuild ||
-    !!frameState.manifest?.palette?.items.length ||
-    !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
-    !!frameState.manifest?.editorPanels?.length;
   const editorChrome =
-    mode === 'edit' &&
-    hasEditor &&
-    editorManifest !== undefined &&
-    sessionView !== undefined &&
-    sessionStore !== undefined ? (
+    mode === 'edit' && editorManifest !== undefined && sessionView !== undefined && sessionStore !== undefined ? (
       <EditorChrome
         gameId={gameId}
         manifest={editorManifest}

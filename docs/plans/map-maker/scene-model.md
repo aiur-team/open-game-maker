@@ -103,12 +103,17 @@ the files as before. The rules do not change.
 
 ## Opening a scene in the game
 
-2026-12-12 (#2607). Selecting a saved scene in the editor sends its current head to the existing game frame.
+2026-12-12 (#2607). In a solo 3D editor with scene loading enabled, New scene writes revision 1 through
+`POST /games/:gameId/editor/scenes/:scene/revisions` with `{ "baseRev": 0, "createOnly": true }`.
+The server builds the blank model document and rejects occupied scene IDs. The Scenes strip reads the shared store.
+
+Selecting a saved scene in the editor sends its current head to the existing game frame.
 Games opt in through `GameInstance.loadScene` and decide how to render and play that scene. Scenario chips still
 start the scenario declared by the build. The scene pool from #2486 serves generation, where the game chooses which
 saved scenes to read. Opening an explicit scene is an editor action.
-Play can reveal the loaded scene in the same frame. That play session keeps its scene out of player saves
-and snapshots. Reloading Play returns to ordinary play with its usual save behavior.
+Play waits for any pending map save and for the game's acknowledgement of the selected head. That play session
+keeps its scene out of player saves and snapshots. If the read or load fails, Play opens the ordinary game.
+Reloading Play also returns to ordinary play with its usual save behavior.
 
 ## Why not extend design-log transactions
 

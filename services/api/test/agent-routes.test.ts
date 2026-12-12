@@ -7,7 +7,6 @@ import * as jobs from '../src/jobs/routes.js';
 import * as chat from '../src/build-chat/routes.js';
 import * as commands from '../src/commands/routes.js';
 import * as jobCommands from '../src/job-commands/routes.js';
-import * as scope from '../src/scope/routes.js';
 import * as drafts from '../src/game-drafts/routes.js';
 import * as executor from '../src/executor-thread/routes.js';
 import * as workers from '../src/worker-progress/routes.js';
@@ -31,7 +30,7 @@ describe('agent route session boundary', () => {
     '/api/v1/core/commands/x/answer',
     '/api/v1/core/inbox-dismissals/x',
     '/api/v1/voice/token',
-    '/api/v1/games/g/scope/sessions',
+    '/api/v1/games/g/editor/previews',
     '/api/v1/games/g/commands',
     '/api/v1/games/g/question-session/dismiss',
     '/api/v1/games/g/inbox-dismissals/x',
@@ -90,7 +89,6 @@ describe('agent route session boundary', () => {
       chat,
       commands,
       jobCommands,
-      scope,
       drafts,
       executor,
       workers,
@@ -131,4 +129,18 @@ describe('agent route session boundary', () => {
       expect((await app.request(url, { method, headers: asUser('player') })).status, `${method} ${path}`).toBe(403);
     }
   }, 60_000);
+
+  it('leaves retired scope-session and preview-history routes unmounted', async () => {
+    const { app } = await makeApp();
+    for (const [method, path] of [
+      ['GET', '/api/v1/games/g/editor/preview-history'],
+      ['POST', '/api/v1/games/g/scope/sessions'],
+      ['GET', '/api/v1/games/g/scope/sessions/s'],
+      ['POST', '/api/v1/games/g/scope/sessions/s/revisions'],
+      ['POST', '/api/v1/games/g/scope/sessions/s/images'],
+      ['POST', '/api/v1/games/g/scope/sessions/s/abandon'],
+    ] as const) {
+      expect((await app.request(path, { method })).status).toBe(404);
+    }
+  });
 });

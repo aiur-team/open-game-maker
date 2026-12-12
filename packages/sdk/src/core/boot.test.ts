@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 
 import { boot } from './boot.js';
 import { RuntimeImpl } from './runtime.js';
+import { createShimHostV1 } from '../shim-core/host.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 import * as thumbnail from '../saves/thumbnail.js';
 import * as reportEncoding from '../saves/report-frame-encoding.js';
@@ -345,6 +346,58 @@ describe('boot', () => {
     expect(runtime.clock.paused).toBe(false);
     expect(pauses).toEqual([true, false]);
     window.removeEventListener('gm-pause', onPause);
+    runtime.dispose();
+  });
+
+  it('delivers startup restore between bridge ready and the shim first frame', async () => {
+    const { module, metrics } = createCounterGame();
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    const start = hello();
+    bridge.onMessage!({ ...start, payload: { ...start.payload, startupHold: true } });
+    const runtime = await pending;
+    type Save = ReturnType<typeof runtime.instance.serialize>;
+    const save: Save = { saveSchemaVersion: 1, data: { counter: 42, entities: {}, players: [] } };
+    let complete!: (snapshot: Save) => void;
+    const restored = new Promise<Save>((resolve) => {
+      complete = resolve;
+    });
+    const restore = runtime.instance.restore;
+    vi.spyOn(runtime.instance, 'restore').mockImplementation((snapshot) => {
+      restore(snapshot);
+      complete(snapshot);
+    });
+    const report = { ms: 10, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null };
+    const shim = createShimHostV1(runtime, {
+      loadReport: () => report,
+      startupRestore: { pending: restored, timeoutMs: 1000 },
+    });
+    expect(runtime.clock.paused).toBe(true);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ startupHold: true }) }),
+    );
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+    if (shim.startupRestore?.kind !== 'pending') throw new Error('expected pending startup restore');
+    bridge.onMessage!(message('save.restore', save));
+    await expect(shim.startupRestore.wait()).resolves.toEqual(save);
+    expect(metrics.restoreCalls).toEqual([save]);
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+
+    bridge.onMessage!(message('lifecycle.resume', {}));
+    const frame = document.createElement('div');
+    document.body.append(frame);
+    runtime.onFrame(() => {
+      frame.textContent = String(runtime.instance.serialize().data.counter);
+      shim.ready();
+    });
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    expect(frame.textContent).toBe('42');
+    expect(
+      bridge.send.mock.calls
+        .filter(([envelope]) => ['ready', 'save.restored', 'load.frame', 'load.done'].includes(envelope.t))
+        .map(([envelope]) => envelope.t),
+    ).toEqual(['ready', 'save.restored', 'load.frame', 'load.done']);
+    shim.dispose();
     runtime.dispose();
   });
 

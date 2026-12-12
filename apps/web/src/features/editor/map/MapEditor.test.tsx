@@ -9,9 +9,13 @@ vi.mock('../api', () => ({
     rev: 1,
     author: null,
     doc: {
+      schemaVersion: 1,
       game: 'game',
       scene: 'cellar',
+      packAdapter: 'sprite',
       layers: { floor: { kind: 'tiles', order: 0 }, decor: { kind: 'tiles', order: 1 } },
+      objects: {},
+      hd2d: {},
     },
     sprites: { stone: { facings: { E: '/stone.png' } } },
   }),
@@ -144,10 +148,14 @@ it('waits for the pending save when the original scene is reopened', async () =>
     .mockImplementationOnce(async () => currentHead);
   vi.mocked(saveEditorScene).mockReturnValueOnce(pending);
   const onSceneHead = vi.fn();
-  const view = render(<MapEditor key="crypt" gameId="game" scene="crypt" onSceneHead={onSceneHead} />);
+  const onSaving = vi.fn();
+  const view = render(
+    <MapEditor key="crypt" gameId="game" scene="crypt" onSceneHead={onSceneHead} onSaving={onSaving} />,
+  );
 
   await paintStone();
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+  expect(onSaving.mock.calls).toEqual([[true]]);
   view.rerender(<MapEditor key="hall" gameId="game" scene="hall" onSceneHead={onSceneHead} />);
   await waitFor(() => expect(onSceneHead).toHaveBeenLastCalledWith({ doc: next.doc, rev: 1 }));
   await act(async () => {
@@ -159,6 +167,7 @@ it('waits for the pending save when the original scene is reopened', async () =>
   await act(async () => {
     completeSave(saved);
   });
+  expect(onSaving.mock.calls).toEqual([[true], [false]]);
   expect(onSceneHead.mock.calls).toEqual([
     [{ doc: opened.doc, rev: 1 }],
     [{ doc: next.doc, rev: 1 }],

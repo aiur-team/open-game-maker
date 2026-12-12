@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { savesListPath, savesPath, type DesignDoc } from '@ogm/contracts/browser';
 
 import {
+  createEditorScene,
   getOptionalPublished,
   getDesignSnapshot,
   getFallbackPalette,
@@ -46,6 +47,18 @@ afterEach(() => {
 });
 
 describe('editor API classifications', () => {
+  it('creates a blank scene through the revisions route', async () => {
+    const head = { rev: 1, author: 'kevin', doc: { scene: 'scene-1' } };
+    const fetch = vi.fn().mockResolvedValue(response(201, head));
+    vi.stubGlobal('fetch', fetch);
+
+    await expect(createEditorScene(gameId, 'scene-1')).resolves.toEqual(head);
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      `/api/v1/games/${gameId}/editor/scenes/scene-1/revisions`,
+      expect.objectContaining({ method: 'POST', body: JSON.stringify({ baseRev: 0, createOnly: true }) }),
+    );
+  });
+
   it('loads playable previews and the exact preview build design', async () => {
     const fetch = vi
       .fn()

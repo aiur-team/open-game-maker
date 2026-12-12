@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFile } from 'node:child_process';
-import { readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
@@ -206,6 +206,29 @@ async function scenesDir(checkout: string, gamePath: string): Promise<string | u
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
+}
+
+/** Reserve even invalid or incomplete repository scenes; creating over one would hide its history. */
+export async function sceneFilesExist(checkout: string, gamePath: string, id: string): Promise<boolean> {
+  if (!SceneIdSchema.safeParse(id).success) throw new Error('invalid scene id');
+  const root = await contained(checkout, gamePath);
+  try {
+    await lstat(join(root, 'scenes'));
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return false;
+    throw error;
+  }
+  // A dangling or escaping symlink is unavailable, not an empty scene directory.
+  const dir = await contained(root, 'scenes');
+  for (const suffix of ['scene.json', 'revs.jsonl']) {
+    try {
+      await lstat(join(dir, `${id}.${suffix}`));
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+  return false;
 }
 
 /** A scene document committed in the game's checkout (`scenes/<scene>.scene.json` and its log), if `gm scene pull` would accept it. */

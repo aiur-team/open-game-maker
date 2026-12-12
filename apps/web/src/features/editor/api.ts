@@ -138,7 +138,10 @@ export function getScenerySource(gameId: string, branch = 'main', buildId?: stri
 }
 
 /** The game's scene documents, each with who wrote its head revision. */
-export function getEditorScenes(gameId: string): Promise<{
+export function getEditorScenes(
+  gameId: string,
+  signal?: AbortSignal,
+): Promise<{
   scenes: {
     id: string;
     rev: number;
@@ -148,7 +151,7 @@ export function getEditorScenes(gameId: string): Promise<{
     agents: Record<string, number>;
   }[];
 }> {
-  return api(`/games/${segment(gameId)}/editor/scenes`);
+  return api(`/games/${segment(gameId)}/editor/scenes`, { signal });
 }
 
 /** A scene document as the map maker opens it (#1209): its head, who wrote it, and the facing images of its sprites. */
@@ -159,8 +162,21 @@ export type EditorScene = {
   sprites: Record<string, { facings: Record<string, string> }>;
 };
 
-export function getEditorScene(gameId: string, scene: string): Promise<EditorScene> {
-  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}`);
+export function getEditorScene(gameId: string, scene: string, signal?: AbortSignal): Promise<EditorScene> {
+  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}`, { signal });
+}
+
+/** Start a blank model scene on the same revisions route used for subsequent edits. */
+export function createEditorScene(
+  gameId: string,
+  scene: string,
+  signal?: AbortSignal,
+): Promise<{ rev: number; doc: SceneDoc; author: string }> {
+  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, {
+    method: 'POST',
+    json: { baseRev: 0, createOnly: true },
+    signal,
+  });
 }
 
 /** Save the creator's edits as a revision on the shared scene; the head comes back with their units locked. */
@@ -169,7 +185,11 @@ export function saveEditorScene(
   scene: string,
   body: { baseRev: number; doc: SceneDoc; label?: string },
 ): Promise<{ rev: number; doc: SceneDoc; saved: boolean }> {
-  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, { method: 'POST', json: body });
+  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, {
+    method: 'POST',
+    json: body,
+    signal: AbortSignal.timeout(15_000),
+  });
 }
 
 export function getFallbackPalette(gameId: string): Promise<FallbackPalette> {
