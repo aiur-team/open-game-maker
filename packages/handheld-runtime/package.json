@@ -9,7 +9,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm --filter @ogm/contracts build",
     "test": "vitest run",
-    "test:native": "cmake --workflow --preset x86"
+    "test:native": "cmake --workflow --preset x86",
+    "test:perf": "node --test scripts/perf-gate.test.mjs"
   },
   "devDependencies": {
     "vitest": "5.0.5",

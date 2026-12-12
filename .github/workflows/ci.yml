@@ -375,6 +375,45 @@ jobs:
         env:
           OGM_X86_TEST_OUTPUTS: ${{ github.workspace }}/packages/handheld-runtime/build/x86/test
         run: packages/handheld-runtime/scripts/test-arm.sh
+      - if: env.HANDHELD_CHANGED == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test the performance gate
+        if: env.HANDHELD_CHANGED == 'true'
+        working-directory: packages/handheld-runtime
+        run: node --test scripts/perf-gate.test.mjs
+      - name: Build the base runtime for Callgrind
+        id: handheld_base
+        if: env.HANDHELD_CHANGED == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            echo "Ir delta skipped: event has no base commit"
+            exit 0
+          fi
+          git cat-file -e "$BASE_SHA^{commit}"
+          if ! git cat-file -e "$BASE_SHA:packages/handheld-runtime/CMakeLists.txt" 2>/dev/null; then
+            echo "Ir delta skipped: base has no handheld runtime"
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/handheld-runtime-base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/handheld-runtime-base/packages/handheld-runtime"
+          cmake --preset x86-release
+          cmake --build --preset x86-release --parallel "$(nproc)" --target ogmrt
+          echo "bin=$PWD/build/x86/ogmrt" >> "$GITHUB_OUTPUT"
+      - name: Check handheld performance budgets
+        if: env.HANDHELD_CHANGED == 'true'
+        working-directory: packages/handheld-runtime
+        env:
+          BASE_BIN: ${{ steps.handheld_base.outputs.bin }}
+        run: |
+          base_args=()
+          if [[ -n "$BASE_BIN" ]]; then
+            base_args=(--base-bin "$BASE_BIN")
+          fi
+          node scripts/perf-gate.mjs "${base_args[@]}" --json "$RUNNER_TEMP/perf.json"
 
   required:
     name: required
