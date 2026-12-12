@@ -121,6 +121,20 @@ export const inputProfileSchema = z
       }
     }
 
+    const standardAxes = profile.source.kind === 'w3c' && profile.source.axes === undefined;
+    const { sticks } = profile.controls;
+    if (
+      !standardAxes &&
+      ((sticks >= 1 && (!nativeCodes.has('leftX') || !nativeCodes.has('leftY'))) ||
+        (sticks === 2 && (!nativeCodes.has('rightX') || !nativeCodes.has('rightY'))))
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['controls', 'sticks'], message: 'each advertised stick needs both axes' });
+    }
+
+    if (profile.system.back !== undefined && profile.system.back === profile.system.home) {
+      ctx.addIssue({ code: 'custom', path: ['system', 'back'], message: 'Back and Home need separate buttons' });
+    }
+
     const unmapped = new Set(table ? profile.controls.buttons.filter((button) => !nativeCodes.has(button)) : []);
     const back = profile.confirm === 'east' ? 'south' : 'east';
     const required: [string[], HostButton | undefined][] = [

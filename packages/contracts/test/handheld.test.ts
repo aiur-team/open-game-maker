@@ -1,5 +1,7 @@
 import { readdirSync } from 'node:fs';
 
+import Ajv2020 from 'ajv/dist/2020.js';
+import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import { toJSONSchema } from 'zod';
 
@@ -88,11 +90,18 @@ describe('handheld fixtures', () => {
     expect(path?.join('.')).toBe(expectedPath);
   });
 
-  it.each(Object.entries(handheldSchemas))('schemas/%s.json matches its Zod source', (stem, schema) => {
-    expect(loadJson(`schemas/${stem}.json`)).toEqual({
+  it.each(Object.entries(handheldSchemas))('schemas/%s.json is current and accepts its fixtures', (stem, schema) => {
+    const expected = {
       ...toJSONSchema(schema, { target: 'draft-2020-12' }),
       $id: `https://open-game-maker-2000.local/schemas/${stem}.json`,
-    });
+    };
+    const ajv = new Ajv2020.default({ allErrors: true, strict: true, strictRequired: false, allowUnionTypes: true });
+    addFormats.default(ajv);
+    const validate = ajv.compile(expected);
+    for (const file of validFiles.filter((file) => stemOf(file) === stem)) {
+      expect(validate(loadJson(`fixtures/handheld/${file}`)), `${file}: ${JSON.stringify(validate.errors)}`).toBe(true);
+    }
+    expect(loadJson(`schemas/${stem}.json`)).toEqual(expected);
   });
 });
 

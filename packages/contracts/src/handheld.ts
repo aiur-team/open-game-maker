@@ -45,7 +45,7 @@ const slugSchema = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 const titleSchema = z.string().min(1).max(80);
 // Registered games use prefixed UUIDs. Forks use prefixed stable IDs.
-const gameIdSchema = z.union([Id, StableIdSchema]).and(z.string().startsWith('g_'));
+const gameIdSchema = z.union([Id, StableIdSchema]).and(z.string().regex(/^g_/u));
 const releaseVersion = z.string().min(1).max(32);
 const releaseSeq = z.number().int().nonnegative();
 const archiveBytes = z.number().int().positive();

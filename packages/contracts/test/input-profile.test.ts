@@ -40,6 +40,18 @@ describe('input profiles', () => {
     expect(result.error?.issues[0]?.path).toEqual(['system', 'back']);
   });
 
+  it('rejects a Back shortcut that shares the system menu button', () => {
+    const profile = inputProfileSchema.parse(loadJson('fixtures/input-profile/profile/miyoo-mini-flip.json'));
+    const result = inputProfileSchema.safeParse({ ...profile, system: { ...profile.system, back: 'menu' } });
+    expect(result.error?.issues[0]?.path).toEqual(['system', 'back']);
+  });
+
+  it('rejects an advertised stick on a key-only evdev source', () => {
+    const profile = inputProfileSchema.parse(loadJson('fixtures/input-profile/profile/miyoo-mini-flip.json'));
+    const result = inputProfileSchema.safeParse({ ...profile, controls: { ...profile.controls, sticks: 1 } });
+    expect(result.error?.issues[0]?.path).toEqual(['controls', 'sticks']);
+  });
+
   it.each([
     ['28', ['system', 'pause']],
     ['57', ['confirm']],
@@ -102,7 +114,7 @@ describe('input profiles', () => {
     const profile = loadJson<InputProfile>('fixtures/input-profile/profile/steam-deck.json');
     const browserProfile = {
       ...profile,
-      controls: { ...profile.controls, buttons: ['south', 'east', 'start', 'l2'] },
+      controls: { ...profile.controls, sticks: 0, buttons: ['south', 'east', 'start', 'l2'] },
       source: {
         kind: 'w3c',
         buttons: { '0': 'south', '1': 'east', '2': 'start' },
@@ -113,6 +125,27 @@ describe('input profiles', () => {
 
     expect(inputProfileSchema.parse(browserProfile)).toEqual(browserProfile);
   });
+
+  it.each(['sdl-joystick', 'w3c'] as const)(
+    'requires both axes for each advertised stick on a custom %s source',
+    (kind) => {
+      const profile = inputProfileSchema.parse(loadJson('fixtures/input-profile/profile/steam-deck.json'));
+      const mappedProfile = {
+        ...profile,
+        controls: { ...profile.controls, buttons: ['south', 'east', 'start'] },
+        source: {
+          kind,
+          buttons: { '0': 'south', '1': 'east', '2': 'start' },
+          axes: { '0': 'leftX', '1': 'leftY', '2': 'rightX' },
+        },
+        system: { pause: 'start' },
+      } satisfies InputProfile;
+
+      expect(inputProfileSchema.safeParse(mappedProfile).error?.issues[0]?.path).toEqual(['controls', 'sticks']);
+      const controls = { ...mappedProfile.controls, sticks: 1 };
+      expect(inputProfileSchema.safeParse({ ...mappedProfile, controls }).success).toBe(true);
+    },
+  );
 
   it.each(['sdl-joystick', 'w3c'] as const)('rejects duplicate stick axes in an explicit %s mapping', (kind) => {
     const profile = loadJson<InputProfile>('fixtures/input-profile/profile/steam-deck.json');
