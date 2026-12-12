@@ -289,10 +289,11 @@ export function GameScreen({
   const scenePreviewActive = playingScene || playtestHead !== undefined || resetSceneFrame.current;
   const isolatedPlay = isSlice || scenePreviewActive;
   useEarlyAwayHold(
-    mode === 'play' && !isolatedPlay,
-    roomId === undefined && !snapshotId ? gameId : '',
+    mode === 'play' && !isSlice,
+    !isolatedPlay && roomId === undefined && !snapshotId ? gameId : '',
     awayHold,
     () => {
+      if (scenePreviewActive && roomId === undefined) frameRef.current?.pause();
       setMenuOpen(true);
       if (roomId !== undefined) {
         requestEarlyRoomPause.current();
@@ -305,6 +306,7 @@ export function GameScreen({
   holdingListRef.current = holdingList;
   const [frameState, setFrameState] = useState(initialFrameState);
   const [savedScene, setSavedScene] = useState<{ gameId: string; scene: string | null; head: SceneHead | null }>();
+  const [sceneReadAttempt, setSceneReadAttempt] = useState(0);
   const [savingScene, setSavingScene] = useState<{ gameId: string; scene: string | null }>();
   const onSceneSaving = useCallback(
     (saving: boolean) =>
@@ -1610,6 +1612,14 @@ export function GameScreen({
         <SceneStrip
           gameId={gameId}
           canCreate={canEdit && roomId === undefined && sceneLoading && frameState.manifest?.dimension === '3d'}
+          onReselect={
+            sceneLoading && scenePreviewFailed
+              ? () => {
+                  setSavedScene(undefined);
+                  setSceneReadAttempt((attempt) => attempt + 1);
+                }
+              : undefined
+          }
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map') ? panelMapOpen : undefined}
@@ -1653,7 +1663,7 @@ export function GameScreen({
         {mode === 'edit' && !mapOpen && !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
         {mode === 'edit' && openScene ? (
           <MapEditor
-            key={`${gameId}/${openScene}`}
+            key={`${gameId}/${openScene}/${sceneReadAttempt}`}
             gameId={gameId}
             scene={openScene}
             onOpen={setMapOpen}

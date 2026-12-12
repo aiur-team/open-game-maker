@@ -20,6 +20,7 @@ export function SceneStrip({
   panelOpen,
   hideToggle = false,
   canCreate = false,
+  onReselect,
 }: {
   gameId: string;
   /** The running build; its scenarios are only offered while it runs. */
@@ -28,6 +29,7 @@ export function SceneStrip({
   panelOpen?: boolean;
   hideToggle?: boolean;
   canCreate?: boolean;
+  onReselect?(): void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   /** `fixture` shows the sample scenes. */
@@ -36,6 +38,10 @@ export function SceneStrip({
   const scene = searchParams.get('scene');
   const scenario = searchParams.get('scenario');
   const onOpen = (card: Pick<SceneCard, 'id' | 'scenario'>) => {
+    if (onReselect && card.id === scene && card.scenario === undefined && scenario === null) {
+      onReselect();
+      return;
+    }
     const next = new URLSearchParams(searchParams);
     if (next.get('scene') !== card.id) next.delete('rev');
     next.set('scene', card.id);

@@ -369,6 +369,58 @@ async function openScenePlaytest() {
   return { client, head };
 }
 
+it('pauses a scene playtest in the background without changing the player away save', async () => {
+  const awaySave = JSON.stringify({ buildId: 'build', save: { saveSchemaVersion: 1, data: { score: 5 } } });
+  sessionStorage.setItem('ogm.away.game', awaySave);
+  await openScenePlaytest();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+  host.controller.pause.mockClear();
+
+  try {
+    act(() => {
+      Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+      document.dispatchEvent(new Event('visibilitychange'));
+      expect(host.controller.pause).toHaveBeenCalled();
+    });
+    expect(await screen.findByRole('dialog', { name: 'Paused' })).toBeVisible();
+    expect(sessionStorage.getItem('ogm.away.game')).toBe(awaySave);
+  } finally {
+    Reflect.deleteProperty(document, 'visibilityState');
+  }
+});
+
+it.each(['read', 'load'] as const)('retries a failed scene %s by selecting the same saved chip', async (failure) => {
+  mapEditor.real = true;
+  const head = {
+    doc: {
+      schemaVersion: 1,
+      game: 'game',
+      scene: 'saved-room',
+      packAdapter: 'models-3d',
+      layers: {},
+      objects: {},
+      hd2d: {},
+    },
+    rev: 2,
+  };
+  editorApi.getEditorScenes.mockResolvedValueOnce({ scenes: [{ id: 'saved-room', rev: 2, author: 'owner' }] });
+  editorApi.getEditorScene.mockResolvedValue({ ...head, author: 'owner', sprites: {} });
+  if (failure === 'read') editorApi.getEditorScene.mockRejectedValueOnce(new Error('scene unavailable'));
+  else host.controller.loadScene.mockRejectedValueOnce(new Error('scene unavailable'));
+
+  renderGame('/g/game?mode=edit&scene=saved-room');
+  await readyPlayFrame(undefined, false, [], false, true);
+  await waitFor(() => expect(editorApi.getEditorScene).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+  fireEvent.click(await screen.findByRole('button', { name: 'Scenes' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Saved room, changed by you, revision 2' }));
+
+  await waitFor(() => expect(editorApi.getEditorScene).toHaveBeenCalledTimes(2));
+  await waitFor(() => expect(host.controller.loadScene).toHaveBeenCalledTimes(failure === 'read' ? 1 : 2));
+  expect(host.controller.loadScene).toHaveBeenLastCalledWith(head);
+});
+
 it('reloads the same saved head without player saves when a scene playtest frame is replaced', async () => {
   const { client, head } = await openScenePlaytest();
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());

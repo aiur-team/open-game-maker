@@ -434,10 +434,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
-    loadScene: async (head) => {
-      await bridge.loadScene(head);
-      // Scene swaps are outside the replay's input history.
+    loadScene: (head) => {
+      // The scene can change outside the recorded inputs even if the reply never arrives.
       recorder?.markNonReplayable();
+      return bridge.loadScene(head);
     },
     on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
