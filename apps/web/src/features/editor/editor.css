@@ -275,6 +275,12 @@
     display: none;
   }
 }
+/* The Studio menu's inspector can open the picker over the menu that hosts the slot. */
+.editor-asset-picker-overlay[data-studio-menu-boundary] {
+  position: relative;
+  z-index: 51;
+}
+
 .ogm-editor-picker-back {
   position: fixed;
   z-index: 20;

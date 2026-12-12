@@ -13,12 +13,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it.each(['current', 'unindexed'])('previews only the requested track when the slot contains %s', async (current) => {
+it.each([
+  { current: 'current', failedCurrent: false },
+  { current: 'unindexed', failedCurrent: false },
+  { current: 'current', failedCurrent: true },
+])('auditions with $current saved (failed: $failedCurrent)', async ({ current, failedCurrent }) => {
   const audibleTrack = vi.fn();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string) => {
-      if (url === '/unavailable') return new Response(null, { status: 404 });
+      if (url === '/unavailable' || (failedCurrent && url === '/current')) return new Response(null, { status: 404 });
       return new Response(Uint8Array.of(url === '/current' ? 4 : 8));
     }),
   );
@@ -66,14 +70,20 @@ it.each(['current', 'unindexed'])('previews only the requested track when the sl
       onSwap={swap}
     />,
   );
-  if (current === 'current') await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+  if (failedCurrent) expect(await screen.findByRole('alert')).toHaveTextContent('Preview unavailable');
+  else if (current === 'current')
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
   expect(audibleTrack).not.toHaveBeenCalled();
 
   fireEvent.click(screen.getByRole('button', { name: 'Play Candidate track' }));
   expect(await screen.findByRole('button', { name: 'Pause' })).toBeEnabled();
   expect(audibleTrack).toHaveBeenCalledExactlyOnceWith(8);
 
-  if (current === 'current') {
+  if (failedCurrent) {
+    expect(screen.getByRole('slider', { name: 'Scrub Current track' })).toBeDisabled();
+    expect(screen.getByRole('slider', { name: 'Scrub Candidate track' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Switch A and B at the same time' })).toBeDisabled();
+  } else if (current === 'current') {
     fireEvent.click(screen.getByRole('button', { name: 'Play Unavailable track' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Preview unavailable');
     expect(audibleTrack).toHaveBeenCalledExactlyOnceWith(8);

@@ -16,7 +16,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderEditor() {
+function renderEditor({ inStudioMenu = false } = {}) {
   const manifest = {
     palette: { categories: [], items: [] },
     tools: [],
@@ -49,6 +49,13 @@ function renderEditor() {
   );
   render(
     <QueryClientProvider client={new QueryClient()}>
+      {inStudioMenu && (
+        <div className="studio-menu-control">
+          <div className="game-menu-shade">
+            <div id="studio-editor-tools" />
+          </div>
+        </div>
+      )}
       <EditorChrome
         gameId="game"
         manifest={manifest}
@@ -81,7 +88,54 @@ it.each(['Back', 'Escape'])('dismisses the loading picker with %s and restores t
   expect(onCommand).not.toHaveBeenCalled();
 });
 
-it('opens with controller A on the slot and closes with controller B', () => {
+it('includes the picker in the Studio menu pointer boundary when opened from its inspector', () => {
+  const { opener, onUndo, onCommand } = renderEditor({ inStudioMenu: true });
+  expect(opener.closest('.studio-menu-control')).not.toBeNull();
+  fireEvent.click(opener);
+  const back = screen.getByRole('button', { name: 'Back to the editor' });
+  expect(back.closest('[data-studio-menu-boundary]')).not.toBeNull();
+
+  fireEvent.click(back);
+  expect(opener).toHaveFocus();
+  expect(onUndo).not.toHaveBeenCalled();
+  expect(onCommand).not.toHaveBeenCalled();
+});
+
+it('consumes Escape from the Studio menu before it can close the invoking inspector', () => {
+  const { opener } = renderEditor({ inStudioMenu: true });
+  const menuEscape = vi.fn();
+  document.addEventListener('keydown', menuEscape);
+  try {
+    fireEvent.click(opener);
+    const back = screen.getByRole('button', { name: 'Back to the editor' });
+    const snap = screen.getByRole('checkbox', { name: 'Snap' });
+    snap.focus();
+    expect(fireEvent.keyDown(snap, { key: 'Escape' })).toBe(false);
+    expect(back).not.toBeInTheDocument();
+    expect(opener).toHaveFocus();
+    expect(menuEscape).not.toHaveBeenCalled();
+  } finally {
+    document.removeEventListener('keydown', menuEscape);
+  }
+});
+
+it('dismisses with Escape after focus moves to another editor control', () => {
+  const { opener, onUndo, onCommand } = renderEditor();
+  fireEvent.click(opener);
+  const back = screen.getByRole('button', { name: 'Back to the editor' });
+  const snap = screen.getByRole('checkbox', { name: 'Snap' });
+  snap.focus();
+  expect(snap).toHaveFocus();
+
+  expect(fireEvent.keyDown(snap, { key: 'Escape' })).toBe(false);
+
+  expect(back).not.toBeInTheDocument();
+  expect(opener).toHaveFocus();
+  expect(onUndo).not.toHaveBeenCalled();
+  expect(onCommand).not.toHaveBeenCalled();
+});
+
+it('opens with controller A and closes with B after focus moves to another editor control', () => {
   const { opener, onUndo, onCommand } = renderEditor();
   opener.focus();
   const buttons = [
@@ -100,6 +154,9 @@ it('opens with controller A on the slot and closes with controller B', () => {
     act(() => nextFrame(0));
     const back = screen.getByRole('button', { name: 'Back to the editor' });
     expect(back).toHaveFocus();
+    const snap = screen.getByRole('checkbox', { name: 'Snap' });
+    snap.focus();
+    expect(snap).toHaveFocus();
 
     buttons[0] = { pressed: false, value: 0 };
     buttons[1] = { pressed: true, value: 1 };

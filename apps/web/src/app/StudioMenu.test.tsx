@@ -376,6 +376,48 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
   });
 
+  it.each(['/g/game-1', '/g/game-1/'])('keeps the %s inspector open after a picker catalogue visit', (editorPath) => {
+    const edit = `${editorPath}?mode=edit`;
+    const returnTo = '/g/game-1?mode=edit&assetPicker=scene.music';
+    const catalogue = `/g/game-1/assets?${new URLSearchParams({ add: '1', mode: 'edit', returnTo })}`;
+    function Destinations() {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button onClick={() => navigate(catalogue)}>Open catalogue</button>
+          <button onClick={() => navigate(returnTo)}>Return to picker</button>
+          <button onClick={() => navigate('/g/game-2?mode=edit')}>Open another game</button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={[edit]}>
+        <TestStudioMenu />
+        <Destinations />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    openMore();
+    const back = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Back' });
+    const tools = document.getElementById('studio-editor-tools');
+    expect(back).toBeVisible();
+    expect(tools).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open catalogue' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(tools).not.toBeVisible();
+
+    const returnButton = screen.getByRole('button', { name: 'Return to picker' });
+    returnButton.focus();
+    fireEvent.click(returnButton);
+    expect(back).toBeVisible();
+    expect(tools).toBeVisible();
+    expect(returnButton).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open another game' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+  });
+
   it.each([
     ['player', 'user-1', true],
     ['creator', 'another-owner', true],
@@ -821,6 +863,20 @@ describe('StudioMenu', () => {
 
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+  });
+
+  it('leaves the invoking menu open when an editor picker handles Escape from outside both panels', () => {
+    render(
+      <MemoryRouter>
+        <GameMenuProvider>
+          <StudioMenu />
+          <div data-studio-menu-boundary="editor-asset-picker" />
+        </GameMenuProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
   });
 
   it.each([

@@ -1,4 +1,11 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  type KeyboardEvent as ReactKeyEvent,
+  type ReactNode,
+} from 'react';
 import { createPortal } from 'react-dom';
 
 import { GlassOrb } from '../../components/glass';
@@ -14,28 +21,55 @@ export function EditorAssetPickerOverlay({
 }) {
   const overlayRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
+  const returnFocus = useRef<HTMLElement | undefined>(undefined);
+  const fromStudioMenu = Boolean(opener?.closest('.studio-menu-control'));
 
   useLayoutEffect(() => {
     const overlay = overlayRef.current;
     const active = document.activeElement;
     const previous = opener ?? (active instanceof HTMLElement ? active : undefined);
+    returnFocus.current = previous;
     backRef.current?.focus({ preventScroll: true });
     return () => {
       if (overlay?.contains(document.activeElement)) previous?.focus({ preventScroll: true });
     };
   }, [opener]);
 
+  const dismiss = useCallback(() => {
+    returnFocus.current?.focus({ preventScroll: true });
+    onClose();
+  }, [onClose]);
+
+  const dismissOnEscape = useCallback(
+    (event: KeyboardEvent | ReactKeyEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    },
+    [dismiss],
+  );
+
+  useEffect(() => {
+    // The editor stays interactive while the picker is open, so focus can leave the portal.
+    window.addEventListener('keydown', dismissOnEscape);
+    // Escape from the invoking menu dismisses its picker before changing the menu page.
+    const menu = opener?.closest<HTMLElement>('.game-menu-shade');
+    menu?.addEventListener('keydown', dismissOnEscape);
+    return () => {
+      window.removeEventListener('keydown', dismissOnEscape);
+      menu?.removeEventListener('keydown', dismissOnEscape);
+    };
+  }, [dismissOnEscape, opener]);
+
   return createPortal(
     <div
       ref={overlayRef}
-      onKeyDown={(event) => {
-        if (event.key !== 'Escape' || event.defaultPrevented) return;
-        event.preventDefault();
-        event.stopPropagation();
-        onClose();
-      }}
+      className="editor-asset-picker-overlay"
+      data-studio-menu-boundary={fromStudioMenu ? 'editor-asset-picker' : undefined}
+      onKeyDown={dismissOnEscape}
     >
-      <GlassOrb ref={backRef} className="ogm-editor-picker-back" aria-label="Back to the editor" onClick={onClose}>
+      <GlassOrb ref={backRef} className="ogm-editor-picker-back" aria-label="Back to the editor" onClick={dismiss}>
         <svg
           viewBox="0 0 24 24"
           width="20"

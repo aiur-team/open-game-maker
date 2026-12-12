@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -30,6 +31,7 @@ import {
 } from '../components/glass';
 import { MenuRing } from '../components/MenuCircle';
 import { BugButton, BugSheet, useBugDraft } from '../features/bug-report';
+import { editorAssetReturnUrl } from '../features/editor/asset-picker-navigation';
 import { EnergyButton, EnergyDetail } from '../features/energy/EnergyButton';
 import { ResourceChip } from '../features/energy/ResourceChip';
 import { JobConversationModal } from '../features/build-chat/JobConversationModal';
@@ -103,14 +105,21 @@ export function StudioMenu() {
   const location = useLocation();
   const menu = useGameMenu();
   const { controls, setOpen: setGameMenuOpen, setGlobalOpen, moreHost, pausePanelVisible, hostsPlayMenu } = menu;
-  const [open, setOpen] = useState(false);
-  const lastPathname = useRef(location.pathname);
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+  const [openPath, setOpenPath] = useState<string>();
+  const open = openPath === pathname;
+  const catalogueGame = matchPath('/g/:gameId/assets', pathname)?.params.gameId;
+  const search = new URLSearchParams(location.search);
+  const pickerReturn =
+    catalogueGame && search.get('add') === '1'
+      ? editorAssetReturnUrl(catalogueGame, search.get('returnTo'))
+      : undefined;
+  // Keep the inspector mounted on its current page while its picker visits the same game's catalogue.
+  const suspendEditorMenu = openPath !== undefined && pickerReturn?.startsWith(`${openPath}?`) === true;
+  const setOpen = useCallback((next: boolean) => setOpenPath(next ? pathname : undefined), [pathname]);
   useEffect(() => {
-    if (lastPathname.current !== location.pathname) {
-      lastPathname.current = location.pathname;
-      setOpen(false);
-    }
-  }, [location.pathname]);
+    if (!open && !suspendEditorMenu) setOpenPath(undefined);
+  }, [open, suspendEditorMenu]);
   // Before paint, so the tray never shows a frame in the place it just left.
   useLayoutEffect(() => {
     const destination = moreHost ?? traySlot.current;
@@ -321,6 +330,7 @@ export function StudioMenu() {
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[data-studio-menu-boundary="editor-asset-picker"]')) return;
       setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
@@ -343,10 +353,10 @@ export function StudioMenu() {
       trigger.current?.focus();
       wasPaused.current = false;
     }
-  }, [pausePanelVisible]);
+  }, [pausePanelVisible, setOpen]);
 
   useEffect(() => {
-    if (wasOpen.current && !open) {
+    if (wasOpen.current && !open && !suspendEditorMenu) {
       setSheet(undefined);
       if (!pausePanelVisible) {
         const soundTrigger =
@@ -359,7 +369,7 @@ export function StudioMenu() {
       }
     }
     if (open) wasOpen.current = true;
-  }, [hasStudioHeader, open, sheet, pausePanelVisible]);
+  }, [hasStudioHeader, open, sheet, pausePanelVisible, suspendEditorMenu]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -371,7 +381,7 @@ export function StudioMenu() {
     params.delete('review');
     const search = params.toString();
     void navigate({ search: search ? `?${search}` : '', hash: location.hash }, { replace: true });
-  }, [canCreate, creatorId, libraryMenu, location.hash, location.search, navigate]);
+  }, [canCreate, creatorId, libraryMenu, location.hash, location.search, navigate, setOpen]);
 
   const linkMenuOpen = useRef(false);
   useEffect(() => {
@@ -871,7 +881,7 @@ export function StudioMenu() {
           // In play, every game opens the same play menu (ticket 2155).
           if (hostsPlayMenu) return setGameMenuOpen(true);
           openedFromButton.current = true;
-          setOpen((current) => !current);
+          setOpen(!open);
           setSheet(undefined);
         }}
       >
@@ -980,7 +990,8 @@ export function StudioMenu() {
       {!inPause && fullMenu && !libraryMenu ? (
         <EditMenu
           key={reviewPrincipal ? reviewViewKey : 'no-review'}
-          open={open}
+          open={open || suspendEditorMenu}
+          suspended={suspendEditorMenu}
           onClose={close}
           reviewsEntry={open && canCreate ? reviewEntry : undefined}
           cards={editCards}

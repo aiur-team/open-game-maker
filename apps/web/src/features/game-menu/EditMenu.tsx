@@ -32,6 +32,7 @@ export type EditMenuAction = {
 
 type EditMenuProps = {
   open: boolean;
+  suspended?: boolean;
   onClose(): void;
   cards: readonly ReviewCard[];
   reviewsEntry?: ReactElement;
@@ -77,6 +78,7 @@ type EditMenuProps = {
  */
 export function EditMenu({
   open,
+  suspended = false,
   onClose,
   cards,
   reviewsEntry,
@@ -173,7 +175,7 @@ export function EditMenu({
     <div
       className="mf mf-shade game-menu-shade"
       data-gm-overlay-allowed
-      hidden={!open}
+      hidden={!open || suspended}
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

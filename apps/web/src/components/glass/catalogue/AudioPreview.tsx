@@ -26,14 +26,14 @@ export function AudioPreview({
   compact?: boolean;
 }) {
   const engine = useRef<AudioPreviewEngine | null>(null);
-  const [buffers, setBuffers] = useState<readonly AudioBuffer[]>([]);
+  const [buffers, setBuffers] = useState<readonly (AudioBuffer | undefined)[]>([]);
   const [playing, setPlaying] = useState(false);
   const [selected, setSelected] = useState(0);
   const [loop, setLoop] = useState(true);
   const [time, setTime] = useState(0);
   const [error, setError] = useState(false);
   const urls = tracks.map((track) => track.url).join('\n');
-  const peaks = useMemo(() => buffers.map((buffer) => waveform(buffer)), [buffers]);
+  const peaks = useMemo(() => buffers.map((buffer) => buffer && waveform(buffer)), [buffers]);
 
   useEffect(() => {
     if (!urls) {
@@ -67,18 +67,21 @@ export function AudioPreview({
     )
       .then(async (results) => {
         if (!live) return;
-        const first = results[0];
-        if (!first || first.status === 'rejected') throw new Error('Audio unavailable');
-        const second = results[1];
-        const decoded = [first.value, ...(second?.status === 'fulfilled' ? [second.value] : [])];
-        if (second?.status === 'rejected') setError(true);
-        engine.current = new AudioPreviewEngine(context, decoded);
+        const decoded = results.map((result) => (result.status === 'fulfilled' ? result.value : undefined));
+        const playable = decoded.filter((buffer) => buffer !== undefined);
+        if (!playable.length) throw new Error('Audio unavailable');
+        if (playable.length < decoded.length) setError(true);
+
+        const current = new AudioPreviewEngine(context, playable);
+        engine.current = current;
         setBuffers(decoded);
         const autoPlayIndex = autoPlay === 'first' ? 0 : 1;
-        if (autoPlay && decoded[autoPlayIndex]) {
-          const current = engine.current;
-          current.select(autoPlayIndex);
-          setSelected(autoPlayIndex);
+        const shouldAutoPlay = autoPlay && decoded[autoPlayIndex] !== undefined;
+        const selectedIndex = shouldAutoPlay ? autoPlayIndex : decoded[0] ? 0 : 1;
+        // A lone B stays in its display slot and plays as the engine's first buffer.
+        if (selectedIndex === 1 && decoded[0]) current.select(1);
+        setSelected(selectedIndex);
+        if (shouldAutoPlay) {
           await current.play();
           if (live && engine.current === current) setPlaying(true);
         }
@@ -239,7 +242,7 @@ export function AudioPreview({
           <GlassButton
             embedded={compact}
             aria-label="Switch A and B at the same time"
-            disabled={buffers.length < 2}
+            disabled={!buffers[0] || !buffers[1]}
             onClick={() => {
               const next = selected === 0 ? 1 : 0;
               engine.current?.select(next);
