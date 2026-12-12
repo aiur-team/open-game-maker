@@ -44,9 +44,18 @@ describe('game frame adapter', () => {
       startupRestore: () => new Promise(() => {}),
       failStartupOnRestoreError: true,
     });
+    const progress = { t: 'load.progress', payload: { phase: 'ready', loaded: 1, total: 4, cachedBytes: 0 } } as const;
+    options?.onLoad?.(progress);
     options?.onReady?.({ ...manifest, saves: true }, [], true);
     await vi.advanceTimersByTimeAsync(10_000);
-    expect(controller.state()).toMatchObject({ bridgeState: 'error', startupSaveError: true });
+    expect(controller.state()).toMatchObject({
+      bridgeState: 'error',
+      errorCode: 'startup-restore-failed',
+      startupSaveError: true,
+    });
+    await vi.advanceTimersByTimeAsync(10_000);
+    options?.onLoad?.(progress);
+    expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'startup-restore-failed' });
     expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
     controller.dispose();
   });

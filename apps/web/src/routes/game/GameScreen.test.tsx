@@ -7,6 +7,7 @@ import type { OgmHost } from '../../app/testHook';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { App } from '../../app/App';
 import { bugContext } from '../../features/bug-report';
+import { BugComposer } from '../../features/game-menu/BugComposer';
 import { ApiError } from '../../lib/api/client';
 import { GamesScreen } from '../games/GamesScreen';
 import { route as gameRoute } from './route';
@@ -32,6 +33,7 @@ type MockMountOptions = {
   onLoadDone?(measurement: { ms: number; fetchedBytes: number; cachedBytes: number }): void;
   onLoadStalled?(measurement: { ms: number; fetchedBytes: number; cachedBytes: number }): void;
   onAudioStart?(): void;
+  onRoomMessage?(message: { v: 1; id: string; t: string; payload: unknown }): void;
   startupRestore?(manifest: unknown): Promise<unknown>;
   onStartupRestored?(): void;
   canResume?(): boolean;
@@ -198,13 +200,22 @@ vi.mock('../../features/scope-chat/admit', () => fallbackAdmission);
 import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
 
-function GameMenuProbe() {
+function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }) {
   const { controls, open, setOpen, globalOpen, setGlobalOpen } = useGameMenu();
   return (
     <aside data-testid="game-menu-probe">
       {controls ? <span data-testid="menu-controls">{Object.keys(controls).join(',')}</span> : null}
       <button type="button" aria-label="Menu" onClick={() => setOpen(!open)} />
       <button type="button" aria-label="Global menu" onClick={() => setGlobalOpen(!globalOpen)} />
+      {showBugComposer && globalOpen && controls?.bug ? (
+        <BugComposer
+          log={controls.bug.readLog()}
+          fileBug={controls.bug.file}
+          captureStills={controls.bug.captureStills}
+          captureReplay={controls.bug.captureReplay}
+          onBack={() => setGlobalOpen(false)}
+        />
+      ) : null}
       {open && controls ? (
         <div role="group" aria-label="Menu">
           {controls.actions.map((action) => (
@@ -247,13 +258,13 @@ function CatalogueProbe() {
 function renderGame(
   entry = '/g/game',
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
-  props: { holdingList?: boolean; onEntryReady?: () => void } = {},
+  { showBugComposer, ...props }: { holdingList?: boolean; onEntryReady?: () => void; showBugComposer?: boolean } = {},
 ) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
         <GameMenuProvider>
-          <GameMenuProbe />
+          <GameMenuProbe showBugComposer={showBugComposer} />
           <LocationProbe />
           <Routes>
             <Route path="/g/:gameId" element={<GameScreen {...props} />}>
@@ -757,6 +768,53 @@ describe('GameScreen', () => {
     }
   });
 
+  it('reports the observed build when the game changes before submitting a bug', async () => {
+    mockPublishedBuild();
+    editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'another-player' });
+    const image = 'data:image/webp;base64,UklGRg==';
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ reportId: 'r1', capturesStored: 3 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    Object.assign(host.controller, { captureStill: vi.fn(async () => ({ image })) });
+    const newDesign = { rev: 5, buildId: 'new-build', doc: { schemaVersion: 1, globals: {}, entities: {} } };
+    const replacement = {
+      ...host.controller,
+      captureSave: vi.fn(async () => ({ saveSchemaVersion: 1, data: {} })),
+      captureDesign: () => newDesign,
+    };
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    try {
+      renderGame('/g/game', client, { showBugComposer: true });
+      await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: 'build' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
+      await screen.findByRole('img', { name: 'Game screenshot Now' });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+        target: { value: 'The door is stuck' },
+      });
+
+      host.mountGameFrame.mockReturnValueOnce(replacement);
+      editorApi.getBuildDesign.mockResolvedValue(newDesign);
+      editorApi.getOptionalPublished.mockResolvedValue({
+        available: true,
+        modified: true,
+        value: { buildId: 'new-build' },
+      });
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['design', 'game'] });
+      });
+      await waitFor(() => expect(bugContext()).toMatchObject({ buildHash: 'new-build' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/v1/reports', expect.anything()));
+
+      const report = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/reports')?.[1];
+      const body = JSON.parse(String(report?.body));
+      expect(body).toMatchObject({ buildHash: 'build', captures: expect.arrayContaining([{ label: 'Now', image }]) });
+      expect(body.text).toContain('\nbuild build\n');
+      expect(replacement.captureSave).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(host.controller, 'captureStill');
+    }
+  });
+
   it('reuses the original snapshot when retrying a bug whose job request failed', async () => {
     const fetchSpy = vi.fn<typeof fetch>(async () =>
       Response.json({ reportId: 'r1', signature: 's', route: 'platform' }, { status: 201 }),
@@ -867,6 +925,47 @@ describe('GameScreen', () => {
 
     await waitFor(() => expect(window.__ogmSnapshot).toEqual({ id: 'snap_3', state: 'failed' }));
     expect(host.mountGameFrame).not.toHaveBeenCalled();
+  });
+
+  it.each(['room=room-1', 'slice=1'])('rejects a snapshot link combined with %s', async (param) => {
+    renderGame(`/g/game?build=build&snapshot=snap_3&${param}`);
+
+    await waitFor(() => expect(window.__ogmSnapshot).toEqual({ id: 'snap_3', state: 'failed' }));
+    expect(host.mountGameFrame).not.toHaveBeenCalled();
+  });
+
+  it('hides room invites during snapshot play', async () => {
+    renderGame('/g/game?build=build&snapshot=snap_3');
+    await readyPlayFrame();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+
+    expect(screen.queryByRole('button', { name: 'Invite' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Versions' })).toBeVisible();
+  });
+
+  it.each([
+    { t: 'net.room.create', payload: { requestId: 'create', maxPlayers: 2 } },
+    { t: 'net.room.join', payload: { requestId: 'join', invite: '/join/token' } },
+  ])('rejects $t without contacting the room API during snapshot play', async (request) => {
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({}, { status: 500 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    renderGame('/g/game?build=build&snapshot=snap_3');
+    await readyPlayFrame();
+
+    act(() => {
+      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onRoomMessage?.({ v: 1, id: 'room-message', ...request });
+    });
+
+    await waitFor(() =>
+      expect(host.controller.sendRoomMessage).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'net.room.result',
+          payload: expect.objectContaining({ requestId: request.payload.requestId, ok: false }),
+        }),
+      ),
+    );
+    const roomRequests = fetchSpy.mock.calls.filter(([url]) => /\/(?:rooms|join)\b/u.test(String(url)));
+    expect(roomRequests).toHaveLength(0);
   });
 
   it('preserves snapshot progress when its artifact grant changes', async () => {

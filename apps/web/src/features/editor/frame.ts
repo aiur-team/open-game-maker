@@ -461,7 +461,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
               };
               startupWrites.length = 0;
               startupWriteWindow = false;
-              if (options.failStartupOnRestoreError) publish();
+              if (options.failStartupOnRestoreError) {
+                clearLoadStall();
+                clearFirstFrameTimer();
+                publish();
+              }
               options.onStartupRestoreError?.(error);
             }
           })

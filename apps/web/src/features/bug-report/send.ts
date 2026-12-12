@@ -55,11 +55,15 @@ export async function sendReport(
     omitError?: boolean;
     captures?: { label: string; image: string }[];
   },
-  options?: { context?: BugContext; skipScreenshot?: boolean },
+  options?: { context: BugContext; error?: ReportError; skipScreenshot?: boolean },
 ): Promise<ReportResult> {
   const { omitError, ...fields } = input;
   const current = bugContext();
-  const report: Report = { ...(options?.context ?? current), ...fields, ...(omitError ? {} : { error: lastError }) };
+  const report: Report = {
+    ...(options?.context ?? current),
+    ...fields,
+    ...(omitError ? {} : { error: options ? options.error : lastError }),
+  };
   if (
     !options?.skipScreenshot &&
     capture &&

@@ -58,7 +58,13 @@ import { annotateGeneratedPalette } from '../../features/editor/palette-generate
 import { starterPalette } from '../../features/editor/starter-palette';
 import { containedStagePoint, mountStagePreview } from '../../features/editor/stage-preview';
 import { admitJob } from '../../features/scope-chat/admit';
-import { bugContext, registerReportCapture, sendReport, setBugContext } from '../../features/bug-report';
+import {
+  bugContext,
+  lastReportError,
+  registerReportCapture,
+  sendReport,
+  setBugContext,
+} from '../../features/bug-report';
 import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/BugComposer';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
@@ -193,7 +199,7 @@ export function GameScreen({
   const linkedBuild = canInspect || snapshotId !== undefined ? requestedBuild : undefined;
   const pinnedSnapshot = snapshotId !== undefined && linkedBuild !== undefined;
   const isolatedSnapshot = pinnedSnapshot && !isSlice && roomId === undefined;
-  const snapshotMissingBuild = snapshotId !== undefined && !pinnedSnapshot;
+  const invalidSnapshotLink = snapshotId !== undefined && !isolatedSnapshot;
   const accessPending =
     Boolean(sessionPending) ||
     (Boolean(session?.user?.id) && account.isPending) ||
@@ -378,7 +384,7 @@ export function GameScreen({
         throw error;
       }
     },
-    enabled: gameId !== '' && otherBuild && (!pinnedSnapshot || designAccessReady),
+    enabled: gameId !== '' && otherBuild && !invalidSnapshotLink && (!pinnedSnapshot || designAccessReady),
     retry: false,
   });
   // A transient refetch failure keeps the existing snapshot design and isolated progress.
@@ -517,7 +523,7 @@ export function GameScreen({
       !!gameId &&
       !!runningBuildId &&
       runningBuildId !== NO_BUILD_ID &&
-      !snapshotMissingBuild &&
+      !invalidSnapshotLink &&
       needsGrant &&
       (!activePreview || !!linkedSnapshot) &&
       (!activeStage || !!linkedSnapshot),
@@ -734,13 +740,15 @@ export function GameScreen({
     },
     [setSearchParams],
   );
+  /* Room participants load the room's shared design. Snapshot playback stays solo. */
+  const roomBuildId = snapshotId ? undefined : runningBuildId;
   const room = useRoomRuntime({
     frame: frameController,
-    roomId,
+    roomId: snapshotId ? undefined : roomId,
     testMode: searchParams.has('test'),
     gameId,
     branchId: branch,
-    buildId: runningBuildId,
+    buildId: roomBuildId,
     authorityMode: frameState.manifest?.net?.authority,
     activateRoom,
     cancelRoom: () => {
@@ -819,7 +827,7 @@ export function GameScreen({
     const generation = ++snapshotGeneration.current;
     delete window.__ogmSnapshot;
     if (container === null || gameId === '') return;
-    if (snapshotId && snapshotMissingBuild) {
+    if (snapshotId && invalidSnapshotLink) {
       failSnapshotOpen(snapshotId);
       setFrameState({ bridgeState: 'error', dropped: 0 });
       return;
@@ -981,7 +989,7 @@ export function GameScreen({
     seed,
     snapshotId,
     isolatedSnapshot,
-    snapshotMissingBuild,
+    invalidSnapshotLink,
     resumeOrDeferSnapshot,
     reportGameLoad,
     room.handleGameMessage,
@@ -1252,26 +1260,51 @@ export function GameScreen({
     },
     [canCaptureDraft, gameId, runningBuildId, snapshotId],
   );
-  const bugAttempt = useRef<{
-    key: string;
-    frame?: GameFrameController;
+  const readBugLog = useCallback(
+    () => bugLog({ gameId, buildId: runningBuildId, mode, frame: frameState }),
+    [frameState, gameId, mode, runningBuildId],
+  );
+  const bugDetails = useRef({ gameId, runningBuildId, readBugLog });
+  bugDetails.current = { gameId, runningBuildId, readBugLog };
+  type BugOrigin = {
+    frame: GameFrameController | undefined;
     context: ReturnType<typeof bugContext>;
     log: string;
-    moment: Promise<string | undefined>;
-  }>(undefined);
+    error: ReturnType<typeof lastReportError>;
+  };
+  const bugOrigins = useRef(new WeakMap<BugCapture[], BugOrigin>());
+  const bugAttempt = useRef<
+    | (BugOrigin & {
+        key: string;
+        captures?: BugCapture[];
+        replay?: BugReplay;
+        moment: Promise<string | undefined>;
+      })
+    | undefined
+  >(undefined);
   const fileBug = useCallback<FileBug>(
     async (text, log, attempt, captures, replay) => {
       const owner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
       const key = JSON.stringify([gameId, session?.user?.id, session?.session?.id, attempt]);
       if (bugAttempt.current?.key !== key) {
         const current = bugContext();
+        const origin = captures && bugOrigins.current.get(captures);
+        const sameGame = !origin || origin.context.gameId === gameId;
+        const source = sameGame && origin ? origin : undefined;
+        const frame = source ? source.frame : frameRef.current;
         bugAttempt.current = {
           key,
-          frame: frameRef.current,
-          context: current.gameId === gameId ? current : { gameId, buildHash: runningBuildId },
-          log,
+          frame,
+          context: source?.context ?? (current.gameId === gameId ? current : { gameId, buildHash: runningBuildId }),
+          log: source?.log ?? log,
+          error: source ? source.error : lastReportError(),
+          captures: sameGame ? captures : undefined,
+          replay: sameGame ? replay : undefined,
           // The report and job share the original moment even if a later step needs retrying.
-          moment: signedIn ? keepMoment(`Bug: ${text}`).catch(() => undefined) : Promise.resolve(undefined),
+          moment:
+            signedIn && frame && frameRef.current === frame
+              ? keepMoment(`Bug: ${text}`).catch(() => undefined)
+              : Promise.resolve(undefined),
         };
       }
       const report = bugAttempt.current;
@@ -1280,10 +1313,21 @@ export function GameScreen({
         {
           admit: admitJob,
           report: (input) =>
-            sendReport(input, { context: report.context, skipScreenshot: frameRef.current !== report.frame }),
+            sendReport(input, {
+              context: report.context,
+              error: report.error,
+              skipScreenshot: !report.frame || frameRef.current !== report.frame,
+            }),
         },
         { gameId, branchId: jobBranch, owner },
-        { text, log: report.log, attempt, captures, replay, ...(moment ? { snapshotLink: moment } : {}) },
+        {
+          text,
+          log: report.log,
+          attempt,
+          captures: report.captures,
+          replay: report.replay,
+          ...(moment ? { snapshotLink: moment } : {}),
+        },
       );
       if (result.jobId) {
         void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(gameId) });
@@ -1304,20 +1348,31 @@ export function GameScreen({
       signedIn,
     ],
   );
-  const readBugLog = useCallback(
-    () => bugLog({ gameId, buildId: runningBuildId, mode, frame: frameState }),
-    [frameState, gameId, mode, runningBuildId],
-  );
   const captureBugStills = useCallback(async (): Promise<BugCapture[]> => {
     const frame = frameRef.current;
-    if (!frame) return [];
+    const details = bugDetails.current;
+    const context = bugContext();
+    const origin = {
+      frame,
+      context:
+        context.gameId === details.gameId ? context : { gameId: details.gameId, buildHash: details.runningBuildId },
+      log: details.readBugLog(),
+      error: lastReportError(),
+    };
     const requests = [
       [0, 'Now'],
       [5_000, '−5 s'],
       [10_000, '−10 s'],
     ] as const;
-    const images = await Promise.all(requests.map(([offsetMs]) => frame.captureStill(offsetMs)));
-    return requests.flatMap((request, index) => (images[index] ? [{ label: request[1], ...images[index]! }] : []));
+    const images = frame
+      ? await Promise.all(requests.map(async ([offsetMs]) => frame.captureStill(offsetMs))).catch(() => [])
+      : [];
+    const captures = requests.flatMap((request, index) =>
+      images[index] ? [{ label: request[1], ...images[index]! }] : [],
+    );
+    // BugComposer sends back this same array, including when the frame could not provide any stills.
+    bugOrigins.current.set(captures, origin);
+    return captures;
   }, []);
   const captureLook = useCallback(async () => (await frameRef.current?.captureStill(0))?.image, []);
   const captureBugReplay = useCallback(
@@ -1337,7 +1392,7 @@ export function GameScreen({
     () => ({
       gameId,
       branchId: branch,
-      buildId: runningBuildId,
+      buildId: roomBuildId,
       mode,
       canEdit,
       canViewVersions: verified && me.data?.platformRole === 'qa',
@@ -1349,7 +1404,7 @@ export function GameScreen({
       roomSnapshot: room.snapshot,
     }),
     [
-      runningBuildId,
+      roomBuildId,
       activateRoom,
       branch,
       canEdit,
