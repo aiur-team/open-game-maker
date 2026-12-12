@@ -295,6 +295,12 @@ static void receive_from_game(struct ogm_worker *worker, struct packet packet) {
                          ? JS_EXCEPTION
                          : JS_Call(ctx, handler, global, 1, &event);
     JS_FreeValue(ctx, event);
+    // Match the browser's await when a handler returns a thenable.
+    if (JS_IsObject(result)) {
+      JSValue awaited = JS_NewSettledPromise(ctx, false, result);
+      JS_FreeValue(ctx, result);
+      result = awaited;
+    }
     finish_job(worker, result);
   }
   free(packet.data);
@@ -502,8 +508,9 @@ static JSValue post_to_worker(JSContext *ctx, JSValueConst this_val, int argc,
   struct ogm_worker *worker = rt->worker;
   if (!worker)
     return JS_ThrowTypeError(ctx, "ogmrt: no active worker");
+  // Report background failures when the game polls the mailbox.
   if (atomic_load(&worker->failure) != WORKER_OK)
-    return throw_worker_failure(ctx, worker);
+    return JS_UNDEFINED;
   uint64_t generation = rt->worker_generation;
   struct packet packet;
   packet.data =
@@ -519,7 +526,7 @@ static JSValue post_to_worker(JSContext *ctx, JSValueConst this_val, int argc,
   }
   if (atomic_load(&worker->failure) != WORKER_OK) {
     free(packet.data);
-    return throw_worker_failure(ctx, worker);
+    return JS_UNDEFINED;
   }
   if (worker->synchronous) {
     worker->now_ms = rt->tick * 1000.0 / 60.0;
