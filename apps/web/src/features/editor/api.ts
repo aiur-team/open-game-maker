@@ -41,6 +41,7 @@ export type GameMetadata = {
   canManageRelease?: boolean;
   releaseState?: 'released' | 'coming_soon';
   title: string;
+  slug?: string | null;
   visibility: 'listed' | 'private';
   repoVisibility: 'public' | 'private';
   demo?: boolean;

@@ -46,4 +46,40 @@ describe('handheld replay fingerprints', () => {
     });
     expect(reads).toBe(1);
   });
+
+  it('preserves captured fields without calling their custom JSON serializer', () => {
+    let calls = 0;
+    const state = {
+      nested: {
+        score: 1,
+        toJSON() {
+          calls++;
+          return { score: 2 };
+        },
+      },
+    };
+    const realm = { __ogmState: () => state };
+    runInNewContext(fingerprintSource, realm, { filename: 'fingerprint.js' });
+    const output = runInNewContext('__ogmStateJson(1, false)', realm) as string;
+
+    expect(JSON.parse(output)).toEqual({
+      tick: 1,
+      state: { nested: { score: 1 } },
+      fingerprint: replayFingerprint(state),
+    });
+    expect(calls).toBe(0);
+  });
+
+  it('keeps sparse array positions in the report and uses the host fingerprint', () => {
+    const state = { items: new Array<unknown>(1) };
+    const realm = { __ogmState: () => state };
+    runInNewContext(fingerprintSource, realm, { filename: 'fingerprint.js' });
+    const output = runInNewContext('__ogmStateJson(1, false)', realm) as string;
+
+    expect(JSON.parse(output)).toEqual({
+      tick: 1,
+      state: { items: [null] },
+      fingerprint: replayFingerprint(state),
+    });
+  });
 });

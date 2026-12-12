@@ -198,7 +198,17 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
   if (q.set !== undefined) {
     if (set !== q.set) return false;
   }
-  if (q.gameFamily && !inFamily(card, q.gameFamily)) return false;
+  if (
+    q.gameFamily &&
+    !inFamily(card, q.gameFamily) &&
+    !(
+      q.gameFamily === 'isometric-2d' &&
+      !card.resolved.style_family &&
+      card.collection &&
+      index.collections[card.collection]?.collection_info?.drawn_view === 'iso'
+    )
+  )
+    return false;
   if (q.gameSets?.length && card.resolved.style_family !== 'any') {
     if ((!set || !q.gameSets.includes(set)) && (!pack || !q.gamePacks?.includes(pack))) return false;
   }

@@ -27,7 +27,7 @@ export function createFreshStillCapture(options: { holdInput(): void; releaseInp
         let stopWatching: (() => void) | undefined;
         let image: ImageBitmap | undefined;
         let release: (() => void) | undefined;
-        let timer: ReturnType<typeof setTimeout>;
+        let timer: ReturnType<typeof setTimeout> | undefined = undefined;
         const finish = (result?: FreshStill) => {
           if (finished) return;
           finished = true;
