@@ -64,12 +64,19 @@ function rationale(
   return review === undefined ? chose : `${chose}. ${review}`;
 }
 
-async function writeInbox(deps: AppDeps, job: ChatJob, command: StoredCommand, row: ChatRow, optionId: string) {
+async function writeInbox(
+  deps: AppDeps,
+  job: ChatJob,
+  command: StoredCommand,
+  row: ChatRow,
+  optionId: string | undefined,
+  status: 'answered' | 'moot' = 'answered',
+) {
   await commandRuntime(deps).inbox.write(job.jobId, {
     command_id: command.command_id ?? row.id,
     decision_id: command.decision_id,
-    option_id: optionId,
-    status: 'answered',
+    ...(optionId === undefined ? {} : { option_id: optionId }),
+    status,
     at: new Date().toISOString(),
   });
 }
@@ -237,6 +244,15 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
         ...(fields ? { response: fields.response } : { option: optionId }),
       });
       decided = await client.decision(command.decision_id);
+      const winner = winnerPatch(decided);
+      // The scoped API can return HTTP 200 for stale, withdrawn or already answered commands.
+      // A plain choice must match the stored answer. Custom reviews carry their choice in the review payload.
+      if (fields === undefined && (winner.status !== 'answered' || winner.option_id !== optionId)) {
+        if (winner.status !== 'open') await writeInbox(deps, job, command, row, winner.option_id, winner.status);
+        updateCommand(deps.sqlite, row.id, winner);
+        getChatRuntime(deps).hub.publish(job.jobId);
+        return { kind: 'conflict', status: winner.status === 'open' ? 'open' : 'answered' };
+      }
     } else {
       decided = await client.decide(command.decision_id, {
         option: optionId,

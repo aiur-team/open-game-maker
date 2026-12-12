@@ -462,7 +462,18 @@ describe('command routes and inbox', () => {
     });
   });
 
-  it('answers a draft scope choice that requires the creator', async () => {
+  it.each([
+    { result: 'accepted', state: 'answered', decisionStatus: 'decided', selected: 'iron', status: 'answered' },
+    {
+      result: 'answered elsewhere',
+      state: 'conflict',
+      decisionStatus: 'decided',
+      selected: 'wood',
+      status: 'answered',
+    },
+    { result: 'stale', state: 'conflict', decisionStatus: 'open', selected: undefined, status: 'open' },
+    { result: 'withdrawn', state: 'expired', decisionStatus: 'dismissed', selected: undefined, status: 'moot' },
+  ] as const)('reconciles a scoped draft answer when Aiur reports $result', async (example) => {
     const draftId = 'd_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
     const jobId = `draft:${draftId}`;
     const open = decision({
@@ -471,7 +482,12 @@ describe('command routes and inbox', () => {
       context: { long_context_markdown: CREATOR_AUDIENCE_MARKER },
       questions: [],
     });
-    const terminal = { ...open, decision_status: 'decided', answer: { selected_option_id: 'iron' } };
+    const updated = {
+      ...open,
+      version: 3,
+      decision_status: example.decisionStatus,
+      ...(example.selected === undefined ? {} : { answer: { selected_option_id: example.selected } }),
+    };
     const requests: { path: string; token: string | null; body: unknown }[] = [];
     const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
       const path = new URL(String(input)).pathname;
@@ -480,8 +496,9 @@ describe('command routes and inbox', () => {
       requests.push({ path, token, body });
       if (path === '/api/v1/decisions') return Response.json({ decisions: [open] });
       if (path === '/api/v1/commands/scope') return Response.json({ token: 'scoped' });
-      if (path === `/api/v1/commands/${DECISION_ID}/answer`) return Response.json({});
-      if (path === `/api/v1/decisions/${DECISION_ID}`) return Response.json(terminal);
+      if (path === `/api/v1/commands/${DECISION_ID}/answer`)
+        return Response.json({ command: { state: example.state } });
+      if (path === `/api/v1/decisions/${DECISION_ID}`) return Response.json(updated);
       return Response.json({ error: 'human_required' }, { status: 403 });
     });
     const client = createAiurClient(
@@ -490,6 +507,8 @@ describe('command routes and inbox', () => {
     );
     const jobs = jobTable(chatJob({ jobId, gameId: draftId, kind: 'scope' }));
     const { app, deps } = await makeChatApp(jobs, client, false);
+    const workspace = mkdtempSync(join(tmpdir(), 'ogm-draft-answer-'));
+    registerWorkspace(deps.sqlite, jobId, workspace);
     await createCommandPoller({
       db: deps.db,
       sqlite: deps.sqlite,
@@ -509,8 +528,13 @@ describe('command routes and inbox', () => {
       body: JSON.stringify({ option_id: 'iron' }),
     });
 
-    expect(response.status).toBe(200);
-    expect(await response.json()).toMatchObject({ status: 'answered', option_id: 'iron' });
+    if (example.result === 'accepted') {
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ status: 'answered', option_id: 'iron' });
+    } else {
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ status: example.status === 'open' ? 'open' : 'answered', by: 'other' });
+    }
     expect(requests.find(({ path }) => path === '/api/v1/commands/scope')?.body).toMatchObject({
       tickets: ['142'],
       principal: users.owner.userId,
@@ -520,10 +544,17 @@ describe('command routes and inbox', () => {
       body: { option_id: 'iron', expected_version: 2 },
     });
     expect(requests.some(({ path }) => path.endsWith('/decide'))).toBe(false);
-    expect(parseCommand(listSince(deps.sqlite, jobId, 0)[0]!)).toMatchObject({
-      status: 'answered',
-      option_id: 'iron',
-    });
+    const command = parseCommand(listSince(deps.sqlite, jobId, 0)[0]!);
+    expect(command).toMatchObject({ status: example.status, version: 3 });
+    expect(command?.option_id).toBe(example.selected);
+    const inbox = join(workspace, '.gm/inbox/commands', `${DECISION_ID}.json`);
+    if (example.status === 'open') {
+      expect(() => readFileSync(inbox, 'utf8')).toThrow(/ENOENT/);
+    } else {
+      const record = JSON.parse(readFileSync(inbox, 'utf8'));
+      expect(record.status).toBe(example.status);
+      expect(record.option_id).toBe(example.selected);
+    }
   });
 
   it('refreshes a 409 winner without making a second decide request', async () => {
