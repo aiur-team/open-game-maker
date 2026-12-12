@@ -16,7 +16,7 @@ if [ -d "$card/spruce" ]; then
     OGM_FIRMWARE=spruce
 elif [ -e "$card/.allium" ]; then
     OGM_FIRMWARE=allium
-elif [ -f "$card/.tmp_update/onionVersion" ]; then
+elif [ -e "$card/.tmp_update/onionVersion" ]; then
     OGM_FIRMWARE=onion
 elif [ -d "$card/.system/miyoomini" ]; then
     OGM_FIRMWARE=minui
@@ -53,9 +53,12 @@ if [ -z "${OGM_EXEC_WRAPPER:-}" ]; then
                 break
             fi
         done
-        if audioserver=$(command -v audioserver) &&
+        audioserver=$(command -v audioserver) || audioserver="$card/miyoo/app/audioserver"
+        if [ -x "$audioserver" ] &&
            command -v pidof >/dev/null 2>&1 && ! pidof audioserver >/dev/null; then
-            "$audioserver" >/dev/null 2>&1 &
+            LD_PRELOAD= "$audioserver" >/dev/null 2>&1 &
+            # Match spruce's startup delay before the first OSS probe.
+            sleep 0.5 || sleep 1
         fi
     fi
 fi

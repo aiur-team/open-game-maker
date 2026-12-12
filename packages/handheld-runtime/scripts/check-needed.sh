@@ -77,6 +77,11 @@ case $interp in
 esac
 
 versions=$(LC_ALL=C "$reader" -V -- "$1")
+# readelf can see DT_VERNEED even when section headers needed by -V were stripped.
+if printf '%s\n' "$dynamic" | grep -Fq '(VERNEED)' &&
+   ! printf '%s\n' "$versions" | grep -Eq '^Version needs section '; then
+    fail "$1" "cannot verify dynamic symbol version requirements"
+fi
 unsupported=$(printf '%s\n' "$versions" | awk '
     /Name: GLIBC_/ {
         for (i = 1; i < NF; i++)

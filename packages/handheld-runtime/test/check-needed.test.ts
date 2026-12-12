@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,6 +8,7 @@ import { expect, test } from 'vitest';
 const check = fileURLToPath(new URL('../scripts/check-needed.sh', import.meta.url));
 const stage = fileURLToPath(new URL('../scripts/stage-miyoo.sh', import.meta.url));
 const packageTest = fileURLToPath(new URL('./pkg-run.sh', import.meta.url));
+const runMiyoo = fileURLToPath(new URL('../pkg/miyoo/run.sh', import.meta.url));
 const codeAddress = 0x10000;
 
 function armExecutable(entry: number, { codeSize = 4, availableBytes = 4, truncatedDataSegment = false } = {}): Buffer {
@@ -45,12 +46,15 @@ function armExecutable(entry: number, { codeSize = 4, availableBytes = 4, trunca
   return binary;
 }
 
-function checkExecutable(bytes: Buffer) {
+function checkExecutable(bytes: Buffer, reader?: string) {
   const directory = mkdtempSync(join(tmpdir(), 'ogm-check-needed-'));
   try {
     const binary = join(directory, 'ogmrt');
     writeFileSync(binary, bytes, { mode: 0o755 });
-    return spawnSync('sh', [check, binary], { encoding: 'utf8' });
+    return spawnSync('sh', [check, binary], {
+      encoding: 'utf8',
+      env: reader ? { PATH: '/usr/bin:/bin', READELF: reader } : undefined,
+    });
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
@@ -86,12 +90,77 @@ test.each([
   expect(unbacked.stderr).toContain('no executable LOAD segment');
 });
 
-test('ships third-party notices in the card and both archives', () => {
+test('rejects declared dynamic version requirements when readelf cannot list them', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'ogm-readelf-'));
+  try {
+    const reader = join(directory, 'readelf');
+    writeFileSync(
+      reader,
+      `#!/bin/sh
+case $1 in
+  -lW) readelf "$@" && printf '%s\n' '    [Requesting program interpreter: /lib/ld-linux-armhf.so.3]' ;;
+  -d) printf '%s\n' '  (NEEDED) Shared library: [libc.so.6]' '  (VERNEED) 0x1025c' ;;
+  *) exec readelf "$@" ;;
+esac
+`,
+      { mode: 0o755 },
+    );
+    const result = checkExecutable(armExecutable(codeAddress), reader);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain('cannot verify dynamic symbol version requirements');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('ships third-party notices and detects Miyoo firmware markers', () => {
   const directory = mkdtempSync(join(tmpdir(), 'ogm-package-layout-'));
   try {
     const binary = join(directory, 'ogmrt');
     writeFileSync(binary, armExecutable(codeAddress), { mode: 0o755 });
     const result = spawnSync('sh', [packageTest, '--layout', binary], { encoding: 'utf8' });
+    expect(result.status, result.stderr).toBe(0);
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test.each(['PATH', 'the SD card'])('waits for an audio server launched from %s before opening OSS', (location) => {
+  const directory = mkdtempSync(join(tmpdir(), 'ogm-audio-launch-'));
+  try {
+    const bin = join(directory, 'runtime', 'bin');
+    mkdirSync(bin, { recursive: true });
+    mkdirSync(join(directory, 'spruce'));
+    const audioBin = location === 'PATH' ? bin : join(directory, 'miyoo', 'app');
+    mkdirSync(audioBin, { recursive: true });
+    writeFileSync(join(audioBin, 'audioserver'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const launcher = join(directory, 'runtime', 'run.sh');
+    copyFileSync(runMiyoo, launcher);
+    const commands = {
+      pidof: 'exit 1',
+      sleep: 'test "$1" = 0.5 && touch "$OGM_RUN/audio-startup-grace"',
+      cpuclock: 'exit 0',
+      ogmrt: 'test -f "$OGM_RUN/audio-startup-grace"',
+    };
+    for (const [name, command] of Object.entries(commands)) {
+      writeFileSync(join(bin, name), `#!/bin/sh\n${command}\n`, { mode: 0o755 });
+    }
+
+    // Suppress the CPU governor check on the host while exercising the device startup path.
+    const result = spawnSync(
+      'bash',
+      ['-c', 'function [ { [[ $1 == -w ]] && return 1; builtin [ "$@"; }; source "$0"', launcher],
+      {
+        encoding: 'utf8',
+        env: {
+          PATH: `${bin}:/usr/bin:/bin`,
+          OGM_ROOT: join(directory, 'OGM'),
+          OGM_RUN: join(directory, 'run'),
+          OGM_AUDIO: 'oss',
+          OGM_EXEC_WRAPPER: '',
+        },
+      },
+    );
     expect(result.status, result.stderr).toBe(0);
   } finally {
     rmSync(directory, { recursive: true, force: true });

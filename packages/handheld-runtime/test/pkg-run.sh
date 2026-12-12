@@ -104,8 +104,7 @@ stage "$scratch/repack/SD card"
 cmp "$scratch/$archive.ogmpak" "$scratch/repack/$archive.ogmpak"
 cmp "$scratch/$archive.zip" "$scratch/repack/$archive.zip"
 
-mkdir -p "$scratch/bin" "$card/spruce" "$card/.allium" "$card/.tmp_update"
-touch "$card/.tmp_update/onionVersion"
+mkdir -p "$scratch/bin" "$card/spruce" "$card/.allium" "$card/.tmp_update/onionVersion"
 export OGM_ROOT="$card/OGM" OGM_RUN="$scratch/run" OGM_AUDIO=null
 export PATH="$scratch/bin:$PATH"
 
@@ -114,7 +113,10 @@ export OGM_EXEC_WRAPPER=ogm-mock
 cat > "$scratch/bin/ogm-mock" <<'EOF'
 #!/bin/sh
 set -eu
-test "$OGM_FIRMWARE" = spruce
+if [ "$OGM_FIRMWARE" != "$OGM_EXPECTED_FIRMWARE" ]; then
+    printf 'Expected firmware %s, got %s\n' "$OGM_EXPECTED_FIRMWARE" "$OGM_FIRMWARE" >&2
+    exit 1
+fi
 test "$SDL_VIDEODRIVER" = mmiyoo
 test "${LD_LIBRARY_PATH%%:*}" = "$OGM_RUNTIME/lib"
 case " $* " in
@@ -135,8 +137,16 @@ EOF
 chmod +x "$scratch/bin/ogm-mock"
 mkdir -p "$OGM_ROOT/games/fixture/b_123"
 printf 'b_123\n' > "$OGM_ROOT/games/fixture/current"
-OGM_PRESENTER=sdl2 SDL_VIDEODRIVER= sh "$app/launch.sh"
-test "$(cat "$OGM_RUN/order")" = "$(printf 'library\ngame\nlibrary')"
+check_launch() {
+    OGM_EXPECTED_FIRMWARE="$1" OGM_PRESENTER=sdl2 SDL_VIDEODRIVER= sh "$app/launch.sh"
+    test "$(cat "$OGM_RUN/order")" = "$(printf 'library\ngame\nlibrary')"
+    rm "$OGM_RUN/order"
+}
+check_launch spruce
+rmdir "$card/spruce"
+check_launch allium
+rmdir "$card/.allium"
+check_launch onion
 printf 'Miyoo tree, archive, launch environment and game return verified\n'
 if "$layout_only"; then
     exit 0
