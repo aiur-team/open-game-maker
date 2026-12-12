@@ -22,7 +22,7 @@ export type PlayManifest = {
 /** One bridge message type seen by the shell; repeats of the same type in a row fold into `n`. */
 export type PlayTraceEntry = { ms: number; dir: 'in' | 'out' | 'window'; t: string; n: number };
 
-export type PlayInput = 'stick' | 'key' | 'swipe';
+export type PlayInput = 'stick' | 'key' | 'tap' | 'swipe';
 
 export type PlayObservation = {
   /** The shell's bridge state when the check ended (`__ogmHost.game.bridgeState`). */
@@ -330,6 +330,9 @@ export function judgePlay(
     // Without a host stick or a move key the swipe is a guess at the game's controls: a still frame is not proof it broke.
     if (!moved && observation.input === 'swipe' && !observation.expectsStick) {
       unverifiedInput = `no host stick or move key to try, and a swipe changed nothing (${measured})`;
+      unchecked.push(unverifiedInput);
+    } else if (!moved && observation.input === 'tap') {
+      unverifiedInput = `a gameplay tap had no measurable effect (${measured})`;
       unchecked.push(unverifiedInput);
     } else if (!moved && observation.unsettled) {
       // Not a movement failure, but no pass either: a moving scene with dead controls must not go green.

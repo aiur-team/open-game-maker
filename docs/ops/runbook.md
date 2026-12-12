@@ -744,7 +744,7 @@ and resolved design through first frame, the manifest's play path and input. The
 checks the live tile, its real launch permissions and release overrides. The checker logs inconclusive host results
 for retry. They neither advance the release pointer nor file a repair ticket.
 
-A confirmed candidate failure leaves the prior release live. A confirmed live failure on the same Player device
+A confirmed candidate failure or a promotion policy refusal leaves the prior release live. A confirmed live failure on the same Player device
 and exact release restores the previous usable release without changing source. If no playable predecessor is
 available, the failed build is withdrawn. The host opens or updates the game's one repair issue in its registered
 repository and stores undelivered failures under the QA state directory for retry. Give the existing commit app

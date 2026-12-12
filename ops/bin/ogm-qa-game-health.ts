@@ -209,6 +209,9 @@ async function main(): Promise<number> {
     let noAccess = false;
     let releaseUnsettled = false;
     game: for (const row of rows) {
+      const keepPlayerPending = () => {
+        if (releaseHost && row.releaseId && isCurrentRelease(dbPath, row.id, row.releaseId)) releaseUnsettled = true;
+      };
       const identities = new Map<string, string>();
       let missingInviteReported = false;
       let passedNonOwnerLegs = 0;
@@ -341,11 +344,13 @@ async function main(): Promise<number> {
           ) {
             // A deploy restart, not the game (#2377): the request stays queued and the retry timer checks again.
             hostInconclusive = true;
+            if (role === 'player') keepPlayerPending();
             process.stdout.write(`${slug} ${role}/${device}: ${failures.join('; ')}; evidence ${out}\n`);
             continue;
           }
           if (result.status === 75 && !result.error && frameStarved(failures)) {
             hostInconclusive = true;
+            if (role === 'player') keepPlayerPending();
             process.stdout.write(`${slug} ${role}/${device}: inconclusive: ${failures.join('; ')}; evidence ${out}\n`);
             continue;
           }
@@ -369,6 +374,7 @@ async function main(): Promise<number> {
               failures[0] === 'check did not produce a valid report')
           ) {
             incomplete = true;
+            if (role === 'player') keepPlayerPending();
             process.stdout.write(
               `${slug} ${role}/${device}: check incomplete: ${failures.map(String).join('; ')}; evidence ${out}\n`,
             );
@@ -391,7 +397,7 @@ async function main(): Promise<number> {
                 row.releaseId,
               );
               if (!evidence) {
-                if (isCurrentRelease(dbPath, row.id, row.releaseId)) releaseUnsettled = true;
+                keepPlayerPending();
                 continue;
               }
               if (evidence.length) {
@@ -411,7 +417,7 @@ async function main(): Promise<number> {
                   !repeated ||
                   (retry.status === 1 && !evidence.some((failure) => repeated.includes(failure)))
                 ) {
-                  if (isCurrentRelease(dbPath, row.id, row.releaseId)) releaseUnsettled = true;
+                  keepPlayerPending();
                 } else if (retry.status === 1) {
                   const outcome = await releaseHost.failure({
                     gameId: row.id,

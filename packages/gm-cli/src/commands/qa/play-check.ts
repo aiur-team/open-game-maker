@@ -702,7 +702,9 @@ async function runViewport(
           .boundingBox()
           .catch(() => null);
         const key = moveKey(manifest);
-        const input: PlayInput = stick ? 'stick' : key ? 'key' : 'swipe';
+        const tapButton = page.locator('button[data-action]:visible:not([aria-disabled="true"])').first();
+        const hostTap = releaseCheck && !stick && !key && (await tapButton.isVisible());
+        const input: PlayInput = stick ? 'stick' : key ? 'key' : hostTap ? 'tap' : 'swipe';
         observation.mouseSwipe = input === 'swipe';
         observation.syntheticTouch = input === 'stick';
         const touchTarget = dpad
@@ -712,6 +714,7 @@ async function runViewport(
             : null;
         await keepState();
         if (input === 'key') await page.keyboard.down(key!);
+        else if (input === 'tap') await tapButton.tap({ timeout: left(10_000) });
         else {
           const from = dpad
             ? { x: dpad.x + dpad.width / 2, y: dpad.y + dpad.height / 2 }
@@ -747,10 +750,12 @@ async function runViewport(
         const afterState = await gameState();
         if (input === 'key') await page.keyboard.up(key!);
         else if (touchTarget) await touchTarget.dispatchEvent('pointerup', { pointerId: 1, pointerType: 'touch' });
-        else await page.mouse.up();
+        else if (input === 'swipe') await page.mouse.up();
         writeFileSync(join(out, 'input.png'), moved);
         observation.input = input;
-        observation.steps!.push(input === 'key' ? `hold ${key} 800 ms` : `${dpad ? 'd-pad' : input} right`);
+        observation.steps!.push(
+          input === 'key' ? `hold ${key} 800 ms` : input === 'tap' ? 'tap gameplay' : `${dpad ? 'd-pad' : input} right`,
+        );
         observation.inputChange = await changedShare(idle, moved, exclude, area);
         observation.stateChange = afterState ? stateInputChange(idleStates, afterState) : null;
         progress(

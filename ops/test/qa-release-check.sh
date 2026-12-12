@@ -51,6 +51,12 @@ const server = http.createServer(async (req, res) => {
   let content = '';
   for await (const chunk of req) content += chunk;
   const { result, releaseId, designRev } = JSON.parse(content);
+  if (build === 'policy' && result === 'passed' && designRev === 8) {
+    const settled = state + '/policy-refused';
+    if (!existsSync(settled)) { writeFileSync(settled, ''); res.writeHead(503).end(); return; }
+    send({ publishResult: 'failed', buildId: build });
+    return;
+  }
   if (build === 'broken' && result === 'failed' && existsSync(state + '/design-changed-on-verdict')) {
     candidate = { ...candidate, designRev: ++brokenDesignRev };
     rmSync(state + '/design-changed-on-verdict');
@@ -101,8 +107,8 @@ if [[ $* == --game\ private-game\ --build\ private\ --repo\ * ]]; then
   exit 0
 fi
 [[ $* == --release-check\ --game\ example\ --build\ *\ --release-rev\ [89]\ --repo\ * ]] || exit 64
-printf '%s\n' "$4" >> "$STATE/plays"
-if [[ $4 == fixed && ${SCOPED_CHECK_STATUS:-75} == 1 ]]; then exit 75; fi
+printf '%s\n' "$5" >> "$STATE/plays"
+if [[ $5 == fixed && ${SCOPED_CHECK_STATUS:-75} == 1 ]]; then exit 75; fi
 exit "$SCOPED_CHECK_STATUS"
 SH
 cat > "$scratch/repair" <<'SH'
@@ -200,7 +206,8 @@ const firstFault = process.env.STATE + '/first-fault';
 const changedFault = playerIphone && process.env.RETRY_GAME_FAULT && existsSync(firstFault);
 if (playerIphone && process.env.RETRY_GAME_FAULT) writeFileSync(firstFault, '');
 let failures = [];
-if (role !== 'player') failures = ['missing ' + role + ' session'];
+if (role === 'maker' && process.env.MIXED_FAILURE) failures = ['bridge error'];
+else if (role !== 'player') failures = ['missing ' + role + ' session'];
 else if (playerIphone) failures = [retryTransportFailure ? 'HTTP 503 https://games.example/' : process.env.HEALTH_FAILURE];
 writeFileSync(arg('--out') + '/health-check.json', JSON.stringify({
   gameId: 'g1', buildId: 'fixed', actualRole: role, role, device: arg('--device'),
@@ -210,17 +217,21 @@ writeFileSync(arg('--out') + '/health-check.json', JSON.stringify({
   gameFrameFaults: playerIphone && process.env.GAME_FAULT ? [(changedFault ? 'c' : 'b').repeat(64)] : [],
   buildDocumentLoaded: !process.env.OBSERVED_BUILD && !process.env.VERIFIED_MISSING,
   releaseTransportFailed: process.env.TRANSPORT_FAILED === '1' || retryTransportFailure,
-  sessionUserHash: 'a'.repeat(64), failures,
+  sessionUserHash: (role === 'maker' ? 'b' : 'a').repeat(64), failures,
 }));
-process.exitCode = failures.length ? 1 : 0;
+process.exitCode = playerIphone && process.env.MIXED_FAILURE ? 75 : failures.length ? 1 : 0;
 JS
 # Health writes evidence under the selected checkout. Use a scratch checkout and symlink no production assets.
 export OGM_QA_GM="node $scratch/health.cjs"
 health() { "$repo/ops/bin/ogm-qa-game-health" --repo "$scratch/checkout" --game g1 --build fixed; }
 rc=0
 HEALTH_FAILURE='browser page timed out' health > "$scratch/health-log" || rc=$?
-assert_eq 2 "$rc" 'browser startup failure is inconclusive'
+assert_eq 75 "$rc" 'Player startup failure keeps the release check queued'
 assert_eq fixed "$(live)" 'browser startup failure keeps the release'
+rc=0
+HEALTH_FAILURE='inconclusive: host frame starvation (game 2 frames in 3 s)' MIXED_FAILURE=1 health > "$scratch/health-log" || rc=$?
+assert_eq 75 "$rc" 'a failed maker check cannot consume a pending Player check'
+assert_grep 'P0 game health failed: example maker/iphone: bridge error' "$scratch/health-log"
 rc=0
 HEALTH_FAILURE='bridge error' OBSERVED_BUILD=other health > "$scratch/health-log" || rc=$?
 assert_eq 1 "$rc" 'wrong frame evidence still alerts'
@@ -300,5 +311,24 @@ assert.equal(await retry, true);
 const dir = join(host.state, 'failures');
 const retained = readdirSync(dir).map((entry) => JSON.parse(readFileSync(join(dir, entry), 'utf8')));
 assert.deepEqual(retained, [{ ...build, designRev: 9 }]);
+JS
+SCOPED_CHECK_STATUS=0 OGM_QA_ROOT=$scratch/policy-state node --input-type=module - "$repo" "$scratch" <<'JS'
+import assert from 'node:assert/strict';
+import { readFileSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const [repo, scratch] = process.argv.slice(2);
+const { ReleaseCheckHost, readApiEnv } = await import(pathToFileURL(join(repo, 'ops/bin/release-check-host.ts')));
+const host = new ReleaseCheckHost(repo, readApiEnv());
+const build = { gameId: 'g1', slug: 'example', buildId: 'policy', designRev: 8 };
+await assert.rejects(host.check(build), /HTTP 503/);
+assert.equal(await host.retryFailures(), false, 'a refused release remains queued while repair delivery is unavailable');
+rmSync(join(scratch, 'tracker-down'));
+assert.equal(await host.retryFailures(), true);
+assert.deepEqual(readdirSync(join(host.state, 'failures')), []);
+assert.equal(await host.retryFailures(), true);
+assert.equal(readFileSync(join(scratch, 'plays'), 'utf8').match(/^policy$/gm)?.length, 1);
+assert.equal(readFileSync(join(scratch, 'repair-delivered'), 'utf8').match(/^policy promotion$/gm)?.length, 1);
 JS
 echo 'qa-release-check: ok'

@@ -12,11 +12,13 @@ import {
   candidateRevisionFailed,
   failedCandidateRevisionPrefix,
   failedReleasePrefix,
+  promotionRefused,
   failedReleaseSnapshotPrefix,
   recordFailedCandidateRevision,
   recordFailedRelease,
   recordReleaseCheck,
   recordReleasePass,
+  recordPromotionRefusal,
   releaseCheck,
   releaseCheckActor,
   releaseCheckEnabled,
@@ -329,6 +331,8 @@ export async function applyReleaseCheck(
   const { gameId, buildId, designRev, result } = input;
   const { build, game } = requireMainBuild(deps, gameId, buildId);
   if (result === 'failed') return rejectRelease(deps, runtime, game, build, input);
+  if (designRev !== undefined && promotionRefused(deps, buildId, designRev))
+    return { publishResult: 'failed', buildId };
   const check = candidateCheck(deps, buildId);
   if (check === 'failed' || check === 'skipped') return { publishResult: check, buildId };
   const branch = requireGameBranch(deps, gameId, build.branchId);
@@ -390,7 +394,12 @@ export async function applyReleaseCheck(
       error instanceof ReleaseError &&
       ['gate_refused', 'rights', 'provider_credential', 'paid_integration'].includes(error.code)
     ) {
-      updatePublishResult(deps, buildId, 'failed');
+      deps.sqlite
+        .transaction(() => {
+          updatePublishResult(deps, buildId, 'failed');
+          recordPromotionRefusal(deps, buildId, designRev);
+        })
+        .immediate();
       deps.log({ event: 'build_auto_publish_failed', gameId, buildId, code: error.code });
       return { publishResult: 'failed', buildId };
     }

@@ -12,10 +12,10 @@ async function main(): Promise<void> {
     !slug ||
     !buildId ||
     ![gameId, slug, buildId].every((id) => /^[A-Za-z0-9_-]{1,200}$/u.test(id)) ||
-    (phase !== 'candidate' && phase !== 'live') ||
+    (phase !== 'candidate' && phase !== 'live' && phase !== 'promotion') ||
     extra.length
   ) {
-    process.stderr.write('usage: ogm-game-repair <game id> <slug> <build id> <candidate|live>\n');
+    process.stderr.write('usage: ogm-game-repair <game id> <slug> <build id> <candidate|live|promotion>\n');
     process.exitCode = 64;
     return;
   }
@@ -28,6 +28,10 @@ async function main(): Promise<void> {
   if (!['127.0.0.1', '[::1]', 'localhost'].includes(endpoint.hostname)) throw new Error('loopback required');
   const failure =
     phase === 'candidate' ? 'The candidate failed before promotion.' : 'The live build failed after promotion.';
+  const body =
+    phase === 'promotion'
+      ? `The release policy refused promotion for build \`${buildId}\` after the real-path play check passed.`
+      : `The real-path play check confirmed a game failure for build \`${buildId}\`. ${failure}`;
   // Browser output can contain untrusted text and access grants. The ticket only contains fixed text and identifiers.
   const response = await fetch(endpoint, {
     method: 'POST',
@@ -36,8 +40,8 @@ async function main(): Promise<void> {
     body: JSON.stringify({
       kind: 'file_issue',
       gameId,
-      title: `Repair ${slug} after a failed play check`,
-      body: `The real-path play check confirmed a game failure for build \`${buildId}\`. ${failure}`,
+      title: `Repair ${slug} after a release failure`,
+      body,
       labels: ['bug', 'needs-triage'],
       idempotencyKey: `game-repair-${createHash('sha256').update(gameId).digest('hex')}`,
       reconcile: true,

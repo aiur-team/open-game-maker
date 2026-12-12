@@ -38,6 +38,11 @@ type SnapshotRow = typeof schema.overrideSnapshots.$inferSelect;
 type PublishMode = 'automatic' | 'backfill';
 type ReleasePolicy = Pick<typeof schema.games.$inferSelect, 'visibility' | 'repoVisibility'>;
 
+const releasePolicyFields = {
+  visibility: schema.games.visibility,
+  repoVisibility: schema.games.repoVisibility,
+};
+
 export type ReleaseRuntime = {
   source: BaseDocSource;
   commit: CommitClient;
@@ -492,14 +497,18 @@ export async function publish(
     await requireReleasePolicy(deps, runtime, build.artifactPath, game, paidApisAtValidation);
   } catch (error) {
     requireSamePaidReleasePolicy(deps, paidApisAtValidation);
+    if (input.mode) {
+      const current = deps.db.select(releasePolicyFields).from(schema.games).where(eq(schema.games.id, game.id)).get();
+      if (!current) throw new ReleaseError('game_unpublished', 409);
+      requireSameReleasePolicy(game, current);
+    }
     throw error;
   }
   return withPublishLock(deps, input.gameId, async () => {
     const current = deps.db
       .select({
         publishedReleaseId: schema.games.publishedReleaseId,
-        visibility: schema.games.visibility,
-        repoVisibility: schema.games.repoVisibility,
+        ...releasePolicyFields,
       })
       .from(schema.games)
       .where(eq(schema.games.id, input.gameId))

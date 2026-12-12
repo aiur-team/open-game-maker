@@ -109,6 +109,11 @@ describe('game repair delivery', () => {
       });
       expect(issues[0]?.body).toContain('Operator notes.');
       expect(calls.filter(({ route }) => route.startsWith('PATCH '))).toHaveLength(1);
+
+      expect(await run('build_third', 'promotion')).toEqual(delivered);
+      expect(issues).toHaveLength(1);
+      expect(issues[0]?.body).toContain('refused promotion for build `build_third`');
+      expect(issues[0]?.body).toContain('Operator notes.');
     } finally {
       vi.unstubAllEnvs();
       await new Promise<void>((resolve) => server.close(() => resolve()));

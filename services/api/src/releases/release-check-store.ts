@@ -6,6 +6,7 @@ export const failedReleasePrefix = 'game-failed-release:';
 export const failedReleaseSnapshotPrefix = 'game-failed-release-snapshot:';
 export const failedCandidateRevisionPrefix = 'game-failed-candidate-revision:';
 const passedRevisionPrefix = 'game-release-check-rev:';
+const refusedPromotionPrefix = 'game-release-promotion-refused:';
 export const releaseCheckActor = 'u_00000000000000000000000000';
 
 type ReleaseCheck = 'pending' | 'passed' | 'failed';
@@ -46,6 +47,18 @@ export function recordReleasePass(deps: AppDeps, buildId: string, designRev: num
         .run(passedRevisionPrefix + buildId, String(designRev));
     })
     .immediate();
+}
+
+export function promotionRefused(deps: AppDeps, buildId: string, designRev: number): boolean {
+  return !!deps.sqlite
+    .prepare('SELECT 1 FROM app_meta WHERE key = ?')
+    .get(refusedPromotionPrefix + buildId + ':' + designRev);
+}
+
+export function recordPromotionRefusal(deps: AppDeps, buildId: string, designRev: number): void {
+  deps.sqlite
+    .prepare("INSERT OR IGNORE INTO app_meta (key, value) VALUES (?, 'failed')")
+    .run(refusedPromotionPrefix + buildId + ':' + designRev);
 }
 
 export function releaseCheckEnabled(deps: AppDeps): boolean {

@@ -574,6 +574,15 @@ describe('qa play-check published build', () => {
   it.each([
     { declared: true, failLandscape: false, requireReplay: false },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true },
+    { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, tapOnly: true },
+    {
+      declared: true,
+      failLandscape: false,
+      requireReplay: false,
+      releaseCheck: true,
+      tapOnly: true,
+      unverifiedInput: true,
+    },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, unverifiedInput: true },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, missingStick: true },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, unsettledInput: true },
@@ -608,7 +617,7 @@ describe('qa play-check published build', () => {
     // #2180: a declared screen that forgot Back.
     { declared: true, failLandscape: false, requireReplay: false, brokenScreen: true },
   ])(
-    'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, unverified input $unverifiedInput, missing stick $missingStick, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest)',
+    'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, tap only $tapOnly, unverified input $unverifiedInput, missing stick $missingStick, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest)',
     async ({
       declared,
       failLandscape,
@@ -624,6 +633,7 @@ describe('qa play-check published build', () => {
       brokenScreen,
       unrecorded,
       releaseCheck,
+      tapOnly,
       unverifiedInput,
       missingStick,
       unsettledInput,
@@ -648,7 +658,10 @@ describe('qa play-check published build', () => {
             if (String(url).endsWith('/release-design?rev=17')) return Response.json({ designRev: 17, doc: {} });
             return Response.json({
               playArea: { tap: tapTimeout ? 'Play' : '', ...(declared ? { directToPlay: true } : {}) },
-              ...(unverifiedInput ? {} : { controlBindings: { KeyD: 'move.right' } }),
+              ...(unverifiedInput || tapOnly ? {} : { controlBindings: { KeyD: 'move.right' } }),
+              ...(tapOnly
+                ? { inputs: { controls: { gameplay: { layout: 'tap', buttons: [{ action: 'descend' }] } } } }
+                : {}),
               ...(missingStick ? { inputs: { controls: { gameplay: { stick: 'move' } } } } : {}),
               ...(brokenScreen ? { screens: [{ id: 'lobby', tap: 'Online VS' }] } : {}),
             });
@@ -701,6 +714,7 @@ describe('qa play-check published build', () => {
               request: () => ({ url: () => `${buildUrl}assets/sound.ogg` }),
             });
         });
+        const gameplayTap = vi.fn();
         const newContext = vi.fn(async () => {
           contextCount += 1;
           if (failLandscape && contextCount === 2) throw new Error('landscape unavailable');
@@ -775,7 +789,8 @@ describe('qa play-check published build', () => {
                 : {
                     first: () => ({
                       boundingBox: async () => null,
-                      isVisible: async () => false,
+                      isVisible: async () => !!tapOnly && selector.startsWith('button[data-action]'),
+                      tap: gameplayTap,
                       waitFor: async () => {
                         throw new Error('not visible');
                       },
@@ -944,7 +959,9 @@ describe('qa play-check published build', () => {
           ]);
         else if (unverifiedInput) {
           expect(report.verdict).toBe('inconclusive-host');
-          expect(report.failures).toEqual([expect.stringContaining('a swipe changed nothing')]);
+          expect(report.failures).toEqual([
+            expect.stringContaining(tapOnly ? 'a gameplay tap had no measurable effect' : 'a swipe changed nothing'),
+          ]);
         } else if (unsettledInput) {
           expect(report.verdict).toBe('inconclusive-host');
           expect(report.failures).toEqual([expect.stringContaining('the frame never settled before the input')]);
@@ -968,11 +985,12 @@ describe('qa play-check published build', () => {
           /* The walk reopens the title without restoring what the check just played. */
           expect(goto).toHaveBeenCalledWith(expect.stringContaining('&fresh=1'), expect.anything());
         } else expect(report.failures).toEqual([]);
+        if (tapOnly) expect(gameplayTap).toHaveBeenCalledTimes(unverifiedInput ? 1 : 2);
         /* A build declaring no screen says its Back went unchecked rather than passing in silence. */
         const noScreens = 'phone: no screen between the title and play is declared, so Back was not checked';
         if (!declared) expect(report.unchecked).toContain(noScreens);
         expect(report.unchecked.filter((line: string) => line !== noScreens)).toHaveLength(
-          !declared || unverifiedInput ? 2 : 0,
+          !declared || unverifiedInput ? (tapOnly ? 1 : 2) : 0,
         );
         expect(
           report.viewports.every(

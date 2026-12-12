@@ -8,6 +8,7 @@ import { recentlySupersededBuild } from '../../src/artifacts/published.js';
 import { setPaidApisDuringGameplay } from '../../src/gameplay/policy.js';
 import { createPublishJob } from '../../src/operator/publish.js';
 import { recordReleaseCheck, releaseFailed } from '../../src/releases/release-check-store.js';
+import type { RightsReason } from '../../src/releases/rights.js';
 import { setReleaseRuntime } from '../../src/releases/routes.js';
 import { asUser, INTERNAL_TOKEN, makeApp } from '../helpers.js';
 import { ids, insertBuild, insertManualTransaction, now, publish, setup, sha } from '../release-fixtures.js';
@@ -31,7 +32,7 @@ const operatorHeaders = { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'app
 const creatorHeaders = { ...asUser(ids.user), 'content-type': 'application/json' };
 const releaseCheckPath = (buildId: string) => `/internal/operator/games/${ids.game}/builds/${buildId}/release-check`;
 
-function pauseRightsCheck() {
+function pauseRightsCheck(reasons: RightsReason[] = []) {
   const checking = Promise.withResolvers<void>();
   const resume = Promise.withResolvers<void>();
   return {
@@ -40,7 +41,7 @@ function pauseRightsCheck() {
     checkRights: async () => {
       checking.resolve();
       await resume.promise;
-      return [];
+      return reasons;
     },
   };
 }
@@ -112,11 +113,44 @@ it('rechecks listed asset policy if visibility changes during automatic promotio
   expect(await pending.json()).toMatchObject({ publishResult: 'pending' });
 
   expect(await (await verdict()).json()).toMatchObject({ publishResult: 'failed' });
+  expect(await (await verdict()).json()).toMatchObject({ publishResult: 'failed' });
   const inventory = await app.request('/internal/operator/release-checks', { headers: operatorHeaders });
   expect(await inventory.json()).toMatchObject({ rejected: [{ buildId: ids.build2 }] });
   expect(deps.db.select().from(schema.games).where(eq(schema.games.id, ids.game)).get()?.publishedReleaseId).toBe(
     initialReleaseId,
   );
+});
+
+it('retries a rights refusal made under a superseded repository visibility', async () => {
+  const { deps, runtime, source } = setup();
+  insertBuild(deps, source);
+  const { app } = await makeApp(deps);
+  expect((await publish(app)).status).toBe(201);
+  queueCandidate({ deps, source });
+  deps.db.update(schema.games).set({ repoVisibility: 'public' }).where(eq(schema.games.id, ids.game)).run();
+  deps.config.artifactReleaseGate = true;
+  deps.config.gameReleaseCheck = true;
+
+  const rights = pauseRightsCheck([{ code: 'rights', path: 'assets.lock.json', detail: 'Private use only' }]);
+  setReleaseRuntime(deps, {
+    ...runtime,
+    checkRights: (_, visibility) => (visibility === 'public' ? rights.checkRights() : Promise.resolve([])),
+  });
+  const verdict = () =>
+    app.request(releaseCheckPath(ids.build2), {
+      method: 'POST',
+      headers: operatorHeaders,
+      body: JSON.stringify({ result: 'passed', designRev: 0 }),
+    });
+  const inFlight = Promise.resolve(verdict());
+  try {
+    expect(await Promise.race([rights.started, inFlight])).toBeUndefined();
+    deps.db.update(schema.games).set({ repoVisibility: 'private' }).where(eq(schema.games.id, ids.game)).run();
+  } finally {
+    rights.resume();
+  }
+  expect(await (await inFlight).json()).toMatchObject({ publishResult: 'pending' });
+  expect(await (await verdict()).json()).toMatchObject({ publishResult: 'published' });
 });
 
 it('keeps an automatic candidate pending if paid gameplay is disabled during its release commit', async () => {
