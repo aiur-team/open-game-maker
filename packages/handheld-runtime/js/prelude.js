@@ -1,6 +1,7 @@
 (() => {
   const native = globalThis.ogm;
   const now = native.__now;
+  const enqueueMicrotask = globalThis.queueMicrotask;
   const timers = [];
   const timersById = new Map();
   const frames = new Map();
@@ -80,7 +81,7 @@
   };
   globalThis.queueMicrotask = (callback) => {
     if (typeof callback !== 'function') throw new TypeError('microtask callback must be a function');
-    Promise.resolve().then(() => {
+    enqueueMicrotask(() => {
       callback();
     });
   };
