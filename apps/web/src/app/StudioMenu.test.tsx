@@ -990,12 +990,16 @@ describe('StudioMenu', () => {
   });
 
   // #854 Ask and Notify: the instance owner reaches the Executor from the menu; a reply only raises the count (#878).
-  it.each(['/all', '/games', '/admin/ui'])('shows the pinned chat for the owner on %s', (path) => {
-    state.session = { data: { user: { id: 'user-1' } } };
-    state.threadAccess = true;
-    renderMenu(path);
-    expect(screen.getByRole('button', { name: 'Point at something' })).toBeVisible();
-  });
+  it.each(['/all', '/games', '/admin/ui', '/g/game-1?mode=edit', '/g/game-1/versions', '/g/game-1/assets/scope'])(
+    'shows the pinned chat for the owner on %s',
+    (path) => {
+      state.session = { data: { user: { id: 'user-1' } } };
+      state.jobs.games = [{ id: 'game-1', title: 'Moon Vault', ownerId: 'user-1' }];
+      state.threadAccess = true;
+      renderMenu(path);
+      expect(screen.getByRole('button', { name: 'Point at something' })).toBeVisible();
+    },
+  );
 
   it('hides the pinned chat on a game, while the menu is open, and when the thread is open', () => {
     state.session = { data: { user: { id: 'user-1' } } };

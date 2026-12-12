@@ -1,4 +1,5 @@
 import { currentBuild } from '../../app/app-version';
+import { gameRootMode } from '../../app/screen';
 import type { Pointed } from '../executor-thread/thread';
 import { cropAround } from './point-capture';
 
@@ -141,6 +142,12 @@ export async function boundedCapture(
   }
 }
 
+function pointRoute(): string {
+  const { pathname, search } = location;
+  const editor = gameRootMode(pathname, search) === 'edit' ? '?mode=edit' : '';
+  return `${clean(pathname, 300 - editor.length)}${editor}`;
+}
+
 export async function describePoint(
   element: Element,
   component: string,
@@ -148,7 +155,7 @@ export async function describePoint(
   cancellation: AbortSignal,
 ): Promise<Pointed> {
   const label = pointLabel(element);
-  const route = clean(location.pathname, 300);
+  const route = pointRoute();
   const dimensions = viewport();
   const crop = await boundedCapture((signal) => cropAround(element, skip, signal), cancellation);
   return {
@@ -157,6 +164,6 @@ export async function describePoint(
     route,
     viewport: dimensions,
     build: webBuild(),
-    ...(crop && viewport() === dimensions && clean(location.pathname, 300) === route ? { crop } : {}),
+    ...(crop && viewport() === dimensions && pointRoute() === route ? { crop } : {}),
   };
 }

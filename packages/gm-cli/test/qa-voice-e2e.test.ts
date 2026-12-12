@@ -29,31 +29,47 @@ const greetingAudio = { type: 'agent_audio', turn_id: 'greeting', format: 'pcm_1
 const replyAudio = { type: 'agent_audio', turn_id: 'reply', format: 'pcm_16000', data_b64: 'AQAAAA==' };
 const playedAudio = (audio: typeof replyAudio) => [{ key: `${audio.format}:${audio.data_b64}`, seconds: 1.2 }];
 
-it('identifies a playing buffer by the original signed PCM bytes', () => {
+it('records the original signed PCM bytes only after a buffer finishes playing', () => {
   const samples = new Float32Array(160);
   samples.set([-1, 1 / 32_768, 32_767 / 32_768]);
   const bytes = Buffer.alloc(samples.length * 2);
   bytes.writeInt16LE(-32_768, 0);
   bytes.writeInt16LE(1, 2);
   bytes.writeInt16LE(32_767, 4);
-  class AudioSource {
+  class AudioSource extends EventTarget {
     readonly buffer = {
       duration: 0.01,
       numberOfChannels: 1,
       sampleRate: 16_000,
       getChannelData: () => samples,
     };
-    constructor(readonly context: { state: string }) {}
+    constructor(readonly context: { state: string }) {
+      super();
+    }
     start() {}
+    stop() {
+      this.dispatchEvent(new Event('ended'));
+    }
   }
   const browser = {} as { __ogmFakeMic: { playedAudio: { key: string; seconds: number }[] } };
   vi.stubGlobal('window', browser);
   vi.stubGlobal('navigator', {});
   vi.stubGlobal('AudioBufferSourceNode', AudioSource);
   installFakeMic({});
-  new AudioSource({ state: 'suspended' }).start();
+  const suspended = new AudioSource({ state: 'suspended' });
+  suspended.start();
+  suspended.dispatchEvent(new Event('ended'));
   expect(browser.__ogmFakeMic.playedAudio).toEqual([]);
-  new AudioSource({ state: 'running' }).start();
+
+  const cancelled = new AudioSource({ state: 'running' });
+  cancelled.start();
+  expect(browser.__ogmFakeMic.playedAudio).toEqual([]);
+  cancelled.stop();
+  expect(browser.__ogmFakeMic.playedAudio).toEqual([]);
+
+  const completed = new AudioSource({ state: 'running' });
+  completed.start();
+  completed.dispatchEvent(new Event('ended'));
   expect(browser.__ogmFakeMic.playedAudio).toEqual([{ key: `pcm_16000:${bytes.toString('base64')}`, seconds: 0.01 }]);
 });
 

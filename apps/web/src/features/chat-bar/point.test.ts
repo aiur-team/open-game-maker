@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import * as pointCapture from './point-capture';
 import { boundedCapture, describePoint, pointLabel, pointTarget } from './point';
 
 describe('pointing at an element', () => {
@@ -103,14 +104,36 @@ describe('pointing at an element', () => {
     expect(pointLabel(element)).toBe('New game');
   });
 
-  it('includes the route without its query or hash', async () => {
+  it.each([
+    ['/admin/ui?filter=example#buttons', '/admin/ui'],
+    ['/g/game-1?scene=home&mode=edit#tools', '/g/game-1?mode=edit'],
+    ['/g/game-1/assets/scope?mode=edit#tools', '/g/game-1/assets/scope'],
+  ])('captures the point route for %s', async (path, route) => {
     const original = location.href;
-    history.replaceState(null, '', '/admin/ui?filter=example#buttons');
+    history.replaceState(null, '', path);
     const element = document.createElement('button');
     try {
       const result = await describePoint(element, 'GlassButton', null, AbortSignal.abort());
-      expect(result.route).toBe('/admin/ui');
+      expect(result.route).toBe(route);
     } finally {
+      history.replaceState(null, '', original);
+    }
+  });
+
+  it('discards a crop if the game switches from edit to play during capture', async () => {
+    const original = location.href;
+    history.replaceState(null, '', '/g/game-1?mode=edit');
+    const capture = vi.spyOn(pointCapture, 'cropAround').mockImplementation(async () => {
+      history.replaceState(null, '', '/g/game-1');
+      return new Blob(['crop'], { type: 'image/webp' });
+    });
+    try {
+      const element = document.createElement('button');
+      const pointed = await describePoint(element, 'GlassButton', null, new AbortController().signal);
+      expect(pointed.crop).toBeUndefined();
+      expect(pointed.route).toBe('/g/game-1?mode=edit');
+    } finally {
+      capture.mockRestore();
       history.replaceState(null, '', original);
     }
   });

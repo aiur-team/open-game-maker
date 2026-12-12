@@ -245,8 +245,8 @@ export function costLine(cost: VoiceCost): string {
 
 /**
  * Replaces the page's microphone with one that is silent until `__ogmFakeMic.play(name)`, then plays that clip once.
- * The app's own capture code reads it through `getUserMedia`, exactly as it reads a phone's microphone. It also counts
- * audio the page schedules for playback, preserving its PCM data so the smoke can identify the actual reply.
+ * The app's own capture code reads it through `getUserMedia`, exactly as it reads a phone's microphone. It also records
+ * completed playback by PCM data so the smoke can identify the actual reply.
  * It keeps Safari's audio-session rule, which Chromium lacks: the microphone is refused while
  * `navigator.audioSession.type` is neither 'auto' nor 'play-and-record' (#1325: 'playback' broke voice on iPhones).
  */
@@ -261,6 +261,12 @@ export function installFakeMic(clips: Record<string, string>): void {
   };
   const mic: Mic = { played: [], requested: 0, playedSeconds: 0, playedAudio: [] };
   const ours = new WeakSet<AudioBufferSourceNode>();
+  const cancelled = new WeakSet<AudioBufferSourceNode>();
+  const stop = AudioBufferSourceNode.prototype.stop;
+  AudioBufferSourceNode.prototype.stop = function (this: AudioBufferSourceNode, ...args: Parameters<typeof stop>) {
+    cancelled.add(this);
+    stop.apply(this, args);
+  };
   const start = AudioBufferSourceNode.prototype.start;
   AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
     start.apply(this, args);
@@ -269,13 +275,21 @@ export function installFakeMic(clips: Record<string, string>): void {
     if (ours.has(this) || !buffer || buffer.duration < 0.01) return;
     mic.playedSeconds += buffer.duration;
     if (buffer.numberOfChannels !== 1 || this.context.state !== 'running') return;
-    // The player converts signed little-endian PCM to Float32. Recover the wire bytes from its buffer.
-    let pcm = '';
-    for (const value of buffer.getChannelData(0)) {
-      const sample = Math.round(value * 32_768);
-      pcm += String.fromCharCode(sample & 0xff, (sample >>> 8) & 0xff);
-    }
-    mic.playedAudio.push({ key: `pcm_${buffer.sampleRate}:${btoa(pcm)}`, seconds: buffer.duration });
+    this.addEventListener(
+      'ended',
+      () => {
+        // Stopping a source during an interruption also fires `ended`.
+        if (cancelled.has(this) || this.context.state !== 'running') return;
+        // The player converts signed little-endian PCM to Float32. Recover the wire bytes from its buffer.
+        let pcm = '';
+        for (const value of buffer.getChannelData(0)) {
+          const sample = Math.round(value * 32_768);
+          pcm += String.fromCharCode(sample & 0xff, (sample >>> 8) & 0xff);
+        }
+        mic.playedAudio.push({ key: `pcm_${buffer.sampleRate}:${btoa(pcm)}`, seconds: buffer.duration });
+      },
+      { once: true },
+    );
   };
   const ensure = () => {
     if (!mic.context) {

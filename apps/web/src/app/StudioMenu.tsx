@@ -64,6 +64,7 @@ import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
 import { useGameMenu, type GameMenuAction } from './GameMenu';
+import { gameRootMode } from './screen';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel, combinedPercent, missingReviewTargets } from '../features/worker-builds/BuildTracker';
 import { useWorkers } from '../features/worker-builds/useWorkers';
@@ -160,6 +161,7 @@ export function StudioMenu() {
   const navigate = useNavigate();
   const game = matchPath('/g/:gameId/*', location.pathname);
   const isGameView = Boolean(game);
+  const gamePlay = gameRootMode(location.pathname, location.search) === 'play';
   const hasStudioHeader = Boolean(matchPath('/all', location.pathname) || matchPath('/new', location.pathname));
   // Kevin, 2026-12-01: "make menu accessible from game select": the games list shows the menu beside its header.
   const libraryMenu = Boolean(matchPath('/all', location.pathname) || matchPath('/games', location.pathname));
@@ -1064,7 +1066,7 @@ export function StudioMenu() {
       ) : null}
       {createPortal(tray, trayHost)}
       {canCreate && reviewPrincipal ? <JobConversationModal /> : null}
-      {canCreate && threadAccess && creatorId && !isGameView && dockView === 'collapsed' && !open && !deck && !questions
+      {canCreate && threadAccess && creatorId && !gamePlay && dockView === 'collapsed' && !open && !deck && !questions
         ? createPortal(<ChatBar key={location.pathname} creatorId={creatorId} />, document.body)
         : null}
       {canCreate && threadAccess && creatorId ? (
