@@ -230,6 +230,9 @@ describe('gm packs import', () => {
     expect(
       (await gm(['packs', 'import', await unknownFixture(), '--id', 'measured-test', '--version', '1'], { env })).code,
     ).toBe(0);
+    const taxonomyPath = join(assets, 'packs', 'measured-test', 'taxonomy.v1.json');
+    const before = JSON.parse(await readFile(taxonomyPath, 'utf8')) as { assets: { id: string; license: string }[] };
+    expect(before.assets.length).toBeGreaterThan(0);
 
     const confirm = await gm(
       ['packs', 'import', '--confirm', 't1:measured-test@1', '--license', 'CC0-1.0', '--confirmed-by', 'kevin'],
@@ -241,6 +244,9 @@ describe('gm packs import', () => {
       await readFile(join(assets, 'packs', 'measured-test', 'collection.card.json'), 'utf8'),
     );
     expect(collection.status).toBe('measured');
+    const after = JSON.parse(await readFile(taxonomyPath, 'utf8')) as { assets: { id: string; license: string }[] };
+    expect(after.assets.map((asset) => asset.id)).toEqual(before.assets.map((asset) => asset.id));
+    expect(after.assets.every((asset) => asset.license === 'CC0-1.0')).toBe(true);
   });
 
   it('never confirms a licence from evidence inside the drop', async () => {

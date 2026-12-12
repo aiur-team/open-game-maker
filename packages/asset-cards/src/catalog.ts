@@ -17,6 +17,7 @@ import { catalogMedia, catalogMediaRefs, type CatalogMedia } from './catalog-med
 import { clipMedia } from './catalog-clip-media.js';
 import { sourceMedia } from './catalog-source-media.js';
 import { randomUUID } from 'node:crypto';
+import { catalogStyle, generatedSets, rememberCatalogTaxonomy, searchableStatus, sourceTop } from './catalog-state.js';
 
 import { assetScopeMatcher, scopeHasWholePack, type AssetScopePack, type ResolvedAssetScope } from '@ogm/contracts';
 
@@ -216,8 +217,7 @@ function* buildCatalogSteps(
       pack.rights = { ...card.resolved.rights, attribution: card.rights?.attribution ?? null };
       pack.aiGenerated = card.generation?.method === 'ai';
       const version = /@([^@/]+)$/.exec(card.id)?.[1];
-      if (version && card.resolved.style_family)
-        collectionStyles.set(`${pack.id}\0${version}`, card.resolved.style_family);
+      if (version && catalogStyle(card)) collectionStyles.set(`${pack.id}\0${version}`, catalogStyle(card)!);
       addCatalogCounts(pack, card.collection_info?.counts ?? {});
       const kinds = [
         ...new Set(
@@ -279,7 +279,7 @@ function* buildCatalogSteps(
       primary &&
       !primary.path.startsWith('/') &&
       !primary.path.split(/[\\/]/).includes('..')
-        ? `packs/${pack.id}/${version}/extracted/${primary.path}`
+        ? `${sourceTop(card, pack.id)}/${pack.id}/${version}/extracted/${primary.path}`
         : undefined;
     const sourcePreview =
       sourceOnly && sourcePath && !card.previews?.thumb && card.resolved.rights.uses.includes('in-game')
@@ -403,7 +403,7 @@ export function toCatalogAsset(
     license: card.resolved.license,
     rights: { ...card.resolved.rights, attribution: (card.rights ?? collection?.rights)?.attribution ?? null },
     aiGenerated: card.generation?.method === 'ai',
-    style: card.resolved.style_family ?? null,
+    style: catalogStyle(card, collection),
     ...(card.resolved.pov_fit?.length ? { povFit: card.resolved.pov_fit } : {}),
     ...(catalogType(card.kind, card.subkind) ? { type: catalogType(card.kind, card.subkind) } : {}),
     tags: [
@@ -439,6 +439,7 @@ export function toCatalogAsset(
         }
       : {}),
   };
+  rememberCatalogTaxonomy(asset, card, collection);
   if (card.generated && card.resolved.set) generatedSets.set(asset, card.resolved.set);
   const describe = card.describe;
   extraSearchText.set(
@@ -508,7 +509,6 @@ export type CatalogQuery = {
   scope?: ResolvedAssetScope;
 };
 
-const generatedSets = new WeakMap<CatalogAsset, string>();
 function inGameLock(query: CatalogQuery, packId: string, style: string | null, ownSet?: string): boolean {
   if (query.gameFamily && style !== query.gameFamily && style !== 'any') return false;
   if (!query.gameSets?.length || style === 'any') return true;
@@ -521,7 +521,6 @@ const rankDocuments = new WeakMap<CatalogAsset, PreparedSearchRank>();
 const collectionKinds = new WeakMap<CatalogAsset, Set<CatalogKind>>();
 const collectionAllowedKinds = new WeakMap<CatalogAsset, Set<CatalogKind>>();
 const extraSearchText = new WeakMap<CatalogAsset, string>();
-const searchableStatus = new WeakMap<CatalogAsset, boolean>();
 export function registerSearchText(asset: CatalogAsset, text: string): void {
   extraSearchText.set(asset, text);
 }

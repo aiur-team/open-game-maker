@@ -1,9 +1,147 @@
 import { describe, expect, it } from 'vitest';
 
-import { CATALOG_KINDS, buildCatalog, buildIndex, searchCatalog, searchCatalogPage } from '../src/index.js';
+import {
+  CATALOG_KINDS,
+  buildCatalog,
+  buildIndex,
+  catalogTaxonomy,
+  search,
+  searchCatalog,
+  searchCatalogPage,
+} from '../src/index.js';
 import { FIXTURE } from './helpers.js';
 
 describe('asset catalogue projection', () => {
+  it('retains item-level taxonomy facts when projecting a card', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.subkind = 'character';
+    card.image = { width_px: 16, height_px: 16, has_alpha: true, pixel_art: true };
+    card.sprite = { drawn_view: 'side' };
+    card.describe = { ...card.describe, objects: ['human'], roles: ['hero'] };
+    card.resolved.set = 'smallscaleint';
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset)).toMatchObject({
+      look: 'pixel-art',
+      family: 'smallscaleint',
+      content: 'characters',
+      views: ['side'],
+    });
+  }, 60_000);
+
+  it('does not turn ambiguous or explicitly undrawn legacy views into hard filters', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.image = { width_px: 16, height_px: 16, has_alpha: true, pixel_art: true };
+    card.resolved.style_family = 'isometric-2d';
+    card.resolved.pov_fit = ['iso', 'topdown'];
+    const project = () =>
+      catalogTaxonomy(
+        buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!,
+      );
+    expect(project().views).toEqual([]);
+    card.resolved.pov_fit = ['iso'];
+    card.sprite = { drawn_view: 'none' };
+    expect(project().views).toEqual([]);
+  }, 60_000);
+
+  it('inherits an unambiguous collection view while preserving an item view', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    const collection = cards.collections[card.collection!]!;
+    card.kind = 'sprite';
+    delete card.resolved.style_family;
+    delete card.sprite;
+    collection.collection_info = { ...collection.collection_info!, drawn_view: 'iso' };
+    const project = () =>
+      catalogTaxonomy(
+        buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!,
+      );
+    expect(project().views).toEqual(['iso']);
+    const catalogue = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
+    expect(searchCatalogPage(catalogue, { gameFamily: 'isometric-2d' }, 100).assets.map((entry) => entry.id)).toContain(
+      card.id,
+    );
+    expect(search(cards, { gameFamily: 'isometric-2d' }).map((entry) => entry.id)).toContain(card.id);
+    card.sprite = { drawn_view: 'side' };
+    expect(project().views).toEqual(['side']);
+  }, 60_000);
+
+  it('keeps SmallScaleInt game searches working without inventing an isometric view', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.resolved.set = 'smallscaleint';
+    delete card.resolved.style_family;
+    delete card.sprite;
+    const catalogue = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
+    const asset = catalogue.assets.find((entry) => entry.id === card.id)!;
+    expect(searchCatalogPage(catalogue, { gameFamily: 'isometric-2d' }, 100).assets.map((entry) => entry.id)).toContain(
+      card.id,
+    );
+    expect(catalogTaxonomy(asset)).toMatchObject({ family: 'smallscaleint', views: [] });
+  }, 60_000);
+
+  it('retains a curated HD look in the catalogue projection', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.image = { width_px: 128, height_px: 256, has_alpha: true, pixel_art: true };
+    card.describe = { ...card.describe, keywords: ['hd-rendered'] };
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset).look).toBe('hd');
+  }, 60_000);
+
+  it('uses the collection import metadata when an item has no style or camera tags', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    const collection = cards.collections[card.collection!]!;
+    card.kind = 'model';
+    delete card.resolved.style_family;
+    delete card.resolved.pov_fit;
+    collection.style_family = 'detailed-low-poly';
+    collection.cameras = ['first-person'];
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset)).toMatchObject({ look: 'low-poly', cameras: ['fps'] });
+  }, 60_000);
+
+  it('keeps an asset card’s explicit monster subject in the catalogue projection', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset).content).toBe('monsters');
+  }, 60_000);
+
+  it('does not treat a keyword as the subject of a projected character', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.subkind = 'character';
+    card.describe = { ...card.describe, objects: ['knight'], keywords: ['dragon'] };
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset).content).toBe('characters');
+  }, 60_000);
+
+  it('retains a hero role when projecting a card without a character subtype', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    delete card.subkind;
+    card.describe = { ...card.describe, objects: [], roles: ['hero'] };
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset).content).toBe('characters');
+  }, 60_000);
+
+  it('recovers a source from its inspiration collection instead of the packs directory', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.library_root = 'inspiration/kenney-mini-dungeon';
+    const catalog = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
+    expect(catalog.recovered.get(card.id)?.sourcePath).toMatch(/^inspiration\/kenney-mini-dungeon\/2\.0\/extracted\//);
+  }, 60_000);
+
   it('filters editor candidates before pagination and scopes their cursors', async () => {
     const catalogue = buildCatalog(await buildIndex(FIXTURE), [{ id: 'kenney-mini-dungeon' }]);
     const template = catalogue.assets.find((asset) => asset.cardType !== 'collection')!;

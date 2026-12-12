@@ -2,14 +2,20 @@ import { basename } from 'node:path';
 
 import {
   AssetAllowlist,
+  AssetDecisions,
   AssetDislikes,
+  type AssetDislike,
   AssetPackRules,
   AssetScope,
+  assetDislikesForDecisions,
+  changedSelectionDecisions,
   EMPTY_ASSET_SCOPE,
   serializeAssetAllowlist,
+  serializeAssetDecisions,
   serializeAssetScope,
   serializeAssetPackRules,
   updateAssetAllowlist as updateList,
+  updateAssetDecisions,
   updateAssetPackRules,
 } from '@ogm/contracts';
 
@@ -34,7 +40,9 @@ export async function updateAssetAllowlist(
   const rulesPath = `${folder}/assets.pack-rules.json`;
   const dislikesPath = `${folder}/assets.dislikes.json`;
   const scopePath = `${folder}/assets.scope.json`;
+  const decisionsPath = `${folder}/assets.decisions.json`;
   const wantsScope = op.scope !== undefined || op.includeScope === true;
+  const wantsDecisions = op.decisions !== undefined || op.includeDecisions || op.includeDislikes || op.dislikes?.length;
   const github = await context.app.forOwner(repository.owner);
   const identity = await context.app.identity();
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -57,8 +65,14 @@ export async function updateAssetAllowlist(
     } catch (error) {
       if (!(error instanceof GitHubRequestError && error.status === 404)) throw error;
     }
-    let dislikes: import('@ogm/contracts').AssetDislike[] = [];
-    if (op.includeDislikes || op.dislikes?.length || op.additions.length || op.restore?.length) {
+    let dislikes: AssetDislike[] = [];
+    if (
+      op.includeDislikes ||
+      op.dislikes?.length ||
+      op.additions.length ||
+      op.restore?.length ||
+      op.decisions?.length
+    ) {
       try {
         const result = await github.request<{ content: string; encoding: string }>(
           'GET /repos/{owner}/{repo}/contents/{path}',
@@ -101,8 +115,35 @@ export async function updateAssetAllowlist(
         if (!(error instanceof GitHubRequestError && error.status === 404)) throw error;
       }
     }
+    let decisions: AssetDecisions = { version: 1, assets: [] };
+    if (wantsDecisions) {
+      let contents: { content: string; encoding: string; sha?: string } | undefined;
+      try {
+        const result = await github.request<{ content: string; encoding: string; sha?: string }>(
+          'GET /repos/{owner}/{repo}/contents/{path}',
+          { owner: repository.owner, repo: repository.name, path: decisionsPath, ref: base },
+        );
+        contents = result.data;
+      } catch (error) {
+        if (!(error instanceof GitHubRequestError && error.status === 404)) throw error;
+      }
+      if (contents) {
+        if (contents.encoding === 'none' && contents.sha && /^[a-f0-9]{40}$/iu.test(contents.sha)) {
+          const blob = await github.request<{ content: string; encoding: string }>(
+            'GET /repos/{owner}/{repo}/git/blobs/{file_sha}',
+            { owner: repository.owner, repo: repository.name, file_sha: contents.sha },
+          );
+          contents = blob.data;
+        }
+        if (contents.encoding !== 'base64')
+          return refused('denylist', 'invalid asset decisions encoding', decisionsPath);
+        decisions = AssetDecisions.parse(JSON.parse(Buffer.from(contents.content, 'base64').toString('utf8')));
+      }
+    }
     const scopeResult = (value: AssetScope) => (op.includeScope ? { scope: value } : {});
-    const dislikeResult = (value: typeof dislikes) => (op.includeDislikes ? { dislikes: value } : {});
+    const dislikeResult = (legacy: AssetDislike[], canonical: AssetDecisions) =>
+      op.includeDislikes ? { dislikes: assetDislikesForDecisions(legacy, canonical) } : {};
+    const decisionsResult = (value: AssetDecisions) => (op.includeDecisions ? { decisions: value } : {});
     if (
       op.scope === undefined &&
       !op.additions.length &&
@@ -111,31 +152,44 @@ export async function updateAssetAllowlist(
       !op.packRemovals?.length &&
       !op.exclusions?.length &&
       !op.restore?.length &&
-      !op.dislikes?.length
+      !op.dislikes?.length &&
+      !op.decisions?.length
     )
       return {
         ok: true,
         sha: base,
         allowlist: current,
         ...(hasRules && op.includePackRules ? { packRules: rules } : {}),
-        ...dislikeResult(dislikes),
+        ...dislikeResult(dislikes, decisions),
         ...scopeResult(scope),
+        ...decisionsResult(decisions),
       };
-    const dislikedIds = op.dislikes?.map(({ id }) => id) ?? [];
-    const next = updateList(current, op.additions, [...op.removals, ...dislikedIds]);
+    const previousDecisions = new Map(decisions.assets.map((entry) => [entry.id, entry]));
+    const dislikeById = new Map(dislikes.map((entry) => [entry.id, entry]));
+    const explicitUpdates = new Set(op.decisions?.map(({ id }) => id));
+    const stale = new Set<string>();
+    for (const entry of [...(op.dislikes ?? []), ...(op.decisions ?? [])]) {
+      const previous = previousDecisions.get(entry.id);
+      const last = previous ?? dislikeById.get(entry.id);
+      if (
+        ('source' in entry && previous && !explicitUpdates.has(entry.id)) ||
+        (last && Date.parse(last.at) > Date.parse(entry.at))
+      )
+        stale.add(entry.id);
+    }
+    const fresh = <T extends { id: string }>(entries: readonly T[]) => entries.filter((entry) => !stale.has(entry.id));
+    const freshIds = (ids: readonly string[] | undefined) => ids?.filter((id) => !stale.has(id));
+    const additions = fresh(op.additions);
+    const removals = freshIds(op.removals) ?? [];
+    const dislikeUpdates = fresh(op.dislikes ?? []);
+    const next = updateList(current, additions, [...removals, ...dislikeUpdates.map(({ id }) => id)]);
+    const restores = freshIds(op.restore);
     const nextRules = updateAssetPackRules(rules, {
       packAdditions: op.packAdditions,
       packRemovals: op.packRemovals,
-      exclusions: op.exclusions,
-      restore: op.restore,
+      exclusions: freshIds(op.exclusions),
+      restore: restores,
     });
-    const dislikeById = new Map(dislikes.map((entry) => [entry.id, entry]));
-    for (const entry of op.dislikes ?? []) if (!dislikeById.has(entry.id)) dislikeById.set(entry.id, entry);
-    for (const id of op.restore ?? []) dislikeById.delete(id);
-    for (const { id } of op.additions) dislikeById.delete(id);
-    const nextDislikes = [...dislikeById.values()].sort((a, b) => a.id.localeCompare(b.id));
-    const dislikesContent = JSON.stringify(nextDislikes, null, 2);
-    const dislikesChanged = dislikesContent !== JSON.stringify(dislikes, null, 2);
     const content = serializeAssetAllowlist(next);
     const rulesContent = serializeAssetPackRules(nextRules);
     const listChanged = content !== serializeAssetAllowlist(current);
@@ -143,20 +197,46 @@ export async function updateAssetAllowlist(
     const scopeContent = op.scope ? serializeAssetScope(op.scope) : undefined;
     const nextScope = scopeContent ? (JSON.parse(scopeContent) as AssetScope) : scope;
     const scopeChanged = scopeContent !== undefined && scopeContent !== serializeAssetScope(scope);
-    if (!listChanged && !rulesChanged && !scopeChanged && !dislikesChanged)
+    const restored = new Set(restores);
+    const resetDislike = (entry: AssetDecisions['assets'][number]) =>
+      entry.state === 'not-yet' && restored.has(entry.id);
+    const freshDecisions = fresh(op.decisions ?? []);
+    const selection = freshDecisions.filter((entry) => !resetDislike(entry));
+    const decisionUpdates = op.preserveUnchangedDecisions
+      ? changedSelectionDecisions(current, next, rules, nextRules, selection)
+      : selection;
+    // Restoring an atlas exclusion clears a real dislike while retaining other decisions' provenance.
+    for (const entry of freshDecisions.filter(resetDislike)) {
+      const previous = previousDecisions.get(entry.id);
+      if (previous ? previous.state === 'disliked' : dislikeById.has(entry.id)) decisionUpdates.push(entry);
+    }
+    const nextDecisions = updateAssetDecisions(decisions, decisionUpdates);
+    const decisionsContent = serializeAssetDecisions(nextDecisions);
+    const decisionsChanged = decisionsContent !== serializeAssetDecisions(decisions);
+    for (const entry of dislikeUpdates)
+      if (explicitUpdates.has(entry.id) || !dislikeById.has(entry.id)) dislikeById.set(entry.id, entry);
+    for (const id of restores ?? []) dislikeById.delete(id);
+    for (const { id } of additions) dislikeById.delete(id);
+    for (const entry of decisionUpdates) if (entry.state !== 'disliked') dislikeById.delete(entry.id);
+    const nextDislikes = [...dislikeById.values()].sort((a, b) => a.id.localeCompare(b.id));
+    const dislikesContent = JSON.stringify(nextDislikes, null, 2);
+    const dislikesChanged = dislikesContent !== JSON.stringify(dislikes, null, 2);
+    if (!listChanged && !rulesChanged && !scopeChanged && !dislikesChanged && !decisionsChanged)
       return {
         ok: true,
         sha: base,
         allowlist: current,
         ...(hasRules && op.includePackRules ? { packRules: rules } : {}),
-        ...dislikeResult(dislikes),
+        ...dislikeResult(dislikes, decisions),
         ...scopeResult(scope),
+        ...decisionsResult(decisions),
       };
     const files = [
       ...(listChanged ? [{ path, content }] : []),
       ...(rulesChanged ? [{ path: rulesPath, content: rulesContent }] : []),
       ...(dislikesChanged ? [{ path: dislikesPath, content: `${dislikesContent}\n` }] : []),
       ...(scopeChanged && scopeContent ? [{ path: scopePath, content: scopeContent }] : []),
+      ...(decisionsChanged ? [{ path: decisionsPath, content: decisionsContent }] : []),
     ];
     const verdict = await context.gate.evaluate({
       kind: op.kind,
@@ -190,8 +270,9 @@ export async function updateAssetAllowlist(
         sha,
         allowlist: next,
         ...((hasRules || rulesChanged) && op.includePackRules ? { packRules: nextRules } : {}),
-        ...dislikeResult(nextDislikes),
+        ...dislikeResult(nextDislikes, nextDecisions),
         ...scopeResult(nextScope),
+        ...decisionsResult(nextDecisions),
       };
     } catch (error) {
       if (!(

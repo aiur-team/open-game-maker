@@ -12,6 +12,7 @@ import { validateLicenseMap, type LicenseMap } from '../../packs/license-map.js'
 import { fontsourceMap, gameIconsMap, lpcCreditsMap, mapEveryFile } from '../../packs/mappers.js';
 import { findMirror, MIRRORS, type Mirror } from '../../packs/mirrors.js';
 import { packNpm } from '../../packs/npm.js';
+import { refreshIntakeTaxonomyThumbnails } from '../../packs/taxonomy-thumbnail-backfill.js';
 
 type SyncOptions = { pin: string; destination: string; includeSa: boolean; confirmedBy: string };
 
@@ -164,7 +165,7 @@ export async function syncMirror(ctx: GmContext, mirror: Mirror, options: SyncOp
     pin: options.pin,
     resolved_pin: resolvedPin,
     destination: options.destination,
-    ...result,
+    ...(await refreshIntakeTaxonomyThumbnails(ctx, assetsRoot, result)),
   };
   ctx.emit('packs.sync', payload);
   return payload;

@@ -1,13 +1,15 @@
 import { execFileSync } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, stat, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
+import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import type { CatalogAsset, CatalogIndex } from '@ogm/asset-cards';
+import { toCatalogAsset, type CatalogAsset, type CatalogIndex, type ResolvedCard } from '@ogm/asset-cards';
 import { expect, it, vi } from 'vitest';
 import { createApp } from '../src/app/app.js';
 import { catalogAssetRoutes } from '../src/catalog/assets.js';
 import { generateWaveform, waveformCache, WAVEFORM_BUCKETS } from '../src/catalog/waveforms.js';
+import { readIntakeWaveform } from '../src/catalog/intake-waveforms.js';
 import { asUser, installUsers, makeDeps } from './helpers.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/waveform-sample.wav', import.meta.url));
@@ -84,6 +86,129 @@ it('shares decoding, persists it across cache instances, and invalidates changed
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it('uses intake peaks only while the source identity and file facts match', async () => {
+  const { root, path, asset: original, catalog } = await library();
+  try {
+    const sha = `sha256:${'a'.repeat(64)}`;
+    const card = {
+      id: original.id,
+      title: original.title,
+      kind: 'audio',
+      subkind: 'sfx/other',
+      card_type: 'asset',
+      status: 'tagged',
+      source: { files: [{ path: 'sound.wav', role: 'primary', sha256: sha }] },
+      resolved: {
+        license: 'CC0',
+        rights: { uses: ['in-game'], audience: 'public', redistribution: 'free' },
+        provenance: {},
+      },
+    } as unknown as ResolvedCard;
+    const asset = toCatalogAsset(card, 'sfx', original.pack, undefined);
+    catalog.assets = [asset];
+    const info = await stat(path);
+    const name = createHash('sha256').update(asset.id).digest('hex');
+    const directory = join(root, 'packs/sample/derived/waveforms');
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(directory, `${name}.json`),
+      JSON.stringify({
+        sourceHash: sha,
+        size: info.size,
+        mtimeMs: info.mtimeMs,
+        ctimeMs: info.ctimeMs,
+        peaks: Array(WAVEFORM_BUCKETS).fill(0.25),
+      }),
+    );
+    const generate = vi.fn(async () => Array<number>(WAVEFORM_BUCKETS).fill(0.7));
+    const cache = waveformCache(root, generate);
+    expect((await cache.describe(asset, catalog))?.peaks?.[0]).toBe(0.25);
+    expect(generate).not.toHaveBeenCalled();
+    await writeFile(path, 'changed source');
+    expect((await cache.get(asset, catalog))?.[0]).toBe(0.7);
+    expect(generate).toHaveBeenCalledOnce();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+it('reads intake peaks for audio in the inspiration library', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'inspiration-waveform-'));
+  try {
+    const source = join(root, 'inspiration/sample/1/extracted/sound.wav');
+    await mkdir(join(source, '..'), { recursive: true });
+    await copyFile(fixture, source);
+    const sha = `sha256:${'a'.repeat(64)}`;
+    const card = {
+      id: 't1:sample/sound@1',
+      title: 'Sound',
+      kind: 'audio',
+      card_type: 'asset',
+      source: { files: [{ path: 'sound.wav', role: 'primary', sha256: sha }] },
+      resolved: {
+        license: 'CC0',
+        rights: { uses: ['in-game'], audience: 'public', redistribution: 'free' },
+        provenance: {},
+      },
+    } as unknown as ResolvedCard;
+    const asset = toCatalogAsset(
+      card,
+      'sfx',
+      { id: 'sample', title: 'Sample', vendor: 'Sample', storeUrl: null },
+      undefined,
+    );
+    const info = await stat(source);
+    const name = createHash('sha256').update(asset.id).digest('hex');
+    const directory = join(root, 'inspiration/sample/derived/waveforms');
+    await mkdir(directory, { recursive: true });
+    await writeFile(
+      join(directory, `${name}.json`),
+      JSON.stringify({
+        sourceHash: sha,
+        size: info.size,
+        mtimeMs: info.mtimeMs,
+        ctimeMs: info.ctimeMs,
+        peaks: Array(WAVEFORM_BUCKETS).fill(0.3),
+      }),
+    );
+    expect((await readIntakeWaveform(root, asset, info, source))?.[0]).toBe(0.3);
+    const catalog = {
+      assets: [asset],
+      packs: [],
+      generation: 'inspiration',
+      recovered: new Map([
+        [
+          asset.id,
+          { rights: { uses: ['in-game'] }, sourcePath: 'inspiration/sample/1/extracted/sound.wav', previews: {} },
+        ],
+      ]),
+    } as unknown as CatalogIndex;
+    const generate = vi.fn(async () => Array<number>(WAVEFORM_BUCKETS).fill(0.9));
+    expect((await waveformCache(root, generate).get(asset, catalog))?.[0]).toBe(0.3);
+    expect(generate).not.toHaveBeenCalled();
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+}, 60_000);
+
+it.skipIf(!available)(
+  'does not follow nested files when generating an inspiration waveform on demand (requires ffmpeg)',
+  async () => {
+    const { root, asset, catalog } = await library();
+    try {
+      const directory = join(root, 'inspiration/sample/1/extracted');
+      await mkdir(directory, { recursive: true });
+      await copyFile(fixture, join(directory, 'nested.wav'));
+      await writeFile(join(directory, 'sound.wav'), "ffconcat version 1.0\nfile 'nested.wav'\nduration 1.0\n");
+      catalog.recovered.get(asset.id)!.sourcePath = 'inspiration/sample/1/extracted/sound.wav';
+      expect(await waveformCache(root).get(asset, catalog)).toBeUndefined();
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+  60_000,
+);
 
 it('retries transient decoder failures and refuses inaccessible source media', async () => {
   const { root, asset, catalog } = await library();

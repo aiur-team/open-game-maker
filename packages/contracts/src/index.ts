@@ -69,3 +69,6 @@ export * from './private-catalogue-tile.js';
 export * from './supported-games.js';
 export * from './owned-data.js';
 export * from './repository-binding.js';
+export { AssetDecision, AssetDecisions, serializeAssetDecisions, updateAssetDecisions } from './asset-decisions.js';
+export { changedSelectionDecisions } from './asset-decisions.js';
+export { assetDecisionResolver, assetDislikesForDecisions } from './asset-decisions.js';

@@ -8,8 +8,10 @@ import { catalogKind } from './catalog-kind.js';
 import { clipMedia } from './catalog-clip-media.js';
 import { sourceMedia } from './catalog-source-media.js';
 import { catalogMediaRefs, type CatalogMediaRole } from './catalog-media.js';
+import { rememberRecoveredTaxonomy } from './catalog-taxonomy.js';
+import { taxonomyCardContext, taxonomyView } from './taxonomy-card.js';
 import { addCatalogCounts, registerRecoveredSearch, type CatalogAsset, type CatalogIndex } from './catalog.js';
-import { STYLE_FAMILY_IDS } from './families.js';
+import { POV_IDS, STYLE_FAMILY_IDS } from './families.js';
 import { intersectRights } from './resolve.js';
 import type { CardIndex, Rights } from './types.js';
 
@@ -29,7 +31,31 @@ const preview = z
   })
   .optional();
 const status = z.enum(['draft', 'measured', 'tagged', 'reviewed', 'quarantined', 'rejected']);
-const describe = z.object({ style_family: z.enum([...STYLE_FAMILY_IDS, 'photoreal', 'any']).optional() }).optional();
+const tags = z
+  .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
+  .max(128)
+  .optional()
+  .catch(undefined);
+const cameras = z
+  .array(z.enum(['isometric', 'top-down', 'third-person', 'first-person', 'side']))
+  .optional()
+  .catch(undefined);
+const describe = z
+  .object({
+    style_family: z.enum([...STYLE_FAMILY_IDS, 'photoreal', 'any']).optional(),
+    set: z
+      .string()
+      .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u)
+      .optional()
+      .catch(undefined),
+    pov_fit: z.array(z.enum(POV_IDS)).optional().catch(undefined),
+    objects: tags,
+    roles: tags,
+    keywords: tags,
+    genre: tags,
+    moods: tags,
+  })
+  .optional();
 const font = z.object({
   family: z.string(),
   style: z.string(),
@@ -56,15 +82,41 @@ const cardSchema = z.object({
   subkind: z.string().optional(),
   collection: z.string(),
   describe,
+  style_family: z.string().max(80).optional().catch(undefined),
+  cameras,
+  provenance: z
+    .object({
+      '*': z.object({ tool: z.string().max(120).optional() }).optional(),
+      sprite: z.object({ by: z.string().optional(), locked: z.boolean().optional() }).optional(),
+      'sprite.drawn_view': z.object({ by: z.string().optional(), locked: z.boolean().optional() }).optional(),
+    })
+    .optional()
+    .catch(undefined),
   rights: z.unknown().optional(),
   license: z.string().optional(),
   previews: preview,
-  source: z.object({ files: z.array(z.object({ path, role: z.string() })) }).optional(),
+  source: z
+    .object({
+      files: z.array(
+        z.object({
+          path,
+          role: z.string(),
+          sha256: z
+            .string()
+            .regex(/^sha256:[a-f0-9]{64}$/u)
+            .optional()
+            .catch(undefined),
+        }),
+      ),
+    })
+    .optional(),
   generation: z.object({ method: z.literal('ai') }).optional(),
   rig: z.object({ rig_id: z.string().optional() }).optional().catch(undefined),
   audio: z.object({ duration_s: z.number().nonnegative() }).optional().catch(undefined),
+  image: z.object({ pixel_art: z.boolean().optional() }).optional().catch(undefined),
   sprite: z
     .object({
+      drawn_view: z.enum(['iso', 'topdown', 'side', 'front', 'three-quarter', 'none']).optional().catch(undefined),
       sheet: z
         .object({
           frame_w: z.number().int(),
@@ -103,10 +155,17 @@ const collectionSchema = z.object({
   card_type: z.literal('collection'),
   status,
   describe,
+  style_family: z.string().max(80).optional().catch(undefined),
+  cameras,
   rights: z.unknown(),
   license: z.string().optional(),
   generation: z.object({ method: z.literal('ai') }).optional(),
-  collection_info: z.object({ counts: z.record(z.string(), z.number().int().nonnegative()).optional() }).optional(),
+  collection_info: z
+    .object({
+      counts: z.record(z.string(), z.number().int().nonnegative()).optional(),
+      drawn_view: z.enum(['iso', 'topdown', 'side']).optional().catch(undefined),
+    })
+    .optional(),
 });
 
 export type RecoveredMedia = {
@@ -220,7 +279,14 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
         license: card.license ?? parent.data.license ?? 'NOASSERTION',
         rights,
         aiGenerated: (card.generation ?? parent.data.generation)?.method === 'ai',
-        style: card.describe?.style_family ?? parent.data.describe?.style_family ?? null,
+        style:
+          card.describe?.style_family ??
+          parent.data.describe?.style_family ??
+          (parent.data.collection_info?.drawn_view === 'iso' ||
+          card.describe?.set === 'smallscaleint' ||
+          parent.data.describe?.set === 'smallscaleint'
+            ? 'isometric-2d'
+            : null),
         tags: [],
         previews: catalogMediaRefs(card.id, previews, !!sourcePath && rights.uses.includes('in-game')),
         usedIn: [],
@@ -235,6 +301,43 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
           : {}),
         ...(card.font ? { font: card.font } : {}),
       };
+      const context = taxonomyCardContext(
+        {
+          resolved: {
+            style_family: card.describe?.style_family ?? parent.data.describe?.style_family,
+            pov_fit: card.describe?.pov_fit ?? parent.data.describe?.pov_fit,
+          },
+          style_family: card.style_family,
+          cameras: card.cameras,
+        },
+        parent.data,
+      );
+      rememberRecoveredTaxonomy(
+        asset,
+        {
+          kind: card.kind,
+          subkind: card.subkind,
+          styleFamily: context.styleFamily,
+          set: card.describe?.set ?? parent.data.describe?.set,
+          pixelArt: card.image?.pixel_art,
+          drawnView: card.sprite?.drawn_view
+            ? taxonomyView(
+                card.sprite.drawn_view,
+                pack.id,
+                card.provenance?.['*']?.tool,
+                (card.provenance?.['sprite.drawn_view'] ?? card.provenance?.sprite)?.locked === true ||
+                  (card.provenance?.['sprite.drawn_view'] ?? card.provenance?.sprite)?.by === 'human',
+              )
+            : parent.data.collection_info?.drawn_view,
+          pov: context.pov,
+          genres: card.describe?.genre,
+          moods: card.describe?.moods,
+          keywords: card.describe?.keywords,
+          subjects: card.describe?.objects,
+          roles: card.describe?.roles,
+        },
+        card.kind === 'audio' ? primary?.sha256 : undefined,
+      );
       registerRecoveredSearch(
         asset,
         card.kind,
