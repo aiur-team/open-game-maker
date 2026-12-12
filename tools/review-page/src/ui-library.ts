@@ -1,9 +1,10 @@
 import { posix } from 'node:path';
+import ts from 'typescript';
 
 import { isGatedSource, sourceRules, stripComments } from '../../../apps/web/tools/ui-gate.mjs';
 
 /**
- * What a UI PR's diff takes from the OGM UI library, for its review card: the library components its added lines use,
+ * What a UI PR's diff takes from the OGM UI library, for its review card: the library components its changes use,
  * and the files where it adds styling outside the library. The CI gate is the enforcement; this summarizes its rules.
  */
 const libraryPath = 'apps/web/src/components/glass';
@@ -68,23 +69,56 @@ function addedLines(diff: string) {
   return files;
 }
 
-function libraryImports(file: string, source: string) {
-  const names = new Map<string, string>();
-  const namespaces = new Set<string>();
-  for (const [, clause, from] of source.matchAll(/\bimport\s*(\{[^}]*\}|\*\s+as\s+\w+)\s*from\s*['"]([^'"]+)['"]/g)) {
-    if (!from!.startsWith('.')) continue;
-    const resolved = posix.join(posix.dirname(file), from!);
+function changedLibraryUses(file: string, source: string, added: ReadonlyMap<number, string>): Set<string> {
+  const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
+  const touchesAddedLine = (node: ts.Node) => {
+    const first = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1;
+    const last = tree.getLineAndCharacterOfPosition(node.getEnd() - 1).line + 1;
+    for (let line = first; line <= last; line++) if (added.has(line)) return true;
+    return false;
+  };
+
+  const names = new Map<string, { exported: string; changed: boolean }>();
+  const namespaces = new Map<string, boolean>();
+  for (const statement of tree.statements) {
+    if (!ts.isImportDeclaration(statement) || !ts.isStringLiteral(statement.moduleSpecifier)) continue;
+    const from = statement.moduleSpecifier.text;
+    if (!from.startsWith('.')) continue;
+    const resolved = posix.join(posix.dirname(file), from);
     if (resolved !== libraryPath && !resolved.startsWith(`${libraryPath}/`)) continue;
-    if (clause!.startsWith('*')) {
-      namespaces.add(clause!.split(/\s+/).at(-1)!);
-    } else {
-      for (const specifier of clause!.slice(1, -1).split(',')) {
-        const local = exportName(specifier);
-        if (local) names.set(local, specifier.trim().split(/\s+/)[0]!);
-      }
+    const clause = statement.importClause;
+    if (!clause?.namedBindings || clause.isTypeOnly) continue;
+    const bindings = clause.namedBindings;
+    const pathChanged = touchesAddedLine(statement.moduleSpecifier);
+    if (ts.isNamespaceImport(bindings)) {
+      namespaces.set(bindings.name.text, pathChanged || touchesAddedLine(bindings));
+      continue;
+    }
+    for (const specifier of bindings.elements) {
+      if (specifier.isTypeOnly) continue;
+      names.set(specifier.name.text, {
+        exported: (specifier.propertyName ?? specifier.name).text,
+        changed: pathChanged || touchesAddedLine(specifier),
+      });
     }
   }
-  return { names, namespaces };
+
+  const used = new Set<string>();
+  const visit = (node: ts.Node) => {
+    if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+      const tag = node.tagName;
+      if (ts.isIdentifier(tag)) {
+        const binding = names.get(tag.text);
+        if (binding && (binding.changed || touchesAddedLine(node))) used.add(binding.exported);
+      } else if (ts.isPropertyAccessExpression(tag) && ts.isIdentifier(tag.expression)) {
+        const changed = namespaces.get(tag.expression.text);
+        if (changed !== undefined && (changed || touchesAddedLine(node))) used.add(tag.name.text);
+      }
+    }
+    ts.forEachChild(node, visit);
+  };
+  if (names.size || namespaces.size) visit(tree);
+  return used;
 }
 
 export function uiLibraryUse(diff: string, readHead: (file: string) => string): UiLibraryUse {
@@ -106,15 +140,7 @@ export function uiLibraryUse(diff: string, readHead: (file: string) => string): 
       const rules = sourceRules(file, source);
       if ([...added.keys()].some((line) => rules[line - 1]?.length)) outside.add(file);
       if (!/\.[jt]sx$/.test(file)) continue;
-      const clean = stripComments(source);
-      const cleanLines = clean.split('\n');
-      const { names, namespaces } = libraryImports(file, clean);
-      for (const line of added.keys()) {
-        for (const [, name, member] of cleanLines[line - 1]!.matchAll(/<([A-Z]\w*)(?:\.(\w+))?\b/g)) {
-          const exported = member ? (namespaces.has(name!) ? member : undefined) : names.get(name!);
-          if (exported) candidates.add(exported);
-        }
-      }
+      for (const name of changedLibraryUses(file, source, added)) candidates.add(name);
     } catch {
       incomplete = true;
     }

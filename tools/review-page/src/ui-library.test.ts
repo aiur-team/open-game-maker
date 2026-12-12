@@ -8,7 +8,7 @@ const fixture = (file: string, source: string) =>
   [
     'diff --git a/' + file + ' b/' + file,
     '+++ b/' + file,
-    '@@ -0,0 +1 @@',
+    `@@ -0,0 +1,${source.split('\n').length} @@`,
     ...source.split('\n').map((line) => '+' + line),
   ].join('\n');
 
@@ -44,6 +44,54 @@ it('lists catalogue imports used by added JSX and flags styles that the gate che
     available: true,
   });
   expect(summarize({ 'apps/web/src/a.tsx': '<button className="x">' }).outside).toEqual(['apps/web/src/a.tsx']);
+});
+
+it('credits a migrated library import when its JSX usage remains unchanged', () => {
+  const file = 'apps/web/src/Panel.tsx';
+  const head = [
+    "import { GlassButton as Buy } from './components/glass';",
+    "import { GlassPane } from './components/glass';",
+    'export const Panel = () => <GlassPane><Buy /></GlassPane>;',
+  ];
+  const patch = [
+    `diff --git a/${file} b/${file}`,
+    `--- a/${file}`,
+    `+++ b/${file}`,
+    '@@ -1,3 +1,3 @@',
+    "-import { GlassButton as Buy } from './local';",
+    `+${head[0]}`,
+    ` ${head[1]}`,
+    ` ${head[2]}`,
+  ].join('\n');
+
+  expect(uiLibraryUse(patch, (path) => (path === file ? head.join('\n') : exports)).used).toEqual(['GlassButton']);
+});
+
+it('credits a library opening tag when only a multiline JSX prop changes', () => {
+  const file = 'apps/web/src/Panel.tsx';
+  const head = [
+    "import * as Glass from './components/glass';",
+    'export const Panel = () => (',
+    '  <Glass.GlassButton',
+    '    onClick={() => undefined}',
+    '    tone="go"',
+    '  >',
+    '    Continue',
+    '  </Glass.GlassButton>',
+    ');',
+  ];
+  const patch = [
+    `diff --git a/${file} b/${file}`,
+    `--- a/${file}`,
+    `+++ b/${file}`,
+    '@@ -2,7 +2,7 @@',
+    ...head.slice(1, 4).map((line) => ` ${line}`),
+    '-    tone="glass"',
+    `+${head[4]}`,
+    ...head.slice(5, 8).map((line) => ` ${line}`),
+  ].join('\n');
+
+  expect(uiLibraryUse(patch, (path) => (path === file ? head.join('\n') : exports)).used).toEqual(['GlassButton']);
 });
 
 it('ignores source inside multiline block and HTML comments', () => {
@@ -120,4 +168,22 @@ it('flags a new declaration when the unchanged selector falls outside the diff',
     available: false,
     incomplete: true,
   });
+});
+
+it('flags a changed class that activates a rule on an unchanged inline style', () => {
+  const file = 'apps/web/src/Panel.tsx';
+  const head = ['<div', '  className="account-card"', '  style={{ padding: "var(--space)" }}', '/>'];
+  const patch = [
+    `diff --git a/${file} b/${file}`,
+    `--- a/${file}`,
+    `+++ b/${file}`,
+    '@@ -1,4 +1,4 @@',
+    ` ${head[0]}`,
+    '-  className="account-panel"',
+    `+${head[1]}`,
+    ` ${head[2]}`,
+    ` ${head[3]}`,
+  ].join('\n');
+
+  expect(uiLibraryUse(patch, () => head.join('\n')).outside).toEqual([file]);
 });

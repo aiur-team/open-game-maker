@@ -9,6 +9,9 @@
     "test": "vitest run --config vitest.config.ts",
     "lint": "eslint src"
   },
+  "dependencies": {
+    "typescript": "6.0.3"
+  },
   "devDependencies": {
     "jsdom": "27.4.0"
   }

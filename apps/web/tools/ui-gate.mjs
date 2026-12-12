@@ -57,9 +57,11 @@ const NAMED_COLOURS = new Set(
   ),
 );
 const ELEMENT = /(?:^|[\s,>+~(])(?:button|input|select|textarea|dialog|progress)(?![\w-])/i;
+const NATIVE_CONTROL = /^(?:button|input|select|textarea|dialog|progress)$/i;
 const CARD_OR_MODAL = /[.#](?:[\w-]*[-_])?(?:card|modal|dialog)(?![a-z\d])/i;
 const DIALOG_ROLE = /\[\s*role\s*=\s*(['"]?)(?:alert)?dialog\1\s*\]/i;
 const EMBEDDED_SELECTOR = /^(?:[.#:[*]|(?:button|input|select|textarea|dialog|progress)(?![\w-])|[a-z][\w-]*\s*[>+~])/i;
+const STYLESHEET_START = /^\s*(?:[.#:[*@]|[a-z][\w-]*(?=[\s.#:[>+~,{]))[^{};<]*\{/i;
 const HTML_OWN = OWN.map(([kind, pattern]) => [kind, new RegExp(pattern.source, 'i')]);
 
 function selectorRules(line, css) {
@@ -142,15 +144,21 @@ export function isGatedSource(file) {
 
 const lineBreaks = (source) => source.split('\n').length - 1;
 
-function applyInlineCardRules(markup, lines, html) {
-  for (const { 0: tag, index } of markup.matchAll(/<[a-z][\w.:-]*\s+[^<>]*>/gi)) {
-    if (!html && /^[A-Z]/.test(tag[1])) continue;
-    const style = /\sstyle\s*=/.exec(tag);
+function applyInlineRules(markup, lines, html) {
+  for (const { 0: tag, 1: name, index } of markup.matchAll(/<([a-z][\w.:-]*)\s+(?:=>|[^<>])*>/gi)) {
+    if (!html && /^[A-Z]/.test(name)) continue;
+    const style = /\sstyle\s*=/i.exec(tag);
     if (!style) continue;
-    const classes = /\sclass(?:Name)?\s*=\s*\{?\s*(['"])(.*?)\1/i.exec(tag)?.[2];
-    const dialog = /\srole\s*=\s*(['"])(?:alert)?dialog\1/i.test(tag);
-    if (dialog || classes?.split(/\s+/).some((name) => CARD_OR_MODAL.test(`.${name}`))) {
-      lines[lineBreaks(markup.slice(0, index + style.index + 1))].add('card-modal-styling');
+    const styleLine = lineBreaks(markup.slice(0, index + style.index + 1));
+    if (NATIVE_CONTROL.test(name)) lines[styleLine].add('element-styling');
+    const classes = /\sclass(?:Name)?\s*=\s*\{?\s*(['"])(.*?)\1/i.exec(tag);
+    const dialog = /\srole\s*=\s*(['"])(?:alert)?dialog\1/i.exec(tag);
+    const card = classes?.[2].split(/\s+/).some((name) => CARD_OR_MODAL.test(`.${name}`));
+    const selector = dialog ?? (card ? classes : null);
+    if (selector) {
+      const selectorLine = lineBreaks(markup.slice(0, index + selector.index + 1));
+      lines[selectorLine].add('card-modal-styling');
+      lines[styleLine].add('card-modal-styling');
     }
   }
 }
@@ -229,7 +237,15 @@ export function sourceRules(file, source) {
     : clean;
   const lines = markup.split('\n').map((line) => new Set(css ? [] : lineRules(file, line)));
   if (css) applyStylesheetRules(clean, 0, lines);
-  else applyInlineCardRules(markup, lines, html);
+  else {
+    applyInlineRules(markup, lines, html);
+    // The app and host also ship static CSS in JavaScript template literals.
+    for (const { 1: template, index } of markup.matchAll(/`((?:\\[\s\S]|[^`\\])*)`/g)) {
+      if (!template.includes('${') && STYLESHEET_START.test(template)) {
+        applyStylesheetRules(template, lineBreaks(markup.slice(0, index)), lines);
+      }
+    }
+  }
   for (const { stylesheet, firstLine } of stylesheets) applyStylesheetRules(stylesheet, firstLine, lines);
   return lines.map((rules) => [...rules]);
 }

@@ -96,7 +96,7 @@
   },
   "apps/web/src/features/build-chat/AiurComposer.tsx": {
     "card-modal-styling": 1,
-    "element-styling": 6,
+    "element-styling": 8,
     "glass-recipe": 1
   },
   "apps/web/src/features/build-chat/Bar.tsx": {
@@ -129,6 +129,7 @@
     "glass-recipe": 1
   },
   "apps/web/src/features/build-chat/command-card.tsx": {
+    "element-styling": 1,
     "raw-button": 1
   },
   "apps/web/src/features/build-chat/conversation-modal.css": {
@@ -155,7 +156,7 @@
     "raw-modal-sheet": 1
   },
   "apps/web/src/features/commands-inbox/ReviewDeck.tsx": {
-    "card-modal-styling": 1,
+    "card-modal-styling": 2,
     "raw-button": 6,
     "raw-input": 2,
     "raw-modal-sheet": 2
@@ -183,6 +184,7 @@
     "glass-recipe": 4
   },
   "apps/web/src/features/editor/DevPanelControls.tsx": {
+    "element-styling": 1,
     "raw-button": 2
   },
   "apps/web/src/features/editor/DevPanelHost.tsx": {
@@ -214,6 +216,7 @@
     "raw-input": 2
   },
   "apps/web/src/features/editor/SplitCompare.tsx": {
+    "element-styling": 1,
     "raw-button": 1
   },
   "apps/web/src/features/editor/Tools.tsx": {
@@ -239,6 +242,7 @@
     "glass-recipe": 8
   },
   "apps/web/src/features/editor/library/AssetLibrary.tsx": {
+    "element-styling": 1,
     "raw-button": 7,
     "raw-input": 1
   },
@@ -303,6 +307,7 @@
     "raw-button": 15
   },
   "apps/web/src/features/game-menu/NeedsYou.tsx": {
+    "element-styling": 4,
     "raw-button": 11,
     "raw-modal-sheet": 1,
     "raw-toast": 3
@@ -317,7 +322,7 @@
     "raw-button": 3
   },
   "apps/web/src/features/game-menu/family/MenuPanel.tsx": {
-    "card-modal-styling": 1,
+    "card-modal-styling": 2,
     "raw-button": 1,
     "raw-modal-sheet": 1
   },
@@ -325,12 +330,14 @@
     "raw-button": 7
   },
   "apps/web/src/features/game-menu/family/SettingsPages.tsx": {
+    "element-styling": 1,
     "raw-button": 7,
     "raw-input": 1,
     "raw-select": 1,
     "raw-toggle": 1
   },
   "apps/web/src/features/game-menu/family/Sound.tsx": {
+    "element-styling": 1,
     "raw-button": 2,
     "raw-input": 1
   },
@@ -523,6 +530,7 @@
     "glass-recipe": 2
   },
   "apps/web/src/routes/audio-debug/route.tsx": {
+    "element-styling": 2,
     "raw-button": 2
   },
   "apps/web/src/routes/auth.css": {

@@ -81,10 +81,39 @@ describe('UI library gate', () => {
     expect(lineRules('screen.css', '.admin-dialog { padding: var(--space); }')).toEqual(['card-modal-styling']);
     expect(lineRules('screen.css', '[role="alertdialog"] { padding: var(--space); }')).toEqual(['card-modal-styling']);
     expect(sourceRules('screen.tsx', '<div className="login-modal"\n  style={{ padding: 12 }} />')).toEqual([
-      [],
+      ['card-modal-styling'],
       ['card-modal-styling'],
     ]);
     expect(sourceRules('screen.tsx', '<GlassPane className="notice-card" style={{ marginTop: 12 }} />')).toEqual([[]]);
+  });
+
+  it('counts new inline styles on existing native controls independently of their markup', () => {
+    const before = '<button\n  onClick={() => open()}\n>Open</button>';
+    const after = '<button\n  onClick={() => open()}\n  style={{ padding: "var(--space)" }}\n>Open</button>';
+    expect(sourceRules('screen.tsx', before)).toEqual([['raw-button'], [], []]);
+    expect(sourceRules('screen.tsx', after)).toEqual([['raw-button'], [], ['element-styling'], []]);
+    expect(sourceRules('index.html', '<BUTTON style="padding: var(--space)">Open</BUTTON>')).toEqual([
+      ['raw-button', 'element-styling'],
+    ]);
+  });
+
+  it('checks declarations inside static stylesheets embedded in app and host scripts', () => {
+    const source = [
+      'const css = `',
+      '  main > button {',
+      '    padding: var(--space);',
+      '  }',
+      '  .notice-card {',
+      '    display: grid;',
+      '  }',
+      '`;',
+      'style.textContent = css;',
+    ].join('\n');
+
+    const rules = sourceRules('overlay.ts', source);
+    expect(rules[2]).toEqual(['element-styling']);
+    expect(rules[5]).toEqual(['card-modal-styling']);
+    expect(rules[8]).toEqual([]);
   });
 
   it('checks grouped selectors and each declaration inside real HTML stylesheets', () => {
