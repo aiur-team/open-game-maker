@@ -202,6 +202,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let expectsFirstFrame = false;
   let lastLoadProgress: GameLoadProgress | undefined;
   const mountedAt = performance.now();
+  let sceneWorkClosed = false;
+  let sceneRateTimer: ReturnType<typeof setTimeout> | undefined;
+  let sceneGrantTimer: ReturnType<typeof setTimeout> | undefined;
+  const queuedSceneRequests: Extract<GameToHost, { t: 'scenes.request' }>['payload'][] = [];
+  const sceneControllers = new Set<AbortController>();
+  const closeSceneWork = () => {
+    if (sceneWorkClosed) return;
+    sceneWorkClosed = true;
+    if (sceneRateTimer !== undefined) clearTimeout(sceneRateTimer);
+    if (sceneGrantTimer !== undefined) clearTimeout(sceneGrantTimer);
+    queuedSceneRequests.length = 0;
+    for (const controller of sceneControllers) controller.abort();
+  };
   type PlacementRequest = {
     prefab: string;
     pose: Pose;
@@ -436,6 +449,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       onSaveWrite: options.onSaveWrite,
       onEvent: options.onEvent,
       onFault: options.onFault,
+      onFatal: closeSceneWork,
       onError: (failure) => {
         /* The game declined an optional command (a camera mode, selection) or an HD-2D edit, and keeps running. */
         if (failure.code === 'unsupported' || failure.code === 'hd2d_rejected') return;
@@ -516,14 +530,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   });
   let activeSceneRequests = 0;
   const recentSceneRequests: number[] = [];
-  const queuedSceneRequests: Extract<GameToHost, { t: 'scenes.request' }>['payload'][] = [];
-  const sceneControllers = new Set<AbortController>();
   let sceneGrant = options.sceneGrant ?? options.draftGrant;
   let hasPlayerSceneGrant = Boolean(options.sceneGrant);
-  let sceneRateTimer: ReturnType<typeof setTimeout> | undefined;
-  let sceneGrantTimer: ReturnType<typeof setTimeout> | undefined;
   async function renewSceneGrant() {
-    if (disposed) return;
+    if (sceneWorkClosed) return;
     const controller = new AbortController();
     sceneControllers.add(controller);
     const timeout = setTimeout(() => controller.abort(), 8_000);
@@ -532,7 +542,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         `/games/${encodeURIComponent(options.gameId)}/scene-access?build=${encodeURIComponent(options.buildId)}`,
         { signal: controller.signal, maxResponseBytes: 4096 },
       );
-      if (!disposed) {
+      if (!sceneWorkClosed) {
         sceneGrant = result.grant;
         hasPlayerSceneGrant = true;
       }
@@ -541,7 +551,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     } finally {
       clearTimeout(timeout);
       sceneControllers.delete(controller);
-      if (!disposed) sceneGrantTimer = setTimeout(renewSceneGrant, hasPlayerSceneGrant ? 5 * 60_000 : 30_000);
+      if (!sceneWorkClosed) sceneGrantTimer = setTimeout(renewSceneGrant, hasPlayerSceneGrant ? 5 * 60_000 : 30_000);
     }
   }
   if (options.refreshSceneGrant)
@@ -582,14 +592,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           });
     void result
       .then((payload) => {
-        if (disposed) return;
+        if (sceneWorkClosed) return;
         // Include room for the envelope, so an oversized response fails instead of silently timing out.
         if (new TextEncoder().encode(JSON.stringify(payload)).length > BRIDGE_MAX_BYTES - 1024) {
           frame.send('scenes.result', { requestId, ok: false });
         } else frame.send('scenes.result', { requestId, ok: true, ...payload });
       })
       .catch(() => {
-        if (!disposed) frame.send('scenes.result', { requestId, ok: false });
+        if (!sceneWorkClosed) frame.send('scenes.result', { requestId, ok: false });
       })
       .finally(() => {
         clearTimeout(timeout);
@@ -599,7 +609,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       });
   }
   function drainSceneRequests() {
-    if (disposed) return;
+    if (sceneWorkClosed) return;
     const now = performance.now();
     while (recentSceneRequests[0] !== undefined && now - recentSceneRequests[0] >= 1_000) recentSceneRequests.shift();
     while (queuedSceneRequests.length && activeSceneRequests < 4 && recentSceneRequests.length < 12) {
@@ -617,6 +627,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     }
   }
   const stopScenes = frame.on('scenes.request', (request) => {
+    if (sceneWorkClosed) return;
     if (activeSceneRequests + queuedSceneRequests.length >= 8) {
       frame.send('scenes.result', { requestId: request.requestId, ok: false });
       return;
@@ -887,10 +898,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopPauseRequest();
       stopRunOptions();
       stopScenes();
-      if (sceneRateTimer) clearTimeout(sceneRateTimer);
-      if (sceneGrantTimer) clearTimeout(sceneGrantTimer);
-      queuedSceneRequests.length = 0;
-      for (const controller of sceneControllers) controller.abort();
+      closeSceneWork();
       stopBack();
       stopRootRequest();
       stopHd2d();

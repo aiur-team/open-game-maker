@@ -350,14 +350,10 @@ describe('shared scene store', () => {
       .set({ githubOwner: 'instance', githubRepo: 'games' })
       .where(eq(schema.games.id, ids.game))
       .run();
-    deps.db
-      .update(schema.gameDaemons)
-      .set({ slug: 'shared-daemon' })
-      .where(eq(schema.gameDaemons.slug, 'dusk-helm'))
-      .run();
     const home = mkdtempSync(join(tmpdir(), 'ogm-scenes-grant-'));
     roots.push(home);
-    const daemon = join(home, '.config/ogm/daemons/shared-daemon');
+    // Registering a second game to reuse a repository daemon leaves the first game's daemon slug unchanged.
+    const daemon = join(home, '.config/ogm/daemons/dusk-helm');
     const workspace = 'a'.repeat(64);
     const grant = '12345678-1234-1234-1234-123456789abc';
     const secret = 'test-shared-daemon-secret';
@@ -365,9 +361,9 @@ describe('shared scene store', () => {
     writeFileSync(join(daemon, 'hook-secret'), secret);
     writeFileSync(
       join(daemon, 'preview-grants', `${workspace}.json`),
-      JSON.stringify({ ticket: '1300', game: 'shared-daemon', grant, expires: Date.now() + 60_000 }),
+      JSON.stringify({ ticket: '1300', game: 'dusk-helm', grant, expires: Date.now() + 60_000 }),
     );
-    const token = mintPreviewToken(secret, '1300', grant, 'shared-daemon');
+    const token = mintPreviewToken(secret, '1300', grant, 'dusk-helm');
     const ticketAccess = vi.fn(managedTicketAccess(home));
     const internal = agentApp(deps, { identityForSecret: hookIdentityFiles(home), ticketAccess });
     const sibling = 'other-shared-game';
@@ -412,7 +408,10 @@ describe('shared scene store', () => {
       'x-ogm-workspace': workspace,
       'x-ogm-scene-game': 'dusk-helm',
     };
-    expect((await internal.request(url, { headers: { authorization: `Bearer ${secret}` } })).status).toBe(404);
+    expect(
+      (await internal.request(url, { headers: { authorization: `Bearer ${secret}`, 'x-ogm-scene-game': 'dusk-helm' } }))
+        .status,
+    ).toBe(404);
     expect((await internal.request(url, { headers: { ...headers, 'x-ogm-workspace': 'b'.repeat(64) } })).status).toBe(
       404,
     );
@@ -461,14 +460,30 @@ describe('shared scene store', () => {
       store: { head: { rev: 3 }, log: [{}, {}, {}] },
     });
 
+    const siblingWorkspace = 'b'.repeat(64);
+    writeFileSync(
+      join(daemon, 'preview-grants', `${siblingWorkspace}.json`),
+      JSON.stringify({ ticket: '1301', game: 'dusk-helm', grant, expires: Date.now() + 60_000 }),
+    );
+    const ownSiblingHeaders = {
+      ...siblingHeaders,
+      'x-ogm-preview-token': mintPreviewToken(secret, '1301', grant, 'dusk-helm'),
+      'x-ogm-workspace': siblingWorkspace,
+    };
+    const siblingUrl = url.replace('/1300/', '/1301/');
+    mkdirSync(join(root, 'games', 'other-shared'));
+    const siblingDoc = { ...cave(), game: 'other-shared' };
+    const siblingPush = await internal.request(siblingUrl, json({ baseRev: 0, doc: siblingDoc }, ownSiblingHeaders));
+    expect(await siblingPush.json()).toMatchObject({ ok: true, head: { rev: 1, doc: siblingDoc } });
+
     // A game with its own daemon is never accessible through another daemon's scoped ticket.
-    const shared = deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, 'shared-daemon')).get();
+    const shared = deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, 'dusk-helm')).get();
     if (!shared) throw new Error('fixture');
     deps.db
       .insert(schema.gameDaemons)
-      .values({ ...shared, slug: 'dusk-helm', port: shared.port + 1 })
+      .values({ ...shared, slug: 'other-shared', port: shared.port + 1 })
       .run();
-    expect((await internal.request(url, { headers })).status).toBe(404);
+    expect((await internal.request(siblingUrl, { headers: ownSiblingHeaders })).status).toBe(404);
   });
   it('does not treat an unavailable repository as a missing scene for agent reads or writes', async () => {
     const { root, game } = checkout();

@@ -42,4 +42,23 @@ describe('3D map pack', () => {
     expect(piece!.center.x).toBeLessThan(box.left + box.width);
     expect(piece!.center.y).toBeLessThan(box.top + box.height);
   });
+
+  it('chooses a visible paint layer or leaves room for a new one', () => {
+    const doc: SceneDoc = {
+      schemaVersion: 1,
+      game: 'game',
+      scene: 'room',
+      packAdapter: SCENE_MODEL_PACK_ADAPTER,
+      layers: {
+        objects: { kind: 'objects', order: 0, visible: false },
+        details: { kind: 'objects', order: 1 },
+      },
+      objects: {},
+      hd2d: {},
+    };
+    expect(packFor(doc, {})?.layerFor('wall')).toBe('details');
+
+    delete doc.layers.details;
+    expect(packFor(doc, {})?.layerFor('wall')).toBe('objects-2');
+  });
 });

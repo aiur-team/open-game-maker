@@ -61,6 +61,8 @@ export interface GameFrameOptions {
   gateEntryAudio?: boolean;
   onRawKey?: (code: string, down: boolean) => void;
   onError?: (failure: HostFailure) => void;
+  /** The bridge closed the frame after an unrecoverable failure. */
+  onFatal?: (failure: HostFailure) => void;
   /** A non-fatal failure inside the game frame (uncaught error, CSP block, failed asset, lost WebGL context). */
   onFault?: (fault: GamePayload<'fault'>) => void;
   readyTimeoutMs?: number;
@@ -205,7 +207,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
     onSceneStartupProgress: options.onSceneStartupProgress,
-    onFatal: dispose,
+    onFatal: (failure) => {
+      dispose();
+      options.onFatal?.(failure);
+    },
     hello: {
       protocol: SDK_PROTOCOL,
       capabilities: [...new Set([...options.capabilities, 'haptics'])],

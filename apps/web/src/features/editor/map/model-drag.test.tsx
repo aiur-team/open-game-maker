@@ -52,6 +52,37 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it('shows model assets immediately when returning from a sprite scene', async () => {
+  const model = {
+    rev: 1,
+    doc: { ...scene, scene: 'cached-model-scene' },
+    author: null,
+    sprites: {},
+    models: { wall: '/wall.glb' },
+  };
+  const sprite = {
+    rev: 1,
+    doc: {
+      ...scene,
+      scene: 'cached-sprite-scene',
+      packAdapter: 'smallscaleint',
+      layers: { floor: { kind: 'tiles' as const, order: 0 } },
+      objects: {},
+    },
+    author: null,
+    sprites: { 'ground-a1': { facings: { E: '/ground.png' } } },
+  };
+  vi.mocked(getEditorScene).mockResolvedValueOnce(model).mockResolvedValueOnce(sprite).mockResolvedValueOnce(model);
+  const view = render(<MapEditor gameId={scene.game} scene={model.doc.scene} />);
+  await screen.findByRole('option', { name: 'Wall' });
+  view.rerender(<MapEditor gameId={scene.game} scene={sprite.doc.scene} />);
+  await screen.findByRole('option', { name: 'Ground a1' });
+
+  view.rerender(<MapEditor gameId={scene.game} scene={model.doc.scene} />);
+  expect(await screen.findByRole('option', { name: 'Wall' })).toBeInTheDocument();
+  expect(screen.getByRole('tab', { name: 'Objects', selected: true })).toBeInTheDocument();
+});
+
 it('selects a tall model without moving it, and drags from the point where it was grabbed', async () => {
   render(<MapEditor gameId="game" scene="drag-test" />);
   await screen.findByRole('button', { name: 'Saved' });

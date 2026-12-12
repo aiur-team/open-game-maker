@@ -62,7 +62,7 @@ it('places selected actions above the elevated sprite, not the ground cell', () 
   expect(parseFloat(handle.style.top)).toBeCloseTo(initial - 32 * 0.94);
 });
 
-it('uses the object footprint only until its preview has loaded', () => {
+it('picks model previews or their placeholders in front-to-back order', () => {
   vi.stubGlobal(
     'ResizeObserver',
     class {
@@ -82,6 +82,7 @@ it('uses the object footprint only until its preview has loaded', () => {
   );
   vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(400);
   vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+  let opaque = false;
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
     setTransform() {},
     clearRect() {},
@@ -91,33 +92,33 @@ it('uses the object footprint only until its preview has loaded', () => {
     closePath() {},
     fill() {},
     stroke() {},
-    getImageData: () => ({ data: new Uint8ClampedArray(64 * 64 * 4) }),
+    getImageData: () => ({ data: new Uint8ClampedArray(64 * 64 * 4).fill(opaque ? 255 : 0) }),
   } as unknown as CanvasRenderingContext2D);
   const doc = { game: 'game', scene: 'scene', layers: {} } as SceneDoc;
+  const tree = {
+    unit: 'object:tree',
+    layer: 'objects',
+    cell: '1,1',
+    x: 1,
+    y: 1,
+    asset: 'tree',
+    facing: 'E',
+    center: { x: 200, y: 200 },
+    anchorY: 32,
+  };
+  let covered = false;
   const pack = {
     extent: () => ({ left: 0, top: 0, width: 400, height: 400 }),
     cellCenter: () => ({ x: 200, y: 200 }),
     cellAt: () => ({ x: 1, y: 1 }),
-    draw: () => [
-      {
-        unit: 'object:tree',
-        layer: 'objects',
-        cell: '1,1',
-        x: 1,
-        y: 1,
-        asset: 'tree',
-        facing: 'E',
-        center: { x: 200, y: 200 },
-        anchorY: 32,
-      },
-    ],
+    draw: () => (covered ? [tree, { ...tree, unit: 'object:wall', asset: 'wall' }] : [tree]),
   } as unknown as MapPack;
   const onPress = vi.fn<(pointer: MapPointer) => 'pan'>(() => 'pan');
-  const canvas = (loaded: boolean) => (
+  const canvas = (url?: string) => (
     <MapCanvas
       doc={doc}
       pack={pack}
-      sprites={loaded ? { tree: { facings: { E: '/tree.png' } } } : {}}
+      sprites={url ? { tree: { facings: { E: url } } } : {}}
       inset={{ top: 0, bottom: 0 }}
       onPress={onPress}
       onDrag={() => {}}
@@ -126,10 +127,20 @@ it('uses the object footprint only until its preview has loaded', () => {
       onHover={() => {}}
     />
   );
-  const view = render(canvas(true));
+  const view = render(canvas('/transparent-tree.png'));
   fireEvent.pointerDown(screen.getByLabelText('Map'), { clientX: 200, clientY: 200 });
   expect(onPress.mock.lastCall?.[0]?.pick).toBeUndefined();
-  view.rerender(canvas(false));
+  view.rerender(canvas());
   fireEvent.pointerDown(screen.getByLabelText('Map'), { clientX: 200, clientY: 200 });
   expect(onPress.mock.lastCall?.[0]?.pick).toEqual({ layer: 'objects', cell: '1,1', objectId: 'tree' });
+
+  opaque = true;
+  view.rerender(canvas('/solid-tree.png'));
+  fireEvent.pointerDown(screen.getByLabelText('Map'), { clientX: 200, clientY: 200 });
+  expect(onPress.mock.lastCall?.[0]?.pick).toEqual({ layer: 'objects', cell: '1,1', objectId: 'tree' });
+
+  covered = true;
+  view.rerender(canvas('/solid-tree.png'));
+  fireEvent.pointerDown(screen.getByLabelText('Map'), { clientX: 200, clientY: 200 });
+  expect(onPress.mock.lastCall?.[0]?.pick).toEqual({ layer: 'objects', cell: '1,1', objectId: 'wall' });
 });

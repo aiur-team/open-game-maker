@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, ne, sql } from 'drizzle-orm';
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
@@ -49,6 +49,9 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
       return { error: c.json({ error: { code: 'not_found' } }, 404) };
     }
     const game = findGame(deps.db, row.gameId);
+    const daemon = daemonRowForGame(deps.db, game.id);
+    if (!daemon || daemon.slug !== identity.slug || daemon.repo.toLowerCase() !== identity.repo.toLowerCase())
+      return { error: c.json({ error: { code: 'not_found' } }, 404) };
     const ownSlug = (slug: string) =>
       game.slug === slug ||
       !!deps.db
@@ -56,10 +59,21 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
         .from(schema.gameSlugs)
         .where(and(eq(schema.gameSlugs.gameId, game.id), eq(schema.gameSlugs.slug, slug)))
         .get();
-    if (!ownSlug(identity.slug)) {
-      const daemon = daemonRowForGame(deps.db, game.id);
-      if (!daemon || daemon.slug !== identity.slug || daemon.repo.toLowerCase() !== identity.repo.toLowerCase())
-        return { error: c.json({ error: { code: 'not_found' } }, 404) };
+    // The primary game keeps its own slug when another game starts using the same repository daemon.
+    const shared =
+      !ownSlug(identity.slug) ||
+      deps.db
+        .select({ id: schema.games.id })
+        .from(schema.games)
+        .where(
+          and(
+            ne(schema.games.id, game.id),
+            sql`lower(${schema.games.githubOwner} || '/' || ${schema.games.githubRepo}) = ${identity.repo.toLowerCase()}`,
+          ),
+        )
+        .all()
+        .some(({ id }) => daemonRowForGame(deps.db, id)?.slug === daemon.slug);
+    if (shared) {
       const scoped = await opts.ticketAccess?.(
         c.req.header('x-ogm-preview-token') ?? '',
         c.req.header('x-ogm-workspace') ?? '',

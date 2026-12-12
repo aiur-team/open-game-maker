@@ -168,6 +168,56 @@ it('renews an idle scene grant in place and stops refreshing when the frame clos
   expect(api).toHaveBeenCalledTimes(count);
 });
 
+it('aborts scene requests and stops renewing access when the host closes a failed frame', async () => {
+  vi.useFakeTimers();
+  let frameOptions!: GameFrameOptions;
+  const listeners = new Map<string, (payload: never) => void>();
+  const send = vi.fn();
+  const signals: AbortSignal[] = [];
+  api.mockImplementation(
+    (_path: string, { signal }: { signal: AbortSignal }) =>
+      new Promise((_, reject) => {
+        signals.push(signal);
+        signal.addEventListener('abort', () => reject(new Error('aborted')), { once: true });
+      }),
+  );
+  const controller = mountGameFrame({
+    container: document.createElement('div'),
+    gamesOrigin: 'http://127.0.0.1:10001',
+    gameId: 'game',
+    buildId: 'build',
+    mode: 'play',
+    design: { rev: 0, doc: {} as DesignDoc },
+    refreshSceneGrant: true,
+    create: (options) => {
+      frameOptions = options;
+      return {
+        bridge: { dropped: 0 },
+        on: vi.fn((type: string, callback: (payload: never) => void) => {
+          listeners.set(type, callback);
+          return () => listeners.delete(type);
+        }),
+        setMode: vi.fn(),
+        setSettings: vi.fn(),
+        send,
+        dispose: vi.fn(),
+      };
+    },
+  });
+  await vi.advanceTimersByTimeAsync(30_000);
+  listeners.get('scenes.request')!({ requestId: 'active', kind: 'list' } as never);
+  expect(signals).toHaveLength(2);
+  const failure = { code: 'ready-timeout', message: 'game did not become ready in time' };
+  frameOptions.onError?.(failure);
+  frameOptions.onFatal?.(failure);
+  expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: failure.code });
+  expect(signals.every((signal) => signal.aborted)).toBe(true);
+  await vi.advanceTimersByTimeAsync(600_000);
+  expect(api).toHaveBeenCalledTimes(2);
+  expect(send).not.toHaveBeenCalledWith('scenes.result', expect.anything());
+  controller.dispose();
+});
+
 it('waits for the host rate window before starting a scene request', async () => {
   vi.useFakeTimers();
   api.mockResolvedValue({ scenes: [] });

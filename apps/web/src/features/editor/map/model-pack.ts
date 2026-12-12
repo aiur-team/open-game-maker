@@ -13,7 +13,7 @@ export const modelSceneAdapter: ScenePackAdapter = {
 };
 
 export function modelPack(doc: SceneDoc): MapPack {
-  let layer = Object.entries(doc.layers).find(([, value]) => value.kind === 'objects')?.[0];
+  let layer = Object.entries(doc.layers).find(([, value]) => value.kind === 'objects' && value.visible !== false)?.[0];
   if (!layer) {
     layer = 'objects';
     for (let suffix = 2; doc.layers[layer]; suffix++) layer = `objects-${suffix}`;

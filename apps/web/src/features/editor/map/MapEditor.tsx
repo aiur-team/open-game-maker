@@ -48,20 +48,22 @@ const layerName = (id: string) => {
   return words.charAt(0).toUpperCase() + words.slice(1);
 };
 
-/**
- * The map maker (#1209, Kevin's direction A): the scene drawn as the game draws it, undo/redo and save on top, the
- * selected piece's actions above it, and a bottom tray with the tools over the pieces to paint.
- */
-export function MapEditor({
-  gameId,
-  scene,
-  onOpen,
-}: {
+type MapEditorProps = {
   gameId: string;
   scene: string;
   /** Whether a scene document opened, so the page can keep the game's own overlays out of the way. */
   onOpen?(open: boolean): void;
-}) {
+};
+
+/**
+ * The map maker (#1209, Kevin's direction A): the scene drawn as the game draws it, undo/redo and save on top, the
+ * selected piece's actions above it, and a bottom tray with the tools over the pieces to paint.
+ */
+export function MapEditor(props: MapEditorProps) {
+  return <MapEditorScene key={`${props.gameId}/${props.scene}`} {...props} />;
+}
+
+function MapEditorScene({ gameId, scene, onOpen }: MapEditorProps) {
   const key = `${gameId}/${scene}`;
   const [draft, setDraftState] = useState<Draft | undefined>(() => drafts.get(key));
   const [failed, setFailed] = useState(false);
@@ -73,8 +75,6 @@ export function MapEditor({
   useEffect(() => {
     let current = true;
     const kept = drafts.get(key);
-    setDraftState(kept);
-    setFailed(false);
     void getEditorScene(gameId, scene)
       .then((opened: EditorScene) => {
         if (!current) return;
@@ -101,7 +101,7 @@ export function MapEditor({
 
   /* A scenario chip names no scene document: nothing opens, and the game stays in view. */
   if (!draft || failed) return null;
-  return <MapEditorReady key={key} gameId={gameId} scene={scene} draft={draft} setDraft={setDraft} />;
+  return <MapEditorReady gameId={gameId} scene={scene} draft={draft} setDraft={setDraft} />;
 }
 
 function MapEditorReady({

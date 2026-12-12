@@ -316,33 +316,23 @@ export function MapCanvas({
 
   /** The piece drawn on top under a point: tall pieces by their pixels, then the top tile in the cell. */
   function pick(point: Point, cell: Cell | undefined): { pick?: TileRef } {
-    for (const piece of [...pieces].reverse()) {
+    for (let index = pieces.length - 1; index >= 0; index--) {
+      const piece = pieces[index]!;
       if (piece.floor) continue;
+      const objectId = piece.unit.startsWith('object:') ? piece.unit.slice(7) : undefined;
       const preview = previewOf(sprites, piece, modelCache.current);
       const img = preview ? imageCache.images.get(preview.image) : undefined;
-      if (!preview || !img?.naturalWidth) continue;
-      const { scale, bounds } = imageBounds(piece, img, preview);
-      const { x, y } = spritePixelAt(point, bounds, scale);
-      if (solidAt(imageCache, preview.image, img, x, y))
-        return {
-          pick: {
-            layer: piece.layer,
-            cell: piece.cell,
-            ...(piece.unit.startsWith('object:') ? { objectId: piece.unit.slice(7) } : {}),
-          },
-        };
+      if (preview && img?.complete && img.naturalWidth) {
+        const { scale, bounds } = imageBounds(piece, img, preview);
+        const { x, y } = spritePixelAt(point, bounds, scale);
+        if (!solidAt(imageCache, preview.image, img, x, y)) continue;
+      } else if (!objectId || !cell || Math.round(piece.x) !== cell.x || Math.round(piece.y) !== cell.y) {
+        continue;
+      }
+      return { pick: { layer: piece.layer, cell: piece.cell, ...(objectId ? { objectId } : {}) } };
     }
     if (!cell) return {};
     const key = `${cell.x},${cell.y}`;
-    // Missing or still-loading models remain selectable by their footprint.
-    const object = [...pieces].reverse().find((piece) => {
-      if (!piece.unit.startsWith('object:') || Math.round(piece.x) !== cell.x || Math.round(piece.y) !== cell.y)
-        return false;
-      const preview = previewOf(sprites, piece, modelCache.current);
-      const img = preview ? imageCache.images.get(preview.image) : undefined;
-      return !preview || !img?.complete || !img.naturalWidth;
-    });
-    if (object) return { pick: { layer: object.layer, cell: object.cell, objectId: object.unit.slice(7) } };
     for (const layer of tileLayersFrontToBack(doc)) {
       if (doc.layers[layer]?.visible !== false && doc.layers[layer]?.tiles?.[key])
         return { pick: { layer, cell: key } };
