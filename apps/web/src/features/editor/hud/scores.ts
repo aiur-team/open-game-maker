@@ -59,7 +59,7 @@ export function createWebScoreHost(options: {
     timer = setTimeout(
       () => {
         retryAt = Infinity;
-        void drain();
+        void Promise.resolve(draining).then(() => drain());
       },
       Math.max(0, when - Date.now()),
     );

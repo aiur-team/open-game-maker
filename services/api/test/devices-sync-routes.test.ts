@@ -2,11 +2,12 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 
 import { canonicalize, chainHash, pendingRecords, syncOnce, type HttpFn } from '@gm/device-sync/device';
-import { DeviceStateResponseSchema, DeviceSyncResponseSchema } from '@ogm/contracts/scores';
+import { DeviceStateResponseSchema, DeviceSyncResponseSchema, ScoreListResponseSchema } from '@ogm/contracts/scores';
 import { schema } from '@ogm/db';
 import { asc } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
+import { claimDevice, mintClaimToken } from '../src/devices/pairing.js';
 import { revokeDevice } from '../src/devices/store.js';
 import * as artifacts from '../src/exports/artifact.js';
 import { deviceSyncFixture, other, otherGame, owner, syncAt } from './device-sync-fixture.js';
@@ -74,6 +75,35 @@ it('limits a paired device to sixty uploads per minute', async () => {
   for (let index = 0; index < 61; index += 1) results.push((await post([])).status);
   expect(results.slice(0, 60)).toEqual(Array<number>(60).fill(200));
   expect(results[60]).toBe(429);
+});
+
+it('keeps a new device owner’s name off scores submitted before transfer', async () => {
+  const { app, deps, device, post, score } = await fixture();
+  const submitted = await post([score(1)]);
+  expect(DeviceSyncResponseSchema.parse(await submitted.json()).results).toMatchObject([{ status: 'accepted' }]);
+
+  const scores = async () => {
+    const response = await app.request(`${root}/games/${ids.game}/scores?board=high&scope=household`, {
+      headers: asUser(owner.userId),
+    });
+    expect(response.status).toBe(200);
+    return ScoreListResponseSchema.parse(await response.json());
+  };
+  expect((await scores()).entries).toMatchObject([{ value: 100, deviceName: device.name }]);
+
+  expect(revokeDevice(deps.db, owner.userId, device.id)).toBe(true);
+  const { claimToken } = mintClaimToken(deps, { userId: other.userId, gameIds: [otherGame] });
+  claimDevice(deps, {
+    claimToken,
+    deviceId: device.id,
+    publicKey: device.publicKey,
+    kind: 'miyoo',
+    name: 'New handheld name',
+  });
+
+  const { entries } = await scores();
+  expect(entries).toMatchObject([{ value: 100 }]);
+  expect(entries[0]).not.toHaveProperty('deviceName');
 });
 
 it('refreshes authorized save heads and clean household/profile bests, and preserves owner profile mappings', async () => {

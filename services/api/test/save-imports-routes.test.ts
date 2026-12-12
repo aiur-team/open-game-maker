@@ -6,6 +6,8 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 
+import { claimDevice, mintClaimToken } from '../src/devices/pairing.js';
+import { revokeDevice } from '../src/devices/store.js';
 import { getSaveRevision } from '../src/saves/store.js';
 import { deviceSyncFixture, other, otherGame, owner } from './device-sync-fixture.js';
 import { asUser, makeApp } from './helpers.js';
@@ -146,6 +148,26 @@ it('limits listing and mutations to the signed-in owner of the import in the req
   expect((await resolve({ id: differentGame, action: 'dismiss' })).status).toBe(404);
   expect(findImport(differentUser)?.status).toBe('pending');
   expect(findImport(differentGame)?.status).toBe('pending');
+});
+
+it('keeps pending copies private when their source device is paired to a new account', async () => {
+  const { deps, device, head, lease, list, resolve, upload } = await fixture();
+  expect((await lease()).status).toBe(200);
+  const id = await upload();
+
+  expect(revokeDevice(deps.db, owner.userId, device.id)).toBe(true);
+  const { claimToken } = mintClaimToken(deps, { userId: other.userId, gameIds: [otherGame] });
+  claimDevice(deps, {
+    claimToken,
+    deviceId: device.id,
+    publicKey: device.publicKey,
+    kind: 'miyoo',
+    name: 'New owner’s handheld',
+  });
+
+  expect(await (await list()).json()).toEqual({ imports: [expect.objectContaining({ id, deviceName: 'Handheld' })] });
+  expect((await resolve({ id, action: 'use', ...browser })).status).toBe(204);
+  expect(head()).toMatchObject({ revision: 1, deviceId: device.id });
 });
 
 it('rolls back the new revision when applying cannot update the import row', async () => {

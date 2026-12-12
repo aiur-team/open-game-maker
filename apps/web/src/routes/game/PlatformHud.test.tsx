@@ -118,6 +118,81 @@ describe('PlatformHud', () => {
     expect(list).toHaveBeenCalledTimes(2);
     expect(frame.restoreSave).not.toHaveBeenCalled();
   });
+
+  it.each([
+    { recovery: 'retrying Use after a failed refresh', useTimedOut: false, retryUse: true },
+    { recovery: 'reopening Saves after a failed refresh', useTimedOut: false, retryUse: false },
+    { recovery: 'reopening Saves after a lost Use response', useTimedOut: true, retryUse: false },
+  ])('recovers a copied auto save by $recovery', async ({ useTimedOut, retryUse }) => {
+    const { frame } = frameHarness();
+    const toast = vi.fn();
+    const slot: SaveSlot = {
+      userId: 'user',
+      gameId: 'game',
+      slotId: 'auto',
+      kind: 'auto',
+      headRevision: 1,
+      savedAt: '2026-12-12T08:12:00Z',
+      status: 'ok',
+    };
+    const list = vi
+      .fn()
+      .mockResolvedValue({ available: true, value: { slots: [slot] } })
+      .mockResolvedValueOnce({ available: true, value: { slots: [] } });
+    if (!useTimedOut) list.mockRejectedValueOnce(new Error('slot refresh failed'));
+    const copy = { id: 'copy', deviceName: 'Mini', slotId: 'auto', savedAt: slot.savedAt, schema: 1 };
+    const listImports = vi
+      .fn()
+      .mockResolvedValue({ available: true, value: { imports: [] } })
+      .mockResolvedValueOnce({ available: true, value: { imports: [copy] } });
+    const resolveImport = vi.fn().mockResolvedValue('resolved');
+    if (useTimedOut) {
+      let applied = false;
+      resolveImport.mockRejectedValueOnce(new Error('Use response timed out'));
+      listImports.mockImplementation(async () => {
+        applied = true;
+        return { available: true, value: { imports: [] } };
+      });
+      list.mockImplementation(async () => ({ available: true, value: { slots: applied ? [slot] : [] } }));
+    }
+    const payload = { saveSchemaVersion: 1, data: { level: 6 } };
+    const read = vi.fn().mockResolvedValue(payload);
+    const onResume = vi.fn();
+    render(
+      <PlatformHud
+        build="published"
+        frame={frame}
+        gameId="game"
+        paused
+        saveContext={saveContext}
+        saves
+        toast={toast}
+        saveApi={{ list, listImports, resolveImport, read, write: vi.fn() }}
+        onResume={onResume}
+      />,
+    );
+
+    await openSettingsSection('Saves');
+    fireEvent.click(screen.getByRole('button', { name: 'Use' }));
+    await waitFor(() =>
+      expect(toast).toHaveBeenCalledWith(
+        useTimedOut ? 'Could not copy the device save. Try again.' : 'Could not refresh save slots.',
+      ),
+    );
+    if (retryUse) {
+      fireEvent.click(screen.getByRole('button', { name: 'Use' }));
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      await openSettingsSection('Saves');
+    }
+    const load = screen.getByRole('button', { name: 'Load Auto save' });
+    await waitFor(() => expect(load).toBeEnabled());
+    expect(screen.queryByText('From Mini')).not.toBeInTheDocument();
+    fireEvent.click(load);
+    await waitFor(() => expect(onResume).toHaveBeenCalledOnce());
+    expect(read).toHaveBeenCalledWith('game', 'auto');
+    expect(frame.restoreSave).toHaveBeenCalledWith(payload);
+  });
   /* A run starts with the options the game asked for; Play must answer only after the picked values reach the game. */
   it('shows the run-start sheet, sends picks before Play, and answers Play', async () => {
     localStorage.clear();

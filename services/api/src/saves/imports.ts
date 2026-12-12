@@ -18,7 +18,7 @@ export function listSaveImports(db: AppDeps['db'], userId: string, gameId: strin
       schema: saveImports.saveSchemaVersion,
     })
     .from(saveImports)
-    .leftJoin(devices, eq(devices.id, saveImports.deviceId))
+    .leftJoin(devices, and(eq(devices.id, saveImports.deviceId), eq(devices.userId, saveImports.userId)))
     .where(and(eq(saveImports.userId, userId), eq(saveImports.gameId, gameId), eq(saveImports.status, 'pending')))
     .orderBy(desc(saveImports.createdAt), desc(saveImports.id))
     .all()

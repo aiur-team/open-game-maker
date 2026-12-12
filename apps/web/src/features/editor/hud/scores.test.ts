@@ -116,3 +116,63 @@ it('keeps a score pending after a transient rate limit and maps device queries t
     await deleteDB(dbName);
   }
 });
+
+it('retries a due score after an in-flight drain finishes sending another score', async () => {
+  const dbName = 'ogm-scores-overlapping-retry-test';
+  const outbox = await ScoresOutbox.open(accountId, dbName);
+  const createdAt = Date.now();
+  const gameId = 'g-real';
+  const buildId = 'bld-published';
+  const retryId = 'web_00000000000000000000000001';
+  const slowId = 'web_00000000000000000000000002';
+  await outbox.enqueue({
+    gameId,
+    body: { id: retryId, buildId, board: 'high', value: 500 },
+    createdAt,
+    attempts: 1,
+    nextAttemptAt: createdAt + 1_000,
+  });
+  await outbox.enqueue({
+    gameId,
+    body: { id: slowId, buildId, board: 'high', value: 400 },
+    createdAt: createdAt + 1,
+    attempts: 0,
+    nextAttemptAt: 0,
+  });
+  let completeSlow!: () => void;
+  const slowSubmission = new Promise<void>((resolve) => {
+    completeSlow = resolve;
+  });
+  const api = {
+    post: vi.fn(async (_gameId: string, _accountId: string, body: { id: string }) => {
+      if (body.id === slowId) await slowSubmission;
+      return { id: body.id, status: 'accepted' as const, personalBest: false };
+    }),
+    get: vi.fn(),
+  };
+  vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+  vi.setSystemTime(createdAt);
+  const host = createWebScoreHost({
+    gameId,
+    buildId,
+    accountId,
+    api,
+    online: () => true,
+    target: new EventTarget(),
+    openOutbox: () => ScoresOutbox.open(accountId, dbName),
+  });
+  try {
+    await vi.waitFor(() => expect(api.post.mock.calls.map(([, , body]) => body.id)).toEqual([slowId]));
+    await vi.advanceTimersByTimeAsync(1_000);
+    expect(api.post).toHaveBeenCalledTimes(1);
+    completeSlow();
+    await vi.waitFor(async () => expect(await outbox.pending()).toEqual([]));
+    expect(api.post.mock.calls.map(([, , body]) => body.id)).toEqual([slowId, retryId]);
+  } finally {
+    completeSlow();
+    host.dispose();
+    vi.useRealTimers();
+    outbox.close();
+    await deleteDB(dbName);
+  }
+});

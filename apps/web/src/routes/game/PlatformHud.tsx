@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
 import type {
   CreditsDocument,
@@ -233,11 +233,29 @@ export function PlatformHud({
   const selectedSlotRef = useRef(selectedSlot);
   const saveContextRef = useRef(saveContext);
   const saveQueueRef = useRef(Promise.resolve());
+  const importsAwaitingSlotRefresh = useRef(new Set<string>());
   const browseSaves = visible && (page === 'more' || page === 'saves') && savesAvailable;
   const showDeviceSaves = page === 'saves' && slots !== undefined;
   slotsRef.current = slots;
   selectedSlotRef.current = selectedSlot;
   saveContextRef.current = saveContext;
+
+  const refreshImportSlots = useCallback(
+    async (isCurrent: () => boolean = () => true): Promise<boolean> => {
+      try {
+        const refreshed = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom), AbortSignal.timeout(10_000));
+        if (!isCurrent()) return false;
+        if (!refreshed.available) throw new Error('saves unavailable');
+        slotsRef.current = refreshed.value.slots;
+        setSlots(refreshed.value.slots);
+        return true;
+      } catch {
+        if (isCurrent()) toast('Could not refresh save slots.');
+        return false;
+      }
+    },
+    [gameId, migratesFrom, saveApi, saveSchema, toast],
+  );
 
   useEffect(() => {
     if (!manualSaveSlots) setSelectedSlot('auto');
@@ -271,17 +289,33 @@ export function PlatformHud({
     let active = true;
     void saveQueueRef.current
       .then(() => (active ? listImports(gameId) : undefined))
-      .then((result) => {
-        if (active && result?.available) setSaveImports(result.value.imports);
-      })
       .catch(() => {
         if (active) toast('Could not check for device saves');
+        return undefined;
+      })
+      .then(async (result) => {
+        if (active && importsAwaitingSlotRefresh.current.size > 0) {
+          // Read slot heads after the pending list so a copy resolved during reopening is loadable.
+          const refresh = saveQueueRef.current.then(async () => {
+            if (!active || importsAwaitingSlotRefresh.current.size === 0) return;
+            const refreshed = await refreshImportSlots(() => active);
+            if (refreshed && result?.available) {
+              const pendingIds = new Set(result.value.imports.map(({ id }) => id));
+              for (const id of importsAwaitingSlotRefresh.current) {
+                if (!pendingIds.has(id)) importsAwaitingSlotRefresh.current.delete(id);
+              }
+            }
+          });
+          saveQueueRef.current = refresh;
+          await refresh;
+        }
+        if (active && result?.available) setSaveImports(result.value.imports);
       });
     return () => {
       active = false;
       setSaveImports([]);
     };
-  }, [browseSaves, gameId, saveApi, toast]);
+  }, [browseSaves, gameId, refreshImportSlots, saveApi, toast]);
 
   useEffect(() => {
     setOptionValues(loadGameOptions(gameId, gameOptions ?? []));
@@ -459,23 +493,17 @@ export function PlatformHud({
     backRef.current?.focus();
     setLoadingSave(true);
     const transaction = saveQueueRef.current.then(async () => {
+      // A copy can land even if its response is lost.
+      if (action === 'use') importsAwaitingSlotRefresh.current.add(id);
       const result = await resolve(gameId, id, action);
-      setSaveImports((current) => current.filter((item) => item.id !== id));
       if (result === 'already-resolved') toast('This device save was already resolved.');
       if (action === 'use' || result === 'already-resolved') {
-        try {
-          const refreshed = await saveApi.list(
-            gameId,
-            listQuery(saveSchema, migratesFrom),
-            AbortSignal.timeout(10_000),
-          );
-          if (!refreshed.available) throw new Error('saves unavailable');
-          slotsRef.current = refreshed.value.slots;
-          setSlots(refreshed.value.slots);
-        } catch {
-          toast('Could not refresh save slots.');
-        }
+        importsAwaitingSlotRefresh.current.add(id);
+        // Keep Use available for an idempotent retry if the copy lands before the slot list can be refreshed.
+        if (!(await refreshImportSlots())) return;
       }
+      importsAwaitingSlotRefresh.current.delete(id);
+      setSaveImports((current) => current.filter((item) => item.id !== id));
     });
     saveQueueRef.current = transaction.catch(() => undefined);
     try {
@@ -521,7 +549,7 @@ export function PlatformHud({
       title: 'Saves',
       icon: 'publish',
       color: 'var(--green-b)',
-      shown: savesAvailable && slots !== undefined && (manualSaveSlots || saveImports.length > 0),
+      shown: savesAvailable && slots !== undefined && (manualSaveSlots || slots.length > 0 || saveImports.length > 0),
     },
     { page: 'credits', title: 'Credits', icon: 'credits', color: 'var(--yellow-b)', shown: true },
   ];

@@ -129,7 +129,7 @@ export function listScores(
   >(
     `SELECT s.id, s.account_user_id, s.player_name, s.value, s.achieved_at, s.source, d.name AS device_name,
       (s.flags <> '') AS flagged, ROW_NUMBER() OVER (ORDER BY ${ranking(board.order)}) AS rank
-     FROM game_scores s LEFT JOIN devices d ON d.id = s.device_id
+     FROM game_scores s LEFT JOIN devices d ON d.id = s.device_id AND d.user_id = s.account_user_id
      WHERE s.game_id = @gameId AND s.board_key = @board AND s.review <> 'hidden'
        AND ((@scope = 'mine' AND s.account_user_id = @accountUserId) OR (@scope = 'household' AND ${clean}))
      ORDER BY ${ranking(board.order)} LIMIT @limit`,

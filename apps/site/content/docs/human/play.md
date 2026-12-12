@@ -28,6 +28,6 @@ For games that support it, open a session replay in the editor to revisit a run 
 
 Coming soon: exporting games to handheld devices is planned, not yet available.
 
-When a handheld sync has a conflicting save, open the game's **Menu → More → Saves** to see the device and import date.
+For a conflicting handheld save, open the game's **Menu → More → Saves** to see the device and import date.
 Choose **Use** to copy it into its cloud slot as a new revision, then **Load** to play from it. Choose **Dismiss** to keep
 the current cloud save and clear the pending copy.
