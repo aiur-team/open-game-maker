@@ -72,3 +72,6 @@ export * from './repository-binding.js';
 export { AssetDecision, AssetDecisions, serializeAssetDecisions, updateAssetDecisions } from './asset-decisions.js';
 export { changedSelectionDecisions } from './asset-decisions.js';
 export { assetDecisionResolver, assetDislikesForDecisions } from './asset-decisions.js';
+export * from './portable.js';
+export * from './handheld.js';
+export * from './input-profile.js';

@@ -22,7 +22,9 @@ wave 3): Activity gains its board, build order and desktop artboards, Settings a
 ThemeOptions is new; the prod column was again not re-audited. Refreshed for 1797064806-1ffe: Settings wave 4 (the user list) is approved. Refreshed for 1797066771-e729: the held-screens pass
 adds 22 artboards, all Executor-designed on 2026-12-12, with Kevin's morning look pending and implementation authorised now.
 They are listed under "Held screens" below; the prod column was not re-audited. Refreshed for 1797068688-cfe1: the
-new Handheld page adds 45 artboards, also Executor-designed on 2026-12-12, listed under "Handheld" below. Kevin's words for each pick are in `signoff.md`.
+new Handheld page adds 45 artboards, also Executor-designed on 2026-12-12, listed under "Handheld" below. Refreshed for 1797091876-5469 (r7): Kevin's 12-12 notes (no grey cards, card lists,
+export from the game settings cog with a personal-use flag, PC controls, the claim QR, the logo chat) change those rows
+and add six artboards; the prod column was not re-audited. Kevin's words for each pick are in `signoff.md`.
 
 ## Missing and differing, most central first
 
@@ -86,7 +88,7 @@ from the tickets; the prod column was not re-audited.
 | SettingsGithubOff (and Settings) | Settings: GitHub row, not connected | missing | #2616 |
 | AdminImport, AdminImportError, AdminImportDone, AdminImportDesktop, AdminMail, AdminMailOpen, AdminMailDesktop (and Admin) | Admin: import a game; mail outbox | missing | #2621 |
 | NgVibe, NgWorld, NgPlayers (and NgGenre, NgLook) | New Game steps 2, 4 and 5 | shipped-differs | #2580 |
-| NgLogo, NgLogoLandscape, NgLogoDesktop | New Game step 10: logo | missing | #2590 |
+| NgLogo, NgLogoLandscape, NgLogoDesktop | New Game step 10: logo chat (generated logo on transparency, catalogue fonts liked and disliked) | missing | #2590 |
 | Resources | Resources header A for the game editor, all games and admin | shipped-differs | #2539 |
 
 ## Handheld (Executor-designed 12-12)
@@ -96,7 +98,7 @@ the tickets show; the prod column was not re-audited.
 
 | artboard | screen / feature | status | open tickets |
 |---|---|---|---|
-| ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop | Download from the game menu: device, check and choose, rights blocked, not a handheld game, downloaded and the install guide (phone, landscape, desktop) | missing | #2664 |
+| ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop | Download from game settings: device, check and choose, rights blocked, not a handheld game, downloaded and the install guide (phone, landscape, desktop) | missing | #2664 |
 | Player, PlayerSettings, PlayerLibrary640, PlayerSettings640 | Handheld player: library and settings, at 752×560 and 640×480 | missing | #2657 |
 | PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640 | Multiplayer: play online or nearby, rooms, Minis, waiting for players (752×560 and 640×480) | missing | #2691 |
 | PlayerName, PlayerName640 | Letter grid name entry (752×560 and 640×480) | missing | #2711 |
@@ -108,6 +110,9 @@ the tickets show; the prod column was not re-audited.
 | SavesFromDevice | Saves: copy from device | missing | #2670 |
 | ScoreClaim, ScoreClaimed | Score claim by QR: claim, claimed | missing | #2671 |
 | ScoresFlagged | Owner review: flagged scores | missing | #2672 |
+| ExportPersonal, ExportMorePlayer, GameMore | Export from the game settings cog: personal-use flag, player settings with Download, in-game More without Download | missing | #2664 |
+| CursorPC | PC controls: WASD walk, mouse look, left click attack, right click block, no on-screen controls | missing | #2701 |
+| PlayerScoreQR, PlayerScoreQR640 | High score claim QR on the Mini | missing | #2671 |
 
 ## Matching and concept rows
 

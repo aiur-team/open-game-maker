@@ -8,6 +8,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
+import { completeBuildCache, storeDisplayImageBlobs } from '../../src/builds/cache-plan.js';
 import { stageArtifact, publishStaged } from '../../src/builds/publish.js';
 import { collectBuildArtifact } from '../../src/releases/gc.js';
 import { ensureMainBranch } from '../../src/design/store.js';
@@ -112,6 +113,40 @@ function plan(deps: ReturnType<typeof world>['deps'], gameId: string, buildId: s
 }
 
 describe('draft cache plans', () => {
+  it('counts each asset once for a repeated Mini tier', async () => {
+    const { deps } = world();
+    const root = deps.config.gamesRoot;
+    const sprite = Buffer.from('mini sprite');
+    const dir = cachedBuild([{ bytes: sprite, ext: 'png', kind: 'sprite' }]);
+    const planPath = join(dir, 'assets', 'cache-plan.json');
+    const readPlan = () => cachePlanSchema.parse(JSON.parse(readFileSync(planPath, 'utf8')));
+    const original = readPlan();
+    writeFileSync(
+      planPath,
+      JSON.stringify({ ...original, tiers: ['mini', 'mini'], totals: { ...original.totals, mini: emptyTotals().low } }),
+    );
+
+    await completeBuildCache({
+      root,
+      files: dir,
+      gameId: ids.game,
+      buildId: 'mini',
+      previousBuildId: null,
+      sdkVersion: '1',
+    });
+    const completed = readPlan();
+    expect(completed.totals.mini?.ready).toEqual({ bytes: sprite.length, files: 1 });
+
+    const image = Buffer.from('display image');
+    const path = `${digest(image)}.png`;
+    writeFileSync(join(dir, path), image);
+    await storeDisplayImageBlobs(root, dir, {
+      logo: { width: 1, height: 1, sources: { avif: [], webp: [], png: [{ width: 1, path }] } },
+    });
+    const boot = completed.totals.mini!.boot;
+    expect(readPlan().totals.mini?.boot).toEqual({ bytes: boot.bytes + image.length, files: boot.files + 1 });
+  });
+
   it('keeps build references inside the draft rather than exposing shared addresses (#1197)', async () => {
     const { deps } = world();
     completeRun(deps);

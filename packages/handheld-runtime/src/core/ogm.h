@@ -25,6 +25,7 @@ typedef struct {
   bool test_api;
   bool real_time;
   int *startup_status;
+  bool worker_sync;
 } ogm_opts_t;
 
 // A binding runs immediately after registration. Return -1 with a pending JS
