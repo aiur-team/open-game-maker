@@ -28,11 +28,11 @@ puts them. The camera moves through the environment without a walking protagonis
 2. Retain the private [cut lists](../../gm-trailer/references/cut-list.md) and use licensed library music. The
    [trailer assembler](../../gm-trailer/scripts/assemble.py) normalizes the mix and joins input windows at beat
    boundaries. Bake dissolves into those windows before assembly and set crop or framing for each output aspect.
-   Use the [self-check](../../gm-trailer/scripts/selfcheck.py) with `min_shots`, `max_shot` and `max_frozen` based on
-   the shot list and intentional static holds. Tag the opening shot `kind: hook` and tag every pack in `inventory` on
-   at least one shot. Set `min_action_share` to zero for environment footage and set `min_cuts_seen` for the planned
-   joins (zero for an edit with only seamless joins). Inspect those joins by eye. Keep timing identical in both
-   aspects so both use the same stop times.
+   Use the [self-check](../../gm-trailer/scripts/selfcheck.py) with `min_shots`, `max_average`, `max_shot` and
+   `max_frozen` based on the shot list and intentional static holds. Tag the opening shot `kind: hook` and tag every
+   pack in `inventory` on at least one shot. Set `min_action_share` to zero for environment footage and set
+   `min_cuts_seen` for the planned joins (zero for an edit with only seamless joins). Inspect those joins by eye.
+   Keep timing identical in both aspects so both use the same stop times.
 3. Keep outputs in `assets-local/sets/<set>/showcase/out/media/`. Deliver family landscape and portrait MP4s, per-pack
    clips, GIF and poster fallbacks, and a square C2 comparison where the brief calls for it. Keep captions outside the
    frame. Probe expected dimensions and duration, H.264, `yuv420p`, and `moov` before `mdat`. Inspect the 1 fps timeline
