@@ -75,6 +75,8 @@ type PlatformHudProps = {
   serverOffsetMs?: number;
   saveContext: SaveContext;
   saves: boolean;
+  /** A save link requests this page and is consumed once the page opens. */
+  onLinkedSavesOpened?(): void;
   manualSaveSlots?: boolean;
   /** A failed startup restore must not overwrite the existing automatic save. */
   saveWritesDisabled?: boolean;
@@ -159,6 +161,7 @@ export function PlatformHud({
   serverOffsetMs = 0,
   saveContext,
   saves,
+  onLinkedSavesOpened,
   manualSaveSlots = false,
   saveWritesDisabled = false,
   manualLoadDisabled = false,
@@ -183,6 +186,7 @@ export function PlatformHud({
 }: PlatformHudProps) {
   const visible = open ?? paused;
   const gameMenu = useOptionalGameMenu();
+  const setMenuOpen = gameMenu?.setOpen;
   const setPausePanelVisible = gameMenu?.setPausePanelVisible;
   const setHostsPlayMenu = gameMenu?.setHostsPlayMenu;
   // The Menu orb opens this panel for as long as a game with a host pause is on screen (ticket 2155).
@@ -347,6 +351,16 @@ export function PlatformHud({
   useEffect(() => {
     if (!visible) setPage('pause');
   }, [visible]);
+
+  useEffect(() => {
+    if (!saves || !savesAvailable || !onLinkedSavesOpened) return;
+    if (!visible) {
+      setMenuOpen?.(true);
+      return;
+    }
+    setPage('saves');
+    onLinkedSavesOpened();
+  }, [onLinkedSavesOpened, saves, savesAvailable, setMenuOpen, visible]);
 
   /* Requested ids in the game's order; ids the manifest does not declare are dropped. */
   const runOptionList = runOptions

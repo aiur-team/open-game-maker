@@ -1375,6 +1375,24 @@ export function GameScreen({
     frameRef.current !== undefined &&
     frameState.manifest !== undefined &&
     activeSnapshot !== undefined;
+  const linkedSaves =
+    isGameRoute &&
+    !wantsEdit &&
+    !isSlice &&
+    !snapshotId &&
+    roomId === undefined &&
+    frameState.bridgeState === 'ready' &&
+    searchParams.get('hud') === 'saves';
+  const onLinkedSavesOpened = useCallback(() => {
+    setSearchParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        next.delete('hud');
+        return next;
+      },
+      { replace: true },
+    );
+  }, [setSearchParams]);
   /* The game confirmed the snapshot's payload: the review Play gate reads this from the app window. */
   const snapshotRestored =
     snapshotId !== undefined &&
@@ -1602,6 +1620,7 @@ export function GameScreen({
             serverOffsetMs={room.snapshot?.serverOffsetMs}
             saveContext={{ branch, buildId: runningBuildId ?? activeSnapshot.buildId }}
             saves={!isSlice && !snapshotId && frameState.manifest.saves}
+            onLinkedSavesOpened={linkedSaves ? onLinkedSavesOpened : undefined}
             saveWritesDisabled={frameState.startupSaveError}
             manualLoadDisabled={frameState.startupRecoveryUnavailable}
             setCloseLocked={setCloseLocked}

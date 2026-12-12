@@ -51,6 +51,7 @@ const editorApi = vi.hoisted(() => ({
   getScenerySource: vi.fn(),
   getOptionalPublished: vi.fn(),
   getOptionalReapply: vi.fn(),
+  getOptionalSaveImports: vi.fn(),
   getOptionalSaves: vi.fn(),
   getSave: vi.fn(),
   heartbeatLease: vi.fn(),
@@ -61,6 +62,7 @@ const editorApi = vi.hoisted(() => ({
   putSave: vi.fn(),
   releaseLease: vi.fn(),
   requestDraftGrant: vi.fn(),
+  resolveSaveImport: vi.fn(),
   submitReapply: vi.fn(),
 }));
 const capability = vi.hoisted(() => ({ creator: true }));
@@ -310,6 +312,7 @@ beforeEach(() => {
   editorApi.getPreviewDesign.mockResolvedValue({ rev: 0, doc: { schemaVersion: 1, globals: {}, entities: {} } });
   fallbackAdmission.admitJob.mockResolvedValue({ kind: 'accepted', jobId: 'job' });
   editorApi.getOptionalPublished.mockResolvedValue({ available: false });
+  editorApi.getOptionalSaveImports.mockResolvedValue({ available: false });
   editorApi.getEditorBaseline.mockResolvedValue({ rev: 4, doc: { schemaVersion: 1, globals: {}, entities: {} } });
   editorApi.getBuildDesign.mockResolvedValue({
     rev: 0,
@@ -1393,6 +1396,25 @@ describe('GameScreen', () => {
 
     await waitFor(() => expect(host.controller.menuResume).toHaveBeenCalledOnce());
     sessionStorage.removeItem('ogm.away.game');
+  });
+
+  it('opens Saves from a game link and consumes the link once', async () => {
+    session.capability = 'player';
+    mockPublishedBuild();
+    editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
+    renderGame('/g/game?hud=saves&seed=42');
+    await readyPlayFrame(undefined, true);
+
+    const saves = await screen.findByRole('dialog', { name: 'Saves' });
+    expect(saves).toBeVisible();
+    expect(host.controller.pause).toHaveBeenCalledOnce();
+    await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent(/^\?seed=42$/));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+
+    expect(screen.queryByRole('dialog', { name: 'Saves' })).not.toBeInTheDocument();
+    expect(host.controller.menuResume).toHaveBeenCalledOnce();
+    expect(host.mountGameFrame).toHaveBeenCalledOnce();
   });
 
   it('pauses play behind the global menu and resumes on close', async () => {

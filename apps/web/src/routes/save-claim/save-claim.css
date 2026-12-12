@@ -1,0 +1,75 @@
+.save-claim {
+  position: relative;
+  isolation: isolate;
+  min-block-size: 100svh;
+  color: var(--ogm-ink-ink);
+  font-family: var(--ogm-font-body);
+}
+
+.save-claim-page {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-block-size: 100svh;
+  max-inline-size: 560px;
+  margin-inline: auto;
+  padding: max(16px, var(--safe-t)) max(14px, var(--safe-r)) max(18px, var(--safe-b)) max(14px, var(--safe-l));
+}
+
+.save-claim-page h1 {
+  margin: 0;
+  font: var(--ogm-component-sheet-title-font);
+}
+
+.save-claim-body {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding-block: 16px;
+  text-align: center;
+}
+
+.save-claim-body p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.save-claim-body strong + p {
+  margin-block-start: 8px;
+}
+
+.save-claim-cover {
+  text-align: start;
+}
+
+.save-claim-camera {
+  inline-size: 100%;
+  max-block-size: 55svh;
+  object-fit: contain;
+}
+
+.save-claim-page footer {
+  display: grid;
+  gap: 8px;
+}
+
+.save-claim-page a {
+  text-decoration: none;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .save-claim-page {
+    max-inline-size: 840px;
+  }
+
+  .save-claim-body:has(.save-claim-cover, .save-claim-camera) {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .save-claim-cover,
+  .save-claim-camera {
+    grid-row: span 2;
+  }
+}

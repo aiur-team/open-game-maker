@@ -218,6 +218,10 @@ describe('screen route collection', () => {
     expect(matchRoutes(screenRouteObjects, path)).not.toBeNull();
   });
 
+  it.each(['/connect/github', '/connect/save-claim'])('keeps %s on its own connect screen', (path) => {
+    expect(matchRoutes(screenRouteObjects, path)?.at(-1)?.route.path).toBe(path);
+  });
+
   it('redirects retired showcase bookmarks through sign-in and preserves game subroutes', async () => {
     for (const [path, expected] of [
       ['assets', 'assets'],

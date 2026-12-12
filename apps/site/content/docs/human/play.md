@@ -24,6 +24,8 @@ Every approved change becomes a new version. Try ideas on a copy without touchin
 
 For games that support it, open a session replay in the editor to revisit a run or jump to an event.
 
-## Handheld export
+## Move a handheld save
 
-Coming soon: exporting games to handheld devices is planned, not yet available.
+On a paired Miyoo Mini Flip, export a Blobs save. Scan the QR with your online phone. For numbered codes, tap
+**Scan with camera** on the claim page. Sign in with the paired account, review the save and tap **Confirm upload**.
+Find pending copies in **Menu → More → Saves**. For larger saves or scan trouble, import from SD or sync over Wi-Fi.

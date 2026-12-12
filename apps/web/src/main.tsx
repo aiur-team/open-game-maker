@@ -13,11 +13,13 @@ import { flushQueue, installErrorCapture } from './features/bug-report';
 import { installTextScale } from './features/settings/text-scale';
 import { installTelemetry } from './features/telemetry/telemetry';
 import { initFocus, startGamepadPoller } from './lib/input';
+import { prunePendingSaveClaims } from './routes/save-claim/pending-claim';
 import './tokens.css';
 import './app/chrome.css';
 import './app/reviews.css';
 
 applyHashRedirect();
+prunePendingSaveClaims();
 installTextScale();
 
 const router = createAppRouter();
