@@ -14,6 +14,7 @@ export function usePanelCompare(
   root: HTMLElement | null | undefined,
   capture: Capture | undefined,
   baseline: unknown,
+  baselineImage?: string,
 ) {
   const looks = useRef(new Map<string, Look>());
   const [images, setImages] = useState<ReadonlyMap<string, Look>>(() => new Map());
@@ -22,7 +23,7 @@ export function usePanelCompare(
 
   useLayoutEffect(() => () => looks.current.clear(), []);
   useLayoutEffect(() => {
-    if (!panel || !root || !capture) return;
+    if (!panel || !root || !capture || baselineImage) return;
     const previous = looks.current.get(panel);
     const sameFrame = previous?.root === root && previous.capture === capture;
     const sameBaseline = sameFrame && previous.baseline === baseline;
@@ -79,7 +80,7 @@ export function usePanelCompare(
     }
     const timer = setTimeout(request, delay);
     return () => clearTimeout(timer);
-  }, [baseline, capture, panel, retry, root, unsaved]);
+  }, [baseline, baselineImage, capture, panel, retry, root, unsaved]);
 
   useLayoutEffect(() => {
     if (!panel || !unsaved) setSplit(false);
@@ -90,5 +91,5 @@ export function usePanelCompare(
     captured && captured.root === root && captured.capture === capture && captured.baseline === baseline
       ? captured.image
       : undefined;
-  return { image, split, setSplit };
+  return { image: baselineImage ?? image, split, setSplit };
 }

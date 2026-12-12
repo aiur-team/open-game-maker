@@ -278,6 +278,23 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
+  it('asks only games that advertise fresh stills for a fresh capture', async () => {
+    const legacy = harness(() => 'owner');
+    legacy.inbound(ready());
+    await legacy.bridge.whenReady;
+    await expect(legacy.bridge.captureStill(0, true)).resolves.toBeUndefined();
+    expect(legacy.requests).toHaveLength(0);
+    legacy.bridge.close();
+
+    const current = harness(() => 'owner');
+    const advert = ready();
+    current.inbound({ ...advert, payload: { ...(advert.payload as object), reportCaptureFresh: true } });
+    await current.bridge.whenReady;
+    await expect(current.bridge.captureStill(0, true)).resolves.toEqual({ image: 'data:image/webp;base64,YWJj' });
+    expect(current.requests.at(-1)).toMatchObject({ t: 'capture.still', payload: { offsetMs: 0, fresh: true } });
+    current.bridge.close();
+  });
+
   it('uses a short timeout for legacy games and allows advertised asynchronous captures to finish', async () => {
     const legacy = harness(() => 'owner');
     legacy.inbound(ready());

@@ -122,7 +122,10 @@ export const hostToGameSchema = z
     envelope('lifecycle.resume', empty),
     envelope(
       'capture.still',
-      z.looseObject({ offsetMs: z.union([z.literal(0), z.literal(5_000), z.literal(10_000)]) }),
+      z.looseObject({
+        offsetMs: z.union([z.literal(0), z.literal(5_000), z.literal(10_000)]),
+        fresh: z.literal(true).optional(),
+      }),
     ),
     envelope('lifecycle.dispose', empty),
     envelope('net.room.detached', empty),
@@ -353,6 +356,7 @@ export const gameToHostSchema = z
         marks: z.array(z.tuple([z.string(), z.number()])),
         firstFrameSignal: z.boolean().optional(),
         reportCaptureAsync: z.boolean().optional(),
+        reportCaptureFresh: z.boolean().optional(),
         startupHold: z.boolean().optional(),
       }),
     ),

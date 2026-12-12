@@ -66,9 +66,20 @@ export function ArenaPalette({
   const clearActions = clear.map((action) => {
     const count = values?.[action.id];
     const placed = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
-    const label = placed === undefined ? action.label : side ? String(placed) : `Clear ${placed}`;
-    const name =
-      side && placed !== undefined ? `${action.label}, ${placed} placed` : nameWithVisibleLabel(action.label, label);
+    let label = action.label;
+    let name = action.label;
+    if (placed !== undefined) {
+      if (clear.length > 1) {
+        label = `${action.label} (${placed})`;
+        name = label;
+      } else if (side) {
+        label = String(placed);
+        name = `${action.label}, ${placed} placed`;
+      } else {
+        label = `Clear ${placed}`;
+        name = nameWithVisibleLabel(action.label, label);
+      }
+    }
     return (
       <GlassDevAction
         key={action.id}

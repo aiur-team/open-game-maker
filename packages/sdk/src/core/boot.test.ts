@@ -102,6 +102,32 @@ describe('boot', () => {
     expect(bridge.close).toHaveBeenCalledOnce();
   });
 
+  it('captures a fresh still from the next render instead of the report ring', async () => {
+    const cached = { close: vi.fn() } as unknown as ImageBitmap;
+    const fresh = { close: vi.fn() } as unknown as ImageBitmap;
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValueOnce(cached).mockResolvedValue(fresh);
+    const result = { image: 'data:image/webp;base64,YWJj', fallback: false };
+    const encode = vi.spyOn(reportEncoding, 'encodeReportFrame').mockResolvedValue(result);
+    const { runtime } = await start();
+    try {
+      (runtime as RuntimeImpl<unknown, unknown>).render();
+      await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+      const request = message('capture.still', { offsetMs: 0, fresh: true });
+      bridge.onMessage!(request);
+      await Promise.resolve();
+      expect(encode).not.toHaveBeenCalled();
+      (runtime as RuntimeImpl<unknown, unknown>).render();
+      await vi.waitFor(() => expect(encode).toHaveBeenCalledExactlyOnceWith(fresh, undefined, 500));
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'capture.frame', payload: result, replyTo: request.id }),
+      );
+      expect(fresh.close).toHaveBeenCalledOnce();
+      expect(cached.close).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('keeps report bitmaps pinned across lifecycle resume until encoding completes', async () => {
     let now = 0;
     vi.spyOn(performance, 'now').mockImplementation(() => now);
@@ -146,7 +172,8 @@ describe('boot', () => {
     });
     let finish!: () => void;
     vi.spyOn(reportEncoding, 'encodeReportFrame').mockImplementation((_image, hold) => {
-      const release = hold();
+      expect(hold).toBeTypeOf('function');
+      const release = hold!();
       return new Promise((resolve) => {
         finish = () => {
           release();

@@ -283,6 +283,26 @@ describe('shared scene store', () => {
       name: 'East Hall',
       doc: { ...doc, game: 'lantern-keep' },
     });
+    expect((await save(doc)).status).toBe(409);
+  });
+
+  it('keeps a checkout-only scene when a named copy uses its ID after a rename', async () => {
+    const { root } = checkout();
+    const { app } = await makeApp(setup(root));
+    const gameUrl = `/api/v1/games/${ids.game}`;
+    const url = `${gameUrl}/editor/scenes/goblin-cave`;
+    const owner = asUser(ids.creator);
+    const renamed = await app.request(gameUrl, { ...json({ title: 'Lantern Keep' }, owner), method: 'PATCH' });
+    expect(await renamed.json()).toMatchObject({ slug: 'lantern-keep' });
+
+    const copy = emptyScene('lantern-keep', 'goblin-cave', 'smallscaleint');
+    const saved = await app.request(
+      `${url}/revisions`,
+      json({ doc: copy, baseRev: 0, createOnly: true, label: 'Goblin Cave' }, owner),
+    );
+    expect(saved.status).toBe(409);
+    const original = await app.request(url, { headers: owner });
+    expect(await original.json()).toMatchObject({ rev: 1, author: 'agent:1208', doc: cave() });
   });
 
   it("saves Kevin's map edits as his revisions, which the agent pulls and cannot overwrite", async () => {

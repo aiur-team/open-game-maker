@@ -3,7 +3,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { SceneDocSchema, SceneIdSchema, type AssetsLock, type SceneDoc } from '@ogm/contracts';
-import { schema } from '@ogm/db';
+import { schema, type Db } from '@ogm/db';
 import { InvalidSceneError, SceneBaseUnavailableError } from '@ogm/design-log';
 
 import { HttpError } from '../app/errors.js';
@@ -11,6 +11,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGame } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
 import { readGameLock, readSceneFiles } from '../scenery/source.js';
 import {
   creatorAuthor,
@@ -27,8 +28,20 @@ export const prefix = '/api/v1';
 /** The game's main checkout, where scenes committed to the repository are read from on first open. */
 function checkoutOf(c: { get(key: 'deps'): ApiBindings['Variables']['deps'] }, game: GameRow) {
   if (!game.slug || game.githubPath == null) return undefined;
-  const daemon = c.get('deps').db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get();
+  const daemon = daemonRowForGame(c.get('deps').db, game.id);
   return daemon ? { checkout: daemon.checkoutPath, path: game.githubPath } : undefined;
+}
+
+/** A scene can still carry a game's previous slug after a rename. */
+function matchesGameSlug(db: Db, game: GameRow, slug: string): boolean {
+  return (
+    slug === game.slug ||
+    db
+      .select({ slug: schema.gameSlugs.slug })
+      .from(schema.gameSlugs)
+      .where(and(eq(schema.gameSlugs.slug, slug), eq(schema.gameSlugs.gameId, game.id)))
+      .get() !== undefined
+  );
 }
 
 /** The shared store for a scene, started from the repository's copy the first time anyone opens it. */
@@ -43,7 +56,8 @@ export async function sharedScene(
   const target = checkoutOf(c, game);
   const files = target ? await readSceneFiles(target.checkout, target.path, scene).catch(() => undefined) : undefined;
   /* A scene file copied from another game must not become this game's shared scene. */
-  if (!files || !game.slug || seedRefusal(files, { game: game.slug, scene })) return undefined;
+  if (!files || !matchesGameSlug(db, game, files.head.doc.game)) return undefined;
+  if (seedRefusal(files, { game: files.head.doc.game, scene })) return undefined;
   return seedScene(db, game.id, files, new Date());
 }
 
@@ -130,18 +144,13 @@ export default new Hono<ApiBindings>()
     if (!existing && !createOnly) throw new HttpError(404, 'scene_not_found');
     if (submitted.scene !== scene.data || (createOnly && baseRev !== 0)) throw new HttpError(400, 'invalid_request');
     const db = c.get('deps').db;
-    const sceneGame = existing?.head.doc.game ?? game.slug;
     let doc = submitted;
-    if (submitted.game !== sceneGame) {
-      // The source scene may still carry this game's retired slug after a rename.
-      if (!createOnly || existing || !sceneGame) throw new HttpError(400, 'invalid_request');
-      const retired = db
-        .select({ slug: schema.gameSlugs.slug })
-        .from(schema.gameSlugs)
-        .where(and(eq(schema.gameSlugs.slug, submitted.game), eq(schema.gameSlugs.gameId, game.id)))
-        .get();
-      if (!retired) throw new HttpError(400, 'invalid_request');
-      doc = { ...submitted, game: sceneGame };
+    if (createOnly) {
+      if (!game.slug || !matchesGameSlug(db, game, submitted.game)) throw new HttpError(400, 'invalid_request');
+      if (existing) throw new HttpError(409, 'scene_conflict');
+      if (submitted.game !== game.slug) doc = { ...submitted, game: game.slug };
+    } else if (submitted.game !== existing?.head.doc.game) {
+      throw new HttpError(400, 'invalid_request');
     }
     let result;
     try {

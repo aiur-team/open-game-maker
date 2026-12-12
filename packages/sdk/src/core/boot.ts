@@ -103,6 +103,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   let reportViewHold: (() => () => void) | undefined;
   let reportInputHeld = false;
   let reportScreenshot: (() => string | undefined) | undefined;
+  let captureFreshStill: (() => Promise<ImageBitmap | undefined>) | undefined;
+  let freshStillPending = false;
   let eventCursor = 0;
   let lifecyclePaused = false;
   let menuResumePending = false;
@@ -274,6 +276,19 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         : undefined;
     const reports = createReportFrameRing({ onFrame, snapshot: snapshotReportFrame });
     reportCache = reports;
+    let cancelFreshStill: (() => void) | undefined;
+    captureFreshStill = () =>
+      new Promise((resolve) => {
+        const finish = (sample: boolean) => {
+          stop();
+          clearTimeout(timer);
+          cancelFreshStill = undefined;
+          resolve(sample ? snapshotReportFrame().catch(() => undefined) : undefined);
+        };
+        const stop = onFrame(() => finish(true));
+        const timer = setTimeout(() => finish(false), 500);
+        cancelFreshStill = () => finish(false);
+      });
     captureCache = {
       pause: () => {
         thumbnails?.pause();
@@ -291,6 +306,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     };
     if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
     runtime.addCleanup(() => reports.dispose());
+    runtime.addCleanup(() => cancelFreshStill?.());
     const saveMachine = createSaveMachine({
       instance,
       // A scenario run never writes the player's save.
@@ -345,6 +361,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       marks,
       firstFrameSignal: true,
       reportCaptureAsync: true,
+      reportCaptureFresh: true,
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -412,6 +429,28 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'hello':
           return;
         case 'capture.still': {
+          if (envelope.payload.fresh) {
+            if (envelope.payload.offsetMs !== 0 || freshStillPending) {
+              send('capture.frame', {}, envelope.id);
+              return;
+            }
+            freshStillPending = true;
+            void (async () => {
+              const bitmap = await captureFreshStill?.();
+              try {
+                // Bound encoding while the editor is waiting to accept another preview.
+                const capture = bitmap && (await encodeReportFrame(bitmap, undefined, 500));
+                send('capture.frame', capture ?? {}, envelope.id);
+              } finally {
+                bitmap?.close();
+              }
+            })()
+              .catch(() => undefined)
+              .finally(() => {
+                freshStillPending = false;
+              });
+            return;
+          }
           reportCache?.pause();
           reportCapturesPending += 1;
           void (async () => {

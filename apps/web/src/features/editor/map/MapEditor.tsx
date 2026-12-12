@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import type { EditorLibrary, SceneDoc, SceneTile } from '@ogm/contracts/browser';
-import { canonical } from '@ogm/design-log/browser';
+import type { EditorLibrary, SceneDoc } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassButton, GlassDevPanel, GlassMenuItem, GlassOrb, GlassPane } from '../../../components/glass';
@@ -27,7 +26,7 @@ import { MapPicks } from './MapPicks';
 import { MapSaveDialog } from './MapSaveDialog';
 import { layerName, mapAssetLibrary, spriteThumbnail } from './map-palette';
 import { packFor, type Sprites } from './pack';
-import { rebaseMapDraft, rebaseMapHistory } from './rebase';
+import { canonicalMapTileContent, rebaseMapDraft, rebaseMapHistory } from './rebase';
 import './map-editor.css';
 
 type Tool = 'select' | 'paint' | 'erase';
@@ -90,8 +89,8 @@ function MapEditorScene({ gameId, scene, catalogue, suspendDialogs, onOpen, onSa
       .then((opened: EditorScene) => {
         if (!current) return;
         const held = drafts.get(key);
-        // While a save is pending, even a clean draft can hold an Undo against the submitted document.
-        if (held && (pendingSaves.has(key) || held.rev > opened.rev || held.history.present !== held.saved)) {
+        // Keep history during a save or when this read brings no newer revision.
+        if (held && (pendingSaves.has(key) || held.rev >= opened.rev || held.history.present !== held.saved)) {
           setDraft({ ...held, name: opened.name ?? held.name, sprites: opened.sprites });
           return;
         }
@@ -277,7 +276,7 @@ function MapEditorReady({
       const picked = tileAt(current.start, current.dragging);
       const latest = tileAt(doc, current.dragging);
       // The merged save may replace the tile under the pointer during the drag.
-      if (picked !== latest && canonical(tileContent(picked)) !== canonical(tileContent(latest))) {
+      if (picked !== latest && canonicalMapTileContent(picked) !== canonicalMapTileContent(latest)) {
         setSelected(undefined);
         return;
       }
@@ -502,11 +501,4 @@ function MapEditorReady({
 
 function sameCell(left?: Cell, right?: Cell): boolean {
   return left?.x === right?.x && left?.y === right?.y;
-}
-
-function tileContent(tile?: SceneTile): SceneTile | null {
-  if (!tile) return null;
-  const content = { ...tile };
-  delete content.lockedBy;
-  return content;
 }

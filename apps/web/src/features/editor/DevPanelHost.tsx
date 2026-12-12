@@ -193,6 +193,7 @@ export function DevPanelHost({
     compareRoot,
     captureLook,
     comparePanel === 'visuals' ? (runtimeLighting?.kept ?? shipped) : shipped,
+    comparePanel === 'visuals' ? runtimeLighting?.savedLook : undefined,
   );
   const savedLook = compareDetails ? undefined : compareImage;
   const selectedChanged = active.filter((change) => isPanelChange(change, overrideKeys));

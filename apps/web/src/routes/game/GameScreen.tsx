@@ -1779,6 +1779,7 @@ export function GameScreen({
           lightingInRail && lighting
             ? {
                 ...lighting,
+                captureSavedLook: async () => (await frameController?.captureStill(0, true))?.image,
                 onSave: (doc, changes) =>
                   saveLighting(
                     doc,
