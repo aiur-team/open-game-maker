@@ -44,8 +44,7 @@
 
 .handheld-export-checks,
 .handheld-export-section,
-.handheld-export-choices,
-.handheld-export-segment {
+.handheld-export-choices {
   display: flex;
   min-width: 0;
   flex-direction: column;
@@ -54,6 +53,18 @@
 
 .handheld-export-checks {
   gap: 16px;
+}
+
+.handheld-export-licence[data-state='pass'] > svg {
+  color: var(--ogm-role-go);
+}
+
+.handheld-export-licence[data-state='warn'] > svg {
+  color: var(--ogm-role-needs-you);
+}
+
+.handheld-export-licence[data-state='fail'] > svg {
+  color: var(--ogm-role-danger);
 }
 
 .handheld-export-caption {

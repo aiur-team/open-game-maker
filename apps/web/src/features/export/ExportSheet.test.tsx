@@ -26,6 +26,8 @@ const compat: ExportCompat = {
   ],
 };
 
+const restrictedAsset = { kind: 'rights', pack: 'Retro Battle Music', reason: 'No redistribution' } as const;
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -162,15 +164,88 @@ it('keeps the controller focused on the right-hand device at the edge of the row
   expect(deck).toHaveFocus();
 });
 
-it('keeps the selected mode and firmware when going back after a download', async () => {
+it.each([true, false])('shows personal-use restrictions before downloading (owner: %s)', async (isOwner) => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        ...compat,
+        canShare: false,
+        checks: [
+          ...compat.checks.filter((check) => check.key !== 'rights'),
+          {
+            key: 'rights',
+            ok: false,
+            modes: { personal: allowed, shareable: { allowed: false, blockers: [restrictedAsset] } },
+          },
+        ],
+      }),
+    )
+    .mockResolvedValueOnce(Response.json({ ...exportResponse, buildId }));
+  vi.stubGlobal('fetch', fetch);
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  render(
+    <ExportSheet
+      gameId={exportResponse.gameId}
+      buildId={buildId}
+      isOwner={isOwner}
+      requires3d={false}
+      isGbaRom={false}
+      onBack={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
+  expect(await screen.findByText('Personal use only', { exact: true })).toBeVisible();
+  expect(screen.getByRole('status')).toHaveTextContent('Personal use only');
+  expect(screen.getByText('Some assets are not licensed for publishing or resale')).toBeVisible();
+  if (isOwner) expect(screen.getByText(restrictedAsset.pack)).toBeVisible();
+  else expect(screen.queryByText(restrictedAsset.pack)).toBeNull();
+  expect(screen.queryByRole('button', { name: /Shareable|For my devices/ })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+  expect(await screen.findByRole('list', { name: 'Installation steps' })).toBeVisible();
+  expect(fetch.mock.calls[1]?.[1]?.body).toBe(
+    JSON.stringify({ target: 'miyoo-mini', mode: 'personal', firmware: 'spruce' }),
+  );
+});
+
+it('shows updated personal blockers without offering another download', async () => {
+  const blocker = { ...restrictedAsset, reason: 'Personal exports are no longer allowed' };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(compat))
+    .mockResolvedValueOnce(
+      Response.json(
+        { error: 'export_blocked', message: 'Export blocked', details: { blockers: [blocker] } },
+        { status: 409 },
+      ),
+    );
+  vi.stubGlobal('fetch', fetch);
+  render(
+    <ExportSheet
+      gameId="game"
+      buildId={buildId}
+      isOwner={false}
+      requires3d={false}
+      isGbaRom={false}
+      onBack={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Download' }));
+  expect(await screen.findByText('Download blocked by asset rights')).toBeVisible();
+  expect(screen.getByText(blocker.pack)).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+});
+
+it('keeps the licence status and firmware when going back after a download', async () => {
   const clickDownload = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
   const result = {
     ...exportResponse,
     buildId,
-    mode: 'shareable',
     firmware: 'minui',
-    includesPairing: false,
-    fileName: 'pocket-dash-1.2.0-minui-shareable.zip',
+    fileName: 'pocket-dash-1.2.0-minui-personal.zip',
   };
   vi.stubGlobal(
     'fetch',
@@ -187,7 +262,7 @@ it('keeps the selected mode and firmware when going back after a download', asyn
     />,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Shareable' }));
+  expect(await screen.findByText('Licensed for publishing')).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Card system: spruceOS' }));
   fireEvent.click(screen.getByRole('button', { name: 'MinUI' }));
   fireEvent.click(screen.getByRole('button', { name: 'Download' }));
@@ -195,7 +270,7 @@ it('keeps the selected mode and firmware when going back after a download', asyn
   expect(clickDownload).toHaveBeenCalledOnce();
 
   fireEvent.keyDown(screen.getByRole('button', { name: 'Back' }), { key: 'Escape' });
-  expect(screen.getByRole('button', { name: 'Shareable' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByText('Licensed for publishing')).toBeVisible();
   expect(screen.getByRole('button', { name: 'Card system: MinUI' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Download' })).toHaveFocus();
 });
@@ -215,7 +290,7 @@ it('tells native GBA players to keep their saves and identifies a private pairin
   expect(screen.queryByText('Private pairing file')).toBeNull();
 });
 
-it('retries a rate-limited export with the selected mode and card system', async () => {
+it('retries a rate-limited personal export with the selected card system', async () => {
   const fetch = vi
     .fn()
     .mockImplementationOnce(async () => Response.json(compat))
@@ -223,8 +298,7 @@ it('retries a rate-limited export with the selected mode and card system', async
   vi.stubGlobal('fetch', fetch);
   render(<ExportSheet gameId="game" buildId={buildId} isOwner requires3d={false} isGbaRom={false} onBack={vi.fn()} />);
   fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Shareable' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Card system: spruceOS' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Card system: spruceOS' }));
   fireEvent.click(
     within(screen.getByRole('group', { name: 'Card system options' })).getByRole('button', { name: 'MinUI' }),
   );
@@ -234,7 +308,7 @@ it('retries a rate-limited export with the selected mode and card system', async
 
   const archiveRequest = expect.objectContaining({
     method: 'POST',
-    body: JSON.stringify({ target: 'miyoo-mini', mode: 'shareable', firmware: 'minui' }),
+    body: JSON.stringify({ target: 'miyoo-mini', mode: 'personal', firmware: 'minui' }),
   });
   expect(fetch).toHaveBeenCalledTimes(3);
   expect(fetch).toHaveBeenNthCalledWith(2, '/api/v1/games/game/exports', archiveRequest);

@@ -222,6 +222,7 @@ for (const { name, width, height, project } of captureViewports) {
       showChecks();
     }
     await expect(downloadButton(page)).toBeEnabled();
+    await expect(sheet.getByText('Licensed for publishing')).toBeVisible();
     const header = await sheet.getByRole('heading', { name: 'Play on a handheld' }).boundingBox();
     const checksBox = await sheet.getByRole('list', { name: 'Checks' }).boundingBox();
     expect(header && checksBox && header.y + header.height <= checksBox.y).toBe(true);
@@ -284,35 +285,37 @@ test('explains 3D incompatibility and offers Steam Deck for later', async ({ pag
   await expect(sheet.getByRole('button', { name: 'Miyoo Mini Flip' })).toBeVisible();
 });
 
-test('lists the blocked packs and lets the owner switch back to personal', async ({ page }, testInfo) => {
+test('lists restricted packs for the owner and keeps personal downloads available', async ({ page }, testInfo) => {
   const { checks, requests } = await openSettings(page, { compat: compatibility({ shareableAllowed: false }) });
   const sheet = await chooseMini(page);
-  await sheet.getByRole('button', { name: 'Shareable', exact: true }).click();
+  await expect(sheet.getByText('Personal use only', { exact: true })).toBeVisible();
   for (const blocker of blockers) {
     await expect(sheet.getByText(blocker.pack!, { exact: true })).toBeVisible();
     await expect(sheet.getByText(new RegExp(blocker.license!))).toBeVisible();
   }
-  await expect(downloadButton(page)).toHaveCount(0);
-  await attachScreenshot(page, testInfo, `ExportBlocked-${testInfo.project.name}`);
-  await sheet.getByRole('button', { name: 'Use For my devices' }).click();
   await expect(downloadButton(page)).toBeEnabled();
+  await attachScreenshot(page, testInfo, `ExportBlocked-${testInfo.project.name}`);
+  const received = page.waitForEvent('download');
+  await downloadButton(page).click();
+  expect((await received).suggestedFilename()).toBe('dot-chase-1.4.0-spruce-personal.zip');
   expect(checks).toEqual(['miyoo-mini']);
-  expect(requests).toEqual([]);
+  expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'personal', firmware: 'spruce' }]);
 });
 
 test('keeps the archive unavailable when both modes are blocked', async ({ page }) => {
   await openSettings(page, { compat: compatibility({ personalAllowed: false, shareableAllowed: false }) });
   const sheet = await chooseMini(page);
+  await expect(sheet.getByText('Download blocked by asset rights')).toBeVisible();
   await expect(sheet.getByText('Pixel Dungeon Tiles')).toBeVisible();
   await expect(downloadButton(page)).toHaveCount(0);
-  await expect(sheet.getByRole('button', { name: 'Use For my devices' })).toHaveCount(0);
 });
 
 test('lets a player download for their own devices only', async ({ page }) => {
   const { spotlight } = await openSettings(page, { owner: false });
   await expect(spotlight.getByRole('button', { name: 'Activity', exact: true })).toHaveCount(0);
   const sheet = await chooseMini(page);
-  await expect(sheet.getByRole('button', { name: /^Shareable/ })).toBeDisabled();
+  await expect(sheet.getByText('Licensed for publishing')).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /Shareable|For my devices/ })).toHaveCount(0);
   await expect(downloadButton(page)).toBeEnabled();
 });
 
@@ -352,18 +355,17 @@ test('retries a failed export or opens the existing report composer', async ({ p
   ).toBeVisible();
 });
 
-test('downloads a shareable ZIP for the selected card system', async ({ page }) => {
+test('downloads a personal ZIP for the selected card system', async ({ page }) => {
   const { requests } = await openSettings(page);
   const sheet = await chooseMini(page);
-  await sheet.getByRole('button', { name: 'Shareable', exact: true }).click();
   await sheet.getByRole('button', { name: 'Card system: spruceOS' }).click();
   await sheet.getByRole('group', { name: 'Card system options' }).getByRole('button', { name: 'MinUI' }).click();
   const received = page.waitForEvent('download');
   await downloadButton(page).click();
-  expect((await received).suggestedFilename()).toBe('dot-chase-1.4.0-minui-shareable.zip');
-  expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'shareable', firmware: 'minui' }]);
+  expect((await received).suggestedFilename()).toBe('dot-chase-1.4.0-minui-personal.zip');
+  expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'personal', firmware: 'minui' }]);
   await expect(sheet.getByText('Open Tools → OGM', { exact: true })).toBeVisible();
-  await expect(sheet.getByText('Pairs to you')).toHaveCount(0);
+  await expect(sheet.getByText('Pairs to you')).toBeVisible();
 });
 
 test('uses the selected build’s native Game Boy Advance instructions', async ({ page }) => {

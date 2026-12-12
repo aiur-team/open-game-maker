@@ -59,8 +59,6 @@ export function GamesScreen({
   const navigate = useNavigate();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [exportInvoker, setExportInvoker] = useState<{ selectionKey: string; button: HTMLButtonElement }>();
-  useEffect(() => setExportInvoker(undefined), [location.key]);
   const spotlightDismissed = isSpotlightDismissed(location.state);
 
   const { data: session } = useSession();
@@ -166,24 +164,36 @@ export function GamesScreen({
       ? goblin
       : null
     : selected;
-  const gameDetails = useQuery({
-    queryKey: [...releaseKeys.published(target?.id ?? ''), 'handheld-export', userId, sessionId],
-    enabled: Boolean(userId && role && target && target.canPlay !== false && !editLoading),
-    queryFn: ({ signal }) => getGame(target!.id, signal),
+  const exportTargetId = target?.id ?? '';
+  const canLoadExport = Boolean(userId && role && exportTargetId && target?.canPlay !== false && !editLoading);
+  const { data: gameDetails } = useQuery({
+    queryKey: [...releaseKeys.published(exportTargetId), 'handheld-export', userId, sessionId],
+    enabled: canLoadExport,
+    queryFn: ({ signal }) =>
+      getGame(exportTargetId, signal).catch((error: unknown) => {
+        // Store a confirmed denial so a later temporary failure cannot revive stale eligibility.
+        if (error instanceof ApiError && [401, 403, 404].includes(error.status)) return null;
+        throw error;
+      }),
     retry: false,
   });
-  const exportBuildId = gameDetails.isSuccess && gameDetails.data.exportBuildId;
   const handheldExport =
-    exportBuildId && role && !editLoading && target?.canPlay !== false
+    canLoadExport && gameDetails?.exportBuildId
       ? {
-          gameId: gameDetails.data.id,
-          buildId: exportBuildId,
-          isOwner: gameDetails.data.ownerId === userId,
-          requires3d: gameDetails.data.exportGame?.requires3d ?? false,
-          deckRequirements: gameDetails.data.exportGame?.deckRequirements,
-          isGbaRom: gameDetails.data.exportGame?.isGbaRom ?? false,
+          gameId: gameDetails.id,
+          buildId: gameDetails.exportBuildId,
+          isOwner: gameDetails.ownerId === userId,
+          requires3d: gameDetails.exportGame?.requires3d ?? false,
+          deckRequirements: gameDetails.exportGame?.deckRequirements,
+          isGbaRom: gameDetails.exportGame?.isGbaRom ?? false,
         }
       : undefined;
+  const exportDialogKey =
+    handheldExport && JSON.stringify([location.key, userId, sessionId, handheldExport.gameId, handheldExport.buildId]);
+  const [exportInvoker, setExportInvoker] = useState<{ key: string; button: HTMLButtonElement }>();
+  useLayoutEffect(() => {
+    if (exportInvoker && exportInvoker.key !== exportDialogKey) setExportInvoker(undefined);
+  }, [exportDialogKey, exportInvoker]);
   const branchesQuery = useBranches(target?.id ?? null);
   const branches = branchesQuery.data ?? [];
   const gridRef = useRef<HTMLDivElement>(null);
@@ -478,9 +488,7 @@ export function GamesScreen({
                           onPlay={() => open(selectedIndex ?? -1, 'play')}
                           onEdit={canCreate && selected.canEdit ? () => open(selectedIndex ?? -1, 'edit') : undefined}
                           onDownload={
-                            handheldExport
-                              ? (button) => setExportInvoker({ selectionKey: location.key, button })
-                              : undefined
+                            exportDialogKey ? (button) => setExportInvoker({ key: exportDialogKey, button }) : undefined
                           }
                           editLoading={editLoading}
                           canManage={canManage}
@@ -505,9 +513,9 @@ export function GamesScreen({
           </span>
         </GlassOrb>
       )}
-      {selected && handheldExport && exportInvoker?.selectionKey === location.key && (
+      {selected && handheldExport && exportInvoker && exportInvoker.key === exportDialogKey && (
         <GameExportDialog
-          key={`${handheldExport.gameId}:${handheldExport.buildId}`}
+          key={exportDialogKey}
           {...handheldExport}
           onClose={() => {
             setExportInvoker(undefined);

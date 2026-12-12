@@ -29,7 +29,6 @@ export function GameExportDialog({ onClose, onAskAgent, ...game }: Props) {
         >
           <BugComposer
             backRef={reportBack}
-            log={`Handheld export, build ${game.buildId}`}
             onBack={onClose}
             fileBug={async (text, _log, attempt) => {
               reportBack.current?.focus({ preventScroll: true });

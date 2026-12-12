@@ -145,6 +145,36 @@ describe('games-host server', () => {
     expect(authorize).not.toHaveBeenCalled();
   });
 
+  it('serves web build files and reserves handheld packages for the export API', async () => {
+    const secret = 'test-internal-secret';
+    const host = createApp({
+      root,
+      appOrigin: 'https://app.example.test',
+      version: 'test',
+      workerScript,
+      releaseGate: true,
+      authorize: async () => true,
+      artifactProofSecret: secret,
+    });
+    const handheld = join(build, 'handheld');
+    await mkdir(handheld);
+    await writeFile(join(handheld, 'demo-mini.ogmpak'), 'synthetic Mini package');
+    await writeFile(join(handheld, 'demo-mini.ogmpak.json'), '{}');
+
+    for (const prefix of ['/g/demo/b1', `/d/demo/b1/${'a'.repeat(43)}`, '/h/demo/b1']) {
+      const request = (file: string) => {
+        const path = `${prefix}/${file}`;
+        const headers = prefix.startsWith('/h/')
+          ? { 'x-ogm-artifact-proof': createArtifactProof(secret, 'GET', path) }
+          : undefined;
+        return host.request(path, { headers });
+      };
+      expect((await request('game.js')).status).toBe(200);
+      expect((await request('handheld/demo-mini.ogmpak')).status).toBe(404);
+      expect((await request('handheld/demo-mini.ogmpak.json')).status).toBe(404);
+    }
+  });
+
   it('reports release authorization failures as retryable but continues to deny revoked access', async () => {
     let unavailable = true;
     const host = createApp({

@@ -32,7 +32,7 @@ export function BugComposer({
   onBack,
 }: {
   backRef?: Ref<HTMLButtonElement>;
-  log: string;
+  log?: string;
   fileBug: FileBug;
   captureStills?(): Promise<BugCapture[]>;
   captureReplay?(): Promise<BugReplay | undefined>;
@@ -74,7 +74,9 @@ export function BugComposer({
     setState('sending');
     try {
       const [stills, replay] = (await captureRequest.current) ?? [captures, undefined];
-      const result = replay ? await fileBug(text, log, bugId, stills, replay) : await fileBug(text, log, bugId, stills);
+      const result = replay
+        ? await fileBug(text, log ?? '', bugId, stills, replay)
+        : await fileBug(text, log ?? '', bugId, stills);
       if (attempt.current !== text) return;
       setSent({ text, jobId: result.jobId });
       setState('sent');
@@ -88,7 +90,7 @@ export function BugComposer({
     const text = draft.trim();
     if (text && state === 'compose') void send(text);
   };
-  const kb = Math.max(1, Math.round(new Blob([log]).size / 1024));
+  const logKb = log === undefined ? undefined : Math.max(1, Math.round(new Blob([log]).size / 1024));
 
   return (
     <>
@@ -102,10 +104,12 @@ export function BugComposer({
         {sent ? (
           <GlassChatMessage tone="self" failed={state === 'failed'}>
             {sent.text}
-            <GlassTag className="game-menu-attach">
-              <Icon name="paperclip" />
-              game.log
-            </GlassTag>
+            {logKb !== undefined && (
+              <GlassTag className="game-menu-attach">
+                <Icon name="paperclip" />
+                game.log
+              </GlassTag>
+            )}
           </GlassChatMessage>
         ) : null}
         {state === 'failed' && sent ? (
@@ -156,14 +160,16 @@ export function BugComposer({
           ) : null}
           {captureIncomplete ? <p role="status">Some recent screenshots could not be captured.</p> : null}
           {capturePending ? <p role="status">Preparing recent screenshots…</p> : null}
-          <div className="game-menu-chips">
-            <GlassTag>
-              <Icon name="paperclip" />
-              <span>
-                game.log <small>{kb} KB</small>
-              </span>
-            </GlassTag>
-          </div>
+          {logKb !== undefined && (
+            <div className="game-menu-chips">
+              <GlassTag>
+                <Icon name="paperclip" />
+                <span>
+                  game.log <small>{logKb} KB</small>
+                </span>
+              </GlassTag>
+            </div>
+          )}
           <form className="game-menu-comp" onSubmit={submit}>
             <GlassInput
               type="text"

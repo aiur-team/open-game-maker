@@ -1,9 +1,8 @@
-import type { ExportBlocker, ExportCompat, ExportMode } from '@ogm/contracts/handheld';
+import type { ExportBlocker, ExportCompat } from '@ogm/contracts/handheld';
 
 import { GlassChecklistMark, GlassRow, GlassRowList, GlassTag } from '../../components/glass';
 import { HandheldGlyph } from './HandheldGlyph';
 
-const modeLabel: Record<ExportMode, string> = { personal: 'For my devices', shareable: 'Shareable' };
 const kibibyte = 1024;
 const mebibyte = kibibyte * kibibyte;
 
@@ -38,23 +37,29 @@ function packDetails(blockers: readonly ExportBlocker[]) {
 
 export function CompatCheck({
   compat,
-  mode,
-  blockers,
+  personalBlockers,
+  isOwner,
   requires3d = false,
   isGbaRom = false,
 }: {
   compat: ExportCompat;
-  mode: ExportMode;
   /** The server may report updated rights after the initial check. */
-  blockers?: readonly ExportBlocker[];
+  personalBlockers?: readonly ExportBlocker[];
+  isOwner: boolean;
   requires3d?: boolean;
   isGbaRom?: boolean;
 }) {
   const kind = compat.checks.find((check) => check.key === 'kind');
-  const rights = compat.checks.find((check) => check.key === 'rights')?.modes[mode];
+  const rights = compat.checks.find((check) => check.key === 'rights')?.modes;
   const size = compat.checks.find((check) => check.key === 'size');
-  const rightsBlockers = blockers ?? rights?.blockers ?? [];
-  const packs = packDetails(rightsBlockers);
+  const personalBlocked = !!personalBlockers || rights?.personal.allowed === false;
+  const personalOnly = !personalBlocked && rights?.shareable.allowed === false;
+  const visibleBlockers = personalBlocked
+    ? (personalBlockers ?? rights?.personal.blockers)
+    : isOwner
+      ? rights?.shareable.blockers
+      : undefined;
+  const packs = packDetails(visibleBlockers ?? []);
   const sizeLabel = size?.bytes === undefined ? size?.reason : formatExportBytes(size.bytes);
   const checks = [
     {
@@ -62,15 +67,7 @@ export function CompatCheck({
       state: checkState(kind?.ok),
       value: kind?.ok ? (isGbaRom ? 'Game Boy Advance' : 'Canvas 2D') : kindFailure(kind?.reason, requires3d),
     },
-    {
-      title: 'Rights',
-      state: checkState(rightsBlockers.length ? false : rights?.allowed),
-      value: packs.size
-        ? `${packs.size} ${packs.size === 1 ? 'pack' : 'packs'}`
-        : rights?.allowed
-          ? modeLabel[mode]
-          : undefined,
-    },
+    ...(!rights ? [{ title: 'Rights', state: 'skip' as const, value: undefined }] : []),
     {
       title: 'Size',
       state: checkState(size?.ok),
@@ -92,6 +89,29 @@ export function CompatCheck({
           </GlassRow>
         ))}
       </GlassRowList>
+      {rights && (
+        <GlassRowList>
+          <GlassRow
+            role="status"
+            className="handheld-export-licence"
+            data-state={personalOnly ? 'warn' : personalBlocked ? 'fail' : 'pass'}
+          >
+            <HandheldGlyph name={personalOnly || personalBlocked ? 'warning' : 'licensed'} size={28} />
+            <div className="ogm-list-title">
+              <div>
+                {personalBlocked
+                  ? 'Download blocked by asset rights'
+                  : personalOnly
+                    ? 'Personal use only'
+                    : 'Licensed for publishing'}
+              </div>
+              {personalOnly && (
+                <div className="ogm-list-detail">Some assets are not licensed for publishing or resale</div>
+              )}
+            </div>
+          </GlassRow>
+        </GlassRowList>
+      )}
       {packs.size > 0 && (
         <section className="handheld-export-section" aria-label="Packs">
           <h3 className="handheld-export-caption">

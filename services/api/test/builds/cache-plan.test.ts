@@ -8,6 +8,7 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 
+import { completeBuildCache } from '../../src/builds/cache-plan.js';
 import { stageArtifact, publishStaged } from '../../src/builds/publish.js';
 import { collectBuildArtifact } from '../../src/releases/gc.js';
 import { ensureMainBranch } from '../../src/design/store.js';
@@ -110,6 +111,40 @@ function plan(deps: ReturnType<typeof world>['deps'], gameId: string, buildId: s
     JSON.parse(readFileSync(join(deps.config.gamesRoot, gameId, buildId, 'assets', 'cache-plan.json'), 'utf8')),
   );
 }
+
+describe('handheld export files', () => {
+  it.each([false, true])('keeps the package out of the web cache plan (private assets: %s)', async (privateAssets) => {
+    const { deps } = world();
+    const root = deps.config.gamesRoot;
+    const buildId = 'handheld-build';
+    const files = builtFiles(join(root, ids.game, buildId));
+    const pack = Buffer.from('handheld package bytes');
+    const receipt = Buffer.from('{"filename":"game-mini.ogmpak"}\n');
+    mkdirSync(join(files, 'handheld'));
+    writeFileSync(join(files, 'handheld', 'game-mini.ogmpak'), pack);
+    writeFileSync(join(files, 'handheld', 'game-mini.ogmpak.json'), receipt);
+
+    await completeBuildCache({
+      root,
+      files,
+      gameId: ids.game,
+      buildId,
+      previousBuildId: null,
+      sdkVersion: '^1.0.0',
+      privateAssets,
+    });
+
+    const sourcePaths = plan(deps, ids.game, buildId).entries.map(({ sourcePath }) => sourcePath);
+    expect(sourcePaths).toContain('index.html');
+    expect(sourcePaths).not.toContain('handheld/game-mini.ogmpak');
+    expect(sourcePaths).not.toContain('handheld/game-mini.ogmpak.json');
+    expect(existsSync(join(root, '_a'))).toBe(!privateAssets);
+    expect(existsSync(join(root, '_a', `${digest(pack)}.ogmpak`))).toBe(false);
+    expect(existsSync(join(root, '_a', `${digest(receipt)}.json`))).toBe(false);
+    expect(readFileSync(join(files, 'handheld', 'game-mini.ogmpak'))).toEqual(pack);
+    expect(readFileSync(join(files, 'handheld', 'game-mini.ogmpak.json'))).toEqual(receipt);
+  });
+});
 
 describe('draft cache plans', () => {
   it('keeps build references inside the draft rather than exposing shared addresses (#1197)', async () => {

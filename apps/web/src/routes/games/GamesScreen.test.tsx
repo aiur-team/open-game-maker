@@ -8,7 +8,7 @@ import { App } from '../../app/App';
 import { ApiError } from '../../lib/api/client';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { queryClient } from '../../app/query';
-import { refreshReleaseData } from '../game/releases/api';
+import { refreshReleaseData, releaseKeys } from '../game/releases/api';
 import { route as gameRoute } from '../game/route';
 import { GamesScreen } from './GamesScreen';
 import { clearGamesDenial, denyGames } from './gamesCache';
@@ -156,6 +156,9 @@ function LocationProbe() {
     <>
       <button data-testid="history-back" onClick={() => navigate(-1)}>
         Back
+      </button>
+      <button data-testid="history-forward" onClick={() => navigate(1)}>
+        Forward
       </button>
       <output data-testid="location">{`${location.pathname}${location.search}`}</output>
       <output data-testid="location-state">{JSON.stringify(location.state ?? null)}</output>
@@ -320,6 +323,61 @@ it('opens handheld export before play through the game settings cog for an eligi
   expect(screen.getByTestId('location')).toHaveTextContent(/^\/all$/u);
   expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
   expect(exportRequest?.aborted).toBe(true);
+  fireEvent.click(screen.getByTestId('history-forward'));
+  expect(await screen.findByRole('button', { name: 'Goblin Cellar settings' })).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
+});
+
+it('keeps an open export through a temporary refresh failure and closes it when access is lost', async () => {
+  session.userId = 'u_2';
+  session.capability = 'player';
+  exportBuildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const originalFetch = vi.mocked(fetch).getMockImplementation()!;
+  let detailsStatus = 200;
+  let exportSignal: AbortSignal | null | undefined;
+  vi.mocked(fetch).mockImplementation((input, init) => {
+    const url = String(input);
+    if (url.endsWith('/api/v1/games/g_2') && detailsStatus !== 200) {
+      return Promise.resolve(json({ error: 'unavailable' }, detailsStatus));
+    }
+    if (url.includes('/exports/compat')) {
+      exportSignal = init?.signal;
+      return new Promise<Response>((_resolve, reject) => {
+        exportSignal?.addEventListener('abort', () => reject(exportSignal?.reason), { once: true });
+      });
+    }
+    return originalFetch(input, init);
+  });
+  renderGames('/all?spotlight=g_2', client);
+  fireEvent.click(await screen.findByRole('button', { name: 'Goblin Cellar settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
+
+  async function refresh(status: number) {
+    detailsStatus = status;
+    await act(async () => {
+      await client.invalidateQueries({ queryKey: releaseKeys.published('g_2') });
+      // React Query schedules its observer notification after the request resolves.
+      await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    });
+  }
+
+  await refresh(503);
+  expect(screen.getByText('Checking the game')).toBeVisible();
+  expect(exportSignal?.aborted).toBe(false);
+
+  await refresh(403);
+  expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Goblin Cellar settings' })).not.toBeInTheDocument();
+  expect(exportSignal?.aborted).toBe(true);
+
+  await refresh(503);
+  expect(screen.queryByRole('button', { name: 'Goblin Cellar settings' })).not.toBeInTheDocument();
+
+  await refresh(200);
+  expect(await screen.findByRole('button', { name: 'Goblin Cellar settings' })).toBeVisible();
+  expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
 });
 
 it('refreshes handheld export when a game is published with the spotlight open', async () => {
