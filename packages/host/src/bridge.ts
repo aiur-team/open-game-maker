@@ -73,13 +73,14 @@ function parseInbound(raw: unknown): InboundEnvelope | null {
       const pad = { ...portable.pad };
       // Validate the action names and other values with a legal placeholder before removing Start.
       for (const action of startActions) pad[action] = 'south';
-      if (!gameManifestSchema.shape.portable.safeParse({ ...portable, pad }).success) return null;
-      for (const action of startActions) delete pad[action];
-      const recovered = gameToHostSchema.safeParse({
-        ...ready.data,
-        payload: { ...payload, manifest: { ...manifest, portable: { ...portable, pad } } },
-      });
-      return recovered.success ? { ...recovered.data, [ignoredStartBindings]: startActions } : null;
+      if (gameManifestSchema.shape.portable.safeParse({ ...portable, pad }).success) {
+        for (const action of startActions) delete pad[action];
+        const recovered = gameToHostSchema.safeParse({
+          ...ready.data,
+          payload: { ...payload, manifest: { ...manifest, portable: { ...portable, pad } } },
+        });
+        if (recovered.success) return { ...recovered.data, [ignoredStartBindings]: startActions };
+      }
     }
   }
   if (message.success) return message.data;

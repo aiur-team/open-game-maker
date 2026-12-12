@@ -4,7 +4,7 @@ import type { GameFrameOptions } from '@gm/host';
 import type { DesignDoc, GameManifest } from '@ogm/contracts/browser';
 
 import { startGamepadPoller } from '../../lib/input/gamepad';
-import { hidesHostPause, mountGameFrame, type GameFrameState } from './frame';
+import { hidesHostPause, mountGameFrame, type GameFrameState, type MountGameFrameOptions } from './frame';
 
 afterEach(() => document.body.replaceChildren());
 
@@ -12,7 +12,7 @@ function mount(
   onPauseRequest: (() => void) | null = vi.fn(),
   onRootRequest = vi.fn(),
   container = document.createElement('div'),
-  menu: { isHostMenuOpen?(): boolean; canHandleGamepadStart?(): boolean } = {},
+  menu: Pick<MountGameFrameOptions, 'isHostMenuOpen' | 'canHandleGamepadStart' | 'hostBack'> = {},
 ) {
   const listeners = new Map<string, (payload: never) => void>();
   const stops = new Map<string, () => void>();
@@ -48,7 +48,7 @@ function mount(
     ...(onPauseRequest ? { onPauseRequest } : {}),
     ...menu,
   });
-  expect(options?.capabilities).toContain('host.back');
+  expect(options?.capabilities.includes('host.back')).toBe(menu.hostBack !== false);
   expect(options?.capabilities.includes('host.pause')).toBe(onPauseRequest !== null);
   expect(options?.capabilities.includes('host.menuResume')).toBe(onPauseRequest !== null);
   options?.onReady?.({ id: 'blobs', title: 'Blobs', inputs: { actions: {} } } as GameManifest, []);
@@ -163,6 +163,17 @@ it('sends a controller system Back only while the game has enabled host Back', (
   controller.dispose();
   options!.onSystemButton!('back');
   expect(frame.send.mock.calls.filter(([type]) => type === 'navigation.back')).toHaveLength(1);
+});
+
+it('keeps controller Back out of frames that do not offer host Back', () => {
+  const { controller, frame, options, tellBack } = mount(null, vi.fn(), undefined, { hostBack: false });
+  try {
+    tellBack(true);
+    options!.onSystemButton!('back');
+    expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
+  } finally {
+    controller.dispose();
+  }
 });
 
 it('gives Start to the app when a nested route makes the game frame inert', () => {

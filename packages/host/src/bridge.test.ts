@@ -168,10 +168,6 @@ describe('HostBridge', () => {
       pad: { jump: 'select', pause: 'start' },
     };
     try {
-      expect(validator(ready('invalid', { ...portable, pad: { ...portable.pad, jump: 'unknown' } }))).toBeNull();
-      expect(validator(ready('invalid-key', { ...portable, pad: { ...portable.pad, '': 'start' } }))).toBeNull();
-      expect(error).not.toHaveBeenCalled();
-
       const message = validator(ready('valid', portable));
       expect(message).not.toBeNull();
       expect(error).not.toHaveBeenCalled();
@@ -185,6 +181,32 @@ describe('HostBridge', () => {
       error.mockRestore();
     }
   });
+
+  it.each([{ pad: { jump: 'unknown', pause: 'start' } }, { pad: { jump: 'select', '': 'start' } }, { standard: 2 }])(
+    'keeps READY compatible when the portable block with Start is unsupported (%o)',
+    async (override) => {
+      const { bridge, inbound, validator } = harness(() => 'owner');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+        ...override,
+      };
+      try {
+        const message = validator(ready('unsupported', portable));
+        expect(message).not.toBeNull();
+        inbound(message);
+        expect((await bridge.whenReady).manifest.portable).toBeUndefined();
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
 
   it('allows mutations only for owner and editor roles', () => {
     expect(canApply('owner')).toBe(true);

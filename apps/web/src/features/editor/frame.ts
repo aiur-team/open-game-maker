@@ -368,6 +368,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         if (button === 'pause') {
           if (options.onPauseRequest && handlesGamepadStart() && !dispatchGamepadEscape()) options.onPauseRequest();
         } else if (
+          options.hostBack &&
           handlesSystemButtons() &&
           current.back?.enabled &&
           !options.isHostMenuOpen?.() &&

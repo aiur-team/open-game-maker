@@ -366,6 +366,14 @@ export class GamepadPoller {
 
   private blockActiveInputs(pad: StandardPad): void {
     this.releaseInactiveBindings(pad);
+    // Back can change between a system button and a game action at this boundary.
+    const back = this.systemButtons.back;
+    if (back && this.options.onSystemButton) {
+      const held = this.systemHeld.get(pad.index) ?? new Set<HostButton>();
+      if (pad.buttons[HOST_BUTTONS.indexOf(back)]?.pressed) held.add(back);
+      else held.delete(back);
+      this.systemHeld.set(pad.index, held);
+    }
     for (const button of HOST_BUTTONS) {
       if (this.buttonActive(pad, button)) this.blockBinding(pad.index, button, 'button');
     }

@@ -352,6 +352,43 @@ describe('GamepadPoller', () => {
     expect(onSystemButton).toHaveBeenLastCalledWith('pause', 0);
   });
 
+  it('waits for a held Select to be released when a control set gives it back to the host', () => {
+    const onSystemButton = vi.fn();
+    const buttons = Array<number>(17).fill(0);
+    const poller = new GamepadPoller({ getGamepads: () => [pad(0, buttons)], onSystemButton });
+    poller.setMapping({ map: 'select' }, { map: 'button' });
+    buttons[0] = 1;
+    poller.poll(0);
+
+    buttons[0] = 0;
+    buttons[8] = 1;
+    poller.setMapping(undefined, { talk: 'button' }, true);
+    poller.poll(16);
+    expect(onSystemButton).not.toHaveBeenCalled();
+
+    buttons[8] = 0;
+    poller.poll(32);
+    buttons[8] = 1;
+    poller.poll(48);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('back', 0);
+  });
+
+  it('recognizes a new Back press after sampling a released Select at a control set change', () => {
+    const onSystemButton = vi.fn();
+    const buttons = Array<number>(17).fill(0);
+    const poller = new GamepadPoller({ getGamepads: () => [pad(0, buttons)], onSystemButton });
+    poller.setMapping({ map: 'select' }, { map: 'button' });
+    buttons[8] = 1;
+    poller.poll(0);
+
+    buttons[8] = 0;
+    poller.setMapping(undefined, { talk: 'button' }, true);
+    buttons[8] = 1;
+    poller.poll(16);
+
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('back', 0);
+  });
+
   it('applies a dead zone and emits unchanged state only as a keepalive', () => {
     let now = 0;
     let current = pad(0, [1], [0.1, 0.1, 0, 0]);
