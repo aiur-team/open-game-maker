@@ -139,6 +139,38 @@ describe('GamepadPoller', () => {
     );
   });
 
+  it('does not let sub-button drift claim the first player seat at dialog dismissal', () => {
+    const drifting = pad(0, [0, 0, 0, 0, 0, 0, 0.25]);
+    const heldButton = pad(1, [1]);
+    let pads: (Gamepad | null)[] = [drifting, heldButton];
+    const frames = vi.fn();
+    const poller = new GamepadPoller({ getGamepads: () => pads, now: () => 10 });
+    poller.onFrame(frames);
+
+    poller.captureSnapshots(vi.fn())();
+    poller.setMapping({ jump: 'a', brake: 'lt' }, { jump: 'button', brake: 'axis' });
+    poller.poll(10);
+    expect(frames).toHaveBeenLastCalledWith(
+      expect.objectContaining({ playerIndex: 0, actions: { jump: false, brake: 0 } }),
+    );
+
+    pads = [drifting, pad(1, [])];
+    poller.poll(20);
+    pads = [drifting, pad(1, [1])];
+    poller.poll(30);
+    expect(frames).toHaveBeenLastCalledWith(
+      expect.objectContaining({ playerIndex: 0, actions: { jump: true, brake: 0 } }),
+    );
+
+    pads = [pad(0, []), pad(1, [])];
+    poller.poll(40);
+    pads = [pad(0, [1, 0, 0, 0, 0, 0, 0.25]), pad(1, [])];
+    poller.poll(50);
+    expect(frames).toHaveBeenLastCalledWith(
+      expect.objectContaining({ playerIndex: 1, actions: { jump: true, brake: 0.25 } }),
+    );
+  });
+
   it('blocks a partly held trigger when the mapping changes from a button to an axis after dismissal', () => {
     const held = pad(0, [0, 0, 0, 0, 0, 0, 0.25]);
     let current = pad(0, [1]);

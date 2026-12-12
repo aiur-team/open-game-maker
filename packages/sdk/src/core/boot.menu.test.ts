@@ -216,21 +216,23 @@ it.each([false, true])('releases held local actions on the first running step (m
   try {
     input({ ...gamepad, actions: { move: { x: 1, y: 0 } } });
     input({ playerIndex: 0, tick: 0, source: 'keyboard', actions: { go: true } });
+    input({ ...gamepad, playerIndex: 1, actions: { move: { x: -1, y: 0 } } });
     runtime.clock.advance(17);
-    expect(move.mock.calls).toEqual([[{ x: 1, y: 0 }]]);
+    expect(move.mock.calls).toEqual([[{ x: 1, y: 0 }], [{ x: -1, y: 0 }]]);
     expect(go.mock.calls).toEqual([[true]]);
 
     bridge.onMessage!(message('lifecycle.pause', {}));
     void runtime.host.textEntry!.open({ kind: 'initials', maxLength: 3 });
     runtime.clock.advance(17);
-    expect(move).toHaveBeenCalledTimes(1);
+    expect(move).toHaveBeenCalledTimes(2);
     expect(go).toHaveBeenCalledTimes(1);
 
     bridge.onMessage!(message('lifecycle.resume', {}));
     input({ ...gamepad, cancelPending: true, actions: { move: { x: 0, y: 1 } } });
+    input({ ...gamepad, playerIndex: 1, actions: { move: { x: 0, y: -1 } } });
     input({ playerIndex: 1, tick: 0, source: 'network', actions: { remote: true } });
     runtime.clock.advance(17);
-    expect(move.mock.calls).toEqual([[{ x: 1, y: 0 }], [{ x: 0, y: 0 }]]);
+    expect(move.mock.calls).toEqual([[{ x: 1, y: 0 }], [{ x: -1, y: 0 }], [{ x: 0, y: 0 }], [{ x: 0, y: 0 }]]);
     expect(go.mock.calls).toEqual([[true], [false]]);
     expect(remote).toHaveBeenCalledExactlyOnceWith(true);
     const frames = step.mock.lastCall![1];
@@ -238,11 +240,18 @@ it.each([false, true])('releases held local actions on the first running step (m
     expect(local).toHaveLength(merged ? 1 : 2);
     expect(Object.assign({}, ...local.map(({ actions }) => actions))).toEqual({ move: { x: 0, y: 0 }, go: false });
     expect(frames).toContainEqual(
-      expect.objectContaining({ playerIndex: 1, source: 'network', actions: { remote: true } }),
+      expect.objectContaining({
+        playerIndex: 1,
+        source: 'network',
+        actions: expect.objectContaining({ remote: true }),
+      }),
+    );
+    expect(frames).toContainEqual(
+      expect.objectContaining({ playerIndex: 1, actions: expect.objectContaining({ move: { x: 0, y: 0 } }) }),
     );
 
     runtime.clock.advance(17);
-    expect(move).toHaveBeenCalledTimes(2);
+    expect(move).toHaveBeenCalledTimes(4);
     expect(go).toHaveBeenCalledTimes(2);
   } finally {
     runtime.dispose();

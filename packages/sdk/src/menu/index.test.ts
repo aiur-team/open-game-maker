@@ -178,6 +178,30 @@ describe('createMenu', () => {
     expect(clicks).toEqual(['play']);
   });
 
+  it('uses the first direct pad sample after text entry only to record held buttons', () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 }));
+    const pad = { index: 0, connected: true, buttons, axes: [0, 0, 0, 0] } as unknown as Gamepad;
+    const { root } = title();
+    const onBack = vi.fn();
+    open({ root, getGamepads: () => [pad], onBack });
+
+    const release = holdMenuInput();
+    vi.mocked(document.hasFocus).mockReturnValue(false);
+    buttons[1]!.pressed = true;
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    release();
+    vi.advanceTimersByTime(20);
+    expect(onBack).not.toHaveBeenCalled();
+
+    buttons[1]!.pressed = false;
+    vi.advanceTimersByTime(20);
+    buttons[1]!.pressed = true;
+    vi.advanceTimersByTime(20);
+    expect(onBack).toHaveBeenCalledOnce();
+  });
+
   it('gives input to the newest menu and hands it back when that menu closes', () => {
     const { root, clicks } = title();
     open({ root });

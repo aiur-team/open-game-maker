@@ -97,6 +97,34 @@ describe('text entry', () => {
     }
   });
 
+  it('keeps keyboard and touch entry available when the browser blocks gamepad access', () => {
+    const descriptor = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => {
+        throw new DOMException('blocked by permissions policy', 'SecurityError');
+      },
+    });
+    const host = document.createElement('div');
+    document.body.append(host);
+    const result = vi.fn();
+    let view: ReturnType<typeof mountTextEntry> | undefined;
+    try {
+      view = mountTextEntry(host, { kind: 'code', maxLength: 2, charset: 'K7' }, result);
+      const buttons = [...host.querySelectorAll('button')];
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', bubbles: true }));
+      buttons[1]!.click();
+      buttons.at(-1)!.click();
+      expect(result).toHaveBeenCalledExactlyOnceWith('K7');
+      expect(host.querySelector('[data-gm-text-entry]')).toBeNull();
+    } finally {
+      view?.dispose();
+      host.remove();
+      if (descriptor) Object.defineProperty(navigator, 'getGamepads', descriptor);
+      else Reflect.deleteProperty(navigator, 'getGamepads');
+    }
+  });
+
   it('types a space in a name and accepts on Control+Enter', () => {
     const host = document.createElement('div');
     document.body.append(host);

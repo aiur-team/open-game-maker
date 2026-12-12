@@ -41,6 +41,8 @@ export type RuntimeInputOptions = Omit<InputMergerOptions, 'bridge' | 'localPlay
   localPlayerIndex?: number;
 };
 
+type ActionRelease = { source: ActionFrame['source']; value: ActionValue };
+
 const zeroRenderInfo = (): RenderInfo => ({
   calls: 0,
   triangles: 0,
@@ -68,9 +70,9 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private keyboardBindings: Record<string, string> | undefined;
   private defaultKeyboardBindings: Record<string, string> = {};
   private replayingInput = false;
-  private localInputHeld = false;
+  private localInputHeld: 'all' | 'seat' | undefined;
   private releaseLocalActions = false;
-  private readonly localActionReleases = new Map<string, { source: ActionFrame['source']; value: ActionValue }>();
+  private readonly localActionReleases = new Map<number, Map<string, ActionRelease>>();
   private currentLocalPlayerIndex = 0;
   private readonly pendingHostFrames: ActionFrame[] = [];
   private netController: NetController | undefined;
@@ -177,7 +179,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.inputMerger = merger;
     this.defaultKeyboardBindings = { ...options.mapping.keyboard };
     if (this.keyboardBindings) merger.setKeyboardMapping(this.keyboardBindings);
-    if (this.localInputHeld) merger.setLocalInputHeld(true);
+    if (this.localInputHeld) merger.setLocalInputHeld(true, this.localInputHeld === 'all');
     return merger;
   }
 
@@ -193,19 +195,19 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.inputMerger?.discardTransient();
   }
 
-  setLocalInputHeld(held: boolean, releaseActions = false): void {
-    this.localInputHeld = held;
-    this.releaseLocalActions ||= releaseActions && this.localActionReleases.size > 0;
+  setLocalInputHeld(held: boolean, allPlayers = false): void {
+    this.localInputHeld = held ? (allPlayers ? 'all' : 'seat') : undefined;
+    this.releaseLocalActions ||= allPlayers && this.localActionReleases.size > 0;
     const discarded: ActionFrame[] = [];
     for (let i = this.pendingHostFrames.length - 1; i >= 0; i--) {
       const frame = this.pendingHostFrames[i]!;
-      if (frame.playerIndex === this.currentLocalPlayerIndex && frame.source !== 'network') {
+      if (frame.source !== 'network' && (allPlayers || frame.playerIndex === this.currentLocalPlayerIndex)) {
         discarded.unshift(frame);
         this.pendingHostFrames.splice(i, 1);
       }
     }
     if (discarded.length) for (const listener of this.hostInputListeners) listener(discarded, this.clock.tick, false);
-    this.inputMerger?.setLocalInputHeld(held);
+    this.inputMerger?.setLocalInputHeld(held, allPlayers);
   }
 
   private updateLocalActionReleases(frames: ActionFrame[]): void {
@@ -213,48 +215,45 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       // Network sampling takes the first frame for the local seat. Keep any fresh input in that frame.
       const singleLocalFrame =
         this.inputMerger || this.netController?.mode === 'per-seat' || this.netController?.stepLocally === false;
-      const mergedIndex = singleLocalFrame
-        ? frames.findIndex(({ playerIndex }) => playerIndex === this.currentLocalPlayerIndex)
-        : -1;
-      if (mergedIndex >= 0) {
-        const frame = frames[mergedIndex]!;
-        const neutral = Object.fromEntries(
-          Array.from(this.localActionReleases, ([action, { value }]) => [action, value]),
-        );
-        frames[mergedIndex] = { ...frame, actions: { ...neutral, ...frame.actions } };
-      } else {
-        const releases = new Map<ActionFrame['source'], Record<string, ActionValue>>();
-        for (const [action, { source, value }] of this.localActionReleases) {
-          const actions = releases.get(source) ?? (Object.create(null) as Record<string, ActionValue>);
-          actions[action] = value;
-          releases.set(source, actions);
+      const releaseFrames: ActionFrame[] = [];
+      for (const [playerIndex, releases] of this.localActionReleases) {
+        const mergedIndex = singleLocalFrame ? frames.findIndex((frame) => frame.playerIndex === playerIndex) : -1;
+        if (mergedIndex >= 0) {
+          const frame = frames[mergedIndex]!;
+          const neutral = Object.fromEntries(Array.from(releases, ([action, { value }]) => [action, value]));
+          frames[mergedIndex] = { ...frame, actions: { ...neutral, ...frame.actions } };
+          continue;
         }
-        // Deliver releases on a fixed step, before any fresh input from this step.
-        frames.unshift(
-          ...Array.from(releases, ([source, actions]) => ({
-            playerIndex: this.currentLocalPlayerIndex,
-            tick: this.clock.tick,
-            source,
-            actions,
-          })),
-        );
+        const bySource = new Map<ActionFrame['source'], Record<string, ActionValue>>();
+        for (const [action, { source, value }] of releases) {
+          const actions = bySource.get(source) ?? (Object.create(null) as Record<string, ActionValue>);
+          actions[action] = value;
+          bySource.set(source, actions);
+        }
+        for (const [source, actions] of bySource)
+          releaseFrames.push({ playerIndex, tick: this.clock.tick, source, actions });
       }
+      // Deliver releases on a fixed step, before any fresh input from this step.
+      frames.unshift(...releaseFrames);
       this.localActionReleases.clear();
       this.releaseLocalActions = false;
     }
     if (!this.host.textEntry) return;
     for (const { playerIndex, source, actions } of frames) {
-      if (playerIndex !== this.currentLocalPlayerIndex || source === 'network') continue;
+      if (source === 'network') continue;
+      const releases = this.localActionReleases.get(playerIndex) ?? new Map<string, ActionRelease>();
       for (const [action, value] of Object.entries(actions)) {
         if (typeof value === 'object') {
-          if (value.x !== 0 || value.y !== 0) this.localActionReleases.set(action, { source, value: { x: 0, y: 0 } });
-          else this.localActionReleases.delete(action);
+          if (value.x !== 0 || value.y !== 0) releases.set(action, { source, value: { x: 0, y: 0 } });
+          else releases.delete(action);
         } else if (value) {
-          this.localActionReleases.set(action, { source, value: typeof value === 'boolean' ? false : 0 });
+          releases.set(action, { source, value: typeof value === 'boolean' ? false : 0 });
         } else {
-          this.localActionReleases.delete(action);
+          releases.delete(action);
         }
       }
+      if (releases.size) this.localActionReleases.set(playerIndex, releases);
+      else this.localActionReleases.delete(playerIndex);
     }
   }
 

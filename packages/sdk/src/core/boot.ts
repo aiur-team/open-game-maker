@@ -446,7 +446,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
                 () => {
                   reportInputHeld = true;
                   try {
-                    active.setLocalInputHeld(true);
+                    refreshLocalInputHold();
                   } catch (error) {
                     reportInputHeld = false;
                     throw error;
@@ -615,9 +615,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'input.frame':
           if (
-            (reportInputHeld || host.textEntryActive) &&
-            envelope.payload.playerIndex === active.localPlayerIndex &&
-            envelope.payload.source !== 'network'
+            envelope.payload.source !== 'network' &&
+            (host.textEntryActive || (reportInputHeld && envelope.payload.playerIndex === active.localPlayerIndex))
           ) {
             if (host.textEntryActive) deliverMenuFrame(envelope.payload as ActionFrame, false);
             if (replayEnabled && !replayMode)

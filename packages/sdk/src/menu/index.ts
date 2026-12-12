@@ -202,8 +202,8 @@ let padsFocused = false;
 
 function pollPads(act: boolean): void {
   const getGamepads = stack.at(-1)?.options.getGamepads ?? (() => navigator.getGamepads?.() ?? []);
-  const focused = document.hasFocus();
-  // Pads are unreadable without focus; the first read after gaining it only notes what is already held.
+  const focused = document.hasFocus() && !menuInputHeld();
+  // The first read after the menu regains pad input only notes what is already held.
   if (!padsFocused) act = false;
   padsFocused = focused;
   if (!focused) return;
@@ -231,7 +231,10 @@ const KEY_DIRECTIONS: Record<string, MenuDirection> = {
   ArrowRight: 'right',
 };
 const directionKeysDown = new Set<string>();
-const clearDirectionKeys = () => directionKeysDown.clear();
+const resetInputFocus = () => {
+  directionKeysDown.clear();
+  padsFocused = false;
+};
 
 function typing(target: EventTarget | null): boolean {
   return (
@@ -282,8 +285,8 @@ function install(): void {
   }
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp, true);
-  window.addEventListener('blur', clearDirectionKeys);
-  const stopInputHold = onMenuInputHold(clearDirectionKeys);
+  window.addEventListener('blur', resetInputFocus);
+  const stopInputHold = onMenuInputHold(resetInputFocus);
   // Pads are only read while a menu is open: take their held state first, so a held A does not press this menu.
   padsFocused = false;
   pollPads(false);
@@ -299,9 +302,9 @@ function install(): void {
     running = false;
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
-    window.removeEventListener('blur', clearDirectionKeys);
+    window.removeEventListener('blur', resetInputFocus);
     stopInputHold();
-    clearDirectionKeys();
+    resetInputFocus();
     cancelAnimationFrame(handle);
   };
 }

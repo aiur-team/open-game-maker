@@ -122,6 +122,19 @@ describe('the runtime seam', () => {
     ]);
   });
 
+  it('discards queued local input from other seats when text entry opens', () => {
+    const { runtime, dispatched } = harness(hostManifest);
+    const local: ActionFrame = { playerIndex: 1, tick: 0, source: 'gamepad', actions: { move: 1 } };
+    const remote: ActionFrame = { ...local, source: 'network', actions: { move: -1 } };
+    runtime.acceptHostFrame(local);
+    runtime.acceptHostFrame(remote);
+
+    runtime.setLocalInputHeld(true, true);
+    runtime.advance(STEP_MS);
+
+    expect(dispatched).toEqual([[remote]]);
+  });
+
   it('lets every seat simulate in per-seat mode, whichever role it holds', () => {
     const { runtime, controller, dispatched, steps } = harness(perSeatManifest);
     expect(controller.mode).toBe('per-seat');
