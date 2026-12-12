@@ -79,12 +79,18 @@ it('allows only the game editor to add catalogue assets and reads used-in data',
 
   expect(execute).not.toHaveBeenCalled();
   expect((await post(creator, ['asset-a'])).status).toBe(200);
-  expect(execute).toHaveBeenCalledWith({
-    kind: 'update_asset_allowlist',
-    gameId: game,
-    additions: [{ id: 'asset-a', addedBy: creator }],
-    removals: [],
-  });
+  expect(execute).toHaveBeenCalledWith(
+    expect.objectContaining({
+      kind: 'update_asset_allowlist',
+      gameId: game,
+      additions: [{ id: 'asset-a', addedBy: creator }],
+      removals: [],
+      restore: ['asset-a'],
+      decisions: [
+        expect.objectContaining({ id: 'asset-a', state: 'allowed', decidedBy: creator, at: expect.any(String) }),
+      ],
+    }),
+  );
   const remove = (user: string, ids: string[]) =>
     app.request(url, {
       method: 'DELETE',
@@ -95,12 +101,17 @@ it('allows only the game editor to add catalogue assets and reads used-in data',
   expect((await remove(other, ['asset-a'])).status).toBe(404);
   expect((await remove(creator, [])).status).toBe(400);
   expect((await remove(creator, ['asset-a'])).status).toBe(200);
-  expect(execute).toHaveBeenLastCalledWith({
-    kind: 'update_asset_allowlist',
-    gameId: game,
-    additions: [],
-    removals: ['asset-a'],
-  });
+  expect(execute).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      kind: 'update_asset_allowlist',
+      gameId: game,
+      additions: [],
+      removals: ['asset-a'],
+      decisions: [
+        expect.objectContaining({ id: 'asset-a', state: 'not-yet', decidedBy: creator, at: expect.any(String) }),
+      ],
+    }),
+  );
   const atlas = 'angais-pixel-art-atlas';
   index.packs.push({ id: atlas } as CatalogIndex['packs'][number]);
   index.atlas = {

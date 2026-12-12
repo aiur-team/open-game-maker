@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AssetAllowlist, AssetAllowlistEntry, AssetPackRules } from './assets-allowlist.js';
+import { AssetDecision, AssetDecisions } from './asset-decisions.js';
 import { AssetScope } from './asset-scope.js';
 import { lockEntrySchema } from './assets.js';
 
@@ -71,6 +72,9 @@ export const CommitOp = z.discriminatedUnion('kind', [
       exclusions: z.array(Identifier).max(100).optional(),
       restore: z.array(Identifier).max(100).optional(),
       includePackRules: z.boolean().optional(),
+      decisions: z.array(AssetDecision).max(100).optional(),
+      includeDecisions: z.boolean().optional(),
+      preserveUnchangedDecisions: z.boolean().optional(),
       /** Replaces the game's `assets.scope.json` (#2382). */
       scope: AssetScope.optional(),
       includeScope: z.boolean().optional(),
@@ -180,6 +184,7 @@ export const CommitResult = z.discriminatedUnion('ok', [
       sha: z.string().min(1),
       allowlist: AssetAllowlist.optional(),
       packRules: AssetPackRules.optional(),
+      decisions: AssetDecisions.optional(),
       scope: AssetScope.optional(),
     })
     .strict(),

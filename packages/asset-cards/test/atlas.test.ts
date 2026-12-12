@@ -16,6 +16,9 @@ import {
   buildAtlasDatabase,
   buildCatalog,
   buildIndex,
+  catalogTaxonomyPage,
+  catalogTaxonomyTree,
+  existingAtlasIds,
   materializeAtlasSprite,
   readAtlasRgba,
   searchAtlas,
@@ -39,7 +42,7 @@ function npy(descr: string, shape: number[], bytes: Buffer): Buffer {
   return Buffer.concat([preamble, header, bytes]);
 }
 
-async function atlasFixture(): Promise<{ root: string; index: CardIndex }> {
+async function atlasFixture(subjects = ['potion icon', 'sword icon']): Promise<{ root: string; index: CardIndex }> {
   const root = mkdtempSync(join(tmpdir(), 'atlas-'));
   const extracted = atlasExtractedRoot(root);
   mkdirSync(extracted, { recursive: true });
@@ -73,7 +76,7 @@ async function atlasFixture(): Promise<{ root: string; index: CardIndex }> {
   index.cards.push(collection);
   buildAtlasDatabase(atlasDatabasePath(root), {
     captions: ['red potion icon', 'blue sword icon'],
-    subjects: ['potion icon', 'sword icon'],
+    subjects,
     storageFiles: [
       { path: 'tokens.npy', sha256: `sha256:${'a'.repeat(64)}`, bytes: tokenBytes.length, format: 'npy' },
       { path: 'palette.npy', sha256: `sha256:${'b'.repeat(64)}`, bytes: 9, format: 'npy' },
@@ -83,6 +86,103 @@ async function atlasFixture(): Promise<{ root: string; index: CardIndex }> {
 }
 
 describe('Pixel Art Atlas', () => {
+  it('validates a batch of atlas IDs without admitting missing or noncanonical rows', async () => {
+    const { root } = await atlasFixture();
+    const ids = [
+      't1:angais-pixel-art-atlas/sprites/0@1.4m',
+      't1:angais-pixel-art-atlas/sprites/1@1.4m',
+      't1:angais-pixel-art-atlas/sprites/2@1.4m',
+      't1:angais-pixel-art-atlas/sprites/01@1.4m',
+    ];
+    expect([...existingAtlasIds(root, ids)]).toEqual(ids.slice(0, 2));
+  });
+
+  it('counts known monster subjects separately from item sprites', async () => {
+    const { root, index } = await atlasFixture(['potion icon', 'goblin']);
+    const catalogue = buildCatalog(index, [{ id: 'angais-pixel-art-atlas' }]);
+    catalogue.atlas = { root, cards: index };
+    const tree = await catalogTaxonomyTree(catalogue, { allowedPacks: ['angais-pixel-art-atlas'] });
+    const family = tree.nodes
+      .find((node) => node.id === 'visual')
+      ?.children.find((node) => node.id === 'pixel-art')
+      ?.children.find((node) => node.id === 'angais-pixel-art-atlas');
+    expect(family?.children.find((node) => node.id === 'items')?.count).toBe(1);
+    expect(family?.children.find((node) => node.id === 'monsters')?.count).toBe(1);
+    const branch = {
+      type: 'visual' as const,
+      look: 'pixel-art',
+      family: 'angais-pixel-art-atlas',
+      content: 'monsters',
+      pack: 'angais-pixel-art-atlas',
+    };
+    const monsters = await catalogTaxonomyPage(catalogue, { allowedPacks: [branch.pack] }, branch, 1);
+    expect(monsters.assets.map((asset) => [asset.id, asset.taxonomy.content])).toEqual([
+      ['t1:angais-pixel-art-atlas/sprites/1@1.4m', 'monsters'],
+    ]);
+    expect(monsters.nextCursor).toBeNull();
+    const items = await catalogTaxonomyPage(
+      catalogue,
+      { allowedPacks: [branch.pack] },
+      { ...branch, content: 'items' },
+      1,
+    );
+    expect(items.assets.map((asset) => asset.id)).toEqual(['t1:angais-pixel-art-atlas/sprites/0@1.4m']);
+    const withoutMonster = await catalogTaxonomyTree(catalogue, {
+      allowedPacks: ['angais-pixel-art-atlas'],
+      excludedIds: ['t1:angais-pixel-art-atlas/sprites/1@1.4m'],
+    });
+    const filteredFamily = withoutMonster.nodes
+      .find((node) => node.id === 'visual')
+      ?.children.find((node) => node.id === 'pixel-art')
+      ?.children.find((node) => node.id === 'angais-pixel-art-atlas');
+    expect(filteredFamily?.children.find((node) => node.id === 'monsters')).toBeUndefined();
+  }, 60_000);
+
+  it('counts lazy atlas assets in the taxonomy and honours game exclusions', async () => {
+    const { root, index } = await atlasFixture();
+    const catalogue = buildCatalog(index, [{ id: 'angais-pixel-art-atlas' }]);
+    catalogue.atlas = { root, cards: index };
+    const all = await catalogTaxonomyTree(catalogue, { allowedIds: [], allowedPacks: ['angais-pixel-art-atlas'] });
+    expect(all.total).toBe(2);
+    expect(all.nodes.find((node) => node.id === 'visual')?.count).toBe(2);
+    const allowed = await catalogTaxonomyTree(catalogue, {
+      allowedPacks: ['angais-pixel-art-atlas'],
+      excludedIds: ['t1:angais-pixel-art-atlas/sprites/1@1.4m'],
+    });
+    expect(allowed.total).toBe(1);
+    const single = await catalogTaxonomyTree(catalogue, {
+      allowedIds: ['t1:angais-pixel-art-atlas/sprites/0@1.4m'],
+      allowedPacks: [],
+    });
+    expect(single.total).toBe(1);
+    const atlasOnly = {
+      ...catalogue,
+      assets: catalogue.assets.filter((asset) => asset.pack.id === 'angais-pixel-art-atlas'),
+    };
+    expect(
+      (
+        await catalogTaxonomyTree(atlasOnly, {
+          all: true,
+          state: 'not-yet',
+          allowedPacks: ['angais-pixel-art-atlas'],
+          excludedIds: ['t1:angais-pixel-art-atlas/sprites/1@1.4m'],
+        })
+      ).total,
+    ).toBe(1);
+    expect(
+      (
+        await catalogTaxonomyTree(atlasOnly, {
+          all: true,
+          state: 'disliked',
+          allowedPacks: ['angais-pixel-art-atlas'],
+          excludedIds: ['t1:angais-pixel-art-atlas/sprites/1@1.4m'],
+          dislikedIds: ['t1:angais-pixel-art-atlas/sprites/1@1.4m'],
+        })
+      ).total,
+    ).toBe(1);
+    expect((await catalogTaxonomyTree(catalogue, { view: 'iso' })).total).toBe(0);
+  }, 60_000);
+
   it('prepares exact word counts without a query-time postings scan', async () => {
     const { root } = await atlasFixture();
     const dbPath = atlasDatabasePath(root);

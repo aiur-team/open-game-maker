@@ -1,0 +1,31 @@
+{
+  "version": 1,
+  "types": [
+    { "id": "visual", "label": "Visual" },
+    { "id": "audio", "label": "Audio" },
+    { "id": "other", "label": "Other" }
+  ],
+  "looks": [
+    { "id": "pixel-art", "label": "Pixel art" },
+    { "id": "low-poly", "label": "Low poly" },
+    { "id": "hd", "label": "HD" },
+    { "id": "2d", "label": "2D" }
+  ],
+  "content": [
+    { "id": "characters", "label": "Characters" },
+    { "id": "monsters", "label": "Monsters" },
+    { "id": "environment", "label": "Environment" },
+    { "id": "items", "label": "Items" },
+    { "id": "ui", "label": "UI" }
+  ],
+  "audio": [
+    { "id": "music", "label": "Music" },
+    { "id": "sfx", "label": "SFX" },
+    { "id": "ambience", "label": "Ambience" }
+  ],
+  "views": [
+    { "id": "iso", "label": "Isometric" },
+    { "id": "topdown", "label": "Top-down" },
+    { "id": "side", "label": "Side" }
+  ]
+}

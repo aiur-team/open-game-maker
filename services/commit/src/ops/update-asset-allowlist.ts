@@ -2,13 +2,17 @@ import { basename } from 'node:path';
 
 import {
   AssetAllowlist,
+  AssetDecisions,
   AssetPackRules,
   AssetScope,
+  changedSelectionDecisions,
   EMPTY_ASSET_SCOPE,
   serializeAssetAllowlist,
+  serializeAssetDecisions,
   serializeAssetScope,
   serializeAssetPackRules,
   updateAssetAllowlist as updateList,
+  updateAssetDecisions,
   updateAssetPackRules,
 } from '@ogm/contracts';
 
@@ -32,7 +36,9 @@ export async function updateAssetAllowlist(
   const path = `${folder}/assets.allow.json`;
   const rulesPath = `${folder}/assets.pack-rules.json`;
   const scopePath = `${folder}/assets.scope.json`;
+  const decisionsPath = `${folder}/assets.decisions.json`;
   const wantsScope = op.scope !== undefined || op.includeScope === true;
+  const wantsDecisions = op.decisions !== undefined || op.includeDecisions === true;
   const github = await context.app.forOwner(repository.owner);
   const identity = await context.app.identity();
   for (let attempt = 0; attempt < 3; attempt++) {
@@ -85,7 +91,33 @@ export async function updateAssetAllowlist(
         if (!(error instanceof GitHubRequestError && error.status === 404)) throw error;
       }
     }
+    let decisions: AssetDecisions = { version: 1, assets: [] };
+    if (wantsDecisions) {
+      let contents: { content: string; encoding: string; sha?: string } | undefined;
+      try {
+        const result = await github.request<{ content: string; encoding: string; sha?: string }>(
+          'GET /repos/{owner}/{repo}/contents/{path}',
+          { owner: repository.owner, repo: repository.name, path: decisionsPath, ref: base },
+        );
+        contents = result.data;
+      } catch (error) {
+        if (!(error instanceof GitHubRequestError && error.status === 404)) throw error;
+      }
+      if (contents) {
+        if (contents.encoding === 'none' && contents.sha && /^[a-f0-9]{40}$/iu.test(contents.sha)) {
+          const blob = await github.request<{ content: string; encoding: string }>(
+            'GET /repos/{owner}/{repo}/git/blobs/{file_sha}',
+            { owner: repository.owner, repo: repository.name, file_sha: contents.sha },
+          );
+          contents = blob.data;
+        }
+        if (contents.encoding !== 'base64')
+          return refused('denylist', 'invalid asset decisions encoding', decisionsPath);
+        decisions = AssetDecisions.parse(JSON.parse(Buffer.from(contents.content, 'base64').toString('utf8')));
+      }
+    }
     const scopeResult = (value: AssetScope) => (op.includeScope ? { scope: value } : {});
+    const decisionsResult = (value: AssetDecisions) => (op.includeDecisions ? { decisions: value } : {});
     if (
       op.scope === undefined &&
       !op.additions.length &&
@@ -93,7 +125,8 @@ export async function updateAssetAllowlist(
       !op.packAdditions?.length &&
       !op.packRemovals?.length &&
       !op.exclusions?.length &&
-      !op.restore?.length
+      !op.restore?.length &&
+      !op.decisions?.length
     )
       return {
         ok: true,
@@ -101,13 +134,25 @@ export async function updateAssetAllowlist(
         allowlist: current,
         ...(hasRules && op.includePackRules ? { packRules: rules } : {}),
         ...scopeResult(scope),
+        ...decisionsResult(decisions),
       };
-    const next = updateList(current, op.additions, op.removals);
+    const previousDecisions = new Map(decisions.assets.map((entry) => [entry.id, entry]));
+    const stale = new Set(
+      (op.decisions ?? [])
+        .filter((entry) => {
+          const previous = previousDecisions.get(entry.id);
+          return previous !== undefined && Date.parse(previous.at) > Date.parse(entry.at);
+        })
+        .map((entry) => entry.id),
+    );
+    const fresh = <T extends { id: string }>(entries: readonly T[]) => entries.filter((entry) => !stale.has(entry.id));
+    const freshIds = (ids: readonly string[] | undefined) => ids?.filter((id) => !stale.has(id));
+    const next = updateList(current, fresh(op.additions), freshIds(op.removals));
     const nextRules = updateAssetPackRules(rules, {
       packAdditions: op.packAdditions,
       packRemovals: op.packRemovals,
-      exclusions: op.exclusions,
-      restore: op.restore,
+      exclusions: freshIds(op.exclusions),
+      restore: freshIds(op.restore),
     });
     const content = serializeAssetAllowlist(next);
     const rulesContent = serializeAssetPackRules(nextRules);
@@ -116,18 +161,26 @@ export async function updateAssetAllowlist(
     const scopeContent = op.scope ? serializeAssetScope(op.scope) : undefined;
     const nextScope = scopeContent ? (JSON.parse(scopeContent) as AssetScope) : scope;
     const scopeChanged = scopeContent !== undefined && scopeContent !== serializeAssetScope(scope);
-    if (!listChanged && !rulesChanged && !scopeChanged)
+    const decisionUpdates = op.preserveUnchangedDecisions
+      ? changedSelectionDecisions(current, next, rules, nextRules, fresh(op.decisions ?? []))
+      : fresh(op.decisions ?? []);
+    const nextDecisions = updateAssetDecisions(decisions, decisionUpdates);
+    const decisionsContent = serializeAssetDecisions(nextDecisions);
+    const decisionsChanged = decisionsContent !== serializeAssetDecisions(decisions);
+    if (!listChanged && !rulesChanged && !scopeChanged && !decisionsChanged)
       return {
         ok: true,
         sha: base,
         allowlist: current,
         ...(hasRules && op.includePackRules ? { packRules: rules } : {}),
         ...scopeResult(scope),
+        ...decisionsResult(decisions),
       };
     const files = [
       ...(listChanged ? [{ path, content }] : []),
       ...(rulesChanged ? [{ path: rulesPath, content: rulesContent }] : []),
       ...(scopeChanged && scopeContent ? [{ path: scopePath, content: scopeContent }] : []),
+      ...(decisionsChanged ? [{ path: decisionsPath, content: decisionsContent }] : []),
     ];
     const verdict = await context.gate.evaluate({
       kind: op.kind,
@@ -162,6 +215,7 @@ export async function updateAssetAllowlist(
         allowlist: next,
         ...((hasRules || rulesChanged) && op.includePackRules ? { packRules: nextRules } : {}),
         ...scopeResult(nextScope),
+        ...decisionsResult(nextDecisions),
       };
     } catch (error) {
       if (!(
