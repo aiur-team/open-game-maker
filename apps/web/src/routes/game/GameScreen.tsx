@@ -1691,12 +1691,12 @@ export function GameScreen({
           onSelection={(ids) => frameRef.current?.select(ids)}
           snapshot={room.snapshot}
         />
+        {mode === 'edit' && sideBranch && agentEditDisabledReason && (
+          <div className="agent-edit-hint">
+            <HintStrip hint={agentEditDisabledReason} />
+          </div>
+        )}
       </div>
-      {mode === 'edit' && sideBranch && (
-        <div data-bubble-clear>
-          <HintStrip hint={AGENT_EDITS_REQUIRE_MAIN} />
-        </div>
-      )}
     </div>
   );
   const editorChrome =

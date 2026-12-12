@@ -908,7 +908,9 @@ describe('GameScreen previews', () => {
     const chat = screen.getByRole('button', { name: 'Chat' });
     expect(chat).toBeDisabled();
     expect(chat).toHaveAccessibleDescription(reason);
-    expect(screen.getByText(reason)).toBeVisible();
+    const hint = screen.getByText(reason);
+    expect(hint).toBeVisible();
+    expect(hint.closest('.game-stage')).not.toBeNull();
     expect(container.querySelector('aiur-composer')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     const ask = await screen.findByRole('button', { name: 'Ask for a change' });
