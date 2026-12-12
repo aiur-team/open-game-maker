@@ -10,6 +10,7 @@ export type ImportResult = {
   rights?: unknown;
   confirmed_by?: string | null;
   thumbnail_error?: string;
+  taxonomy_error?: string;
 };
 
 export type ImportInvocation = {

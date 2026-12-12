@@ -65,6 +65,12 @@ describe('asset catalogue projection', () => {
       card.id,
     );
     expect(search(cards, { gameFamily: 'isometric-2d' }).map((entry) => entry.id)).toContain(card.id);
+    const at = '2026-11-01T00:00:00.000Z';
+    card.provenance['*'] = { by: 'code', tool: 'gm-intake@0.1', at };
+    card.sprite = { drawn_view: 'none' };
+    expect(project().views).toEqual(['iso']);
+    card.provenance['sprite.drawn_view'] = { by: 'human', locked: true, at };
+    expect(project().views).toEqual([]);
     card.sprite = { drawn_view: 'side' };
     expect(project().views).toEqual(['side']);
   }, 60_000);

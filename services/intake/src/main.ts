@@ -78,7 +78,12 @@ export async function pollIntake(options: PollOptions): Promise<{ hadError: bool
   let failures = problems.length;
   for (const problem of problems) emit('intake.error', { error: problem });
 
-  const record = (entry: OpenEntry, status: JobStatus, collection: string | null, thumbnailError?: string): void => {
+  const record = (
+    entry: OpenEntry,
+    status: JobStatus,
+    collection: string | null,
+    { thumbnail_error, taxonomy_error }: Pick<ImportResult, 'thumbnail_error' | 'taxonomy_error'> = {},
+  ): void => {
     const job: DoneJob = {
       drop_id: entry.entry.drop_id,
       status,
@@ -93,7 +98,8 @@ export async function pollIntake(options: PollOptions): Promise<{ hadError: bool
       drop_id: entry.entry.drop_id,
       status,
       collection,
-      ...(thumbnailError ? { thumbnail_error: thumbnailError } : {}),
+      ...(thumbnail_error ? { thumbnail_error } : {}),
+      ...(taxonomy_error ? { taxonomy_error } : {}),
     });
   };
 
@@ -132,7 +138,7 @@ export async function pollIntake(options: PollOptions): Promise<{ hadError: bool
         dropId: entry.entry.drop_id,
       });
       await writeOnce(entry.intakePath, canonicalIntake(entry, result, result.confirmed_by ?? null));
-      record(entry, result.status, result.collection, result.thumbnail_error);
+      record(entry, result.status, result.collection, result);
     } catch (error) {
       failures += 1;
       const message = error instanceof Error ? error.message : String(error);

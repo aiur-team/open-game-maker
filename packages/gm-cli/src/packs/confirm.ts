@@ -76,7 +76,7 @@ async function anyMeasured(cardsDir: string): Promise<boolean> {
 
 export async function confirmCollection(
   options: ConfirmOptions,
-): Promise<{ collection: string; status: 'imported'; license: string }> {
+): Promise<{ collection: string; status: 'imported'; license: string; taxonomy_error?: string }> {
   const row = licenseFor(options.license);
   if (!row) throw new Error(`unknown license ${JSON.stringify(options.license)}`);
   if (!options.confirmedBy.trim()) throw new Error('--confirmed-by must name the human who confirmed the license');
@@ -126,7 +126,6 @@ export async function confirmCollection(
   pack.license = row.id;
   pack.license_source = row.ref;
   await atomicJson(packPath, pack);
-  await refreshPublishedTaxonomy(packRoot, card, atomicJson);
   if (pack.source?.intake_path) {
     const intakePath = join(options.assetsRoot, ...pack.source.intake_path.split('/'));
     await atomicJson(intakePath, {
@@ -138,5 +137,6 @@ export async function confirmCollection(
       date,
     });
   }
-  return { collection: card.id, status: 'imported', license: row.id };
+  const taxonomy = await refreshPublishedTaxonomy(packRoot, card, atomicJson);
+  return { collection: card.id, status: 'imported', license: row.id, ...taxonomy };
 }

@@ -2,16 +2,18 @@ import { execFile, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { createReadStream, type Stats } from 'node:fs';
 import { stat } from 'node:fs/promises';
+import { extname } from 'node:path';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 export const WAVEFORM_BUCKETS = 200;
+const isM4a = (path: string) => extname(path).toLowerCase() === '.m4a';
 export const waveformCacheKey = (
   path: string,
   { size, mtimeMs, ctimeMs }: Pick<Stats, 'size' | 'mtimeMs' | 'ctimeMs'>,
 ) =>
   createHash('sha256')
-    .update(JSON.stringify([path, size, mtimeMs, ctimeMs, 1]))
+    .update(JSON.stringify([path, size, mtimeMs, ctimeMs, isM4a(path) ? 2 : 1]))
     .digest('hex');
 
 export function isWaveformPeaks(value: unknown): value is number[] {
@@ -88,6 +90,8 @@ function peaksFromPcm(stdout: Buffer): number[] {
 export async function generateIntakeWaveform(path: string): Promise<number[]> {
   const info = await stat(path);
   if (!info.isFile() || info.size > MAX_BYTES) return [];
+  // M4A can put its index after the audio. Cache stdin so FFmpeg can seek back without file access.
+  const seekable = isM4a(path);
   const maxOutput = (MAX_SECONDS + 1) * SAMPLE_RATE * 8;
   const pcm = await new Promise<Buffer>((resolve, reject) => {
     const child = spawn(
@@ -97,11 +101,11 @@ export async function generateIntakeWaveform(path: string): Promise<number[]> {
         '-v',
         'error',
         '-protocol_whitelist',
-        'pipe',
+        seekable ? 'cache,pipe' : 'pipe',
         '-format_whitelist',
         'wav,mp3,ogg,flac,mov,aiff',
         '-i',
-        'pipe:0',
+        seekable ? 'cache:pipe:0' : 'pipe:0',
         '-t',
         String(MAX_SECONDS + 1),
         '-vn',
@@ -115,7 +119,7 @@ export async function generateIntakeWaveform(path: string): Promise<number[]> {
       ],
       { stdio: ['pipe', 'pipe', 'pipe'] },
     );
-    const input = createReadStream(path);
+    const input = createReadStream(path, { end: MAX_BYTES - 1 });
     const chunks: Buffer[] = [];
     let bytes = 0;
     let stderr = '';

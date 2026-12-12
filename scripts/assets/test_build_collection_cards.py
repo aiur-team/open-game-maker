@@ -524,6 +524,23 @@ class Library(unittest.TestCase):
         self.assertEqual(card["collection_info"]["drawn_view"], "iso")
         self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json"))
 
+    def test_locked_collection_view_survives_isometric_migration(self):
+        pack = add_pack(self.root, "kenney-view-lock", "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
+        table = bcc.load_table()
+        old = bcc.card(pack / "pack.json", {}, table, None)
+        old["describe"]["style_family"] = "isometric-2d"
+        old["collection_info"]["drawn_view"] = "topdown"
+        old["provenance"]["*"]["tool"] = "gm-intake@0.1"
+        old["provenance"]["collection_info.drawn_view"] = {
+            "by": "human", "at": "2026-11-01T00:00:00Z", "locked": True,
+        }
+
+        rebuilt = bcc.card(pack / "pack.json", {}, table, old)
+
+        self.assertNotIn("style_family", rebuilt["describe"])
+        self.assertEqual(rebuilt["collection_info"]["drawn_view"], "topdown")
+        self.assertEqual(old["collection_info"]["drawn_view"], "topdown")
+
     def test_smallscaleint_sheet_thumbnail_crops_the_measured_south_row(self):
         pack = "smallscaleint-2d-character-knight"
         pack_dir = self.root / "packs" / pack

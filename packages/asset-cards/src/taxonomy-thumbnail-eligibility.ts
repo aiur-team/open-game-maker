@@ -1,9 +1,8 @@
-import { ATLAS_COLLECTION_ID, ATLAS_PACK } from './atlas.js';
 import { atlasMonsterSubset, existingAtlasIds } from './atlas-batch.js';
 import { atlasAssignment } from './atlas-taxonomy.js';
 import { catalogAssetVisible } from './catalog-state.js';
 import { atlasRow } from './catalog-ids.js';
-import { atlasTaxonomy, taxonomyPackSets } from './catalog-taxonomy-data.js';
+import { atlasTaxonomy, taxonomyAtlas, taxonomyPackSets } from './catalog-taxonomy-data.js';
 import { taxonomyAssetIndex } from './catalog-taxonomy-index.js';
 import { catalogTaxonomy } from './catalog-taxonomy.js';
 import type { CatalogIndex } from './catalog.js';
@@ -14,26 +13,26 @@ import type { TaxonomyAssignment } from './taxonomy.js';
 async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) {
   const sets = taxonomyPackSets();
   const { byId } = await taxonomyAssetIndex(catalog.assets);
-  const assignments = new Map<string, { nodes: Set<string>; rights: string }>();
-  const record = (source: TaxonomyAssignment, rights: string) => {
+  const assignments = new Map<string, { nodes: Set<string>; rights: string; canAppearInScene: boolean }>();
+  const record = (source: TaxonomyAssignment, rights: Parameters<typeof thumbnailRightsKey>[0]) => {
     assignments.set(source.id, {
       nodes: new Set(taxonomyThumbnailNodePaths(source).map(taxonomyThumbnailNodeKey)),
-      rights,
+      rights: thumbnailRightsKey(rights),
+      canAppearInScene: rights.uses.includes('in-game') || rights.uses.includes('placeholder'),
     });
   };
 
-  const atlas = catalog.atlas;
-  const collection = atlas?.cards.collections[ATLAS_COLLECTION_ID];
-  const hasAtlas = atlas && collection && catalog.packs.some((pack) => pack.id === ATLAS_PACK);
+  const atlas = taxonomyAtlas(catalog);
+  const collection = atlas?.collection;
   const atlasIds: string[] = [];
   for (const id of ids) {
-    if (hasAtlas && atlasRow(id) !== undefined) {
+    if (atlas && atlasRow(id) !== undefined) {
       atlasIds.push(id);
       continue;
     }
     const asset = byId.get(id);
     if (asset && asset.cardType !== 'collection' && catalogAssetVisible(asset) && asset.rights.uses.length)
-      record(catalogTaxonomy(asset, sets), thumbnailRightsKey(asset.rights));
+      record(catalogTaxonomy(asset, sets), asset.rights);
   }
   if (
     atlas &&
@@ -48,8 +47,8 @@ async function eligibleSources(catalog: CatalogIndex, ids: ReadonlySet<string>) 
       atlas.root,
       [...existing].map((id) => atlasRow(id)!),
     );
-    const rights = thumbnailRightsKey(collection.resolved.rights);
-    for (const id of existing) record(atlasAssignment(base, id, monsters.has(atlasRow(id)!)), rights);
+    for (const id of existing)
+      record(atlasAssignment(base, id, monsters.has(atlasRow(id)!)), collection.resolved.rights);
   }
   return assignments;
 }
@@ -76,9 +75,10 @@ export async function taxonomyThumbnailEligibility(
         })
       );
     }
-    // A scene may have dressing from elsewhere, but all depicted assets need current rights.
+    // A capture can include dressing from another node and can come from a private draft.
     return (
-      entry.assetIds.some((id) => sources.get(id)?.nodes.has(key)) && entry.assetIds.every((id) => sources.has(id))
+      entry.assetIds.some((id) => sources.get(id)?.nodes.has(key)) &&
+      entry.assetIds.every((id) => sources.get(id)?.canAppearInScene)
     );
   };
 }

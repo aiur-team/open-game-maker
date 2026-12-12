@@ -9,7 +9,7 @@ import { clipMedia } from './catalog-clip-media.js';
 import { sourceMedia } from './catalog-source-media.js';
 import { catalogMediaRefs, type CatalogMediaRole } from './catalog-media.js';
 import { rememberRecoveredTaxonomy } from './catalog-taxonomy.js';
-import { taxonomyCardContext, taxonomyView } from './taxonomy-card.js';
+import { taxonomyCardContext, taxonomyCardView } from './taxonomy-card.js';
 import { addCatalogCounts, registerRecoveredSearch, type CatalogAsset, type CatalogIndex } from './catalog.js';
 import { POV_IDS, STYLE_FAMILY_IDS } from './families.js';
 import { intersectRights } from './resolve.js';
@@ -287,7 +287,13 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
           parent.data.describe?.set === 'smallscaleint'
             ? 'isometric-2d'
             : null),
-        tags: [],
+        tags: [
+          ...new Set([
+            ...(card.describe?.objects ?? []),
+            ...(card.describe?.keywords ?? []),
+            ...(card.describe?.moods ?? []),
+          ]),
+        ],
         previews: catalogMediaRefs(card.id, previews, !!sourcePath && rights.uses.includes('in-game')),
         usedIn: [],
         clips: clipPreviews.clips,
@@ -320,15 +326,7 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
           styleFamily: context.styleFamily,
           set: card.describe?.set ?? parent.data.describe?.set,
           pixelArt: card.image?.pixel_art,
-          drawnView: card.sprite?.drawn_view
-            ? taxonomyView(
-                card.sprite.drawn_view,
-                pack.id,
-                card.provenance?.['*']?.tool,
-                (card.provenance?.['sprite.drawn_view'] ?? card.provenance?.sprite)?.locked === true ||
-                  (card.provenance?.['sprite.drawn_view'] ?? card.provenance?.sprite)?.by === 'human',
-              )
-            : parent.data.collection_info?.drawn_view,
+          drawnView: taxonomyCardView(card, pack.id, parent.data),
           pov: context.pov,
           genres: card.describe?.genre,
           moods: card.describe?.moods,

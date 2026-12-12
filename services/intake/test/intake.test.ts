@@ -181,7 +181,7 @@ describe('intake poller', () => {
     expect(run.mock.calls[0]?.[0].args).not.toContain('--license');
   });
 
-  it('logs a thumbnail warning while recording the confirmed import as successful', async () => {
+  it('logs derived catalogue warnings while recording the confirmed import as successful', async () => {
     const { assets, state } = await fresh();
     const entry = await fixture(assets, { dropId: 'THUMBNAIL-DROP', directory: 'thumbnail', name: 'Thumbnail' });
     await writeFile(join(assets, 'inbox', 'queue.jsonl'), `${JSON.stringify(entry)}\n`);
@@ -190,6 +190,7 @@ describe('intake poller', () => {
       status: 'imported',
       license: 'CC0-1.0',
       thumbnail_error: 'Thumbnail backfill lock unavailable',
+      taxonomy_error: 'Cannot replace taxonomy sidecar',
     });
     const emit = vi.fn();
 
@@ -200,6 +201,7 @@ describe('intake poller', () => {
       status: 'imported',
       collection: 't1:thumbnail@2026-10-26-r1',
       thumbnail_error: 'Thumbnail backfill lock unavailable',
+      taxonomy_error: 'Cannot replace taxonomy sidecar',
     });
     expect(await json(join(state, 'intake', 'status.json'))).toMatchObject({ counts: { imported: 1 }, open: 0 });
   });

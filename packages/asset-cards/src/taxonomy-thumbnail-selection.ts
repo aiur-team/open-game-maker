@@ -1,10 +1,9 @@
-import { existsSync } from 'node:fs';
 import { extname } from 'node:path';
 
-import { ATLAS_COLLECTION_ID, ATLAS_PACK, atlasDatabasePath, isAtlasSpriteId } from './atlas.js';
+import { ATLAS_PACK, isAtlasSpriteId } from './atlas.js';
 import { atlasRow } from './catalog-ids.js';
 import { catalogAssetVisible } from './catalog-state.js';
-import { atlasTaxonomy, taxonomyPackSets } from './catalog-taxonomy-data.js';
+import { atlasTaxonomy, taxonomyAtlas, taxonomyPackSets } from './catalog-taxonomy-data.js';
 import { catalogTaxonomyPage } from './catalog-taxonomy-page.js';
 import { catalogAudioSourceHash, catalogTaxonomy } from './catalog-taxonomy.js';
 import type { CatalogAsset, CatalogIndex } from './catalog.js';
@@ -167,22 +166,16 @@ export async function taxonomyThumbnailCandidates(index: CatalogIndex): Promise<
     }
   };
   const sets = taxonomyPackSets();
-  const atlas = index.atlas;
-  const collection = atlas?.cards.collections[ATLAS_COLLECTION_ID];
-  const hasLazyAtlas =
-    atlas &&
-    collection &&
-    index.packs.some((pack) => pack.id === ATLAS_PACK) &&
-    existsSync(atlasDatabasePath(atlas.root));
+  const atlas = taxonomyAtlas(index);
   for (let offset = 0; offset < index.assets.length; offset++) {
     if (offset % 512 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
     const asset = index.assets[offset]!;
     if (asset.cardType === 'collection' || !catalogAssetVisible(asset)) continue;
-    if (hasLazyAtlas && isAtlasSpriteId(asset.id)) continue;
+    if (atlas && isAtlasSpriteId(asset.id)) continue;
     add(asset, catalogTaxonomy(asset, sets), previewSources(index, asset));
   }
-  if (collection && hasLazyAtlas) {
-    const { look, family } = atlasTaxonomy(collection, sets);
+  if (atlas) {
+    const { look, family } = atlasTaxonomy(atlas.collection, sets);
     for (const content of ['items', 'monsters']) {
       const { assets } = await catalogTaxonomyPage(
         index,
