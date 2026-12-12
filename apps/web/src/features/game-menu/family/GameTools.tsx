@@ -61,7 +61,7 @@ export function GameToolTiles({
   tools: readonly ToolName[];
   onOpen(tool: ToolName): void;
 }) {
-  const activity = useActivity(game.id);
+  const activity = useActivity(game.id, tools.includes('activity'));
   const access = useAccess(game.id, game.canManageAccess === true);
   const working = activity.rows.filter((row) => row.state === 'work').length;
   const people = access.data?.users.length;

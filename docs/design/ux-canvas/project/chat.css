@@ -65,3 +65,11 @@
 .chip img{width:24px;height:24px;border-radius:7px;object-fit:contain;background:#1a1824}
 .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip button{width:24px;height:24px;border:0;border-radius:12px;background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}
+
+/* cost estimate (core #2622): Minerals range beside Send once there is text; orange with a line above the field when it
+   is more than what is left */
+.crow .cost{flex:none;display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 10px 0 6px;border-radius:16px;background:rgba(15,14,22,.45);
+  font:800 13px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+.crow .cost img,.cost-over img{width:18px;height:18px;object-fit:contain}
+.crow .cost.over{color:var(--orange);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--orange) 60%,transparent)}
+.cost-over{display:flex;align-items:center;gap:6px;padding:6px 10px 2px;font:700 13px/1.3 var(--body);color:var(--orange)}

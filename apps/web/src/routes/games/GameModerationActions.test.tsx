@@ -22,6 +22,8 @@ const game: GameSummary = {
   canManageRelease: true,
   releaseState: 'coming_soon',
 };
+const earlyAccessPath = '/api/v1/admin/games/game/early-access';
+const testerEmail = 'tester@example.test';
 
 function BrowserBack() {
   const navigate = useNavigate();
@@ -32,16 +34,25 @@ function openGames(
   platformRole: 'admin' | 'maintainer' | 'none',
   selectedGame = game,
   delistedGames: GameSummary[] = [],
-  options: { entry?: string; jobsReady?: Promise<void>; failFirstDirectoryRequest?: boolean; staleTime?: number } = {},
+  options: {
+    entry?: string;
+    jobsReady?: Promise<void>;
+    failFirstDirectoryRequest?: boolean;
+    staleTime?: number;
+    testerIds?: string[];
+    failTesterRemoval?: boolean;
+  } = {},
 ) {
-  let granted = false;
-  let delisted = false;
+  const testerIds = new Set(options.testerIds);
   let gameRecord = selectedGame;
   let failDirectory = options.failFirstDirectoryRequest;
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const path = String(input);
     if (path === '/api/v1/me') return Response.json({ user: { id: 'moderator' }, capability: 'creator', platformRole });
-    if (path === '/api/v1/games') return Response.json({ games: delisted ? [] : [gameRecord] });
+    if (path === '/api/v1/games') return Response.json({ games: gameRecord.delistedAt ? [] : [gameRecord] });
+    if (path === '/api/v1/admin/budget') {
+      return Response.json({ accounts: [{ userId: 'Tester', email: testerEmail }] });
+    }
     if (path === '/api/v1/admin/games?includeDelisted=1') {
       if (failDirectory) {
         failDirectory = false;
@@ -61,7 +72,7 @@ function openGames(
           userId: name,
           name,
           role: 'player',
-          access: gameRecord.releaseState === 'released' || (name === 'Tester' && granted) ? 'play' : 'hide',
+          access: gameRecord.releaseState === 'released' || testerIds.has(name) ? 'play' : 'hide',
         })),
       });
     }
@@ -72,12 +83,25 @@ function openGames(
     if (path.endsWith('/branches')) return Response.json({ branches: [] });
     if (path.endsWith('/commands')) return Response.json({ commands: [] });
     if (path === '/api/v1/admin/games/game/delist' && init?.method === 'POST') {
-      delisted = true;
       gameRecord = { ...gameRecord, delistedAt: '2026-12-12T00:00:00Z' };
       return Response.json(gameRecord);
     }
-    if (path === '/api/v1/admin/games/game/early-access') {
-      granted = true;
+    if (path === '/api/v1/admin/games/game/relist' && init?.method === 'POST') {
+      gameRecord = { ...gameRecord, delistedAt: null };
+      return Response.json(gameRecord);
+    }
+    if (path === earlyAccessPath && (init?.method ?? 'GET') === 'GET') {
+      return Response.json({ userIds: [...testerIds] });
+    }
+    if (path === earlyAccessPath && init?.method === 'POST') {
+      const { email } = JSON.parse(String(init.body)) as { email: string };
+      if (email !== testerEmail) return new Response(null, { status: 404 });
+      testerIds.add('Tester');
+      return new Response(null, { status: 204 });
+    }
+    if (path.startsWith(`${earlyAccessPath}/`) && init?.method === 'DELETE') {
+      if (options.failTesterRemoval) return new Response(null, { status: 500 });
+      testerIds.delete(decodeURIComponent(path.slice(earlyAccessPath.length + 1)));
       return new Response(null, { status: 204 });
     }
     return Response.json({});
@@ -178,6 +202,32 @@ it('closes the confirmation immediately when history leaves the selected game', 
   expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
 });
 
+it('relists only after confirmation and keeps the same Settings open', async () => {
+  const fetcher = openGames('admin', { ...game, delistedAt: '2026-12-12T00:00:00Z', releaseState: 'released' });
+  await openSettings();
+  const spotlight = screen.getByRole('region', { name: 'Moon Garden spotlight' });
+  const relistPath = '/api/v1/admin/games/game/relist';
+  const libraryReads = () => fetcher.mock.calls.filter(([path]) => path === '/api/v1/games').length;
+  expect(within(spotlight).getByText('Delisted')).toBeVisible();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Relist' }));
+  const dialog = screen.getByRole('alertdialog', { name: 'Relist this game?' });
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+  expect(fetcher).not.toHaveBeenCalledWith(relistPath, expect.objectContaining({ method: 'POST' }));
+  expect(within(spotlight).getByText('Delisted')).toBeVisible();
+
+  const readsBeforeRelist = libraryReads();
+  fireEvent.click(screen.getByRole('button', { name: 'Relist' }));
+  fireEvent.click(
+    within(screen.getByRole('alertdialog', { name: 'Relist this game?' })).getByRole('button', { name: 'Confirm' }),
+  );
+  expect(await screen.findByRole('button', { name: 'Delist' })).toBeVisible();
+  expect(fetcher).toHaveBeenCalledWith(relistPath, expect.objectContaining({ method: 'POST', body: undefined }));
+  await waitFor(() => expect(libraryReads()).toBeGreaterThan(readsBeforeRelist));
+  expect(screen.getByRole('region', { name: 'Moon Garden spotlight' })).toBe(spotlight);
+  expect(within(spotlight).queryByText('Delisted')).not.toBeInTheDocument();
+});
+
 it('refreshes a cached Access list after granting early access and releasing the game', async () => {
   openGames('admin', { ...game, ownerId: 'moderator', canManageAccess: true }, [], { staleTime: 10_000 });
   await openCog();
@@ -196,7 +246,8 @@ it('refreshes a cached Access list after granting early access and releasing the
   back();
   showTool('Settings');
   fireEvent.click(screen.getByRole('button', { name: 'Grant access' }));
-  fireEvent.change(screen.getByLabelText('Tester email'), { target: { value: 'tester@example.test' } });
+  expect(await screen.findByText('No early-access testers yet.')).toBeVisible();
+  fireEvent.change(screen.getByLabelText('Tester email'), { target: { value: testerEmail } });
   confirm();
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   back();
@@ -206,12 +257,74 @@ it('refreshes a cached Access list after granting early access and releasing the
 
   back();
   showTool('Settings');
+  fireEvent.click(screen.getByRole('button', { name: 'Grant access' }));
+  expect(await screen.findByRole('button', { name: `Remove early access for ${testerEmail}` })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.click(screen.getByRole('button', { name: 'Release' }));
   confirm();
   await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument());
   back();
   showTool('Access');
   await access('Player', 'Play');
+});
+
+it('lists existing testers and refreshes both lists after confirmed removal', async () => {
+  const fetcher = openGames('admin', { ...game, ownerId: 'moderator', canManageAccess: true }, [], {
+    testerIds: ['Tester', 'u_missing'],
+    staleTime: 10_000,
+  });
+  await openCog();
+  fireEvent.click(screen.getByRole('button', { name: /Access/ }));
+  const access = await screen.findByRole('group', { name: 'Tester access' });
+  expect(within(access).getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Grant access' }));
+
+  const list = await screen.findByRole('list', { name: 'Early-access testers' });
+  const removeTester = () => screen.findByRole('button', { name: `Remove early access for ${testerEmail}` });
+  expect(within(list).getByRole('button', { name: 'Remove early access for u_missing' })).toBeVisible();
+  const readTesters = () =>
+    fetcher.mock.calls.filter(([path, init]) => path === earlyAccessPath && (init?.method ?? 'GET') === 'GET').length;
+  expect(readTesters()).toBeGreaterThan(0);
+
+  fireEvent.click(await removeTester());
+  const confirmation = screen.getByRole('alertdialog', { name: 'Remove early access?' });
+  expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+  expect(within(confirmation).getByText(testerEmail)).toBeVisible();
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Cancel' }));
+  expect(fetcher).not.toHaveBeenCalledWith(`${earlyAccessPath}/Tester`, expect.objectContaining({ method: 'DELETE' }));
+
+  fireEvent.click(await removeTester());
+  const readsBeforeRemove = readTesters();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove access' }));
+  const grant = await screen.findByRole('alertdialog', { name: 'Grant early access?' });
+  const remaining = await within(grant).findByRole('list', { name: 'Early-access testers' });
+  expect(within(remaining).getByText('u_missing')).toBeVisible();
+  expect(within(remaining).queryByText(testerEmail)).not.toBeInTheDocument();
+  expect(fetcher).toHaveBeenCalledWith(`${earlyAccessPath}/Tester`, expect.objectContaining({ method: 'DELETE' }));
+  expect(readTesters()).toBeGreaterThan(readsBeforeRemove);
+
+  fireEvent.click(within(grant).getByRole('button', { name: 'Cancel' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: /Access/ }));
+  const refreshed = await screen.findByRole('group', { name: 'Tester access' });
+  await waitFor(() =>
+    expect(within(refreshed).getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-pressed', 'true'),
+  );
+});
+
+it('keeps a failed removal open with its tester and retry action', async () => {
+  openGames('admin', game, [], { testerIds: ['Tester'], failTesterRemoval: true });
+  await openSettings();
+  fireEvent.click(screen.getByRole('button', { name: 'Grant access' }));
+  fireEvent.click(await screen.findByRole('button', { name: `Remove early access for ${testerEmail}` }));
+  const confirmation = screen.getByRole('alertdialog', { name: 'Remove early access?' });
+  fireEvent.click(within(confirmation).getByRole('button', { name: 'Remove access' }));
+
+  expect(await within(confirmation).findByRole('alert')).toHaveTextContent('Couldn’t remove early access. Try again.');
+  expect(within(confirmation).getByText(testerEmail)).toBeVisible();
+  expect(within(confirmation).getByRole('button', { name: 'Remove access' })).toBeEnabled();
 });
 
 it('hides Settings moderation from an owner without the platform role', async () => {

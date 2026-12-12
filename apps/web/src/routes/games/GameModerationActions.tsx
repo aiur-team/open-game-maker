@@ -2,21 +2,28 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { GlassInput, GlassMenuItem, GlassSelect } from '../../components/glass';
 import { gameAccessKey } from '../../features/game-menu/family/GameTools';
-import { adminKeys, adminRequest } from '../admin/api';
+import { adminKeys, adminRequest, useAdminBudget } from '../admin/api';
 import { ConfirmDialog } from '../admin/ConfirmDialog';
+import {
+  EarlyAccessTesters,
+  earlyAccessQueryKey,
+  RemoveEarlyAccessTesterDialog,
+  type EarlyAccessTester,
+} from '../admin/EarlyAccessTesters';
 import { GameSpotlightActive } from './GameCell';
 import type { GameSummary } from './types';
-import { rememberDelistedGame, type ModerationScope } from './useModerationDirectory';
+import { forgetDelistedGame, rememberDelistedGame, type ModerationScope } from './useModerationDirectory';
 
 type FlagReason = 'spam' | 'harmful' | 'other';
 type Action =
-  | { kind: 'delist' }
+  | { kind: 'delist' | 'relist' }
   | { kind: 'flag-abuse'; reason: FlagReason }
-  | { kind: 'early-access'; email: string }
+  | { kind: 'early-access'; email: string; tester?: EarlyAccessTester }
   | { kind: 'release-state'; releaseState: 'released' | 'coming_soon' };
 
 const titles: Record<Exclude<Action['kind'], 'release-state'>, string> = {
   delist: 'Delist this game?',
+  relist: 'Relist this game?',
   'flag-abuse': 'Flag this game?',
   'early-access': 'Grant early access?',
 };
@@ -27,13 +34,18 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
   const flagButton = useRef<HTMLButtonElement>(null);
   const [action, setAction] = useState<Action | null>(null);
   const comingSoon = game.releaseState === 'coming_soon';
+  const listing = game.delistedAt ? 'relist' : 'delist';
+  const budget = useAdminBudget(spotlightActive && action?.kind === 'early-access');
   const change = useMutation({
-    mutationFn: ({ kind, ...body }: Action) => {
+    mutationFn: (next: Action) => {
+      const { kind } = next;
       const gamePath = `/games/${encodeURIComponent(game.id)}`;
-      if (kind === 'release-state') return adminRequest<GameSummary>(gamePath, { method: 'PATCH', json: body });
+      if (kind === 'release-state')
+        return adminRequest<GameSummary>(gamePath, { method: 'PATCH', json: { releaseState: next.releaseState } });
       return adminRequest<GameSummary | undefined>(`/admin${gamePath}/${kind}`, {
         method: 'POST',
-        ...(kind === 'delist' ? {} : { json: body }),
+        ...(kind === 'early-access' ? { json: { email: next.email } } : {}),
+        ...(kind === 'flag-abuse' ? { json: { reason: next.reason } } : {}),
       });
     },
     onSuccess: async (updated, { kind }) => {
@@ -44,9 +56,18 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
       if (kind === 'early-access' || kind === 'release-state') {
         refreshes.push(queryClient.invalidateQueries({ queryKey: gameAccessKey(game.id) }));
       }
-      if (kind === 'delist' || kind === 'release-state') {
+      if (kind === 'early-access') {
+        refreshes.push(queryClient.invalidateQueries({ queryKey: earlyAccessQueryKey(game.id) }));
+      }
+      if (kind === 'delist' || kind === 'relist' || kind === 'release-state') {
+        const refreshGames = queryClient.invalidateQueries({ queryKey: ['games'] });
+        if (kind === 'relist') {
+          // Keep the spotlight attached until the regular library has refetched the relisted game.
+          await refreshGames;
+          await forgetDelistedGame(queryClient, scope, game.id);
+        }
         refreshes.push(
-          queryClient.invalidateQueries({ queryKey: ['games'] }),
+          refreshGames,
           queryClient.invalidateQueries({ queryKey: ['game', game.id] }),
           queryClient.invalidateQueries({ queryKey: adminKeys.games() }),
           queryClient.invalidateQueries({ queryKey: adminKeys.builds() }),
@@ -71,6 +92,7 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
     }
     change.mutate(action);
   };
+  const earlyAccess = action?.kind === 'early-access' ? action : undefined;
 
   return (
     <>
@@ -81,15 +103,14 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
       >
         {comingSoon ? 'Release' : 'Coming Soon'}
       </GlassMenuItem>
-      {!game.delistedAt && (
-        <GlassMenuItem
-          className="ogm-surface-card"
-          disabled={change.isPending}
-          onClick={() => open({ kind: 'delist' })}
-        >
-          Delist
-        </GlassMenuItem>
-      )}
+      <GlassMenuItem
+        key={listing}
+        className="ogm-surface-card"
+        disabled={change.isPending}
+        onClick={() => open({ kind: listing })}
+      >
+        {listing === 'relist' ? 'Relist' : 'Delist'}
+      </GlassMenuItem>
       <GlassMenuItem
         ref={flagButton}
         className="ogm-surface-card"
@@ -107,7 +128,13 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
           Grant access
         </GlassMenuItem>
       )}
-      {spotlightActive && action && (
+      {spotlightActive && earlyAccess?.tester && (
+        <RemoveEarlyAccessTesterDialog
+          tester={earlyAccess.tester}
+          onClose={() => setAction({ ...earlyAccess, tester: undefined })}
+        />
+      )}
+      {spotlightActive && action && !earlyAccess?.tester && (
         <ConfirmDialog
           title={
             action.kind === 'release-state'
@@ -129,15 +156,23 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
         >
           <p>{game.title}</p>
           {action.kind === 'early-access' && (
-            <label>
-              Tester email
-              <GlassInput
-                type="email"
-                readOnly={change.isPending}
-                value={action.email}
-                onChange={(event) => setAction({ ...action, email: event.target.value })}
+            <>
+              <label>
+                Tester email
+                <GlassInput
+                  type="email"
+                  readOnly={change.isPending}
+                  value={action.email}
+                  onChange={(event) => setAction({ ...action, email: event.target.value })}
+                />
+              </label>
+              <EarlyAccessTesters
+                gameId={game.id}
+                accounts={new Map(budget.data?.accounts.map(({ userId, email }) => [userId, email]))}
+                disabled={change.isPending}
+                onRemove={(tester) => setAction({ ...action, tester })}
               />
-            </label>
+            </>
           )}
           {action.kind === 'flag-abuse' && (
             <label>

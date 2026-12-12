@@ -54,3 +54,9 @@ export async function rememberDelistedGame(client: QueryClient, scope: Moderatio
   await client.cancelQueries({ queryKey, exact: true });
   client.setQueryData<GameSummary[]>(queryKey, (old = []) => [...old.filter((item) => item.id !== game.id), game]);
 }
+
+export async function forgetDelistedGame(client: QueryClient, scope: ModerationScope, id: string) {
+  const queryKey = directoryKey(scope);
+  await client.cancelQueries({ queryKey, exact: true });
+  client.setQueryData<GameSummary[]>(queryKey, (old) => old?.filter((game) => game.id !== id));
+}

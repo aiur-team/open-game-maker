@@ -22,7 +22,7 @@ const game = {
   repoVisibility: 'private',
   repo: null,
   createdAt: '2026-11-01T08:00:00.000Z',
-  delistedAt: null,
+  delistedAt: null as string | null,
 };
 const job = {
   id: ids.job,
@@ -128,6 +128,34 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await expect.poll(() => requests.settingsPatches).toHaveLength(1);
   expect(requests.settingsPatches[0]).toEqual({ resetZone: 'UTC', slots: { new_game: 3, edit: 2 } });
   await expect(page.getByLabel('Creation slots')).toHaveValue('3');
+});
+
+test('relists a delisted game after confirmation and refreshes its visibility', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  const requests = await installAdminRoutes(page, 'admin', { ...game, delistedAt: '2026-11-02T00:00:00.000Z' });
+  await page.goto(`/all?spotlight=${ids.game}`);
+  const spotlight = page.getByRole('region', { name: `${game.title} spotlight` });
+  const delisted = spotlight.getByText('Delisted', { exact: true });
+  await expect(delisted).toBeVisible();
+  await activate(spotlight.getByRole('button', { name: `${game.title} settings` }));
+  await activate(page.getByRole('button', { name: 'Settings', exact: true }));
+  const relist = page.getByRole('button', { name: 'Relist', exact: true });
+  await activate(relist);
+  const dialog = page.getByRole('alertdialog', { name: 'Relist this game?' });
+  await activate(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(requests.relists).toBe(0);
+  await expect(delisted).toBeVisible();
+
+  await activate(relist);
+  const relistResponse = page.waitForResponse(
+    (response) => response.url().endsWith(`/admin/games/${ids.game}/relist`) && response.request().method() === 'POST',
+  );
+  await activate(dialog.getByRole('button', { name: 'Confirm' }));
+  expect((await relistResponse).ok()).toBe(true);
+  expect(requests.relists).toBe(1);
+  await expect(dialog).not.toBeVisible();
+  await expect(delisted).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Delist', exact: true })).toBeVisible();
 });
 
 // Kevin 2026-12-02: the menu button's look changed without his review (glass orb, #1714) and covered the Admin title,
@@ -403,16 +431,22 @@ async function expectFlatInput(input: Locator) {
   await expect(input).not.toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
 }
 
-async function installAdminRoutes(page: Page, platformRole: 'admin' | 'maintainer' | 'none' = 'admin') {
+async function installAdminRoutes(
+  page: Page,
+  platformRole: 'admin' | 'maintainer' | 'none' = 'admin',
+  initialGame = game,
+) {
   const requests = {
     failInviteRevokes: false,
     inviteRevokes: 0,
+    relists: 0,
     settingsPatches: [] as unknown[],
     userInvites: [] as { email: string; role: AllowListRole }[],
     userRemovals: [] as string[],
     userResends: [] as string[],
     userRoleChanges: [] as { email: string; role: AllowListRole }[],
   };
+  let currentGame = { ...initialGame };
   let currentSettings = { ...settings, slots: { ...settings.slots } };
   let allowedUsers: AdminAllowedUser[] = [
     {
@@ -537,7 +571,12 @@ async function installAdminRoutes(page: Page, platformRole: 'admin' | 'maintaine
         accounts: [owner, player],
       });
     }
-    if (path === '/api/v1/admin/games') return json(route, { games: [game] });
+    if (path === `/api/v1/admin/games/${ids.game}/relist` && request.method() === 'POST') {
+      requests.relists += 1;
+      currentGame = { ...currentGame, delistedAt: null };
+      return json(route, currentGame);
+    }
+    if (path === '/api/v1/admin/games') return json(route, { games: [currentGame] });
     if (path === '/api/v1/admin/builds') {
       return json(route, {
         builds: [{ job, game, member: { userId: player.userId, email: player.email }, retries: 1 }],
@@ -545,7 +584,7 @@ async function installAdminRoutes(page: Page, platformRole: 'admin' | 'maintaine
     }
     if (path === `/api/v1/analytics/builds/${ids.job}/timeline`) return json(route, timeline());
     if (path === '/api/v1/analytics/rollups') return json(route, rollup(url));
-    if (path === '/api/v1/games') return json(route, { games: [] });
+    if (path === '/api/v1/games') return json(route, { games: currentGame.delistedAt ? [] : [currentGame] });
     if (path === '/api/v1/budget/status') return json(route, { unitLabel: 'stars' });
     if (path === '/api/v1/voice/token') return json(route, { error: 'unavailable' }, 503);
     if (path === '/api/v1/notifications/stream') {

@@ -13,6 +13,8 @@ export const useConversation = create<ConversationStore>()((set) => ({
   close: () => set({ jobId: undefined }),
 }));
 
+export const conversationJobQueryKey = (jobId: string) => ['conversation-job', jobId] as const;
+
 export function openConversation(jobId: string): void {
   useConversation.getState().open(jobId);
 }

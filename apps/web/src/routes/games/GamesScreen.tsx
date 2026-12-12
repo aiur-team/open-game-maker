@@ -149,17 +149,7 @@ export function GamesScreen({
   const selectedId = searchParams.get('spotlight');
   const selected = games.find((game) => game.id === selectedId) ?? null;
   const setupBlocked = selected && isGameSetupIncomplete(selected);
-  const goblin = realGames.find(
-    (item) => item.slug === 'goblin-cellar' || (!item.slug && item.title === 'Goblin Cellar'),
-  );
-  const target = selected?.id.startsWith('showcase:')
-    ? selected.showcase?.id === 'goblin-cellar'
-      ? goblin
-      : null
-    : selected?.delistedAt || setupBlocked
-      ? null
-      : selected;
-  const branchesQuery = useBranches(target?.id ?? null);
+  const branchesQuery = useBranches(selected?.delistedAt || setupBlocked ? null : (selected?.id ?? null));
   const branches = branchesQuery.data ?? [];
   const gridRef = useRef<HTMLDivElement>(null);
   const pendingRects = useRef<TileRects | null>(null);
@@ -193,9 +183,6 @@ export function GamesScreen({
   }, [selectedId]);
 
   const branch = branches.find((item) => item.name === 'main') ?? branches[0];
-  const canOpen = Boolean(
-    (selected?.id.startsWith('showcase:') && selected.showcase?.id !== 'goblin-cellar') || (selected && target),
-  );
 
   const captureTransition = () => {
     pendingRects.current = measureTiles(gridRef.current);
@@ -239,16 +226,12 @@ export function GamesScreen({
     if (
       !game ||
       game.id !== selected?.id ||
-      !canOpen ||
+      game.delistedAt ||
+      setupBlocked ||
       game.canPlay === false ||
       (mode === 'edit' && game.canEdit === false)
     )
       return;
-    if (game.id.startsWith('showcase:') && game.showcase && game.showcase.id !== 'goblin-cellar') {
-      navigate(`/g/showcase/${encodeURIComponent(game.showcase.id)}?mode=${mode}`);
-      return;
-    }
-    if (!target) return;
     // Opens at once; the game screen resolves main itself and shows the loading screen until the build is ready.
     const version = branch?.latestBuildId ? `v=${encodeURIComponent(branch.id)}&` : '';
     const transition =
@@ -260,7 +243,7 @@ export function GamesScreen({
             jobs,
           })
         : undefined;
-    navigate(`/g/${encodeURIComponent(target.id)}?${version}mode=${mode}`, {
+    navigate(`/g/${encodeURIComponent(game.id)}?${version}mode=${mode}`, {
       state:
         mode === 'edit'
           ? { editOrigin: { pathname: location.pathname, search: location.search, transition } }
@@ -334,8 +317,7 @@ export function GamesScreen({
         );
         if (cell) {
           scrollToGame(cell);
-          if (!selectedId.startsWith('showcase:'))
-            scrollSettling.current = { id: selectedId, key: location.key, finish: settleGameScroll(cell) };
+          scrollSettling.current = { id: selectedId, key: location.key, finish: settleGameScroll(cell) };
         }
       }
       const nextRects = measureTiles(grid);
@@ -546,11 +528,6 @@ function isSpotlightDismissed(state: unknown): boolean {
 
 function sortGames(games: GameSummary[], jobs: ReadonlyMap<string, JobView>): GameSummary[] {
   return [...games].sort((left, right) => {
-    const leftPlaceholder = left.id.startsWith('showcase:');
-    const rightPlaceholder = right.id.startsWith('showcase:');
-    if (leftPlaceholder && rightPlaceholder) return 0;
-    if (leftPlaceholder) return 1;
-    if (rightPlaceholder) return -1;
     // Ticket 2267: the player's played games lead, last played first; games they never played follow, newest first.
     if (Boolean(left.lastPlayedAt) !== Boolean(right.lastPlayedAt)) return left.lastPlayedAt ? -1 : 1;
     const recency = (right.lastPlayedAt || right.createdAt).localeCompare(left.lastPlayedAt || left.createdAt);
