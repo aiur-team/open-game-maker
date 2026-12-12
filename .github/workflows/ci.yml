@@ -37,6 +37,7 @@ jobs:
       browser: ${{ steps.detect.outputs.browser }}
       voice_host: ${{ steps.detect.outputs.voice_host }}
       main_base: ${{ steps.detect.outputs.main_base }}
+      main_base_lookup_failed: ${{ steps.detect.outputs.main_base_lookup_failed }}
       handheld: ${{ steps.detect.outputs.handheld }}
     steps:
       - uses: actions/checkout@v4
@@ -66,7 +67,10 @@ jobs:
           else
             head="$GITHUB_SHA"
             # The immediate predecessor may have lost its pending CI run.
-            base=$(bash .github/scripts/main-ci-base.sh "$head")
+            if ! base=$(bash .github/scripts/main-ci-base.sh "$head"); then
+              base=
+              echo "main_base_lookup_failed=true" >> "$GITHUB_OUTPUT"
+            fi
             echo "main_base=$base" >> "$GITHUB_OUTPUT"
           fi
 
@@ -401,8 +405,13 @@ jobs:
         id: handheld_base
         if: env.HANDHELD_CHANGED == 'true'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.changes.outputs.main_base || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          MAIN_CI_BASE: ${{ needs.changes.outputs.main_base }}
+          MAIN_CI_BASE_LOOKUP_FAILED: ${{ needs.changes.outputs.main_base_lookup_failed }}
         run: |
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            BASE_SHA=$(bash .github/scripts/handheld-ci-base.sh "$MAIN_CI_BASE" "$BASE_SHA" "$MAIN_CI_BASE_LOOKUP_FAILED")
+          fi
           if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
             echo "Ir delta skipped: event has no base commit"
             exit 0

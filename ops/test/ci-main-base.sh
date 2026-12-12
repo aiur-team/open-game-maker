@@ -63,6 +63,40 @@ base=$(bash "$root/.github/scripts/main-ci-base.sh" "$tip" 2>stderr)
 assert_eq '' "$base" 'without a checked ancestor, an empty base must select full voice validation'
 assert_grep 'No successful main CI run found' stderr
 
-base=$(CI_TEST_API_FAIL=true bash "$root/.github/scripts/main-ci-base.sh" "$tip" 2>stderr)
+if base=$(CI_TEST_API_FAIL=true bash "$root/.github/scripts/main-ci-base.sh" "$tip" 2>stderr); then
+  fail 'an API failure must be distinguishable from a successful lookup with no checked ancestor'
+fi
 assert_eq '' "$base" 'an API failure must also select full voice validation'
 assert_grep 'Could not list successful main CI runs' stderr
+
+runtime=packages/handheld-runtime
+mkdir -p "$runtime/perf"
+printf '# runtime\n' > "$runtime/CMakeLists.txt"
+git add "$runtime"
+git commit -qm 'add runtime'
+runtime_start=$(git rev-parse HEAD)
+
+printf '{}\n' > "$runtime/perf/budgets.json"
+git add "$runtime"
+git commit -qm 'introduce the performance gate'
+handheld_base="$root/.github/scripts/handheld-ci-base.sh"
+assert_eq "$runtime_start" "$(bash "$handheld_base" "$checked" "$runtime_start" '')" \
+  'the first gate run should compare with the pre-gate push predecessor'
+
+git commit -qm 'successful runtime check' --allow-empty
+runtime_checked=$(git rev-parse HEAD)
+printf '# regression\n' >> "$runtime/CMakeLists.txt"
+git commit -qam 'runtime change in a superseded push'
+runtime_discarded=$(git rev-parse HEAD)
+git commit -qm 'unrelated replacement push' --allow-empty
+
+assert_eq "$runtime_checked" "$(bash "$handheld_base" "$runtime_checked" "$runtime_discarded" '')" \
+  'use the latest checked commit when it has the performance gate'
+for earlier_base in "$checked" "$runtime_start" ''; do
+  assert_eq "$runtime_start" "$(bash "$handheld_base" "$earlier_base" "$runtime_discarded" '')" \
+    'when no checked gate revision is available, compare with the runtime before the gate was introduced'
+done
+if bash "$handheld_base" '' "$runtime_discarded" true >stdout 2>stderr; then
+  fail 'an API failure must not baseline the runtime change against the superseded push'
+fi
+assert_grep 'Cannot select a checked handheld performance base' stderr
