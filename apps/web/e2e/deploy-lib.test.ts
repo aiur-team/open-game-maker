@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 const lib = fileURLToPath(new URL('../tools/deploy-lib.sh', import.meta.url));
 const deploy = fileURLToPath(new URL('../tools/deploy.sh', import.meta.url));
+const deployState = fileURLToPath(new URL('../tools/deploy-state.sh', import.meta.url));
 const PATH = `${dirname(process.execPath)}:/usr/bin:/bin`;
 const scratch: string[] = [];
 
@@ -209,6 +210,99 @@ describe('ci_typechecked', () => {
 
 // The load recording no longer gates the upload, so a failure after it must reach the Executor's attention file.
 describe('post-upload checks', () => {
+  it.each([
+    { label: 'records passed after successful QA', healthStatus: 0, reviewStatus: 0, preflight: 0, verdict: 'passed' },
+    {
+      label: 'records failed after red game health',
+      healthStatus: 1,
+      reviewStatus: 0,
+      preflight: 0,
+      verdict: 'failed',
+    },
+    { label: 'records failed after red app review', healthStatus: 0, reviewStatus: 1, preflight: 0, verdict: 'failed' },
+    {
+      label: 'leaves the daily slot open on failed provider preflight',
+      healthStatus: 0,
+      reviewStatus: 0,
+      preflight: 1,
+    },
+  ])('$label', async ({ healthStatus, reviewStatus, preflight, verdict }) => {
+    const root = await dir();
+    const bin = join(root, 'ops', 'bin');
+    const web = join(root, 'apps', 'web');
+    const sha = 'a'.repeat(40);
+    const epoch = '1797080400';
+    const reviewLog = join(root, 'review-args');
+    await Promise.all([mkdir(bin, { recursive: true }), mkdir(web, { recursive: true })]);
+    await Promise.all([
+      writeFile(join(bin, 'ogm-qa-catalogue-queue'), '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 }),
+      writeFile(
+        join(bin, 'ogm-qa-review-hook'),
+        '#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$APP_REVIEW_CALLS"\nexit "$APP_REVIEW_STATUS"\n',
+        { mode: 0o755 },
+      ),
+      writeFile(join(web, '.netlify-site-id'), 'fixture'),
+    ]);
+    const source = readFileSync(deploy, 'utf8');
+    const recordStart = source.indexOf('record_check() {');
+    const recordEnd = source.indexOf('\ncleanup() {', recordStart);
+    const publishStart = source.indexOf('# Energy counts production deploys');
+    expect(recordStart).toBeGreaterThan(-1);
+    expect(recordEnd).toBeGreaterThan(recordStart);
+    expect(publishStart).toBeGreaterThan(recordEnd);
+
+    const result = bash(
+      `source "$STATE_LIB"
+      BUILD_GIT_SHA=$SHA
+      CHECKS_FILE="$ROOT/checks"
+      DEPLOY_DIR="$ROOT/payload"
+      WEB_QA_RESULT=passed
+      PUBLISH_RESULT=skipped
+      web_deploy_lock
+      date() { if [[ $1 == +%s ]]; then printf '%s\\n' "$EPOCH"; else command date "$@"; fi; }
+      total() { :; }
+      report_attention() { :; }
+      source_unchanged() { return 0; }
+      netlify_published_deploy() { return "$PREFLIGHT_STATUS"; }
+      netlify() { tail -n 1 "$OGM_EXECUTOR_DIR/.last-web-deploy" > "$ROOT/at-upload"; }
+      timed() {
+        case "$1" in
+          upload|app-review) shift; "$@" ;;
+          load-check) tail -n 1 "$OGM_EXECUTOR_DIR/.last-web-deploy" > "$ROOT/at-qa" ;;
+          frame-check) return 0 ;;
+          game-health) return "$HEALTH_STATUS" ;;
+          *) return 1 ;;
+        esac
+      }
+      ${source.slice(recordStart, recordEnd)}
+      ${source.slice(publishStart)}`,
+      {
+        ROOT: root,
+        SHA: sha,
+        EPOCH: epoch,
+        PREFLIGHT_STATUS: String(preflight),
+        HEALTH_STATUS: String(healthStatus),
+        APP_REVIEW_STATUS: String(reviewStatus),
+        APP_REVIEW_CALLS: reviewLog,
+        STATE_LIB: deployState,
+        OGM_EXECUTOR_DIR: root,
+        OGM_NETLIFY_DEPLOY_LOG: join(root, 'netlify.log'),
+      },
+    );
+    const receipt = join(root, '.last-web-deploy');
+    if (preflight) {
+      expect(result.status).toBe(1);
+      await expect(readFile(receipt, 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+      await expect(readFile(join(root, 'at-upload'), 'utf8')).rejects.toMatchObject({ code: 'ENOENT' });
+      return;
+    }
+    expect([result.status, result.stderr]).toEqual([0, '']);
+    expect(await readFile(join(root, 'at-upload'), 'utf8')).toBe('uploading\n');
+    expect(await readFile(join(root, 'at-qa'), 'utf8')).toBe('pending\n');
+    expect(await readFile(reviewLog, 'utf8')).toContain(`--repo\n${root}\n`);
+    expect(await readFile(receipt, 'utf8')).toBe(`${epoch}\n${sha}\n${verdict}\n`);
+  });
+
   it('appends a failure to the attention file the QA hook remembered', async () => {
     const root = await dir();
     const attention = join(root, 'attention.log');

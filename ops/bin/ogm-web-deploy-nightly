@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+# The release host's updater owns the stack checkout. Publish only when it is already on core main.
+set -euo pipefail
+root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/../..")
+git -C "$root" fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+# A merge just before 05:00 may still be on its way to the stack checkout.
+for attempt in {0..30}; do
+  sha=$(git -C "$root" rev-parse --verify refs/remotes/origin/main)
+  if [[ $(git -C "$root" rev-parse HEAD) == "$sha" ]]; then
+    exec "$root/apps/web/tools/deploy.sh" --nightly "$sha"
+  fi
+  if ((attempt < 30)); then sleep 10; fi
+done
+printf 'nightly app deploy: stack checkout did not reach core main (%s) within five minutes\n' "$sha" >&2
+exit 1

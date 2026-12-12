@@ -79,11 +79,15 @@ ci_typechecked() {
   [[ "$passed" =~ ^[1-9][0-9]*$ ]]
 }
 
-# The id of the deploy the site is serving now, so a red post-deploy check can put it back (core #1659).
+# The id of the serving deploy for rollback, or empty if this site has never published.
 netlify_published_deploy() {
   local id
-  id="$(timeout 60 netlify api getSite --data "{\"site_id\":\"$1\"}" | node -e 'let s="";process.stdin.on("data",(c)=>(s+=c)).on("end",()=>{try{const id=JSON.parse(s).published_deploy?.id;if(typeof id==="string")process.stdout.write(id)}catch{}})')" || return 1
-  [[ "$id" =~ ^[0-9a-f]{24}$ ]] || return 1
+  id="$(timeout 60 netlify api getSite --data "{\"site_id\":\"$1\"}" | node -e '
+    const site = JSON.parse(require("node:fs").readFileSync(0, "utf8"));
+    const id = site?.published_deploy?.id;
+    if (typeof id === "string" && /^[0-9a-f]{24}$/.test(id)) process.stdout.write(id);
+    else if (typeof site?.id !== "string" || site.published_deploy != null) process.exitCode = 1;
+  ' 2>/dev/null)" || return 1
   printf '%s' "$id"
 }
 
@@ -93,9 +97,12 @@ netlify_restore_deploy() {
   timeout 120 netlify api restoreSiteDeploy --data "{\"site_id\":\"$1\",\"deploy_id\":\"$2\"}" >/dev/null
 }
 
-# Append one line to the Executor's attention file: $OGM_QA_ATTENTION, else the path ogm-qa-review-hook remembered.
+# Append one line to the configured or remembered Executor attention file.
 report_attention() {
-  local attention="${OGM_QA_ATTENTION:-}" remembered="${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}/attention-path"
+  local attention="${HS_ATTENTION:-${OGM_QA_ATTENTION:-}}" remembered="${OGM_QA_ROOT:-$HOME/.local/state/ogm/qa}/attention-path"
+  if [[ -z "$attention" && -n "${OGM_EXECUTOR_DIR:-}" && -f "$OGM_EXECUTOR_DIR/.attention-file" ]]; then
+    IFS= read -r attention <"$OGM_EXECUTOR_DIR/.attention-file" || :
+  fi
   if [[ -z "$attention" && -f "$remembered" ]]; then
     IFS= read -r attention <"$remembered" || :
   fi
