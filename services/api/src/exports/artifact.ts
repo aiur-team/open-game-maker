@@ -116,8 +116,12 @@ export async function miniIncompatibility(build: PublishedExport): Promise<strin
   if (!parsed.success || !parsed.data.portable) return 'No published Mini package';
   const portable = parsed.data.portable;
   const requires = portable.entries?.mini?.requires ?? portable.requires;
-  const unsupported = requires.find((capability) => !PROFILES.mini.capabilities.includes(capability));
-  return unsupported ? `Requires ${unsupported}` : 'No published Mini package';
+  const { capabilities } = PROFILES.mini;
+  const unsupported = requires.find((capability) => !capabilities.includes(capability));
+  if (unsupported) return `Requires ${unsupported}`;
+  const render = portable.render.mini ?? portable.render.default;
+  if (portable.kind !== 'rom' && !capabilities.includes(render.api)) return `Requires ${render.api}`;
+  return 'No published Mini package';
 }
 
 export async function exportGameMetadata(deps: AppDeps, gameId: string, buildId: string) {

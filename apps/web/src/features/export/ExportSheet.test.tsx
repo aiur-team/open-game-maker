@@ -1,10 +1,13 @@
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { CreateReport } from '@ogm/contracts';
 import { exportResponseSchema } from '@ogm/contracts/handheld';
 import type { ExportCompat } from '@ogm/contracts/handheld';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import exportResponse from '../../../../../packages/contracts/fixtures/handheld/export-response.json';
+import { captureError } from '../bug-report';
 import { ExportSheet } from './ExportSheet';
+import { GameExportDialog } from './GameExportDialog';
 import { InstallGuide } from './InstallGuide';
 
 const buildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -30,8 +33,73 @@ afterEach(() => {
   localStorage.clear();
 });
 
+it('files the full report description with the selected export build', async () => {
+  captureError(new Error('An earlier error from another game'));
+  const { gameId } = exportResponse;
+  const description = 'x'.repeat(2000);
+  const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    if (url !== '/api/v1/reports') {
+      return Response.json({ error: 'rights_check_unavailable' }, { status: 503 });
+    }
+    const report = CreateReport.safeParse(JSON.parse(String(init?.body)));
+    return report.success ? Response.json({ reportId: 'report' }) : Response.json({}, { status: 400 });
+  });
+  vi.stubGlobal('fetch', fetch);
+  render(
+    <GameExportDialog
+      gameId={gameId}
+      buildId={buildId}
+      isOwner
+      requires3d={false}
+      isGbaRom={false}
+      onClose={vi.fn()}
+    />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Report a problem' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), { target: { value: description } });
+  const send = screen.getByRole('button', { name: 'Send' });
+  send.focus();
+  fireEvent.click(send);
+
+  expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+  const report = JSON.parse(String(fetch.mock.calls[1]?.[1]?.body));
+  expect(report).toMatchObject({
+    gameId,
+    buildHash: buildId,
+    text: description,
+  });
+  expect(report).not.toHaveProperty('error');
+});
+
+it('wraps keyboard focus within the export report when its draft is empty', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () => Response.json({ error: 'rights_check_unavailable' }, { status: 503 })),
+  );
+  render(
+    <GameExportDialog gameId="game" buildId={buildId} isOwner requires3d={false} isGbaRom={false} onClose={vi.fn()} />,
+  );
+
+  fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Report a problem' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'File a bug' }));
+  const description = dialog.getByRole('textbox', { name: 'Describe the issue' });
+  const back = dialog.getByRole('button', { name: 'Back' });
+  expect(description).toHaveFocus();
+  expect(dialog.getByRole('button', { name: 'Send' })).toBeDisabled();
+
+  fireEvent.keyDown(description, { key: 'Tab' });
+  expect(back).toHaveFocus();
+  fireEvent.keyDown(back, { key: 'Tab', shiftKey: true });
+  expect(description).toHaveFocus();
+});
+
 it.each([
   { reason: 'Requires keyboard', label: 'Requires keyboard', requires3d: false, suggestDeck: false },
+  { reason: 'Requires webgl2', label: 'Requires WebGL 2', requires3d: false, suggestDeck: true },
   {
     reason: 'Requires keyboard',
     label: 'Requires keyboard',

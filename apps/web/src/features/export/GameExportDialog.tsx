@@ -1,15 +1,17 @@
-import { useState, type ComponentProps } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 
 import { sendReport } from '../bug-report';
 import { BugComposer } from '../game-menu/BugComposer';
 import { MenuPanel } from '../game-menu/family/MenuPanel';
+import { moveMenuFocus } from '../game-menu/family/menu-focus';
 import { ExportSheet } from './ExportSheet';
 
 type Props = Omit<ComponentProps<typeof ExportSheet>, 'onBack' | 'onClose' | 'onReport'> & { onClose(): void };
 
 export function GameExportDialog({ onClose, onAskAgent, ...game }: Props) {
   const [reporting, setReporting] = useState(false);
+  const reportBack = useRef<HTMLButtonElement>(null);
   return createPortal(
     <div className="ogm-glass-scrim handheld-export-overlay">
       {reporting ? (
@@ -18,6 +20,7 @@ export function GameExportDialog({ onClose, onAskAgent, ...game }: Props) {
           title="File a bug"
           bare
           onKeyDown={(event) => {
+            if (event.key === 'Tab') moveMenuFocus(event);
             if (event.key !== 'Escape') return;
             event.preventDefault();
             event.stopPropagation();
@@ -25,13 +28,16 @@ export function GameExportDialog({ onClose, onAskAgent, ...game }: Props) {
           }}
         >
           <BugComposer
+            backRef={reportBack}
             log={`Handheld export, build ${game.buildId}`}
             onBack={onClose}
-            fileBug={async (text, log, attempt) => {
+            fileBug={async (text, _log, attempt) => {
+              reportBack.current?.focus({ preventScroll: true });
               await sendReport({
-                text: `${text}\n\n${log}`,
+                text,
                 requestKey: `bug-${attempt}`,
                 skipRepair: true,
+                omitError: true,
                 context: { gameId: game.gameId, buildHash: game.buildId },
               });
               return {};

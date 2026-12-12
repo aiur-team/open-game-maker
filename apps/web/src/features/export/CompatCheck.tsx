@@ -19,7 +19,8 @@ function checkState(passed: boolean | undefined): 'skip' | 'pass' | 'fail' {
 
 function kindFailure(reason: string | undefined, requires3d: boolean) {
   if (reason && reason !== 'No published Mini package') {
-    return /webgl|three\.js|3d/i.test(reason) ? 'Needs 3D graphics' : reason;
+    if (/^requires webgl2$/i.test(reason)) return requires3d ? 'Needs 3D graphics' : 'Requires WebGL 2';
+    return /three\.js|3d/i.test(reason) ? 'Needs 3D graphics' : reason;
   }
   return requires3d ? 'Needs 3D graphics' : 'Not built for handhelds yet';
 }

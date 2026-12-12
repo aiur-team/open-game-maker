@@ -7,6 +7,8 @@ import { commandFixture } from '../../features/commands-inbox/fixtures';
 import { App } from '../../app/App';
 import { ApiError } from '../../lib/api/client';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
+import { queryClient } from '../../app/query';
+import { refreshReleaseData } from '../game/releases/api';
 import { route as gameRoute } from '../game/route';
 import { GamesScreen } from './GamesScreen';
 import { clearGamesDenial, denyGames } from './gamesCache';
@@ -318,6 +320,26 @@ it('opens handheld export before play through the game settings cog for an eligi
   expect(screen.getByTestId('location')).toHaveTextContent(/^\/all$/u);
   expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
   expect(exportRequest?.aborted).toBe(true);
+});
+
+it('refreshes handheld export when a game is published with the spotlight open', async () => {
+  queryClient.clear();
+  gamesResponse = games.map((game) => ({ ...game, canManageAccess: game.id === 'g_2' }));
+  const view = renderGames('/all?spotlight=g_2', queryClient);
+  try {
+    fireEvent.click(await screen.findByRole('button', { name: 'Goblin Cellar settings' }));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    expect(screen.queryByRole('button', { name: 'Download' })).not.toBeInTheDocument();
+
+    exportBuildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+    await act(() => refreshReleaseData('g_2'));
+
+    expect(await screen.findByRole('button', { name: 'Download' })).toBeVisible();
+    expect(screen.getByTestId('location')).toHaveTextContent('/all?spotlight=g_2');
+  } finally {
+    view.unmount();
+    queryClient.clear();
+  }
 });
 
 afterEach(() => {

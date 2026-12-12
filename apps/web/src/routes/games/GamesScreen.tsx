@@ -9,6 +9,7 @@ import { useSession } from '../../lib/api/session';
 import { useDock } from '../../features/build-chat/dock';
 import { getGame } from '../../features/editor/api';
 import { GameExportDialog } from '../../features/export/GameExportDialog';
+import { releaseKeys } from '../game/releases/api';
 import { ApiError } from '../../lib/api/client';
 import { set as setMusic } from '../../lib/sound';
 import { GameCell } from './GameCell';
@@ -166,7 +167,7 @@ export function GamesScreen({
       : null
     : selected;
   const gameDetails = useQuery({
-    queryKey: ['game-export-menu', userId, sessionId, target?.id],
+    queryKey: [...releaseKeys.published(target?.id ?? ''), 'handheld-export', userId, sessionId],
     enabled: Boolean(userId && role && target && target.canPlay !== false && !editLoading),
     queryFn: ({ signal }) => getGame(target!.id, signal),
     retry: false,
