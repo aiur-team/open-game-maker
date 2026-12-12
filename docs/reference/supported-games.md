@@ -35,7 +35,7 @@ recipe from a checkout of the integration repository, choose a new output path a
 ```sh
 (
   set -C
-  git cat-file blob '<recipe-commit>:<recipe-path>' > '<recipe.json>'
+  git --no-replace-objects cat-file blob '<recipe-commit>:<recipe-path>' > '<recipe.json>'
 ) && sha256sum '<recipe.json>'
 ```
 
