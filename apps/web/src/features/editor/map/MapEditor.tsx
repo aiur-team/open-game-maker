@@ -52,7 +52,7 @@ type MapEditorProps = {
   suspendDialogs?: boolean;
   /** Whether a scene document opened, so the page can keep the game's own overlays out of the way. */
   onOpen?(open: boolean): void;
-  onSaved?(scene: string): void;
+  onSaved?(scene: string, openScene: boolean): void;
   onScenes?(): void;
 };
 
@@ -90,8 +90,8 @@ function MapEditorScene({ gameId, scene, catalogue, suspendDialogs, onOpen, onSa
       .then((opened: EditorScene) => {
         if (!current) return;
         const held = drafts.get(key);
-        /* Unsaved edits stay; otherwise the head (perhaps an agent's newer revision) is what opens. */
-        if (held && (held.rev > opened.rev || held.history.present !== held.saved)) {
+        // While a save is pending, even a clean draft can hold an Undo against the submitted document.
+        if (held && (pendingSaves.has(key) || held.rev > opened.rev || held.history.present !== held.saved)) {
           setDraft({ ...held, name: opened.name ?? held.name, sprites: opened.sprites });
           return;
         }
@@ -146,7 +146,7 @@ function MapEditorReady({
   saving: boolean;
   catalogue?: EditorLibrary;
   suspendDialogs?: boolean;
-  onSaved?(scene: string): void;
+  onSaved?(scene: string, openScene: boolean): void;
   onScenes?(): void;
 }) {
   const doc = draft.history.present;
@@ -318,7 +318,7 @@ function MapEditorReady({
         };
         setDraft(next);
       }
-      if (mounted.current) onSaved?.(id);
+      onSaved?.(id, mounted.current);
     } finally {
       pendingSaves.delete(key);
       notifyDraftListeners(key);

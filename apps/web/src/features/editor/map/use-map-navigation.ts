@@ -23,10 +23,10 @@ export function useMapNavigation(gameId: string) {
     setChoosing(false);
     setClosedScene(null);
   }, []);
-  const saved = useCallback((id: string) => {
+  const saved = useCallback((id: string, openScene: boolean) => {
     setRevision((value) => value + 1);
     const { params, setParams } = navigation.current;
-    if (id === params.get('scene')) return;
+    if (!openScene || id === params.get('scene')) return;
     const next = new URLSearchParams(params);
     next.set('scene', id);
     next.delete('rev');

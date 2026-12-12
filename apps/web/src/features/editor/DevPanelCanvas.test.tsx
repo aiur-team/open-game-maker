@@ -140,7 +140,7 @@ it.each([false, true])(
             id: 'arena',
             controls: [enemyAi.id],
             actions: [
-              { id: 'spawn.cave-goblin', label: 'Spawn Cave' },
+              { id: 'spawn.cave-goblin', label: 'Spawn skirmisher' },
               { id: 'enemy.clear', label: 'Clear all enemies' },
             ],
           },
@@ -155,10 +155,14 @@ it.each([false, true])(
     const arena = screen.getByRole('group', { name: 'Arena actions' });
     expect(region.contains(arena)).toBe(!landscape);
     expect(Boolean(within(region).queryByRole('button', { name: 'Collapse panel' }))).toBe(!landscape);
-    const spawn = within(arena).getByRole('button', { name: 'Spawn Cave, 2 placed' });
+    const spawn = within(arena).getByRole('button', { name: 'Cave, Spawn skirmisher, 2 placed' });
     expect(spawn.querySelector('img')).toHaveAttribute('src', '/cave-goblin.png');
     fireEvent.click(spawn);
-    fireEvent.click(within(arena).getByRole('button', { name: 'Clear all enemies' }));
+    fireEvent.click(
+      within(arena).getByRole('button', {
+        name: landscape ? 'Clear all enemies, 2 placed' : 'Clear 2, Clear all enemies',
+      }),
+    );
     expect(config.onAction.mock.calls).toEqual([['spawn.cave-goblin'], ['enemy.clear']]);
     fireEvent.click(screen.getByRole('switch', { name: 'Enemy AI' }));
     expect(config.onCommand).toHaveBeenCalledExactlyOnceWith({

@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
@@ -125,19 +125,27 @@ export default new Hono<ApiBindings>()
     const scene = SceneIdSchema.safeParse(c.req.param('scene'));
     const body = SaveSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!scene.success || !body.success) throw new HttpError(400, 'invalid_request');
-    const { doc, baseRev, label, createOnly } = body.data;
+    const { doc: submitted, baseRev, label, createOnly } = body.data;
     const existing = await sharedScene(c, game, scene.data);
     if (!existing && !createOnly) throw new HttpError(404, 'scene_not_found');
-    if (
-      doc.scene !== scene.data ||
-      doc.game !== (existing?.head.doc.game ?? game.slug) ||
-      (createOnly && baseRev !== 0)
-    ) {
-      throw new HttpError(400, 'invalid_request');
+    if (submitted.scene !== scene.data || (createOnly && baseRev !== 0)) throw new HttpError(400, 'invalid_request');
+    const db = c.get('deps').db;
+    const sceneGame = existing?.head.doc.game ?? game.slug;
+    let doc = submitted;
+    if (submitted.game !== sceneGame) {
+      // The source scene may still carry this game's retired slug after a rename.
+      if (!createOnly || existing || !sceneGame) throw new HttpError(400, 'invalid_request');
+      const retired = db
+        .select({ slug: schema.gameSlugs.slug })
+        .from(schema.gameSlugs)
+        .where(and(eq(schema.gameSlugs.slug, submitted.game), eq(schema.gameSlugs.gameId, game.id)))
+        .get();
+      if (!retired) throw new HttpError(400, 'invalid_request');
+      doc = { ...submitted, game: sceneGame };
     }
     let result;
     try {
-      result = writeScene(c.get('deps').db, game.id, {
+      result = writeScene(db, game.id, {
         doc,
         baseRev,
         author: creatorAuthor(principal.displayName),

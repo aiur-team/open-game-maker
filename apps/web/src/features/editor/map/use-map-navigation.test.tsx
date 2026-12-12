@@ -30,7 +30,7 @@ it('opens a saved map copy without replacing the running scenario', () => {
     ),
   });
 
-  act(() => result.current.navigation.saved('cellar-copy'));
+  act(() => result.current.navigation.saved('cellar-copy', true));
 
   expect(result.current.navigation.scene).toBe('cellar-copy');
   expect(result.current.search).toBe('?mode=edit&scene=cellar-copy&scenario=cellar-at-night');

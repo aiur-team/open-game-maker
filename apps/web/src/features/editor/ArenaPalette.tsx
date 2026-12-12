@@ -16,6 +16,10 @@ function isClear(action: EditorAction) {
   return action.id.split(/[.-]/u).includes('clear');
 }
 
+function nameWithVisibleLabel(action: string, label: string) {
+  return action.toLowerCase().includes(label.toLowerCase()) ? action : `${label}, ${action}`;
+}
+
 export function ArenaPalette({
   actions,
   palette,
@@ -45,13 +49,15 @@ export function ArenaPalette({
     const count = values?.[action.id];
     const placed = typeof count === 'number' && Number.isSafeInteger(count) && count > 0 ? count : undefined;
     const item = palette.find(({ label, prefab: candidate }) => candidate === prefab || label === action.label);
+    const label = item?.label ?? action.label;
+    const name = nameWithVisibleLabel(action.label, label);
     return (
       <GlassEditorTile
         key={action.id}
-        label={item?.label ?? action.label}
+        label={label}
         thumbnail={item?.thumbnail}
         count={placed}
-        aria-label={placed === undefined ? action.label : `${action.label}, ${placed} placed`}
+        aria-label={placed === undefined ? name : `${name}, ${placed} placed`}
         disabled={disabled}
         onClick={() => onAction(action.id)}
       />
@@ -60,12 +66,15 @@ export function ArenaPalette({
   const clearActions = clear.map((action) => {
     const count = values?.[action.id];
     const placed = typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+    const label = placed === undefined ? action.label : side ? String(placed) : `Clear ${placed}`;
+    const name =
+      side && placed !== undefined ? `${action.label}, ${placed} placed` : nameWithVisibleLabel(action.label, label);
     return (
       <GlassDevAction
         key={action.id}
         className="ogm-editor-palette-action"
         tone="danger"
-        aria-label={action.label}
+        aria-label={name}
         disabled={disabled}
         onClick={() => onAction(action.id)}
       >
@@ -81,7 +90,7 @@ export function ArenaPalette({
         >
           <path d="M5 7h14M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />
         </svg>
-        {placed === undefined ? action.label : side ? placed : `Clear ${placed}`}
+        {label}
       </GlassDevAction>
     );
   });

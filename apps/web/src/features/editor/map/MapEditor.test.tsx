@@ -74,6 +74,7 @@ vi.mock('./pack', () => ({
 }));
 import { MapEditor } from './MapEditor';
 import { SceneStrip } from '../scenes/SceneStrip';
+import { useMapNavigation } from './use-map-navigation';
 
 const opened: EditorScene = {
   rev: 1,
@@ -240,7 +241,7 @@ it('creates a named map from the editor and reopens it from the real scene strip
   expect(onSaved).not.toHaveBeenCalled();
   fireEvent.change(input, { target: { value: 'Hall of Lanterns' } });
   fireEvent.click(save);
-  await waitFor(() => expect(onSaved).toHaveBeenCalledWith('hall-of-lanterns'));
+  await waitFor(() => expect(onSaved).toHaveBeenCalledWith('hall-of-lanterns', true));
   expect(saveEditorScene).toHaveBeenLastCalledWith('map-save', 'hall-of-lanterns', {
     baseRev: 0,
     createOnly: true,
@@ -268,6 +269,50 @@ it('creates a named map from the editor and reopens it from the real scene strip
   expect(getEditorScene).toHaveBeenLastCalledWith('map-save', 'hall-of-lanterns');
   fireEvent.click(screen.getByRole('button', { name: 'Save map' }));
   expect(screen.getByRole('textbox', { name: 'Scene name' })).toHaveValue(name);
+});
+
+it('refreshes Scenes for a copy that finishes saving after Map closes', async () => {
+  const gameId = 'map-save-copy-after-close';
+  const name = 'Hall of Lanterns';
+  const scene = { id: 'cellar', rev: 1, author: 'kevin' };
+  getEditorScenes.mockResolvedValueOnce({ scenes: [scene] }).mockResolvedValue({
+    scenes: [scene, { ...scene, id: 'hall-of-lanterns', name }],
+  });
+  let finishSave: (value: unknown) => void = () => {};
+  saveEditorScene.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishSave = resolve;
+    }),
+  );
+
+  function Workspace({ showMap }: { showMap: boolean }) {
+    const map = useMapNavigation(gameId);
+    const [params] = useSearchParams();
+    return (
+      <>
+        <SceneStrip gameId={gameId} revision={map.revision} panelOpen />
+        <output aria-label="Selected scene">{params.get('scene')}</output>
+        {showMap && map.scene && <MapEditor gameId={gameId} scene={map.scene} onSaved={map.saved} />}
+      </>
+    );
+  }
+
+  const editor = render(<Workspace showMap />, {
+    wrapper: ({ children }) => (
+      <MemoryRouter initialEntries={['/g/game?mode=edit&scene=cellar']}>{children}</MemoryRouter>
+    ),
+  });
+  expect(await screen.findByRole('button', { name: 'Cellar, changed by you, revision 1' })).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Save map' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Save map' }));
+  fireEvent.change(dialog.getByRole('textbox', { name: 'Scene name' }), { target: { value: name } });
+  fireEvent.click(dialog.getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(saveEditorScene).toHaveBeenCalledOnce());
+  editor.rerender(<Workspace showMap={false} />);
+  await act(async () => finishSave({ rev: 1, saved: true }));
+
+  expect(await screen.findByRole('button', { name: `${name}, changed by you, revision 1` })).toBeVisible();
+  expect(screen.getByRole('status', { name: 'Selected scene' })).toHaveTextContent('cellar');
 });
 
 it('saves an existing legacy scene whose ID ends in a hyphen', async () => {
@@ -441,6 +486,42 @@ it('waits for a pending save before saving edits from a reopened map', async () 
   const next = saveEditorScene.mock.calls[1]?.[2] as { baseRev: number; doc: SceneDoc };
   expect(next.baseRev).toBe(2);
   expect(next.doc.layers.floor?.tiles).toEqual({ '1,0': { asset: 'stone', facing: 'E' } });
+});
+
+it('keeps Undo when a reopened map reads the saved revision before the save completes', async () => {
+  let finishSave: (value: unknown) => void = () => {};
+  saveEditorScene.mockReturnValueOnce(
+    new Promise((resolve) => {
+      finishSave = resolve;
+    }),
+  );
+  saveEditorScene.mockImplementationOnce(async (_game, _scene, { doc }) => ({ rev: 3, doc, saved: true }));
+  const gameId = 'map-reopen-after-undo';
+  const editor = render(<MapEditor gameId={gameId} scene="cellar" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Paint cell 0' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Save map' }));
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Save map' })).getByRole('button', { name: 'Save' }));
+  const sent = saveEditorScene.mock.calls[0]?.[2] as { doc: SceneDoc };
+  fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  editor.unmount();
+
+  const merged = structuredClone(sent.doc);
+  merged.layers.floor!.tiles!['0,0']!.lockedBy = 'creator';
+  getEditorScene.mockResolvedValueOnce({ ...opened, rev: 2, doc: merged });
+  await act(async () => {
+    render(<MapEditor gameId={gameId} scene="cellar" />);
+  });
+  await act(async () => finishSave({ rev: 2, doc: merged, saved: true }));
+
+  const save = screen.getByRole('button', { name: 'Save map' });
+  expect(save).toHaveAttribute('data-unchanged', 'false');
+  fireEvent.click(save);
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Save map' })).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(save).toHaveAttribute('data-unchanged', 'true'));
+  const next = saveEditorScene.mock.calls[1]?.[2] as { baseRev: number; doc: SceneDoc };
+  expect(next.baseRev).toBe(2);
+  expect(next.doc.layers.floor?.tiles?.['0,0']).toBeUndefined();
 });
 
 it.each([

@@ -206,9 +206,9 @@ describe('migrate', () => {
       INSERT INTO scene_heads (game_id, scene, rev, doc, updated_at) VALUES
         ('g1', 'copy', 2, '{}', 't'), ('g1', 'source', 1, '{}', 't');
       INSERT INTO scene_revisions (game_id, scene, rev, revision) VALUES
-        ('g1', 'copy', 1, '{"rev":1,"label":"灯籠の間!","name":"灯籠の間!"}'),
-        ('g1', 'copy', 2, '{"rev":2,"label":"Map maker"}'),
-        ('g1', 'source', 1, '{"rev":1,"label":"Agent seed"}');
+        ('g1', 'copy', 1, '{"rev":1,"label":"灯籠の間!","author":"kevin","source":"editor","name":"灯籠の間!"}'),
+        ('g1', 'copy', 2, '{"rev":2,"label":"Map maker","name":"Later title"}'),
+        ('g1', 'source', 1, '{"rev":1,"label":"Agent seed","author":"agent:7","source":"cli","name":"Agent title"}');
     `);
 
     copyFileSync(join(MIGRATIONS_DIR, migration), join(dir, migration));
@@ -218,9 +218,9 @@ describe('migrate', () => {
       { scene: 'source', name: null },
     ]);
     expect(sqlite.prepare('SELECT revision FROM scene_revisions ORDER BY scene, rev').pluck().all()).toEqual([
-      '{"rev":1,"label":"灯籠の間!"}',
+      '{"rev":1,"label":"灯籠の間!","author":"kevin","source":"editor"}',
       '{"rev":2,"label":"Map maker"}',
-      '{"rev":1,"label":"Agent seed"}',
+      '{"rev":1,"label":"Agent seed","author":"agent:7","source":"cli"}',
     ]);
     sqlite.close();
   });

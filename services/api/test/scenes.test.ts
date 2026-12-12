@@ -259,6 +259,32 @@ describe('shared scene store', () => {
     expect(await seeded.json()).toEqual(store);
   });
 
+  it('copies a stored scene after its game is renamed', async () => {
+    const { root } = checkout();
+    const { app } = await makeApp(setup(root));
+    const gameUrl = `/api/v1/games/${ids.game}`;
+    const scenesUrl = `${gameUrl}/editor/scenes`;
+    const owner = asUser(ids.creator);
+    expect((await app.request(`${scenesUrl}/goblin-cave`, { headers: owner })).status).toBe(200);
+    const renamed = await app.request(gameUrl, { ...json({ title: 'Lantern Keep' }, owner), method: 'PATCH' });
+    expect(await renamed.json()).toMatchObject({ slug: 'lantern-keep' });
+
+    const source = await app.request(`${scenesUrl}/goblin-cave`, { headers: owner });
+    const { doc: original } = (await source.json()) as { doc: SceneDoc };
+    expect(original.game).toBe('dusk-helm');
+    const doc = { ...original, scene: 'east-hall' };
+    const url = `${scenesUrl}/${doc.scene}`;
+    const save = (doc: SceneDoc) =>
+      app.request(`${url}/revisions`, json({ doc, baseRev: 0, createOnly: true, label: 'East Hall' }, owner));
+
+    expect((await save({ ...doc, game: 'another-game' })).status).toBe(400);
+    expect((await save(doc)).status).toBe(200);
+    expect(await (await app.request(url, { headers: owner })).json()).toMatchObject({
+      name: 'East Hall',
+      doc: { ...doc, game: 'lantern-keep' },
+    });
+  });
+
   it("saves Kevin's map edits as his revisions, which the agent pulls and cannot overwrite", async () => {
     const { root } = checkout();
     const deps = setup(root);
