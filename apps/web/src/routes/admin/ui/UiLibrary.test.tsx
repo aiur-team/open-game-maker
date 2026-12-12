@@ -106,6 +106,8 @@ describe('UI library catalogue', () => {
     }
     fireEvent.click(toggle);
     expect(document.documentElement.dataset.ogmTheme).toBe('dark');
+    expect(screen.getByTestId('specimen-glass-button-prism')).toBe(lightButton);
+    localStorage.clear();
   });
 });
 

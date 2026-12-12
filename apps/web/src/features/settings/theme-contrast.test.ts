@@ -11,6 +11,7 @@ const glowPalettes = [
 ];
 
 function colour(value: string): Colour {
+  if (value.startsWith('#') && value.length === 4) value = value.replace(/\w/g, '$&$&');
   if (value.startsWith('#'))
     return [0, 2, 4].map((i) => parseInt(value.slice(i + 1, i + 3), 16) / 255).concat(1) as Colour;
   const v = value.match(/[\d.]+/g)?.map(Number);
@@ -123,6 +124,8 @@ it.each(['dark', 'light', 'prism'])('%s text and focus contrast over the theme s
     expect(contrast(over(idleWaveform, waveformGround), waveformGround), 'audio waveform').toBeGreaterThanOrEqual(3);
     expect(overrides['component-catalogue-chip-selected-ink']).toBe('var(--ogm-ink-ink)');
     const stateEdge = get('component-state-edge', tokens.component['state-edge']);
+    expect(overrides['component-slider-shadow']).toContain('inset 0 0 0 1px var(--ogm-component-state-edge)');
+    expect(contrast(stateEdge, colour(tokens.component.white)), 'slider thumb edge').toBeGreaterThanOrEqual(3);
     const progressTrack = get('component-progress-track', tokens.component['progress-track']);
     for (const role of ['needs-you', 'go', 'working']) {
       expect(
@@ -211,6 +214,98 @@ it('binds the cover title and unchecked checkbox to their contrast tokens', () =
   expect(css.match(/\.ogm-glass-checkbox\s*>\s*input\s*\{([^}]+)\}/)?.[1]).toMatch(
     /border:[^;]*var\(--ogm-component-checkbox-edge\)/,
   );
+});
+
+it('outlines the light theme switch and distinguishes its thumb in both states', () => {
+  const css = readFileSync(join(process.cwd(), 'src/components/glass/glass.css'), 'utf8');
+  expect(css).toMatch(/\.ogm-glass-switch\s*\{[^}]*border:[^;]*var\(--ogm-component-switch-edge\)/);
+  expect(css).toMatch(/\.ogm-glass-switch::after\s*\{[^}]*border:[^;]*var\(--ogm-component-switch-edge\)/);
+  expect(css).toMatch(
+    /\.ogm-glass-switch\[aria-checked='true'\]::after\s*\{[^}]*border-color:\s*var\(--ogm-ink-dark\)/,
+  );
+
+  const white = colour('#ffffff');
+  const go = colour(tokens.color.role.go.$value);
+  const checkedEdge = colour(tokens.color.ink.dark.$value);
+  expect(contrast(checkedEdge, go), 'checked thumb edge against track').toBeGreaterThanOrEqual(3);
+  expect(contrast(checkedEdge, white), 'checked thumb edge against thumb').toBeGreaterThanOrEqual(3);
+
+  for (const palette of [tokens.themes.light, { ...tokens.themes.light, ...tokens.themes.prism }]) {
+    expect(palette['component-switch-edge']).toBe('var(--ogm-component-card-ink)');
+    const edge = colour(palette['component-card-ink']);
+    const track = colour(palette['component-switch-fill']);
+    const veil = colour(palette['component-card-veil-color']);
+    const card = colour(tokens.component['card-fill-hi']);
+    const thumb = colour(palette['component-switch-knob']);
+    expect(contrast(edge, thumb), 'unchecked thumb edge against thumb').toBeGreaterThanOrEqual(3);
+    for (const ground of ambientGrounds(palette)) {
+      for (const surface of [ground, over(veil, over(card, ground))]) {
+        expect(contrast(edge, surface), 'switch edge against surroundings').toBeGreaterThanOrEqual(3);
+        expect(contrast(edge, over(track, surface)), 'unchecked thumb edge against track').toBeGreaterThanOrEqual(3);
+      }
+    }
+  }
+});
+
+it('keeps catalogue labels readable on fixed dark overlays', () => {
+  const legacy = readFileSync(join(process.cwd(), 'src/tokens.css'), 'utf8');
+  const ink = colour(tokens.component['cover-ink']);
+  const white = colour('#ffffff');
+  for (const [file, selector, background] of [
+    ['catalogue/preview-license.css', 'ogm-preview-license', 'catalogue-dark-overlay'],
+    ['catalogue/audio-preview.css', 'ogm-audio-license', 'catalogue-dark-overlay'],
+    ['glass-asset-flag.css', 'ogm-asset-flag', 'catalogue-panel-fill'],
+    ['glass-asset-flag.css', 'ogm-asset-flag-game', 'catalogue-flag-tile'],
+  ] as const) {
+    const css = readFileSync(join(process.cwd(), 'src/components/glass', file), 'utf8');
+    const rule = css.match(new RegExp(`\\.${selector}\\s*\\{([^}]+)\\}`))?.[1];
+    expect(rule).toContain(`background: var(--${background})`);
+    expect(rule).toContain('color: var(--ogm-component-cover-ink)');
+    const fill = legacy.match(new RegExp(`--${background}:\\s*([^;]+)`))?.[1];
+    expect(contrast(ink, over(colour(fill!), white)), selector).toBeGreaterThanOrEqual(4.5);
+  }
+});
+
+it('uses a theme-aware fill for catalogue preview controls', () => {
+  const animation = readFileSync(join(process.cwd(), 'src/components/glass/catalogue/animation-preview.css'), 'utf8');
+  const audio = readFileSync(join(process.cwd(), 'src/components/glass/catalogue/audio-preview.css'), 'utf8');
+  expect(animation.match(/\.ogm-animation-controls \.ogm-glass-button\.ogm-embedded\s*\{([^}]+)\}/)?.[1]).toContain(
+    'background: var(--ogm-component-catalogue-control-fill)',
+  );
+  expect(audio.match(/\.compact \.ogm-audio-list-row \.ogm-glass-button\s*\{([^}]+)\}/)?.[1]).toContain(
+    'background: var(--ogm-component-catalogue-control-fill)',
+  );
+  expect(tokens.themes.light['component-catalogue-control-fill']).toBe('var(--ogm-component-button-fill)');
+});
+
+it('keeps interactive asset pack labels at full contrast', () => {
+  const css = readFileSync(join(process.cwd(), 'src/routes/game/asset-scope/asset-scope.css'), 'utf8');
+  expect(css.match(/\.scope-pack\s*\{([^}]+)\}/)?.[1]).not.toContain('opacity:');
+  expect(css.match(/\.scope-pack-row \.scope-count\s*\{([^}]+)\}/)?.[1]).toContain(
+    'color: var(--ogm-component-card-muted)',
+  );
+});
+
+it('uses the shared card material for review and command cards', () => {
+  const reviews = readFileSync(join(process.cwd(), 'src/features/commands-inbox/review-glass.css'), 'utf8');
+  const chat = readFileSync(join(process.cwd(), 'src/features/build-chat/chat.css'), 'utf8');
+  const reviewCards = reviews.match(/\.review-deck-card,\s*\.review-row-link\s*\{([^}]+)\}/)?.[1];
+  const commandCard = chat.match(/\.build-chat-row\.command\s*\{([^}]+)\}/)?.[1];
+  for (const rule of [reviewCards, commandCard]) {
+    expect(rule).toContain('var(--ogm-component-card-fill)');
+    expect(rule).toContain('color: var(--ogm-component-card-ink)');
+  }
+});
+
+it('keeps review swipe text readable on the fixed dark drag surface', () => {
+  const css = readFileSync(join(process.cwd(), 'src/app/reviews.css'), 'utf8');
+  const legacy = readFileSync(join(process.cwd(), 'src/tokens.css'), 'utf8');
+  const rule = css.match(/\.studio-review-row\[data-swipe\] \.game-menu-rev\s*\{([^}]+)\}/)?.[1];
+  expect(rule).toContain('background: var(--reviews-art-8)');
+  expect(rule).toContain('color: var(--ogm-component-cover-ink)');
+  const fill = legacy.match(/--reviews-art-8:\s*([^;]+)/)?.[1];
+  const ink = colour(tokens.component['cover-ink']);
+  expect(contrast(ink, over(colour(fill!), colour('#ffffff')))).toBeGreaterThanOrEqual(4.5);
 });
 
 it('keeps legacy accent labels on the dark ink token in both themes', () => {

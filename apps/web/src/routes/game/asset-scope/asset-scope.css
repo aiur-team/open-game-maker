@@ -49,10 +49,12 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.scope-pack:not(.is-in) .scope-pack-row > img {
   opacity: 0.62;
 }
-.scope-pack.is-in {
-  opacity: 1;
+.scope-pack-row .scope-count {
+  color: var(--ogm-component-card-muted);
 }
 .scope-pack-row img,
 .scope-pack-row > svg:first-child {

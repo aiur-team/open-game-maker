@@ -15,7 +15,6 @@
   /* Catalogue detail artwork and player controls. */
   --catalogue-mannequin: #82796c;
   --catalogue-animation-background: #707780;
-  --catalogue-control-fill: rgba(242, 234, 214, 0.08);
   --catalogue-dark-overlay: rgba(15, 14, 22, 0.78);
   --catalogue-overlay-fade: linear-gradient(rgba(15, 14, 22, 0.78), transparent);
   --catalogue-model-background: radial-gradient(90% 70% at 50% 45%, #3b3747, #1b1922);
@@ -91,7 +90,6 @@
   --catalogue-on-blue: #0f1a22;
   --catalogue-white: #fff;
   --catalogue-border-light: rgba(255, 255, 255, 0.3);
-  --catalogue-control-fill: rgba(40, 36, 52, 0.62);
   --catalogue-panel-fill: rgba(28, 25, 38, 0.72);
   --catalogue-marker-fill: rgba(15, 14, 22, 0.78);
   --catalogue-marker-border: rgba(242, 234, 214, 0.7);

@@ -163,7 +163,7 @@
 .review-deck-label {
   margin: 0;
   padding: 12px 14px;
-  color: var(--ink);
+  color: inherit;
   font: 700 15px/1.2 var(--display);
 }
 

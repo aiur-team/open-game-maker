@@ -377,7 +377,7 @@ textarea.ogm-glass-input {
   width: 52px;
   height: 32px;
   padding: 0;
-  border: 1px solid var(--ogm-component-button-edge);
+  border: 1px solid var(--ogm-component-switch-edge);
   border-radius: var(--ogm-component-switch-radius);
   background: var(--ogm-component-switch-fill);
 }
@@ -387,6 +387,8 @@ textarea.ogm-glass-input {
   left: 3px;
   width: 24px;
   height: 24px;
+  box-sizing: border-box;
+  border: 1px solid var(--ogm-component-switch-edge);
   border-radius: var(--ogm-radius-pill);
   background: var(--ogm-glass-gloss), var(--ogm-component-switch-knob);
   box-shadow: var(--ogm-component-switch-shadow);
@@ -397,6 +399,7 @@ textarea.ogm-glass-input {
 }
 .ogm-glass-switch[aria-checked='true']::after {
   left: 23px;
+  border-color: var(--ogm-ink-dark);
   background: var(--ogm-glass-gloss), var(--ogm-component-white);
 }
 .ogm-glass-progress {

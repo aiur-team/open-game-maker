@@ -71,6 +71,7 @@
   padding: 0 7px;
   border-radius: 11px;
   background: var(--catalogue-dark-overlay);
+  color: var(--ogm-component-cover-ink);
   font: 800 11px/1 var(--ogm-font-body);
 }
 .ogm-audio-heading small {
@@ -221,5 +222,5 @@
   padding: 6px 8px 6px 4px;
 }
 .compact .ogm-audio-list-row .ogm-glass-button {
-  background: var(--catalogue-control-fill);
+  background: var(--ogm-component-catalogue-control-fill);
 }

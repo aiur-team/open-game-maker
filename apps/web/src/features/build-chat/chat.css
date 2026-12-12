@@ -104,7 +104,8 @@
   padding: 12px;
   border: 1px solid var(--rule);
   border-radius: 14px;
-  background: var(--surface-card);
+  background: var(--ogm-component-card-gloss), var(--ogm-component-card-veil), var(--ogm-component-card-fill);
+  color: var(--ogm-component-card-ink);
 }
 
 .build-chat-options {

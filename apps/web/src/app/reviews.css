@@ -96,6 +96,7 @@
   height: 20px;
   border-radius: 50%;
   background: var(--reviews-art-4);
+  color: var(--ogm-component-cover-ink);
   letter-spacing: 0;
 }
 
@@ -137,7 +138,7 @@
   border: 1px solid var(--reviews-art-1);
   border-radius: 50%;
   background: var(--button-sheen), var(--reviews-art-2);
-  color: var(--ink);
+  color: var(--ogm-component-cover-ink);
   content: '×';
   font-size: 24px;
   transform: translateY(-50%);
@@ -145,6 +146,7 @@
 
 .studio-reviews-page .studio-review-row[data-swipe] .game-menu-rev {
   background: var(--reviews-art-8);
+  color: var(--ogm-component-cover-ink);
 }
 
 .studio-review-row[data-swipe] .studio-review-dismiss {
@@ -199,6 +201,14 @@
   flex: 1;
   gap: 7px;
   padding-top: 1px;
+}
+
+.studio-reviews-page .game-menu-rev-sub {
+  color: var(--ogm-component-card-muted);
+}
+
+.studio-reviews-page .studio-review-row[data-swipe] .game-menu-rev-sub {
+  color: inherit;
 }
 
 .studio-review-dismiss {
@@ -308,6 +318,7 @@
   border: 1px solid var(--reviews-art-10);
   border-radius: 50%;
   background: var(--reviews-art-11);
+  color: var(--ogm-component-cover-ink);
 }
 
 .studio-review-play {
@@ -320,6 +331,7 @@
   place-items: center;
   border-radius: 50%;
   background: var(--reviews-art-7);
+  color: var(--ogm-component-cover-ink);
 }
 
 .studio-review-age {
@@ -330,7 +342,7 @@
   margin-right: 8px;
   padding: 0 9px;
   border-radius: 12px;
-  color: var(--ink);
+  color: var(--ogm-component-cover-ink);
   background: var(--reviews-art-12);
   font-variant-numeric: tabular-nums;
 }

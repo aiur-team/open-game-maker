@@ -5,7 +5,7 @@ import { Icon } from '../../../components/Icon';
 import { GlassOrb, GlassSegmented, GlassTag } from '../../../components/glass';
 import { GlowBackdrop } from '../../../features/commands-inbox/GlowBackdrop';
 import { LightThemePicker, ThemeSwitch } from '../../../features/settings/ThemeControls';
-import { isLightTheme, useTheme, type LightTheme } from '../../../features/settings/theme';
+import { isLightTheme, preferredLightTheme, useTheme, type LightTheme } from '../../../features/settings/theme';
 import { FONT_SPECIMEN_STYLESHEET } from './canvas-catalogue';
 import { COLLECTIONS, type Entry, type Status } from './catalogue';
 import './ui-library.css';
@@ -22,6 +22,7 @@ const STATUS_LABEL: Record<Status, string> = {
 /** /admin/ui: the UI library catalogue. Each collection has a stable link, /admin/ui#<collection>. */
 export function UiLibrary() {
   const [theme] = useTheme();
+  const lightTheme = isLightTheme(theme) ? theme : preferredLightTheme();
   const [width, setWidth] = useState<Width>('desktop');
   const navigate = useNavigate();
 
@@ -69,7 +70,7 @@ export function UiLibrary() {
           </h2>
           <p className="ui-collection-rule">{collection.rule}</p>
           {collection.entries.map((entry) => (
-            <EntryView key={entry.id} entry={entry} width={width} lightTheme={isLightTheme(theme) ? theme : 'light'} />
+            <EntryView key={entry.id} entry={entry} width={width} lightTheme={lightTheme} />
           ))}
         </section>
       ))}

@@ -3,13 +3,17 @@
 .command-budget {
   display: block;
   margin-top: 8px;
-  color: var(--muted);
+  color: var(--ogm-component-card-muted);
   font-size: 13px;
   font-weight: 700;
 }
 
 .command-note {
-  color: var(--yellow-ink);
+  color: color-mix(
+    in oklab,
+    var(--ogm-role-needs-you) var(--ogm-component-card-accent-ink-mix),
+    var(--ogm-component-card-ink)
+  );
 }
 
 .command-option-group {
