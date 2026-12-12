@@ -288,6 +288,10 @@
         "entry": {
           "type": "string",
           "const": "game/game.js"
+        },
+        "worker": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}\\.mjs$"
         }
       },
       "required": [

@@ -4,7 +4,13 @@ import { describe, expect, it } from 'vitest';
 import { tierSchema } from './assets.js';
 import { gameToHostSchema, hostToGameSchema } from './bridge.js';
 import { gameManifestSchema } from './game.js';
-import { profileSchema, PROFILES, RESERVED_HOST_BUTTONS, resolveHostButton } from './portable.js';
+import {
+  portableManifestSchema,
+  profileSchema,
+  PROFILES,
+  RESERVED_HOST_BUTTONS,
+  resolveHostButton,
+} from './portable.js';
 
 const liveGames = ['blobs', 'dusk-helm', 'goblin-cellar', 'house-of-loki', 'restorebound'];
 
@@ -55,6 +61,33 @@ describe('portable contracts', () => {
     expect(invalid.error?.issues.map((issue) => issue.path)).toEqual(
       expect.arrayContaining([['assetBudgets', 'lazy', 'music', 'mobile'], ['maxPlayers']]),
     );
+  });
+
+  it('accepts only one local source entry and a leaf module name on Mini OGM entries', () => {
+    const worker = { entry: 'src/mini/cpu-worker.ts', file: 'cpu-worker.mjs' };
+    const mini = { ...portable.entries.mini, worker };
+    const manifest = { ...portable, entries: { mini } };
+    expect(portableManifestSchema.parse(manifest)).toEqual(manifest);
+    expect(portableManifestSchema.safeParse({ ...portable, entries: { deck: mini } }).success).toBe(false);
+    expect(
+      portableManifestSchema.safeParse({
+        ...manifest,
+        kind: 'rom',
+        rom: { system: 'gba', file: 'cart.gba', sram: 'srm' },
+      }).success,
+    ).toBe(false);
+    for (const invalid of [
+      [worker],
+      { ...worker, entry: '../cpu-worker.ts' },
+      { ...worker, entry: 'src/cpu-worker.css' },
+      { ...worker, file: 'src/cpu-worker.mjs' },
+      { ...worker, file: 'cpu..worker.mjs' },
+      { ...worker, file: 'cpu-worker.js' },
+    ]) {
+      expect(
+        portableManifestSchema.safeParse({ ...manifest, entries: { mini: { ...mini, worker: invalid } } }).success,
+      ).toBe(false);
+    }
   });
 
   it('accepts a declared GBA cart and requires native cart paths to stay inside the game', () => {

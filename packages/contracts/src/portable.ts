@@ -208,13 +208,31 @@ const perProfileRender = {
   deck: optionalRender,
 } satisfies Record<Profile, typeof optionalRender>;
 
+export const miniWorkerFileSchema = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9_-]{0,63}\.mjs$/u, 'Use a portable worker filename such as cpu-worker.mjs');
+
+const portableEntry = z.strictObject({ entry: z.string().min(1), requires: capabilitiesSchema });
+const miniWorker = z.strictObject({
+  entry: z
+    .string()
+    .max(240)
+    .regex(/^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.m?[jt]s$/u),
+  file: miniWorkerFileSchema,
+});
+const portableOgmEntries = z.strictObject({
+  web: portableEntry.optional(),
+  mini: portableEntry.extend({ worker: miniWorker.optional() }).optional(),
+  'handheld-linux': portableEntry.optional(),
+  'handheld-android': portableEntry.optional(),
+  deck: portableEntry.optional(),
+});
+
 const portableGameFields = z.strictObject({
   standard: z.literal(1),
   targets: z.array(profileSchema).min(1),
   requires: capabilitiesSchema,
-  entries: z
-    .partialRecord(profileSchema, z.strictObject({ entry: z.string().min(1), requires: capabilitiesSchema }))
-    .optional(),
+  entries: z.partialRecord(profileSchema, portableEntry).optional(),
   render: z.strictObject({ default: portableRenderSchema, ...perProfileRender }),
   sim: z.array(z.string().min(1)).optional(),
   pad: z.record(z.string().min(1).max(32), portablePadButtonSchema).optional(),
@@ -235,7 +253,7 @@ export const portableRomSchema = z.strictObject({
 
 /** Portable game standard §§3.2 and 6. Existing OGM entries may omit `kind`. */
 export const portableManifestSchema = z.discriminatedUnion('kind', [
-  portableGameFields.extend({ kind: z.literal('ogm').optional() }),
+  portableGameFields.extend({ kind: z.literal('ogm').optional(), entries: portableOgmEntries.optional() }),
   portableGameFields.extend({ kind: z.literal('rom'), rom: portableRomSchema }),
 ]);
 export type PortableManifest = z.infer<typeof portableManifestSchema>;

@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -133,6 +133,70 @@ describe('profile selection and inputs', () => {
 });
 
 describe('source eligibility and persistence', () => {
+  const workerManifest = () =>
+    manifest({
+      portable: portable({
+        entries: {
+          mini: {
+            entry: 'src/main.ts',
+            requires: [],
+            worker: { entry: 'src/mini/cpu-worker.ts', file: 'cpu-worker.mjs' },
+          },
+        },
+      }),
+    });
+
+  it('checks the declared Mini worker with a separate local graph', () => {
+    workerManifest();
+    expect(checkPortable(game, 'mini').findings).toContainEqual(
+      expect.objectContaining({ code: 'worker-entry-missing', profile: 'mini', file: 'gm.manifest.json' }),
+    );
+    write(
+      'src/mini/cpu-worker.ts',
+      `import { type ActionFrame } from '@ogm/contracts';
+import knobs from '../../design/knobs.json' with { type: 'json' };
+import { value } from './rules.js';
+const id: ActionFrame | undefined = undefined;
+export const input = [knobs, value, id];`,
+    );
+    write('design/knobs.json', { scale: 2 });
+    write('src/mini/rules.ts', 'export const value = 2;');
+    expect(checkPortable(game, 'mini').ok).toBe(true);
+
+    write('src/mini/rules.ts', 'export const value = document.baseURI;');
+    expect(checkPortable(game, 'mini').findings).toContainEqual(
+      expect.objectContaining({ code: 'dom-global', profile: 'mini', file: 'src/mini/rules.ts', line: 1 }),
+    );
+    expect(checkPortable(game, 'deck').ok).toBe(true);
+  });
+
+  it('rejects unresolved, unsupported, symbolic and outside Mini worker modules', () => {
+    workerManifest();
+    mkdirSync(join(game, 'src/mini'), { recursive: true });
+    write('private/rules.ts', 'export const value = 2;');
+    symlinkSync('../../private', join(game, 'src/mini/linked'));
+    write('src/mini/style.css', '.x {}');
+    write(
+      'src/mini/cpu-worker.ts',
+      [
+        "import './missing.js';",
+        "import './style.css';",
+        "import './linked/rules.ts';",
+        "import '../../../external.ts';",
+        "import 'zod';",
+        'void import(`./${Date.now()}.js`);',
+        "importScripts('./more.js');",
+      ].join('\n'),
+    );
+    const result = checkPortable(game, 'mini');
+    expect(result.ok).toBe(false);
+    expect(result.findings.filter(({ severity }) => severity === 'error')).toEqual(
+      [1, 2, 3, 4, 5, 6, 7].map((line) =>
+        expect.objectContaining({ code: 'worker-import', profile: 'mini', file: 'src/mini/cpu-worker.ts', line }),
+      ),
+    );
+  });
+
   it('follows local renderer imports from simulation and no-DOM entries', () => {
     manifest({ portable: portable({ sim: ['src/sim/**'] }) });
     write('src/main.ts', "import './paint.js'; import './entry.mjs'; import './fallback.cjs'; import './style.css';");

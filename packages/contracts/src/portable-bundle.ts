@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { pakSavesSchema, scoreboardDeclSchema } from './handheld.js';
 import {
   capabilitySchema,
+  miniWorkerFileSchema,
   portableBudgetsSchema,
   portablePadButtonSchema,
   portableRenderSchema,
@@ -38,7 +39,11 @@ const bundle = z.strictObject({
 /** The resolved portable.json emitted by gm export, before firmware packaging adds installation identity. */
 export const portableBundleSchema = z
   .discriminatedUnion('kind', [
-    bundle.extend({ kind: z.literal('ogm'), entry: z.literal('game/game.js') }),
+    bundle.extend({
+      kind: z.literal('ogm'),
+      entry: z.literal('game/game.js'),
+      worker: miniWorkerFileSchema.optional(),
+    }),
     bundle.extend({
       kind: z.literal('rom'),
       entry: z.string().regex(/^game\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.gba$/u),
@@ -48,6 +53,10 @@ export const portableBundleSchema = z
   .refine((value) => value.kind !== 'rom' || value.entry === `game/${value.rom.file}`, {
     path: ['entry'],
     message: 'The bundle entry must name the declared cart',
+  })
+  .refine((value) => value.kind !== 'ogm' || value.worker === undefined || value.profile === 'mini', {
+    path: ['worker'],
+    message: 'Only Mini bundles can contain a worker',
   });
 export type PortableBundle = z.infer<typeof portableBundleSchema>;
 

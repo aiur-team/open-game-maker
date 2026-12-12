@@ -1213,50 +1213,198 @@
             },
             "entries": {
               "type": "object",
-              "propertyNames": {
-                "type": "string",
-                "enum": [
-                  "web",
-                  "mini",
-                  "handheld-linux",
-                  "handheld-android",
-                  "deck"
-                ]
-              },
-              "additionalProperties": {
-                "type": "object",
-                "properties": {
-                  "entry": {
-                    "type": "string",
-                    "minLength": 1
-                  },
-                  "requires": {
-                    "type": "array",
-                    "items": {
+              "properties": {
+                "web": {
+                  "type": "object",
+                  "properties": {
+                    "entry": {
                       "type": "string",
-                      "enum": [
-                        "webgl2",
-                        "canvas2d",
-                        "canvas2d-subset",
-                        "dom",
-                        "wasm",
-                        "webaudio",
-                        "touch",
-                        "stick",
-                        "keyboard",
-                        "network",
-                        "rooms",
-                        "text-keyboard"
-                      ]
+                      "minLength": 1
+                    },
+                    "requires": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "webgl2",
+                          "canvas2d",
+                          "canvas2d-subset",
+                          "dom",
+                          "wasm",
+                          "webaudio",
+                          "touch",
+                          "stick",
+                          "keyboard",
+                          "network",
+                          "rooms",
+                          "text-keyboard"
+                        ]
+                      }
                     }
-                  }
+                  },
+                  "required": [
+                    "entry",
+                    "requires"
+                  ],
+                  "additionalProperties": false
                 },
-                "required": [
-                  "entry",
-                  "requires"
-                ],
-                "additionalProperties": false
-              }
+                "mini": {
+                  "type": "object",
+                  "properties": {
+                    "entry": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requires": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "webgl2",
+                          "canvas2d",
+                          "canvas2d-subset",
+                          "dom",
+                          "wasm",
+                          "webaudio",
+                          "touch",
+                          "stick",
+                          "keyboard",
+                          "network",
+                          "rooms",
+                          "text-keyboard"
+                        ]
+                      }
+                    },
+                    "worker": {
+                      "type": "object",
+                      "properties": {
+                        "entry": {
+                          "type": "string",
+                          "maxLength": 240,
+                          "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.m?[jt]s$"
+                        },
+                        "file": {
+                          "type": "string",
+                          "pattern": "^[a-z0-9][a-z0-9_-]{0,63}\\.mjs$"
+                        }
+                      },
+                      "required": [
+                        "entry",
+                        "file"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "entry",
+                    "requires"
+                  ],
+                  "additionalProperties": false
+                },
+                "handheld-linux": {
+                  "type": "object",
+                  "properties": {
+                    "entry": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requires": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "webgl2",
+                          "canvas2d",
+                          "canvas2d-subset",
+                          "dom",
+                          "wasm",
+                          "webaudio",
+                          "touch",
+                          "stick",
+                          "keyboard",
+                          "network",
+                          "rooms",
+                          "text-keyboard"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "entry",
+                    "requires"
+                  ],
+                  "additionalProperties": false
+                },
+                "handheld-android": {
+                  "type": "object",
+                  "properties": {
+                    "entry": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requires": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "webgl2",
+                          "canvas2d",
+                          "canvas2d-subset",
+                          "dom",
+                          "wasm",
+                          "webaudio",
+                          "touch",
+                          "stick",
+                          "keyboard",
+                          "network",
+                          "rooms",
+                          "text-keyboard"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "entry",
+                    "requires"
+                  ],
+                  "additionalProperties": false
+                },
+                "deck": {
+                  "type": "object",
+                  "properties": {
+                    "entry": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "requires": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "webgl2",
+                          "canvas2d",
+                          "canvas2d-subset",
+                          "dom",
+                          "wasm",
+                          "webaudio",
+                          "touch",
+                          "stick",
+                          "keyboard",
+                          "network",
+                          "rooms",
+                          "text-keyboard"
+                        ]
+                      }
+                    }
+                  },
+                  "required": [
+                    "entry",
+                    "requires"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false
             },
             "render": {
               "type": "object",

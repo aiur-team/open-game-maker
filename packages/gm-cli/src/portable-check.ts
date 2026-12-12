@@ -240,6 +240,7 @@ export function checkPortable(directory: string, requested?: Profile): PortableC
     ...checkPortableSource(root, {
       sim: portable?.sim ?? [],
       entries,
+      miniWorker: profiles.includes('mini') ? portable?.entries?.mini?.worker?.entry : undefined,
       scoreboards: new Set((scoreboards.data ?? []).map((board) => board.key)),
       needsMigration,
     }),

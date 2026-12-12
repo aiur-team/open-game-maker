@@ -15,6 +15,7 @@ import { readGameCodeCredits } from '../credits.js';
 import { readLock } from '../lock.js';
 import { localAssetReferences, readPortableAssets } from './assets.js';
 import { buildExportAssets, checkExportProfile, checkExportRights } from './checks.js';
+import { buildPortableWorker } from './worker.js';
 
 const GBA_SRAM_BYTES = 32_768;
 const ignoredDirectories = new Set(['.git', '.gm', 'assets-local', 'dist', 'export', 'node_modules']);
@@ -169,6 +170,8 @@ export async function exportPortable(
     await checkExportProfile(ctx, source, profile);
 
     const files = new Map<string, Buffer>();
+    const worker = profile === 'mini' && portable.kind !== 'rom' ? portable.entries?.mini?.worker : undefined;
+    let workerBytes = 0;
     let entry = 'game/game.js';
     let cart: Extract<typeof portable, { kind: 'rom' }>['rom'] | undefined;
     if (portable.kind === 'rom') {
@@ -185,6 +188,11 @@ export async function exportPortable(
       files.set(`${entry.slice(0, -4)}.srm`, sram);
     } else {
       files.set(entry, await portableScript(source, cwd, portable.entries?.[profile]?.entry ?? 'src/main.ts', assets));
+      if (worker) {
+        const bytes = await buildPortableWorker(source, worker);
+        files.set(`game/${worker.file}`, bytes);
+        workerBytes = bytes.length;
+      }
       for (const [name, bytes] of assets?.files ?? []) files.set(`game/files/${name}`, bytes);
       if (assets) files.set('game/assets/manifest.json', Buffer.from(`${JSON.stringify(assets.manifest, null, 2)}\n`));
     }
@@ -203,6 +211,7 @@ export async function exportPortable(
       kind: cart ? 'rom' : 'ogm',
       entry,
       ...(cart ? { rom: cart } : {}),
+      ...(worker ? { worker: worker.file } : {}),
       requires: portable.entries?.[profile]?.requires ?? portable.requires,
       render: { ...render, logical: render.logical ?? PROFILES[profile].logical },
       pad: portable.pad ?? {},
@@ -235,7 +244,7 @@ export async function exportPortable(
       ),
     };
     const bundleBytes = [...files.values()].reduce((bytes, file) => bytes + file.length, 0);
-    const bootBytes = files.get(entry)!.length + (assetsBudget?.bootBytes ?? 0);
+    const bootBytes = files.get(entry)!.length + workerBytes + (assetsBudget?.bootBytes ?? 0);
     const exceeded = (
       [
         ['bundle', bundleBytes, limits.bundle],

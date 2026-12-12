@@ -20,6 +20,8 @@ describe('gm export --profile', () => {
     expect(JSON.parse(result.out[0]!)).toMatchObject({ ok: true, outputDir: out });
     const manifest = portableBundleSchema.parse(JSON.parse(await readFile(join(out, 'portable.json'), 'utf8')));
     expect(manifest).toMatchObject({ entry: 'game/game.js', profile: 'mini', slug: 'portable-signals', kind: 'ogm' });
+    expect(manifest).not.toHaveProperty('worker');
+    expect((await readdir(join(out, 'game'))).sort()).toEqual(['assets', 'files', 'game.js']);
     const files = await readdir(join(out, 'game/files'));
     expect(files).toHaveLength(1);
     const file = files[0]!;

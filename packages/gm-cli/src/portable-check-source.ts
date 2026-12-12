@@ -13,6 +13,7 @@ const INPUT = /<input(?=[\s/>])/iu;
 const KEY_EVENT = /^(?:keydown|keyup|keypress)$/iu;
 const RENDERER = /^(?:three|phaser|kaboom|@gm\/sdk\/(?:three|phaser))(?:\/|$)/u;
 const CSS = /\.css(?:[?#].*)?$/iu;
+const WORKER_CODE = /\.m?[jt]s$/u;
 const SOURCE_EXTENSIONS: Record<string, readonly string[]> = {
   '.js': ['.ts', '.tsx'],
   '.jsx': ['.tsx'],
@@ -85,11 +86,57 @@ function localImport(root: string, from: string, specifier: string): string | un
   return candidates.map((candidate) => portablePath(root, candidate)).find((file) => file && CODE.test(file));
 }
 
+function workerPath(root: string, absolute: string): string | undefined {
+  const local = relative(root, absolute).split(sep).join('/');
+  if (!isAbsolute(local) && !local.startsWith('../') && !TEST.test(local) && portablePath(root, absolute) === local)
+    return local;
+}
+
+/** Resolve the same contained modules for the worker check and for the Mini bundler. */
+export function resolvePortableWorkerModule(root: string, from: string, specifier: string): string | undefined {
+  if (!/^(?:\.\/|\.\.\/)/u.test(specifier) || /[\\:\0?#]/u.test(specifier)) return;
+  const path = resolve(root, dirname(from), specifier);
+  const extension = extname(path);
+  const candidates = [
+    path,
+    ...(SOURCE_EXTENSIONS[extension] ?? []).map((ext) => path.slice(0, -extension.length) + ext),
+    ...(!extension ? ['.ts', '.js', '.mts', '.mjs', '/index.ts', '/index.js'].map((ext) => path + ext) : []),
+  ];
+  return candidates
+    .filter((candidate) => WORKER_CODE.test(candidate) || candidate.endsWith('.json'))
+    .map((candidate) => workerPath(root, candidate))
+    .find((candidate) => candidate !== undefined);
+}
+
+function isTypeOnlyModule(node: ts.Node): boolean {
+  if (ts.isTypeOnlyImportOrExportDeclaration(node)) return true;
+  if (ts.isImportDeclaration(node)) {
+    const clause = node.importClause;
+    if (clause?.isTypeOnly) return true;
+    return Boolean(
+      clause &&
+      !clause.name &&
+      clause.namedBindings &&
+      ts.isNamedImports(clause.namedBindings) &&
+      clause.namedBindings.elements.length &&
+      clause.namedBindings.elements.every((specifier) => specifier.isTypeOnly),
+    );
+  }
+  return Boolean(
+    ts.isExportDeclaration(node) &&
+    node.exportClause &&
+    ts.isNamedExports(node.exportClause) &&
+    node.exportClause.elements.length &&
+    node.exportClause.elements.every((specifier) => specifier.isTypeOnly),
+  );
+}
+
 export function checkPortableSource(
   root: string,
   options: {
     sim: readonly string[];
     entries: Partial<Record<Profile, string>>;
+    miniWorker?: string;
     scoreboards: ReadonlySet<string>;
     needsMigration: boolean;
   },
@@ -182,7 +229,7 @@ export function checkPortableSource(
       message: 'Declare a game instance migrate handler when setting migratesFrom.',
     });
 
-  const checkGraph = (roots: readonly string[], profile?: Profile) => {
+  const checkGraph = (roots: readonly string[], profile?: Profile, worker = false) => {
     const visited = new Set<string>();
     const visit = (path: string) => {
       if (visited.has(path)) return;
@@ -190,7 +237,28 @@ export function checkPortableSource(
       scan(path, (node, source) => {
         const position = node.getStart(source);
         const imported = moduleName(node);
-        if (imported) {
+        if (worker) {
+          if (isTypeOnlyModule(node)) return;
+          if (
+            (ts.isImportEqualsDeclaration(node) && ts.isExternalModuleReference(node.moduleReference)) ||
+            (ts.isCallExpression(node) &&
+              (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+                ['require', 'importScripts'].includes(nameOf(node.expression) ?? '')))
+          ) {
+            finding(source, position, 'worker-import', 'Use static imports for Mini worker dependencies.', profile);
+          } else if (imported !== undefined) {
+            const target = resolvePortableWorkerModule(root, path, imported);
+            if (!target) {
+              finding(
+                source,
+                position,
+                'worker-import',
+                `Worker import "${imported}" must resolve to a JavaScript, TypeScript or JSON file in the checked game source.`,
+                profile,
+              );
+            } else if (WORKER_CODE.test(target)) visit(target);
+          }
+        } else if (imported) {
           if (RENDERER.test(imported) || (profile && CSS.test(imported)))
             finding(
               source,
@@ -239,6 +307,19 @@ export function checkPortableSource(
         profile,
         message: `Profile entry "${path}" must identify a local source file.`,
       });
+  }
+  if (options.miniWorker) {
+    const entry = workerPath(root, resolve(root, options.miniWorker));
+    if (entry && WORKER_CODE.test(entry)) checkGraph([entry], 'mini', true);
+    else {
+      issues.push({
+        severity: 'error',
+        code: 'worker-entry-missing',
+        file: 'gm.manifest.json',
+        profile: 'mini',
+        message: `Mini worker entry "${options.miniWorker}" must identify a JavaScript or TypeScript file in the checked game source.`,
+      });
+    }
   }
   return issues;
 }

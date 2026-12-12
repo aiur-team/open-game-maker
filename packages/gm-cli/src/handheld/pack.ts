@@ -149,6 +149,9 @@ export async function packPak(bundleDir: string, outFile: string, identity?: { s
   const entry = files.find(({ path }) => path === entryPath);
   if (!entry || entry.source !== join(bundleDir, metadata.entry))
     throw new Error(`Mini bundle is missing ${metadata.entry}`);
+  const worker = metadata.kind === 'ogm' ? metadata.worker : undefined;
+  if (worker && !files.some(({ path, source }) => path === worker && source === join(bundleDir, 'game', worker)))
+    throw new Error(`Mini bundle is missing its declared worker game/${worker}`);
 
   const entries: TarMember[] = [];
   for (const file of files) {
