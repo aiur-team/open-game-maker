@@ -54,7 +54,8 @@ async function encodeImage(
     pipeline = pipeline.resize(2_048, 2_048, { fit: 'inside', withoutEnlargement: true });
   }
   if (mini && (input.space === 'rgb16' || input.space === 'grey16')) {
-    pipeline = pipeline.toColourspace(input.space);
+    // Sharp otherwise transforms profiled 16-bit RGB to Display P3 and discards the profile.
+    pipeline = pipeline.toColourspace(input.space).keepIccProfile();
   }
   const bytes = await (
     mini ? pipeline.png() : pipeline.webp(job.pixelArt ? { lossless: true } : { quality: 85 })
