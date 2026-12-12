@@ -6,7 +6,7 @@ import { ExportError, fetchExportFile } from './api';
 import { readCardImport, type CardFile } from './card-files';
 import { checkCardAbort, hasCardFolder, pickCard, sniffFirmware, writeCard } from './SdWriter';
 
-type ScoreImport = { scores: number } | { message: string };
+type ScoreImport = { scores: number; message?: string } | { scores?: never; message: string };
 const importFailure = 'Could not import scores. Try Import from SD card in Settings → Devices.';
 type Confirmation = { step: 'confirm'; root: FileSystemDirectoryHandle; firmware?: HandheldFirmware };
 export type SdCardStage =
@@ -20,8 +20,13 @@ async function importScores(files: CardFile[], signal: AbortSignal): Promise<Sco
   const { body } = await readCardImport(files);
   checkCardAbort(signal);
   const result = await postDeviceImport(body, false, signal);
-  if ('summary' in result) return { scores: result.summary.newScores + result.summary.flagged };
-  return { message: 'Link this card in Settings → Devices to import its scores.' };
+  if (!('summary' in result)) return { message: 'Link this card in Settings → Devices to import its scores.' };
+
+  const scores = result.summary.newScores + result.summary.flagged;
+  if (result.results.some(({ status }) => status === 'rejected')) {
+    return { scores: scores || undefined, message: 'Some scores or saves could not be imported.' };
+  }
+  return { scores };
 }
 
 export function useSdCardExport(

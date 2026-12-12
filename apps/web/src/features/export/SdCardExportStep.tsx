@@ -56,7 +56,8 @@ export function SdCardExportStep({
   }
   if (stage.step !== 'written') return null;
   const { imported } = stage;
-  const importFailed = imported !== undefined && 'message' in imported;
+  const importMessage = imported?.message;
+  const scoreCount = imported?.scores ?? (importMessage ? undefined : 0);
   return (
     <>
       <div className="handheld-export-body" role="status">
@@ -67,14 +68,12 @@ export function SdCardExportStep({
             <span className="ogm-list-value">{stage.written.toLocaleString()}</span>
           </GlassRow>
           <GlassRow>
-            <GlassChecklistMark state={importFailed ? 'fail' : 'pass'} />
+            <GlassChecklistMark state={importMessage ? 'fail' : 'pass'} />
             <span className="ogm-list-title">Scores read</span>
-            <span className="ogm-list-value">
-              {importFailed ? 'Unavailable' : (imported?.scores ?? 0).toLocaleString()}
-            </span>
+            <span className="ogm-list-value">{scoreCount?.toLocaleString() ?? 'Unavailable'}</span>
           </GlassRow>
         </GlassRowList>
-        {importFailed && <p>{imported.message}</p>}
+        {importMessage && <p>{importMessage}</p>}
         {stage.pruneFailed && <p>Some older builds could not be removed from the card.</p>}
       </div>
       <div className="handheld-export-footer">

@@ -10,7 +10,7 @@ const secretFields = new Set(['seed', 'privateKey', 'secretKey', 'deviceKey', 'd
 const importPath =
   /^(?:(?:[^/]+\/)*OGM\/)?(data\/(?:device\.json|profiles\.json|[^/]+\/scores\.jsonl|[^/]+\/saves\/[^/]+\/(?:auto|[123])\.json(?:\.bak)?))$/u;
 
-function dataPath(path: string): string | undefined {
+export function cardDataPath(path: string): string | undefined {
   if (path.includes('\\') || path.split('/').some((segment) => segment === '.' || segment === '..')) return;
   return importPath.exec(path)?.[1];
 }
@@ -26,7 +26,7 @@ function selection(input: File | CardFile): CardFile {
 export function filterCardFiles(files: readonly (File | CardFile)[]): (CardFile & { root: string })[] {
   return files.flatMap((input) => {
     const { path, file } = selection(input);
-    const dataRelativePath = dataPath(path);
+    const dataRelativePath = cardDataPath(path);
     if (!dataRelativePath) return [];
     return [{ path: dataRelativePath, file, root: path.slice(0, -dataRelativePath.length) }];
   });
@@ -34,7 +34,7 @@ export function filterCardFiles(files: readonly (File | CardFile)[]): (CardFile 
 
 async function collectEntry(entry: FileSystemEntry, files: CardFile[]): Promise<void> {
   const path = entry.fullPath.slice(1);
-  if (entry.isFile && (dataPath(path) || isArchive(path))) {
+  if (entry.isFile && (cardDataPath(path) || isArchive(path))) {
     const file = await new Promise<File>((resolve, reject) => (entry as FileSystemFileEntry).file(resolve, reject));
     files.push({ path, file });
   }

@@ -33,6 +33,7 @@ function installedRuntime(version: string) {
   const folder = `OGM/runtime/${version}`;
   const payload = {
     'run.sh': '#!/bin/sh\n',
+    'update.sh': '#!/bin/sh\n',
     'bin/ogmrt': 'runtime executable',
     'js/player.js': 'player script',
     'js/host.js': 'host script',
@@ -334,6 +335,66 @@ it.each([
   }
 });
 
+it('retains a legacy rollback when the current runtime lost its descriptor', async () => {
+  const fallback = '0.2.0';
+  const current = '0.3.0';
+  const runtime = `OGM/runtime/${current}`;
+  const legacyRuntime = `OGM/runtime/${fallback}`;
+  const fallbackFiles = installedRuntime(fallback);
+  delete fallbackFiles[`${legacyRuntime}/runtime.json`];
+  delete fallbackFiles[`${legacyRuntime}/update.sh`];
+  fallbackFiles[`${legacyRuntime}/manifest.json`] = '{}';
+  const currentFiles = installedRuntime(current);
+  delete currentFiles[`${runtime}/runtime.json`];
+  currentFiles[`${runtime}/bin/ogmrt`] = 'truncated';
+  const { root, tree } = await card({
+    ...fallbackFiles,
+    ...currentFiles,
+    [currentRuntime]: `${current}\n`,
+    [previousRuntime]: `${fallback}\n`,
+  });
+
+  await expect(writeCard(root, exp, { fetchFile: exportFiles(payload) })).resolves.toMatchObject({ pruned: 1 });
+  expect(tree.get(previousRuntime)).toBe(`${fallback}\n`);
+  expect(tree.has(`${legacyRuntime}/bin/ogmrt`)).toBe(true);
+  expect(tree.has(`${runtime}/bin/ogmrt`)).toBe(false);
+});
+
+it('keeps the last working runtime across two SD updates before the device boots', async () => {
+  const fallback = '0.2.0';
+  const first = '0.3.0';
+  const second = '0.4.0';
+  const pending = 'OGM/runtime/pending';
+  const { root, tree, writes } = await card({
+    ...installedRuntime(fallback),
+    [currentRuntime]: `${fallback}\n`,
+  });
+  const install = (version: string) =>
+    writeCard(
+      root,
+      { ...exp, playerVersion: version },
+      {
+        fetchFile: exportFiles({ ...installedRuntime(version), [currentRuntime]: `${version}\n` }),
+      },
+    );
+
+  await install(first);
+  expect(tree.get(pending)).toBe(`0\n${first}\n`);
+  expect(writes.indexOf(pending)).toBeLessThan(writes.indexOf(currentRuntime));
+
+  window.__fsa.failClosePath = pending;
+  await expect(install(second)).rejects.toMatchObject({ name: 'UnknownError' });
+  expect(tree.get(currentRuntime)).toBe(`${fallback}\n`);
+  expect(tree.get(pending)).toBe(`0\n${first}\n`);
+
+  window.__fsa.failClosePath = undefined;
+  await install(second);
+  expect(tree.get(currentRuntime)).toBe(`${second}\n`);
+  expect(tree.get(pending)).toBe(`0\n${second}\n`);
+  expect(tree.get(previousRuntime)).toBe(`${fallback}\n`);
+  expect(tree.has(`OGM/runtime/${fallback}/bin/ogmrt`)).toBe(true);
+});
+
 it('retains the real rollback build when interrupted after the game pointer switches', async () => {
   const past = 'build_01JF8Z6Q3W5Y7A9C1E3G5J7K8X';
   const older = 'build_01JF8Z6Q3W5Y7A9C1E3G5J7K7X';
@@ -424,6 +485,7 @@ it('passes public game data to the score importer without reading the private ke
   const devicePath = 'data/device.json';
   const scorePath = 'data/g_1/scores.jsonl';
   const secretPath = 'OGM/data/device.key';
+  const statePath = 'OGM/data/update-state.json';
   const oversize = 'OGM/data/g_2/scores.jsonl';
   const { root, reads, writes } = await card({
     ...payload,
@@ -431,6 +493,7 @@ it('passes public game data to the score importer without reading the private ke
     [`OGM/${devicePath}`]: '{}',
     [`OGM/${scorePath}`]: '{}\n',
     [secretPath]: 'private device key',
+    [statePath]: '{}',
     [oversize]: 'x'.repeat(8 * 1024 * 1024 + 1),
   });
   const importDeviceFolder = vi.fn<(files: CardFile[]) => Promise<{ newScores: number }>>().mockResolvedValue({
@@ -445,6 +508,7 @@ it('passes public game data to the score importer without reading the private ke
     scorePath,
   ]);
   expect(reads).not.toContain(secretPath);
+  expect(reads).not.toContain(statePath);
   expect(writes).toEqual([]);
 });
 

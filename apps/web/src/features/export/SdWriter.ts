@@ -7,7 +7,7 @@ import {
   type HandheldFirmware,
 } from '@ogm/contracts/handheld';
 
-import { filterCardFiles, type CardFile } from './card-files';
+import { cardDataPath, type CardFile } from './card-files';
 
 const manifestPath = 'OGM/.ogm-sd.json';
 const pairingPath = 'OGM/pair.json';
@@ -42,6 +42,7 @@ type Pointer = {
   previous?: string;
   previousWrite?: Blob;
   pendingWrite?: Blob;
+  restoreCurrent?: Blob;
   changed: boolean;
 };
 
@@ -304,7 +305,9 @@ async function hasRuntimePayload(
     if (!isRecord(files) || !required.every((name) => isEntry(files[name]) && files[name].size > 0)) return false;
     return matchesInventory(root, folder, files, signal);
   }
-  // Older Player releases have no per-file runtime inventory.
+  // Older Player releases use manifest.json instead of a per-file runtime inventory.
+  const legacyManifest = await optionalHandle(file(root, `${folder}/manifest.json`));
+  if (!legacyManifest?.size) return false;
   for (const name of required) {
     const installed = await optionalHandle(file(root, `${folder}/${name}`));
     if (!installed?.size) return false;
@@ -322,7 +325,7 @@ async function readRuntimeTrial(root: FileSystemDirectoryHandle, current?: strin
   // A legacy counter follows `current` unless we bind it to the outgoing runtime before switching.
   const pendingWrite =
     legacy && playerVersionSchema.safeParse(current).success ? new Blob([`${attempts}\n${current}\n`]) : undefined;
-  return { unfit: new Set([pending, ...bad]), pendingWrite };
+  return { pending, unfit: new Set([pending, ...bad]), pendingWrite };
 }
 
 async function preparePointer(
@@ -353,6 +356,8 @@ async function preparePointer(
   const trial = runtime ? await readRuntimeTrial(root, current, fallback) : undefined;
   const pendingWrite = unchanged ? undefined : trial?.pendingWrite;
   const pointer = { path, directory: folder, blob, next, pendingWrite, changed: !unchanged };
+  // The Wi-Fi updater and the versioned trial marker shipped together.
+  const supportsTrial = runtime && target.files[`${folder}/${next}/update.sh`];
   for (const previous of [current, fallback]) {
     if (!previous || previous === next || !schema.safeParse(previous).success || trial?.unfit.has(previous)) continue;
     const candidate = `${folder}/${previous}`;
@@ -362,6 +367,11 @@ async function preparePointer(
     if (!intact) continue;
     const text = `${previous}\n`;
     const previousWrite = previousText === text ? undefined : new Blob([text]);
+    if (supportsTrial && current !== next) {
+      // Leave the known-good version selected if the write stops while replacing an active trial.
+      const restoreCurrent = current && current === trial?.pending ? new Blob([text]) : undefined;
+      return { ...pointer, previous, previousWrite, restoreCurrent, pendingWrite: new Blob([`0\n${next}\n`]) };
+    }
     return { ...pointer, previous, previousWrite };
   }
   return pointer;
@@ -409,14 +419,16 @@ async function collectCardData(root: FileSystemDirectoryHandle, signal?: AbortSi
       const path = `${prefix}/${name}`;
       if (child.kind === 'directory') {
         if (depth < 3) await walk(child, path, depth + 1);
-      } else {
-        const file = await child.getFile();
-        if (file.size <= maxImportFileBytes) files.push({ path, file });
+        continue;
       }
+      const relative = cardDataPath(path);
+      if (!relative) continue;
+      const file = await child.getFile();
+      if (file.size <= maxImportFileBytes) files.push({ path: relative, file });
     }
   }
   await walk(data, 'OGM/data', 0);
-  return filterCardFiles(files).map(({ path, file }) => ({ path, file }));
+  return files;
 }
 
 function updatedInventory(target: SdManifest, card: SdManifest | undefined, paired: boolean): SdManifest {
@@ -490,7 +502,11 @@ async function performWrite<ImportResult>(
       payloads.reduce((sum, path) => sum + target.files[path]!.size, 0) +
       pointers.reduce(
         (sum, pointer) =>
-          sum + pointer.blob.size + (pointer.previousWrite?.size ?? 0) + (pointer.pendingWrite?.size ?? 0),
+          sum +
+          pointer.blob.size +
+          (pointer.previousWrite?.size ?? 0) +
+          (pointer.pendingWrite?.size ?? 0) +
+          (pointer.restoreCurrent?.size ?? 0),
         0,
       ) +
       manifestBlob.size;
@@ -504,8 +520,9 @@ async function performWrite<ImportResult>(
     for (const path of payloads) {
       await write(path, await download(path, target.files[path]!, deps));
     }
-    for (const { directory, path, blob, previousWrite, pendingWrite } of pointers) {
+    for (const { directory, path, blob, previousWrite, pendingWrite, restoreCurrent } of pointers) {
       if (previousWrite) await write(`${directory}/previous`, previousWrite);
+      if (restoreCurrent) await write(path, restoreCurrent);
       if (pendingWrite) await write(`${directory}/pending`, pendingWrite);
       await write(path, blob);
     }
