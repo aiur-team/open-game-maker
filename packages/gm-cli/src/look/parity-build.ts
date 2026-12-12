@@ -32,7 +32,7 @@ function files(root: string, path = ''): [string, string][] {
     });
 }
 
-function rejectEscapingLinks(root: string, directory = root): void {
+export function rejectEscapingLinks(root: string, directory = root): void {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
     const path = join(directory, entry.name);
     if (entry.isSymbolicLink()) {
@@ -44,7 +44,7 @@ function rejectEscapingLinks(root: string, directory = root): void {
 }
 
 /** pnpm prints its errors on stdout, so keep the tail of both streams, after a spawn or timeout code. */
-function commandOutput(error: unknown): string {
+export function commandOutput(error: unknown): string {
   const { code, stdout, stderr } = error as { code?: unknown; stdout?: string; stderr?: string };
   const text = [typeof code === 'string' ? code : '', stderr, stdout]
     .map((stream) => stream?.trim() ?? '')
@@ -64,13 +64,21 @@ const KILL_GRACE_MS = 5000;
 function start(
   command: string,
   args: string[],
-  options: { cwd?: string; timeout: number; signal: AbortSignal; stdin?: ChildProcess['stdout']; piped?: boolean },
+  options: {
+    cwd?: string;
+    timeout: number;
+    signal: AbortSignal;
+    stdin?: ChildProcess['stdout'];
+    piped?: boolean;
+    env?: NodeJS.ProcessEnv;
+  },
 ): { child: ChildProcess; done: Promise<string> } {
   /* Its own process group, so a stop reaches the build pnpm starts too, not only pnpm. */
   const child = spawn(command, args, {
     cwd: options.cwd,
     stdio: [options.stdin ?? 'ignore', 'pipe', 'pipe'],
     detached: true,
+    env: options.env,
   });
   const streams = { stdout: '', stderr: '' };
   const keep = (name: 'stdout' | 'stderr') => (chunk: Buffer) => {
@@ -103,6 +111,8 @@ function start(
     });
     child.once('close', (code, signal) => {
       clearTimeout(timer);
+      // A descendant may have detached its stdio and outlived the direct child after a failed or cancelled build.
+      if (code !== 0 || failure) signalGroup('SIGKILL');
       clearTimeout(killTimer);
       options.signal.removeEventListener('abort', abort);
       if (code === 0 && !failure) resolve(streams.stdout);
@@ -110,6 +120,7 @@ function start(
         reject(
           Object.assign(new Error(`${command} failed`), {
             code: failure ?? (signal ? `killed by ${signal}` : undefined),
+            exitCode: code,
             ...streams,
           }),
         );
@@ -119,8 +130,27 @@ function start(
 }
 
 /** Run a command; see start(). */
-function run(command: string, args: string[], cwd: string, timeout: number, signal: AbortSignal): Promise<string> {
-  return start(command, args, { cwd, timeout, signal }).done;
+function run(
+  command: string,
+  args: string[],
+  cwd: string,
+  timeout: number,
+  signal: AbortSignal,
+  env?: NodeJS.ProcessEnv,
+): Promise<string> {
+  return start(command, args, { cwd, timeout, signal, env }).done;
+}
+
+/** Run a bounded child with the same process-group cleanup used by game parity builds. */
+export function runParityBuildCommand(
+  command: string,
+  args: string[],
+  cwd: string,
+  timeout: number,
+  signal: AbortSignal,
+  env?: NodeJS.ProcessEnv,
+): Promise<string> {
+  return run(command, args, cwd, timeout, signal, env);
 }
 
 /**
@@ -145,7 +175,7 @@ function sourcePaths(root: string, head: string, gamePath: string): string[] {
 }
 
 /** Stream `git archive` straight into tar, so no archive file sits beside the extracted copy. */
-async function extract(
+export async function extract(
   root: string,
   head: string,
   paths: string[],
@@ -181,10 +211,10 @@ function alive(pid: number): boolean {
  * Remove scratch dirs a SIGKILLed run left behind: older than an hour (every step's timeout together is under 25 min)
  * and owned by a pid that no longer exists. Dirs without an owner file predate this sweep; they're left alone.
  */
-function sweepAbandoned(dir: string): void {
+function sweepAbandoned(dir: string, prefix = PREFIX): void {
   let names: string[];
   try {
-    names = readdirSync(dir).filter((name) => name.startsWith(PREFIX));
+    names = readdirSync(dir).filter((name) => name.startsWith(prefix));
   } catch {
     return;
   }
@@ -201,13 +231,26 @@ function sweepAbandoned(dir: string): void {
   }
 }
 
+/** Allocate a scratch tree that a later run can reclaim after an uncatchable termination. */
+export function createParityScratch(prefix: string): string {
+  sweepAbandoned(tmpdir(), prefix);
+  const scratch = mkdtempSync(join(tmpdir(), prefix));
+  try {
+    writeFileSync(join(scratch, OWNER), String(process.pid));
+    return scratch;
+  } catch (error) {
+    rmSync(scratch, { recursive: true, force: true });
+    throw error;
+  }
+}
+
 function fingerprintOf(entries: [string, string][]): string {
   if (!entries.length) throw new Error('empty build');
   return createHash('sha256').update(JSON.stringify(entries)).digest('hex');
 }
 
-export function buildFingerprint(dist: string): string {
-  return fingerprintOf(files(dist));
+export function buildFingerprint(dist: string, omitRootEntry?: string): string {
+  return fingerprintOf(files(dist).filter(([name]) => name !== omitRootEntry));
 }
 
 const LISTED = 10;

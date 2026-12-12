@@ -1,0 +1,126 @@
+import type { ReactNode } from 'react';
+import type { LicenceKind } from '../Catalogue';
+
+export type AssetBrowserSurface = 'catalogue' | 'newgame' | 'picks' | 'drawer' | 'allowlist';
+export type AssetBrowserScope = 'allowed' | 'all';
+export type AssetBrowserSort = 'pack' | 'az' | 'za';
+export type AssetBrowserImage = { src: string; src2x?: string; mode?: 'pixel' | 'contain' | 'cover' };
+
+export type AssetBrowserItem = {
+  id: string;
+  name: string;
+  pack?: string;
+  subtitle?: string;
+  image?: string;
+  imageMode?: AssetBrowserImage['mode'];
+  kind?: string;
+  license?: LicenceKind;
+  ours?: boolean;
+  canAllow?: boolean;
+  categoryPath?: readonly string[];
+  note?: string;
+  review?: AssetBrowserVote | null;
+  state?: 'allowed' | 'unallowed' | 'disliked';
+  dislike?: { at: string; note?: string; source?: string };
+  audio?: { src?: string; waveform?: readonly number[]; waveformUrl?: string; duration?: number };
+};
+
+export type AssetBrowserCategory = {
+  id: string;
+  label: string;
+  subtitle?: string;
+  count: number;
+  icon?: string;
+  thumb?: AssetBrowserImage;
+  thumbnail?: AssetBrowserImage;
+  thumbnailPending?: boolean;
+  images?: readonly AssetBrowserImage[];
+  varied?: boolean;
+  waveform?: readonly number[];
+  review?: AssetBrowserReview;
+  onClick(): void;
+};
+
+export type AssetBrowserGroup = { id: string; label?: string; items: readonly AssetBrowserItem[] };
+
+export type AssetBrowserAlbum = {
+  id: string;
+  title: string;
+  artist?: string;
+  count: number;
+  tracks: readonly AssetBrowserItem[];
+  onOpen?: () => void;
+  onToggle?: () => void | Promise<boolean>;
+  selecting?: boolean;
+  selected?: boolean | 'mixed';
+  review?: AssetBrowserReview;
+};
+
+export type AssetBrowserVote = 'want' | 'avoid';
+export type AssetBrowserReview = {
+  title: string;
+  vote?: AssetBrowserVote;
+  note?: string;
+  canAllow: boolean;
+  readOnly?: boolean;
+  selection?: { label: string; pressed: boolean | 'mixed'; onToggle(): void | Promise<boolean> };
+  onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | Promise<boolean>;
+  onDoneUnchanged?(): void;
+  onDetails?(): void;
+};
+export type AssetBrowserReviewQueue = {
+  up: number;
+  down: number;
+  notes: number;
+  count: number;
+  destination?: string;
+  disabled?: boolean;
+  onSend(): void;
+};
+export type AssetBrowserOpenReview = (review: AssetBrowserReview, anchor: HTMLElement) => void;
+export type AssetBrowserReviewTotals = Pick<AssetBrowserReviewQueue, 'up' | 'down'>;
+
+export type AssetBrowserFacet = {
+  label: string;
+  icon?: 'camera' | 'view';
+  options: readonly { id: string; label: string; count?: number; selected: boolean; onClick(): void }[];
+};
+
+export type AssetBrowserWaveformLoader = (
+  url: string,
+  signal: AbortSignal,
+) => Promise<{ peaks?: readonly number[]; pending?: boolean; retryAfterMs?: number }>;
+
+export type GlassAssetBrowserProps = {
+  surface?: AssetBrowserSurface;
+  game?: { name: string; image?: string };
+  scope?: AssetBrowserScope;
+  onScopeChange?: (scope: AssetBrowserScope) => void;
+  breadcrumbs: readonly { id: string; label: string; onClick(): void }[];
+  categories?: readonly AssetBrowserCategory[];
+  groups?: readonly AssetBrowserGroup[];
+  tracks?: readonly AssetBrowserItem[];
+  albums?: readonly AssetBrowserAlbum[];
+  audioLayout?: boolean;
+  siblings?: AssetBrowserFacet;
+  trackReview?: (item: AssetBrowserItem) => AssetBrowserReview;
+  itemReview?: (item: AssetBrowserItem) => AssetBrowserReview;
+  reviewQueue?: AssetBrowserReviewQueue;
+  reviewTotals?: AssetBrowserReviewTotals;
+  onSelectionNote?: (items: readonly AssetBrowserItem[]) => AssetBrowserReview;
+  packs?: AssetBrowserFacet;
+  facet?: AssetBrowserFacet;
+  sort?: { value: AssetBrowserSort; onCycle(): void; onChange?(value: AssetBrowserSort): void };
+  selected: readonly AssetBrowserItem[];
+  onToggle: (item: AssetBrowserItem) => void;
+  onClear: () => void;
+  onAllow?: (items: readonly AssetBrowserItem[]) => void;
+  onRestore?: (items: readonly AssetBrowserItem[]) => void;
+  onDislike?: (items: readonly AssetBrowserItem[]) => void;
+  onAttach?: (items: readonly AssetBrowserItem[]) => void;
+  onOpenAsset?: (item: AssetBrowserItem) => void;
+  loadWaveform?: AssetBrowserWaveformLoader;
+  status?: ReactNode;
+  notice?: string;
+  footer?: ReactNode;
+};

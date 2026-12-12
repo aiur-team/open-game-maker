@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat: tag assets</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+<link rel="stylesheet" href="chat.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+.drawer{position:absolute;left:0;right:0;bottom:0;height:690px;border-radius:28px 28px 0 0;display:flex;flex-direction:column;padding-top:8px}</style>
+</helmet>
+<div class="g phone rim chat">
+<img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+<div class="pane strong chat-sheet" style="top:250px">
+<div class="chat-grab" aria-hidden="true"></div>
+<div class="chat-head">
+<div class="tt"><div class="h3">Warmer torches</div><div class="meta"><span class="pill work">Working</span><span class="sub" style="font-size:13px">Dusk Helm</span></div></div>
+<a class="orb sm" href="Editor.dc.html" aria-label="Minimise"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></a>
+</div>
+<div class="thread chat-thread">
+<div class="msg me">The torches look too cold. Make them warmer.</div>
+<div class="step"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>Found the torch light settings</div>
+</div>
+<div class="chat-foot"><dc-import name="ChatComposer" placeholder="Ask for a change" chips="{{chipData}}" on-attach="{{openDrawer}}" on-remove-chip="{{removeChip}}" hint-size="100%,52px"></dc-import></div>
+</div>
+<sc-if value="{{open}}" hint-placeholder-val="{{ false }}">
+<button class="scrim" aria-label="Close" onClick="{{closeDrawer}}" style="border:0;padding:0;width:100%"></button>
+<div class="pane strong cat drawer">
+<div aria-hidden="true" style="align-self:center;width:44px;height:5px;border-radius:3px;background:rgba(242,234,214,.35);margin-bottom:8px;flex:none"></div>
+<div style="position:relative;flex:1;min-height:0"><dc-import name="AssetBrowser" surface="drawer" game="{{ true }}" on-add="{{ add }}" hint-size="100%,100%"></dc-import></div>
+</div>
+</sc-if>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.state || {};
+    return {
+      open: !!s.open, chipData: s.chips || [],
+      removeChip: (id) => this.setState({ chips: (s.chips || []).filter((x) => x.id !== id) }),
+      openDrawer: () => this.setState({ open: true }),
+      closeDrawer: () => this.setState({ open: false }),
+      add: (items) => {
+        const have = s.chips || [];
+        const more = items.filter((i) => !have.some((h) => h.id === i.id));
+        this.setState({ chips: have.concat(more), open: false });
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

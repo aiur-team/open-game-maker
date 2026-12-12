@@ -27,6 +27,17 @@ export function useTerrainStroke(
   const queue = useRef<Promise<void>>(Promise.resolve());
   const generation = useRef(0);
   useEffect(
+    () =>
+      session.subscribe((state, previous) => {
+        const recoveredAsset = state.assetRecoveryGeneration !== previous.assetRecoveryGeneration;
+        if ((!state.readOnly || previous.readOnly) && !recoveredAsset) return;
+        generation.current++;
+        if (ref.current) ref.current.cancelled = true;
+        ref.current = undefined;
+      }),
+    [session],
+  );
+  useEffect(
     () => () => {
       generation.current++;
       if (ref.current) ref.current.cancelled = true;

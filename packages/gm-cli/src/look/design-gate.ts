@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
+import { isStandaloneGame } from '../game-workspace.js';
 import { DECISIONS, reviewScreens } from './screens.js';
 
 /*
@@ -11,6 +12,7 @@ import { DECISIONS, reviewScreens } from './screens.js';
 
 const DESIGN_LINE = /^Design:[ \t]*\S/m;
 const SOURCE_PATH = /(?:games\/[a-z0-9][a-z0-9-]*\/design|docs\/design)\/[^\s`'"()<>[\]]+/g;
+const STANDALONE_SOURCE_PATH = /(?<![\w/.-])(?:\.\/)?design\/[^\s`'"()<>[\]]+/g;
 
 export type GateResult =
   { applies: false } | { applies: true; ok: true; sources: string[] } | { applies: true; ok: false; reason: string };
@@ -32,7 +34,14 @@ export function claimsDesign(labels: string[]): boolean {
 export function designGate(root: string, labels: string[], body: string): GateResult {
   if (!claimsDesign(labels)) return { applies: false };
   if (!DESIGN_LINE.test(body)) return { applies: true, ok: false, reason: 'no Design: line in the ticket' };
-  const named = [...new Set((body.match(SOURCE_PATH) ?? []).map((path) => path.replace(/[.,;:]+$/, '')))];
+  const named = [
+    ...new Set(
+      [
+        ...(body.match(SOURCE_PATH) ?? []),
+        ...(isStandaloneGame(root) ? (body.match(STANDALONE_SOURCE_PATH) ?? []) : []),
+      ].map((path) => path.replace(/^\.\//, '').replace(/[.,;:]+$/, '')),
+    ),
+  ];
   if (!named.length)
     return {
       applies: true,
@@ -40,6 +49,7 @@ export function designGate(root: string, labels: string[], body: string): GateRe
       reason: 'no exported design source path (games/<slug>/design/<screen>/ or docs/design/<feature>/) in the ticket',
     };
   const sources = named.filter((path) => {
+    if (path.split('/').some((segment) => segment === '.' || segment === '..')) return false;
     const full = resolve(root, path);
     if (relative(root, full).startsWith('..') || !existsSync(full)) return false;
     return statSync(full).isFile() || readdirSync(full).length > 0;

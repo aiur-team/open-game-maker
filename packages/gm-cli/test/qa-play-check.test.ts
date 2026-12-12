@@ -367,12 +367,7 @@ describe('qa play-check manifest', () => {
     expect(firstTapPath({ modes: [{ id: 'first', tap: 'Play > Continue>Start' }], playArea: { tap: 'Play' } })).toEqual(
       ['Play', 'Continue', 'Start'],
     );
-    expect(firstTapPath({ playArea: { tap: 'Play>Endless>Blobs>Play' } })).toEqual([
-      'Play',
-      'Endless',
-      'Blobs',
-      'Play',
-    ]);
+    expect(firstTapPath({ playArea: { tap: 'Play>Endless>Play' } })).toEqual(['Play', 'Endless', 'Play']);
     expect(firstTapPath({ playArea: false })).toEqual([]);
   });
 

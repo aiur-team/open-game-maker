@@ -5,6 +5,7 @@
 <title>Tokens</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="themes.css">
 </head>
 <body>
 <x-dc>
@@ -16,10 +17,17 @@ a{color:#74c8ed}a:hover{color:#f2ead6}
 .sw{display:flex;flex-direction:column;gap:8px}
 .sw .c{height:72px;border-radius:16px;border:1px solid rgba(242,234,214,.14)}
 .sw b{font:600 16px/1 Fredoka,sans-serif}
+.th{position:relative;isolation:isolate;overflow:hidden;border-radius:28px;padding:24px;display:flex;flex-direction:column;gap:18px;color:var(--ogm-ink-ink)}
+.th .glow-backdrop{position:absolute;z-index:-1}
+.th .sws{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.th .sws i{display:block;height:44px;border-radius:12px;box-shadow:inset 0 0 0 1px var(--ogm-ink-rule)}
+.th .sws span,.th .gl b{font:800 11px/1.2 Nunito,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:var(--ogm-ink-muted)}
+.th .gl{display:grid;grid-template-columns:28px repeat(4,minmax(0,1fr));gap:8px;align-items:center}
+.th .gl i{display:block;height:28px;border-radius:999px;background-color:var(--ogm-ground-night);box-shadow:inset 0 0 0 1px var(--ogm-ink-rule)}
 .k{display:grid;grid-template-columns:180px minmax(0,1fr);gap:10px 24px;align-items:center}
 </style>
 </helmet>
-<div class="g wide" style="width:1440px;height:1700px;padding:72px 80px;display:flex;flex-direction:column;gap:56px">
+<div class="g wide" style="width:1440px;height:2000px;padding:72px 80px;display:flex;flex-direction:column;gap:56px">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 
 <header style="position:relative;display:flex;align-items:flex-end;gap:32px">
@@ -55,6 +63,11 @@ a{color:#74c8ed}a:hover{color:#f2ead6}
 </div>
 </section>
 
+<section style="position:relative;display:flex;flex-direction:column;gap:20px">
+<div class="cap">Themes</div>
+<div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px"><div class="th" data-ogm-theme="dark"><div class="glow-backdrop" aria-hidden="true"></div><div class="h3" style="color:var(--ogm-ink-ink)">Dark</div><div class="sws"><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ground-night)"></i><span>ground</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ink-ink)"></i><span>ink</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ink-muted)"></i><span>muted</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-glass-fill)"></i><span>glass</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-glass-fill-strong)"></i><span>strong</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--card-fill)"></i><span>card</span></div></div><div style="display:flex;flex-direction:column;gap:8px"><div class="gl"><b>A</b><i style="background-image:linear-gradient(var(--ogm-glow-1),var(--ogm-glow-1))"></i><i style="background-image:linear-gradient(var(--ogm-glow-2),var(--ogm-glow-2))"></i><i style="background-image:linear-gradient(var(--ogm-glow-3),var(--ogm-glow-3))"></i><i style="background-image:linear-gradient(var(--ogm-glow-4),var(--ogm-glow-4))"></i></div><div class="gl"><b>B</b><i style="background-image:linear-gradient(var(--ogm-glow-5),var(--ogm-glow-5))"></i><i style="background-image:linear-gradient(var(--ogm-glow-6),var(--ogm-glow-6))"></i><i style="background-image:linear-gradient(var(--ogm-glow-7),var(--ogm-glow-7))"></i><i style="background-image:linear-gradient(var(--ogm-glow-8),var(--ogm-glow-8))"></i></div><div class="gl"><b>C</b><i style="background-image:linear-gradient(var(--ogm-glow-9),var(--ogm-glow-9))"></i><i style="background-image:linear-gradient(var(--ogm-glow-10),var(--ogm-glow-10))"></i><i style="background-image:linear-gradient(var(--ogm-glow-11),var(--ogm-glow-11))"></i><i style="background-image:linear-gradient(var(--ogm-glow-12),var(--ogm-glow-12))"></i></div></div></div><div class="th" data-ogm-theme="light"><div class="glow-backdrop" aria-hidden="true"></div><div class="h3" style="color:var(--ogm-ink-ink)">Light A · Sunrise</div><div class="sws"><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ground-night)"></i><span>ground</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ink-ink)"></i><span>ink</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ink-muted)"></i><span>muted</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-glass-fill)"></i><span>glass</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-glass-fill-strong)"></i><span>strong</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--card-fill)"></i><span>card</span></div></div><div style="display:flex;flex-direction:column;gap:8px"><div class="gl"><b>A</b><i style="background-image:linear-gradient(var(--ogm-glow-1),var(--ogm-glow-1))"></i><i style="background-image:linear-gradient(var(--ogm-glow-2),var(--ogm-glow-2))"></i><i style="background-image:linear-gradient(var(--ogm-glow-3),var(--ogm-glow-3))"></i><i style="background-image:linear-gradient(var(--ogm-glow-4),var(--ogm-glow-4))"></i></div><div class="gl"><b>B</b><i style="background-image:linear-gradient(var(--ogm-glow-5),var(--ogm-glow-5))"></i><i style="background-image:linear-gradient(var(--ogm-glow-6),var(--ogm-glow-6))"></i><i style="background-image:linear-gradient(var(--ogm-glow-7),var(--ogm-glow-7))"></i><i style="background-image:linear-gradient(var(--ogm-glow-8),var(--ogm-glow-8))"></i></div><div class="gl"><b>C</b><i style="background-image:linear-gradient(var(--ogm-glow-9),var(--ogm-glow-9))"></i><i style="background-image:linear-gradient(var(--ogm-glow-10),var(--ogm-glow-10))"></i><i style="background-image:linear-gradient(var(--ogm-glow-11),var(--ogm-glow-11))"></i><i style="background-image:linear-gradient(var(--ogm-glow-12),var(--ogm-glow-12))"></i></div></div></div><div class="th" data-ogm-theme="prism"><div class="glow-backdrop" aria-hidden="true"></div><div class="h3" style="color:var(--ogm-ink-ink)">Light C · Prism</div><div class="sws"><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ground-night)"></i><span>ground</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ink-ink)"></i><span>ink</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-ink-muted)"></i><span>muted</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-glass-fill)"></i><span>glass</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--ogm-glass-fill-strong)"></i><span>strong</span></div><div style="display:flex;flex-direction:column;gap:6px"><i style="background:var(--card-fill)"></i><span>card</span></div></div><div style="display:flex;flex-direction:column;gap:8px"><div class="gl"><b>A</b><i style="background-image:linear-gradient(var(--ogm-glow-1),var(--ogm-glow-1))"></i><i style="background-image:linear-gradient(var(--ogm-glow-2),var(--ogm-glow-2))"></i><i style="background-image:linear-gradient(var(--ogm-glow-3),var(--ogm-glow-3))"></i><i style="background-image:linear-gradient(var(--ogm-glow-4),var(--ogm-glow-4))"></i></div><div class="gl"><b>B</b><i style="background-image:linear-gradient(var(--ogm-glow-5),var(--ogm-glow-5))"></i><i style="background-image:linear-gradient(var(--ogm-glow-6),var(--ogm-glow-6))"></i><i style="background-image:linear-gradient(var(--ogm-glow-7),var(--ogm-glow-7))"></i><i style="background-image:linear-gradient(var(--ogm-glow-8),var(--ogm-glow-8))"></i></div><div class="gl"><b>C</b><i style="background-image:linear-gradient(var(--ogm-glow-9),var(--ogm-glow-9))"></i><i style="background-image:linear-gradient(var(--ogm-glow-10),var(--ogm-glow-10))"></i><i style="background-image:linear-gradient(var(--ogm-glow-11),var(--ogm-glow-11))"></i><i style="background-image:linear-gradient(var(--ogm-glow-12),var(--ogm-glow-12))"></i></div></div></div></div>
+</section>
+
 <section style="position:relative;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px">
 <div style="display:flex;flex-direction:column;gap:20px">
 <div class="cap">Resources</div>
@@ -64,8 +77,8 @@ a{color:#74c8ed}a:hover{color:#f2ead6}
 <div><div class="h3">Minerals</div><div class="spec">aiur mineral SVG, verbatim. Coding-agent capacity on the provider's period. <code>#05cde6 → #4146ff</code></div></div>
 </div>
 <div class="pane" style="flex:1;padding:20px;display:flex;align-items:center;gap:16px">
-<svg viewBox="0 0 24 24" width="64" height="64" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b7f171"></stop><stop offset=".55" stop-color="#46c46a"></stop><stop offset="1" stop-color="#1f8a52"></stop></linearGradient></defs><path d="M4 18.5 6.2 11l4-2.6 4.6 1.2 3.4 3.6.8 5.3-3.8 1.7H7.6z" fill="url(#gg)"></path><path d="M6.2 11l4 1.6 4.6-3M10.2 12.6l-.8 6.6M14.8 9.6l3.4 3.6" stroke="#0f3d26" stroke-opacity=".5" stroke-width=".9" fill="none"></path><path d="M11 6.6c0-1.6 1.6-1.6 1.6-3M14.2 7.2c0-1.4 1.4-1.4 1.4-2.6" stroke="#b7f171" stroke-width="1.3" stroke-linecap="round" fill="none"></path></svg>
-<div><div class="h3">Gas</div><div class="spec">Paid-API spend, own budget. Green rock: stand-in until the aiur gas SVG is found (not in aiur main 2026-11-26). <code>#b7f171 → #1f8a52</code></div></div>
+<img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="" width="64" height="64" style="object-fit:contain;flex:none">
+<div><div class="h3">Gas</div><div class="spec">Paid-API spend, own budget. Icon: prod&#39;s apps/web/public/resources/gas.svg. <code>#b7f171 → #1f8a52</code></div></div>
 </div>
 </div>
 </div>
@@ -104,7 +117,7 @@ a{color:#74c8ed}a:hover{color:#f2ead6}
 </div>
 <div style="display:flex;flex-direction:column;gap:16px">
 <div class="cap">Motion</div>
-<p class="spec" style="margin:0"><code>ease cubic-bezier(.22,1,.36,1) 300ms</code> presses, fades, orb turn.<br><code>spring cubic-bezier(.2,.9,.3,1.2) 600ms</code> sheets and new cards arriving.<br>Glows drift on 37–61 s periods. Live layers stay rendered under a sheet; only the top layer fades. Reduced motion: no drift, no spring.</p>
+<p class="spec" style="margin:0"><code>ease cubic-bezier(.22,1,.36,1) 300ms</code> presses, fades, orb turn.<br><code>spring cubic-bezier(.2,.9,.3,1.2) 600ms</code> sheets and new cards arriving.<br>Three glow palettes per theme crossfade on 41, 53 and 64 s periods while the planes drift. Live layers stay rendered under a sheet; only the top layer fades. Reduced motion: no drift, no spring.</p>
 </div>
 </section>
 
@@ -119,7 +132,7 @@ a{color:#74c8ed}a:hover{color:#f2ead6}
 </section>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2000}}'>
 class Component extends DCLogic {
   renderVals() {
     return {};

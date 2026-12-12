@@ -2,9 +2,10 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { ChatAttachment } from '@ogm/contracts/browser';
 import type { VoiceTarget } from '@ogm/contracts';
-import { api } from '../../lib/api/client';
+import { api, ApiError } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import { AiurComposer } from '../build-chat/AiurComposer';
+import { inlineTextAttachment } from '../build-chat/attachments';
 import { createReplyReader } from '../voice-preferences/reply-reader';
 import { ConversationReviews } from './ConversationReviews';
 import { TicketMedia, type TicketDetailView } from './TicketDetail';
@@ -83,6 +84,15 @@ export function TicketConversation({
     retry: false,
     refetchInterval: 15000,
   });
+  const chatError = conversation.error instanceof ApiError ? conversation.error : undefined;
+  const errorBody = chatError?.body;
+  const chatUnavailable =
+    chatError?.status === 503 &&
+    errorBody !== null &&
+    typeof errorBody === 'object' &&
+    'error' in errorBody &&
+    errorBody.error === 'ticket_conversation_unavailable';
+  const showConversationError = conversation.isError && !(tab === 'reviews' && chatUnavailable);
   const artifacts = useQuery({
     queryKey: ['activity-ticket-detail', creatorId, gameId, ticket.ticket],
     enabled: showArtifacts && tab === 'reviews' && Boolean(creatorId && !('source' in ticket)),
@@ -157,7 +167,7 @@ export function TicketConversation({
         body: file,
       });
     const id = crypto.randomUUID();
-    pasted.current.set(id, `${file.name}:\n${await file.text()}`);
+    pasted.current.set(id, await inlineTextAttachment(file));
     return { id, kind: 'text', name: file.name, mime: 'text/plain', bytes: Math.max(1, file.size) } as ChatAttachment;
   };
   const post = async (_ticket: string, text: string, ids: string[] = []) => {
@@ -234,12 +244,12 @@ export function TicketConversation({
             </p>
           ))}
         {tab === 'chat' && conversation.isLoading && <p>Loading conversation…</p>}
-        {conversation.isError && <p role="alert">Could not load this conversation.</p>}
+        {showConversationError && <p role="alert">Could not load this conversation.</p>}
         {tab === 'chat' && !conversation.isError && conversation.data?.workerUnavailable && (
           <p role="alert">Worker updates are unavailable.</p>
         )}
         {tab === 'chat' && !conversation.isError && conversation.data?.messages.length === 0 && <p>No messages yet.</p>}
-        {!conversation.isError && !('source' in ticket) && (
+        {!showConversationError && !('source' in ticket) && (
           <ConversationReviews
             gameId={ticket.gameId}
             ticket={ticket.ticket}
@@ -252,9 +262,12 @@ export function TicketConversation({
             showEmpty={tab === 'reviews'}
           />
         )}
-        {showArtifacts && tab === 'reviews' && !artifacts.isError && !('source' in ticket) && artifacts.data && (
-          <TicketMedia media={artifacts.data.media} />
-        )}
+        {showArtifacts &&
+          tab === 'reviews' &&
+          !showConversationError &&
+          !artifacts.isError &&
+          !('source' in ticket) &&
+          artifacts.data && <TicketMedia media={artifacts.data.media} />}
       </div>
       {tab === 'chat' && !conversation.isError && (
         <>
@@ -263,6 +276,9 @@ export function TicketConversation({
             readAloud
             jobId={ticket.ticket}
             voiceTarget={voiceTarget}
+            assetGame={'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId }}
+            taggedMessageLimit={10_000}
+            inlineTextAttachments
             postText={post}
             uploadAttachment={upload}
             attachmentsEnabled={!('source' in ticket)}

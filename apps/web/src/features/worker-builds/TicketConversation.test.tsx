@@ -255,10 +255,51 @@ it('keeps an unfinished review when switching tabs', async () => {
   expect(screen.getByLabelText('Review note')).toHaveValue('Keep this');
 });
 
-it('hides cached messages and reviews after access is revoked', async () => {
+it('opens Reviews when the conversation service is unavailable', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response('', { status: 403 })),
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('/conversation')) {
+        return Response.json({ error: 'ticket_conversation_unavailable' }, { status: 503 });
+      }
+      const body = path.includes('/commands')
+        ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
+        : { rounds: [], reviews: [], previews: [] };
+      return Response.json(body);
+    }),
+  );
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketConversation
+        creatorId="owner"
+        ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
+        initialTab="reviews"
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this conversation.');
+  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
+  expect(await screen.findByLabelText('Review note')).toBeVisible();
+  expect(screen.queryByText('Could not load this conversation.')).not.toBeInTheDocument();
+});
+
+it.each([
+  { status: 403, error: 'forbidden' },
+  { status: 503, error: 'ticket_scope_unavailable' },
+])('hides cached messages and reviews when conversation returns $error', async ({ status, error }) => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('/conversation')) return Response.json({ error }, { status });
+      const body = path.includes('/commands')
+        ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
+        : { rounds: [], reviews: [], previews: [] };
+      return Response.json(body);
+    }),
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(['ticket-conversation', 'owner', 'game', '12'], {
@@ -277,6 +318,9 @@ it('hides cached messages and reviews after access is revoked', async () => {
   await screen.findByText('Could not load this conversation.', {}, { timeout: 30000 });
   expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Reviews')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not load this conversation.');
+  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
 });
 
 it("gives the composer two-way voice with the ticket's Conversation", async () => {

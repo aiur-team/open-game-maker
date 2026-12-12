@@ -20,6 +20,7 @@ export function GlassSegmented({
   onValueChange,
   disabled = false,
   appearance,
+  variant,
 }: {
   label: string;
   value: string;
@@ -27,9 +28,16 @@ export function GlassSegmented({
   onValueChange(value: string): void;
   disabled?: boolean;
   appearance?: 'icons' | 'compact' | 'dots';
+  variant?: 'catalogue';
 }) {
   return (
-    <div className="ogm-glass-segmented" data-appearance={appearance} role="group" aria-label={label}>
+    <div
+      className="ogm-glass-segmented"
+      data-appearance={appearance}
+      data-variant={variant}
+      role="group"
+      aria-label={label}
+    >
       {options.map((option) => (
         <button
           key={option.value}

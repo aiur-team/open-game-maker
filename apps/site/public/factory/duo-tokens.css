@@ -1,0 +1,13 @@
+/* Colours in the selected factory-pipe artwork. */
+:root {
+  --duo-edge: rgba(29, 27, 22, 0.55);
+  --duo-glass: #fbe6b0;
+  --duo-shine: rgba(255, 255, 255, 0.7);
+  --duo-rivet: #6b665c;
+  --duo-shadow: rgba(29, 27, 22, 0.3);
+  --duo-screen: #141a2b;
+  --duo-goo-light: #c9c2dc;
+  --duo-goo-middle: #8a819f;
+  --duo-goo-dark: #4c4560;
+  --duo-grid: rgba(29, 27, 22, 0.08);
+}

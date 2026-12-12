@@ -7,6 +7,7 @@ describe('catalogue kind mapping', () => {
     ['sprite', 'character', 'sprite'],
     ['sprite', 'sheet', 'sheet'],
     ['sprite/tile', '', 'tile'],
+    ['texture', 'material', 'texture'],
     ['model', 'character', 'model'],
     ['anim', '', 'animation'],
     ['inspiration', 'map', 'map'],
@@ -24,7 +25,7 @@ describe('catalogue kind mapping', () => {
   });
 
   it('does not invent a catalogue kind for an unknown card or unclassified audio', () => {
-    expect(catalogKind('texture', 'material')).toBeUndefined();
+    expect(catalogKind('mystery', 'material')).toBeUndefined();
     expect(catalogKind('audio')).toBeUndefined();
   });
 });

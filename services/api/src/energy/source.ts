@@ -14,6 +14,7 @@ import { readCaps, readLimits } from './store.js';
 
 // What a resource-policy source knows at one instant. Usage is in micro-dollars; null means unknown, never zero.
 export type EnergySnapshot = {
+  asOf: Date;
   limits: EnergyLimits;
   usage: Record<EnergyWindowName, number> & { voice: number | null; images: number | null };
   resetsAt: Record<EnergyWindowName, string>;
@@ -59,6 +60,7 @@ export function localSource(deps: EnergySourceDeps & { capacity?: CapacityView |
           ]
         : readings;
       return {
+        asOf: now,
         limits,
         usage: { ...usage, voice: null, images: null },
         resetsAt,
@@ -153,14 +155,19 @@ export async function readEnergySnapshot(
   // Netlify as unknown).
   deps: { db: Db; zone: string; readings: ProviderReadings | null; netlifyLog: string | null },
   now: Date,
+  options?: { fresh?: boolean },
 ): Promise<EnergySnapshot> {
-  const readings = (await deps.readings?.read(now)) ?? [];
-  const capacity = (await deps.readings?.capacity?.(now)) ?? null;
+  const pair = deps.readings?.snapshot
+    ? await deps.readings.snapshot(now, options)
+    : {
+        readings: (await deps.readings?.read(now, options)) ?? [],
+        capacity: (await deps.readings?.capacity?.(now)) ?? null,
+      };
   const snapshot = energySource({
     db: deps.db,
     zone: deps.zone,
-    readings,
-    capacity,
+    readings: pair.readings,
+    capacity: pair.capacity,
     netlifyLog: deps.netlifyLog,
   }).snapshot(now);
   recordSamples(deps.db, snapshot.resources, now);

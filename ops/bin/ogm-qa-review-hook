@@ -6,7 +6,8 @@
 # published game in the production shell (ops/bin/ogm-qa-game-play, #1272); a game publish plays that game.
 # Ticket-chat changes check creator message delivery (`gm qa ticket-chat --creator-only`, #1417).
 # Owner verdicts are unchecked here; the full owner checks remain separate.
-# Every run also checks that paid APIs stay refused to games while the admin setting is off (ops/bin/ogm-qa-paid-apis).
+# Every deploy also checks the QA account's Activity, Resources and review screens, and that paid APIs stay refused
+# to games while the admin setting is off (ops/bin/ogm-qa-paid-apis).
 # The host's auto-update calls it right after a successful deploy with the commits it
 # deployed from and to.
 #
@@ -244,7 +245,7 @@ game_play+='|packages/(contracts|host|iframe-bridge|sdk)/|services/games-host/|s
 grep -qE "$game_play" <<< "$changed" && runs+=(game-play)
 grep -qE '^(services/api/src/executor-thread/notify\.ts|services/api/src/main\.ts|ops/bin/ogm-qa-executor-notify(\.ts)?)$' <<< "$changed" && runs+=(executor-notify)
 # Free and fast, and the gate can regress from any path: it runs on every deploy (#1221).
-runs+=(phone-performance paid-apis)
+runs+=(phone-performance paid-apis app-routes)
 catalogue_changed=false
 grep -qE '^(apps/web/src/(routes/catalogue|components/glass/catalogue)|packages/asset-cards/src/|services/api/src/catalog/|packages/gm-cli/src/(qa-catalogue-check|commands/qa/catalogue-check)|ops/bin/ogm-qa-catalogue-)' <<< "$changed" && catalogue_changed=true
 
@@ -264,6 +265,7 @@ for kind in "${runs[@]}"; do
   [[ $kind == review ]] && name=qa-review-creator-e2e
   [[ $kind == ticket-chat ]] && name=qa-ticket-chat-creator
   [[ $kind == phone-performance ]] && name=qa-phone-performance
+  [[ $kind == app-routes ]] && name=qa-app-routes
   stills=qa-e2e
   [[ $kind == voice ]] && stills=voice-e2e
   [[ $kind == voice-webkit ]] && stills=voice-e2e-webkit
@@ -290,6 +292,12 @@ for kind in "${runs[@]}"; do
       timeout --kill-after=30 "$limit" "${OGM_QA_PHONE_PERFORMANCE:-$repo/ops/bin/ogm-qa-phone-performance}" >> "$log" 2>&1
     elif [[ $kind == paid-apis ]]; then
       timeout --kill-after=30 "$limit" ${OGM_QA_PAID_APIS:-$repo/ops/bin/ogm-qa-paid-apis} >> "$log" 2>&1
+    elif [[ $kind == app-routes ]]; then
+      if [[ -n ${OGM_QA_APP_ROUTES:-} ]]; then
+        timeout --kill-after=30 "$limit" "$OGM_QA_APP_ROUTES" >> "$log" 2>&1
+      else
+        (cd "$repo" && timeout --kill-after=30 "$limit" $gm qa app-routes) >> "$log" 2>&1
+      fi
     elif [[ $kind == game-play ]]; then
       play=(${OGM_QA_GAME_PLAY:-$repo/ops/bin/ogm-qa-game-play} --repo "$repo")
       [[ -z $attention ]] || play+=(--attention "$attention")
@@ -322,7 +330,7 @@ for kind in "${runs[@]}"; do
     # A game that failed to play wrote its own line, with its trace and stills (exit 1); anything else did not.
     [[ -n $attention ]] && ! [[ $kind == game-play && $rc == 1 && $session_rc == 0 ]] && printf '%s %s failed on %s (exit %s): %s\n' "$(date -u +%FT%TZ)" "$name" "$sha" "$rc" "$log" >> "$attention"
   fi
-  if [[ $kind != phone-performance || $rc != 0 ]]; then
+  if [[ ( $kind != phone-performance && $kind != app-routes ) || $rc != 0 ]]; then
     grep -E "^exit=[0-9]+ $name\$" "$log" | tail -n 1 || printf 'exit=%s %s\n' "$rc" "$name"
   fi
   # Without a session every run would fail the same way: wake the Executor once.

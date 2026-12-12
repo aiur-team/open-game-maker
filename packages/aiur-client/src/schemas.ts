@@ -3,7 +3,8 @@ import { z, type ZodType } from 'zod';
 import { AiurContractError } from './errors.js';
 
 const DecimalStringSchema = z.string().regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,6})?$/);
-const MoneySchema = z.record(z.string(), DecimalStringSchema);
+const UsageMoneySchema = z.record(z.string(), z.string().regex(/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/));
+const TokenCountSchema = z.number().int().nonnegative();
 const CoverageSchema = z
   .object({
     status: z.string(),
@@ -14,14 +15,14 @@ const CoverageSchema = z
   .loose();
 const ApiEquivalentSchema = z
   .object({
-    amount: MoneySchema,
+    amount: UsageMoneySchema,
     coverage: CoverageSchema,
   })
   .loose();
 const UsageMeasureSchema = z
   .object({
-    tokens: z.number().int().nonnegative(),
-    provider_reported: MoneySchema,
+    tokens: z.union([z.record(z.string(), TokenCountSchema), TokenCountSchema]),
+    provider_reported: UsageMoneySchema,
     api_equivalent: ApiEquivalentSchema,
   })
   .loose();
@@ -43,22 +44,27 @@ export const TicketUsageSchema = z
     authority: z.record(z.string(), z.unknown()),
     freshness: z.record(z.string(), z.unknown()),
     totals: UsageMeasureSchema,
-    by_model: z.array(UsageMeasureSchema.extend({ model: z.string() }).loose()),
+    by_model: z.array(UsageMeasureSchema.extend({ model: z.string().nullable() }).loose()),
     by_provider: z.array(
       UsageMeasureSchema.extend({
-        provider: z.string(),
+        provider: z.string().nullable(),
         upstream_provider: z.string().nullable().optional(),
       }).loose(),
     ),
     sessions: z.array(
       UsageMeasureSchema.extend({
-        run_id: z.string(),
+        run_id: z.string().nullable(),
         by_model: z.array(z.record(z.string(), z.unknown())),
         by_provider: z.array(z.record(z.string(), z.unknown())),
       }).loose(),
     ),
   })
   .loose();
+
+export function hasCompleteTicketUsage(usage: TicketUsage): boolean {
+  const pricing = usage.totals.api_equivalent.coverage.status;
+  return (usage.state === 'ok' && pricing === 'known') || (usage.state === 'available' && pricing === 'complete');
+}
 
 const PhaseReadingSchema = z
   .object({

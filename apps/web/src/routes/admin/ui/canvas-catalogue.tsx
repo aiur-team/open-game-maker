@@ -47,6 +47,23 @@ const fonts = [
   { name: 'Press Start 2P', detail: 'Pixel', style: { fontFamily: '"Press Start 2P", monospace', fontSize: 9 } },
 ];
 
+export function BoardPageDemo() {
+  const [value, setValue] = useState('0');
+  return (
+    <GlassSegmented
+      appearance="dots"
+      label="Board columns"
+      value={value}
+      onValueChange={setValue}
+      options={[
+        { value: '0', ariaLabel: 'Backlog and Todo', label: null },
+        { value: '1', ariaLabel: 'In progress and In review', label: null },
+        { value: '2', ariaLabel: 'Done', label: null },
+      ]}
+    />
+  );
+}
+
 function entry(
   id: string,
   exports: [string, ...string[]],

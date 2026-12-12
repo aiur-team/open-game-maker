@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "error": {
+      "type": "string",
+      "const": "export_blocked"
+    },
+    "message": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 400
+    },
+    "details": {
+      "type": "object",
+      "properties": {
+        "blockers": {
+          "minItems": 1,
+          "maxItems": 100,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "enum": [
+                  "rights",
+                  "kind",
+                  "budget",
+                  "target",
+                  "build"
+                ]
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "assetId": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "pack": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              },
+              "license": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 120
+              }
+            },
+            "required": [
+              "kind",
+              "reason"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "blockers"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "error",
+    "message",
+    "details"
+  ],
+  "additionalProperties": false,
+  "$id": "https://open-game-maker-2000.local/schemas/handheld.export-blocked.v1.json"
+}

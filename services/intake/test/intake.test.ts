@@ -181,6 +181,31 @@ describe('intake poller', () => {
     expect(run.mock.calls[0]?.[0].args).not.toContain('--license');
   });
 
+  it('logs derived catalogue warnings while recording the confirmed import as successful', async () => {
+    const { assets, state } = await fresh();
+    const entry = await fixture(assets, { dropId: 'THUMBNAIL-DROP', directory: 'thumbnail', name: 'Thumbnail' });
+    await writeFile(join(assets, 'inbox', 'queue.jsonl'), `${JSON.stringify(entry)}\n`);
+    const run = vi.fn<ImportRunner>().mockResolvedValue({
+      collection: 't1:thumbnail@2026-10-26-r1',
+      status: 'imported',
+      license: 'CC0-1.0',
+      thumbnail_error: 'Thumbnail backfill lock unavailable',
+      taxonomy_error: 'Cannot replace taxonomy sidecar',
+    });
+    const emit = vi.fn();
+
+    await expect(pollIntake({ assetsRoot: assets, stateDir: state, run, emit })).resolves.toEqual({ hadError: false });
+
+    expect(emit).toHaveBeenCalledWith('intake.imported', {
+      drop_id: 'THUMBNAIL-DROP',
+      status: 'imported',
+      collection: 't1:thumbnail@2026-10-26-r1',
+      thumbnail_error: 'Thumbnail backfill lock unavailable',
+      taxonomy_error: 'Cannot replace taxonomy sidecar',
+    });
+    expect(await json(join(state, 'intake', 'status.json'))).toMatchObject({ counts: { imported: 1 }, open: 0 });
+  });
+
   it('keeps importing past a bad queue line and gives same-named drops their own packs', async () => {
     // One corrupt line must not stall every later drop, and two Drive drops named alike must not share a pack id.
     const { assets, state } = await fresh();

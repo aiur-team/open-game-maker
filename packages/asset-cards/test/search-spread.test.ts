@@ -94,6 +94,35 @@ describe('search spreads equal matches across packs', () => {
 });
 
 describe('catalogue search spreads ties and counts every match per pack', () => {
+  it('streams a bounded first page with the same ranks, allowlist and complete pack counts', () => {
+    const cards = [
+      ...['bush-1', 'bush-2', 'bush-3', 'bush-4', 'bush-5'].map((name) => tile('aa-desert', name)),
+      ...['bush-1', 'bush-2'].map((name) => tile('mm-fantasy', name)),
+      tile('zz-rural', 'bush-1'),
+      tile('zz-rural', 'shrub-1', ['bush']),
+    ];
+    const index: CardIndex = { version: 4, built: '', vocab: '', cards, collections: {}, soundSets: [], errors: [] };
+    const catalogue = buildCatalog(index, [{ id: 'aa-desert' }, { id: 'mm-fantasy' }, { id: 'zz-rural' }]);
+    const query = {
+      words: 'bush',
+      allowedPacks: ['aa-desert', 'zz-rural'],
+      allowedIds: [cards[5]!.id],
+      excludedIds: [cards[0]!.id],
+    };
+    const expected = searchCatalogPage(catalogue, query, 3, undefined, false);
+    const streamed = searchCatalogPage(
+      { ...catalogue, assets: [] },
+      query,
+      3,
+      undefined,
+      false,
+      catalogue.assets.toReversed().values(),
+    );
+    expect(streamed).toEqual(expected);
+    expect(streamed.assets.map((asset) => asset.pack.id)).toEqual(['aa-desert', 'mm-fantasy', 'zz-rural']);
+    expect(streamed.matches).toEqual({ 'aa-desert': 4, 'mm-fantasy': 1, 'zz-rural': 2 });
+  });
+
   it('alternates packs on the first page and reports what the page left out', async () => {
     const index = await buildIndex(FIXTURE);
     const original = index.cards.find((card) => card.id.includes('character-orc'))!;

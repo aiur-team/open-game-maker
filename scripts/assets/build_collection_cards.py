@@ -244,12 +244,13 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                        "input": f"licence table {row['id']}" + confirmation_note}}
     if keep_old:
         describe = copy.deepcopy(old.get("describe", {}))
-        info = old["collection_info"]
+        info = copy.deepcopy(old["collection_info"])
         prov = {**old.get("provenance", {}), "rights": prov["rights"]}
     else:
         if t:
-            describe = {"description": t["d"], "objects": t["o"], "environments": t["e"], "settings": t["s"], "roles": t["r"],
-                        "style_family": t["sf"]}
+            describe = {"description": t["d"], "objects": t["o"], "environments": t["e"], "settings": t["s"], "roles": t["r"]}
+            if t.get("sf"):
+                describe["style_family"] = t["sf"]
             if t["pov"]:
                 describe["pov_fit"] = t["pov"]
             prov["describe"] = {"by": "model", "model": "claude-opus-5-5", "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
@@ -306,7 +307,20 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
         out["previews"] = {"thumb": f"packs/{pid}/icon.png"}
     else:
         out["flags"] = ["missing-preview"]
+    legacy_iso = out["describe"].get("style_family") == "isometric-2d"
     smallscaleint.decorate_collection(out, pid, pj.parent)
+    views = out["describe"].get("pov_fit", [])
+    drawn_view = (t or {}).get("view")
+    if not drawn_view and legacy_iso and all(view == "iso" for view in views) and "top-down" not in pid and "topdown" not in pid:
+        drawn_view = "iso"
+    if drawn_view:
+        out["collection_info"]["drawn_view"] = drawn_view
+        out["provenance"]["collection_info.drawn_view"] = {
+            "by": "code", "tool": TOOL, "at": NOW, "input": "unambiguous legacy drawn view",
+        }
+    if out["describe"].get("style_family") == "isometric-2d":
+        out["describe"].pop("style_family")
+        out["provenance"].pop("describe.style_family", None)
     locks = {path: entry for path, entry in (old or {}).get("provenance", {}).items() if entry.get("locked") and path != "*"}
 
     def restore_locks():  # locked fields are never overwritten
@@ -318,6 +332,12 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     out["status"] = status_for(out["describe"])  # derived from the content actually written, locks included
     out["rights"] = {**effective(basis), "processing": processing_for(row, out["status"]), "basis": basis}
     restore_locks()  # a locked status or rights block stays as it was
+    if (row['id'] in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0') and not row.get('confirmed') and same_licence
+            and old.get('id') == f't1:{pid}@{ver}' and old.get('rights') != out['rights']
+            and any(b.get('type') == 'license' and b.get('confirmed_by')
+                    for b in old.get('rights', {}).get('basis', []))):
+        # Generic CC rows can disagree with a pack's confirmed rights or credit.
+        raise ValueError('rebuild would change confirmed rights; card unchanged')
     return old if old and without_at(old) == without_at(out) else out  # equal content keeps the old timestamps
 
 
@@ -459,6 +479,11 @@ def main(argv=None) -> int:
     rep = run(a.root, a.only, a.dry_run, source_backfill=a.source_backfill)
     if a.report:
         print(json.dumps(rep, indent=1))
+    else:
+        for pid, failures in rep['failures'].items():
+            for failure in failures:
+                message = json.dumps(f'{pid}: {failure}', ensure_ascii=True).replace('\x7f', r'\u007f')
+                print(message, file=sys.stderr)
     n = sum(v["written"] for v in rep["vendors"].values())
     print(f"{n} collection cards {'would be ' if a.dry_run else ''}written; {len(rep['failures'])} failed", file=sys.stderr)
     return 1 if rep["failures"] else 0

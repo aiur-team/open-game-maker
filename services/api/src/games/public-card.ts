@@ -1,6 +1,8 @@
 import { readFile, stat } from 'node:fs/promises';
 import { extname } from 'node:path';
+import { schema } from '@ogm/db';
 import { blobPath, buildDir, resolveFile } from '@ogm/games-host/layout';
+import { and, eq, inArray } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import { HttpError } from '../app/errors.js';
 import { findGame } from './games.js';
@@ -17,6 +19,93 @@ type Media = {
   tags?: string[];
   choices?: { genre: string[] };
 };
+
+type TrailerMedia = { trailerUrl?: string } | undefined;
+type TestedBuilds = ReadonlyMap<string, string>;
+
+/** Read trailer candidate status once for a whole games list. */
+export function testedTrailerBuilds(deps: AppDeps, media: TrailerMedia[]): TestedBuilds {
+  const ids = [
+    ...new Set(
+      media.flatMap((item) => {
+        const match = /\/([A-Za-z0-9_-]+)\/media\/trailer-landscape\.mp4$/u.exec(item?.trailerUrl ?? '');
+        return match ? [match[1]!] : [];
+      }),
+    ),
+  ];
+  const tested = new Map<string, string>();
+  for (let index = 0; index < ids.length; index += 500) {
+    const builds = deps.db
+      .select({ id: schema.builds.id, gameId: schema.builds.gameId })
+      .from(schema.builds)
+      .where(
+        and(
+          inArray(schema.builds.id, ids.slice(index, index + 500)),
+          eq(schema.builds.status, 'tested'),
+          eq(schema.builds.artifact, 'present'),
+        ),
+      )
+      .all();
+    for (const build of builds) tested.set(build.id, build.gameId);
+  }
+  return tested;
+}
+
+function testedTrailerUrl(
+  deps: AppDeps,
+  gameId: string,
+  media: TrailerMedia,
+  prefix: string,
+  tested?: TestedBuilds,
+): string | undefined {
+  const url = media?.trailerUrl;
+  if (!url?.startsWith(prefix)) return undefined;
+  const match = /^([A-Za-z0-9_-]+)\/media\/trailer-landscape\.mp4$/u.exec(url.slice(prefix.length));
+  if (!match) return undefined;
+  const build = tested
+    ? tested.get(match[1]!) === gameId
+    : deps.db
+        .select({ id: schema.builds.id })
+        .from(schema.builds)
+        .where(
+          and(
+            eq(schema.builds.id, match[1]!),
+            eq(schema.builds.gameId, gameId),
+            eq(schema.builds.status, 'tested'),
+            eq(schema.builds.artifact, 'present'),
+          ),
+        )
+        .get();
+  return build
+    ? `/api/v1/artifacts/media/d/${encodeURIComponent(gameId)}/${match[1]}/media/trailer-landscape.mp4`
+    : undefined;
+}
+
+/** Convert the selected card build's trailer to the session-protected media path. */
+export function cardTrailerUrl(
+  deps: AppDeps,
+  gameId: string,
+  media: TrailerMedia,
+  tested?: TestedBuilds,
+): string | undefined {
+  return testedTrailerUrl(
+    deps,
+    gameId,
+    media,
+    `${deps.config.gamesOrigin.replace(/\/$/u, '')}/g/${encodeURIComponent(gameId)}/`,
+    tested,
+  );
+}
+
+/** Preserve a viewer's own tested draft trailer when the card build does not have one. */
+export function viewerTrailerUrl(
+  deps: AppDeps,
+  gameId: string,
+  media: TrailerMedia,
+  tested?: TestedBuilds,
+): string | undefined {
+  return testedTrailerUrl(deps, gameId, media, `/api/v1/artifacts/media/d/${encodeURIComponent(gameId)}/`, tested);
+}
 
 function cardUrls(media: Media): string[] {
   return [
