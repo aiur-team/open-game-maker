@@ -83,3 +83,39 @@ it.each([
     await rm(root, { recursive: true, force: true });
   }
 });
+
+it.each([false, true])(
+  'keeps repairs to a missing runtime behind a trial (pointer write blocked: %s)',
+  async (blocked) => {
+    const root = await mkdtemp(join(tmpdir(), 'hx25-launch-'));
+    const runtime = join(root, 'runtime');
+    const bin = join(root, 'bin');
+    try {
+      await Promise.all([
+        mkdir(bin),
+        ...['0.3.0', '0.4.0'].map((version) => mkdir(join(runtime, version), { recursive: true })),
+      ]);
+      await Promise.all([
+        writeFile(join(bin, 'sync'), '#!/bin/sh\nexit 0\n', { mode: 0o755 }),
+        writeFile(join(runtime, 'previous'), '0.3.0\n'),
+        writeFile(join(runtime, 'current'), '0.4.0\n'),
+        writeFile(
+          join(runtime, '0.3.0', 'run.sh'),
+          `printf 'fallback:%s\n' "$OGM_SKIPPED_RUNTIME"
+if [ "$OGM_SKIPPED_RUNTIME" != 0.4.0 ]; then
+    printf 'printf "repaired\\n"\n' > "$OGM_ROOT/runtime/0.4.0/run.sh"
+fi
+`,
+        ),
+        blocked ? mkdir(join(runtime, 'current.tmp')) : Promise.resolve(),
+      ]);
+      const options = { env: { ...env, OGM_ROOT: root, PATH: [bin, env.PATH].join(delimiter) }, timeout: 3_000 };
+      const fallback = `fallback:${blocked ? '0.4.0' : ''}\n`;
+      await expect(exec('sh', [launcher], options)).resolves.toMatchObject({ stdout: fallback });
+      await expect(exec('sh', [launcher], options)).resolves.toMatchObject({ stdout: fallback });
+      await expect(readFile(join(runtime, 'current'), 'utf8')).resolves.toBe(blocked ? '0.4.0\n' : '0.3.0\n');
+    } finally {
+      await rm(root, { recursive: true, force: true });
+    }
+  },
+);

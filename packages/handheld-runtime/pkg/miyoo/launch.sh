@@ -80,7 +80,10 @@ select_runtime() {
         esac
     fi
     if [ -z "$version" ] || [ ! -f "$runtime/$version/run.sh" ]; then
+        [ -n "$previous" ] && [ -f "$runtime/$previous/run.sh" ] || return 1
         version=$previous
+        # A future download can recreate the missing runtime before its trial is armed.
+        write_pointer current "$previous" && sync || skipped=$current
     fi
     [ -n "$version" ] && [ -f "$runtime/$version/run.sh" ]
 }

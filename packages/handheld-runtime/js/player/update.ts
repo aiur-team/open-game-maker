@@ -478,12 +478,30 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     }
   }
 
-  function removeInterruptedExtractions(parent: string, versionPattern: RegExp): void {
+  function retainedRuntimeVersions(): Set<string | null> {
+    return new Set([
+      runtimeInUse(),
+      pointer(runtimes, 'current', runtimeVersion),
+      pointer(runtimes, 'previous', runtimeVersion),
+    ]);
+  }
+
+  function removeBadRuntimePayloads(): void {
+    const retained = retainedRuntimeVersions();
+    for (const version of badVersions()) {
+      const dir = `${runtimes}/${version}`;
+      if (!retained.has(version) && fs.stat(dir)?.isDir) fs.remove(dir, { recursive: true });
+    }
+  }
+
+  function removeInterruptedExtractions(parent: string, versionPattern: RegExp, discardUnmarked = false): void {
     // The serialized update queue has no unpack request in flight here.
     for (const name of fs.list(parent)) {
-      if (!name.endsWith('.tmp') || !versionPattern.test(name.slice(0, -4))) continue;
       const path = `${parent}/${name}`;
-      if (fs.stat(path)?.isDir) fs.remove(path, { recursive: true });
+      const temporary = name.endsWith('.tmp') && versionPattern.test(name.slice(0, -4));
+      const stagingDir = discardUnmarked && versionPattern.test(name);
+      if ((!temporary && !stagingDir) || !fs.stat(path)?.isDir) continue;
+      if (temporary || !fs.stat(`${path}/.ok`)) fs.remove(path, { recursive: true });
     }
   }
 
@@ -590,10 +608,11 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     }
     const items = plan(parsed);
     removeObsoleteDownloads(items);
+    removeBadRuntimePayloads();
     removeInterruptedExtractions(runtimes, runtimeVersion);
     for (const slug of fs.list(staged)) {
       if (slugPattern.test(slug) && fs.stat(`${staged}/${slug}`)?.isDir)
-        removeInterruptedExtractions(`${staged}/${slug}`, buildIdPattern);
+        removeInterruptedExtractions(`${staged}/${slug}`, buildIdPattern, true);
     }
     library = parsed;
     nextCheckAt = windowAfter(parsed.checkAfterSec);
@@ -711,6 +730,7 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     const battery = sys.battery();
     if (!manual && battery && !battery.charging && battery.percent < 20) return;
     let need = 8 * 1024 * 1024;
+    const retainedRuntimes = retainedRuntimeVersions();
     for (const item of items) {
       // The free-space reading already excludes these bytes. An interrupted
       // transfer must be able to resume with the same extraction reserve.
@@ -718,7 +738,11 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
       const existing = fs.stat(file) ?? fs.stat(`${file}.part`);
       const retained = existing && !existing.isDir ? Math.min(existing.size, item.sizeBytes) : 0;
       need += item.sizeBytes * 2.2 - retained;
-      fs.remove(`${stagePath(item)}.tmp`, { recursive: true });
+      const dir = stagePath(item);
+      fs.remove(`${dir}.tmp`, { recursive: true });
+      // A failed marker write can leave the full extraction taking up the retry's space.
+      const canDiscard = item.kind === 'game' || !retainedRuntimes.has(item.to);
+      if (canDiscard && fs.stat(dir)?.isDir && !fs.stat(`${dir}/.ok`)) fs.remove(dir, { recursive: true });
     }
     if (fs.free(root) < need) {
       fail('space');
