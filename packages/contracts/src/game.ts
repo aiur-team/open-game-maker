@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 import type { Patch } from './bridge.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
-import { controlSetSchema, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
+import { controlSetSchema, MAX_PLAYERS, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
 import { netManifestSchema } from './net.js';
 import { ownedDataSchema } from './owned-data.js';
+import { portableManifestSchema } from './portable.js';
 
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
 
@@ -357,6 +358,25 @@ export const gameManifestSchema = z.looseObject({
   migratesFrom: z.number().int().nonnegative().optional(),
   /** Netcode v2 (`net.ts`). Absent means host authority, which is every build written before v2. */
   net: netManifestSchema.optional(),
+  /** Maximum player count declared by the game. */
+  maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  assetBudgets: z
+    .looseObject({
+      /** Per-group download budgets in bytes, as read by the asset builder. */
+      lazy: z
+        .record(
+          z.string(),
+          z
+            .looseObject({
+              mobile: z.number().nonnegative().nullish(),
+              desktop: z.number().nonnegative().nullish(),
+            })
+            .nullable(),
+        )
+        .nullish(),
+    })
+    .nullish(),
+  portable: portableManifestSchema.optional(),
   overrides: z.looseObject({
     aliases: z.record(z.string(), z.string()),
     retired: z.array(z.string()),
@@ -502,6 +522,8 @@ export type Viewport = {
   dpr: number;
   orientation: 'landscape' | 'portrait';
   safe: Insets;
+  /** Space covered by the host's visible on-screen controls, when the host reports it. */
+  controlsInset?: Insets;
 };
 export type PlayerSettings = {
   mute: boolean;

@@ -1,0 +1,420 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "v": {
+      "type": "number",
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9-]{1,48}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "match": {
+      "type": "object",
+      "properties": {
+        "gamepadId": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "sdlGuid": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{32}$"
+          }
+        },
+        "evdevName": {
+          "minItems": 1,
+          "maxItems": 8,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 120
+          }
+        },
+        "exportTarget": {
+          "type": "string",
+          "enum": [
+            "miyoo-mini",
+            "steam-deck",
+            "android-handheld",
+            "linux-handheld"
+          ]
+        }
+      },
+      "additionalProperties": false
+    },
+    "source": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "evdev"
+            },
+            "device": {
+              "type": "string",
+              "pattern": "^\\/dev\\/input\\/event\\d{1,2}$"
+            },
+            "keys": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,3})$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "south",
+                  "east",
+                  "west",
+                  "north",
+                  "l1",
+                  "r1",
+                  "l2",
+                  "r2",
+                  "select",
+                  "start",
+                  "l3",
+                  "r3",
+                  "up",
+                  "down",
+                  "left",
+                  "right",
+                  "menu"
+                ]
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "device",
+            "keys"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "sdl-joystick"
+            },
+            "buttons": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,3})$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "south",
+                  "east",
+                  "west",
+                  "north",
+                  "l1",
+                  "r1",
+                  "l2",
+                  "r2",
+                  "select",
+                  "start",
+                  "l3",
+                  "r3",
+                  "up",
+                  "down",
+                  "left",
+                  "right",
+                  "menu"
+                ]
+              }
+            },
+            "hat": {
+              "type": "boolean"
+            },
+            "axes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,3})$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "leftX",
+                  "leftY",
+                  "rightX",
+                  "rightY",
+                  "l2",
+                  "r2"
+                ]
+              }
+            }
+          },
+          "required": [
+            "kind",
+            "buttons"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "type": "string",
+              "const": "w3c"
+            },
+            "buttons": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,3})$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "south",
+                  "east",
+                  "west",
+                  "north",
+                  "l1",
+                  "r1",
+                  "l2",
+                  "r2",
+                  "select",
+                  "start",
+                  "l3",
+                  "r3",
+                  "up",
+                  "down",
+                  "left",
+                  "right",
+                  "menu"
+                ]
+              }
+            },
+            "axes": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "pattern": "^(?:0|[1-9]\\d{0,3})$"
+              },
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "leftX",
+                  "leftY",
+                  "rightX",
+                  "rightY",
+                  "l2",
+                  "r2"
+                ]
+              }
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "controls": {
+      "type": "object",
+      "properties": {
+        "physical": {
+          "type": "boolean"
+        },
+        "touch": {
+          "type": "boolean"
+        },
+        "sticks": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2
+        },
+        "analogTriggers": {
+          "type": "boolean"
+        },
+        "buttons": {
+          "minItems": 1,
+          "maxItems": 17,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "south",
+              "east",
+              "west",
+              "north",
+              "l1",
+              "r1",
+              "l2",
+              "r2",
+              "select",
+              "start",
+              "l3",
+              "r3",
+              "up",
+              "down",
+              "left",
+              "right",
+              "menu"
+            ]
+          }
+        }
+      },
+      "required": [
+        "physical",
+        "touch",
+        "sticks",
+        "analogTriggers",
+        "buttons"
+      ],
+      "additionalProperties": false
+    },
+    "faceLabels": {
+      "type": "object",
+      "properties": {
+        "south": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "east": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "west": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        },
+        "north": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4
+        }
+      },
+      "required": [
+        "south",
+        "east",
+        "west",
+        "north"
+      ],
+      "additionalProperties": false
+    },
+    "confirm": {
+      "type": "string",
+      "enum": [
+        "south",
+        "east"
+      ]
+    },
+    "system": {
+      "type": "object",
+      "properties": {
+        "pause": {
+          "type": "string",
+          "const": "start"
+        },
+        "home": {
+          "type": "string",
+          "enum": [
+            "south",
+            "east",
+            "west",
+            "north",
+            "l1",
+            "r1",
+            "l2",
+            "r2",
+            "select",
+            "l3",
+            "r3",
+            "up",
+            "down",
+            "left",
+            "right",
+            "menu"
+          ]
+        },
+        "back": {
+          "type": "string",
+          "enum": [
+            "south",
+            "east",
+            "west",
+            "north",
+            "l1",
+            "r1",
+            "l2",
+            "r2",
+            "select",
+            "l3",
+            "r3",
+            "up",
+            "down",
+            "left",
+            "right",
+            "menu"
+          ]
+        }
+      },
+      "required": [
+        "pause"
+      ],
+      "additionalProperties": false
+    },
+    "screen": {
+      "type": "object",
+      "properties": {
+        "w": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+        },
+        "h": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8192
+        }
+      },
+      "required": [
+        "w",
+        "h"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "v",
+    "id",
+    "name",
+    "match",
+    "source",
+    "controls",
+    "faceLabels",
+    "confirm",
+    "system"
+  ],
+  "additionalProperties": false,
+  "$id": "https://open-game-maker-2000.local/schemas/input-profile.profile.v1.json"
+}
