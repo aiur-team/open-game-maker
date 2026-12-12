@@ -353,7 +353,13 @@ export default new Hono<ApiBindings>()
     }
     const last = store.log.at(-1);
     c.header('Cache-Control', 'private, no-store');
-    return c.json({ rev: store.head.rev, doc: store.head.doc, author: last?.author ?? null, sprites, models });
+    return c.json({
+      rev: store.head.rev,
+      doc: store.head.doc,
+      author: last?.author ?? null,
+      sprites,
+      models,
+    });
   })
   .post('/games/:gameId/editor/scenes/:scene/revisions', async (c) => {
     const game = authorizedGame(c, 'game.edit');
@@ -392,5 +398,9 @@ export default new Hono<ApiBindings>()
     if (!result.ok) throw new HttpError(409, 'scene_conflict');
     if (!existing && !result.revision) throw new HttpError(400, 'invalid_request');
     c.header('Cache-Control', 'private, no-store');
-    return c.json({ rev: result.head.rev, doc: result.head.doc, saved: result.revision !== null });
+    return c.json({
+      rev: result.head.rev,
+      doc: result.head.doc,
+      saved: result.revision !== null,
+    });
   });

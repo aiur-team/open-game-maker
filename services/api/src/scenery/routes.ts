@@ -13,6 +13,7 @@ import type { ApiBindings } from '../app/types.js';
 import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
 import { listSceneDocs, readGameLock, readSceneryFile, readScenerySource } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
@@ -130,9 +131,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     .get('/games/:gameId/editor/fallback', async (c) => {
       const game = authorizedGame(c, 'game.edit');
       const deps = c.get('deps');
-      const daemon = game.slug
-        ? deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get()
-        : undefined;
+      const daemon = daemonRowForGame(deps.db, game.id);
       let assets: AssetsLock['assets'] = [];
       if (daemon && game.githubPath != null) {
         try {
@@ -186,11 +185,20 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
         const scope = AgreedScope.safeParse(data);
         if (scope.success) {
           const items = scopePaletteItems(scope.data);
-          const labels = { characters: 'Characters', scenery: 'Scenery', props: 'Props', audio: 'Audio' } as const;
+          const labels = {
+            characters: 'Characters',
+            scenery: 'Scenery',
+            props: 'Props',
+            audio: 'Audio',
+          } as const;
           for (const item of items) {
             const category = item.category as keyof typeof labels;
             if (!palette.palette.categories.some((entry) => entry.id === category))
-              palette.palette.categories.push({ id: category, label: labels[category], kind: 'items' });
+              palette.palette.categories.push({
+                id: category,
+                label: labels[category],
+                kind: 'items',
+              });
             palette.palette.items.push(item);
           }
         }
@@ -258,7 +266,11 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
         url: `${prefix}/games/${encodeURIComponent(c.req.param('gameId'))}/scenery/assets/${index}${buildId ? `~build.${Buffer.from(buildId).toString('base64url')}` : selected === 'main' ? '' : `~${Buffer.from(selected).toString('base64url')}`}/${entry.sha256}/${entry.path.split('/').map(encodeURIComponent).join('/')}`,
       }));
       c.header('Cache-Control', 'private, no-store');
-      return c.json({ scene: bundle.scene, assets, ...(updatedAt ? { updatedAt } : {}) });
+      return c.json({
+        scene: bundle.scene,
+        assets,
+        ...(updatedAt ? { updatedAt } : {}),
+      });
     })
     .get('/games/:gameId/scenery/assets/:index/:hash/*', async (c) => {
       const index = c.req.param('index');
@@ -323,5 +335,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     });
 }
 
-const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } });
+const env = loadEnv('api', {
+  OGM_ASSETS_ROOT: { kind: 'path', required: false },
+});
 export default sceneryRoutes(env.OGM_ASSETS_ROOT);

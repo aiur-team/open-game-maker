@@ -2,7 +2,7 @@ import { writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { assetManifestSchema, cachePlanSchema, type Tier, type ViewId } from '@ogm/contracts';
+import { assetManifestSchema, cachePlanSchema, webTierSchema, type ViewId, type WebTier } from '@ogm/contracts';
 import type { Browser, Request } from 'playwright';
 
 import { measureBudgets, type Measured, type TierBudgetOverrides } from './budgets.js';
@@ -50,7 +50,7 @@ export type RunVerifyOptions = ActivityContext & {
   app?: { url: string; storageState: string };
   /** Retained for callers that supply a title to the host frame. */
   title?: string;
-  tier: Tier;
+  tier: WebTier;
   rig?: ViewId;
   frames?: number[];
   timeline?: { from: number; to: number; step: number };
@@ -93,7 +93,7 @@ export function newRunId(): string {
 async function lazyBytes(
   game: OpenedGame,
   url: string,
-  tier: Tier,
+  tier: WebTier,
   requested: Set<string>,
 ): Promise<number | undefined> {
   const manifestUrl = new URL('assets/manifest.json', url).href;
@@ -171,6 +171,8 @@ export async function runVerify(options: RunVerifyOptions): Promise<RunVerifyRes
   let slot: Awaited<ReturnType<typeof acquireSlot>> | undefined;
   let timer: NodeJS.Timeout | undefined;
   try {
+    if (!webTierSchema.safeParse(options.tier).success)
+      throw new Error('web verification tier must be desktop, mobile, or low');
     slot = await acquireSlot(options.slots);
     timer = setTimeout(() => {
       timedOut = true;

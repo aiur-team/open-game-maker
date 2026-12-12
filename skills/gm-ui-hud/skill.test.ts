@@ -19,7 +19,7 @@ const SKILL = fileURLToPath(new URL('./SKILL.md', import.meta.url));
 const sdkExports = {
   HudModel: hudModelSchema,
   SpokenText,
-  Viewport: { w: 1, h: 1, dpr: 1, orientation: 1, safe: 1 } satisfies Record<keyof Viewport, 1>,
+  Viewport: { w: 1, h: 1, dpr: 1, orientation: 1, safe: 1, controlsInset: 1 } satisfies Record<keyof Viewport, 1>,
   PlayerSettings: {
     mute: 1,
     volume: 1,
@@ -40,6 +40,7 @@ const sdkExports = {
   >,
   HostApi: {
     capabilities: 1,
+    worker: 1,
     input: 1,
     rng: 1,
     viewport: { current: 1, onChange: 1 } satisfies Record<keyof HostApi['viewport'], 1>,
@@ -61,6 +62,7 @@ const sdkExports = {
     dispose: 1,
     applyDesign: 1,
     serialize: 1,
+    onSaveWritten: 1,
     restore: 1,
     migrate: 1,
     pick: 1,

@@ -73,7 +73,7 @@
 <div class="ab-cell">
 <button class="tile ab-cat" onClick="{{k.open}}" aria-label="{{k.label}}">
 <span class="im"><sc-if value="{{k.single}}" hint-placeholder-val="{{ true }}"><img src="{{k.img}}" class="{{k.cls}}" alt=""></sc-if>
-<sc-if value="{{k.mosaic}}" hint-placeholder-val="{{ false }}"><span class="ab-mosaic"><sc-for list="{{k.quad}}" as="q" hint-placeholder-count="4"><img src="{{q.img}}" class="{{q.cls}}" alt=""></sc-for></span></sc-if>
+<sc-if value="{{k.mosaic}}" hint-placeholder-val="{{ false }}"><span class="ab-mosaic {{k.qCls}}"><sc-for list="{{k.quad}}" as="q" hint-placeholder-count="4"><img src="{{q.img}}" class="{{q.cls}}" alt=""></sc-for></span></sc-if>
 <sc-if value="{{k.audio}}" hint-placeholder-val="{{ false }}"><span class="ab-cwave" aria-hidden="true"><svg class="ab-wv" viewBox="0 0 100 50" preserveAspectRatio="none"><path d="{{k.d}}"></path></svg></span></sc-if>
 <span class="kids">{{k.count}}</span></span>
 <span class="nm">{{k.name}}</span><span class="pk">{{k.sub}}</span>
@@ -85,7 +85,7 @@
 </sc-if>
 <sc-if value="{{showAssets}}" hint-placeholder-val="{{ false }}">
 <sc-for list="{{groups}}" as="g" hint-placeholder-count="2">
-<div class="ab-pack"><span class="lbl">{{g.pack}}</span><span class="t-num">{{g.count}}</span></div>
+<sc-if value="{{g.head}}" hint-placeholder-val="{{ false }}"><div class="ab-pack"><span class="lbl">{{g.pack}}</span><span class="t-num">{{g.count}}</span></div></sc-if>
 <div class="tiles ab-grid">
 <sc-for list="{{g.items}}" as="it" hint-placeholder-count="3">
 <div class="ab-cell">
@@ -133,11 +133,14 @@
 <sc-if value="{{showBar}}" hint-placeholder-val="{{ false }}">
 <div class="gf ab-bar {{barCls}}">
 <sc-if value="{{hasSel}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{selSum}}" hint-placeholder-val="{{ false }}"><span class="ab-sum ab-sofar {{splitCls}}" aria-label="{{soFarLabel}}"><span class="u"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg><b>{{sumUp}}</b></span><span class="d"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg><b>{{sumDown}}</b></span></span></sc-if>
+<div class="ab-cur {{splitCls}}">
 <div class="ab-stack"><sc-for list="{{selThumbs}}" as="s" hint-placeholder-count="2"><img src="{{s.img}}" alt=""></sc-for></div>
 <span class="ab-count"><b>{{selCount}}</b><span class="ab-cw"> selected</span></span>
 <button class="fb ic" aria-label="Clear the selection" onClick="{{clearSel}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg></button>
 <button class="ab-act down" aria-label="Thumbs down on the selection" onClick="{{dislikeSel}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg></button><button class="ab-act up {{upCls}}" aria-label="Thumbs up on the selection" onClick="{{allowSel}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg></button>
 <button class="ab-act msg {{msgCls}}" aria-label="{{msgLabel}}" onClick="{{msgSel}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"></path></svg></button>
+</div>
 </sc-if>
 <sc-if value="{{showSum}}" hint-placeholder-val="{{ false }}">
 <span class="ab-sum" aria-label="{{sumLabel}}"><span class="u"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></svg><b>{{sumUp}}</b></span><span class="d"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><g transform="rotate(180 12 12)"><path d="M7 11v9H4v-9z"></path><path d="M7 11l4-8c1.4 0 2.5 1.1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.4l-1.4 7A2 2 0 0 1 17.3 20H7"></path></g></svg><b>{{sumDown}}</b></span><span class="n"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z"></path></svg><b>{{sumNote}}</b></span></span>
@@ -211,7 +214,7 @@ class Component extends DCLogic {
   status(id) {
     const d = this.data();
     const r = this.rv(id);
-    if (r.v) return r.v === 'up' ? 'ok' : 'dis';
+    if (r.v) return r.v === 'up' ? 'ok' : r.v === 'down' ? 'dis' : 'no';
     const o = this.st().over[id];
     return o || d.assets[id].dh;
   }
@@ -229,6 +232,22 @@ class Component extends DCLogic {
       n = k; trail.push(n);
     }
     return { n, trail };
+  }
+  varied(k, vis) {
+    const d = this.data(), on = new Set(vis);
+    const leaves = (k.kids || [k]).map((g) => this.assetsUnder(g).filter((id) => on.has(id)));
+    const out = [], imgs = new Set(), packs = new Set();
+    for (const strict of [true, false]) {
+      for (let i = 0; out.length < 4 && leaves.some((l) => l.length > i); i++) {
+        for (const l of leaves) {
+          const id = l[i];
+          if (out.length >= 4 || !id || out.includes(id) || imgs.has(d.assets[id].img)) continue;
+          if (strict && packs.has(d.assets[id].pack)) continue;
+          out.push(id); imgs.add(d.assets[id].img); packs.add(d.assets[id].pack);
+        }
+      }
+    }
+    return out;
   }
   assetsUnder(n) {
     if (n.assets) return n.assets;
@@ -273,11 +292,11 @@ class Component extends DCLogic {
     })) : [];
     const kids = n.kids || [];
     const rateAudio = !!p.game || p.surface === 'newgame';
-    const audioState = (id) => (p.game ? this.status(id) : (this.rv(id).v ? (this.rv(id).v === 'up' ? 'ok' : 'dis') : (s.over[id] || d.assets[id].ng || 'no')));
+    const audioState = (id) => (p.game ? this.status(id) : (this.rv(id).v ? (this.rv(id).v === 'up' ? 'ok' : this.rv(id).v === 'down' ? 'dis' : 'no') : (s.over[id] || d.assets[id].ng || 'no')));
     /* the review circle and its popover: every category, album and asset, every asset type */
     const voteOf = (key, isAsset) => {
       const r = this.rv(key);
-      if (r.v || !isAsset) return r.v;
+      if (r.v || !isAsset) return r.v === 'none' ? '' : r.v;
       const b = p.game ? this.status(key) : p.surface === 'newgame' ? audioState(key) : 'no';
       return b === 'ok' ? 'up' : b === 'dis' ? 'down' : '';
     };
@@ -315,15 +334,17 @@ class Component extends DCLogic {
           const vis = this.visible(this.assetsUnder(k));
           const first = d.assets[vis[0] || this.assetsUnder(k)[0]];
           const isAudio = !!(first && first.audio);
-          const mosaic = !isAudio && !k.thumb && vis.length > 4;
+          const top = path.length === 0;
+          const pick = top ? this.varied(k, vis) : [];
+          const mosaic = top ? pick.length > 1 : !isAudio && !k.thumb && vis.length > 4;
           const img = k.thumb || k.img || (first && first.img);
           const cls = k.thumb ? 'cover' : k.img ? (k.cls || '') : (first ? first.cls : '');
-          const quad = mosaic ? vis.slice(0, 4).map((id) => ({ img: d.assets[id].img, cls: d.assets[id].cls || '' })) : [];
+          const quad = mosaic ? (top ? pick : vis.slice(0, 4)).map((id) => ({ img: d.assets[id].img, cls: d.assets[id].cls || '' })) : [];
           const nPacks = new Set(vis.map((id) => d.assets[id].pack)).size;
           return {
             name: k.name, label: k.name + ', ' + vis.length, img, cls: cls === 'cover' ? 'cover' : cls,
-            single: !mosaic, mosaic, quad,
-            audio: isAudio, d: isAudio ? first.d : '', count: String(vis.length),
+            single: !mosaic, mosaic, quad, qCls: 'q' + quad.length,
+            audio: isAudio && !top, d: isAudio ? first.d : '', count: String(vis.length),
             sub: k.sub || (isAudio && k.assets ? first.lic : nPacks === 1 ? (k.assets ? d.assets[vis[0]].pack : '1 pack') : nPacks + ' packs'),
             hidden: vis.length === 0,
             open: () => this.set({ path: path.concat(k.id), playing: '' }),
@@ -352,7 +373,7 @@ class Component extends DCLogic {
         const isSel = !!s.sel[id];
         const showOk = !!p.game && stv === 'ok' && !isSel;
         groupsMap[x.pack].push({
-          name: x.name, sub: dis ? 'Disliked' : (stv === 'no' ? 'Not yet allowed' : ''),
+          name: x.name, pack: x.pack, sub: dis ? 'Disliked' : (stv === 'no' ? 'Not yet allowed' : x.pack),
           img: x.img, cls: x.cls, lic: x.lic, hasLic: !!x.lic && x.lic !== 'In-game', ours: x.ours, dis,
           showOk, checkable: !dis && !showOk,
           stateCls: dis ? 'dis' : (stv === 'no' ? 'no' : ''),
@@ -364,7 +385,8 @@ class Component extends DCLogic {
       }
     }
     if (s.sort) order.sort((a, b) => (s.sort === 'za' ? -1 : 1) * a.localeCompare(b));
-    const groups = order.map((pk) => ({ pack: pk, count: String(groupsMap[pk].length), items: groupsMap[pk] }));
+    const flat = order.reduce((a, pk) => a.concat(groupsMap[pk]), []);
+    const groups = flat.length ? [{ head: false, pack: '', count: String(flat.length), items: flat }] : [];
     const track = (id) => {
       const x = d.assets[id];
       const playing = s.playing === id;
@@ -410,7 +432,7 @@ class Component extends DCLogic {
     }).filter((al) => !al.hidden);
     if (s.sort && albums.length > 1) albums.sort((x, y) => (s.sort === 'za' ? -1 : 1) * x.name.localeCompare(y.name));
     const selIds = Object.keys(s.sel);
-    const selThumbs = selIds.slice(0, 3).map((id) => ({ img: d.assets[id].img }));
+    const selThumbs = selIds.slice(-4).reverse().map((id) => ({ img: d.assets[id].img }));
     const sh = s.sheet ? d.assets[s.sheet] : null;
     const dl = s.sheet ? (s.dl[s.sheet] || d.dislikes[s.sheet] || {}) : {};
     /* sub-filter: the packs under this level (scope applied, pack filter not) */
@@ -426,6 +448,7 @@ class Component extends DCLogic {
     const sibs = parent ? (parent.kids || []).map((k) => ({ name: k.short || k.name, on: k === n ? 'true' : 'false', go: () => this.set({ path: path.slice(0, -1).concat(k.id), playing: '' }) })) : [];
     const pend = Object.keys(s.votes).filter((k) => s.votes[k].v || s.votes[k].note);
     const sumUp = pend.filter((k) => s.votes[k].v === 'up').length, sumDown = pend.filter((k) => s.votes[k].v === 'down').length, sumNote = pend.filter((k) => s.votes[k].note).length;
+    const split = !p.wide && selIds.length > 0 && sumUp + sumDown > 0;
     const setVote = (keys, patch) => {
       const votes = Object.assign({}, s.votes);
       keys.forEach((k) => { votes[k] = Object.assign({ v: '', note: '' }, this.rv(k), patch); });
@@ -441,8 +464,8 @@ class Component extends DCLogic {
       name: pp.name, pos: 'left:' + Math.round(pp.x) + 'px;top:' + Math.round(pp.y) + 'px',
       upOn: popV === 'up' ? 'true' : 'false', downOn: popV === 'down' ? 'true' : 'false',
       upCls: popV === 'up' ? 'primary' : '', downCls: popV === 'down' ? 'primary' : '',
-      up: () => this.set({ votes: setVote(popKeys, { v: popV === 'up' ? '' : 'up' }) }),
-      down: () => this.set({ votes: setVote(popKeys, { v: popV === 'down' ? '' : 'down' }) }),
+      up: () => this.set({ votes: setVote(popKeys, { v: popV === 'up' ? 'none' : 'up' }) }),
+      down: () => this.set({ votes: setVote(popKeys, { v: popV === 'down' ? 'none' : 'down' }) }),
       note: popNote,
       onNote: (e) => this.set({ votes: setVote(popKeys, { note: e && e.target ? e.target.value : '' }) }),
       canSelAll: pp.kind === 'album', selOn: popAllSel ? 'true' : 'false', selCls: popAllSel ? 'primary' : '',
@@ -480,8 +503,8 @@ class Component extends DCLogic {
       showAssets: groups.length > 0, groups,
       showAlbums: albums.length > 0, albums,
       hasSel: selIds.length > 0, selThumbs, selCount: String(selIds.length),
-      showBar: selIds.length > 0 || (canSend && pend.length > 0), barCls: canSend ? 'send' : '',
-      showSum: selIds.length === 0 && canSend && pend.length > 0, sumUp: String(sumUp), sumDown: String(sumDown), sumNote: String(sumNote),
+      showBar: selIds.length > 0 || (canSend && pend.length > 0), barCls: (canSend ? 'send' : '') + (selIds.length ? ' has-sel' : '') + (split ? ' split' : ''), splitCls: split ? 'gf' : '',
+      showSum: selIds.length === 0 && canSend && pend.length > 0, selSum: sumUp + sumDown > 0, soFarLabel: 'So far ' + sumUp + ' thumbs up, ' + sumDown + ' thumbs down', sumUp: String(sumUp), sumDown: String(sumDown), sumNote: String(sumNote),
       sumLabel: sumUp + ' thumbs up, ' + sumDown + ' thumbs down, ' + sumNote + ' notes',
       canSend: canSend && pend.length > 0, pendCount: String(pend.length), sendLabel: 'Send ' + pend.length + ' reviews to the agent',
       send: () => {

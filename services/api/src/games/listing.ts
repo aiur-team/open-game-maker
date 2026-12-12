@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { schema, type Db } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { HttpError } from '../app/errors.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
 
 /* Every manifest `gm publish` stages. */
 const MANIFESTS = ['assets.lock.json', 'loading-assets.json', 'host-media/assets.lock.json'];
@@ -68,34 +69,13 @@ export function assertListable(...dirs: Array<string | undefined>): void {
 export function assertGameListable(
   db: Db,
   game: {
-    slug: string | null;
+    id: string;
     githubPath: string | null;
-    githubOwner: string | null;
-    githubRepo: string | null;
     publishedReleaseId: string | null;
   },
   checkoutPath?: string,
 ): void {
-  const own =
-    checkoutPath !== undefined
-      ? { checkoutPath }
-      : game.slug
-        ? db
-            .select({ checkoutPath: schema.gameDaemons.checkoutPath })
-            .from(schema.gameDaemons)
-            .where(eq(schema.gameDaemons.slug, game.slug))
-            .get()
-        : undefined;
-  /* A game in a shared repository (Open-Games) is built by that repository's one daemon, as operator facts resolve it. */
-  const shared =
-    game.githubOwner && game.githubRepo
-      ? db
-          .select({ checkoutPath: schema.gameDaemons.checkoutPath })
-          .from(schema.gameDaemons)
-          .where(eq(schema.gameDaemons.repo, `${game.githubOwner}/${game.githubRepo}`.toLowerCase()))
-          .all()
-      : [];
-  const checkout = own ?? (shared.length === 1 ? shared[0] : undefined);
+  const checkout = checkoutPath ?? daemonRowForGame(db, game.id)?.checkoutPath;
   const live = game.publishedReleaseId
     ? db
         .select({ artifactPath: schema.builds.artifactPath })
@@ -105,7 +85,7 @@ export function assertGameListable(
         .get()
     : undefined;
   assertListable(
-    checkout && game.githubPath !== null ? join(checkout.checkoutPath, game.githubPath) : undefined,
+    checkout && game.githubPath !== null ? join(checkout, game.githubPath) : undefined,
     live?.artifactPath,
   );
 }
