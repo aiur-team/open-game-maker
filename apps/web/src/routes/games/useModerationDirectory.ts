@@ -3,10 +3,12 @@ import { useMemo } from 'react';
 import { ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { adminKeys, adminRequest } from '../admin/api';
+import type { AdminGame } from '../admin/types';
 import { mergeShowcase } from './showcase';
 import type { GameSummary } from './types';
 
 export type ModerationScope = { userId: string; sessionId: string | null };
+type ModerationGame = GameSummary & Partial<Pick<AdminGame, 'publishedVersion'>>;
 
 const directoryKey = (scope: ModerationScope | undefined) =>
   [...adminKeys.games(), 'moderation-directory', scope?.userId, scope?.sessionId] as const;
@@ -21,7 +23,7 @@ export function useModerationDirectory(
     queryKey: directoryKey(scope),
     queryFn: ({ signal }) =>
       withDeadline(signal, async (requestSignal) => {
-        const data = await adminRequest<{ games: GameSummary[] }>('/admin/games?includeDelisted=1', {
+        const data = await adminRequest<{ games: ModerationGame[] }>('/admin/games?includeDelisted=1', {
           signal: requestSignal,
         });
         return data.games;
@@ -56,6 +58,7 @@ export function useModerationDirectory(
   }, [games, newerStaffSnapshot, selectedId, staffGames]);
   return {
     library,
+    publishedVersion: staffGames?.find((game) => game.id === selectedId)?.publishedVersion,
     directoryFailed: Boolean(scope && directory.isError && !denied),
     retryDirectory: directory.refetch,
   };
@@ -65,5 +68,8 @@ export function useModerationDirectory(
 export async function rememberModerationGame(client: QueryClient, scope: ModerationScope, game: GameSummary) {
   const queryKey = directoryKey(scope);
   await client.cancelQueries({ queryKey, exact: true });
-  client.setQueryData<GameSummary[]>(queryKey, (old = []) => [...old.filter((item) => item.id !== game.id), game]);
+  client.setQueryData<ModerationGame[]>(queryKey, (old = []) => [
+    ...old.filter((item) => item.id !== game.id),
+    { ...game, publishedVersion: old.find((item) => item.id === game.id)?.publishedVersion },
+  ]);
 }

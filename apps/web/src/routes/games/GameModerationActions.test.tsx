@@ -4,8 +4,10 @@ import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { GameMenuProvider } from '../../app/GameMenu';
 import { clearViewAs, setViewAs } from '../../lib/api/view-as';
+import { adminKeys } from '../admin/api';
 import { GamesScreen } from './GamesScreen';
 import type { GameSummary } from './types';
+import { rememberModerationGame } from './useModerationDirectory';
 
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({ data: { user: { id: 'moderator' }, session: { id: 'session' } } }),
@@ -49,6 +51,7 @@ function openGames(
     testerIds?: string[];
     failTesterRemoval?: boolean;
     testerRemovalReady?: Promise<void>;
+    publishedVersion?: string | null;
   } = {},
 ) {
   const testerIds = new Set(options.testerIds);
@@ -73,7 +76,9 @@ function openGames(
         failDirectory = false;
         return new Response(null, { status: 500 });
       }
-      return Response.json({ games: [...delistedGames, gameRecord] });
+      return Response.json({
+        games: [...delistedGames, { ...gameRecord, publishedVersion: options.publishedVersion }],
+      });
     }
     if (path === '/api/v1/games/game' && init?.method === 'PATCH') {
       const { releaseState } = JSON.parse(String(init.body)) as Pick<GameSummary, 'releaseState'>;
@@ -408,6 +413,32 @@ it('hides Settings moderation from an owner without the platform role', async ()
   await openCog();
   expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
   expect(fetcher).not.toHaveBeenCalledWith('/api/v1/admin/games?includeDelisted=1', expect.anything());
+});
+
+it.each([
+  ['1.2.0', '1.2.0'],
+  [null, 'Not published'],
+])('shows the staff directory published version %s in the selected game Settings', async (publishedVersion, label) => {
+  openGames('admin', { ...game, ownerId: 'moderator' }, [], { publishedVersion });
+  await openSettings();
+  expect(await screen.findByText('Published version')).toBeVisible();
+  expect(screen.getByText(label)).toBeVisible();
+
+  act(() => setViewAs('moderator', 'creator'));
+  expect(screen.queryByText('Published version')).not.toBeInTheDocument();
+  expect(screen.queryByText(label)).not.toBeInTheDocument();
+});
+
+it('keeps a newer staff version when updating an older selected moderation snapshot', async () => {
+  const client = new QueryClient();
+  const scope = { userId: 'moderator', sessionId: 'session' };
+  const directory = [...adminKeys.games(), 'moderation-directory', scope.userId, scope.sessionId];
+  client.setQueryData(directory, [{ ...game, publishedVersion: '1.2.0' }]);
+
+  const selected = { ...game, releaseState: 'released' as const, publishedVersion: '1.0.0' };
+  await rememberModerationGame(client, scope, selected);
+
+  expect(client.getQueryData(directory)).toEqual([{ ...selected, publishedVersion: '1.2.0' }]);
 });
 
 it('includes previously delisted games for staff and drops them in View as Maker', async () => {

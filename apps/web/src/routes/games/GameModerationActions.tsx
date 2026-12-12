@@ -1,6 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useRef, useState } from 'react';
-import { GlassInput, GlassMenuItem, GlassSelect } from '../../components/glass';
+import { GlassInput, GlassMenuItem, GlassRow, GlassSelect } from '../../components/glass';
 import { gameAccessKey } from '../../features/game-menu/family/GameTools';
 import { adminKeys, adminRequest, useAdminBudget } from '../admin/api';
 import { ConfirmDialog } from '../admin/ConfirmDialog';
@@ -28,7 +28,15 @@ const titles: Record<Exclude<Action['kind'], 'release-state'>, string> = {
   'early-access': 'Grant early access?',
 };
 
-export function GameModerationActions({ game, scope }: { game: GameSummary; scope: ModerationScope }) {
+export function GameModerationActions({
+  game,
+  scope,
+  publishedVersion,
+}: {
+  game: GameSummary;
+  scope: ModerationScope;
+  publishedVersion?: string | null;
+}) {
   const queryClient = useQueryClient();
   const spotlightActive = useContext(GameSpotlightActive);
   const flagButton = useRef<HTMLButtonElement>(null);
@@ -90,6 +98,12 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
 
   return (
     <>
+      {publishedVersion !== undefined && (
+        <GlassRow>
+          <span>Published version</span>
+          <strong>{publishedVersion ?? 'Not published'}</strong>
+        </GlassRow>
+      )}
       <GlassMenuItem
         className="ogm-surface-card"
         disabled={change.isPending}

@@ -86,7 +86,8 @@ export function GlassUsers({
   users,
   currentEmail,
   busy,
-  error,
+  inviteError,
+  roleErrorEmail,
   resendErrorEmail,
   people = false,
   embedded = false,
@@ -99,7 +100,8 @@ export function GlassUsers({
   users: AdminAllowedUser[];
   currentEmail: string;
   busy: boolean;
-  error?: string;
+  inviteError?: string;
+  roleErrorEmail?: string;
   resendErrorEmail?: string;
   people?: boolean;
   embedded?: boolean;
@@ -301,7 +303,7 @@ export function GlassUsers({
                 <GlassUserList label="Invited">{invited.map(renderInvite)}</GlassUserList>
               </section>
             )}
-            {users.length === 0 && !error && <p role="status">No users yet.</p>}
+            {users.length === 0 && !inviteError && <p role="status">No users yet.</p>}
             {people && (
               <Link
                 className="ogm-glass-row ogm-glass-pane ogm-surface-card glass-users-agents"
@@ -313,7 +315,7 @@ export function GlassUsers({
                 {budget && <span className="glass-users-count">{budget.inUse.new_game + budget.inUse.edit}</span>}
               </Link>
             )}
-            {error && !inlineInvite && !selected && <p role="alert">{error}</p>}
+            {inviteError && !inlineInvite && !selected && <p role="alert">{inviteError}</p>}
             {resendError && !selected && <p role="alert">{resendError}</p>}
           </div>
         )}
@@ -351,7 +353,7 @@ export function GlassUsers({
             </label>
             {segment(inviteRole, setInviteRole)}
           </GlassPane>
-          {error && !selected && <p role="alert">{error}</p>}
+          {inviteError && !selected && <p role="alert">{inviteError}</p>}
           <GlassButton
             tone="info"
             glow={!inlineInvite}
@@ -407,7 +409,7 @@ export function GlassUsers({
             </span>
             <h2>{name(selected)}</h2>
             {selected.role === 'qa' ? <p>QA</p> : segment(editRole, setEditRole, selected)}
-            {error && <p role="alert">{error}</p>}
+            {selected.email === roleErrorEmail && <p role="alert">Change could not be saved. Try again.</p>}
             {selected.email === resendErrorEmail && <p role="alert">{resendError}</p>}
             {!hasJoined(selected) && selected.role !== 'qa' && (
               <GlassButton tone="ghost" block disabled={busy} onClick={() => onResend(selected)}>

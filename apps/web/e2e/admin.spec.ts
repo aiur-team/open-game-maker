@@ -139,6 +139,8 @@ test('relists a delisted game after confirmation and refreshes its visibility', 
   await expect(delisted).toBeVisible();
   await activate(spotlight.getByRole('button', { name: `${game.title} settings` }));
   await activate(page.getByRole('button', { name: 'Settings', exact: true }));
+  const publication = spotlight.locator('.ogm-glass-row').filter({ hasText: 'Published version' });
+  await expect(publication).toContainText('1.2.0');
   const relist = page.getByRole('button', { name: 'Relist', exact: true });
   await activate(relist);
   const dialog = page.getByRole('alertdialog', { name: 'Relist this game?' });
@@ -156,6 +158,7 @@ test('relists a delisted game after confirmation and refreshes its visibility', 
   await expect(dialog).not.toBeVisible();
   await expect(delisted).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Delist', exact: true })).toBeVisible();
+  await expect(publication).toContainText('1.2.0');
 });
 
 // Kevin 2026-12-02: the menu button's look changed without his review (glass orb, #1714) and covered the Admin title,
@@ -576,7 +579,7 @@ async function installAdminRoutes(
       currentGame = { ...currentGame, delistedAt: null };
       return json(route, currentGame);
     }
-    if (path === '/api/v1/admin/games') return json(route, { games: [currentGame] });
+    if (path === '/api/v1/admin/games') return json(route, { games: [{ ...currentGame, publishedVersion: '1.2.0' }] });
     if (path === '/api/v1/admin/builds') {
       return json(route, {
         builds: [{ job, game, member: { userId: player.userId, email: player.email }, retries: 1 }],

@@ -98,6 +98,7 @@ export function GameDetail({
   editLoading = false,
   canManage = false,
   moderation,
+  publishedVersion,
   onClose,
   sharedCover,
   onInitialContentSettled,
@@ -112,6 +113,7 @@ export function GameDetail({
   /** Whether the viewer may open the cog (Activity, Versions, and Access for the owner). */
   canManage?: boolean;
   moderation?: ModerationScope;
+  publishedVersion?: string | null;
   onInitialContentSettled?(): void;
   initialContentKey?: string;
   onClose(): void;
@@ -243,7 +245,12 @@ export function GameDetail({
             managementTools={manageGame}
             settings={
               moderateGame ? (
-                <GameModerationActions key={JSON.stringify(moderateGame)} game={game} scope={moderateGame} />
+                <GameModerationActions
+                  key={JSON.stringify(moderateGame)}
+                  game={game}
+                  scope={moderateGame}
+                  publishedVersion={publishedVersion}
+                />
               ) : undefined
             }
             onEscape={() => {

@@ -133,6 +133,53 @@ it('keeps a failed People resend out of another member’s role dialog', async (
   expect(screen.getByRole('alert')).toHaveTextContent('Invite to pending@example.test could not be sent. Try again.');
 });
 
+it('keeps a delayed invite failure out of another member’s role dialog', async () => {
+  let rejectInvite!: (error: Error) => void;
+  vi.mocked(adminRequest).mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        rejectInvite = reject;
+      }),
+  );
+  renderAdmin('/admin/users');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Invite user' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Email' }), { target: { value: 'new@example.test' } });
+  const send = screen.getByRole('button', { name: 'Send invite' });
+  fireEvent.click(send);
+  await waitFor(() => expect(send).toBeDisabled());
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Casey Maker' }));
+  const sheet = screen.getByRole('dialog', { name: 'Casey' });
+  await act(async () => rejectInvite(new Error('Mail unavailable')));
+
+  await waitFor(() => expect(within(sheet).getByRole('button', { name: 'Done' })).toBeEnabled());
+  expect(within(sheet).queryByRole('alert')).not.toBeInTheDocument();
+  fireEvent.keyDown(sheet, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'Invite user' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('User could not be added. Try again.');
+  expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('new@example.test');
+});
+
+it('shows a failed role change only for the user whose change failed', async () => {
+  vi.mocked(adminRequest).mockRejectedValueOnce(new Error('Role update unavailable'));
+  renderAdmin('/admin/users');
+
+  fireEvent.click(screen.getByRole('button', { name: 'Casey Maker' }));
+  const casey = screen.getByRole('dialog', { name: 'Casey' });
+  fireEvent.click(within(casey).getByRole('button', { name: 'Player' }));
+  fireEvent.click(within(casey).getByRole('button', { name: 'Done' }));
+  expect(await within(casey).findByRole('alert')).toHaveTextContent('Change could not be saved. Try again.');
+  fireEvent.keyDown(casey, { key: 'Escape' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Admin Admin' }));
+  const admin = screen.getByRole('dialog', { name: 'Admin' });
+  expect(within(admin).queryByRole('alert')).not.toBeInTheDocument();
+  fireEvent.keyDown(admin, { key: 'Escape' });
+  fireEvent.click(screen.getByRole('button', { name: 'Invite user' }));
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+});
+
 it('returns keyboard focus to the member after canceling removal', () => {
   renderAdmin();
 

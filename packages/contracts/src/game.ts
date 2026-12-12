@@ -521,9 +521,23 @@ export type PlayerSettings = {
   keyboardBindings?: Record<string, string>;
 };
 
+/** One bundled game worker with replaceable pending input and output. */
+export interface GameWorker {
+  /** Start a self-contained module from a path relative to the game bundle. */
+  start(modulePath: string): void;
+  /** Snapshot the value and replace any input still waiting to be processed. */
+  postMessage(data: unknown): void;
+  /** Consume the newest available reply. A reply may itself contain undefined. */
+  takeMessage(): { data: unknown } | undefined;
+  /** Stop the worker and discard its pending messages. Another worker can then be started. */
+  terminate(): void;
+}
+
 /** A4 §6 host surface plus test-hook registration. */
 export interface HostApi {
   capabilities: ReadonlySet<string>;
+  /** Available on hosts that provide an isolated worker realm. */
+  worker?: GameWorker;
   /** Seeded random source for replayable game logic. The host supplies the seed for the session. */
   rng: { next(): number; int(n: number): number; seed(): number };
   input: { on(action: string, cb: (v: ActionValue) => void): () => void };

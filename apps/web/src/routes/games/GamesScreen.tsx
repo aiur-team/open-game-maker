@@ -147,6 +147,7 @@ export function GamesScreen({
   const selectedId = searchParams.get('spotlight');
   const {
     library: games,
+    publishedVersion,
     directoryFailed,
     retryDirectory,
   } = useModerationDirectory(
@@ -454,6 +455,7 @@ export function GamesScreen({
                           editLoading={editLoading}
                           canManage={canManage}
                           moderation={moderation}
+                          publishedVersion={publishedVersion}
                           onClose={close}
                         />
                       ) : null
