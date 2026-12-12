@@ -31,3 +31,12 @@
 /* review count: overlapping stills of what waits, "N need review" */
 .rvstack{display:flex;flex:none;padding-left:20px}
 .rvstack img{width:44px;height:44px;margin-left:-20px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 2px var(--night-2,#1d1b26),0 4px 10px rgba(0,0,0,.35)}
+/* No still (Kevin 2026-12-12, #2539): a gradient takes the still's place, so every work card keeps the image card's height.
+   Put <span class="wk-img wk-ph gN"> where the <img class="wk-img"> would go and keep .pic; N comes from the item id. */
+.wk-ph{display:block}
+.wk-ph.g0{background:linear-gradient(135deg,color-mix(in srgb,var(--purple) 78%,var(--night)),color-mix(in srgb,var(--blue) 62%,var(--night)))}
+.wk-ph.g1{background:linear-gradient(135deg,color-mix(in srgb,var(--orange) 78%,var(--night)),color-mix(in srgb,var(--pink) 62%,var(--night)))}
+.wk-ph.g2{background:linear-gradient(135deg,color-mix(in srgb,var(--aqua) 74%,var(--night)),color-mix(in srgb,var(--mineral-2) 62%,var(--night)))}
+.wk-ph.g3{background:linear-gradient(135deg,color-mix(in srgb,var(--green) 70%,var(--night)),color-mix(in srgb,var(--aqua) 58%,var(--night)))}
+.wk-ph.g4{background:linear-gradient(135deg,color-mix(in srgb,var(--yellow) 74%,var(--night)),color-mix(in srgb,var(--orange) 62%,var(--night)))}
+.wk-ph.g5{background:linear-gradient(135deg,color-mix(in srgb,var(--pink) 76%,var(--night)),color-mix(in srgb,var(--purple) 62%,var(--night)))}

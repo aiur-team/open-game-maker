@@ -157,29 +157,29 @@ it('returns to the owner settings sheet that opened the device picker', () => {
 });
 
 it.each([
-  ['ExportBlocked.dc.html', false],
-  ['ExportPersonal.dc.html', true],
-])('updates the Download action each time the flag is toggled on %s', (file, initiallyChecked) => {
+  ['Export.dc.html', 'Licensed for publishing', 'ExportDone.dc.html'],
+  ['ExportBlocked.dc.html', 'Personal use only', 'ExportDone.dc.html?exportRights=personal'],
+  ['ExportPersonal.dc.html', 'Personal use only', 'ExportDone.dc.html?exportFrom=player&exportRights=personal'],
+])('tells the player what the licences allow on %s, with Download always open', (file, status, done) => {
+  // Kevin 2026-12-12: personal use is not a choice; the game states it from the asset licences, icon plus words.
   const root = preview(file);
-  const flag = () => root.querySelector('input[aria-label="Personal use only"]');
-  const download = () => Array.from(root.querySelectorAll('.btn')).find((b) => b.textContent.includes('Download'));
-  for (const checked of [initiallyChecked, !initiallyChecked, initiallyChecked]) {
-    expect(flag().checked).toBe(checked);
-    if (checked) {
-      expect(download().getAttribute('href')).toBe('ExportDone.dc.html?exportRights=personal');
-    } else {
-      expect(download().matches('button:disabled')).toBe(true);
-    }
-    flag().click();
+  expect(root.querySelector('input[type="checkbox"]')).toBeNull();
+  const row = root.querySelector('.lic[role="status"]');
+  expect(row?.textContent).toContain(status);
+  expect(row.querySelector('.lic-ic svg')).not.toBeNull();
+  if (status === 'Personal use only') {
+    expect(row.textContent).toContain('Some assets are not licensed for publishing or resale');
   }
+  const download = Array.from(root.querySelectorAll('.btn')).find((b) => b.textContent.includes('Download'));
+  expect(download.matches('a[href]')).toBe(true);
+  expect(download.getAttribute('href')).toBe(done);
 });
 
-it('keeps the personal-use choice and player context when going back after a download', () => {
+it('keeps the personal-use status and player context when going back after a download', () => {
   const blocked = preview('ExportBlocked.dc.html?exportFrom=player');
-  blocked.querySelector('input[aria-label="Personal use only"]').click();
   const done = preview(blocked.querySelector('a.btn.go').getAttribute('href'));
   const check = preview(done.querySelector('[aria-label="Back"]').getAttribute('href'));
-  expect(check.querySelector('input[aria-label="Personal use only"]').checked).toBe(true);
+  expect(check.querySelector('.lic[role="status"]').textContent).toContain('Personal use only');
   expect(check.querySelector('[aria-label="Close"]').getAttribute('href')).toBe('GamesOpenPlayer.dc.html');
 });
 
