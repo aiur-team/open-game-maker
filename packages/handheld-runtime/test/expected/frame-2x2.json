@@ -1,0 +1,12 @@
+{
+  "ticks": 1,
+  "dumps": {
+    "0": "12ac9701535d3ee58777cc53f7b565a1cfde8b89c0400d1d4f3c9eae3e0550e5"
+  },
+  "state": {
+    "h": 2,
+    "w": 2
+  },
+  "fingerprint": "5c1265f947765aa8be5d495434f31f64e764caf9ce947cf908b72b72ee0e9a5b",
+  "work_units": 0
+}
