@@ -276,7 +276,7 @@ export async function restoreSnapshot(snapshot: Snapshot): Promise<void> {
 }
 
 /** Kernel locks are released if the holder exits, including after a crash. */
-export async function lockTargets(targets: readonly TagTarget[]): Promise<() => Promise<void>> {
+export async function lockTargets(targets: readonly Pick<TagTarget, 'root' | 'slug'>[]): Promise<() => Promise<void>> {
   const acquired: Array<{ close: () => void; done: Promise<void> }> = [];
   const release = async (): Promise<void> => {
     for (const lock of acquired.reverse()) {

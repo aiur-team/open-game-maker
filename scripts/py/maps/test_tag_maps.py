@@ -81,6 +81,31 @@ def test_existing_card_keeps_protected_and_locked_fields():
     assert result["provenance"]["describe.description"]["locked"] is True
 
 
+def test_retag_keeps_layout_link_for_unchanged_content():
+    old_hash = "sha256:" + "a" * 64
+    new_hash = "sha256:" + "b" * 64
+    layout = {"id": "layout:example/map@v1#1", "status": "extracted", "confidence": 0.9}
+    provenance = {"by": "code", "tool": "gm maps import"}
+    previous = {"source": {"content_hash": old_hash}, "map": {"layout_spec": layout},
+                "provenance": {"map.layout_spec": provenance}}
+    generated = {"source": {"content_hash": old_hash}, "map": {"layout_spec": {"status": "pending"}},
+                 "provenance": {}}
+
+    unchanged = t.preserve_card(previous, generated)
+    assert unchanged["map"]["layout_spec"] == layout
+    assert unchanged["provenance"]["map.layout_spec"] == provenance
+
+    generated["source"]["content_hash"] = new_hash
+    changed = t.preserve_card(previous, generated)
+    assert changed["map"]["layout_spec"] == {"status": "pending"}
+    assert "map.layout_spec" not in changed["provenance"]
+    previous["provenance"]["map"] = {"by": "human", "locked": True}
+    import pytest
+
+    with pytest.raises(ValueError, match="layout association is locked"):
+        t.preserve_card(previous, generated)
+
+
 def test_map_rights_gate_analysis_and_preexisting_rows(tmp_path, monkeypatch):
     monkeypatch.setattr(t, "COLL_DIR", tmp_path)
     (tmp_path / "cards").mkdir()

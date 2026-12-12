@@ -11,7 +11,7 @@ decides only when they say nothing, and its judgments are ranked by lift against
 Kevin's first review (2026-10-29) added map.is_map, map.usable, map.view and map.scale. They come from folder and file names
 plus ink coverage, not CLIP: zero-shot CLIP called a castle plan a "diagram" and a city panorama "top-down". Non-maps (standees,
 tokens, symbol sheets, papercraft) and unusable maps keep their cards so search can filter them out."""
-import argparse, copy, hashlib, json, os, re, subprocess, sys
+import argparse, copy, fcntl, hashlib, json, os, re, subprocess, sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from multiprocessing import Pool
@@ -43,14 +43,27 @@ NOT_MAPS = re.compile(r"(^|/)(Parts|Symbols)/")  # grid templates, altitude keys
 
 
 def preserve_card(previous: dict, generated: dict) -> dict:
-    """Keep ownership and human-locked values when regenerating map descriptions."""
+    """Keep ownership, human locks and layout links for the same map image."""
     merged = copy.deepcopy(generated)
+    layout_field = "map.layout_spec"
+    generated_layout = generated.get("map", {}).get("layout_spec")
+    generated_hash = generated.get("source", {}).get("content_hash")
+    same_source = bool(generated_hash) and generated_hash == previous.get("source", {}).get("content_hash")
     for field in ("rights", "license", "source"):
         if field in previous:
             merged[field] = copy.deepcopy(previous[field])
         else:
             merged.pop(field, None)
-    for dotted, provenance in previous.get("provenance", {}).items():
+    previous_provenance = previous.get("provenance", {})
+    layout_locked = any(
+        isinstance(provenance, dict) and provenance.get("locked") and
+        (field in ("*", "map", layout_field) or field.startswith(layout_field + "."))
+        for field, provenance in previous_provenance.items()
+    )
+    previous_layout = previous.get("map", {}).get("layout_spec", {})
+    if generated_layout is not None and previous_layout.get("id") and not same_source and layout_locked:
+        raise ValueError("map source changed while its layout association is locked")
+    for dotted, provenance in previous_provenance.items():
         if not isinstance(provenance, dict) or not provenance.get("locked") or dotted == "*":
             continue
         parts = dotted.split(".")
@@ -65,6 +78,11 @@ def preserve_card(previous: dict, generated: dict) -> dict:
                 target = target.setdefault(part, {})
             target[parts[-1]] = copy.deepcopy(value)
             merged.setdefault("provenance", {})[dotted] = copy.deepcopy(provenance)
+    if generated_layout is not None and same_source and previous_layout.get("id") and previous_layout.get("status") in ("extracted", "low-confidence"):
+        merged["map"]["layout_spec"] = copy.deepcopy(previous_layout)
+        layout_provenance = previous_provenance.get(layout_field)
+        if layout_provenance is not None:
+            merged.setdefault("provenance", {})[layout_field] = copy.deepcopy(layout_provenance)
     return merged
 
 
@@ -603,6 +621,7 @@ def main():
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--json", action="store_true")
+    ap.add_argument("--tag-lock-held", action="store_true", help=argparse.SUPPRESS)
     a = ap.parse_args()
     if (COLL_DIR / "collection.card.json").is_symlink():
         raise ValueError("collection card symlinks are not allowed")
@@ -630,8 +649,14 @@ def main():
         emit({"done": dict(c)}, a.json, summary=True)
         if c.get("fail"):
             raise SystemExit(1)
-    else:
+    elif a.tag_lock_held:
         cards(a.json, a.limit, policy)
+    else:
+        # gm packs tag and gm maps import share the same collection lock.
+        lock_path = COLL_DIR / ".gm-tag.lock"
+        with os.fdopen(os.open(lock_path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600), "r+") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            cards(a.json, a.limit, policy)
 
 
 if __name__ == "__main__":

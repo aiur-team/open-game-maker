@@ -54,7 +54,7 @@ function stages(kind: TagKind, assetsRoot: string, slugs: readonly string[], wor
       {
         label: 'map cards',
         script: 'scripts/py/maps/tag_maps.py',
-        args: ['cards', '--limit', String(limit), '--json'],
+        args: ['cards', '--limit', String(limit), '--json', '--tag-lock-held'],
       },
     ];
   }

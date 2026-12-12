@@ -73,6 +73,16 @@ that reads the whole index finds the edit and refreshes that pack.
 
 ## Map-inspiration index
 
+On the asset host, run `gm maps import <layout.json>` for each reviewed graph before rebuilding the index. Use the
+[C3 map layout schema](../research/v0.5/schemas/map-layout-spec.schema.json), with `extraction.status` set to
+`extracted` and `source` set to the exact card ID and source hash used at extraction. The command fills in room
+areas, size classes and `tags.computed`. Before import, verify and record the extraction's polygon validity, room
+overlap, connection placement, graph connectivity, and image grid alignment for gridded maps. Keep candidate JSON,
+source maps and imported graphs private. Leave uncertain extractions as image references for review.
+
+Keep each source card version tied to its original image hash. If the image changes, create or update its versioned
+source card through intake before extracting from the new bytes. Retagging preserves intake-owned source metadata.
+
 `gm maps index` writes `index/maps.index.json`: one row per inspiration map and one per tileset. A map row carries its C3 §12 layout joined from a validated layout spec, plus the card's own `map.layout` block. Vision-authorized map rows also include the title, collection, source and thumbnail paths and source hash. A tileset row carries its set, biome, drawn features and grid.
 
 Rows are gated on rights at build time: a map needs `vision-input` or `derive-layout`, and a tileset needs `in-game`. Joining or retrieving a graph still requires `derive-layout`. A map without a graph shows `-` for unknown counts. Specs whose `tags.computed` disagree with their graph are reported and left out.
