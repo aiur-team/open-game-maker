@@ -133,8 +133,17 @@ function setupRealm(origin: string) {
     height: 240,
     ownerDocument: { baseURI: `${origin}/`, defaultView: view, createElement: vi.fn() },
   } as unknown as HTMLCanvasElement;
-  return { mini: installMiniRealm(canvas), navigator, fetch, createImageBitmap };
+  return { mini: installMiniRealm(canvas), view, navigator, fetch, createImageBitmap };
 }
+
+it('guards explicitly blocked globals even when the browser lacks them', () => {
+  const { view } = setupRealm('http://games.test');
+  for (const member of subset.blockedGlobals) {
+    const expected = new TypeError(`mini subset: ${member} is not available`);
+    expect(() => Reflect.get(view, member)).toThrow(expected);
+    expect(() => Reflect.set(view, member, undefined)).toThrow(expected);
+  }
+});
 
 it('guards blocked navigator members even when the browser lacks them', () => {
   const { navigator } = setupRealm('http://games.test');

@@ -1,6 +1,5 @@
 #include "state.h"
 
-#include <limits.h>
 #include <math.h>
 
 ogm_draw_state_t ogm_draw_state_default(void) {
@@ -39,12 +38,52 @@ void ogm_draw_rect(ogm_fb_t *fb, const ogm_draw_state_t *state, bool clear,
                  (int)(bottom - top), ogm_draw_color(state));
 }
 
-static int64_t raster_coordinate(double n) {
-  if (n <= -0x1p63)
-    return INT64_MIN;
-  if (n >= 0x1p63)
-    return INT64_MAX;
-  return (int64_t)n;
+typedef struct {
+  int source;
+  int count;
+  int64_t origin;
+  int64_t step;
+} raster_axis_t;
+
+static bool clip_large_axis(raster_axis_t *axis, double origin, double step,
+                            int limit) {
+  if (!isfinite(origin) || !isfinite(step))
+    return false;
+
+  bool reverse = step < 0;
+  double start = origin;
+  for (int i = 0; i < axis->count; i++) {
+    double end = fma(i + 1, step, origin);
+    if (reverse ? end < limit : end > 0) {
+      if (reverse ? start <= 0 : start >= limit)
+        return false;
+
+      // A span no wider than the viewport cannot bring an out-of-range
+      // origin into view with at most INT_MAX source texels. At most one
+      // texel boundary is visible, so preserve it using a viewport-wide step.
+      axis->step = reverse ? -limit : limit;
+      if (reverse ? end > 0 : end < limit)
+        axis->origin = (int64_t)end - axis->step;
+      else
+        axis->origin = (int64_t)(reverse ? fmin(start, limit) : fmax(start, 0));
+      axis->source += i;
+      axis->count -= i;
+      return true;
+    }
+    start = end;
+  }
+  return false;
+}
+
+static inline bool plan_raster_axis(raster_axis_t *axis, double origin,
+                                    double step, int limit) {
+  if (origin >= -0x1p63 && origin < 0x1p63 && step >= -0x1p63 &&
+      step < 0x1p63) {
+    axis->origin = (int64_t)origin;
+    axis->step = (int64_t)step;
+    return true;
+  }
+  return clip_large_axis(axis, origin, step, limit);
 }
 
 void ogm_draw_image(ogm_fb_t *fb, const ogm_draw_state_t *state,
@@ -63,18 +102,21 @@ void ogm_draw_image(ogm_fb_t *fb, const ogm_draw_state_t *state,
   double y = state->ty + (dy + (top - sy) * scale_y) * state->sy;
   double step_x = scale_x * state->sx;
   double step_y = scale_y * state->sy;
-  if (isnan(x) || isnan(y) || isnan(step_x) || isnan(step_y) || step_x == 0 ||
-      step_y == 0)
+  raster_axis_t horizontal = {.source = (int)left, .count = (int)(right - left)};
+  raster_axis_t vertical = {.source = (int)top, .count = (int)(bottom - top)};
+  if (step_x == 0 || step_y == 0 ||
+      !plan_raster_axis(&horizontal, x, step_x, fb->w) ||
+      !plan_raster_axis(&vertical, y, step_y, fb->h))
     return;
 
   if (tint)
-    ogm_gfx_blit_mask(fb, image, (int)left, (int)top, (int)(right - left),
-                      (int)(bottom - top), raster_coordinate(x),
-                      raster_coordinate(y), raster_coordinate(step_x),
-                      raster_coordinate(step_y), ogm_draw_color(state));
+    ogm_gfx_blit_mask(fb, image, horizontal.source, vertical.source,
+                      horizontal.count, vertical.count, horizontal.origin,
+                      vertical.origin, horizontal.step, vertical.step,
+                      ogm_draw_color(state));
   else
-    ogm_gfx_blit(fb, image, (int)left, (int)top, (int)(right - left),
-                 (int)(bottom - top), raster_coordinate(x),
-                 raster_coordinate(y), raster_coordinate(step_x),
-                 raster_coordinate(step_y), ogm_draw_alpha(state));
+    ogm_gfx_blit(fb, image, horizontal.source, vertical.source,
+                 horizontal.count, vertical.count, horizontal.origin,
+                 vertical.origin, horizontal.step, vertical.step,
+                 ogm_draw_alpha(state));
 }

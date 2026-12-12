@@ -205,8 +205,9 @@ function guardDocument(document: Document): void {
 }
 
 function guardWindow(view: Window & typeof globalThis): void {
+  for (const key of blockedBrowserGlobals) blockProperty(view, key, key);
   for (const key of Object.getOwnPropertyNames(view)) {
-    if (blockedBrowserGlobals.has(key) || blockedGlobalFamilies.test(key)) blockProperty(view, key, key);
+    if (!blockedBrowserGlobals.has(key) && blockedGlobalFamilies.test(key)) blockProperty(view, key, key);
   }
   const { timeOrigin } = view.performance;
   const now = view.performance.now.bind(view.performance);

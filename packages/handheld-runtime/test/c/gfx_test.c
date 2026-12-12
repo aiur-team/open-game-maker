@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "gfx.h"
+#include "state.h"
 
 static int failures;
 
@@ -81,6 +82,46 @@ static void test_blit(void) {
   expect_pixel("opaque row blue", dest[9], 0x000000ff);
 }
 
+static void test_large_transform(void) {
+  uint32_t source[] = {0xffff0000, 0xff00ff00, 0xff0000ff};
+  ogm_image_t image = {{3, 1, source}, true};
+  uint32_t dest[4] = {0};
+  ogm_fb_t fb = {4, 1, dest};
+  ogm_draw_state_t state = ogm_draw_state_default();
+
+  state.sx = 0x1p63;
+  ogm_draw_image(&fb, &state, &image, 0, 0, 2, 1, -2, 0, 1, 1, false);
+  expect_pixel("large transform clipped left", dest[0], 0);
+  ogm_draw_image(&fb, &state, &image, 0, 0, 3, 1, -2, 0, 1, 1, false);
+  expect_pixel("large transform skips two texels", dest[0], 0x000000ff);
+  expect_pixel("large transform covers last pixel", dest[3], 0x000000ff);
+
+  ogm_gfx_clear(&fb, 0, 0, 4, 1);
+  state.sx = -0x1p63;
+  ogm_draw_image(&fb, &state, &image, 0, 0, 1, 1, -2, 0, 1, 1, false);
+  expect_pixel("large mirrored transform clipped right", dest[0], 0);
+  ogm_draw_image(&fb, &state, &image, 0, 0, 3, 1, -2, 0, 1, 1, false);
+  expect_pixel("large mirrored transform skips one texel", dest[0], 0x0000ff00);
+  expect_pixel("large mirrored transform covers last pixel", dest[3], 0x0000ff00);
+
+  uint32_t wide[4096] = {0};
+  ogm_fb_t wide_fb = {4096, 1, wide};
+  state.tx = -0x1p63;
+  state.sx = 0x1p63 + 2048;
+  ogm_draw_image(&wide_fb, &state, &image, 0, 0, 2, 1, 0, 0, 1, 1, false);
+  expect_pixel("large transform before visible texel boundary", wide[2047],
+               0x00ff0000);
+  expect_pixel("large transform at visible texel boundary", wide[2048], 0x0000ff00);
+
+  state.tx = 0x1p63;
+  state.sx = -0x1p63 + 2048;
+  ogm_draw_image(&wide_fb, &state, &image, 0, 0, 2, 1, 0, 0, 1, 1, false);
+  expect_pixel("large mirrored transform before visible texel boundary",
+               wide[2047], 0x0000ff00);
+  expect_pixel("large mirrored transform at visible texel boundary", wide[2048],
+               0x00ff0000);
+}
+
 static void test_present(void) {
   uint32_t pixels[] = {0x00ff0000, 0xab00ff00, 0x000000ff, 0x00123456};
   ogm_fb_t src = {2, 2, pixels};
@@ -128,6 +169,7 @@ static void test_present(void) {
 int main(void) {
   test_fill();
   test_blit();
+  test_large_transform();
   test_present();
   return failures != 0;
 }
