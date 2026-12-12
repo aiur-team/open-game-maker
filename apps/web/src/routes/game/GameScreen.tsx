@@ -136,6 +136,10 @@ const LOADING_MUSIC_FADE_S = 1.2;
 /* Where the app plays the game's sound, a game that makes none on its first screen still lets the loading music go. */
 const SILENT_GAME_MS = 4_000;
 
+function snapshotAccessDenied(error: unknown): boolean {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status);
+}
+
 export function GameScreen({
   holdingList = false,
   onEntryReady,
@@ -370,7 +374,7 @@ export function GameScreen({
         return await getBuildDesign(gameId, linkedBuild, snapshotId);
       } catch (error) {
         // Retain a denial in the query cache so a later network error cannot revive stale access.
-        if (error instanceof ApiError && [401, 403, 404].includes(error.status)) return null;
+        if (snapshotAccessDenied(error)) return null;
         throw error;
       }
     },
@@ -499,8 +503,16 @@ export function GameScreen({
     account.data?.requireGameGrants !== false;
   const draftGrant = useQuery({
     queryKey: ['draft-grant', gameId, runningBuildId, launchScope, ...(snapshotId ? [snapshotId] : [])],
-    queryFn: () =>
-      snapshotId ? requestDraftGrant(gameId, runningBuildId!, snapshotId) : requestDraftGrant(gameId, runningBuildId!),
+    queryFn: async () => {
+      if (!snapshotId) return requestDraftGrant(gameId, runningBuildId!);
+      try {
+        return await requestDraftGrant(gameId, runningBuildId!, snapshotId);
+      } catch (error) {
+        // A definitive renewal denial closes the active snapshot and replaces its cached grant.
+        if (snapshotAccessDenied(error)) return null;
+        throw error;
+      }
+    },
     enabled:
       !!gameId &&
       !!runningBuildId &&
@@ -514,6 +526,7 @@ export function GameScreen({
     refetchInterval: 60_000,
     refetchIntervalInBackground: true,
   });
+  const snapshotGrantDenied = draftGrant.data === null;
   const grantKey = JSON.stringify([launchScope, runningBuildId, frameAttempt, needsGrant, snapshotId]);
   const snapshotKey = JSON.stringify([launchScope, runningBuildId, snapshotId]);
   const mayResumeSnapshot = useRef<() => boolean>(() => false);
@@ -532,14 +545,14 @@ export function GameScreen({
     grantKey,
     snapshotKey,
     grant: draftGrant.data?.grant,
-    preserve: isolatedSnapshot,
+    preserve: isolatedSnapshot && !snapshotGrantDenied,
     frame: frameController,
     frameRef,
     ready: frameState.bridgeState === 'ready',
     resumeAfterCapture: () => resumeOrDeferSnapshot(snapshotGeneration.current),
   });
-  const frameGrant = needsGrant ? mountedGrant.token : undefined;
-  const grantError = needsGrant && draftGrant.isError && !frameRef.current;
+  const frameGrant = needsGrant && !snapshotGrantDenied ? mountedGrant.token : undefined;
+  const grantError = needsGrant && (snapshotGrantDenied || (draftGrant.isError && !frameRef.current));
   const nativePalette = frameState.manifest?.palette;
   const nativePaletteEmpty = nativePalette !== undefined && nativePalette.items.length === 0;
   const fallback = useQuery({
@@ -1239,17 +1252,38 @@ export function GameScreen({
     },
     [canCaptureDraft, gameId, runningBuildId, snapshotId],
   );
+  const bugAttempt = useRef<{
+    key: string;
+    frame?: GameFrameController;
+    context: ReturnType<typeof bugContext>;
+    log: string;
+    moment: Promise<string | undefined>;
+  }>(undefined);
   const fileBug = useCallback<FileBug>(
     async (text, log, attempt, captures, replay) => {
       const owner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
-      const current = bugContext();
-      const context = current.gameId === gameId ? current : { gameId, buildHash: runningBuildId };
-      /* The report and the fix request carry a link that reopens the game at the moment the bug describes. */
-      const moment = signedIn ? await keepMoment(`Bug: ${text}`).catch(() => undefined) : undefined;
+      const key = JSON.stringify([gameId, session?.user?.id, session?.session?.id, attempt]);
+      if (bugAttempt.current?.key !== key) {
+        const current = bugContext();
+        bugAttempt.current = {
+          key,
+          frame: frameRef.current,
+          context: current.gameId === gameId ? current : { gameId, buildHash: runningBuildId },
+          log,
+          // The report and job share the original moment even if a later step needs retrying.
+          moment: signedIn ? keepMoment(`Bug: ${text}`).catch(() => undefined) : Promise.resolve(undefined),
+        };
+      }
+      const report = bugAttempt.current;
+      const moment = await report.moment;
       const result = await fileBugRequest(
-        { admit: admitJob, report: (input) => sendReport(input, context) },
+        {
+          admit: admitJob,
+          report: (input) =>
+            sendReport(input, { context: report.context, skipScreenshot: frameRef.current !== report.frame }),
+        },
         { gameId, branchId: jobBranch, owner },
-        { text, log, attempt, captures, replay, ...(moment ? { snapshotLink: moment } : {}) },
+        { text, log: report.log, attempt, captures, replay, ...(moment ? { snapshotLink: moment } : {}) },
       );
       if (result.jobId) {
         void queryClient.invalidateQueries({ queryKey: gameJobsQueryKey(gameId) });
@@ -1257,7 +1291,18 @@ export function GameScreen({
       }
       return result;
     },
-    [gameId, jobBranch, keepMoment, ownsGame, queryClient, room.snapshot?.role, runningBuildId, signedIn],
+    [
+      gameId,
+      jobBranch,
+      keepMoment,
+      ownsGame,
+      queryClient,
+      room.snapshot?.role,
+      runningBuildId,
+      session?.user?.id,
+      session?.session?.id,
+      signedIn,
+    ],
   );
   const readBugLog = useCallback(
     () => bugLog({ gameId, buildId: runningBuildId, mode, frame: frameState }),
@@ -2085,7 +2130,7 @@ export function GameScreen({
                 if (designLoadFailed) void design.refetch();
                 if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();
                 if (linkedDesignUnavailable) void linkedDesign.refetch();
-                if (draftGrant.isError) void draftGrant.refetch();
+                if (snapshotGrantDenied || draftGrant.isError) void draftGrant.refetch();
                 setFrameAttempt((attempt) => attempt + 1);
               }}
             >

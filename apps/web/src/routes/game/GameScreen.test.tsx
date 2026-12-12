@@ -670,7 +670,10 @@ describe('GameScreen', () => {
     vi.unstubAllGlobals();
   });
 
-  it('files the snapshot and bug report for the captured build if play moves to a newer build', async () => {
+  it.each([
+    { swap: 'a newer build', nextBuild: 'new-build' },
+    { swap: 'another frame on the same build', nextBuild: 'build' },
+  ])('keeps the bug report tied to the captured frame if play moves to $swap', async ({ nextBuild }) => {
     mockPublishedBuild();
     const fetchSpy = vi.fn(
       async () =>
@@ -714,20 +717,27 @@ describe('GameScreen', () => {
           expect.objectContaining({ buildId: 'build', name: 'Bug: The door is stuck', save }),
         ),
       );
+      const mounts = host.mountGameFrame.mock.calls.length;
+      const replacement = { ...host.controller, dispose: vi.fn() };
+      host.mountGameFrame.mockReturnValueOnce(replacement);
       editorApi.getOptionalPublished.mockResolvedValue({
         available: true,
         modified: true,
-        value: { buildId: 'new-build' },
+        value: { buildId: nextBuild },
       });
       editorApi.getBuildDesign.mockResolvedValue({
-        rev: 0,
-        buildId: 'new-build',
+        rev: 1,
+        buildId: nextBuild,
         doc: { schemaVersion: 1, globals: {}, entities: {} },
       });
       await act(async () => {
         await client.invalidateQueries({ queryKey: ['design', 'game'] });
       });
-      await waitFor(() => expect(bugContext()).toMatchObject({ gameId: 'game', buildHash: 'new-build' }));
+      await waitFor(() => {
+        expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1);
+        expect(host.mountGameFrame.mock.results.at(-1)?.value).toBe(replacement);
+        expect(bugContext()).toMatchObject({ gameId: 'game', buildHash: nextBuild });
+      });
       await act(async () => finishSnapshot({ id: 'snap_1', gameId: 'game', buildId: 'build' }));
 
       await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/v1/reports', expect.anything()));
@@ -737,12 +747,55 @@ describe('GameScreen', () => {
       const body = JSON.parse(String(request?.body));
       expect(body).toMatchObject({ gameId: 'game', buildHash: 'build' });
       expect(body.text).toContain(`Snapshot: ${window.location.origin}/g/game?build=build&snapshot=snap_1`);
+      expect(body).not.toHaveProperty('screenshot');
       expect(captureReport).not.toHaveBeenCalled();
     } finally {
       Reflect.deleteProperty(host.controller, 'captureSave');
       Reflect.deleteProperty(host.controller, 'captureReport');
       Reflect.deleteProperty(host.controller, 'captureDesign');
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('reuses the original snapshot when retrying a bug whose job request failed', async () => {
+    const fetchSpy = vi.fn<typeof fetch>(async () =>
+      Response.json({ reportId: 'r1', signature: 's', route: 'platform' }, { status: 201 }),
+    );
+    vi.stubGlobal('fetch', fetchSpy);
+    Object.assign(host.controller, {
+      captureSave: vi.fn(async () => ({ saveSchemaVersion: 2, data: { room: 4 } })),
+      captureDesign: () => ({ rev: 4, buildId: 'build', doc: { schemaVersion: 1, globals: {}, entities: {} } }),
+    });
+    editorApi.createPlaySnapshot
+      .mockResolvedValueOnce({ id: 'snap_first', gameId: 'game', buildId: 'build' })
+      .mockResolvedValue({ id: 'snap_second', gameId: 'game', buildId: 'build' });
+    fallbackAdmission.admitJob.mockRejectedValueOnce(new Error('job response lost'));
+
+    try {
+      renderGame();
+      await readyPlayFrame();
+      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+        target: { value: 'The door is stuck' },
+      });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+      await screen.findByRole('button', { name: 'Keep talking to the agent' });
+
+      const reports = fetchSpy.mock.calls
+        .filter(([url]) => url === '/api/v1/reports')
+        .map(([, request]) => JSON.parse(String(request?.body)));
+      expect(editorApi.createPlaySnapshot).toHaveBeenCalledTimes(1);
+      expect(reports).toHaveLength(2);
+      expect(reports[1]).toEqual(reports[0]);
+      const [first, retry] = fallbackAdmission.admitJob.mock.calls;
+      expect(first?.[0].plan.summary).toContain('snapshot=snap_first');
+      expect(retry).toEqual(first);
+    } finally {
+      Reflect.deleteProperty(host.controller, 'captureSave');
+      Reflect.deleteProperty(host.controller, 'captureDesign');
     }
   });
 
@@ -1163,6 +1216,52 @@ describe('GameScreen', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts + 1));
+  });
+
+  it('closes a running player snapshot when its grant renewal is denied', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    session.capability = 'player';
+    editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'other', visibility: 'listed' });
+    editorApi.getBuildDesign.mockResolvedValue({
+      rev: 0,
+      buildId: 'build',
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+      snapshotPublic: true,
+    });
+    renderGame('/g/game?build=build&snapshot=snap_3', client);
+    await readyPlayFrame();
+    act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onStartupRestored?.());
+    await waitFor(() => expect(window.__ogmSnapshot).toEqual({ id: 'snap_3', state: 'restored' }));
+    const disposals = host.controller.dispose.mock.calls.length;
+    const mounts = host.mountGameFrame.mock.calls.length;
+    const refetchGrant = async (status: number) => {
+      editorApi.requestDraftGrant.mockRejectedValueOnce(new ApiError(status, {}));
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['draft-grant', 'game', 'build'] });
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+    };
+
+    await refetchGrant(503);
+    expect(host.controller.dispose).toHaveBeenCalledTimes(disposals);
+    expect(window.__ogmSnapshot).toEqual({ id: 'snap_3', state: 'restored' });
+
+    await refetchGrant(404);
+    await waitFor(() => expect(host.controller.dispose).toHaveBeenCalledTimes(disposals + 1));
+    expect(window.__ogmSnapshot).toEqual({ id: 'snap_3', state: 'failed' });
+
+    await refetchGrant(503);
+    expect(host.mountGameFrame).toHaveBeenCalledTimes(mounts);
+    expect(window.__ogmSnapshot).toEqual({ id: 'snap_3', state: 'failed' });
+
+    await refetchGrant(404);
+    editorApi.requestDraftGrant.mockResolvedValue({ grant: 'replacement-grant' });
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenLastCalledWith(
+        expect.objectContaining({ draftGrant: 'replacement-grant' }),
+      ),
+    );
   });
 
   it('does not substitute the current release for a player snapshot link to a different build', async () => {

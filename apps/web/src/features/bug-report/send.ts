@@ -55,12 +55,17 @@ export async function sendReport(
     omitError?: boolean;
     captures?: { label: string; image: string }[];
   },
-  context?: BugContext,
+  options?: { context?: BugContext; skipScreenshot?: boolean },
 ): Promise<ReportResult> {
   const { omitError, ...fields } = input;
   const current = bugContext();
-  const report: Report = { ...(context ?? current), ...fields, ...(omitError ? {} : { error: lastError }) };
-  if (capture && capture.gameId === report.gameId && current.buildHash === report.buildHash) {
+  const report: Report = { ...(options?.context ?? current), ...fields, ...(omitError ? {} : { error: lastError }) };
+  if (
+    !options?.skipScreenshot &&
+    capture &&
+    capture.gameId === report.gameId &&
+    current.buildHash === report.buildHash
+  ) {
     try {
       report.screenshot = await capture.read();
     } catch {
