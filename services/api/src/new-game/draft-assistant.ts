@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 
 import { AiurHttpError, AiurUnavailableError, hasCompleteTicketUsage, type AiurClient } from '@ogm/aiur-client';
 import { readDaemonLabelPrefix } from '@ogm/builder';
-import type { ScopeChoices } from '@ogm/contracts';
+import { CREATOR_AUDIENCE_MARKER, type ScopeChoices } from '@ogm/contracts';
 import type { Db } from '@ogm/db';
 
 import type { DraftScopeAssistant } from '../app/registry.js';
@@ -90,7 +90,8 @@ export async function createDraftScopeTicket(input: {
           ...(input.offerQuickReplies
             ? [
                 'For a single scope question with two to five short choices, offer buttons with the `emit_event` tool. Use `name: "decision.requested"` and the question as `message`.',
-                'In `payload` include `question`, `kind: "native_question"`, `audience: "creator"`, `authority: "human_required"`, `reversibility: "reversible"`, `blocking: false`, and `context: { authority_basis: "product" }`. Give each item in `options` an `id` matching `[a-z0-9_-]{1,32}` and a short visible `label`.',
+                'In `payload` include `question`, `kind: "native_question"`, `audience: "creator"`, `authority: "human_required"`, `reversibility: "reversible"`, and `blocking: false`. Give each item in `options` an `id` matching `[a-z0-9_-]{1,32}` and a short visible `label`.',
+                `Set \`context: { authority_basis: "product", long_context_markdown: "${CREATOR_AUDIENCE_MARKER}" }\`.`,
                 'Accept a button answer or an ordinary chat reply. Ask in chat if the tool is unavailable or rejects the request.',
               ]
             : []),

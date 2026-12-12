@@ -468,8 +468,8 @@ describe('command routes and inbox', () => {
     const open = decision({
       kind: 'native_question',
       authority: 'human_required',
-      audience: 'creator',
-      context: { authority_basis: 'product' },
+      context: { long_context_markdown: CREATOR_AUDIENCE_MARKER },
+      questions: [],
     });
     const terminal = { ...open, decision_status: 'decided', answer: { selected_option_id: 'iron' } };
     const requests: { path: string; token: string | null; body: unknown }[] = [];
@@ -499,9 +499,11 @@ describe('command routes and inbox', () => {
       publish: vi.fn(),
       log: deps.log,
     }).tick();
-    const row = listSince(deps.sqlite, jobId, 0)[0]!;
+    const rows = listSince(deps.sqlite, jobId, 0);
+    expect(rows).toHaveLength(1);
+    const [row] = rows;
 
-    const response = await app.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/commands/${row.id}/answer`, {
+    const response = await app.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/commands/${row!.id}/answer`, {
       method: 'POST',
       headers: { ...json, ...as('owner') },
       body: JSON.stringify({ option_id: 'iron' }),

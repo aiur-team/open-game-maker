@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { AiurHttpError, AiurUnavailableError } from '@ogm/aiur-client';
+import { CREATOR_AUDIENCE_MARKER } from '@ogm/contracts';
 
 import {
   createDraftScopeAssistant,
@@ -224,6 +225,7 @@ describe('draft scope assistant ticket', () => {
       }),
     );
     expect(create.mock.calls[0]?.[1].body).toContain('`kind: "native_question"`, `audience: "creator"`');
+    expect(create.mock.calls[0]?.[1].body).toContain(`long_context_markdown: "${CREATOR_AUDIENCE_MARKER}"`);
     expect(ensureLabel).toHaveBeenCalledWith(
       'owner/instance',
       'feature:gm-d_draft-1',

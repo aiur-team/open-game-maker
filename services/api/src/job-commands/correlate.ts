@@ -91,14 +91,15 @@ export function nativeChoiceKind(decision: Decision): 'media' | undefined {
 }
 
 function isNativeChoice(decision: Decision): boolean {
-  const questionCount = decision.questions?.length;
+  // Aiur sends an empty questions array when the decision uses top-level options.
+  const questionCount = decision.questions?.length ?? 0;
   const multiSelect = decision.questions?.[0]?.multi_select === true;
   return (
     // `gm ask` raises a product question as a plain decision, with no checkpoint, so it is mirrored like a native one.
     (decision.kind === 'native_question' || isTextOnly(decision)) &&
     decision.options.length >= 2 &&
     decision.options.length <= 5 &&
-    (questionCount === undefined || questionCount === 1) &&
+    questionCount <= 1 &&
     !multiSelect
   );
 }
