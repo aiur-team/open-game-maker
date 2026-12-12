@@ -129,13 +129,19 @@ test('R10 scope cards reflow and round-trip included, excluded and cleared choic
         .evaluate((img) => (img as HTMLImageElement).naturalWidth),
     )
     .toBeGreaterThan(0);
-  await page.setViewportSize({ width: 844, height: 390 });
-  expect(new Set(await rowTops()).size).toBe(1);
-
   const kenney = page.getByRole('button', { name: /^Kenney, 1 pack/ });
+  const back = page.getByRole('button', { name: 'Back', exact: true });
   const save = page.getByRole('button', { name: 'Save asset scope' });
   await kenney.click();
   await expect(kenney).toHaveAttribute('data-scope-state', 'included');
+  await back.focus();
+  await page.keyboard.press('Tab');
+  await expect(save).toBeFocused();
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(new Set(await rowTops()).size).toBe(1);
+  await back.focus();
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: 'Artists', exact: true })).toBeFocused();
   await page.getByRole('button', { name: 'Styles', exact: true }).click();
   const lowPoly = page.getByRole('button', { name: /^Low-poly 3D, 1 pack/ });
   await lowPoly.click();
