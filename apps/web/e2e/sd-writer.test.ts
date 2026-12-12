@@ -4,6 +4,8 @@ import type { ExportResponse } from '@ogm/contracts/handheld';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import exportResponse from '../../../packages/contracts/fixtures/handheld/export-response.json';
+import gameStamp from '../../../packages/contracts/fixtures/handheld/game-stamp.json';
+import ogmPak from '../../../packages/contracts/fixtures/handheld/pak-manifest/ogm.json';
 import type { CardFile } from '../src/features/export/card-files';
 import { canWriteCard, hasCardFolder, pickCard, sniffFirmware, writeCard } from '../src/features/export/SdWriter';
 import { fakeFsaInitScript } from './support/fake-fsa';
@@ -29,22 +31,42 @@ const payload = {
 
 function installedRuntime(version: string) {
   const folder = `OGM/runtime/${version}`;
+  const payload = {
+    'run.sh': '#!/bin/sh\n',
+    'bin/ogmrt': 'runtime executable',
+    'js/player.js': 'player script',
+    'js/host.js': 'host script',
+  };
   return {
-    [`${folder}/run.sh`]: '#!/bin/sh\n',
-    [`${folder}/bin/ogmrt`]: 'runtime executable',
-    [`${folder}/js/player.js`]: 'player script',
-    [`${folder}/js/host.js`]: 'host script',
+    ...Object.fromEntries(Object.entries(payload).map(([path, text]) => [`${folder}/${path}`, text])),
+    [`${folder}/runtime.json`]: JSON.stringify({ v: 1, version, target: 'miyoo-mini', files: inventory(payload) }),
   };
 }
 
-function manifest(tree: Record<string, string>) {
-  const files = Object.fromEntries(
+function inventory(tree: Record<string, string>) {
+  return Object.fromEntries(
     Object.entries(tree).map(([path, text]) => [
       path,
       { sha256: createHash('sha256').update(text).digest('hex'), size: Buffer.byteLength(text) },
     ]),
   );
-  return JSON.stringify({ v: 1, fw: exp.firmware, files });
+}
+
+function manifest(tree: Record<string, string>) {
+  return JSON.stringify({ v: 1, fw: exp.firmware, files: inventory(tree) });
+}
+
+function installedGame(buildId: string, script: string) {
+  const slug = 'dot-chase';
+  const folder = `${game}/${buildId}`;
+  const payload = { 'game.js': script, 'portable.json': '{}', 'credits.json': '{}', [ogmPak.icon]: 'icon' };
+  const files = inventory(payload);
+  const sizeBytes = Object.values(files).reduce((sum, entry) => sum + entry.size, 0);
+  return {
+    ...Object.fromEntries(Object.entries(payload).map(([path, text]) => [`${folder}/${path}`, text])),
+    [`${folder}/ogmpak.json`]: JSON.stringify({ ...ogmPak, slug, files, sizeBytes }),
+    [`${folder}/game.json`]: JSON.stringify({ ...gameStamp, slug, buildId }),
+  };
 }
 
 function exportFiles(tree: Record<string, string>) {
@@ -160,6 +182,33 @@ it('aborts the failed stream and leaves the old pointers and inventory when the 
   expect(writes.at(-1)).toBe(manifestPath);
 });
 
+it.each(['Roms/GBA/Dot Chase.gba', `${game}/${exp.buildId}/game.json`])(
+  'repairs a same-size %s changed by an interrupted update when restoring the stamped export',
+  async (path) => {
+    const original = { ...payload, [path]: 'v1' };
+    const originalManifest = manifest(original);
+    const { root, tree, writes } = await card({ ...original, [manifestPath]: originalManifest });
+    window.__fsa.failClosePath = manifestPath;
+
+    await expect(writeCard(root, exp, { fetchFile: exportFiles({ ...original, [path]: 'v2' }) })).rejects.toMatchObject(
+      {
+        name: 'UnknownError',
+      },
+    );
+    expect(tree.get(path)).toBe('v2');
+    expect(tree.get(manifestPath)).toBe(originalManifest);
+
+    window.__fsa.failClosePath = undefined;
+    const fetchFile = exportFiles(original);
+    await expect(writeCard(root, exp, { fetchFile })).resolves.toMatchObject({ written: 1 });
+    expect(tree.get(path)).toBe(original[path]);
+
+    writes.length = 0;
+    await expect(writeCard(root, exp, { fetchFile })).resolves.toMatchObject({ written: 0 });
+    expect(writes).toEqual([]);
+  },
+);
+
 it('checks the downloaded contents before touching a card file', async () => {
   const { root, tree, writes } = await card({ [config]: 'prior contents' });
   const fetchFile = exportFiles(payload);
@@ -187,9 +236,7 @@ it('keeps the previous builds for rollback and leaves other games and user files
   const stagedRuntime = 'OGM/runtime/99.0.0/.ok';
   const installed = {
     [currentGame]: `${past}\n`,
-    [`${game}/${past}/ogmpak.json`]: '{}',
-    [`${game}/${past}/game.json`]: '{}',
-    [previousGameJs]: 'previous',
+    ...installedGame(past, 'previous'),
     [currentRuntime]: '0.3.0\n',
     ...installedRuntime('0.3.0'),
   };
@@ -220,38 +267,71 @@ it('keeps the previous builds for rollback and leaves other games and user files
   expect(writes.at(-1)).toBe(manifestPath);
 });
 
-it.each(['missing', 'empty'])('keeps working rollbacks when current launch payloads are %s', async (failure) => {
-  const incomplete = 'build_01JF8Z6Q3W5Y7A9C1E3G5J7K8X';
-  const fallback = 'build_01JF8Z6Q3W5Y7A9C1E3G5J7K7X';
-  const previous = `${game}/previous`;
-  const fallbackEntry = `${game}/${fallback}/game.js`;
-  const fallbackRuntime = 'OGM/runtime/0.2.0/bin/ogmrt';
-  const incompleteEntry = `${game}/${incomplete}/game.js`;
-  const incompleteRuntime = 'OGM/runtime/0.3.0/bin/ogmrt';
-  const currentRuntimeFiles = installedRuntime('0.3.0');
-  delete currentRuntimeFiles[incompleteRuntime];
+it.each(['missing', 'empty', 'truncated', 'corrupt manifest'])(
+  'keeps working rollbacks when the current game is %s',
+  async (failure) => {
+    const incomplete = 'build_01JF8Z6Q3W5Y7A9C1E3G5J7K8X';
+    const fallback = 'build_01JF8Z6Q3W5Y7A9C1E3G5J7K7X';
+    const previous = `${game}/previous`;
+    const fallbackEntry = `${game}/${fallback}/game.js`;
+    const fallbackRuntime = 'OGM/runtime/0.2.0/bin/ogmrt';
+    const incompleteEntry = `${game}/${incomplete}/game.js`;
+    const incompleteRuntime = 'OGM/runtime/0.3.0/bin/ogmrt';
+    const incompleteFiles = installedGame(incomplete, 'current game');
+    const pak = `${game}/${incomplete}/ogmpak.json`;
+    if (failure === 'missing') delete incompleteFiles[incompleteEntry];
+    if (failure === 'empty') incompleteFiles[incompleteEntry] = '';
+    if (failure === 'truncated') incompleteFiles[incompleteEntry] = 'current';
+    if (failure === 'corrupt manifest') incompleteFiles[pak] = '{';
+    const { root, tree, writes } = await card({
+      [currentGame]: `${incomplete}\n`,
+      ...incompleteFiles,
+      [previous]: `${fallback}\n`,
+      ...installedGame(fallback, 'working game'),
+      [currentRuntime]: '0.3.0\n',
+      ...installedRuntime('0.3.0'),
+      [incompleteRuntime]: '',
+      [previousRuntime]: '0.2.0\n',
+      ...installedRuntime('0.2.0'),
+    });
+
+    await expect(writeCard(root, exp, { fetchFile: exportFiles(payload) })).resolves.toMatchObject({ pruned: 2 });
+    expect(writes).not.toContain(previous);
+    expect(writes).not.toContain(previousRuntime);
+    expect(tree.get(previous)).toBe(`${fallback}\n`);
+    expect(tree.get(previousRuntime)).toBe('0.2.0\n');
+    expect(tree.has(fallbackEntry)).toBe(true);
+    expect(tree.has(fallbackRuntime)).toBe(true);
+  },
+);
+
+it.each([
+  { state: 'on trial', files: { 'OGM/runtime/pending': '0\n0.3.0\n', 'OGM/runtime/0.3.0/.ok': '{}' } },
+  { state: 'on a legacy trial', files: { 'OGM/runtime/pending': '2\n', 'OGM/runtime/0.3.0/.ok': '{}' } },
+  { state: 'known bad', files: { 'OGM/runtime/bad': '0.3.0\n' } },
+  { state: 'truncated', files: { 'OGM/runtime/0.3.0/bin/ogmrt': 'runtime' } },
+])('keeps the healthy rollback when the current runtime is $state', async ({ files }) => {
+  const fallback = '0.2.0';
+  const trial = '0.3.0';
   const { root, tree, writes } = await card({
-    [currentGame]: `${incomplete}\n`,
-    [`${game}/${incomplete}/ogmpak.json`]: '{}',
-    [`${game}/${incomplete}/game.json`]: '{}',
-    [previous]: `${fallback}\n`,
-    [`${game}/${fallback}/ogmpak.json`]: '{}',
-    [`${game}/${fallback}/game.json`]: '{}',
-    [fallbackEntry]: 'working game',
-    [currentRuntime]: '0.3.0\n',
-    ...currentRuntimeFiles,
-    ...(failure === 'empty' ? { [incompleteEntry]: '', [incompleteRuntime]: '' } : {}),
-    [previousRuntime]: '0.2.0\n',
-    ...installedRuntime('0.2.0'),
+    ...installedRuntime(fallback),
+    ...installedRuntime(trial),
+    [currentRuntime]: `${trial}\n`,
+    [previousRuntime]: `${fallback}\n`,
+    ...files,
   });
 
-  await expect(writeCard(root, exp, { fetchFile: exportFiles(payload) })).resolves.toMatchObject({ pruned: 2 });
-  expect(writes).not.toContain(previous);
+  await writeCard(root, exp, { fetchFile: exportFiles(payload) });
+
+  expect(tree.get(currentRuntime)).toBe(`${exp.playerVersion}\n`);
+  expect(tree.get(previousRuntime)).toBe(`${fallback}\n`);
+  expect(tree.has(`OGM/runtime/${fallback}/bin/ogmrt`)).toBe(true);
+  if ('OGM/runtime/0.3.0/.ok' in files) expect(tree.has('OGM/runtime/0.3.0/.ok')).toBe(true);
   expect(writes).not.toContain(previousRuntime);
-  expect(tree.get(previous)).toBe(`${fallback}\n`);
-  expect(tree.get(previousRuntime)).toBe('0.2.0\n');
-  expect(tree.has(fallbackEntry)).toBe(true);
-  expect(tree.has(fallbackRuntime)).toBe(true);
+  if (files['OGM/runtime/pending'] === '2\n') {
+    expect(tree.get('OGM/runtime/pending')).toBe(`2\n${trial}\n`);
+    expect(writes.indexOf('OGM/runtime/pending')).toBeLessThan(writes.indexOf(currentRuntime));
+  }
 });
 
 it('retains the real rollback build when interrupted after the game pointer switches', async () => {
@@ -263,12 +343,8 @@ it('retains the real rollback build when interrupted after the game pointer swit
   const fromWifi = {
     [currentGame]: `${past}\n`,
     [previous]: `${older}\n`,
-    [`${game}/${past}/ogmpak.json`]: '{}',
-    [`${game}/${past}/game.json`]: '{}',
-    [`${game}/${older}/ogmpak.json`]: '{}',
-    [`${game}/${older}/game.json`]: '{}',
-    [pastJs]: 'current',
-    [olderJs]: 'Wi-Fi rollback',
+    ...installedGame(past, 'current'),
+    ...installedGame(older, 'Wi-Fi rollback'),
   };
   const stamp = manifest({ [currentGame]: `${older}\n`, [olderJs]: 'last stamped build' });
   const { root, tree } = await card({ ...fromWifi, [manifestPath]: stamp });
@@ -292,9 +368,7 @@ it('retries failed cleanup after commit without rewriting any files', async () =
   const older = `${game}/build_01JF8Z6Q3W5Y7A9C1E3G5J7K7X`;
   const { root, tree, writes } = await card({
     [currentGame]: `${past}\n`,
-    [`${game}/${past}/ogmpak.json`]: '{}',
-    [`${game}/${past}/game.json`]: '{}',
-    [`${game}/${past}/game.js`]: 'previous',
+    ...installedGame(past, 'previous'),
     [`${older}/game.js`]: 'obsolete',
   });
   const fetchFile = exportFiles(payload);

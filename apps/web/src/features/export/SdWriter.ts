@@ -1,6 +1,7 @@
 import {
   handheldFirmwareSchema,
   handheldGameStampSchema,
+  ogmPakManifestSchema,
   playerVersionSchema,
   type ExportResponse,
   type HandheldFirmware,
@@ -13,7 +14,7 @@ const pairingPath = 'OGM/pair.json';
 const credentialPath = 'OGM/data/credential.json';
 const runtimeCurrent = 'OGM/runtime/current';
 const gameCurrent = /^OGM\/games\/[a-z0-9]+(?:-[a-z0-9]+)*\/current$/u;
-const gamePayload = /^OGM\/games\/[a-z0-9]+(?:-[a-z0-9]+)*\/([^/]+)\/.+$/u;
+const gamePayload = /^OGM\/games\/[a-z0-9]+(?:-[a-z0-9]+)*\/([^/]+)\/(.+)$/u;
 const runtimePayload = /^OGM\/runtime\/([^/]+)\/.+$/u;
 const otherPayload = /^(?:App\/OGM|Apps\/OGM\.pak|Tools\/miyoomini\/OGM\.pak|Roms|Saves)\/.+$/u;
 const invalidFatPart = /[^\x20-\x7E]|[:*?"<>|\\]|[. ]$|^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/iu;
@@ -40,6 +41,7 @@ type Pointer = {
   next: string;
   previous?: string;
   previousWrite?: Blob;
+  pendingWrite?: Blob;
   changed: boolean;
 };
 
@@ -127,6 +129,17 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
+function isEntry(value: unknown): value is Entry {
+  return (
+    isRecord(value) &&
+    typeof value.sha256 === 'string' &&
+    /^[a-f0-9]{64}$/u.test(value.sha256) &&
+    typeof value.size === 'number' &&
+    Number.isSafeInteger(value.size) &&
+    value.size >= 0
+  );
+}
+
 function parseManifest(value: unknown): SdManifest | undefined {
   if (!isRecord(value) || value.v !== 1 || !isRecord(value.files)) return;
   const firmware = handheldFirmwareSchema.safeParse(value.fw);
@@ -137,16 +150,7 @@ function parseManifest(value: unknown): SdManifest | undefined {
   const directories = new Set<string>();
   for (const [path, entry] of Object.entries(value.files)) {
     const parts = path.split('/');
-    if (!parts.every(safePart) || !validExportPath(path)) return;
-    if (
-      !isRecord(entry) ||
-      typeof entry.sha256 !== 'string' ||
-      !/^[a-f0-9]{64}$/u.test(entry.sha256) ||
-      typeof entry.size !== 'number' ||
-      !Number.isSafeInteger(entry.size) ||
-      entry.size < 0
-    )
-      return;
+    if (!parts.every(safePart) || !validExportPath(path) || !isEntry(entry)) return;
     const key = path.toLowerCase();
     if (filePaths.has(key) || directories.has(key)) return;
     filePaths.add(key);
@@ -162,12 +166,7 @@ function parseManifest(value: unknown): SdManifest | undefined {
 
 export async function readCardManifest(root: FileSystemDirectoryHandle): Promise<SdManifest | undefined> {
   const existing = await optionalHandle(file(root, manifestPath));
-  if (!existing) return;
-  try {
-    return parseManifest(JSON.parse(await existing.text()));
-  } catch (error) {
-    if (!(error instanceof SyntaxError)) throw error;
-  }
+  return parseManifest(await readJson(existing));
 }
 
 function isPointer(path: string): boolean {
@@ -252,15 +251,78 @@ async function readPointer(root: FileSystemDirectoryHandle, path: string): Promi
   if (current && current.size <= 257) return current;
 }
 
-async function hasLaunchFiles(root: FileSystemDirectoryHandle, folder: string, runtime: boolean): Promise<boolean> {
-  const required = runtime
-    ? ['run.sh', 'bin/ogmrt', 'js/player.js', 'js/host.js']
-    : ['ogmpak.json', 'game.json', 'game.js'];
+async function readJson(blob: File | undefined, maxBytes = Infinity): Promise<unknown> {
+  if (!blob || blob.size > maxBytes) return;
+  try {
+    return JSON.parse(await blob.text());
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+  }
+}
+
+async function matchesInventory(
+  root: FileSystemDirectoryHandle,
+  folder: string,
+  files: Record<string, unknown>,
+  signal?: AbortSignal,
+): Promise<boolean> {
+  for (const [name, entry] of Object.entries(files)) {
+    checkCardAbort(signal);
+    if (!name.split('/').every(safePart) || !isEntry(entry)) return false;
+    const installed = await optionalHandle(file(root, `${folder}/${name}`));
+    if (!installed || !(await matchesFile(installed, entry))) return false;
+  }
+  return true;
+}
+
+async function hasGamePayload(root: FileSystemDirectoryHandle, folder: string, buildId: string, signal?: AbortSignal) {
+  const slug = parentPath(folder).split('/').at(-1);
+  const pakFile = await optionalHandle(file(root, `${folder}/ogmpak.json`));
+  const pak = ogmPakManifestSchema.safeParse(await readJson(pakFile, 1024 * 1024));
+  if (!pak.success || pak.data.kind !== 'ogm' || pak.data.slug !== slug || !pak.data.files[pak.data.entry]?.size)
+    return false;
+  const stampFile = await optionalHandle(file(root, `${folder}/game.json`));
+  const stamp = handheldGameStampSchema.safeParse(await readJson(stampFile, 4096));
+  if (!stamp.success || stamp.data.kind !== 'ogm' || stamp.data.slug !== slug || stamp.data.buildId !== buildId)
+    return false;
+  return matchesInventory(root, folder, pak.data.files, signal);
+}
+
+async function hasRuntimePayload(
+  root: FileSystemDirectoryHandle,
+  folder: string,
+  version: string,
+  signal?: AbortSignal,
+) {
+  const required = ['run.sh', 'bin/ogmrt', 'js/player.js', 'js/host.js'];
+  const descriptor = await optionalHandle(file(root, `${folder}/runtime.json`));
+  if (descriptor) {
+    const metadata = await readJson(descriptor, 1024 * 1024);
+    if (!isRecord(metadata) || metadata.v !== 1 || metadata.version !== version || metadata.target !== 'miyoo-mini')
+      return false;
+    const files = metadata.files;
+    if (!isRecord(files) || !required.every((name) => isEntry(files[name]) && files[name].size > 0)) return false;
+    return matchesInventory(root, folder, files, signal);
+  }
+  // Older Player releases have no per-file runtime inventory.
   for (const name of required) {
     const installed = await optionalHandle(file(root, `${folder}/${name}`));
     if (!installed?.size) return false;
   }
   return true;
+}
+
+async function readRuntimeTrial(root: FileSystemDirectoryHandle, current?: string, previous?: string) {
+  const pendingFile = await readPointer(root, 'OGM/runtime/pending');
+  const [attempts, version] = (await pendingFile?.text())?.split('\n') ?? [];
+  const legacy = pendingFile && !version?.trim();
+  const pending = legacy && current !== previous ? current : version?.trim();
+  const badFile = await optionalHandle(file(root, 'OGM/runtime/bad'));
+  const bad = badFile && badFile.size <= 64 * 1024 ? (await badFile.text()).split(/\s+/u) : [];
+  // A legacy counter follows `current` unless we bind it to the outgoing runtime before switching.
+  const pendingWrite =
+    legacy && playerVersionSchema.safeParse(current).success ? new Blob([`${attempts}\n${current}\n`]) : undefined;
+  return { unfit: new Set([pending, ...bad]), pendingWrite };
 }
 
 async function preparePointer(
@@ -287,19 +349,22 @@ async function preparePointer(
   const current = unchanged ? next : (await installed?.text())?.trim();
   const previousPointer = await readPointer(root, `${folder}/previous`);
   const previousText = await previousPointer?.text();
-  for (const previous of [current, previousText?.trim()]) {
-    if (
-      previous &&
-      previous !== next &&
-      schema.safeParse(previous).success &&
-      (await hasLaunchFiles(root, `${folder}/${previous}`, runtime))
-    ) {
-      const text = `${previous}\n`;
-      const previousWrite = previousText === text ? undefined : new Blob([text]);
-      return { path, directory: folder, blob, next, previous, previousWrite, changed: !unchanged };
-    }
+  const fallback = previousText?.trim();
+  const trial = runtime ? await readRuntimeTrial(root, current, fallback) : undefined;
+  const pendingWrite = unchanged ? undefined : trial?.pendingWrite;
+  const pointer = { path, directory: folder, blob, next, pendingWrite, changed: !unchanged };
+  for (const previous of [current, fallback]) {
+    if (!previous || previous === next || !schema.safeParse(previous).success || trial?.unfit.has(previous)) continue;
+    const candidate = `${folder}/${previous}`;
+    const intact = runtime
+      ? await hasRuntimePayload(root, candidate, previous, deps.signal)
+      : await hasGamePayload(root, candidate, previous, deps.signal);
+    if (!intact) continue;
+    const text = `${previous}\n`;
+    const previousWrite = previousText === text ? undefined : new Blob([text]);
+    return { ...pointer, previous, previousWrite };
   }
-  return { path, directory: folder, blob, next, changed: !unchanged };
+  return pointer;
 }
 
 async function prune(
@@ -395,9 +460,15 @@ async function performWrite<ImportResult>(
     checkCardAbort(signal);
     if (isPointer(path)) {
       pointers.push(await preparePointer(root, target, path, entry, deps));
-    } else if (path.startsWith('Saves/') || (card && sameEntry(entry, card.files[path]))) {
+    } else if (path.startsWith('Saves/') || (card?.fw === target.fw && sameEntry(entry, card.files[path]))) {
       const existing = await optionalHandle(file(root, path));
-      if (existing) sizes.set(path, existing.size);
+      if (!existing) continue;
+      const gameFile = gamePayload.exec(path)?.[2];
+      const immutable = runtimePayload.test(path) || (gameFile !== undefined && gameFile !== 'game.json');
+      // An interrupted update can replace a shared path while its old inventory entry stays on the card.
+      if (path.startsWith('Saves/') || immutable || (await matchesFile(existing, entry))) {
+        sizes.set(path, existing.size);
+      }
     }
   }
   // Publish the Player before any game that may need the new runtime.
@@ -417,7 +488,11 @@ async function performWrite<ImportResult>(
     const manifestBlob = new Blob([`${JSON.stringify(inventory, null, 2)}\n`]);
     const total =
       payloads.reduce((sum, path) => sum + target.files[path]!.size, 0) +
-      pointers.reduce((sum, pointer) => sum + pointer.blob.size + (pointer.previousWrite?.size ?? 0), 0) +
+      pointers.reduce(
+        (sum, pointer) =>
+          sum + pointer.blob.size + (pointer.previousWrite?.size ?? 0) + (pointer.pendingWrite?.size ?? 0),
+        0,
+      ) +
       manifestBlob.size;
     let bytes = 0;
     const write = async (path: string, blob: Blob) => {
@@ -429,8 +504,9 @@ async function performWrite<ImportResult>(
     for (const path of payloads) {
       await write(path, await download(path, target.files[path]!, deps));
     }
-    for (const { directory, path, blob, previousWrite } of pointers) {
+    for (const { directory, path, blob, previousWrite, pendingWrite } of pointers) {
       if (previousWrite) await write(`${directory}/previous`, previousWrite);
+      if (pendingWrite) await write(`${directory}/pending`, pendingWrite);
       await write(path, blob);
     }
     await write(manifestPath, manifestBlob);
