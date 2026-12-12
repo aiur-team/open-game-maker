@@ -83,6 +83,7 @@ type PlatformHudProps = {
 };
 
 const defaultCreditsApi = (gameId: string, buildId: string) => getCredits(gameId, buildId);
+const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
 
 function loadGameOptions(gameId: string, options: NonNullable<GameManifest['gameOptions']>) {
   let stored: unknown;
@@ -284,8 +285,17 @@ export function PlatformHud({
 
   useEffect(() => {
     if (!paused) return;
+    const owner = Symbol();
+    pausedHudOwners.set(frame, owner);
     frame.pause();
-    return () => frame.resume();
+    return () => {
+      // A remount can claim the same paused frame before the outgoing HUD releases it.
+      queueMicrotask(() => {
+        if (pausedHudOwners.get(frame) !== owner) return;
+        pausedHudOwners.delete(frame);
+        frame.resume();
+      });
+    };
   }, [frame, paused]);
 
   useEffect(() => {

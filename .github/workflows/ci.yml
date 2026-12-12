@@ -18,7 +18,9 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || github.event.pull_request.number || github.ref }}
+  # PR-head pushes use pull_request synchronize. Direct pushes to main share one pending slot.
+  # A manual rerun of an older main push must not take that slot from a fresh push.
+  group: ci-${{ (github.event_name == 'push' && github.run_attempt > 1 && format('rerun-{0}', github.run_id)) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 
 env:
@@ -28,9 +30,13 @@ jobs:
   changes:
     name: detect changes
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     outputs:
       browser: ${{ steps.detect.outputs.browser }}
       voice_host: ${{ steps.detect.outputs.voice_host }}
+      main_base: ${{ steps.detect.outputs.main_base }}
       handheld: ${{ steps.detect.outputs.handheld }}
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +50,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MQ_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           MQ_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: |
           # Every package with browser tests, its workspace dependencies and the shared inputs (#2220).
           # A plain assignment so a script failure fails the step (an empty list would diff the whole tree).
@@ -58,8 +64,10 @@ jobs:
             base="$MQ_BASE_SHA"
             head="$MQ_HEAD_SHA"
           else
-            base="$PUSH_BEFORE_SHA"
             head="$GITHUB_SHA"
+            # The immediate predecessor may have lost its pending CI run.
+            base=$(bash .github/scripts/main-ci-base.sh "$head")
+            echo "main_base=$base" >> "$GITHUB_OUTPUT"
           fi
 
           if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
@@ -218,7 +226,13 @@ jobs:
       - name: UI library gate
         env:
           UI_LINT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        run: node apps/web/tools/ui-lint.mjs ${UI_LINT_BASE:+--base "$UI_LINT_BASE"}
+          MAIN_CI_BASE: ${{ needs.changes.outputs.main_base }}
+        run: |
+          args=(${UI_LINT_BASE:+--base "$UI_LINT_BASE"})
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            args+=(--baseline-since "$MAIN_CI_BASE")
+          fi
+          node apps/web/tools/ui-lint.mjs "${args[@]}"
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
@@ -375,6 +389,45 @@ jobs:
         env:
           OGM_X86_TEST_OUTPUTS: ${{ github.workspace }}/packages/handheld-runtime/build/x86/test
         run: packages/handheld-runtime/scripts/test-arm.sh
+      - if: env.HANDHELD_CHANGED == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test the performance gate
+        if: env.HANDHELD_CHANGED == 'true'
+        working-directory: packages/handheld-runtime
+        run: node --test scripts/perf-gate.test.mjs
+      - name: Build the base runtime for Callgrind
+        id: handheld_base
+        if: env.HANDHELD_CHANGED == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.changes.outputs.main_base || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            echo "Ir delta skipped: event has no base commit"
+            exit 0
+          fi
+          git cat-file -e "$BASE_SHA^{commit}"
+          if ! git cat-file -e "$BASE_SHA:packages/handheld-runtime/CMakeLists.txt" 2>/dev/null; then
+            echo "Ir delta skipped: base has no handheld runtime"
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/handheld-runtime-base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/handheld-runtime-base/packages/handheld-runtime"
+          cmake --preset x86-release
+          cmake --build --preset x86-release --parallel "$(nproc)" --target ogmrt
+          echo "bin=$PWD/build/x86/ogmrt" >> "$GITHUB_OUTPUT"
+      - name: Check handheld performance budgets
+        if: env.HANDHELD_CHANGED == 'true'
+        working-directory: packages/handheld-runtime
+        env:
+          BASE_BIN: ${{ steps.handheld_base.outputs.bin }}
+        run: |
+          base_args=()
+          if [[ -n "$BASE_BIN" ]]; then
+            base_args=(--base-bin "$BASE_BIN")
+          fi
+          node scripts/perf-gate.mjs "${base_args[@]}" --json "$RUNNER_TEMP/perf.json"
 
   required:
     name: required

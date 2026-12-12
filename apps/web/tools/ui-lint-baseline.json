@@ -121,23 +121,16 @@
     "own-modal-sheet": 1
   },
   "apps/web/src/features/worker-builds/BuildTracker.tsx": {
-    "own-modal-sheet": 1,
     "own-progress-bar": 1
   },
   "apps/web/src/features/worker-builds/CommandReviewCard.tsx": {
     "own-button": 1
   },
   "apps/web/src/features/worker-builds/ReviewInbox.tsx": {
-    "own-modal-sheet": 2
+    "own-modal-sheet": 1
   },
   "apps/web/src/features/worker-builds/ReviewMatrix.tsx": {
     "own-button": 1
-  },
-  "apps/web/src/features/worker-builds/TicketConversation.tsx": {
-    "own-modal-sheet": 1
-  },
-  "apps/web/src/features/worker-builds/TicketDetail.tsx": {
-    "own-modal-sheet": 1
   },
   "apps/web/src/features/worker-builds/build-tracker.css": {
     "backdrop-filter": 1,
@@ -218,18 +211,12 @@
   "apps/web/src/routes/live/LiveScreen.tsx": {
     "own-progress-bar": 1
   },
-  "apps/web/src/routes/new/SoundStep.tsx": {
-    "own-modal-sheet": 1
-  },
   "apps/web/src/routes/new/StyleStep.tsx": {
     "own-button": 3
   },
   "apps/web/src/routes/new/new.css": {
     "backdrop-filter": 2,
     "box-shadow": 1
-  },
-  "apps/web/src/routes/new/sound-step.css": {
-    "box-shadow": 2
   },
   "apps/web/src/routes/review/review-screen.css": {
     "backdrop-filter": 1

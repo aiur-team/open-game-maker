@@ -59,8 +59,25 @@ it('prevents a blank inline scrim press from moving focus outside the dialog', (
 
   expect(fireEvent(dialog.parentElement!, press())).toBe(false);
   expect(fireEvent(back, press())).toBe(true);
+  fireEvent.click(dialog.parentElement!);
+  expect(close).not.toHaveBeenCalled();
   expect(back).toHaveFocus();
   fireEvent.keyDown(back, { key: 'Escape' });
+  expect(close).toHaveBeenCalledOnce();
+});
+
+it('dismisses an opt-in dialog only when the scrim itself is clicked', () => {
+  const close = vi.fn();
+  render(
+    <GlassDialog title="Assets" closeOnBackdrop onClose={close}>
+      <button>Keep browsing</button>
+    </GlassDialog>,
+  );
+  const dialog = screen.getByRole('dialog', { name: 'Assets' });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Keep browsing' }));
+  expect(close).not.toHaveBeenCalled();
+  fireEvent.click(dialog.parentElement!);
   expect(close).toHaveBeenCalledOnce();
 });
 

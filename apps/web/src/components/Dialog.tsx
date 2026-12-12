@@ -16,6 +16,7 @@ export function Dialog({
   inline,
   part,
   children,
+  closeOnBackdrop = false,
   role = 'dialog',
 }: {
   title: ReactNode;
@@ -28,6 +29,7 @@ export function Dialog({
   inline?: boolean;
   part?: string;
   children?: ReactNode;
+  closeOnBackdrop?: boolean;
   /** `alertdialog` for a question that interrupts (a destructive confirm). */
   role?: 'dialog' | 'alertdialog';
 }) {
@@ -50,6 +52,7 @@ export function Dialog({
       return;
     }
     if (event.key !== 'Tab') return;
+    event.stopPropagation();
     const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     if (focusable.length === 0) {
       event.preventDefault();
@@ -84,6 +87,13 @@ export function Dialog({
       onPointerDown={(event) => {
         if (inline && event.target === event.currentTarget) event.preventDefault();
       }}
+      onClick={
+        closeOnBackdrop
+          ? (event) => {
+              if (event.target === event.currentTarget) onClose();
+            }
+          : undefined
+      }
     >
       <section
         ref={dialogRef}
