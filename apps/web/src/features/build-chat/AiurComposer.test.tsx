@@ -310,6 +310,41 @@ it('limits the file picker and reuses uploaded attachments after a failed send',
   }
 });
 
+it('waits for the remaining attachment uploads before allowing a retry', async () => {
+  const slow = new File(['slow'], 'slow.txt', { type: 'text/plain' });
+  const flaky = new File(['flaky'], 'flaky.txt', { type: 'text/plain' });
+  let finishSlowUpload!: () => void;
+  const slowUpload = new Promise<void>((resolve) => {
+    finishSlowUpload = resolve;
+  });
+  let failedOnce = false;
+  const uploadAttachment = vi.fn(async (_job, file: File) => {
+    if (file === slow) await slowUpload;
+    if (file === flaky && !failedOnce) {
+      failedOnce = true;
+      throw new Error('Upload failed');
+    }
+    return { id: file.name, kind: 'text' as const, name: file.name, mime: 'text/plain' as const, bytes: file.size };
+  });
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const { container } = render(<AiurComposer jobId="job-1" postText={postText} uploadAttachment={uploadAttachment} />);
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  const picker = composer.shadowRoot!.querySelector('input[type="file"]')!;
+  fireEvent.change(picker, { target: { files: [slow, flaky] } });
+  await waitFor(() => expect(composer.attachments).toHaveLength(2));
+
+  await act(async () => fireEvent.click(composerButton(composer, 'send')));
+  expect(failedOnce).toBe(true);
+  expect(composer).toHaveAttribute('aria-busy', 'true');
+
+  await act(async () => finishSlowUpload());
+  expect(composer).not.toHaveAttribute('aria-busy');
+  expect(postText).not.toHaveBeenCalled();
+  await act(async () => expect(await composer.send()).toBe(true));
+  expect(uploadAttachment.mock.calls.map(([, file]) => file.name)).toEqual(['slow.txt', 'flaky.txt', 'flaky.txt']);
+  expect(postText).toHaveBeenCalledExactlyOnceWith('job-1', '', ['slow.txt', 'flaky.txt']);
+});
+
 it('uploads the file again after a post refuses its attachment id', async () => {
   const file = new File(['note'], 'note.txt', { type: 'text/plain' });
   const uploadAttachment = vi.fn().mockResolvedValueOnce({ id: 'refused' }).mockResolvedValueOnce({ id: 'fresh' });
@@ -687,19 +722,32 @@ it.each([false, true])(
   async (refreshed) => {
     const { probeVoice } = await import('./voice');
     const probe = vi.mocked(probeVoice).mockResolvedValueOnce({ available: false, code: 'api_401' });
-    if (refreshed)
-      probe.mockResolvedValueOnce({ available: true, token: 'new', url: 'wss://example.test', expiresAt: '' });
-    else probe.mockRejectedValueOnce(new ApiError(401, { error: 'fresh_sign_in_required' }));
+    let finishProbe!: () => void;
+    probe.mockImplementationOnce(
+      () =>
+        new Promise((resolve, reject) => {
+          finishProbe = () => {
+            if (refreshed) resolve({ available: true, token: 'new', url: 'wss://example.test', expiresAt: '' });
+            else reject(new ApiError(401, { error: 'fresh_sign_in_required' }));
+          };
+        }),
+    );
     fake.start.mockClear();
     const { container, findByRole } = render(
       <AiurComposer jobId="executor-thread" voiceTarget={executorTarget} postText={vi.fn()} />,
     );
     const composer = container.querySelector('aiur-composer') as ComposerElement;
     await act(async () => expect(composer.adapters.voice).toBeDefined());
-    await switchToLive(composer);
-
+    await switchToLive(composer, 'Adjust the button.');
+    await waitFor(() => expect(probe).toHaveBeenLastCalledWith(executorTarget, { reauthenticate: true }));
+    const input = composer.shadowRoot!.querySelector('textarea')!;
+    expect(input).toBeDisabled();
+    expect(composerButton(composer, 'attach')).toBeDisabled();
+    expect(composerButton(composer, 'send')).toBeDisabled();
+    await act(async () => finishProbe());
     expect(await findByRole('alert')).toHaveTextContent(refreshed ? '(voice: starting)' : '(voice: api_401)');
-    expect(probeVoice).toHaveBeenLastCalledWith(executorTarget, { reauthenticate: true });
+    expect(input).not.toBeDisabled();
+    expect(composer.value).toBe('Adjust the button.');
     expect(fake.start).not.toHaveBeenCalled();
     if (refreshed) {
       await switchToLive(composer);
@@ -1079,11 +1127,11 @@ it('rejects a second voice start and allows a new start after a remote end', asy
   await waitFor(() => expect(fake.start).toBeDefined());
   const first = composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' });
   const input = composer.shadowRoot!.querySelector<HTMLTextAreaElement>('textarea')!;
-  expect(input.readOnly).toBe(true);
+  expect(input).toBeDisabled();
   await expect(composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' })).rejects.toThrow('already starting');
   finish();
   await first;
-  expect(input.readOnly).toBe(false);
+  expect(input).not.toBeDisabled();
   fake.listeners.get('voice:ended')!({});
   await expect(composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' })).resolves.toBeDefined();
 });
@@ -1101,7 +1149,7 @@ it('keeps the draft and restores the mic when a call ends during startup', async
   );
   const composer = container.querySelector('aiur-composer') as ComposerElement;
   await switchToLive(composer, 'Adjust the button.');
-  await waitFor(() => expect(composer.shadowRoot!.querySelector('textarea')!.readOnly).toBe(true));
+  await waitFor(() => expect(composer.shadowRoot!.querySelector('textarea')).toBeDisabled());
 
   await act(async () => {
     fake.listeners.get('voice:ended')!({ reason: 'user_end' });

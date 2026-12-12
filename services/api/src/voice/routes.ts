@@ -177,8 +177,11 @@ function tokenResponse(
 const routes = new Hono<ApiBindings>().post('/api/v1/voice/token', async (c) => {
   const { principal, target, executor_point, executor_resume } = await authorizedTarget(c);
   const deps = c.get('deps');
-  const body = tokenResponse(deps, principal.userId, target);
-  if (target.kind === 'executor') bindExecutorCall(deps, target, executor_point, executor_resume);
+  const body = tokenResponse(deps, principal.userId, target, undefined, target.kind !== 'executor');
+  if (target.kind === 'executor' && target.session_id) {
+    bindExecutorCall(deps, target, executor_point, executor_resume);
+    registerVoiceTarget(target);
+  }
   return c.json(body);
 });
 

@@ -150,7 +150,7 @@ export function ExecutorThread({
       throw codedError('executor_attachments_full', 'Remove attachments before sending.');
     if (pointed?.crop) attachments.push(await uploadCrop(pointed.crop));
     const body = fit([text, ...pasted].filter(Boolean).join('\n\n')) || 'See attached.';
-    const sendContext = pointed ? { ...context, ...pointContext(pointed) } : context;
+    const sendContext = pointed ? pointContext(pointed) : context;
     // A retry of the same message keeps its id, so a send whose reply was lost is not delivered twice.
     const key = JSON.stringify([body, attachments, sendContext]);
     const current = useThreadStore.getState();

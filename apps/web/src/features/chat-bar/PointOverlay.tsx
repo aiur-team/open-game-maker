@@ -13,7 +13,7 @@ function visibleRect(element: Element): DOMRect | undefined {
   if (rect.bottom > 0 && rect.right > 0 && rect.top < window.innerHeight && rect.left < window.innerWidth) return rect;
 }
 
-export function PointOverlay({ onClose }: { onClose(restoreFocus: boolean): void }) {
+export function PointOverlay({ onClose }: { onClose(): void }) {
   const overlay = useRef<HTMLDivElement>(null);
   const attempt = useRef<AbortController | null>(null);
   const [selected, setSelected] = useState<ReturnType<typeof pointTarget> & { rect: DOMRect; locked: boolean }>();
@@ -21,7 +21,7 @@ export function PointOverlay({ onClose }: { onClose(restoreFocus: boolean): void
   const [busy, setBusy] = useState(false);
   const cancel = useCallback(() => {
     attempt.current?.abort();
-    onClose(true);
+    onClose();
   }, [onClose]);
   useEffect(() => () => attempt.current?.abort(), []);
   useEffect(() => {
@@ -116,8 +116,8 @@ export function PointOverlay({ onClose }: { onClose(restoreFocus: boolean): void
             void describePoint(selected.element, selected.component, overlay.current, controller.signal)
               .then((pointed) => {
                 if (controller.signal.aborted) return;
-                onClose(false);
                 openThreadPointing(pointed);
+                onClose();
               })
               .finally(() => {
                 attempt.current = null;

@@ -1,7 +1,7 @@
 import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import { describe, expect, it, vi } from 'vitest';
 
-import { buildBriefing } from '../../src/voice/briefing-push.js';
+import { activeTargetFor, buildBriefing } from '../../src/voice/briefing-push.js';
 import { ids } from '../budget/fixture.js';
 import { asUser, makeApp } from '../helpers.js';
 import { worked } from './access-fixture.js';
@@ -73,6 +73,20 @@ describe('voice with the Executor thread (#2490)', () => {
   it('refuses a token when no core daemon is attached', async () => {
     const { post } = await setup({ daemon: false });
     expect((await post('/api/v1/voice/token', { target }, asUser(ids.creator))).status).toBe(503);
+  });
+
+  it('changes the active briefing target only when an Executor call can start', async () => {
+    const { token } = await setup();
+    const active = { kind: 'questions', game_id: ids.game, creator_id: ids.creator };
+    expect((await token({ target: active })).status).toBe(200);
+
+    expect((await token({ target })).status).toBe(200);
+    expect(activeTargetFor(ids.creator)).toEqual(active);
+    expect((await token({ target: callTarget, executor_resume: true })).status).toBe(409);
+    expect(activeTargetFor(ids.creator)).toEqual(active);
+
+    expect((await token({ target: callTarget })).status).toBe(200);
+    expect(activeTargetFor(ids.creator)).toEqual(callTarget);
   });
 
   it('keeps a draft confirmation from duplicating a real message', async () => {

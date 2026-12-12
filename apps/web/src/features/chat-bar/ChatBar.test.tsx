@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { GlassDialog } from '../../components/glass';
 import { closeThread, markSeen, useThreadStore } from '../executor-thread/thread';
 import { ChatBar } from './ChatBar';
 import { PointOverlay } from './PointOverlay';
@@ -9,7 +10,15 @@ import * as pointCapture from './point-capture';
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  useThreadStore.setState({ open: false, owner: undefined, journal: [], queued: [], local: [], loaded: false });
+  useThreadStore.setState({
+    open: false,
+    owner: undefined,
+    journal: [],
+    queued: [],
+    local: [],
+    loaded: false,
+    pointed: undefined,
+  });
 });
 
 function showPointTarget(element: HTMLElement) {
@@ -64,6 +73,41 @@ it('cancels the screenshot and keeps the thread closed when Escape is pressed du
     });
     expect(capture.mock.calls[0]?.[2].aborted).toBe(true);
     expect(useThreadStore.getState().open).toBe(false);
+    expect(screen.getByRole('button', { name: 'Point at something' })).toHaveFocus();
+  } finally {
+    button.remove();
+    capture.mockRestore();
+    if (original) Object.defineProperty(document, 'elementsFromPoint', original);
+    else Reflect.deleteProperty(document, 'elementsFromPoint');
+  }
+});
+
+it('restores focus to the point button when the pointed conversation closes', async () => {
+  function Conversation() {
+    const open = useThreadStore((state) => state.open);
+    return open ? <GlassDialog title="Executor" onClose={closeThread} /> : null;
+  }
+
+  const original = Object.getOwnPropertyDescriptor(document, 'elementsFromPoint');
+  const button = document.createElement('button');
+  showPointTarget(button);
+  Object.defineProperty(document, 'elementsFromPoint', { configurable: true, value: () => [button] });
+  const capture = vi.spyOn(pointCapture, 'cropAround').mockResolvedValue(undefined);
+  try {
+    const { container } = render(
+      <>
+        <ChatBar creatorId="owner" />
+        <Conversation />
+      </>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Point at something' }));
+    fireEvent.pointerDown(container.querySelector('[data-gm-overlay-allowed]')!, { clientX: 10, clientY: 10 });
+    const confirm = screen.getByRole('button', { name: 'Comment on this' });
+    confirm.focus();
+    fireEvent.click(confirm);
+    const dialog = await screen.findByRole('dialog', { name: 'Executor' });
+    expect(dialog).toHaveFocus();
+    fireEvent.keyDown(dialog, { key: 'Escape' });
     expect(screen.getByRole('button', { name: 'Point at something' })).toHaveFocus();
   } finally {
     button.remove();

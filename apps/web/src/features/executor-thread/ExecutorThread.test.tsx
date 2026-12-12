@@ -78,7 +78,7 @@ afterEach(() => {
 });
 
 describe('executor thread', () => {
-  it('sends the pointed element and its crop with the next message', async () => {
+  it('sends the original point and crop even after the current game changes', async () => {
     const crop = new Blob(['image'], { type: 'image/webp' });
     vi.stubGlobal(
       'URL',
@@ -100,7 +100,15 @@ describe('executor thread', () => {
         crop,
       },
     });
-    render(<ExecutorThread creatorId={OWNER} title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
+    render(
+      <ExecutorThread
+        creatorId={OWNER}
+        title="Executor"
+        context={{ game_id: 'g_1', screen: '/g/g_1' }}
+        commands={[]}
+        onOpenCommand={vi.fn()}
+      />,
+    );
     expect(screen.getByText('GlassButton')).toBeTruthy();
     const composer = document.querySelector('aiur-composer') as ComposerElement;
     await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
@@ -114,6 +122,7 @@ describe('executor thread', () => {
       },
       attachments: [{ upload_id: 'up_1', kind: 'screenshot', mime_type: 'image/webp' }],
     });
+    expect(sent?.body).not.toHaveProperty('context.game_id');
     expect(useThreadStore.getState().pointed).toBeUndefined();
   });
 

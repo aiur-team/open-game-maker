@@ -213,6 +213,16 @@ export function AiurComposer({
       void context.resume().catch(() => undefined);
       return context;
     };
+    const disableComposer = () => {
+      const restoreInput = element.shadowRoot?.activeElement === input;
+      element.setAttribute('disabled', '');
+      return () => {
+        element.removeAttribute('disabled');
+        const { activeElement, body } = element.ownerDocument;
+        if (restoreInput && element.isConnected && (activeElement === body || activeElement === element))
+          element.focus();
+      };
+    };
     const {
       sync: syncControls,
       setCaption,
@@ -361,6 +371,7 @@ export function AiurComposer({
                 if (voiceStarting.current || voiceRef.current)
                   throw codedError('starting', 'Voice is already starting');
                 if (
+                  element.disabled ||
                   admissionInFlight.current ||
                   (lastAdmittedJob.current &&
                     voiceTarget.kind === 'edit' &&
@@ -371,11 +382,13 @@ export function AiurComposer({
                 let available = voiceAvailability.current;
                 if (executor && !available.available && available.code === 'api_401') {
                   voiceStarting.current = true;
+                  const enableComposer = disableComposer();
                   try {
                     available = await probeVoice(voiceTarget, { reauthenticate: true });
                     voiceAvailability.current = available;
                   } finally {
                     voiceStarting.current = false;
+                    enableComposer();
                   }
                   // A sign-in restored in another tab still needs a new gesture for Safari's microphone and audio.
                   if (available.available) throw codedError('starting', 'Tap again to start voice.');
@@ -528,8 +541,8 @@ export function AiurComposer({
                     else openingPending = '';
                   }
                 });
+                const enableComposer = disableComposer();
                 try {
-                  if (input) input.readOnly = true;
                   await voice.startFromGesture();
                 } catch (error) {
                   executorSession?.close();
@@ -540,7 +553,7 @@ export function AiurComposer({
                   throw error;
                 } finally {
                   voiceStarting.current = false;
-                  if (input) input.readOnly = false;
+                  enableComposer();
                 }
                 if (voiceRef.current !== voice) throw codedError('cancelled', 'Voice ended before the call was ready.');
                 socketStarted = true;
@@ -555,7 +568,6 @@ export function AiurComposer({
         : {}),
     };
     const postDraft: NonNullable<ComposerElement['onSend']> = async (text, attachments) => {
-      if (callbacks.current.sendDisabled) throw codedError('starting', 'Message is not ready to send');
       if (dictationFailed.current) throw codedError('incomplete_transcript', 'Review the dictation before sending');
       if (!element.isConnected) throw codedError('cancelled', 'The conversation was closed');
       const { startJob, postText, onPosted, onOptimistic, onFailed, uploadAttachment, wasAdmissionReused } =
@@ -592,7 +604,8 @@ export function AiurComposer({
       const separateText = !startJob || wasAdmissionReused?.() === true;
       if (opening) onOptimistic?.({ ...opening, job_id: target, awaitingAdmission: !separateText });
       if (startJob) pendingAdmission.current = { text: instruction, jobId: target };
-      const uploaded = await Promise.all(
+      // Keep the draft locked until every upload settles so a retry can reuse the successful uploads.
+      const uploads = await Promise.allSettled(
         attachments.map(async (attachment) => {
           const file = attachment.file;
           if (!(file instanceof File)) throw new Error('Invalid attachment');
@@ -605,6 +618,10 @@ export function AiurComposer({
           return uploaded;
         }),
       );
+      const uploaded = uploads.map((result) => {
+        if (result.status === 'rejected') throw result.reason;
+        return result.value;
+      });
       if ((separateText && text.trim()) || uploaded.length) {
         const optimistic =
           opening ??
@@ -640,18 +657,16 @@ export function AiurComposer({
       setError('');
     };
     element.onSend = async (text, attachments) => {
-      const restoreInput = element.shadowRoot?.activeElement === input;
+      if (element.disabled || callbacks.current.sendDisabled)
+        throw codedError('starting', 'Message is not ready to send');
       // The composer clears the submitted draft and its attachments after onSend resolves.
-      element.setAttribute('disabled', '');
+      const enableComposer = disableComposer();
       element.setAttribute('aria-busy', 'true');
       try {
         await postDraft(text, attachments);
       } finally {
-        element.removeAttribute('disabled');
         element.removeAttribute('aria-busy');
-        const { activeElement, body } = element.ownerDocument;
-        if (restoreInput && element.isConnected && (activeElement === body || activeElement === element))
-          element.focus();
+        enableComposer();
       }
     };
     const onError = (event: Event) => {
