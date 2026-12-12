@@ -404,6 +404,8 @@ export interface GameInstance<D, S> {
   serialize(): SaveData<S>;
   /** Optional native save/export at a safe checkpoint. `serialize` still returns the last complete snapshot. */
   serializeAsync?(): Promise<SaveData<S>>;
+  /** Called after the SDK sends a freshly serialized save to the host. */
+  onSaveWritten?(save: SaveData<S>): void;
   /** `false` mid-fight or mid-draft: the SDK's automatic save reuses the last safe save instead of `serialize()`. */
   canSaveNow?(): boolean;
   restore(save: SaveData<S>): void;

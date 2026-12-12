@@ -303,6 +303,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     };
     if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
     runtime.addCleanup(() => reports.dispose());
+    const savesEnabled = !scenario && module.manifest.saves;
     const saveMachine = createSaveMachine({
       instance: {
         serialize: () => instance.serialize(),
@@ -311,8 +312,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         },
         canSaveNow: () => instance.canSaveNow?.() !== false,
       },
-      // A scenario run never writes the player's save.
-      send: scenario ? () => undefined : send,
+      send: savesEnabled ? send : () => undefined,
+      onSaveWritten: savesEnabled ? (save) => instance.onSaveWritten?.(save) : undefined,
       captureThumbnail: () => thumbnails?.current(),
       onError: () => send('error', { code: 'save_unavailable', message: 'Save failed' }),
     });

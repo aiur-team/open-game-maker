@@ -61,6 +61,7 @@ const sdkExports = {
     applyDesign: 1,
     serialize: 1,
     serializeAsync: 1,
+    onSaveWritten: 1,
     restore: 1,
     restoreAsync: 1,
     migrate: 1,

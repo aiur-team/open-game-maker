@@ -27,6 +27,7 @@ export function createSaveMachine<S>(options: {
   instance: SaveGameInstance<S>;
   send: (type: 'save.write', payload: SaveWrite<S>) => void;
   onState?: (state: SaveState) => void;
+  onSaveWritten?: (save: SaveData<S>) => void;
   intervalMs?: number;
   visibilityDocument?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
   captureThumbnail?: () => string | undefined;
@@ -49,6 +50,13 @@ export function createSaveMachine<S>(options: {
   const transition = (state: SaveState) => {
     currentState = state;
     options.onState?.(state);
+  };
+  const notifySaveWritten = (save: SaveData<S>) => {
+    try {
+      options.onSaveWritten?.(save);
+    } catch (error) {
+      console.warn('The game could not acknowledge its written save', error);
+    }
   };
   const write = (reason: SaveWriteReason, supplied?: SaveData<S>) => {
     if (disposed || restoring || (!dirty && supplied === undefined)) return;
@@ -95,6 +103,7 @@ export function createSaveMachine<S>(options: {
           lastSafe = structuredClone(save);
           dirty = dirtyVersion !== startedAt;
           transition('saved_local');
+          notifySaveWritten(save);
         })
         .catch((error: unknown) => {
           if (!disposed && startedCapture === captureId) options.onError?.(error);
@@ -124,10 +133,12 @@ export function createSaveMachine<S>(options: {
       return;
     }
     let save = supplied;
+    let serialized = false;
     if (save === undefined) {
       if (options.instance.canSaveNow?.() === false) save = structuredClone(lastSafe);
       else {
         save = options.instance.serialize();
+        serialized = true;
         const thumbnail = options.captureThumbnail?.();
         if (thumbnail && !isSaveBytes(save.data)) {
           const pictured = { ...save, thumbnail };
@@ -143,6 +154,7 @@ export function createSaveMachine<S>(options: {
     options.send('save.write', { ...structuredClone(save), reason });
     dirty = false;
     transition('saved_local');
+    if (serialized) notifySaveWritten(save);
   };
 
   const intervalId = setInterval(() => write('interval'), options.intervalMs ?? 30_000);
