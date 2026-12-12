@@ -719,17 +719,14 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-composer-cost',
         name: 'GlassComposerCost',
         status: 'use',
-        rule: 'Show the estimated cost beside Send and warn above the field when it exceeds the daily build allowance.',
+        rule: 'Show the estimate at the top right of an edit chat card and highlight the remaining allowance when it is too low.',
         importLine: lib('GlassComposerCost'),
         exports: ['GlassComposerCost'],
         material: 'flat',
         demo: () => (
           <div className="ui-demo-stack">
-            <Row>
-              <GlassComposerCost cost="2–4%" />
-              <GlassComposerCost cost="12%" over />
-            </Row>
-            <GlassComposerCost variant="warning" quote={{ cost: '12%', left: '8%' }} />
+            <GlassComposerCost quote={{ cost: '2–4%' }} />
+            <GlassComposerCost quote={{ cost: '12%', left: '8%' }} />
           </div>
         ),
       },

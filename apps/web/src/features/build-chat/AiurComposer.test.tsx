@@ -1,8 +1,11 @@
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
+import { useRef } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import { GlassComposerCost } from '../../components/glass';
 import * as apiClient from '../../lib/api/client';
 import { AiurComposer } from './AiurComposer';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 
 const fake = vi.hoisted(() => ({
   listeners: new Map<string, (value: unknown) => void>(),
@@ -523,8 +526,8 @@ it('keeps the microphone as a mute control and shows both live voice transcripts
   expect(lines.map((line) => line.classList.contains('agent'))).toEqual([false, true]);
 });
 
-it('quotes a typed edit before sending it during live voice', async () => {
-  const estimate = vi.spyOn(apiClient, 'api').mockResolvedValue({
+it.each(['dictation', 'live voice'])('quotes an edit before sending during %s', async (mode) => {
+  const estimateApi = vi.spyOn(apiClient, 'api').mockResolvedValue({
     sizeClass: 'medium',
     confidence: 'low',
     fits: false,
@@ -532,39 +535,55 @@ it('quotes a typed edit before sending it during live voice', async () => {
     allowance: { rangePercent: [8, 12], remainingPercent: 8, overBalance: true },
   });
   const startJob = vi.fn().mockResolvedValue('job-1');
-  try {
-    const { container } = render(
-      <AiurComposer
-        jobId="draft"
-        estimateGameId="game"
-        voiceTarget={voiceTarget}
-        startJob={startJob}
-        postText={vi.fn()}
-      />,
+  function Draft() {
+    const draftRef = useRef<ComposerElement>(null);
+    const estimate = useEditComposerEstimate(draftRef, 'game');
+    return (
+      <>
+        <GlassComposerCost {...estimate} />
+        <AiurComposer
+          jobId="draft"
+          draftRef={draftRef}
+          voiceTarget={voiceTarget}
+          startJob={startJob}
+          postText={vi.fn()}
+        />
+      </>
     );
-    const composer = container.querySelector('aiur-composer') as ComposerElement;
+  }
+  try {
+    const { container } = render(<Draft />);
+    const composer = container.querySelector<ComposerElement>('aiur-composer')!;
     const shadow = composer.shadowRoot!;
     const mic = shadow.querySelector<HTMLButtonElement>('[part="mic"]')!;
-    const voice = shadow.querySelector<HTMLButtonElement>('[part="voice"]')!;
+    const send = shadow.querySelector<HTMLButtonElement>('[part="send"]')!;
+    const text = 'Make the sky purple';
     fireEvent.click(mic);
     await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
-    fireEvent.click(voice);
-    act(() => fake.listeners.get('transcript')!({ kind: 'final', text: '' }));
-    await waitFor(() => expect(composer).toHaveAttribute('data-voice-live'));
-    expect(estimate).not.toHaveBeenCalled();
+    expect(estimateApi).not.toHaveBeenCalled();
 
-    fireEvent.input(shadow.querySelector('textarea')!, { target: { value: 'Make the sky purple' } });
-    const send = shadow.querySelector<HTMLButtonElement>('[part="send"]')!;
+    if (mode === 'live voice') {
+      fireEvent.click(shadow.querySelector('[part="voice"]')!);
+      act(() => fake.listeners.get('transcript')!({ kind: 'final', text: '' }));
+      await waitFor(() => expect(composer).toHaveAttribute('data-voice-live'));
+      fireEvent.input(shadow.querySelector('textarea')!, { target: { value: text } });
+    } else {
+      act(() => fake.listeners.get('transcript')!({ kind: 'partial', text }));
+    }
+
     await waitFor(() => {
-      expect(estimate).toHaveBeenCalledWith('/budget/estimate', expect.anything());
-      expect(send.previousElementSibling).toHaveTextContent('12% daily');
-      expect(shadow.querySelector('[role="status"]')).toHaveTextContent('Estimated 12%, 8% left');
+      expect(estimateApi).toHaveBeenCalledWith('/budget/estimate', expect.anything());
+      expect(container.querySelector('.glass-composer-cost-pills')).toHaveTextContent('8% left~12%');
+      expect(container.querySelector('.glass-composer-cost-status')).toHaveTextContent('Estimated 12%, 8% left');
     });
     expect(startJob).not.toHaveBeenCalled();
-    await act(async () => fireEvent.click(send));
-    expect(startJob).toHaveBeenCalledWith('Make the sky purple');
+    await act(async () => {
+      fireEvent.click(send);
+      if (mode === 'dictation') fake.listeners.get('transcript')!({ kind: 'final', text });
+    });
+    expect(startJob).toHaveBeenCalledWith(text);
   } finally {
-    estimate.mockRestore();
+    estimateApi.mockRestore();
   }
 });
 

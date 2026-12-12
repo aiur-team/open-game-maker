@@ -1,18 +1,14 @@
 import { useEffect, useState, type RefObject } from 'react';
-import { createPortal } from 'react-dom';
-import { defineComposer, type AiurComposer as ComposerElement } from '@aiur/conversation';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { MemberEstimate } from '@ogm/contracts/browser';
-import { GlassComposerCost } from '../../components/glass/GlassComposerCost';
-import costCss from '../../components/glass/glass-composer-cost.css?inline';
+import type { ComposerCostQuote } from '../../components/glass/GlassComposerCost';
 import { api } from '../../lib/api/client';
 import { EDIT_JOB_COMPLEXITY } from './edit';
 
 const ESTIMATE_MAX_AGE_MS = 30_000;
 const estimateNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
-type Quote = { cost: string; left?: string; inBudgetUnits: boolean };
-
-function estimateQuote(estimate: MemberEstimate): Quote | undefined {
+function estimateQuote(estimate: MemberEstimate): ComposerCostQuote | undefined {
   const { allowance, rangeUnits } = estimate;
   if (!allowance) return;
   const { rangePercent, overBalance, remainingPercent } = allowance;
@@ -32,46 +28,25 @@ function estimateQuote(estimate: MemberEstimate): Quote | undefined {
   };
 }
 
-export function EditComposerEstimate({
-  composerRef,
-  gameId,
-  reading,
-}: {
-  composerRef: RefObject<ComposerElement | null>;
-  gameId: string;
-  reading: 'inline' | 'stacked';
-}) {
-  const [quote, setQuote] = useState<Quote>();
-  const [mounts, setMounts] = useState<{ chip: HTMLElement; warning: HTMLElement }>();
+export function useEditComposerEstimate(composerRef: RefObject<ComposerElement | null>, gameId?: string) {
+  const [quote, setQuote] = useState<ComposerCostQuote>();
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
-    defineComposer();
+    setQuote(undefined);
+    setRefreshing(false);
     const composer = composerRef.current;
     const root = composer?.shadowRoot;
     const input = root?.querySelector<HTMLTextAreaElement>('[part="input"]');
-    const actions = root?.querySelector('[part="actions"]');
     const send = root?.querySelector('[part="send"]');
-    if (!composer || !root || !input || !actions || !send) return;
-
-    // The pinned composer has no slots. Mount in its existing card and action row without changing the vendor.
-    const style = document.createElement('style');
-    style.textContent = costCss + (reading === 'inline' ? '\n.glass-composer-cost { order: 5; }' : '');
-    const chip = document.createElement('span');
-    const warning = document.createElement('div');
-    chip.style.display = warning.style.display = 'contents';
-    root.append(style);
-    actions.before(warning);
-    send.before(chip);
-    setMounts({ chip, warning });
+    if (!gameId || !composer || !input || !send) return;
 
     let draftRequest: { controller?: AbortController; at: number } | undefined;
     let refreshTimer: number | undefined;
-    let inputWidth: number | undefined;
 
     const updateEstimate = (expired = false) => {
       const hasVisibleDraft =
         composer.value.trim() !== '' &&
-        !composer.hasAttribute('data-recording') &&
         !document.hidden &&
         !composer.closest('[inert], [hidden]') &&
         composer.checkVisibility?.() !== false;
@@ -81,12 +56,13 @@ export function EditComposerEstimate({
         draftRequest.controller?.abort();
         draftRequest = undefined;
         setQuote(undefined);
+        setRefreshing(false);
         return;
       }
       const at = performance.now();
       if (!expired && draftRequest && at - draftRequest.at < ESTIMATE_MAX_AGE_MS) return;
       draftRequest?.controller?.abort();
-      if (draftRequest) setQuote(undefined);
+      setRefreshing(true);
       const controller = new AbortController();
       draftRequest = { controller, at };
       window.clearTimeout(refreshTimer);
@@ -106,7 +82,9 @@ export function EditComposerEstimate({
           if (!controller.signal.aborted) setQuote(undefined);
         })
         .finally(() => {
-          if (draftRequest?.controller === controller) draftRequest = { at };
+          if (draftRequest?.controller !== controller) return;
+          draftRequest = { at };
+          setRefreshing(false);
         });
     };
 
@@ -119,21 +97,10 @@ export function EditComposerEstimate({
     }
     // Successful sends clear the vendor's value programmatically before re-enabling its send control.
     observer.observe(send, { attributes: true, attributeFilter: ['disabled'] });
-    const resize =
-      typeof ResizeObserver === 'undefined'
-        ? undefined
-        : new ResizeObserver(([entry]) => {
-            const width = entry?.contentRect.width;
-            if (width === undefined || inputWidth === width) return;
-            const visibilityChanged = width === 0 || !inputWidth;
-            inputWidth = width;
-            if (visibilityChanged) syncDraft();
-            // The vendor resizes on text changes. A quote can also change the width available to the draft.
-            input.style.height = 'auto';
-            if (input.scrollHeight) input.style.height = `${input.scrollHeight}px`;
-          });
-    resize?.observe(input);
+    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(syncDraft);
+    resize?.observe(composer);
     input.addEventListener('input', syncDraft);
+    composer.addEventListener('input', syncDraft);
     input.addEventListener('focus', syncDraft);
     document.addEventListener('visibilitychange', syncDraft);
     window.addEventListener('focus', syncDraft);
@@ -145,31 +112,13 @@ export function EditComposerEstimate({
       observer.disconnect();
       resize?.disconnect();
       input.removeEventListener('input', syncDraft);
+      composer.removeEventListener('input', syncDraft);
       input.removeEventListener('focus', syncDraft);
       document.removeEventListener('visibilitychange', syncDraft);
       window.removeEventListener('focus', syncDraft);
       composer.removeEventListener('aiur-send', syncDraft);
-      style.remove();
-      chip.remove();
-      warning.remove();
     };
-  }, [composerRef, gameId, reading]);
+  }, [composerRef, gameId]);
 
-  if (!mounts) return null;
-  return (
-    <>
-      {quote &&
-        createPortal(
-          <GlassComposerCost cost={quote.cost} over={quote.left !== undefined} inBudgetUnits={quote.inBudgetUnits} />,
-          mounts.chip,
-        )}
-      {createPortal(
-        <GlassComposerCost
-          variant="warning"
-          quote={quote?.left === undefined ? undefined : { ...quote, left: quote.left }}
-        />,
-        mounts.warning,
-      )}
-    </>
-  );
+  return { quote, refreshing };
 }

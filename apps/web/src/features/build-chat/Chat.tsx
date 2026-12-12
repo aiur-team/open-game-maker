@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { GlassButton, GlassSegmented } from '../../components/glass';
+import { GlassButton, GlassComposerCost, GlassSegmented } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
 import { energyRefusalText } from '../energy/api';
@@ -17,6 +18,7 @@ import { Composer } from './Composer';
 import { AiurComposer } from './AiurComposer';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageList } from './MessageList';
 import { ConversationReviews } from '../worker-builds/ConversationReviews';
@@ -61,6 +63,10 @@ export function Chat({
     ? { gameId: job.gameId, branchId: job.branchId, title: job.plan.title }
     : (draft ?? { gameId: '', branchId: 'main', title: '' });
   const canPost = streamId !== undefined && !(job && job.id === streamId && isTerminal(job.state));
+  const composerRef = useRef<ComposerElement>(null);
+  const estimateGameId = useAiurComposer && !canPost ? target.gameId : undefined;
+  const estimate = useEditComposerEstimate(composerRef, estimateGameId);
+  const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
   const [tab, setTab] = useState<'chat' | 'reviews'>('chat');
   const [pendingText, setPendingText] = useState('');
@@ -209,8 +215,11 @@ export function Chat({
             Back
           </GlassButton>
           <h3>{job?.plan.title ?? target.title}</h3>
+          {costPills}
         </header>
-      ) : null}
+      ) : (
+        costPills && <div className="build-chat-edit-cost">{costPills}</div>
+      )}
       {job?.aiurIssueNumber != null && (
         <div className="build-chat-tabs">
           <GlassSegmented
@@ -277,7 +286,7 @@ export function Chat({
             jobId={streamId ?? `edit-${target.gameId}-${target.branchId}`}
             voiceTarget={voiceTarget}
             postText={postChatText}
-            estimateGameId={canPost ? undefined : target.gameId}
+            draftRef={composerRef}
             startJob={canPost ? undefined : (text) => admit(text, 'now')}
             wasAdmissionReused={() => admissionReused.current}
             onOptimistic={addMessage}
