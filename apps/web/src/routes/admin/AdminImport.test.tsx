@@ -122,6 +122,18 @@ it('imports a GitHub URL with the selected owner and visibility and opens the re
   expect(await screen.findByRole('heading', { name: 'Registered game page' })).toBeVisible();
 });
 
+it('imports a GitHub repository page URL with a query and fragment', async () => {
+  const request = renderImport(imported);
+  await fillImport('https://github.com/example/source?tab=readme-ov-file#usage');
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+  expect(await screen.findByRole('heading', { name: 'Imported' })).toBeVisible();
+  const [init] = request.mock.calls[0]!;
+  expect(JSON.parse(String(init.body))).toMatchObject({
+    repo: { owner: 'example', name: 'source', path: 'games/test-game' },
+  });
+});
+
 it('reports an invalid owner inline and retains the draft for retry with the default owner', async () => {
   const request = renderImport((init) =>
     JSON.parse(String(init.body)).ownerId === 'u_player'

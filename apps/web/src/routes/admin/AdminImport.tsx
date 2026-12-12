@@ -35,7 +35,8 @@ type Owner = { id: string; label: string; role: AllowListRole };
 type Submission = { input: AdminImportGameInput; ownerLabel: string };
 
 function parseRepository(value: string): { owner: string; name: string } | null {
-  const match = /^(?:https:\/\/github\.com\/)?([a-z\d](?:[a-z\d-]*[a-z\d])?)\/([a-z\d._-]+)\/?$/iu.exec(value);
+  const path = /^https:\/\/github\.com\/([^?#]+)(?:[?#].*)?$/iu.exec(value)?.[1] ?? value;
+  const match = /^([a-z\d](?:[a-z\d-]*[a-z\d])?)\/([a-z\d._-]+)\/?$/iu.exec(path);
   if (!match?.[1] || !match[2]) return null;
   const name = match[2].replace(/\.git$/iu, '');
   return name && name !== '.' && name !== '..' ? { owner: match[1], name } : null;
