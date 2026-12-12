@@ -63,7 +63,10 @@ export function createSaveMachine<S>(options: {
       lastSafe = structuredClone(save);
     }
     transition('pending_local');
-    options.send('save.write', { ...structuredClone(save), reason });
+    const payload = { ...structuredClone(save), reason };
+    // Portable slots omit thumbnails. Keep them from blocking suspend writes at the bridge.
+    if (suspend) delete payload.thumbnail;
+    options.send('save.write', payload);
     dirty = false;
     transition('saved_local');
   };

@@ -56,11 +56,15 @@ describe('save machine', () => {
 
   it('writes a fresh snapshot before acknowledging suspend, even with no dirty flag', () => {
     const captureThumbnail = vi.fn();
-    const { machine, send, setValue } = fixture(captureThumbnail);
+    const { instance, machine, send } = fixture(captureThumbnail);
     const acknowledge = vi.fn(() => {
       expect(send).toHaveBeenCalledWith('save.write', { saveSchemaVersion: 1, data: { value: 7 }, reason: 'hidden' });
     });
-    setValue(7);
+    vi.mocked(instance.serialize).mockReturnValue({
+      saveSchemaVersion: 1,
+      data: { value: 7 },
+      thumbnail: 'data:image/png;base64,YWJj',
+    });
 
     const started = performance.now();
     machine.suspend(acknowledge);
@@ -73,7 +77,7 @@ describe('save machine', () => {
 
   it('flushes the last safe snapshot when a suspend arrives during an unsafe transition', () => {
     const { machine, send, setSafe, setValue } = fixture();
-    machine.restored({ saveSchemaVersion: 1, data: { value: 8 } });
+    machine.restored({ saveSchemaVersion: 1, data: { value: 8 }, thumbnail: 'data:image/webp;base64,YWJj' });
     setValue(9);
     setSafe(false);
 
