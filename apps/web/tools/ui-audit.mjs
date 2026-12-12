@@ -28,6 +28,7 @@ export const LIBRARY = {
   button: [
     'GlassButton',
     'GlassOrb',
+    'GlassPlayButton',
     'GlassMenuItem',
     'GlassChoice',
     'GlassOption',

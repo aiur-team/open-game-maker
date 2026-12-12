@@ -1,17 +1,18 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useQueries, useQueryClient, type Query } from '@tanstack/react-query';
 import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import type { MemberJob } from '@ogm/contracts';
 import type { TicketDetailView } from '../../features/worker-builds/TicketDetail';
 import type { Round } from '../review/RoundReviews';
-import { Link, useLocation, useSearchParams } from 'react-router';
+import { useLocation, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
 import {
   GlassEmptyState,
   GlassButton,
   GlassMenuItem,
   GlassOrb,
+  GlassPlayButton,
   GlassSegmented,
   GlassStatus,
 } from '../../components/glass';
@@ -27,6 +28,7 @@ import { countLine, jobBucket, useActivityGames, useActivityJobs, workerBucket, 
 import './activity.css';
 
 export function ActivityScreen() {
+  const ticketTitleId = useId();
   const { session, creatorId, admin, allGames, jobs, games } = useActivityGames();
   const queryClient = useQueryClient();
   const [params, setParams] = useSearchParams();
@@ -250,20 +252,17 @@ export function ActivityScreen() {
                         })
                       }
                     >
-                      <span>{ticket.title}</span>
+                      <span id={`${ticketTitleId}-${ticket.gameId}-${ticket.ticket}`}>{ticket.title}</span>
                       <GlassStatus tone={ticket.outcome === 'Completed' ? 'done' : 'wait'}>
                         {ticket.outcome === 'Completed' ? 'Done' : ticket.outcome}
                       </GlassStatus>
                     </GlassMenuItem>
                     {ticket.outcome === 'Completed' &&
                       jobs.games.some((game) => game.id === ticket.gameId && game.live) && (
-                        <Link
-                          className="ogm-glass-button ogm-tone-go ogm-size-sm"
+                        <GlassPlayButton
                           to={`/g/${encodeURIComponent(ticket.gameId)}`}
-                          aria-label={`Play ${ticket.title}`}
-                        >
-                          Play
-                        </Link>
+                          aria-describedby={`${ticketTitleId}-${ticket.gameId}-${ticket.ticket}`}
+                        />
                       )}
                   </div>
                 ))}

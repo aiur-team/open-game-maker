@@ -260,7 +260,7 @@ it('hides creation and editing for a player while leaving play available', async
   session.capability = 'player';
   gamesResponse = games.map((game) => ({ ...game, canEdit: false }));
   renderGames('/all?spotlight=g_2');
-  expect(await screen.findByRole('button', { name: 'Play Goblin Cellar' }, { timeout: 20_000 })).toBeVisible();
+  expect(await screen.findByRole('button', { name: 'Play' }, { timeout: 20_000 })).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Edit Goblin Cellar' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
   expect(screen.queryByRole('button', { name: 'New game' })).toBeNull();
@@ -390,7 +390,7 @@ describe('GamesScreen', () => {
     renderGames('/all?test');
     const tile = await screen.findByRole('button', { name: /^Goblin Cellar:/ });
     fireEvent.click(tile);
-    expect(await screen.findByRole('button', { name: 'Play Goblin Cellar' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Play' })).toBeEnabled();
     fireEvent.keyDown(screen.getByRole('grid', { name: 'Your games' }), { key: 'Enter' });
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/g/g_2'));
   });
@@ -400,7 +400,7 @@ describe('GamesScreen', () => {
     renderGames('/all?test');
     fireEvent.click(await screen.findByRole('button', { name: 'Goblin Cellar: Coming soon' }, { timeout: 20_000 }));
     expect(await screen.findByRole('region', { name: 'Goblin Cellar spotlight' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Play Goblin Cellar' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
     fireEvent.keyDown(screen.getByRole('grid', { name: 'Your games' }), { key: 'Enter' });
     expect(screen.getByTestId('location')).not.toHaveTextContent('/g/g_2');
   });
@@ -483,7 +483,7 @@ describe('GamesScreen', () => {
     expect(container.querySelector<HTMLElement>('[data-game-id]')?.dataset.gameId).toBe('g_1');
     expect(container.querySelector('[data-game-id="g_1"] .game-new-badge')).toHaveTextContent('New');
     fireEvent.click(screen.getByRole('button', { name: /^Midnight Crumbs/ }));
-    expect(await screen.findByRole('button', { name: 'Play Midnight Crumbs' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Play' })).toBeVisible();
     expect(screen.queryByText('Building 40%')).not.toBeInTheDocument();
   });
 
@@ -508,7 +508,7 @@ describe('GamesScreen', () => {
     expect(screen.getByRole('button', { name: 'Close game' })).toContainHTML('<svg');
     expect(screen.queryByRole('listitem', { name: 'main' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Edit Midnight Crumbs' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Play Midnight Crumbs' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/g/g_1?mode=play'));
   });
 
@@ -648,7 +648,7 @@ describe('GamesScreen', () => {
     });
     expect(await screen.findByRole('heading', { name: 'Midnight Crumbs' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Midnight Crumbs settings' })).toBeDisabled();
-    expect(screen.getByRole('button', { name: 'Play Midnight Crumbs' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
   });
 
   it('offers a player-only account no editing or game creation', async () => {
@@ -656,7 +656,7 @@ describe('GamesScreen', () => {
     renderGames('/all?spotlight=g_1');
 
     expect(await screen.findByRole('heading', { name: 'Midnight Crumbs' }, AUTO_SELECT)).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Play Midnight Crumbs' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
     expect(screen.queryByRole('button', { name: 'Edit Midnight Crumbs' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Midnight Crumbs' })).toBeNull());
@@ -727,7 +727,7 @@ describe('GamesScreen', () => {
 
     fireEvent.click(tile);
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('spotlight=g_2'));
-    expect(await screen.findByRole('button', { name: 'Play Goblin Cellar' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Play' })).toBeEnabled();
 
     const close = screen.getByRole('button', { name: 'Close game' });
     await waitFor(() => expect(close).toHaveFocus());

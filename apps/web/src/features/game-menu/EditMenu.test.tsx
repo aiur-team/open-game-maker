@@ -272,7 +272,9 @@ it('builds every control from the UI library', () => {
   });
   const panel = screen.getByRole('dialog', { name: 'Menu' });
   expect(panel).toHaveClass('ogm-glass-sheet');
-  expect(screen.getByRole('button', { name: 'Play' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+  const play = screen.getByRole('button', { name: 'Play' });
+  expect(play).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
+  expect(play).not.toHaveTextContent(/\S/);
   expect(screen.getByRole('button', { name: 'Close menu' })).toHaveClass('ogm-glass-orb');
   expect(screen.getByRole('button', { name: /UI kit/ })).toHaveClass('ogm-glass-menu-item');
   fireEvent.click(screen.getByRole('button', { name: 'Sound' }));

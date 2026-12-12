@@ -23,6 +23,7 @@ import {
   GlassOrb,
   GlassPane,
   GlassPictureChoice,
+  GlassPlayButton,
   GlassProgress,
   GlassResourceChip,
   GlassResourceMeter,
@@ -194,7 +195,7 @@ export const COLLECTIONS: Collection[] = [
   {
     id: 'buttons',
     title: 'Buttons',
-    rule: 'Words go on a GlassButton, an icon alone goes in a GlassOrb. One filled (tone) button per view; the rest stay glass.',
+    rule: 'Use GlassButton for words, GlassOrb for icons and GlassPlayButton to launch a game. Use one filled action per view.',
     entries: [
       {
         id: 'glass-button',
@@ -208,7 +209,6 @@ export const COLLECTIONS: Collection[] = [
           <>
             <Row>
               <GlassButton>Edit</GlassButton>
-              <GlassButton tone="go">Play</GlassButton>
               <GlassButton tone="create">Create</GlassButton>
               <GlassButton tone="danger">Delete</GlassButton>
             </Row>
@@ -233,6 +233,22 @@ export const COLLECTIONS: Collection[] = [
               </GlassButton>
             </Row>
           </>
+        ),
+      },
+      {
+        id: 'glass-play-button',
+        name: 'GlassPlayButton',
+        status: 'preferred',
+        rule: 'Starts a game or playable build. The filled triangle has the accessible name Play. Use to or href for navigation.',
+        importLine: lib('GlassPlayButton'),
+        exports: ['GlassPlayButton'],
+        material: 'glass',
+        demo: () => (
+          <Row>
+            <GlassPlayButton />
+            <GlassPlayButton size="lg" disabled />
+            <GlassPlayButton wide />
+          </Row>
         ),
       },
       {

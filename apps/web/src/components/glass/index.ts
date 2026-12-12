@@ -3,6 +3,7 @@ export {
   GlassInput,
   GlassOrb,
   GlassPane,
+  GlassPlayButton,
   GlassProgress,
   GlassRow,
   GlassSheet,

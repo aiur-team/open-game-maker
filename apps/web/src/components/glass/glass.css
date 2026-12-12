@@ -224,6 +224,9 @@
   width: var(--ogm-orb-lg);
   height: var(--ogm-orb-lg);
 }
+.ogm-glass-play {
+  text-decoration: none;
+}
 /* A glass toggle (the pressed prop) that is on is the active control: solid, like the active segment (core 2423). */
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed='true'] {

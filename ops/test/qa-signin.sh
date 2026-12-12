@@ -91,7 +91,7 @@ const server = createServer((req, res) => {
   } else if (req.url === '/games') {
     res.writeHead(302, { location: '/all' }).end();
   } else if (req.url === '/all') {
-    res.writeHead(200, { 'content-type': 'text/html' }).end(`<button id="blobs">Blobs</button><button id="play" hidden>Play Blobs</button><script>document.querySelector('#blobs').onclick=()=>document.querySelector('#play').hidden=false;document.querySelector('#play').onclick=()=>location.href='/play/blobs';</script>`);
+    res.writeHead(200, { 'content-type': 'text/html' }).end(`<button id="blobs">Blobs</button><div class="games-spotlight"><button id="play" aria-label="Play" hidden></button></div><script>document.querySelector('#blobs').onclick=()=>document.querySelector('#play').hidden=false;document.querySelector('#play').onclick=()=>location.href='/play/blobs';</script>`);
   } else if (req.url === '/play/blobs') {
     res.writeHead(302, { location: '/g/blobs' }).end();
   } else if (req.url === '/g/blobs') {

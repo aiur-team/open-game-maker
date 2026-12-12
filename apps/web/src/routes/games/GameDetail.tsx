@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassTag } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPlayButton, GlassTag } from '../../components/glass';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
 import { Ambient } from './Ambient';
@@ -184,16 +184,12 @@ export function GameDetail({
           </ul>
         )}
         <div className="games-spotlight-actions" data-buttons={1 + Number(edit) + Number(settings)}>
-          <GlassButton
-            tone="go"
-            size="lg"
+          <GlassPlayButton
+            wide
             className="games-play"
-            aria-label={`Play ${game.title}`}
             onClick={onPlay}
             disabled={editLoading || game.canPlay === false}
-          >
-            Play
-          </GlassButton>
+          />
           {edit && (
             <GlassButton
               tone="glassy"

@@ -11,7 +11,7 @@ import { FocusZone } from '../../lib/input';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassOrb } from '../../components/glass';
+import { GlassOrb, GlassPlayButton } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
@@ -211,11 +211,7 @@ export function EditPlayBar({ disabled, onPlay, saved }: { disabled: boolean; on
   return (
     <>
       <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="editor-play-zone">
-        <GlassOrb tone="go" className="editor-play-button" aria-label="Play" disabled={disabled} onClick={onPlay}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 3v18l14-9z" />
-          </svg>
-        </GlassOrb>
+        <GlassPlayButton className="editor-play-button" disabled={disabled} onClick={onPlay} />
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}

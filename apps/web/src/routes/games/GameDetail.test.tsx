@@ -94,7 +94,11 @@ describe('game detail', () => {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     expect(view.container.querySelector('.games-spotlight-actions')).toHaveAttribute('data-buttons', '3');
     // Core #2423: the detail's controls are the UI library's, one filled (tone) button per view.
-    expect(screen.getByRole('button', { name: 'Play Blobs' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
+    expect(screen.getByRole('button', { name: 'Play' })).toHaveClass(
+      'ogm-glass-button',
+      'ogm-glass-play',
+      'ogm-tone-go',
+    );
     expect(screen.getByRole('button', { name: 'Edit Blobs' })).toHaveClass('ogm-glass-button', 'ogm-tone-glassy');
     expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveClass('ogm-glass-orb');
     expect(screen.getByRole('button', { name: 'Close game' })).toHaveClass('ogm-glass-orb');
@@ -104,11 +108,12 @@ describe('game detail', () => {
     const player = detail({ ...blobs, canManageAccess: false, canEdit: false }, { canManage: true });
     expect(screen.queryByRole('button', { name: 'Blobs settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit Blobs' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
     expect(player.container.querySelector('.games-spotlight-actions')).toHaveAttribute('data-buttons', '1');
   });
   it('does not offer play or edit to a restricted viewer', () => {
     detail({ ...blobs, releaseState: 'coming_soon', canPlay: false, canEdit: false });
-    expect(screen.getByRole('button', { name: 'Play Blobs' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Edit Blobs' })).not.toBeInTheDocument();
   });
   it('can dismiss with Escape as soon as the detail is committed', () => {
@@ -184,7 +189,7 @@ describe('game detail', () => {
     expect(container.querySelector('.game-logo')).toBeNull();
   });
 
-  it('shows a published game its description, one tag row, version and plays, and worded buttons', () => {
+  it('shows a published game its description, tags, stats, and icon-only Play', () => {
     detail(blobs);
     expect(screen.getByText('Match colour blobs and drop blocks in a forest duel.')).toBeVisible();
     const tags = screen.getByRole('list', { name: 'Tags' });
@@ -196,7 +201,10 @@ describe('game detail', () => {
     expect(plays.closest('.games-title-row')).toContainElement(screen.getByRole('heading', { name: 'Blobs' }));
     expect(plays.querySelector('svg')).not.toBeNull();
     expect(plays).toHaveClass('ogm-glass-tag');
-    expect(screen.getByRole('button', { name: 'Play Blobs' })).toHaveTextContent('Play');
+    const play = screen.getByRole('button', { name: 'Play' });
+    expect(play).toHaveAttribute('aria-label', 'Play');
+    expect(play).not.toHaveTextContent(/\S/);
+    expect(play.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(screen.getByRole('button', { name: 'Edit Blobs' })).toHaveTextContent('Edit');
   });
 
@@ -272,7 +280,7 @@ describe('game detail', () => {
     cleanup();
     const bare = detail({ ...blobs, tagline: undefined, tags: [], choices: undefined, slug: 'other', stats: {} });
     expect(bare.container.querySelector('.games-detail-meta')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Play Blobs' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Edit Blobs' })).toBeEnabled();
   });
 
@@ -289,7 +297,7 @@ describe('game detail', () => {
     expect(screen.getByText('v1.12.5')).toBeVisible();
     expect(screen.getByText('31.4k plays')).toBeVisible();
     expect(screen.queryByLabelText('4.8 out of 5')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Play Goblin Cellar' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
     expect(play).toHaveBeenCalledOnce();
   });
 

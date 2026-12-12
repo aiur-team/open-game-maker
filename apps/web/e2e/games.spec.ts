@@ -250,7 +250,7 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   test.skip(testInfo.project.name !== 'phone', 'phone layout assertion');
   await page.goto('/all?test&spotlight=g_2');
 
-  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  const play = page.getByRole('button', { name: 'Play', exact: true });
   const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
   const create = page.getByRole('button', { name: 'New game' });
   const close = page.getByRole('button', { name: 'Close game' });

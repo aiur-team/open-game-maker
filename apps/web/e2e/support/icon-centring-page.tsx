@@ -26,7 +26,7 @@ import '../../src/features/worker-builds/review-inbox.css';
 import '../../src/routes/catalogue/catalogue-screen.css';
 import '../../src/features/game-menu/family/menu-family.css';
 import { Icon } from '../../src/components/Icon';
-import { GlassOrb } from '../../src/components/glass';
+import { GlassOrb, GlassPlayButton } from '../../src/components/glass';
 import { CatalogueIcon, catalogueIconNames } from '../../src/components/glass/CatalogueIcon';
 import { GlassEditorPickIcon } from '../../src/components/glass/GlassEditorPickIcon';
 import { PreviewIcon } from '../../src/components/glass/catalogue/PreviewIcon';
@@ -79,7 +79,6 @@ const circles: [string, string][] = [
   ['review-screen-voice', 'review-screen'],
   ['review-deck-thumb', 'review-screen'],
   ['review-deck-undo', 'review-screen'],
-  ['review-deck-replay', ''],
   ['review-deck-thumb', 'build-review-dialog'],
   ['review-deck-undo', 'build-review-dialog'],
   ['build-chat-attach', ''],
@@ -158,9 +157,7 @@ function Page() {
         </div>
       ))}
       <div className="cell">
-        <button type="button" className="review-deck-replay" aria-label="Play" data-probe="slice play">
-          <Icon name="play" className="review-deck-play-icon" />
-        </button>
+        <GlassPlayButton size="fab" data-probe="slice play" />
       </div>
       <div className="cell">
         <Icon name="volume" className="title-sound-orb" />

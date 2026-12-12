@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { rawControls } from '../../../test/library-controls';
@@ -41,7 +41,9 @@ describe('VersionsScreen', () => {
         onMerge={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Play blue' })).toBeEnabled();
+    const play = screen.getByRole('button', { name: 'Play' });
+    expect(play).toBeEnabled();
+    expect(play).not.toHaveTextContent(/\S/);
     expect(screen.getByRole('button', { name: 'Edit blue' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Archive blue' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Bring blue into main' })).toBeDisabled();
@@ -64,7 +66,7 @@ describe('VersionsScreen', () => {
 
   it.each([
     ['Switch to blue', '/g/game?v=blue'],
-    ['Play blue', '/g/game?v=blue&mode=play'],
+    ['Play', '/g/game?v=blue&mode=play'],
     ['Edit blue', '/g/game?v=blue&mode=edit'],
   ])('%s opens the canonical game URL', async (action, expected) => {
     stubVersionApi([branch('main', { name: 'main' }), branch('blue')]);
@@ -74,7 +76,7 @@ describe('VersionsScreen', () => {
     expect(selected).toHaveAttribute('aria-current', 'true');
     expect(selected).toHaveTextContent('Builders work on the main version');
 
-    fireEvent.click(screen.getByRole('button', { name: action }));
+    fireEvent.click(within(selected).getByRole('button', { name: action }));
     expect(await screen.findByTestId('location')).toHaveTextContent(expected);
   });
 

@@ -23,7 +23,7 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
 
 ## Rules (the catalogue repeats them per collection)
 
-- Words on a button: `GlassButton`. An icon alone: `GlassOrb` (needs `aria-label`). One filled (tone) button per view.
+- Use `GlassButton` for words and `GlassOrb` for standalone icons with an `aria-label`. Use `GlassPlayButton` for game launch, including the wide pill in the Games spotlight and Run Options. One filled (tone) button per view.
 - A surface that groups content: `GlassPane`; a picture card: `GlassCover`.
 - A blocking question: `GlassDialog`; a panel over the screen: `GlassSheet`; a list of actions: `GlassMenu` +
   `GlassMenuItem`.

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { GameCommand } from '@ogm/contracts/browser';
 
 import { Icon } from '../../components/Icon';
-import { GlassOrb } from '../../components/glass';
+import { GlassOrb, GlassPlayButton } from '../../components/glass';
 import { getDesignSnapshot, requestDraftGrant } from '../editor/api';
 import { mountGameFrame, type GameFrameState } from '../editor/frame';
 import { nextCompare, playableParams, withoutLinks } from './review';
@@ -49,15 +49,7 @@ export function PlayableCard({ gameId, card, options }: { gameId: string; card: 
       {comparing === null ? null : <p className="review-deck-playable-tag">{withoutLinks(shown.label)}</p>}
       {ended ? (
         <div className="review-deck-playable-ended">
-          <GlassOrb
-            aria-label={`Play ${withoutLinks(card.label)} again`}
-            className="review-deck-slice-replay"
-            tone="go"
-            size="fab"
-            onClick={() => restart(null)}
-          >
-            <Icon name="play" className="review-deck-play-icon" />
-          </GlassOrb>
+          <GlassPlayButton className="review-deck-slice-replay" size="fab" onClick={() => restart(null)} />
           {playableCount > 1 ? (
             <GlassOrb
               aria-label="Compare every option"

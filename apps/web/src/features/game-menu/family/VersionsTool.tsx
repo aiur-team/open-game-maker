@@ -1,10 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import type { Release } from '@ogm/contracts/browser';
 
-import { GlassMenuItem, GlassSegmented, GlassStatus } from '../../../components/glass';
+import { GlassMenuItem, GlassPlayButton, GlassRow, GlassSegmented, GlassStatus } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
@@ -35,6 +35,7 @@ const VISIBILITY: { value: Visibility; icon: string; label: string; change: obje
 
 /** Main, then every release newest first, each opening what can be done with it. */
 export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigate?(): void }) {
+  const buildTitleId = useId();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const game = useQuery({ queryKey: ['game', gameId], queryFn: () => getGame(gameId) });
@@ -71,6 +72,15 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
         {sub ? <small className="mf-sub">{sub}</small> : null}
       </span>
     </Link>
+  );
+  const playLink = (to: string, id: string, title: string, sub: string) => (
+    <GlassRow className="mf-act">
+      <GlassPlayButton to={to} aria-describedby={`${buildTitleId}-${id}`} onClick={onNavigate} />
+      <span className="mf-grow" id={`${buildTitleId}-${id}`}>
+        {title}
+        <small className="mf-sub">{sub}</small>
+      </span>
+    </GlassRow>
   );
   const button = (onClick: () => void, icon: string, title: string, sub: string, disabled = false) => (
     <GlassMenuItem className="mf-act" disabled={disabled} onClick={onClick}>
@@ -117,7 +127,7 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
       <div className="mf-rows">
         {main ? (
           <Fold open={open === 'main'} onToggle={toggle('main')} title="Main" sub={`v${main.version}`}>
-            {link(`${gamePath}?v=${encodeURIComponent(main.id)}&mode=play`, 'play', 'Play main', 'Newest build')}
+            {playLink(`${gamePath}?v=${encodeURIComponent(main.id)}&mode=play`, 'main', 'Main', 'Newest build')}
             {button(
               () => setPublishing(eligible?.id),
               'publish',
@@ -151,10 +161,10 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
             }
             sub={[day(release.publishedAt), release.changelog?.summary].filter(Boolean).join(' · ')}
           >
-            {link(
+            {playLink(
               `${gamePath}?build=${encodeURIComponent(release.buildId)}`,
-              'play',
-              `Play v${release.version}`,
+              `release-${release.id}`,
+              `v${release.version}`,
               'Exactly what players had',
             )}
             {index > 0
@@ -185,10 +195,10 @@ export function VersionsTool({ gameId, onNavigate }: { gameId: string; onNavigat
                 `Edit ${branch.name}`,
                 'Changes stay in this copy',
               )}
-              {link(
+              {playLink(
                 `${gamePath}?v=${encodeURIComponent(branch.id)}&mode=play`,
-                'play',
-                `Play ${branch.name}`,
+                `branch-${branch.id}`,
+                branch.name,
                 'Its newest build',
               )}
             </div>
