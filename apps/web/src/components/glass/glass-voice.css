@@ -11,7 +11,7 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: radial-gradient(70% 55% at 50% 38%, rgba(70, 40, 90, 0.25), rgba(15, 14, 22, 0.78) 75%);
+  background: var(--ogm-component-voice-scrim-fill);
   -webkit-backdrop-filter: blur(26px) saturate(1.2) brightness(0.85);
   backdrop-filter: blur(26px) saturate(1.2) brightness(0.85);
 }
@@ -43,11 +43,8 @@
   position: absolute;
   inset: 22%;
   border-radius: 50%;
-  background: radial-gradient(circle at 38% 30%, #f3d9fa, var(--ogm-role-agents) 38%, #7a3d92 78%, #3a1d4a);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.55),
-    inset 0 -14px 30px rgba(40, 10, 60, 0.55),
-    0 20px 60px -10px rgba(215, 149, 228, 0.75);
+  background: var(--ogm-component-voice-core-fill);
+  box-shadow: var(--ogm-component-voice-core-shadow);
   animation: ogm-voice-breathe 3.2s var(--ogm-motion-ease) infinite;
 }
 
@@ -59,7 +56,7 @@
   top: 7%;
   height: 34%;
   border-radius: 50%;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.55), transparent);
+  background: var(--ogm-component-voice-core-highlight);
 }
 
 .ogm-voice-orb > i {
@@ -83,10 +80,8 @@
 }
 
 .ogm-voice-orb[data-muted='true'] .ogm-voice-orb-core {
-  background: radial-gradient(circle at 38% 30%, #d9d2c2, #7d7689 45%, #3a3644);
-  box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.4),
-    0 16px 40px -14px rgba(0, 0, 0, 0.6);
+  background: var(--ogm-component-voice-muted-core-fill);
+  box-shadow: var(--ogm-component-voice-muted-core-shadow);
   animation: none;
 }
 
@@ -144,12 +139,12 @@
 }
 
 .ogm-voice-dialog [role='log']:not([data-reviewing]):not(:focus-visible) {
-  -webkit-mask-image: linear-gradient(180deg, transparent, var(--ogm-component-white) 34%);
-  mask-image: linear-gradient(180deg, transparent, var(--ogm-component-white) 34%);
+  -webkit-mask-image: var(--ogm-component-voice-transcript-mask);
+  mask-image: var(--ogm-component-voice-transcript-mask);
 }
 
 .ogm-voice-dialog .ogm-message-agent {
-  background: var(--ogm-glass-gloss), rgba(14, 13, 20, 0.58);
+  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
 }
 
 .ogm-voice-dialog .ogm-message-self {
@@ -178,12 +173,10 @@
 .ogm-glass-orb.ogm-voice-end {
   width: var(--ogm-voice-end-size, 76px);
   height: var(--ogm-voice-end-size, 76px);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.6),
-    0 14px 34px -10px var(--ogm-role-danger);
+  box-shadow: var(--ogm-component-voice-end-shadow);
 }
 
 .ogm-glass-orb.ogm-tone-glass.ogm-voice-mute[aria-pressed='true'] {
-  background: var(--ogm-glass-gloss), rgba(57, 54, 67, 0.75);
+  background: var(--ogm-glass-gloss), var(--ogm-component-voice-card-fill);
   color: var(--ogm-role-danger);
 }
