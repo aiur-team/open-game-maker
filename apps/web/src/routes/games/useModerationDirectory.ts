@@ -15,6 +15,7 @@ export function useModerationDirectory(
   games: GameSummary[],
   scope: ModerationScope | undefined,
   selectedId: string | null,
+  failedLibraryDataUpdatedAt?: number,
 ) {
   const directory = useQuery({
     queryKey: directoryKey(scope),
@@ -30,14 +31,20 @@ export function useModerationDirectory(
   });
   const denied = directory.error instanceof ApiError && [401, 403].includes(directory.error.status);
   const staffGames = scope && !denied ? directory.data : undefined;
+  const newerStaffSnapshot =
+    failedLibraryDataUpdatedAt !== undefined && directory.dataUpdatedAt >= failedLibraryDataUpdatedAt;
   const library = useMemo(() => {
     if (!staffGames?.length) return mergeShowcase(games);
     const byId = new Map(games.map((game) => [game.id, game]));
     for (const game of staffGames) {
-      // Keep a relisted spotlight open while the regular library refreshes its viewer permissions.
-      if (!game.delistedAt && (game.id !== selectedId || byId.has(game.id))) continue;
+      const regularGame = byId.get(game.id);
+      // Keep the selected game's moderation state current while the library revalidates viewer permissions.
+      if (!game.delistedAt) {
+        if (game.id !== selectedId) continue;
+        if (regularGame && (!newerStaffSnapshot || regularGame.releaseState === game.releaseState)) continue;
+      }
       byId.set(game.id, {
-        ...byId.get(game.id),
+        ...regularGame,
         ...game,
         canPlay: false,
         canEdit: false,
@@ -46,7 +53,7 @@ export function useModerationDirectory(
       });
     }
     return mergeShowcase([...byId.values()]);
-  }, [games, selectedId, staffGames]);
+  }, [games, newerStaffSnapshot, selectedId, staffGames]);
   return {
     library,
     directoryFailed: Boolean(scope && directory.isError && !denied),

@@ -145,7 +145,16 @@ export function GamesScreen({
             : (displayedPlayerGames.current?.games ?? NO_GAMES)
           : (gamesQuery.data ?? NO_GAMES)));
   const selectedId = searchParams.get('spotlight');
-  const { library: games, directoryFailed, retryDirectory } = useModerationDirectory(realGames, moderation, selectedId);
+  const {
+    library: games,
+    directoryFailed,
+    retryDirectory,
+  } = useModerationDirectory(
+    realGames,
+    moderation,
+    selectedId,
+    gamesQuery.isRefetchError ? gamesQuery.dataUpdatedAt : undefined,
+  );
   const jobs = editSnapshot?.jobs ?? (canCreate ? (jobsQuery.data ?? []) : []);
   const selected = games.find((game) => game.id === selectedId) ?? null;
   const setupBlocked = selected && isGameSetupIncomplete(selected);

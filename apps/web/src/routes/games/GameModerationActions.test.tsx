@@ -44,6 +44,7 @@ function openGames(
     jobsReady?: Promise<void>;
     failFirstDirectoryRequest?: boolean;
     failFirstRelistRefresh?: boolean;
+    failFirstReleaseRefresh?: boolean;
     staleTime?: number;
     testerIds?: string[];
     failTesterRemoval?: boolean;
@@ -77,6 +78,7 @@ function openGames(
     if (path === '/api/v1/games/game' && init?.method === 'PATCH') {
       const { releaseState } = JSON.parse(String(init.body)) as Pick<GameSummary, 'releaseState'>;
       gameRecord = { ...gameRecord, releaseState };
+      failLibrary = options.failFirstReleaseRefresh ?? false;
       return Response.json(gameRecord);
     }
     if (path === '/api/v1/games/game/access') {
@@ -260,6 +262,22 @@ it('keeps Settings open after relisting when the library refresh fails', async (
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeEnabled());
   expect(screen.getByRole('button', { name: 'Delist' })).toBeEnabled();
+});
+
+it('shows the confirmed release state when the library keeps its stale game after a refresh error', async () => {
+  openGames('admin', game, [], { failFirstReleaseRefresh: true });
+  await openSettings();
+  fireEvent.click(screen.getByRole('button', { name: 'Release' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+
+  expect(await screen.findByText('Couldn’t refresh the library.')).toBeVisible();
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Coming Soon' })).toBeEnabled());
+  expect(screen.queryByRole('button', { name: 'Grant access' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeDisabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeEnabled());
+  expect(screen.getByRole('button', { name: 'Coming Soon' })).toBeEnabled();
 });
 
 it('refreshes a cached Access list after granting early access and releasing the game', async () => {
