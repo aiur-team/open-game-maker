@@ -11,31 +11,68 @@ if (!references || !before || !after || !output) {
   );
 }
 
-const [beforeManifest, afterManifest] = await Promise.all(
-  [before, after].map(async (directory) => JSON.parse(await readFile(path.join(directory, 'manifest.json'), 'utf8'))),
-);
+const backdropNames = ['dark', 'light'];
+const kinds = ['button', 'card', 'tinted-card', 'modal', 'pause'];
+
+async function readManifest(directory) {
+  const file = path.join(directory, 'manifest.json');
+  const manifest = JSON.parse(await readFile(file, 'utf8'));
+  if (manifest && typeof manifest === 'object' && !Array.isArray(manifest)) {
+    if (Object.hasOwn(manifest, 'backdrops')) {
+      const hasBothBackdrops = backdropNames.every((name) => {
+        const appearance = manifest.backdrops?.[name];
+        return ['backgroundColor', 'backgroundImage', 'colorScheme'].every(
+          (key) => typeof appearance?.[key] === 'string' && appearance[key].length > 0,
+        );
+      });
+      if (hasBothBackdrops) return manifest;
+    } else {
+      const hashes = Object.values(manifest);
+      if (hashes.length && hashes.every((hash) => typeof hash === 'string' && /^[a-f\d]{64}$/i.test(hash))) {
+        return manifest;
+      }
+    }
+  }
+  throw new Error(`Incomplete capture manifest in ${file}. Recapture this revision.`);
+}
+
+const [beforeManifest, afterManifest] = await Promise.all([before, after].map(readManifest));
 const { backdrops: beforeBackdrops, themedClipOrigins: beforeOrigins } = beforeManifest;
 const { backdrops: afterBackdrops, themedClipOrigins: afterOrigins } = afterManifest;
-const hasTheme = (backdrops) =>
-  Object.values(backdrops ?? {}).some(({ backgroundImage }) => backgroundImage !== 'none');
 if (!beforeBackdrops || !afterBackdrops) {
-  if (hasTheme(beforeBackdrops ?? afterBackdrops)) {
+  const recorded = beforeBackdrops ?? afterBackdrops;
+  if (recorded && backdropNames.some((name) => recorded[name].backgroundImage !== 'none')) {
     throw new Error('Older capture manifests can only be compared with flat backdrops. Recapture both revisions.');
   }
   console.warn('Older capture manifest. Check that the backdrops match or recapture both revisions for review.');
 } else if (!isDeepStrictEqual(beforeBackdrops, afterBackdrops)) {
   throw new Error('Before and after backdrops differ. Recapture both revisions under the same theme or flat backdrop.');
-} else if (hasTheme(beforeBackdrops) && (!beforeOrigins || !isDeepStrictEqual(beforeOrigins, afterOrigins))) {
-  throw new Error(
-    'Compare the same themed crop origins. Recapture both revisions with the specimens in the same positions.',
-  );
+} else {
+  const themedSpecimens = backdropNames
+    .filter((name) => beforeBackdrops[name].backgroundImage !== 'none')
+    .flatMap((backdrop) => kinds.map((kind) => `${backdrop}-${kind}`));
+  const hasUnverifiedOrigin = themedSpecimens.some((name) => {
+    const origin = beforeOrigins?.[name];
+    return (
+      !Number.isSafeInteger(origin?.x) ||
+      !Number.isSafeInteger(origin?.y) ||
+      origin.x < 0 ||
+      origin.y < 0 ||
+      !isDeepStrictEqual(origin, afterOrigins?.[name])
+    );
+  });
+  if (hasUnverifiedOrigin) {
+    throw new Error(
+      'Compare the same themed crop origins. Recapture both revisions with the specimens in the same positions.',
+    );
+  }
 }
 
 const referenceLabels = JSON.parse(await readFile(path.join(references, 'labels.json'), 'utf8'));
 const escapeXml = (value) => value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 await mkdir(output, { recursive: true });
-for (const backdrop of ['dark', 'light']) {
-  for (const kind of ['button', 'card', 'tinted-card', 'modal', 'pause']) {
+for (const backdrop of backdropNames) {
+  for (const kind of kinds) {
     const name = `${backdrop}-${kind}`;
     const referenceName = `${backdrop}-${kind === 'tinted-card' ? 'card' : kind}`;
     const referenceLabel = referenceLabels[referenceName];

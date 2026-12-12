@@ -98,3 +98,25 @@ test('rejects equal-size themed captures cropped from different parts of the gra
   expect(unverified.stderr).toContain('Compare the same themed crop origins');
   await expect(readdir(unverified.output)).rejects.toMatchObject({ code: 'ENOENT' });
 });
+
+test('rejects themed captures even when both omit the same specimen crop origin', async () => {
+  const before = manifest(true);
+  const themedClipOrigins = { ...before.themedClipOrigins };
+  delete themedClipOrigins['dark-pause'];
+  const incomplete = { ...before, themedClipOrigins };
+
+  const result = await compare(incomplete, incomplete, 'missing-origin');
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('Compare the same themed crop origins');
+  await expect(readdir(result.output)).rejects.toMatchObject({ code: 'ENOENT' });
+});
+
+test.each([
+  { label: 'missing one backdrop', capture: { backdrops: { dark: manifest(false).backdrops.dark } } },
+  { label: 'missing all metadata', capture: {} },
+])('rejects matching captures $label', async ({ capture }) => {
+  const result = await compare(capture, capture, 'incomplete-manifest');
+  expect(result.status).toBe(1);
+  expect(result.stderr).toContain('Incomplete capture manifest');
+  await expect(readdir(result.output)).rejects.toMatchObject({ code: 'ENOENT' });
+});
