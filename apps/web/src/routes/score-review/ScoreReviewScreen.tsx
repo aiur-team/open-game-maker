@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId } from 'react';
+import { useCallback, useEffect, useId } from 'react';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { scoresPath } from '@ogm/contracts/scores';
 
@@ -63,10 +63,21 @@ export function ScoreReviewScreen() {
   const viewAs = useViewAs(userId);
   const location = useLocation();
   const navigate = useNavigate();
-  const goBack = () => {
-    if (location.state?.fromGameDetail === true) void navigate(-1);
+  const fromGameDetail = location.state?.fromGameDetail === true;
+  const goBack = useCallback(() => {
+    if (fromGameDetail) void navigate(-1);
     else void navigate(`/all?spotlight=${encodeURIComponent(gameId)}`, { replace: true });
-  };
+  }, [fromGameDetail, gameId, navigate]);
+  useEffect(() => {
+    // The gamepad sends Escape to the body when no control has focus.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      goBack();
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [goBack]);
   const back = useFocusable({ focusKey: 'score-review-back', onEnterPress: goBack });
   const client = useQueryClient();
   const path = scoresPath(gameId);
@@ -136,14 +147,7 @@ export function ScoreReviewScreen() {
   return (
     <>
       <StudioBackdrop />
-      <main
-        className="score-review"
-        onKeyDown={(event) => {
-          if (event.key !== 'Escape' || event.defaultPrevented) return;
-          event.preventDefault();
-          goBack();
-        }}
-      >
+      <main className="score-review">
         <header className="score-review-head">
           <GlassOrb ref={back.ref} size="sm" aria-label="Back" onClick={goBack} onFocus={() => back.focusSelf()}>
             <Icon name="caretLeft" />
@@ -222,8 +226,18 @@ function ScoreReviewRow({
   const approveScore = () => {
     if (!saving && canApprove) onDecide('approve');
   };
-  const hide = useFocusable({ onEnterPress: hideScore });
-  const approve = useFocusable({ focusable: canApprove, onEnterPress: approveScore });
+  // Spatial navigation can retain its selection after the DOM button loses focus.
+  const hide = useFocusable({
+    onEnterPress: () => {
+      if (hide.ref.current === document.activeElement) hideScore();
+    },
+  });
+  const approve = useFocusable({
+    focusable: canApprove,
+    onEnterPress: () => {
+      if (approve.ref.current === document.activeElement) approveScore();
+    },
+  });
   const description = useId();
   const achieved = new Date(score.at);
   return (

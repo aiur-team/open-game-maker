@@ -216,6 +216,35 @@ it('returns focus to Back when the focused retry button is removed', async () =>
   expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
 });
 
+it('goes back on Escape when no score control has focus', async () => {
+  vi.spyOn(client, 'api').mockResolvedValue({ entries: [entries[0]] });
+  renderReview();
+
+  const approve = await screen.findByRole('button', { name: 'Approve score by Sam' });
+  approve.focus();
+  approve.blur();
+  expect(document.body).toHaveFocus();
+
+  fireEvent.keyDown(document.body, { key: 'Escape' });
+  expect(screen.getByText('Library')).toBeVisible();
+});
+
+it.each(['Approve', 'Hide'])('does not %s a score on Enter after its button loses focus', async (action) => {
+  initFocus();
+  const api = vi.spyOn(client, 'api').mockResolvedValue({ entries: [entries[0]] });
+  renderReview();
+
+  const button = await screen.findByRole('button', { name: `${action} score by Sam` });
+  button.focus();
+  button.blur();
+  expect(document.body).toHaveFocus();
+
+  await act(async () => {
+    fireEvent.keyDown(document.body, { key: 'Enter' });
+  });
+  expect(api).not.toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ method: 'PATCH' }));
+});
+
 it('clears the visible queue if a decision finds that the signed-in account changed', async () => {
   vi.spyOn(client, 'api').mockImplementation(async (path, init) => {
     if (path === '/games/g1') return { canReviewScores: true, ownerId: 'owner' };
