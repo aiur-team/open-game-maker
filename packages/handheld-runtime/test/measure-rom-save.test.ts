@@ -24,7 +24,7 @@ function sha256(bytes: Uint8Array) {
   return createHash('sha256').update(bytes).digest('hex');
 }
 
-function record(sram: Buffer, buildId = build) {
+function record(sram: Buffer, seq = 1, buildId = build) {
   return Buffer.from(
     JSON.stringify({
       at: '2026-12-12T12:00:00.000Z',
@@ -34,11 +34,11 @@ function record(sram: Buffer, buildId = build) {
       data: sram.toString('base64'),
       device: 'dev_00000000000000000000000001',
       game,
-      id: 'dev_00000000000000000000000001:1',
+      id: `dev_00000000000000000000000001:${seq}`,
       profile: privateMarker,
       reason: 'checkpoint',
       saveSchemaVersion: 1,
-      seq: 1,
+      seq,
       sig: signature,
       slot: 'auto',
       type: 'save',
@@ -74,7 +74,7 @@ function fixture() {
   const samples = sampleNames.map((name, index) => {
     const bytes = Buffer.from(baseline);
     bytes.fill(index, 1024 * index, 1024 * (index + 1));
-    const signed = record(bytes);
+    const signed = record(bytes, index + 1);
     write(config.samples[name].sram, bytes);
     write(config.samples[name].record, signed);
     return { name, bytes, signed };
@@ -143,7 +143,7 @@ describe('ROM save measurement', () => {
     ],
     [
       'wrong record build',
-      (input) => input.write(input.config.samples.fresh.record, record(input.samples[0].bytes, 'other-build')),
+      (input) => input.write(input.config.samples.fresh.record, record(input.samples[0].bytes, 1, 'other-build')),
     ],
     ['different SRAM bytes', (input) => input.write(input.config.samples.fresh.sram, Buffer.alloc(sramLength))],
     ['unreadable sample file', (input) => (input.config.samples.fresh.record = 'private-missing-file.json')],
@@ -197,5 +197,14 @@ describe('ROM save measurement', () => {
     expect(result.status).toBe(1);
     expect(result.stdout).toBe('');
     expect(result.stderr.trim()).toBe('Baseline SRAM SHA-256 mismatch.');
+  });
+
+  it('rejects reusing one signed capture as two checkpoints', () => {
+    const input = fixture();
+    input.config.samples.mid = input.config.samples.fresh;
+    const result = input.run();
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr.trim()).toBe('mid signed record was already used for another sample.');
   });
 });

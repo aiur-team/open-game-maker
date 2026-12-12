@@ -101,6 +101,7 @@ function run(configPath: string) {
 
   // The signed record contains Base64 text. DEFLATE uses the final window of the dictionary.
   const dictionary = Buffer.from(baseSram.toString('base64'), 'ascii');
+  const recordIds = new Set<string>();
   const samples = Object.fromEntries(
     SAMPLE_NAMES.map((name) => {
       const { sram, record } = config.samples[name];
@@ -117,6 +118,8 @@ function run(configPath: string) {
       if (signed.data !== bytes.toString('base64')) {
         throw new Error(`${name} signed record does not match the captured SRAM.`);
       }
+      if (recordIds.has(signed.id)) throw new Error(`${label} was already used for another sample.`);
+      recordIds.add(signed.id);
       return [
         name,
         {
