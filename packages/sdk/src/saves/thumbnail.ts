@@ -1,5 +1,7 @@
 import { REPORT_CAPTURE_MAX_DIMENSION } from '@ogm/contracts/bridge';
 
+import { composeReportFrame, type Bounds, type ReportFramePlan } from './report-frame-worker.js';
+
 function visibleOpacity(element: Element, allowClipped = false): number {
   let opacity = 1;
   for (let node: Element | null = element; node; node = node.parentElement) {
@@ -127,13 +129,6 @@ function compareStack(a: StackEntry[], b: StackEntry[]): number {
     first.phase - second.phase ||
     (first.element.compareDocumentPosition(second.element) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)
   );
-}
-
-interface Bounds {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
 }
 
 function visibleBounds(element: HTMLElement, rect: DOMRect): Bounds {
@@ -352,7 +347,7 @@ function hasAmbiguousAncestor(canvas: HTMLCanvasElement): boolean {
 
 /** Capture visible canvas layers, keeping unreadable or transparent overlays from hiding the game. */
 export function captureSaveThumbnail(): string | undefined {
-  const canvas = renderCanvasFrame(160, 90, 1);
+  const canvas = renderCanvasFrame();
   return canvas && encodeThumbnail(canvas);
 }
 
@@ -425,15 +420,18 @@ function collectCanvasPlan() {
   return { layers, left, top, width, height, covers: [...pseudoMasks, ...domMasks] };
 }
 
-/** Take a masked bitmap without serializing the image during play. */
+/** Snapshot the game before compositing clears non-preserved WebGL buffers. */
 export async function snapshotReportFrame(): Promise<ImageBitmap | undefined> {
-  if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return undefined;
-  // Walking the DOM is the expensive part of a capture, so both passes share one plan.
+  if (typeof document === 'undefined' || typeof createImageBitmap !== 'function') return undefined;
+  if (typeof Worker !== 'function' || typeof OffscreenCanvas !== 'function') {
+    // Keep masked thumbnail-sized history on browsers without a worker compositor.
+    const canvas = renderCanvasFrame();
+    return canvas ? createImageBitmap(canvas).catch(() => undefined) : undefined;
+  }
   const plan = collectCanvasPlan();
-  // The small safety pass preserves the same fail-closed checks as save captures.
-  if (!plan || !renderCanvasFrame(160, 90, 1, plan)) return undefined;
+  if (!plan) return undefined;
   const { layers, left, top, width, height, covers } = plan;
-  // Avoid unbounded native-size ImageBitmap allocations on unusual canvases.
+  // Bound native-size allocations before requesting any bitmaps.
   if (layers.length > 8 || layers.reduce((pixels, { canvas }) => pixels + canvas.width * canvas.height, 0) > 16_000_000)
     return undefined;
   const scale = Math.min(
@@ -442,77 +440,44 @@ export async function snapshotReportFrame(): Promise<ImageBitmap | undefined> {
     window.devicePixelRatio || 1,
     2,
   );
-  const backgrounds = layers.map(({ canvas }) => getComputedStyle(canvas).backgroundColor);
-  const sizes = layers.map(({ canvas }) => ({ width: canvas.width, height: canvas.height }));
-  const snapshots = await Promise.allSettled(layers.map(({ canvas }) => createImageBitmap(canvas)));
-  const bitmaps = snapshots.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
+  // Copy the layout and start each source snapshot in the same turn. Only the
+  // worker draws or reads back those snapshots, using these incident-time masks.
+  const geometry = layers.map(
+    ({ canvas, rect, bounds, opacity }): Omit<ReportFramePlan['layers'][number], 'image'> => ({
+      source: [
+        ((bounds.left - rect.left) * canvas.width) / rect.width,
+        ((bounds.top - rect.top) * canvas.height) / rect.height,
+        ((bounds.right - bounds.left) * canvas.width) / rect.width,
+        ((bounds.bottom - bounds.top) * canvas.height) / rect.height,
+      ],
+      bounds,
+      opacity,
+      background: getComputedStyle(canvas).backgroundColor,
+    }),
+  );
+  const snapshots = await Promise.allSettled(layers.map(async ({ canvas }) => createImageBitmap(canvas)));
+  const images = snapshots.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []));
   try {
-    if (bitmaps.length !== layers.length) return undefined;
-    const outputWidth = Math.max(1, Math.round(width * scale));
-    const outputHeight = Math.max(1, Math.round(height * scale));
-    const output =
-      typeof OffscreenCanvas === 'undefined'
-        ? document.createElement('canvas')
-        : new OffscreenCanvas(outputWidth, outputHeight);
-    output.width = outputWidth;
-    output.height = outputHeight;
-    const context = output.getContext('2d') as CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D | null;
-    if (!context) return undefined;
-    context.imageSmoothingEnabled = false;
-    for (const [index, { rect, bounds, opacity }] of layers.entries()) {
-      const size = sizes[index]!;
-      context.globalAlpha = opacity;
-      context.fillStyle = backgrounds[index]!;
-      const x = Math.floor((bounds.left - left) * scale);
-      const y = Math.floor((bounds.top - top) * scale);
-      context.fillRect(
-        x,
-        y,
-        Math.ceil((bounds.right - left) * scale) - x,
-        Math.ceil((bounds.bottom - top) * scale) - y,
-      );
-      context.drawImage(
-        bitmaps[index]!,
-        ((bounds.left - rect.left) * size.width) / rect.width,
-        ((bounds.top - rect.top) * size.height) / rect.height,
-        ((bounds.right - bounds.left) * size.width) / rect.width,
-        ((bounds.bottom - bounds.top) * size.height) / rect.height,
-        (bounds.left - left) * scale,
-        (bounds.top - top) * scale,
-        (bounds.right - bounds.left) * scale,
-        (bounds.bottom - bounds.top) * scale,
-      );
-    }
-    context.globalAlpha = 1;
-    context.fillStyle = '#000';
-    for (const cover of covers)
-      context.fillRect(
-        (cover.left - left) * scale - 1,
-        (cover.top - top) * scale - 1,
-        (cover.right - cover.left) * scale + 2,
-        (cover.bottom - cover.top) * scale + 2,
-      );
-    const result =
-      typeof OffscreenCanvas !== 'undefined' && output instanceof OffscreenCanvas
-        ? output.transferToImageBitmap()
-        : await createImageBitmap(output);
-    return result;
-  } catch {
-    return undefined;
+    if (images.length !== layers.length) return undefined;
+    return await composeReportFrame({
+      left,
+      top,
+      width,
+      height,
+      scale,
+      covers,
+      layers: geometry.map((layer, index) => ({ ...layer, image: images[index]! })),
+    });
   } finally {
-    for (const bitmap of bitmaps) bitmap.close();
+    for (const image of images) image.close();
   }
 }
 
-function renderCanvasFrame(
-  maxWidth: number,
-  maxHeight: number,
-  pixelRatio: number,
-  plan = collectCanvasPlan(),
-): HTMLCanvasElement | undefined {
+function renderCanvasFrame(): HTMLCanvasElement | undefined {
+  const plan = collectCanvasPlan();
   if (!plan) return undefined;
   const { layers, left, top, width, height, covers } = plan;
-  const scale = Math.min(maxWidth / width, maxHeight / height, pixelRatio);
+  const scale = Math.min(160 / width, 90 / height, 1);
   const output = document.createElement('canvas');
   output.width = Math.max(1, Math.round(width * scale));
   output.height = Math.max(1, Math.round(height * scale));

@@ -11,8 +11,11 @@ const TOKEN_PATTERNS = [
   /\bsk-[A-Za-z0-9]{20,}/u,
   /\bAKIA[0-9A-Z]{16}\b/u,
   /-----BEGIN [A-Z ]*PRIVATE KEY-----/u,
-  /^\s*(?:OGM|AIUR|GITHUB|NETLIFY)_[A-Z0-9_]+=\S+/u,
 ];
+const ENV_ASSIGNMENT = /(?:^|\s)(?:OGM|AIUR|GITHUB|NETLIFY)_[A-Z0-9_]+=(?:"([^"]*)"(?!\S)|'([^']*)'(?!\S)|(\S+))/gu;
+const EXAMPLE_VALUE =
+  /^(?:[A-Za-z0-9_-]{0,16}|\.\.\.|<(?:[A-Za-z][A-Za-z0-9 _.-]{0,31}|\.\.\.)>|\$(?:[A-Za-z_]\w*|\{[A-Za-z_]\w*\}))$/u;
+const POSIX_PATH_VALUE = /^(?:~\/)?[A-Za-z0-9._/ -]+$/u;
 const ENTROPY_TOKEN = /[A-Za-z0-9+/=_-]{32,}/gu;
 // Asset IDs are names, not credentials. Only remove complete, delimited IDs;
 // scan the rest of the line (and explicit token patterns) as usual.
@@ -48,6 +51,14 @@ function knownHash(line: string, token: string, trusted: ReadonlySet<string> | u
 /** Game Maker's own record ids (`build_` + a ULID) are random by design; a README naming a build is not a secret. */
 const OGM_ID = /^(?:build|rel|snap|j|job|g|u)_[0-9A-HJKMNP-TV-Z]{26}$/u;
 
+function documentedPath(value: string): boolean {
+  if (!value.includes('/') || !POSIX_PATH_VALUE.test(value)) return false;
+  // An unmarked relative path can also be a single encoded token.
+  if (!value.startsWith('/') && /^[A-Za-z0-9/]+$/u.test(value) && entropy(value) > 4.5) return false;
+  const segments = value.replaceAll('/', ' ');
+  return ![...segments.matchAll(ENTROPY_TOKEN)].some(({ 0: token }) => !OGM_ID.test(token) && entropy(token) > 4.5);
+}
+
 function textFile(path: string): boolean {
   return (
     TEXT_EXTENSIONS.has(posix.extname(path).slice(1).toLocaleLowerCase()) || posix.basename(path).startsWith('.env')
@@ -60,14 +71,33 @@ export const secretRule: BoundaryRule = (input) => {
     if (file.status === 'removed' || file.content === undefined || !textFile(file.path)) continue;
     const lines = file.content.split(/\r?\n/u);
     lines.forEach((line, index) => {
-      const explicit = TOKEN_PATTERNS.some((pattern) => pattern.test(line));
-      if (explicit) {
+      let unsafeAssignment = false;
+      let startsWithAssignment = false;
+      const remainder = line
+        .trimStart()
+        .replace(
+          ENV_ASSIGNMENT,
+          (
+            assignment: string,
+            doubleQuoted: string | undefined,
+            singleQuoted: string | undefined,
+            bare: string | undefined,
+            offset: number,
+          ) => {
+            startsWithAssignment ||= offset === 0;
+            if (!startsWithAssignment) return assignment;
+            const value = doubleQuoted ?? singleQuoted ?? bare ?? '';
+            unsafeAssignment ||= !EXAMPLE_VALUE.test(value) && !documentedPath(value);
+            return ' ';
+          },
+        );
+      if (unsafeAssignment || TOKEN_PATTERNS.some((pattern) => pattern.test(line))) {
         reasons.push({ code: 'secret', path: file.path, detail: `token-like string at line ${index + 1}` });
         return;
       }
       if (line.includes('data:')) return;
       ENTROPY_TOKEN.lastIndex = 0;
-      const entropyLine = line.replace(ASSET_ID, ' ').replace(FILE_PATH, (path) => path.replaceAll('/', ' '));
+      const entropyLine = remainder.replace(ASSET_ID, ' ').replace(FILE_PATH, (path) => path.replaceAll('/', ' '));
       const tokenLike = [...entropyLine.matchAll(ENTROPY_TOKEN)].some(
         ({ 0: token }) =>
           !knownHash(

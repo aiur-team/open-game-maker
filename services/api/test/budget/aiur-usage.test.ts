@@ -46,7 +46,7 @@ function setup(input: { usage?: () => Promise<TicketUsage>; applyUsage?: ApplyUs
     .insert(schema.games)
     .values({
       id: 'g_1',
-      ownerId: 'u_1',
+      ownerId: 'u_game_owner',
       title: 'Game',
       // The game's slug keys its daemon.
       slug: 'owner-game',
@@ -144,6 +144,29 @@ describe('aiur usage reconciliation', () => {
     ]);
   });
 
+  it.each([
+    ['owner', 'other-owner'],
+    ['repository', 'other-repository'],
+    ['identifier', '143'],
+  ] as const)('rejects usage with a different ticket %s', async (field, value) => {
+    const report = usage();
+    report.ticket[field] = value;
+    const { base, deps, applyUsage } = setup({ usage: async () => report });
+
+    await expect(reconcileJob(deps, 'j_1')).resolves.toEqual({ skipped: 'usage_ticket_mismatch' });
+
+    expect(base.db.select().from(schema.usageSamples).all()).toEqual([]);
+    expect(
+      base.db
+        .select()
+        .from(schema.budgetLedger)
+        .all()
+        .map(({ kind }) => kind),
+    ).toEqual(['reservation']);
+    expect(base.db.select().from(schema.jobs).get()?.usageMicroUsd).toBe(0);
+    expect(applyUsage).not.toHaveBeenCalled();
+  });
+
   it('never lowers the stored job total', async () => {
     let current = usage();
     const { base, deps } = setup({ usage: async () => current });
@@ -166,6 +189,75 @@ describe('aiur usage reconciliation', () => {
       pessimisticMicroUsd: 4_000_000,
       coverageStatus: 'partial',
     });
+  });
+
+  it.each([
+    ['ok', 'complete', 734_512],
+    ['partial', 'partial', 4_000_000],
+  ])('uses ticket state %s when Aiur knows the prices', async (state, coverage, pessimisticMicroUsd) => {
+    const report = usage('0.734512', 'known');
+    report.state = state;
+    const { deps, applyUsage } = setup({ usage: async () => report });
+
+    await expect(reconcileJob(deps, 'j_1')).resolves.toEqual({ usageMicroUsd: 734_512, coverage });
+
+    expect(applyUsage).toHaveBeenCalledWith(expect.objectContaining({ id: 'j_1' }), {
+      usageMicroUsd: 734_512,
+      pessimisticMicroUsd,
+      coverageStatus: coverage,
+    });
+  });
+
+  it('keeps usage without a run in the cap total and writes ledger rows only for identified runs', async () => {
+    const report = usage('0.900000', 'known', '0.700000');
+    report.state = 'partial';
+    report.sessions.push({ ...usage('0.200000', 'known').sessions[0]!, run_id: null });
+    const { base, deps, applyUsage } = setup({ usage: async () => report });
+
+    await expect(reconcileJob(deps, 'j_1')).resolves.toEqual({ usageMicroUsd: 900_000, coverage: 'partial' });
+
+    expect(base.db.select().from(schema.jobs).get()).toMatchObject({ aiurRunId: 'r_8f3c' });
+    expect(base.db.select().from(schema.usageSamples).all()).toEqual([
+      expect.objectContaining({ runId: 'r_8f3c', apiEquivalentMicro: 700_000 }),
+    ]);
+    expect(base.db.select().from(schema.budgetLedger).where(eq(schema.budgetLedger.kind, 'usage')).all()).toEqual([
+      expect.objectContaining({ aiurRunId: 'r_8f3c', amountMicroUsd: 700_000 }),
+    ]);
+    expect(applyUsage).toHaveBeenCalledWith(expect.objectContaining({ id: 'j_1' }), {
+      usageMicroUsd: 900_000,
+      pessimisticMicroUsd: 4_000_000,
+      coverageStatus: 'partial',
+    });
+  });
+
+  it('preserves the high-water mark when a lower ticket total adds identified usage', async () => {
+    let report = usage('0.900000', 'known', '0.700000');
+    report.state = 'partial';
+    report.sessions.push({ ...usage('0.200000', 'known').sessions[0]!, run_id: null });
+    const { base, deps } = setup({ usage: async () => report });
+    await reconcileJob(deps, 'j_1');
+
+    report = usage('0.800000', 'known');
+    report.state = 'partial';
+    await expect(reconcileJob(deps, 'j_1')).resolves.toEqual({ usageMicroUsd: 900_000, coverage: 'partial' });
+    expect(base.db.select().from(schema.jobs).get()?.usageMicroUsd).toBe(900_000);
+  });
+
+  it('truncates sub-micro-dollar precision at the run and ticket boundaries', async () => {
+    const report = usage('0.9345140', 'complete', '0.7345129');
+    report.sessions[0]!.provider_reported.USD = '0.1000009';
+    report.sessions.push({ ...usage('0.2000011').sessions[0]!, run_id: 'r_other' });
+    const { base, deps } = setup({ usage: async () => report });
+
+    await expect(reconcileJob(deps, 'j_1')).resolves.toEqual({ usageMicroUsd: 934_514, coverage: 'complete' });
+
+    expect(
+      base.db.select().from(schema.usageSamples).where(eq(schema.usageSamples.runId, 'r_8f3c')).get(),
+    ).toMatchObject({
+      providerReportedMicro: 100_000,
+    });
+    const usageRows = base.db.select().from(schema.budgetLedger).where(eq(schema.budgetLedger.kind, 'usage')).all();
+    expect(usageRows.reduce((total, row) => total + row.amountMicroUsd, 0)).toBe(934_513);
   });
 
   it.each([
@@ -220,6 +312,56 @@ describe('aiur usage reconciliation', () => {
         .filter(({ kind }) => kind === 'release'),
     ).toEqual([expect.objectContaining({ amountMicroUsd: 3_265_488 })]);
     expect(activeJobsForSlug(base.db, 'owner-game')).toEqual([]);
+  });
+
+  it('defers terminal settlement until usage matches the job ticket regardless of repository casing', async () => {
+    const report = usage();
+    report.ticket = { owner: 'Owner', repository: 'Other-Game', identifier: '142' };
+    const { base, deps } = setup({ usage: async () => report });
+    markTerminal({ ...deps, events: base.events }, 'j_1', 'done', { deferRelease: true });
+
+    const reconciler = startUsageReconciler(deps);
+    await reconciler.idle();
+    const beforeRetry = base.db.select().from(schema.jobs).get()?.releasedAt;
+
+    report.ticket.repository = 'Game';
+    base.events.emit('job.changed', { jobId: 'j_1', gameId: 'g_1', state: 'done' });
+    await reconciler.idle();
+    reconciler.stop();
+
+    expect(beforeRetry).toBeNull();
+    expect(base.db.select().from(schema.jobs).get()).toMatchObject({
+      usageMicroUsd: 734_512,
+      releasedAt: NOW.toISOString(),
+    });
+    expect(netCharges(base.db.select().from(schema.budgetLedger).all())).toBe(734_512);
+  });
+
+  it.each(['stale', 'partial'])('waits for a fresh projection when terminal usage state is %s', async (state) => {
+    let report = usage('0.200000', 'known');
+    report.state = state;
+    if (state === 'partial') report.freshness = { status: 'stale' };
+    const { base, deps, applyUsage } = setup({ usage: async () => report });
+    markTerminal({ ...deps, events: base.events }, 'j_1', 'done', { deferRelease: true });
+
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const reconciler = startUsageReconciler(deps);
+    try {
+      await reconciler.idle();
+      expect(base.db.select().from(schema.jobs).get()?.releasedAt).toBeNull();
+      expect(base.db.select().from(schema.usageSamples).all()).toEqual([]);
+      expect(applyUsage).not.toHaveBeenCalled();
+
+      report = usage('0.734512', 'known');
+      report.state = 'ok';
+      vi.advanceTimersByTime(60_000);
+      await reconciler.idle();
+      expect(base.db.select().from(schema.jobs).get()?.releasedAt).toBe(NOW.toISOString());
+      expect(netCharges(base.db.select().from(schema.budgetLedger).all())).toBe(734_512);
+    } finally {
+      reconciler.stop();
+      vi.useRealTimers();
+    }
   });
 
   it.each([0, 734_512])('settles unresolvable cancelled usage with %i recorded', async (recorded) => {

@@ -54,7 +54,7 @@ const frame = createGameFrame({
   ...(template === 'menu' ? { params: menuParams() } : {}),
   // The menu game keeps the host's default pad layout, the one its menus read.
   inputMapping:
-    template === 'menu' ? undefined : { touch: 'stick', gamepad: { move: 'leftStick', jump: 'a', use: 'x' } },
+    template === 'menu' ? undefined : { touch: 'stick', gamepad: { move: 'leftStick', jump: 'south', use: 'west' } },
   role: () => 'owner',
   onReady: (manifest) => ready.push(manifest),
   onAudioRelay: (payload) => relays.push(payload),

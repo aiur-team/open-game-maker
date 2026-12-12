@@ -13,7 +13,6 @@ function creatorPage(path: string, query: URLSearchParams): boolean {
     /^\/admin(?:\/.*)?$/iu.test(path) ||
     /^\/live\/[^/]+\/[^/]+\/?$/iu.test(path) ||
     (/^\/g\/[^/]+\/?$/iu.test(path) && query.get('mode') === 'edit') ||
-    /^\/g\/showcase\/[^/]+\/?$/iu.test(path) ||
     /^\/game\/[^/]+\/review\/[^/]+\/?$/iu.test(path) ||
     /^\/[^/]+\/(?:edit|review)(?:\/.*)?$/iu.test(path) ||
     /^\/g\/[^/]+\/(?:versions|releases|merge)(?:\/.*)?$/iu.test(path)
@@ -48,8 +47,13 @@ const routes = new Hono<ApiBindings>().get('/*', async (c) => {
   } catch {
     return c.text('Bad Request', 400, { 'Cache-Control': 'no-store' });
   }
+  const showcaseId = /^\/g\/showcase\/([^/]+)\/*$/iu.exec(path)?.[1]?.toLowerCase();
+  // Let the client redirect retired showcase links. Real game subroutes keep their access checks.
+  const retiredShowcase =
+    showcaseId !== undefined &&
+    !['assets', 'merge', 'play', 'releases', 'review-play-test', 'versions'].includes(showcaseId);
   const principal = c.get('principal');
-  if (principal.kind === 'user' && principal.capability === 'player') {
+  if (principal.kind === 'user' && principal.capability === 'player' && !retiredShowcase) {
     const gamePath = /^\/g\/([^/]+)(?:\/|$)/iu.exec(path);
     const directGame = gamePath ? findGameBySlugOrId(c.get('deps').db, gamePath[1]!) : null;
     const alias = /^\/(?:play\/([^/]+)|([^/]+)(?:\/play)?)\/?$/iu.exec(path);
