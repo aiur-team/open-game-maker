@@ -9,6 +9,7 @@ import {
 } from '@ogm/asset-cards';
 import { printJson } from '../context.js';
 import type { GmContext } from '../command.js';
+import { packDiscoveryStyle } from './pack-metadata.js';
 
 /** Escape terminal control and formatting characters in untrusted card text. */
 export function terminalText(value: string): string {
@@ -46,7 +47,7 @@ export function discoverPacks(index: CardIndex, filters: PackFilters): ResolvedC
         (!filters.camera || packCameras(card)?.includes(filters.camera)) &&
         (!filters.setting || packSettings(card)?.includes(filters.setting)) &&
         (!style ||
-          card.style_family === style ||
+          packDiscoveryStyle(card) === style ||
           card.describe?.set === style ||
           setFor(pack)?.id === style ||
           (style === 'smallscaleint-isometric' && setFor(pack)?.id === 'smallscaleint'))

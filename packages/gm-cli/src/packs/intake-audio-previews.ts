@@ -1,5 +1,5 @@
-import { createHash } from 'node:crypto';
-import { lstat, mkdir, realpath, stat, writeFile } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { lstat, mkdir, realpath, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve } from 'node:path';
 
 import { generateIntakeWaveform, isWaveformPeaks } from '@ogm/asset-cards';
@@ -48,10 +48,12 @@ async function cover(path: string, seed: Buffer, peaks: readonly number[]): Prom
   const image = await sharp(pixels, { raw: { width, height: width, channels: 3 } })
     .png()
     .toBuffer();
+  const temporary = `${path}.${randomUUID()}.tmp`;
   try {
-    await writeFile(path, image, { flag: 'wx' });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+    await writeFile(temporary, image, { flag: 'wx' });
+    await rename(temporary, path);
+  } finally {
+    await rm(temporary, { force: true });
   }
 }
 

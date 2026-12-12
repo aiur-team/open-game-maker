@@ -196,6 +196,76 @@ describe('pack discovery', () => {
     expect(invalid.err.join('\n')).toContain('unknown style family');
   }, 120_000);
 
+  it('rejects adding an isometric view to an identical import without one', async () => {
+    const root = tempDir('packs-no-view-');
+    roots.push(root);
+    const input = join(root, 'input');
+    await mkdir(input);
+    await sharp({ create: { width: 16, height: 16, channels: 4, background: '#ff00ffff' } })
+      .png()
+      .toFile(join(input, 'sprite.png'));
+    const args = ['packs', 'import', input, '--id', 'test-view', '--version', '1'];
+    const options = { env: { OGM_ASSETS_ROOT: root } };
+    const first = await gm(args, options);
+    expect(first.code, first.err.join('\n')).toBe(0);
+
+    const mismatch = await gm([...args, '--style', 'isometric-2d'], options);
+    expect(mismatch.code).toBe(2);
+    expect(mismatch.err.join('\n')).toContain('different discovery metadata');
+  }, 120_000);
+
+  it('keeps migrated isometric packs discoverable and mixed-view imports repeatable', async () => {
+    const root = tempDir('packs-legacy-view-search-');
+    roots.push(root);
+    const input = join(root, 'input');
+    await mkdir(input);
+    await sharp({ create: { width: 16, height: 16, channels: 4, background: '#ff00ffff' } })
+      .png()
+      .toFile(join(input, 'sprite.png'));
+    const options = { env: { OGM_ASSETS_ROOT: root } };
+    const imported = await gm(
+      [
+        'packs',
+        'import',
+        input,
+        '--id',
+        'test-view',
+        '--version',
+        '1',
+        '--style',
+        'isometric-2d',
+        '--license',
+        'CC0-1.0',
+      ],
+      options,
+    );
+    expect(imported.code, imported.err.join('\n')).toBe(0);
+
+    const found = await gm(['packs', 'search', '--style', 'isometric-2d', '--json'], options);
+    expect(found.code, found.err.join('\n')).toBe(0);
+    expect(found.out.map((line) => JSON.parse(line).id)).toContain('t1:test-view@1');
+
+    const mixedArgs = [
+      'packs',
+      'import',
+      input,
+      '--id',
+      'mixed-view',
+      '--version',
+      '1',
+      '--style',
+      'isometric-2d',
+      '--cameras',
+      'isometric,top-down',
+    ];
+    const mixed = await gm(mixedArgs, options);
+    expect(mixed.code, mixed.err.join('\n')).toBe(0);
+    const repeated = await gm(mixedArgs, options);
+    expect(repeated.code, repeated.err.join('\n')).toBe(0);
+    const card = JSON.parse(await readFile(join(root, 'packs/mixed-view/collection.card.json'), 'utf8'));
+    expect(card.collection_info.drawn_view).toBeUndefined();
+  }, 120_000);
+
   it('reimports the same legacy perspective without a metadata conflict', async () => {
     const root = tempDir('packs-legacy-view-');
     roots.push(root);

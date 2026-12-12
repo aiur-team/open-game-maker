@@ -12,6 +12,7 @@ import { identify } from './identify.js';
 import { LINE, sha256File } from './hashwalk.js';
 import type { DriveManifest, ImportOptions, QueueEntry } from './import-options.js';
 import { applyTier2Rights, filterLicensedItems, validateLicenseMap, type LicenseMap } from './license-map.js';
+import { packDiscoveryStyle } from './pack-metadata.js';
 import { archiveStem, unpack, type UnpackCaps } from './unpack.js';
 
 export class PackRefusal extends Error {}
@@ -317,9 +318,7 @@ export async function importPack(options: ImportOptions) {
       let collection = JSON.parse(await readFile(join(packRoot, 'collection.card.json'), 'utf8')) as AssetCard;
       if (
         collection.id === collectionId &&
-        ((options.styleFamily &&
-          collection.style_family !== options.styleFamily &&
-          !(options.styleFamily === 'isometric-2d' && collection.style_family === undefined)) ||
+        ((options.styleFamily && packDiscoveryStyle(collection) !== options.styleFamily) ||
           (options.cameras && JSON.stringify(collection.cameras) !== JSON.stringify(options.cameras)))
       ) {
         throw new PackRefusal('existing version has different discovery metadata; edit its card instead');
@@ -493,10 +492,12 @@ export async function importPack(options: ImportOptions) {
         : {}),
     };
     await writeJson(join(stagedPack, 'pack.json'), pack);
-    let taxonomy = await publishCards(stagedPack, cards, writeJson, top);
+    let taxonomy;
+    const installed = await lstat(packRoot).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error;
+    });
 
-    try {
-      await lstat(packRoot);
+    if (installed) {
       const targetVersion = join(packRoot, version);
       try {
         const existing = await readFile(join(targetVersion, hashName), 'utf8');
@@ -514,8 +515,8 @@ export async function importPack(options: ImportOptions) {
         versions: { ...existingPack.versions, ...pack.versions },
       });
       taxonomy = await publishCards(packRoot, cards, writeJson, top);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    } else {
+      taxonomy = await publishCards(stagedPack, cards, writeJson, top);
       await rename(stagedPack, packRoot);
     }
 
@@ -532,7 +533,11 @@ export async function importPack(options: ImportOptions) {
         license: row.id,
         confirmedBy: row.confirmed.by,
       });
-      taxonomy = confirmedResult.taxonomy_error ? { taxonomy_error: confirmedResult.taxonomy_error } : {};
+      if (confirmedResult.taxonomy_error) {
+        taxonomy = {
+          taxonomy_error: [taxonomy.taxonomy_error, confirmedResult.taxonomy_error].filter(Boolean).join('. '),
+        };
+      }
       status = 'imported';
       license = row.id;
       confirmedBy = row.confirmed.by;

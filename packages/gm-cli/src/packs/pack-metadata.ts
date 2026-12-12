@@ -22,6 +22,11 @@ export function settingsFromNames(names: string[]): Setting[] {
   );
 }
 
+/** Preserve the legacy discovery filter for collections that now record the view explicitly. */
+export function packDiscoveryStyle(card: Pick<AssetCard, 'style_family' | 'collection_info'>) {
+  return card.style_family ?? (card.collection_info?.drawn_view === 'iso' ? 'isometric-2d' : undefined);
+}
+
 /** Filename tags are provisional; an absent preview means no local render was made. */
 export function packMetadata(options: {
   id: string;

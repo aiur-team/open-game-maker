@@ -28,17 +28,19 @@ export async function publishCards(
   const pack = packOf(cards.collection.id);
   if (!pack || !/^[a-z0-9][a-z0-9-]*$/u.test(pack)) throw new Error('Collection has no valid pack ID');
   const collections = { [cards.collection.id]: cards.collection };
-  await prepareAudioPreviews(packRoot, pack, cards.assets, writeJson, {
-    top,
-    canDecode: (card) => {
-      try {
-        const uses = resolve(card, collections).resolved.rights.uses;
-        return uses.includes('in-game') || uses.includes('vision-input');
-      } catch {
-        return false;
-      }
-    },
-  });
+  const preview = await tryPublishTaxonomy(() =>
+    prepareAudioPreviews(packRoot, pack, cards.assets, writeJson, {
+      top,
+      canDecode: (card) => {
+        try {
+          const uses = resolve(card, collections).resolved.rights.uses;
+          return uses.includes('in-game') || uses.includes('vision-input');
+        } catch {
+          return false;
+        }
+      },
+    }),
+  );
   const cardRoot = join(packRoot, 'cards');
   const published = new Set<string>();
   for (const card of cards.assets) {
@@ -55,7 +57,11 @@ export async function publishCards(
     if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
   }
   await writeJson(join(packRoot, 'collection.card.json'), cards.collection);
-  return tryPublishTaxonomy(() => publishTaxonomy(packRoot, cards, writeJson));
+  const taxonomy = await tryPublishTaxonomy(() => publishTaxonomy(packRoot, cards, writeJson));
+  if (!preview.taxonomy_error) return taxonomy;
+  return {
+    taxonomy_error: [`Audio previews: ${preview.taxonomy_error}`, taxonomy.taxonomy_error].filter(Boolean).join('. '),
+  };
 }
 
 export async function publishTaxonomy(

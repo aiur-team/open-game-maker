@@ -158,6 +158,13 @@ export async function createCards(options: CreateCardsOptions): Promise<CardSet>
     counts[item.kind] = (counts[item.kind] ?? 0) + 1;
     if (item.subkind) counts[`${item.kind}/${item.subkind}`] = (counts[`${item.kind}/${item.subkind}`] ?? 0) + 1;
   }
+  const requestedIsometric = options.styleFamily === 'isometric-2d';
+  const drawnView =
+    requestedIsometric &&
+    (!options.cameras || options.cameras.every((camera) => camera === 'isometric')) &&
+    options.items.some((item) => item.kind === 'sprite')
+      ? ('iso' as const)
+      : undefined;
   const validationErrors: CardSet['validationErrors'] = [];
   const collection = withValidation(
     {
@@ -170,16 +177,13 @@ export async function createCards(options: CreateCardsOptions): Promise<CardSet>
       license: 'NOASSERTION',
       rights: defaultRights(options.date),
       ...packMetadata(options),
+      ...(requestedIsometric && !drawnView ? { style_family: 'isometric-2d' as const } : {}),
       collection_info: {
         vendor: options.displayVendor ?? options.vendor,
         version: options.version,
         origin: options.origin,
         counts,
-        ...(options.styleFamily === 'isometric-2d' &&
-        (!options.cameras || options.cameras.every((camera) => camera === 'isometric')) &&
-        options.items.some((item) => item.kind === 'sprite')
-          ? { drawn_view: 'iso' as const }
-          : {}),
+        ...(drawnView ? { drawn_view: drawnView } : {}),
         pack_manifest: `${options.top}/${options.id}/pack.json`,
         hash_manifest: `${options.top}/${options.id}/${options.version}/${options.hashManifest}`,
         files_total: options.filesTotal,

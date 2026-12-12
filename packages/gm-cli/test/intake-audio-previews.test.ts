@@ -64,15 +64,17 @@ it('generates a local waveform and fallback cover by asset ID during intake', as
       sourceHash: `sha256:${'a'.repeat(64)}`,
       peaks: Array<number>(200).fill(0.5),
     });
-    expect((await readFile(join(packRoot, 'derived/audio-covers', `${name}.png`))).subarray(0, 8)).toEqual(
-      Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
-    );
+    const originalCover = await readFile(join(packRoot, 'derived/audio-covers', `${name}.png`));
+    expect(originalCover.subarray(0, 8)).toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(card.previews?.thumb).toBe(`packs/sample/derived/audio-covers/${name}.png`);
     const final = join(root, 'published');
     await rename(packRoot, final);
     packRoot = final;
+    const cover = join(packRoot, 'derived/audio-covers', `${name}.png`);
+    await writeFile(cover, 'incomplete cover');
     await prepareAudioPreviews(packRoot, 'sample', [card], writeJson, { generate });
     expect(generate).toHaveBeenCalledTimes(1);
+    expect(await readFile(cover)).toEqual(originalCover);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

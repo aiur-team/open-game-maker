@@ -283,6 +283,37 @@ describe('gm packs import', () => {
     await expect(stat(join(pack, '2', 'originals', 'floor.obj'))).resolves.toBeTruthy();
   });
 
+  it('publishes an approved upgrade when its audio cover directory is unavailable', async () => {
+    const assets = fresh('gm-pack-assets-');
+    const firstInput = fresh('gm-pack-input-');
+    const secondInput = fresh('gm-pack-input-');
+    await writeFile(join(firstInput, 'wall.obj'), 'o wall\n');
+    const audio = await readFile(new URL('../../../services/api/test/fixtures/waveform-sample.wav', import.meta.url));
+    await writeFile(join(secondInput, 'track.wav'), audio);
+    const env = { OGM_ASSETS_ROOT: assets };
+    const first = await gm(['packs', 'import', firstInput, '--id', 'versioned-audio', '--version', '1'], { env });
+    expect(first.code, first.err.join('\n')).toBe(0);
+    const pack = join(assets, 'packs', 'versioned-audio');
+    await mkdir(join(pack, 'derived'));
+    await writeFile(join(pack, 'derived', 'audio-covers'), 'Obstructed derived output');
+
+    const upgrade = await gm(
+      ['packs', 'import', secondInput, '--id', 'versioned-audio', '--version', '2', '--license', 'CC0-1.0', '--json'],
+      { env },
+    );
+    expect(upgrade.code, upgrade.err.join('\n')).toBe(0);
+    expect(JSON.parse(upgrade.out[0])).toMatchObject({
+      collection: 't1:versioned-audio@2',
+      status: 'imported',
+      taxonomy_error: expect.stringContaining('audio-covers'),
+    });
+    expect(JSON.parse(await readFile(join(pack, 'pack.json'), 'utf8')).current).toBe('2');
+    expect(JSON.parse(await readFile(join(pack, 'collection.card.json'), 'utf8')).id).toBe('t1:versioned-audio@2');
+    const track = JSON.parse(await readFile(join(pack, 'cards', 'track.card.json'), 'utf8'));
+    expect(track.id).toBe('t1:versioned-audio/track@2');
+    expect(track.previews?.thumb).toBeUndefined();
+  }, 120_000);
+
   it('refuses symlinked files in a direct source tree', async () => {
     const assets = fresh('gm-pack-assets-');
     const input = fresh('gm-pack-input-');
