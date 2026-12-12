@@ -35,6 +35,8 @@ typedef struct {
   size_t sfx_bytes;
   unsigned voices;
   unsigned streams;
+  // The current track is live. Retiring audio only counts in streams.
+  bool music_playing;
 } ogm_audio_stats_t;
 
 ogm_mix_t *ogm_mix_create(uint32_t hz);

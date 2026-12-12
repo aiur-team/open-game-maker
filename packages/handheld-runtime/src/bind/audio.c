@@ -211,8 +211,9 @@ static JSValue stats(JSContext *ctx, JSValueConst self, int argc,
   if (ogm_set_js_prop(ctx, obj, "sfxBytes",
                       JS_NewFloat64(ctx, info.sfx_bytes)) < 0 ||
       ogm_set_js_prop(ctx, obj, "voices", JS_NewUint32(ctx, info.voices)) < 0 ||
-      ogm_set_js_prop(ctx, obj, "streams", JS_NewUint32(ctx, info.streams)) <
-          0) {
+      ogm_set_js_prop(ctx, obj, "streams", JS_NewUint32(ctx, info.streams)) < 0 ||
+      ogm_set_js_prop(ctx, obj, "musicPlaying",
+                      JS_NewBool(ctx, info.music_playing)) < 0) {
     JS_FreeValue(ctx, obj);
     return JS_EXCEPTION;
   }

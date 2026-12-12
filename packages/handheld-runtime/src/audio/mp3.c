@@ -263,7 +263,6 @@ static int open_source(FILE *file, const uint8_t *buf, size_t n, size_t limit,
     ogm_mp3_close(mp3);
     return result;
   }
-  ogm_mp3_reset(mp3);
   *out = mp3;
   return OGM_EAUDIO_OK;
 }
@@ -341,6 +340,7 @@ static int decode_source(FILE *file, const uint8_t *buf, size_t n, size_t limit,
     return OGM_EAUDIO_MEMORY;
   }
 
+  ogm_mp3_reset(mp3);
   uint32_t skip = mp3->info.trim_start;
   uint32_t written = 0;
   for (uint32_t i = 0; written < mp3->info.samples; i++) {

@@ -25,7 +25,8 @@ typedef struct {
   uint32_t trim_start;
 } ogm_mp3_info_t;
 
-/* The caller owns the seekable file for the lifetime of the decoder. */
+/* Indexes the file, which the caller owns for the lifetime of the decoder.
+ * Call ogm_mp3_reset before decoding the first frame. */
 int ogm_mp3_open(FILE *file, ogm_mp3_t **out);
 void ogm_mp3_close(ogm_mp3_t *mp3);
 const ogm_mp3_info_t *ogm_mp3_info(const ogm_mp3_t *mp3);

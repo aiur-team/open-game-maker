@@ -15,7 +15,7 @@ export interface OgmAudioNative {
   music(path: string | null, options?: MusicOptions & { skipIntro?: boolean }): void;
   setGain(target: 'master' | 'sound' | 'music' | 'sfx' | 'amb' | 'voice', gain: number): void;
   duck(amount: number, timeConstant?: number): void;
-  stats(): { sfxBytes: number; voices: number; streams: number };
+  stats(): { sfxBytes: number; voices: number; streams: number; musicPlaying: boolean };
 }
 
 export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioNative): GmAudio {
@@ -97,7 +97,7 @@ export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioN
         id === null
           ? JSON.stringify({ fade: musicOptions.fade ?? 1.2 })
           : JSON.stringify({ id, path, vol: musicOptions.vol, loop: musicOptions.loop });
-      if (key === musicKey && (id === null || native.stats().streams > 0)) return;
+      if (key === musicKey && (id === null || native.stats().musicPlaying)) return;
       const skipIntro = id !== null && musicOptions.loop && introDone.has(id);
       native.music(path, skipIntro ? { ...musicOptions, skipIntro: true } : musicOptions);
       if (id !== null) introDone.add(id);
@@ -110,11 +110,11 @@ export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioN
   };
 
   const status = () => (muted ? 'off' : 'on');
-  const applySettings = ({ mute, volume, musicVolume = 1 }: AudioSettings) => {
+  const applySettings = ({ mute, volume, musicVolume }: AudioSettings) => {
     muted = mute;
     native.setGain('master', mute ? 0 : 1);
     native.setGain('sound', Math.max(0, Math.min(1, volume)));
-    native.setGain('music', Math.max(0, Math.min(1, musicVolume)));
+    native.setGain('music', Math.max(0, Math.min(1, musicVolume ?? volume)));
   };
   applySettings(options.settings ?? { mute: false, volume: 1 });
 

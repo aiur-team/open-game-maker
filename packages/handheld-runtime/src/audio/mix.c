@@ -388,10 +388,15 @@ int ogm_mix_music(ogm_mix_t *mix, FILE *file, double vol, double fade,
     track_fade_out(&mix->retiring, duration);
     return OGM_EAUDIO_OK;
   }
-  // Keep the louder track when a new request interrupts a crossfade. Release
-  // the other decoder before opening its replacement.
-  bool interrupted = mix->current.stream && mix->retiring.stream;
-  if (interrupted) {
+  // Index the replacement before changing playback. Its decoder starts on the
+  // first render, after the quieter track has been released.
+  ogm_stream_t *stream = NULL;
+  const int status = ogm_stream_open(file, mix->hz, has_loop, loop_start,
+                                     loop_end, skip_intro, &stream);
+  if (status != OGM_EAUDIO_OK)
+    return status;
+
+  if (mix->current.stream && mix->retiring.stream) {
     const int32_t incoming =
         scale(mix->current.gain, ramp_level(&mix->current.fade));
     const int32_t outgoing =
@@ -403,14 +408,6 @@ int ogm_mix_music(ogm_mix_t *mix, FILE *file, double vol, double fade,
       mix->current = mix->retiring;
       mix->retiring = (mix_track_t){0};
     }
-  }
-  ogm_stream_t *stream = NULL;
-  const int status = ogm_stream_open(file, mix->hz, has_loop, loop_start,
-                                     loop_end, skip_intro, &stream);
-  if (status != OGM_EAUDIO_OK) {
-    if (interrupted)
-      ramp_set(&mix->current.fade, GAIN_ONE, duration);
-    return status;
   }
   if (mix->current.stream)
     mix->retiring = mix->current;
@@ -443,6 +440,7 @@ ogm_audio_stats_t ogm_mix_stats(const ogm_mix_t *mix) {
   ogm_audio_stats_t stats = {
       .sfx_bytes = mix->sfx_bytes,
       .streams = (mix->current.stream != NULL) + (mix->retiring.stream != NULL),
+      .music_playing = mix->current.stream != NULL,
   };
   for (unsigned i = 0; i < VOICE_COUNT; i++)
     stats.voices += mix->voices[i].clip != NULL;

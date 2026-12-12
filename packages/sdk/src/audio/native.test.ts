@@ -20,7 +20,7 @@ function fakeMixer() {
     }),
     setGain: vi.fn(),
     duck: vi.fn(),
-    stats: vi.fn(() => ({ sfxBytes: 0, voices: 0, streams })),
+    stats: vi.fn(() => ({ sfxBytes: 0, voices: 0, streams, musicPlaying: streams > 0 })),
   } satisfies OgmAudioNative;
 }
 
@@ -149,8 +149,8 @@ describe('handheld SDK audio', () => {
     expect(audio.status()).toBe('off');
     audio.relay(true);
     expect(mixer.stopAll).not.toHaveBeenCalled();
-    audio.applySettings({ mute: false, volume: 0.5 });
-    expect(mixer.setGain).toHaveBeenLastCalledWith('music', 1);
+    audio.applySettings({ mute: false, volume: 0 });
+    expect(mixer.setGain).toHaveBeenLastCalledWith('music', 0);
     audio.musicBus.duck(0.3);
     audio.musicBus.unduck();
     expect(mixer.duck.mock.calls).toEqual([
@@ -216,7 +216,7 @@ describe('handheld SDK audio', () => {
     audio.music('theme');
     audio.music('theme');
     expect(mixer.music).toHaveBeenCalledTimes(3);
-    mixer.stats.mockReturnValueOnce({ sfxBytes: 0, voices: 0, streams: 0 });
+    mixer.stats.mockReturnValueOnce({ sfxBytes: 0, voices: 0, streams: 1, musicPlaying: false });
     audio.music('theme');
     expect(mixer.music).toHaveBeenCalledTimes(4);
   });

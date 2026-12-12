@@ -202,15 +202,48 @@ static void test_trim(const char *path) {
   fclose(untagged);
 }
 
+static void test_rejected_crossfade(const char *path) {
+  ogm_mix_t *mix = ogm_mix_create(0);
+  ogm_mix_t *reference = ogm_mix_create(0);
+  CHECK(mix && reference);
+  ogm_mix_t *mixes[] = {mix, reference};
+  for (size_t i = 0; i < 2; i++) {
+    CHECK(ogm_mix_music(mixes[i], copy_tone(path, 0), .25, 0, false, 0, 0,
+                        false) == OGM_EAUDIO_OK);
+    CHECK(ogm_mix_music(mixes[i], copy_tone(path, 0), 1, .5, false, 0, 0,
+                        false) == OGM_EAUDIO_OK);
+    ogm_mix_render(mixes[i], NULL, 64);
+  }
+
+  CHECK(ogm_mix_music(mix, copy_tone(path, 0), 1, .5, true, 2, 1, false) ==
+        OGM_EAUDIO_OPTION);
+  CHECK(ogm_mix_stats(mix).streams == 2);
+  ogm_mix_render(mix, NULL, OGM_AUDIO_HZ / 2);
+  ogm_mix_render(reference, NULL, OGM_AUDIO_HZ / 2);
+  CHECK(ogm_mix_stats(mix).streams == 1);
+  int16_t actual[32], expected[32];
+  ogm_mix_render(mix, actual, 16);
+  ogm_mix_render(reference, expected, 16);
+  check_frames(actual, expected, 16);
+  ogm_mix_destroy(reference);
+  ogm_mix_destroy(mix);
+}
+
 static void test_music_read_failure(const char *path) {
   FILE *file = copy_tone(path, 0);
   ogm_mix_t *mix = ogm_mix_create(0);
   CHECK(mix);
   int fd = fileno(file);
-  CHECK(ogm_mix_music(mix, file, 1, 0, false, 0, 0, false) == OGM_EAUDIO_OK);
-  CHECK(ogm_mix_stats(mix).streams == 1);
+  CHECK(ogm_mix_music(mix, copy_tone(path, 0), 1, 0, false, 0, 0, false) ==
+        OGM_EAUDIO_OK);
+  CHECK(ogm_mix_music(mix, file, 1, .5, false, 0, 0, false) == OGM_EAUDIO_OK);
+  CHECK(ogm_mix_stats(mix).streams == 2);
+  CHECK(ogm_mix_stats(mix).music_playing);
   CHECK(ftruncate(fd, 0) == 0);
   ogm_mix_render(mix, NULL, 1);
+  CHECK(ogm_mix_stats(mix).streams == 1);
+  CHECK(!ogm_mix_stats(mix).music_playing);
+  ogm_mix_render(mix, NULL, OGM_AUDIO_HZ / 2);
   CHECK(ogm_mix_stats(mix).streams == 0);
   ogm_mix_destroy(mix);
 }
@@ -223,6 +256,7 @@ int main(int argc, char **argv) {
   test_duck_ramp();
   test_replacement_and_budget();
   test_trim(argv[1]);
+  test_rejected_crossfade(argv[1]);
   test_music_read_failure(argv[1]);
   return 0;
 }
