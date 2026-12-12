@@ -40,7 +40,7 @@ so all three reach every mechanic and every screen's way forward:
 - Use `stick` or `button` for anything a player must reach: `axis` actions get no touch or gamepad default.
 - Keyboard: the default map binds WASD and arrows to `move`, Space to `jump`, and E or Enter to `use`. Give every
   other action a key: pass `{ keyboard: { KeyF: 'fire' } }` as the second argument to `defaultInputMapping`.
-- Gamepad: the host's default map gives sticks to the left and right sticks and buttons to A, X, B, Y, LB, RB in declaration order.
+- The default gamepad map assigns the left and right sticks and uses the button positions `south`, `west`, `east`, `north`, `l1`, `r1` in declaration order.
 - The overlay shows only on a coarse pointer and hides for 2 s after keyboard or gamepad input.
 
 Never claim universal device support. Say which devices and viewports a journey actually demonstrated.
@@ -66,11 +66,11 @@ the full access list are in [prompts and access](references/prompts-and-access.m
 
 Menus are not gameplay. Build each menu (title, class select, dialogs, won and lost) as DOM buttons, open it with
 `createMenu({ root, onBack })` from `@gm/sdk/menu` (`rootScreen: true` on the title, so it shows no host Back), and dispose the menu on close. The on-screen stick, a keyboard
-(arrows, Enter or Space, Escape), any gamepad (D-pad or left stick, A, B) and touch then move focus and press. Declare
+(arrows, Enter or Space, Escape), a gamepad (D-pad or left stick and the device's confirm and back buttons) and touch move focus and press. Declare
 a menu control set with the actions that navigate that menu. Mark the main action
-`data-gm-primary` so Enter or a pad's A on the title starts the game, and style `[data-gm-focus]` in the game's UI kit.
+`data-gm-primary` so Enter or the gamepad's confirm button starts the game from the title, and style `[data-gm-focus]` in the game's UI kit.
 Newer menus take input until disposed; none react while the host's pause dialog is open. Never hand-roll menu key or pad
-handling; a gm-qa journey step pressing A on a `'menu'` screen checks it. Choose each screen's on-screen controls with
+handling. Check menu confirm with a gm-qa journey step on a `'menu'` screen. Choose each screen's on-screen controls with
 `host.controls?.set({ layout })`: `'none'` on the title (players tap Play), cutscenes and self-advancing dialogue,
 a declared menu set on other menus, and `'gameplay'` (the default) when play starts. Set the title's while mounting.
 An external game keeps its own start menu, but START opens the OGM pause first; closing it passes START to the game

@@ -4,6 +4,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { clearViewAs } from '../../lib/api/view-as';
 import { SettingsAccount } from './SettingsAccount';
 
+vi.mock('./SettingsGitHub', () => ({ SettingsGitHub: () => null }));
+
 const account = vi.hoisted(() => ({
   current: { capability: 'creator', platformRole: 'none', name: 'Kim' } as Record<string, string>,
 }));

@@ -6,7 +6,13 @@ import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
-import { GamepadPoller } from './gamepad.js';
+import {
+  DEFAULT_GAMEPAD_BUTTONS,
+  GamepadPoller,
+  isExternalAxis,
+  type ExternalGamepadMapping,
+  type GamepadMapping,
+} from './gamepad.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { ViewportTracker } from './viewport.js';
@@ -17,6 +23,32 @@ type GameType = GameToHost['t'];
 type HostPayload<T extends HostType> = Extract<HostToGame, { t: T }>['payload'];
 type GamePayload<T extends GameType> = Extract<GameToHost, { t: T }>['payload'];
 type AudioRelayPayload = Extract<GameToHost, { t: 'audio.relay' }>['payload'];
+
+const externalButtons = {
+  a: 'south',
+  b: 'east',
+  x: 'west',
+  y: 'north',
+  lb: 'l1',
+  rb: 'r1',
+  lt: 'l2',
+  rt: 'r2',
+  select: 'select',
+  start: 'start',
+} as const;
+
+/** External integrations use historical button aliases on their capability-scoped manifest field. */
+function externalPadBinding(
+  kind: GameManifest['inputs']['actions'][string],
+  alias: unknown,
+): ExternalGamepadMapping[string] | undefined {
+  if (typeof alias !== 'string') return undefined;
+  if (kind === 'stick') return alias === 'leftStick' || alias === 'rightStick' || alias === 'dpad' ? alias : undefined;
+  if (kind === 'axis' && isExternalAxis(alias)) return alias;
+  if ((kind === 'button' || kind === 'axis') && Object.hasOwn(externalButtons, alias))
+    return externalButtons[alias as keyof typeof externalButtons];
+  return undefined;
+}
 
 export type GameLoadEvent =
   | Pick<Extract<GameToHost, { t: 'load.progress' }>, 't' | 'payload'>
@@ -310,22 +342,14 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     if (externalMappings && typeof externalMappings === 'object' && !Array.isArray(externalMappings)) {
       const layout = (externalMappings as Record<string, unknown>)[controlLayout];
       const actions: GameManifest['inputs']['actions'] = Object.create(null) as GameManifest['inputs']['actions'];
-      const mapping: Record<string, string> = Object.create(null) as Record<string, string>;
+      const mapping = Object.create(null) as ExternalGamepadMapping;
       if (layout && typeof layout === 'object' && !Array.isArray(layout)) {
-        for (const [action, binding] of Object.entries(layout)) {
+        for (const [action, alias] of Object.entries(layout)) {
+          if (!Object.hasOwn(controlInputs.actions, action)) continue;
           const kind = controlInputs.actions[action];
-          const buttons = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'select', 'start'];
-          const sticks = ['leftStick', 'rightStick', 'dpad'];
-          const axes = ['leftStickX', 'leftStickY', 'rightStickX', 'rightStickY'];
-          if (typeof binding !== 'string' || !Object.hasOwn(controlInputs.actions, action)) continue;
-          if (
-            !(kind === 'button'
-              ? buttons.includes(binding)
-              : kind === 'stick'
-                ? sticks.includes(binding)
-                : kind === 'axis' && (buttons.includes(binding) || axes.includes(binding)))
-          )
-            continue;
+          if (!kind) continue;
+          const binding = externalPadBinding(kind, alias);
+          if (!binding) continue;
           if (pauseAction && action !== pauseAction && binding === 'start') continue;
           actions[action] = kind;
           const override = options.inputMapping?.gamepad?.[action];
@@ -337,7 +361,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         actions[pauseAction] = 'button';
         mapping[pauseAction] = 'start';
       }
-      gamepads.setMapping(mapping, actions, contextChanged);
+      gamepads.setExternalMapping(mapping, actions, contextChanged);
       return;
     }
     const gamepadMapping = pauseAction ? { ...options.inputMapping?.gamepad } : options.inputMapping?.gamepad;
@@ -366,10 +390,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     }
     if (pauseAction) actions[pauseAction] = 'button';
     const explicit = gamepadMapping ?? {};
-    const bindings: Record<string, string> = Object.create(null) as Record<string, string>;
+    const bindings = Object.create(null) as GamepadMapping;
     const used = new Set(buttons.flatMap(({ action }) => (Object.hasOwn(explicit, action) ? [explicit[action]!] : [])));
     for (const { action, icon } of buttons) {
-      const preferred = icon === 'confirm' ? 'a' : icon === 'back' ? 'b' : undefined;
+      const preferred = icon === 'confirm' ? 'south' : icon === 'back' ? 'east' : undefined;
       if (!Object.hasOwn(explicit, action) && preferred && !used.has(preferred)) {
         bindings[action] = preferred;
         used.add(preferred);
@@ -377,7 +401,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     }
     for (const { action } of buttons) {
       if (Object.hasOwn(explicit, action) || Object.hasOwn(bindings, action)) continue;
-      const available = ['a', 'x', 'b', 'y', 'lb', 'rb'].find((button) => !used.has(button));
+      const available = DEFAULT_GAMEPAD_BUTTONS.find((button) => !used.has(button));
       if (available) {
         bindings[action] = available;
         used.add(available);
