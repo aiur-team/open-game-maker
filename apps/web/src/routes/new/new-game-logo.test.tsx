@@ -125,10 +125,10 @@ it('keeps Skip non-blocking and carries the pending generation once its receipt 
   const response = new Promise<Response>((resolve) => {
     acknowledge = resolve;
   });
-  const { result, rerender } = mount(() => response);
+  const { result, requests, rerender } = mount(() => response);
   act(() => result.current.confirm('skip'));
   rerender({ enabled: false, title: 'Lantern Bay', lookId: 'lantern' });
-  expect(result.current.confirmed?.selection).toEqual({ lookId: 'lantern' });
+  expect(result.current.confirmed?.selection).toEqual({ requestKey: requests[0]?.body?.requestKey });
   expect(result.current.selected).toBeUndefined();
 
   await act(async () => acknowledge(batch('pending', 'pending')));
@@ -146,14 +146,18 @@ it('ships the new chat request on Skip while the initial logo remains visible', 
   await waitFor(() => expect(result.current.turns[1]?.batch?.status).toBe('pending'));
 
   act(() => result.current.confirm('next'));
-  expect(result.current.confirmed?.selection).toEqual({ requestId: 'pending' });
+  expect(result.current.confirmed?.selection).toEqual({ requestId: 'pending', fallbackRequestId: 'baseline' });
 
   act(() => result.current.select('baseline', 1));
   act(() => result.current.confirm('next'));
   expect(result.current.confirmed?.selection).toEqual({ requestId: 'baseline', index: 1 });
 
   act(() => result.current.confirm('skip'));
-  expect(result.current.confirmed?.selection).toEqual({ requestId: 'pending' });
+  expect(result.current.confirmed?.selection).toEqual({ requestId: 'pending', fallbackRequestId: 'baseline' });
+  await expect(result.current.finishSelection('Lantern Bay')).resolves.toEqual({
+    requestId: 'pending',
+    fallbackRequestId: 'baseline',
+  });
 });
 
 it('uses the same message and request key if Finish needs a still-unacknowledged chat request', async () => {
@@ -167,8 +171,54 @@ it('uses the same message and request key if Finish needs a still-unacknowledged
   await act(() => result.current.send('Use brighter colors.'));
   await waitFor(() => expect(handleChat).toBe(1));
   act(() => result.current.confirm('skip'));
-  await expect(result.current.finishSelection('Lantern Bay')).resolves.toEqual({ requestId: 'directed' });
+  await expect(result.current.finishSelection('Lantern Bay')).resolves.toEqual({
+    requestId: 'directed',
+    fallbackRequestId: 'default',
+  });
   expect(requests[2]?.body).toEqual(requests[1]?.body);
+});
+
+it('keeps the exact chat request key when Finish cannot reach the logo endpoint', async () => {
+  const waiting = new Promise<Response>(() => {});
+  let handleChat = 0;
+  const { result, requests } = mount((_path, body) => {
+    if (!body?.messages) return batch('default');
+    if (++handleChat === 1) return waiting;
+    throw new TypeError('Network unavailable');
+  });
+  await waitFor(() => expect(result.current.selected?.requestId).toBe('default'));
+  await act(() => result.current.send('Use brighter colors.'));
+  await waitFor(() => expect(handleChat).toBe(1));
+  act(() => result.current.confirm('skip'));
+
+  await expect(result.current.finishSelection('Lantern Bay')).resolves.toEqual({
+    requestKey: requests[1]?.body?.requestKey,
+    fallbackRequestId: 'default',
+  });
+  expect(requests[1]?.body?.requestKey).toEqual(expect.any(String));
+  expect(requests[2]?.body).toEqual(requests[1]?.body);
+});
+
+it('makes a stalled refinement retryable while another turn is still pending', async () => {
+  vi.useFakeTimers();
+  try {
+    const waiting = new Promise<Response>(() => {});
+    const { result } = mount((path, body) => {
+      if (path.endsWith('/baseline')) return batch('baseline', 'pending');
+      return body?.messages ? waiting : batch('baseline', 'pending');
+    });
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(result.current.turns[0]?.status).toBe('pending');
+    await act(() => result.current.send('Use brighter colors.'));
+    await act(() => vi.advanceTimersByTimeAsync(10_010));
+    expect(result.current.turns[1]).toMatchObject({ status: 'failed', fetching: false });
+    expect(result.current.turns[0]?.status).toBe('pending');
+    act(() => result.current.retry(1));
+    await act(() => vi.advanceTimersByTimeAsync(10));
+    expect(result.current.turns[1]?.fetching).toBe(true);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('resumes a sent message after sign-in using the same request key and requeues a failed render on explicit retry', async () => {

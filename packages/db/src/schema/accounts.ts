@@ -9,7 +9,12 @@ export const games = sqliteTable(
     id: text('id').primaryKey(),
     ownerId: text('owner_id').notNull(),
     title: text('title').notNull(),
-    newGameLogo: text('new_game_logo', { mode: 'json' }).$type<{ requestId: string; index: number | null }>(),
+    newGameLogo: text('new_game_logo', { mode: 'json' }).$type<{
+      requestId: string;
+      index: number | null;
+      fallbackRequestId?: string;
+      awaitingRequest?: { title: string; expiresAt: number };
+    }>(),
     creatorName: text('creator_name'),
     // The shareable URL segment. Unique per instance, nullable only for rows written before slugs existed.
     slug: text('slug'),

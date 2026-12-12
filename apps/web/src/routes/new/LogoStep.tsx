@@ -197,7 +197,7 @@ function LogoTurn({
           ) : (
             <span role="status">Logos couldn’t be generated.</span>
           )}
-          <GlassButton size="sm" disabled={model.busy} onClick={() => model.retry(turn.id)}>
+          <GlassButton size="sm" disabled={turn.fetching} onClick={() => model.retry(turn.id)}>
             Retry
           </GlassButton>
         </GlassChatMessage>

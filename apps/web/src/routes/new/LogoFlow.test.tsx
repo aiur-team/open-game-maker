@@ -199,15 +199,24 @@ it('lets Skip continue immediately and keeps a pending logo request for the firs
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body?.logo).toEqual({ requestId: 'pending-logo' });
 });
 
-it('uses the agreed Talk title and asks for its default logo when Talk changes the title', async () => {
+it('generates the agreed Talk title using the confirmed art direction', async () => {
   titleAgreedInTalk = 'Lantern Hollow';
   const requests = visitLogo((_path, body) =>
-    Response.json(body?.title === 'Lantern Hollow' ? batch('retitled', 'pending') : batch('initial', 'ready')),
+    Response.json(
+      body?.title === 'Lantern Hollow'
+        ? batch('retitled', 'pending')
+        : batch(body?.messages ? 'described' : 'initial', 'ready'),
+    ),
   );
   await screen.findByRole('group', { name: 'Generated logos' });
+  await describeLogo('Use copper letters');
+  await waitFor(() => expect(screen.getAllByRole('group', { name: 'Generated logos' })).toHaveLength(2));
   fireEvent.click(button('Next'));
   fireEvent.click(button('Finish'));
   expect(await screen.findByRole('heading', { name: 'Games' })).toBeVisible();
+  expect(requests.find(({ body }) => body?.title === 'Lantern Hollow' && body?.messages)?.body?.messages).toEqual([
+    'Use copper letters',
+  ]);
   expect(requests.find(({ path }) => path === '/api/v1/games')?.body).toMatchObject({
     title: 'Lantern Hollow',
     logo: { requestId: 'retitled' },

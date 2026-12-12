@@ -21,6 +21,7 @@ const table = schema.newGameLogoRequests;
 type LogoRequest = typeof table.$inferSelect;
 type LogoSelection = NonNullable<GameRow['newGameLogo']>;
 const requestId = z.uuid();
+const requestKey = requestId.transform((value) => value.toLowerCase());
 const optionIndex = z
   .number()
   .int()
@@ -43,7 +44,7 @@ export const logoRequestBody = z
       .max(120)
       .regex(/[^\p{C}\s]/u),
     refresh: z.boolean().optional(),
-    requestKey: requestId.transform((value) => value.toLowerCase()).optional(),
+    requestKey: requestKey.optional(),
     messages: z.array(z.string().trim().min(1).max(500)).max(8).optional(),
     fonts: z
       .object({ like: fontId, dislike: fontId })
@@ -54,14 +55,18 @@ export const logoRequestBody = z
   })
   .strict();
 export const logoChoice = z.union([
-  z.object({ requestId, index: optionIndex.optional() }).strict(),
-  z.object(look).strict(),
+  z
+    .object({ requestId, index: optionIndex.optional(), fallbackRequestId: requestId.optional() })
+    .strict()
+    .refine(({ index, fallbackRequestId }) => index === undefined || fallbackRequestId === undefined),
+  z.object({ requestKey, fallbackRequestId: requestId.optional() }).strict(),
 ]);
 type LogoInput = z.infer<typeof logoRequestBody>;
 
 const hourMs = 60 * 60 * 1000;
 const generationTimeoutMs = 20 * 60 * 1000;
 const receiptGraceMs = 5000;
+const reservationGraceMs = 5000;
 const maxQueuedPerHour = 6;
 const ingestions = new WeakMap<AppDeps, Map<string, Promise<LogoRequest>>>();
 
@@ -189,18 +194,30 @@ export function chooseGameLogo(
   deps: AppDeps,
   ownerId: string,
   title: string,
-  choice: z.infer<typeof logoChoice> = {},
-): LogoSelection | null {
+  choice: z.infer<typeof logoChoice>,
+): LogoSelection {
+  const fallback = choice.fallbackRequestId && findRequest(deps, choice.fallbackRequestId);
+  const fallbackSelection =
+    fallback && fallback.ownerId === ownerId && fallback.title === title && fallback.generated?.hashes[0]
+      ? { fallbackRequestId: fallback.id }
+      : {};
   if ('requestId' in choice) {
     const logo = ownedLogoRequest(deps, ownerId, choice.requestId);
     if (logo.title !== title) throw new HttpError(409, 'logo_title_changed');
     if (choice.index !== undefined && !logo.generated?.hashes[choice.index])
       throw new HttpError(409, 'logo_options_pending');
-    return { requestId: logo.id, index: choice.index ?? null };
+    return { requestId: logo.id, index: choice.index ?? null, ...fallbackSelection };
   }
-  // Rapid Skip can link a reserved request while the options endpoint prepares its inputs.
-  const request = recentRequest(deps, ownerId, { title, ...choice });
-  return request ? { requestId: request.id, index: null } : null;
+  // Finish can lose the acknowledgement while this wizard's exact request is being queued.
+  const request = findRequest(deps, choice.requestKey);
+  return {
+    requestId: choice.requestKey,
+    index: null,
+    ...fallbackSelection,
+    ...(request?.ownerId === ownerId && request.title === title
+      ? {}
+      : { awaitingRequest: { title, expiresAt: Date.now() + reservationGraceMs } }),
+  };
 }
 
 export function settleLogoOptions(deps: AppDeps, request: LogoRequest): Promise<LogoRequest> {
@@ -266,24 +283,48 @@ export async function logoBytes(deps: AppDeps, request: LogoRequest, index: numb
 const gameLogoFile = (id: string, index: number) => `${id}-${index}.png`;
 
 export function gameLogoRequests(deps: AppDeps, games: GameRow[]): Map<string, LogoRequest> {
-  const ids = [...new Set(games.flatMap(({ newGameLogo }) => (newGameLogo ? [newGameLogo.requestId] : [])))];
+  const ids = [
+    ...new Set(
+      games
+        .flatMap(({ newGameLogo }) => [newGameLogo?.requestId, newGameLogo?.fallbackRequestId])
+        .filter((id) => id !== undefined),
+    ),
+  ];
   if (!ids.length) return new Map();
   const rows = deps.db.select().from(table).where(inArray(table.id, ids)).all();
   return new Map(rows.map((row) => [row.id, row]));
 }
 
+function readyGameLogo(request: LogoRequest | undefined, index: number) {
+  const generated = request?.generated;
+  const hash = generated?.hashes[index];
+  if (request && generated && hash)
+    return { status: 'ready' as const, requestId: request.id, index, hash, source: generated.source };
+}
+
 export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
   const choice = game.newGameLogo;
   if (!choice) return undefined;
-  const row = requests ? requests.get(choice.requestId) : findRequest(deps, choice.requestId);
-  if (!row || row.ownerId !== game.ownerId) return { status: 'failed' as const };
-  const request = choice.index === null ? await settleLogoOptions(deps, row).catch(() => row) : row;
-  const index = choice.index ?? 0;
-  const generated = request.generated;
-  const hash = generated?.hashes[index];
-  return hash
-    ? { status: 'ready' as const, requestId: request.id, index, hash, source: generated.source }
-    : { status: request.status === 'pending' ? ('pending' as const) : ('failed' as const) };
+  const lookup = (id: string) => (requests ? requests.get(id) : findRequest(deps, id));
+  const row = lookup(choice.requestId);
+  const awaiting = choice.awaitingRequest;
+  const valid =
+    row?.ownerId === game.ownerId &&
+    (!awaiting || (row.title === awaiting.title && Date.parse(row.createdAt) <= awaiting.expiresAt));
+  if (valid) {
+    const request = choice.index === null ? await settleLogoOptions(deps, row).catch(() => row) : row;
+    const ready = readyGameLogo(request, choice.index ?? 0);
+    if (ready) return ready;
+    if (request.status === 'pending') return { status: 'pending' as const };
+  } else if (!row && awaiting && Date.now() < awaiting.expiresAt) {
+    return { status: 'pending' as const };
+  }
+  const fallback = choice.index === null && choice.fallbackRequestId ? lookup(choice.fallbackRequestId) : undefined;
+  if (fallback?.ownerId === game.ownerId) {
+    const ready = readyGameLogo(fallback, 0);
+    if (ready) return ready;
+  }
+  return { status: 'failed' as const };
 }
 
 export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {

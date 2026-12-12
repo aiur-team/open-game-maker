@@ -136,9 +136,9 @@ describe('useCreateGame', () => {
     const { result } = renderHook(() => useCreateGame());
 
     await act(async () => {
-      await result.current({}, { title: 'Cozy Adventure', logo: { requestId: 'logos', index: 4 } });
-      await result.current({}, { title: 'Cozy Adventure', logo: { requestId: 'logos', index: 4 } });
-      await result.current({}, { title: 'Lantern Hollow', logo: { requestId: 'edited', index: 5 } });
+      await result.current({}, { title: 'Cozy Adventure', logo: { requestId: 'logos', index: 0 } });
+      await result.current({}, { title: 'Cozy Adventure', logo: { requestId: 'logos', index: 0 } });
+      await result.current({}, { title: 'Lantern Hollow', logo: { requestId: 'edited', index: 1 } });
     });
 
     expect(fetch).toHaveBeenCalledTimes(2);
@@ -146,15 +146,15 @@ describe('useCreateGame', () => {
     expect(JSON.parse(fetch.mock.calls[1]![1]!.body as string)).toEqual({
       title: 'Lantern Hollow',
       preserveSlug: true,
-      logo: { requestId: 'edited', index: 5 },
+      logo: { requestId: 'edited', index: 1 },
     });
   });
 
-  it('updates the default logo with a new title even if the look is unchanged', async () => {
+  it('resends the logo selection with a new title', async () => {
     const fetch = vi.fn().mockImplementation(async () => Response.json({ id: 'g_1' }));
     vi.stubGlobal('fetch', fetch);
     const { result } = renderHook(() => useCreateGame());
-    const logo = { lookId: 'kenney-colormap' };
+    const logo = { requestKey: 'd63cf3fb-d692-459c-b171-639fdc407cf8' };
 
     await act(async () => {
       await result.current({}, { title: 'Cozy Adventure', logo });

@@ -240,6 +240,89 @@ describe('New Game logos', () => {
     expect(genericDetail.logoUrl).toBeUndefined();
   });
 
+  it('links only the exact reservation when the wizard loses the logo acknowledgement', async () => {
+    const { deps, get, post } = await setup();
+    const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+    const input = { title: 'Lantern Bay', lookId: 'kenney-colormap' };
+    const requestKey = randomUUID();
+    const otherKey = randomUUID();
+    for (const key of [requestKey, otherKey]) {
+      expect((await post(wizard, { ...input, requestKey: key })).status).toBe(202);
+      await finishGeneration(workspace, key);
+    }
+    const create = async (key: string) => {
+      const response = await post(games, { title: input.title, repoVisibility: 'private', logo: { requestKey: key } });
+      expect(response.status).toBe(201);
+      const { id } = await response.json();
+      return async () => (await get(`${games}/${id}`)).json();
+    };
+
+    const exact = await create(requestKey);
+    expect((await exact()).logoUrl).toContain(`${requestKey}-0.png`);
+
+    const lateKey = randomUUID();
+    const late = await create(lateKey);
+    expect(await late()).toMatchObject({ logoStatus: 'pending' });
+    expect((await post(wizard, { ...input, requestKey: lateKey })).status).toBe(202);
+    await finishGeneration(workspace, lateKey);
+    expect((await late()).logoUrl).toContain(`${lateKey}-0.png`);
+
+    const wrongTitleKey = randomUUID();
+    const wrongTitle = await create(wrongTitleKey);
+    expect((await post(wizard, { ...input, requestKey: wrongTitleKey, title: 'Another title' })).status).toBe(202);
+    await finishGeneration(workspace, wrongTitleKey);
+    expect(await wrongTitle()).toMatchObject({ logoStatus: 'failed' });
+    expect((await wrongTitle()).logoUrl).toBeUndefined();
+
+    const wrongOwnerKey = randomUUID();
+    const wrongOwner = await create(wrongOwnerKey);
+    expect((await post(wizard, { ...input, requestKey: wrongOwnerKey }, stranger)).status).toBe(202);
+    await finishGeneration(workspace, wrongOwnerKey);
+    expect(await wrongOwner()).toMatchObject({ logoStatus: 'failed' });
+
+    const missing = await create(randomUUID());
+    expect(await missing()).toMatchObject({ logoStatus: 'pending' });
+    const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + 6000);
+    try {
+      expect(await missing()).toMatchObject({ logoStatus: 'failed' });
+      expect((await missing()).logoUrl).toBeUndefined();
+    } finally {
+      now.mockRestore();
+    }
+  });
+
+  it.each(['ready', 'failed'] as const)('resolves a %s refinement against the earlier Skip option', async (outcome) => {
+    const { deps, get, post } = await setup();
+    const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+    const title = 'Lantern Bay';
+    const fallbackRequestId = randomUUID();
+    const requestId = randomUUID();
+    expect((await post(wizard, { title, requestKey: fallbackRequestId })).status).toBe(202);
+    await finishGeneration(workspace, fallbackRequestId);
+    expect(await (await get(`${wizard}/${fallbackRequestId}`)).json()).toMatchObject({ status: 'ready' });
+    expect((await post(wizard, { title, requestKey: requestId, messages: ['Try an orange border'] })).status).toBe(202);
+
+    const response = await post(games, { title, repoVisibility: 'private', logo: { requestId, fallbackRequestId } });
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+    const detail = () => get(`${games}/${id}`).then((result) => result.json());
+    expect(await detail()).toMatchObject({ logoStatus: 'pending' });
+    await finishGeneration(workspace, requestId, outcome === 'failed' ? 'empty' : undefined);
+
+    const selected = outcome === 'ready' ? requestId : fallbackRequestId;
+    const logo = await detail();
+    expect(logo.logoUrl).toContain(`${selected}-0.png`);
+    const image = await get(logo.logoUrl);
+    expect(image.status).toBe(200);
+    const option = await get(`${wizard}/${selected}/0.png`);
+    expect(Buffer.from(await image.arrayBuffer())).toEqual(Buffer.from(await option.arrayBuffer()));
+
+    const prepare = vi.spyOn(deps.sqlite, 'prepare');
+    const list = await (await get(games)).json();
+    expect(list.games).toEqual([expect.objectContaining({ id, logoUrl: logo.logoUrl })]);
+    expect(prepare.mock.calls.filter(([sql]) => /from\s+"new_game_logo_requests"/iu.test(String(sql)))).toHaveLength(1);
+  });
+
   it('loads selected logo requests in one query for the Games list', async () => {
     const { deps, get, post } = await setup();
     const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));

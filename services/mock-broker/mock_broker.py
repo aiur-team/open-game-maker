@@ -198,12 +198,15 @@ def generate_logo_sheet(req, refs, timeout):
         + json.dumps(title, ensure_ascii=False)
     )
     with tempfile.TemporaryDirectory(prefix='mock-logo-', dir=os.path.expanduser('~/.cache')) as directory:
-        # An empty Codex home keeps project MCP servers, plugins, hooks, and account profiles out of this session.
+        # A fresh home isolates local configuration. Disable account-scoped apps and other non-image tools explicitly.
         os.symlink(auth, os.path.join(directory, 'auth.json'))
         command = [CODEX_BIN, 'exec', '--skip-git-repo-check', '--json', '--sandbox', 'read-only',
                    '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
                    '-c', 'model_reasoning_effort="low"', '-c', 'cli_auth_credentials_store="file"',
-                   '--enable', 'image_generation', '--disable', 'shell_tool', '--disable', 'unified_exec']
+                   '--enable', 'image_generation']
+        for feature in ('shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'computer_use', 'browser_use',
+                        'browser_use_external', 'in_app_browser', 'multi_agent', 'multi_agent_v2'):
+            command += ['--disable', feature]
         for path in refs:
             command += ['--image', path]
         env = {name: os.environ[name] for name in ('HOME', 'PATH', 'LANG', 'LC_ALL', 'SSL_CERT_FILE') if name in os.environ}

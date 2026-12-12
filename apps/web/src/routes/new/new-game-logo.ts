@@ -5,7 +5,9 @@ import { api, ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 
 export type LogoLook = { lookId?: string; vibe?: string };
-export type LogoSelection = { requestId: string; index?: number } | LogoLook;
+export type LogoSelection = ({ requestId: string; index?: number } | { requestKey: string }) & {
+  fallbackRequestId?: string;
+};
 export type LogoFontFeedback = { like?: { id: string; label: string }; dislike?: { id: string; label: string } };
 type LogoOption = { index: number; url: string; meta: { aiGenerated: boolean; source: string } };
 type LogoBatch = { id: string; status: 'pending' | 'ready' | 'failed'; options: LogoOption[] };
@@ -23,7 +25,7 @@ type Thread = {
   requests: Request[];
   fonts: LogoFontFeedback;
   pick?: Pick;
-  confirmed?: { turnId: number; index?: number };
+  confirmed?: { turnId: number; index?: number; fallbackRequestId?: string };
 };
 
 export const LOGO_MESSAGE_LIMIT = 500;
@@ -44,15 +46,21 @@ function postLogoRequest(title: string, look: LogoLook, request: Request, signal
   });
 }
 
-async function queueLogoForFinish(title: string, look: LogoLook, request: Request): Promise<LogoSelection> {
+async function queueLogoForFinish(
+  title: string,
+  look: LogoLook,
+  request: Request,
+  fallbackRequestId?: string,
+): Promise<LogoSelection> {
+  const fallback = fallbackRequestId ? { fallbackRequestId } : {};
   try {
-    const { id } = await withDeadline(AbortSignal.timeout(2500), (signal) =>
+    const { id, status } = await withDeadline(AbortSignal.timeout(2500), (signal) =>
       postLogoRequest(title, look, request, signal),
     );
-    return { requestId: id };
+    return { requestId: id, ...(status === 'ready' ? {} : fallback) };
   } catch {
     // Game creation can still link a request the server reserved before the connection was lost.
-    return look;
+    return { requestKey: request.requestKey, ...fallback };
   }
 }
 
@@ -89,14 +97,18 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       staleTime: Infinity,
       retry: false,
       refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
-      queryFn: ({ signal }) => postLogoRequest(title, look, request, signal),
+      queryFn: ({ signal }) =>
+        withDeadline(signal, (requestSignal) => postLogoRequest(title, look, request, requestSignal)),
     })),
   });
   const progress = useQueries<[LogoBatch, Error][]>({
     queries: post.map(({ data: batch }, position): UseQueryOptions<LogoBatch> => ({
       queryKey: ['new-game-logo-progress', wizard, key, position, batch?.id],
       enabled: enabled && batch?.status === 'pending',
-      queryFn: ({ signal }) => api<LogoBatch>(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal }),
+      queryFn: ({ signal }) =>
+        withDeadline(signal, (requestSignal) =>
+          api<LogoBatch>(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal: requestSignal }),
+        ),
       refetchInterval: (query) =>
         query.state.data?.status === 'pending' && !needsFreshSignIn(query.state.error) ? 1500 : false,
       refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
@@ -107,7 +119,8 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
     const batch = progress.at(position)?.data ?? post.at(position)?.data;
     const error = post.at(position)?.error ?? progress.at(position)?.error;
     const status = error ? 'failed' : (batch?.status ?? 'sending');
-    return { id, text, fonts, batch, status, signInRequired: needsFreshSignIn(error) } as const;
+    const fetching = post.at(position)?.isFetching || progress.at(position)?.isFetching;
+    return { id, text, fonts, batch, status, fetching, signInRequired: needsFreshSignIn(error) } as const;
   });
   const ready = [...turns].reverse().find(({ batch }) => batch?.status === 'ready');
   const latest = turns.at(-1)!;
@@ -118,16 +131,22 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
   const first = ready?.batch?.options[0];
   const defaultPick = first && ready?.batch && { ...first, requestId: ready.batch.id };
   const selected = picked && thread.pick ? { ...picked, requestId: thread.pick.requestId } : defaultPick;
-  const confirmedBatch = turns.find(({ id }) => id === thread.confirmed?.turnId)?.batch;
-  const confirmed = thread.confirmed && {
-    title,
-    selection: confirmedBatch
-      ? {
-          requestId: confirmedBatch.id,
-          ...(thread.confirmed.index !== undefined ? { index: thread.confirmed.index } : {}),
-        }
-      : look,
-  };
+  const confirmedPosition = thread.requests.findIndex(({ id }) => id === (thread.confirmed?.turnId ?? 0));
+  const confirmedRequest = thread.requests[confirmedPosition];
+  const confirmedBatch = turns[confirmedPosition]?.batch;
+  const fallbackRequestId = thread.confirmed?.fallbackRequestId;
+  const fallback = fallbackRequestId && confirmedBatch?.status !== 'ready' ? { fallbackRequestId } : {};
+  const confirmed = thread.confirmed &&
+    confirmedRequest && {
+      title,
+      selection: confirmedBatch
+        ? {
+            requestId: confirmedBatch.id,
+            ...(thread.confirmed.index !== undefined ? { index: thread.confirmed.index } : {}),
+            ...fallback,
+          }
+        : { requestKey: confirmedRequest.requestKey, ...fallback },
+    };
 
   return {
     title,
@@ -135,7 +154,6 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
     fonts: thread.fonts,
     selected,
     confirmed,
-    busy: turns.some(({ status }) => status === 'sending' || status === 'pending'),
     setFonts: (fonts: LogoFontFeedback) => setThread((current) => ({ ...current, fonts })),
     send: async (value: string) => {
       const text = value.trim();
@@ -183,26 +201,34 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       setThread((current) => ({
         ...current,
         pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit },
-        confirmed: { turnId: turn.id, index: chosen?.index },
+        confirmed: {
+          turnId: turn.id,
+          index: chosen?.index,
+          fallbackRequestId: chosen ? undefined : defaultPick?.requestId,
+        },
       }));
     },
     finishSelection: (agreedTitle: string): Promise<LogoSelection> => {
       if (agreedTitle === title) {
-        const position = thread.requests.findIndex(({ id }) => id === (thread.confirmed?.turnId ?? 0));
-        const batch = turns[position]?.batch;
-        if (batch?.status !== 'failed') {
-          if (batch)
-            return Promise.resolve({
-              requestId: batch.id,
-              ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
-            });
-          const request = thread.requests[position];
-          if (request) return queueLogoForFinish(title, look, request);
+        if (confirmedBatch && confirmedBatch.status !== 'failed') {
+          return Promise.resolve({
+            requestId: confirmedBatch.id,
+            ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
+            ...fallback,
+          });
         }
+        if (confirmedRequest && !confirmedBatch) {
+          return queueLogoForFinish(title, look, confirmedRequest, fallbackRequestId);
+        }
+        if (fallbackRequestId) return Promise.resolve({ requestId: fallbackRequestId, index: 0 });
       }
-      // A title agreed in Talk needs its own logo. Reuse that request key if Finish is retried.
-      const finishKey = JSON.stringify([agreedTitle, look.lookId, look.vibe]);
-      const request = finishDefaults.current.get(finishKey) ?? newDefaultRequest();
+      // Regenerate the lettering for a title agreed in Talk, keeping the confirmed art direction.
+      const finishKey = JSON.stringify([agreedTitle, key, confirmedRequest?.requestKey]);
+      const request = finishDefaults.current.get(finishKey) ?? {
+        ...newDefaultRequest(),
+        messages: confirmedRequest?.messages ?? [],
+        fonts: confirmedRequest?.fonts,
+      };
       finishDefaults.current.set(finishKey, request);
       return queueLogoForFinish(agreedTitle, look, request);
     },
