@@ -186,7 +186,7 @@ assets-local/packs/<pack-id>/
 ## Audio: carding every library and finding it by mood
 
 Every music track and sound effect gets a C3 audio card, so a game build never has to listen to a file to choose it.
-One pass runs over the whole library, in this order:
+For collections whose licences allow local model processing, run:
 
 ```sh
 .venv/bin/python -I scripts/py/audio/analyze.py --packs assets-local/packs       # measures + CLAP embeddings, one sidecar per file
@@ -202,6 +202,21 @@ carries `collection_info.search_summary`, one line saying what the library holds
 answer to "which pack has feet on gravel" before opening anything. Mood, genre, instrument and `game_fit` values are
 the enums in `packages/contracts/schemas/asset-card.schema.json`; `scripts/py/audio/test_labels.py` fails if the card
 step's label table and that schema drift apart.
+
+For installed Sonniss GameAudioGDC packs, use the metadata-only card and listing tool on the asset host. Build the
+Contracts validator first. The first command reports gaps for the selected packs. Add `--write` only after that review,
+and run the write through the existing heavy-work wrapper.
+
+```sh
+pnpm --filter @ogm/contracts build
+python3 -I scripts/py/audio/sfx_library.py --packs assets-local/packs --only 'sonniss-*'
+~/.local/state/ogm/scratch/heavy-run.sh python3 -I scripts/py/audio/sfx_library.py --packs assets-local/packs --only 'sonniss-*' --write
+gm packs index
+```
+
+The tool fills missing item cards from filenames, library folders, optional Filelist metadata, and local audio
+measurements. It preserves existing cards and inherits the collection's recorded rights. Its per-pack `listing.txt`
+groups the effects by library. The normal audio analysis and model-card passes skip these packs.
 
 Search by the direction, not the pack:
 
