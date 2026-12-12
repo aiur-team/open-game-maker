@@ -7,7 +7,6 @@ import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react
 
 import {
   missingWasmRequirement,
-  requestsIsolatedGameShell,
   WASM_THREADS_PARAM,
   type CreateJobRequest,
   type EditorCommand,
@@ -99,7 +98,7 @@ import { gameLoadActivity } from './load-analytics';
 import { readAway, useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
 import { roomFacts } from './room-facts';
-import { replacePlayDocument } from './play-document';
+import { replacePlayDocument, takeReloadedPlayId, trackPlayDocument } from './play-document';
 import { recordPlay } from './recordPlay';
 import { saveOptions } from './startup-save';
 import {
@@ -451,27 +450,27 @@ export function GameScreen({
         : activeSnapshot?.wasmRuntime;
   const isolated = window.crossOriginIsolated === true;
   const requestIsolation =
-    wasmRuntime?.threads === true &&
-    !isolated &&
-    isGameRoute &&
-    !requestsIsolatedGameShell(window.location.pathname, new URLSearchParams(window.location.search));
+    wasmRuntime?.threads === true && !isolated && isGameRoute && searchParams.get(WASM_THREADS_PARAM) !== '1';
   const playDocumentPending =
     !activeSnapshot || (otherBuild && !linkedSnapshot) || waitingForPreview || requestIsolation;
   // A new branch or build can reload the metadata during the same play entry.
   const playGameId = isGameRoute && mode === 'play' && loadedGameId === gameId ? loadedGameId : undefined;
-  const playRequest = useRef<AbortController>(undefined);
-  useEffect(
-    () => () => {
-      playRequest.current?.abort();
-      playRequest.current = undefined;
-    },
-    [playGameId],
+  const playRequest = useRef<{ gameId: string; controller: AbortController; id: string; untrack: () => void }>(
+    undefined,
   );
   useEffect(() => {
-    if (!playGameId || playDocumentPending || playRequest.current) return;
+    if (playRequest.current?.gameId !== playGameId) playRequest.current = undefined;
+    return () => {
+      playRequest.current?.controller.abort();
+      playRequest.current?.untrack();
+    };
+  }, [playGameId]);
+  useEffect(() => {
+    if (!playGameId || playDocumentPending || playRequest.current?.controller.signal.aborted === false) return;
     const controller = new AbortController();
-    playRequest.current = controller;
-    void recordPlay(playGameId, controller.signal)
+    const id = playRequest.current?.id ?? takeReloadedPlayId() ?? crypto.randomUUID();
+    playRequest.current = { gameId: playGameId, controller, id, untrack: trackPlayDocument(playGameId, id) };
+    void recordPlay(playGameId, controller.signal, id)
       .then(() => queryClient.invalidateQueries({ queryKey: ['games'] }))
       .catch(() => {});
   }, [playGameId, playDocumentPending, queryClient]);
@@ -814,8 +813,9 @@ export function GameScreen({
       }
       if (requestIsolation) {
         const url = new URL(window.location.href);
+        url.pathname = `/g/${encodeURIComponent(gameId)}`;
         url.searchParams.set(WASM_THREADS_PARAM, '1');
-        replacePlayDocument(url);
+        replacePlayDocument(url, playRequest.current?.id);
         return;
       }
     }

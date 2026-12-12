@@ -11,7 +11,12 @@ import { expect, it } from 'vitest';
 
 const recipe = fileURLToPath(new URL('../../scripts/build-browser-wasm.mjs', import.meta.url));
 
-it.each([false, true])('couples link flags, runtime declaration and sidecars (threads: %s)', (threads) => {
+it.each([
+  { threads: false, data: false },
+  { threads: false, data: true },
+  { threads: true, data: false },
+  { threads: true, data: true },
+])('couples link flags, runtime declaration and sidecars (threads: $threads, data: $data)', ({ threads, data }) => {
   const root = mkdtempSync(join(tmpdir(), 'ogm-wasm-recipe-'));
   try {
     const compiler = join(root, 'emcc');
@@ -26,8 +31,12 @@ if (flags[0] === '--version') {
   if (process.env.EMCC_CFLAGS) process.exit(9);
   const name = flags[flags.indexOf('-o') + 1];
   const worker = 'function worker() { var pthreadMainJs=_scriptName; return new Worker(pthreadMainJs,{name:"em-pthread"}); }';
+  const preload = 'var REMOTE_PACKAGE_NAME=Module["locateFile"]?Module["locateFile"](REMOTE_PACKAGE_BASE,""):REMOTE_PACKAGE_BASE;';
   writeFileSync('flags.json', JSON.stringify(flags));
-  writeFileSync(name, flags.includes('-pthread') ? worker : '');
+  writeFileSync(name, [
+    flags.includes('-pthread') ? worker : '',
+    flags.includes('--preload-file') ? preload : '',
+  ].join('\\n'));
   writeFileSync('engine.wasm', Buffer.from('0061736d01000000', 'hex'));
   if (flags.includes('--preload-file')) writeFileSync('engine.data', 'fixture data');
 }`,
@@ -36,7 +45,14 @@ if (flags[0] === '--version') {
     const source = join(root, 'demo.c');
     writeFileSync(source, 'int main(void) { return 0; }');
     const output = join(root, 'out');
-    const invocation = [recipe, '--out', output, ...(threads ? ['--threads'] : ['--data', source]), source];
+    const invocation = [
+      recipe,
+      '--out',
+      output,
+      ...(threads ? ['--threads'] : []),
+      ...(data ? ['--data', source] : []),
+      source,
+    ];
     const env = { ...inheritedEnv, PATH: `${root}:${inheritedEnv['PATH']}`, EMCC_CFLAGS: '-sDYNAMIC_EXECUTION=1' };
     const result = spawnSync(process.execPath, invocation, { env, encoding: 'utf8' });
     expect(result.stderr).toBe('');
@@ -51,12 +67,18 @@ if (flags[0] === '--version') {
     expect(glue.includes('URL.createObjectURL(new Blob')).toBe(threads);
     expect(glue.includes('var pthreadMainJs=ogmPthreadUrl(_scriptName);')).toBe(threads);
     expect(glue).not.toContain('var pthreadMainJs=_scriptName;');
+    if (data) {
+      expect(glue).toContain('Module["locateFile"]?Module["locateFile"](REMOTE_PACKAGE_BASE,"")');
+      expect(glue).toContain(
+        `new URL(REMOTE_PACKAGE_BASE,${threads ? '_scriptName || self.location.href' : 'import.meta.url'}).href`,
+      );
+    }
     expect(JSON.parse(readFileSync(join(output, 'wasm-runtime.json'), 'utf8'))).toEqual({
       family: 'emscripten',
       features: ['simd', 'bulk-memory'],
       threads,
     });
-    for (const name of threads ? ['engine.wasm'] : ['engine.wasm', 'engine.data']) {
+    for (const name of data ? ['engine.wasm', 'engine.data'] : ['engine.wasm']) {
       expect(brotliDecompressSync(readFileSync(join(output, `${name}.br`)))).toEqual(readFileSync(join(output, name)));
     }
     const repeated = spawnSync(process.execPath, invocation, { env, encoding: 'utf8' });

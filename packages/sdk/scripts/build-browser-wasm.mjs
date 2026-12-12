@@ -12,9 +12,9 @@ const EMSCRIPTEN_VERSION = '5.0.4';
 const inputExtensions = new Set(['.c', '.cc', '.cpp', '.cxx', '.o', '.a']);
 const requiredFeatures = { simd: '-msimd128', 'bulk-memory': '-mbulk-memory' };
 const pthreadEntry = 'var pthreadMainJs=_scriptName;';
+const preloadUrl = 'Module["locateFile"]?Module["locateFile"](REMOTE_PACKAGE_BASE,""):REMOTE_PACKAGE_BASE;';
 
-async function stagePthreadWorker(file) {
-  const glue = await readFile(file, 'utf8');
+function patchPthreadWorker(glue) {
   if (glue.split(pthreadEntry).length !== 2) throw new Error('Unexpected Emscripten pthread worker glue');
   // A classic Blob worker can import the checked, staged script synchronously in an opaque frame.
   // Emscripten 5.0.4 rejects CROSS_ORIGIN together with DYNAMIC_EXECUTION=0.
@@ -24,7 +24,15 @@ function ogmPthreadUrl(scriptUrl) {
   return ogmWorkerEntry ??= URL.createObjectURL(new Blob([bootstrap], { type: 'text/javascript' }));
 }
 `;
-  await writeFile(file, entry + glue.replace(pthreadEntry, 'var pthreadMainJs=ogmPthreadUrl(_scriptName);'));
+  return entry + glue.replace(pthreadEntry, 'var pthreadMainJs=ogmPthreadUrl(_scriptName);');
+}
+
+function patchPreloadUrl(glue, threads) {
+  if (glue.split(preloadUrl).length !== 2) throw new Error('Unexpected Emscripten preload loader glue');
+  // The compiler resolves its default data URL relative to the page. Keep the file beside the engine.
+  const engineUrl = threads ? '_scriptName || self.location.href' : 'import.meta.url';
+  const fallback = `:new URL(REMOTE_PACKAGE_BASE,${engineUrl}).href;`;
+  return glue.replace(preloadUrl, preloadUrl.replace(':REMOTE_PACKAGE_BASE;', fallback));
 }
 
 async function build(args) {
@@ -66,7 +74,13 @@ async function build(args) {
   await mkdir(output);
   try {
     execFileSync('emcc', [...sources, ...flags, '-o', script], { cwd: output, env, stdio: 'inherit' });
-    if (threads) await stagePthreadWorker(join(output, script));
+    if (threads || data) {
+      const path = join(output, script);
+      let glue = await readFile(path, 'utf8');
+      if (threads) glue = patchPthreadWorker(glue);
+      if (data) glue = patchPreloadUrl(glue, threads);
+      await writeFile(path, glue);
+    }
     const sidecars = data ? ['engine.wasm', 'engine.data'] : ['engine.wasm'];
     for (const name of sidecars) {
       const path = join(output, name);

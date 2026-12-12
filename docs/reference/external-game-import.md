@@ -141,7 +141,8 @@ Add `webgl` or `webgl2` when the port uses that renderer. The generated block tr
 link flags. Keep the engine script and WASM fetch behind the SDK preflight. The single-thread ES module exports its
 factory. The threaded profile provides `globalThis.OgmWasmEngine` after loading its classic script. Each factory
 initializes the engine without running main. Call `module.callMain(args)` after the port's host hooks are installed.
-Keep the compiled script as a staged file so its relative URLs survive the game build.
+Keep the compiled script as a staged file so the factory loads its sidecars from the same directory. Pass
+`locateFile` to the factory if the build puts sidecars elsewhere.
 
 The recipe disables dynamic code execution. An opaque draft frame cannot start a worker directly from the build URL.
 The threaded profile rewrites the pinned compiler's default pthread startup to use a classic Blob worker that imports

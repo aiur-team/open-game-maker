@@ -12,7 +12,10 @@ import { replacePlayDocument } from './play-document';
 import * as playActivity from './recordPlay';
 import { route as gameRoute } from './route';
 
-vi.mock('./play-document', () => ({ replacePlayDocument: vi.fn() }));
+vi.mock('./play-document', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./play-document')>()),
+  replacePlayDocument: vi.fn(),
+}));
 
 type MockFrameState = {
   bridgeState: 'connecting' | 'ready' | 'error';
@@ -1348,32 +1351,36 @@ describe('GameScreen', () => {
     }
   });
 
-  it('requests an isolated play document with the existing URL and records no play before reload', async () => {
-    const oldLocation = window.location.href;
-    window.history.replaceState(null, '', '/g/game?scenario=town&seed=42#scene');
-    vi.stubGlobal('crossOriginIsolated', false);
-    const recordPlay = vi.spyOn(playActivity, 'recordPlay');
-    editorApi.getDesignSnapshot.mockResolvedValue({
-      rev: 4,
-      buildId: 'build',
-      doc: { schemaVersion: 1, globals: {}, entities: {} },
-      wasmRuntime: { family: 'emscripten', threads: true },
-    });
-    try {
-      renderGame('/g/game?scenario=town&seed=42#scene');
-      await waitFor(() => expect(replacePlayDocument).toHaveBeenCalledTimes(1));
-      const url = vi.mocked(replacePlayDocument).mock.calls[0]![0];
-      expect(url.pathname).toBe('/g/game');
-      expect(Object.fromEntries(url.searchParams)).toEqual({ scenario: 'town', seed: '42', wasmThreads: '1' });
-      expect(url.hash).toBe('#scene');
-      expect(host.mountGameFrame).not.toHaveBeenCalled();
-      expect(recordPlay).not.toHaveBeenCalled();
-    } finally {
-      recordPlay.mockRestore();
-      window.history.replaceState(null, '', oldLocation);
-      vi.unstubAllGlobals();
-    }
-  });
+  it.each(['/g/game', '/g/game//'])(
+    'canonicalizes %s for isolation and records no play before reload',
+    async (path) => {
+      const oldLocation = window.location.href;
+      const entry = `${path}?scenario=town&seed=42#scene`;
+      window.history.replaceState(null, '', entry);
+      vi.stubGlobal('crossOriginIsolated', false);
+      const recordPlay = vi.spyOn(playActivity, 'recordPlay');
+      editorApi.getDesignSnapshot.mockResolvedValue({
+        rev: 4,
+        buildId: 'build',
+        doc: { schemaVersion: 1, globals: {}, entities: {} },
+        wasmRuntime: { family: 'emscripten', threads: true },
+      });
+      try {
+        renderGame(entry);
+        await waitFor(() => expect(replacePlayDocument).toHaveBeenCalledTimes(1));
+        const url = vi.mocked(replacePlayDocument).mock.calls[0]![0];
+        expect(url.pathname).toBe('/g/game');
+        expect(Object.fromEntries(url.searchParams)).toEqual({ scenario: 'town', seed: '42', wasmThreads: '1' });
+        expect(url.hash).toBe('#scene');
+        expect(host.mountGameFrame).not.toHaveBeenCalled();
+        expect(recordPlay).not.toHaveBeenCalled();
+      } finally {
+        recordPlay.mockRestore();
+        window.history.replaceState(null, '', oldLocation);
+        vi.unstubAllGlobals();
+      }
+    },
+  );
 
   it('records a single play when the current game switches to an uncached branch', async () => {
     const recordPlay = vi.spyOn(playActivity, 'recordPlay').mockResolvedValue(undefined);
@@ -1402,6 +1409,54 @@ describe('GameScreen', () => {
       expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ buildId: 'room-build' })),
     );
     expect(recordPlay).toHaveBeenCalledOnce();
+  });
+
+  it('reuses the play ID when the current game switches to a threaded build and reloads', async () => {
+    const oldLocation = window.location.href;
+    const oldState = window.history.state;
+    const recordPlay = vi.spyOn(playActivity, 'recordPlay').mockResolvedValue(undefined);
+    vi.stubGlobal('crossOriginIsolated', false);
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const router = createMemoryRouter(
+      [{ path: '/g/:gameId', element: <GameMenuProvider>{gameRoute.element}</GameMenuProvider> }],
+      { initialEntries: ['/g/game'] },
+    );
+    try {
+      window.history.replaceState(null, '', '/g/game');
+      const view = render(
+        <QueryClientProvider client={client}>
+          <App router={router} />
+        </QueryClientProvider>,
+      );
+      await waitFor(() => expect(recordPlay).toHaveBeenCalledOnce());
+      const id = recordPlay.mock.calls[0]![2];
+      const threaded = {
+        rev: 5,
+        buildId: 'threaded-build',
+        doc: { schemaVersion: 1, globals: {}, entities: {} },
+        wasmRuntime: { family: 'emscripten', threads: true },
+      };
+      editorApi.getDesignSnapshot.mockResolvedValue(threaded);
+      window.history.replaceState(null, '', '/g/game?v=threaded');
+      await act(async () => {
+        await router.navigate('/g/game?v=threaded');
+      });
+      await waitFor(() => expect(replacePlayDocument).toHaveBeenCalledWith(expect.any(URL), id));
+      expect(recordPlay).toHaveBeenCalledOnce();
+      view.unmount();
+
+      const entry = '/g/game?v=threaded&wasmThreads=1';
+      window.history.replaceState({ ogmWasmPlayId: id }, '', entry);
+      vi.stubGlobal('crossOriginIsolated', true);
+      renderGame(entry);
+      await waitFor(() => expect(recordPlay).toHaveBeenCalledTimes(2));
+      expect(recordPlay.mock.calls[1]![2]).toBe(id);
+      expect(window.history.state).not.toHaveProperty('ogmWasmPlayId');
+    } finally {
+      recordPlay.mockRestore();
+      window.history.replaceState(oldState, '', oldLocation);
+      vi.unstubAllGlobals();
+    }
   });
 
   it.each([false, true])('mounts a threaded frame only if the opted-in shell is isolated (%s)', async (isolated) => {
