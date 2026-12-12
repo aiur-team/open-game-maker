@@ -51,12 +51,14 @@ async function queueLogoForFinish(
   look: LogoLook,
   request: Request,
   fallbackRequestId?: string,
+  onFailed?: () => void,
 ): Promise<LogoSelection> {
   const fallback = fallbackRequestId ? { fallbackRequestId } : {};
   try {
     const { id, status } = await withDeadline(AbortSignal.timeout(2500), (signal) =>
       postLogoRequest(title, look, request, signal),
     );
+    if (status === 'failed') onFailed?.();
     return { requestId: id, ...(status === 'ready' ? {} : fallback) };
   } catch {
     // Game creation can still link a request the server reserved before the connection was lost.
@@ -198,19 +200,25 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         .reverse()
         .find((turn) => turn.batch?.status === 'pending' || turn.status === 'sending');
       const turn = chosen ? byRequest(chosen.requestId)! : (pending ?? latest);
+      const earlier = turns.findIndex(
+        (candidate) =>
+          candidate.id < turn.id && (candidate.batch?.status === 'pending' || candidate.status === 'sending'),
+      );
       setThread((current) => ({
         ...current,
         pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit },
         confirmed: {
           turnId: turn.id,
           index: chosen?.index,
-          fallbackRequestId: chosen ? undefined : defaultPick?.requestId,
+          fallbackRequestId: chosen
+            ? undefined
+            : (defaultPick?.requestId ?? turns[earlier]?.batch?.id ?? thread.requests[earlier]?.requestKey),
         },
       }));
     },
     finishSelection: (agreedTitle: string): Promise<LogoSelection> => {
       if (agreedTitle === title) {
-        if (confirmedBatch && confirmedBatch.status !== 'failed') {
+        if (confirmedBatch && (confirmedBatch.status !== 'failed' || fallbackRequestId)) {
           return Promise.resolve({
             requestId: confirmedBatch.id,
             ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
@@ -220,7 +228,6 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         if (confirmedRequest && !confirmedBatch) {
           return queueLogoForFinish(title, look, confirmedRequest, fallbackRequestId);
         }
-        if (fallbackRequestId) return Promise.resolve({ requestId: fallbackRequestId, index: 0 });
       }
       // Regenerate the lettering for a title agreed in Talk, keeping the confirmed art direction.
       const finishKey = JSON.stringify([agreedTitle, key, confirmedRequest?.requestKey]);
@@ -230,7 +237,9 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
         fonts: confirmedRequest?.fonts,
       };
       finishDefaults.current.set(finishKey, request);
-      return queueLogoForFinish(agreedTitle, look, request);
+      return queueLogoForFinish(agreedTitle, look, request, undefined, () => {
+        if (finishDefaults.current.get(finishKey) === request) finishDefaults.current.delete(finishKey);
+      });
     },
   };
 }

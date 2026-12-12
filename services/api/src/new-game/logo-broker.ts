@@ -1,4 +1,4 @@
-import { mkdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, realpath, rename, stat, writeFile } from 'node:fs/promises';
 import { join, sep } from 'node:path';
 
 import {
@@ -22,6 +22,17 @@ const maxBytes = 16 * 1024 * 1024;
 const packBatchSize = 4;
 const minReferences = 2;
 const maxReferences = 4;
+const retryableReadErrors = new Set([
+  'EAGAIN',
+  'EBUSY',
+  'EINTR',
+  'EIO',
+  'EMFILE',
+  'ENFILE',
+  'ENOENT',
+  'ESTALE',
+  'ETIMEDOUT',
+]);
 export const logoOptionCount = 2;
 const resultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), model: z.literal('codex-cli'), cost_usd: z.literal(0) }),
@@ -144,6 +155,22 @@ export async function enqueueLogoSheet(
   await rename(`${path}.tmp`, `${path}.json`);
 }
 
+export async function logoSubmissionExists(workspace: string, id: string): Promise<boolean> {
+  const queued = join(workspace, inbox, 'requests', `${id}.json`);
+  const receipt = join(workspace, inbox, 'done', `${id}.json`);
+  const stages = [queued, `${queued}.taken`, receipt];
+  // Follow the claim and publication order twice in case a broker restart requeues the claim.
+  for (const path of [...stages, ...stages]) {
+    try {
+      await access(path);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') return true;
+    }
+  }
+  return false;
+}
+
 export async function readLogoSheet(workspace: string, id: string): Promise<LogoBrokerResult> {
   try {
     const path = join(workspace, inbox, 'done', `${id}.json`);
@@ -195,6 +222,7 @@ export async function readLogoSheet(workspace: string, id: string): Promise<Logo
     if (images.some((image) => image === null)) return { state: 'failed' };
     return { state: 'ready', images: images.filter((image) => image !== null), source: 'mock-broker/codex-cli' };
   } catch (error) {
-    return { state: (error as NodeJS.ErrnoException).code === 'ENOENT' ? 'pending' : 'failed' };
+    const code = (error as NodeJS.ErrnoException).code;
+    return { state: code && retryableReadErrors.has(code) ? 'pending' : 'failed' };
   }
 }

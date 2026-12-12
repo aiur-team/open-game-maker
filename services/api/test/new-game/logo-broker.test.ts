@@ -4,9 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import sharp from 'sharp';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { logoLookReferences, readLogoSheet } from '../../src/new-game/logo-broker.js';
+
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  return { ...fs, readFile: vi.fn(fs.readFile) };
+});
 
 const fixture = new URL(
   '../../../../packages/asset-cards/test/fixtures/library/packs/kenney-mini-dungeon/',
@@ -177,6 +182,8 @@ it('accepts separated logos and rejects artwork crossing the cell boundaries', a
         .toFile(join(output, 'logo.png'));
 
     await writeSheet(32, 128);
+    vi.mocked(readFile).mockRejectedValueOnce(Object.assign(new Error('Temporary I/O error'), { code: 'EIO' }));
+    expect((await readLogoSheet(workspace, 'logo')).state).toBe('pending');
     expect((await readLogoSheet(workspace, 'logo')).state).toBe('ready');
     await writeSheet(64, 64);
     expect((await readLogoSheet(workspace, 'logo')).state).toBe('failed');

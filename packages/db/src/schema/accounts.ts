@@ -14,6 +14,7 @@ export const games = sqliteTable(
       index: number | null;
       fallbackRequestId?: string;
       awaitingRequest?: { title: string; expiresAt: number };
+      awaitingFallback?: { title: string; expiresAt: number };
     }>(),
     creatorName: text('creator_name'),
     // The shareable URL segment. Unique per instance, nullable only for rows written before slugs existed.

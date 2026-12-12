@@ -14,6 +14,7 @@ import {
   logoLookDirection,
   logoLookReferences,
   logoOptionCount,
+  logoSubmissionExists,
   readLogoSheet,
 } from './logo-broker.js';
 
@@ -69,6 +70,7 @@ const receiptGraceMs = 5000;
 const reservationGraceMs = 5000;
 const maxQueuedPerHour = 6;
 const ingestions = new WeakMap<AppDeps, Map<string, Promise<LogoRequest>>>();
+const submissions = new WeakMap<AppDeps, Set<string>>();
 
 function generationDeadline(request: LogoRequest): number {
   return Date.parse(request.createdAt) + generationTimeoutMs;
@@ -141,7 +143,7 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
             existing.vibe !== (input.vibe ?? null)
           )
             throw new HttpError(409, 'logo_request_key_used');
-          return { request: existing, enqueue: false };
+          return { request: existing, enqueue: false, recover: existing.status === 'pending' };
         }
       } else if (!input.refresh && !input.messages?.length && !input.fonts?.like && !input.fonts?.dislike) {
         const existing = recentRequest(deps, ownerId, input);
@@ -164,14 +166,27 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
       return { request: writeRequest(deps, ownerId, input, enqueue ? 'pending' : 'fallback'), enqueue };
     })
     .immediate();
-  if (!request.enqueue || !newGameLogoWorkspace) return settleLogoOptions(deps, request.request);
+  if (!newGameLogoWorkspace || (!request.enqueue && !request.recover)) return settleLogoOptions(deps, request.request);
+  const id = request.request.id;
+  let active = submissions.get(deps);
+  if (!active) {
+    active = new Set();
+    submissions.set(deps, active);
+  }
+  if (active.has(id)) return request.request;
+  active.add(id);
   try {
+    if (
+      request.recover &&
+      (Date.now() >= generationDeadline(request.request) || (await logoSubmissionExists(newGameLogoWorkspace, id)))
+    )
+      return settleLogoOptions(deps, request.request);
     const [references, fonts] = await Promise.all([
       assetsRoot && input.lookId ? logoLookReferences(assetsRoot, input.lookId) : { paths: [], cards: [] },
       logoFontDirection(input.fonts),
     ]);
     await enqueueLogoSheet(newGameLogoWorkspace, {
-      id: request.request.id,
+      id,
       title: input.title,
       direction: {
         look: input.lookId ? logoLookDirection(input.lookId) : undefined,
@@ -187,6 +202,8 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
     const failed = finishPendingRequest(deps, request.request, 'fallback');
     if (error instanceof HttpError) throw error;
     return failed;
+  } finally {
+    active.delete(id);
   }
 }
 
@@ -197,10 +214,15 @@ export function chooseGameLogo(
   choice: z.infer<typeof logoChoice>,
 ): LogoSelection {
   const fallback = choice.fallbackRequestId && findRequest(deps, choice.fallbackRequestId);
-  const fallbackSelection =
-    fallback && fallback.ownerId === ownerId && fallback.title === title && fallback.generated?.hashes[0]
-      ? { fallbackRequestId: fallback.id }
-      : {};
+  const awaiting = { title, expiresAt: Date.now() + reservationGraceMs };
+  let fallbackSelection: Pick<LogoSelection, 'fallbackRequestId' | 'awaitingFallback'> = {};
+  if (choice.fallbackRequestId) {
+    if (!fallback) {
+      fallbackSelection = { fallbackRequestId: choice.fallbackRequestId, awaitingFallback: awaiting };
+    } else if (fallback.ownerId === ownerId && fallback.title === title) {
+      fallbackSelection = { fallbackRequestId: fallback.id };
+    }
+  }
   if ('requestId' in choice) {
     const logo = ownedLogoRequest(deps, ownerId, choice.requestId);
     if (logo.title !== title) throw new HttpError(409, 'logo_title_changed');
@@ -214,9 +236,7 @@ export function chooseGameLogo(
     requestId: choice.requestKey,
     index: null,
     ...fallbackSelection,
-    ...(request?.ownerId === ownerId && request.title === title
-      ? {}
-      : { awaitingRequest: { title, expiresAt: Date.now() + reservationGraceMs } }),
+    ...(request?.ownerId === ownerId && request.title === title ? {} : { awaitingRequest: awaiting }),
   };
 }
 
@@ -306,23 +326,27 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
   const choice = game.newGameLogo;
   if (!choice) return undefined;
   const lookup = (id: string) => (requests ? requests.get(id) : findRequest(deps, id));
-  const row = lookup(choice.requestId);
-  const awaiting = choice.awaitingRequest;
-  const valid =
-    row?.ownerId === game.ownerId &&
-    (!awaiting || (row.title === awaiting.title && Date.parse(row.createdAt) <= awaiting.expiresAt));
-  if (valid) {
-    const request = choice.index === null ? await settleLogoOptions(deps, row).catch(() => row) : row;
-    const ready = readyGameLogo(request, choice.index ?? 0);
-    if (ready) return ready;
-    if (request.status === 'pending') return { status: 'pending' as const };
-  } else if (!row && awaiting && Date.now() < awaiting.expiresAt) {
-    return { status: 'pending' as const };
+  async function resolve(id: string, index: number | null, awaiting: LogoSelection['awaitingRequest']) {
+    const row = lookup(id);
+    if (!row) {
+      if (awaiting && Date.now() < awaiting.expiresAt) return { status: 'pending' as const };
+      return undefined;
+    }
+    if (
+      row.ownerId !== game.ownerId ||
+      (awaiting && (row.title !== awaiting.title || Date.parse(row.createdAt) > awaiting.expiresAt))
+    )
+      return undefined;
+    const request = index === null ? await settleLogoOptions(deps, row).catch(() => row) : row;
+    return (
+      readyGameLogo(request, index ?? 0) ?? (request.status === 'pending' ? { status: 'pending' as const } : undefined)
+    );
   }
-  const fallback = choice.index === null && choice.fallbackRequestId ? lookup(choice.fallbackRequestId) : undefined;
-  if (fallback?.ownerId === game.ownerId) {
-    const ready = readyGameLogo(fallback, 0);
-    if (ready) return ready;
+  const primary = await resolve(choice.requestId, choice.index, choice.awaitingRequest);
+  if (primary) return primary;
+  if (choice.index === null && choice.fallbackRequestId && choice.fallbackRequestId !== choice.requestId) {
+    const fallback = await resolve(choice.fallbackRequestId, null, choice.awaitingFallback);
+    if (fallback) return fallback;
   }
   return { status: 'failed' as const };
 }

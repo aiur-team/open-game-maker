@@ -454,7 +454,8 @@ class NewGameLogo(unittest.TestCase):
             self.assertEqual(command[command.index('--enable') + 1], 'image_generation')
             disabled = {command[i + 1] for i, argument in enumerate(command) if argument == '--disable'}
             self.assertTrue({'apps', 'plugins', 'hooks', 'computer_use', 'browser_use', 'browser_use_external',
-                             'in_app_browser', 'multi_agent', 'multi_agent_v2', 'shell_tool', 'unified_exec'} <= disabled)
+                             'in_app_browser', 'multi_agent', 'multi_agent_v2', 'shell_tool', 'unified_exec',
+                             'view_image'} <= disabled)
             self.assertIn('transparent_background=true', input)
             self.assertIn('exactly two distinct', input)
             self.assertIn(json.dumps(direction, ensure_ascii=False), input)

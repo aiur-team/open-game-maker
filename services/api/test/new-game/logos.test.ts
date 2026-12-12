@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import { schema } from '@ogm/db';
@@ -240,6 +240,33 @@ describe('New Game logos', () => {
     expect(genericDetail.logoUrl).toBeUndefined();
   });
 
+  it('recovers an unpublished reservation without publishing a second job after the broker claims it', async () => {
+    const { deps, post } = await setup();
+    const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+    const input = { title: 'Lantern Bay', requestKey: randomUUID(), messages: ['Use warm orange'] };
+    deps.db
+      .insert(schema.newGameLogoRequests)
+      .values({
+        id: input.requestKey,
+        ownerId: owner.userId,
+        title: input.title,
+        status: 'pending',
+        createdAt: new Date().toISOString(),
+      })
+      .run();
+
+    expect((await post(wizard, input)).status).toBe(202);
+    const directory = join(workspace, '.gm-mock', 'requests');
+    const file = `${input.requestKey}.json`;
+    expect(JSON.parse(await readFile(join(directory, file), 'utf8'))).toMatchObject({
+      id: input.requestKey,
+      direction: { messages: input.messages },
+    });
+    await rename(join(directory, file), join(directory, `${file}.taken`));
+    expect((await post(wizard, input)).status).toBe(202);
+    expect(await readdir(directory)).toEqual([`${file}.taken`]);
+  });
+
   it('links only the exact reservation when the wizard loses the logo acknowledgement', async () => {
     const { deps, get, post } = await setup();
     const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
@@ -322,6 +349,52 @@ describe('New Game logos', () => {
     expect(list.games).toEqual([expect.objectContaining({ id, logoUrl: logo.logoUrl })]);
     expect(prepare.mock.calls.filter(([sql]) => /from\s+"new_game_logo_requests"/iu.test(String(sql)))).toHaveLength(1);
   });
+
+  it.each(['already pending', 'matching', 'wrong owner', 'wrong title', 'late'] as const)(
+    'resolves only a matching fallback reservation after a failed refinement (%s)',
+    async (scenario) => {
+      const { deps, get, post } = await setup();
+      const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+      const title = 'Lantern Bay';
+      const fallbackRequestId = randomUUID();
+      const requestId = randomUUID();
+      expect((await post(wizard, { title, requestKey: requestId, messages: ['Try warmer colors'] })).status).toBe(202);
+      await finishGeneration(workspace, requestId, 'empty');
+      if (scenario === 'already pending')
+        expect((await post(wizard, { title, requestKey: fallbackRequestId })).status).toBe(202);
+
+      const response = await post(games, { title, repoVisibility: 'private', logo: { requestId, fallbackRequestId } });
+      expect(response.status).toBe(201);
+      const { id } = await response.json();
+      const detail = () => get(`${games}/${id}`).then((result) => result.json());
+      expect(await detail()).toMatchObject({ logoStatus: 'pending' });
+
+      const fallbackTitle = scenario === 'wrong title' ? 'Another title' : title;
+      const fallbackOwner = scenario === 'wrong owner' ? stranger : owner;
+      expect((await post(wizard, { title: fallbackTitle, requestKey: fallbackRequestId }, fallbackOwner)).status).toBe(
+        202,
+      );
+      if (scenario === 'late') {
+        deps.db
+          .update(schema.newGameLogoRequests)
+          .set({ createdAt: new Date(Date.now() + 6000).toISOString() })
+          .where(eq(schema.newGameLogoRequests.id, fallbackRequestId))
+          .run();
+      }
+      const matches = scenario === 'matching' || scenario === 'already pending';
+      if (matches) expect(await detail()).toMatchObject({ logoStatus: 'pending' });
+      await finishGeneration(workspace, fallbackRequestId);
+
+      const selected = await detail();
+      if (matches) {
+        expect(selected.logoUrl).toContain(`${fallbackRequestId}-0.png`);
+        expect((await get(selected.logoUrl)).status).toBe(200);
+      } else {
+        expect(selected).toMatchObject({ logoStatus: 'failed' });
+        expect(selected.logoUrl).toBeUndefined();
+      }
+    },
+  );
 
   it('loads selected logo requests in one query for the Games list', async () => {
     const { deps, get, post } = await setup();

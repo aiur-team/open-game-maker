@@ -204,7 +204,7 @@ def generate_logo_sheet(req, refs, timeout):
                    '-c', 'approval_policy="never"', '-c', 'web_search="disabled"',
                    '-c', 'model_reasoning_effort="low"', '-c', 'cli_auth_credentials_store="file"',
                    '--enable', 'image_generation']
-        for feature in ('shell_tool', 'unified_exec', 'apps', 'plugins', 'hooks', 'computer_use', 'browser_use',
+        for feature in ('shell_tool', 'unified_exec', 'view_image', 'apps', 'plugins', 'hooks', 'computer_use', 'browser_use',
                         'browser_use_external', 'in_app_browser', 'multi_agent', 'multi_agent_v2'):
             command += ['--disable', feature]
         for path in refs:

@@ -178,6 +178,51 @@ it('uses the same message and request key if Finish needs a still-unacknowledged
   expect(requests[2]?.body).toEqual(requests[1]?.body);
 });
 
+it('keeps an unacknowledged baseline when the skipped refinement fails before Finish', async () => {
+  const waiting = new Promise<Response>(() => {});
+  let completeRefinement!: (response: Response) => void;
+  const refinement = new Promise<Response>((resolve) => {
+    completeRefinement = resolve;
+  });
+  const { result, requests } = mount((path, body) => {
+    if (path.endsWith('/refinement')) return refinement;
+    return body?.messages ? batch('refinement', 'pending') : waiting;
+  });
+  await act(() => result.current.send('Use brighter colors.'));
+  await waitFor(() => expect(result.current.turns[1]?.status).toBe('pending'));
+  const fallbackRequestId = requests.find(({ body }) => body && !body.messages)?.body?.requestKey;
+  expect(fallbackRequestId).toEqual(expect.any(String));
+  act(() => result.current.confirm('skip'));
+
+  await act(async () => completeRefinement(batch('refinement', 'failed')));
+  await waitFor(() => expect(result.current.turns[1]?.status).toBe('failed'));
+  await expect(result.current.finishSelection('Lantern Bay')).resolves.toEqual({
+    requestId: 'refinement',
+    fallbackRequestId,
+  });
+});
+
+it('makes another logo request when Finish retries a retitled batch that reported failure', async () => {
+  let attempts = 0;
+  const { result, requests } = mount((_path, body) => {
+    if (body?.title !== 'New Title') return batch(body?.messages ? 'refinement' : 'baseline');
+    return ++attempts === 1 ? batch('failed', 'failed') : batch('retried');
+  });
+  await waitFor(() => expect(result.current.selected?.requestId).toBe('baseline'));
+  await act(() => result.current.send('Use brighter colors.'));
+  await waitFor(() => expect(result.current.turns[1]?.status).toBe('ready'));
+  act(() => result.current.confirm('next'));
+
+  await expect(result.current.finishSelection('New Title')).resolves.toEqual({ requestId: 'failed' });
+  await expect(result.current.finishSelection('New Title')).resolves.toEqual({ requestId: 'retried' });
+  const retitled = requests.filter(({ body }) => body?.title === 'New Title').map(({ body }) => body);
+  expect(retitled).toEqual([
+    expect.objectContaining({ requestKey: expect.any(String), messages: ['Use brighter colors.'] }),
+    expect.objectContaining({ requestKey: expect.any(String), messages: ['Use brighter colors.'] }),
+  ]);
+  expect(retitled[0]?.requestKey).not.toEqual(retitled[1]?.requestKey);
+});
+
 it('keeps the exact chat request key when Finish cannot reach the logo endpoint', async () => {
   const waiting = new Promise<Response>(() => {});
   let handleChat = 0;
