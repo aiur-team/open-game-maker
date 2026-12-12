@@ -3,6 +3,7 @@ import { renderReview, STYLES, type BuildOrderDocument } from '../../../vendor/a
 import { GlassButton, GlassOrb, GlassPane, GlassProgress, GlassSelect } from '../../components/glass';
 import { useBuildOrder } from './useBuildOrder';
 import { BuildOrderConnections } from './BuildOrderConnections';
+import { ActivityBuildOrder, type ActivityBuildMedia } from './ActivityBuildOrder';
 import { TicketConversation, type ConversationTarget } from './TicketConversation';
 import './build-order.css';
 import { Icon } from '../../components/Icon';
@@ -12,11 +13,17 @@ export function BuildOrder({
   creatorId,
   onBack,
   onClose,
+  presentation,
+  activityMedia,
+  onActivityTicket,
 }: {
   gameId: string;
   creatorId?: string;
   onBack?: () => void;
   onClose?: () => void;
+  presentation?: 'activity';
+  activityMedia?: ActivityBuildMedia;
+  onActivityTicket?: (gameId: string, ticket: string, title: string) => void;
 }) {
   const [selected, setSelected] = useState<string>();
   const { available, feature, document: parsedOrder, loading, error } = useBuildOrder(gameId, creatorId, selected);
@@ -34,7 +41,7 @@ export function BuildOrder({
     return () => viewport?.removeEventListener?.('change', onChange);
   }, []);
   let markup: string | undefined;
-  if (parsedOrder) {
+  if (parsedOrder && presentation !== 'activity') {
     // Replace upstream URLs with local, intercepted links to the app's chat.
     const document: BuildOrderDocument = {
       ...parsedOrder,
@@ -113,63 +120,77 @@ export function BuildOrder({
           ))}
         </GlassSelect>
       )}
-      <div
-        className="build-order-content"
-        onClick={(event) => {
-          const link = (event.target as Element).closest('a[href^="#ticket-"]');
-          const number = link?.getAttribute('href')?.match(/^#ticket-([1-9][0-9]*)$/u)?.[1];
-          const ticket = parsedOrder?.tickets.find((row) => String(row.number) === number);
-          if (ticket) {
-            event.preventDefault();
-            const target = { gameId, ticket: number!, title: ticket.title };
-            if (window.matchMedia?.('(min-width: 900px)').matches) setDetail(target);
-            else setConversation(target);
-          }
-        }}
-      >
-        <div
-          className="build-order-map"
-          ref={mapRef}
-          onFocusCapture={(event) => {
-            if (event.target instanceof HTMLAnchorElement) focusedTicket.current = event.target.getAttribute('href');
+      {presentation === 'activity' && parsedOrder && (
+        <ActivityBuildOrder
+          gameId={gameId}
+          order={parsedOrder}
+          media={activityMedia}
+          onOpen={(ticket) => {
+            if (ticket.number == null) return;
+            if (onActivityTicket) onActivityTicket(gameId, String(ticket.number), ticket.title);
+            else setConversation({ gameId, ticket: String(ticket.number), title: ticket.title });
           }}
-          onBlurCapture={(event) => {
-            const target = event.target;
-            if (event.relatedTarget) focusedTicket.current = null;
-            else
-              queueMicrotask(() => {
-                if (target.isConnected) focusedTicket.current = null;
-              });
+        />
+      )}
+      {presentation !== 'activity' && (
+        <div
+          className="build-order-content"
+          onClick={(event) => {
+            const link = (event.target as Element).closest('a[href^="#ticket-"]');
+            const number = link?.getAttribute('href')?.match(/^#ticket-([1-9][0-9]*)$/u)?.[1];
+            const ticket = parsedOrder?.tickets.find((row) => String(row.number) === number);
+            if (ticket) {
+              event.preventDefault();
+              const target = { gameId, ticket: number!, title: ticket.title };
+              if (window.matchMedia?.('(min-width: 900px)').matches) setDetail(target);
+              else setConversation(target);
+            }
           }}
         >
-          {markup && <div dangerouslySetInnerHTML={{ __html: markup }} />}
-          {markup && parsedOrder && <BuildOrderConnections mapRef={mapRef} order={parsedOrder} markup={markup} />}
+          <div
+            className="build-order-map"
+            ref={mapRef}
+            onFocusCapture={(event) => {
+              if (event.target instanceof HTMLAnchorElement) focusedTicket.current = event.target.getAttribute('href');
+            }}
+            onBlurCapture={(event) => {
+              const target = event.target;
+              if (event.relatedTarget) focusedTicket.current = null;
+              else
+                queueMicrotask(() => {
+                  if (target.isConnected) focusedTicket.current = null;
+                });
+            }}
+          >
+            {markup && <div dangerouslySetInnerHTML={{ __html: markup }} />}
+            {markup && parsedOrder && <BuildOrderConnections mapRef={mapRef} order={parsedOrder} markup={markup} />}
+          </div>
+          {detail && detailTicket && markup && (
+            <GlassPane className="build-order-detail">
+              <span>#{detail.ticket}</span>
+              <h3>{detailTicket.title}</h3>
+              {detailProgress == null ? <span>—</span> : <GlassProgress value={detailProgress} label="Progress" />}
+              {(['after', 'unblocks'] as const).map((direction) => (
+                <section key={direction}>
+                  <h4>{direction === 'after' ? 'After' : 'Unblocks'}</h4>
+                  {related(direction).length === 0 ? (
+                    <span>—</span>
+                  ) : (
+                    related(direction).map((ticket) => (
+                      <p key={ticket.id}>
+                        #{ticket.number ?? ticket.id} {ticket.title}
+                      </p>
+                    ))
+                  )}
+                </section>
+              ))}
+              <GlassButton onClick={() => setConversation({ ...detail, title: detailTicket.title })}>
+                Open chat
+              </GlassButton>
+            </GlassPane>
+          )}
         </div>
-        {detail && detailTicket && markup && (
-          <GlassPane className="build-order-detail">
-            <span>#{detail.ticket}</span>
-            <h3>{detailTicket.title}</h3>
-            {detailProgress == null ? <span>—</span> : <GlassProgress value={detailProgress} label="Progress" />}
-            {(['after', 'unblocks'] as const).map((direction) => (
-              <section key={direction}>
-                <h4>{direction === 'after' ? 'After' : 'Unblocks'}</h4>
-                {related(direction).length === 0 ? (
-                  <span>—</span>
-                ) : (
-                  related(direction).map((ticket) => (
-                    <p key={ticket.id}>
-                      #{ticket.number ?? ticket.id} {ticket.title}
-                    </p>
-                  ))
-                )}
-              </section>
-            ))}
-            <GlassButton onClick={() => setConversation({ ...detail, title: detailTicket.title })}>
-              Open chat
-            </GlassButton>
-          </GlassPane>
-        )}
-      </div>
+      )}
       {conversation &&
         feature &&
         parsedOrder?.tickets.some((ticket) => String(ticket.number) === conversation.ticket) && (

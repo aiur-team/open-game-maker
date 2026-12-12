@@ -192,11 +192,13 @@ type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   label: string;
   tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
   as?: 'div' | 'span';
+  size?: 'md' | 'lg';
 };
 export function GlassProgress({
   value,
   label,
   tone = 'work',
+  size = 'md',
   as: Element = 'div',
   className,
   ...props
@@ -210,7 +212,7 @@ export function GlassProgress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      className={classes('ogm-glass-progress', `ogm-progress-${tone}`, className)}
+      className={classes('ogm-glass-progress', `ogm-progress-${tone}`, size === 'lg' && 'ogm-progress-lg', className)}
     >
       <span style={{ width: `${percent}%` }} />
     </Element>

@@ -8,14 +8,25 @@ type Props = {
   title: string;
   detail?: string;
   image?: string | null;
+  fallbackKey?: string;
   metrics?: ReactNode;
-  variant?: 'game' | 'activity' | 'board' | 'build-order' | 'timeline';
+  variant?:
+    | 'game'
+    | 'activity'
+    | 'board'
+    | 'build-order'
+    | 'timeline'
+    | 'thumbnail'
+    | 'table-action'
+    | 'build-order-wave'
+    | 'build-order-path';
   progress?: number | null;
   progressTone?: 'work' | 'you' | 'done';
   compact?: boolean;
   leading?: ReactNode;
   selected?: boolean;
   blocked?: boolean;
+  critical?: boolean;
   status?: ReactNode;
   className?: string;
   onSelect?(): void;
@@ -27,6 +38,7 @@ export function GlassWorkCard({
   title,
   detail,
   image,
+  fallbackKey,
   metrics,
   variant,
   progress,
@@ -35,26 +47,52 @@ export function GlassWorkCard({
   leading,
   selected,
   blocked,
+  critical,
   status,
   className,
   onSelect,
   disclosure,
 }: Props) {
-  const ticketCard = variant === 'activity' || variant === 'board' || variant === 'build-order';
+  const wave = variant === 'build-order-wave';
+  const percentAtBottom = variant === 'board' || wave;
+  const ticketCard =
+    variant === 'activity' ||
+    variant === 'board' ||
+    wave ||
+    variant === 'build-order-path' ||
+    variant === 'build-order';
+  const illustrated = image || fallbackKey != null;
   const cardClass = [
     'ogm-work-card',
     ticketCard && 'ogm-card-surface',
-    image && 'ogm-work-card-illustrated',
+    illustrated && 'ogm-work-card-illustrated',
     variant && `ogm-work-card-${variant}`,
     compact && 'ogm-work-card-compact',
     selected && 'ogm-work-card-selected',
     blocked && 'ogm-work-card-blocked',
+    critical && 'ogm-work-card-critical',
     progressTone === 'you' && 'ogm-work-card-attention',
     className,
   ]
     .filter(Boolean)
     .join(' ');
-  const cover = image ? <img className="ogm-work-card-media" src={image} alt="" loading="lazy" /> : null;
+  let fallbackIndex = 0;
+  if (!image && fallbackKey != null) {
+    for (let index = 0; index < fallbackKey.length; index += 1) {
+      fallbackIndex = (fallbackIndex * 31 + fallbackKey.charCodeAt(index)) % 997;
+    }
+  }
+  const cover = image ? (
+    <img className="ogm-work-card-media" src={image} alt="" loading="lazy" />
+  ) : fallbackKey != null ? (
+    <span className="ogm-work-card-media" data-fallback={fallbackIndex % 6} aria-hidden="true" />
+  ) : null;
+  if (variant === 'thumbnail')
+    return (
+      <span className={cardClass} aria-hidden="true">
+        {cover}
+      </span>
+    );
   if (variant === 'timeline') {
     return (
       <span className={cardClass} title={title}>
@@ -83,7 +121,7 @@ export function GlassWorkCard({
       <span className="ogm-work-card-copy">
         <span className="ogm-work-card-heading">
           <span className="ogm-work-card-title">{title}</span>
-          {variant !== 'board' && percentLabel}
+          {!percentAtBottom && percentLabel}
         </span>
         {!ticketCard && detail && <small>{detail}</small>}
         {!compact && percent != null && (
@@ -96,10 +134,11 @@ export function GlassWorkCard({
             aria-hidden="true"
           />
         )}
-        {variant === 'board' && percentLabel}
-        {!compact && (status || (ticketCard && detail)) && (
+        {percentAtBottom && percentLabel}
+        {wave && status && <span className="ogm-work-card-wave-state">{status}</span>}
+        {!compact && ((!wave && status) || (ticketCard && detail)) && (
           <span className="ogm-work-card-status-line">
-            {status}
+            {!wave && status}
             {ticketCard && detail && <small>{detail}</small>}
           </span>
         )}

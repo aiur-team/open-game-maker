@@ -243,7 +243,12 @@ export function ActivityTimeline({
                       .join(', ');
                     const contents = (
                       <>
-                        <GlassWorkCard variant="timeline" title={entry.title} image={entry.image} />
+                        <GlassWorkCard
+                          variant="timeline"
+                          title={entry.title}
+                          image={entry.image}
+                          fallbackKey={entry.ticket ?? entry.key}
+                        />
                         <GlassTimelineSpan
                           start={start}
                           width={width}

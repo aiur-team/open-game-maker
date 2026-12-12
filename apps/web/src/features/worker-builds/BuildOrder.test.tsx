@@ -26,7 +26,10 @@ vi.mock('../../lib/api/client', () => ({
             lanes: [],
             edges: [{ kind: 'depends_on', from: '10', to: '11' }],
             gates: [],
-            waves: [],
+            waves: [
+              { index: 1, label: 'Wave 1', tickets: ['11', '12'] },
+              { index: 2, label: 'Wave 2', tickets: ['10'] },
+            ],
             critical_path: { status: 'unknown' },
             tickets: [
               { id: '10', number: 10, title: 'Road ticket', url: 'https://example.com/10', phase: 2, lane: 'setting' },
@@ -108,6 +111,22 @@ it('drops a selected feature when it is no longer in the refreshed list', async 
     { timeout: 30_000 },
   );
 }, 45_000);
+
+it('renders published Activity waves and opens their tickets without dependency tags', async () => {
+  const client = new QueryClient();
+  const { container } = render(
+    <QueryClientProvider client={client}>
+      <BuildOrder gameId="game" creatorId="owner" presentation="activity" />
+    </QueryClientProvider>,
+  );
+  const card = await screen.findByRole('button', { name: /Road ticket/ });
+  expect(card.closest('[aria-label="Wave 2"]')).toBeTruthy();
+  expect(screen.getByRole('region', { name: 'Wave 1' })).toBeInTheDocument();
+  expect(container.querySelector('.build-order-connections')).toHaveAttribute('data-direction', 'vertical');
+  expect(screen.queryByText(/^Needs$|^Blocks$/i)).not.toBeInTheDocument();
+  fireEvent.click(card);
+  expect(screen.getByText('Chat: Road ticket')).toBeInTheDocument();
+});
 
 it('opens desktop ticket details before chat', async () => {
   let viewportChange: ((event: MediaQueryListEvent) => void) | undefined;

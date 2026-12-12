@@ -407,6 +407,9 @@ textarea.ogm-glass-input {
   border-radius: var(--ogm-component-bar-radius);
   background: var(--ogm-component-progress-track);
 }
+.ogm-glass-progress.ogm-progress-lg {
+  height: 10px;
+}
 .ogm-glass-progress > span {
   display: block;
   height: 100%;

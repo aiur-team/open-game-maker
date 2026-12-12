@@ -21,6 +21,9 @@ export type ActivityEntry = {
   gameTitle?: string;
   ticket?: string;
   title: string;
+  boardColumn?: BoardColumn;
+  queuePosition?: number;
+  estimate?: number | null;
   bucket: Bucket | 'closed';
   status: string;
   percent?: number | null;
@@ -75,10 +78,32 @@ const groups = [
   ['next', 'Next'],
   ['closed', 'Done today'],
 ] as const;
-const boardPages = [
-  { value: '0', ariaLabel: 'Needs you and Working', label: null },
-  { value: '1', ariaLabel: 'Next and Completed', label: null },
-];
+const boardColumns = [
+  ['backlog', 'Backlog'],
+  ['todo', 'Todo'],
+  ['progress', 'In progress'],
+  ['review', 'In review'],
+  ['done', 'Done'],
+] as const;
+type BoardColumn = (typeof boardColumns)[number][0];
+const boardPages = [0, 1, 2].map((page) => ({
+  value: String(page),
+  ariaLabel: boardColumns
+    .slice(page * 2, page * 2 + 2)
+    .map(([, label]) => label)
+    .join(' and '),
+  label: null,
+}));
+
+const columnFor = (entry: ActivityEntry): BoardColumn =>
+  entry.boardColumn ??
+  (entry.bucket === 'closed'
+    ? 'done'
+    : entry.bucket === 'you'
+      ? 'review'
+      : entry.bucket === 'work'
+        ? 'progress'
+        : 'todo');
 
 export function ActivityWorkViews({
   entries,
@@ -87,130 +112,249 @@ export function ActivityWorkViews({
   order,
   desktop,
   selection,
-  onSelection,
 }: {
   entries: ActivityEntry[];
   title: string;
   board: boolean;
   order?: BuildOrderDocument;
   desktop: boolean;
-  selection: string | undefined;
-  onSelection: (key: string) => void;
+  selection?: string;
 }) {
   const [pageChoice, setPageChoice] = useState<{ selection: string | undefined; page: number }>();
+  if (board) {
+    const selected = entries.find((entry) => entry.key === selection);
+    const selectedColumn = selected ? boardColumns.findIndex(([column]) => column === columnFor(selected)) : -1;
+    const page =
+      pageChoice && pageChoice.selection === selection
+        ? pageChoice.page
+        : selectedColumn < 0
+          ? 1
+          : Math.floor(selectedColumn / 2);
+    const visibleColumns = desktop ? boardColumns : boardColumns.slice(page * 2, page * 2 + 2);
+    const blocked = new Set(
+      order?.edges
+        .filter(
+          (edge) => edge.kind === 'depends_on' && (edge.state === 'blocking' || edge.state === 'terminal_unsatisfied'),
+        )
+        .map((edge) => String(order.byId.get(edge.from)?.number)),
+    );
+    return (
+      <section className="activity-board" aria-label="Activity board">
+        {visibleColumns.map(([column, label]) => {
+          const rows = entries.filter((entry) => columnFor(entry) === column);
+          return (
+            <GlassPane
+              className="activity-board-column"
+              appearance="card"
+              role="region"
+              aria-label={label}
+              key={column}
+            >
+              <h2 className="activity-caption">
+                {label} <GlassTag size="sm">{rows.length}</GlassTag>
+              </h2>
+              <div className="activity-board-cards">
+                {rows.map((entry) => {
+                  const active = entry.bucket === 'work' || entry.bucket === 'you';
+                  const showState =
+                    !active ||
+                    entry.percent == null ||
+                    entry.status === 'Waiting for checks' ||
+                    entry.status === 'Stopped';
+                  return (
+                    <GlassWorkCard
+                      key={entry.key}
+                      title={entry.title}
+                      image={entry.image}
+                      fallbackKey={entry.ticket ?? entry.key}
+                      variant="board"
+                      progress={active ? entry.percent : undefined}
+                      progressTone={entry.bucket === 'you' ? 'you' : 'work'}
+                      status={showState ? <ActivityStatus entry={entry} /> : undefined}
+                      blocked={entry.ticket != null && blocked.has(entry.ticket)}
+                      onSelect={entry.review ?? entry.open}
+                    />
+                  );
+                })}
+              </div>
+            </GlassPane>
+          );
+        })}
+        {!desktop && (
+          <GlassSegmented
+            appearance="dots"
+            label="Board columns"
+            value={String(page)}
+            options={boardPages}
+            onValueChange={(value) => setPageChoice({ selection, page: Number(value) })}
+          />
+        )}
+      </section>
+    );
+  }
+
+  if (desktop) return <ActivityDesktopList entries={entries} title={title} />;
+
   const progress = order?.progress.status === 'known' ? order.progress : undefined;
   const working = progress?.by_status?.running ?? entries.filter((entry) => entry.bucket === 'work').length;
   const done = progress?.done ?? entries.filter((entry) => entry.status === 'Done').length;
   const total = progress?.total ?? entries.length;
   const percent = Math.round(progress?.percent ?? (total > 0 ? (done / total) * 100 : 0));
-  const blocked = new Set(
-    order?.tickets
-      .filter((ticket) =>
-        ticket.edges.some(
-          (edge) =>
-            edge.kind === 'depends_on' &&
-            edge.from === ticket.id &&
-            (edge.state === 'blocking' || edge.state === 'terminal_unsatisfied'),
-        ),
-      )
-      .map((ticket) => String(ticket.number)),
-  );
-  const selected =
-    entries.find((entry) => entry.key === selection) ?? entries.find((entry) => entry.bucket === 'work') ?? entries[0];
-  const selectedGroup = selection ? groups.findIndex(([bucket]) => bucket === selected?.bucket) : -1;
-  const page = pageChoice && pageChoice.selection === selection ? pageChoice.page : selectedGroup >= 2 ? 1 : 0;
-  const visibleGroups = board ? groups.slice(page * 2, page * 2 + 2) : groups;
   return (
-    <section className={board ? 'activity-board' : 'activity-list'} aria-label={board ? 'Activity board' : title}>
-      {!board && (
-        <GlassPane className="activity-summary" appearance="card">
-          <div className="activity-summary-heading">
-            <h2>{order?.root?.title ?? order?.title ?? title}</h2>
-            <span className="activity-number" data-tone="work">
-              {percent}%
-            </span>
-          </div>
-          <GlassProgress label="Completed work" value={percent} />
-          <span className="activity-detail-text">
-            {done} of {total} done · {working} working
+    <section className="activity-list" aria-label={title}>
+      <GlassPane className="activity-summary" appearance="card">
+        <div className="activity-summary-heading">
+          <h2>{order?.root?.title ?? order?.title ?? title}</h2>
+          <span className="activity-number" data-tone="work">
+            {percent}%
           </span>
-        </GlassPane>
-      )}
-      {visibleGroups.map(([bucket, label]) => {
+        </div>
+        <GlassProgress label="Completed work" value={percent} />
+        <span className="activity-detail-text">
+          {done} of {total} done · {working} working
+        </span>
+      </GlassPane>
+      {groups.map(([bucket, label]) => {
         const rows = entries.filter((entry) => entry.bucket === bucket);
-        if (!board && rows.length === 0) return null;
+        if (rows.length === 0) return null;
         const heading =
           bucket === 'closed' &&
           rows.some(
             (row) =>
               row.status !== 'Done' ||
-              row.end === undefined ||
+              row.end == null ||
               new Date(row.end).toDateString() !== new Date().toDateString(),
           )
             ? 'Completed'
             : label;
-        const content = (
-          <>
+        return (
+          <section className="activity-group" key={bucket} aria-label={heading}>
             <h2 className="activity-caption">
               {heading} <GlassTag size="sm">{rows.length}</GlassTag>
             </h2>
-            <div className={board ? 'activity-board-cards' : 'activity-group'}>
-              {rows.map((entry) => {
-                const active = entry.bucket === 'work' || entry.bucket === 'you';
-                const progressOnly =
-                  board &&
-                  active &&
-                  entry.percent != null &&
-                  entry.status !== 'Waiting for checks' &&
-                  entry.status !== 'Stopped';
-                return (
-                  <div className="activity-work-item" key={entry.key}>
-                    <GlassWorkCard
-                      compact={!active && !board}
-                      title={entry.title}
-                      detail={board ? undefined : (entry.note ?? entry.gameTitle)}
-                      image={entry.image}
-                      variant={board ? 'board' : 'activity'}
-                      progress={active ? entry.percent : undefined}
-                      progressTone={entry.bucket === 'you' ? 'you' : 'work'}
-                      status={progressOnly ? undefined : <ActivityStatus entry={entry} />}
-                      blocked={board && !!entry.ticket && blocked.has(entry.ticket)}
-                      selected={desktop ? selected?.key === entry.key : undefined}
-                      onSelect={desktop ? () => onSelection(entry.key) : (entry.review ?? entry.open)}
-                    />
-                    {!board && <ActivityPlay entry={entry} />}
-                  </div>
-                );
-              })}
-            </div>
-          </>
-        );
-        return board ? (
-          <GlassPane
-            className="activity-board-column"
-            appearance="card"
-            role="region"
-            aria-label={heading}
-            key={bucket}
-          >
-            {content}
-          </GlassPane>
-        ) : (
-          <section className="activity-group" key={bucket} aria-label={heading}>
-            {content}
+            {rows.map((entry) => {
+              const active = entry.bucket === 'work' || entry.bucket === 'you';
+              return (
+                <div className="activity-work-item" key={entry.key}>
+                  <GlassWorkCard
+                    compact={!active}
+                    title={entry.title}
+                    detail={entry.note ?? entry.gameTitle}
+                    image={entry.image}
+                    fallbackKey={entry.ticket ?? entry.key}
+                    variant="activity"
+                    progress={active ? entry.percent : undefined}
+                    progressTone={entry.bucket === 'you' ? 'you' : 'work'}
+                    status={<ActivityStatus entry={entry} />}
+                    onSelect={entry.review ?? entry.open}
+                  />
+                  <ActivityPlay entry={entry} />
+                </div>
+              );
+            })}
           </section>
         );
       })}
-      {board && (
-        <GlassSegmented
-          appearance="dots"
-          label="Board columns"
-          value={String(page)}
-          options={boardPages}
-          onValueChange={(value) => setPageChoice({ selection, page: Number(value) })}
-        />
-      )}
-      {desktop && selected && <ActivityDetail entry={selected} entries={entries} order={order} />}
+    </section>
+  );
+}
+
+function ActivityDesktopList({ entries, title }: { entries: ActivityEntry[]; title: string }) {
+  const sections = [
+    { label: 'Live', rows: entries.filter(({ bucket }) => bucket === 'you' || bucket === 'work') },
+    {
+      label: 'Planned, in build order',
+      rows: entries
+        .filter(({ bucket }) => bucket === 'next')
+        .sort(
+          (left, right) =>
+            (left.queuePosition ?? Number.MAX_SAFE_INTEGER) - (right.queuePosition ?? Number.MAX_SAFE_INTEGER),
+        ),
+    },
+    { label: 'Done', rows: entries.filter(({ bucket }) => bucket === 'closed') },
+  ];
+  return (
+    <section className="activity-list" aria-label={title}>
+      <div className="activity-table-scroll">
+        <table className="activity-table" aria-label={`${title} activity`}>
+          <thead>
+            <tr>
+              <th scope="col" aria-label="Preview" />
+              {['#', 'Ticket', 'State', 'Agent', 'Progress', 'Est'].map((label) => (
+                <th scope="col" key={label}>
+                  {label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {sections
+            .filter(({ rows }) => rows.length > 0)
+            .map(({ label, rows }) => (
+              <tbody key={label} className="ogm-work-table-group ogm-card-surface">
+                <tr>
+                  <th scope="rowgroup" colSpan={7} className="activity-table-section">
+                    <span className="activity-caption">
+                      {label} <GlassTag size="sm">{rows.length}</GlassTag>
+                    </span>
+                  </th>
+                </tr>
+                {rows.map((entry) => (
+                  <tr key={entry.key}>
+                    <td>
+                      <GlassWorkCard
+                        title={entry.title}
+                        variant="thumbnail"
+                        image={entry.image}
+                        fallbackKey={entry.ticket ?? entry.key}
+                      />
+                    </td>
+                    <td>
+                      {entry.queuePosition == null
+                        ? entry.ticket
+                          ? `#${entry.ticket}`
+                          : '—'
+                        : `Q${entry.queuePosition}`}
+                    </td>
+                    <td>
+                      <div className="activity-table-ticket">
+                        <GlassWorkCard
+                          title={entry.title}
+                          variant="table-action"
+                          detail={entry.gameTitle}
+                          onSelect={entry.review ?? entry.open}
+                        />
+                        <ActivityPlay entry={entry} />
+                      </div>
+                    </td>
+                    <td>
+                      <ActivityStatus entry={entry} />
+                    </td>
+                    <td>—</td>
+                    <td>
+                      {entry.percent == null ? (
+                        '—'
+                      ) : (
+                        <span className="activity-table-progress">
+                          <GlassProgress
+                            as="span"
+                            size="lg"
+                            value={entry.percent}
+                            label={`${entry.title} progress`}
+                            tone={entry.bucket === 'you' ? 'you' : entry.status === 'Done' ? 'done' : 'work'}
+                          />
+                          <span className="activity-number" data-tone={statusTone(entry)}>
+                            {Math.round(entry.percent)}%
+                          </span>
+                        </span>
+                      )}
+                    </td>
+                    <td>{entry.estimate == null ? '—' : `~${entry.estimate} h`}</td>
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+        </table>
+      </div>
     </section>
   );
 }

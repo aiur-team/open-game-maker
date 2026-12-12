@@ -19,7 +19,7 @@ import { useWorkers } from '../../features/worker-builds/useWorkers';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import { GlowBackdrop } from '../../features/commands-inbox/GlowBackdrop';
 import { ActivityWorkViews, useActivityDesktop, type ActivityEntry } from './ActivityViews';
-import { activityTime } from './activity-order';
+import { activityTime, ticketEntry } from './activity-order';
 import { ActivityTimeline } from './ActivityTimeline';
 import { jobBucket, useActivityGames, useActivityJobs, workerBucket } from './useActivityGames';
 import './activity.css';
@@ -128,7 +128,14 @@ export function ActivityScreen() {
   };
   const cardMedia = new Map<
     string,
-    { image?: string; time?: number; question?: string | null; review?: boolean; issueUrl?: string | null }
+    {
+      image?: string;
+      time?: number;
+      question?: string | null;
+      review?: boolean;
+      issueUrl?: string | null;
+      worker?: { state?: string; percent: number | null };
+    }
   >();
   const updateCardMedia = (
     key: string,
@@ -182,6 +189,7 @@ export function ActivityScreen() {
           : 'Failed'
       : jobStatus(job),
     percent: job.progressPercent,
+    queuePosition: job.position,
     start: activityTime(job.createdAt),
     end: activityTime(completed ? job.terminalAt : job.updatedAt),
     open: () => openConversation(job.id),
@@ -200,6 +208,7 @@ export function ActivityScreen() {
         title: worker.title,
         bucket,
         status: workerStatus(worker.state),
+        boardColumn: worker.state === 'parked' ? 'backlog' : undefined,
         percent: worker.percent,
         image: card?.image,
         issueUrl: card?.issueUrl,
@@ -241,7 +250,34 @@ export function ActivityScreen() {
       .filter((entry) => !liveKeys.has(entry.key)),
   ];
   const gameNames = new Map(scopedGames.map(({ id, title }) => [id, title]));
-  const entries = [...live, ...closed].map((entry) => ({
+  const work = [...live, ...closed];
+  if (view === 'build') {
+    for (const { gameId, worker } of workers.activity) {
+      const key = `${gameId}:${worker.ticket}`;
+      cardMedia.set(key, { ...cardMedia.get(key), worker });
+    }
+  }
+  const order = build.document;
+  if (order && scopedGameId) {
+    const scheduled = new Set(order.waves.flatMap((wave) => wave.tickets));
+    const positions = new Map(
+      [...scheduled]
+        .filter((id) => ['open', 'planned', 'queued'].includes(order.byId.get(id)?.status ?? ''))
+        .map((id, index) => [id, index + 1]),
+    );
+    const existing = new Map(work.map((entry, index) => [entry.ticket, index]));
+    for (const ticket of order.tickets) {
+      if (ticket.number == null || ['umbrella', 'capstone'].includes(ticket.kind)) continue;
+      const index = existing.get(String(ticket.number));
+      const previous = index == null ? undefined : work[index];
+      const entry = ticketEntry(ticket, scopedGameId, previous, openTicket);
+      entry.queuePosition = positions.get(ticket.id) ?? previous?.queuePosition;
+      entry.image ??= cardMedia.get(entry.key)?.image;
+      if (index == null) work.push(entry);
+      else work[index] = entry;
+    }
+  }
+  const entries = work.map((entry) => ({
     ...entry,
     gameTitle: scopedGames.length > 1 ? gameNames.get(entry.gameId) : undefined,
   }));
@@ -321,7 +357,14 @@ export function ActivityScreen() {
             />
           ) : view === 'build' ? (
             scopedGameId ? (
-              <BuildOrder key={scopedGameId} gameId={scopedGameId} creatorId={creatorId} />
+              <BuildOrder
+                key={scopedGameId}
+                gameId={scopedGameId}
+                creatorId={creatorId}
+                presentation="activity"
+                activityMedia={cardMedia}
+                onActivityTicket={openTicket}
+              />
             ) : (
               !loading && (
                 <GlassEmptyState
@@ -340,8 +383,9 @@ export function ActivityScreen() {
                 board={view === 'kanban'}
                 order={build.document}
                 desktop={desktop}
-                selection={selection}
-                onSelection={setSelection}
+                selection={
+                  link && entries.find((entry) => entry.gameId === link.source && entry.ticket === link.ticket)?.key
+                }
               />
             )
           )}

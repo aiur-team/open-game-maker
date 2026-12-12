@@ -137,8 +137,15 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   if (isMobile) {
     await board.tap();
   } else {
+    const table = page.getByRole('table', { name: 'Blobs activity' });
+    await expect(table.getByRole('columnheader', { name: 'Progress' })).toBeVisible();
+    await expect(table.getByRole('columnheader', { name: 'Waits on' })).toHaveCount(0);
+    const progress = table.getByRole('progressbar', { name: 'Forest backdrop progress' });
+    await expect(progress).toHaveCSS('height', '10px');
     await page.getByRole('button', { name: /^Blob trailer/ }).click();
-    await expect(details.getByRole('heading', { name: 'Blob trailer' })).toBeVisible();
+    const closed = page.getByRole('dialog', { name: 'Blob trailer' });
+    await expect(closed).toBeVisible();
+    await closed.getByRole('button', { name: 'Close' }).click();
     await board.focus();
     await page.evaluate(() => window.dispatchEvent(new Event('test:gamepad-confirm')));
   }
@@ -146,16 +153,22 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   const boardRegion = page.getByRole('region', { name: 'Activity board' });
   const columns = boardRegion.locator(':scope > .activity-board-column');
   const columnPages = page.getByRole('group', { name: 'Board columns' });
-  const activeColumns = columnPages.getByRole('button', { name: 'Needs you and Working' });
-  const laterColumns = columnPages.getByRole('button', { name: 'Next and Completed' });
-  await expect(columns).toHaveCount(2);
-  await expect(isMobile ? activeColumns : laterColumns).toHaveAttribute('aria-pressed', 'true');
-  await laterColumns.click();
-  await expect(columns).toHaveCount(2);
-  await expect(boardRegion.getByRole('region', { name: 'Next', exact: true })).toBeVisible();
-  await expect(boardRegion.getByRole('button', { name: /^Blob trailer/ })).toBeVisible();
-  await activeColumns.click();
-  await expect(columns).toHaveCount(2);
+  if (isMobile) {
+    const activeColumns = columnPages.getByRole('button', { name: 'In progress and In review' });
+    await expect(columns).toHaveCount(2);
+    await expect(activeColumns).toHaveAttribute('aria-pressed', 'true');
+    await columnPages.getByRole('button', { name: 'Backlog and Todo' }).click();
+    await expect(boardRegion.getByRole('region', { name: 'Todo', exact: true })).toBeVisible();
+    await columnPages.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(columns).toHaveCount(1);
+    await expect(boardRegion.getByRole('button', { name: /^Blob trailer/ })).toBeVisible();
+    await activeColumns.click();
+    await expect(columns).toHaveCount(2);
+  } else {
+    await expect(columns).toHaveCount(5);
+    await expect(columnPages).toHaveCount(0);
+    await expect(boardRegion.getByRole('region', { name: 'Done', exact: true })).toContainText('Blob trailer');
+  }
   const [firstColumn, secondColumn] = await columns.evaluateAll((elements) =>
     elements.map((element) => ({
       top: element.getBoundingClientRect().top,
@@ -164,12 +177,13 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   );
   expect(firstColumn!.top).toBe(secondColumn!.top);
   expect(firstColumn!.left).toBeLessThan(secondColumn!.left);
-  const working = page.getByRole('region', { name: 'Working' });
+  const working = boardRegion.getByRole('region', { name: 'In progress' });
   await expect(working).toContainText('Forest backdrop');
   if (!isMobile) {
-    await expect(details.getByRole('heading', { name: 'Blob trailer' })).toBeVisible();
     await working.getByRole('button', { name: /^Forest backdrop/ }).click();
-    await expect(details.getByRole('heading', { name: 'Forest backdrop' })).toBeVisible();
+    const focused = page.getByRole('dialog', { name: 'Forest backdrop' });
+    await expect(focused).toBeVisible();
+    await focused.getByRole('button', { name: 'Close' }).click();
   }
 
   await timeline.focus();
@@ -204,11 +218,18 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
   await buildOrder.click();
   await expect(buildOrder).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/view=build/);
-  const buildOrderTicket = page.getByRole('region', { name: 'Build order', exact: true }).getByRole('link', {
-    name: 'Forest backdrop',
+  const buildOrderTicket = page.getByRole('region', { name: 'Wave 2' }).getByRole('button', {
+    name: /^Forest backdrop/,
   });
   await expect(buildOrderTicket).toBeVisible();
   await expect(buildOrderTicket).toHaveCSS('color', 'rgb(242, 234, 214)');
+  await expect(page.locator('.activity-build-graph svg > path[data-state="cleared"]')).toHaveAttribute(
+    'marker-end',
+    /-cleared\)$/,
+  );
+  await buildOrderTicket.click();
+  await expect(conversation).toBeVisible();
+  await conversation.getByRole('button', { name: 'Close' }).click();
   await list.click();
   await scope.selectOption('all');
   await expect(list).toHaveAttribute('aria-pressed', 'true');
@@ -260,7 +281,10 @@ async function installApi(page: Page) {
         features: [],
         lanes: [],
         gates: [],
-        waves: [],
+        waves: [
+          { index: 1, label: 'Wave 1', tickets: ['11'] },
+          { index: 2, label: 'Wave 2', tickets: ['12'] },
+        ],
         critical_path: { status: 'known', hours: 2, tickets: ['11', '12'] },
         edges: [{ kind: 'depends_on', from: '12', to: '11', state: 'cleared' }],
         tickets: [

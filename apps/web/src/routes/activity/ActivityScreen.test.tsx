@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ActivityScreen } from './ActivityScreen';
@@ -155,9 +155,50 @@ describe('Activity', () => {
     expect(screen.getByRole('button', { name: 'List' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Board' }));
     const board = screen.getByRole('region', { name: 'Activity board' });
-    expect(board).toHaveTextContent('Working');
+    expect(within(board).getByRole('region', { name: 'In progress' })).toHaveTextContent('own ticket');
+    fireEvent.click(screen.getByRole('button', { name: 'Backlog and Todo' }));
+    expect(within(board).getByRole('region', { name: 'Backlog' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'In progress and In review' }));
     fireEvent.click(screen.getByRole('button', { name: /own ticket/i }));
     expect(screen.getByRole('dialog')).toHaveTextContent('own:12');
+  });
+
+  it('shows the desktop table and all Board columns without hiding access to a ticket', () => {
+    vi.stubGlobal('matchMedia', (media: string) => ({
+      matches: media === '(min-width: 1000px)',
+      addEventListener() {},
+      removeEventListener() {},
+    }));
+    try {
+      render(
+        <MemoryRouter>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+      const table = screen.getByRole('table', { name: 'Own activity' });
+      expect(
+        within(table)
+          .getAllByRole('columnheader')
+          .map((header) => header.getAttribute('aria-label') ?? header.textContent),
+      ).toEqual(['Preview', '#', 'Ticket', 'State', 'Agent', 'Progress', 'Est']);
+      expect(within(table).getByRole('progressbar', { name: 'own ticket progress' })).toHaveClass('ogm-progress-lg');
+      const gradient = table.querySelector('[data-fallback]')?.getAttribute('data-fallback');
+      expect(gradient).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+      const board = screen.getByRole('region', { name: 'Activity board' });
+      expect(
+        within(board)
+          .getAllByRole('region')
+          .map((column) => column.getAttribute('aria-label')),
+      ).toEqual(['Backlog', 'Todo', 'In progress', 'In review', 'Done']);
+      expect(within(board).queryByRole('group', { name: 'Board columns' })).not.toBeInTheDocument();
+      const ticket = within(board).getByRole('button', { name: /own ticket/i });
+      expect(ticket.querySelector('[data-fallback]')).toHaveAttribute('data-fallback', gradient);
+      fireEvent.click(ticket);
+      expect(screen.getByRole('dialog')).toHaveTextContent('own:12');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
   it.each([
     { workerState: 'ci-wait', label: 'Waiting for checks', showStatus: true },

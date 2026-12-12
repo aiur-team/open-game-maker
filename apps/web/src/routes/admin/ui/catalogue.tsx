@@ -589,6 +589,7 @@ export const COLLECTIONS: Collection[] = [
         demo: () => (
           <div className="ui-demo-stack">
             <GlassProgress label="Building" value={62} />
+            <GlassProgress label="Table progress" value={62} size="lg" />
             <GlassProgress label="Done" value={100} tone="done" />
             <GlassProgress label="Needs you" value={35} tone="you" />
           </div>

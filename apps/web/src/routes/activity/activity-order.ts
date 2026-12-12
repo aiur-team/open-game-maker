@@ -29,7 +29,9 @@ export function ticketEntry(
             ? 'Done'
             : bucket === 'work'
               ? 'Working'
-              : 'Queued';
+              : ticket.status === 'queued'
+                ? 'Queued'
+                : 'Planned';
   return {
     key: ticketKey(gameId, ticket.number, ticket.id),
     gameId,
@@ -41,6 +43,12 @@ export function ticketEntry(
       if (ticket.number != null) openTicket?.(gameId, String(ticket.number), ticket.title);
     },
     ...published,
+    boardColumn:
+      published?.boardColumn ??
+      (bucket === 'next' && published?.bucket !== 'work' && published?.bucket !== 'you' && ticket.status !== 'queued'
+        ? 'backlog'
+        : undefined),
+    estimate: ticket.estimate_hours,
     start: activityTime(ticket.started_at) ?? published?.start,
     end: activityTime(ticket.ended_at) ?? published?.end,
     issueUrl: published?.issueUrl ?? ticket.url,

@@ -110,6 +110,12 @@
 .activity-number[data-tone='you'] {
   color: var(--ogm-role-needs-you);
 }
+.activity-number[data-tone='done'] {
+  color: var(--ogm-role-go);
+}
+.activity-number[data-tone='fail'] {
+  color: var(--ogm-role-danger-ink);
+}
 .activity-caption {
   display: flex;
   align-items: center;
@@ -153,6 +159,194 @@
 }
 .activity-board > .ogm-glass-segmented {
   grid-column: 1 / -1;
+}
+.activity-table-scroll {
+  overflow-x: auto;
+}
+.activity-table {
+  width: 100%;
+  min-width: 800px;
+  table-layout: fixed;
+  border-spacing: 0;
+}
+.activity-table :is(th, td) {
+  padding: 7px 8px;
+  text-align: start;
+}
+.activity-table :is(th, td):last-child {
+  text-align: end;
+}
+.activity-table :is(tbody, thead) th {
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-label-font);
+  letter-spacing: var(--ogm-component-label-tracking);
+  text-transform: uppercase;
+}
+.activity-table thead th:nth-child(1) {
+  width: 112px;
+}
+.activity-table thead th:nth-child(2) {
+  width: 56px;
+}
+.activity-table thead th:nth-child(4) {
+  width: clamp(124px, 10vw, 152px);
+}
+.activity-table thead th:nth-child(5) {
+  width: clamp(78px, 8vw, 124px);
+}
+.activity-table thead th:nth-child(6) {
+  width: clamp(166px, 22vw, 316px);
+}
+.activity-table thead th:nth-child(7) {
+  width: 66px;
+}
+.activity-table th.activity-table-section {
+  padding-block: 14px 6px;
+}
+.activity-table-section > .activity-caption {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.activity-table-ticket,
+.activity-table-progress {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+}
+.activity-table-ticket > :first-child,
+.activity-table-progress > .ogm-glass-progress {
+  flex: 1;
+}
+.activity-table-progress > .activity-number {
+  min-width: 42px;
+  font-size: calc(15px * var(--ogm-text-scale, 1));
+  text-align: end;
+}
+.activity-build-order,
+.activity-build-wave,
+.activity-build-path {
+  display: grid;
+  min-width: 0;
+  gap: 12px;
+}
+.activity-build-metrics,
+.activity-build-path {
+  padding: 12px;
+}
+.activity-build-metrics dl {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 0;
+  text-align: center;
+}
+.activity-build-metrics dl > div {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  gap: 5px;
+}
+.activity-build-metrics .activity-caption {
+  display: block;
+  margin: 0;
+}
+.activity-build-metrics dd {
+  margin: 0;
+}
+.activity-build-graph {
+  position: relative;
+  display: grid;
+  gap: 38px;
+}
+.activity-build-wave > h3 {
+  gap: 8px;
+  margin: 0;
+}
+.activity-build-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+.activity-build-chain,
+.activity-build-legend {
+  display: flex;
+  align-items: stretch;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.activity-build-cards .ogm-work-card {
+  width: 100%;
+  height: 100%;
+}
+.activity-build-chain {
+  align-items: center;
+}
+.activity-build-chain > .ogm-work-card {
+  flex: 0 1 216px;
+  min-width: 0;
+}
+.activity-build-chain > .icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--ogm-role-needs-you);
+}
+.activity-build-legend {
+  align-items: center;
+  gap: 12px;
+  color: var(--ogm-ink-muted);
+}
+.activity-build-legend > span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.activity-build-legend > span::before {
+  width: 16px;
+  border-block-start: 2px solid var(--ogm-role-go);
+  content: '';
+}
+.activity-build-legend > [data-state='blocking']::before {
+  border-color: var(--ogm-role-danger);
+}
+.activity-build-path-phone {
+  display: none;
+}
+.activity-build-path > h3 {
+  margin: 0;
+  color: var(--ogm-role-needs-you);
+}
+@media (max-width: 999px) {
+  .activity-build-metrics [data-desktop],
+  .activity-build-path-desktop,
+  .activity-build-legend {
+    display: none;
+  }
+  .activity-build-metrics dd {
+    font-size: calc(20px * var(--ogm-text-scale, 1));
+  }
+  .activity-build-path {
+    grid-row: 2;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+  }
+  .activity-build-path-phone {
+    display: inline;
+  }
+  .activity-build-chain {
+    gap: 5px;
+  }
+  .activity-build-chain > .ogm-work-card {
+    flex: 0 1 auto;
+  }
+  .activity-build-wave > h3 {
+    margin-inline-start: 18%;
+  }
+  .activity-build-wave > h3 small {
+    display: none;
+  }
 }
 .activity-error {
   display: flex;
@@ -279,14 +473,28 @@
     gap: 18px;
   }
   .activity-board {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 16px;
   }
   .activity-board-column {
     padding: 10px;
   }
   .activity-board-cards {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 10px;
+  }
+  .activity-build-metrics dl {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .activity-build-graph {
+    gap: 92px;
+  }
+  .activity-build-cards {
+    column-gap: clamp(16px, 7vw, 120px);
+  }
+  .activity-build-path {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    margin-top: 48px;
   }
   .activity-timeline {
     --activity-name-width: 220px;
@@ -346,5 +554,23 @@
   .activity-toolbar {
     grid-column: 1 / -1;
     width: min(444px, 100%);
+  }
+}
+
+@media (min-width: 1200px) {
+  .activity-screen:is([data-view='kanban'], [data-view='list'], [data-view='build']) .activity-header {
+    grid-template-columns: auto auto minmax(0, 228px) minmax(0, 1fr);
+  }
+  .activity-screen:is([data-view='kanban'], [data-view='list'], [data-view='build']) .activity-header h1 {
+    padding-inline-end: 0;
+  }
+  .activity-screen:is([data-view='kanban'], [data-view='list'], [data-view='build']) .activity-toolbar {
+    display: contents;
+  }
+  .activity-screen:is([data-view='kanban'], [data-view='list'], [data-view='build'])
+    .activity-toolbar
+    > .ogm-glass-segmented {
+    grid-column: 4;
+    justify-self: end;
   }
 }

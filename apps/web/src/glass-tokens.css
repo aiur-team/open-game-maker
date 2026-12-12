@@ -222,6 +222,37 @@
     rgba(0, 0, 0, 0.5) 62%,
     transparent 92%
   );
+  --ogm-component-work-card-pink: #eca2b8;
+  --ogm-component-work-card-gradient-0: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-agents) 78%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-role-working) 62%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-1: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-needs-you) 78%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-component-work-card-pink) 62%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-2: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-focus) 74%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-resource-minerals-2) 62%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-3: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-go) 70%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-role-focus) 58%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-4: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-create) 74%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-role-needs-you) 62%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-5: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-component-work-card-pink) 76%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-role-agents) 62%, var(--ogm-ground-night))
+  );
   --ogm-component-activity-scope-fill: rgba(26, 24, 36, 0.3);
   --ogm-component-option-fill: rgba(255, 255, 255, 0.03);
   --ogm-component-option-selected-base: rgba(255, 255, 255, 0.02);

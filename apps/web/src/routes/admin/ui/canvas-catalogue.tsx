@@ -23,6 +23,7 @@ import {
   GlassTimelineSpan,
   GlassWantButtons,
   GlassWorkCard,
+  GlassStatus,
 } from '../../../components/glass';
 import type { Collection, Entry } from './catalogue';
 
@@ -483,7 +484,7 @@ export const EDITOR_COLLECTION: Collection = {
 export const WORK_CARD_ENTRY = entry(
   'glass-work-card',
   ['GlassWorkCard'],
-  'Show a ticket or game with its screenshot fading into the card when one is available.',
+  'Show a screenshot or a stable ticket gradient in a work card, timeline title or table preview.',
   'glass',
   () => (
     <div className="ui-demo-stack">
@@ -496,6 +497,19 @@ export const WORK_CARD_ENTRY = entry(
       />
       <GlassWorkCard variant="timeline" title="Village lighting" image={sampleAssets.village} />
       <GlassWorkCard variant="board" title="Town hall" image={sampleAssets.village} progress={41} />
+      <GlassWorkCard variant="board" title="Road lighting" fallbackKey="92" progress={41} />
+      <GlassWorkCard variant="thumbnail" title="Road lighting" fallbackKey="92" />
+      <GlassWorkCard variant="table-action" title="Road lighting" onSelect={() => {}} />
+      <GlassWorkCard
+        variant="build-order-wave"
+        title="Forest pass"
+        fallbackKey="41"
+        detail="~4 h"
+        critical
+        progress={55}
+        status={<GlassStatus tone="work">Working</GlassStatus>}
+      />
+      <GlassWorkCard variant="build-order-path" title="Forest pass" fallbackKey="41" compact onSelect={() => {}} />
     </div>
   ),
 );
