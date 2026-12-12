@@ -108,7 +108,7 @@ describe('device record parsing', () => {
 
   it('preserves game save JSON for signature verification', () => {
     const save = fixture('scores/save-record') as Record<string, unknown>;
-    const data: unknown = JSON.parse('{"__proto__":{"level":2},"position":[3,4.5]}');
+    const data: unknown = JSON.parse('{"__proto__":{"level":2},"position":[3,4.5],"🎮":"🎉"}');
     const record = { ...save, data };
     const result = parseDeviceRecord(record);
     expect(result).toMatchObject({ status: 'ok' });
@@ -124,6 +124,41 @@ describe('device record parsing', () => {
       status: 'invalid',
       issues: expect.arrayContaining([expect.objectContaining({ path: ['data'] })]),
     });
+  });
+
+  it.each([
+    ['an unpaired high surrogate in a value', '{"inventory":["\\ud800"]}'],
+    ['an unpaired low surrogate in a key', '{"inventory":{"\\udfff":1}}'],
+  ])('rejects a save payload with %s', (_label, data) => {
+    const save = fixture('scores/save-record') as Record<string, unknown>;
+    expect(parseDeviceRecord({ ...save, data: JSON.parse(data) })).toMatchObject({
+      status: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ path: ['data'] })]),
+    });
+  });
+
+  it.each([
+    ['score-record/basic', { player: '\ud800' }, ['player']],
+    ['score-record/basic', { run: { ['\ud800']: 1 } }, ['run']],
+    ['save-record', { build: '\ud800' }, ['build']],
+    [
+      'sync-header',
+      { profiles: [{ profileId: 'prf_01JF0000000000000000000000', name: '\udfff' }] },
+      ['profiles', 0, 'name'],
+    ],
+  ] as const)('rejects invalid Unicode in %s for %j', (path, fields, issuePath) => {
+    const record = fixture(`scores/${path}`) as Record<string, unknown>;
+    expect(parseDeviceRecord({ ...record, ...fields })).toMatchObject({
+      status: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ path: issuePath })]),
+    });
+  });
+
+  it('rejects malformed Unicode in web score run metadata', () => {
+    const score = fixture('scores/web-submit') as Record<string, unknown>;
+    const schema = scoresSchemas['scores.web-submit.v1'];
+    expect(schema.safeParse({ ...score, run: { mode: '\ud800' } }).success).toBe(false);
+    expect(schema.safeParse({ ...score, run: { label: '\udfff' } }).success).toBe(false);
   });
 
   it('preserves all validated run metadata for signature verification', () => {

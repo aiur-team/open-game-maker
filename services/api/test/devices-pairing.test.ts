@@ -105,6 +105,21 @@ async function claimed(response: Response) {
 }
 
 describe('one-use device pairing routes', () => {
+  it('keeps the paired account name well-formed when a character crosses the display limit', async () => {
+    const { deps, claim } = await fixture();
+    clock(time);
+    const prefix = 'A'.repeat(37) + '🎮';
+    deps.db
+      .update(schema.user)
+      .set({ name: `${prefix}🎉 Player` })
+      .where(eq(schema.user.id, owner.userId))
+      .run();
+
+    const { claimToken, pairJson } = mintClaimToken(deps, { userId: owner.userId, gameIds });
+    const { displayName } = await claimed(await claim({ claimToken, ...device }));
+    expect({ account: pairJson.account, displayName }).toEqual({ account: prefix, displayName: prefix });
+  });
+
   it('mints only for permitted games and reads the scoped device principal without exposing stored hashes', async () => {
     const { app, deps, mint, claim, me } = await fixture();
     clock(time);

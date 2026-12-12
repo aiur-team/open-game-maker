@@ -21,7 +21,8 @@
     "runtime": {
       "type": "string",
       "minLength": 1,
-      "maxLength": 60
+      "maxLength": 60,
+      "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$"
     },
     "profiles": {
       "type": "array",
@@ -35,10 +36,12 @@
           "name": {
             "type": "string",
             "minLength": 1,
-            "maxLength": 24
+            "maxLength": 24,
+            "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$"
           },
           "color": {
-            "type": "string"
+            "type": "string",
+            "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$"
           },
           "createdAt": {
             "type": "string",

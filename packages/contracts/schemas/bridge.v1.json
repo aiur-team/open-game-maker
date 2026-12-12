@@ -6808,7 +6808,8 @@
                 "player": {
                   "type": "string",
                   "minLength": 1,
-                  "maxLength": 12
+                  "maxLength": 12,
+                  "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$"
                 },
                 "run": {
                   "type": "object",
@@ -6820,13 +6821,17 @@
                     },
                     "mode": {
                       "type": "string",
-                      "maxLength": 64
+                      "maxLength": 64,
+                      "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$"
                     },
                     "seed": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
                     }
+                  },
+                  "propertyNames": {
+                    "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$"
                   },
                   "additionalProperties": {
                     "anyOf": [
@@ -6837,7 +6842,8 @@
                       },
                       {
                         "type": "string",
-                        "maxLength": 64
+                        "maxLength": 64,
+                        "pattern": "^(?:[^\\uD800-\\uDFFF]|[\\uD800-\\uDBFF][\\uDC00-\\uDFFF])*$"
                       }
                     ]
                   }
