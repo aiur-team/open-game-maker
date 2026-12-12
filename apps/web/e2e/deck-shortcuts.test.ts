@@ -120,6 +120,20 @@ describe.skipIf(process.platform !== 'linux')('Deck shortcuts.vdf writer', () =>
     expect(readFileSync(vdf)).toEqual(originalVdf);
   });
 
+  it('updates and removes the shortcut when Steam stores its executable without quotes', () => {
+    writeFileSync(vdf, originalVdf);
+    expect(install()).toMatchObject({ status: 0, stderr: '' });
+    const unquoted = readFileSync(vdf)
+      .toString('latin1')
+      .replace('exe\0"/usr/bin/flatpak"\0', 'exe\0/usr/bin/flatpak\0');
+    writeFileSync(vdf, Buffer.from(unquoted, 'latin1'));
+
+    expect(install('https://other.example.test')).toMatchObject({ status: 0, stderr: '' });
+    expect(readFileSync(vdf)).toEqual(Buffer.from(unquoted.replace(url, 'https://other.example.test'), 'latin1'));
+    expect(uninstall()).toMatchObject({ status: 0, stderr: '' });
+    expect(readFileSync(vdf)).toEqual(originalVdf);
+  });
+
   it('keeps the original backup when Steam loses the live shortcut file', () => {
     writeFileSync(vdf, originalVdf);
     expect(install()).toMatchObject({ status: 0, stderr: '' });

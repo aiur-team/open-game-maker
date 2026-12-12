@@ -90,6 +90,18 @@ atomic_copy() {
 udev_override() {
   local mode=$1 source=$2 prior=${3:-}
   awk -v mode="$mode" -v prior="$prior" '
+    function normalize_token(path, negated, suffix) {
+      if (sub(/^!/, "", path)) negated = "!"
+      if (match(path, /:(ro|rw|create)$/)) {
+        suffix = substr(path, RSTART)
+        path = substr(path, 1, RSTART - 1)
+      }
+      # Flatpak collapses repeated slashes and dot components.
+      gsub(/\/+/, "/", path)
+      while (gsub(/\/\.\//, "/", path)) {}
+      while (sub(/\/(\.)?$/, "", path)) {}
+      return negated path suffix
+    }
     mode == "restore" { lines[NR] = $0 }
     /^[[:space:]]*\[/ { in_context = ($0 ~ /^[[:space:]]*\[Context\][[:space:]]*$/) }
     in_context && /^[[:space:]]*filesystems[[:space:]]*=/ {
@@ -111,8 +123,12 @@ udev_override() {
         if (ch == "\\" && i < length(entries)) {
           token = token ch substr(entries, ++i, 1)
         } else if (ch == ";" || ch == "") {
-          if (mode == "read" && token ~ /^!?\/run\/udev(:(ro|rw|create))?$/) saved = token
-          if (mode == "restore" && token == "/run/udev:ro") token = prior
+          canonical = normalize_token(token)
+          if (canonical ~ /^!?\/run\/udev(:(ro|rw|create))?$/) {
+            saved = token
+            granted = canonical == "/run/udev:ro"
+          }
+          if (mode == "restore" && canonical == "/run/udev:ro") token = prior
           if (token != "") result = result token ch
           token = ""
         } else {
@@ -121,6 +137,8 @@ udev_override() {
       }
       if (mode == "read") {
         if (saved != "") print saved
+      } else if (mode == "granted") {
+        if (granted) print "yes"
       } else {
         if (result != "" || shadowed) lines[entry_line] = prefix result
         else delete lines[entry_line]
@@ -138,7 +156,7 @@ grant_chrome_udev() {
     [[ $(< "$override_backup/path") == "$chrome_override" ]] \
       || die 'The Flatpak user directory changed. Uninstall Open Game Maker and try again.'
   fi
-  if [[ -f $chrome_override && $(udev_override read "$chrome_override") == /run/udev:ro ]]; then
+  if [[ -f $chrome_override && $(udev_override granted "$chrome_override") == yes ]]; then
     return 0
   fi
   if [[ ! -f $override_backup/path ]]; then
@@ -159,8 +177,11 @@ grant_chrome_udev() {
 
   flatpak --user override --filesystem=/run/udev:ro "$chrome_app"
   chrome_udev_granted=1
-  if ! fingerprint=$(sha256sum < "$chrome_override") ||
-    ! printf '%s\n' "$fingerprint" | atomic_copy /dev/stdin "$override_backup/installed"; then
+  if ! fingerprint=$(sha256sum < "$chrome_override"); then
+    rollback_chrome_udev --snapshot
+    die 'Could not fingerprint the Chrome Flatpak override. The prior permission was restored.'
+  fi
+  if ! printf '%s\n' "$fingerprint" | atomic_copy /dev/stdin "$override_backup/installed"; then
     rollback_chrome_udev "$fingerprint"
     die 'Could not record the Chrome Flatpak override. The prior permission was restored.'
   fi
@@ -168,7 +189,7 @@ grant_chrome_udev() {
 
 restore_chrome_udev() {
   [[ -f $override_backup/path ]] || return 0
-  local target fingerprint='' expected=${1:-} current prior='' temp
+  local target fingerprint='' expected=${1:-} prior='' temp
   target=$(< "$override_backup/path")
   [[ ! -L $target && ( ! -e $target || -f $target ) ]] \
     || die 'The Chrome Flatpak override changed. The Open Game Maker backup has been kept.'
@@ -176,26 +197,23 @@ restore_chrome_udev() {
     if [[ ! $expected && -f $override_backup/installed ]]; then
       expected=$(< "$override_backup/installed")
     fi
-    if [[ $expected ]]; then
+    if [[ $expected && $expected != --snapshot ]]; then
       fingerprint=$(sha256sum < "$target")
     fi
-    if [[ $fingerprint && $fingerprint == "$expected" ]]; then
+    if [[ $expected == --snapshot || ( $fingerprint && $fingerprint == "$expected" ) ]]; then
       if [[ -f $override_backup/original ]]; then
         atomic_copy "$override_backup/original" "$target"
       else
         rm -- "$target"
       fi
-    else
-      current=$(udev_override read "$target")
-      if [[ $current == /run/udev:ro ]]; then
-        if [[ -f $override_backup/original ]]; then
-          prior=$(udev_override read "$override_backup/original")
-        fi
-        temp=$(mktemp -- "${target%/*}/.ogm.XXXXXXXX")
-        if ! udev_override restore "$target" "$prior" > "$temp" || ! mv -fT -- "$temp" "$target"; then
-          rm -f -- "$temp"
-          return 1
-        fi
+    elif [[ $(udev_override granted "$target") == yes ]]; then
+      if [[ -f $override_backup/original ]]; then
+        prior=$(udev_override read "$override_backup/original")
+      fi
+      temp=$(mktemp -- "${target%/*}/.ogm.XXXXXXXX")
+      if ! udev_override restore "$target" "$prior" > "$temp" || ! mv -fT -- "$temp" "$target"; then
+        rm -f -- "$temp"
+        return 1
       fi
     fi
   fi

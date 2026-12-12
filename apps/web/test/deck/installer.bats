@@ -151,6 +151,22 @@ assert_same_bytes() {
   assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$OVERRIDE"
 }
 
+@test "uninstall restores an equivalent prior udev deny alongside later preferences" {
+  mkdir -p -- "${OVERRIDE%/*}"
+  printf '[Context]\nfilesystems=home;!/run//./udev/;\n' > "$OVERRIDE"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -eq 0 ]
+  wait_for_steam
+  # Flatpak writes the canonical path. The user then edits another preference.
+  printf '[Context]\nfilesystems=home;/run/udev:ro;\n\n[Environment]\nLATER=value\n' > "$OVERRIDE"
+
+  run bash "$state/uninstall.sh"
+  [ "$status" -eq 0 ]
+  grep -Fxq 'filesystems=home;!/run//./udev/;' "$OVERRIDE"
+  grep -Fxq 'LATER=value' "$OVERRIDE"
+}
+
 @test "rerunning after a Chrome reset repairs the grant and restores the latest user preferences" {
   mkdir -p -- "${OVERRIDE%/*}"
   printf '[Context]\nfilesystems=home;!/run/udev;\n' > "$OVERRIDE"
@@ -226,6 +242,28 @@ EOF
   [ ! -e "$state/flatpak" ]
 
   printf '[Context]\nfilesystems = home;!/run/udev;\n\n[Environment]\nEXISTING=value\n' > "$OVERRIDE"
+  cp "$OVERRIDE" "$BATS_TEST_TMPDIR/original.override"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -ne 0 ]
+  wait_for_steam
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$OVERRIDE"
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.vdf" "$config/shortcuts.vdf"
+  [ ! -e "$state/flatpak" ]
+}
+
+@test "a failed Flatpak fingerprint restores the exact prior file state" {
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/sha256sum"
+  chmod +x "$BATS_TEST_TMPDIR/bin/sha256sum"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -ne 0 ]
+  wait_for_steam
+  [ ! -e "$OVERRIDE" ]
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.vdf" "$config/shortcuts.vdf"
+  [ ! -e "$state/flatpak" ]
+
+  printf '[Context]\nfilesystems = home;!/run/udev;\n' > "$OVERRIDE"
   cp "$OVERRIDE" "$BATS_TEST_TMPDIR/original.override"
 
   run bash "$deck/install.sh" https://maker.example

@@ -5,6 +5,9 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
   if (event.defaultPrevented || !(menu instanceof HTMLElement)) return;
   const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
   const backward = event.key === 'ArrowLeft' || event.key === 'ArrowUp';
+  // The global spatial navigator would cancel native activation and scrolling in these menus.
+  if (event.key === 'Enter' || forward || backward) event.stopPropagation();
+  if (event.altKey || event.ctrlKey || event.metaKey) return;
   const tab = trapTab && event.key === 'Tab';
   if (!forward && !backward && !tab) return;
 

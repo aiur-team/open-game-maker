@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
+import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,6 +111,38 @@ describe('PlatformHud pause panel', () => {
     expect(fireEvent.mouseDown(deck)).toBe(true);
     fireEvent.keyDown(deck, { key: 'ArrowLeft' });
     expect(within(panel).getByRole('button', { name: 'Close' })).toHaveFocus();
+  });
+
+  it('preserves browser keys and button activation with spatial navigation enabled', async () => {
+    init({ shouldFocusDOMNode: true });
+    try {
+      vi.mocked(downloadDeckInstaller).mockResolvedValueOnce(768);
+      renderPaused({ build: 'published' });
+      const more = screen.getByRole('button', { name: 'More' });
+      more.focus();
+      expect(fireEvent.keyDown(more, { key: 'ArrowLeft', altKey: true })).toBe(true);
+      expect(more).toHaveFocus();
+      expect(fireEvent.keyDown(more, { key: 'Enter' })).toBe(true);
+
+      fireEvent.click(more);
+      const download = screen.getByRole('button', { name: 'Download' });
+      download.focus();
+      expect(fireEvent.keyDown(download, { key: 'Enter' })).toBe(true);
+      fireEvent.click(download);
+      const panel = within(screen.getByRole('dialog', { name: 'Play on a handheld' }));
+      const deck = panel.getByRole('button', { name: 'Steam Deck' });
+      expect(fireEvent.keyDown(deck, { key: 'Enter' })).toBe(true);
+      fireEvent.click(deck);
+
+      const guide = await panel.findByRole('region', { name: 'Installation instructions' });
+      guide.focus();
+      expect(fireEvent.keyDown(guide, { key: 'ArrowDown' })).toBe(true);
+      const done = panel.getByRole('button', { name: 'Done' });
+      done.focus();
+      expect(fireEvent.keyDown(done, { key: 'Enter' })).toBe(true);
+    } finally {
+      destroy();
+    }
   });
 
   it('keeps the installation instructions in the Tab order while resume is disabled', async () => {
