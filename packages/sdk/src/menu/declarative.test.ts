@@ -355,17 +355,95 @@ describe('declarative menus', () => {
     expect(onBack).toHaveBeenCalledOnce();
   });
 
-  it.each([
-    { transition: 'stack', backBinding: 'b', backIndex: 1 },
-    { transition: 'replace', backBinding: 'b', backIndex: 1 },
-    { transition: 'stack', backBinding: 'x', backIndex: 2 },
-    { transition: 'replace', backBinding: 'x', backIndex: 2 },
-  ])(
-    'suppresses the full opening pad sample with Back on $backBinding ($transition)',
-    ({ transition, backBinding, backIndex }) => {
+  it.each(['asynchronous selection', 'Canvas replacement', 'two direct pads'])(
+    'keeps the opening DOM press suppressed through %s',
+    async (transition) => {
       vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
       vi.spyOn(document, 'hasFocus').mockReturnValue(true);
-      const buttons = Array.from({ length: 3 }, () => ({ pressed: false }));
+      const now = vi.spyOn(performance, 'now').mockReturnValue(10);
+      const buttons = [{ pressed: false }];
+      const otherButtons = [{ pressed: false }, { pressed: false }];
+      const pads = [
+        { index: 3, connected: true, buttons, axes: [0, 0] },
+        { index: 5, connected: true, buttons: otherButtons, axes: [0, 0] },
+      ] as unknown as Gamepad[];
+      const root = document.createElement('div');
+      const button = document.createElement('button');
+      root.append(button);
+      document.body.append(root);
+      const onDomBack = vi.fn();
+      const title = createMenu({ root, getGamepads: () => pads, onBack: onDomBack });
+      menus.push(title);
+      const { root: canvas } = miniCanvas();
+      const onBack = vi.fn();
+      const openTarget = vi.fn(() => open({ root: canvas, items: [], onBack }));
+      button.addEventListener('click', () => {
+        if (transition !== 'Canvas replacement') {
+          void Promise.resolve().then(() => {
+            title.dispose();
+            openTarget();
+          });
+          return;
+        }
+        title.dispose();
+        const first = open({
+          root: canvas,
+          items: [
+            {
+              label: 'Continue',
+              onSelect: () => {
+                first.dispose();
+                openTarget();
+              },
+            },
+          ],
+        });
+      });
+      const sendPad = (playerIndex: number, actions: ActionFrame['actions']) =>
+        deliverMenuFrame({
+          source: 'gamepad',
+          playerIndex,
+          tick: 0,
+          browserGamepad: {
+            deviceIndex: pads[playerIndex]!.index,
+            bindings: { cancel: 'a', accept: 'b' },
+            sampledAt: performance.timeOrigin + performance.now(),
+          },
+          actions,
+        });
+
+      sendPad(1, { accept: false });
+      buttons[0]!.pressed = true;
+      otherButtons[1]!.pressed = transition === 'two direct pads';
+      vi.advanceTimersByTime(20);
+      await Promise.resolve();
+      if (transition === 'two direct pads') expect(onDomBack).toHaveBeenCalledOnce();
+      if (transition === 'Canvas replacement') sendPad(1, confirm);
+      expect(openTarget).toHaveBeenCalledOnce();
+
+      sendPad(0, back);
+      expect(onBack).not.toHaveBeenCalled();
+      sendPad(0, { cancel: false });
+      sendPad(1, { accept: false });
+      now.mockReturnValue(20);
+      sendPad(0, back);
+      expect(onBack).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each([
+    { transition: 'stack', confirmBinding: 'a', backBinding: 'b', backIndex: 1 },
+    { transition: 'replace', confirmBinding: 'a', backBinding: 'b', backIndex: 1 },
+    { transition: 'stack', confirmBinding: 'a', backBinding: 'x', backIndex: 2 },
+    { transition: 'replace', confirmBinding: 'a', backBinding: 'x', backIndex: 2 },
+    { transition: 'stack', confirmBinding: 'south', backBinding: 'west', backIndex: 2 },
+    { transition: 'replace', confirmBinding: 'south', backBinding: 'down', backIndex: 13 },
+  ])(
+    'suppresses the full opening pad sample with Back on $backBinding ($transition)',
+    ({ transition, confirmBinding, backBinding, backIndex }) => {
+      vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+      vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+      const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
       const axes = [0, 0, 0, 0];
       const pad = { index: 3, connected: true, buttons, axes } as unknown as Gamepad;
       const root = document.createElement('div');
@@ -389,7 +467,10 @@ describe('declarative menus', () => {
           source: 'gamepad',
           playerIndex: 0,
           tick: 0,
-          browserGamepad: { deviceIndex: 3, bindings: { accept: 'a', cancel: backBinding, menuMove: 'rightStick' } },
+          browserGamepad: {
+            deviceIndex: 3,
+            bindings: { accept: confirmBinding, cancel: backBinding, menuMove: 'rightStick' },
+          },
           actions,
         });
 

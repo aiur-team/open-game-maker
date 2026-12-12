@@ -55,8 +55,34 @@ const STICK_THRESHOLD = 0.5;
 // The host's default pad layout gives declared buttons a, x, b, ... in order; the overlay draws them in that order too.
 const CONFIRM_BUTTON = 0;
 const BACK_BUTTON = 2;
-const PAD_BUTTONS = { a: 0, b: 1, x: 2, y: 3, lb: 4, rb: 5, lt: 6, rt: 7, select: 8, start: 9 } as const;
 const PAD_DIRECTIONS = { up: 12, down: 13, left: 14, right: 15 } as const;
+const PAD_BUTTONS = {
+  south: 0,
+  east: 1,
+  west: 2,
+  north: 3,
+  l1: 4,
+  r1: 5,
+  l2: 6,
+  r2: 7,
+  select: 8,
+  start: 9,
+  l3: 10,
+  r3: 11,
+  ...PAD_DIRECTIONS,
+  menu: 16,
+} as const;
+// Older host frames name the same physical buttons by their Xbox labels.
+const LEGACY_PAD_BUTTONS = new Map([
+  ['a', 'south'],
+  ['b', 'east'],
+  ['x', 'west'],
+  ['y', 'north'],
+  ['lb', 'l1'],
+  ['rb', 'r1'],
+  ['lt', 'l2'],
+  ['rt', 'r2'],
+]);
 
 type Edge = { confirm: boolean; back: boolean; direction: MenuDirection | null };
 type MenuPress = 'confirm' | 'back' | MenuDirection;
@@ -206,12 +232,14 @@ function reportBackScreen(): void {
 }
 const edges = new Map<string, Edge>();
 let cleanup: (() => void) | undefined;
-let heldDomPad:
-  { index: number; openedAt: number; presses: Map<string, { press: PhysicalPress; releasedAt?: number }> } | undefined;
+const heldDomPads = new Map<
+  number,
+  { pressedAt: number; presses: Map<string, { press: PhysicalPress; releasedAt?: number }> }
+>();
 
 function unmappedMenuPress(binding: string, press: PhysicalPress): MenuPress | undefined {
-  if (binding === 'a') return 'confirm';
-  if (binding === 'b') return 'back';
+  if (binding === 'south') return 'confirm';
+  if (binding === 'east') return 'back';
   if (press !== true && (binding === 'dpad' || binding === 'leftStick')) return press;
   return undefined;
 }
@@ -265,18 +293,23 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
   };
   const key = `${frame.source}:${frame.playerIndex}`;
   const gamepad = frame.browserGamepad;
-  const held = frame.source === 'gamepad' && heldDomPad;
-  if (!held || (gamepad && gamepad.deviceIndex !== held.index)) {
+  const deviceIndex = frame.source === 'gamepad' ? (gamepad?.deviceIndex ?? [...heldDomPads.keys()].at(-1)) : undefined;
+  const held = deviceIndex === undefined ? undefined : heldDomPads.get(deviceIndex);
+  if (!held || deviceIndex === undefined) {
     apply(key, edge, act);
     return;
   }
 
   const sampledAt = gamepad?.sampledAt;
-  if (sampledAt !== undefined && sampledAt < held.openedAt) {
+  if (sampledAt !== undefined && sampledAt < held.pressedAt) {
     apply(key, edge, false);
     return;
   }
 
+  const bindingForAction = (action: string) => {
+    const binding = gamepad?.bindings[action];
+    return binding === undefined ? undefined : (LEGACY_PAD_BUTTONS.get(binding) ?? binding);
+  };
   if (!frame.cancelPending) {
     const previous = edges.get(key);
     const actions = Object.entries(frame.actions);
@@ -285,15 +318,15 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
       if (releasedAt !== undefined && (sampledAt === undefined || sampledAt >= releasedAt)) {
         held.presses.delete(binding);
         if (previous && gamepad && sampledAt !== undefined) {
-          if (confirm && gamepad.bindings[confirm] === binding) previous.confirm = false;
-          if (back && gamepad.bindings[back] === binding) previous.back = false;
-          if (stick && gamepad.bindings[stick] === binding) previous.direction = null;
+          if (confirm && bindingForAction(confirm) === binding) previous.confirm = false;
+          if (back && bindingForAction(back) === binding) previous.back = false;
+          if (stick && bindingForAction(stick) === binding) previous.direction = null;
         }
         continue;
       }
       if (sampledAt === undefined && browserGamepad) continue;
       if (gamepad) {
-        const values = actions.filter(([action]) => gamepad.bindings[action] === binding).map(([, value]) => value);
+        const values = actions.filter(([action]) => bindingForAction(action) === binding).map(([, value]) => value);
         // A frame from another layout can omit this binding while it is still held.
         if (
           values.length &&
@@ -307,14 +340,14 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
         if (fallback && !holdsPress(edge, fallback)) held.presses.delete(binding);
       }
     }
-    if (!held.presses.size) heldDomPad = undefined;
+    if (!held.presses.size) heldDomPads.delete(deviceIndex);
   }
 
   apply(key, edge, act, (press) => {
     if (!gamepad)
       return [...held.presses].some(([binding, state]) => unmappedMenuPress(binding, state.press) === press);
     const action = press === 'confirm' ? confirm : press === 'back' ? back : stick;
-    const rawPress = action === undefined ? undefined : held.presses.get(gamepad.bindings[action] ?? '')?.press;
+    const rawPress = action === undefined ? undefined : held.presses.get(bindingForAction(action) ?? '')?.press;
     return rawPress === true || press === rawPress;
   });
 }
@@ -340,8 +373,11 @@ function pollPads(act: boolean): void {
   if (!browserPadConnected && !stack.at(-1)?.dom) act = false;
   browserPadConnected = pads.some((pad) => pad?.connected);
   const sampledAt = performance.timeOrigin + performance.now();
-  if (focused && heldDomPad && !pads.some((pad) => pad?.connected && pad.index === heldDomPad?.index)) {
-    for (const state of heldDomPad.presses.values()) state.releasedAt ??= sampledAt;
+  if (focused) {
+    for (const [deviceIndex, held] of heldDomPads) {
+      if (pads.some((pad) => pad?.connected && pad.index === deviceIndex)) continue;
+      for (const state of held.presses.values()) state.releasedAt ??= sampledAt;
+    }
   }
   const hosted = hasMenuControlInputs();
   for (const pad of pads) {
@@ -352,15 +388,14 @@ function pollPads(act: boolean): void {
     const dpadX = Number(button(PAD_DIRECTIONS.right)) - Number(button(PAD_DIRECTIONS.left));
     const dpadY = Number(button(PAD_DIRECTIONS.down)) - Number(button(PAD_DIRECTIONS.up));
     const edge = {
-      confirm: button(PAD_BUTTONS.a),
-      back: button(PAD_BUTTONS.b),
+      confirm: button(PAD_BUTTONS.south),
+      back: button(PAD_BUTTONS.east),
       direction: directionOf(dpadX || (pad.axes[0] ?? 0), dpadY || (pad.axes[1] ?? 0)),
     };
-    const held = heldDomPad?.index === pad.index ? heldDomPad : undefined;
+    const held = heldDomPads.get(pad.index);
     const press = apply(`pad:${pad.index}`, edge, act && (menu.dom || !hosted));
-    const next = stack.at(-1);
-    const openedCanvas = press && hosted && menu.dom && next && !next.dom;
-    if (!held && !openedCanvas) continue;
+    const actedOnDom = press && hosted && menu.dom;
+    if (!held && !actedOnDom) continue;
     const presses = new Map<string, PhysicalPress>();
     const dpad = directionOf(dpadX, dpadY);
     const leftStick = directionOf(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
@@ -371,14 +406,15 @@ function pollPads(act: boolean): void {
     if (dpad) presses.set('dpad', dpad);
     if (leftStick) presses.set('leftStick', leftStick);
     if (rightStick) presses.set('rightStick', rightStick);
-    if (openedCanvas) {
-      // The host copy of the opening sample must not act on the new Canvas screen.
-      heldDomPad = {
-        index: pad.index,
-        openedAt: sampledAt,
+    if (actedOnDom) {
+      // The callback can open Canvas later, even after disposing the last DOM menu.
+      // Keep the newest device last for host frames without device metadata.
+      heldDomPads.delete(pad.index);
+      heldDomPads.set(pad.index, {
+        pressedAt: sampledAt,
         presses: new Map([...presses].map(([binding, press]) => [binding, { press }])),
-      };
-    } else if (held && held === heldDomPad) {
+      });
+    } else if (held && held === heldDomPads.get(pad.index)) {
       for (const [binding, state] of held.presses) {
         if (presses.get(binding) !== state.press) state.releasedAt ??= sampledAt;
       }
@@ -454,7 +490,6 @@ function syncDomInput(previous: MenuLayer | undefined): void {
   if (!stack.length) {
     cleanup?.();
     cleanup = undefined;
-    heldDomPad = undefined;
   } else if (stack.at(-1)?.dom) {
     if (!cleanup) installDomInput();
     // The host press that revealed this DOM menu may still be waiting for a direct sample.
