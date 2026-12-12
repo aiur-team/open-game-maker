@@ -500,6 +500,11 @@ export function AiurComposer({
                   if (frame.code === 'session_expired') {
                     expirationMessage = frame.message;
                     setError(frame.message);
+                    reportComposerError(
+                      'voice',
+                      describeComposerError({ action: 'voice', error: codedError(frame.code, frame.message) }),
+                      target.kind,
+                    );
                     if (executor && voiceRef.current === voice) voice.end();
                   } else if (frame.code === 'mic_lost') {
                     setError(frame.message);

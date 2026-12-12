@@ -816,6 +816,8 @@ it('ends Executor voice when a replacement socket rejects the session', async ()
 });
 
 it.each(['', 'Adjust the button.'])('ends an expired Executor call with restart guidance (%j)', async (initialText) => {
+  const fetch = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
+  vi.stubGlobal('fetch', fetch);
   fake.end.mockClear();
   const close = vi.fn();
   const { container, findByRole } = render(
@@ -851,6 +853,12 @@ it.each(['', 'Adjust the button.'])('ends an expired Executor call with restart 
   expect(composer.value).toBe('');
   const alert = await findByRole('alert');
   expect(alert).toHaveTextContent('The voice session expired. Start another call.');
+  expect(reports(fetch)).toContainEqual({
+    action: 'voice',
+    code: 'session_expired',
+    message: 'The voice session expired. Start another call.',
+    target_kind: 'executor',
+  });
   if (initialText)
     expect(alert).toHaveTextContent('The voice message may have arrived. Check the thread before resending.');
 });
