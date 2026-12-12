@@ -208,14 +208,27 @@ describe('player-owned data store', () => {
     await expect(f.store.importPack(pack())).resolves.toMatchObject({ packId: 'example' });
   });
 
-  it('allows local imports again if sign-out fails', async () => {
+  it('resumes interrupted sign-out without clearing the fence or deleting a newer session’s pack', async () => {
     const f = fixture();
     await f.store.importPack(pack());
-    await expect(f.store.deleteAll(() => Promise.reject(new Error('Sign-out failed')))).rejects.toThrow(
-      'Sign-out failed',
+    await expect(f.store.deleteAll(() => Promise.reject(new Error('Sign-out response lost')))).rejects.toThrow(
+      'Sign-out response lost',
     );
+
+    expect(await f.store.hasCachedFiles()).toBe(true);
+    await expect(f.otherTab.importPack(pack())).rejects.toThrow('waiting to finish signing out');
+
+    f.renewSession();
     expect(await f.store.listPacks()).toEqual([]);
-    await expect(f.store.importPack(pack())).resolves.toMatchObject({ packId: 'example' });
+    await f.store.importPack(pack('new session'));
+    f.setUser('alice');
+
+    const retry = vi.fn(async () => undefined);
+    await f.store.deleteAll(retry);
+    expect(retry).toHaveBeenCalledOnce();
+    await expect(f.otherTab.getPack('example')).rejects.toThrow('waiting to finish signing out');
+    f.renewSession();
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe('new session');
   });
 
   it('commits a streamed ZIP and preserves the pack if a replacement fails its checksum', async () => {

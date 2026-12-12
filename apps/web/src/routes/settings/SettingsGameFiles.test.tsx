@@ -4,7 +4,11 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
-import type { OwnedDataPackListEntry, OwnedDataStoreDependencies } from '../../features/owned-data/store';
+import {
+  OwnedDataSignOutPendingError,
+  type OwnedDataPackListEntry,
+  type OwnedDataStoreDependencies,
+} from '../../features/owned-data/store';
 import { authClient } from '../../lib/api/auth';
 import { SettingsScreen } from './SettingsScreen';
 
@@ -26,13 +30,14 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: local.accou
 vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
 vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
-vi.mock('../../features/owned-data/store', () => ({
+vi.mock('../../features/owned-data/store', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../features/owned-data/store')>()),
   createOwnedDataStore: (dependencies: OwnedDataStoreDependencies) => ({
     listPacks: () => local.list(),
     hasCachedFiles: () => local.hasFiles(),
     importPack: (...args: unknown[]) => local.store(dependencies.currentUserId(), ...args),
     deletePack: (...args: unknown[]) => local.remove(dependencies.currentUserId(), ...args),
-    deleteAll: () => local.removeAll(dependencies.currentUserId()),
+    deleteAll: (finishSignOut: () => Promise<void>) => local.removeAll(dependencies.currentUserId(), finishSignOut),
   }),
 }));
 
@@ -72,9 +77,9 @@ async function importForm(): Promise<HTMLElement> {
   return screen.getByRole('dialog');
 }
 
-function chooseFolder(dialog: HTMLElement, path = 'RCT/Data/ch.dat') {
+function chooseFolder(dialog: HTMLElement, path = 'RCT/Data/g1.dat') {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Folder' }));
-  const file = new File(['synthetic'], 'ch.dat');
+  const file = new File(['synthetic'], path.split('/').at(-1)!);
   Object.defineProperty(file, 'webkitRelativePath', { value: path });
   const input = within(dialog).getByLabelText('Game folder');
   expect(input).toHaveAttribute('webkitdirectory');
@@ -93,21 +98,21 @@ it('states that the player needs an owned copy and stores a matching folder on t
   await waitFor(() =>
     expect(local.store).toHaveBeenCalledWith('player-one', {
       packId: 'rct2',
-      files: [{ path: 'Data/ch.dat', blob: file }],
-      requiredPaths: ['Data/ch.dat'],
+      files: [{ path: 'Data/g1.dat', blob: file }],
+      requiredPaths: ['Data/g1.dat'],
       provenance: 'player-confirmed',
     }),
   );
   expect(await screen.findByRole('dialog', { name: 'Game files' })).toBeInTheDocument();
 });
 
-it('rejects a folder without the game marker before writing files', async () => {
+it('rejects a folder with ch.dat but no g1.dat before writing files', async () => {
   open();
   const dialog = await importForm();
-  chooseFolder(dialog, 'RCT/Data/wrong.dat');
+  chooseFolder(dialog, 'RCT/Data/ch.dat');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Import files' }));
 
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Data/ch.dat');
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Data/g1.dat');
   expect(local.store).not.toHaveBeenCalled();
 });
 
@@ -163,6 +168,13 @@ it('does not show a previously read list after refreshing device storage fails',
   expect(screen.queryByRole('button', { name: removeName })).not.toBeInTheDocument();
 });
 
+it('explains how to finish an interrupted sign-out when Game files are fenced', async () => {
+  local.list.mockRejectedValueOnce(new OwnedDataSignOutPendingError());
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Finish signing out, then sign in again');
+});
+
 it('offers an explicit device cleanup choice before signing out with stored files', async () => {
   local.packs = [{ packId: 'rct2', status: 'damaged' }];
   open();
@@ -200,11 +212,24 @@ it('waits for device cleanup before signing out and reports a failed cleanup wit
   const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
   fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
 
-  expect(local.removeAll).toHaveBeenCalledWith('player-one');
+  expect(local.removeAll).toHaveBeenCalledWith('player-one', expect.any(Function));
   expect(local.signOut).not.toHaveBeenCalled();
   failCleanup(new Error('Private disk path'));
   expect(await within(confirm).findByRole('alert')).toHaveTextContent('Could not delete game files and sign out.');
   expect(local.signOut).not.toHaveBeenCalled();
+});
+
+it('binds the sign-out after cleanup to the session shown in Settings', async () => {
+  local.hasFiles.mockResolvedValueOnce(true);
+  local.removeAll.mockImplementationOnce(async (_user, finishSignOut: () => Promise<void>) => finishSignOut());
+  local.signOut.mockRejectedValueOnce(new Error('The signed-in session changed'));
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
+
+  expect(await within(confirm).findByRole('alert')).toHaveTextContent('Could not delete game files and sign out.');
+  expect(local.signOut).toHaveBeenCalledExactlyOnceWith('session-one');
 });
 
 it('does not delete files or sign out another account from a previously opened dialog', async () => {

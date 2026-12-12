@@ -1,7 +1,7 @@
 # Player-owned game data
 
 In **Settings → Game files**, a signed-in player can prepare their own RollerCoaster Tycoon 2 data by choosing a ZIP or
-installation folder. The picker checks for `Data/ch.dat` and accepts a single enclosing folder. ZIP files must be
+installation folder. The picker checks for `Data/g1.dat` and accepts a single enclosing folder. ZIP files must be
 unencrypted, in one volume, and use stored or deflate entries. Files are streamed into local storage and checked
 against the ZIP checksum. Imports allow up to 10,000 files, 4 GiB per file, and 8 GiB in total.
 

@@ -5,6 +5,6 @@ export const rct2OwnedData: OwnedDataDeclaration = {
   id: 'rct2',
   title: 'RollerCoaster Tycoon 2',
   accepts: ['zip', 'folder'],
-  detect: [{ path: 'Data/ch.dat' }],
+  detect: [{ path: 'Data/g1.dat' }],
   mount: '/RCT',
 };

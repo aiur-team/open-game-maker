@@ -7,6 +7,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
   openHostBridge,
@@ -82,7 +83,9 @@ export class HostBridge {
       v: 1,
       id: this.nextId(),
       t: 'hello',
-      payload: options.hello,
+      payload: options.ownedData
+        ? { ...options.hello, capabilities: [...new Set([...options.hello.capabilities, OWNED_DATA_PLAY])] }
+        : options.hello,
     };
     const factory = options.transportFactory ?? openHostBridge;
     this.transport = factory(options.iframe, {

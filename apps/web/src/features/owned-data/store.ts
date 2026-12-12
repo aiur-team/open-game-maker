@@ -36,6 +36,13 @@ export class OwnedDataDamagedError extends Error {
   }
 }
 
+export class OwnedDataSignOutPendingError extends Error {
+  constructor() {
+    super('The signed-in session changed or is waiting to finish signing out');
+    this.name = 'OwnedDataSignOutPendingError';
+  }
+}
+
 export interface OwnedDataStoreDependencies {
   /** The currently authenticated app account; never use an ID supplied by a game. */
   currentUserId(): string | null | undefined;
@@ -416,7 +423,7 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
       check();
       const base = await directory(await getRoot(), BASE);
       if (base && (await fileHandle(base, await storageKey('signed-out', session))))
-        throw new Error('The signed-in session changed');
+        throw new OwnedDataSignOutPendingError();
       check();
       let rollback: (() => Promise<void>) | undefined;
       try {
@@ -586,10 +593,14 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
       });
     },
 
-    /** Check for a cleanup candidate without reading files or waiting behind an active import. */
+    /** Check for a cleanup candidate or interrupted sign-out without waiting behind an active import. */
     async hasCachedFiles(): Promise<boolean> {
-      const { account, check } = await currentAccount();
-      const user = await findAccount(account);
+      const { account, session, check } = await currentAccount();
+      const base = await directory(await getRoot(), BASE);
+      const marked = base && (await fileHandle(base, await storageKey('signed-out', session)));
+      check();
+      if (marked) return true;
+      const user = base && (await directory(base, account));
       check();
       if (!user) return false;
       for await (const entry of user.values()) {
@@ -618,8 +629,13 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
         const root = await getRoot();
         const base = signOut ? await root.getDirectoryHandle(BASE, { create: true }) : await directory(root, BASE);
         const marker = await storageKey('signed-out', session);
-        if (base && (await fileHandle(base, marker))) throw new Error('The signed-in session changed');
+        const marked = base && (await fileHandle(base, marker));
         check();
+        if (marked) {
+          if (!signOut) throw new OwnedDataSignOutPendingError();
+          // Cleanup already completed. A newer session may have imported files since then.
+          return signOut();
+        }
         if (base)
           await base.removeEntry(account, { recursive: true }).catch((error: unknown) => {
             if (!isMissing(error)) throw error;
@@ -627,16 +643,10 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
         check();
         if (!base || !signOut) return;
 
-        // Other tabs can still see the old auth session after sign-out. Fence their queued operations
-        // before releasing the account lock, using a digest rather than persisting the session ID.
+        // Fence stale tabs even if this tab closes or the sign-out response is lost.
         await base.getFileHandle(marker, { create: true });
-        try {
-          check();
-          await signOut();
-        } catch (error) {
-          await base.removeEntry(marker);
-          throw error;
-        }
+        check();
+        await signOut();
       });
     },
   };

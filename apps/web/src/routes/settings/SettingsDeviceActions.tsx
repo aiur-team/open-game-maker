@@ -6,7 +6,7 @@ import { GlassButton, GlassDialog, GlassMenuItem, GlassOrb, GlassRow } from '../
 import { OwnedDataImportForm } from '../../features/owned-data/OwnedDataImportForm';
 import { rct2OwnedData } from '../../features/owned-data/profiles';
 import { createOwnedDataSession } from '../../features/owned-data/session-store';
-import type { OwnedDataPackListEntry } from '../../features/owned-data/store';
+import { OwnedDataSignOutPendingError, type OwnedDataPackListEntry } from '../../features/owned-data/store';
 import { signOut } from '../../lib/api/auth';
 import { useSession } from '../../lib/api/session';
 
@@ -80,7 +80,7 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
 
   const finishSignOut = async () => {
     session?.check();
-    await signOut();
+    await signOut(sessionId);
     window.location.assign('/');
   };
 
@@ -145,7 +145,11 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
                   <>
                     {packs.isFetching && <p role="status">Checking this device…</p>}
                     {!packs.isFetching && packs.isError && (
-                      <p role="alert">Could not read game files on this device.</p>
+                      <p role="alert">
+                        {packs.error instanceof OwnedDataSignOutPendingError
+                          ? 'Finish signing out, then sign in again to use Game files.'
+                          : 'Could not read game files on this device.'}
+                      </p>
                     )}
                     {showPackList && packs.data.length === 0 && <p>No game files stored on this device.</p>}
                     {showPackList &&
@@ -211,7 +215,7 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
                         onClick={() =>
                           void run(async () => {
                             session.check();
-                            await session.store.deleteAll(signOut);
+                            await session.store.deleteAll(() => signOut(sessionId));
                             window.location.assign('/');
                           }, 'Could not delete game files and sign out.')
                         }

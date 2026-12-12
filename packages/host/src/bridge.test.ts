@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Envelope, HostToGame } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import type { Bridge, BridgeStats, HostBridgeOptions as TransportOptions } from '@ogm/iframe-bridge';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -54,6 +55,7 @@ function harness(
 ) {
   let inbound!: TransportOptions['onMessage'];
   let validator!: TransportOptions['validate'];
+  let sentHello!: TransportOptions['hello'];
   const sent: Envelope<string, unknown>[] = [];
   const requests: Envelope<string, unknown>[] = [];
   const requestTimeouts: (number | undefined)[] = [];
@@ -140,6 +142,7 @@ function harness(
     transportFactory: (_iframe, options) => {
       inbound = options.onMessage;
       validator = options.validate;
+      sentHello = options.hello;
       return transport;
     },
   });
@@ -148,6 +151,7 @@ function harness(
     close,
     inbound: (value: unknown) => inbound(value as Envelope<string, unknown>),
     validator,
+    sentHello,
     sent,
     requests,
     requestTimeouts,
@@ -374,7 +378,8 @@ describe('HostBridge', () => {
   });
 
   it('keeps private play restrictions when called through the low-level bridge', async () => {
-    const { bridge, inbound, requests, sent } = harness(() => 'owner', { ownedData: true });
+    const { bridge, inbound, requests, sent, sentHello } = harness(() => 'owner', { ownedData: true });
+    expect(sentHello.payload).toMatchObject({ capabilities: [OWNED_DATA_PLAY] });
     inbound(ready());
     await bridge.whenReady;
 
