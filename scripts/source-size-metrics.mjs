@@ -15,29 +15,46 @@ export function isSourceFile(path) {
   );
 }
 
+function dottedName(node) {
+  if (ts.isIdentifier(node)) return node.text;
+  if (node.kind === ts.SyntaxKind.ThisKeyword) return 'this';
+  if (ts.isPropertyAccessExpression(node)) {
+    const receiver = dottedName(node.expression);
+    return receiver && `${receiver}.${node.name.text}`;
+  }
+}
+
+function outerExpression(node) {
+  return ts.isOuterExpression(node.parent) && node.parent.expression === node;
+}
+
 function spanName(node) {
   if (node.name) return node.name.getText();
   let expression = node;
   let parent = node.parent;
   let callback;
-  while (ts.isParenthesizedExpression(parent) || ts.isCallExpression(parent)) {
+  let secondary = false;
+  while (outerExpression(expression) || ts.isCallExpression(parent)) {
     if (ts.isCallExpression(parent)) {
       const callee = parent.expression;
-      const name = ts.isIdentifier(callee)
-        ? callee.text
-        : ts.isPropertyAccessExpression(callee)
-          ? callee.name.text
-          : 'call';
+      const name = ts.isPropertyAccessExpression(callee) ? callee.name.text : (dottedName(callee) ?? 'call');
       const [first] = parent.arguments;
-      if (first && ts.isStringLiteralLike(first)) return `${name}(${first.getText()})`;
       const argument = parent.arguments.indexOf(expression);
-      if (argument >= 0) callback ??= `${name} callback ${argument + 1}`;
+      if (argument >= 0 && first && ts.isStringLiteralLike(first)) {
+        const label = `${name}(${first.getText()})`;
+        return argument === 1 ? label : `${label} callback ${argument + 1}`;
+      }
+      if (argument >= 0 && !callback) {
+        callback = `${dottedName(callee) ?? name} callback ${argument + 1}`;
+        secondary = argument > 0;
+      }
     }
     expression = parent;
     parent = parent.parent;
   }
   if (ts.isVariableDeclaration(parent) || ts.isPropertyAssignment(parent) || ts.isPropertyDeclaration(parent)) {
-    return parent.name.getText();
+    const binding = parent.name.getText();
+    return secondary ? `${binding} > ${callback}` : binding;
   }
   return ts.isExportAssignment(parent) || isDefaultExport(node) ? 'default' : (callback ?? '(anonymous)');
 }
@@ -72,14 +89,32 @@ function reactImports(sourceFile) {
   };
 }
 
-function rendersReact(node, isReact) {
+function rendersReact(node, isReact, inResult = false) {
   if (ts.isFunctionLike(node) || ts.isClassLike(node)) return false;
+  if (inResult && ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
+    const [argument] = node.arguments;
+    const method = node.expression.name.text;
+    if (argument && (method === 'map' || method === 'flatMap')) {
+      const callback = ts.skipOuterExpressions(argument);
+      if (ts.isFunctionLike(callback) && callback.body && rendersReact(callback.body, isReact, true)) return true;
+    }
+  }
   return (
     ts.isJsxElement(node) ||
     ts.isJsxSelfClosingElement(node) ||
     ts.isJsxFragment(node) ||
     (ts.isCallExpression(node) && isReact(node.expression, 'createElement')) ||
-    ts.forEachChild(node, (child) => rendersReact(child, isReact))
+    ts.forEachChild(node, (child) => rendersReact(child, isReact, inResult || ts.isReturnStatement(node)))
+  );
+}
+
+function isReactType(type, isReact) {
+  if (!type) return false;
+  if (ts.isParenthesizedTypeNode(type)) return isReactType(type.type, isReact);
+  if (ts.isUnionTypeNode(type)) return type.types.some((member) => isReactType(member, isReact));
+  return (
+    ts.isTypeReferenceNode(type) &&
+    isReact(type.typeName, 'FC', 'FunctionComponent', 'ComponentType', 'ReactElement', 'ReactNode')
   );
 }
 
@@ -91,20 +126,34 @@ function isComponent(node, name, isReact) {
         clause.types.some((type) => isReact(type.expression, 'Component', 'PureComponent')),
     );
   }
-  let argument = node;
-  while (ts.isParenthesizedExpression(argument.parent)) argument = argument.parent;
-  const parent = argument.parent;
-  const type = ts.isVariableDeclaration(parent) ? parent.type : node.type;
-  const componentType =
-    type &&
-    ts.isTypeReferenceNode(type) &&
-    isReact(type.typeName, 'FC', 'FunctionComponent', 'ComponentType', 'ReactElement', 'ReactNode');
+  let expression = node;
+  let typed = isReactType(node.type, isReact);
+  while (outerExpression(expression)) {
+    expression = expression.parent;
+    typed ||= isReactType(expression.type, isReact);
+  }
+  const parent = expression.parent;
+  if (ts.isCallExpression(parent)) {
+    return parent.arguments[0] === expression && isReact(parent.expression, 'memo', 'forwardRef');
+  }
   return (
-    (ts.isCallExpression(parent) &&
-      parent.arguments[0] === argument &&
-      isReact(parent.expression, 'memo', 'forwardRef')) ||
-    ((/^[A-Z]/.test(name) || name === 'default' || isDefaultExport(node)) &&
-      (componentType || rendersReact(node.body, isReact)))
+    (/^[A-Z]/.test(name) || name === 'default' || isDefaultExport(node)) &&
+    (typed ||
+      (ts.isVariableDeclaration(parent) && isReactType(parent.type, isReact)) ||
+      rendersReact(node.body, isReact, !ts.isBlock(node.body)))
+  );
+}
+
+function isClassRender(node, isReact) {
+  let expression = node;
+  while (outerExpression(expression)) expression = expression.parent;
+  const member = ts.isPropertyDeclaration(expression.parent) ? expression.parent : node;
+  return (
+    (ts.isMethodDeclaration(member) || ts.isPropertyDeclaration(member)) &&
+    member.name.getText() === 'render' &&
+    !member.modifiers?.some((modifier) => modifier.kind === ts.SyntaxKind.StaticKeyword) &&
+    ts.isClassLike(member.parent) &&
+    isComponent(member.parent, '', isReact)
   );
 }
 
@@ -115,7 +164,7 @@ export function measureSource(path, source) {
 
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const isReact = reactImports(file);
-  function visit(node, scope = [], inReactClass = false) {
+  function visit(node, scope = []) {
     const callable = ts.isFunctionLike(node) && node.body;
     const classLike = ts.isClassLike(node);
     if (!callable && !classLike) {
@@ -126,8 +175,8 @@ export function measureSource(path, source) {
     const name = spanName(node);
     const nextScope = [...scope, name];
     const component = isComponent(node, name, isReact);
-    // The React class budget covers its render method. Other methods and nested helpers still have a function budget.
-    if (component || (callable && !(inReactClass && ts.isMethodDeclaration(node) && name === 'render'))) {
+    // The React class budget covers its render method or field. Nested helpers have a function budget.
+    if (component || (callable && !isClassRender(node, isReact))) {
       const start = file.getLineAndCharacterOfPosition(node.getStart(file)).line + 1;
       const end = file.getLineAndCharacterOfPosition(node.getEnd() - 1).line + 1;
       spans.push({
@@ -137,7 +186,7 @@ export function measureSource(path, source) {
         lines: end - start + 1,
       });
     }
-    ts.forEachChild(node, (child) => visit(child, nextScope, classLike && component));
+    ts.forEachChild(node, (child) => visit(child, nextScope));
   }
   visit(file);
   return { lines, spans };

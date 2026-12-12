@@ -32,16 +32,16 @@
   "apps/web/e2e/auth-system.spec.ts": {
     "lines": 923,
     "spans": {
-      "function describe callback 2": [798],
-      "function describe callback 2 > describe('play invitation')": [218],
-      "function describe callback 2 > describe('play invitation') > test('an invitee recovers from a failed welcome page and reopens the invitation')": [
+      "function test.describe callback 2": [798],
+      "function test.describe callback 2 > describe('play invitation')": [218],
+      "function test.describe callback 2 > describe('play invitation') > test('an invitee recovers from a failed welcome page and reopens the invitation')": [
         112
       ],
-      "function describe callback 2 > describe('play invitation') > test('an invitee signs in through a slow cached invite page and reopens it')": [
+      "function test.describe callback 2 > describe('play invitation') > test('an invitee signs in through a slow cached invite page and reopens it')": [
         101
       ],
-      "function describe callback 2 > test('hosted Blobs starts an online match with two players')": [203],
-      "function describe callback 2 > test('manual edit persists through the real game host')": [101]
+      "function test.describe callback 2 > test('hosted Blobs starts an online match with two players')": [203],
+      "function test.describe callback 2 > test('manual edit persists through the real game host')": [101]
     }
   },
   "apps/web/e2e/build-chat.spec.ts": {
@@ -85,7 +85,7 @@
     "spans": {
       "function test('phone creation flow reaches scope admission and queues at reset')": [112],
       "function test('style detail fits its media and navigation into phone and desktop viewports')": [176],
-      "function test('style detail fits its media and navigation into phone and desktop viewports') > step callback 2": [
+      "function test('style detail fits its media and navigation into phone and desktop viewports') > test.step callback 2": [
         118
       ]
     }
@@ -403,7 +403,7 @@
   "apps/web/src/features/editor/library/AssetLibrary.test.tsx": {
     "lines": 227,
     "spans": {
-      "function describe('asset library')": [149]
+      "function describe('asset library') callback 3": [149]
     }
   },
   "apps/web/src/features/editor/map/MapCanvas.tsx": {
@@ -899,7 +899,7 @@
   "apps/web/src/routes/signin/SignInScreen.test.tsx": {
     "lines": 305,
     "spans": {
-      "function describe('SignInScreen')": [246]
+      "function describe('SignInScreen') callback 3": [246]
     }
   },
   "apps/web/src/routes/title/TitleTown.test.tsx": {
@@ -1517,8 +1517,8 @@
     "lines": 596,
     "spans": {
       "function run": [561],
-      "function run > map callback 1": [436],
-      "function run > map callback 1 > runViewport": [425]
+      "function run > VIEWPORTS.map callback 1": [436],
+      "function run > VIEWPORTS.map callback 1 > runViewport": [425]
     }
   },
   "packages/gm-cli/src/commands/qa/review-e2e.ts": {
@@ -1641,7 +1641,7 @@
     "lines": 140,
     "spans": {
       "function profileChecks": [129],
-      "function profileChecks > map callback 1": [104]
+      "function profileChecks > entries.map callback 1": [104]
     }
   },
   "packages/gm-cli/src/packs/cards.ts": {
@@ -1699,8 +1699,8 @@
     "lines": 273,
     "spans": {
       "function planUnityAssembly": [180],
-      "function planUnityAssembly > map callback 1": [152],
-      "function planUnityAssembly > map callback 1 > surfaces": [124]
+      "function planUnityAssembly > selected.map callback 1": [152],
+      "function planUnityAssembly > selected.map callback 1 > surfaces": [124]
     }
   },
   "packages/gm-cli/src/packs/unity/shader-alpha.ts": {
@@ -1981,7 +1981,7 @@
   "packages/gm-cli/test/decide-answered.test.ts": {
     "lines": 342,
     "spans": {
-      "function describe('gm decide against answered decisions')": [238]
+      "function describe('gm decide against answered decisions') callback 3": [238]
     }
   },
   "packages/gm-cli/test/decide.test.ts": {
@@ -1993,7 +1993,7 @@
   "packages/gm-cli/test/decisions-chat-answer.test.ts": {
     "lines": 143,
     "spans": {
-      "function describe('gm decisions answer with a chat quote')": [106]
+      "function describe('gm decisions answer with a chat quote') callback 3": [106]
     }
   },
   "packages/gm-cli/test/decisions.test.ts": {
@@ -2046,10 +2046,12 @@
   "packages/gm-cli/test/look-check.test.ts": {
     "lines": 1114,
     "spans": {
-      "function describe('changed look checks')": [553],
-      "function describe('changed look checks') > it('replays scoped screen evidence in a fresh checkout')": [117],
-      "function describe('gm look check with approved targets')": [260],
-      "function describe('gm look check')": [200]
+      "function describe('changed look checks') callback 3": [553],
+      "function describe('changed look checks') callback 3 > it('replays scoped screen evidence in a fresh checkout')": [
+        117
+      ],
+      "function describe('gm look check with approved targets') callback 3": [260],
+      "function describe('gm look check') callback 3": [200]
     }
   },
   "packages/gm-cli/test/look-judge.test.ts": {
@@ -2212,7 +2214,7 @@
   "packages/gm-cli/test/parity-check.test.ts": {
     "lines": 126,
     "spans": {
-      "function it('requires passing part scores for the current head and unchanged design inputs')": [118]
+      "function it('requires passing part scores for the current head and unchanged design inputs') callback 3": [118]
     }
   },
   "packages/gm-cli/test/parity-command.browser.test.ts": {
@@ -2381,7 +2383,7 @@
     "lines": 809,
     "spans": {
       "function measureImageDistortion": [795],
-      "function measureImageDistortion > evaluate callback 1": [783]
+      "function measureImageDistortion > frame.evaluate callback 1": [783]
     }
   },
   "packages/gm-verify/app-capture/play-area-dom.ts": {
@@ -3274,7 +3276,7 @@
     "lines": 405,
     "spans": {
       "function buildRoutes": [354],
-      "function buildRoutes > post('/games/:ref/review-rounds')": [165]
+      "function buildRoutes > post('/games/:ref/review-rounds') callback 3": [165]
     }
   },
   "services/api/src/catalog/assets.ts": {
@@ -3406,7 +3408,7 @@
     "lines": 369,
     "spans": {
       "function admit": [264],
-      "function admit > transaction callback 1": [234]
+      "function admit > deps.sqlite.transaction callback 1": [234]
     }
   },
   "services/api/src/jobs/controls.ts": {
@@ -3481,14 +3483,14 @@
   "services/api/src/reports/routes.ts": {
     "lines": 443,
     "spans": {
-      "function post('/')": [102]
+      "function post('/') callback 4": [102]
     }
   },
   "services/api/src/reports/store.ts": {
     "lines": 384,
     "spans": {
       "function recordReport": [152],
-      "function recordReport > transaction callback 1": [135]
+      "function recordReport > deps.sqlite.transaction callback 1": [135]
     }
   },
   "services/api/src/review-rounds/advance-changed.ts": {
@@ -3525,7 +3527,7 @@
     "lines": 477,
     "spans": {
       "function get('/games/:gameId/review-rounds')": [189],
-      "function get('/games/:gameId/review-rounds') > map callback 1": [107]
+      "function get('/games/:gameId/review-rounds') > rounds.map callback 1": [107]
     }
   },
   "services/api/src/review-rounds/runner.ts": {

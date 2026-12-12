@@ -103,7 +103,7 @@ it('uses component budgets for React wrappers, createElement and classes', () =>
         'component Programmatic': [251],
         'component Screen': [251],
         'component Wrapped': [251],
-        'function Compared': [101],
+        'function Compared > wrap callback 2': [101],
       },
     },
   });
@@ -122,6 +122,43 @@ it('uses the component budget for typed React components and named default expor
   });
   const result = lint(root);
   expect(result.code, result.err).toBe(0);
+});
+
+it('recognizes typed arrow components and components that return mapped JSX', () => {
+  const root = repo({
+    [componentPath]: [
+      "import type { FC, ReactElement } from 'react';",
+      'const Typed = (): ReactElement | null => {',
+      '  // detail\n'.repeat(99).trimEnd(),
+      '  return null;',
+      '};',
+      'const Asserted = (() => {',
+      '  // detail\n'.repeat(99).trimEnd(),
+      '  return null;',
+      '}) satisfies FC;',
+      functionOfSize('Rows', 102, '[1].map((id) => <div key={id} />)'),
+    ].join('\n'),
+  });
+  const result = lint(root);
+  expect(result.code, result.err).toBe(0);
+});
+
+it('gives an instance render field the class budget and keeps the nested function budget', () => {
+  const root = repo({
+    [componentPath]: [
+      "import { Component } from 'react';",
+      'class Screen extends Component {',
+      '  render = () => {',
+      functionOfSize('nested', 101, '<div />').replace('export function', 'function').trimEnd(),
+      '    return nested();',
+      '  };',
+      '}',
+    ].join('\n'),
+  });
+  const result = lint(root);
+  expect(result.code).toBe(1);
+  expect(result.err).toContain('function Screen > render > nested has 101 lines (maximum 100)');
+  expect(result.err).not.toContain('function Screen > render has');
 });
 
 it('keeps an oversized route callback allowance through edits to another route in the chain', () => {
@@ -146,7 +183,32 @@ it('keeps separate size allowances for callbacks to different calls', () => {
 
   const result = lint(root, '--base', 'HEAD');
   expect(result.code).toBe(1);
-  expect(result.err).toContain('function filter callback 1 has 111 lines (maximum 100)');
+  expect(result.err).toContain('function values.filter callback 1 has 111 lines (maximum 100)');
+});
+
+it.each([
+  ['items.map(FIRST);\ngroups.map(SECOND);', 'groups.map callback 1'],
+  ['const result = value.then(FIRST, SECOND);', 'result > value.then callback 2'],
+  ["router.get('/items', FIRST, SECOND);", "get('/items') callback 3"],
+])('keeps separate allowances for callbacks in %s', (pattern, secondName) => {
+  const callback = (lines: number) => `() => {\n${'  // detail\n'.repeat(lines - 2)}}`;
+  const source = (first: number, second: number) =>
+    pattern.replace('FIRST', callback(first)).replace('SECOND', callback(second));
+  const root = repo({ [sourcePath]: source(121, 90) });
+  write(root, baselinePath, lint(root, '--snapshot').out);
+  git(root, 'commit', '-qam', 'baseline');
+  write(root, sourcePath, source(90, 121));
+
+  const result = lint(root, '--base', 'HEAD');
+  expect(result.code).toBe(1);
+  expect(result.err).toContain(`function ${secondName} has 121 lines (maximum 100)`);
+});
+
+it('uses the function budget for callbacks that build a JSX collection', () => {
+  const source = `const CARDS = [1].map((id) => {\n${'  // detail\n'.repeat(98)}  return <div key={id} />;\n});\n`;
+  const result = lint(repo({ [componentPath]: source }));
+  expect(result.code).toBe(1);
+  expect(result.err).toContain('function CARDS has 101 lines (maximum 100)');
 });
 
 it('passes existing violations and lets them shrink', () => {
@@ -212,15 +274,19 @@ it.each([110, 100])('rejects regrowth from a base containing a %i-line shrink', 
   expect(result.err).toContain(`${sourcePath} has ${lines + 1} lines (maximum ${lines})`);
 });
 
-it('checks the last successful CI base when an unrelated push supersedes a regrowth', () => {
+it.each([true, false])('keeps a superseded reduction with a last successful CI ref of %s', (hasLastGood) => {
   const baseline = { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } };
-  const root = repo({ [sourcePath]: functionOfSize('helper', 110) }, baseline);
+  const root = repo({ [sourcePath]: functionOfSize('helper', 121) }, baseline);
   const lastGood = git(root, 'rev-parse', 'HEAD').trim();
+  write(root, sourcePath, functionOfSize('helper', 110));
+  git(root, 'commit', '-qam', 'reduction');
   write(root, sourcePath, functionOfSize('helper', 111));
   git(root, 'commit', '-qam', 'regrowth');
 
   write(root, 'README.md', 'unrelated push\n');
-  const result = lint(root, '--base', 'HEAD', '--base', lastGood);
+  git(root, 'add', 'README.md');
+  git(root, 'commit', '-qm', 'unrelated push');
+  const result = lint(root, '--base', 'HEAD^', '--baseline-since', hasLastGood ? lastGood : '');
   expect(result.code).toBe(1);
   expect(result.err).toContain(`${sourcePath} has 111 lines (maximum 110)`);
 });

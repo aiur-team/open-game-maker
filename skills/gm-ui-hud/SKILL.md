@@ -8,7 +8,7 @@ description: Load for any game HUD, menu, title/won/lost screen, prompt, toast o
 Design and build screens or reusable UI through `gm-design-loop` (mock → prototype → implement). OGM's own app chrome
 is `gm-glass`, not this skill.
 
-For core UI, the [source size gate](../../scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
+For core UI, the [source size gate](https://github.com/its-everdred/open-game-maker/blob/main/scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
 
 ## Two HUDs
 

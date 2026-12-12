@@ -3,7 +3,7 @@
  * File lines include comments and blanks. Function and component lines count their full syntax span.
  * Counts file lines in first-party source. Counts functions and components in JS and TS.
  * Pass --base <ref> to enforce the baseline and source ceilings from a trusted base as well.
- * Repeat --base to check multiple revisions, such as the prior push and last successful main CI.
+ * On main, --baseline-since <ref> also checks intervening first-parent revisions (empty: since rollout).
  * --snapshot prints the current offenders for baseline maintenance. Baseline entries can only shrink.
  */
 import { execFileSync } from 'node:child_process';
@@ -14,7 +14,13 @@ import { parseArgs } from 'node:util';
 import { isSourceFile, limits, measureSource } from './source-size-metrics.mjs';
 
 const baselinePath = 'scripts/source-size-baseline.json';
-const { values } = parseArgs({ options: { base: { type: 'string', multiple: true }, snapshot: { type: 'boolean' } } });
+const { values } = parseArgs({
+  options: {
+    base: { type: 'string', multiple: true, default: [] },
+    'baseline-since': { type: 'string' },
+    snapshot: { type: 'boolean' },
+  },
+});
 
 function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
@@ -90,8 +96,23 @@ function readBaseline(json) {
   return baseline;
 }
 
-function baseAllowances(ref, baseline, current) {
-  const base = git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).trim();
+function resolveCommit(ref) {
+  return git('rev-parse', '--verify', '--end-of-options', `${ref}^{commit}`).trim();
+}
+
+function historyBases(since) {
+  const start = since && resolveCommit(since);
+  const revisions = git('rev-list', '--first-parent', start ? `${start}..HEAD` : 'HEAD')
+    .trim()
+    .split('\n');
+  const ancestors = revisions.slice(1);
+  if (start && revisions[0]) ancestors.push(start);
+  // Include the pre-rollout tree once to validate the initial baseline, then stop.
+  const beforeRollout = ancestors.findIndex((base) => !git('ls-tree', base, '--', baselinePath));
+  return beforeRollout < 0 ? ancestors : ancestors.slice(0, beforeRollout + 1);
+}
+
+function baseAllowances(base, baseline, current) {
   const basePaths = new Set(git('ls-tree', '-r', '--name-only', '-z', base).split('\0'));
   const changed = new Set(git('diff', '--no-renames', '--name-only', '-z', base, '--').split('\0'));
   const previous = basePaths.has(baselinePath) ? readBaseline(git('show', `${base}:${baselinePath}`)) : undefined;
@@ -140,7 +161,11 @@ if (values.snapshot) {
   console.log(JSON.stringify(snapshot, null, 2));
 } else {
   const baseline = readBaseline(readFileSync(join(root, baselinePath), 'utf8'));
-  const previous = [...new Set(values.base)].map((ref) => baseAllowances(ref, baseline, current));
+  const bases = new Set(values.base.map(resolveCommit));
+  if (values['baseline-since'] !== undefined) {
+    for (const base of historyBases(values['baseline-since'])) bases.add(base);
+  }
+  const previous = [...bases].map((base) => baseAllowances(base, baseline, current));
   for (const [path, metrics] of current) {
     const allowances = [baseline[path]];
     for (const byPath of previous) {
