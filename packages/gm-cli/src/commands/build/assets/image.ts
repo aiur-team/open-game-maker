@@ -53,8 +53,8 @@ async function encodeImage(
   if (!mini && !job.pixelArt && item.meta?.sprite === undefined && longestSide > 2_048) {
     pipeline = pipeline.resize(2_048, 2_048, { fit: 'inside', withoutEnlargement: true });
   }
-  if (mini && (input.space === 'rgb16' || input.space === 'grey16')) {
-    // Sharp otherwise transforms profiled 16-bit RGB to Display P3 and discards the profile.
+  if (mini && (input.space === 'rgb16' || input.space === 'grey16' || (input.space === 'srgb' && input.hasProfile))) {
+    // Keep 16-bit samples and stop Sharp from converting profiled RGB samples to its default output profile.
     pipeline = pipeline.toColourspace(input.space).keepIccProfile();
   }
   const bytes = await (

@@ -96,6 +96,24 @@ describe('mini asset recipes', () => {
     );
   });
 
+  it('preserves 8-bit Display P3 PNG samples and their ICC profile', async () => {
+    const source = join(testTempDir('gm-mini-image-profile-'), 'wide-gamut.png');
+    const pixels = Buffer.from([255, 0, 90, 20, 220, 30]);
+    await sharp(pixels, { raw: { width: 2, height: 1, channels: 3 } })
+      .withIccProfile('p3')
+      .png()
+      .toFile(source);
+    const input = await sharp(source).metadata();
+    expect(input.hasProfile).toBe(true);
+
+    const result = await buildImage(job('image', source));
+    const file = result.assets['t3:fixture/image']!.file.mini!;
+    const output = result.buffers[file]!;
+    const expected = await sharp(source, { ignoreIcc: true }).raw().toBuffer();
+    expect(await sharp(output, { ignoreIcc: true }).raw().toBuffer()).toEqual(expected);
+    expect((await sharp(output).metadata()).icc).toEqual(input.icc);
+  });
+
   it('rejects a sheet above the Mini dimension limit', async () => {
     const source = join(testTempDir('gm-mini-image-cap-'), 'too-wide.png');
     await sharp({ create: { width: 513, height: 1, channels: 3, background: '#123' } })
