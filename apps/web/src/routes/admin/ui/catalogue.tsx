@@ -272,7 +272,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-button',
         name: 'GlassButton',
         status: 'preferred',
-        rule: 'A pill can show words or an icon with an accessible label. Use role colour on the main action, light for the passkey option, and glass otherwise. A toggle takes pressed (on is solid).',
+        rule: 'A pill can show words or an icon with an accessible label. Use role colour on the main action, light for the passkey option, and glass otherwise. Use the compact-orb shape for an icon pill that becomes round in short landscape. A toggle takes pressed (on is solid).',
         importLine: lib('GlassButton'),
         exports: ['GlassButton'],
         material: 'glass',
@@ -296,6 +296,9 @@ export const COLLECTIONS: Collection[] = [
               <GlassButton tone="ghost">Ghost</GlassButton>
               <GlassButton tone="light">Use a passkey</GlassButton>
               <GlassButton shape="card">Card</GlassButton>
+              <GlassButton tone="info" shape="compact-orb" aria-label="Next">
+                <Icon name="arrowRight" />
+              </GlassButton>
             </Row>
             <Row>
               <GlassButton size="sm" pressed>

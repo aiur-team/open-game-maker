@@ -22,8 +22,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   block?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
-  /** card: a pressable card (radius lg, content laid out by the screen) instead of a pill. */
-  shape?: 'pill' | 'card';
+  /** A pressable card, or an icon pill that becomes round in short landscape viewports. */
+  shape?: 'pill' | 'card' | 'compact-orb';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -52,7 +52,7 @@ export function GlassButton({
         `ogm-size-${size}`,
         block && 'ogm-block',
         embedded && 'ogm-embedded',
-        shape === 'card' && 'ogm-shape-card',
+        shape !== 'pill' && `ogm-shape-${shape}`,
         tone === 'glassy' && accent && `ogm-accent-${accent}`,
         pressed !== undefined && 'ogm-toggle',
         className,

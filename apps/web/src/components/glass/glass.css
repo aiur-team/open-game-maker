@@ -99,6 +99,14 @@
   border-radius: var(--ogm-radius-lg);
   text-align: start;
 }
+@media (orientation: landscape) and (max-height: 480px) {
+  .ogm-glass-button.ogm-shape-compact-orb {
+    width: var(--ogm-pill-sm);
+    min-height: var(--ogm-pill-sm);
+    padding-inline: 0;
+    border-radius: 50%;
+  }
+}
 .ogm-glass-button.ogm-block {
   display: flex;
   width: 100%;

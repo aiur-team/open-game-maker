@@ -206,13 +206,17 @@ describe('Activity', () => {
     state.otherWorkerState = undefined;
   });
 
-  it('uses a controller to reach the view switch and the board pager', () => {
+  it('uses a controller to open tickets and reach Play in Board and Timeline', () => {
     const positions: Record<string, [number, number]> = {
       List: [20, 0],
       Board: [60, 0],
       Timeline: [100, 0],
-      'Needs you and Working': [60, 96],
-      'Next and Completed': [100, 96],
+      'own ticket, Working, 50%': [60, 65],
+      'own ticket, Working': [100, 45],
+      'Finished task, Done': [60, 34],
+      'Play Finished task': [100, 90],
+      'Needs you and Working': [60, 128],
+      'Next and Completed': [100, 128],
     };
     const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
@@ -245,6 +249,7 @@ describe('Activity', () => {
       });
     };
 
+    state.completed = true;
     try {
       render(
         <MemoryRouter>
@@ -259,14 +264,34 @@ describe('Activity', () => {
       press(0); // A.
       expect(screen.getByRole('region', { name: 'Activity board' })).toBeInTheDocument();
 
-      press(13); // D-pad down reaches the first pair.
+      press(13); // The visible card is reachable before the pager. The nearer completed card is hidden.
+      expect(screen.getByRole('button', { name: 'own ticket, Working, 50%' })).toHaveFocus();
+      press(0);
+      expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveTextContent('own:12');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      press(13);
       expect(screen.getByRole('button', { name: 'Needs you and Working' })).toHaveFocus();
       press(15);
       const later = screen.getByRole('button', { name: 'Next and Completed' });
       expect(later).toHaveFocus();
       press(0);
       expect(later).toHaveAttribute('aria-pressed', 'true');
+      press(12); // D-pad up reaches Play after its column becomes visible.
+      expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveFocus();
+
+      press(12);
+      expect(screen.getByRole('button', { name: 'Timeline' })).toHaveFocus();
+      press(0);
+      press(13);
+      expect(screen.getByRole('button', { name: 'own ticket, Working' })).toHaveFocus();
+      press(0);
+      expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveTextContent('own:12');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      press(13);
+      expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveFocus();
     } finally {
+      state.completed = false;
       stop();
       destroy();
       bounds.mockRestore();

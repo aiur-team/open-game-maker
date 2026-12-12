@@ -453,7 +453,14 @@ export function NewGameScreen() {
           <GlassButton className="new-sound-skip" size="lg" onClick={() => go(nextStep)}>
             Skip
           </GlassButton>
-          <GlassButton className="new-sound-next" tone="info" size="lg" aria-label="Next" onClick={() => go(nextStep)}>
+          <GlassButton
+            className="new-sound-next"
+            tone="info"
+            size="lg"
+            shape="compact-orb"
+            aria-label="Next"
+            onClick={() => go(nextStep)}
+          >
             <Icon name="arrowRight" />
           </GlassButton>
         </footer>

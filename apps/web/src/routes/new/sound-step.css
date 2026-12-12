@@ -90,6 +90,7 @@
 }
 @media (orientation: landscape) and (max-height: 480px) {
   .new-game-screen[data-step='sound'] {
+    --new-sound-action-height: var(--ogm-pill-sm);
     --new-sound-footer-space: 0px;
     grid-template-rows: minmax(0, 1fr);
   }
@@ -135,11 +136,5 @@
   }
   .new-game-screen[data-step='sound'] .new-sound-skip {
     display: none;
-  }
-  .new-game-screen[data-step='sound'] .new-sound-next {
-    width: 44px;
-    min-height: 44px;
-    padding-inline: 0;
-    border-radius: 50%;
   }
 }
