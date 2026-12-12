@@ -12,7 +12,7 @@ import {
 } from '../admin/EarlyAccessTesters';
 import { GameSpotlightActive } from './GameCell';
 import type { GameSummary } from './types';
-import { forgetDelistedGame, rememberDelistedGame, type ModerationScope } from './useModerationDirectory';
+import { rememberModerationGame, type ModerationScope } from './useModerationDirectory';
 
 type FlagReason = 'spam' | 'harmful' | 'other';
 type Action =
@@ -49,9 +49,6 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
       });
     },
     onSuccess: async (updated, { kind }) => {
-      if ((kind === 'delist' || kind === 'release-state') && updated?.delistedAt) {
-        await rememberDelistedGame(queryClient, scope, { ...game, ...updated });
-      }
       const refreshes: Promise<void>[] = [];
       if (kind === 'early-access' || kind === 'release-state') {
         refreshes.push(queryClient.invalidateQueries({ queryKey: gameAccessKey(game.id) }));
@@ -60,14 +57,11 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
         refreshes.push(queryClient.invalidateQueries({ queryKey: earlyAccessQueryKey(game.id) }));
       }
       if (kind === 'delist' || kind === 'relist' || kind === 'release-state') {
-        const refreshGames = queryClient.invalidateQueries({ queryKey: ['games'] });
-        if (kind === 'relist') {
-          // Keep the spotlight attached until the regular library has refetched the relisted game.
-          await refreshGames;
-          await forgetDelistedGame(queryClient, scope, game.id);
+        if (updated) {
+          await rememberModerationGame(queryClient, scope, { ...game, ...updated });
         }
         refreshes.push(
-          refreshGames,
+          queryClient.invalidateQueries({ queryKey: ['games'] }),
           queryClient.invalidateQueries({ queryKey: ['game', game.id] }),
           queryClient.invalidateQueries({ queryKey: adminKeys.games() }),
           queryClient.invalidateQueries({ queryKey: adminKeys.builds() }),
@@ -131,7 +125,9 @@ export function GameModerationActions({ game, scope }: { game: GameSummary; scop
       {spotlightActive && earlyAccess?.tester && (
         <RemoveEarlyAccessTesterDialog
           tester={earlyAccess.tester}
-          onClose={() => setAction({ ...earlyAccess, tester: undefined })}
+          onClose={() =>
+            setAction((current) => (current === earlyAccess ? { ...earlyAccess, tester: undefined } : current))
+          }
         />
       )}
       {spotlightActive && action && !earlyAccess?.tester && (

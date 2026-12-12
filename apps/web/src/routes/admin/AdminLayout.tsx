@@ -53,26 +53,28 @@ export function AdminLayout() {
   }
   if (requireAdmin(me.data) === 'redirect') return <Navigate replace to="/all" />;
   /* The compact directory screens and the catalogue lay out their own full-width page. */
-  if ((people && !desktop) || matchPath('/admin/users', pathname) || matchPath('/admin/ui', pathname))
-    return <Outlet />;
+  const standalone = (people && !desktop) || matchPath('/admin/users', pathname) || matchPath('/admin/ui', pathname);
+  const shell = approvedDesktop ? 'admin-shell admin-shell-desktop' : 'admin-shell';
 
   return (
     <>
-      {!approvedDesktop && <StudioPageHeader title="Admin" onBack={() => navigate(backPath)} />}
-      <div className={approvedDesktop ? 'admin-shell admin-shell-desktop' : 'admin-shell'}>
+      {!standalone && !approvedDesktop && <StudioPageHeader title="Admin" onBack={() => navigate(backPath)} />}
+      <div className={standalone ? undefined : shell}>
         {approvedDesktop && (
           <header className="admin-head">
             <h1>Admin</h1>
           </header>
         )}
-        <nav aria-label="Admin sections" className="admin-nav">
-          {links.map(([to, label]) => (
-            <NavLink key={to} end={to === '.'} to={to}>
-              {label}
-            </NavLink>
-          ))}
-        </nav>
-        <div className="admin-content">
+        {!standalone && (
+          <nav aria-label="Admin sections" className="admin-nav">
+            {links.map(([to, label]) => (
+              <NavLink key={to} end={to === '.'} to={to}>
+                {label}
+              </NavLink>
+            ))}
+          </nav>
+        )}
+        <div className={standalone ? undefined : 'admin-content'}>
           <Outlet />
         </div>
       </div>

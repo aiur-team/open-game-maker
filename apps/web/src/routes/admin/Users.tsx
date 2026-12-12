@@ -6,7 +6,7 @@ import { useNavigate } from 'react-router';
 import { StudioPageHeader, useApprovedDesktopLayout } from '../../app/StudioChrome';
 import { adminKeys, adminRequest, invalidateAdmin, useAllowedUsers, useAdminBudget, useAdminMe } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
-import { GlassUsers, userRoleLabel } from './GlassUsers';
+import { AdminDirectorySections, GlassUsers, userRoleLabel } from './GlassUsers';
 import { WeeklyBudget } from './WeeklyBudget';
 import type { AdminAllowedUser, AllowListRole } from './types';
 import { GlassButton } from '../../components/glass/Glass';
@@ -57,6 +57,11 @@ export function Users({ people = false }: { people?: boolean }) {
     return (
       <>
         {!embedded && <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />}
+        {people && !embedded && (
+          <div className="glass-users-layout">
+            <AdminDirectorySections people />
+          </div>
+        )}
         {users.isPending || me.isPending ? (
           <p className="admin-state">Loading users…</p>
         ) : (

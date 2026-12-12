@@ -7,6 +7,8 @@ import { AdminLayout } from './AdminLayout';
 import { adminRequest } from './api';
 import { route } from './route';
 
+const directory = vi.hoisted(() => ({ failed: false }));
+
 vi.mock('./api', () => ({
   adminRequest: vi.fn(),
   useAdminMe: () => ({
@@ -15,6 +17,7 @@ vi.mock('./api', () => ({
     data: { platformRole: 'admin', capability: 'creator', user: { email: 'admin@example.test' } },
   }),
   useAllowedUsers: () => ({
+    isError: directory.failed,
     data: {
       users: [
         { email: 'admin@example.test', name: 'Admin', role: 'admin', lastSignInAt: '2026-12-12T00:00:00Z' },
@@ -24,11 +27,14 @@ vi.mock('./api', () => ({
     },
   }),
   useAdminBudget: () => ({}),
+  useAdminBuilds: () => ({ isPending: true }),
+  useAdminSettings: () => ({ isPending: true }),
 }));
 vi.mock('./test-state', () => ({ registerAdminTestApi: () => undefined }));
 
 afterEach(() => {
   cleanup();
+  directory.failed = false;
   vi.unstubAllGlobals();
 });
 
@@ -63,6 +69,44 @@ it('restores People when navigating back from a compact invite', async () => {
   expect(screen.getByRole('heading', { name: 'Admin' })).toBeVisible();
   expect(screen.getByRole('list', { name: 'Members' })).toBeVisible();
   expect(screen.queryByRole('textbox', { name: 'Email' })).not.toBeInTheDocument();
+});
+
+it('preserves the People role draft and focus across the desktop breakpoint', () => {
+  const viewport = new EventTarget();
+  let desktop = true;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('min-width: 1280px') && desktop,
+    addEventListener: viewport.addEventListener.bind(viewport),
+    removeEventListener: viewport.removeEventListener.bind(viewport),
+  }));
+  renderAdmin();
+
+  const member = screen.getByRole('button', { name: 'Casey Maker' });
+  member.focus();
+  fireEvent.click(member);
+  const player = () => within(screen.getByRole('dialog', { name: 'Casey' })).getByRole('button', { name: 'Player' });
+  fireEvent.click(player());
+
+  for (const next of [false, true]) {
+    act(() => {
+      desktop = next;
+      viewport.dispatchEvent(new Event('change'));
+    });
+    expect(player()).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('dialog', { name: 'Casey' })).toContainElement(document.activeElement as HTMLElement);
+  }
+
+  fireEvent.keyDown(screen.getByRole('dialog', { name: 'Casey' }), { key: 'Escape' });
+  expect(member).toHaveFocus();
+});
+
+it('keeps compact Admin navigation available when the People directory fails', () => {
+  directory.failed = true;
+  const router = renderAdmin();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Work' }));
+
+  expect(router.state.location.pathname).toBe('/admin/builds');
 });
 
 it('keeps a failed People resend out of another member’s role dialog', async () => {

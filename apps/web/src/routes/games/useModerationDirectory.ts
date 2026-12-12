@@ -9,9 +9,13 @@ import type { GameSummary } from './types';
 export type ModerationScope = { userId: string; sessionId: string | null };
 
 const directoryKey = (scope: ModerationScope | undefined) =>
-  [...adminKeys.games(), 'delisted', scope?.userId, scope?.sessionId] as const;
+  [...adminKeys.games(), 'moderation-directory', scope?.userId, scope?.sessionId] as const;
 
-export function useModerationDirectory(games: GameSummary[], scope: ModerationScope | undefined) {
+export function useModerationDirectory(
+  games: GameSummary[],
+  scope: ModerationScope | undefined,
+  selectedId: string | null,
+) {
   const directory = useQuery({
     queryKey: directoryKey(scope),
     queryFn: ({ signal }) =>
@@ -19,17 +23,19 @@ export function useModerationDirectory(games: GameSummary[], scope: ModerationSc
         const data = await adminRequest<{ games: GameSummary[] }>('/admin/games?includeDelisted=1', {
           signal: requestSignal,
         });
-        return data.games.filter((game) => game.delistedAt);
+        return data.games;
       }),
     enabled: Boolean(scope),
     retry: false,
   });
   const denied = directory.error instanceof ApiError && [401, 403].includes(directory.error.status);
-  const delisted = scope && !denied ? directory.data : undefined;
+  const staffGames = scope && !denied ? directory.data : undefined;
   const library = useMemo(() => {
-    if (!delisted?.length) return mergeShowcase(games);
+    if (!staffGames?.length) return mergeShowcase(games);
     const byId = new Map(games.map((game) => [game.id, game]));
-    for (const game of delisted) {
+    for (const game of staffGames) {
+      // Keep a relisted spotlight open while the regular library refreshes its viewer permissions.
+      if (!game.delistedAt && (game.id !== selectedId || byId.has(game.id))) continue;
       byId.set(game.id, {
         ...byId.get(game.id),
         ...game,
@@ -40,7 +46,7 @@ export function useModerationDirectory(games: GameSummary[], scope: ModerationSc
       });
     }
     return mergeShowcase([...byId.values()]);
-  }, [games, delisted]);
+  }, [games, selectedId, staffGames]);
   return {
     library,
     directoryFailed: Boolean(scope && directory.isError && !denied),
@@ -48,15 +54,9 @@ export function useModerationDirectory(games: GameSummary[], scope: ModerationSc
   };
 }
 
-/** Put the game in its new source before the active library refetch drops the selected card. */
-export async function rememberDelistedGame(client: QueryClient, scope: ModerationScope, game: GameSummary) {
+/** Keep the selected game available while its listing change propagates to the library. */
+export async function rememberModerationGame(client: QueryClient, scope: ModerationScope, game: GameSummary) {
   const queryKey = directoryKey(scope);
   await client.cancelQueries({ queryKey, exact: true });
   client.setQueryData<GameSummary[]>(queryKey, (old = []) => [...old.filter((item) => item.id !== game.id), game]);
-}
-
-export async function forgetDelistedGame(client: QueryClient, scope: ModerationScope, id: string) {
-  const queryKey = directoryKey(scope);
-  await client.cancelQueries({ queryKey, exact: true });
-  client.setQueryData<GameSummary[]>(queryKey, (old) => old?.filter((game) => game.id !== id));
 }

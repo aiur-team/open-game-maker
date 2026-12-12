@@ -64,6 +64,24 @@ function UserSheetHost({ embedded, children }: { embedded: boolean; children: Re
   return createPortal(<div className="glass-users glass-users-overlay">{children}</div>, document.body);
 }
 
+export function AdminDirectorySections({ people }: { people: boolean }) {
+  const navigate = useNavigate();
+  return (
+    <nav className="glass-users-tabs" aria-label="Admin sections">
+      <GlassSegmented
+        label="Admin sections"
+        value="directory"
+        tone={people ? undefined : 'info'}
+        variant={people ? undefined : 'flat'}
+        options={[{ value: 'directory', label: people ? 'People' : 'Users' }, ...ADMIN_SECTIONS]}
+        onValueChange={(value) => {
+          if (value !== 'directory') navigate(`/admin/${value}`);
+        }}
+      />
+    </nav>
+  );
+}
+
 export function GlassUsers({
   users,
   currentEmail,
@@ -125,10 +143,13 @@ export function GlassUsers({
       target?.focus();
     };
     restoreUserFocus.current = restoreFocus;
-    const firstButton = sheet.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
-    (firstButton ?? sheet.current)?.focus();
     return restoreFocus;
   }, [selected]);
+  useEffect(() => {
+    if (!selected) return;
+    const firstButton = sheet.current?.querySelector<HTMLButtonElement>('button:not(:disabled)');
+    (firstButton ?? sheet.current)?.focus();
+  }, [embedded, selected]);
   const [email, setEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<AllowListRole>('player');
   const [editRole, setEditRole] = useState<AllowListRole>('player');
@@ -223,20 +244,6 @@ export function GlassUsers({
       onValueChange={(value) => setRole(value as AllowListRole)}
     />
   );
-  const tabs = (
-    <nav className="glass-users-tabs" aria-label="Admin sections">
-      <GlassSegmented
-        label="Admin sections"
-        value="directory"
-        tone={people ? undefined : 'info'}
-        variant={people ? undefined : 'flat'}
-        options={[{ value: 'directory', label: people ? 'People' : 'Users' }, ...ADMIN_SECTIONS]}
-        onValueChange={(value) => {
-          if (value !== 'directory') navigate(`/admin/${value}`);
-        }}
-      />
-    </nav>
-  );
   return (
     <div className={embedded ? 'glass-users' : 'game-access glass-users'} data-landscape={inlineInvite || undefined}>
       {!embedded && (
@@ -275,7 +282,7 @@ export function GlassUsers({
         </>
       )}
       <div className="glass-users-layout">
-        {!inviting && !embedded && tabs}
+        {!inviting && !embedded && <AdminDirectorySections people={people} />}
         {!inviting && (
           <div ref={directory} className="glass-users-directory" tabIndex={-1}>
             {active.length > 0 && (
@@ -296,7 +303,11 @@ export function GlassUsers({
             )}
             {users.length === 0 && !error && <p role="status">No users yet.</p>}
             {people && (
-              <Link className="ogm-glass-row ogm-glass-pane ogm-surface-card glass-users-agents" to="/all/activity">
+              <Link
+                className="ogm-glass-row ogm-glass-pane ogm-surface-card glass-users-agents"
+                to="/all/activity"
+                state={{ fromAdmin: true }}
+              >
                 <Icon name="activity" />
                 <strong>All agents</strong>
                 {budget && <span className="glass-users-count">{budget.inUse.new_game + budget.inUse.edit}</span>}

@@ -100,7 +100,7 @@ export function ActivityScreen() {
           next.delete('ticket');
           return next;
         },
-        { replace: true },
+        { replace: true, state: location.state },
       );
   };
   const live = [
@@ -171,7 +171,7 @@ export function ActivityScreen() {
       (query, index) => roundRequests[index]?.page === artifactPages - 1 && (query.data?.rounds.length ?? 0) === 20,
     );
   return (
-    <SettingsPage title="Activity" back="/settings">
+    <SettingsPage title="Activity" back={location.state?.fromAdmin === true ? '/admin' : '/settings'}>
       {creatorId && (
         <div className="activity-content">
           {requestedGame && games.some((game) => game.id === requestedGame) && (

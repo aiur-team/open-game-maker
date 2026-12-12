@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ActivityScreen } from './ActivityScreen';
 import { openConversation } from '../../features/build-chat/conversation';
@@ -127,6 +127,20 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 describe('Activity', () => {
+  it('returns to Admin when opened from the People directory', () => {
+    function CurrentPath() {
+      return <output aria-label="Current path">{useLocation().pathname}</output>;
+    }
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/all/activity', state: { fromAdmin: true } }]}>
+        <ActivityScreen />
+        <CurrentPath />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByLabelText('Current path')).toHaveTextContent('/admin');
+  });
+
   it('loads administrator job history using each visible game', async () => {
     state.admin = true;
     state.reviewGames = true;
