@@ -523,13 +523,6 @@ export function AiurComposer({
                 try {
                   if (input) input.readOnly = true;
                   await voice.startFromGesture();
-                  socketStarted = true;
-                  if (voiceRef.current === voice) {
-                    stopVoiceRef.current = stopVoice;
-                    element.setAttribute('data-live-call', '');
-                    setVoiceLive(true);
-                    syncControls();
-                  }
                 } catch (error) {
                   executorSession?.close();
                   releaseLive();
@@ -541,6 +534,12 @@ export function AiurComposer({
                   voiceStarting.current = false;
                   if (input) input.readOnly = false;
                 }
+                if (voiceRef.current !== voice) throw codedError('cancelled', 'Voice ended before the call was ready.');
+                socketStarted = true;
+                stopVoiceRef.current = stopVoice;
+                element.setAttribute('data-live-call', '');
+                setVoiceLive(true);
+                syncControls();
                 return { stop: stopVoice };
               },
             },

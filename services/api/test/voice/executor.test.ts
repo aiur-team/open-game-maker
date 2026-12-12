@@ -1,4 +1,4 @@
-import type { AiurClient } from '@ogm/aiur-client';
+import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import { describe, expect, it, vi } from 'vitest';
 
 import { buildBriefing } from '../../src/voice/briefing-push.js';
@@ -93,6 +93,17 @@ describe('voice with the Executor thread (#2490)', () => {
       },
       expect.any(AbortSignal),
     );
+  });
+
+  it('preserves an explicit Executor refusal for the voice host', async () => {
+    const { sendExecutorThreadMessage, token, transcript } = await setup();
+    expect((await token({ target: callTarget })).status).toBe(200);
+    sendExecutorThreadMessage.mockRejectedValueOnce(
+      new AiurHttpError(409, 'executor_unavailable', 'The Executor cannot accept the message', 'http://aiur'),
+    );
+    const response = await transcript();
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'executor_unavailable' });
   });
 
   it('sends point and crop on the first accepted turn with a stable receipt across duplicate callbacks', async () => {

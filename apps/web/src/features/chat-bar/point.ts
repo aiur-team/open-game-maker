@@ -87,6 +87,9 @@ function glassName(element: Element): string | undefined {
 export function pointTarget(tapped: Element): { element: Element; component: string } {
   for (let node: Element | null = tapped; node && node !== document.body; node = node.parentElement) {
     const name = glassName(node);
+    if (name === 'GlassSlider' && node.parentElement?.classList.contains('ogm-slider-field')) {
+      return { element: node.parentElement, component: name };
+    }
     if (name) return { element: node, component: name };
   }
   // Not a library component: its tag and first class still find it in the code.

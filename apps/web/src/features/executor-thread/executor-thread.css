@@ -1,4 +1,8 @@
 /* The Executor thread: the job conversation's dialog, filling the phone like the approved mock. */
+.ogm-glass-scrim.executor-thread-backdrop {
+  z-index: calc(var(--ogm-component-overlay-z) + 1);
+}
+
 .ogm-glass-sheet.conversation-dialog.executor-thread {
   width: min(560px, calc(100% - 2 * max(16px, var(--safe-l), var(--safe-r))));
   height: 100%;

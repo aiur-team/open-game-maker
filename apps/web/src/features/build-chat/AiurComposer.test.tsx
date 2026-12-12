@@ -1054,6 +1054,33 @@ it('rejects a second voice start and allows a new start after a remote end', asy
   await expect(composer.adapters.voice!.start({ onEnd: vi.fn(), initialText: '' })).resolves.toBeDefined();
 });
 
+it('keeps the draft and restores the mic when a call ends during startup', async () => {
+  let finish: () => void = () => {};
+  fake.start.mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const { container } = render(
+    <AiurComposer jobId="executor-thread" voiceTarget={executorTarget} postText={vi.fn()} />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await switchToLive(composer, 'Adjust the button.');
+  await waitFor(() => expect(composer.shadowRoot!.querySelector('textarea')!.readOnly).toBe(true));
+
+  await act(async () => {
+    fake.listeners.get('voice:ended')!({ reason: 'user_end' });
+    finish();
+  });
+
+  expect(composer).not.toHaveAttribute('data-voice-live');
+  expect(composer).not.toHaveAttribute('data-live-call');
+  expect(composer.value).toBe('Adjust the button.');
+  fireEvent.click(micButton(composer));
+  expect(composer).toHaveAttribute('data-recording');
+});
+
 function reports(fetch: ReturnType<typeof vi.fn>) {
   return fetch.mock.calls
     .filter(([url]) => url === '/api/v1/voice/client-error')

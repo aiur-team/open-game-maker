@@ -79,6 +79,7 @@ export class VoiceClient {
     this.reconnected = false;
     this.startFailure = undefined;
     this.muted = false;
+    this.watchVisibility();
     const playbackReady = this.options.playAgentAudio === false ? Promise.resolve() : this.player.unlock();
     const preparedCapture = this.preparedCapture;
     this.preparedCapture = undefined;
@@ -122,9 +123,9 @@ export class VoiceClient {
       this.startedAt = Date.now();
       this.stoppedAt = undefined;
       this.send({ type: 'start', target: this.options.target });
-      this.watchVisibility();
     } catch (error) {
       this.stopCapture();
+      this.unwatchVisibility();
       if (this.startFailure) throw this.startFailure;
       if (this.endRequested) return;
       this.player.close();

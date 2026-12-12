@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import type { AiurClient } from '@ogm/aiur-client';
+import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import type { VoiceExecutorPoint, VoiceTarget, VoiceTranscriptRequest, VoiceTranscriptResponse } from '@ogm/contracts';
 
 import { HttpError } from '../app/errors.js';
@@ -122,7 +122,9 @@ async function sendExecutorTurn(
       },
       AbortSignal.timeout(10_000),
     )
-    .catch(() => {
+    .catch((error: unknown) => {
+      if (error instanceof AiurHttpError && error.status === 409 && error.code === 'executor_unavailable')
+        throw new HttpError(409, 'executor_unavailable');
       throw new HttpError(502, 'core_daemon_unavailable');
     });
   if (message.delivery === 'outcome_unknown' || (message.pos == null && message.request_id == null))

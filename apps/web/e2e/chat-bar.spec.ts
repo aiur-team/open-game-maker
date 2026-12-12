@@ -173,12 +173,26 @@ test('attaches a pointed library component and can inspect a catalogue dialog', 
   const example = page.getByRole('dialog', { name: 'Leave game?' });
   const heading = await example.getByRole('heading').boundingBox();
   if (!heading) throw new Error('Catalogue dialog heading is outside the viewport');
-  await point.click();
-  if (hasTouch) await page.touchscreen.tap(heading.x + heading.width / 2, heading.y + heading.height / 2);
-  else await page.mouse.click(heading.x + heading.width / 2, heading.y + heading.height / 2);
+  const selectExample = async () => {
+    await point.click();
+    const x = heading.x + heading.width / 2;
+    const y = heading.y + heading.height / 2;
+    if (hasTouch) await page.touchscreen.tap(x, y);
+    else await page.mouse.click(x, y);
+  };
+  await selectExample();
   await expect(page.locator('.executor-point-name')).toContainText('GlassDialog');
   await page.keyboard.press('Escape');
   await expect(point).toBeFocused();
+
+  await selectExample();
+  await page.getByRole('button', { name: 'Comment on this' }).click();
+  await expect(dialog.getByText('GlassDialog', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole('textbox').click();
+  await dialog.getByRole('textbox').fill('Change this dialog');
+  await dialog.getByRole('button', { name: 'Send' }).click();
+  await expect.poll(() => sent.length).toBe(2);
+  expect(sent[1]).toMatchObject({ context: { element: { component: 'GlassDialog' } } });
 });
 
 test('keeps the pinned chat off the game route', async ({ page }) => {

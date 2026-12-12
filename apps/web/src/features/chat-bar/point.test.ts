@@ -69,6 +69,20 @@ describe('pointing at an element', () => {
     expect(pointTarget(badge)).toEqual({ element: orb, component: 'GlassOrb' });
   });
 
+  it('selects the whole slider when its input has an adjacent readout', () => {
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.className = 'ogm-glass-slider';
+    expect(pointTarget(slider)).toEqual({ element: slider, component: 'GlassSlider' });
+
+    const field = document.createElement('span');
+    field.className = 'ogm-slider-field';
+    const readout = document.createElement('output');
+    field.append(slider, readout);
+    expect(pointTarget(slider)).toEqual({ element: field, component: 'GlassSlider' });
+    expect(pointTarget(readout)).toEqual({ element: field, component: 'GlassSlider' });
+  });
+
   it.each([
     ['ogm-glass-chat-step', 'ogm-glass-chat-step-check', 'GlassChatStep'],
     ['ogm-glass-chat-step', 'ogm-glass-chat-step-dot', 'GlassChatStep'],

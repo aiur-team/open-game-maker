@@ -166,7 +166,7 @@ export function ExecutorThread({
 
   return (
     <GlassDialog
-      backdropClassName="job-conversation-backdrop"
+      backdropClassName="job-conversation-backdrop executor-thread-backdrop"
       title={title}
       className="conversation-dialog executor-thread"
       onClose={closeThread}

@@ -11,6 +11,7 @@ import {
   dictationSocketHealth,
   endVoiceConversation,
   elevenLabsUsage,
+  installFakeMic,
   LABELS,
   openNewGameChat,
   startVoiceConversation,
@@ -24,6 +25,37 @@ import { gm, tempDir } from './helpers.js';
 afterEach(() => vi.unstubAllGlobals());
 
 const frame = (value: Record<string, unknown>) => JSON.stringify(value);
+const greetingAudio = { type: 'agent_audio', format: 'pcm_16000', data_b64: 'AAABAA==' };
+const replyAudio = { type: 'agent_audio', format: 'pcm_16000', data_b64: 'AQAAAA==' };
+const playedAudio = (audio: typeof replyAudio) => [{ key: `${audio.format}:${audio.data_b64}`, seconds: 1.2 }];
+
+it('identifies a playing buffer by the original signed PCM bytes', () => {
+  const samples = new Float32Array(160);
+  samples.set([-1, 1 / 32_768, 32_767 / 32_768]);
+  const bytes = Buffer.alloc(samples.length * 2);
+  bytes.writeInt16LE(-32_768, 0);
+  bytes.writeInt16LE(1, 2);
+  bytes.writeInt16LE(32_767, 4);
+  class AudioSource {
+    readonly buffer = {
+      duration: 0.01,
+      numberOfChannels: 1,
+      sampleRate: 16_000,
+      getChannelData: () => samples,
+    };
+    constructor(readonly context: { state: string }) {}
+    start() {}
+  }
+  const browser = {} as { __ogmFakeMic: { playedAudio: { key: string; seconds: number }[] } };
+  vi.stubGlobal('window', browser);
+  vi.stubGlobal('navigator', {});
+  vi.stubGlobal('AudioBufferSourceNode', AudioSource);
+  installFakeMic({});
+  new AudioSource({ state: 'suspended' }).start();
+  expect(browser.__ogmFakeMic.playedAudio).toEqual([]);
+  new AudioSource({ state: 'running' }).start();
+  expect(browser.__ogmFakeMic.playedAudio).toEqual([{ key: `pcm_16000:${bytes.toString('base64')}`, seconds: 0.01 }]);
+});
 
 it('requires a final transcript and clean end on the dictation socket', () => {
   const final = frame({ type: 'transcript', kind: 'final', text: 'hello' });
@@ -175,7 +207,7 @@ it('fails the two-way check when the end voice control is unavailable', async ()
   );
 });
 
-it('checks the ticket dictation POST and live reply without a stored build transcript', async () => {
+it.each([true, false])('checks the QA ticket dictation POST and whether the live reply played (%s)', async (heard) => {
   type FakeResponse = {
     url(): string;
     request(): { method(): string; postDataJSON(): { text: string } };
@@ -210,7 +242,7 @@ it('checks the ticket dictation POST and live reply without a stored build trans
                 on: (_event: string, emit: typeof emitLive) => {
                   emitLive = emit;
                   emitLive({ payload: frame({ type: 'state', state: 'listening' }) });
-                  emitLive({ payload: frame({ type: 'agent_audio', data_b64: 'AAAA' }) });
+                  emitLive({ payload: frame(greetingAudio) });
                 },
               });
             },
@@ -242,14 +274,13 @@ it('checks the ticket dictation POST and live reply without a stored build trans
             },
           });
         })
-        .mockImplementationOnce(async () => 1)
         .mockImplementationOnce(async () => {
           emitLive({ payload: frame({ type: 'transcript', kind: 'final', text: 'Hello, can you hear me?' }) });
           emitLive({ payload: frame({ type: 'agent_text', final: true, text: 'Yes.' }) });
-          emitLive({ payload: frame({ type: 'agent_audio', data_b64: 'AAAA' }) });
-          return 2;
+          emitLive({ payload: frame(replyAudio) });
         })
-        .mockResolvedValue(2);
+        // The greeting may start playing during the input clip, even if the reply itself never plays.
+        .mockResolvedValue(playedAudio(heard ? replyAudio : greetingAudio));
     },
     screenshot: async () => {},
     url: () => `${origin}/all`,
@@ -286,7 +317,8 @@ it('checks the ticket dictation POST and live reply without a stored build trans
   });
   expect(waitForResponse).toHaveBeenCalledOnce();
   expect(result.steps[1]).toEqual({ name: 'dictation', ok: true, detail: text });
-  expect(result.steps[2]).toMatchObject({ name: 'two-way', ok: true });
+  expect(result.steps[2]).toMatchObject({ name: 'two-way', ok: heard });
+  if (!heard) expect(result.steps[2]?.failure).toBe('the agent audio arrived but the app played none of it');
 });
 
 it.each([false, true])('records each voice failure even when screenshot capture fails: %s', async (captureFails) => {
@@ -397,30 +429,35 @@ describe('verdicts', () => {
   });
 
   const creatorTurn = frame({ type: 'transcript', kind: 'final', text: 'Hello, can you hear me?' });
-  const replyAudio = frame({ type: 'agent_audio', turn_id: 't', format: 'pcm_16000', data_b64: 'AAAA' });
+  const reply = frame(replyAudio);
+  const heard = playedAudio(replyAudio);
 
   it('requires the final live phrase and audio after it rather than the greeting', () => {
-    expect(twoWayFailure([creatorTurn, replyAudio], 1.2)).toBeNull();
-    expect(twoWayFailure([replyAudio, creatorTurn], 1.2)).toBe("no agent audio followed the creator's spoken turn");
-    expect(twoWayFailure([replyAudio], 1.2)).toBe("the voice socket did not transcribe the creator's spoken turn");
+    expect(twoWayFailure([creatorTurn, reply], heard)).toBeNull();
+    expect(twoWayFailure([reply, creatorTurn], heard)).toBe("no agent audio followed the creator's spoken turn");
+    expect(twoWayFailure([reply], heard)).toBe("the voice socket did not transcribe the creator's spoken turn");
     const dictated = frame({ type: 'transcript', kind: 'final', text: 'Make the sky blue.' });
-    expect(twoWayFailure([dictated, replyAudio], 1.2)).toBe(
+    expect(twoWayFailure([dictated, reply], heard)).toBe(
       "the voice socket did not transcribe the creator's spoken turn",
     );
     const partial = frame({ type: 'transcript', kind: 'partial', text: 'Hello, can you hear me?' });
-    expect(twoWayFailure([partial, replyAudio], 1.2)).toBe(
+    expect(twoWayFailure([partial, reply], heard)).toBe(
       "the voice socket did not transcribe the creator's spoken turn",
     );
   });
 
   // Frames the app cannot decode never reach the speaker; Kevin would hear nothing, so the check must fail.
   it('fails two-way when audio frames arrived but the app played none of them', () => {
-    expect(twoWayFailure([creatorTurn, replyAudio], 0)).toBe('the agent audio arrived but the app played none of it');
+    expect(twoWayFailure([creatorTurn, reply], [])).toBe('the agent audio arrived but the app played none of it');
+    const greeting = frame(greetingAudio);
+    expect(twoWayFailure([greeting, creatorTurn, greeting, reply], playedAudio(greetingAudio))).toBe(
+      'the agent audio arrived but the app played none of it',
+    );
   });
 
   it('fails two-way when the host reported an error, even with audio', () => {
-    const frames = [creatorTurn, replyAudio, frame({ type: 'error', code: 'transcript_store_failed' })];
-    expect(twoWayFailure(frames, 1)).toBe('the voice socket sent errors: transcript_store_failed');
+    const frames = [creatorTurn, reply, frame({ type: 'error', code: 'transcript_store_failed' })];
+    expect(twoWayFailure(frames, heard)).toBe('the voice socket sent errors: transcript_store_failed');
   });
 });
 

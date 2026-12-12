@@ -198,6 +198,25 @@ describe('VoiceClient', () => {
     expect(audio.captureStop).toHaveBeenCalledOnce();
   });
 
+  it('stops capture if the page is hidden before the session token arrives', async () => {
+    let resolveToken: (token: string) => void = () => {};
+    const token = vi.fn(() => new Promise<string>((resolve) => (resolveToken = resolve)));
+    const client = new VoiceClient({ url: 'ws://127.0.0.1/voice', token, target: { kind: 'executor' } });
+    const onEnded = vi.fn();
+    client.on('ended', onEnded);
+    const started = client.startFromGesture();
+    await vi.waitFor(() => expect(token).toHaveBeenCalledOnce());
+
+    visibility.visibilityState = 'hidden';
+    visibility.dispatchEvent(new Event('visibilitychange'));
+    expect(audio.captureStop).toHaveBeenCalledOnce();
+    expect(onEnded).toHaveBeenCalledOnce();
+
+    resolveToken('session token');
+    await started;
+    expect(FakeWebSocket.instances).toHaveLength(0);
+  });
+
   it('rejects startup if the microphone disconnects while the socket is connecting', async () => {
     const client = new VoiceClient({ url: 'ws://127.0.0.1/voice', token: 't', target: {} });
     const started = client.startFromGesture();

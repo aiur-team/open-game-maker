@@ -306,14 +306,18 @@ defmodule OgmVoice.TranscriptDelivery do
     end
   end
 
-  # A proxy or old deployment can also return 403 or 404. End the call for the API's explicit terminal errors.
-  defp delivery_result({:ok, status, body}, %{"kind" => "executor"}) when status in [403, 404] and is_binary(body) do
+  # The API's explicit error code identifies when the call must end.
+  defp delivery_result({:ok, status, body}, %{"kind" => "executor"})
+       when status in [403, 404, 409] and is_binary(body) do
     case {status, Jason.decode(body)} do
       {403, {:ok, %{"error" => "voice_access_revoked"}}} ->
         {:terminal, "Access to this voice session was revoked."}
 
       {404, {:ok, %{"error" => "voice_target_not_found"}}} ->
         {:terminal, "The voice session expired. Start another call."}
+
+      {409, {:ok, %{"error" => "executor_unavailable"}}} ->
+        {:terminal, "The Executor cannot accept voice messages right now. Try again later."}
 
       _other ->
         :error

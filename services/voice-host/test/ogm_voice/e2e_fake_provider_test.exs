@@ -220,6 +220,11 @@ defmodule OgmVoice.E2EFakeProviderTest do
     assert_executor_terminal_error(port, "Access to this voice session was revoked.")
   end
 
+  @tag api_status: 409, api_delay_ms: 100, api_body: ~s({"error":"executor_unavailable"})
+  test "Executor voice reports a daemon refusal without retrying its queued turns", %{port: port} do
+    assert_executor_terminal_error(port, "The Executor cannot accept voice messages right now. Try again later.")
+  end
+
   defp assert_executor_terminal_error(port, message) do
     target = %{
       "kind" => "executor",
