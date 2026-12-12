@@ -1,3 +1,4 @@
+import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -54,6 +55,37 @@ describe('gm asset showcase workflow', () => {
     expect(workflow).toContain('`regionVideoUrl` at the matching family master');
   });
 
+  it('sets the cut list output size for both trailer aspects', () => {
+    const workflow = read('skills/gm-asset-showcase/references/authored-scenes.md');
+
+    expect(workflow).toMatch(/"size":\s*\[1280,\s*720\]/);
+    expect(workflow).toMatch(/"size":\s*\[720,\s*1280\]/);
+  });
+
+  it.each(['assemble.py', 'selfcheck.py'])('skips trailer probes and timeline extraction when %s fails', (failed) => {
+    const workflow = read('skills/gm-asset-showcase/references/authored-scenes.md');
+    const commands = workflow.match(/```sh\n(python3 -I skills\/gm-trailer\/scripts\/assemble\.py[^]*?)\n```/)?.[1];
+    expect(commands).toBeDefined();
+
+    const script = `
+python3() { printf '%s\\n' "$2"; [ "\${2##*/}" != "$FAIL_TRAILER_STEP" ]; }
+ffprobe() { printf 'probe\\n'; }
+rg() { return 0; }
+mktemp() { printf 'test-timeline\\n'; }
+ffmpeg() { printf 'timeline\\n'; }
+${commands}
+`;
+    const result = spawnSync('/bin/sh', [], {
+      input: script,
+      encoding: 'utf8',
+      env: { PATH: '', FAIL_TRAILER_STEP: failed },
+    });
+
+    expect(result.stdout).toContain(`/${failed}\n`);
+    expect(result.status).toBe(1);
+    expect(result.stdout).not.toMatch(/probe|timeline/);
+  });
+
   it('extracts each authored trailer timeline into a fresh directory', () => {
     const workflow = read('skills/gm-asset-showcase/references/authored-scenes.md');
 
@@ -73,5 +105,13 @@ describe('gm asset showcase workflow', () => {
     expect(spriteWorkflow).toContain('packs/<derived-pack>/<version>/extracted/');
     expect(spriteWorkflow).toContain('`pack.json`');
     expect(spriteWorkflow).toContain('`--catalog`');
+  });
+
+  it('gives rotating model-derived sheet sprites a PNG for every configured direction', () => {
+    const workflow = read('skills/gm-asset-showcase/references/authored-scenes.md');
+    const spriteWorkflow = workflow.split('## 3D models in a sprite showcase')[1];
+
+    expect(spriteWorkflow).toMatch(/every direction in `layout\.directions` as\s+one comma-separated `--dirs`/);
+    expect(spriteWorkflow).toMatch(/rotating sheet sprites, map each direction[^.]+`sprite\.facings`/s);
   });
 });

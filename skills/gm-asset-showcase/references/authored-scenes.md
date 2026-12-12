@@ -27,7 +27,9 @@ puts them. The camera moves through the environment without a walking protagonis
    an abrupt cut. Keep family trailers at 30 seconds or less and derive short per-pack cuts from their takes.
 2. Retain the private [cut lists](../../gm-trailer/references/cut-list.md) and use licensed library music. The
    [trailer assembler](../../gm-trailer/scripts/assemble.py) normalizes the mix and joins input windows at beat
-   boundaries. Bake dissolves into those windows before assembly and set crop or framing for each output aspect.
+   boundaries. Bake dissolves into those windows before assembly. Set `"size": [1280, 720]` for landscape and
+   `"size": [720, 1280]` for portrait in their respective cut lists. When the source and output aspects differ, set
+   `crop` to the output aspect and position it around the focal point.
    Use the [self-check](../../gm-trailer/scripts/selfcheck.py) with `min_shots`, `max_average`, `max_shot` and
    `max_frozen` based on the shot list and intentional static holds. Tag the opening shot `kind: hook` and tag every
    pack in `inventory` on at least one shot. Set `min_action_share` to zero for environment footage and set
@@ -43,15 +45,16 @@ puts them. The camera moves through the environment without a walking protagonis
    and official preview video when available. Keep restricted sources and renders inside the private library and honour
    NoAI input restrictions throughout the workflow.
 
-Run the edit and timeline checks from the core checkout for each output. Each run writes its timeline to a fresh
-directory beside the private trailer. In the atom list, confirm that `moov` appears before `mdat`.
+Run the edit and timeline checks from the core checkout for each output. The commands stop on failure. A successful
+run writes its timeline to a fresh directory beside the private trailer. In the atom list, confirm that `moov` appears
+before `mdat`.
 
 ```sh
-python3 -I skills/gm-trailer/scripts/assemble.py "$cut_list" --out "$trailer"
-python3 -I skills/gm-trailer/scripts/selfcheck.py "$cut_list" "$trailer"
+python3 -I skills/gm-trailer/scripts/assemble.py "$cut_list" --out "$trailer" &&
+python3 -I skills/gm-trailer/scripts/selfcheck.py "$cut_list" "$trailer" &&
 ffprobe -v error -select_streams v:0 \
-  -show_entries stream=codec_name,pix_fmt,width,height:format=duration -of json "$trailer"
-ffprobe -v trace "$trailer" 2>&1 | rg "type:'(moov|mdat)' parent:'root'"
+  -show_entries stream=codec_name,pix_fmt,width,height:format=duration -of json "$trailer" &&
+ffprobe -v trace "$trailer" 2>&1 | rg "type:'(moov|mdat)' parent:'root'" &&
 timeline_dir=$(mktemp -d "${trailer%.mp4}.timeline-XXXXXX") &&
   ffmpeg -v error -i "$trailer" -vf fps=1 "$timeline_dir/frame-%03d.png" &&
   printf '%s\n' "$timeline_dir"
@@ -87,10 +90,13 @@ capture passes in the handoff and name the actual preset on each comparison card
 ## 3D models in a sprite showcase
 
 Start with a renderable model from an installed card. Use the [forge preview command](../../gm-sprite-forge/references/pipeline-commands.md)
-with the pack's reference height, the showcase facing and the chosen finish. For C2, supply same-kind SSI references.
+with the pack's reference height and the chosen finish. For C2, supply same-kind SSI references. For a fixed-facing
+scene prop, render its showcase facing. For a rotating sheet sprite, pass every direction in `layout.directions` as
+one comma-separated `--dirs` value.
 Check the resulting model scale beside the SSI character and keep one pixel scale per sheet. Copy the individual
 finished PNGs to `packs/<derived-pack>/<version>/extracted/` under the private showcase asset-library root. Set
-`current` to `<version>` in the derived pack's `pack.json`. Give the local cards the derived pack ID, preserve the
-source usage rights and use paths relative to `extracted/` in `source.files` or `sprite.facings`. Record the correct
-pivots, footprint and facings. Include those cards in the local catalog passed to the existing
+`current` to `<version>` in the derived pack's `pack.json`. Give the local cards the derived pack ID and preserve the
+source usage rights. For rotating sheet sprites, map each direction to its PNG in `sprite.facings`. For a fixed-facing
+scene prop, set `source.files[0].path` to its PNG. Use paths relative to `extracted/`. Record the correct pivots and
+footprint. Include those cards in the local catalog passed to the existing
 [sprite showcase compositor](../SKILL.md#check-render-publish) with `--catalog`.
