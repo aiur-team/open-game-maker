@@ -301,21 +301,30 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   await expect(create.getByText('New game', { exact: true })).toHaveCount(0);
 });
 
-test('keeps spotlight actions equal and Edit readable at maximum text size', async ({ page }, testInfo) => {
+test('fits the spotlight actions at maximum text size with a landscape safe-area inset', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'phone landscape layout assertion');
-  await page.setViewportSize({ width: 667, height: 375 });
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
+    games: Array<Record<string, unknown>>;
+  };
+  await page.route('**/api/v1/games', (route) =>
+    route.fulfill({ json: { games: fixture.games.map((game) => ({ ...game, canManageAccess: true })) } }),
+  );
+  await page.setViewportSize({ width: 780, height: 360 });
   await page.addInitScript(() => localStorage.setItem('ogm.settings', JSON.stringify({ textScale: 2 })));
   await page.goto('/all?test&spotlight=g_2');
+  await page.addStyleTag({ content: '.games-screen { --safe-l: 47px; }' });
 
   const play = page.getByRole('button', { name: 'Play', exact: true });
   const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  const settings = page.getByRole('button', { name: 'Goblin Cellar settings' });
   await expect(play).toBeEnabled();
   await expect(edit).toBeVisible();
+  await expect(settings).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
 
   const playBox = (await play.boundingBox())!;
   expect(playBox.width).toBe(playBox.height);
-  expect(await edit.boundingBox()).toMatchObject({ width: playBox.width, height: playBox.height });
+  expect(await edit.boundingBox()).toMatchObject({ width: playBox.width, height: playBox.height, y: playBox.y });
   const { button, text } = await edit.evaluate((element) => {
     const range = document.createRange();
     range.selectNodeContents(element);
@@ -323,6 +332,10 @@ test('keeps spotlight actions equal and Edit readable at maximum text size', asy
   });
   expect(text.left).toBeGreaterThan(button.left + 1);
   expect(text.right).toBeLessThan(button.right - 1);
+
+  const actionsBox = (await page.locator('.games-spotlight-actions').boundingBox())!;
+  const settingsBox = (await settings.boundingBox())!;
+  expect(settingsBox.x + settingsBox.width).toBeLessThanOrEqual(actionsBox.x + actionsBox.width);
 });
 
 test('orders the library after playing two games', async ({ page }) => {
