@@ -204,6 +204,16 @@ it('keeps a newer draft through an earlier save and a catalogue refresh', async 
   });
   expect(screen.getByRole('button', { name: 'KayKit, 1 pack, included' })).toBeInTheDocument();
   expect(save).toBeEnabled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'KayKit, 1 pack, included' }));
+  fireEvent.click(screen.getByRole('button', { name: 'KayKit, 1 pack, excluded' }));
+  expect(save).toBeDisabled();
+  saved = { ...saved, exclude: { ...empty, artists: ['kaykit'] } };
+  await act(async () => {
+    await client.invalidateQueries({ queryKey: ['asset-scope', 'game'] });
+  });
+  expect(screen.getByRole('button', { name: 'KayKit, 1 pack, excluded' })).toBeInTheDocument();
+  expect(save).toBeDisabled();
 });
 
 it('explains when the scope is inaccessible', async () => {

@@ -259,10 +259,11 @@ export function AssetScopeScreen() {
   const toggle = (key: Key, id: string) => {
     const saved = view.data?.scope;
     if (!saved) return;
-    setDraft((current) => ({
-      identity,
-      scope: cycle(current?.identity === identity ? current.scope : saved, key, id),
-    }));
+    const pending = save.isPending && save.variables?.identity === identity;
+    setDraft((current) => {
+      const next = cycle(current?.identity === identity ? current.scope : saved, key, id);
+      return !pending && sameScope(next, saved) ? undefined : { identity, scope: next };
+    });
   };
   const noAccess =
     (!accessUnavailable && readOnly) ||
