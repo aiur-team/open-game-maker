@@ -132,3 +132,14 @@ export { cooperativeSort } from './cooperative-sort.js';
 export { loadIdIndex } from './id-index.js';
 export { readIndexJson } from './index-json.js';
 export { carryPreviewBlobs, readPreviewBlobs } from './preview-blobs.js';
+export { backfillTaxonomyThumbnails } from './taxonomy-thumbnail-backfill.js';
+export { taxonomyThumbnailEligibility } from './taxonomy-thumbnail-eligibility.js';
+export { waveformCacheKey } from './waveform.js';
+export {
+  readTaxonomyThumbnail,
+  readTaxonomyThumbnailManifest,
+  TAXONOMY_THUMBNAIL_DIR,
+  taxonomyThumbnailNodeKey,
+  type TaxonomyThumbnail,
+  type TaxonomyThumbnailManifest,
+} from './taxonomy-thumbnail-store.js';

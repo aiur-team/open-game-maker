@@ -22,6 +22,8 @@ facet counts count individual assets. Font cards use `kind=font` and include the
 Use the returned `nextCursor` as an opaque value for the next page of the same search. A cursor from another search, or
 one issued before the catalogue was rebuilt, returns `409` with `restart: true`: fetch the first page again.
 
+Taxonomy tree nodes can include `thumbnail: { url, url2x }` for 256 px and 512 px cover images. A node keeps its cover when the game scope or filters change. The authenticated media route rechecks the depicted catalogue assets and their current rights.
+
 ## Layout
 
 ```
@@ -42,6 +44,7 @@ assets-local/
   previews/<hh>/<hash>-<kind>.<ext>   # card previews (thumb, sheet, waveform PNG, 2 s clip OGG) of shareable assets
   private/
     previews/<hh>/...                  # previews of private vendors' assets (never served publicly)
+    catalogue-thumbnails/taxonomy-v1/ # content-addressed taxonomy card WebP images and their manifest
     hash-manifests/<name>.txt          # "sha256  bytes  path" of every file of a collection, carded or not
     blocklist/redistribution-none.txt  # gm packs blocklist: the commit check's hash feed (OGM_BLOCKLIST_FILE)
   derived/<pack-id>/                   # variants made from a pack's files; inherit its rights
@@ -279,6 +282,27 @@ Confirmation recomputes effective rights from the licence table and makes draft/
 requires effective `vision-input` rights, honors `local-only` processing, and restores prior card files if a worker or
 schema validation fails. Human or vendor guidance in `pack.json` is copied to descriptive hints; it is not recorded as
 a measured fact. Private collections write derivatives only below `private/previews/`.
+
+### Taxonomy thumbnails
+
+Confirmed game pack imports refresh taxonomy thumbnails after the cards are installed. If a refresh fails, `thumbnail_error` appears in the import result and in the Drive intake service log for queued imports. Fix the cause, publish the catalogue index, then rerun `gm packs thumbnails --json`. The command uses the host's heavy-job runner when installed and reuses the same content-addressed WebP files on repeat runs.
+
+To use a capture from an owned game or scene, put the still in `private/catalogue-thumbnails/taxonomy-v1/captures/` and add an entry to `scenes.json` in the parent directory. Use the taxonomy path from the catalogue tree and list the current catalogue asset IDs visible in the capture so the API can check their rights. `capture` is the image's file name.
+
+```json
+{
+  "version": 1,
+  "scenes": [
+    {
+      "node": ["visual", "pixel-art", "example-family"],
+      "capture": "example-scene.png",
+      "assetIds": ["t1:example-pack/character@1", "t1:example-pack/tree@1"]
+    }
+  ]
+}
+```
+
+Run `gm packs thumbnails --json` after changing the registry. A usable scene takes precedence over the 2×2 grid of representative previews selected by tag coverage. The report names nodes whose assets have no usable image.
 
 ## Pinned tier-2 mirrors
 

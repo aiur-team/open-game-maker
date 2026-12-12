@@ -1,8 +1,13 @@
-import { createHash } from 'node:crypto';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { generateIntakeWaveform, isWaveformPeaks, type CatalogAsset, type CatalogIndex } from '@ogm/asset-cards';
+import {
+  generateIntakeWaveform,
+  isWaveformPeaks,
+  waveformCacheKey,
+  type CatalogAsset,
+  type CatalogIndex,
+} from '@ogm/asset-cards';
 import { resolveCatalogMediaFile } from './media.js';
 import { readIntakeWaveform } from './intake-waveforms.js';
 
@@ -51,9 +56,7 @@ export function waveformCache(root: string, generate = generateIntakeWaveform, m
     if (!file || !file.mime.startsWith('audio/')) return undefined;
     const info = await stat(file.path).catch(() => undefined);
     if (!info) return undefined;
-    const hash = createHash('sha256')
-      .update(JSON.stringify([file.path, info.size, info.mtimeMs, info.ctimeMs, 1]))
-      .digest('hex');
+    const hash = waveformCacheKey(file.path, info);
     return { path: file.path, info, key: hash, cachePath: join(root, 'index', 'waveform-peaks-v1', `${hash}.json`) };
   };
   const read = async (key: string, cachePath: string): Promise<number[] | undefined> => {

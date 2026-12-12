@@ -1,10 +1,19 @@
 import { execFile, spawn } from 'node:child_process';
-import { createReadStream } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createReadStream, type Stats } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 export const WAVEFORM_BUCKETS = 200;
+export const waveformCacheKey = (
+  path: string,
+  { size, mtimeMs, ctimeMs }: Pick<Stats, 'size' | 'mtimeMs' | 'ctimeMs'>,
+) =>
+  createHash('sha256')
+    .update(JSON.stringify([path, size, mtimeMs, ctimeMs, 1]))
+    .digest('hex');
+
 export function isWaveformPeaks(value: unknown): value is number[] {
   return (
     Array.isArray(value) &&

@@ -6,6 +6,7 @@ import {
   toCatalogAsset,
   type CatalogIndex,
 } from '@ogm/asset-cards';
+import { loadEnv } from '@ogm/config';
 import { Hono } from 'hono';
 import { z } from 'zod';
 import { assetDecisionResolver } from '@ogm/contracts';
@@ -16,7 +17,7 @@ import { parseBody } from '../app/validate.js';
 import { productionCatalog } from '../catalog/production.js';
 import { authorizedGame, isCurrentGameEditor } from '../games/authorize.js';
 import { CommitUnavailable, HttpCommitClient, type CommitClient } from '../releases/commit-client.js';
-import { taxonomyRoutes } from './taxonomy.js';
+import { taxonomyRoutes, type TaxonomyThumbnailConfig } from './taxonomy.js';
 
 export const prefix = '/api/v1';
 const change = z
@@ -94,9 +95,10 @@ function decisionAssets(index: CatalogIndex, ids: readonly string[]) {
 export function allowlistRoutes(
   index: () => Promise<CatalogIndex | undefined>,
   commitFor?: (c: ApiBindings['Variables']['deps']) => CommitClient,
+  thumbnails?: TaxonomyThumbnailConfig,
 ): Hono<ApiBindings> {
   return new Hono<ApiBindings>()
-    .route('/', taxonomyRoutes(index, commitFor))
+    .route('/', taxonomyRoutes(index, commitFor, thumbnails))
     .get('/games/:gameId/assets/decisions', async (c) => {
       const game = authorizedGame(c, 'game.edit');
       const ids = c.req.queries('id') ?? [];
@@ -343,4 +345,9 @@ export function allowlistRoutes(
     });
 }
 
-export default allowlistRoutes(productionCatalog);
+const env = loadEnv('api', { OGM_ASSETS_ROOT: { kind: 'path', required: false } });
+export default allowlistRoutes(
+  productionCatalog,
+  undefined,
+  env.OGM_ASSETS_ROOT ? { root: env.OGM_ASSETS_ROOT } : undefined,
+);
