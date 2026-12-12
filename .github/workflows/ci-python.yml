@@ -10,7 +10,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ci-python-${{ github.event.pull_request.number || github.ref }}
+  # Rerunning an older commit must not cancel the current head's tests.
+  group: ci-python-${{ (github.run_attempt > 1 && format('rerun-{0}', github.run_id)) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
