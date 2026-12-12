@@ -33,8 +33,7 @@ test('shows derived versions and disables creation at five active versions', asy
   }
 });
 
-test('publishes edited preview text only from main', async ({ page }, testInfo) => {
-  test.slow(); // this case opens a second game shell to prove the branch-specific publish gate
+test('publishes edited preview text from main', async ({ page }, testInfo) => {
   const api = await installVersioningRoutes(page);
   await installAuthRoutes(page, { signedIn: true });
   await page.goto('/g/game/releases?v=main');
@@ -51,9 +50,18 @@ test('publishes edited preview text only from main', async ({ page }, testInfo) 
     .toEqual([{ buildId: 'build_main', changelog: { summary: 'A sharper release note', items: [] } }]);
 
   await expect(page).toHaveURL(/\/g\/game\?v=main$/);
-  await page.goto('/g/game/releases?v=ae3', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+});
+
+test('does not offer publishing on a derived version', async ({ page }) => {
+  await installVersioningRoutes(page);
+  await installAuthRoutes(page, { signedIn: true });
+  await page.goto('/g/game/releases?v=ae3');
+
+  await expect(page).toHaveURL(/\/g\/game\/releases\?v=ae3$/);
+  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Published release' })).toContainText('2.1.0');
+  await expect(page.getByText('Loading releases…', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
 });
 
 test('previews affected saves before rollback', async ({ page }) => {
