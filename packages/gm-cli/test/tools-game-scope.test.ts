@@ -334,6 +334,10 @@ describe('tool discovery inside a game', () => {
     expect(tools.code, tools.err.join('\n')).toBe(0);
     expect(tools.out.join('\n')).toContain(TOOL);
 
+    const scope = await gm(['assets', 'scope', 'include', 'pack', 'ogm-tools', '--json'], { cwd: game, env });
+    expect(scope.code, scope.err.join('\n')).toBe(0);
+    expect(JSON.parse(scope.out.join('\n')).resolved.packs).toEqual(['kenney-mini-dungeon', 'ogm-tools']);
+
     writeFileSync(join(env.OGM_ASSETS_ROOT, 'packs', 'ogm-tools', 'pack.json'), 'null');
     unlinkSync(join(game, 'assets.lock.json'));
 

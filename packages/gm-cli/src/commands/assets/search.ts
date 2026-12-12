@@ -9,8 +9,6 @@ import {
   formatCatalogRow,
   formatRow,
   packOf,
-  readToolsPack,
-  scopeTags,
   searchCatalogue,
   setFor,
   TOOLS_PACK,
@@ -138,11 +136,7 @@ export const command: GmCommand = {
     let scope: ResolvedAssetScope | undefined;
     let toolScope: ResolvedAssetScope | undefined;
     if (savedScope && !anyScope) {
-      const packs = catalogScopePacks(assetsRoot);
-      if (!packs.some((pack) => pack.id === TOOLS_PACK)) {
-        const tools = await readToolsPack(assetsRoot);
-        if (tools) packs.push({ id: tools.id, ...scopeTags(tools) });
-      }
+      const packs = await catalogScopePacks(assetsRoot);
       scope = resolveAssetScope(savedScope, packs);
       // Art-pack inclusions do not prevent discovering tools. Explicit tool selections and exclusions still win.
       const included = savedScope.include;

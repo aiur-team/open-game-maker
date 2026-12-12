@@ -38,7 +38,7 @@ const REBUILD_LOCK = '.catalog-search.lock';
 /** The last detached rebuild's error, removed when one succeeds. */
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '6'; // 6: lean rows carry audio genres (core #1693)
-const TOOL_PROJECTION_VERSION = '2';
+const TOOL_PROJECTION_VERSION = '3';
 const TOPS = ['packs', 'inspiration', 'sets'];
 
 type Dep = [path: string, mtimeMs: number, size: number];
@@ -120,16 +120,15 @@ function stamp(root: string, path: string): Dep {
 
 /** Inputs whose change invalidates the snapshot; uncarded extracted trees are versioned, so their roots suffice. */
 function dependencies(catalogue: CatalogIndex): Set<string> {
-  const paths = new Set([
+  return new Set([
     'catalog.json',
     INDEX_PATH,
     USED_IN_PATH,
     TOOLS_PACK_MANIFEST,
     ...catalogue.packs.map((pack) => join('packs', pack.id, 'pack.json')),
     ...catalogue.uncardedRoots,
+    ...catalogue.toolRecoveryInputs,
   ]);
-  for (const recovered of catalogue.recovered.values()) if (recovered.cardPath) paths.add(recovered.cardPath);
-  return paths;
 }
 
 /**
@@ -351,6 +350,7 @@ function searchSnapshot(
     packs,
     catalogPackCount: Number(meta.catalogPackCount),
     recovered: new Map(),
+    toolRecoveryInputs: [],
     collectionStyles: new Map(),
     uncardedRoots: [],
     atlas: { root, cards: shell },

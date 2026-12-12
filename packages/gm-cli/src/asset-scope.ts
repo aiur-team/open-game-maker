@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 
-import { scopeTags } from '@ogm/asset-cards/catalogue-search';
+import { readToolsPack, scopeTags, TOOLS_PACK } from '@ogm/asset-cards/catalogue-search';
 import { AssetScope, serializeAssetScope, type AssetScopePack } from '@ogm/contracts';
 
 import { CommandError, UsageError } from './command.js';
@@ -73,15 +73,14 @@ export function writeAssetScope(file: string, scope: AssetScope): void {
   }
 }
 
-/** Every catalogued pack's artist, styles and sub-packs, read from the library's `catalog.json`. */
-export function catalogScopePacks(assetsRoot: string): AssetScopePack[] {
+/** Artist, styles and sub-packs for catalogued packs and the local tools pack. */
+export async function catalogScopePacks(assetsRoot: string): Promise<AssetScopePack[]> {
   const file = join(assetsRoot, 'catalog.json');
-  if (!existsSync(file)) return [];
-  const parsed = JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown };
-  if (!Array.isArray(parsed.packs)) return [];
+  const parsed = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown }) : {};
+  const entries: unknown[] = Array.isArray(parsed.packs) ? parsed.packs : [];
   const strings = (value: unknown) =>
     Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
-  return parsed.packs.flatMap((raw) => {
+  const packs = entries.flatMap((raw) => {
     if (typeof raw !== 'object' || raw === null) return [];
     const pack = raw as Record<string, unknown>;
     if (typeof pack.id !== 'string') return [];
@@ -98,4 +97,9 @@ export function catalogScopePacks(assetsRoot: string): AssetScopePack[] {
       },
     ];
   });
+  if (!packs.some((pack) => pack.id === TOOLS_PACK)) {
+    const tools = await readToolsPack(assetsRoot);
+    if (tools) packs.push({ id: tools.id, ...scopeTags(tools) });
+  }
+  return packs;
 }

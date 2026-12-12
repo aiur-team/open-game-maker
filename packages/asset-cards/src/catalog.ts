@@ -97,6 +97,8 @@ export type CatalogIndex = {
   packs: CatalogPack[];
   catalogPackCount: number;
   recovered: Map<string, RecoveredMedia>;
+  /** Tool files considered by recovery, including cards currently excluded from search. */
+  toolRecoveryInputs: string[];
   collectionStyles: Map<string, string>;
   uncardedRoots: string[];
   atlas?: { root: string; cards: CardIndex };
@@ -305,6 +307,7 @@ function* buildCatalogSteps(
     packs: [...packs.values()].sort((a, b) => a.id.localeCompare(b.id)),
     assets,
     recovered,
+    toolRecoveryInputs: [],
     collectionStyles,
     catalogPackCount: inputs.length,
     uncardedRoots: [],

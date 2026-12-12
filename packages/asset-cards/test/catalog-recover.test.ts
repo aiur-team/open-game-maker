@@ -282,7 +282,7 @@ it('refreshes an older snapshot that omitted every recoverable tool', async () =
   }
 }, 60_000);
 
-it('refreshes scoped search after an in-place edit quarantines a recovered tool', async () => {
+it('refreshes scoped search after in-place edits quarantine and restore a recovered tool', async () => {
   const root = libraryCopy();
   const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
   try {
@@ -313,6 +313,16 @@ it('refreshes scoped search after an in-place edit quarantines a recovered tool'
       timeout: 30_000,
       interval: 100,
     });
+
+    warning.mockClear();
+    card.status = 'reviewed';
+    writeFileSync(path, JSON.stringify(card));
+    await searchCatalogue(root, query, 10);
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('is stale'), { code: 'OGM_CATALOG_SNAPSHOT_STALE' });
+    await vi.waitFor(
+      async () => expect(await searchCatalogue(root, query, 10)).toMatchObject([{ asset: { id: card.id } }]),
+      { timeout: 30_000, interval: 100 },
+    );
   } finally {
     warning.mockRestore();
     rmSync(root, { recursive: true, force: true });

@@ -140,8 +140,6 @@ const collectionSchema = z.object({
 export type RecoveredMedia = {
   rights: Omit<Rights, 'uses'> & { uses: string[] };
   previews: Partial<Record<Exclude<CatalogMediaRole, 'source'>, string>>;
-  /** Recovered tool card files have no row in the sidecar used to verify ordinary card hits. */
-  cardPath?: string;
   clipThumbs?: (string | undefined)[];
   sourcePath?: string;
   sourceFiles?: string[];
@@ -213,7 +211,17 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
         readInside(root, error.path),
         readInside(root, join('packs', pack.id, 'collection.card.json')),
       ]);
-      const parsed = cardSchema.safeParse(JSON.parse(input));
+      const raw: unknown = JSON.parse(input);
+      if (
+        raw &&
+        typeof raw === 'object' &&
+        'kind' in raw &&
+        typeof raw.kind === 'string' &&
+        catalogKind(raw.kind) === 'tool'
+      ) {
+        catalogue.toolRecoveryInputs.push(error.path);
+      }
+      const parsed = cardSchema.safeParse(raw);
       const parent = collectionSchema.safeParse(JSON.parse(parentInput));
       if (!parsed.success || !parent.success) continue;
       const card = parsed.data;
@@ -292,7 +300,6 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
       catalogue.recovered.set(card.id, {
         rights,
         previews,
-        ...(kind === 'tool' ? { cardPath: error.path } : {}),
         sourcePath,
         clipThumbs: clipPreviews.paths,
         sourceFiles: sourceResources.paths,
