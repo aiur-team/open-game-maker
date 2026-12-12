@@ -1,0 +1,41 @@
+import { useState, type ReactNode } from 'react';
+
+import { GlassSegmented } from '../../../../components/glass';
+
+export type Status = 'preferred' | 'use' | 'discouraged' | 'deprecated';
+export type Entry = {
+  id: string;
+  name: string;
+  status: Status;
+  /** When to use it, or what to use instead. */
+  rule: string;
+  importLine: string;
+  /** Library exports this entry covers. */
+  exports: string[];
+  /** Glass (chrome) or flat (content). */
+  material: 'glass' | 'flat';
+  demo?: () => ReactNode;
+};
+export type Collection = { id: string; title: string; rule: string; entries: Entry[] };
+
+export const lib = (...names: string[]) => `import { ${names.join(', ')} } from '../components/glass';`;
+
+export function Row({ children }: { children: ReactNode }) {
+  return <div className="ui-demo-row">{children}</div>;
+}
+
+export function SegmentedDemo({ label }: { label: string }) {
+  const [value, setValue] = useState('a');
+  return (
+    <GlassSegmented
+      label={label}
+      value={value}
+      onValueChange={setValue}
+      options={[
+        { value: 'a', label: 'Games' },
+        { value: 'b', label: 'Reviews' },
+        { value: 'c', label: 'Activity' },
+      ]}
+    />
+  );
+}

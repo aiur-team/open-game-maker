@@ -1,0 +1,129 @@
+import { useState } from 'react';
+
+import {
+  GlassCheckbox,
+  GlassField,
+  GlassInput,
+  GlassNoteField,
+  GlassSelect,
+  GlassSwitch,
+  GlassTextarea,
+} from '../../../../components/glass';
+import { SLIDER_ENTRY } from '../canvas-catalogue';
+import { lib, Row, SegmentedDemo, type Collection } from './shared';
+
+function SwitchDemo() {
+  const [on, setOn] = useState(true);
+  const [off, setOff] = useState(false);
+  return (
+    <Row>
+      <GlassSwitch aria-label="On" checked={on} onCheckedChange={setOn} />
+      <GlassSwitch aria-label="Off" checked={off} onCheckedChange={setOff} />
+      <GlassSwitch aria-label="Disabled" checked={false} onCheckedChange={() => undefined} disabled />
+    </Row>
+  );
+}
+
+function NoteFieldDemo() {
+  const [note, setNote] = useState('');
+  const [again, setAgain] = useState(false);
+  return (
+    <GlassNoteField label="Note (optional)" labelVisible value={note} onChange={(event) => setNote(event.target.value)}>
+      <GlassCheckbox label="Re-review" checked={again} onChange={(event) => setAgain(event.target.checked)} />
+    </GlassNoteField>
+  );
+}
+
+export const FORMS_COLLECTION: Collection = {
+  id: 'forms',
+  title: 'Forms',
+  rule: 'Every field has a GlassField label. Text in GlassInput/GlassTextarea, few fixed choices in GlassSegmented, many in GlassSelect.',
+  entries: [
+    {
+      id: 'glass-field',
+      name: 'GlassField + GlassInput',
+      status: 'preferred',
+      rule: 'One-line text, with its label.',
+      importLine: lib('GlassField', 'GlassInput'),
+      exports: ['GlassField', 'GlassInput'],
+      material: 'glass',
+      demo: () => (
+        <GlassField id="ui-demo-name" label="Name">
+          <GlassInput id="ui-demo-name" placeholder="Your name" />
+        </GlassField>
+      ),
+    },
+    {
+      id: 'glass-textarea',
+      name: 'GlassTextarea',
+      status: 'use',
+      rule: 'Several lines of text that are not a chat message (chat uses the aiur composer).',
+      importLine: lib('GlassTextarea'),
+      exports: ['GlassTextarea'],
+      material: 'glass',
+      demo: () => <GlassTextarea aria-label="Notes" rows={3} placeholder="Notes" />,
+    },
+    {
+      id: 'glass-note-field',
+      name: 'GlassNoteField',
+      status: 'use',
+      rule: 'A review note with its Re-review checkbox or dictate button in one rounded box.',
+      importLine: lib('GlassNoteField'),
+      exports: ['GlassNoteField'],
+      material: 'glass',
+      demo: () => <NoteFieldDemo />,
+    },
+    {
+      id: 'glass-select',
+      name: 'GlassSelect',
+      status: 'preferred',
+      rule: 'More than four fixed choices.',
+      importLine: lib('GlassSelect'),
+      exports: ['GlassSelect'],
+      material: 'glass',
+      demo: () => (
+        <GlassSelect aria-label="Role" defaultValue="maker">
+          <option value="player">Player</option>
+          <option value="maker">Maker</option>
+          <option value="admin">Admin</option>
+        </GlassSelect>
+      ),
+    },
+    {
+      id: 'glass-segmented',
+      name: 'GlassSegmented',
+      status: 'preferred',
+      rule: 'Two to four visible choices. The catalogue variant uses the blue track selection.',
+      importLine: lib('GlassSegmented'),
+      exports: ['GlassSegmented'],
+      material: 'glass',
+      demo: () => <SegmentedDemo label="Speed" />,
+    },
+    {
+      id: 'glass-switch',
+      name: 'GlassSwitch',
+      status: 'preferred',
+      rule: 'A setting that applies at once.',
+      importLine: lib('GlassSwitch'),
+      exports: ['GlassSwitch'],
+      material: 'glass',
+      demo: () => <SwitchDemo />,
+    },
+    {
+      id: 'glass-checkbox',
+      name: 'GlassCheckbox',
+      status: 'use',
+      rule: 'Ticking items in a list or a form that is saved later; a live setting is a GlassSwitch.',
+      importLine: lib('GlassCheckbox'),
+      exports: ['GlassCheckbox'],
+      material: 'glass',
+      demo: () => (
+        <Row>
+          <GlassCheckbox label="Music" defaultChecked />
+          <GlassCheckbox label="Effects" />
+        </Row>
+      ),
+    },
+    SLIDER_ENTRY,
+  ],
+};
