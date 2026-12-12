@@ -35,4 +35,12 @@ describe('catalogue API', () => {
     );
     expect(previewUrl({ previews: { thumb: 'https://example.com/a' } } as Asset)).toBeUndefined();
   });
+
+  it('uses the protected tile for a model with an intake render', () => {
+    const model = { id: 't1:goblin/body', kind: 'model' };
+    expect(previewUrl({ ...model, previews: { sheet: '/api/catalog/assets/t1%3Agoblin%2Fbody/media/sheet' } })).toBe(
+      '/api/catalog/assets/t1%3Agoblin%2Fbody/media/tile',
+    );
+    expect(previewUrl({ ...model, previews: {} })).toBeUndefined();
+  });
 });

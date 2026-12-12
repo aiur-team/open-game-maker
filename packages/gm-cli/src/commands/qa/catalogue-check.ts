@@ -2,6 +2,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { qaAppCookie } from '../../qa-app-routes.js';
+import { CatalogueBrowseHttpError, checkCatalogueBrowse } from '../../qa-catalogue-browse.js';
 import {
   catalogueAudioMedia,
   catalogueAudioTiles,
@@ -30,11 +32,18 @@ const kinds = [
 
 class AuditIncomplete extends Error {}
 
+function needsRetry(status: number): boolean {
+  return [401, 403, 429].includes(status) || status >= 500;
+}
+
 export const command: GmCommand = {
   name: 'qa catalogue-check',
-  summary: 'check catalogue tabs and audio playback with the QA account',
-  usage: '[--app <app origin>]',
-  flags: { app: { type: 'string', help: 'the configured app origin (default: OGM_APP_ORIGIN)' } },
+  summary: 'check phone catalogue browsing, asset listings and audio playback',
+  usage: '[--app <app origin>] [--browse-only]',
+  flags: {
+    app: { type: 'string', help: 'the configured app origin (default: OGM_APP_ORIGIN)' },
+    'browse-only': { type: 'boolean', help: 'run only the signed-in owner phone browse check' },
+  },
   async run(ctx, args, flags) {
     if (args.length) throw new UsageError('unexpected argument', 'gm help qa catalogue-check');
     const envDir = ctx.env?.OGM_ENV_DIR || join(ctx.home ?? homedir(), '.config', 'ogm', 'env');
@@ -42,7 +51,20 @@ export const command: GmCommand = {
     const app = (typeof flags.app === 'string' ? flags.app : (api.OGM_APP_ORIGIN ?? '')).replace(/\/$/u, '');
     if (!matchesConfiguredOrigin(app, api.OGM_APP_ORIGIN))
       throw new UsageError('--app must match OGM_APP_ORIGIN in api.env', 'gm help qa catalogue-check');
-    const qa = readEnvFile(join(envDir, 'qa.env'));
+    const browseOnly = flags['browse-only'] === true;
+    const owner = readEnvFile(join(envDir, 'qa-health-owner.env'));
+    let ownerProblem: string | undefined;
+    if (
+      !owner.OGM_QA_SESSION_COOKIE_NAME ||
+      !owner.OGM_QA_SESSION_COOKIE ||
+      (owner.OGM_QA_SESSION_EXPIRES && !(Date.parse(owner.OGM_QA_SESSION_EXPIRES) > Date.now()))
+    )
+      ownerProblem = 'QA owner session missing or expired (qa-health-owner.env)';
+    if (browseOnly && ownerProblem) {
+      ctx.err(`qa catalogue-check: ${ownerProblem}; retry required`);
+      return EXIT.timeout;
+    }
+    const qa = browseOnly ? owner : readEnvFile(join(envDir, 'qa.env'));
     if (!qa.OGM_QA_SESSION_COOKIE_NAME || !qa.OGM_QA_SESSION_COOKIE) {
       ctx.err('qa catalogue-check: QA session missing');
       return EXIT.timeout;
@@ -55,6 +77,14 @@ export const command: GmCommand = {
     } catch {
       ctx.err('qa catalogue-check: deployment identity unavailable');
       return EXIT.timeout;
+    }
+    if (!browseOnly && !ownerProblem) {
+      const ownerCookie = `${owner.OGM_QA_SESSION_COOKIE_NAME}=${owner.OGM_QA_SESSION_COOKIE}`;
+      try {
+        await requireCatalogueIdentity(app, ownerCookie, catalogue);
+      } catch {
+        ownerProblem = 'deployment identity unavailable with the QA owner session';
+      }
     }
     const requireSameDeployment = async () => {
       try {
@@ -85,12 +115,58 @@ export const command: GmCommand = {
     }
     const snapshot: typeof previous = {};
     try {
+      if (!ownerProblem) {
+        const ownerContext = await browser.newContext({
+          viewport: { width: 390, height: 844 },
+          deviceScaleFactor: 2,
+          isMobile: true,
+          hasTouch: true,
+        });
+        try {
+          await ownerContext.addCookies([
+            qaAppCookie(app, owner.OGM_QA_SESSION_COOKIE_NAME!, owner.OGM_QA_SESSION_COOKIE!),
+          ]);
+          const page = await ownerContext.newPage();
+          ctx.out('Phone catalogue browse: checking Visual / Low poly / SIDEKICK Goblin Fighters');
+          try {
+            const { before, after, models } = await checkCatalogueBrowse(page, app);
+            await requireSameDeployment();
+            ctx.out(
+              `Phone catalogue browse: ok (${before} → ${after} assets, ${models} model images, web ${deployment}, API ${catalogue.version}, catalogue ${catalogue.generation})`,
+            );
+          } catch (error) {
+            if (error instanceof AuditIncomplete) throw error;
+            if (error instanceof CatalogueBrowseHttpError && needsRetry(error.status))
+              throw new AuditIncomplete(`phone catalogue browse: ${error.message}`);
+            if (
+              catalogueBrowserInterrupted(error, page.isClosed(), browser.isConnected()) ||
+              (error instanceof Error && catalogueBrowserInterrupted(error.cause, false, true))
+            )
+              throw new AuditIncomplete('phone catalogue browser interrupted');
+            await requireSameDeployment();
+            failures.push('Phone catalogue browse');
+            const detail = error instanceof Error ? error.message : 'unknown error';
+            ctx.err(
+              `Phone catalogue browse: ${
+                detail
+                  .replaceAll(owner.OGM_QA_SESSION_COOKIE!, '<redacted>')
+                  .replace(/https?:\/\/[^\s)]+/g, '<app>')
+                  .split('\n')[0]
+              }`,
+            );
+          }
+        } finally {
+          await ownerContext.close();
+        }
+      }
+      if (browseOnly) return failures.length ? EXIT.failed : EXIT.ok;
+
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
         isMobile: true,
         hasTouch: true,
       });
-      await context.addCookies([{ name: qa.OGM_QA_SESSION_COOKIE_NAME, value: qa.OGM_QA_SESSION_COOKIE, url: app }]);
+      await context.addCookies([qaAppCookie(app, qa.OGM_QA_SESSION_COOKIE_NAME, qa.OGM_QA_SESSION_COOKIE)]);
       const page = await context.newPage();
       let pageCrashed = false;
       page.on('crash', () => {
@@ -109,41 +185,18 @@ export const command: GmCommand = {
         await requireSameDeployment();
         ctx.out(`${kind}: loading`);
         const failuresBeforeKind = failures.length;
-        let stage = 'opening the catalogue';
+        let stage = 'reading the catalogue';
         try {
-          await page.goto(`${app}/all/catalogue`, { waitUntil: 'domcontentloaded', timeout: 60_000 });
-          stage = 'selecting the tab';
-          const tab = page.getByRole('button', { name: kind, exact: true });
-          await tab.waitFor({ state: 'attached', timeout: 60_000 });
-          await tab.evaluate((element) => element.scrollIntoView({ block: 'nearest', inline: 'center' }));
-          const [response] = await Promise.all([
-            page.waitForResponse(
-              (response) => {
-                const url = new URL(response.url());
-                return (
-                  url.origin === new URL(app).origin &&
-                  url.pathname === '/api/catalog/assets' &&
-                  url.searchParams.get('kind') === filter
-                );
-              },
-              { timeout: 60_000 },
-            ),
-            tab.click({ timeout: 60_000 }),
-          ]);
+          const params = new URLSearchParams({ use: 'all', limit: '100', kind: filter });
+          const response = await context.request.get(`${app}/api/catalog/assets?${params}`, { timeout: 60_000 });
           if (!response.ok()) {
-            if ([401, 403, 429].includes(response.status()) || response.status() >= 500)
+            if (needsRetry(response.status()))
               throw new AuditIncomplete(`catalogue request returned ${response.status()}`);
             throw new Error(`catalogue request returned ${response.status()}`);
           }
           const body: unknown = await response.json();
           const problem = cataloguePageProblem(body, filter);
           if (problem) throw new Error(problem);
-          stage = 'waiting for a tile';
-          const tile = page.locator('.catalogue-grid button').first();
-          await tile.waitFor({ state: 'visible', timeout: 60_000 });
-          const firstTitle = (body as { assets: { title: string }[] }).assets[0]!.title;
-          if ((await tile.locator('.catalogue-name').innerText()) !== firstTitle)
-            throw new Error('the visible tile does not match the filtered response');
           if (['Music', 'SFX', 'Voices'].includes(kind)) {
             stage = 'enumerating audio pages';
             let pageNumber = 1;
@@ -153,8 +206,7 @@ export const command: GmCommand = {
               const params = new URLSearchParams({ use: 'all', limit: '100', kind: filter, cursor });
               const next = await context.request.get(`${app}/api/catalog/assets?${params}`, { timeout: 60_000 });
               if (!next.ok()) {
-                if ([401, 403, 429].includes(next.status()) || next.status() >= 500)
-                  throw new AuditIncomplete(`catalogue request returned ${next.status()}`);
+                if (needsRetry(next.status())) throw new AuditIncomplete(`catalogue request returned ${next.status()}`);
                 throw new Error(`catalogue request returned ${next.status()}`);
               }
               return next.json() as Promise<unknown>;
@@ -190,12 +242,10 @@ export const command: GmCommand = {
                       },
                       { timeout: 60_000 },
                     ),
-                    position === 0
-                      ? tile.click()
-                      : page.goto(`${app}/all/catalogue/asset/${encoded}`, { timeout: 60_000 }),
+                    page.goto(`${app}/all/catalogue/asset/${encoded}`, { timeout: 60_000 }),
                   ]);
                   if (!detail.ok()) {
-                    if ([401, 403, 429].includes(detail.status()) || detail.status() >= 500) {
+                    if (needsRetry(detail.status())) {
                       const body: unknown = await detail.json().catch(() => undefined);
                       const code =
                         body && typeof body === 'object' && 'error' in body && body.error === 'catalog_unavailable'
@@ -265,6 +315,7 @@ export const command: GmCommand = {
       await requireSameDeployment();
       ctx.out(`audited web ${deployment}; API ${catalogue.version}; catalogue ${catalogue.generation}`);
       await context.close();
+      if (ownerProblem && !failures.length) throw new AuditIncomplete(ownerProblem);
     } catch (error) {
       if (error instanceof AuditIncomplete) {
         ctx.err(`qa catalogue-check: ${error.message}; retry required`);
