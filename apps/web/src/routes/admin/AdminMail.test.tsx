@@ -126,6 +126,31 @@ describe('admin mail', () => {
     expect(screen.getByRole('button', { name: 'Mark opened' })).toBeEnabled();
   });
 
+  it.each(['read', 'mark opened'])('discards cached outbox rows after a %s denial', async (action) => {
+    let readable = true;
+    vi.stubGlobal('fetch', async (path: string, init?: RequestInit) => {
+      if (init?.method === 'POST') {
+        readable = false;
+        return Response.json({ error: 'mail_not_found' }, { status: 404 });
+      }
+      if (path === '/api/v1/admin/mail/m_1') {
+        return readable ? Response.json({ message }) : Response.json({ error: 'mail_not_found' }, { status: 404 });
+      }
+      return Response.json({ mail: readable ? [message, alreadyOpened] : [alreadyOpened] });
+    });
+    renderMail();
+
+    const row = await screen.findByRole('button', { name: /Game invitation/ });
+    if (action === 'read') readable = false;
+    fireEvent.click(row);
+    if (action === 'mark opened') fireEvent.click(await screen.findByRole('button', { name: 'Mark opened' }));
+    await waitFor(() => expect(screen.getByText('This message is no longer available.')).toBeVisible());
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(screen.queryByRole('button', { name: /Game invitation/ })).not.toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Sign-in link/ })).toBeVisible();
+  });
+
   it.each([false, true])(
     'keeps the opened status when revisiting a pending mark (refresh fails: %s)',
     async (fails) => {
@@ -280,6 +305,20 @@ describe('admin mail', () => {
       expect(await screen.findByRole('button', { name: /Game invitation/ })).toBeVisible();
 
       fireEvent.click(screen.getByRole('button', { name: 'Browser Back' }));
+      expect(screen.getByRole('heading', { name: 'Admin' })).toBeVisible();
+    },
+  );
+
+  it.each(['/admin/mail', '/admin/mail?unopened=1'])(
+    'keeps browser history unchanged when reselecting the active filter on %s',
+    async (path) => {
+      vi.stubGlobal('fetch', async () => Response.json({ mail: [] }));
+      renderMail(path, '/admin');
+      await screen.findByText(/^No (unopened )?mail\.$/u);
+
+      fireEvent.click(screen.getByRole('button', { pressed: true }));
+      fireEvent.click(screen.getByRole('button', { name: 'Browser Back' }));
+
       expect(screen.getByRole('heading', { name: 'Admin' })).toBeVisible();
     },
   );

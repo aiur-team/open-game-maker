@@ -17,6 +17,10 @@ const weekday = new Intl.DateTimeFormat('en-GB', { weekday: 'short' });
 const calendar = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short' });
 const dated = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
+function isMessageAccessDenied(error: unknown) {
+  return error instanceof ApiError && [401, 403, 404].includes(error.status);
+}
+
 function localDay(date: Date) {
   return Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
 }
@@ -104,9 +108,13 @@ function MailMessage({
       void client.invalidateQueries(list);
       void client.invalidateQueries(detail);
     },
+    onError: (error, id) => {
+      if (!isMessageAccessDenied(error)) return;
+      void client.resetQueries({ queryKey: adminKeys.mail() });
+      void client.resetQueries({ queryKey: adminKeys.mailMessage(id) });
+    },
   });
-  const lostAccess = mark.error instanceof ApiError && [401, 403, 404].includes(mark.error.status);
-  if (lostAccess) return <p role="alert">This message is no longer available.</p>;
+  if (isMessageAccessDenied(mark.error)) return <p role="alert">This message is no longer available.</p>;
 
   return (
     <>
@@ -142,6 +150,7 @@ function MailMessage({
 }
 
 export function AdminMail() {
+  const client = useQueryClient();
   const location = useLocation();
   const navigate = useNavigate();
   const { messageId } = useParams();
@@ -171,10 +180,12 @@ export function AdminMail() {
   const { data, isSuccess } = current;
   // A transient error after a denial must stay hidden until a read succeeds again.
   useEffect(() => {
+    // Detail access can change while the outbox queries are still fresh.
+    if (messageId && accessDenied) void client.resetQueries({ queryKey: adminKeys.mail() });
     if (!data) return;
     if (accessDenied) deniedData.current.add(data);
     else if (isSuccess) deniedData.current.delete(data);
-  }, [accessDenied, data, isSuccess]);
+  }, [accessDenied, client, data, isSuccess, messageId]);
   const refreshFailed =
     current.isRefetchError && !deniedData.current.has(current.data) && isTransientAdminError(current.error);
 
@@ -248,7 +259,10 @@ export function AdminMail() {
               ),
             },
           ]}
-          onValueChange={(value) => setSearch(value === 'unopened' ? { unopened: '1' } : {})}
+          onValueChange={(value) => {
+            const nextUnopened = value === 'unopened';
+            if (nextUnopened !== unopenedOnly) setSearch(nextUnopened ? { unopened: '1' } : {});
+          }}
         />
       )}
       {content}
