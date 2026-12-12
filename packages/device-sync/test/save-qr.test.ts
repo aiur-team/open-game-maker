@@ -142,6 +142,22 @@ describe('save QR', () => {
     expect(encodeSaveQrStatic(Buffer.concat([wire, Buffer.of(0)]), prefix)).toBeNull();
   });
 
+  it('requires a configured HTTP(S) URL with an empty fragment', () => {
+    const wire = Uint8Array.of(1, 0);
+    const local = 'http://[::1]:3000/connect/save-claim?mode=qr#';
+    expect(encodeSaveQrStatic(wire, local)).toBe(local + 'AQA');
+    for (const badPrefix of [
+      'https://?#',
+      'https://ogm.example:65536/#',
+      'https://ogm.example@another.example/#',
+      'https://ogm.example\\path/#',
+      'https://ogm.example/##',
+      'https://ogm.example/',
+    ]) {
+      expect(formatSaveQrStaticLink(wire, badPrefix)).toBeNull();
+    }
+  });
+
   it('collects reordered frames and duplicates exactly once and withholds incomplete transfers', () => {
     const data = JSON.parse('{"name":"雪🧩","levels":[1,2,3],"__proto__":{"checkpoint":2}}') as unknown;
     const { record, signer } = signedSave(data);

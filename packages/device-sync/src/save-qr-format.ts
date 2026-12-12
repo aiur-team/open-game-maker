@@ -2,6 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex } from '@noble/hashes/utils.js';
 
 import { b64uDecode } from './bytes.js';
+import { isQrAppOrigin } from './qr-format.js';
 
 export const saveQrVersion = 1;
 export const SAVE_QR_MAX_INFLATED_BYTES = 65_536;
@@ -33,6 +34,12 @@ export function hasSaveSignature(sig: string | undefined): boolean {
 
 export function validStaticPrefix(urlPrefix: string): boolean {
   // Accept a configured ASCII URL with an empty fragment, including local HTTP origins.
-  const match = /^https?:\/\/[!-~]+#$/u.exec(urlPrefix);
-  return match?.[0] === urlPrefix && urlPrefix.indexOf('#') === urlPrefix.length - 1;
+  const match = /^(https?:\/\/[^/?#]+)(?:[/?][!-~]*)?#$/u.exec(urlPrefix);
+  return (
+    match?.[0] === urlPrefix &&
+    /^[!-~]+$/u.test(urlPrefix) &&
+    !urlPrefix.includes('\\') &&
+    urlPrefix.indexOf('#') === urlPrefix.length - 1 &&
+    isQrAppOrigin(match[1]!)
+  );
 }

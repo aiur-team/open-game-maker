@@ -4,6 +4,7 @@ import qrcode from 'qrcode-generator';
 import { b64uDecode, b64uEncode, utf8Encode } from './bytes.js';
 import { canonicalize } from './jcs.js';
 import {
+  isQrAppOrigin,
   MAX_SCORE_CLAIM_PAYLOAD_LENGTH,
   MAX_SCORE_CLAIM_URL_LENGTH,
   scoreClaimSignatureBytes,
@@ -48,10 +49,7 @@ export function encodeScoreClaim(record: ScoreRecord): string {
 }
 
 export function scoreClaimUrl(appBase: string, record: ScoreRecord): string {
-  // QuickJS does not provide the browser URL global. Accept an ASCII HTTP(S) origin only.
-  const origin = /^https?:\/\/(?:[a-z\d.-]+|\[[a-f\d:.]+\])(?::(\d{1,5}))?\/?$/iu.exec(appBase);
-  if (!origin || origin[0] !== appBase || Number(origin[1]) > 65_535)
-    throw new TypeError('Invalid score claim app origin');
+  if (!isQrAppOrigin(appBase)) throw new TypeError('Invalid score claim app origin');
   const url = `${appBase.replace(/\/$/u, '')}/s#${encodeScoreClaim(record)}`;
   if (url.length > MAX_SCORE_CLAIM_URL_LENGTH) throw new RangeError('Score claim URL is too large for a QR code');
   return url;
