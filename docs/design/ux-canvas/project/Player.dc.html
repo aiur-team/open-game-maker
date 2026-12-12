@@ -11,7 +11,7 @@
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-/* OGM Player on the Miyoo Mini (core #2657 HX-13, #2691 match entry, #2711 letter grid). Kevin 12-12: card lists, game
+/* OGM Player on the Miyoo Mini (core #2657 HX-13, #2691 match entry, #2711 QWERTY keyboard). Kevin 12-12: card lists, game
    logos in the rows, nearby play over Wi-Fi (same network or a Mini Plus hotspot; no Bluetooth): the device's own UI at the
    panel's native 752x560 and 640x480. Pad only, no touch: every screen has one focused item (aqua ring over a lighter
    card, the app's focus token) and a hint bar of controller icons with the pressed position filled, never letters.
@@ -85,17 +85,19 @@
 .seat.empty{background:transparent;box-shadow:inset 0 0 0 2px rgba(242,234,214,.16);color:var(--muted)}
 .seat .ua{width:var(--ic);height:var(--ic);font-size:var(--s)}
 .dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--muted)}.dots i:nth-child(2){opacity:.6}.dots i:nth-child(3){opacity:.3}
-/* letter grid (host.textEntry) */
+/* QWERTY keyboard (host.textEntry, Kevin 12-12: "the keyboard is QWERTY"); 20 half-key columns */
 .te{display:flex;flex-direction:column;align-items:center;gap:calc(var(--gap) * 2);padding-top:6px}
 .slots{display:flex;gap:10px}
 .slots b{width:58px;height:66px;border-radius:14px;display:grid;place-items:center;font:700 40px/1 var(--display);background:var(--card-gloss),var(--card-fill)}
 .slots b.cur{box-shadow:inset 0 -4px 0 var(--green)}
 .slots b.e{color:transparent}
-.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;width:100%}
-.grid span{height:calc(var(--row) - 12px);border-radius:12px;display:grid;place-items:center;font:600 var(--t)/1 var(--display);background:rgba(242,234,214,.07)}
+.grid{display:grid;grid-template-columns:repeat(20,1fr);gap:6px;width:100%}
+.grid span{grid-column:span 2;height:calc(var(--row) - 12px);border-radius:12px;display:grid;place-items:center;font:600 var(--t)/1 var(--display);background:var(--card-gloss),var(--card-fill)}
 .grid span.f{background:var(--card-fill-hi);box-shadow:0 0 0 3px var(--aqua)}
-.grid span.w2{grid-column:span 2}
-.grid span.ok{grid-column:span 2;background:var(--gloss),var(--green);color:var(--dark)}
+.grid span.in{grid-column:2 / span 2}
+.grid span.w3{grid-column:span 3}
+.grid span.sp{grid-column:span 14}
+.grid span.ok{grid-column:span 6;background:var(--gloss),var(--green);color:var(--dark)}
 .r640 .slots b{width:50px;height:58px}
 /* high score claim (#2671): the QR a phone scans to claim the score to the OGM account */
 .hs{flex:1;display:flex;align-items:center;gap:28px;padding:0 8px 8px}
@@ -183,11 +185,11 @@
 <sc-if value="{{isName}}" hint-placeholder-val="{{ false }}">
 <div class="te">
 <div class="slots" aria-label="K E, third letter next"><b>K</b><b>E</b><b class="cur e">_</b></div>
-<div class="grid" role="grid" aria-label="Letters">
-<span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span><span>I</span><span>J</span>
-<span>K</span><span>L</span><span>M</span><span>N</span><span>O</span><span>P</span><span>Q</span><span>R</span><span>S</span><span>T</span>
-<span>U</span><span class="f">V</span><span>W</span><span>X</span><span>Y</span><span>Z</span><span>0</span><span>1</span><span>2</span><span>3</span>
-<span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="w2" aria-label="Delete"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11v14H9l-6-7z"></path><path d="M12 9.5l5 5M17 9.5l-5 5"></path></svg></span><span class="ok" aria-label="Done"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+<div class="grid" role="grid" aria-label="Keyboard">
+<span>Q</span><span>W</span><span>E</span><span>R</span><span>T</span><span>Y</span><span>U</span><span>I</span><span>O</span><span>P</span>
+<span class="in">A</span><span>S</span><span>D</span><span>F</span><span>G</span><span>H</span><span>J</span><span>K</span><span>L</span>
+<span class="w3" aria-label="Shift"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4l8 8.5h-4.5V20h-7v-7.5H4z"></path></svg></span><span>Z</span><span>X</span><span>C</span><span class="f">V</span><span>B</span><span>N</span><span>M</span><span class="w3" aria-label="Delete"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11v14H9l-6-7z"></path><path d="M12 9.5l5 5M17 9.5l-5 5"></path></svg></span>
+<span class="sp" aria-label="Space"><svg viewBox="0 0 24 24" width="30" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v5h18v-5"></path></svg></span><span class="ok" aria-label="Done"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
 </div>
 </div>
 </sc-if>
