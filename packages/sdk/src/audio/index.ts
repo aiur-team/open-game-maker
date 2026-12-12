@@ -12,6 +12,13 @@ import { AudioUnlock, type AudioStatus } from './unlock.js';
 import { generateZzfx, ZzfxPlayer, type ZzfxOptions } from './zzfx.js';
 import { songSchema } from './song.schema.js';
 
+export {
+  createImportedAudio,
+  type ImportedAudio,
+  type ImportedAudioBackend,
+  type ImportedAudioOptions,
+  type ImportedPcmProducer,
+} from '../external/audio.js';
 export { songSchema, type Song } from './song.schema.js';
 export { SpokenText, type SpokenTextEntry, type SpokenTextHandle, type SpokenTextOptions } from './spoken-text.js';
 export { groupSentences, splitSentences, type AlignmentSegment, type TimedSentence } from './sentences.js';

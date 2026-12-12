@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings: on-screen controls</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+.grp{display:flex;flex-direction:column;gap:2px;border-radius:20px;overflow:hidden}
+.grp .row{border-radius:4px}
+.grp .row:first-child{border-radius:18px 18px 4px 4px}.grp .row:last-child{border-radius:4px 4px 18px 18px}.grp .row:only-child{border-radius:18px}
+.lbl{font:600 16px Fredoka;width:84px;flex:none}
+/* On-screen controls (core #2640, HX-06): Auto / Show / Hide above the touch-button side; Hide greys the side. */
+/* Settings-page header (Kevin 2026-12-11): no GM logo; Back level with the top-right menu orb; the title centred on the
+   page; the same spot on every settings and admin page. */
+.top.hd{align-items:center;height:72px;padding:12px 14px 0}
+.top.hd .back{flex:none}
+.top.hd .sp{flex:1}
+.top.hd .ttl{position:absolute;left:72px;right:72px;top:20px;height:44px;margin:0;font:700 26px/44px var(--display);text-align:center;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top.hd .orb.hm{width:44px;height:44px}
+.top.hd .acts{display:flex;align-items:center;gap:8px}
+</style>
+</helmet>
+<div class="g phone" style="height:1030px">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="top hd">
+<a class="orb sm back" href="Games.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="ttl">Settings</h1>
+<div class="sp"></div>
+<div class="acts"><a class="orb hm" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a></div>
+</div>
+<div style="position:absolute;inset:76px 14px 0;display:flex;flex-direction:column;gap:16px;overflow:hidden">
+<a class="row" href="Account.dc.html" style="min-height:68px"><span style="width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--gloss),#a95bd1;font:700 20px Fredoka;color:#1d1b16">K</span><div class="grow"><div class="t">Kim</div><div class="s">Maker · kim@example.com</div></div><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#c4beb0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
+<div class="sec"><div class="cap">GitHub</div>
+<div class="grp">
+<a class="row" href="ProdConnectGithub.dc.html"><svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.7c-2.8.6-3.4-1.3-3.4-1.3-.5-1.2-1.1-1.5-1.1-1.5-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 2.9.8.1-.6.4-1.1.6-1.3-2.2-.3-4.6-1.1-4.6-5 0-1.1.4-2 1-2.7-.1-.3-.4-1.3.1-2.7 0 0 .8-.3 2.8 1a9.7 9.7 0 0 1 5 0c1.9-1.3 2.8-1 2.8-1 .5 1.4.2 2.4.1 2.7.6.7 1 1.6 1 2.7 0 3.9-2.3 4.7-4.6 5 .4.3.7.9.7 1.9V21c0 .3.2.6.7.5A10 10 0 0 0 12 2z"></path></svg><div class="grow"><sc-if value="{{connected}}" hint-placeholder-val="{{ true }}"><div class="t" style="font-size:16px">Connected as @kim</div></sc-if><sc-if value="{{notConnected}}" hint-placeholder-val="{{ false }}"><div class="t" style="font-size:16px">Connect GitHub</div></sc-if></div><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#c4beb0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
+<sc-if value="{{connected}}" hint-placeholder-val="{{ true }}"><div class="row"><span class="lbl" id="gh-vis">New games</span><div class="seg" role="group" aria-labelledby="gh-vis" style="flex:1"><button aria-pressed="false" style="display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"></path></svg>Public</button><button aria-pressed="true" style="display:flex;align-items:center;justify-content:center;gap:6px"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"></rect><path d="M8 11V8a4 4 0 0 1 8 0v3"></path></svg>Private</button></div></div></sc-if>
+</div></div>
+<div class="sec"><div class="cap">Sound</div>
+<div class="grp">
+<div class="row"><span class="lbl">Music</span><div class="slider" style="flex:1"><div class="track" role="slider" aria-label="Music" aria-valuenow="60" tabindex="0"><b style="width:60%"></b><i style="left:60%"></i></div></div></div>
+<div class="row"><span class="lbl">Effects</span><div class="slider" style="flex:1"><div class="track" role="slider" aria-label="Effects" aria-valuenow="85" tabindex="0"><b style="width:85%"></b><i style="left:85%"></i></div></div></div>
+</div></div>
+<div class="sec"><div class="cap">Display and controls</div>
+<div class="grp">
+<div class="row"><span class="lbl">Text</span><div class="seg" role="group" aria-label="Text size" style="flex:1"><button aria-pressed="false">S</button><button aria-pressed="true">M</button><button aria-pressed="false">L</button></div></div>
+<div class="row"><span class="lbl" id="osc-l">On-screen</span><div class="seg" role="group" aria-labelledby="osc-l" style="flex:1"><button aria-pressed="{{oscAuto}}">Auto</button><button aria-pressed="{{oscShow}}">Show</button><button aria-pressed="{{oscHide}}">Hide</button></div></div>
+<div class="row"><span class="lbl" style="{{btnLblStyle}}">Buttons</span><div class="seg" role="group" aria-label="Touch button side" aria-disabled="{{btnOff}}" style="flex:1;{{btnSegStyle}}"><button aria-pressed="false" aria-label="Left"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin:auto"><rect x="3" y="6" width="18" height="12" rx="3"></rect><circle cx="7.5" cy="12" r="2.5" fill="currentColor"></circle></svg></button><button aria-pressed="true" aria-label="Right"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin:auto"><rect x="3" y="6" width="18" height="12" rx="3"></rect><circle cx="16.5" cy="12" r="2.5" fill="currentColor"></circle></svg></button></div></div>
+</div></div>
+<div class="sec"><div class="cap">Voice</div>
+<div class="grp">
+<div class="row"><span class="t grow" style="font-size:16px">Talk live with agents</span><button class="switch" role="switch" aria-checked="true" aria-label="Talk live with agents"></button></div>
+<div class="row"><span class="t grow" style="font-size:16px">Read replies aloud</span><button class="switch" role="switch" aria-checked="false" aria-label="Read replies aloud"></button></div>
+</div></div>
+<div class="sec"><div class="cap">Resources</div>
+<a href="Resources.dc.html" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;color:#f2ead6">
+<span class="meter"><span class="hd"><img src="/_blob/ca209d4739dfed2f354f32f8b0192e23" alt="" style="width:20px;height:20px">Minerals<b>62%</b></span><span class="bar thin min"><b style="width:62%"></b></span></span>
+<span class="meter"><span class="hd"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="" width="20" height="20" style="object-fit:contain;flex:none">Gas<b>40%</b></span><span class="bar thin gas"><b style="width:40%"></b></span></span>
+</a></div>
+<div class="grp">
+<a class="row" href="Settings.dc.html"><span class="t grow" style="font-size:16px">Credits</span><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#c4beb0" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"github":{"editor":"enum","options":["connected","off"],"default":"connected"},"osc":{"editor":"enum","options":["auto","show","hide"],"default":"auto"},"$preview":{"width":390,"height":1030}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var on = (this.props.github || 'connected') === 'connected';
+    var osc = this.props.osc || 'auto';
+    return { connected: on, notConnected: !on, oscAuto: String(osc === 'auto'), oscShow: String(osc === 'show'), oscHide: String(osc === 'hide'), btnOff: String(osc === 'hide'), btnSegStyle: osc === 'hide' ? 'opacity:.4' : '', btnLblStyle: osc === 'hide' ? 'color:var(--muted)' : '' };
+  }
+}
+</script>
+</body>
+</html>

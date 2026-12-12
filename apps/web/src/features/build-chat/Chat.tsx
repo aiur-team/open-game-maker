@@ -18,6 +18,7 @@ import { AiurComposer } from './AiurComposer';
 import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
+import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageList } from './MessageList';
 import { ConversationReviews } from '../worker-builds/ConversationReviews';
@@ -88,6 +89,7 @@ export function Chat({
     enabled: waitingForAdmin,
     refetchInterval: waitingForAdmin ? 30_000 : false,
   });
+  const paused = job && budgetPauseLabel(job);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -230,6 +232,7 @@ export function Chat({
           />
         </div>
       )}
+      {paused && <p role="status">{paused}</p>}
       {job?.aiurIssueNumber != null && (
         <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
           <ConversationReviews
