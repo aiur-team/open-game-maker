@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
+import { newGameAssetDraftKey, readChatAssets, resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { NewGameScreen } from './NewGameScreen';
 import { authClient } from '../../lib/api/auth';
 
@@ -107,6 +108,7 @@ beforeEach(() => {
 afterEach(() => {
   catalogResponse = catalog;
   cleanup();
+  resetChatAssetDrafts();
   vi.unstubAllGlobals();
   Reflect.deleteProperty(window.navigator, 'vibrate');
 });
@@ -549,7 +551,24 @@ describe('NewGameScreen', () => {
     for (const [path, init] of fetcher.mock.calls) {
       if (String(path).endsWith('/api/catalog/browser')) expect(JSON.parse(String(init?.body)).use).toBe('in-game');
     }
-    fireEvent.click(button('Next'));
+    fireEvent.click(button('Add a note to the selection'));
+    fireEvent.click(button('Done'));
+    expect(readChatAssets(newGameAssetDraftKey)).toEqual([
+      { id: song.id, name: song.title, image: song.previews.thumb },
+    ]);
+    fireEvent.click(button('Clear the selection'));
+    fireEvent.click(button('Review Wilder'));
+    fireEvent.click(button('Thumbs down'));
+    fireEvent.click(button('Done'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Send 1 review to Talk' }));
+    fireEvent.click(button('Review Wilder, thumbs down'));
+    fireEvent.click(button('Thumbs down'));
+    fireEvent.click(button('Done'));
+    expect(await screen.findByRole('button', { name: 'Send 1 review to Talk' })).toBeVisible();
+    fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
+    expect(readChatAssets(newGameAssetDraftKey)).toEqual([
+      { id: song.id, name: song.title, image: song.previews.thumb, review: 'avoid' },
+    ]);
   });
 });

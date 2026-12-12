@@ -728,6 +728,7 @@ export function AssetBrowser({
               canAllow: items.every((item) => item.canAllow !== false),
               readOnly: soundReviewsLocked,
               onApply: (kind, note) => onSoundRate(items, kind, note),
+              onDoneUnchanged: onAttach && (() => onAttach(items)),
             })
           : canReviewSelection
             ? (items) => ({

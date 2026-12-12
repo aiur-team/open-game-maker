@@ -61,7 +61,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Want / don't want | `GlassWantButtons` | Two named buttons for asset preferences. Use the sound variant for Like and Dislike. |
 | Adjust tile | `GlassAdjustTile` | Set, pack or asset preview with drill and usage counts, licence and preference buttons. |
 | Drill tally | `GlassDrillTally` | Accessible count of wanted and unwanted items. |
-| Step dots | `GlassStepDots` | Current, complete and upcoming steps with a single accessible progress label. |
+| Step dots | `GlassStepDots` | Current, complete and upcoming steps with a single accessible progress label. The Sound appearance uses blue progress marks and tightens them in short landscape. |
 | Summary row | `GlassSummaryRow` | A selected or avoided asset with optional image, detail, usage count and a way back to the pick. |
 | Font preview card | `GlassFontPreview` | The title and game text over cover art, using the selected faces. |
 | Font tile | `GlassFontTile` | A selectable font sample with name, category and licence. |

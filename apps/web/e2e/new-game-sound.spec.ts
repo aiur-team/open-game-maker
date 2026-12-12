@@ -162,7 +162,7 @@ test('floats the phone Sound actions over a scrollable list without hiding the l
 }) => {
   test.skip(!isMobile, 'phone Sound acceptance');
   await page.setViewportSize({ width: 390, height: 500 });
-  await installSoundRoutes(page);
+  const { flow } = await installSoundRoutes(page);
   await page.goto('/new?step=sound');
   await page.getByRole('button', { name: 'Music, 3 assets' }).click();
   await page.getByRole('button', { name: 'Chiptune, 3 assets' }).click();
@@ -204,8 +204,13 @@ test('floats the phone Sound actions over a scrollable list without hiding the l
       return bounds ? bounds.y + bounds.height : Number.POSITIVE_INFINITY;
     })
     .toBeLessThan(selectionBounds!.y);
+  await selection.getByRole('button', { name: 'Add a note to the selection' }).click();
+  await page.getByRole('dialog', { name: '1 selected', exact: true }).getByRole('button', { name: 'Done' }).click();
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Talk it through' })).toBeVisible();
+  await page.getByRole('textbox', { name: 'Message the builder' }).fill('Try this track.');
+  await page.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect.poll(() => flow.scopeMessages).toEqual(['Asset IDs: ["e2e:sanctuary"]\n\nTry this track.']);
 });
 
 test('plays, searches, selects an album and preserves the reviews sent before skipping Sound', async ({
@@ -299,8 +304,7 @@ test('plays, searches, selects an album and preserves the reviews sent before sk
   await page.getByRole('button', { name: 'Send 1 review to Talk' }).click();
   await album.getByRole('button', { name: /^Review Three Red Hearts Sanctuary/ }).click();
   const unsent = page.getByRole('dialog', { name: 'Three Red Hearts Sanctuary' });
-  await unsent.getByRole('button', { name: 'Thumbs up' }).click();
-  await unsent.getByRole('textbox', { name: 'Note' }).fill('An unsent change.');
+  await unsent.getByRole('textbox', { name: 'Note' }).fill('');
   await unsent.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Send 1 review to Talk' })).toBeVisible();
   await page.getByRole('button', { name: 'Skip', exact: true }).click();
@@ -319,7 +323,7 @@ test('plays, searches, selects an album and preserves the reviews sent before sk
   await expect(page).toHaveURL(/\/all\?spotlight=g_/);
   expect(flow.admissions.map(({ start }) => start)).toEqual(['now', 'at_reset']);
   const savedReview = { ids: ['e2e:connected'], source: 'New Game', note: 'Too sharp for this scene.' };
-  expect(dislikeRequests).toEqual([savedReview, savedReview]);
+  expect(dislikeRequests).toEqual([savedReview]);
   const persisted = await page.evaluate(async (gameId) => {
     const response = await fetch(`/api/v1/games/${gameId}/assets/allowlist`);
     return response.json();

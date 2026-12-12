@@ -35,27 +35,6 @@
   margin-bottom: 6px;
 }
 
-.new-game-sound-step .new-dots i {
-  border: 0;
-  background: var(--ogm-ink-muted);
-  opacity: 0.35;
-}
-
-.new-game-sound-step .new-dots i[data-state='done'],
-.new-game-sound-step .new-dots i[data-state='current'] {
-  background: var(--ogm-role-working);
-}
-
-.new-game-sound-step .new-dots i[data-state='done'] {
-  opacity: 0.64;
-}
-
-.new-game-sound-step .new-dots i[data-state='current'] {
-  width: 22px;
-  border-radius: var(--ogm-radius-pill);
-  opacity: 1;
-}
-
 .new-game-sound-step .new-asset-head > .ogm-glass-orb {
   grid-column: 1;
   translate: 0 6px;
@@ -125,20 +104,6 @@
   .new-game-sound-step .new-asset-head h1 {
     font-size: 22px;
     margin-bottom: 3px;
-  }
-
-  .new-game-sound-step .new-dots {
-    justify-content: flex-start;
-    gap: 3px;
-  }
-
-  .new-game-sound-step .new-dots i {
-    width: 6px;
-    height: 6px;
-  }
-
-  .new-game-sound-step .new-dots i[data-state='current'] {
-    width: 16px;
   }
 
   .new-sound-search {

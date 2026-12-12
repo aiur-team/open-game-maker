@@ -171,7 +171,7 @@ export function GlassStepDots({
   /** The current step, starting at 1. */
   step: number;
   total: number;
-  appearance?: Appearance;
+  appearance?: Appearance | 'sound';
 }) {
   return (
     <div className="new-dots" data-appearance={appearance} role="img" aria-label={`Step ${step} of ${total}`}>

@@ -99,11 +99,11 @@
   font: 700 24px/1.1 var(--ogm-font-display);
 }
 
-.new-asset-head .new-dots {
+.new-asset-head .new-dots:not([data-appearance='sound']) {
   gap: 5px;
 }
 
-.new-asset-head .new-dots i {
+.new-asset-head .new-dots:not([data-appearance='sound']) i {
   width: 8px;
   height: 8px;
 }

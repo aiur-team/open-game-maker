@@ -418,7 +418,10 @@ export const NEW_GAME_COLLECTION: Collection = {
       () => <GlassDrillTally wanted={4} unwanted={2} />,
     ),
     entry('glass-step-dots', ['GlassStepDots'], 'Show the current and completed steps in a sequence.', 'flat', () => (
-      <GlassStepDots step={6} total={9} />
+      <div style={{ display: 'grid', gap: 12 }}>
+        <GlassStepDots step={6} total={9} />
+        <GlassStepDots appearance="sound" step={9} total={10} />
+      </div>
     )),
     entry(
       'glass-summary-row',

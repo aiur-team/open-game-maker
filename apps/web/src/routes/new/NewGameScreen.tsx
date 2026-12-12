@@ -14,7 +14,7 @@ import {
   GlassStepDots,
   type AssetBrowserItem,
 } from '../../components/glass';
-import { newGameAssetDraftKey, readChatAssets, stageChatAssets } from '../../features/build-chat/asset-draft';
+import { newGameAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
 import { ScopeChat } from '../../features/scope-chat';
 import { CatalogueDetailScreen } from '../catalogue-detail/CatalogueDetailScreen';
 import { AdjustSummary } from './AdjustSummary';
@@ -85,6 +85,7 @@ export function NewGameScreen() {
   const [soundRatings, setSoundRatings] = useState<SoundRatings>({});
   const sentSoundRatings = useRef<SoundRatings>({});
   const soundReviewSnapshot = useRef<SoundRatings | null>(null);
+  const settledSoundDislikes = useRef(new Set<string>());
   const [soundReviewsLocked, setSoundReviewsLocked] = useState(false);
   const [assetPath, setAssetPath] = useState<readonly string[]>();
   const [soundPath, setSoundPath] = useState<readonly string[]>(['audio']);
@@ -170,12 +171,12 @@ export function NewGameScreen() {
       const inventory = await loadAdjustInventory(adjust, adjustStyles, true);
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
       if (Object.values(soundRatings).some(({ kind }) => kind === 'avoid')) {
-        // The dislike endpoint is idempotent and keeps its first note. Retrying must use the same review snapshot.
+        // Retry unresolved dislikes with the same review snapshot.
         if (!soundReviewSnapshot.current) {
           soundReviewSnapshot.current = soundRatings;
           setSoundReviewsLocked(true);
         }
-        await saveSoundDislikes(gameId, soundReviewSnapshot.current);
+        await saveSoundDislikes(gameId, soundReviewSnapshot.current, settledSoundDislikes.current);
       }
     } catch (error) {
       const refusal = admissionRefusal(error);
@@ -264,7 +265,7 @@ export function NewGameScreen() {
   const count = selected ? selected.picks.length + (selected.other ? 1 : 0) : 0;
   const next = () => go(PROTOTYPE_STEPS[stepIndex + 1] ?? 'talk');
   const dots = (
-    <GlassStepDots appearance={soundStep ? 'canvas' : 'new-game'} step={stepIndex + 1} total={PROTOTYPE_STEPS.length} />
+    <GlassStepDots appearance={soundStep ? 'sound' : 'new-game'} step={stepIndex + 1} total={PROTOTYPE_STEPS.length} />
   );
 
   return (
@@ -343,36 +344,15 @@ export function NewGameScreen() {
                     ? (items, kind, note) => {
                         if (soundReviewSnapshot.current) return;
                         const at = new Date().toISOString();
-                        if (kind === null || note === '') {
-                          const ids = new Set(
-                            items
-                              .filter(({ id }) => {
-                                const current = soundRatings[id];
-                                return (
-                                  current && !(kind === undefined ? current.kind : kind) && !(note ?? current.note)
-                                );
-                              })
-                              .map(({ id }) => id),
-                          );
-                          const staged = readChatAssets(newGameAssetDraftKey).filter(({ id }) => ids.has(id));
-                          if (staged.length)
-                            stageChatAssets(
-                              newGameAssetDraftKey,
-                              staged.map((item) => ({ ...item, note: '', review: null })),
-                            );
-                          if (ids.size) {
-                            const remaining = { ...sentSoundRatings.current };
-                            for (const id of ids) delete remaining[id];
-                            sentSoundRatings.current = remaining;
-                          }
-                        }
+                        const sent = sentSoundRatings.current;
                         setSoundRatings((current) => {
                           const next = { ...current };
                           for (const { id, name, image } of items) {
                             const text = note ?? current[id]?.note;
                             const choice = kind === undefined ? current[id]?.kind : (kind ?? undefined);
-                            if (choice || text)
-                              next[id] = { id, name, image, kind: choice, note: text, at, pending: true };
+                            // A cleared sent review remains pending so Skip can restore the last sent value.
+                            if (choice || text || sent[id])
+                              next[id] = { id, name, image, kind: choice, note: text || undefined, at, pending: true };
                             else delete next[id];
                           }
                           return next;
@@ -398,11 +378,18 @@ export function NewGameScreen() {
                               review: kind ?? null,
                             })),
                           );
-                          const sent = Object.fromEntries(
-                            pendingSoundReviews.map((rating) => [rating.id, { ...rating, pending: false }]),
-                          );
-                          sentSoundRatings.current = { ...sentSoundRatings.current, ...sent };
-                          setSoundRatings((current) => ({ ...current, ...sent }));
+                          const sent = { ...sentSoundRatings.current };
+                          const next = { ...soundRatings };
+                          for (const rating of pendingSoundReviews) {
+                            if (rating.kind || rating.note) {
+                              sent[rating.id] = next[rating.id] = { ...rating, pending: false };
+                            } else {
+                              delete sent[rating.id];
+                              delete next[rating.id];
+                            }
+                          }
+                          sentSoundRatings.current = sent;
+                          setSoundRatings(next);
                         },
                       }
                     : undefined
@@ -419,7 +406,7 @@ export function NewGameScreen() {
                   }
                   setPreviewId(asset.id);
                 }}
-                onAttach={soundStep ? undefined : (items) => stageChatAssets(newGameAssetDraftKey, items)}
+                onAttach={(items) => stageChatAssets(newGameAssetDraftKey, items)}
               />
             </div>
             {previewId && (
