@@ -6,7 +6,7 @@ import sharp, { type Sharp } from 'sharp';
 
 import { AtlasArrayReader, atlasExtractedRoot } from './atlas.js';
 import type { TaxonomyThumbnailCandidate } from './taxonomy-thumbnail-selection.js';
-import { thumbnailFile } from './taxonomy-thumbnail-store.js';
+import { thumbnailFile, thumbnailHash } from './taxonomy-thumbnail-store.js';
 import { isWaveformPeaks, waveformCacheKey } from './waveform.js';
 
 const SIZE = 512;
@@ -103,9 +103,11 @@ async function fromPreview(
 
 /** Reuse bounded atlas/palette reads and the same rendered cells across related nodes. */
 export function taxonomyThumbnailTiles(root: string) {
+  type Source = TaxonomyThumbnailCandidate['source'];
+  type Tile = { cell: Buffer; hash: string };
   let atlas: Promise<AtlasArrayReader | undefined> | undefined;
-  const tiles = new Map<TaxonomyThumbnailCandidate, Promise<Buffer | undefined>>();
-  const unavailable = new WeakSet<TaxonomyThumbnailCandidate>();
+  const tiles = new Map<Source, Promise<Tile | undefined>>();
+  const unavailable = new WeakSet<Source>();
   const openAtlas = async () => {
     const directory = atlasExtractedRoot(root);
     if ((await realpath(directory)) !== directory) return;
@@ -117,7 +119,7 @@ export function taxonomyThumbnailTiles(root: string) {
       return;
     return new AtlasArrayReader(directory);
   };
-  const render = async (source: TaxonomyThumbnailCandidate['source'], pixelArt: boolean) => {
+  const render = async (source: Source, pixelArt: boolean) => {
     let tile: Sharp | undefined;
     if (source.kind === 'atlas') {
       const reader = await (atlas ??= openAtlas());
@@ -129,21 +131,26 @@ export function taxonomyThumbnailTiles(root: string) {
       .png()
       .toBuffer();
   };
+  const cachedTile = (source: Source, pixelArt: boolean) => {
+    const existing = tiles.get(source);
+    if (existing) return existing;
+    if (tiles.size >= 64) tiles.delete(tiles.keys().next().value!);
+    const next = render(source, pixelArt)
+      .catch(() => undefined)
+      .then((cell) => {
+        if (cell) return { cell, hash: thumbnailHash(cell) };
+        unavailable.add(source);
+      });
+    tiles.set(source, next);
+    return next;
+  };
   return {
-    get(candidate: TaxonomyThumbnailCandidate) {
-      if (unavailable.has(candidate)) return;
-      const existing = tiles.get(candidate);
-      if (existing) return existing;
-      if (tiles.size >= 64) tiles.delete(tiles.keys().next().value!);
-      const next = (async () => {
-        for (const source of [candidate.source, ...(candidate.alternates ?? [])]) {
-          const cell = await render(source, candidate.pixelArt).catch(() => undefined);
-          if (cell) return cell;
-        }
-        unavailable.add(candidate);
-      })();
-      tiles.set(candidate, next);
-      return next;
+    async get(candidate: TaxonomyThumbnailCandidate, used: ReadonlySet<string>) {
+      for (const source of [candidate.source, ...(candidate.alternates ?? [])]) {
+        if (unavailable.has(source)) continue;
+        const tile = await cachedTile(source, candidate.pixelArt);
+        if (tile && !used.has(tile.hash)) return tile;
+      }
     },
     async close() {
       (await atlas?.catch(() => undefined))?.close();

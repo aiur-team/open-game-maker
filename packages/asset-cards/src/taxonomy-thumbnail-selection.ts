@@ -1,13 +1,14 @@
+import { existsSync } from 'node:fs';
 import { extname } from 'node:path';
 
-import { ATLAS_COLLECTION_ID, ATLAS_PACK, isAtlasSpriteId } from './atlas.js';
+import { ATLAS_COLLECTION_ID, ATLAS_PACK, atlasDatabasePath, isAtlasSpriteId } from './atlas.js';
 import { atlasRow } from './catalog-ids.js';
 import { catalogAssetVisible } from './catalog-state.js';
 import { atlasTaxonomy, taxonomyPackSets } from './catalog-taxonomy-data.js';
 import { catalogTaxonomyPage } from './catalog-taxonomy-page.js';
 import { catalogAudioSourceHash, catalogTaxonomy } from './catalog-taxonomy.js';
 import type { CatalogAsset, CatalogIndex } from './catalog.js';
-import { taxonomyThumbnailNodeKey, thumbnailHash } from './taxonomy-thumbnail-store.js';
+import { taxonomyThumbnailNodeKey, thumbnailHash, thumbnailRightsKey } from './taxonomy-thumbnail-store.js';
 import type { TaxonomyAssignment } from './taxonomy.js';
 
 type SpriteFrame = {
@@ -29,6 +30,7 @@ export type TaxonomyThumbnailCandidate = {
   pack: string;
   tags: string[];
   pixelArt: boolean;
+  rights: string;
   source: CandidateSource;
   alternates?: CandidateSource[];
 };
@@ -146,6 +148,7 @@ function toCandidate(
     pack: asset.pack.id,
     tags: [...tags],
     pixelArt: assignment.look === 'pixel-art',
+    rights: thumbnailRightsKey(asset.rights),
     source,
     ...(alternates.length ? { alternates } : {}),
   };
@@ -166,7 +169,11 @@ export async function taxonomyThumbnailCandidates(index: CatalogIndex): Promise<
   const sets = taxonomyPackSets();
   const atlas = index.atlas;
   const collection = atlas?.cards.collections[ATLAS_COLLECTION_ID];
-  const hasLazyAtlas = collection && index.packs.some((pack) => pack.id === ATLAS_PACK);
+  const hasLazyAtlas =
+    atlas &&
+    collection &&
+    index.packs.some((pack) => pack.id === ATLAS_PACK) &&
+    existsSync(atlasDatabasePath(atlas.root));
   for (let offset = 0; offset < index.assets.length; offset++) {
     if (offset % 512 === 0) await new Promise<void>((resolve) => setImmediate(resolve));
     const asset = index.assets[offset]!;

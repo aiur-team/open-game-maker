@@ -59,7 +59,7 @@ export async function backfillTaxonomyThumbnails(root: string, options: { pack?:
   const tiles = taxonomyThumbnailTiles(base);
   try {
     const [catalogue, scenes, previous] = await Promise.all([
-      loadIndex(base).then((cards) => loadCatalog(base, cards, undefined, undefined, options.pack)),
+      loadIndex(base).then((cards) => loadCatalog(base, cards, undefined, undefined, options)),
       readScenes(base),
       readTaxonomyThumbnailManifest(base).catch((error: unknown) => {
         if (error instanceof SyntaxError || error instanceof z.ZodError) return undefined;
@@ -84,22 +84,22 @@ export async function backfillTaxonomyThumbnails(root: string, options: { pack?:
       const cells: Buffer[] = [];
       const cellHashes = new Set<string>();
       const assetIds = capture ? [...new Set(scene!.assetIds)].sort() : [];
+      const rights: string[] = [];
       if (!capture) {
         let allPixelArt = true;
         const choices = taxonomyThumbnailChoices(candidates);
         let next = choices.next();
         while (!next.done) {
           const candidate = next.value;
-          const cell = await tiles.get(candidate);
-          const hash = cell && thumbnailHash(cell);
-          const accepted = !!(hash && !cellHashes.has(hash));
-          if (cell && hash && accepted) {
-            cells.push(cell);
-            cellHashes.add(hash);
+          const tile = await tiles.get(candidate, cellHashes);
+          if (tile) {
+            cells.push(tile.cell);
+            cellHashes.add(tile.hash);
             assetIds.push(candidate.id);
+            rights.push(candidate.rights);
             allPixelArt &&= candidate.pixelArt;
           }
-          next = choices.next(accepted);
+          next = choices.next(!!tile);
         }
         if (!cells.length) {
           result.missing.push(path);
@@ -108,7 +108,7 @@ export async function backfillTaxonomyThumbnails(root: string, options: { pack?:
         pixel ||= allPixelArt;
       }
       const source = thumbnailHash(
-        JSON.stringify([1, kind, pixel, assetIds, capture ? [thumbnailHash(capture)] : [...cellHashes]]),
+        JSON.stringify([1, kind, pixel, assetIds, capture ? [thumbnailHash(capture)] : [...cellHashes], rights]),
       );
       const old = previous?.nodes[key];
       if (
@@ -129,7 +129,7 @@ export async function backfillTaxonomyThumbnails(root: string, options: { pack?:
           if (!(await readTaxonomyThumbnail(base, hash)))
             await writeThumbnailFile(join(directory, `${hash}.webp`), bytes);
         }
-        manifest.nodes[key] = { kind, digest, digest2x, assetIds, source };
+        manifest.nodes[key] = { kind, digest, digest2x, assetIds, ...(capture ? {} : { rights }), source };
       }
       if (kind === 'scene') result.scenes++;
       else result.grids++;

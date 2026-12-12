@@ -47,7 +47,7 @@ export async function loadCatalog(
   existingIndex?: CardIndex,
   indexLoader: typeof loadIndex = loadIndex,
   usageLoader: typeof readUsedIn = readUsedIn,
-  intakePack?: CatalogPackInput,
+  thumbnailPacks?: { pack?: CatalogPackInput },
 ): Promise<CatalogIndex> {
   if (!existingIndex) {
     try {
@@ -57,7 +57,7 @@ export async function loadCatalog(
       // Libraries without the optional atlas need no vocabulary counts.
     }
   }
-  const result = await readProjection(root, existingIndex, indexLoader, usageLoader, intakePack);
+  const result = await readProjection(root, existingIndex, indexLoader, usageLoader, thumbnailPacks);
   if (existingIndex) await sortCatalogAssets(result);
   else await prepareCatalogAsync(result);
   return result;
@@ -68,20 +68,21 @@ async function readProjection(
   existingIndex: CardIndex | undefined,
   indexLoader: typeof loadIndex,
   usageLoader: typeof readUsedIn,
-  intakePack?: CatalogPackInput,
+  thumbnailPacks?: { pack?: CatalogPackInput },
 ): Promise<CatalogIndex> {
   const [index, raw] = await Promise.all([
     existingIndex ?? indexLoader(root),
     readFile(join(root, 'catalog.json'), 'utf8').catch((error: NodeJS.ErrnoException) => {
-      if (intakePack && error.code === 'ENOENT') return '{"packs":[]}';
+      if (thumbnailPacks && error.code === 'ENOENT') return '{"packs":[]}';
       throw error;
     }),
   ]);
   const parsed = catalogueSchema.parse(JSON.parse(raw));
-  if (intakePack) {
+  if (thumbnailPacks) {
     // Intake can finish before catalog.json has been republished.
     const packs = new Map(parsed.packs.map((pack) => [pack.id, pack]));
-    packs.set(intakePack.id, { ...packs.get(intakePack.id), ...intakePack });
+    const { pack } = thumbnailPacks;
+    if (pack) packs.set(pack.id, { ...packs.get(pack.id), ...pack });
     for (const card of Object.values(index.collections)) {
       const id = packOf(card.id);
       if (

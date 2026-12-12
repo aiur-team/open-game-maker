@@ -2,7 +2,7 @@ import { mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import sharp from 'sharp';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { gm, tempDir } from './helpers.js';
 
@@ -57,6 +57,10 @@ it('keeps thumbnails for consecutive confirmed imports before catalogue publicat
     const before = (await readdir(thumbnailRoot, { recursive: true })).filter((path) => path.endsWith('.webp'));
     expect(before.length).toBeGreaterThanOrEqual(2);
 
+    const beforePublication = await gm(['packs', 'thumbnails', '--json'], options);
+    expect(beforePublication.code, beforePublication.err.join('\n')).toBe(0);
+    expect(JSON.parse(await readFile(join(thumbnailRoot, 'manifest.json'), 'utf8'))).toEqual(manifest);
+
     await writeFile(
       catalogue,
       JSON.stringify({ packs: packs.map((id) => ({ id, version: '1', license: 'CC0-1.0' })) }),
@@ -67,6 +71,41 @@ it('keeps thumbnails for consecutive confirmed imports before catalogue publicat
     const after = (await readdir(thumbnailRoot, { recursive: true })).filter((path) => path.endsWith('.webp'));
     expect(after.sort()).toEqual(before.sort());
   } finally {
+    await rm(home, { recursive: true, force: true });
+  }
+});
+
+it('starts the backfill in the provisioned user systemd scope', async () => {
+  const home = tempDir('taxonomy-slice-');
+  const runtime = join(home, 'runtime');
+  try {
+    await mkdir(join(runtime, 'systemd'), { recursive: true });
+    await writeFile(join(runtime, 'systemd/private'), '');
+    await writeFile(join(home, 'catalog.json'), '{"packs":[]}');
+    await writeFile(
+      join(home, 'systemd-run'),
+      '#!/bin/sh\n[ "$1 $2 $3 $4 $5" = "--user --scope --slice=ogm-heavy.slice --quiet --" ] || exit 1\nshift 5\nexec "$@"\n',
+      { mode: 0o700 },
+    );
+    vi.stubEnv('PATH', `${home}:${process.env.PATH}`);
+    const result = await gm(['packs', 'thumbnails', '--json'], {
+      cwd: home,
+      home,
+      env: { OGM_ASSETS_ROOT: home, XDG_RUNTIME_DIR: runtime },
+    });
+    expect(result.code, result.err.join('\n')).toBe(0);
+    expect(JSON.parse(result.out[0])).toMatchObject({ nodes: 0, reused: 0 });
+    // A failed systemd launch must surface the error rather than run directly.
+    await writeFile(join(home, 'systemd-run'), '#!/bin/sh\nexit 42\n');
+    await expect(
+      gm(['packs', 'thumbnails', '--json'], {
+        cwd: home,
+        home,
+        env: { OGM_ASSETS_ROOT: home, XDG_RUNTIME_DIR: runtime },
+      }),
+    ).rejects.toMatchObject({ code: 42 });
+  } finally {
+    vi.unstubAllEnvs();
     await rm(home, { recursive: true, force: true });
   }
 });
