@@ -219,12 +219,22 @@ export async function checkCatalogueBrowse(page: Page, app: string, timeout = 60
   }
   if (!models.length) throw new Error('SIDEKICK Goblin Fighters: no models with an intake render in sampled pages');
   for (const model of models) {
-    const expected = page.locator(`img[src=${JSON.stringify(assetPreview(model))}]`);
+    const preview = assetPreview(model)!;
+    const expected = page.locator(`img[src=${JSON.stringify(preview)}]`);
     const tiles = page
       .locator('.asset-browser-asset')
       .and(page.getByRole('button', { name: model.title, exact: true }));
     const tile = tiles.filter({ has: expected }).first();
-    await requireImages(page, tile, tile.locator(expected), imageStatuses, 'SIDEKICK Goblin model thumbnail', timeout);
+    const sources = await requireImages(
+      page,
+      tile,
+      tile.locator(expected),
+      imageStatuses,
+      'SIDEKICK Goblin model thumbnail',
+      timeout,
+    );
+    if (!sources.includes(new URL(preview, app).href))
+      throw new Error('SIDEKICK Goblin model thumbnail did not load its listed preview');
   }
   return { before, after, models: models.length, missingCovers };
 }

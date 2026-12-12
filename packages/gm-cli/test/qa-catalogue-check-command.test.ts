@@ -56,10 +56,32 @@ it.each([
         return Response.json({ generation: 'current', version: 'api', startedAtMs: 1 });
       throw new Error(`Unexpected QA request ${url}`);
     });
-    const get = vi.fn().mockResolvedValue({ ok: () => false, status: () => 404 });
+    const get = vi.fn(async (url: string) => {
+      if (problem === 'forbidden owner browse') return { ok: () => false, status: () => 404 };
+      return {
+        ok: () => true,
+        json: async () => ({
+          assets: [{ id: 'sample', title: 'Sample', kind: new URL(url).searchParams.get('kind') }],
+          nextCursor: null,
+        }),
+      };
+    });
+    const control = { waitFor: vi.fn().mockResolvedValue(undefined), click: vi.fn() };
+    const playback = vi.fn();
+    const page = {
+      on: vi.fn(),
+      isClosed: () => false,
+      route: vi.fn(),
+      unroute: vi.fn(),
+      goto: vi.fn(),
+      waitForResponse: vi.fn().mockResolvedValue({ ok: () => true, json: async () => ({ id: 'sample' }) }),
+      locator: () => ({ first: () => ({ filter: () => control }) }),
+      getByRole: () => control,
+      waitForFunction: playback,
+    };
     const context = {
       addCookies: vi.fn(),
-      newPage: vi.fn().mockResolvedValue({ on: vi.fn(), isClosed: () => false }),
+      newPage: vi.fn().mockResolvedValue(page),
       request: { get },
       close: vi.fn(),
     };
@@ -82,7 +104,12 @@ it.each([
     expect(await command.run(ctx, [], origin)).toBe(EXIT.failed);
     expect(context.addCookies).toHaveBeenLastCalledWith([expect.objectContaining({ value: 'regular' })]);
     expect(get).toHaveBeenCalledWith(`${app}/api/catalog/assets?use=all&limit=100&kind=sprite`, expect.anything());
-    expect(ctx.err).toHaveBeenCalledWith('Sprites: reading the catalogue failed: catalogue request returned 404');
+    if (problem === 'forbidden owner browse') {
+      expect(ctx.err).toHaveBeenCalledWith('Sprites: reading the catalogue failed: catalogue request returned 404');
+    } else {
+      expect(playback).toHaveBeenCalledTimes(3);
+      expect(ctx.out).toHaveBeenCalledWith('Voices: ok');
+    }
   } finally {
     rmSync(envDir, { recursive: true, force: true });
   }

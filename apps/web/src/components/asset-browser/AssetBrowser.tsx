@@ -142,6 +142,13 @@ export function AssetBrowser({
   const [camera, setCamera] = useState<Camera>();
   const [tag, setTag] = useState(initialTag);
   const [packs, setPacks] = useState(initialPacks);
+  const atCatalogueRoot = surface === 'catalogue' && !game && path.length === 0;
+  const [wasAtCatalogueRoot, setWasAtCatalogueRoot] = useState(atCatalogueRoot);
+  if (atCatalogueRoot !== wasAtCatalogueRoot) {
+    setWasAtCatalogueRoot(atCatalogueRoot);
+    // History navigation updates the controlled path without calling open().
+    if (atCatalogueRoot) setPacks(initialPacks);
+  }
   const [selected, setSelected] = useState(initialSelection);
   const selectedRef = useRef(selected);
   const albumRequest = useRef<AbortController | null>(null);

@@ -815,9 +815,9 @@ after every upload.
 It opens Catalogue, Visual and Low poly, applies the SIDEKICK Goblin Fighters pack filter, checks that the displayed
 asset count falls, and opens the pack to check its thumbnail and up to three model previews. The check uses Load more
 to look through up to three pages of each category when the first page has no rendered model.
-The full audit logs any visited category or pack whose decoded image did not use a generated taxonomy thumbnail route.
-Run `gm qa catalogue-check --browse-only` to check the journey and require generated covers. The owner fixture uses the same session as
-game health. Provision it with `ops/bin/ogm-qa-health-sessions`, and refresh existing sessions with
+Both modes require generated covers for the visited category and pack cards. The full audit records any cover failure
+and continues the listing and audio checks. Run `gm qa catalogue-check --browse-only` to check just the phone journey.
+The owner fixture uses the same session as game health. Provision it with `ops/bin/ogm-qa-health-sessions` and refresh it with
 `ops/bin/ogm-qa-health-sessions --renew`. The full audit checks each asset kind's authenticated listing with the regular
 QA session even when the owner fixture is unavailable, and records an incomplete verdict until the owner journey passes.
 It reads every audio listing page and checks playback for 20 evenly spaced items per category plus items changed since

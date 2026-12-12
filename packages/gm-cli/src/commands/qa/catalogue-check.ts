@@ -134,11 +134,8 @@ export const command: GmCommand = {
             await requireSameDeployment();
             const evidence = `${before} → ${after} assets, ${models} model images, web ${deployment}, API ${catalogue.version}, catalogue ${catalogue.generation}`;
             if (missingCovers.length) {
-              const message = `Phone catalogue generated cover routes missing: ${missingCovers.join(', ')} (${evidence})`;
-              if (browseOnly) {
-                failures.push('Phone catalogue generated covers');
-                ctx.err(message);
-              } else ctx.out(message);
+              failures.push('Phone catalogue generated covers');
+              ctx.err(`Phone catalogue generated cover routes missing: ${missingCovers.join(', ')} (${evidence})`);
             } else ctx.out(`Phone catalogue browse: ok (${evidence})`);
           } catch (error) {
             if (error instanceof AuditIncomplete) throw error;

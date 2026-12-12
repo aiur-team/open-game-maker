@@ -32,7 +32,14 @@ afterAll(async () => browser?.close());
 
 async function run(
   variation?:
-    'no-image' | 'broken-model' | 'no-filter' | 'stale-filter' | 'root-unavailable' | 'second-page' | 'fallback-cover',
+    | 'no-image'
+    | 'broken-model'
+    | 'no-filter'
+    | 'stale-filter'
+    | 'root-unavailable'
+    | 'second-page'
+    | 'fallback-cover'
+    | 'wrong-model-source',
 ) {
   const context = await browser.newContext(VIEWPORTS.phone);
   const secondPage = variation === 'second-page';
@@ -117,6 +124,9 @@ async function run(
               tile.className = 'asset-browser-asset';
               tile.setAttribute('aria-label', title);
               tile.innerHTML = '<img src="' + previews.thumb + '" alt="">';
+              if ('${variation}' === 'wrong-model-source') {
+                tile.firstElementChild.srcset = previews.thumb + ' 1x, ${otherModelImage} 2x';
+              }
               if ('${variation}' === 'broken-model') {
                 const other = tile.cloneNode(true);
                 other.firstElementChild.src = '${otherModelImage}';
@@ -161,6 +171,7 @@ it('reports a decoded fallback selected at phone density even when src names a g
 it.each([
   ['no-image', 'Visual: no thumbnail image'],
   ['broken-model', 'SIDEKICK Goblin model thumbnail returned HTTP 404'],
+  ['wrong-model-source', 'SIDEKICK Goblin model thumbnail did not load its listed preview'],
   ['no-filter', 'pack filter did not narrow the asset count'],
   ['stale-filter', 'filtered grid did not show the selected pack count'],
   ['root-unavailable', 'catalogue browse returned HTTP 503'],

@@ -248,7 +248,7 @@ grep -qE '^(services/api/src/executor-thread/notify\.ts|services/api/src/main\.t
 runs+=(phone-performance paid-apis app-routes)
 catalogue_changed=false
 catalogue='^apps/web/src/(routes/catalogue|components/(asset-browser/|glass/([Cc]atalogue|asset-browser/)))'
-catalogue+='|^packages/(asset-cards/src/|gm-cli/src/(qa-catalogue-|commands/qa/catalogue-check))'
+catalogue+='|^packages/(asset-cards/(src/|data/style-families\.json$)|gm-cli/src/(qa-catalogue-|commands/qa/catalogue-check))'
 # The owner journey uses the read-only QA exception for the catalogue browse POST.
 catalogue+='|^services/api/src/(catalog/|app/principal\.ts$)|^ops/bin/ogm-qa-catalogue-'
 grep -qE "$catalogue" <<< "$changed" && catalogue_changed=true
