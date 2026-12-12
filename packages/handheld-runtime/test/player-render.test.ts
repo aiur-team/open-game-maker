@@ -108,7 +108,7 @@ describe('Player artwork and list cards', () => {
   it('uses the largest fitted integer scale for small game artwork', () => {
     const { render, context } = surface(376, 280);
     const smallLogo = { width: 5, height: 2 } as ImageBitmap;
-    render({ ...library, rows: library.rows.map((row) => row.kind === 'game' ? { ...row, icon: smallLogo } : row) });
+    render({ ...library, rows: library.rows.map((row) => (row.kind === 'game' ? { ...row, icon: smallLogo } : row)) });
     expect(context.drawImage).toHaveBeenCalledWith(smallLogo, 24, 65, 85, 34);
   });
 
