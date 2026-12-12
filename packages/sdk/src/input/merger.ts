@@ -150,7 +150,8 @@ export class InputMerger {
   }
 
   sample(tick: number): ActionFrame[] {
-    const keyboardSample = this.keyboard?.sample();
+    const keyboardTaps = this.keyboard?.sample();
+    const keyboardSample = this.localInputHeld ? undefined : keyboardTaps;
     const players = new Set<number>([
       this.localPlayerIndex,
       ...this.held.keys(),

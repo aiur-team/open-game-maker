@@ -1,6 +1,13 @@
 import type { ActionFrame, ActionValue } from '@ogm/contracts/input';
 
-import { menuInputHeld, onMenuFrame, setBackScreen, type ActionKinds, type MenuBindings } from './host-frames.js';
+import {
+  menuInputHeld,
+  onMenuFrame,
+  onMenuInputHold,
+  setBackScreen,
+  type ActionKinds,
+  type MenuBindings,
+} from './host-frames.js';
 
 export type MenuDirection = 'up' | 'down' | 'left' | 'right';
 
@@ -223,6 +230,8 @@ const KEY_DIRECTIONS: Record<string, MenuDirection> = {
   ArrowLeft: 'left',
   ArrowRight: 'right',
 };
+const directionKeysDown = new Set<string>();
+const clearDirectionKeys = () => directionKeysDown.clear();
 
 function typing(target: EventTarget | null): boolean {
   return (
@@ -248,6 +257,8 @@ function onKeyDown(event: KeyboardEvent): void {
   if (typing(event.target)) return;
   if (direction) {
     event.preventDefault();
+    if (event.repeat && !directionKeysDown.has(event.code)) return;
+    directionKeysDown.add(event.code);
     menu.move(direction);
   } else if (confirm) {
     // Stops the browser's own click on the focused button, which would activate it a second time.
@@ -257,6 +268,7 @@ function onKeyDown(event: KeyboardEvent): void {
 }
 
 function onKeyUp(event: KeyboardEvent): void {
+  directionKeysDown.delete(event.code);
   if (stack.length && event.code === 'Space' && !typing(event.target)) event.preventDefault();
 }
 
@@ -270,6 +282,8 @@ function install(): void {
   }
   window.addEventListener('keydown', onKeyDown, true);
   window.addEventListener('keyup', onKeyUp, true);
+  window.addEventListener('blur', clearDirectionKeys);
+  const stopInputHold = onMenuInputHold(clearDirectionKeys);
   // Pads are only read while a menu is open: take their held state first, so a held A does not press this menu.
   padsFocused = false;
   pollPads(false);
@@ -285,6 +299,9 @@ function install(): void {
     running = false;
     window.removeEventListener('keydown', onKeyDown, true);
     window.removeEventListener('keyup', onKeyUp, true);
+    window.removeEventListener('blur', clearDirectionKeys);
+    stopInputHold();
+    clearDirectionKeys();
     cancelAnimationFrame(handle);
   };
 }

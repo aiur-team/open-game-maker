@@ -1,7 +1,7 @@
 import type { ActionFrame } from '@ogm/contracts/input';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { deliverMenuFrame, setMenuActionKinds, setMenuControlInputs } from './host-frames.js';
+import { deliverMenuFrame, holdMenuInput, setMenuActionKinds, setMenuControlInputs } from './host-frames.js';
 import { createMenu, type Menu } from './index.js';
 import { SdkHostApi } from '../core/host-api.js';
 
@@ -28,8 +28,8 @@ const frame = (source: ActionFrame['source'], actions: ActionFrame['actions'], p
   actions,
 });
 
-const key = (code: string, type: 'keydown' | 'keyup' = 'keydown') => {
-  const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true });
+const key = (code: string, type: 'keydown' | 'keyup' = 'keydown', repeat = false) => {
+  const event = new KeyboardEvent(type, { code, bubbles: true, cancelable: true, repeat });
   document.body.dispatchEvent(event);
   return event;
 };
@@ -270,6 +270,30 @@ describe('createMenu', () => {
     expect(menu.focused?.id).toBe('ok');
     document.body.dispatchEvent(new KeyboardEvent('keydown', { code: 'Enter', repeat: true, bubbles: true }));
     expect(clicks).toEqual([]);
+  });
+
+  it('requires a new directional key press after text entry and permits fresh presses to repeat', () => {
+    const { root } = title();
+    const menu = open({ root, initial: root.querySelector<HTMLElement>('#settings') });
+    key('ArrowRight');
+    expect(menu.focused?.id).toBe('play');
+
+    const release = holdMenuInput();
+    release();
+    key('ArrowRight', 'keydown', true);
+    expect(menu.focused?.id).toBe('play');
+
+    key('ArrowRight', 'keyup');
+    key('ArrowRight');
+    expect(menu.focused?.id).toBe('quit');
+    key('ArrowLeft');
+    expect(menu.focused?.id).toBe('play');
+    key('ArrowLeft', 'keydown', true);
+    expect(menu.focused?.id).toBe('settings');
+
+    window.dispatchEvent(new Event('blur'));
+    key('ArrowRight', 'keydown', true);
+    expect(menu.focused?.id).toBe('settings');
   });
 
   it('stops listening once every menu is closed', () => {
