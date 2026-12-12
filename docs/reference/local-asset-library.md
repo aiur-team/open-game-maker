@@ -22,6 +22,10 @@ facet counts count individual assets. Font cards use `kind=font` and include the
 Use the returned `nextCursor` as an opaque value for the next page of the same search. A cursor from another search, or
 one issued before the catalogue was rebuilt, returns `409` with `restart: true`: fetch the first page again.
 
+In a game's editor, open Assets and select Asset scope to set which artists, styles, packs and sub-packs the game draws
+from. Artist and style cards show pack counts and a representative thumbnail when one is available. Activate a card to
+cycle through no selection, included, and excluded, then select Save asset scope.
+
 ## Layout
 
 ```

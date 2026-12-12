@@ -44,11 +44,13 @@
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 10px;
 }
-.scope-pack {
+.scope-card {
   padding: 8px;
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.scope-pack {
   opacity: 0.62;
 }
 .scope-pack.is-in {
@@ -71,4 +73,30 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.scope-options .scope-pack-title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 540px) {
+  .scope-options {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 160px), 1fr));
+  }
+  .scope-options .scope-card {
+    height: 100%;
+  }
+  .scope-options .scope-pack-row {
+    display: grid;
+    flex: 1;
+    grid-template-columns: 40px minmax(0, 1fr) auto;
+    gap: 4px 8px;
+  }
+  .scope-options .scope-pack-row > :first-child {
+    grid-row: span 2;
+    width: 40px;
+    height: 40px;
+  }
+  .scope-options .scope-pack-title {
+    grid-column: 2 / -1;
+  }
 }

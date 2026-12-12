@@ -15,7 +15,7 @@ import {
 import { getGame } from '../../../features/editor/api';
 import { api, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
-import { catalogueMediaUrl } from '../../catalogue/api';
+import { previewUrl } from '../../catalogue/api';
 import '../allowlist/allowlist.css';
 import './asset-scope.css';
 
@@ -49,16 +49,14 @@ function cycle(scope: AssetScope, key: Key, id: string): AssetScope {
 
 const stateWords = { in: 'included', out: 'excluded' } as const;
 
-function ScopeChip({
+function SubpackChip({
   label,
   count,
-  unit = 'pack',
   state,
   onClick,
 }: {
   label: string;
   count: number;
-  unit?: 'pack' | 'asset';
   state: State;
   onClick(): void;
 }) {
@@ -66,7 +64,7 @@ function ScopeChip({
     <CatalogueChip
       selected={state === 'in'}
       className={state === 'out' ? 'is-excluded' : undefined}
-      aria-label={`${label}, ${count} ${unit}${count === 1 ? '' : 's'}${state ? `, ${stateWords[state]}` : ''}`}
+      aria-label={`${label}, ${count} asset${count === 1 ? '' : 's'}${state ? `, ${stateWords[state]}` : ''}`}
       onClick={onClick}
     >
       {state && <CatalogueIcon size={16} name={state === 'in' ? 'check' : 'close'} />}
@@ -74,6 +72,53 @@ function ScopeChip({
       <span className="scope-count">{count}</span>
     </CatalogueChip>
   );
+}
+
+function ScopeCardRow({
+  label,
+  count,
+  unit,
+  image,
+  state,
+  inScope,
+  onClick,
+}: {
+  label: string;
+  count: number;
+  unit: 'pack' | 'asset';
+  image?: string;
+  state: State;
+  inScope?: boolean;
+  onClick(): void;
+}) {
+  return (
+    <GlassMenuItem
+      className="scope-pack-row"
+      aria-pressed={state === 'in'}
+      aria-label={`${label}, ${count} ${unit}${count === 1 ? '' : 's'}${inScope ? ', in scope' : ''}${state ? `, ${stateWords[state]}` : ''}`}
+      onClick={onClick}
+    >
+      {image ? <img src={image} alt="" loading="lazy" /> : <CatalogueIcon size={28} name="pack" />}
+      <span className="scope-pack-title">{label}</span>
+      <span className="scope-count">{count}</span>
+      {state && <CatalogueIcon size={18} name={state === 'in' ? 'check' : 'close'} />}
+    </GlassMenuItem>
+  );
+}
+
+/** Use the first pictured pack in each group, regardless of the current scope or pack search. */
+function groupPreviews(packs: PackOption[]) {
+  const artists = new Map<string, string>();
+  const styles = new Map<string, string>();
+  for (const pack of packs) {
+    const image = pack.previews && previewUrl({ previews: pack.previews });
+    if (!image) continue;
+    if (pack.artist && !artists.has(pack.artist)) artists.set(pack.artist, image);
+    for (const style of pack.styles) {
+      if (!styles.has(style)) styles.set(style, image);
+    }
+  }
+  return { artists, styles };
 }
 
 export function AssetScopeScreen() {
@@ -102,6 +147,7 @@ export function AssetScopeScreen() {
   }, [identity, view.data]);
   const scope = draft?.identity === identity ? draft.scope : view.data?.scope;
   const packs = useMemo(() => view.data?.packs ?? [], [view.data]);
+  const previews = useMemo(() => groupPreviews(packs), [packs]);
   const resolved = useMemo(
     () =>
       scope
@@ -163,34 +209,27 @@ export function AssetScopeScreen() {
           {view.isError && <p role="alert">Couldn’t refresh the asset scope. Try again later.</p>}
           {game.isError && <p role="alert">Couldn’t load the game title.</p>}
           {save.isError && <p role="alert">Couldn’t save the asset scope. Try again.</p>}
-          <section aria-labelledby="scope-artists">
-            <h2 id="scope-artists">Artists</h2>
-            <div className="scope-chips">
-              {view.data.artists.map((artist) => (
-                <ScopeChip
-                  key={artist.id}
-                  label={artist.label}
-                  count={artist.packs}
-                  state={stateOf(scope, 'artists', artist.id)}
-                  onClick={() => toggle('artists', artist.id)}
-                />
-              ))}
-            </div>
-          </section>
-          <section aria-labelledby="scope-styles">
-            <h2 id="scope-styles">Styles</h2>
-            <div className="scope-chips">
-              {view.data.styles.map((style) => (
-                <ScopeChip
-                  key={style.id}
-                  label={style.label}
-                  count={style.packs}
-                  state={stateOf(scope, 'styles', style.id)}
-                  onClick={() => toggle('styles', style.id)}
-                />
-              ))}
-            </div>
-          </section>
+          {(['artists', 'styles'] as const).map((key) => (
+            <section key={key} aria-labelledby={`scope-${key}`}>
+              <h2 id={`scope-${key}`}>{key === 'artists' ? 'Artists' : 'Styles'}</h2>
+              <ul className="scope-packs scope-options">
+                {view.data[key].map((option) => (
+                  <li key={option.id}>
+                    <GlassPane className="scope-card">
+                      <ScopeCardRow
+                        label={option.label}
+                        count={option.packs}
+                        unit="pack"
+                        image={previews[key].get(option.id)}
+                        state={stateOf(scope, key, option.id)}
+                        onClick={() => toggle(key, option.id)}
+                      />
+                    </GlassPane>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
           <section aria-labelledby="scope-packs">
             <h2 id="scope-packs">
               Packs <span className="scope-count">{inScope.size}</span>
@@ -198,32 +237,26 @@ export function AssetScopeScreen() {
             <CatalogueSearch value={query} onChange={setQuery} searchLabel="Search packs" />
             <ul className="scope-packs">
               {shown.map((pack) => {
-                const state = stateOf(scope, 'packs', pack.id);
-                const image = catalogueMediaUrl(
-                  pack.previews?.thumb ?? pack.previews?.specimen ?? pack.previews?.diorama ?? pack.previews?.sheet,
-                );
+                const included = inScope.has(pack.id);
                 return (
                   <li key={pack.id}>
-                    <GlassPane className={`scope-pack${inScope.has(pack.id) ? ' is-in' : ''}`}>
-                      <GlassMenuItem
-                        className="scope-pack-row"
-                        aria-pressed={state === 'in'}
-                        aria-label={`${pack.title}, ${pack.assets} assets${inScope.has(pack.id) ? ', in scope' : ''}${state ? `, ${stateWords[state]}` : ''}`}
+                    <GlassPane className={`scope-card scope-pack${included ? ' is-in' : ''}`}>
+                      <ScopeCardRow
+                        label={pack.title}
+                        count={pack.assets}
+                        unit="asset"
+                        image={pack.previews ? previewUrl({ previews: pack.previews }) : undefined}
+                        state={stateOf(scope, 'packs', pack.id)}
+                        inScope={included}
                         onClick={() => toggle('packs', pack.id)}
-                      >
-                        {image ? <img src={image} alt="" loading="lazy" /> : <CatalogueIcon size={28} name="pack" />}
-                        <span className="scope-pack-title">{pack.title}</span>
-                        <span className="scope-count">{pack.assets}</span>
-                        {state && <CatalogueIcon size={18} name={state === 'in' ? 'check' : 'close'} />}
-                      </GlassMenuItem>
+                      />
                       {pack.subpacks.length > 0 && (
                         <div className="scope-chips">
                           {pack.subpacks.map((subpack) => (
-                            <ScopeChip
+                            <SubpackChip
                               key={subpack.id}
                               label={subpack.label}
                               count={subpack.assets}
-                              unit="asset"
                               state={stateOf(scope, 'subpacks', subpack.id)}
                               onClick={() => toggle('subpacks', subpack.id)}
                             />

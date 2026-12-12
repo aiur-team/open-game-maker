@@ -47,7 +47,7 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
         styles: ['kaykit'],
         subpacks: [],
         assets: 10,
-        previews: null,
+        previews: { thumb: 'https://example.test/thumbnail.png' },
       },
     ],
   };
@@ -70,16 +70,27 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
     </QueryClientProvider>,
   );
   const kenney = await screen.findByRole('button', { name: 'Kenney, 2 packs' });
+  const lowPoly = screen.getByRole('button', { name: 'Kenney low poly, 1 pack' });
+  for (const card of [kenney, lowPoly]) {
+    expect(card).toHaveClass('ogm-glass-menu-item');
+    expect(card.closest('.ogm-glass-pane')).toBeInTheDocument();
+    expect(card.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
+  }
+  for (const name of ['KayKit, 1 pack', 'Kenney Tiny, 1 pack']) {
+    const card = screen.getByRole('button', { name });
+    expect(card).toHaveClass('ogm-glass-menu-item');
+    expect(card.querySelector('img')).toBeNull();
+  }
   expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Castle Kit, 20 assets, in scope' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'walls, 4 assets' })).toBeInTheDocument();
-  expect(document.querySelector('.scope-pack img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
   // Core #2423: header orbs, pack cards and pack rows come from the UI library.
   expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
   expect(screen.getByRole('button', { name: 'Save asset scope' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
   const castle = screen.getByRole('button', { name: 'Castle Kit, 20 assets, in scope' });
   expect(castle).toHaveClass('ogm-glass-menu-item');
   expect(castle.closest('.scope-pack')).toHaveClass('ogm-glass-pane', 'is-in');
+  expect(castle.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
   expect(rawControls()).toEqual([]);
 
   fireEvent.click(kenney);
