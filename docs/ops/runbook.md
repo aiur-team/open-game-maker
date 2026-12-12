@@ -28,32 +28,55 @@ each service with `ops/bin/ogm-prod-start <api|games|rooms|commit>`. It installs
 `ogm-prod-<service>` unit, and logs to `~/ogm-stack.<service>.log`. Check placement with
 `systemd-cgls --user-unit ogm-prod.slice`.
 
-`ogm-agents-capture.slice` is a three-core CPU cap for worker captures. Its parent `ogm-agents.slice` also enforces
-the agent memory and task limits. Installing the slice alone does not route workers into it: the host supervisor must
-start the capture inside it before entering the worker sandbox. Sandboxed workers cannot assume a user systemd bus is
-available and must not move themselves to a sibling slice. To install just this unit after updating the checkout:
+The API writes `<file>.br` beside each text file a build serves right after the build goes live, so the games host
+streams it instead of compressing on request.
+
+### Install a worker capture slice
+
+Check the fleet's actual cgroup with `cat /proc/<worker-pid>/cgroup`. Use `ogm-agents-capture.slice` for workers
+under `ogm-agents.slice` and `ogm-games-capture.slice` for workers under `ogm-games.slice`. Each child caps its
+captures at three CPU cores and inherits its parent's resource limits. Configure the host supervisor to put the
+capture in that child before entering the worker sandbox. The supervisor owns placement so the worker can run
+`gm look shell` without access to the host's user systemd bus.
+
+Set `capture_parent` to the verified parent for the fleet and run this block from the updated checkout.
 
 ```sh
 (
   set -eu
+  case "${capture_parent:-}" in
+    ogm-agents.slice|ogm-games.slice) capture_unit="${capture_parent%.slice}-capture.slice" ;;
+    *) echo 'set capture_parent to ogm-agents.slice or ogm-games.slice' >&2; exit 1 ;;
+  esac
   unit_dir="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
   install -d -m 0755 "$unit_dir"
-  unit_tmp=$(mktemp "$unit_dir/.ogm-agents-capture.slice.XXXXXX")
+  unit_tmp=$(mktemp "$unit_dir/.$capture_unit.XXXXXX")
   trap 'rm -f -- "$unit_tmp"' EXIT
-  install -m 0644 ops/patches/ogm-agents-capture.slice "$unit_tmp"
-  mv -f "$unit_tmp" "$unit_dir/ogm-agents-capture.slice"
+  install -m 0644 "ops/patches/$capture_unit" "$unit_tmp"
+  mv -f -- "$unit_tmp" "$unit_dir/$capture_unit"
   systemctl --user daemon-reload
-  systemctl --user show ogm-agents-capture.slice -p FragmentPath -p CPUQuotaPerSecUSec
+  systemctl --user show "$capture_unit" -p FragmentPath -p CPUQuotaPerSecUSec
 )
 ```
 
 Confirm the printed `FragmentPath` names the installed unit and `CPUQuotaPerSecUSec` represents three CPU seconds per
-second. Before relying on this cap, verify the worker and its browser are both in the capture slice and that its
-effective `cpu.max` reflects the quota. The host supervisor wiring and this real-worker check remain to be done on the
-NUC.
+second. During a real worker capture, use `/proc/<pid>/cgroup` for the worker and browser to confirm both run beneath
+the selected child. Check its `cpu.max` and the applicable `memory.max` and `pids.max` values in that hierarchy.
+If the host periodically moves worker processes between cgroups, confirm placement across one of those passes.
 
-The API writes `<file>.br` beside each text file a build serves right after the build goes live, so the games host
-streams it instead of compressing on request.
+### Retire host stills
+
+Workers run `gm look shell --dist <game-dist> --out <round-stills>` in the capped environment and attach the stills
+to their review round. Blobs' `playArea.tap` supplies the default journey. For a specific mode, pass its journey
+with `--tap` and use a separate output directory. For an independent production play check and its signed-in shell
+stills, use `ops/bin/ogm-qa-game-play --game <slug>` on the host.
+
+Update both fleet prompts to have workers capture and attach stills. On the Executor host, remove the dormant
+stills branch, stills judge, and Blobs mode fan-out from `host-steps.sh`. Retire the `shell-local/` directory, shell game list
+and refresh script after removing their live references. Run `bash -n` and `shellcheck -S error` on the updated
+shell scripts before installing them. Confirm three consecutive rounds attach worker stills, including Blobs
+and Dusk Helm, and that the host stills path is absent. Verify the one-minute load stays below 80 during those
+rounds and record its peak on [#1598](https://github.com/its-everdred/open-game-maker/issues/1598).
 
 ## Start, stop, logs
 
