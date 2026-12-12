@@ -58,7 +58,12 @@ export type GameMetadata = {
   slotImages?: import('../../routes/games/types').GameSummary['slotImages'];
 };
 
-export type DesignSnapshot = { rev: number; buildId: string; doc: DesignDoc };
+export type DesignSnapshot = {
+  rev: number;
+  buildId: string;
+  doc: DesignDoc;
+  wasmRuntime?: GameManifest['wasmRuntime'];
+};
 export const NO_BUILD_ID = 'build_00000000000000000000000000';
 export type ScenerySource = {
   scene: Scenery;
@@ -111,7 +116,7 @@ export function postAnalyticsEvent(event: ActivityEvent): Promise<IngestResponse
 }
 
 export async function getDesignSnapshot(gameId: string, branch: string, signal?: AbortSignal): Promise<DesignSnapshot> {
-  const snapshot = await api<{ rev: number; buildId: string | null; doc: DesignDoc }>(
+  const snapshot = await api<Omit<DesignSnapshot, 'buildId'> & { buildId: string | null }>(
     branchPath(gameId, branch, '/design'),
     signal ? { signal } : undefined,
   );
@@ -188,7 +193,7 @@ export function getPreviewDesign(
   gameId: string,
   ticket: string,
   buildId: string,
-): Promise<{ rev: number; doc: DesignDoc }> {
+): Promise<Omit<DesignSnapshot, 'buildId'>> {
   return api(`/games/${segment(gameId)}/previews/${segment(ticket)}/design?buildId=${encodeURIComponent(buildId)}`);
 }
 

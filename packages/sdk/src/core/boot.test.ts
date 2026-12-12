@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 import { boot } from './boot.js';
 import { RuntimeImpl } from './runtime.js';
 import { createShimHostV1 } from '../shim-core/host.js';
+import { beginWasmStartup } from '../shim-core/startup.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 import * as thumbnail from '../saves/thumbnail.js';
 import * as reportEncoding from '../saves/report-frame-encoding.js';
@@ -695,6 +696,20 @@ describe('boot', () => {
       expect.objectContaining({
         t: 'load.progress',
         payload: { phase: 'ready', loaded: 4, total: 8, cachedBytes: 0 },
+      }),
+    );
+  });
+
+  it('reports a WASM allocation failure over the already attached game bridge', async () => {
+    const { runtime } = await start();
+    beginWasmStartup(runtime).fail(new RangeError('WebAssembly.Memory(): could not allocate memory'));
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'error',
+        payload: {
+          code: 'runtime-out-of-memory',
+          message: 'The browser could not allocate enough memory to start the game.',
+        },
       }),
     );
   });

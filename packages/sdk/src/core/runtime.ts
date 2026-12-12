@@ -1,10 +1,10 @@
-import type { ActionFrame, GameInstance, GmTestHooks, HostApi } from '@ogm/contracts';
+import type { ActionFrame, GameInstance, GameToHost, GmTestHooks, HostApi } from '@ogm/contracts';
 
 import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
-import type { SdkHostApi } from './host-api.js';
+import type { SdkHostApi, SendEnvelope } from './host-api.js';
 import { SeededRng, type Rng } from './rng.js';
-import type { LoadMessage, LoadSender } from '../assets/cache.js';
+import type { LoadMessage } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
 import type { GmNet, NetController, NetDiagnostics, NetPlayer } from '../net/index.js';
@@ -13,6 +13,11 @@ export type BuildKind = 'draft' | 'test' | 'published';
 export type GameMode = 'play' | 'edit';
 export type RenderInfo = ReturnType<GmTestHooks['renderInfo']>;
 export type RuntimeRenderInfo = RenderInfo & { net: NetDiagnostics };
+type RuntimeMessage = Extract<GameToHost, { t: LoadMessage['t'] | 'error' }>;
+type RuntimeSender = <T extends RuntimeMessage['t']>(
+  type: T,
+  payload: Extract<RuntimeMessage, { t: T }>['payload'],
+) => void;
 
 export interface Runtime<D, S> {
   readonly instance: GameInstance<D, S>;
@@ -24,7 +29,7 @@ export interface Runtime<D, S> {
   readonly build: BuildKind;
   readonly mode: GameMode;
   readonly localPlayerIndex: number;
-  readonly send: LoadSender;
+  readonly send: RuntimeSender;
   /** Called once per drawn frame; `alpha` (0 to 1) is how far the clock is into the next fixed step. */
   onFrame(callback: FrameListener): () => void;
   onStep(callback: StepListener): () => void;
@@ -71,9 +76,9 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private currentLocalPlayerIndex = 0;
   private readonly pendingHostFrames: ActionFrame[] = [];
   private netController: NetController | undefined;
-  private sender: ((type: LoadMessage['t'], payload: LoadMessage['payload']) => void) | undefined;
+  private sender: SendEnvelope | undefined;
   private disposed = false;
-  readonly send: LoadSender = (type, payload) => {
+  readonly send: RuntimeSender = (type, payload) => {
     if (!this.sender) throw new Error('runtime sender is unavailable');
     this.sender(type, payload);
   };
@@ -129,7 +134,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     return this.currentLocalPlayerIndex;
   }
 
-  attachSender(send: (type: LoadMessage['t'], payload: LoadMessage['payload']) => void): void {
+  attachSender(send: SendEnvelope): void {
     this.sender = send;
   }
 

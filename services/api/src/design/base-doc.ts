@@ -11,6 +11,16 @@ export interface BaseDocSource {
   status?(gameId: string, buildId: string): Promise<Build['status']>;
 }
 
+export async function withBuildWasmRuntime<T extends { buildId: string | null }>(
+  source: BaseDocSource,
+  gameId: string,
+  snapshot: T,
+) {
+  if (!snapshot.buildId) return snapshot;
+  const manifest = await source.manifest(gameId, snapshot.buildId).catch(() => undefined);
+  return manifest?.wasmRuntime ? { ...snapshot, wasmRuntime: manifest.wasmRuntime } : snapshot;
+}
+
 function assertPathSegment(value: string): void {
   if (!pathSegment.test(value)) throw new Error(`invalid release id: ${value}`);
 }

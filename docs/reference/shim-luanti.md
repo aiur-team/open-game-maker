@@ -1,9 +1,10 @@
 # Luanti family adapter (experimental)
 
-`@gm/sdk/shim-luanti` contains the shared launch and world-archive logic for a Luanti WASM game fork. It is preparation
-for Mineclonia and VoxeLibre, not a declaration that either game is supported. The desktop play/save spike has not run;
-OGM isolation (#1385), binary save integration (#1386), a verified native pause, and a game build are still needed.
-Phone and multiplayer are not supported by this adapter.
+`@gm/sdk/shim-luanti` contains the shared launch and world-archive logic for experimental Mineclonia and VoxeLibre
+forks. The desktop play/save spike still needs a game build, binary save integration (#1386) and a verified native
+pause. OGM play has an [opt-in isolated document](external-game-import.md#emscripten-browser-artifacts). The pinned
+port's worker startup still needs verification under that document's sandbox and policies. This adapter targets
+desktop solo play.
 
 ## Pinned port and build
 

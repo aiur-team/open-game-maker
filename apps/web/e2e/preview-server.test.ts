@@ -38,7 +38,11 @@ describe('internal app preview server', () => {
       req.on('end', () => {
         seen.push({ method: req.method, url: req.url, headers: req.headers, body });
         if (req.url === '/api/v1/web-shell/g/forbidden') return void res.writeHead(403).end('Forbidden');
-        res.writeHead(200, { 'content-type': 'text/plain', 'set-cookie': 'session=1; Secure; HttpOnly' });
+        const isolation =
+          req.url === '/api/v1/web-shell/g/abc?wasmThreads=1'
+            ? { 'cross-origin-opener-policy': 'same-origin', 'cross-origin-embedder-policy': 'require-corp' }
+            : {};
+        res.writeHead(200, { 'content-type': 'text/plain', 'set-cookie': 'session=1; Secure; HttpOnly', ...isolation });
         res.end(`api ${req.url}`);
       });
     });
@@ -96,5 +100,14 @@ describe('internal app preview server', () => {
     const refused = await fetch(`${base}/g/forbidden`);
     expect(refused.status).toBe(403);
     expect(await refused.text()).toBe('Forbidden');
+  });
+
+  it('preserves the game shell isolation headers on the preview document', async () => {
+    const normal = await fetch(`${base}/g/abc`);
+    const isolated = await fetch(`${base}/g/abc?wasmThreads=1`);
+    expect(await isolated.text()).toContain('<title>app</title>');
+    expect(normal.headers.has('cross-origin-embedder-policy')).toBe(false);
+    expect(isolated.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
   });
 });

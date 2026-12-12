@@ -5,7 +5,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
-import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport } from '@ogm/contracts/browser';
+import {
+  missingWasmRequirement,
+  requestsIsolatedGameShell,
+  WASM_THREADS_PARAM,
+  type CreateJobRequest,
+  type EditorCommand,
+  type Entity,
+  type ReapplyReport,
+} from '@ogm/contracts/browser';
 import type { ReplayRecord } from '@gm/host';
 
 import type { OgmHost } from '../../app/testHook';
@@ -91,6 +99,7 @@ import { gameLoadActivity } from './load-analytics';
 import { readAway, useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
 import { roomFacts } from './room-facts';
+import { replacePlayDocument } from './play-document';
 import { recordPlay } from './recordPlay';
 import { saveOptions } from './startup-save';
 import {
@@ -224,14 +233,6 @@ export function GameScreen({
     if (role === 'player' && (state?.fetchStatus === 'fetching' || state?.status === 'error')) return undefined;
     return queryClient.getQueryData<GameSummary[]>(key)?.find((item) => item.id === gameId);
   }, [queryClient, gameId, verified, me.data?.capability, session?.user?.id]);
-  useEffect(() => {
-    if (!isGameRoute || mode !== 'play' || loadedGameId !== gameId || !gameId) return;
-    const controller = new AbortController();
-    void recordPlay(gameId, controller.signal)
-      .then(() => queryClient.invalidateQueries({ queryKey: ['games'] }))
-      .catch(() => {});
-    return () => controller.abort();
-  }, [gameId, isGameRoute, loadedGameId, mode, queryClient]);
   const design = useQuery({
     queryKey: [
       'design',
@@ -441,6 +442,29 @@ export function GameScreen({
     noBuild && !activePreview && !waitingForScenery && !(newerScenery && stage.data?.stage?.kind === 'image')
       ? (stage.data?.stage ?? undefined)
       : undefined;
+  const wasmRuntime = linkedSnapshot
+    ? linkedSnapshot.wasmRuntime
+    : activeStage
+      ? undefined
+      : activePreview
+        ? previewDesign.data?.wasmRuntime
+        : activeSnapshot?.wasmRuntime;
+  const isolated = window.crossOriginIsolated === true;
+  const requestIsolation =
+    wasmRuntime?.threads === true &&
+    !isolated &&
+    isGameRoute &&
+    !requestsIsolatedGameShell(window.location.pathname, new URLSearchParams(window.location.search));
+  const playDocumentPending =
+    !activeSnapshot || (otherBuild && !linkedSnapshot) || waitingForPreview || requestIsolation;
+  useEffect(() => {
+    if (!isGameRoute || mode !== 'play' || loadedGameId !== gameId || !gameId || playDocumentPending) return;
+    const controller = new AbortController();
+    void recordPlay(gameId, controller.signal)
+      .then(() => queryClient.invalidateQueries({ queryKey: ['games'] }))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [gameId, isGameRoute, loadedGameId, mode, playDocumentPending, queryClient]);
   const requestOnlySnapshot = useMemo(
     () =>
       activePreview && previewDesign.data
@@ -772,6 +796,19 @@ export function GameScreen({
       }
     }
     setFrameState(initialFrameState);
+    if (wasmRuntime) {
+      const missing = missingWasmRequirement(wasmRuntime, globalThis, { checkIsolation: !requestIsolation });
+      if (missing) {
+        setFrameState({ bridgeState: 'error', dropped: 0, errorCode: 'runtime-unsupported', error: missing });
+        return;
+      }
+      if (requestIsolation) {
+        const url = new URL(window.location.href);
+        url.searchParams.set(WASM_THREADS_PARAM, '1');
+        replacePlayDocument(url);
+        return;
+      }
+    }
     const restoreOnStart =
       mode === 'play' &&
       !isSlice &&
@@ -810,6 +847,7 @@ export function GameScreen({
               ...(framePreview ? { preview: true } : {}),
               ...(needsGrant && !framePreview && frameGrant ? { draftGrant: frameGrant } : {}),
               mode: mode === 'edit' ? 'play' : mode,
+              ...(isolated ? { wasmThreads: true } : {}),
               ...(recordReplay || enableReplay ? { replay: { seed: replaySeed } } : {}),
               gateEntryAudio: holdingListRef.current || entryWasHeld.current,
               ...(scenario === null && seed === null && !recordReplay && !enableReplay
@@ -871,6 +909,9 @@ export function GameScreen({
     freshStart,
     gameId,
     gamesOrigin,
+    isolated,
+    requestIsolation,
+    wasmRuntime,
     scenario,
     seed,
     snapshotId,
@@ -1889,6 +1930,8 @@ export function GameScreen({
         <div className="screen-error" role="alert">
           {frameState.errorCode === 'runtime-unsupported' ? (
             <p>This game isn’t available to play here yet.</p>
+          ) : frameState.errorCode === 'runtime-out-of-memory' ? (
+            <p>This device doesn’t have enough memory to run this game.</p>
           ) : (
             <GlassButton
               tone="go"

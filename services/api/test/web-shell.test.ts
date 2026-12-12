@@ -18,6 +18,22 @@ const creator: TestUser = { ...player, userId: 'creator', email: 'creator@exampl
 afterEach(() => vi.unstubAllGlobals());
 
 describe('web shell authorization', () => {
+  it('opts only the requested game document into cross-origin isolation', async () => {
+    const { app } = await makeApp(makeDeps());
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>app</html>')),
+    );
+    const normal = await app.request('/api/v1/web-shell/g/game');
+    const isolated = await app.request('/api/v1/web-shell/g/game?wasmThreads=1&mode=edit');
+    const nonGame = await app.request('/api/v1/web-shell/g/game/versions?wasmThreads=1');
+    expect(normal.headers.has('cross-origin-embedder-policy')).toBe(false);
+    expect(nonGame.headers.has('cross-origin-embedder-policy')).toBe(false);
+    expect(isolated.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+    expect(isolated.headers.get('cache-control')).toBe('no-store');
+  });
+
   it('refuses direct Player requests for creator pages before fetching the shell', async () => {
     const deps = makeDeps();
     const other = createGameRow(deps.db, {

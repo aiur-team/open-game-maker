@@ -444,8 +444,7 @@ describe('HostBridge', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('disposes a frame after a terminal runtime-unsupported failure', async () => {
-    const code = 'runtime-unsupported';
+  it.each(['runtime-unsupported', 'runtime-out-of-memory'])('disposes a frame after %s', async (code) => {
     const onFatal = vi.fn();
     const { bridge, close, inbound } = harness(() => 'owner', { onFatal });
     const onError = vi.fn();

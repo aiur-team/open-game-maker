@@ -137,7 +137,11 @@ export function createPreviewServer({ dir, api, origin }) {
         const index = fileFor('/index.html');
         if (upstream.pathname.startsWith('/api/v1/web-shell/') && answer.statusCode === 200 && index) {
           answer.resume();
-          res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store', vary: 'Cookie' });
+          const headers = { 'content-type': TYPES['.html'], 'cache-control': 'no-store', vary: 'Cookie' };
+          for (const name of ['cross-origin-opener-policy', 'cross-origin-embedder-policy']) {
+            if (typeof answer.headers[name] === 'string') headers[name] = answer.headers[name];
+          }
+          res.writeHead(200, headers);
           return void createReadStream(index).pipe(res);
         }
         res.writeHead(answer.statusCode ?? 502, answer.headers);

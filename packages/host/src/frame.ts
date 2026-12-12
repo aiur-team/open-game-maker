@@ -1,5 +1,6 @@
 import type { Tier } from '@ogm/contracts/assets';
 import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
+import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 
@@ -39,6 +40,8 @@ export interface GameFrameOptions {
   /** Extra query parameters the game reads at boot, such as a review deck's scenario (`speed=slow`). */
   params?: Readonly<Record<string, string>>;
   mode: 'play' | 'edit' | 'test';
+  /** Let this game participate in the isolated app document's cross-origin policy. */
+  wasmThreads?: boolean;
   /** Hold simulation until the host finishes restoring the saved game. */
   startupHold?: boolean;
   playerIndex: number;
@@ -125,7 +128,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
    * opaque origin that matches no listed origin. WebKit then refused getGamepads() inside the frame ("Third-party iframes
    * are not allowed to call getGamepads()", a SecurityError thrown by the game) on every iPhone (2026-11-29). */
   // A game-owned fullscreen element would cover the host menu and its controls.
-  iframe.setAttribute('allow', "autoplay *; fullscreen 'none'; gamepad *");
+  const isolationPermission = options.wasmThreads ? '; cross-origin-isolated *' : '';
+  iframe.setAttribute('allow', `autoplay *; fullscreen 'none'; gamepad *${isolationPermission}`);
   iframe.setAttribute('referrerpolicy', 'origin');
   Object.assign(iframe.style, { border: '0', width: '100%', height: '100%', display: 'block' });
   const prefix = options.live ? 'l' : isPreview ? 'p' : 'g';
@@ -140,6 +144,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const source = new URL(path, gamesOrigin.origin);
   /* The host's own parameters are set after, so a scenario can never change the build or the protocol. */
   for (const [key, value] of Object.entries(options.params ?? {})) source.searchParams.set(key, value);
+  if (options.wasmThreads) source.searchParams.set(WASM_THREADS_PARAM, '1');
+  else source.searchParams.delete(WASM_THREADS_PARAM);
   source.searchParams.set('build', options.build);
   source.searchParams.set('protocol', String(SDK_PROTOCOL));
   source.searchParams.set('frameObserver', '2');

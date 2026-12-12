@@ -8,7 +8,11 @@ import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { App } from '../../app/App';
 import { bugContext } from '../../features/bug-report';
 import { GamesScreen } from '../games/GamesScreen';
+import { replacePlayDocument } from './play-document';
+import * as playActivity from './recordPlay';
 import { route as gameRoute } from './route';
+
+vi.mock('./play-document', () => ({ replacePlayDocument: vi.fn() }));
 
 type MockFrameState = {
   bridgeState: 'connecting' | 'ready' | 'error';
@@ -25,6 +29,7 @@ type MockFrameState = {
 
 type MockMountOptions = {
   hostBack?: boolean;
+  wasmThreads?: boolean;
   onRootRequest?(): void;
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
   onState?(state: MockFrameState): void;
@@ -1307,20 +1312,93 @@ describe('GameScreen', () => {
     },
   );
 
-  it('explains unsupported runtimes without automatically reloading', async () => {
+  it.each([
+    ['runtime-unsupported', /isn.t available to play here yet/i],
+    ['runtime-out-of-memory', /doesn.t have enough memory to run this game/i],
+  ])('explains %s without automatically reloading', async (errorCode, message) => {
     renderGame();
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(1));
     act(() =>
       host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
         bridgeState: 'error',
         dropped: 0,
-        errorCode: 'runtime-unsupported',
+        errorCode,
         error: 'threads',
       }),
     );
-    expect(await screen.findByText(/isn.t available to play here yet/i)).toBeVisible();
+    expect(await screen.findByText(message)).toBeVisible();
     expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('refuses an unsupported build from its metadata before mounting its frame', async () => {
+    editorApi.getDesignSnapshot.mockResolvedValue({
+      rev: 4,
+      buildId: 'build',
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+      wasmRuntime: { family: 'wasm', features: ['simd'] },
+    });
+    const validate = vi.spyOn(WebAssembly, 'validate').mockReturnValue(false);
+    try {
+      renderGame();
+      expect(await screen.findByText(/isn.t available to play here yet/i)).toBeVisible();
+      expect(host.mountGameFrame).not.toHaveBeenCalled();
+    } finally {
+      validate.mockRestore();
+    }
+  });
+
+  it('requests an isolated play document with the existing URL and records no play before reload', async () => {
+    const oldLocation = window.location.href;
+    window.history.replaceState(null, '', '/g/game?scenario=town&seed=42#scene');
+    vi.stubGlobal('crossOriginIsolated', false);
+    const recordPlay = vi.spyOn(playActivity, 'recordPlay');
+    editorApi.getDesignSnapshot.mockResolvedValue({
+      rev: 4,
+      buildId: 'build',
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+      wasmRuntime: { family: 'emscripten', threads: true },
+    });
+    try {
+      renderGame('/g/game?scenario=town&seed=42#scene');
+      await waitFor(() => expect(replacePlayDocument).toHaveBeenCalledTimes(1));
+      const url = vi.mocked(replacePlayDocument).mock.calls[0]![0];
+      expect(url.pathname).toBe('/g/game');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ scenario: 'town', seed: '42', wasmThreads: '1' });
+      expect(url.hash).toBe('#scene');
+      expect(host.mountGameFrame).not.toHaveBeenCalled();
+      expect(recordPlay).not.toHaveBeenCalled();
+    } finally {
+      recordPlay.mockRestore();
+      window.history.replaceState(null, '', oldLocation);
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each([false, true])('mounts a threaded frame only if the opted-in shell is isolated (%s)', async (isolated) => {
+    const oldLocation = window.location.href;
+    window.history.replaceState(null, '', '/g/game?wasmThreads=1');
+    vi.stubGlobal('crossOriginIsolated', isolated);
+    editorApi.getDesignSnapshot.mockResolvedValue({
+      rev: 4,
+      buildId: 'build',
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+      wasmRuntime: { family: 'emscripten', threads: true },
+    });
+    try {
+      renderGame('/g/game?wasmThreads=1');
+      if (isolated) {
+        await waitFor(() =>
+          expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ wasmThreads: true })),
+        );
+      } else {
+        expect(await screen.findByText(/isn.t available to play here yet/i)).toBeVisible();
+        expect(host.mountGameFrame).not.toHaveBeenCalled();
+      }
+    } finally {
+      window.history.replaceState(null, '', oldLocation);
+      vi.unstubAllGlobals();
+    }
   });
 
   it('retries a stalled load once, then shows Try again', async () => {

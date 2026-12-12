@@ -1,3 +1,4 @@
+import { missingWasmRequirement } from '@ogm/contracts/browser';
 import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, Viewport } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
@@ -26,7 +27,6 @@ import { installQa } from './qa.js';
 import { declaredScenarios, startScenario } from './scenarios.js';
 import { dispatchTest } from '../test/dispatch.js';
 import { SdkHooks } from '../test/hooks.js';
-import { missingWasmRequirement } from './wasm-runtime.js';
 
 declare const __GM_BUILD__: BuildKind | undefined;
 

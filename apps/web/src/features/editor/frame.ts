@@ -143,6 +143,7 @@ export type MountGameFrameOptions = {
   preview?: boolean;
   live?: boolean;
   liveVersion?: string;
+  wasmThreads?: boolean;
   /** The embedding surface renders and handles the shared Back button. */
   hostBack?: boolean;
   /** The embedding surface shows `host.runOptions` sheets (`state().runOptions`) and answers `closeRunOptions`. */
@@ -330,6 +331,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       build: options.build ?? 'draft',
       ...(options.params === undefined ? {} : { params: options.params }),
       mode: options.mode,
+      wasmThreads: options.wasmThreads,
       ...(options.replay ? { replay: options.replay } : {}),
       gateEntryAudio: options.gateEntryAudio,
       ...(options.startupRestore ? { startupHold: true } : {}),

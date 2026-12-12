@@ -278,7 +278,7 @@ export class HostBridge {
     if (parsed.data.t === 'load.progress' && !this.readyPayload) this.armReadyTimer();
     if (parsed.data.t === 'error') {
       const { code, message } = parsed.data.payload;
-      if (code === 'runtime-unsupported') return this.fatal(code, message);
+      if (code === 'runtime-unsupported' || code === 'runtime-out-of-memory') return this.fatal(code, message);
       this.report(parsed.data.payload);
     }
     for (const callback of this.handlers.get(parsed.data.t) ?? []) callback(parsed.data.payload);

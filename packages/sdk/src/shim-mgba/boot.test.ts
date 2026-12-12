@@ -15,9 +15,13 @@ vi.mock('./first-frame.js', () => ({
   },
 }));
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
 
 it.each([false, true])('starts and restores with a playback callback (throws: %s)', async (throws) => {
+  vi.useFakeTimers();
   document.body.innerHTML = '<div id="game"></div>';
   vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {} }));
   vi.stubGlobal('requestAnimationFrame', () => 1);
@@ -43,8 +47,9 @@ it.each([false, true])('starts and restores with a playback callback (throws: %s
   });
   const changes: string[] = [];
   const manager = {
-    FS: { analyzePath: () => ({ exists: true }), writeFile() {} },
+    FS: { analyzePath: () => ({ exists: true }), readFile: () => null, writeFile() {} },
     getSaveFilePath: () => 'probe.srm',
+    saveSaveFiles() {},
     loadSaveFiles: () => changes.push('load'),
     restart: () => changes.push('restart'),
     setFastForwardRatio: (rate: number) => changes.push(`ratio ${rate}`),
@@ -85,11 +90,19 @@ it.each([false, true])('starts and restores with a playback callback (throws: %s
     });
     await ejs.EJS_beforeStart();
     expect(changes).toEqual([]);
+    vi.advanceTimersByTime(35_000);
+    const bootProgress = ['load.progress', { phase: 'boot', loaded: 0, total: 1, cachedBytes: 0 }];
+    expect(runtime.send.mock.calls.filter(([type]) => type === 'load.progress')).toEqual(
+      Array.from({ length: 4 }, () => bootProgress),
+    );
     ejs.EJS_emulator.started = true;
     firstFrames.pop()!();
     ejs.EJS_onGameStart();
     expect(runtime.hooks.ready).toBe(true);
     expect(runtime.send).toHaveBeenCalledWith('load.done', expect.anything());
+    const reports = runtime.send.mock.calls.length;
+    vi.advanceTimersByTime(30_000);
+    expect(runtime.send).toHaveBeenCalledTimes(reports);
     expect(changes).toEqual(throws ? [] : ['ratio 2', 'fast-forward 1']);
 
     game!.restore({ saveSchemaVersion: 1, data: btoa('\x07') });

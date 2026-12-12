@@ -1,3 +1,4 @@
+import type { GameManifest } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
@@ -14,6 +15,8 @@ describe('Player design access', () => {
     const { app } = await makeApp(deps);
     getDesignRuntime(deps).source = source;
     expect((await publish(app)).status).toBe(201);
+    const publishedRuntime = { family: 'emscripten', threads: true } as const;
+    source.set(ids.game, ids.build, designDoc(), { wasmRuntime: publishedRuntime } as GameManifest);
     insertBuild(deps, source, { id: ids.build2 });
     source.set(ids.game, ids.build2, { ...designDoc(), globals: { 'world.gravity': 77 } });
     deps.db.update(schema.branches).set({ latestBuildId: ids.build2 }).where(eq(schema.branches.id, ids.main)).run();
@@ -39,7 +42,11 @@ describe('Player design access', () => {
     const published = await app.request(`${base}/branches/main/design`, { headers });
     const body = await published.json();
     expect(published.status, JSON.stringify(body)).toBe(200);
-    expect(body).toMatchObject({ buildId: ids.build, doc: { globals: { 'world.gravity': 9.8 } } });
+    expect(body).toMatchObject({
+      buildId: ids.build,
+      doc: { globals: { 'world.gravity': 9.8 } },
+      wasmRuntime: publishedRuntime,
+    });
     expect((await app.request(`${base}/builds/${ids.build2}/design`, { headers })).status).toBe(404);
     expect((await app.request(`${base}/branches/main/transactions?format=json`, { headers })).status).toBe(403);
     expect((await app.request(`${base}/branches/main/reapply/${ids.build2}`, { headers })).status).toBe(403);

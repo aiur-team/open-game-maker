@@ -1,3 +1,5 @@
+/* global self, caches, URL, location, fetch */
+
 // Two caches keep app code deploy-specific while durable art survives deploys.
 const BUILD = '__BUILD__',
   CACHE = 'ogm-' + BUILD,
@@ -29,6 +31,9 @@ self.addEventListener('fetch', (event) => {
     url.pathname.endsWith('/sw.js') ||
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/auth/') ||
+    (request.mode === 'navigate' &&
+      /^\/g\/[^/]+\/?$/i.test(url.pathname) &&
+      url.searchParams.get('wasmThreads') === '1') ||
     url.searchParams.has('ogm-version')
   ) {
     return;

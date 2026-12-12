@@ -49,6 +49,27 @@ describe('games-host server', () => {
     });
   }
 
+  it('isolates opted-in game documents while preserving the draft sandbox', async () => {
+    const host = app();
+    for (const path of ['/g/demo/b1/index.html', `/d/demo/b1/${'a'.repeat(43)}/index.html`]) {
+      const regular = await host.request(path);
+      const isolated = await host.request(`${path}?wasmThreads=1`);
+      expect(isolated.status).toBe(200);
+      expect(regular.headers.has('cross-origin-embedder-policy')).toBe(false);
+      expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+      expect(isolated.headers.get('cross-origin-resource-policy')).toBe('cross-origin');
+      expect(isolated.headers.get('content-security-policy')).toBe(regular.headers.get('content-security-policy'));
+    }
+    const script = await host.request('/g/demo/b1/game.js?wasmThreads=1');
+    expect(script.headers.has('cross-origin-embedder-policy')).toBe(false);
+    const workerHeaders = { 'Sec-Fetch-Dest': 'worker' };
+    const ordinaryWorker = await host.request('/g/demo/b1/game.js', { headers: workerHeaders });
+    expect(ordinaryWorker.headers.has('cross-origin-embedder-policy')).toBe(false);
+    const worker = await host.request('/g/demo/b1/game.js?wasmThreads=1', { headers: workerHeaders });
+    expect(worker.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+    expect(worker.headers.get('vary')).toContain('Sec-Fetch-Dest');
+  });
+
   // WebKit matches 'self' against nothing in a sandboxed (opaque-origin) frame, so on an iPhone a draft frame could not
   // fetch its own asset manifest and every owner saw "Try again" (2026-11-29). Its policy must name this host itself.
   it('names the games origin beside self in a sandboxed frame policy', async () => {

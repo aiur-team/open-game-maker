@@ -6,6 +6,31 @@ import { createGameFrame, HostError } from './frame.js';
 afterEach(() => document.body.replaceChildren());
 
 describe('createGameFrame', () => {
+  it.each([true, false])('scopes the iframe isolation opt-in to threaded launches (%s)', (wasmThreads) => {
+    const frame = createGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g1',
+      buildId: 'b1',
+      draftGrant: 'secret',
+      build: 'draft',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      params: { wasmThreads: '1' },
+      wasmThreads,
+      role: () => 'owner',
+    });
+    try {
+      expect(frame.iframe.getAttribute('sandbox')).toBe('allow-scripts allow-pointer-lock');
+      expect(frame.iframe.getAttribute('allow')?.includes('cross-origin-isolated *')).toBe(wasmThreads);
+      expect(new URL(frame.iframe.src).searchParams.get('wasmThreads')).toBe(wasmThreads ? '1' : null);
+    } finally {
+      frame.dispose();
+    }
+  });
+
   it('removes the game frame on an unsupported runtime failure', () => {
     const container = document.createElement('div');
     const onError = vi.fn();
