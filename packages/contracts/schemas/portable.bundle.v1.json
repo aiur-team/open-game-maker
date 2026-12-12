@@ -651,5 +651,18 @@
       "additionalProperties": false
     }
   ],
+  "type": "object",
+  "if": {
+    "required": [
+      "worker"
+    ]
+  },
+  "then": {
+    "properties": {
+      "profile": {
+        "const": "mini"
+      }
+    }
+  },
   "$id": "https://open-game-maker-2000.local/schemas/portable.bundle.v1.json"
 }

@@ -4,6 +4,7 @@ import ts from 'typescript';
 
 import type { Profile } from '@ogm/contracts';
 import type { PortableFinding } from './portable-check.js';
+import { excludedFromPortableSnapshot } from './portable-source-snapshot.js';
 
 const CODE = /\.(?:[cm]?[jt]sx?)$/iu;
 const SOURCE = /\.(?:[cm]?[jt]sx?|html)$/iu;
@@ -88,8 +89,18 @@ function localImport(root: string, from: string, specifier: string): string | un
 
 function workerPath(root: string, absolute: string): string | undefined {
   const local = relative(root, absolute).split(sep).join('/');
-  if (!isAbsolute(local) && !local.startsWith('../') && !TEST.test(local) && portablePath(root, absolute) === local)
+  if (
+    !isAbsolute(local) &&
+    !local.startsWith('../') &&
+    !TEST.test(local) &&
+    !excludedFromPortableSnapshot(local) &&
+    portablePath(root, absolute) === local
+  )
     return local;
+}
+
+function isWorkerCode(path: string): boolean {
+  return WORKER_CODE.test(path) && !/\.d\.m?ts$/u.test(path);
 }
 
 /** Resolve the same contained modules for the worker check and for the Mini bundler. */
@@ -102,32 +113,27 @@ export function resolvePortableWorkerModule(root: string, from: string, specifie
     ...(SOURCE_EXTENSIONS[extension] ?? []).map((ext) => path.slice(0, -extension.length) + ext),
     ...(!extension ? ['.ts', '.js', '.mts', '.mjs', '/index.ts', '/index.js'].map((ext) => path + ext) : []),
   ];
-  return candidates
-    .filter((candidate) => WORKER_CODE.test(candidate) || candidate.endsWith('.json'))
-    .map((candidate) => workerPath(root, candidate))
-    .find((candidate) => candidate !== undefined);
+  for (const candidate of candidates) {
+    if (!isWorkerCode(candidate) && !candidate.endsWith('.json')) continue;
+    const module = workerPath(root, candidate);
+    if (module !== undefined) return module;
+  }
 }
 
 function isTypeOnlyModule(node: ts.Node): boolean {
   if (ts.isTypeOnlyImportOrExportDeclaration(node)) return true;
-  if (ts.isImportDeclaration(node)) {
-    const clause = node.importClause;
-    if (clause?.isTypeOnly) return true;
-    return Boolean(
-      clause &&
-      !clause.name &&
-      clause.namedBindings &&
-      ts.isNamedImports(clause.namedBindings) &&
-      clause.namedBindings.elements.length &&
-      clause.namedBindings.elements.every((specifier) => specifier.isTypeOnly),
-    );
-  }
+  // esbuild resolves an inline `export { type T } from ...` as an ESM dependency.
+  if (ts.isExportDeclaration(node)) return node.isTypeOnly;
+  if (!ts.isImportDeclaration(node)) return false;
+  const clause = node.importClause;
+  if (clause?.isTypeOnly) return true;
+  const bindings = clause?.namedBindings;
   return Boolean(
-    ts.isExportDeclaration(node) &&
-    node.exportClause &&
-    ts.isNamedExports(node.exportClause) &&
-    node.exportClause.elements.length &&
-    node.exportClause.elements.every((specifier) => specifier.isTypeOnly),
+    !clause?.name &&
+    bindings &&
+    ts.isNamedImports(bindings) &&
+    bindings.elements.length &&
+    bindings.elements.every((specifier) => specifier.isTypeOnly),
   );
 }
 
@@ -170,8 +176,38 @@ export function checkPortableSource(
     });
   };
 
+  const checkFeatures = (node: ts.Node, source: ts.SourceFile, profile?: Profile) => {
+    const position = node.getStart(source);
+    const report = (code: string, message: string) => finding(source, position, code, message, profile);
+    const jsx =
+      (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(source) === 'input';
+    const text = ts.isStringLiteralLike(node)
+      ? INPUT.exec(node.text)
+      : ts.isTemplateHead(node)
+        ? INPUT.exec(node.text)
+        : null;
+    if (jsx || text) report('text-input', 'Use host.textEntry for text input instead of an HTML input.');
+    if (!ts.isCallExpression(node)) return;
+    const method = nameOf(node.expression);
+    const arg = stringValue(node.arguments[0]);
+    if (method === 'createElement' && arg?.toLowerCase() === 'input')
+      report('text-input', 'Use host.textEntry for text input instead of creating an HTML input.');
+    if (method === 'prompt') report('text-prompt', 'Use host.textEntry for text input instead of prompt().');
+    if (method === 'addEventListener' && arg && KEY_EVENT.test(arg))
+      report('raw-key-listener', `Use host input actions instead of a raw ${arg} listener.`);
+    if (
+      method === 'submit' &&
+      ts.isPropertyAccessExpression(node.expression) &&
+      nameOf(node.expression.expression) === 'scores' &&
+      arg !== undefined &&
+      !options.scoreboards.has(arg)
+    )
+      report('undeclared-scoreboard', `Declare scoreboard "${arg}" before submitting to it.`);
+  };
+
   let migration = false;
-  for (const path of [...new Set([...matches(root, 'src/**/*'), ...matches(root, 'index.html')])]) {
+  const projectSources = new Set([...matches(root, 'src/**/*'), ...matches(root, 'index.html')]);
+  for (const path of projectSources) {
     if (/\.html$/iu.test(path)) {
       const source = read(path);
       const markup = source.text.replace(/<!--[\s\S]*?-->/gu, (comment) => comment.replace(/[^\n]/gu, ' '));
@@ -181,16 +217,7 @@ export function checkPortableSource(
       continue;
     }
     scan(path, (node, source) => {
-      const position = node.getStart(source);
-      const jsx =
-        (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) && node.tagName.getText(source) === 'input';
-      const text = ts.isStringLiteralLike(node)
-        ? INPUT.exec(node.text)
-        : ts.isTemplateHead(node)
-          ? INPUT.exec(node.text)
-          : null;
-      if (jsx || text)
-        finding(source, position, 'text-input', 'Use host.textEntry for text input instead of an HTML input.');
+      checkFeatures(node, source);
       if (ts.isMethodDeclaration(node) || ts.isPropertyAssignment(node) || ts.isShorthandPropertyAssignment(node)) {
         const key = ts.isIdentifier(node.name) ? node.name.text : stringValue(node.name);
         if (key === 'migrate') {
@@ -201,23 +228,6 @@ export function checkPortableSource(
             ts.isFunctionExpression(node.initializer) ||
             ts.isIdentifier(node.initializer);
         }
-      }
-      if (!ts.isCallExpression(node)) return;
-      const method = nameOf(node.expression);
-      const arg = stringValue(node.arguments[0]);
-      if (method === 'createElement' && arg?.toLowerCase() === 'input')
-        finding(source, position, 'text-input', 'Use host.textEntry for text input instead of creating an HTML input.');
-      if (method === 'prompt')
-        finding(source, position, 'text-prompt', 'Use host.textEntry for text input instead of prompt().');
-      if (method === 'addEventListener' && arg && KEY_EVENT.test(arg))
-        finding(source, position, 'raw-key-listener', `Use host input actions instead of a raw ${arg} listener.`);
-      if (
-        method === 'submit' &&
-        ts.isPropertyAccessExpression(node.expression) &&
-        nameOf(node.expression.expression) === 'scores'
-      ) {
-        if (arg !== undefined && !options.scoreboards.has(arg))
-          finding(source, position, 'undeclared-scoreboard', `Declare scoreboard "${arg}" before submitting to it.`);
       }
     });
   }
@@ -234,7 +244,9 @@ export function checkPortableSource(
     const visit = (path: string) => {
       if (visited.has(path)) return;
       visited.add(path);
+      const checkWorkerFeatures = worker && !projectSources.has(path);
       scan(path, (node, source) => {
+        if (checkWorkerFeatures) checkFeatures(node, source, profile);
         const position = node.getStart(source);
         const imported = moduleName(node);
         if (worker) {
@@ -253,7 +265,7 @@ export function checkPortableSource(
                 source,
                 position,
                 'worker-import',
-                `Worker import "${imported}" must resolve to a JavaScript, TypeScript or JSON file in the checked game source.`,
+                `Worker import "${imported}" must resolve to executable JavaScript or TypeScript, or JSON, in the checked game source. Use export type for type-only re-exports.`,
                 profile,
               );
             } else if (WORKER_CODE.test(target)) visit(target);
@@ -310,14 +322,14 @@ export function checkPortableSource(
   }
   if (options.miniWorker) {
     const entry = workerPath(root, resolve(root, options.miniWorker));
-    if (entry && WORKER_CODE.test(entry)) checkGraph([entry], 'mini', true);
+    if (entry && isWorkerCode(entry)) checkGraph([entry], 'mini', true);
     else {
       issues.push({
         severity: 'error',
         code: 'worker-entry-missing',
         file: 'gm.manifest.json',
         profile: 'mini',
-        message: `Mini worker entry "${options.miniWorker}" must identify a JavaScript or TypeScript file in the checked game source.`,
+        message: `Mini worker entry "${options.miniWorker}" must identify an executable JavaScript or TypeScript file in the checked game source.`,
       });
     }
   }

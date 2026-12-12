@@ -184,6 +184,19 @@ For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
 waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
 
+## Export a Mini game worker
+
+An OGM game can declare one optional worker under `portable.entries.mini.worker` in `gm.manifest.json`. For example,
+`{"entry":"src/mini/cpu-worker.ts","file":"cpu-worker.mjs"}` declares a project-relative source file and the filename
+to pass to `host.worker.start('cpu-worker.mjs')`. The filename starts with a lowercase letter or digit, contains up to
+64 lowercase letters, digits, underscores or hyphens before the `.mjs` suffix, and sits beside `game.js` in the package.
+
+Run `gm check portable --profile mini` to check the worker and its dependencies. Use static relative imports of
+`.js`, `.mjs`, `.ts`, `.mts` or `.json` from the checked game source. Type-only imports and `export type` declarations
+can reference types from packages. `gm export --profile mini` bundles the worker as `game/cpu-worker.mjs` and counts
+its bytes toward the Mini bundle and boot budgets. The Mini publish step places it at the package root and records its
+size and hash. Running the worker requires a Mini player with HX-57 worker support.
+
 ## Verify a game
 
 Measure the second games-list load in a phone-sized browser with the QA account. The command reports the named game's

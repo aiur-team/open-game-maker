@@ -31,8 +31,11 @@ it('checks, exports and packs the declared worker under the name the game starts
     join(cwd, worker.entry),
     `import type { ActionFrame } from '@ogm/contracts';
 import { type GameModule } from '@ogm/contracts/browser';
+export type { Profile } from '@ogm/contracts';
 import { apply } from './calculate.js';
-globalThis.onmessage = ({ data }) => globalThis.postMessage(apply(data));`,
+export const moduleUrl = import.meta.url;
+const calculate = await Promise.resolve(apply);
+globalThis.onmessage = ({ data }) => globalThis.postMessage(calculate(data));`,
   );
   await writeFile(
     join(cwd, 'src/mini/calculate.ts'),
@@ -87,7 +90,8 @@ export const apply = (value: number) => value * settings.multiplier;`,
     harness,
     `import { parentPort, workerData } from 'node:worker_threads';
 globalThis.postMessage = (data) => parentPort.postMessage(data);
-await import(workerData);
+const worker = await import(workerData);
+if (worker.moduleUrl !== workerData) throw new Error('Expected an ES module with its packed URL');
 parentPort.on('message', (data) => globalThis.onmessage({ data }));`,
   );
   const thread = new Worker(harness, { workerData: pathToFileURL(join(unpacked, worker.file)).href });

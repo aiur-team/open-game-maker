@@ -133,14 +133,14 @@ describe('profile selection and inputs', () => {
 });
 
 describe('source eligibility and persistence', () => {
-  const workerManifest = () =>
+  const workerManifest = (entry = 'src/mini/cpu-worker.ts') =>
     manifest({
       portable: portable({
         entries: {
           mini: {
             entry: 'src/main.ts',
             requires: [],
-            worker: { entry: 'src/mini/cpu-worker.ts', file: 'cpu-worker.mjs' },
+            worker: { entry, file: 'cpu-worker.mjs' },
           },
         },
       }),
@@ -186,16 +186,45 @@ export const input = [knobs, value, id];`,
         "import 'zod';",
         'void import(`./${Date.now()}.js`);',
         "importScripts('./more.js');",
+        "export { type External } from 'types-only';",
       ].join('\n'),
     );
     const result = checkPortable(game, 'mini');
     expect(result.ok).toBe(false);
     expect(result.findings.filter(({ severity }) => severity === 'error')).toEqual(
-      [1, 2, 3, 4, 5, 6, 7].map((line) =>
+      [1, 2, 3, 4, 5, 6, 7, 8].map((line) =>
         expect.objectContaining({ code: 'worker-import', profile: 'mini', file: 'src/mini/cpu-worker.ts', line }),
       ),
     );
   });
+
+  it('checks portability on worker files outside src', () => {
+    workerManifest('workers/cpu.ts');
+    write('workers/cpu.ts', "import './input.ts';\nprompt('initials');");
+    write('workers/input.ts', "globalThis.addEventListener('keydown', () => {});");
+
+    expect(checkPortable(game, 'mini').findings.filter(({ severity }) => severity === 'error')).toEqual([
+      expect.objectContaining({ code: 'raw-key-listener', profile: 'mini', file: 'workers/input.ts', line: 1 }),
+      expect.objectContaining({ code: 'text-prompt', profile: 'mini', file: 'workers/cpu.ts', line: 2 }),
+    ]);
+  });
+
+  it.each(['workers/cpu.d.ts', 'workers/cpu.d.mts', 'export/cpu.ts', 'public/assets/cpu.ts'])(
+    'rejects %s as both a worker entry and a runtime import',
+    (entry) => {
+      workerManifest(entry);
+      write(entry, 'export {};');
+      expect(checkPortable(game, 'mini').findings).toContainEqual(
+        expect.objectContaining({ code: 'worker-entry-missing', profile: 'mini' }),
+      );
+
+      workerManifest('cpu.ts');
+      write('cpu.ts', `import './${entry}';`);
+      expect(checkPortable(game, 'mini').findings).toContainEqual(
+        expect.objectContaining({ code: 'worker-import', profile: 'mini', file: 'cpu.ts', line: 1 }),
+      );
+    },
+  );
 
   it('follows local renderer imports from simulation and no-DOM entries', () => {
     manifest({ portable: portable({ sim: ['src/sim/**'] }) });

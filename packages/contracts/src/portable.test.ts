@@ -1,9 +1,11 @@
 import { readFileSync } from 'node:fs';
+import { Ajv2020 } from 'ajv/dist/2020.js';
 import { describe, expect, it } from 'vitest';
 
 import { tierSchema } from './assets.js';
 import { gameToHostSchema, hostToGameSchema } from './bridge.js';
 import { gameManifestSchema } from './game.js';
+import { portableBundleSchema } from './portable-bundle.js';
 import {
   portableManifestSchema,
   profileSchema,
@@ -87,6 +89,26 @@ describe('portable contracts', () => {
       expect(
         portableManifestSchema.safeParse({ ...manifest, entries: { mini: { ...mini, worker: invalid } } }).success,
       ).toBe(false);
+    }
+  });
+
+  it('allows worker metadata only on Mini bundles in both the runtime and emitted schema', () => {
+    const bundle = portableBundleSchema.parse(
+      JSON.parse(readFileSync(new URL('../fixtures/portable/bundle.json', import.meta.url), 'utf8')),
+    );
+    const schema = JSON.parse(
+      readFileSync(new URL('../schemas/portable.bundle.v1.json', import.meta.url), 'utf8'),
+    ) as object;
+    const validate = new Ajv2020({ strictRequired: false, allowUnionTypes: true }).compile(schema);
+    const worker = 'cpu-worker.mjs';
+    for (const [candidate, valid] of [
+      [bundle, true],
+      [{ ...bundle, worker }, true],
+      [{ ...bundle, profile: 'deck' }, true],
+      [{ ...bundle, profile: 'deck', worker }, false],
+    ] as const) {
+      expect(portableBundleSchema.safeParse(candidate).success).toBe(valid);
+      expect(validate(candidate)).toBe(valid);
     }
   });
 

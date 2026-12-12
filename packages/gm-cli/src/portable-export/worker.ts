@@ -15,9 +15,10 @@ export async function buildPortableWorker(cwd: string, worker: { entry: string; 
     absWorkingDir: root,
     entryPoints: [entry],
     outfile: worker.file,
-    format: 'iife',
+    format: 'esm',
     platform: 'browser',
     target: 'es2020',
+    supported: { 'top-level-await': true },
     // Type-only specifiers must not preserve side-effect imports from the project's TypeScript settings.
     tsconfigRaw: { compilerOptions: { verbatimModuleSyntax: false } },
     bundle: true,

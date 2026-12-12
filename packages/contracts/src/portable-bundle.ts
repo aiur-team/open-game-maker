@@ -57,6 +57,11 @@ export const portableBundleSchema = z
   .refine((value) => value.kind !== 'ogm' || value.worker === undefined || value.profile === 'mini', {
     path: ['worker'],
     message: 'Only Mini bundles can contain a worker',
+  })
+  .meta({
+    type: 'object',
+    if: { required: ['worker'] },
+    then: { properties: { profile: { const: 'mini' } } },
   });
 export type PortableBundle = z.infer<typeof portableBundleSchema>;
 

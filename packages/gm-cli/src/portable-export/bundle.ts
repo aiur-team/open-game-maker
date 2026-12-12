@@ -13,12 +13,12 @@ import { profileBudgetReports } from '../commands/build/assets/budget.js';
 import { assertNoSymlinks } from '../commands/build/assets/files.js';
 import { readGameCodeCredits } from '../credits.js';
 import { readLock } from '../lock.js';
+import { excludedFromPortableSnapshot } from '../portable-source-snapshot.js';
 import { localAssetReferences, readPortableAssets } from './assets.js';
 import { buildExportAssets, checkExportProfile, checkExportRights } from './checks.js';
 import { buildPortableWorker } from './worker.js';
 
 const GBA_SRAM_BYTES = 32_768;
-const ignoredDirectories = new Set(['.git', '.gm', 'assets-local', 'dist', 'export', 'node_modules']);
 
 function childPath(root: string, path: string) {
   const candidate = resolve(root, path);
@@ -48,13 +48,11 @@ async function privateGameSource(cwd: string, temporary: string) {
   // TMPDIR can be below the gamebuilder checkout. Each source entry is copied independently.
   const ownTemporary = relative(cwd, temporary).split(sep)[0];
   for (const entry of await readdir(cwd, { withFileTypes: true })) {
-    if (ignoredDirectories.has(entry.name) || entry.name === ownTemporary || entry.name.startsWith('.env')) continue;
+    if (excludedFromPortableSnapshot(entry.name) || entry.name === ownTemporary || entry.name.startsWith('.env'))
+      continue;
     await cp(join(cwd, entry.name), join(game, entry.name), {
       recursive: true,
-      filter: (path) => {
-        const local = relative(cwd, path).split(sep).join('/');
-        return !ignoredDirectories.has(basename(path)) && local !== 'public/a' && local !== 'public/assets';
-      },
+      filter: (path) => !excludedFromPortableSnapshot(relative(cwd, path).split(sep).join('/')),
     });
   }
   const settings = join(cwd, '.gm/game.json');
