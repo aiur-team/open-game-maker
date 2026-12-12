@@ -45,7 +45,7 @@ function attributes(source: string): Map<string, string> {
 const offOrigin = (url: string) => /^(?:[a-z][a-z\d+.-]*:)?\/\//iu.test(url.trim());
 
 /** The CSP problems in one HTML document, each naming the element the games host would block. */
-export function cspProblemsInHtml(html: string): string[] {
+export function cspProblemsInHtml(html: string, { checkInlineStyles = false } = {}): string[] {
   const problems: string[] = [];
   const text = html.replace(/<!--[\s\S]*?-->/gu, '');
   const bodiless = text.replace(
@@ -54,12 +54,18 @@ export function cspProblemsInHtml(html: string): string[] {
       const type = (attributes(attrs).get('type') ?? '').trim().toLowerCase();
       if (tag.toLowerCase() === 'script' && !attributes(attrs).has('src') && JS_TYPES.has(type) && body.trim())
         problems.push('an inline <script>');
+      if (checkInlineStyles && tag.toLowerCase() === 'style') problems.push(...cspProblemsInCss(body));
       return `<${tag}${attrs}>`;
     },
   );
   for (const [, rawTag, rawAttrs] of bodiless.matchAll(TAG)) {
     const tag = rawTag!.toLowerCase();
     const attrs = attributes(rawAttrs!);
+    const inlineStyle = attrs.get('style');
+    if (checkInlineStyles && inlineStyle) {
+      const css = inlineStyle.replace(/&(?:quot|#0*34|#x0*22);/giu, '"').replace(/&(?:apos|#0*39|#x0*27);/giu, "'");
+      problems.push(...cspProblemsInCss(css));
+    }
     for (const name of attrs.keys())
       if (/^on[a-z]+$/u.test(name)) problems.push(`an inline ${name} handler on <${tag}>`);
     for (const [name, value] of attrs)

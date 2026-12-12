@@ -12,9 +12,9 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { build as viteBuild } from 'vite';
-import type { GameManifest } from '@ogm/contracts';
+import { UI_LIBRARY_MAX_FILES, type GameManifest } from '@ogm/contracts';
 import { gmBuildArtifacts } from './index.js';
 
 const roots: string[] = [];
@@ -168,9 +168,11 @@ describe('published game UI library', () => {
   });
 
   it.each([
-    ['index.html', '<link rel="stylesheet" href="https://fonts.example/gallery.css">'],
-    ['gallery.css', '@font-face { src: url(https://fonts.example/gallery.woff2) }'],
-  ])('omits %s when its gallery dependencies would be blocked by the games host', (file, contents) => {
+    ['linked stylesheet', 'index.html', '<link rel="stylesheet" href="https://fonts.example/gallery.css">'],
+    ['font source', 'gallery.css', '@font-face { src: url(https://fonts.example/gallery.woff2) }'],
+    ['style block', 'index.html', '<style>@import "https://fonts.example/gallery.css";</style>'],
+    ['style attribute', 'index.html', '<div style="background: url(https://images.example/chip.png)"></div>'],
+  ])('omits a gallery whose %s would be blocked by the games host', (_dependency, file, contents) => {
     const input = game();
     mkdirSync(join(input.design, 'ui'));
     pointer(input.design, 'design/ui/index.html');
@@ -534,6 +536,54 @@ describe('published game UI library', () => {
         'ui-library/game.js': { fileName: 'ui-library/game.js', type: 'asset', source: 'game code' },
       }),
     ).toThrow(/ui.library/i);
+  });
+
+  it('omits the gallery if it would exceed the upload archive entry limit', () => {
+    const input = game();
+    const outDir = join(input.root, 'dist');
+    mkdirSync(join(outDir, 'copied-public-dir'), { recursive: true });
+    const designDir = join(input.design, 'game');
+    mkdirSync(designDir);
+    writeFileSync(join(designDir, 'level.json'), readFileSync(join(input.design, 'level.json')));
+    mkdirSync(join(input.design, 'ui'));
+    pointer(input.design, 'design/ui/index.html');
+    writeFileSync(join(input.design, 'ui/index.html'), 'gallery');
+    // Leave room for the tar root, directories, metadata and gallery at the boundary.
+    const bundle = Object.fromEntries(
+      Array.from({ length: UI_LIBRARY_MAX_FILES - 12 }, (_, index) => {
+        const fileName = `assets/asset-${index}.txt`;
+        return [fileName, { fileName, type: 'asset' as const, source: '' }];
+      }),
+    );
+    const plugin = gmBuildArtifacts({
+      manifest: input.manifest,
+      designDir,
+      assetsLockFile: join(input.root, 'assets.lock.json'),
+    });
+    const build = () => {
+      const files = new Map<string, string | Uint8Array>();
+      const warn = vi.fn();
+      plugin.generateBundle.call(
+        {
+          emitFile(file) {
+            files.set(file.fileName, file.source);
+            return file.fileName;
+          },
+          warn,
+        },
+        { dir: outDir },
+        bundle,
+        true,
+      );
+      return { files, warn };
+    };
+
+    expect(build().files.has('ui-library/index.html')).toBe(true);
+    writeFileSync(join(outDir, 'copied-public-dir/file.txt'), 'one more archive entry');
+    const { files, warn } = build();
+    expect(JSON.parse(String(files.get('manifest.json')))).not.toHaveProperty('uiLibrary');
+    expect(files.has('ui-library/index.html')).toBe(false);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('upload archive entry limit'));
   });
 
   it.each([

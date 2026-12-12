@@ -144,7 +144,7 @@ export async function createPreview(
       const previewLock = join(temporary, UI_LIBRARY_PREVIEW_LOCK_FILE);
       if (!(await verifyUiLibraryContents(temporary, manifest.data.uiLibrary, previewLock)))
         throw new BadArchive('manifest_invalid');
-      await rm(previewLock, { force: true });
+      if (manifest.data.uiLibrary !== undefined) await rm(previewLock, { force: true });
       const integrations = await scanBuild(temporary);
       if (integrations.credentials.length) throw new BadArchive('provider_credential');
       if (integrations.paid.length && !paidApisDuringGameplay(deps.db)) throw new BadArchive('paid_integration');

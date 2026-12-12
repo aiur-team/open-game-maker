@@ -8,6 +8,7 @@ import { paintedSceneryControls } from '../scenery/painted-controls.js';
 import { assertNoGameMenu, type BundleFile } from './shell-menu.js';
 import {
   containsPath,
+  exceedsBuildArchiveEntryLimit,
   missingUiLibraryAssets,
   uiLibraryArtifacts,
   uiLibraryCspFiles,
@@ -26,6 +27,7 @@ import {
   UI_LIBRARY_MAX_BYTES,
   UI_LIBRARY_MAX_FILE_BYTES,
   UI_LIBRARY_MAX_FILES,
+  UI_LIBRARY_PREVIEW_LOCK_FILE,
   uiLibraryLockEvidence,
   unverifiedUiLibraryFiles,
   type CreditsDocument,
@@ -361,6 +363,30 @@ export function gmBuildArtifacts(options: {
           if (gallerySource && containsPath(realpathSync(previous), realpathSync(gallerySource)))
             throw new Error('design/ui-library.json: gallery source is inside the gallery output directory');
           rmSync(previous, { force: true, recursive: true });
+        }
+      }
+      if (library) {
+        const paths = [
+          ...Object.keys(bundle),
+          'index.html',
+          MANIFEST_FILE,
+          DESIGN_FILE,
+          CREDITS_FILE,
+          ...(scenery === undefined ? [] : [SCENERY_FILE]),
+          ...(existsSync(join(galleryRoot, 'achievements.json')) ? ['achievements.json'] : []),
+          // Publish and preview stage the source lock under different names. Leave room for one entry.
+          ...(existsSync(join(galleryRoot, 'assets.lock.json')) ? [UI_LIBRARY_PREVIEW_LOCK_FILE] : []),
+          UI_LIBRARY_LOCK_FILE,
+          ...library.files.map(({ fileName }) => fileName),
+        ];
+        if (exceedsBuildArchiveEntryLimit(isWrite ? output?.dir : undefined, paths)) {
+          const message =
+            'design/ui-library.json: gallery omitted; the build would exceed the upload archive entry limit';
+          if (this.warn) this.warn(message);
+          else console.warn(message);
+          delete manifest.uiLibrary;
+          library = undefined;
+          libraryLock = undefined;
         }
       }
       for (const file of library?.files ?? []) this.emitFile({ type: 'asset', ...file });

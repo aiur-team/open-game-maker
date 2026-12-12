@@ -160,6 +160,8 @@ export const uiLibraryPathSchema = z
   .max(1024)
   .regex(/^ui-library\/(?!\.)[^/\\?#%\p{Cc}]+\.html$/u);
 
+export const GAME_BUILD_MAX_ARCHIVE_ENTRIES = 20_000;
+
 export const gameManifestSchema = z.looseObject({
   /** Omit for games that do not declare WebAssembly requirements. */
   wasmRuntime: wasmRuntimeSchema.optional(),

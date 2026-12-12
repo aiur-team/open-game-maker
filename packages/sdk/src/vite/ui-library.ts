@@ -1,8 +1,9 @@
-import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
+import { basename, dirname, extname, isAbsolute, join, posix, relative, sep } from 'node:path';
 import {
   cspProblemsInCss,
   cspProblemsInHtml,
+  GAME_BUILD_MAX_ARCHIVE_ENTRIES,
   UI_LIBRARY_MAX_BYTES,
   UI_LIBRARY_MAX_FILE_BYTES,
   UI_LIBRARY_MAX_FILES,
@@ -28,6 +29,24 @@ function fitsUploadArchive(path: string): boolean {
     if (Buffer.byteLength(name.slice(split + 1)) <= 100) return true;
   }
   return false;
+}
+
+/** An upload counts the tar root and directories alongside regular files. */
+export function exceedsBuildArchiveEntryLimit(outputDir: string | undefined, paths: string[]): boolean {
+  const entries = new Set(['.']);
+  if (outputDir && existsSync(outputDir)) {
+    for (const entry of readdirSync(outputDir, { recursive: true, withFileTypes: true })) {
+      entries.add(relative(outputDir, join(entry.parentPath, entry.name)).split(sep).join('/'));
+    }
+  }
+  for (const path of paths) {
+    let entry = path;
+    while (!entries.has(entry)) {
+      entries.add(entry);
+      entry = posix.dirname(entry);
+    }
+  }
+  return entries.size > GAME_BUILD_MAX_ARCHIVE_ENTRIES;
 }
 
 /** Resolve the declared gallery before Vite copies its public directory. */
@@ -125,8 +144,10 @@ export function uiLibraryCspFiles(files: UiLibraryFile[]): string[] {
   const decoder = new TextDecoder();
   for (const { fileName, source } of files) {
     const ext = extname(fileName).toLowerCase();
-    const check = ext === '.css' ? cspProblemsInCss : ext === '.html' || ext === '.htm' ? cspProblemsInHtml : null;
-    if (check && check(decoder.decode(source)).length > 0) blocked.push(fileName);
+    if (ext !== '.css' && ext !== '.html' && ext !== '.htm') continue;
+    const text = decoder.decode(source);
+    const problems = ext === '.css' ? cspProblemsInCss(text) : cspProblemsInHtml(text, { checkInlineStyles: true });
+    if (problems.length > 0) blocked.push(fileName);
   }
   return blocked;
 }

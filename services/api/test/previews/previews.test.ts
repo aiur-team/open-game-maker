@@ -156,6 +156,16 @@ describe('review round previews', () => {
     await expect(createPreview(deps, ids.game, '12', SHA, bytes)).rejects.toThrow('manifest_invalid');
   });
 
+  it('preserves an authored file at the gallery verification path in a preview without a gallery', async () => {
+    const { deps } = setup();
+    const files = builtFiles();
+    writeFileSync(join(files, UI_LIBRARY_PREVIEW_LOCK_FILE), '{"runtime":true}');
+    const bytes = execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', files, '.']);
+    const preview = await createPreview(deps, ids.game, '12', SHA, bytes);
+    const directory = previewDirectory(deps, ids.game, preview.buildId);
+    expect(readFileSync(join(directory, UI_LIBRARY_PREVIEW_LOCK_FILE), 'utf8')).toBe('{"runtime":true}');
+  });
+
   it('keeps a declared gallery available without preloading it in the preview game', async () => {
     const { deps } = setup();
     const files = builtFiles();
