@@ -4,7 +4,6 @@
 }
 .scope-toolbar {
   --ogm-orb-md: 44px;
-  position: relative;
   display: grid;
   grid-template-areas: 'back title save' 'tabs tabs tabs';
   grid-template-columns: auto minmax(0, 1fr) auto;

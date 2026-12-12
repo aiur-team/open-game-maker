@@ -41,8 +41,8 @@ const wideToolbarQuery = '(min-width: 760px)';
 const readWideToolbar = () => window.matchMedia?.(wideToolbarQuery).matches ?? false;
 function watchWideToolbar(onChange: () => void) {
   const media = window.matchMedia?.(wideToolbarQuery);
-  media?.addEventListener('change', onChange);
-  return () => media?.removeEventListener('change', onChange);
+  media?.addEventListener?.('change', onChange);
+  return () => media?.removeEventListener?.('change', onChange);
 }
 
 const stateOf = (scope: AssetScope, key: Key, id: string): State =>
