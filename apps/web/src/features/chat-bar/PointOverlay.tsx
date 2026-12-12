@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Icon } from '../../components/Icon';
 import { GlassOrb, GlassPane } from '../../components/glass';
+import { preserveButtonEnter } from '../../lib/input/focus';
 import { openThreadPointing } from '../executor-thread/thread';
 import { describePoint, pointLabel, pointTarget } from './point';
 
@@ -91,7 +92,7 @@ export function PointOverlay({ onClose }: { onClose(restoreFocus: boolean): void
           </span>
         </div>
       ) : null}
-      <GlassPane strong className="executor-chat-bar">
+      <GlassPane strong className="executor-chat-bar" onKeyDown={preserveButtonEnter}>
         <GlassOrb aria-label="Cancel pointing" onClick={cancel} autoFocus>
           <Icon name="close" />
         </GlassOrb>

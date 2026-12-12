@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb, GlassPane } from '../../components/glass';
+import { preserveButtonEnter } from '../../lib/input/focus';
 import { openThread, useNewestThreadText, useThreadStore, useUnreadReplies } from '../executor-thread/thread';
 import { PointOverlay } from './PointOverlay';
 import './chat-bar.css';
@@ -20,7 +21,7 @@ export function ChatBar({ creatorId }: { creatorId: string }) {
     return <PointOverlay onClose={(restoreFocus) => setPointing(restoreFocus ? 'return-focus' : 'closed')} />;
   // The dialog returns focus to the same button when it closes.
   return (
-    <GlassPane strong className="executor-chat-bar" hidden={threadOpen}>
+    <GlassPane strong className="executor-chat-bar" hidden={threadOpen} onKeyDown={preserveButtonEnter}>
       <GlassOrb aria-label="Open the Executor chat" badge={unread || undefined} onClick={openThread}>
         <Icon name="chat" />
       </GlassOrb>
