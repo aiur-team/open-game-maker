@@ -61,6 +61,27 @@ it.each([
   expect(readFileSync(budgetPath, 'utf8')).toBe(budgets);
 });
 
+it.each([
+  ['symbolic', 'ln -s'],
+  ['hard', 'ln'],
+])('preserves budgets when a %s report link appears during measurement', (_, command) => {
+  const scratch = scratchDirectory();
+  const { bin, budgetPath } = measurementFixture(
+    scratch,
+    `${command} "$PERF_TEST_BUDGETS" "$PERF_TEST_REPORT" || exit "$?"`,
+  );
+  const reportPath = join(scratch, 'report.json');
+  writeFileSync(budgetPath, budgets);
+
+  // eslint-disable-next-line no-restricted-properties -- the stub uses ln from the runner's PATH
+  const env = { ...process.env, PERF_TEST_BUDGETS: budgetPath, PERF_TEST_REPORT: reportPath };
+  const result = runGate(['--budgets', budgetPath, '--json', reportPath, '--bin', bin, '--only', 'perf-work'], env);
+
+  expect(readFileSync(budgetPath, 'utf8')).toBe(budgets);
+  expect(result.status, result.stdout + result.stderr).toBe(2);
+  expect(result.stderr).toContain('--json must differ from --budgets');
+});
+
 it('updates the budget file through a symbolic link', () => {
   const scratch = scratchDirectory();
   const { bin, budgetPath, config } = measurementFixture(scratch);

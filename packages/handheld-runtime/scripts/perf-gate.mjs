@@ -2,8 +2,13 @@
 import { spawnSync } from 'node:child_process';
 import {
   chmodSync,
+  closeSync,
+  constants,
+  fstatSync,
+  ftruncateSync,
   mkdirSync,
   mkdtempSync,
+  openSync,
   readFileSync,
   realpathSync,
   renameSync,
@@ -326,6 +331,33 @@ function updateBudgets(path, original, config, engine, games, rows) {
   }
 }
 
+function checkReportTarget(
+  reportPath,
+  budgetPath,
+  reportFile = statSync(reportPath, { bigint: true, throwIfNoEntry: false }),
+) {
+  const budgetFile = statSync(budgetPath, { bigint: true, throwIfNoEntry: false });
+  if (
+    resolve(reportPath) === budgetPath ||
+    (budgetFile && reportFile && budgetFile.dev === reportFile.dev && budgetFile.ino === reportFile.ino)
+  ) {
+    throw new Error('--json must differ from --budgets');
+  }
+}
+
+function writeReport(reportPath, budgetPath, report) {
+  // Check the opened file because the report path can change during measurement.
+  const fd = openSync(reportPath, constants.O_WRONLY | constants.O_CREAT);
+  try {
+    const reportFile = fstatSync(fd, { bigint: true });
+    checkReportTarget(reportPath, budgetPath, reportFile);
+    if (reportFile.isFile()) ftruncateSync(fd, 0);
+    writeFileSync(fd, JSON.stringify(report, null, 2) + '\n');
+  } finally {
+    closeSync(fd);
+  }
+}
+
 function main() {
   const { values } = parseArgs({
     options: {
@@ -361,16 +393,7 @@ function main() {
     throw new Error(`budgets.json: ${error.message}`);
   }
 
-  if (values.json) {
-    const budgetsFile = statSync(path, { bigint: true, throwIfNoEntry: false });
-    const reportFile = statSync(values.json, { bigint: true, throwIfNoEntry: false });
-    if (
-      resolve(values.json) === path ||
-      (budgetsFile && reportFile && budgetsFile.dev === reportFile.dev && budgetsFile.ino === reportFile.ino)
-    ) {
-      throw new Error('--json must differ from --budgets');
-    }
-  }
+  if (values.json) checkReportTarget(values.json, path);
   if (!Object.hasOwn(config.devices, values.device)) throw new Error(`unknown device ${values.device}`);
   const device = config.devices[values.device];
   const selected = values.only?.split(',');
@@ -406,10 +429,7 @@ function main() {
     const rows = games.map((game, index) => checkGame(game, args[index], options));
     const ok = rows.every((row) => row.ok);
     printReport(rows, games, values.device, device);
-    if (values.json) {
-      const report = { games: rows, device: values.device, ok };
-      writeFileSync(values.json, JSON.stringify(report, null, 2) + '\n');
-    }
+    if (values.json) writeReport(values.json, path, { games: rows, device: values.device, ok });
     if (!ok) {
       console.error(`See ${readme} for budget and calibration details.`);
       return 1;
