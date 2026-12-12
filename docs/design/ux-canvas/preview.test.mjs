@@ -84,6 +84,52 @@ it('keeps Credits a placeholder in the More preview', () => {
   );
 });
 
+it('keeps a scrolled Asset Scope card focused through include, exclude and clear', () => {
+  const iframe = document.createElement('iframe');
+  document.body.append(iframe);
+  try {
+    const doc = iframe.contentDocument;
+    const root = preview('AssetScopeLandscape.dc.html', {}, doc);
+    const card = () => root.querySelector('button[aria-label^="Abstraction,"]');
+    const scroll = () => root.querySelector('.ab-body');
+    scroll().scrollTop = 100;
+    card().focus();
+
+    for (const [label, pressed] of [
+      ['Abstraction, 11 packs, included', 'true'],
+      ['Abstraction, 11 packs, excluded', 'false'],
+      ['Abstraction, 11 packs', 'false'],
+    ]) {
+      card().click();
+      expect(card().getAttribute('aria-label')).toBe(label);
+      expect(card().getAttribute('aria-pressed')).toBe(pressed);
+      expect(doc.activeElement === card()).toBe(true);
+      expect(scroll().scrollTop).toBe(100);
+    }
+
+    const styles = () =>
+      Array.from(root.querySelectorAll('[aria-label="Scope by"] button')).find((button) => button.textContent === 'Styles');
+    styles().focus();
+    styles().click();
+    expect(doc.activeElement === styles()).toBe(true);
+    expect(styles().getAttribute('aria-pressed')).toBe('true');
+    expect(root.querySelector('button[aria-label^="Low-poly 3D,"]')).not.toBeNull();
+  } finally {
+    iframe.remove();
+  }
+});
+
+it.each(['AssetScope.dc.html', 'AssetScopeStylesLandscape.dc.html'])(
+  'marks the unavailable actions as disabled in %s',
+  (board) => {
+    const root = preview(board);
+    const disabled = Array.from(root.querySelectorAll('button:disabled'), (button) =>
+      button.getAttribute('aria-label') ?? button.textContent.trim(),
+    );
+    expect(disabled).toEqual(expect.arrayContaining(['Back', 'Save', 'Packs']));
+  },
+);
+
 it('links only the save slot represented by the history preview', () => {
   const root = preview('Saves.dc.html');
   const links = root.querySelectorAll('.sv .open[href]');

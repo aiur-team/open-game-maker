@@ -16,9 +16,10 @@
 /* Asset scope (core #2382; wave 9, Kevin 2026-12-12: "players will not know these names, they should be cards with
    thumbnails"): which artists and styles a game draws from, as catalogue tiles showing that artist's or style's own
    assets with the name under them. Tap once to include (blue ring, tick), again to exclude (red ring), again to clear.
-   The check saves. Packs keep the approved list. */
+   The preview supports Artists and Styles. In the app, the check saves and Packs keep the approved list. */
 .sc-top{display:flex;align-items:center;gap:10px;padding:14px 14px 10px;flex:none}
 .sc-top .h1{flex:1;min-width:0;font-size:26px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc-top button:disabled,.ab-seg button:disabled{opacity:.55;cursor:default}
 .sc-seg{display:flex;padding:0 14px 12px;flex:none}
 .sc-seg .ab-seg{flex:1}.sc-seg .ab-seg button{flex:1}
 .sc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 12px;align-content:start}
@@ -30,19 +31,19 @@
 .sc-grid .tile .pk{font-size:12px;margin-top:-3px}
 </style>
 </helmet>
-<div class="g cat ab rim {{layCls}}" style="{{rootStyle}}">
+<div class="g cat ab rim {{layCls}}" style="{{rootStyle}}" ref="{{restoreScope}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="sc-top">
-<a class="gb round" href="ABAllowlist.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<button type="button" class="gb round" aria-label="Back" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button>
 <h1 class="h1">Goblin Cellar</h1>
-<sc-if value="{{land}}" hint-placeholder-val="{{ false }}"><div class="ab-seg" role="group" aria-label="Scope by"><button aria-pressed="{{artistsOn}}" onClick="{{showArtists}}">Artists</button><button aria-pressed="{{stylesOn}}" onClick="{{showStyles}}">Styles</button><button aria-pressed="false">Packs</button></div></sc-if>
-<button class="gb round acc" aria-label="Save"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
+<sc-if value="{{land}}" hint-placeholder-val="{{ false }}"><div class="ab-seg" role="group" aria-label="Scope by"><button data-scope-control="artists" aria-pressed="{{artistsOn}}" onClick="{{showArtists}}">Artists</button><button data-scope-control="styles" aria-pressed="{{stylesOn}}" onClick="{{showStyles}}">Styles</button><button type="button" disabled>Packs</button></div></sc-if>
+<button type="button" class="gb round acc" aria-label="Save" disabled><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></button>
 </div>
-<sc-if value="{{phone}}" hint-placeholder-val="{{ true }}"><div class="sc-seg"><div class="ab-seg" role="group" aria-label="Scope by"><button aria-pressed="{{artistsOn}}" onClick="{{showArtists}}">Artists</button><button aria-pressed="{{stylesOn}}" onClick="{{showStyles}}">Styles</button><button aria-pressed="false">Packs</button></div></div></sc-if>
+<sc-if value="{{phone}}" hint-placeholder-val="{{ true }}"><div class="sc-seg"><div class="ab-seg" role="group" aria-label="Scope by"><button data-scope-control="artists" aria-pressed="{{artistsOn}}" onClick="{{showArtists}}">Artists</button><button data-scope-control="styles" aria-pressed="{{stylesOn}}" onClick="{{showStyles}}">Styles</button><button type="button" disabled>Packs</button></div></div></sc-if>
 <div class="ab-body">
 <div class="tiles sc-grid">
 <sc-for list="{{cards}}" as="k" hint-placeholder-count="8">
-<button class="tile ab-asset {{k.cls}}" aria-pressed="{{k.on}}" aria-label="{{k.label}}" onClick="{{k.tap}}">
+<button class="tile ab-asset {{k.cls}}" data-scope-control="{{k.id}}" aria-pressed="{{k.on}}" aria-label="{{k.label}}" onClick="{{k.tap}}">
 <span class="im"><sc-if value="{{k.single}}" hint-placeholder-val="{{ false }}"><img src="{{k.img}}" class="{{k.imgCls}}" alt=""></sc-if><sc-if value="{{k.mosaic}}" hint-placeholder-val="{{ true }}"><span class="ab-mosaic {{k.qCls}}"><sc-for list="{{k.quad}}" as="q" hint-placeholder-count="4"><img src="{{q.img}}" class="{{q.cls}}" alt=""></sc-for></span></sc-if>
 <sc-if value="{{k.notOut}}" hint-placeholder-val="{{ true }}"><span class="ab-check"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if>
 <sc-if value="{{k.out}}" hint-placeholder-val="{{ false }}"><span class="ab-disic"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" aria-hidden="true"><path d="M6 12h12"></path></svg></span></sc-if>
@@ -103,15 +104,25 @@ class Component extends DCLogic {
       ]
     };
     var marks = st.marks || {};
+    function updateScope(event, patch) {
+      var control = event.currentTarget;
+      var list = control.closest('.g').querySelector('.ab-body');
+      // The preview runtime replaces the controls and list when state changes.
+      self._scopeRestore = {
+        scrollTop: patch.marks ? list.scrollTop : 0,
+        focus: control === control.ownerDocument.activeElement ? control.dataset.scopeControl : ''
+      };
+      self.setState(patch);
+    }
     var cards = LISTS[view].map(function (c) {
       var m = marks[c.id] !== undefined ? marks[c.id] : (c.in ? 1 : 0);
       var imgs = c.a.map(function (k) { return { img: B + A[k][0], cls: A[k][1] }; });
       return {
-        name: c.name, sub: c.sub, on: m === 1 ? 'true' : 'false', cls: m === 2 ? 'dis' : '', out: m === 2, notOut: m !== 2,
+        id: c.id, name: c.name, sub: c.sub, on: m === 1 ? 'true' : 'false', cls: m === 2 ? 'dis' : '', out: m === 2, notOut: m !== 2,
         single: imgs.length === 1, mosaic: imgs.length > 1, img: imgs[0].img, imgCls: imgs[0].cls === 'px' ? 'px' : 'cover',
         quad: imgs, qCls: imgs.length === 2 ? 'q2' : '',
         label: c.name + ', ' + c.sub + (m === 1 ? ', included' : (m === 2 ? ', excluded' : '')),
-        tap: function () { var n = Object.assign({}, marks); n[c.id] = (m + 1) % 3; self.setState({ marks: n }); }
+        tap: function (event) { var n = Object.assign({}, marks); n[c.id] = (m + 1) % 3; updateScope(event, { marks: n }); }
       };
     });
     var land = layout === 'landscape';
@@ -119,7 +130,15 @@ class Component extends DCLogic {
       layCls: land ? 'sc-land' : '', rootStyle: land ? 'width:844px;height:390px' : 'width:390px;height:844px',
       land: land, phone: !land,
       artistsOn: view === 'artists' ? 'true' : 'false', stylesOn: view === 'styles' ? 'true' : 'false',
-      showArtists: function () { self.setState({ view: 'artists' }); }, showStyles: function () { self.setState({ view: 'styles' }); },
+      showArtists: function (event) { updateScope(event, { view: 'artists' }); },
+      showStyles: function (event) { updateScope(event, { view: 'styles' }); },
+      restoreScope: function (root) {
+        var restore = self._scopeRestore;
+        if (!restore) return;
+        self._scopeRestore = null;
+        root.querySelector('.ab-body').scrollTop = restore.scrollTop;
+        if (restore.focus) root.querySelector('[data-scope-control="' + restore.focus + '"]')?.focus({ preventScroll: true });
+      },
       cards: cards
     };
   }
