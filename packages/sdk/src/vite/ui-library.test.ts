@@ -153,6 +153,44 @@ describe('published game UI library', () => {
     expect(build(input).get('ui-library/chip.png')).toEqual(chip);
   });
 
+  it('keeps the gallery when a library asset has an unrelated pack-relative path', () => {
+    const input = game();
+    mkdirSync(join(input.design, 'ui'));
+    pointer(input.design, 'design/ui/index.html');
+    writeFileSync(join(input.design, 'ui/index.html'), 'gallery');
+    registerAsset(input.root, 'design/ui/chip.png', Buffer.from([1, 2, 3]));
+    const lockPath = join(input.root, 'assets.lock.json');
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+    Object.assign(lock.assets[0], { id: 't1:fixture/chip@1', source: 'library' });
+    writeFileSync(lockPath, JSON.stringify(lock));
+
+    expect(build(input).get('ui-library/index.html')).toBeDefined();
+  });
+
+  it.each([
+    ['index.html', '<link rel="stylesheet" href="https://fonts.example/gallery.css">'],
+    ['gallery.css', '@font-face { src: url(https://fonts.example/gallery.woff2) }'],
+  ])('omits %s when its gallery dependencies would be blocked by the games host', (file, contents) => {
+    const input = game();
+    mkdirSync(join(input.design, 'ui'));
+    pointer(input.design, 'design/ui/index.html');
+    writeFileSync(join(input.design, 'ui/index.html'), '<link rel="stylesheet" href="gallery.css">');
+    writeFileSync(join(input.design, 'ui', file), contents);
+    const files = new Map<string, string | Uint8Array>();
+    const warnings: string[] = [];
+    gmBuildArtifacts({ manifest: input.manifest, designDir: input.design }).generateBundle.call({
+      emitFile(asset) {
+        files.set(asset.fileName, asset.source);
+        return asset.fileName;
+      },
+      warn: (message) => warnings.push(message),
+    });
+
+    expect(JSON.parse(String(files.get('manifest.json')))).not.toHaveProperty('uiLibrary');
+    expect(files.has('ui-library/index.html')).toBe(false);
+    expect(warnings.join(' ')).toContain(`games host CSP: ui-library/${file}`);
+  });
+
   it.each([
     'data:image/png;base64,AQID',
     'data:application/font-woff2;base64,AQID',

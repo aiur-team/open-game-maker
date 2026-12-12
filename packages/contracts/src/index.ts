@@ -69,3 +69,4 @@ export * from './private-catalogue-tile.js';
 export * from './supported-games.js';
 export * from './owned-data.js';
 export * from './ui-library.js';
+export * from './game-csp.js';

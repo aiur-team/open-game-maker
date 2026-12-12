@@ -141,6 +141,22 @@ describe('games routes', () => {
       })
       .run();
     const directory = join(deps.config.gamesRoot, game.id, 'build1');
+    deps.db
+      .insert(schema.builds)
+      .values({
+        id: 'build1',
+        gameId: game.id,
+        branchId: 'branch-card',
+        gitSha: 'a'.repeat(40),
+        sdkVersion: '1.0.0',
+        saveSchemaVersion: 1,
+        achievementCatalogHash: 'b'.repeat(64),
+        status: 'tested',
+        artifact: 'present',
+        artifactPath: directory,
+        createdAt: now,
+      })
+      .run();
     mkdirSync(join(directory, 'media'), { recursive: true });
     writeFileSync(join(directory, 'media', 'thumbnail.png'), 'card image');
     writeFileSync(join(directory, 'media', 'secret.png'), 'secret');

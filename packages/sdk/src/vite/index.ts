@@ -6,7 +6,13 @@ import { fileURLToPath } from 'node:url';
 import { sceneryToDesign } from '../scenery/design.js';
 import { paintedSceneryControls } from '../scenery/painted-controls.js';
 import { assertNoGameMenu, type BundleFile } from './shell-menu.js';
-import { containsPath, missingUiLibraryAssets, uiLibraryArtifacts, uiLibrarySource } from './ui-library.js';
+import {
+  containsPath,
+  missingUiLibraryAssets,
+  uiLibraryArtifacts,
+  uiLibraryCspFiles,
+  uiLibrarySource,
+} from './ui-library.js';
 
 import {
   AssetsLockSchema,
@@ -245,10 +251,16 @@ export function gmBuildArtifacts(options: {
         const hash = (source: Uint8Array) => createHash('sha256').update(source).digest('hex');
         const missing = missingUiLibraryAssets(galleryRoot, library, lock);
         const unverified = missing.length ? [] : unverifiedUiLibraryFiles(library.files, lock, hash);
-        if (missing.length || unverified.length) {
-          const message = missing.length
-            ? `design/ui-library.json: gallery omitted; restore locked media beside the gallery before building: ${missing.slice(0, 5).join(', ')}`
-            : `design/ui-library.json: gallery omitted; register redistributable assets and remove embedded media or authored .br files: ${unverified.slice(0, 5).join(', ')}`;
+        const blocked = missing.length || unverified.length ? [] : uiLibraryCspFiles(library.files);
+        let message: string | undefined;
+        if (missing.length)
+          message = `restore locked media beside the gallery before building: ${missing.slice(0, 5).join(', ')}`;
+        else if (unverified.length)
+          message = `register redistributable assets and remove embedded media or authored .br files: ${unverified.slice(0, 5).join(', ')}`;
+        else if (blocked.length)
+          message = `use local dependencies and separate scripts to comply with the games host CSP: ${blocked.slice(0, 5).join(', ')}`;
+        if (message) {
+          message = `design/ui-library.json: gallery omitted; ${message}`;
           if (this.warn) this.warn(message);
           else console.warn(message);
           library = undefined;

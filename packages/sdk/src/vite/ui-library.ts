@@ -1,6 +1,8 @@
 import { lstatSync, readFileSync, readdirSync, realpathSync } from 'node:fs';
-import { basename, dirname, isAbsolute, join, relative, sep } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, sep } from 'node:path';
 import {
+  cspProblemsInCss,
+  cspProblemsInHtml,
   UI_LIBRARY_MAX_BYTES,
   UI_LIBRARY_MAX_FILE_BYTES,
   UI_LIBRARY_MAX_FILES,
@@ -117,11 +119,24 @@ export function uiLibraryArtifacts(gameRoot: string, foldedDesignDir: string): U
   return { path: `ui-library/${basename(source)}`, sourceDirectory: dirname(source), files };
 }
 
+/** Gallery pages and stylesheets must pass the same content policy checks as the game. */
+export function uiLibraryCspFiles(files: UiLibraryFile[]): string[] {
+  const blocked: string[] = [];
+  const decoder = new TextDecoder();
+  for (const { fileName, source } of files) {
+    const ext = extname(fileName).toLowerCase();
+    const check = ext === '.css' ? cspProblemsInCss : ext === '.html' || ext === '.htm' ? cspProblemsInHtml : null;
+    if (check && check(decoder.decode(source)).length > 0) blocked.push(fileName);
+  }
+  return blocked;
+}
+
 /** Registration moves blob-backed media out of the checkout, so a directory scan alone can miss it. */
 export function missingUiLibraryAssets(gameRoot: string, library: UiLibrary, lock: AssetsLock): string[] {
   const present = new Set(library.files.map(({ fileName }) => fileName));
   const missing = new Set<string>();
   for (const asset of lock.assets) {
+    if (asset.source === 'library') continue; // These paths are relative to the asset pack.
     for (const { path } of [asset, ...(asset.files ?? [])]) {
       const source = join(gameRoot, path.replaceAll('\\', '/'));
       if (source === library.sourceDirectory || !containsPath(library.sourceDirectory, source)) continue;
