@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import sharp from 'sharp';
 import { describe, expect, it, vi } from 'vitest';
-import type { DatabaseSync } from 'node:sqlite';
+import { DatabaseSync } from 'node:sqlite';
 
 import {
   CatalogCursorExpired,
@@ -117,6 +117,38 @@ describe('Pixel Art Atlas', () => {
       searchCatalogPage(catalogue, { kind: 'sprite' }, 10).assets.filter((asset) => asset.id.includes('/sprites/')),
     ).toHaveLength(2);
     expect(searchCatalogPage(catalogue, { kind: 'sprite', use: 'in-game' }, 10).assets).toHaveLength(0);
+  });
+
+  it('classifies Atlas rows as items and pages them by caption', async () => {
+    const { root, index } = await atlasFixture();
+    const catalogue = buildCatalog(index, [{ id: 'angais-pixel-art-atlas' }]);
+    catalogue.atlas = { root, cards: index };
+    const path = ['visual', 'pixel', 'angais-pixel-art-atlas'];
+    const categories = searchCatalogPage(catalogue, { browse: { path, sort: 'az', mode: 'categories' } }, 1);
+    expect(categories.browser?.categories).toMatchObject([
+      { id: 'items', count: 2, samples: [{ title: 'red potion icon' }, { title: 'blue sword icon' }] },
+    ]);
+    const facets = searchCatalogPage(catalogue, { browse: { path, sort: 'az', mode: 'facets' } }, 1);
+    expect(facets.facets.pack).toEqual({ 'angais-pixel-art-atlas': 2 });
+    expect(facets.browser?.categories).toMatchObject([{ id: 'items', count: 2, samples: [] }]);
+
+    const query = { browse: { path: [...path, 'items'], sort: 'az' as const } };
+    const first = searchCatalogPage(catalogue, query, 1);
+    expect(first.assets.map(({ title }) => title)).toEqual(['blue sword icon']);
+    expect(first.nextCursor).toBeTruthy();
+    const second = searchCatalogPage(catalogue, query, 1, first.nextCursor!, false);
+    expect(second.assets.map(({ title }) => title)).toEqual(['red potion icon']);
+    expect(second.nextCursor).toBeNull();
+
+    // Existing intake databases predate the caption index.
+    const database = new DatabaseSync(atlasDatabasePath(root));
+    try {
+      database.exec('DROP INDEX sprites_caption');
+    } finally {
+      database.close();
+    }
+    const legacy = searchCatalogPage(catalogue, { browse: { ...query.browse, sort: 'za' } }, 2);
+    expect(legacy.assets.map(({ title }) => title)).toEqual(['red potion icon', 'blue sword icon']);
   });
 
   it('pages the complete atlas in stable order with matching facet counts', async () => {

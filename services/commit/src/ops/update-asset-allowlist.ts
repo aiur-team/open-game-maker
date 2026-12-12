@@ -2,6 +2,7 @@ import { basename } from 'node:path';
 
 import {
   AssetAllowlist,
+  AssetDislikes,
   AssetPackRules,
   AssetScope,
   EMPTY_ASSET_SCOPE,
@@ -31,6 +32,7 @@ export async function updateAssetAllowlist(
   const folder = `docs/${slug}`;
   const path = `${folder}/assets.allow.json`;
   const rulesPath = `${folder}/assets.pack-rules.json`;
+  const dislikesPath = `${folder}/assets.dislikes.json`;
   const scopePath = `${folder}/assets.scope.json`;
   const wantsScope = op.scope !== undefined || op.includeScope === true;
   const github = await context.app.forOwner(repository.owner);
@@ -54,6 +56,20 @@ export async function updateAssetAllowlist(
       current = AssetAllowlist.parse(JSON.parse(Buffer.from(result.data.content, 'base64').toString('utf8')));
     } catch (error) {
       if (!(error instanceof GitHubRequestError && error.status === 404)) throw error;
+    }
+    let dislikes: import('@ogm/contracts').AssetDislike[] = [];
+    if (op.includeDislikes || op.dislikes?.length || op.additions.length || op.restore?.length) {
+      try {
+        const result = await github.request<{ content: string; encoding: string }>(
+          'GET /repos/{owner}/{repo}/contents/{path}',
+          { owner: repository.owner, repo: repository.name, path: dislikesPath, ref: base },
+        );
+        if (result.data.encoding !== 'base64')
+          return refused('denylist', 'invalid asset dislikes encoding', dislikesPath);
+        dislikes = AssetDislikes.parse(JSON.parse(Buffer.from(result.data.content, 'base64').toString('utf8')));
+      } catch (error) {
+        if (!(error instanceof GitHubRequestError && error.status === 404)) throw error;
+      }
     }
     try {
       const result = await github.request<{ content: string; encoding: string }>(
@@ -86,6 +102,7 @@ export async function updateAssetAllowlist(
       }
     }
     const scopeResult = (value: AssetScope) => (op.includeScope ? { scope: value } : {});
+    const dislikeResult = (value: typeof dislikes) => (op.includeDislikes ? { dislikes: value } : {});
     if (
       op.scope === undefined &&
       !op.additions.length &&
@@ -93,22 +110,32 @@ export async function updateAssetAllowlist(
       !op.packAdditions?.length &&
       !op.packRemovals?.length &&
       !op.exclusions?.length &&
-      !op.restore?.length
+      !op.restore?.length &&
+      !op.dislikes?.length
     )
       return {
         ok: true,
         sha: base,
         allowlist: current,
         ...(hasRules && op.includePackRules ? { packRules: rules } : {}),
+        ...dislikeResult(dislikes),
         ...scopeResult(scope),
       };
-    const next = updateList(current, op.additions, op.removals);
+    const dislikedIds = op.dislikes?.map(({ id }) => id) ?? [];
+    const next = updateList(current, op.additions, [...op.removals, ...dislikedIds]);
     const nextRules = updateAssetPackRules(rules, {
       packAdditions: op.packAdditions,
       packRemovals: op.packRemovals,
       exclusions: op.exclusions,
       restore: op.restore,
     });
+    const dislikeById = new Map(dislikes.map((entry) => [entry.id, entry]));
+    for (const entry of op.dislikes ?? []) if (!dislikeById.has(entry.id)) dislikeById.set(entry.id, entry);
+    for (const id of op.restore ?? []) dislikeById.delete(id);
+    for (const { id } of op.additions) dislikeById.delete(id);
+    const nextDislikes = [...dislikeById.values()].sort((a, b) => a.id.localeCompare(b.id));
+    const dislikesContent = JSON.stringify(nextDislikes, null, 2);
+    const dislikesChanged = dislikesContent !== JSON.stringify(dislikes, null, 2);
     const content = serializeAssetAllowlist(next);
     const rulesContent = serializeAssetPackRules(nextRules);
     const listChanged = content !== serializeAssetAllowlist(current);
@@ -116,17 +143,19 @@ export async function updateAssetAllowlist(
     const scopeContent = op.scope ? serializeAssetScope(op.scope) : undefined;
     const nextScope = scopeContent ? (JSON.parse(scopeContent) as AssetScope) : scope;
     const scopeChanged = scopeContent !== undefined && scopeContent !== serializeAssetScope(scope);
-    if (!listChanged && !rulesChanged && !scopeChanged)
+    if (!listChanged && !rulesChanged && !scopeChanged && !dislikesChanged)
       return {
         ok: true,
         sha: base,
         allowlist: current,
         ...(hasRules && op.includePackRules ? { packRules: rules } : {}),
+        ...dislikeResult(dislikes),
         ...scopeResult(scope),
       };
     const files = [
       ...(listChanged ? [{ path, content }] : []),
       ...(rulesChanged ? [{ path: rulesPath, content: rulesContent }] : []),
+      ...(dislikesChanged ? [{ path: dislikesPath, content: `${dislikesContent}\n` }] : []),
       ...(scopeChanged && scopeContent ? [{ path: scopePath, content: scopeContent }] : []),
     ];
     const verdict = await context.gate.evaluate({
@@ -161,6 +190,7 @@ export async function updateAssetAllowlist(
         sha,
         allowlist: next,
         ...((hasRules || rulesChanged) && op.includePackRules ? { packRules: nextRules } : {}),
+        ...dislikeResult(nextDislikes),
         ...scopeResult(nextScope),
       };
     } catch (error) {

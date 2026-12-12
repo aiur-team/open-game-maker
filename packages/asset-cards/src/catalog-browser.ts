@@ -1,0 +1,137 @@
+import type { CatalogAsset } from './catalog.js';
+import { loadFamilies, packsOfFamily, type StyleSet } from './families.js';
+
+export type BrowserNode = { id: string; label: string };
+export type BrowserQuery = {
+  path: string[];
+  view?: string;
+  sort?: 'az' | 'za';
+  mode?: 'categories' | 'results' | 'facets';
+};
+export type BrowserCategory = BrowserNode & { count: number; samples: CatalogAsset[]; packs: number };
+
+const visual = { id: 'visual', label: 'Visual' };
+const audio = { id: 'audio', label: 'Audio' };
+const animation = { id: 'animation', label: 'Animation' };
+const pixel = { id: 'pixel', label: 'Pixel art' };
+const lowPoly = { id: 'lowpoly', label: 'Low poly' };
+const hd = { id: 'hd', label: 'HD' };
+const flat = { id: 'flat2d', label: '2D' };
+const families = loadFamilies();
+const styles = new Map(families.flatMap(({ sets }) => sets.map((set) => [set.id, set] as const)));
+const packSets = new Map([...styles.values()].flatMap((set) => set.packs.map(({ id }) => [id, set] as const)));
+const packFamilies = new Map(families.flatMap((family) => packsOfFamily(family).map((id) => [id, family.id] as const)));
+const node = (id: string, label: string): BrowserNode => ({ id, label });
+const humanize = (id: string) => id.replace(/[-_]+/g, ' ').replace(/^./, (letter) => letter.toUpperCase());
+const cache = new WeakMap<CatalogAsset, BrowserNode[]>();
+
+function styleOf(asset: CatalogAsset, set: StyleSet | undefined): BrowserNode {
+  const style = asset.style && asset.style !== 'any' ? asset.style : packFamilies.get(asset.pack.id);
+  if (style === 'pixel-art' || style === 'isometric-2d' || set?.picker_families?.includes('pixel-art')) return pixel;
+  if (style?.endsWith('-low-poly')) return lowPoly;
+  if (style === 'photoreal' || asset.kind === 'model' || asset.kind === 'animation') return hd;
+  return flat;
+}
+
+function visualCategory(asset: CatalogAsset): BrowserNode {
+  const type = asset.type ?? '';
+  if (asset.kind === 'ui-kit' || asset.kind === 'font') return node('ui', 'UI');
+  if (asset.kind === 'effect') return node('effects', 'Effects');
+  if (/^(monster|enemy|creature|boss|undead)s?$/.test(type)) return node('monsters', 'Monsters');
+  if (/^(character|player|humanoid|npc|animal)s?$/.test(type)) return node('characters', 'Characters');
+  if (
+    asset.kind === 'tile' ||
+    asset.kind === 'map' ||
+    /^(environment|building|terrain|nature|tileset|scenery)s?$/.test(type)
+  )
+    return node('environment', 'Environment');
+  if (/^(item|prop|weapon|furniture|accessory|equipment|collectible|vehicle)s?$/.test(type))
+    return node('items', 'Items');
+  return node('other', 'Other');
+}
+
+export function isBrowserAudio(asset: Pick<CatalogAsset, 'kind'>): boolean {
+  return asset.kind === 'music' || asset.kind === 'sfx' || asset.kind === 'voice';
+}
+
+function audioPath(asset: CatalogAsset, pack: BrowserNode): BrowserNode[] {
+  const type = asset.type ?? '';
+  const ambience = /^(ambience|ambient|atmosphere)$/.test(type);
+  const group = ambience
+    ? node('ambience', 'Ambience')
+    : asset.kind === 'music'
+      ? node('music', 'Music')
+      : asset.kind === 'voice'
+        ? node('voice', 'Voices')
+        : node('sfx', 'SFX');
+  const category = (asset.kind === 'music' ? asset.genres?.[0] : type) || '';
+  const genre = /^[a-z0-9][a-z0-9-_]{0,99}$/.test(category) ? category : 'other';
+  return [audio, group, node(genre, humanize(genre)), pack];
+}
+
+/** A card's ancestry comes from the resolved intake card and the curated compatibility sets. */
+export function catalogBrowserPath(asset: CatalogAsset, inheritedSet?: string): BrowserNode[] {
+  const prior = cache.get(asset);
+  if (prior) return prior;
+  const pack = node(asset.pack.id, asset.pack.title);
+  let path: BrowserNode[];
+  if (isBrowserAudio(asset)) path = audioPath(asset, pack);
+  else if (asset.kind === 'tool') path = [node('tools', 'Tools'), pack];
+  else {
+    const set = (inheritedSet && styles.get(inheritedSet)) || packSets.get(asset.pack.id);
+    const look = styleOf(asset, set);
+    const family = set ? node(set.id, set.id === 'smallscaleint' ? 'SSI (SmallScaleInt)' : set.label) : pack;
+    if (asset.kind === 'animation') {
+      const type = asset.type ?? '';
+      const category = /^(combat|attack)/.test(type)
+        ? node('combat', 'Combat')
+        : /^(move|movement|walk|run|locomotion)/.test(type)
+          ? node('movement', 'Movement')
+          : node('general', 'General');
+      path = [animation, look, family, category];
+    } else path = [visual, look, family, visualCategory(asset)];
+  }
+  cache.set(asset, path);
+  return path;
+}
+
+export function browserViews(asset: CatalogAsset): readonly string[] {
+  if (asset.povFit?.length) return asset.povFit;
+  return asset.style === 'isometric-2d' ? ['iso'] : [];
+}
+
+export function browserMatches(asset: CatalogAsset, query: BrowserQuery, inheritedSet?: string): boolean {
+  const path = catalogBrowserPath(asset, inheritedSet);
+  return (
+    query.path.every((id, i) => path[i]?.id === id) &&
+    (!query.view || (path[1]?.id === 'pixel' && browserViews(asset).includes(query.view)))
+  );
+}
+
+export function browserCountOrder(a: BrowserNode, b: BrowserNode): number {
+  const order = [
+    'visual',
+    'audio',
+    'animation',
+    'pixel',
+    'lowpoly',
+    'hd',
+    'flat2d',
+    'music',
+    'sfx',
+    'ambience',
+    'voice',
+    'characters',
+    'monsters',
+    'environment',
+    'items',
+    'ui',
+    'effects',
+    'other',
+  ];
+  const position = (id: string) => {
+    const at = order.indexOf(id);
+    return at < 0 ? order.length : at;
+  };
+  return position(a.id) - position(b.id) || a.label.localeCompare(b.label);
+}

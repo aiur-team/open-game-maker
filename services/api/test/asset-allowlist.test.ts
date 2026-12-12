@@ -45,6 +45,7 @@ it('allows only the game editor to add catalogue assets and reads used-in data',
     id: 'asset-a',
     title: 'A',
     kind: 'sprite',
+    rights: { uses: ['in-game'] },
     usedIn: [
       { game: 'sample', file: 'src/a.ts', line: 1 },
       { game: 'other', file: 'src/b.ts', line: 2 },
@@ -85,6 +86,20 @@ it('allows only the game editor to add catalogue assets and reads used-in data',
     additions: [{ id: 'asset-a', addedBy: creator }],
     removals: [],
   });
+  const dislike = (user: string, ids: string[]) =>
+    app.request(`${url}/dislikes`, {
+      method: 'POST',
+      headers: { ...asUser(user), 'content-type': 'application/json' },
+      body: JSON.stringify({ ids, note: 'Too large', source: 'Game assets' }),
+    });
+  expect((await dislike(other, ['asset-a'])).status).toBe(404);
+  expect((await dislike(creator, ['missing'])).status).toBe(400);
+  expect((await dislike(creator, ['asset-a', 'asset-a'])).status).toBe(200);
+  expect(execute).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      dislikes: [{ id: 'asset-a', at: expect.any(String), note: 'Too large', source: 'Game assets' }],
+    }),
+  );
   const remove = (user: string, ids: string[]) =>
     app.request(url, {
       method: 'DELETE',

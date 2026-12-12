@@ -16,6 +16,9 @@ const change = z
     note: z.string().trim().min(1).max(500).optional(),
   })
   .strict();
+const dislikeChange = change.extend({
+  source: z.enum(['Catalogue', 'New Game', 'Editor picks', 'Game assets', 'Chat']),
+});
 const rules = z
   .object({
     packAdditions: z.array(z.string().min(1).max(500)).max(100).default([]),
@@ -78,6 +81,7 @@ export function allowlistRoutes(
           additions: [],
           removals: [],
           includePackRules: true,
+          includeDislikes: true,
         })
         .catch((error: unknown) => {
           if (error instanceof CommitUnavailable) return null;
@@ -163,7 +167,7 @@ export function allowlistRoutes(
       if (
         body.ids.some((id) => {
           const asset = assetById(catalog, id);
-          return !asset || asset.cardType === 'collection';
+          return !asset || asset.cardType === 'collection' || !asset.rights.uses.includes('in-game');
         })
       )
         return c.json({ error: 'unknown_asset' }, 400);
@@ -181,6 +185,46 @@ export function allowlistRoutes(
           })),
           removals: [],
           ...(body.ids.some(isAtlasSpriteId) ? { restore: body.ids.filter(isAtlasSpriteId) } : {}),
+        })
+        .catch((error: unknown) => {
+          if (error instanceof CommitUnavailable) return null;
+          throw error;
+        });
+      if (!result) return c.json({ error: 'commit_unavailable' }, 502);
+      if (!result.ok) return c.json(result, 403);
+      return c.json(result);
+    })
+    .post('/games/:gameId/assets/allowlist/dislikes', async (c) => {
+      const principal = requirePrincipal(c, ['user']);
+      const game = authorizedGame(c, 'game.edit');
+      if (!isCurrentGameEditor(c.get('deps'), game, principal)) return c.json({ error: 'forbidden' }, 403);
+      const body = await parseBody(c, dislikeChange);
+      const catalog = await index();
+      if (!catalog) return c.json({ error: 'catalog_unavailable' }, 503);
+      if (
+        body.ids.some((id) => {
+          const asset = assetById(catalog, id);
+          return !asset || asset.cardType === 'collection';
+        })
+      )
+        return c.json({ error: 'unknown_asset' }, 400);
+      const deps = c.get('deps');
+      const client =
+        commitFor?.(deps) ?? new HttpCommitClient(deps.config.commitInternalUrl, deps.config.commitServiceToken);
+      const at = new Date().toISOString();
+      const result = await client
+        .execute({
+          kind: 'update_asset_allowlist',
+          gameId: game.id,
+          additions: [],
+          removals: [],
+          dislikes: [...new Set(body.ids)].map((id) => ({
+            id,
+            at,
+            source: body.source,
+            ...(body.note ? { note: body.note } : {}),
+          })),
+          ...(body.ids.some(isAtlasSpriteId) ? { exclusions: body.ids.filter(isAtlasSpriteId) } : {}),
         })
         .catch((error: unknown) => {
           if (error instanceof CommitUnavailable) return null;

@@ -1,6 +1,8 @@
 import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
-import { GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
+import { Icon } from '../Icon';
+import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
+import './chat-assets.css';
 
 const classes = (...items: (string | undefined)[]) => items.filter(Boolean).join(' ');
 
@@ -135,6 +137,18 @@ export function GlassChatMessage({ tone, failed, className, ...props }: MessageP
 /** Wraps the existing Aiur composer; it does not implement another composer. */
 export function GlassComposerChrome({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
   return <div {...props} className={classes('ogm-glass-composer', className)} />;
+}
+
+export function GlassAssetChip({ label, image, onRemove }: { label: string; image?: string; onRemove(): void }) {
+  return (
+    <GlassPane className="ogm-glass-asset-chip">
+      {image && <img src={image} alt="" width={24} height={24} />}
+      <span>{label}</span>
+      <GlassOrb size="sm" aria-label={`Remove ${label}`} onClick={onRemove}>
+        <Icon name="close" />
+      </GlassOrb>
+    </GlassPane>
+  );
 }
 
 export function GlassMenu({ label, className, ...props }: HTMLAttributes<HTMLDivElement> & { label: string }) {
