@@ -20,8 +20,11 @@ export function GameExportDialog({ onClose, onAskAgent, ...game }: Props) {
           title="File a bug"
           bare
           onKeyDown={(event) => {
-            if (event.key === 'Tab') moveMenuFocus(event);
-            if (event.key !== 'Escape') return;
+            if (event.key !== 'Escape') {
+              // The gamepad emits synthetic keys. Physical arrow keys still move the text caret.
+              if (event.key === 'Tab' || !event.nativeEvent.isTrusted) moveMenuFocus(event);
+              return;
+            }
             event.preventDefault();
             event.stopPropagation();
             onClose();

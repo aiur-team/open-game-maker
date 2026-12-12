@@ -140,7 +140,7 @@ async function writeGameIcon(cwd: string, out: string, logo?: string) {
 
 export async function exportPortable(
   ctx: GmContext,
-  options: { profile: Profile; out?: string; buildId?: string; save?: string },
+  options: { profile: Profile; out?: string; buildId?: string; save?: string; stageForPublish?: boolean },
 ) {
   const cwd = resolve(ctx.cwd);
   const { profile } = options;
@@ -157,7 +157,7 @@ export async function exportPortable(
     const portable = game.portable;
     if (!portable?.targets.includes(profile)) throw new Error(`${game.id} does not declare the ${profile} target`);
     if (options.save && portable.kind !== 'rom') throw new Error('--save is only supported for GBA exports');
-    const rights = await checkExportRights(ctx, source);
+    const rights = await checkExportRights(ctx, source, options.stageForPublish === true);
     const lock = await readLock(source);
     const credits = creditsFromLock(lock ?? { assets: [] }, readGameCodeCredits(source));
     let assets: Awaited<ReturnType<typeof readPortableAssets>> | undefined;

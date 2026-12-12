@@ -35,7 +35,7 @@ afterEach(() => {
   localStorage.clear();
 });
 
-it('files the full report description with the selected export build', async () => {
+it('files the full report for the selected build using controller navigation', async () => {
   captureError(new Error('An earlier error from another game'));
   const { gameId } = exportResponse;
   const description = 'x'.repeat(2000);
@@ -60,13 +60,19 @@ it('files the full report description with the selected export build', async () 
 
   fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Report a problem' }));
-  fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), { target: { value: description } });
+  const field = screen.getByRole('textbox', { name: 'Describe the issue' });
+  const back = screen.getByRole('button', { name: 'Back' });
+  fireEvent.change(field, { target: { value: description } });
+  fireEvent.keyDown(field, { key: 'ArrowDown' });
+  expect(back).toHaveFocus();
+
   const send = screen.getByRole('button', { name: 'Send' });
-  send.focus();
-  fireEvent.click(send);
+  fireEvent.keyDown(back, { key: 'ArrowDown' });
+  expect(send).toHaveFocus();
+  fireEvent.keyDown(send, { key: 'Enter' });
 
   expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+  expect(back).toHaveFocus();
   const report = JSON.parse(String(fetch.mock.calls[1]?.[1]?.body));
   expect(report).toMatchObject({
     gameId,

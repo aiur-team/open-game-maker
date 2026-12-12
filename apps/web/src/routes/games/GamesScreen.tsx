@@ -188,15 +188,26 @@ export function GamesScreen({
           isGbaRom: gameDetails.exportGame?.isGbaRom ?? false,
         }
       : undefined;
+  const exportSelectionKey = JSON.stringify([location.key, userId, sessionId, selectedId]);
   const exportDialogKey =
-    handheldExport && JSON.stringify([location.key, userId, sessionId, handheldExport.gameId, handheldExport.buildId]);
-  const [exportInvoker, setExportInvoker] = useState<{ key: string; button: HTMLButtonElement }>();
+    handheldExport && JSON.stringify([exportSelectionKey, handheldExport.gameId, handheldExport.buildId]);
+  const [exportInvoker, setExportInvoker] = useState<{
+    key: string;
+    selectionKey: string;
+    button: HTMLButtonElement;
+  }>();
+  const gridRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (exportInvoker && exportInvoker.key !== exportDialogKey) setExportInvoker(undefined);
-  }, [exportDialogKey, exportInvoker]);
+    if (!exportInvoker || exportInvoker.key === exportDialogKey) return;
+    setExportInvoker(undefined);
+    if (exportInvoker.selectionKey !== exportSelectionKey || document.activeElement !== document.body) return;
+    const focusTarget = exportInvoker.button.isConnected
+      ? exportInvoker.button
+      : gridRef.current?.querySelector<HTMLButtonElement>('.games-spotlight .games-close');
+    focusTarget?.focus({ preventScroll: true });
+  }, [exportDialogKey, exportInvoker, exportSelectionKey]);
   const branchesQuery = useBranches(target?.id ?? null);
   const branches = branchesQuery.data ?? [];
-  const gridRef = useRef<HTMLDivElement>(null);
   const pendingRects = useRef<TileRects | null>(null);
   const pendingFocusId = useRef<string | null>(null);
   const pendingCovers = useRef<Map<string, CoverRect> | null>(null);
@@ -488,7 +499,10 @@ export function GamesScreen({
                           onPlay={() => open(selectedIndex ?? -1, 'play')}
                           onEdit={canCreate && selected.canEdit ? () => open(selectedIndex ?? -1, 'edit') : undefined}
                           onDownload={
-                            exportDialogKey ? (button) => setExportInvoker({ key: exportDialogKey, button }) : undefined
+                            exportDialogKey
+                              ? (button) =>
+                                  setExportInvoker({ key: exportDialogKey, selectionKey: exportSelectionKey, button })
+                              : undefined
                           }
                           editLoading={editLoading}
                           canManage={canManage}

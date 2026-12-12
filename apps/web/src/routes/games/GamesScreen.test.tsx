@@ -326,9 +326,10 @@ it('opens handheld export before play through the game settings cog for an eligi
   fireEvent.click(screen.getByTestId('history-forward'));
   expect(await screen.findByRole('button', { name: 'Goblin Cellar settings' })).toBeVisible();
   expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
+  expect(document.activeElement).not.toBe(document.body);
 });
 
-it('keeps an open export through a temporary refresh failure and closes it when access is lost', async () => {
+it('keeps a pending export through temporary refresh failures and restores focus when the export closes', async () => {
   session.userId = 'u_2';
   session.capability = 'player';
   exportBuildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
@@ -351,7 +352,8 @@ it('keeps an open export through a temporary refresh failure and closes it when 
   });
   renderGames('/all?spotlight=g_2', client);
   fireEvent.click(await screen.findByRole('button', { name: 'Goblin Cellar settings' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+  const download = screen.getByRole('button', { name: 'Download' });
+  fireEvent.click(download);
   fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
 
   async function refresh(status: number) {
@@ -367,10 +369,21 @@ it('keeps an open export through a temporary refresh failure and closes it when 
   expect(screen.getByText('Checking the game')).toBeVisible();
   expect(exportSignal?.aborted).toBe(false);
 
+  exportBuildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVS0';
+  await refresh(200);
+  expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
+  expect(exportSignal?.aborted).toBe(true);
+  expect(download).toHaveFocus();
+
+  fireEvent.click(download);
+  fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
+  expect(exportSignal?.aborted).toBe(false);
+
   await refresh(403);
   expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Goblin Cellar settings' })).not.toBeInTheDocument();
   expect(exportSignal?.aborted).toBe(true);
+  expect(screen.getByRole('button', { name: 'Close game' })).toHaveFocus();
 
   await refresh(503);
   expect(screen.queryByRole('button', { name: 'Goblin Cellar settings' })).not.toBeInTheDocument();
