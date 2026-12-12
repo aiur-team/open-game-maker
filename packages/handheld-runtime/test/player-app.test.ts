@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { createPlayer, type PlayerOptions } from '../js/player/app.js';
 import { createPlayerInput } from '../js/player/input.js';
 import { readLibrary } from '../js/player/library.js';
+import type { MatchSnapshot, PlayerMatchSession } from '../js/player/match.js';
 import type { PlayerView } from '../js/player/render.js';
 import { openSettings } from '../js/player/settings.js';
 import type { OgmFs, UpdateState } from '../js/player/update.js';
@@ -128,6 +129,56 @@ function fixture() {
 }
 
 describe('handheld Player', () => {
+  it('routes only a compatible installed game into match screens and restores library focus on Back', async () => {
+    const f = fixture();
+    f.install('blobs', 'Blobs VS Blocks');
+    let snapshot: MatchSnapshot = { kind: 'rooms', canHost: true, rooms: [], manual: 'code' };
+    let notify: (() => void) | undefined;
+    const session: PlayerMatchSession = {
+      snapshot: () => snapshot,
+      subscribe: (changed) => {
+        notify = changed;
+        return () => {
+          notify = undefined;
+        };
+      },
+      send: vi.fn(),
+      leave: vi.fn(),
+    };
+    f.options.matches = { options: () => ({ online: {} }), open: vi.fn(() => session) };
+    const player = createPlayer(f.options);
+    await player.start();
+
+    player.press('confirm');
+    player.tick();
+    expect(f.view().match).toMatchObject({ kind: 'choices', game: 'blobs', focus: 0 });
+    player.press('right');
+    player.press('confirm');
+    player.tick();
+    expect(f.view()).toMatchObject({
+      title: 'Play online',
+      library: false,
+      confirmHint: 'Host',
+      match: { kind: 'rooms' },
+    });
+    player.press('confirm');
+    expect(session.send).toHaveBeenLastCalledWith({ kind: 'host' });
+
+    snapshot = { kind: 'waiting', code: 'K7QX', seats: [null, null], canReady: true, canStart: false };
+    notify?.();
+    player.tick();
+    expect(f.view()).toMatchObject({ title: 'Blobs VS Blocks', confirmHint: 'Ready', backHint: 'Leave' });
+    player.press('back');
+    player.tick();
+    expect(f.view().match).toMatchObject({ kind: 'choices', focus: 1 });
+    expect(session.leave).toHaveBeenCalledOnce();
+    player.press('back');
+    player.tick();
+    expect(f.view().match).toBeUndefined();
+    expect(f.view().rows[f.view().focus]?.label).toBe('Blobs VS Blocks');
+    expect(f.options.exit).not.toHaveBeenCalled();
+  });
+
   it('lists valid builds, sorts recent first and hands off the exact previous build', async () => {
     const f = fixture();
     const previous = f.install('blobs', 'Blobs VS Blocks', oldBuild);

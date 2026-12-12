@@ -9,6 +9,7 @@ import type { PlayerServices } from './services.js';
 import type { openSettings } from './settings.js';
 import type { OgmFs } from './update.js';
 import { updateRow, gameBadge, type Row } from './library-view.js';
+import { createPlayerMatchFlow, matchHint, type PlayerMatchService } from './match.js';
 
 interface Network {
   up: boolean;
@@ -29,6 +30,7 @@ export interface PlayerOptions {
   firmware: () => { name: string; version?: string | null };
   confirm: (setting: ConfirmSetting) => 'east' | 'south';
   icon: (game: InstalledGame) => ImageBitmap | undefined;
+  matches?: PlayerMatchService;
   render: (view: PlayerView) => void;
   exit: (status: number) => void;
   log: (message: string) => void;
@@ -59,6 +61,11 @@ export function createPlayer(options: PlayerOptions) {
   const screens: Array<{ screen: Screen; focusId?: string }> = [{ screen: 'library' }];
   let focus = 0;
   let dirty = true;
+  const matches =
+    options.matches &&
+    createPlayerMatchFlow(options.matches, () => {
+      dirty = true;
+    });
   let started = false;
   let exiting = false;
   let network = options.network();
@@ -156,6 +163,12 @@ export function createPlayer(options: PlayerOptions) {
     enter('who');
     const last = readPointer(fs, `${data}/last-profile`, /^prf_[A-Z0-9]{26}$/u);
     if (last) rebuild(last);
+  }
+
+  function chooseLibraryGame(game: InstalledGame) {
+    if (updating || update.phase === 'installing') return;
+    if (game.kind === 'ogm' && matches?.choose(game, () => chooseGame(game))) return;
+    chooseGame(game);
   }
 
   async function sync(requested: boolean) {
@@ -267,7 +280,7 @@ export function createPlayer(options: PlayerOptions) {
             label: game.title,
             detail: `v${game.version}`,
             badge,
-            press: () => chooseGame(game),
+            press: () => chooseLibraryGame(game),
           };
         });
         return [
@@ -440,6 +453,9 @@ export function createPlayer(options: PlayerOptions) {
   function paint() {
     const current = screen();
     const row = entries[focus];
+    const match = matches?.view();
+    const matchScreen = match && match.kind !== 'choices' ? match : undefined;
+    const matchFocus = match?.kind === 'choices' ? entries.findIndex(({ id }) => id === match.game) : -1;
     const titles: Record<Screen, string> = {
       library: 'OGM',
       settings: 'Settings',
@@ -476,17 +492,18 @@ export function createPlayer(options: PlayerOptions) {
       return { ...entry, icon: files.get(game.directory) };
     });
     options.render({
-      title: titles[current],
-      library: current === 'library',
+      title: matchScreen?.title ?? titles[current],
+      library: current === 'library' && !matchScreen,
       account,
       wifi: network.up,
       battery,
       rows: visibleRows,
-      focus,
+      focus: matchFocus >= 0 ? matchFocus : focus,
       confirm: options.confirm(settings.confirmButton),
-      confirmHint,
-      backHint: current === 'library' ? 'Quit' : 'Back',
+      confirmHint: matchHint(match) ?? confirmHint,
+      backHint: match?.kind === 'waiting' ? 'Leave' : match || current !== 'library' ? 'Back' : 'Quit',
       toast,
+      ...(match ? { match } : {}),
       ...(current === 'name' && editor ? { nameGrid: editor } : {}),
     });
     dirty = false;
@@ -499,7 +516,7 @@ export function createPlayer(options: PlayerOptions) {
     account = services.credential();
     if (!started) return;
     rebuild(previous);
-    if (screen() === 'library' && !hadUpdate && entries[0]?.id === '$update') focus = 0;
+    if (screen() === 'library' && !matches?.view() && !hadUpdate && entries[0]?.id === '$update') focus = 0;
     if (state.notice && state.notice !== lastNotice) {
       lastNotice = state.notice;
       announce(state.notice);
@@ -522,6 +539,7 @@ export function createPlayer(options: PlayerOptions) {
     press(button: PlayerButton) {
       if (!started || exiting) return;
       try {
+        if (matches?.press(button)) return;
         if (screen() === 'name') return editNameButton(button);
         if (button === 'back') {
           if (screen() === 'library')

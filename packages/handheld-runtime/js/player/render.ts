@@ -1,5 +1,7 @@
 import type { BitmapFontDefinition, MiniCanvas, MiniRealm } from '../../../sdk/src/mini/shim.js';
 import { gmMark640, gmMark752 } from './brand-data.js';
+import { drawPlayerMatchBody, drawPlayerMatchChoices, type PlayerMatchPainter } from './match-render.js';
+import type { PlayerMatchView } from './match.js';
 import { backdrop640, backdrop752, fontAtlas, fontMetrics } from './render-data.js';
 import { drawFaceBadge, drawPlayerIcon, palette, playerShapes } from './render-style.js';
 
@@ -31,6 +33,7 @@ export interface PlayerView {
   backHint: string;
   toast?: string;
   nameGrid?: { value: string; cursor: number };
+  match?: PlayerMatchView;
 }
 
 const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -114,9 +117,28 @@ export function createPlayerRenderer(
     layoutFor(canvas);
   const backdrop = decode(pngBytes(wide ? backdrop752 : backdrop640));
   const brand = decode(pngBytes(wide ? gmMark752 : gmMark640));
-  const fonts = loadFonts(registerBitmapFont, decode(pngBytes(fontAtlas)), [small, title]);
+  const codeFont = unit === 2 ? u(40) : title;
+  const fonts = loadFonts(registerBitmapFont, decode(pngBytes(fontAtlas)), [small, title, codeFont]);
   const contentWidth = width - pad * 2;
   const middle = (size: number) => Math.floor(size / 2);
+  const matchPainter: PlayerMatchPainter = {
+    shapes,
+    width,
+    height,
+    unit,
+    u,
+    pad,
+    header,
+    footer,
+    row,
+    gap,
+    icon,
+    small,
+    title,
+    codeFont,
+    text,
+    textWidth,
+  };
 
   function textWidth(value: string, size: number) {
     const glyphs = fonts.get(size)!.glyphs;
@@ -212,7 +234,11 @@ export function createPlayerRenderer(
     y: number,
     w: number,
     focused: boolean,
-    { grouped = false, height: rowHeight = row } = {},
+    {
+      grouped = false,
+      height: rowHeight = row,
+      choices,
+    }: { grouped?: boolean; height?: number; choices?: Extract<PlayerMatchView, { kind: 'choices' }> } = {},
   ) {
     if (!grouped) card(x, y, w, rowHeight, focused, unit);
     else if (focused) focusLibraryRow(x, y, w, rowHeight, unit);
@@ -224,6 +250,13 @@ export function createPlayerRenderer(
       entry.kind === 'game' &&
       entry.icon !== undefined &&
       drawGameLogo(entry.icon, left, y + u(4), gameLogoWidth, rowHeight - u(8));
+    if (choices) {
+      if (!hasGameLogo)
+        text(entry.label, left + middle(gameLogoWidth), center, title, palette.ink, 'center', gameLogoWidth);
+      const start = left + gameLogoWidth + u(14);
+      drawPlayerMatchChoices(matchPainter, choices, start, y, x + w - u(12) - start, rowHeight);
+      return;
+    }
     if (hasGameLogo) {
       left += gameLogoWidth + u(14);
     } else if (entry.kind) {
@@ -385,6 +418,8 @@ export function createPlayerRenderer(
         drawRow(entry, x, y, column === 0 ? firstWidth : width - pad - x, item === view.focus, {
           grouped: true,
           height: group.height,
+          choices:
+            item === view.focus && entry.kind === 'game' && view.match?.kind === 'choices' ? view.match : undefined,
         });
       }
     }
@@ -465,7 +500,10 @@ export function createPlayerRenderer(
       }
       right -= u(22);
     }
-    if (view.toast) {
+    const matchNotice = view.match?.kind === 'choices' ? view.match.notice : undefined;
+    if (matchNotice) {
+      text(matchNotice, pad, center, small, palette.muted, 'left', right - pad);
+    } else if (view.toast) {
       drawPlayerIcon(shapes, 'done', pad, center - u(10), u(20), palette.green);
       text(view.toast, pad + u(28), center, small, palette.ink, 'left', right - pad - u(28));
     }
@@ -480,6 +518,8 @@ export function createPlayerRenderer(
     drawHeader(view);
     if (view.nameGrid) {
       drawNameGrid(view.nameGrid);
+    } else if (view.match && view.match.kind !== 'choices') {
+      drawPlayerMatchBody(matchPainter, view.match);
     } else if (view.library) {
       drawLibrary(view);
     } else {

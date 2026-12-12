@@ -44,6 +44,58 @@ const library: PlayerView = {
 
 describe('Player artwork and list cards', () => {
   it.each([
+    [320, 240],
+    [376, 280],
+  ])('renders the signed match states at %i × %i logical pixels', (width, height) => {
+    const { render, context, fillText } = surface(width, height);
+    const choices = [
+      { id: 'solo', label: 'Play' },
+      { id: 'online', label: 'Play online' },
+      { id: 'nearby', label: 'Play nearby' },
+    ] as const;
+    render({ ...library, focus: 1, match: { kind: 'choices', game: 'chase', focus: 1, choices } });
+    const controls = fillText.mock.calls.filter(([text]) => choices.some(({ label }) => text === label));
+    const draw = context.drawImage.mock.calls.find(([image]) => image === logo)!;
+    const logoCenter = Number(draw[2]) + Number(draw[4]) / 2;
+    expect(controls.map(([label]) => label)).toEqual(choices.map(({ label }) => label));
+    expect(controls.every(([, x, y]) => x > Number(draw[1]) + Number(draw[3]) && Math.abs(y - logoCenter) <= 1)).toBe(
+      true,
+    );
+
+    const join = {
+      kind: 'rooms',
+      title: 'Play nearby',
+      label: 'Wi-Fi · Home',
+      mode: 'nearby',
+      rows: [
+        { id: 'host', label: 'Host a match', icon: 'host' },
+        { id: 'room:ada', label: "Ada's Mini", icon: 'room', detail: 'Blobs VS Blocks', seats: '1/2' },
+      ],
+      focus: 0,
+    } as const;
+    fillText.mockClear();
+    render({ ...library, library: false, title: join.title, match: join });
+    expect(fillText).toHaveBeenCalledWith('Wi-Fi · Home', expect.any(Number), expect.any(Number));
+    expect(fillText).toHaveBeenCalledWith('1/2', expect.any(Number), expect.any(Number));
+
+    fillText.mockClear();
+    render({
+      ...library,
+      library: false,
+      title: 'Blobs VS Blocks',
+      match: {
+        kind: 'waiting',
+        title: 'Blobs VS Blocks',
+        code: 'K7QX',
+        seats: [{ name: 'Kevin', local: true, ready: true }, null],
+        confirm: 'Ready',
+      },
+    });
+    const glyphs = fillText.mock.calls.map(([label]) => label);
+    expect(glyphs).toEqual(expect.arrayContaining(['Room code', 'K', '7', 'Q', 'X', 'Kevin', 'Waiting for a player']));
+  });
+
+  it.each([
     {
       width: 320,
       height: 240,
