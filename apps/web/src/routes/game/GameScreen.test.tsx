@@ -2009,12 +2009,12 @@ describe('loading music', () => {
         <App router={router} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Goblin Cellar' }, { timeout: 10_000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }, { timeout: 10_000 }));
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 10_000 });
-    expect(screen.getByRole('button', { name: 'Edit Goblin Cellar' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-busy', 'true');
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
     act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.(shown));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Goblin Cellar' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull());
     expect(screen.queryByText('Title screen')).toBeNull();
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
   }, 30_000);
@@ -2053,7 +2053,7 @@ describe('loading music', () => {
         <App router={router} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Goblin Cellar' }, { timeout: 10_000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }, { timeout: 10_000 }));
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }, { timeout: 10_000 }));
     await waitFor(() => expect(editorApi.getGame).toHaveBeenCalledTimes(2));
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);

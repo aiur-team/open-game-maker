@@ -151,7 +151,9 @@ export function EditWorkspace({
         )}
         {editing && editor != null && (
           <details className="edit-workspace-editor">
-            <summary aria-label="Game editor">✎</summary>
+            <summary aria-label="Game editor">
+              <Icon name="edit" />
+            </summary>
             <div className="edit-workspace-editor-content">{editor}</div>
           </details>
         )}

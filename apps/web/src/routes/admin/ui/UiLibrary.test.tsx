@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import * as library from '../../../components/glass';
+import { ICONS } from '../../../icons';
 import * as catalogueApi from '../../catalogue/api';
 import { COLLECTIONS } from './catalogue';
 import { UiLibrary } from './UiLibrary';
@@ -71,6 +72,18 @@ describe('UI library catalogue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
     const specimens = [...document.querySelectorAll('.ui-specimen')];
     expect(specimens.every((s) => s.classList.contains('is-light') && s.classList.contains('is-phone'))).toBe(true);
+  });
+
+  it('shows the shared pencil in the Edit icon specimen', () => {
+    render(
+      <MemoryRouter>
+        <UiLibrary />
+      </MemoryRouter>,
+    );
+    const specimen = within(screen.getByTestId('specimen-edit-icon'));
+    const edit = specimen.getByRole('button', { name: 'Edit' });
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
+    expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
   });
 
   it('opens the picker stories on demand and preserves swaps and undo during catalogue failures', async () => {
