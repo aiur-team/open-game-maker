@@ -320,6 +320,9 @@ function ReviewScreen({
     const position = order.filter((other) => other.review_number! < here!).length + 1;
     const total = order.length + (order.includes(shown) ? 0 : 1);
     const next = stepTo(after);
+    const useFocusedVoice =
+      voiceController.target &&
+      (voiceController.checkingAvailability || voiceController.available || voiceController.live);
     return (
       <ReviewFrame>
         <PictureReview
@@ -328,7 +331,7 @@ function ReviewScreen({
           command={shown}
           position={position}
           total={total}
-          voice={shown.job_id === null ? undefined : voice}
+          voice={useFocusedVoice ? voice : undefined}
           onClose={back}
           onSkip={() => (next ? navigate(next, { replace: true }) : back())}
           onAnswered={onAnswered}

@@ -13,7 +13,7 @@ import {
 import { Icon } from '../../components/Icon';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import type { Bucket } from './useActivityGames';
-import { relatedEntries } from './activity-order';
+import { activityWorkingCount, relatedEntries } from './activity-order';
 
 export type ActivityEntry = {
   key: string;
@@ -196,7 +196,7 @@ export function ActivityWorkViews({
   if (desktop) return <ActivityDesktopList entries={entries} title={title} />;
 
   const progress = order?.progress.status === 'known' ? order.progress : undefined;
-  const working = progress?.by_status?.running ?? entries.filter((entry) => entry.bucket === 'work').length;
+  const working = activityWorkingCount(progress) ?? entries.filter((entry) => entry.bucket === 'work').length;
   const done = progress?.done ?? entries.filter((entry) => entry.status === 'Done').length;
   const total = progress?.total ?? entries.length;
   const percent = Math.round(progress?.percent ?? (total > 0 ? (done / total) * 100 : 0));

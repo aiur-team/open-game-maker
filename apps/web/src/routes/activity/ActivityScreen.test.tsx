@@ -17,10 +17,13 @@ const state = vi.hoisted(() => ({
   adminQuery: null as null | (() => Promise<unknown>),
   workCount: 1,
   workerState: undefined as string | undefined,
+  workerReview: false,
+  buildOrderState: undefined as 'loading' | 'error' | undefined,
   detailCount: 0,
   detailsError: false,
 }));
 const fetchApi = vi.hoisted(() => vi.fn(async () => ({ jobs: [] })));
+const refetchQueries = vi.hoisted(() => vi.fn());
 vi.mock('../../lib/api/client', () => ({ api: fetchApi }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'owner' } } }) }));
 vi.mock('../admin/api', () => ({
@@ -36,7 +39,7 @@ vi.mock('../../features/worker-builds/useAdminReviewGames', () => ({
 }));
 vi.mock('../../features/build-chat/jobs', () => ({
   useMyJobs: () => ({
-    games: [{ id: 'own', title: 'Own', ownerId: 'owner', live: true }],
+    games: [{ id: 'own', title: 'Own', slug: 'own-game', ownerId: 'owner', live: true }],
     jobs: state.closedJob
       ? [{ id: 'own-closed', gameId: 'own', state: 'done', plan: { title: 'Finished conversation' } }]
       : [],
@@ -69,12 +72,14 @@ vi.mock('../../features/worker-builds/usePastTickets', () => ({
 vi.mock('../../features/worker-builds/TicketConversation', () => ({
   TicketConversation: ({
     ticket,
+    initialTab,
     onClose,
   }: {
     ticket: { gameId?: string; source?: string; daemon?: string; ticket: string; title: string };
+    initialTab?: string;
     onClose(): void;
   }) => (
-    <div role="dialog" aria-label={ticket.title}>
+    <div role="dialog" aria-label={ticket.title} data-initial-tab={initialTab}>
       {ticket.gameId ?? `${ticket.source}${ticket.daemon ? `:${ticket.daemon}` : ''}`}:{ticket.ticket}
       <button type="button" onClick={onClose}>
         Close
@@ -83,29 +88,39 @@ vi.mock('../../features/worker-builds/TicketConversation', () => ({
   ),
 }));
 vi.mock('@tanstack/react-query', () => ({
-  useQueryClient: () => ({ refetchQueries: vi.fn() }),
+  useQueryClient: () => ({ refetchQueries }),
   useQueries: ({ queries }: { queries: Array<{ queryKey: string[] }> }) => {
     if (queries.some((query) => query.queryKey[0] === 'activity-ticket-detail')) state.detailCount = queries.length;
-    return queries.map((query) =>
-      query.queryKey[0] === 'activity-ticket-detail' && state.detailsError
-        ? { isError: true, data: { media: [{ id: 'stale', kind: 'image', blobId: `sha256:${'b'.repeat(64)}` }] } }
-        : query.queryKey[0] === 'activity-ticket-detail' && state.workerMedia
-          ? {
-              data: {
-                media: [
-                  {
-                    id: 'capture',
-                    kind: 'image',
-                    blobId: `sha256:${'a'.repeat(64)}`,
-                    capturedAt: '2026-11-01T12:00:00Z',
-                  },
-                ],
-              },
-            }
-          : {},
-    );
+    return queries.map(({ queryKey: [key] }) => {
+      if (key === 'activity-artifacts' && state.workerReview) {
+        return { data: { rounds: [{ ticket: '12', media: [], question: 'Ready to review?' }] } };
+      }
+      if (key !== 'activity-ticket-detail') return {};
+      if (state.detailsError) {
+        return { isError: true, data: { media: [{ id: 'stale', kind: 'image', blobId: `sha256:${'b'.repeat(64)}` }] } };
+      }
+      if (!state.workerMedia) return {};
+      return {
+        data: {
+          media: [
+            {
+              id: 'capture',
+              kind: 'image',
+              blobId: `sha256:${'a'.repeat(64)}`,
+              capturedAt: '2026-11-01T12:00:00Z',
+            },
+          ],
+        },
+      };
+    });
   },
   useQuery: (query: { queryKey: unknown[]; queryFn: () => Promise<unknown> }) => {
+    if (query.queryKey[0] === 'build-order-features')
+      return {
+        isLoading: Boolean(query.queryKey[2]) && state.buildOrderState === 'loading',
+        isError: Boolean(query.queryKey[2]) && state.buildOrderState === 'error',
+      };
+    if (query.queryKey[0] === 'build-order') return {};
     if (query.queryKey[0] === 'activity-jobs') state.adminQuery = query.queryFn;
     return state.adminJobs
       ? {
@@ -161,6 +176,26 @@ describe('Activity', () => {
     fireEvent.click(screen.getByRole('button', { name: 'In progress and In review' }));
     fireEvent.click(screen.getByRole('button', { name: /own ticket/i }));
     expect(screen.getByRole('dialog')).toHaveTextContent('own:12');
+  });
+
+  it.each(['list', 'kanban'])('opens the selected ticket’s reviews from the %s view', (view) => {
+    state.workerState = 'human-review';
+    state.workerReview = true;
+    try {
+      render(
+        <MemoryRouter initialEntries={[`/all/activity?view=${view}`]}>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+
+      fireEvent.click(screen.getByRole('button', { name: /^own ticket/i }));
+      const conversation = screen.getByRole('dialog', { name: 'own ticket' });
+      expect(conversation).toHaveTextContent('own:12');
+      expect(conversation).toHaveAttribute('data-initial-tab', 'reviews');
+    } finally {
+      state.workerState = undefined;
+      state.workerReview = false;
+    }
   });
 
   it('shows the desktop table and all Board columns without hiding access to a ticket', () => {
@@ -352,6 +387,34 @@ describe('Activity', () => {
     expect(screen.queryByText(/0 done|no activity|unavailable/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     state.workCount = 1;
+  });
+  it('waits for the plan before showing an empty list and offers a retry if the plan fails', () => {
+    state.capability = 'creator';
+    state.admin = false;
+    state.workCount = 0;
+    state.buildOrderState = 'loading';
+    refetchQueries.mockClear();
+    const activity = () => (
+      <MemoryRouter>
+        <ActivityScreen />
+      </MemoryRouter>
+    );
+    try {
+      const { rerender } = render(activity());
+      expect(screen.getByRole('status')).toHaveTextContent('Loading activity…');
+      expect(screen.queryByText('Nothing running')).not.toBeInTheDocument();
+
+      state.buildOrderState = 'error';
+      rerender(activity());
+      const error = screen.getByRole('alert');
+      expect(error).toHaveTextContent('Some activity is unavailable');
+      expect(screen.queryByText('Nothing running')).not.toBeInTheDocument();
+      fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
+      expect(refetchQueries).toHaveBeenCalledWith({ type: 'active' });
+    } finally {
+      state.workCount = 1;
+      state.buildOrderState = undefined;
+    }
   });
   it('uses a ticket’s still as the work card image', () => {
     state.capability = 'creator';

@@ -5,7 +5,7 @@ import { GlassTimelineSpan } from '../../components/glass/GlassTimelineSpan';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import { ActivityDetail, statusTone, type ActivityEntry } from './ActivityViews';
-import { activityTime, ticketEntry } from './activity-order';
+import { activityPlanTickets, activityTime, activityWorkingCount, ticketEntry } from './activity-order';
 
 const HOUR = 3_600_000;
 const clock = new Intl.DateTimeFormat(undefined, { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' });
@@ -22,33 +22,36 @@ function buildRows(
 ): PhaseRow[] {
   const activityByTicket = new Map(activity.map((entry) => [entry.ticket, entry]));
   const planned = new Set<string>();
-  const result = order.tickets.map((ticket) => {
-    const entry = ticketEntry(
-      ticket,
-      gameId,
-      ticket.number == null ? undefined : activityByTicket.get(String(ticket.number)),
-      openTicket,
-    );
-    if (entry.ticket) planned.add(entry.ticket);
-    const wave = order.waves.find((item) => item.tickets.includes(ticket.id));
-    const estimate = ticket.estimate_hours;
-    const start = entry.start ?? activityTime(wave?.starts_at);
-    const end =
-      entry.end ??
-      (start === undefined
-        ? undefined
-        : estimate !== null && estimate > 0
-          ? start + estimate * HOUR
-          : (activityTime(wave?.ends_at) ?? (entry.bucket === 'work' ? now : undefined)));
-    const dependencies = ticket.edges.filter((edge) => edge.kind === 'depends_on' && edge.from === ticket.id);
-    return {
-      entry: { ...entry, start, end },
-      phase: ticket.phase,
-      waits: dependencies
-        .filter((edge) => edge.state === 'blocking' || edge.state === 'terminal_unsatisfied')
-        .map((edge) => order.byId.get(edge.to)?.title ?? order.gatesByKey.get(edge.to)?.title ?? edge.to),
-    };
-  });
+  const canonicalIds = new Set(activityPlanTickets(order).map(({ ticket }) => ticket.id));
+  const result = order.tickets
+    .filter((ticket) => canonicalIds.has(ticket.id))
+    .map((ticket) => {
+      const entry = ticketEntry(
+        ticket,
+        gameId,
+        ticket.number == null ? undefined : activityByTicket.get(String(ticket.number)),
+        openTicket,
+      );
+      if (entry.ticket) planned.add(entry.ticket);
+      const wave = order.waves.find((item) => item.tickets.includes(ticket.id));
+      const estimate = ticket.estimate_hours;
+      const start = entry.start ?? activityTime(wave?.starts_at);
+      const end =
+        entry.end ??
+        (start === undefined
+          ? undefined
+          : estimate !== null && estimate > 0
+            ? start + estimate * HOUR
+            : (activityTime(wave?.ends_at) ?? (entry.bucket === 'work' ? now : undefined)));
+      const dependencies = ticket.edges.filter((edge) => edge.kind === 'depends_on' && edge.from === ticket.id);
+      return {
+        entry: { ...entry, start, end },
+        phase: ticket.phase,
+        waits: dependencies
+          .filter((edge) => edge.state === 'blocking' || edge.state === 'terminal_unsatisfied')
+          .map((edge) => order.byId.get(edge.to)?.title ?? order.gatesByKey.get(edge.to)?.title ?? edge.to),
+      };
+    });
   return [
     ...result,
     ...activity
@@ -185,7 +188,7 @@ export function ActivityTimeline({
               <span className="activity-caption">Done</span>
             </div>
             <div>
-              <span className="activity-number">{known?.by_status?.running ?? plannedWorking}</span>
+              <span className="activity-number">{activityWorkingCount(known) ?? plannedWorking}</span>
               <span className="activity-caption">Working</span>
             </div>
             <div>

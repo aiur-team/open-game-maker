@@ -1,11 +1,13 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { GameCommand } from '@ogm/contracts';
+import type { GameCommand, VoiceTarget } from '@ogm/contracts';
 
 import { markSent, resetReviewDrafts } from '../../features/commands-inbox/drafts';
+import { api } from '../../lib/api/client';
 import { ShortReviewScreen } from './ReviewScreen';
 
 const command: GameCommand = {
@@ -27,7 +29,12 @@ const command: GameCommand = {
 };
 
 const state = { commands: [command] as GameCommand[], isFetching: false };
-const voice = { mounts: 0, unmounts: 0, targets: [] as unknown[] };
+const voice = {
+  mounts: 0,
+  unmounts: 0,
+  targets: [] as unknown[],
+  availability: 'available' as 'checking' | 'available' | 'unavailable',
+};
 
 vi.mock('../play/api', () => ({
   usePlayLink: () => ({ data: { id: 'g_1', slug: 'blobs' }, isError: false }),
@@ -50,14 +57,31 @@ vi.mock('../../features/commands-inbox/decision-voice', () => ({
     useEffect(() => {
       voice.mounts += 1;
       voice.targets.push(target);
-      onLive(true);
+      if (voice.availability === 'available') onLive(true);
       return () => {
         voice.unmounts += 1;
       };
     }, []);
-    return { end: vi.fn() };
+    return {
+      target,
+      available: voice.availability === 'available',
+      checkingAvailability: voice.availability === 'checking',
+      live: voice.availability === 'available',
+      end: vi.fn(),
+    };
   },
-  DecisionVoiceControl: () => <button aria-label="End voice" type="button" />,
+  DecisionVoiceControl: ({ controller }: { controller: { available: boolean } }) =>
+    controller.available ? <button aria-label="End voice" type="button" /> : null,
+}));
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'u_1' } } }) }));
+vi.mock('../../features/build-chat/AiurComposer', () => ({
+  AiurComposer: ({ voiceTarget }: { voiceTarget?: VoiceTarget }) =>
+    voiceTarget?.kind === 'ticket' ? <button type="button">Talk about this ticket</button> : null,
+}));
+vi.mock('../../features/worker-builds/ConversationReviews', () => ({ ConversationReviews: () => null }));
+vi.mock('../../lib/api/client', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api/client')>()),
+  api: vi.fn(async () => ({ drafts: [], messages: [], workerUnavailable: false })),
 }));
 // The scene links are covered in CommandReviewCard.test.tsx; here they only name the game and ticket they read.
 vi.mock('../../features/worker-builds/TicketScenes', () => ({
@@ -84,16 +108,25 @@ afterEach(() => {
   voice.mounts = 0;
   voice.unmounts = 0;
   voice.targets = [];
+  voice.availability = 'available';
 });
 
-function renderScreen() {
-  return render(
+function screenRoute() {
+  return (
     <MemoryRouter initialEntries={['/blobs/review/1']}>
       <Routes>
         <Route path="/:slug/review/:number" element={<ShortReviewScreen />} />
       </Routes>
-    </MemoryRouter>,
+    </MemoryRouter>
   );
+}
+
+function renderScreen() {
+  const client = new QueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  return render(screenRoute(), { wrapper });
 }
 
 describe('the decision screen with voice', () => {
@@ -107,6 +140,38 @@ describe('the decision screen with voice', () => {
   it('opens voice about this decision', () => {
     renderScreen();
     expect(voice.targets).toEqual([expect.objectContaining({ job_id: 'j_1', ticket: '57', command_id: 'd_1' })]);
+  });
+
+  it('offers ticket voice only after the focused call is found unavailable', async () => {
+    state.commands = [{ ...command, pick: 'one' }];
+    voice.availability = 'checking';
+    const view = renderScreen();
+    fireEvent.click(screen.getByRole('button', { name: 'Open conversation' }));
+    expect(screen.queryByRole('button', { name: 'Talk about this ticket' })).toBeNull();
+
+    voice.availability = 'unavailable';
+    view.rerender(screenRoute());
+    expect(await screen.findByRole('button', { name: 'Talk about this ticket' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'End voice' })).toBeNull();
+  });
+
+  it('unlocks picture choices when the draft request stops responding', async () => {
+    vi.useFakeTimers();
+    try {
+      state.commands = [{ ...command, pick: 'one' }];
+      vi.mocked(api).mockImplementationOnce(() => new Promise(() => {}));
+      renderScreen();
+
+      const choice = screen.getByRole('button', { name: 'B, Theme' });
+      expect(choice).toBeDisabled();
+
+      await act(async () => vi.advanceTimersByTimeAsync(10_001));
+      expect(choice).toBeEnabled();
+      fireEvent.click(choice);
+      expect(screen.getByRole('button', { name: 'Send B' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   // A spoken choice is saved by the agent; the screen sees the decision leave the open list. It must say Saved without

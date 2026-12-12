@@ -49,20 +49,22 @@ export function useDecisionVoice({
 
   // The button only appears where voice works: the voice host is configured and the target is one the creator may
   // talk to. The token it mints is short-lived, so a press asks for a fresh one.
-  const [available, setAvailable] = useState(false);
+  const [availability, setAvailability] = useState<{ targetKey: string; available: boolean }>();
   const targetKey = JSON.stringify(target);
+  const available = availability?.targetKey === targetKey && availability?.available === true;
+  const checkingAvailability = targetKey !== undefined && availability?.targetKey !== targetKey;
   useEffect(() => {
     let current = true;
     if (!targetKey) {
-      setAvailable(false);
+      setAvailability(undefined);
       return;
     }
     probe(JSON.parse(targetKey) as DecisionVoiceTarget).then(
       (voice) => {
-        if (current) setAvailable(voice.available);
+        if (current) setAvailability({ targetKey, available: voice.available });
       },
       () => {
-        if (current) setAvailable(false);
+        if (current) setAvailability({ targetKey, available: false });
       },
     );
     return () => {
@@ -168,6 +170,7 @@ export function useDecisionVoice({
   return {
     target,
     available,
+    checkingAvailability,
     live,
     starting,
     notice,

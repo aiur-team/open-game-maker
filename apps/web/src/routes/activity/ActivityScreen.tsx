@@ -78,7 +78,11 @@ export function ActivityScreen() {
     })),
   });
   const { adminJobs, list: activityJobs } = useActivityJobs(scopedGames, { session, creatorId, allGames, jobs });
-  const [picked, setConversation] = useState<{ owner: string; target: ConversationTarget }>();
+  const [picked, setConversation] = useState<{
+    owner: string;
+    target: ConversationTarget;
+    initialTab?: 'reviews';
+  }>();
   const scopedJobs = creatorId ? activityJobs.filter((job) => scopedGames.some((game) => game.id === job.gameId)) : [];
   const tickets = [
     ...workers.activity.map(({ gameId, worker }) => ({ gameId, ticket: worker.ticket })),
@@ -114,7 +118,7 @@ export function ActivityScreen() {
     [...workers.activity.map(({ gameId, worker }) => ({ gameId, ...worker })), ...past.tickets].find(
       (item) => item.gameId === link.source && item.ticket === link.ticket,
     )?.title;
-  const conversation =
+  const conversation: typeof picked =
     picked ??
     (link && creatorId
       ? { owner: creatorId, target: ticketLinkTarget(link, linkedTitle ?? `#${link.ticket}`) }
@@ -123,8 +127,8 @@ export function ActivityScreen() {
     setConversation(undefined);
     if (link) updateParams((next) => next.delete('ticket'));
   };
-  const openTicket = (gameId: string, ticket: string, title: string) => {
-    if (creatorId) setConversation({ owner: creatorId, target: { gameId, ticket, title } });
+  const openTicket = (gameId: string, ticket: string, title: string, initialTab?: 'reviews') => {
+    if (creatorId) setConversation({ owner: creatorId, target: { gameId, ticket, title }, initialTab });
   };
   const cardMedia = new Map<
     string,
@@ -200,7 +204,6 @@ export function ActivityScreen() {
       const key = `${gameId}:${worker.ticket}`;
       const card = cardMedia.get(key);
       const bucket = workerBucket(worker);
-      const slug = scopedGames.find((game) => game.id === gameId)?.slug;
       return {
         gameId,
         key,
@@ -219,7 +222,9 @@ export function ActivityScreen() {
             ? undefined
             : started + worker.elapsedSeconds * 1000,
         review:
-          bucket === 'you' && card?.review && slug ? () => navigate(`/${encodeURIComponent(slug)}/review`) : undefined,
+          bucket === 'you' && card?.review
+            ? () => openTicket(gameId, worker.ticket, worker.title, 'reviews')
+            : undefined,
         open: () => openTicket(gameId, worker.ticket, worker.title),
       };
     }),
@@ -265,7 +270,7 @@ export function ActivityScreen() {
     gameTitle: scopedGames.length > 1 ? gameNames.get(entry.gameId) : undefined,
   }));
   const scopedGame = games.find((game) => game.id === requestedGame);
-  const loading = jobs.isLoading || workers.loading || past.loading || (admin && allGames.isLoading);
+  const loading = jobs.isLoading || workers.loading || past.loading || (admin && allGames.isLoading) || build.loading;
   const failedGames = scopedGames.filter((game) => workers.failed?.includes(game.id));
   const otherError =
     past.error ||
@@ -273,7 +278,8 @@ export function ActivityScreen() {
     detailQueries.some((query) => query.isError) ||
     adminJobs.isError ||
     jobs.isError ||
-    allGames.isError;
+    allGames.isError ||
+    build.error;
   const retry = () => void queryClient.refetchQueries({ type: 'active' });
   const moreArtifacts =
     visibleTickets.length < uniqueTickets.length ||
@@ -387,6 +393,7 @@ export function ActivityScreen() {
                 ticket={conversation.target}
                 creatorId={creatorId}
                 showArtifacts
+                initialTab={conversation.initialTab}
                 onClose={closeConversation}
               />
             )}

@@ -167,7 +167,7 @@ it('sends an image to the ticket and shows it in the thread', async () => {
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ text: 'Like this', attachments: ['a_1'] });
 });
 
-it('switches between chat and this ticket’s reviews', async () => {
+it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', async (initialTab) => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
@@ -201,14 +201,19 @@ it('switches between chat and this ticket’s reviews', async () => {
       <TicketConversation
         ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
         creatorId="owner"
+        initialTab={initialTab}
         onClose={() => {}}
       />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Chat message', {}, { timeout: 30000 })).toBeVisible();
   // The Chat and Reviews sections are the UI library's segmented control.
   const sections = screen.getByRole('group', { name: 'Conversation' });
   expect(sections).toHaveClass('ogm-glass-segmented');
+  if (initialTab === 'reviews') {
+    expect(within(sections).getByRole('button', { name: 'Reviews' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(sections).getByRole('button', { name: 'Chat' }));
+  }
+  expect(await screen.findByText('Chat message', {}, { timeout: 30000 })).toBeVisible();
   expect(within(sections).getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(sections).getByRole('button', { name: 'Reviews' }));
   expect(within(sections).getByRole('button', { name: 'Reviews' })).toHaveAttribute('aria-pressed', 'true');

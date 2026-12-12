@@ -26,7 +26,14 @@ it('uses one row per numbered ticket and keeps the live status and action over a
       { id: 'resolved', number: 20, title: 'Already done', status: 'planned' },
       { id: 'queued', number: 21, title: 'Awaiting worker', status: 'open' },
       { id: 'duplicate', number: 42, title: 'Duplicate planned ticket', status: 'planned' },
-      { id: 'scheduled', number: 42, title: 'Scheduled ticket', status: 'planned', estimate_hours: 3 },
+      {
+        id: 'scheduled',
+        number: 42,
+        title: 'Scheduled ticket',
+        status: 'planned',
+        estimate_hours: 3,
+        progress_percent: 0,
+      },
     ],
   });
   if (!parsed.ok) throw new Error(parsed.error.message);
@@ -62,6 +69,7 @@ it('uses one row per numbered ticket and keeps the live status and action over a
     { title: 'Awaiting worker', boardColumn: undefined, queuePosition: 6, status: 'Queued' },
     { title: 'Scheduled ticket', boardColumn: 'backlog', queuePosition: 2, status: 'Planned' },
   ]);
+  expect(result.map(({ percent }) => percent)).toEqual([100, undefined, 0]);
   result[1]?.open();
   expect(openExisting).toHaveBeenCalledOnce();
   result[2]?.open();

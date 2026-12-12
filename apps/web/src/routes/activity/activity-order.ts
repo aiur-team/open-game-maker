@@ -6,7 +6,13 @@ export function activityTime(value?: string | null) {
   return Number.isFinite(timestamp) ? timestamp : undefined;
 }
 
+export function activityWorkingCount(progress: BuildOrderDocument['progress'] | undefined) {
+  const count = progress?.by_status?.running;
+  return typeof count === 'number' && Number.isSafeInteger(count) && count >= 0 ? count : undefined;
+}
+
 const ticketKey = (gameId: string, number: number | null, id: string) => `${gameId}:${number ?? id}`;
+const isTask = (ticket: BuildOrderTicket) => ticket.kind !== 'umbrella' && ticket.kind !== 'capstone';
 
 export function ticketEntry(
   ticket: BuildOrderTicket,
@@ -16,7 +22,6 @@ export function ticketEntry(
 ): ActivityEntry {
   const closed = ['done', 'closed', 'failed', 'not_planned'].includes(ticket.status);
   const done = ticket.status === 'done' || ticket.status === 'closed';
-  const queued = ticket.status === 'queued' || ticket.status === 'planned';
   const bucket = closed ? 'closed' : ticket.status === 'running' ? 'work' : 'next';
   const status =
     ticket.status === 'unknown'
@@ -49,8 +54,28 @@ export function ticketEntry(
     start: activityTime(ticket.started_at) ?? published?.start,
     end: activityTime(ticket.ended_at) ?? published?.end,
     issueUrl: published?.issueUrl ?? ticket.url,
-    percent: published?.percent ?? ticket.progress_percent ?? (done ? 100 : queued ? 0 : undefined),
+    percent: published?.percent ?? ticket.progress_percent ?? (done ? 100 : undefined),
   };
+}
+
+export function activityPlanTickets(order: BuildOrderDocument, numberedTasksOnly = false) {
+  const scheduled = new Set(order.waves.flatMap((wave) => wave.tickets));
+  const ids = new Set([...scheduled, ...order.tickets.map((ticket) => ticket.id)]);
+  const taskNumbers = new Set(order.tickets.filter(isTask).map((ticket) => ticket.number));
+  const seen = new Set<number>();
+  const result: { ticket: BuildOrderTicket; scheduled: boolean }[] = [];
+  for (const id of ids) {
+    const ticket = order.byId.get(id);
+    if (!ticket) continue;
+    const task = isTask(ticket);
+    if (numberedTasksOnly && (ticket.number == null || !task)) continue;
+    if (ticket.number != null) {
+      if (seen.has(ticket.number) || (!task && taskNumbers.has(ticket.number))) continue;
+      seen.add(ticket.number);
+    }
+    result.push({ ticket, scheduled: scheduled.has(id) });
+  }
+  return result;
 }
 
 export function activityWithPlan(
@@ -65,20 +90,13 @@ export function activityWithPlan(
       entry.gameId === gameId && entry.ticket ? [[entry.ticket, index] as const] : [],
     ),
   );
-  const scheduled = new Set(order.waves.flatMap((wave) => wave.tickets));
-  const ids = new Set([...scheduled, ...order.tickets.map((ticket) => ticket.id)]);
-  const seen = new Set<string>();
   let queuePosition = 0;
-  for (const id of ids) {
-    const ticket = order.byId.get(id);
-    if (ticket?.number == null || ticket.kind === 'umbrella' || ticket.kind === 'capstone') continue;
+  for (const { ticket, scheduled } of activityPlanTickets(order, true)) {
     const number = String(ticket.number);
-    if (seen.has(number)) continue;
-    seen.add(number);
     const index = existing.get(number);
     const previous = index == null ? undefined : merged[index];
     const entry = ticketEntry(ticket, gameId, previous, openTicket);
-    const queued = entry.bucket === 'next' && scheduled.has(id);
+    const queued = entry.bucket === 'next' && scheduled;
     if (queued) queuePosition += 1;
     entry.queuePosition =
       entry.bucket === 'next' ? (previous?.queuePosition ?? (queued ? queuePosition : undefined)) : undefined;
@@ -95,7 +113,7 @@ export function relatedEntries(
   direction: 'after' | 'unblocks',
 ) {
   if (!order || !entry.ticket) return [];
-  const selected = order.tickets.find((ticket) => String(ticket.number) === entry.ticket);
+  const selected = activityPlanTickets(order).find(({ ticket }) => String(ticket.number) === entry.ticket)?.ticket;
   return (
     selected?.edges.flatMap((edge) => {
       if (edge.kind !== 'depends_on') return [];

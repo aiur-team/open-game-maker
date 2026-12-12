@@ -5,6 +5,7 @@ import { create } from 'zustand';
 import type { GameCommand, ReviewDraftDeck, ReviewDraftsPage } from '@ogm/contracts';
 
 import { api } from '../../lib/api/client';
+import { withDeadline } from '../../lib/api/deadline';
 import { deckReducer, initialDeck, type DeckAction, type DeckState } from './review';
 
 // Every review's votes are a draft until the deck answers the Command. Moving to the next question, back to the rows
@@ -162,7 +163,8 @@ export function hydrateDrafts(drafts: ReviewDraftsPage['drafts']): void {
 export function useServerDrafts(gameId: string) {
   const { data, isPending } = useQuery({
     queryKey: ['review-drafts', gameId],
-    queryFn: () => api<ReviewDraftsPage>(draftsPath(gameId)),
+    queryFn: ({ signal }) =>
+      withDeadline(signal, (requestSignal) => api<ReviewDraftsPage>(draftsPath(gameId), { signal: requestSignal })),
     retry: false,
     staleTime: Infinity,
   });

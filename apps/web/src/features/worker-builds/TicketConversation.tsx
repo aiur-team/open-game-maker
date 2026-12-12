@@ -21,18 +21,20 @@ export function TicketConversation({
   ticket,
   creatorId,
   showArtifacts = false,
+  initialTab = 'chat',
   reviewVoice,
   onClose,
 }: {
   ticket: ConversationTarget;
   creatorId?: string;
   showArtifacts?: boolean;
+  initialTab?: 'chat' | 'reviews';
   reviewVoice?: ReactNode;
   onClose(): void;
 }) {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState(false);
-  const [tab, setTab] = useState<'chat' | 'reviews'>('chat');
+  const [tab, setTab] = useState(initialTab);
   const queryClient = useQueryClient();
   // Pasted text never uploads; the composer hands back its id and the words go into the message.
   const pasted = useRef(new Map<string, string>());
