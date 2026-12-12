@@ -315,16 +315,19 @@ export type HostToGame = z.infer<typeof hostToGameSchema>;
  */
 const sharedMedia = (extensions: string) => z.string().regex(new RegExp(`^/a/[0-9a-f]{64}\\.(${extensions})$`, 'u'));
 const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
-// A newer game may declare requirements this host predates. The game checked them in its own frame.
-const hostRuntime = z.unknown().transform((runtime) => wasmRuntimeSchema.safeParse(runtime).data);
-// Before wasmRuntime was defined, loose manifests accepted any value on the wire.
-hostRuntime._zod.toJSONSchema = () => ({});
-// Like wasmRuntime, this key was formerly unconstrained on published manifests.
-const hostOwnedData = z.unknown().transform((value) => ownedDataSchema.safeParse(value).data);
-hostOwnedData._zod.toJSONSchema = () => ({});
+// Published bundles can send older values or declarations this host predates. Keep the wire fields loose.
+function hostManifestField<T extends z.ZodType>(schema: T) {
+  const field = z.unknown().transform((value) => schema.safeParse(value).data);
+  field._zod.toJSONSchema = () => ({});
+  return field.optional();
+}
+
 const readyManifestSchema = gameManifestSchema.extend({
-  wasmRuntime: hostRuntime.optional(),
-  ownedData: hostOwnedData.optional(),
+  wasmRuntime: hostManifestField(wasmRuntimeSchema),
+  ownedData: hostManifestField(ownedDataSchema),
+  maxPlayers: hostManifestField(gameManifestSchema.shape.maxPlayers),
+  assetBudgets: hostManifestField(gameManifestSchema.shape.assetBudgets),
+  portable: hostManifestField(gameManifestSchema.shape.portable),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.
   inputs: gameManifestSchema.shape.inputs.extend({
     touch: z.literal('self').optional(),

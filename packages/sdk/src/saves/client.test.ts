@@ -423,6 +423,28 @@ describe('local save client', () => {
     ]);
   });
 
+  it('returns the committed migration snapshot even when the original data changes during the write', async () => {
+    const store = await IndexedDbSaveStore.open(databaseName());
+    const client = new SaveClient({ ...localOptions, store });
+    clients.push(client);
+    await client.put('auto', { ...save, reason: 'manual' });
+
+    const data = { hp: 4 };
+    const migrate = () => {
+      queueMicrotask(() => {
+        data.hp = 5;
+      });
+      return { saveSchemaVersion: 2, data };
+    };
+    const migrated = { saveSchemaVersion: 2, data: { hp: 4 } };
+    expect(await client.load('auto', { schema: 2, migratesFrom: 1, migrate })).toEqual({
+      status: 'needs_migration',
+      save: migrated,
+      revision: 0,
+    });
+    expect(await client.load('auto', { schema: 2 })).toEqual({ status: 'ok', save: migrated, revision: 0 });
+  });
+
   it('keeps the stored server ancestor on subsequent local writes', async () => {
     const store = await IndexedDbSaveStore.open(databaseName());
     const client = new SaveClient({ ...localOptions, store });

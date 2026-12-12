@@ -143,7 +143,10 @@ export class SaveClient<S> {
   }
 
   async put(slotId: SaveSlotId, save: SaveInput<S>, options: PutOptions = {}): Promise<PutResult> {
-    if (this.options.mode === 'local') return this.putLocal(this.options, slotId, save, options.ifMatch);
+    if (this.options.mode === 'local') {
+      const record = await this.putLocal(this.options, slotId, save, options.ifMatch);
+      return { state: 'saved_local', revision: record.baseRevision };
+    }
     const cloud = this.cloud;
     this.transition(slotId, 'pending_local');
     const sequence = this.nextSequence();
@@ -189,7 +192,7 @@ export class SaveClient<S> {
     save: SaveInput<S>,
     initialBaseRevision?: number,
     migrateRecordId?: string,
-  ): Promise<Extract<PutResult, { state: 'saved_local' }>> {
+  ): Promise<PortableSaveRecord> {
     const { store, gameId, deviceId, releaseId, buildId, profileId } = options;
     const maxBytes = options.maxBytes ?? (options.profile === 'mini' ? 64 * 1024 : 1024 * 1024);
     if (!Number.isSafeInteger(maxBytes) || maxBytes < 0) {
@@ -238,7 +241,7 @@ export class SaveClient<S> {
       return next;
     });
     this.transition(slotId, 'saved_local');
-    return { state: 'saved_local', revision: record.baseRevision };
+    return record;
   }
 
   private readonly onOnline = () => {
@@ -368,8 +371,17 @@ export class SaveClient<S> {
       if (migrated.saveSchemaVersion !== context.schema) {
         throw new Error(`Save migration returned schema ${migrated.saveSchemaVersion}, expected ${context.schema}`);
       }
-      await this.putLocal(options, slotId, { ...migrated, reason: 'migration' }, revision, record.id);
-      return { status: 'needs_migration', save: migrated, revision };
+      const { thumbnail } = migrated;
+      const committed = await this.putLocal(options, slotId, { ...migrated, reason: 'migration' }, revision, record.id);
+      return {
+        status: 'needs_migration',
+        save: {
+          saveSchemaVersion: committed.saveSchemaVersion,
+          data: committed.data as S,
+          ...(thumbnail === undefined ? {} : { thumbnail }),
+        },
+        revision: committed.baseRevision,
+      };
     }
     return {
       status: saveSchemaVersion > context.schema ? 'incompatible_after_rollback' : 'unsupported_old',
