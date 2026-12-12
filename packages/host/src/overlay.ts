@@ -94,6 +94,7 @@ export class TouchOverlay {
   private badges: Readonly<Record<string, number>> = {};
   private disabledButtons: Readonly<Record<string, boolean>> = {};
   private buttonViews: (() => void)[] = [];
+  private clusterObserver: ResizeObserver | undefined;
   private shortcutDrop: string | undefined;
 
   constructor(private readonly options: TouchOverlayOptions) {
@@ -186,6 +187,7 @@ export class TouchOverlay {
 
   dispose(): void {
     this.deactivate(false);
+    this.clusterObserver?.disconnect();
     this.hostWindow.removeEventListener('keydown', this.onKeydown);
     this.hostDocument.removeEventListener('gesturestart', this.preventGesture);
     if (this.showTimer) clearTimeout(this.showTimer);
@@ -195,6 +197,8 @@ export class TouchOverlay {
 
   private render(): void {
     const layer = this.options.layer;
+    this.clusterObserver?.disconnect();
+    this.clusterObserver = undefined;
     layer.replaceChildren();
     layer.removeAttribute('data-ogm-mid-controls');
     this.clearDpadPointers = undefined;
@@ -276,6 +280,8 @@ export class TouchOverlay {
     const base = EDGE + (aboveStick ? STICK_SIZE + 12 : 0);
     const columns = aboveStick ? 3 : 2;
     const midOnClusterSide = buttons.some(([, button]) => button?.position === 'mid-right');
+    const raisedRow: HTMLElement[] = [];
+    let clusterMid: HTMLElement | undefined;
     /* Mid buttons leave the cluster without a gap: the next button takes the primary slot. */
     let midsBefore = 0;
     buttons.forEach(([action, declaration], declared) => {
@@ -303,6 +309,7 @@ export class TouchOverlay {
       if (mid) {
         /* Inside the safe insets at its edge, mirrored with the rest of the controls for left hands. */
         layer.setAttribute('data-ogm-mid-controls', '');
+        if (declaration?.position === 'mid-right') clusterMid = button;
         const named = declaration?.position === 'mid-left' ? 'left' : 'right';
         const side = this.touchSide === 'left' ? (named === 'left' ? 'right' : 'left') : named;
         delete button.dataset.ogmSafeSide;
@@ -322,11 +329,29 @@ export class TouchOverlay {
         return;
       }
       if (!aboveStick) button.dataset.ogmCompactButton = '';
+      if (aboveStick && midOnClusterSide && index < columns) raisedRow[index] = button;
       if (!selected && !MENU_BUTTONS.includes(index)) this.outsideMenu.push(button);
       layer.append(button);
     });
     this.applyLayout();
     this.refreshVisibility();
+    const primary = raisedRow[0];
+    if (primary && clusterMid) this.keepClusterClear(primary, clusterMid, raisedRow);
+  }
+
+  private keepClusterClear(primary: HTMLElement, mid: HTMLElement, row: HTMLElement[]): void {
+    const inward = `${this.touchSide === 'right' ? -BUTTON_PITCH : BUTTON_PITCH}px`;
+    const adjust = () => {
+      const outer = primary.getBoundingClientRect();
+      const edge = mid.getBoundingClientRect();
+      /* The outer control shares the mid button's column. Move the whole row to preserve its spacing. */
+      const shift = outer.top < edge.bottom && edge.top < outer.bottom ? inward : '';
+      row.forEach((button) => (button.style.translate = shift));
+    };
+    adjust();
+    if (typeof ResizeObserver === 'undefined') return;
+    this.clusterObserver = new ResizeObserver(adjust);
+    this.clusterObserver.observe(this.options.layer);
   }
 
   private createStick(

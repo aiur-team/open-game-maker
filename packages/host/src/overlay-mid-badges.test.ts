@@ -12,6 +12,7 @@ import { TouchOverlay } from './overlay.js';
 
 afterEach(() => {
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
 });
 
 function pointer(type: string, pointerId = 1, { x = 0, y = 0 } = {}): Event {
@@ -189,6 +190,51 @@ describe('heart and flame buttons at mid-left and mid-right', () => {
     expect(button('attack').style[hand]).toBe('24px');
     overlay.dispose();
   });
+
+  it.each(['left', 'right'] as const)(
+    'moves the first cluster row inward when a mid button overlaps for %s hands',
+    (hand) => {
+      let resize = () => {};
+      vi.stubGlobal(
+        'ResizeObserver',
+        class {
+          constructor(callback: () => void) {
+            resize = callback;
+          }
+          observe() {}
+          disconnect() {}
+        },
+      );
+      const { overlay, button } = cellar({
+        secondStickZone: { width: 0.5, height: 0.7 },
+        buttons: [
+          { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
+          { action: 'block', icon: 'block', label: 'Block', behavior: 'hold' },
+          { action: 'use', icon: 'use', label: 'Use', behavior: 'tap' },
+          { action: 'firePotion', icon: 'flame', label: 'Fire potion', behavior: 'tap', position: 'mid-right' },
+        ],
+      });
+      overlay.setTouchSide(hand);
+      const row = ['attack', 'block', 'use'].map(button);
+      const primary = row[0]!;
+      const mid = button('firePotion');
+      const midX = hand === 'right' ? 488 : 24;
+      const primaryX = hand === 'right' ? 480 : 24;
+      mid.getBoundingClientRect = () => new DOMRect(midX, 74, 56, 56);
+      primary.getBoundingClientRect = () => new DOMRect(primaryX, 120, 64, 64);
+      resize();
+
+      const shift = hand === 'right' ? -76 : 76;
+      expect(row.map((control) => control.style.translate)).toEqual(Array(3).fill(`${shift}px`));
+      expect(primary.style.width).toBe('64px');
+      expect(mid.style.translate).toBe('');
+
+      primary.getBoundingClientRect = () => new DOMRect(primaryX + shift, 140, 64, 64);
+      resize();
+      expect(row.map((control) => control.style.translate)).toEqual(['', '', '']);
+      overlay.dispose();
+    },
+  );
 
   it('places mid buttons inside the safe insets, above the zone floor and below the top edge', () => {
     const { overlay } = cellar();
