@@ -43,8 +43,8 @@ puts them. The camera moves through the environment without a walking protagonis
    and official preview video when available. Keep restricted sources and renders inside the private library and honour
    NoAI input restrictions throughout the workflow.
 
-Run the edit and timeline checks from the core checkout for each output, with `timeline_dir` set to an existing
-private review directory. In the atom list, confirm that `moov` appears before `mdat`.
+Run the edit and timeline checks from the core checkout for each output. Each run writes its timeline to a fresh
+directory beside the private trailer. In the atom list, confirm that `moov` appears before `mdat`.
 
 ```sh
 python3 -I skills/gm-trailer/scripts/assemble.py "$cut_list" --out "$trailer"
@@ -52,23 +52,28 @@ python3 -I skills/gm-trailer/scripts/selfcheck.py "$cut_list" "$trailer"
 ffprobe -v error -select_streams v:0 \
   -show_entries stream=codec_name,pix_fmt,width,height:format=duration -of json "$trailer"
 ffprobe -v trace "$trailer" 2>&1 | rg "type:'(moov|mdat)' parent:'root'"
-ffmpeg -v error -i "$trailer" -vf fps=1 "$timeline_dir/frame-%03d.png"
+timeline_dir=$(mktemp -d "${trailer%.mp4}.timeline-XXXXXX") &&
+  ffmpeg -v error -i "$trailer" -vf fps=1 "$timeline_dir/frame-%03d.png" &&
+  printf '%s\n' "$timeline_dir"
 ```
 
-For private review, use `manifest.json` with the [style-showcase response shape](../../../packages/contracts/src/style-showcase.ts).
-Point `regionVideoUrl` at the family track. Give each pack a stable `id`, `label`, `startSeconds` on the final edit and
-`region.gifUrl` and `region.posterUrl` relative to the manifest. Attach standalone per-pack MP4s to the review cards.
-Open the family track directly and verify the listed timestamps before writing the manifest. The deployed catalog
-discovers SmallScaleInt showcase manifests. For authorized catalogue previews, collection cards reference the
-landscape clip, portrait clip and poster as `previews.clip`, `previews.phone` and `previews.thumb`. Require creator
-approval before making a new style selectable.
+For the private handoff, write `<family>/<aspect>/manifest.json` under the media directory using the
+[style-showcase response shape](../../../packages/contracts/src/style-showcase.ts).
+Point `regionVideoUrl` at the matching family master, relative to the manifest. Give each pack a stable `id`, `label`
+and `startSeconds` on that edit, plus `region.gifUrl` and `region.posterUrl` relative to the manifest. Attach standalone
+per-pack MP4s to the review cards. Open each family master directly and verify its timestamps before writing its manifest.
+The deployed catalog discovers SmallScaleInt showcase manifests. For authorized catalogue previews, collection cards
+reference the landscape clip, portrait clip and poster as `previews.clip`, `previews.phone` and `previews.thumb`.
+Require creator approval before making a new style selectable.
 
 ## Isometric C2 comparison
 
 For a requested C2 comparison, use the same demo scenes and focal features through Dusk Helm's orthographic 2:1
-camera (45° yaw, 30° elevation above the ground). Render aligned 4× unfiltered beauty, albedo and 16-bit depth PNGs
-at each frame, with a fixed depth range and matching camera across the passes. Use SmallScaleInt environment
-references for the C2 ramps. Run from the core checkout after provisioning the forge environment with `gm py setup`.
+camera (45° yaw, 30° elevation above the ground). List all three output sequences in the capture handoff. Export aligned
+4× unfiltered beauty, albedo and single-channel 16-bit grayscale depth PNGs for every frame. Use the same camera across
+the passes and encode depth linearly over one fixed range, so near depth maps to 0 and far depth maps to 65535.
+Use SmallScaleInt environment references for the C2 ramps. Run from the core checkout after provisioning the forge
+environment with `gm py setup`.
 
 ```sh
 gm py -- -I skills/gm-sprite-forge/scripts/pixel_finish_c.py \

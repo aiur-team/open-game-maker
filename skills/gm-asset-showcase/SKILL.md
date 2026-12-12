@@ -96,7 +96,7 @@ per-stop videos, runs the compositor, a game engine, or canvas rendering. Publis
   `python3 -I scripts/assets/check_glb.py --lineup`. Deliver the best version at the cap. Detail:
   `docs/research/anykit-lessons-2026-11.md`.
 
-## Completion gate
+## Sprite showcase completion gate
 
 Checker and media probe pass; the route closes physically with every interval within 2%; zero corridor intersections,
 footprint overlaps, solid intersections, runner occlusions and off-path frames; rain and snow fall down-screen; every
