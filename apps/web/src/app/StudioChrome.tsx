@@ -4,10 +4,10 @@ import { InstanceLogo } from './InstanceLogo';
 import { GlowBackdrop } from '../features/commands-inbox/GlowBackdrop';
 import '../features/commands-inbox/review-glass.css';
 
-export function StudioBackdrop() {
+export function StudioBackdrop({ still }: { still?: boolean } = {}) {
   return (
     <div className="studio-backdrop" aria-hidden="true" data-gm-overlay-allowed>
-      <GlowBackdrop />
+      <GlowBackdrop still={still} />
     </div>
   );
 }

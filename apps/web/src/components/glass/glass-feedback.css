@@ -41,7 +41,6 @@
 }
 
 .ogm-glass-success-mark {
-  --ogm-action-color: var(--ogm-role-go);
   display: grid;
   place-items: center;
   inline-size: 64px;

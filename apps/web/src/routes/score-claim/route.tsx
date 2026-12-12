@@ -91,7 +91,7 @@ function ScoreClaimRoute() {
 
   return (
     <main className="score-claim">
-      <StudioBackdrop />
+      <StudioBackdrop still />
       <div className="score-claim-page">
         <header className="score-claim-heading">
           <h1>Claim a score</h1>
@@ -226,17 +226,17 @@ function ScoreClaim({ payload }: { payload: string }) {
             Scores
           </Link>
         ) : failure?.action === 'sign-in' ? (
-          <GlassButton tone="go" size="lg" block onClick={signIn}>
+          <GlassButton tone="go" size="lg" block glow onClick={signIn}>
             Sign in
           </GlassButton>
         ) : failure?.action === 'retry' ? (
-          <GlassButton tone="go" size="lg" block onClick={retry}>
+          <GlassButton tone="go" size="lg" block glow onClick={retry}>
             Try again
           </GlassButton>
         ) : (
           preview &&
           !failure && (
-            <GlassButton tone="go" size="lg" block disabled={saving} onClick={() => void claim()}>
+            <GlassButton tone="go" size="lg" block glow disabled={saving} onClick={() => void claim()}>
               {saving ? 'Saving…' : 'Claim'}
             </GlassButton>
           )

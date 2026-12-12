@@ -53,7 +53,7 @@ export function GlassEmptyState({ message, icon, action, className, ...props }: 
 
 export function GlassSuccessMark({ label }: { label: string }) {
   return (
-    <span className="ogm-glass-success-mark" role="img" aria-label={label}>
+    <span className="ogm-glass-success-mark ogm-tone-go" role="img" aria-label={label}>
       <svg
         width="30"
         height="30"

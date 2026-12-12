@@ -1109,6 +1109,10 @@ div.ogm-choice-picture {
  * is brightest at the top and bottom and shades softly at the sides. It replaces the per-side border colours, which
  * met in a hard diagonal at the corners. Change the look in tokens.json (`component.rim`), never per screen.
  */
+.ogm-glass-button.ogm-action-glow:not(.ogm-embedded, .ogm-tone-ghost) {
+  box-shadow: var(--ogm-component-action-shadow, var(--ogm-component-button-shadow));
+}
+
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost),
 .ogm-glass-orb,
 .ogm-glass-select {

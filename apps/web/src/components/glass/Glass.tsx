@@ -20,6 +20,8 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   size?: Size;
   block?: boolean;
   embedded?: boolean;
+  /** Keeps the approved action glow when a screen uses a stand-alone CTA. */
+  glow?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   /** card: a pressable card (radius lg, content laid out by the screen) instead of a pill. */
   shape?: 'pill' | 'card';
@@ -31,6 +33,7 @@ export function GlassButton({
   size = 'md',
   block,
   embedded,
+  glow,
   accent,
   shape = 'pill',
   pressed,
@@ -51,6 +54,7 @@ export function GlassButton({
         `ogm-size-${size}`,
         block && 'ogm-block',
         embedded && 'ogm-embedded',
+        glow && 'ogm-action-glow',
         shape === 'card' && 'ogm-shape-card',
         tone === 'glassy' && accent && `ogm-accent-${accent}`,
         pressed !== undefined && 'ogm-toggle',
