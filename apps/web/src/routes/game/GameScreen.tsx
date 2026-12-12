@@ -535,6 +535,9 @@ export function GameScreen({
   const snapshotGrantDenied = draftGrant.data === null;
   const grantKey = JSON.stringify([launchScope, runningBuildId, frameAttempt, needsGrant, snapshotId]);
   const snapshotKey = JSON.stringify([launchScope, runningBuildId, snapshotId]);
+  const snapshotLinkKey = JSON.stringify([launchScope, linkedBuild, snapshotId]);
+  const snapshotRun = useRef({ key: snapshotLinkKey, restarted: false });
+  if (snapshotRun.current.key !== snapshotLinkKey) snapshotRun.current = { key: snapshotLinkKey, restarted: false };
   const mayResumeSnapshot = useRef<() => boolean>(() => false);
   mayResumeSnapshot.current = () =>
     !menuOpenRef.current &&
@@ -873,11 +876,12 @@ export function GameScreen({
       !framePreview &&
       !skipRestore.current &&
       !freshStart;
-    /* Restart from the pause menu plays the build from its start, not the snapshot again. */
-    const openSnapshot = isolatedSnapshot && !framePreview && !skipRestore.current ? snapshotId : undefined;
     const pendingContinuation = mountedGrant.continuation.current;
     const continuation =
-      openSnapshot && pendingContinuation?.key === snapshotKey ? pendingContinuation.save : undefined;
+      isolatedSnapshot && pendingContinuation?.key === snapshotKey ? pendingContinuation.save : undefined;
+    /* After Restart, grant renewal may restore progress from the fresh run on the same isolated build. */
+    const openSnapshot =
+      isolatedSnapshot && !framePreview && (!snapshotRun.current.restarted || continuation) ? snapshotId : undefined;
     const away = restoreOnStart ? readAway(gameId, snapshot.buildId) : undefined;
     if (away) {
       awayHold.current = true;
@@ -988,6 +992,7 @@ export function GameScreen({
     scenario,
     seed,
     snapshotId,
+    snapshotKey,
     isolatedSnapshot,
     invalidSnapshotLink,
     resumeOrDeferSnapshot,
@@ -1216,7 +1221,13 @@ export function GameScreen({
   const keepMoment = useCallback(
     async (name: string): Promise<string> => {
       const frame = frameRef.current;
-      if (!frame?.captureSave || !frame.captureDesign || runningBuildId === undefined || runningBuildId === NO_BUILD_ID)
+      if (
+        roomIdRef.current !== undefined ||
+        !frame?.captureSave ||
+        !frame.captureDesign ||
+        runningBuildId === undefined ||
+        runningBuildId === NO_BUILD_ID
+      )
         throw new Error('snapshot_unavailable');
       const design = frame.captureDesign();
       if (design.buildId !== runningBuildId) throw new Error('snapshot_unavailable');
@@ -1230,6 +1241,7 @@ export function GameScreen({
           const after = frame.captureDesign?.();
           if (
             frameRef.current !== frame ||
+            roomIdRef.current !== undefined ||
             !after ||
             frame.captureDesignVersion?.() !== designVersion ||
             after.rev !== design.rev ||
@@ -1276,6 +1288,7 @@ export function GameScreen({
   const bugAttempt = useRef<
     | (BugOrigin & {
         key: string;
+        target: Parameters<typeof fileBugRequest>[1];
         captures?: BugCapture[];
         replay?: BugReplay;
         moment: Promise<string | undefined>;
@@ -1284,9 +1297,9 @@ export function GameScreen({
   >(undefined);
   const fileBug = useCallback<FileBug>(
     async (text, log, attempt, captures, replay) => {
-      const owner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
       const key = JSON.stringify([gameId, session?.user?.id, session?.session?.id, attempt]);
       if (bugAttempt.current?.key !== key) {
+        const owner = ownsGame && room.snapshot?.role !== 'peer' && jobBranch === 'main';
         const current = bugContext();
         const origin = captures && bugOrigins.current.get(captures);
         const sameGame = !origin || origin.context.gameId === gameId;
@@ -1294,6 +1307,7 @@ export function GameScreen({
         const frame = source ? source.frame : frameRef.current;
         bugAttempt.current = {
           key,
+          target: { gameId, branchId: jobBranch, owner },
           frame,
           context: source?.context ?? (current.gameId === gameId ? current : { gameId, buildHash: runningBuildId }),
           log: source?.log ?? log,
@@ -1319,7 +1333,7 @@ export function GameScreen({
               skipScreenshot: !report.frame || frameRef.current !== report.frame,
             }),
         },
-        { gameId, branchId: jobBranch, owner },
+        report.target,
         {
           text,
           log: report.log,
@@ -1630,6 +1644,7 @@ export function GameScreen({
   /* The game confirmed the snapshot's payload: the review Play gate reads this from the app window. */
   const snapshotRestored =
     snapshotId !== undefined &&
+    !snapshotRun.current.restarted &&
     snapshotLoaded?.id === snapshotId &&
     snapshotLoaded.generation === snapshotGeneration.current &&
     frameState.bridgeState === 'ready' &&
@@ -1637,6 +1652,8 @@ export function GameScreen({
   useEffect(() => {
     if (snapshotRestored && snapshotLoaded?.generation === snapshotGeneration.current) {
       markSnapshotOpen(snapshotId, 'restored');
+    } else if (window.__ogmSnapshot?.id === snapshotId && window.__ogmSnapshot?.state === 'restored') {
+      delete window.__ogmSnapshot;
     }
   }, [snapshotId, snapshotLoaded, snapshotRestored]);
   useEffect(() => {
@@ -1890,7 +1907,8 @@ export function GameScreen({
                     setMenuOpen(false);
                     resetAway();
                     mountedGrant.discard();
-                    skipRestore.current = true;
+                    if (isolatedSnapshot) snapshotRun.current.restarted = true;
+                    else skipRestore.current = true;
                     setFrameAttempt((attempt) => attempt + 1);
                   }
                 : undefined

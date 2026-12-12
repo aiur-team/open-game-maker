@@ -202,11 +202,13 @@ import { GameScreen } from './GameScreen';
 
 function GameMenuProbe({ showBugComposer }: { showBugComposer?: boolean }) {
   const { controls, open, setOpen, globalOpen, setGlobalOpen } = useGameMenu();
+  const navigate = useNavigate();
   return (
     <aside data-testid="game-menu-probe">
       {controls ? <span data-testid="menu-controls">{Object.keys(controls).join(',')}</span> : null}
       <button type="button" aria-label="Menu" onClick={() => setOpen(!open)} />
       <button type="button" aria-label="Global menu" onClick={() => setGlobalOpen(!globalOpen)} />
+      {showBugComposer ? <button onClick={() => navigate('/g/game?v=side')}>Open side version</button> : null}
       {showBugComposer && globalOpen && controls?.bug ? (
         <BugComposer
           log={controls.bug.readLog()}
@@ -815,7 +817,7 @@ describe('GameScreen', () => {
     }
   });
 
-  it('reuses the original snapshot when retrying a bug whose job request failed', async () => {
+  it('retries the original bug snapshot and job after navigating to another version', async () => {
     const fetchSpy = vi.fn<typeof fetch>(async () =>
       Response.json({ reportId: 'r1', signature: 's', route: 'platform' }, { status: 201 }),
     );
@@ -830,16 +832,18 @@ describe('GameScreen', () => {
     fallbackAdmission.admitJob.mockRejectedValueOnce(new Error('job response lost'));
 
     try {
-      renderGame();
+      renderGame('/g/game', undefined, { showBugComposer: true });
       await readyPlayFrame();
-      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-      fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
       fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
         target: { value: 'The door is stuck' },
       });
       await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
       fireEvent.click(screen.getByRole('button', { name: 'Send' }));
-      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+      await screen.findByRole('button', { name: 'Retry' });
+      fireEvent.click(screen.getByRole('button', { name: 'Open side version' }));
+      await waitFor(() => expect(screen.getByTestId('location-search')).toHaveTextContent('v=side'));
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       await screen.findByRole('button', { name: 'Keep talking to the agent' });
 
       const reports = fetchSpy.mock.calls
@@ -851,6 +855,38 @@ describe('GameScreen', () => {
       const [first, retry] = fallbackAdmission.admitJob.mock.calls;
       expect(first?.[0].plan.summary).toContain('snapshot=snap_first');
       expect(retry).toEqual(first);
+    } finally {
+      Reflect.deleteProperty(host.controller, 'captureSave');
+      Reflect.deleteProperty(host.controller, 'captureDesign');
+    }
+  });
+
+  it('files room bugs without a snapshot link that would open in solo play', async () => {
+    roomOverride.enabled = true;
+    const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ reportId: 'r1' }, { status: 201 }));
+    vi.stubGlobal('fetch', fetchSpy);
+    const captureSave = vi.fn(async () => ({ saveSchemaVersion: 1, data: { room: 4 } }));
+    Object.assign(host.controller, {
+      captureSave,
+      captureDesign: () => ({ rev: 4, buildId: 'build', doc: { schemaVersion: 1, globals: {}, entities: {} } }),
+    });
+    editorApi.createPlaySnapshot.mockResolvedValue({ id: 'snap_room', gameId: 'game', buildId: 'build' });
+
+    try {
+      renderGame('/g/game?room=room-1', undefined, { showBugComposer: true });
+      await readyPlayFrame();
+      fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
+      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+        target: { value: 'The room door is stuck' },
+      });
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Send' })).toBeEnabled());
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+      await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/v1/reports', expect.anything()));
+      const report = fetchSpy.mock.calls.find(([url]) => url === '/api/v1/reports')?.[1];
+      expect(JSON.parse(String(report?.body)).text).toContain('The room door is stuck');
+      expect(captureSave).not.toHaveBeenCalled();
+      expect(editorApi.createPlaySnapshot).not.toHaveBeenCalled();
     } finally {
       Reflect.deleteProperty(host.controller, 'captureSave');
       Reflect.deleteProperty(host.controller, 'captureDesign');
@@ -927,6 +963,18 @@ describe('GameScreen', () => {
     expect(host.mountGameFrame).not.toHaveBeenCalled();
   });
 
+  it('clears snapshot verification when the restored frame fails', async () => {
+    renderGame('/g/game?build=build&snapshot=snap_3');
+    await readyPlayFrame();
+    const frame = host.mountGameFrame.mock.calls.at(-1)?.[0];
+    act(() => frame?.onStartupRestored?.());
+    await waitFor(() => expect(window.__ogmSnapshot?.state).toBe('restored'));
+
+    act(() => frame?.onState?.({ bridgeState: 'error', errorCode: 'runtime_failed', dropped: 0 }));
+    await screen.findByRole('button', { name: 'Try again' });
+    expect(window.__ogmSnapshot).toBeUndefined();
+  });
+
   it.each(['room=room-1', 'slice=1'])('rejects a snapshot link combined with %s', async (param) => {
     renderGame(`/g/game?build=build&snapshot=snap_3&${param}`);
 
@@ -991,6 +1039,52 @@ describe('GameScreen', () => {
       expect(next).toMatchObject({ draftGrant: 'renewed-grant', failStartupOnRestoreError: true });
       await expect(next?.startupRestore?.({ saves: true })).resolves.toEqual(progress);
       expect(editorApi.putSave).not.toHaveBeenCalled();
+    } finally {
+      Reflect.deleteProperty(host.controller, 'captureSave');
+    }
+  });
+
+  it('keeps progress after restarting a snapshot without reporting the original snapshot restored', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const progress = { saveSchemaVersion: 1, data: { room: 8 } };
+    Object.assign(host.controller, { captureSave: vi.fn(async () => progress) });
+    try {
+      renderGame('/g/game?build=build&snapshot=snap_3', client);
+      await readyPlayFrame();
+      act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onStartupRestored?.());
+      await waitFor(() => expect(window.__ogmSnapshot?.state).toBe('restored'));
+
+      const mountsBeforeRestart = host.mountGameFrame.mock.calls.length;
+      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      fireEvent.click(within(screen.getByRole('dialog', { name: 'Paused' })).getByRole('button', { name: 'Restart' }));
+      await waitFor(() => expect(host.mountGameFrame.mock.calls.length).toBeGreaterThan(mountsBeforeRestart));
+      expect(host.mountGameFrame.mock.calls.at(-1)?.[0]?.startupRestore).toBeUndefined();
+      await readyPlayFrame();
+      expect(window.__ogmSnapshot).toBeUndefined();
+
+      const mountsBeforeRenewal = host.mountGameFrame.mock.calls.length;
+      editorApi.requestDraftGrant.mockResolvedValue({ grant: 'renewed-grant' });
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['draft-grant', 'game', 'build'] });
+      });
+      await waitFor(() => expect(host.mountGameFrame.mock.calls.length).toBeGreaterThan(mountsBeforeRenewal));
+      const next = host.mountGameFrame.mock.calls.at(-1)?.[0];
+      await expect(next?.startupRestore?.({ saves: true })).resolves.toEqual(progress);
+      act(() => {
+        next?.onStartupRestored?.();
+        next?.onState?.({ bridgeState: 'ready', dropped: 0 });
+      });
+      expect(window.__ogmSnapshot).toBeUndefined();
+
+      editorApi.getBuildDesign.mockRejectedValueOnce(new ApiError(404, {}));
+      await act(async () => {
+        await client.invalidateQueries({ queryKey: ['build-design', 'game', 'build'] });
+      });
+      const retry = await screen.findByRole('button', { name: 'Try again' });
+      const mountsBeforeRetry = host.mountGameFrame.mock.calls.length;
+      fireEvent.click(retry);
+      await waitFor(() => expect(host.mountGameFrame.mock.calls.length).toBeGreaterThan(mountsBeforeRetry));
+      expect(host.mountGameFrame.mock.calls.at(-1)?.[0]?.startupRestore).toBeUndefined();
     } finally {
       Reflect.deleteProperty(host.controller, 'captureSave');
     }
