@@ -17,6 +17,9 @@ import { CompatCheck } from './CompatCheck';
 import { DevicePicker, SteamDeckSuggestion } from './DevicePicker';
 import { HandheldGlyph } from './HandheldGlyph';
 import { InstallGuide } from './InstallGuide';
+import { SdCardExportStep } from './SdCardExportStep';
+import { canWriteCard } from './SdWriter';
+import { useSdCardExport } from './useSdCardExport';
 import './export.css';
 
 const target = 'miyoo-mini';
@@ -130,19 +133,39 @@ export function ExportSheet({
   const pending = useRef<AbortController | null>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const downloadRef = useRef<HTMLButtonElement>(null);
+  const writeRef = useRef<HTMLButtonElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
   const firmwareRef = useRef<HTMLButtonElement>(null);
   const modeChoices = useRef<HTMLDivElement>(null);
   const downloadAvailable = useDownloadAvailable(stage.step === 'done' ? stage.result : undefined);
+  const card = useSdCardExport(
+    async (firmware, signal) => {
+      if (stage.step !== 'done') return;
+      const choice = { ...stage.choice, firmware };
+      const result = await prepareExport(choice.mode, firmware, signal);
+      if (signal.aborted) return;
+      if (result.buildId !== buildId) {
+        changedBuild();
+        return;
+      }
+      setStage({ step: 'done', result, choice });
+      return result;
+    },
+    (error) => failureFor(error, stage.step === 'done' ? stage.choice : undefined).message,
+  );
+  const sd = card.stage;
+  const pickingCard = sd.step === 'picking' || sd.step === 'cancelling';
+  const showInstallGuide = sd.step === 'idle' || pickingCard;
 
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
-    if (stage.step === 'device') return; // DevicePicker restores focus to the Mini Flip.
-    (downloadRef.current ?? primaryRef.current ?? backRef.current)?.focus();
-  }, [stage.step]);
+    if (stage.step === 'device' || sd.step === 'picking') return;
+    (downloadRef.current ?? writeRef.current ?? primaryRef.current ?? backRef.current)?.focus();
+  }, [stage.step, sd.step]);
 
   function back() {
     if (stage.step === 'device') return onBack();
+    if (sd.step !== 'idle') return card.reset();
     pending.current?.abort();
     pending.current = null;
     setFirmwareOpen(false);
@@ -155,6 +178,14 @@ export function ExportSheet({
       step: 'error',
       failure: { message: 'The published game changed. Select the game again.', retry: undefined },
     });
+
+  async function prepareExport(mode: ExportMode, firmware: HandheldFirmware, signal: AbortSignal) {
+    const result = await createExport(gameId, { target, mode, firmware }, signal);
+    if (result.gameId !== gameId || result.mode !== mode || result.firmware !== firmware || result.target !== target) {
+      throw new Error('Unexpected export response');
+    }
+    return result;
+  }
 
   async function check() {
     if (pending.current) return;
@@ -182,20 +213,8 @@ export function ExportSheet({
     pending.current = request;
     setStage({ step: 'preparing', choice });
     try {
-      const result = await createExport(
-        gameId,
-        { target, mode: choice.mode, firmware: choice.firmware },
-        request.signal,
-      );
+      const result = await prepareExport(choice.mode, choice.firmware, request.signal);
       if (request.signal.aborted) return;
-      if (
-        result.gameId !== gameId ||
-        result.mode !== choice.mode ||
-        result.firmware !== choice.firmware ||
-        result.target !== target
-      ) {
-        throw new Error('Unexpected export response');
-      }
       if (result.buildId !== buildId) return changedBuild();
       startDownload(result);
       setStage({ step: 'done', result, choice });
@@ -356,7 +375,7 @@ export function ExportSheet({
 
   return (
     <MenuPanel
-      className={`handheld-export handheld-export-step-${stage.step}`}
+      className={`handheld-export handheld-export-step-${showInstallGuide ? stage.step : `sd-${sd.step}`}`}
       title="Play on a handheld"
       label="Play on a handheld"
       onBack={back}
@@ -410,12 +429,23 @@ export function ExportSheet({
           </div>
         </>
       ) : null}
-      {stage.step === 'done' ? (
+      {stage.step === 'done' && showInstallGuide ? (
         <>
           <div className="handheld-export-body">
             <InstallGuide result={stage.result} isGbaRom={isGbaRom} />
           </div>
           <div className="handheld-export-footer">
+            {canWriteCard() && (
+              <GlassButton
+                ref={writeRef}
+                block
+                aria-disabled={pickingCard}
+                onClick={() => void card.start(stage.result)}
+              >
+                <HandheldGlyph name="card" size={20} />
+                Write to SD card
+              </GlassButton>
+            )}
             <GlassButton ref={primaryRef} tone="go" size="lg" block onClick={onClose ?? onBack}>
               Done
             </GlassButton>
@@ -427,6 +457,17 @@ export function ExportSheet({
           </div>
         </>
       ) : null}
+      {stage.step === 'done' && (
+        <SdCardExportStep
+          stage={sd}
+          firmwareName={sd.step === 'confirm' && sd.firmware ? firmwareNames[sd.firmware] : undefined}
+          primaryRef={primaryRef}
+          onContinue={() => void card.start(stage.result, sd.step === 'confirm' ? sd : undefined)}
+          onCancel={card.reset}
+          onDone={onClose ?? onBack}
+          onReport={onReport}
+        />
+      )}
     </MenuPanel>
   );
 }

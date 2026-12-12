@@ -185,6 +185,10 @@
     width: auto;
   }
 
+  .handheld-export-step-sd-written .handheld-export-footer > .ogm-glass-button {
+    min-width: 180px;
+  }
+
   .handheld-export-check > .handheld-export-footer > .ogm-glass-button {
     width: 100%;
   }

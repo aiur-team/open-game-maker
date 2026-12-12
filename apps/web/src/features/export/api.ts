@@ -9,7 +9,7 @@ import {
 } from '@ogm/contracts/handheld';
 import type { ExportTarget } from '@ogm/contracts/input-profile';
 
-import { api, ApiError, type ApiInit } from '../../lib/api/client';
+import { api, apiFetch, ApiError, type ApiInit } from '../../lib/api/client';
 
 export class ExportError extends Error {
   constructor(
@@ -47,4 +47,11 @@ export async function createExport(gameId: string, body: ExportRequest, signal?:
 /** Use the app's authenticated API origin for the attachment, including when the response contains an absolute URL. */
 export function downloadPath(result: ExportResponse) {
   return `/api/v1${exportsPath(result.gameId, result.exportId)}/download`;
+}
+
+export async function fetchExportFile(result: ExportResponse, path: string, signal?: AbortSignal): Promise<Blob> {
+  const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+  const response = await apiFetch(`${exportsPath(result.gameId, result.exportId)}/files/${encodedPath}`, { signal });
+  if (!response.ok) throw new ExportError(response.status, undefined, []);
+  return response.blob();
 }
