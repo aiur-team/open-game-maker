@@ -16,7 +16,7 @@ export interface FreecivClientOptions extends Omit<FreecivWorkerOptions, 'files'
 }
 
 export interface FreecivClientSession {
-  /** Resolves after the initial call to main succeeds. Rendered-frame readiness is separate. */
+  /** Resolves after the initial call to main succeeds and, for restore, the first server socket handoff. */
   readonly started: Promise<void>;
   resize(width: number, height: number): void;
   requestSnapshot(): boolean;
@@ -107,7 +107,6 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
 
   let startupFiles = copyStartupFiles(files, restore, workerOptions);
   const args = restore === undefined ? [] : ['--file', RESTORE_PATH];
-  const bridge = createFreecivWorkerBridge({ ...workerOptions, files: () => startupFiles });
   const script = document.createElement('script');
   let resolveStarted!: () => void;
   let rejectStarted!: (error: Error) => void;
@@ -117,6 +116,23 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
   });
   let state: 'loading' | 'starting' | 'started' | 'disposed' = 'loading';
   let serverStarted = false;
+  let mainReturned = false;
+  let restoreConnected = restore === undefined;
+  const bridge = createFreecivWorkerBridge({
+    ...workerOptions,
+    files: () => startupFiles,
+    onError(error) {
+      if (state === 'starting') stop(new Error('Freeciv client startup failed', { cause: error }));
+      else workerOptions.onError(error);
+    },
+    onExit(code) {
+      if (state === 'starting' && !restoreConnected) {
+        stop(new Error(`Freeciv server exited during startup with status ${code}`));
+      } else {
+        workerOptions.onExit?.(code);
+      }
+    },
+  });
 
   function stop(error?: Error): void {
     if (state === 'disposed') return;
@@ -131,6 +147,14 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
     if (error) workerOptions.onError(error);
   }
 
+  function finishStartup(): void {
+    if (state !== 'starting' || !mainReturned || !restoreConnected) return;
+    state = 'started';
+    clearTimeout(timer);
+    script.onerror = null;
+    resolveStarted();
+  }
+
   const module: FreecivClientModule = {
     ...bridge.hooks,
     canvas,
@@ -141,6 +165,23 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
       // The worker is one-shot and already owns its copy of the files.
       startupFiles = {};
       return true;
+    },
+    wgStopServer() {
+      if (state === 'starting' && serverStarted && !restoreConnected) {
+        stop(new Error('Freeciv server stopped during startup'));
+      } else {
+        bridge.hooks.wgStopServer();
+      }
+    },
+    wgPipe: {
+      connect(port) {
+        const connection = bridge.hooks.wgPipe.connect(port);
+        if (connection && !restoreConnected) {
+          restoreConnected = true;
+          finishStartup();
+        }
+        return connection;
+      },
     },
     onRuntimeInitialized() {
       if (state !== 'loading') return;
@@ -160,11 +201,9 @@ export function mountFreecivClient(options: FreecivClientOptions): FreecivClient
         stop(new Error('Freeciv client startup failed', { cause }));
         return;
       }
-      if (state !== 'starting') return;
-      state = 'started';
-      clearTimeout(timer);
-      script.onerror = null;
-      resolveStarted();
+      // Asyncify can return from callMain while the native client waits for the restore worker.
+      mainReturned = true;
+      finishStartup();
     },
     onAbort(cause) {
       stop(new Error('Freeciv client runtime aborted', { cause }));

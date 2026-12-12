@@ -12,6 +12,7 @@ type ClientModule = {
   wgStartServer(args: string[]): boolean;
   wgStopServer(): void;
   wgServerExited(): boolean;
+  wgPipe: { connect(port: number): MessagePort | null };
   onRuntimeInitialized(): void;
   onAbort(reason: unknown): void;
   FS: {
@@ -87,7 +88,9 @@ describe('Freeciv browser client bootstrap', () => {
   it('waits for runtime initialization and passes copied, matching data and restore to both file systems', async () => {
     const harness = fixture();
     const restore = new Uint8Array([3, 4]);
-    const session = harness.mount({ restore });
+    const port1 = { close: vi.fn(), dispatchEvent: vi.fn() } as unknown as MessagePort;
+    const port2 = { close: vi.fn() } as unknown as MessagePort;
+    const session = harness.mount({ restore, createChannel: () => ({ port1, port2 }) });
     const client = harness.getModule()!;
     const script = harness.getScript()!;
     const engine = harness.installEngine(client, true);
@@ -106,6 +109,13 @@ describe('Freeciv browser client bootstrap', () => {
     restore.fill(9);
 
     client.onRuntimeInitialized();
+    await Promise.resolve();
+    expect(started).not.toHaveBeenCalled();
+    expect(client.wgPipe.connect(5556)).toBeNull();
+    harness.worker.send({ type: 'listening', port: 5556 });
+    await Promise.resolve();
+    expect(started).not.toHaveBeenCalled();
+    expect(client.wgPipe.connect(5556)).toBe(port1);
     await session.started;
     expect(started).toHaveBeenCalledOnce();
     expect(engine.mkdirTree.mock.calls).toEqual(expect.arrayContaining([['/data/ruleset'], ['/wg']]));
@@ -244,6 +254,48 @@ describe('Freeciv browser client bootstrap', () => {
     expect(harness.getScript()).toBeNull();
     expect(harness.onError).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ cause: failure }));
   });
+
+  it('rejects a restore when worker construction fails and native main yields', async () => {
+    const harness = fixture();
+    harness.createWorker.mockImplementation(() => {
+      throw new Error('worker could not be created');
+    });
+    const session = harness.mount({ restore: new Uint8Array([3]) });
+    const client = harness.getModule()!;
+    const engine = harness.installEngine(client);
+    engine.callMain.mockImplementation((args) => {
+      expect(client.wgStartServer(args)).toBe(false);
+      return 0;
+    });
+
+    client.onRuntimeInitialized();
+
+    await expect(session.started).rejects.toThrow('Freeciv client startup failed');
+    expect(harness.onError).toHaveBeenCalledOnce();
+    expect(harness.getScript()).toBeNull();
+  });
+
+  it.each(['worker error', 'worker exit', 'native stop', 'timeout'] as const)(
+    'rejects a restore on %s before the first server connection',
+    async (cause) => {
+      const harness = fixture();
+      vi.useFakeTimers();
+      const session = harness.mount({ restore: new Uint8Array([3]), timeoutMs: 50 });
+      const client = harness.getModule()!;
+      harness.installEngine(client, true);
+      client.onRuntimeInitialized();
+
+      if (cause === 'worker error') harness.worker.onerror?.(new harness.window.ErrorEvent('error'));
+      else if (cause === 'worker exit') harness.worker.send({ type: 'exit', code: 1 });
+      else if (cause === 'native stop') client.wgStopServer();
+      else await vi.advanceTimersByTimeAsync(50);
+
+      await expect(session.started).rejects.toThrow();
+      expect(harness.onError).toHaveBeenCalledOnce();
+      expect(harness.worker.terminate).toHaveBeenCalledOnce();
+      expect(harness.getScript()).toBeNull();
+    },
+  );
 
   it('clears the startup timeout after native main succeeds', async () => {
     const harness = fixture();

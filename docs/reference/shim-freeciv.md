@@ -50,11 +50,13 @@ Supply `files` as trusted decompressed bytes keyed by absolute virtual paths und
 and server file systems and uses the fixed path in the client's `--file` argument. The file budget covers hydrated
 bytes. Archive verification and expansion belong to the standalone build or its data loader.
 
-`started` resolves after the initial `callMain` succeeds. It rejects on startup failure or timeout. Measure readiness
-from the first rendered game frame separately. `resize` supplies the port's passive `wgSize` hook. `onError` also
-receives worker errors. A hidden viewport with a zero dimension leaves the previous size in place. `onSave` supplies a
-stream of bounded save bytes, including autosaves. For an active game, `session.requestSnapshot()` asks the worker to
-capture state. The protocol has no signal that correlates a save with that request.
+`started` resolves after the initial `callMain` succeeds. When restoring, it also waits for the first socket handoff to
+the local server worker. It rejects on startup failure or timeout. Verify the first rendered frame and the restored
+game state separately. The port can fall back to a new game when a save cannot be loaded. `resize` supplies the port's passive
+`wgSize` hook. `onError` also receives worker errors. A hidden viewport with a zero dimension leaves the previous size
+in place. `onSave` supplies a stream of bounded save bytes, including autosaves. For an active game,
+`session.requestSnapshot()` asks the worker to capture state. The protocol has no signal that correlates a save with
+that request.
 
 Call `session.dispose()` and remove the iframe when leaving the game or after a startup failure. The optional
 `onExit` callback is best effort. Use `session.serverExited()` to detect when the port has stopped a previously

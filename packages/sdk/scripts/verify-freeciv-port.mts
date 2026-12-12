@@ -165,13 +165,14 @@ try {
     assert.equal(module.wgStartServer(args), true);
   };
   module.onRuntimeInitialized();
+  const clientPort = module.wgPipe.connect(5556);
+  assert.ok(clientPort);
   await client.started;
   assert.deepEqual(mainArgs, ['--file', resumePath]);
   assert.deepEqual([...files.get('/data/demo')!], [1, 2, 3]);
   assert.deepEqual([...files.get(resumePath)!], [6, 7]);
   assert.deepEqual([...source], [1, 2, 3]);
   assert.deepEqual([...restore], [6, 7]);
-  const clientPort = module.wgPipe.connect(5556)!;
   assert.ok(accepted);
   engine.attach(socket, clientPort);
   const received = new Promise<void>((resolve, reject) => {
