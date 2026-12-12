@@ -8,9 +8,9 @@ export function moveMenuFocus(event: KeyboardEvent | ReactKeyboardEvent<HTMLElem
   const tab = trapTab && event.key === 'Tab';
   if (!forward && !backward && !tab) return;
 
-  const controls = [
-    ...menu.querySelectorAll<HTMLElement>('button:not(:disabled, [aria-disabled="true"]), a[href]'),
-  ].filter((control) => !control.closest('[hidden]'));
+  const buttonsAndLinks = 'button:not(:disabled, [aria-disabled="true"]), a[href]';
+  const selector = tab ? `${buttonsAndLinks}, [tabindex="0"]:not(:disabled, [aria-disabled="true"])` : buttonsAndLinks;
+  const controls = [...menu.querySelectorAll<HTMLElement>(selector)].filter((control) => !control.closest('[hidden]'));
   const current = controls.findIndex((control) => control === document.activeElement);
   const step = forward || (tab && !event.shiftKey) ? 1 : -1;
   const next = current === -1 ? (step === 1 ? 0 : controls.length - 1) : current + step;

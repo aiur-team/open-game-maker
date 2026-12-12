@@ -112,6 +112,25 @@ describe('PlatformHud pause panel', () => {
     expect(within(panel).getByRole('button', { name: 'Close' })).toHaveFocus();
   });
 
+  it('keeps the installation instructions in the Tab order while resume is disabled', async () => {
+    vi.mocked(downloadDeckInstaller).mockResolvedValueOnce(768);
+    renderPaused({ build: 'published', resumeDisabled: true });
+    openPage('Download');
+    const panel = within(screen.getByRole('dialog', { name: 'Play on a handheld' }));
+    fireEvent.click(panel.getByRole('button', { name: 'Steam Deck' }));
+
+    const guide = await panel.findByRole('region', { name: 'Installation instructions' });
+    expect(guide).toHaveAttribute('tabindex', '0');
+    const back = panel.getByRole('button', { name: 'Back' });
+    expect(back).toHaveFocus();
+    expect(fireEvent.keyDown(back, { key: 'Tab' })).toBe(true);
+    guide.focus();
+    expect(guide).toHaveFocus();
+    expect(fireEvent.keyDown(guide, { key: 'ArrowDown' })).toBe(true);
+    expect(fireEvent.keyDown(guide, { key: 'Tab' })).toBe(false);
+    expect(back).toHaveFocus();
+  });
+
   it('keeps Deck download failures retryable and backs out one step at a time', async () => {
     vi.mocked(downloadDeckInstaller).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(768);
     renderPaused({ build: 'published' });

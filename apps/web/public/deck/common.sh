@@ -85,15 +85,26 @@ atomic_copy() {
   fi
 }
 
-# GLib's key-file list format escapes semicolons with backslashes. Only change
-# the exact directory OGM granted, keeping any later Flatpak preferences.
+# GLib ignores leading value whitespace and uses the last assignment to a key.
+# Preserve shadowed entries and only change the directory OGM granted.
 udev_override() {
   local mode=$1 source=$2 prior=${3:-}
   awk -v mode="$mode" -v prior="$prior" '
+    mode == "restore" { lines[NR] = $0 }
     /^[[:space:]]*\[/ { in_context = ($0 ~ /^[[:space:]]*\[Context\][[:space:]]*$/) }
     in_context && /^[[:space:]]*filesystems[[:space:]]*=/ {
-      separator = index($0, "=")
-      entries = substr($0, separator + 1)
+      shadowed = entry_line != 0
+      entry_line = NR
+      entry = $0
+    }
+    END {
+      if (entry_line) {
+        separator = index(entry, "=")
+        entries = substr(entry, separator + 1)
+        match(entries, /^[[:space:]]*/)
+        prefix = substr(entry, 1, separator + RLENGTH)
+        entries = substr(entries, RLENGTH + 1)
+      }
       token = result = ""
       for (i = 1; i <= length(entries) + 1; i++) {
         ch = substr(entries, i, 1)
@@ -108,11 +119,14 @@ udev_override() {
           token = token ch
         }
       }
-      if (mode == "restore" && result != "") print substr($0, 1, separator) result
-      next
+      if (mode == "read") {
+        if (saved != "") print saved
+      } else {
+        if (result != "" || shadowed) lines[entry_line] = prefix result
+        else delete lines[entry_line]
+        for (i = 1; i <= NR; i++) if (i in lines) print lines[i]
+      }
     }
-    mode == "restore" { print }
-    END { if (mode == "read" && saved != "") print saved }
   ' "$source"
 }
 
@@ -147,22 +161,25 @@ grant_chrome_udev() {
   chrome_udev_granted=1
   if ! fingerprint=$(sha256sum < "$chrome_override") ||
     ! printf '%s\n' "$fingerprint" | atomic_copy /dev/stdin "$override_backup/installed"; then
-    rollback_chrome_udev
+    rollback_chrome_udev "$fingerprint"
     die 'Could not record the Chrome Flatpak override. The prior permission was restored.'
   fi
 }
 
 restore_chrome_udev() {
   [[ -f $override_backup/path ]] || return 0
-  local target fingerprint='' current prior='' temp
+  local target fingerprint='' expected=${1:-} current prior='' temp
   target=$(< "$override_backup/path")
   [[ ! -L $target && ( ! -e $target || -f $target ) ]] \
     || die 'The Chrome Flatpak override changed. The Open Game Maker backup has been kept.'
   if [[ -f $target ]]; then
-    if [[ -f $override_backup/installed ]]; then
+    if [[ ! $expected && -f $override_backup/installed ]]; then
+      expected=$(< "$override_backup/installed")
+    fi
+    if [[ $expected ]]; then
       fingerprint=$(sha256sum < "$target")
     fi
-    if [[ $fingerprint && $fingerprint == "$(< "$override_backup/installed")" ]]; then
+    if [[ $fingerprint && $fingerprint == "$expected" ]]; then
       if [[ -f $override_backup/original ]]; then
         atomic_copy "$override_backup/original" "$target"
       else
@@ -188,6 +205,6 @@ restore_chrome_udev() {
 
 rollback_chrome_udev() {
   if (( chrome_udev_granted )); then
-    restore_chrome_udev
+    restore_chrome_udev "$@"
   fi
 }
