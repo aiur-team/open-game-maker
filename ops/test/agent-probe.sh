@@ -32,6 +32,8 @@ exit 0
 EOF
 chmod +x "$scratch/bin/node"
 PATH="$scratch/bin:$PATH" "$repo/ops/bin/ogm-agent-probe" https://api.example.test:8443 "$scratch/cookie" > "$scratch/out"
+grep -Fxq 'anonymous POST /api/v1/game-drafts -> 403' "$scratch/out"
+grep -Fxq 'qa-player POST /api/v1/game-drafts -> 403' "$scratch/out"
 if grep -q 'test-secret' "$scratch/out"; then exit 1; fi
 if PATH="$scratch/bin:$PATH" FAKE_AGENT_STATUS=200 "$repo/ops/bin/ogm-agent-probe" https://api.example.test:8443 "$scratch/cookie" > /dev/null; then exit 1; fi
 if PATH="$scratch/bin:$PATH" FAKE_ROLE=creator "$repo/ops/bin/ogm-agent-probe" https://api.example.test:8443 "$scratch/cookie" > /dev/null 2>&1; then exit 1; fi

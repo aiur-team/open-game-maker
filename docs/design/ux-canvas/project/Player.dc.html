@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>OGM Player</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* OGM Player on the Miyoo Mini (core #2657 HX-13, #2691 match entry, #2711 letter grid): the device's own UI at the
+   panel's native 752x560 and 640x480. Pad only, no touch: every screen has one focused item (aqua ring over a lighter
+   card, the app's focus token) and a hint bar of controller icons with the pressed position filled, never letters.
+   Glass language without blur: night ground, the four glows, card-fill rows with the rim, Fredoka at the baked sizes
+   (16, 20, 24, 40 device px). One accent: green. */
+.pl{--hd:60px;--ft:50px;--row:66px;--gap:8px;--pad:18px;--t:24px;--s:16px;--ic:44px;font-family:var(--body)}
+.pl.r640{--hd:52px;--ft:44px;--row:56px;--gap:6px;--pad:14px;--t:20px;--s:16px;--ic:36px}
+.pl .glows i{width:420px;height:420px}
+.pl-hd{position:absolute;left:0;right:0;top:0;height:var(--hd);display:flex;align-items:center;gap:12px;padding:0 var(--pad)}
+.pl-hd .ttl{font:600 var(--t)/1 var(--display);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mark{height:calc(var(--hd) - 22px);padding:0 10px;border-radius:10px;display:grid;place-items:center;font:700 var(--s)/1 var(--display);letter-spacing:.04em;color:#fff;background:var(--gloss),#e0453e;box-shadow:inset 0 1px 0 rgba(255,255,255,.45)}
+.who{display:flex;align-items:center;gap:8px;font:700 var(--s)/1 var(--display);color:var(--ink-2);flex:1;min-width:0}
+.who .ua{width:calc(var(--hd) - 26px);height:calc(var(--hd) - 26px);font-size:var(--s)}
+.stat{display:flex;align-items:center;gap:12px;font:700 var(--s)/1 var(--display);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.stat span{display:flex;align-items:center;gap:6px}
+.pl-body{position:absolute;left:var(--pad);right:var(--pad);top:var(--hd);bottom:var(--ft);display:flex;flex-direction:column;gap:var(--gap);overflow:hidden}
+.pl-ft{position:absolute;left:0;right:0;bottom:0;height:var(--ft);display:flex;align-items:center;justify-content:flex-end;gap:22px;padding:0 var(--pad);background:linear-gradient(to top,rgba(15,14,22,.92),rgba(15,14,22,0));font:700 var(--s)/1 var(--display);color:var(--ink-2)}
+.pl-ft .hint{display:flex;align-items:center;gap:8px}
+.pl-ft .hint.off{opacity:.45}
+.pl-ft .sp{flex:1}
+.toast{display:flex;align-items:center;gap:8px;color:var(--ink);font:700 var(--s)/1 var(--display)}
+/* rows */
+.it{position:relative;display:flex;align-items:center;gap:14px;flex:none;min-height:var(--row);padding:0 16px 0 10px;border-radius:16px;background:var(--card-gloss),var(--card-fill);color:var(--ink)}
+.it::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.it.f{background:var(--gloss),rgba(242,234,214,.16);box-shadow:0 0 0 3px var(--aqua),0 10px 24px -8px rgba(0,0,0,.6)}
+.it .ic{width:var(--ic);height:var(--ic);border-radius:12px;display:grid;place-items:center;flex:none;font:700 var(--t)/1 var(--display);color:var(--dark);background:var(--gloss),var(--k,#5a5566)}
+.it .ic.gl{background:rgba(242,234,214,.1);color:var(--ink)}
+.it .ic.go{background:var(--gloss),var(--green);color:var(--dark)}
+.it .t{font:600 var(--t)/1.1 var(--display);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .v{font:700 var(--s)/1 var(--display);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.it .pill{height:26px;padding:0 11px;font:700 var(--s)/1 var(--display)}
+.it .cnt{min-width:28px;height:28px;border-radius:14px;font:700 var(--s)/1 var(--display);background:var(--green);color:var(--dark)}
+.it.mp{flex-direction:column;align-items:stretch;gap:10px;padding:10px 12px 12px 10px}
+.it.mp .top-l{display:flex;align-items:center;gap:14px}
+.chips{display:flex;gap:8px;padding-left:calc(var(--ic) + 14px)}
+.chip{flex:1;height:calc(var(--row) - 18px);border-radius:999px;display:flex;align-items:center;justify-content:center;gap:8px;font:600 var(--s)/1 var(--display);color:var(--ink);border:1px solid rgba(255,255,255,.26);background:var(--gloss),rgba(57,54,67,.6)}
+.chip.f{box-shadow:0 0 0 3px var(--aqua)}
+.chip.go{color:var(--dark);background:var(--gloss),var(--green);border-color:rgba(255,255,255,.5)}
+.it.more{display:none}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
+.it .sw{position:relative;width:56px;height:32px;border-radius:16px;background:rgba(57,54,67,.9);border:1px solid rgba(255,255,255,.3);flex:none}
+.it .sw::after{content:'';position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:var(--gloss),#d9d2c2}
+.it .sw.on{background:var(--gloss),var(--green)}.it .sw.on::after{left:27px;background:var(--gloss),#fff}
+.it .sg{display:flex;gap:4px;padding:4px;border-radius:999px;background:rgba(15,14,22,.5);border:1px solid var(--rule)}
+.it .sg span{height:calc(var(--row) - 26px);padding:0 14px;border-radius:999px;display:grid;place-items:center;font:700 var(--s)/1 var(--display);color:var(--muted)}
+.it .sg span.on{background:var(--gloss),var(--ink);color:var(--dark)}
+.it .vol{width:180px;height:10px;border-radius:5px;background:rgba(15,14,22,.6);position:relative}
+.it .vol b{position:absolute;left:0;top:0;bottom:0;width:70%;border-radius:5px;background:var(--green)}
+.r640 .it .vol{width:130px}
+/* waiting room */
+.room,.te{flex:1;justify-content:center;padding-bottom:16px}
+.room{display:flex;flex-direction:column;align-items:center;gap:calc(var(--gap) * 2);padding-top:10px}
+.code{display:flex;gap:10px}
+.code b{width:calc(var(--row) - 4px);height:calc(var(--row) + 10px);border-radius:14px;display:grid;place-items:center;font:700 40px/1 var(--display);background:var(--card-gloss),var(--card-fill);box-shadow:inset 0 0 0 1px rgba(242,234,214,.14)}
+.cap.big{font-size:14px}
+.seats{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap);width:100%}
+.seat{display:flex;align-items:center;gap:12px;min-height:calc(var(--row) + 6px);padding:0 14px;border-radius:16px;background:var(--card-gloss),var(--card-fill);font:600 var(--t)/1 var(--display)}
+.seat.empty{background:transparent;box-shadow:inset 0 0 0 2px rgba(242,234,214,.16);color:var(--muted)}
+.seat .ua{width:var(--ic);height:var(--ic);font-size:var(--s)}
+.dots{display:flex;gap:6px}.dots i{width:8px;height:8px;border-radius:50%;background:var(--muted)}.dots i:nth-child(2){opacity:.6}.dots i:nth-child(3){opacity:.3}
+/* letter grid (host.textEntry) */
+.te{display:flex;flex-direction:column;align-items:center;gap:calc(var(--gap) * 2);padding-top:6px}
+.slots{display:flex;gap:10px}
+.slots b{width:58px;height:66px;border-radius:14px;display:grid;place-items:center;font:700 40px/1 var(--display);background:var(--card-gloss),var(--card-fill)}
+.slots b.cur{box-shadow:inset 0 -4px 0 var(--green)}
+.slots b.e{color:transparent}
+.grid{display:grid;grid-template-columns:repeat(10,1fr);gap:6px;width:100%}
+.grid span{height:calc(var(--row) - 12px);border-radius:12px;display:grid;place-items:center;font:600 var(--t)/1 var(--display);background:rgba(242,234,214,.07)}
+.grid span.f{background:var(--gloss),rgba(242,234,214,.2);box-shadow:0 0 0 3px var(--aqua)}
+.grid span.w2{grid-column:span 2}
+.grid span.ok{grid-column:span 2;background:var(--gloss),var(--green);color:var(--dark)}
+.r640 .slots b{width:50px;height:58px}
+</style>
+</helmet>
+<div class="g pl rim {{resCls}}" style="{{rootStyle}}">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+
+<div class="pl-hd">
+<sc-if value="{{isLibrary}}" hint-placeholder-val="{{ true }}">
+<span class="mark">OGM</span>
+<span class="who"><span class="ua owner">K</span>Kevin</span>
+</sc-if>
+<sc-if value="{{isSub}}" hint-placeholder-val="{{ false }}"><span class="ttl">{{title}}</span></sc-if>
+<sc-if value="{{hasStat}}" hint-placeholder-val="{{ true }}"><span class="stat">
+<span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-label="Wi-Fi on" role="img"><path d="M2.5 9a14 14 0 0 1 19 0M5.5 12.5a9.5 9.5 0 0 1 13 0M8.7 16a5 5 0 0 1 6.6 0"></path><circle cx="12" cy="19.5" r="1.3" fill="currentColor"></circle></svg></span>
+<span><svg viewBox="0 0 28 16" width="30" height="17" fill="none" aria-hidden="true"><rect x="1" y="1" width="23" height="14" rx="3.5" stroke="currentColor" stroke-width="2"></rect><rect x="4" y="4" width="13" height="8" rx="1.5" fill="currentColor"></rect><path d="M26 6v4" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg>76%</span>
+</span></sc-if>
+</div>
+
+<div class="pl-body">
+
+<sc-if value="{{isLibrary}}" hint-placeholder-val="{{ true }}">
+<div class="{{updCls}}"><span class="ic go"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"></path><path d="M18 3v4h-4M6 21v-4h4"></path></svg></span><span class="t">Update all</span><span class="cnt">2</span></div>
+<sc-for list="{{games}}" as="r" hint-placeholder-count="3">
+<sc-if value="{{r.plain}}" hint-placeholder-val="{{ true }}"><div class="{{r.cls}}"><span class="ic" style="{{r.k}}">{{r.initial}}</span><span class="t">{{r.title}}</span><sc-if value="{{r.hasBadge}}" hint-placeholder-val="{{ false }}"><span class="{{r.badgeCls}}">{{r.badge}}</span></sc-if><span class="v">{{r.version}}</span></div></sc-if>
+<sc-if value="{{r.expanded}}" hint-placeholder-val="{{ false }}"><div class="it mp f"><div class="top-l"><span class="ic" style="{{r.k}}">{{r.initial}}</span><span class="t">{{r.title}}</span><span class="v">{{r.version}}</span></div>
+<div class="chips"><span class="chip"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg>Play</span><span class="chip f"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg>Play online</span><span class="chip"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="2"></circle><path d="M7.8 7.8a6 6 0 0 0 0 8.4M16.2 7.8a6 6 0 0 1 0 8.4M4.9 4.9a10 10 0 0 0 0 14.2M19.1 4.9a10 10 0 0 1 0 14.2"></path></svg>Play nearby</span></div></div></sc-if>
+</sc-for>
+<div class="two">
+<div class="it"><span class="ic gl"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg></span><span class="t">Settings</span></div>
+<div class="it"><span class="ic gl"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4v14M3.5 14.5 7 18l3.5-3.5M17 20V6M13.5 9.5 17 6l3.5 3.5"></path></svg></span><span class="t">Sync scores</span></div>
+</div>
+</sc-if>
+
+<sc-if value="{{isJoin}}" hint-placeholder-val="{{ false }}">
+<div class="it f"><span class="ic go"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg></span><span class="t">Host a match</span></div>
+<sc-if value="{{isOnline}}" hint-placeholder-val="{{ false }}"><div class="it"><span class="ic gl"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="6" width="18" height="12" rx="3"></rect><path d="M7 10h.01M11 10h.01M15 10h.01M7 14h10"></path></svg></span><span class="t">Enter a room code</span></div></sc-if>
+<div class="cap big" style="padding:6px 6px 0">{{listCap}}</div>
+<sc-for list="{{rooms}}" as="m" hint-placeholder-count="3"><div class="it"><span class="ua {{m.role}}" style="width:var(--ic);height:var(--ic);font-size:var(--s)">{{m.initial}}</span><span class="t">{{m.name}}</span><span class="v">{{m.meta}}</span><span class="v" style="color:var(--ink-2)">{{m.seats}}</span></div></sc-for>
+</sc-if>
+
+<sc-if value="{{isWaiting}}" hint-placeholder-val="{{ false }}">
+<div class="room">
+<div class="cap big">Room code</div>
+<div class="code" aria-label="Room code K 7 Q X"><b>K</b><b>7</b><b>Q</b><b>X</b></div>
+<div class="seats">
+<div class="seat"><span class="ua owner">K</span><span style="flex:1">Kevin</span><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="#94d742" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-label="Ready" role="img"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></div>
+<div class="seat empty"><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Waiting for a player</span></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSettings}}" hint-placeholder-val="{{ false }}">
+<div class="it f"><span class="t">Confirm button</span><span class="sg"><span class="on">As printed</span><span>Right</span><span>Bottom</span></span></div>
+<div class="it"><span class="t">Players</span><span class="v">Kevin, Ada, Sam</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#c4beb0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></div>
+<div class="it"><span class="t">Volume</span><span class="vol"><b></b></span></div>
+<div class="it"><span class="t">Wi-Fi</span><span class="v">Home-5G</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#c4beb0" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></div>
+<div class="it"><span class="t">Paired to Kevin</span><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#94d742" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg></div>
+<div class="it"><span class="t">Download updates</span><span class="sw on" role="img" aria-label="On"></span></div>
+<div class="it more"><span class="t">Install on start</span><span class="sw" role="img" aria-label="Off"></span></div>
+<div class="it more"><span class="t">Use previous Player</span><span class="v">0.3</span></div>
+</sc-if>
+
+<sc-if value="{{isName}}" hint-placeholder-val="{{ false }}">
+<div class="te">
+<div class="slots" aria-label="K E, third letter next"><b>K</b><b>E</b><b class="cur e">_</b></div>
+<div class="grid" role="grid" aria-label="Letters">
+<span>A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span><span>G</span><span>H</span><span>I</span><span>J</span>
+<span>K</span><span>L</span><span>M</span><span>N</span><span>O</span><span>P</span><span>Q</span><span>R</span><span>S</span><span>T</span>
+<span>U</span><span class="f">V</span><span>W</span><span>X</span><span>Y</span><span>Z</span><span>0</span><span>1</span><span>2</span><span>3</span>
+<span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span><span class="w2" aria-label="Delete"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5h11v14H9l-6-7z"></path><path d="M12 9.5l5 5M17 9.5l-5 5"></path></svg></span><span class="ok" aria-label="Done"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span>
+</div>
+</div>
+</sc-if>
+
+</div>
+
+<div class="pl-ft">
+<sc-if value="{{hasToast}}" hint-placeholder-val="{{ false }}"><span class="toast"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#94d742" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg>{{toast}}</span></sc-if>
+<span class="sp"></span>
+<sc-for list="{{hints}}" as="h" hint-placeholder-count="2"><span class="{{h.cls}}">
+<sc-if value="{{h.face}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><circle cx="12" cy="4.6" r="3.4" fill="{{h.n}}" stroke="currentColor" stroke-width="1.6"></circle><circle cx="19.4" cy="12" r="3.4" fill="{{h.e}}" stroke="currentColor" stroke-width="1.6"></circle><circle cx="12" cy="19.4" r="3.4" fill="{{h.s}}" stroke="currentColor" stroke-width="1.6"></circle><circle cx="4.6" cy="12" r="3.4" fill="{{h.w}}" stroke="currentColor" stroke-width="1.6"></circle></svg></sc-if>
+<sc-if value="{{h.start}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 30 24" width="32" height="26" aria-hidden="true"><rect x="2" y="7" width="26" height="10" rx="5" fill="currentColor"></rect><path d="M11 12h8" stroke="#0f0e16" stroke-width="2" stroke-linecap="round"></path></svg></sc-if>
+<sc-if value="{{h.dpad}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M9 2.5h6v6.5h6.5v6H15v6.5H9V15H2.5V9H9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"></path><path d="M9 9h6v6H9z" fill="currentColor"></path></svg></sc-if>
+{{h.label}}</span></sc-for>
+</div>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"res":{"editor":"enum","options":["752","640"],"default":"752"},"view":{"editor":"enum","options":["library","match","online","nearby","waiting","settings","name"],"default":"library"},"$preview":{"width":752,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var res = this.props.res || '752';
+    var view = this.props.view || 'library';
+    var dims = res === '640' ? [640, 480] : [752, 560];
+    var ink = '#f2ead6', none = 'none';
+    function face(pos, label, off) {
+      return { cls: 'hint' + (off ? ' off' : ''), face: true, start: false, dpad: false, label: label,
+        n: pos === 'n' ? ink : none, e: pos === 'e' ? ink : none, s: pos === 's' ? ink : none, w: pos === 'w' ? ink : none };
+    }
+    function start(label) { return { cls: 'hint', face: false, start: true, dpad: false, label: label }; }
+    var match = view === 'match';
+    var games = [
+      { title: 'Blobs VS Blocks', version: 'v2.1', initial: 'B', k: '--k:#74c8ed', badge: 'Update ready', badgeCls: 'pill done' },
+      { title: 'Dot Chase', version: 'v1.3', initial: 'D', k: '--k:#ffbf32', badge: 'Update ready', badgeCls: 'pill done' },
+      { title: 'House of Loki', version: 'v1.0', initial: 'H', k: '--k:#d795e4', badge: 'New', badgeCls: 'pill wait' },
+      { title: 'Restore Bound', version: 'v0.9', initial: 'R', k: '--k:#ff9133' }
+    ].map(function (g, i) {
+      var exp = match && i === 0;
+      return { title: g.title, version: g.version, initial: g.initial, k: g.k, hasBadge: !!g.badge && !exp, badge: g.badge || '', badgeCls: g.badgeCls || '',
+        plain: !exp, expanded: exp, cls: 'it' };
+    });
+    if (match) games = games.slice(0, 3);
+    var online = view === 'online';
+    var rooms = online
+      ? [{ name: 'Ada', meta: 'Room P2LM', seats: '1/2', initial: 'A', role: 'maker' }, { name: 'Sam', meta: 'Room W9TR', seats: '1/2', initial: 'S', role: 'player' }]
+      : [{ name: "Ada's Mini", meta: 'Blobs VS Blocks', seats: '1/2', initial: 'A', role: 'maker' }, { name: "Sam's Mini", meta: 'Blobs VS Blocks', seats: '1/2', initial: 'S', role: 'player' }, { name: "Jo's Mini", meta: 'Blobs VS Blocks', seats: '2/2', initial: 'J', role: 'admin' }];
+    if (res === '640' && !online) rooms = rooms.slice(0, 2);
+    var titles = { online: 'Play online', nearby: 'Play nearby', waiting: 'Blobs VS Blocks', settings: 'Settings', name: 'Your initials' };
+    var hints = {
+      library: [face('e', 'Update'), face('s', 'Quit')],
+      match: [face('e', 'Play online'), face('s', 'Back')],
+      online: [face('e', 'Host'), face('s', 'Back')],
+      nearby: [face('e', 'Host'), face('s', 'Back')],
+      waiting: [face('e', 'Start', true), face('s', 'Leave')],
+      settings: [{ cls: 'hint', face: false, start: false, dpad: true, label: 'Change' }, face('s', 'Back')],
+      name: [face('e', 'Type'), face('s', 'Delete'), start('Done')]
+    }[view];
+    return {
+      resCls: res === '640' ? 'r640' : 'r752',
+      rootStyle: 'width:' + dims[0] + 'px;height:' + dims[1] + 'px',
+      isLibrary: view === 'library' || match, isSub: !(view === 'library' || match), title: titles[view] || '',
+      updCls: match ? 'it' : 'it f',
+      games: games,
+      isJoin: online || view === 'nearby', isOnline: online, listCap: online ? 'Open rooms' : 'Nearby',
+      rooms: rooms,
+      isWaiting: view === 'waiting', isSettings: view === 'settings', isName: view === 'name',
+      hasStat: view !== 'name', hasToast: view === 'library', toast: 'Updated Restore Bound 0.9',
+      hints: hints
+    };
+  }
+}
+</script>
+</body>
+</html>

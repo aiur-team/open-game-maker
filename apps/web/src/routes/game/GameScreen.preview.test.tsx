@@ -546,7 +546,7 @@ describe('GameScreen previews', () => {
     expect(screen.queryByLabelText('Editor canvas')).toBeNull();
     expect(place).toHaveAttribute('aria-pressed', 'false');
   });
-  it('opens the fallback palette for a game without manifest editor declarations', async () => {
+  it('opens the fallback palette, chat, scenes and library without manifest editor declarations', async () => {
     editorApi.getFallbackPalette.mockResolvedValue({
       mode: 'request',
       palette: {
