@@ -1,7 +1,7 @@
 # Canvas sign-off
 
-Kevin's verdict on each page and artboard of the canvas export (version 1797104574-ff92), as of 2026-12-12. Sources:
-his wave 8 Needs-changes notes (2026-12-12, applied as r9), his wave 7 Needs-changes notes (2026-12-12, applied as r8), his review notes on the handheld and held screens (2026-12-12, relayed by the Executor; applied as r7), his Settings wave 4 approval (#2583, 2026-12-12), the Executor's held-screens and handheld passes (2026-12-12), his wave review of 2026-12-12 (relayed by the coordinator),
+Kevin's verdict on each page and artboard of the canvas export (version 1797105522-ea0c), as of 2026-12-12. Sources:
+his wave 10 Needs-changes note on two-way voice (#2617, 2026-12-12, applied as r10), his wave 8 Needs-changes notes (2026-12-12, applied as r9), his wave 7 Needs-changes notes (2026-12-12, applied as r8), his review notes on the handheld and held screens (2026-12-12, relayed by the Executor; applied as r7), his Settings wave 4 approval (#2583, 2026-12-12), the Executor's held-screens and handheld passes (2026-12-12), his wave review of 2026-12-12 (relayed by the coordinator),
 his picks on the review page (relayed on #2502), his approvals of the menu rows (flat, like prod), Toast, orbs and
 pills, the New Game sound phone views and the effects view (relayed by the coordinator, 2026-12-11), the asset browser review (#2538), the Resources review (#2539),
 themes (#2489), the chat bar (#2490) and the UI library cards (#2422, #2423). The canvas had no comments.
@@ -33,6 +33,8 @@ The "design pass" column names the pass that last changed the artboard. All four
 - **held** (2026-12-12, Executor): the held-screens pass, listed under the state above.
 - **handheld** (2026-12-12, Executor): the Handheld page (#2664, #2657, #2691, #2701, #2640, #2668, #2683, #2667,
   #2670, #2671, #2672, #2711).
+- **r10** (2026-12-12): Kevin's wave 10 note on two-way voice (#2617). Every artboard it changed is "changes
+  requested, applied (r10)" and waits for his look.
 - **r9** (2026-12-12): Kevin's wave 8 notes (#2539 gradients, #2382 asset scope, #2622 cost estimate, #2618 saves). Every
   artboard it changed is "changes requested, applied (r9)" and waits for his look.
 - **r7** (2026-12-12): Kevin's review notes, below. Every artboard it changed is "changes requested, applied (r7)" and
@@ -123,7 +125,7 @@ The sound browser also follows the one asset browser (ABSound, below).
 | artboard | state | Kevin's words | canvas change | design pass |
 |---|---|---|---|---|
 | AgentChat, VoiceLive | changes requested, applied (chat bar, #2490); awaiting his look | Expanded: "send overflows, but generally like this. the two way chat should be a selection once the user clicks mic, so remove the chat bubble." Point: "i like the prod + button for new game". Pointed: Approve, "make sure to consolidate all chat UI/UX" | applied: one chat bar everywhere, the ChatComposer artboard (`chat.css`). Send appears only with text; the mic opens a Dictate / Talk live menu, so no separate chat bubble; + button as in prod | C |
-| VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop (new) | Executor-designed 12-12; Kevin's morning look pending; implementation authorised now (Kevin: nothing blocks tonight) | — | two-way voice, full screen (#2617) | held |
+| VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop (new) | changes requested, applied (r10); awaiting his look; implementation authorised now (Kevin: nothing blocks tonight) | #2617 (phone, Needs changes): "still show text appearing in left and right chat bubbles like regular chat to show who is saying what" | applied (r10, canvas 1797105522-ea0c): the live transcript is the regular chat thread (`.thread` and `.msg` from `glass.css`, `.chat .msg.me`/`.msg.a` from `chat.css`): the creator's words in blue bubbles on the right, the agent's in dark bubbles on the left, its reply appearing as it speaks (dim not-yet-spoken words, purple caret); older turns fade out at the top. Orb, timer, mute, end and back to chat unchanged; landscape and desktop import the same screen and follow. Before r10: two-way voice, full screen (#2617), the transcript as two centred lines | held, r10 |
 | ComposerCost, ComposerCostOver (new) | changes requested, applied (r9); awaiting his look; implementation authorised now (Kevin: nothing blocks tonight) | #2622: "i like this but move it out of input to the top right of card in line with \"Which one\""; "move ⚠️8% left to a pill left of the ~12% pill in top right of card" | applied (r9, canvas 1797104574-ff92): the estimate left the input; it is a Minerals pill ("~2–4%") at the top right of the "Which one?" card, in line with its title; over the balance a warning pill "8% left" sits left of the orange "~12%" pill, and the line above the field is gone (`chat.css` .ask-hd, .cost-pills). Before r9: the Minerals estimate beside Send, and over the balance; ChatComposer and `chat.css` changed with it | held, r9 |
 | EditMenu | no verdict yet; menu rows signed off (flat, like prod) | — | gas icon | A r2, C |
 | Editor, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic | no verdict yet | — | Editor: ChatComposer and gas icon | C (Editor) |
