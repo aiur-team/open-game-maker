@@ -1,0 +1,100 @@
+#!/usr/bin/env bash
+
+set -euo pipefail
+
+repo=$(git -C "$(dirname -- "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)
+source "$repo/ops/test/lib.sh"
+scratch=$(mktemp -d)
+trap 'rm -rf -- "$scratch"' EXIT
+
+export OGM_ENV_DIR=$scratch/env OGM_WEB_PREVIEW_DIR=$scratch/state
+export PREVIEW_TEST_LOG=$scratch/builds
+mkdir -p "$OGM_ENV_DIR" "$scratch/checkout/apps/web/tools"
+checkout=$scratch/checkout
+git -C "$checkout" init -q
+
+cat > "$checkout/apps/web/tools/deploy.sh" <<'SCRIPT'
+#!/usr/bin/env bash
+set -eu
+[[ $1 == --stage && $VITE_WEB_PREVIEW == 1 ]] || exit 1
+cd -- "$(dirname -- "$0")"
+sha=$(git rev-parse HEAD)
+printf '%s\n' "$sha" >> "$PREVIEW_TEST_LOG"
+printf '%s\n' "$(git rev-parse --show-toplevel)" >> "$PREVIEW_TEST_LOG.checkouts"
+mkdir -p "$2"
+printf 'app %s\n' "$sha" > "$2/index.html"
+if [[ ${PREVIEW_TEST_FAIL:-} == 1 ]]; then
+  exit 2
+fi
+printf '{"sha":"%s"}\n' "$sha" > "$2/ogm-build.json"
+SCRIPT
+chmod +x "$checkout/apps/web/tools/deploy.sh"
+git -C "$checkout" add apps/web/tools/deploy.sh
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm first
+first=$(git -C "$checkout" rev-parse HEAD)
+mkdir -p "$checkout/apps/web/title-town/models"
+printf 'old asset\n' > "$checkout/apps/web/title-town/models/input.txt"
+touch -t 202001010000 "$checkout/apps/web/title-town/models/input.txt"
+preview=$repo/ops/bin/ogm-web-preview
+
+"$preview" ensure "$checkout" "$first"
+[[ ! -e $PREVIEW_TEST_LOG ]] || fail 'an unconfigured preview should not build'
+printf 'OGM_WEB_PREVIEW_PORT=3500\nOGM_WEB_PREVIEW_ORIGIN=https://preview.example.test:8444\n' > "$OGM_ENV_DIR/web.env"
+
+export PREVIEW_QUEUE_LOG=$scratch/queue
+mkdir "$scratch/bin"
+export PATH=$scratch/bin:$PATH
+cat > "$scratch/bin/systemctl" <<'SCRIPT'
+#!/usr/bin/env bash
+[[ ${PREVIEW_TEST_BUSY:-} == 1 ]]
+SCRIPT
+cat > "$scratch/bin/systemd-run" <<'SCRIPT'
+#!/usr/bin/env bash
+printf '%s\n' "$@" >> "$PREVIEW_QUEUE_LOG"
+SCRIPT
+cat > "$scratch/bin/pnpm" <<'SCRIPT'
+#!/usr/bin/env bash
+[[ "$PWD" == "$OGM_WEB_PREVIEW_DIR/checkout" && "$*" == 'install --frozen-lockfile --offline' ]]
+SCRIPT
+chmod +x "$scratch/bin/"*
+
+PREVIEW_TEST_BUSY=1 "$preview" queue "$checkout" "$first"
+[[ ! -e $PREVIEW_QUEUE_LOG ]] || fail 'an active preview job should absorb the next request'
+"$preview" queue "$checkout" "$first"
+assert_grep '--unit=ogm-web-preview-build' "$PREVIEW_QUEUE_LOG"
+assert_grep "$HOME/.local/state/ogm/scratch/heavy-run.sh" "$PREVIEW_QUEUE_LOG"
+assert_eq "$(printf 'ensure\n%s\n%s' "$checkout" "$first")" "$(tail -n 3 "$PREVIEW_QUEUE_LOG")"
+
+"$preview" ensure "$checkout" "$first"
+"$preview" ensure "$checkout" "$first"
+assert_eq "$first" "$(cat "$PREVIEW_TEST_LOG")" 'already-published SHA should not rebuild'
+assert_eq "$OGM_WEB_PREVIEW_DIR/checkout" "$(cat "$PREVIEW_TEST_LOG.checkouts")" 'automatic builds must use their own worktree'
+"$preview" queue "$checkout" "$first"
+assert_eq 1 "$(grep -c -- '--unit=ogm-web-preview-build' "$PREVIEW_QUEUE_LOG")"
+first_stage=$(readlink "$OGM_WEB_PREVIEW_DIR/current")
+assert_grep "$first" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+
+mkdir "$OGM_WEB_PREVIEW_DIR/.pending.abandoned"
+printf 'host asset\n' > "$checkout/apps/web/title-town/models/input.txt"
+git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm second --allow-empty
+second=$(git -C "$checkout" rev-parse HEAD)
+if "$preview" ensure "$checkout" "$first"; then
+  fail 'a checkout at the wrong revision should fail'
+fi
+assert_eq "$first" "$(cat "$PREVIEW_TEST_LOG")" 'the wrong SHA should not start a build'
+
+if PREVIEW_TEST_FAIL=1 "$preview" ensure "$checkout" "$second"; then
+  fail 'a failing stage should fail the build'
+fi
+assert_eq "$first_stage" "$(readlink "$OGM_WEB_PREVIEW_DIR/current")"
+assert_grep "$first" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+
+"$preview" ensure "$checkout" "$second"
+assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+assert_grep 'host asset' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/input.txt"
+if PREVIEW_TEST_FAIL=1 "$preview" build "$checkout"; then
+  fail 'a failed manual rebuild should fail'
+fi
+assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
+assert_eq 2 "$(find "$OGM_WEB_PREVIEW_DIR" -mindepth 1 -maxdepth 1 -type d ! -name checkout | wc -l | tr -d ' ')" 'partial stages should be cleaned up'
+printf 'web-preview: ok\n'

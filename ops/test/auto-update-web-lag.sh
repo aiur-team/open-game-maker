@@ -47,3 +47,25 @@ bash "$scratch/auto-update.sh"
 rm "$E/args" "$E/bumped" "$E/order" "$E/services" "$E/deferred"
 DRY=1 bash "$scratch/auto-update.sh"
 [[ ! -e "$E/args" && -e "$E/bumped" ]]
+
+# The preview patch composes with the existing lag observer and remains downstream of the stack rollout.
+patch --batch --fuzz=0 "$scratch/auto-update.sh" < "$root/ops/patches/ogm-auto-update-web-preview.patch"
+bash -n "$scratch/auto-update.sh"
+cat > "$STACK/ops/bin/ogm-web-preview" <<'SCRIPT'
+#!/usr/bin/env bash
+[[ $1 == queue && $2 == "$STACK" && $3 == "$(cat "$E/.stack-deployed")" && $OGM_ENV_DIR == "$EN" ]] || exit 2
+printf 'queue\n' >> "$E/order"
+exit 1
+SCRIPT
+chmod +x "$STACK/ops/bin/ogm-web-preview"
+sed -i '/^owner()/a log() { printf "%s\\n" "$*" >> "$LOG"; }' "$scratch/auto-update.sh"
+
+rm -f "$E/bumped" "$E/order"
+bash "$scratch/auto-update.sh"
+[[ $(cat "$E/order") == $'probe\nrestart\nprobe\ndeploy\nprobe\nqueue' ]]
+[[ -f "$E/bumped" ]]
+grep -q 'could not queue web preview' "$LOG"
+
+rm "$E/order"
+DRY=1 bash "$scratch/auto-update.sh"
+[[ $(cat "$E/order") == $'restart\ndeploy' ]]

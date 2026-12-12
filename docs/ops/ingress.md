@@ -131,12 +131,13 @@ and move the services' mount prefix if it is stripped.
 `ops/bin/ogm-ingress.sh --tailnet-only` keeps the same map reachable only from devices on the tailnet. Invites to
 friends off the tailnet stop working; everything else is unchanged.
 
-## Internal app preview (#1660)
+## Internal app preview
 
-A built `apps/web` from main (or a PR head's worktree) on `https://<tailnet-host>:8444`, tailnet-only, against this
-host's API and games host. Nothing is uploaded to Netlify. `apps/web/tools/preview-server.mjs` serves the staged build
-with the same `_redirects` rules (`redirects.mjs`) and `_headers` as the deploy, proxying the API to
-`127.0.0.1:$OGM_PUBLIC_API_PORT`.
+The NUC stages `apps/web` from the latest successfully rolled out main commit at `https://<tailnet-host>:8444`.
+Tailscale Serve exposes it to the tailnet. The loopback preview uses the deploy's redirect and header rules and proxies
+`/api` and `/auth` to `127.0.0.1:$OGM_PUBLIC_API_PORT`. For gated pages, the API checks access and the preview serves
+its own HTML. Sign in with a magic link on the preview origin. The production passkey and Google flows use the
+production origin.
 
 | File | Line |
 |---|---|
@@ -144,19 +145,64 @@ with the same `_redirects` rules (`redirects.mjs`) and `_headers` as the deploy,
 | `api.env` | `OGM_PREVIEW_ORIGINS=https://<tailnet-host>:8444` (sign-in; magic links asked for there open there) |
 | `games.env` | add the same origin to `OGM_APP_ORIGIN` (frame-ancestors) |
 
+### Activate on the NUC
+
+1. Configure the env files and reload the API and games services if their env files changed. Make sure
+   `ogm-web-preview.service` has been rendered by `ops/bin/ogm-host-setup.sh`.
+2. Set `E` to the directory containing the running Executor updater and `STACK` to the live stack checkout. Stage the
+   patch beside the updater, so the replacement is atomic. The patch expects the existing web-lag observer.
+
 ```sh
-ops/bin/ogm-web-preview build [<checkout>]          # deploy.sh --stage; default $OGM_REPO (main on the host stack)
-systemctl --user enable --now ogm-web-preview       # once; a new build is served without a restart
-ops/bin/ogm-ingress.sh                              # mounts 8444 with `tailscale serve`, never Funnel
-gm qa health-check <game> <build> --role owner --device iphone --app https://<tailnet-host>:8444 --out <dir>
+stage=$(mktemp -d "$E/.web-preview-patch.XXXXXX") &&
+cp -p "$E/auto-update.sh" "$E/auto-update.sh.pre-web-preview" &&
+cp -p "$E/auto-update.sh" "$stage/auto-update.sh" &&
+patch --dry-run --batch --fuzz=0 -d "$stage" -p0 < "$STACK/ops/patches/ogm-auto-update-web-preview.patch" &&
+patch --batch --fuzz=0 -d "$stage" -p0 < "$STACK/ops/patches/ogm-auto-update-web-preview.patch" &&
+bash -n "$stage/auto-update.sh" &&
+mv -f "$stage/auto-update.sh" "$E/auto-update.sh" &&
+rmdir "$stage"
+```
+
+Run each command only after the preceding one succeeds. Let the patched updater run on its normal schedule, and
+inspect `journalctl --user -u ogm-web-preview-build.service -n 50`. The transient unit uses
+`~/.local/state/ogm/scratch/heavy-run.sh` and builds in a dedicated worktree under
+`~/.local/share/ogm/web-preview/checkout`. The first run copies the generated asset inputs from the stack and
+installs dependencies from the host's pnpm store. A staging failure leaves the current build live and the next pass
+retries. The updater's Netlify hold and deploy cap still govern the production deploy.
+
+3. After the first preview build is staged, enable and start the loopback server. Mount only the preview port so
+   the existing API, rooms and games ingress stays in place. Replace `<local-port>` with `OGM_WEB_PREVIEW_PORT`.
+
+```sh
+systemctl --user enable ogm-web-preview.service
+systemctl --user restart ogm-web-preview.service
+tailscale serve --bg --yes --https=8444 http://127.0.0.1:<local-port>
+tailscale serve status
+tailscale funnel status
+```
+
+Check that 8444 points to loopback in Serve and is absent from Funnel. From a tailnet client, read
+`https://<tailnet-host>:8444/ogm-build.json` and compare its `sha` with `git ls-remote origin refs/heads/main`.
+Set `appPreviewOrigin` on the core source in the private [review-page config](../../tools/review-page/README.md).
+For the rollout card, use the QA account to open the preview in a 390 × 844 browser, confirm `/api/v1/me` succeeds,
+and feed the screenshot and preview route into the review page as a core round.
+
+Use the existing manual stage command for a selected checkout. The next updater pass restores its deployed main
+build when the preview is configured:
+
+```sh
+~/.local/state/ogm/scratch/heavy-run.sh ops/bin/ogm-web-preview build <checkout>
 ```
 
 A PR head (or main while the stack checkout has stray files, which `deploy.sh` refuses): `git worktree add` it, bring in
 the host-local inputs from the stack (symlink `assets-local`, `scripts/audio/.venv` and `prototypes/ui-v0/site/assets`;
-hard-link copy with `cp -al` the directories gitignored with a trailing slash, which a symlink would leave untracked:
+copy with `cp -a --reflink=auto` the directories gitignored with a trailing slash:
 `apps/web/title-town/{models,vendor}` and `prototypes/studio-v0/{art,demo,town}`), `pnpm install --frozen-lockfile
---offline`, and pass the worktree to `build`. Passkeys and Google sign-in are bound to the
-production origin, so the preview signs in by magic link only.
+--offline`, and pass the worktree to `build`.
+
+To turn off the preview, remove the two `OGM_WEB_PREVIEW_*` entries from `web.env`, run
+`tailscale serve --yes --https=8444 off`, and disable the preview service with
+`systemctl --user disable --now ogm-web-preview.service`.
 
 ## Later, with a domain
 

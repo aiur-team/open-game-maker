@@ -18,6 +18,12 @@ case "${1:-}" in
   *) printf 'usage: %s [--dry-run | --stage <dir>]\n' "$0" >&2; exit 2 ;;
 esac
 
+# Both the preview stage and a production deploy build into this checkout's generated directories.
+DEPLOY_LOCK=${OGM_WEB_DEPLOY_LOCK:-$(git -C "$ROOT" rev-parse --absolute-git-dir)/ogm-web-deploy.lock}
+mkdir -p -- "$(dirname -- "$DEPLOY_LOCK")"
+exec {deploy_lock_fd}> "$DEPLOY_LOCK"
+flock -w 3600 "$deploy_lock_fd"
+
 # shellcheck source=deploy-lib.sh
 source "$ROOT/apps/web/tools/deploy-lib.sh"
 DEPLOY_STARTED="$(date +%s)"
@@ -160,8 +166,10 @@ else
   fi
 fi
 # The short version tags telemetry; API calls identify the same build with the full marker SHA.
+WEB_PREVIEW=0
+if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then WEB_PREVIEW=1; fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
-  VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" \
+  VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" VITE_WEB_PREVIEW="$WEB_PREVIEW" \
   pnpm --dir "$ROOT/apps/web" exec vite build; then
   record_check web-build passed
 else
