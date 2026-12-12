@@ -7,6 +7,13 @@ import type { AppDeps } from '../app/types.js';
 type Sqlite = AppDeps['sqlite'];
 type Score = typeof schema.gameScores.$inferSelect;
 type BoardKey = Pick<ScoreboardDef, 'key' | 'order'>;
+type ScoreReview = Exclude<Score['review'], 'auto'>;
+type PendingScore = Pick<Score, 'id' | 'value' | 'source' | 'flags'> & {
+  board: string;
+  player: string;
+  at: string;
+  deviceName: string | null;
+};
 
 type StoredBest = {
   id: string;
@@ -23,7 +30,8 @@ type ScoredRow = StoredBest & {
   rank: number;
 };
 
-const clean = "(s.flags = '' OR s.review = 'approved')";
+const shared = "s.review <> 'hidden' AND (s.flags = '' OR s.review = 'approved')";
+const personal = "(s.review <> 'hidden' OR s.flags <> '')";
 
 function ranking(order: BoardKey['order']): string {
   const direction = order === 'asc' ? 'ASC' : 'DESC';
@@ -40,6 +48,48 @@ export function insertScore(db: Db, row: typeof schema.gameScores.$inferInsert):
   );
 }
 
+export function scoresForReview(sqlite: Sqlite, gameId: string) {
+  const rows = sqlite
+    .prepare<[string], PendingScore>(
+      `SELECT s.id, s.board_key AS board, s.player_name AS player, s.value,
+        s.achieved_at AS at, s.source, d.name AS deviceName, s.flags
+      FROM game_scores s LEFT JOIN devices d ON d.id = s.device_id
+      WHERE s.game_id = ? AND s.flags <> '' AND s.review = 'auto'
+      ORDER BY s.received_at ASC, s.id ASC LIMIT 50`,
+    )
+    .all(gameId);
+  return rows.map(({ source, flags, deviceName, ...score }) => ({
+    ...score,
+    source: source === 'web' ? ('web' as const) : ('device' as const),
+    ...(deviceName ? { deviceName } : {}),
+    flags: JSON.parse(flags) as string[],
+  }));
+}
+
+export function setScoreReview(
+  sqlite: Sqlite,
+  gameId: string,
+  scoreId: string,
+  review: ScoreReview,
+): 'applied' | 'not_found' | 'already_reviewed' {
+  const update = sqlite
+    .prepare<[ScoreReview, string, string]>(
+      `UPDATE game_scores SET review = ?
+      WHERE game_id = ? AND id = ? AND flags <> '' AND review = 'auto'`,
+    )
+    .run(review, gameId, scoreId);
+  if (update.changes === 1) return 'applied';
+
+  // Decisions are final. A repeat of the winning action succeeds without modifying the stored row.
+  const row = sqlite
+    .prepare<[string, string], { review: Score['review'] }>(
+      `SELECT review FROM game_scores WHERE game_id = ? AND id = ? AND flags <> ''`,
+    )
+    .get(gameId, scoreId);
+  if (!row) return 'not_found';
+  return row.review === review ? 'applied' : 'already_reviewed';
+}
+
 export function bestFor(
   sqlite: Sqlite,
   gameId: string,
@@ -50,8 +100,8 @@ export function bestFor(
   return sqlite
     .prepare<[string, string, string], StoredBest>(
       `SELECT s.id, s.value FROM game_scores s
-       WHERE s.game_id = ? AND s.board_key = ? AND s.account_user_id = ? AND s.review <> 'hidden'
-       ${includeFlagged ? '' : `AND ${clean}`}
+       WHERE s.game_id = ? AND s.board_key = ? AND s.account_user_id = ?
+       AND ${includeFlagged ? personal : shared}
        ORDER BY ${ranking(board.order)} LIMIT 1`,
     )
     .get(gameId, board.key, accountUserId);
@@ -71,7 +121,7 @@ export function boardBests(sqlite: Sqlite, gameId: string, board: BoardKey, acco
   const household = sqlite
     .prepare<[string, string], StoredBest>(
       `SELECT s.id, s.value FROM game_scores s
-       WHERE s.game_id = ? AND s.board_key = ? AND s.review <> 'hidden' AND ${clean}
+       WHERE s.game_id = ? AND s.board_key = ? AND ${shared}
        ORDER BY ${ranking(board.order)} LIMIT 1`,
     )
     .get(gameId, board.key);
@@ -92,7 +142,7 @@ export function deviceProfileBests(
        FROM game_scores s
        JOIN device_profiles p ON p.device_id = s.device_id AND p.profile_id = s.profile_id
        WHERE s.game_id = ? AND s.board_key = ? AND s.device_id = ?
-         AND s.account_user_id = coalesce(p.user_id, ?) AND s.review <> 'hidden' AND ${clean}
+         AND s.account_user_id = coalesce(p.user_id, ?) AND ${shared}
      ) WHERE position = 1 ORDER BY profileId`,
     )
     .all(gameId, board.key, device.id, device.userId);
@@ -103,7 +153,7 @@ export function householdRank(sqlite: Sqlite, gameId: string, board: BoardKey, i
     .prepare<[string, string, string], { rank: number }>(
       `SELECT rank FROM (
         SELECT s.id, ROW_NUMBER() OVER (ORDER BY ${ranking(board.order)}) AS rank
-        FROM game_scores s WHERE s.game_id = ? AND s.board_key = ? AND s.review <> 'hidden' AND ${clean}
+        FROM game_scores s WHERE s.game_id = ? AND s.board_key = ? AND ${shared}
       ) AS ranked WHERE id = ?`,
     )
     .get(gameId, board.key, id)?.rank;
@@ -128,10 +178,13 @@ export function listScores(
     ScoredRow
   >(
     `SELECT s.id, s.account_user_id, s.player_name, s.value, s.achieved_at, s.source, d.name AS device_name,
-      (s.flags <> '') AS flagged, ROW_NUMBER() OVER (ORDER BY ${ranking(board.order)}) AS rank
+      (s.flags <> '' AND s.review <> 'approved') AS flagged, ROW_NUMBER() OVER (ORDER BY ${ranking(board.order)}) AS rank
      FROM game_scores s LEFT JOIN devices d ON d.id = s.device_id
-     WHERE s.game_id = @gameId AND s.board_key = @board AND s.review <> 'hidden'
-       AND ((@scope = 'mine' AND s.account_user_id = @accountUserId) OR (@scope = 'household' AND ${clean}))
+     WHERE s.game_id = @gameId AND s.board_key = @board
+       AND (
+         (@scope = 'mine' AND s.account_user_id = @accountUserId AND ${personal})
+         OR (@scope = 'household' AND ${shared})
+       )
      ORDER BY ${ranking(board.order)} LIMIT @limit`,
   );
   const entries = query.all({

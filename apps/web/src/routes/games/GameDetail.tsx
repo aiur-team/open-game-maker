@@ -93,6 +93,7 @@ export function GameDetail({
   game,
   onPlay,
   onEdit,
+  onReviewScores,
   editLoading = false,
   canManage = false,
   onClose,
@@ -104,6 +105,7 @@ export function GameDetail({
   sharedCover?: boolean;
   onPlay(): void;
   onEdit?(): void;
+  onReviewScores?(): void;
   /** The editor is loading behind this list: every action waits so none can abandon the hold. */
   editLoading?: boolean;
   /** Whether the viewer may open the cog (Activity, Versions, and Access for the owner). */
@@ -116,7 +118,8 @@ export function GameDetail({
   const { description, tags, stats } = detailOf(game);
   const meta = stats.version && `v${stats.version}`;
   const edit = Boolean(onEdit && game.canEdit !== false);
-  const settings = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
+  const hasManagementTools = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
+  const settings = hasManagementTools || Boolean(onReviewScores);
   const cog = useRef<HTMLButtonElement>(null);
   const [cogOpen, setCogOpen] = useState(false);
   useEffect(() => setCogOpen(false), [game.id]);
@@ -230,6 +233,8 @@ export function GameDetail({
               version: stats.version,
               canManageAccess: game.canManageAccess,
             }}
+            canManage={hasManagementTools}
+            onReviewScores={editLoading ? undefined : onReviewScores}
             onEscape={() => {
               setCogOpen(false);
               cog.current?.focus();

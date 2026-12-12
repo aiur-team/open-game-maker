@@ -6,20 +6,22 @@ import { schema } from '@ogm/db';
 import { buildDir } from '@ogm/games-host/layout';
 import { expect, it } from 'vitest';
 
-import { asUser, installUsers, makeApp } from './helpers.js';
-import { ids, insertBuild, setup } from './release-fixtures.js';
+import { asUser, demoteToPlayer, installUsers, makeApp, seedAccounts } from './helpers.js';
+import { ids, insertBuild, now, setup } from './release-fixtures.js';
 
 const other = 'u_01ARZ3NDEKTSV4RRFFQ69G5FAW';
 const firstId = 'web_01ARZ3NDEKTSV4RRFFQ69G5FAV';
 const secondId = 'web_01ARZ3NDEKTSV4RRFFQ69G5FAW';
 const thirdId = 'web_01ARZ3NDEKTSV4RRFFQ69G5FAX';
+const admin = 'u_01ARZ3NDEKTSV4RRFFQ69G5FAX';
+const otherGame = 'g_00000000-0000-4000-8000-000000000005';
 const path = `/api/v1/games/${ids.game}/scores`;
 const body = { id: firstId, board: 'high', value: 100, buildId: ids.build };
 
 async function scoreApp() {
   const { deps, source } = setup();
   deps.config.artifactReleaseGate = true;
-  installUsers(deps, [
+  const users = [
     {
       kind: 'user',
       userId: ids.user,
@@ -36,7 +38,17 @@ async function scoreApp() {
       capability: 'player',
       platformRole: 'none',
     },
-  ]);
+    {
+      kind: 'user',
+      userId: admin,
+      displayName: 'Admin',
+      email: 'admin@example.test',
+      capability: 'creator',
+      platformRole: 'admin',
+    },
+  ] as const;
+  seedAccounts(deps, users);
+  installUsers(deps, users);
   insertBuild(deps, source);
   insertBuild(deps, source, { id: ids.build2 });
   const publishedAt = new Date(Date.now() - 30 * 60_000).toISOString();
@@ -112,7 +124,14 @@ async function scoreApp() {
       },
     });
   const scores = (query: string, user: string = ids.user) => app.request(`${path}?${query}`, { headers: asUser(user) });
-  return { app, deps, publish, submit, scores };
+  const reviewQueue = (user: string = ids.user) => app.request(`${path}/review`, { headers: asUser(user) });
+  const review = (id: string, action: string, user: string = ids.user, gameId: string = ids.game) =>
+    app.request(`/api/v1/games/${gameId}/scores/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ action }),
+      headers: { ...asUser(user), 'content-type': 'application/json' },
+    });
+  return { app, deps, publish, submit, scores, review, reviewQueue };
 }
 
 it('persists a published score, replays the same content and reports the best after a fresh request', async () => {
@@ -196,6 +215,143 @@ it('keeps flagged runs in the personal list and ranks only visible runs in house
     entries: [{ value: 9999, flagged: true }, { value: 100 }],
   });
   expect((await scores('board=high&limit=51')).status).toBe(400);
+});
+
+it('keeps a player’s flagged score personal until the game owner approves it', async () => {
+  const { app, deps, scores, submit, review, reviewQueue } = await scoreApp();
+  deps.db.update(schema.games).set({ visibility: 'listed' }).run();
+  expect((await submit()).status).toBe(200);
+  expect(await (await submit({ ...body, id: secondId, value: 9999 }, other)).json()).toMatchObject({
+    status: 'flagged',
+  });
+  expect(await (await scores('board=high&scope=mine', other)).json()).toMatchObject({
+    entries: [{ value: 9999, flagged: true }],
+  });
+  expect(await (await scores('board=high&scope=household')).json()).toMatchObject({
+    entries: [{ value: 100, rank: 1 }],
+    mine: { value: 100, rank: 1 },
+  });
+  for (const [userId, canReviewScores] of [
+    [ids.user, true],
+    [other, false],
+    [admin, true],
+  ] as const) {
+    const games = await app.request('/api/v1/games', { headers: asUser(userId) });
+    expect(await games.json()).toMatchObject({ games: [{ id: ids.game, canReviewScores }] });
+    const detail = await app.request(`/api/v1/games/${ids.game}`, { headers: asUser(userId) });
+    expect(await detail.json()).toMatchObject({ id: ids.game, canReviewScores });
+  }
+  expect((await app.request(`${path}/review`)).status).toBe(401);
+  expect((await reviewQueue(other)).status).toBe(403);
+  expect((await review(secondId, 'approve', other)).status).toBe(403);
+  const queue = await reviewQueue();
+  expect(queue.status).toBe(200);
+  expect(queue.headers.get('Cache-Control')).toBe('no-store');
+  expect(await queue.json()).toEqual({
+    entries: [
+      {
+        id: secondId,
+        board: 'high',
+        boardTitle: 'High score',
+        player: 'Mia',
+        value: 9999,
+        at: expect.any(String),
+        source: 'web',
+        flags: ['implausible_value'],
+      },
+    ],
+  });
+  expect((await review(firstId, 'approve')).status).toBe(404);
+  expect((await review(secondId, 'erase')).status).toBe(400);
+
+  const approved = await review(secondId, 'approve');
+  expect(approved.status).toBe(200);
+  expect(await approved.json()).toEqual({ id: secondId, review: 'approved' });
+  expect((await review(secondId, 'approve')).status).toBe(200);
+  expect((await review(secondId, 'hide')).status).toBe(409);
+  expect(await (await reviewQueue()).json()).toEqual({ entries: [] });
+  const shared = ScoreListResponseSchema.parse(await (await scores('board=high&scope=household')).json());
+  expect(shared.entries.map(({ value, rank, flagged }) => ({ value, rank, flagged }))).toEqual([
+    { value: 9999, rank: 1, flagged: undefined },
+    { value: 100, rank: 2, flagged: undefined },
+  ]);
+  expect(deps.sqlite.prepare('SELECT flags FROM game_scores WHERE id = ?').get(secondId)).toEqual({
+    flags: '["implausible_value"]',
+  });
+});
+
+it('withdraws review access when the game owner becomes a Player', async () => {
+  const { deps, submit, review, reviewQueue } = await scoreApp();
+  expect((await submit({ ...body, value: 9999 })).status).toBe(200);
+  expect((await reviewQueue()).status).toBe(200);
+
+  demoteToPlayer(deps, 'creator@example.test');
+  expect((await reviewQueue()).status).toBe(403);
+  expect((await review(firstId, 'approve')).status).toBe(403);
+});
+
+it('keeps a hidden score visible only to its player and scopes decisions to the requested game', async () => {
+  const { deps, scores, review, reviewQueue } = await scoreApp();
+  deps.db.update(schema.games).set({ visibility: 'listed' }).run();
+  deps.db
+    .insert(schema.games)
+    .values({
+      id: otherGame,
+      ownerId: ids.user,
+      title: 'Other game',
+      visibility: 'private',
+      repoVisibility: 'private',
+      createdAt: now,
+    })
+    .run();
+  const deviceId = 'dev_01ARZ3NDEKTSV4RRFFQ69G5FAV';
+  deps.db
+    .insert(schema.devices)
+    .values({
+      id: deviceId,
+      userId: other,
+      name: 'Mia’s Mini',
+      publicKey: 'test-public-key',
+      kind: 'miyoo',
+      pairedVia: 'bundle',
+      createdAt: now,
+    })
+    .run();
+  const id = `${deviceId}:42`;
+  deps.db
+    .insert(schema.gameScores)
+    .values({
+      id,
+      gameId: ids.game,
+      boardKey: 'high',
+      accountUserId: other,
+      playerName: 'Mia',
+      value: 9999,
+      buildId: ids.build,
+      deviceId,
+      clientSeq: 42,
+      contentSha256: '0'.repeat(64),
+      source: 'wifi',
+      signature: 'invalid',
+      flags: '["bad_signature"]',
+      clockTrusted: true,
+      achievedAt: now,
+      receivedAt: now,
+    })
+    .run();
+  expect(await (await reviewQueue()).json()).toMatchObject({
+    entries: [{ id, source: 'device', deviceName: 'Mia’s Mini', flags: ['bad_signature'] }],
+  });
+  expect((await review(id, 'approve', ids.user, otherGame)).status).toBe(404);
+  const hidden = await review(id, 'hide', admin);
+  expect(hidden.status).toBe(200);
+  expect(await hidden.json()).toEqual({ id, review: 'hidden' });
+  expect(await (await reviewQueue()).json()).toEqual({ entries: [] });
+  expect(await (await scores('board=high&scope=household')).json()).toMatchObject({ entries: [], mine: null });
+  expect(await (await scores('board=high&scope=mine', other)).json()).toMatchObject({
+    entries: [{ value: 9999, flagged: true }],
+    mine: { value: 9999 },
+  });
 });
 
 it('ranks faster times first and limits submissions per game and account', async () => {

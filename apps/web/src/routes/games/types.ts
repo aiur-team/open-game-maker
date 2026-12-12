@@ -28,6 +28,7 @@ export type GameSummary = {
   canEdit?: boolean;
   canManageAccess?: boolean;
   canManageRelease?: boolean;
+  canReviewScores?: boolean;
   repoVisibility?: 'public' | 'private';
   repo: { owner: string; name: string; url?: string; visibility?: 'public' | 'private' } | null;
   createdAt: string;

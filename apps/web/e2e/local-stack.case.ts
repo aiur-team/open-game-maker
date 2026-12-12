@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
 import { build as bundle } from 'esbuild';
 
+import { asUser, installUsers } from '../../../services/api/test/helpers';
 import { startLocalApi } from '../../../services/api/test/system/local-api';
 import { localProvisioner } from '../../../services/api/test/system/local-provisioner';
 import { registerScoreFixture, scoreFixtureBuild } from '../../../services/api/test/system/score-game';
@@ -141,6 +142,93 @@ test('published scores survive a reload and an offline submit syncs on reconnect
     }
     await host?.close();
     await api?.close();
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('a score stays personal until the game owner approves it', async ({ page, request }) => {
+  const root = mkdtempSync(join(tmpdir(), 'ogm-score-review-'));
+  const api = await startLocalApi(root);
+  let web: ChildProcess | undefined;
+  try {
+    const { gameId, buildId } = scoreFixtureBuild;
+    const artifactPath = join(api.deps.config.gamesRoot, gameId, buildId);
+    mkdirSync(artifactPath, { recursive: true });
+    writeFileSync(join(artifactPath, '.complete'), '');
+    copyFileSync(new URL('./fixtures/score-game/manifest.json', import.meta.url), join(artifactPath, 'manifest.json'));
+    registerScoreFixture(api.deps, api.userId, artifactPath);
+
+    const player = {
+      kind: 'user',
+      userId: 'u_score_player',
+      displayName: 'Sam',
+      platformRole: 'none',
+      capability: 'creator',
+      email: 'player@example.test',
+    } as const;
+    installUsers(api.deps, [
+      { ...player, userId: api.userId, displayName: 'Owner', email: 'creator@example.test' },
+      player,
+    ]);
+    const scores = `${api.origin}/api/v1/games/${gameId}/scores`;
+    const headers = asUser(player.userId);
+    const id = 'web_01KACM00000000000000000001';
+
+    async function list(scope: 'mine' | 'household', userId: string) {
+      const response = await request.get(`${scores}?board=high&scope=${scope}`, { headers: asUser(userId) });
+      await expect(response).toBeOK();
+      return (await response.json()).entries;
+    }
+
+    const baseline = await request.post(scores, {
+      headers,
+      data: { id: 'web_01KACM00000000000000000000', board: 'high', value: 100, buildId },
+    });
+    await expect(baseline).toBeOK();
+    const submit = await request.post(scores, {
+      headers,
+      data: { id, board: 'high', value: 12_500, buildId },
+    });
+    await expect(submit).toBeOK();
+    expect(await submit.json()).toMatchObject({ id, status: 'flagged' });
+    expect(await list('mine', player.userId)).toMatchObject([{ value: 12_500, flagged: true }, { value: 100 }]);
+    expect(await list('household', api.userId)).toMatchObject([{ value: 100 }]);
+    expect((await request.get(`${scores}/review`, { headers })).status()).toBe(403);
+
+    web = await startWeb(api.origin);
+    await page.setExtraHTTPHeaders(asUser(api.userId));
+    await page.route('**/auth/get-session*', (route) =>
+      route.fulfill({
+        json: {
+          user: { id: api.userId, name: 'Owner', email: 'creator@example.test' },
+          session: {
+            id: 's-score-review',
+            userId: api.userId,
+            expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
+          },
+        },
+      }),
+    );
+    await page.route('**/api/v1/notifications/stream', (route) => route.fulfill({ status: 204 }));
+    await page.goto(`${webOrigin}/all?spotlight=${gameId}`, { waitUntil: 'domcontentloaded' });
+    await page.getByRole('button', { name: 'Score Fixture settings' }).click();
+    await page.getByText('Review scores', { exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Review scores' })).toBeVisible();
+    const approve = page.getByRole('button', { name: /approve.*Sam/i });
+    await expect(approve).toBeVisible();
+    await approve.click();
+    await expect(approve).toHaveCount(0);
+    expect(await list('household', api.userId)).toMatchObject([
+      { player: 'Sam', value: 12_500, rank: 1 },
+      { value: 100, rank: 2 },
+    ]);
+  } finally {
+    if (web && web.exitCode === null && web.signalCode === null) {
+      const closed = new Promise<void>((done) => web!.once('close', () => done()));
+      web.kill();
+      await closed;
+    }
+    await api.close();
     rmSync(root, { recursive: true, force: true });
   }
 });

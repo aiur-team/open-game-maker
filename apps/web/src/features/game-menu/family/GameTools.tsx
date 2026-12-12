@@ -47,10 +47,12 @@ export function GameToolTiles({
   game,
   tools,
   onOpen,
+  children,
 }: {
   game: ToolGame;
   tools: readonly ToolName[];
   onOpen(tool: ToolName): void;
+  children?: ReactNode;
 }) {
   const activity = useActivity(game.id);
   const access = useAccess(game.id, game.canManageAccess === true);
@@ -74,6 +76,7 @@ export function GameToolTiles({
           </span>
         </GlassMenuItem>
       ))}
+      {children}
     </div>
   );
 }
@@ -162,7 +165,17 @@ export function GameTool({
 }
 
 /** The cog's expansion under a selected game: tiles, then the opened tool with Back, all in place. */
-export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void }) {
+export function CogTools({
+  game,
+  canManage = true,
+  onEscape,
+  onReviewScores,
+}: {
+  game: ToolGame;
+  canManage?: boolean;
+  onEscape(): void;
+  onReviewScores?(): void;
+}) {
   const [tool, setTool] = useState<ToolName>();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -172,6 +185,22 @@ export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void 
   const tools: ToolName[] = game.canManageAccess
     ? ['activity', 'versions', 'variants', 'access']
     : ['activity', 'versions', 'variants'];
+  const scoreReview = onReviewScores && (
+    <GlassMenuItem
+      className="mf-tile"
+      onClick={onReviewScores}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter') return;
+        event.preventDefault();
+        onReviewScores();
+      }}
+    >
+      <span className="mf-tint" style={{ '--k': 'var(--green-b)' } as React.CSSProperties}>
+        <Icon name="eye" />
+      </span>
+      <span>Review scores</span>
+    </GlassMenuItem>
+  );
   return (
     <div
       ref={root}
@@ -185,7 +214,7 @@ export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void 
         else onEscape();
       }}
     >
-      {tool ? (
+      {tool && canManage ? (
         <>
           <div className="mf-tool-head">
             <GlassOrb size="sm" aria-label="Back" onClick={() => setTool(undefined)}>
@@ -195,8 +224,12 @@ export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void 
           </div>
           <GameTool tool={tool} game={game} />
         </>
+      ) : canManage ? (
+        <GameToolTiles game={game} tools={tools} onOpen={setTool}>
+          {scoreReview}
+        </GameToolTiles>
       ) : (
-        <GameToolTiles game={game} tools={tools} onOpen={setTool} />
+        <div className="mf-tiles">{scoreReview}</div>
       )}
     </div>
   );

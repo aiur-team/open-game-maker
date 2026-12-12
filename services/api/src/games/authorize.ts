@@ -57,6 +57,15 @@ export function authorizedCreatorReviewGame(c: Context<ApiBindings>): GameRow {
   return game;
 }
 
+export function gameScoreReviewer(
+  deps: ApiBindings['Variables']['deps'],
+  principal: Extract<Principal, { kind: 'user' }>,
+): (ownerId: string) => boolean {
+  const canManage = principal.capability === 'creator' && principal.platformRole !== 'qa';
+  const admin = isReviewAdmin(deps, principal);
+  return (ownerId) => canManage && (principal.userId === ownerId || admin);
+}
+
 // The game the caller may act on, checked against its visibility and per-game grants. Every route that names a game in
 // its path reads the row through here, so the access rules live in one place.
 export function authorizedGame(c: Context<ApiBindings>, action: Action): GameRow {

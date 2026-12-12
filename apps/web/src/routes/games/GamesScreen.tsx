@@ -5,6 +5,7 @@ import { registerTestApi } from '../../app/testHook';
 import { GlassButton, GlassOrb } from '../../components/glass';
 import { useAdminMe } from '../admin/api';
 import { useSession } from '../../lib/api/session';
+import { useViewAs } from '../../lib/api/view-as';
 import { ApiError } from '../../lib/api/client';
 import { set as setMusic } from '../../lib/sound';
 import { GameCell } from './GameCell';
@@ -60,6 +61,7 @@ export function GamesScreen({
   const me = useAdminMe(Boolean(session));
   const userId = session?.user?.id;
   const sessionId = session?.session?.id ?? null;
+  const viewAs = useViewAs(userId);
   const [creatorRevocation, setCreatorRevocation] = useState<{ userId: string; sessionId: string | null } | null>(null);
   const creatorRevoked = creatorRevocation?.userId === userId && creatorRevocation?.sessionId === sessionId;
   useEffect(() => {
@@ -452,6 +454,17 @@ export function GamesScreen({
                           sharedCover
                           onPlay={() => open(selectedIndex ?? -1, 'play')}
                           onEdit={canCreate && selected.canEdit ? () => open(selectedIndex ?? -1, 'edit') : undefined}
+                          onReviewScores={
+                            me.attested &&
+                            selected.canReviewScores === true &&
+                            viewAs !== 'player' &&
+                            (viewAs !== 'creator' || selected.ownerId === userId)
+                              ? () =>
+                                  navigate(`/g/${encodeURIComponent(selected.id)}/scores/review`, {
+                                    state: { fromGameDetail: true },
+                                  })
+                              : undefined
+                          }
                           editLoading={editLoading}
                           canManage={canManage}
                           onClose={close}

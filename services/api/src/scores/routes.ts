@@ -14,10 +14,19 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody, parseQuery } from '../app/validate.js';
 import { currentPublishedBuild, recentlySupersededBuild } from '../artifacts/published.js';
 import { createRateLimiter } from '../auth/rate-limit.js';
+import { gameScoreReviewer } from '../games/authorize.js';
 import { findVisibleGame, getGameAccess, hasGameGrant, type GameRow } from '../games/games.js';
 import { scoreboardsForBuild } from './boards.js';
 import { scorePlausibility } from './plausibility.js';
-import { bestFor, findScore, householdRank, insertScore, listScores } from './store.js';
+import {
+  bestFor,
+  findScore,
+  householdRank,
+  insertScore,
+  listScores,
+  scoresForReview,
+  setScoreReview,
+} from './store.js';
 
 export const prefix = '/api/v1';
 
@@ -28,6 +37,7 @@ const scoreQuery = ScoreListQuerySchema.extend({
   ),
 });
 const limitByApp = new WeakMap<AppDeps, ReturnType<typeof createRateLimiter>>();
+const scoreReview = z.strictObject({ action: z.enum(['approve', 'hide']) });
 
 export function setup(deps: AppDeps): void {
   limitByApp.set(deps, createRateLimiter(30, 60_000));
@@ -55,6 +65,16 @@ function playableGame(c: Parameters<typeof requirePrincipal>[0]): { principal: U
     }),
   );
   return { principal, game };
+}
+
+function reviewableGame(c: Parameters<typeof requirePrincipal>[0]): GameRow {
+  const principal = requirePrincipal(c, ['user']);
+  const deps = c.get('deps');
+  const gameId = c.req.param('gameId');
+  if (!gameId) throw new HttpError(400, 'invalid_request');
+  const game = findVisibleGame(deps.db, gameId, actorFromPrincipal(principal));
+  if (!gameScoreReviewer(deps, principal)(game.ownerId)) throw new HttpError(403, 'forbidden');
+  return game;
 }
 
 // HX-29 replaces this RFC 8785 subset when its shared canonicalizer is available. The web DTO contains
@@ -162,6 +182,31 @@ const routes = new Hono<ApiBindings>()
     const definition = buildId && scoreboardsForBuild(deps, game.id, buildId).find(({ key }) => key === board);
     if (!definition) throw new HttpError(422, 'unknown_board');
     return c.json(listScores(deps.sqlite, game.id, definition, principal.userId, scope, limit));
+  })
+  .get('/games/:gameId/scores/review', (c) => {
+    c.header('Cache-Control', 'no-store');
+    const game = reviewableGame(c);
+    const deps = c.get('deps');
+    const buildId = currentPublishedBuild(deps, game.id);
+    const boards = buildId ? scoreboardsForBuild(deps, game.id, buildId) : [];
+    const titles = new Map(boards.map(({ key, title }) => [key, title]));
+    const entries = scoresForReview(deps.sqlite, game.id).map((score) => ({
+      ...score,
+      boardTitle: titles.get(score.board),
+    }));
+    return c.json({ entries });
+  })
+  .patch('/games/:gameId/scores/:id', bodyLimit({ maxSize: 1024 }), async (c) => {
+    c.header('Cache-Control', 'no-store');
+    requirePrincipal(c, ['user']);
+    const { action } = await parseBody(c, scoreReview);
+    const game = reviewableGame(c);
+    const id = c.req.param('id');
+    const review = action === 'approve' ? 'approved' : 'hidden';
+    const result = setScoreReview(c.get('deps').sqlite, game.id, id, review);
+    if (result === 'not_found') throw new HttpError(404, 'score_not_found');
+    if (result === 'already_reviewed') throw new HttpError(409, 'score_already_reviewed');
+    return c.json({ id, review });
   });
 
 export default routes;

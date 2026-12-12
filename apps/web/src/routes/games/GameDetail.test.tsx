@@ -110,6 +110,16 @@ describe('game detail', () => {
     detail({ ...blobs, releaseState: 'coming_soon', canPlay: false, canEdit: false });
     expect(screen.getByRole('button', { name: 'Play Blobs' })).toBeDisabled();
     expect(screen.queryByRole('button', { name: 'Edit Blobs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Review scores' })).not.toBeInTheDocument();
+  });
+  it('offers the score review action without changing the play and edit controls', () => {
+    const onReviewScores = vi.fn();
+    detail(blobs, { onReviewScores });
+    fireEvent.click(screen.getByRole('button', { name: 'Blobs settings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Review scores' }));
+    expect(onReviewScores).toHaveBeenCalledOnce();
+    expect(screen.getByRole('button', { name: 'Play Blobs' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Edit Blobs' })).toBeEnabled();
   });
   it('can dismiss with Escape as soon as the detail is committed', () => {
     const onClose = vi.fn();

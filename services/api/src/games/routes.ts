@@ -33,7 +33,7 @@ import {
 } from './games.js';
 import { gameMedia } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
-import { authorizedGameById } from './authorize.js';
+import { authorizedGameById, gameScoreReviewer } from './authorize.js';
 import { gameStats } from './stats.js';
 import { assertGameListable } from './listing.js';
 import { assignSlug, findGameBySlugOrId } from './slug.js';
@@ -298,6 +298,7 @@ const routes = new Hono<ApiBindings>()
     }
     for (const [gameId, trailer] of await mainTrailers(c.get('deps'), missing)) trailers.set(gameId, trailer.url);
     const gamesWithScores = scoredGames(sqlite, principal.userId);
+    const canReviewScores = gameScoreReviewer(deps, principal);
     const responseGames = games.map((game) => {
       const canPlay = canPlayByGame.get(game.id) === true;
       const viewerMedia = media.get(game.id);
@@ -321,6 +322,7 @@ const routes = new Hono<ApiBindings>()
         creatorName: creatorNames.get(game.id),
         ...(canPlay ? {} : { repo: null, ownerId: '' }),
         canManageAccess: principal.capability === 'creator' && game.ownerId === principal.userId,
+        canReviewScores: canReviewScores(game.ownerId),
         canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
           ownerId: game.ownerId,
           gameAccess: access.get(game.id),
@@ -384,6 +386,7 @@ const routes = new Hono<ApiBindings>()
     return c.json({
       ...gameResponse(game),
       creatorName: gameCreatorName(c.get('deps').db, game),
+      canReviewScores: gameScoreReviewer(c.get('deps'), principal)(game.ownerId),
       canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
         ownerId: game.ownerId,
         gameAccess,
