@@ -29,16 +29,7 @@ describe('GamepadPoller', () => {
 
     poller.poll();
     expect(frames).toHaveBeenLastCalledWith(
-      expect.objectContaining({
-        playerIndex: 0,
-        source: 'gamepad',
-        browserGamepad: {
-          deviceIndex: 3,
-          bindings: { move: 'leftStick', jump: 'a' },
-          sampledAt: performance.timeOrigin + 10,
-        },
-        actions: { move: { x: 0, y: 0 }, jump: true },
-      }),
+      expect.objectContaining({ playerIndex: 0, source: 'gamepad', actions: { move: { x: 0, y: 0 }, jump: true } }),
     );
 
     pads = [pad(3, [1]), pad(7, [0, 1])];
@@ -71,24 +62,33 @@ describe('GamepadPoller', () => {
   });
 
   it('identifies the device when a disconnected pad releases its held actions', () => {
-    let pads: (Gamepad | null)[] = [pad(3, [1]), pad(7, [0, 0, 1])];
+    const select = Array<number>(9).fill(0);
+    const start = Array<number>(10).fill(0);
+    select[8] = 1;
+    start[9] = 1;
+    const first = pad(3, select);
+    let pads = [first, pad(7, start)];
+    const bindings = { accept: 'select', cancel: 'start' } as const;
     const frames = vi.fn();
     const poller = new GamepadPoller({ getGamepads: () => pads, now: () => 10 });
-    poller.setMapping({ accept: 'a', cancel: 'x' }, { accept: 'button', cancel: 'button' });
+    poller.setMapping(bindings, { accept: 'button', cancel: 'button' });
     poller.onFrame(frames);
     poller.poll();
+    expect(frames).toHaveBeenLastCalledWith({
+      playerIndex: 1,
+      tick: 10,
+      source: 'gamepad',
+      browserGamepad: { deviceIndex: 7, bindings, sampledAt: performance.timeOrigin + 10 },
+      actions: { accept: false, cancel: true },
+    });
 
-    pads = [pad(3, [1])];
+    pads = [first];
     poller.poll(20);
     expect(frames).toHaveBeenLastCalledWith({
       playerIndex: 1,
       tick: 20,
       source: 'gamepad',
-      browserGamepad: {
-        deviceIndex: 7,
-        bindings: { accept: 'a', cancel: 'x' },
-        sampledAt: performance.timeOrigin + 20,
-      },
+      browserGamepad: { deviceIndex: 7, bindings, sampledAt: performance.timeOrigin + 20 },
       actions: { accept: false, cancel: false },
     });
   });

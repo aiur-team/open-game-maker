@@ -258,6 +258,28 @@ describe('declarative menus', () => {
     expect(domSelect).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps a covered legacy form field from taking typing or submitting the form', () => {
+    const form = document.createElement('form');
+    const input = document.createElement('input');
+    form.append(input);
+    document.body.append(form);
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    menus.push(createMenu({ root: form }));
+    const { root } = miniCanvas();
+    const menu = open({ root, items: [] });
+    const key = (code: string) =>
+      input.dispatchEvent(new KeyboardEvent('keydown', { code, bubbles: true, cancelable: true }));
+
+    expect(document.activeElement).toBe(input);
+    expect(key('Enter')).toBe(false);
+    expect(key('KeyX')).toBe(false);
+    expect(key('Tab')).toBe(true);
+
+    menu.dispose();
+    expect(key('Enter')).toBe(true);
+    expect(key('KeyX')).toBe(true);
+  });
+
   it('uses mapped host input on Canvas after a direct pad press opens it from DOM', () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
@@ -639,6 +661,20 @@ describe('declarative menus', () => {
 
     expect(fonts).toEqual(['8px test', '16px test', '8px test']);
     expect(context.font).toBe('16px test');
+  });
+
+  it('spaces the title and rows for a scaled Mini bitmap font', () => {
+    noDom();
+    const { root, context } = miniCanvas();
+    context.font = '32px test';
+    const items = ['A', 'B'].map((label) => ({ label, onSelect: vi.fn() }));
+
+    open({ root, title: 'Menu', items });
+
+    const [[, , title], [, , first], [, , second]] = context.fillText.mock.calls;
+    expect(first - title).toBeGreaterThanOrEqual(32);
+    expect(second - first).toBeGreaterThanOrEqual(32);
+    expect(context.fillRect.mock.calls.slice(1).map(([, , , height]) => height)).toEqual([32, 32]);
   });
 
   it('rejects duplicate item references before rendering on either backend', () => {

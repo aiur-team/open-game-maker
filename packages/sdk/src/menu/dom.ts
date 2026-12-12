@@ -26,14 +26,16 @@ function hide(element: HTMLElement): void {
 }
 
 export function createDomRenderer(root: HTMLElement, coveredByCanvas: () => boolean): MenuRenderer<HTMLElement> {
-  const blockCoveredClick = (event: MouseEvent) => {
+  const blockCoveredControl = (event: MouseEvent | KeyboardEvent) => {
     if (!coveredByCanvas() || !(event.target instanceof Element)) return;
+    if (event instanceof KeyboardEvent && (event.code === 'Tab' || event.code === 'Escape')) return;
     const item = event.target.closest(ITEMS);
     if (!item || item === root || !root.contains(item)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
   };
-  root.addEventListener('click', blockCoveredClick, true);
+  root.addEventListener('click', blockCoveredControl, true);
+  root.addEventListener('keydown', blockCoveredControl, true);
   return {
     dom: true,
     items: () => [...root.querySelectorAll<HTMLElement>(ITEMS)].filter(visible),
@@ -42,7 +44,10 @@ export function createDomRenderer(root: HTMLElement, coveredByCanvas: () => bool
     activate: (element) => element.click(),
     show,
     hide,
-    dispose: () => root.removeEventListener('click', blockCoveredClick, true),
+    dispose() {
+      root.removeEventListener('click', blockCoveredControl, true);
+      root.removeEventListener('keydown', blockCoveredControl, true);
+    },
   };
 }
 
