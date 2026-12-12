@@ -32,7 +32,10 @@
       "parts": {
         "header": { "design": ".top", "live": ".new-game-head" },
         "choices": { "design": "div[role='group']", "live": ".new-option-grid" },
-        "capacity": { "design": ".pickn", "live": ".new-pick-capacity" }
+        "capacity": {
+          "design": "[role='img'][aria-label='2 of 3 picked']",
+          "live": "[role='img'][aria-label='2 of 3 picked']"
+        }
       }
     }
   }
