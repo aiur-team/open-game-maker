@@ -97,7 +97,10 @@ jobs:
     # Runs beside the heavy jobs and fails in about 2 minutes, not at the end of the 20-minute workspace job (#1761).
     name: PR body check
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Allow the advisory selector's 35-second limit beyond the original 10-minute job budget.
+    timeout-minutes: 11
+    outputs:
+      app_parity_screens: ${{ steps.app_parity_scope.outputs.screens }}
     steps:
       - name: Pull request?
         if: github.event_name != 'pull_request'
@@ -116,7 +119,8 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: pnpm install --frozen-lockfile
       # tsc -b compiles gm-cli and its project references only; the full build (web shell, captures) is not needed.
-      - if: github.event_name == 'pull_request'
+      - id: build_pr_cli
+        if: github.event_name == 'pull_request'
         run: pnpm --filter @ogm/gm-cli exec tsc -b
       - name: Related-work PR check
         if: github.event_name == 'pull_request'
@@ -128,6 +132,68 @@ jobs:
           # The current body, not the event payload: a re-run after a body edit then checks the edit (#1761).
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr-body.md"
           node packages/gm-cli/dist/index.js work pr-check --body "$RUNNER_TEMP/pr-body.md" --base "$PR_BASE" --pr "$PR_NUMBER" --json
+      - name: Select changed app screens with a design source
+        id: app_parity_scope
+        # A PR body validation failure still allows advisory parity when the CLI is available.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build_pr_cli.conclusion == 'success' }}
+        continue-on-error: true
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! screens=$(timeout --kill-after=5s 30s node packages/gm-cli/dist/index.js design changed "$PR_BASE" --app --json); then
+            echo "::warning title=App design parity::Could not select changed app screens"
+            exit 1
+          fi
+          printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
+
+  app_parity:
+    name: App design parity (advisory)
+    needs: pr_body
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]' }}
+    # Advisory per #2154. Keep this job outside required.needs so even setup failures cannot block a PR.
+    continue-on-error: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ogm/gm-cli exec tsc -b
+      - name: Build the app for parity
+        run: node packages/gm-cli/dist/index.js design app-build
+      - name: Install Chromium
+        run: pnpm --filter @ogm/gm-verify exec playwright install --with-deps chromium
+      - name: Compare changed app screens
+        env:
+          APP_PARITY_SCREENS: ${{ needs.pr_body.outputs.app_parity_screens }}
+        run: |
+          screens=$(jq -r '.[].screen' <<< "$APP_PARITY_SCREENS")
+          while IFS= read -r screen; do
+            viewport_args=()
+            if sizes=$(jq -r --arg screen "$screen" '.screens[$screen].viewports | arrays | join(",")' apps/web/design-parity/screens.json) && [[ -n "$sizes" ]]; then
+              viewport_args=(--sizes "$sizes")
+            fi
+            if ! node packages/gm-cli/dist/index.js design parity --app --screen "$screen" --out "$RUNNER_TEMP/app-parity/$screen" "${viewport_args[@]}"; then
+              echo "::warning title=App design parity::$screen reported differences or a capture error"
+            fi
+          done <<< "$screens"
+      - name: Upload app parity reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-design-parity
+          path: |
+            ${{ runner.temp }}/app-parity/*/parity.json
+            ${{ runner.temp }}/app-parity/*/parity-*.png
+          if-no-files-found: ignore
 
   workspace:
     name: workspace
@@ -309,6 +375,45 @@ jobs:
         env:
           OGM_X86_TEST_OUTPUTS: ${{ github.workspace }}/packages/handheld-runtime/build/x86/test
         run: packages/handheld-runtime/scripts/test-arm.sh
+      - if: env.HANDHELD_CHANGED == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test the performance gate
+        if: env.HANDHELD_CHANGED == 'true'
+        working-directory: packages/handheld-runtime
+        run: node --test scripts/perf-gate.test.mjs
+      - name: Build the base runtime for Callgrind
+        id: handheld_base
+        if: env.HANDHELD_CHANGED == 'true'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+        run: |
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            echo "Ir delta skipped: event has no base commit"
+            exit 0
+          fi
+          git cat-file -e "$BASE_SHA^{commit}"
+          if ! git cat-file -e "$BASE_SHA:packages/handheld-runtime/CMakeLists.txt" 2>/dev/null; then
+            echo "Ir delta skipped: base has no handheld runtime"
+            exit 0
+          fi
+          git worktree add --detach "$RUNNER_TEMP/handheld-runtime-base" "$BASE_SHA"
+          cd "$RUNNER_TEMP/handheld-runtime-base/packages/handheld-runtime"
+          cmake --preset x86-release
+          cmake --build --preset x86-release --parallel "$(nproc)" --target ogmrt
+          echo "bin=$PWD/build/x86/ogmrt" >> "$GITHUB_OUTPUT"
+      - name: Check handheld performance budgets
+        if: env.HANDHELD_CHANGED == 'true'
+        working-directory: packages/handheld-runtime
+        env:
+          BASE_BIN: ${{ steps.handheld_base.outputs.bin }}
+        run: |
+          base_args=()
+          if [[ -n "$BASE_BIN" ]]; then
+            base_args=(--base-bin "$BASE_BIN")
+          fi
+          node scripts/perf-gate.mjs "${base_args[@]}" --json "$RUNNER_TEMP/perf.json"
 
   required:
     name: required

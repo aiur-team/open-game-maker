@@ -23,6 +23,15 @@ const control = {
 };
 
 describe('game contract', () => {
+  it.each([null, { lazy: null }, { lazy: { music: null, ambience: { mobile: null, desktop: 1024 } } }])(
+    'preserves explicit defaults in existing asset budgets (%j)',
+    (assetBudgets) => {
+      const doc = { ...manifest(), assetBudgets };
+      expect(gameManifestSchema.parse(doc).assetBudgets).toEqual(assetBudgets);
+      expect(gameJson(doc)).toBe(true);
+    },
+  );
+
   it('validates declared WebAssembly requirements in both manifest validators', () => {
     const valid = { family: 'emscripten', features: ['simd', 'bulk-memory'], threads: false, webgl2: false };
     const hostedRuntime = { apiMajor: 1, minimum: '1.2.0', capabilities: ['core'] };
