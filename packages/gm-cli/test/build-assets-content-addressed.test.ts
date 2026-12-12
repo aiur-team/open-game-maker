@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -211,6 +211,29 @@ describe('gm build assets content addresses', () => {
       expect(cachePlan.totals.mini?.ready).toEqual({ bytes, files: 1 });
     },
   );
+
+  it('rechecks Mini sprite sheet references when the locked source is renamed', async () => {
+    const cwd = await game();
+    const args = ['build', 'assets', '--tier', 'mini', '--json'];
+    const first = await gm(args, { cwd });
+    expect(first.code).toBe(0);
+    expect(JSON.parse(first.out[0]!).cache).toEqual({ hits: 0, misses: 1 });
+    const cached = await gm(args, { cwd });
+    expect(cached.code).toBe(0);
+    expect(JSON.parse(cached.out[0]!).cache).toEqual({ hits: 1, misses: 0 });
+
+    const lockPath = join(cwd, 'assets.lock.json');
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as { assets: LockEntry[] };
+    const sprite = lock.assets[0]!;
+    const renamed = 'assets/sprite/renamed.png';
+    renameSync(join(cwd, sprite.path), join(cwd, renamed));
+    sprite.path = renamed;
+    writeFileSync(lockPath, JSON.stringify(lock));
+
+    const result = await gm(args, { cwd });
+    expect(result.code).toBe(1);
+    expect(result.out[0]).toContain('Mini sprite sheet hero.png needs an encodable image in the asset lock');
+  });
 
   it('warns above the Mini boot budget without failing below 1.25 times the limit', async () => {
     const cwd = await game();

@@ -14,6 +14,8 @@ const AUDIO = new Set(['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aac']);
 const FONT = new Set(['.ttf', '.otf', '.woff', '.woff2']);
 
 function recipe(kind: BuildJob['kind'], tiers: Tier[], items: BuildItem[]): Record<string, unknown> {
+  // Mini resolves sprite sheets by lock path even when the primary is the only input file.
+  const miniImage = kind === 'image' && tiers.includes('mini');
   return {
     version: 2,
     kind,
@@ -22,6 +24,7 @@ function recipe(kind: BuildJob['kind'], tiers: Tier[], items: BuildItem[]): Reco
       id: item.entry.id,
       license: item.entry.license,
       rights: item.entry.rights,
+      ...(miniImage ? { path: item.entry.path } : {}),
       ...(item.meta === undefined ? {} : { meta: item.meta }),
     })),
     tools: { gltfTransform: '4.5.1', meshoptimizer: '1.3.0', sharp: '0.35.5', ffmpeg: 'libmp3lame-q4' },

@@ -53,6 +53,9 @@ async function encodeImage(
   if (!mini && !job.pixelArt && item.meta?.sprite === undefined && longestSide > 2_048) {
     pipeline = pipeline.resize(2_048, 2_048, { fit: 'inside', withoutEnlargement: true });
   }
+  if (mini && (input.space === 'rgb16' || input.space === 'grey16')) {
+    pipeline = pipeline.toColourspace(input.space);
+  }
   const bytes = await (
     mini ? pipeline.png() : pipeline.webp(job.pixelArt ? { lossless: true } : { quality: 85 })
   ).toBuffer();

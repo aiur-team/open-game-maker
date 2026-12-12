@@ -70,6 +70,22 @@ describe('mini asset recipes', () => {
     expect(await sharp(result.buffers[back!]!).metadata()).toMatchObject({ format: 'png', width: 8, height: 8 });
   });
 
+  it.each(['rgb16', 'grey16'])('keeps %s PNG samples lossless', async (space) => {
+    const source = join(testTempDir('gm-mini-image-depth-'), `${space}.png`);
+    const pixels = Uint16Array.of(1234, 23456, 34567, 45678, 56789, 65432);
+    await sharp(pixels, { raw: { width: 2, height: 1, channels: 3 } })
+      .toColourspace(space)
+      .png()
+      .toFile(source);
+    const expected = await sharp(source).toColourspace(space).raw({ depth: 'ushort' }).toBuffer();
+
+    const result = await buildImage(job('image', source));
+    const file = result.assets['t3:fixture/image']!.file.mini!;
+    const output = result.buffers[file]!;
+    expect(await sharp(output).metadata()).toMatchObject({ format: 'png', space, bitsPerSample: 16 });
+    expect(await sharp(output).toColourspace(space).raw({ depth: 'ushort' }).toBuffer()).toEqual(expected);
+  });
+
   it('rejects a sheet above the Mini dimension limit', async () => {
     const source = join(testTempDir('gm-mini-image-cap-'), 'too-wide.png');
     await sharp({ create: { width: 513, height: 1, channels: 3, background: '#123' } })
