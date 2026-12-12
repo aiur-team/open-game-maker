@@ -281,3 +281,40 @@ it('refreshes an older snapshot that omitted every recoverable tool', async () =
     rmSync(root, { recursive: true, force: true });
   }
 }, 60_000);
+
+it('refreshes scoped search after an in-place edit quarantines a recovered tool', async () => {
+  const root = libraryCopy();
+  const warning = vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+  try {
+    const pack = 'kenney-mini-dungeon';
+    const path = join(root, 'packs', pack, 'cards', 'character-orc.card.json');
+    const card = JSON.parse(readFileSync(path, 'utf8'));
+    card.legacy_metadata = true;
+    card.kind = 'tool';
+    card.subkind = 'library';
+    card.tool = { capabilities: ['weather.snow'], styles: ['pixel-art'] };
+    writeFileSync(path, JSON.stringify(card));
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: pack }] }));
+
+    const cards = await loadIndex(root);
+    const started = Date.now();
+    const index = await loadCatalog(root, cards);
+    writeCatalogSnapshot(root, index, cards, started);
+
+    const query = { words: 'snow', kind: 'tool', gameFamily: 'pixel-art', use: 'in-game' } as const;
+    expect(await searchCatalogue(root, query, 10)).toMatchObject([{ asset: { id: card.id } }]);
+    expect(warning).not.toHaveBeenCalledWith(expect.anything(), { code: 'OGM_CATALOG_SNAPSHOT_STALE' });
+
+    card.status = 'quarantined';
+    writeFileSync(path, JSON.stringify(card));
+    await searchCatalogue(root, query, 10);
+    expect(warning).toHaveBeenCalledWith(expect.stringContaining('is stale'), { code: 'OGM_CATALOG_SNAPSHOT_STALE' });
+    await vi.waitFor(async () => expect(await searchCatalogue(root, query, 10)).toEqual([]), {
+      timeout: 30_000,
+      interval: 100,
+    });
+  } finally {
+    warning.mockRestore();
+    rmSync(root, { recursive: true, force: true });
+  }
+}, 60_000);

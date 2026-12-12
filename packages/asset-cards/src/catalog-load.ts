@@ -17,6 +17,7 @@ import {
 import { loadCatalogLinks } from './catalog-links.js';
 import { recoverCatalogCards } from './catalog-recover.js';
 import { indexUncardedPacks } from './catalog-uncarded.js';
+import { readToolsPack, TOOLS_PACK } from './tools-pack.js';
 import type { CardIndex } from './types.js';
 import { NO_USAGE, readUsedIn, usedInByAsset } from './used-in.js';
 
@@ -71,7 +72,9 @@ async function readProjection(
     readFile(join(root, 'catalog.json'), 'utf8'),
   ]);
   const parsed = catalogueSchema.parse(JSON.parse(raw));
-  const result = await buildCatalogAsync(index, parsed.packs, !existingIndex);
+  const tools = parsed.packs.some((pack) => pack.id === TOOLS_PACK) ? undefined : await readToolsPack(root);
+  const inputs = tools ? [...parsed.packs, tools] : parsed.packs;
+  const result = await buildCatalogAsync(index, inputs, !existingIndex);
   const atlasCollection = index.collections[ATLAS_COLLECTION_ID];
   result.atlas = {
     root,

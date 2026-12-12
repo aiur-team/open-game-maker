@@ -708,7 +708,7 @@ export function searchCatalog(index: CatalogIndex, query: CatalogQuery, usePosti
     if (query.aiGenerated !== undefined && asset.aiGenerated !== query.aiGenerated) return false;
     // Tools work with art-pack sets. Their own compatibility comes from the declared tool styles.
     const fitsGame = tool
-      ? toolFitsFamily(declaredToolStyles, query.gameFamily)
+      ? toolFitsFamily(declaredToolStyles, query.gameFamily, asset.style)
       : inGameLock(query, asset.pack.id, asset.style, generatedSets.get(asset));
     if (!fitsGame) return false;
     return tokensVerified || words.length === 0 || words.every((word) => textOf(asset).includes(` ${word} `));

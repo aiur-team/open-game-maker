@@ -26,6 +26,7 @@ import type { CatalogAsset, CatalogIndex, CatalogQuery } from './catalog.js';
 import type { CatalogKind } from './catalog-kind.js';
 import { isPreviewKey } from './catalog-media.js';
 import type { PreparedSearchRank } from './search.js';
+import { TOOLS_PACK_MANIFEST } from './tools-pack.js';
 import type { CardIndex, ResolvedCard } from './types.js';
 import { USED_IN_PATH } from './used-in.js';
 import { tagsOfPack } from './pack-tags.js';
@@ -37,7 +38,7 @@ const REBUILD_LOCK = '.catalog-search.lock';
 /** The last detached rebuild's error, removed when one succeeds. */
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '6'; // 6: lean rows carry audio genres (core #1693)
-const TOOL_PROJECTION_VERSION = '1';
+const TOOL_PROJECTION_VERSION = '2';
 const TOPS = ['packs', 'inspiration', 'sets'];
 
 type Dep = [path: string, mtimeMs: number, size: number];
@@ -118,14 +119,17 @@ function stamp(root: string, path: string): Dep {
 }
 
 /** Inputs whose change invalidates the snapshot; uncarded extracted trees are versioned, so their roots suffice. */
-function dependencies(root: string, catalogue: CatalogIndex): string[] {
-  return [
+function dependencies(catalogue: CatalogIndex): Set<string> {
+  const paths = new Set([
     'catalog.json',
     INDEX_PATH,
     USED_IN_PATH,
+    TOOLS_PACK_MANIFEST,
     ...catalogue.packs.map((pack) => join('packs', pack.id, 'pack.json')),
     ...catalogue.uncardedRoots,
-  ];
+  ]);
+  for (const recovered of catalogue.recovered.values()) if (recovered.cardPath) paths.add(recovered.cardPath);
+  return paths;
 }
 
 /**
@@ -137,7 +141,7 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
   // The card index is derived and rewritten by this same build; card files themselves are checked against `built`.
   // `built` is whole milliseconds (Date.now()) while mtimes carry fractions, so an input written in the same millisecond
   // the build started in, just before it, would read as newer; compare at the clock's resolution instead (#2378).
-  const deps = dependencies(root, catalogue).map((path) => stamp(root, path));
+  const deps = [...dependencies(catalogue)].map((path) => stamp(root, path));
   const changed = deps.find(([path, mtimeMs]) => path !== INDEX_PATH && Math.floor(mtimeMs) > built);
   if (changed) throw new Error(`${changed[0]} changed while the catalogue snapshot was being built`);
   const directory = join(root, 'index');

@@ -4,3 +4,4 @@ export { searchCatalogue } from './catalog-snapshot.js';
 export { familyFor, packOf, setFor } from './families.js';
 export { formatCatalogRow, formatRow } from './search.js';
 export { scopeTags } from './catalog.js';
+export { readToolsPack, TOOLS_PACK } from './tools-pack.js';

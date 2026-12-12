@@ -245,6 +245,13 @@ describe('tool discovery inside a game', () => {
       expect(result.out.join('\n')).toContain(TOOL);
     }
 
+    writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ family: 'any', assets: [] }));
+    for (const flags of [[], ['--kind', 'tool/library']]) {
+      const result = await gm(['assets', 'search', 'snow', ...flags], { cwd: game, env });
+      expect(result.code, result.err.join('\n')).toBe(0);
+      expect(result.out.join('\n')).toContain(TOOL);
+    }
+
     writeFileSync(join(game, 'assets.lock.json'), JSON.stringify({ family: 'chunky-low-poly', assets: [] }));
     const nested = join(game, 'src');
     mkdirSync(nested);
@@ -313,15 +320,22 @@ describe('tool discovery inside a game', () => {
     expect(crowded.err.find((line) => line.startsWith(`tool: ${TOOL}`))).toContain(preview);
   }, 60_000);
 
-  it('keeps ordinary scoped search usable when optional tool pack metadata is malformed', async () => {
-    const { game, env } = await setup();
+  it('discovers tools missing from the catalogue and keeps art search usable with malformed tool metadata', async () => {
+    const { root, game, env } = await setup();
     writeFileSync(
       join(env.OGM_ASSETS_ROOT, 'catalog.json'),
       JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon' }] }),
     );
+    expect((await gm(['assets', 'scope', 'include', 'pack', 'kenney-mini-dungeon'], { cwd: game, env })).code).toBe(0);
+    const indexed = await gm(['packs', 'index'], { cwd: root, env });
+    expect(indexed.code, indexed.err.join('\n')).toBe(0);
+
+    const tools = await gm(['assets', 'search', 'snow', '--kind', 'tool', '--pack', 'ogm-tools'], { cwd: game, env });
+    expect(tools.code, tools.err.join('\n')).toBe(0);
+    expect(tools.out.join('\n')).toContain(TOOL);
+
     writeFileSync(join(env.OGM_ASSETS_ROOT, 'packs', 'ogm-tools', 'pack.json'), 'null');
     unlinkSync(join(game, 'assets.lock.json'));
-    expect((await gm(['assets', 'scope', 'include', 'pack', 'kenney-mini-dungeon'], { cwd: game, env })).code).toBe(0);
 
     const result = await gm(['assets', 'search', 'orc', '--kind', 'model'], { cwd: game, env });
     expect(result.code, result.err.join('\n')).toBe(0);

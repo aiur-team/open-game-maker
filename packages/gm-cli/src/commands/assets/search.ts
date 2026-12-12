@@ -9,9 +9,11 @@ import {
   formatCatalogRow,
   formatRow,
   packOf,
+  readToolsPack,
   scopeTags,
   searchCatalogue,
   setFor,
+  TOOLS_PACK,
   type CatalogKind,
   type CatalogRightsFilter,
 } from '@ogm/asset-cards/catalogue-search';
@@ -22,7 +24,6 @@ import { assetScopeLocation, catalogScopePacks, currentAssetScopeLocation, readA
 import { CARD_KIND_ALIASES, CATALOG_FILTER_FLAGS, FILTER_FLAGS, catalogTag, toQuery } from '../../assets-query.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
-import { TOOLS_PACK } from '../../tools/constants.js';
 
 /** Packs listed in catalog.json; zero (or no file) keeps the card search, as before. */
 function catalogPackCount(root: string): number {
@@ -30,43 +31,6 @@ function catalogPackCount(root: string): number {
   if (!existsSync(file)) return 0;
   const parsed = JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown };
   return Array.isArray(parsed.packs) ? parsed.packs.length : 0;
-}
-
-/** `gm tools add` also works before a library has a catalogue; use its pack metadata in that case. */
-function withToolsPack(
-  root: string,
-  packs: ReturnType<typeof catalogScopePacks>,
-): ReturnType<typeof catalogScopePacks> {
-  if (packs.some((pack) => pack.id === TOOLS_PACK)) return packs;
-  const path = join(root, 'packs', TOOLS_PACK, 'pack.json');
-  let pack: {
-    id?: unknown;
-    vendor?: unknown;
-    artist?: unknown;
-    styles?: unknown;
-    subpacks?: unknown;
-  } | null;
-  try {
-    pack = JSON.parse(readFileSync(path, 'utf8')) as typeof pack;
-  } catch {
-    return packs;
-  }
-  if (pack?.id !== TOOLS_PACK) return packs;
-  const strings = (value: unknown) =>
-    Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string') : undefined;
-  return [
-    ...packs,
-    {
-      id: TOOLS_PACK,
-      ...scopeTags({
-        id: TOOLS_PACK,
-        vendor: typeof pack.vendor === 'string' ? pack.vendor : undefined,
-        artist: typeof pack.artist === 'string' ? pack.artist : undefined,
-        styles: strings(pack.styles),
-        subpacks: strings(pack.subpacks),
-      }),
-    },
-  ];
 }
 
 /** The game's style family and compatibility sets inferred from `./assets.lock.json`. */
@@ -174,7 +138,11 @@ export const command: GmCommand = {
     let scope: ResolvedAssetScope | undefined;
     let toolScope: ResolvedAssetScope | undefined;
     if (savedScope && !anyScope) {
-      const packs = withToolsPack(assetsRoot, catalogScopePacks(assetsRoot));
+      const packs = catalogScopePacks(assetsRoot);
+      if (!packs.some((pack) => pack.id === TOOLS_PACK)) {
+        const tools = await readToolsPack(assetsRoot);
+        if (tools) packs.push({ id: tools.id, ...scopeTags(tools) });
+      }
       scope = resolveAssetScope(savedScope, packs);
       // Art-pack inclusions do not prevent discovering tools. Explicit tool selections and exclusions still win.
       const included = savedScope.include;

@@ -65,9 +65,17 @@ export function toolWords(card: AssetCard): string[] {
   ].filter(Boolean);
 }
 
-/** Multiple declared tool styles are alternatives; absent styles or an explicit `any` fit every family. */
-export function toolFitsFamily(styles: readonly string[] | null | undefined, family: string | undefined): boolean {
-  return !family || (styles !== null && (!styles?.length || styles.includes('any') || styles.includes(family)));
+/** Multiple declared tool styles are alternatives; an `any` lock also keeps scalar `any` matches. */
+export function toolFitsFamily(
+  styles: readonly string[] | null | undefined,
+  family: string | undefined,
+  scalarStyle: string | null | undefined,
+): boolean {
+  if (!family) return true;
+  if (styles === null) return false;
+  return (
+    !styles?.length || styles.includes('any') || styles.includes(family) || (family === 'any' && scalarStyle === 'any')
+  );
 }
 
 function tokens(text: string | undefined): string[] {
@@ -204,7 +212,11 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
   if (q.set !== undefined) {
     if (set !== q.set) return false;
   }
-  if (q.gameFamily && !(tool ? toolFitsFamily(toolStyles, q.gameFamily) : inFamily(card, q.gameFamily))) return false;
+  if (
+    q.gameFamily &&
+    !(tool ? toolFitsFamily(toolStyles, q.gameFamily, card.resolved.style_family) : inFamily(card, q.gameFamily))
+  )
+    return false;
   if (q.gameSets?.length && card.resolved.style_family !== 'any' && !tool) {
     if ((!set || !q.gameSets.includes(set)) && (!pack || !q.gamePacks?.includes(pack))) return false;
   }
