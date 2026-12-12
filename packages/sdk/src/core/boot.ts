@@ -613,30 +613,24 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
-        case 'input.frame':
-          if (
-            envelope.payload.source !== 'network' &&
-            (host.textEntryActive || (reportInputHeld && envelope.payload.playerIndex === active.localPlayerIndex))
-          ) {
-            if (host.textEntryActive) deliverMenuFrame(envelope.payload as ActionFrame, false);
-            if (replayEnabled && !replayMode)
-              send('replay.input', {
-                tick: active.clock.tick,
-                frame: { ...(envelope.payload as ActionFrame), tick: active.clock.tick },
-                applied: false,
-              });
-            return;
-          }
+        case 'input.frame': {
+          const frame = envelope.payload as ActionFrame;
+          const local = frame.source !== 'network';
+          const heldForReport = local && reportInputHeld && frame.playerIndex === active.localPlayerIndex;
           // Paused means the host's own dialog has the controls: game menus only note what is held.
-          deliverMenuFrame(envelope.payload as ActionFrame, !active.clock.paused);
-          if (replayEnabled && !replayMode && active.clock.paused)
+          if (!heldForReport || host.textEntryActive)
+            deliverMenuFrame(frame, !active.clock.paused && !host.textEntryActive);
+          // A menu action can open text entry synchronously while handling this very frame.
+          const held = local && (heldForReport || host.textEntryActive);
+          if (replayEnabled && !replayMode && (held || active.clock.paused))
             send('replay.input', {
               tick: active.clock.tick,
-              frame: { ...(envelope.payload as ActionFrame), tick: active.clock.tick },
+              frame: { ...frame, tick: active.clock.tick },
               applied: false,
             });
-          active.acceptHostFrame(envelope.payload as ActionFrame);
+          if (!held) active.acceptHostFrame(frame);
           return;
+        }
         case 'viewport':
           host.updateViewport(envelope.payload as Viewport);
           return;

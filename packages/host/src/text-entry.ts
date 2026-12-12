@@ -8,18 +8,43 @@ export interface TextEntryOsk {
   open(options: TextEntryOptions): Promise<string | null>;
 }
 
-export const TEXT_ENTRY_COLUMNS = 10;
+export const TEXT_ENTRY_COLUMNS = 20;
 
-type CellAction = { action: 'type'; character: string } | { action: 'delete' | 'done' };
+type CellAction = { action: 'type'; character: string } | { action: 'shift' | 'delete' | 'done' };
 export type TextEntryCell = CellAction & { row: number; column: number; width: number };
 
-function layout(rows: string[][]): TextEntryCell[] {
+function letterKeys(letters: string) {
+  return [...letters].map((character) => ({ action: 'type' as const, character, width: 2 }));
+}
+
+function letterLayout(): TextEntryCell[] {
+  // Half-key columns leave room to stagger the home row and widen the action keys.
+  const rows: (CellAction & { width: number })[][] = [
+    letterKeys('QWERTYUIOP'),
+    letterKeys('ASDFGHJKL'),
+    [{ action: 'shift', width: 3 }, ...letterKeys('ZXCVBNM'), { action: 'delete', width: 3 }],
+    [
+      { action: 'type', character: ' ', width: 14 },
+      { action: 'done', width: 6 },
+    ],
+  ];
+  return rows.flatMap((keys, row) => {
+    let column = row === 1 ? 1 : 0;
+    return keys.map((key) => {
+      const cell = { ...key, column, row };
+      column += key.width;
+      return cell;
+    });
+  });
+}
+
+function compactLayout(rows: string[][]): TextEntryCell[] {
   const cells: TextEntryCell[] = [];
   let row = 0;
   let column = 0;
 
   function append(action: CellAction): void {
-    const width = action.action === 'type' ? 1 : 2;
+    const width = action.action === 'type' ? 2 : 4;
     if (column + width > TEXT_ENTRY_COLUMNS) {
       row += 1;
       column = 0;
@@ -46,14 +71,18 @@ function columnDistance(column: number, cell: TextEntryCell): number {
 
 /** State and input for both the browser and native Player renderers. */
 export function createTextEntry(options: TextEntryOptions) {
-  const letterRow = options.kind === 'name' ? "ZXCVBNM -'" : 'ZXCVBNM';
-  const rows =
-    options.charset === undefined
-      ? ['QWERTYUIOP', 'ASDFGHJKL', letterRow, '0123456789'].map((row) => [...row])
-      : [[...new Set(options.charset)]];
-  const characters = rows.flat();
-  const cells = layout(rows);
+  const useLetterLayout = options.charset === undefined && options.kind !== 'code';
+  const cells = useLetterLayout
+    ? letterLayout()
+    : compactLayout(
+        options.charset === undefined
+          ? ['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM', '0123456789'].map((row) => [...row])
+          : [[...new Set(options.charset)]],
+      );
+  const characters = cells.flatMap((cell) => (cell.action === 'type' ? [cell.character] : []));
+  if (useLetterLayout && options.kind === 'name') characters.push('-', "'");
   let selected = 0;
+  let lowercase = false;
   const value: string[] = [];
 
   function type(character: string): TextEntryEffect | undefined {
@@ -61,7 +90,7 @@ export function createTextEntry(options: TextEntryOptions) {
       ? character
       : characters.find((candidate) => candidate.toUpperCase() === character.toUpperCase());
     if (allowed === undefined || value.length >= options.maxLength) return;
-    value.push(allowed);
+    value.push(lowercase ? allowed.toLowerCase() : allowed);
     return 'type';
   }
 
@@ -78,6 +107,9 @@ export function createTextEntry(options: TextEntryOptions) {
     switch (cell.action) {
       case 'type':
         return type(cell.character);
+      case 'shift':
+        lowercase = !lowercase;
+        return;
       case 'delete':
         return back();
       case 'done':
@@ -128,6 +160,9 @@ export function createTextEntry(options: TextEntryOptions) {
     },
     get full() {
       return value.length >= options.maxLength;
+    },
+    get lowercase() {
+      return lowercase;
     },
     type,
     select,

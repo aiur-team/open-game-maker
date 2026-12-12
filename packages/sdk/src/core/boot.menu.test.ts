@@ -193,6 +193,33 @@ it('holds the game menu until its text-entry request returns', async () => {
   }
 });
 
+it('does not forward a menu press that opens text entry to gameplay', async () => {
+  const { module } = createCounterGame();
+  const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+  bridge.onMessage!(
+    message('hello', { protocol: 1, capabilities: ['host.textEntry'], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  document.body.innerHTML = '<div id="menu"><button>Enter name</button></div>';
+  const open = vi.fn(() => runtime.host.textEntry!.open({ kind: 'name', maxLength: 12 }));
+  document.querySelector('button')!.addEventListener('click', open);
+  const menu = createMenu({ root: document.querySelector<HTMLElement>('#menu')! });
+  const go = vi.fn();
+  runtime.host.input.on('go', go);
+  const touch = (pressed: boolean) =>
+    bridge.onMessage!(message('input.frame', { playerIndex: 0, tick: 0, source: 'touch', actions: { go: pressed } }));
+  try {
+    touch(false);
+    touch(true);
+    expect(open).toHaveBeenCalledOnce();
+    runtime.clock.advance(17);
+    expect(go).not.toHaveBeenCalled();
+  } finally {
+    menu.dispose();
+    runtime.dispose();
+  }
+});
+
 it.each([false, true])('releases held local actions on the first running step (merged: %s)', async (merged) => {
   const { module } = createCounterGame();
   const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });

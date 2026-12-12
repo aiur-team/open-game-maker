@@ -331,9 +331,10 @@ const initials = await host.textEntry?.open({ kind: 'initials', maxLength: 3 });
 if (initials != null) saveInitials(initials);
 ```
 
-Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. The standard
-grid offers uppercase letters and digits. Name entry also offers a space, hyphen and apostrophe. Pass `charset` to set the
-allowed characters and `initial` to prefill the entry. Declare the kinds your portable game uses in `portable.text`.
+Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
+names use a QWERTY grid with Shift and Space. Name entry accepts hyphens and apostrophes from a physical keyboard. Code
+entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. Declare the
+kinds your portable game uses in `portable.text`.
 
 Back deletes the last character and cancels an empty entry. Start accepts the current value. The host suspends the
 game's menu input while the grid has focus. Cancellation resolves to `null`. Hosts that lack text-entry support

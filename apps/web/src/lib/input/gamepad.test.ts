@@ -1,9 +1,10 @@
+import { GamepadPoller, mountTextEntry } from '@gm/host';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type Input = typeof import('./gamepad');
 
 // A fake pad and a hand-cranked animation frame: each frame() call runs one poll at time t.
-let pad: { index: number; axes: number[]; buttons: { pressed: boolean; value: number }[] };
+let pad: { index: number; connected: boolean; axes: number[]; buttons: { pressed: boolean; value: number }[] };
 let pending: FrameRequestCallback | null = null;
 let input: Input;
 let stop: () => void;
@@ -21,7 +22,12 @@ const frame = (t: number) => {
 beforeEach(async () => {
   vi.resetModules();
   input = await import('./gamepad');
-  pad = { index: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) };
+  pad = {
+    index: 0,
+    connected: true,
+    axes: [0, 0, 0, 0],
+    buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+  };
   vi.stubGlobal('requestAnimationFrame', (cb: FrameRequestCallback) => {
     pending = cb;
     return 1;
@@ -108,6 +114,45 @@ describe('gamepad poller', () => {
     setButton(14, true);
     frame(1_032);
     expect(keys).toEqual(['start:Enter', 'start:ArrowLeft']);
+  });
+
+  it('seeds held controls when the host closes text entry before the app polls', () => {
+    frame(0);
+    const gamepads = new GamepadPoller();
+    const result = vi.fn();
+    const dialog = mountTextEntry(document.body, { kind: 'initials', maxLength: 1 }, result, {
+      confirm: 'east',
+      gamepads,
+    });
+    try {
+      setButton(0, true); // South cancels on the Mini and activates the app's focused button.
+      setButton(14, true);
+      gamepads.poll(16);
+      expect(result).toHaveBeenCalledExactlyOnceWith(null);
+
+      frame(16);
+      frame(1_000);
+      expect(keys).toEqual([]);
+
+      setButton(0, false);
+      setButton(14, false);
+      frame(1_016);
+      setButton(0, true);
+      setButton(14, true);
+      frame(1_032);
+      expect(keys).toEqual(['start:Enter', 'start:ArrowLeft']);
+    } finally {
+      dialog?.dispose();
+    }
+
+    setButton(0, false);
+    setButton(14, false);
+    frame(1_048);
+    const nextDialog = mountTextEntry(document.body, { kind: 'initials', maxLength: 1 }, vi.fn(), { gamepads });
+    nextDialog?.dispose();
+    setButton(0, true);
+    frame(1_064);
+    expect(keys).toEqual(['start:Enter', 'start:ArrowLeft', 'start:Enter']);
   });
 
   it('moves left once on a stick push, then repeats after 400 ms', () => {

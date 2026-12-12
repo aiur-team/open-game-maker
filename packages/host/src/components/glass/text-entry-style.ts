@@ -13,6 +13,7 @@ export const TEXT_ENTRY_CSS = `
   --te-gloss: var(--ogm-glass-gloss, linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, .06) 45%, transparent 80%, rgba(255, 255, 255, .05)));
   --te-card-gloss: linear-gradient(180deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .02) 45%, transparent 80%);
   --te-card-fill: rgba(14, 13, 20, .3);
+  --te-card-fill-hi: rgba(14, 13, 20, .42);
   --te-header: 60px;
   --te-footer: 50px;
   --te-pad: 18px;
@@ -134,14 +135,14 @@ export const TEXT_ENTRY_CSS = `
   cursor: pointer;
   color: var(--te-ink);
   font: 600 var(--te-type)/1 var(--te-display);
-  background: color-mix(in srgb, var(--te-ink) 7%, transparent);
+  background: var(--te-card-gloss), var(--te-card-fill);
   -webkit-tap-highlight-color: transparent;
 }
 .ogm-handheld-text-entry .ogm-text-entry-key[data-gm-text-entry-active],
 .ogm-handheld-text-entry .ogm-text-entry-key:focus-visible {
   outline: var(--te-focus-width) solid var(--te-focus);
   outline-offset: 0;
-  background: var(--te-gloss), color-mix(in srgb, var(--te-ink) 20%, transparent);
+  background: var(--te-card-fill-hi);
 }
 .ogm-handheld-text-entry .ogm-text-entry-key.ogm-text-entry-done {
   background: var(--te-gloss), var(--te-go);

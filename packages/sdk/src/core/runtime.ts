@@ -116,6 +116,19 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
         frames.push(...hostFrames);
       }
       this.updateLocalActionReleases(frames);
+      // Per-seat transport batches input every other tick. Keep sampling while the dialog owns the local controls.
+      if (
+        this.localInputHeld === 'all' &&
+        this.netController?.mode === 'per-seat' &&
+        !frames.some(({ playerIndex }) => playerIndex === this.currentLocalPlayerIndex)
+      ) {
+        frames.push({
+          playerIndex: this.currentLocalPlayerIndex,
+          tick: this.clock.tick,
+          source: 'keyboard',
+          actions: {},
+        });
+      }
       this.netController?.beforeStep(this.clock.tick, frames);
       if (this.netController && !this.netController.stepLocally) {
         this.netController.handleLocalFrames(frames);

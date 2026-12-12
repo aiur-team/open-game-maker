@@ -135,6 +135,29 @@ describe('the runtime seam', () => {
     expect(dispatched).toEqual([[remote]]);
   });
 
+  it('keeps a per-seat release on the wire while text entry holds local controls', () => {
+    const { runtime, controller, sent } = harness(perSeatManifest);
+    runtime.setLocalPlayerIndex(1);
+    controller.handleMessage('net.start', start());
+    runtime.advance(STEP_MS);
+    runtime.acceptHostFrame({ playerIndex: 1, tick: 2, source: 'gamepad', actions: { move: 1 } });
+    runtime.advance(STEP_MS);
+
+    runtime.setLocalInputHeld(true, true);
+    runtime.advance(STEP_MS * 2);
+
+    expect(sent.filter(({ type }) => type === 'net.inputs').at(-1)?.payload).toEqual({
+      epoch: 'epoch-1',
+      seat: 1,
+      firstTick: 4,
+      frames: [
+        { seq: 3, tick: 4, axes: [0], buttons: 0 },
+        { seq: 2, tick: 3, axes: [0], buttons: 0 },
+        { seq: 1, tick: 2, axes: [1], buttons: 0 },
+      ],
+    });
+  });
+
   it('lets every seat simulate in per-seat mode, whichever role it holds', () => {
     const { runtime, controller, dispatched, steps } = harness(perSeatManifest);
     expect(controller.mode).toBe('per-seat');

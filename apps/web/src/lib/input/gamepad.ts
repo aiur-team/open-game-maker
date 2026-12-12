@@ -1,3 +1,5 @@
+import { TEXT_ENTRY_CLOSED_EVENT } from '@gm/host';
+
 // The app's only gamepad reader. Every animation frame it hands a snapshot of each pad to onFrame subscribers (OGM-075
 // forwards them into a game) and, while no game is in play mode, turns presses into the key presses the menus already
 // understand: d-pad or left stick to arrows, A to Enter, B to Escape, LB/RB to the previous/next focus zone.
@@ -34,36 +36,40 @@ export function setPlayMode(on: boolean): void {
 export function startGamepadPoller(): () => void {
   let raf = 0;
   let stopped = false;
+  // The host can dismiss a dialog using a press this poller has not sampled yet.
+  const reseedAfterTextEntry = () => poll(performance.now(), true);
   const tick = (t: number) => {
     if (stopped) return;
     poll(t);
     raf = requestAnimationFrame(tick);
   };
+  document.addEventListener(TEXT_ENTRY_CLOSED_EVENT, reseedAfterTextEntry);
   raf = requestAnimationFrame(tick);
   return () => {
     stopped = true;
     cancelAnimationFrame(raf);
+    document.removeEventListener(TEXT_ENTRY_CLOSED_EVENT, reseedAfterTextEntry);
     pads.clear();
   };
 }
 
-function poll(t: number): void {
-  let textEntryOpen: boolean | undefined;
+function poll(t: number, seedHeld = false): void {
+  let textEntryOwnsPad: boolean | undefined = seedHeld ? true : undefined;
   for (const pad of navigator.getGamepads?.() ?? []) {
     if (!pad) continue;
-    textEntryOpen ??= document.querySelector('dialog[data-gm-text-entry][open]') !== null;
+    textEntryOwnsPad ??= document.querySelector('dialog[data-gm-text-entry][open]') !== null;
     const snapshot: GamepadSnapshot = {
       index: pad.index,
       axes: [...pad.axes],
       buttons: pad.buttons.map((b) => ({ pressed: b.pressed, value: b.value })),
       t,
     };
-    subscribers.forEach((cb) => cb(snapshot));
+    if (!seedHeld) subscribers.forEach((cb) => cb(snapshot));
 
     const state = pads.get(pad.index) ?? { buttons: [], held: {} };
     pads.set(pad.index, state);
     const pressed = snapshot.buttons.map((b) => b.pressed);
-    if (!playMode && !textEntryOpen) {
+    if (!playMode && !textEntryOwnsPad) {
       pressed.forEach((down, i) => {
         if (!down || state.buttons[i]) return;
         if (BUTTON_KEYS[i]) press(BUTTON_KEYS[i]);
@@ -71,7 +77,7 @@ function poll(t: number): void {
       });
     }
     if (playMode) state.held = {};
-    else directions(snapshot, pressed, state, t, textEntryOpen);
+    else directions(snapshot, pressed, state, t, textEntryOwnsPad);
     state.buttons = pressed;
   }
 }

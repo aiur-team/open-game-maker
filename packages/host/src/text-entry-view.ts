@@ -4,6 +4,8 @@ import { createGlassTextEntry } from './components/glass/text-entry.js';
 import { GamepadPoller } from './gamepad.js';
 import { createTextEntry, type TextEntryButton, type TextEntryEffect } from './text-entry.js';
 
+export const TEXT_ENTRY_CLOSED_EVENT = 'ogm:text-entry-closed';
+
 const TITLES = { initials: 'Your initials', name: 'Your name', code: 'Enter code' };
 const KEY_BUTTONS = new Map<string, TextEntryButton>([
   ['ArrowUp', 'up'],
@@ -76,6 +78,7 @@ export function mountTextEntry(
     releasePad();
     if (!options.gamepads) gamepads.stop();
     view.root.remove();
+    document.dispatchEvent(new Event(TEXT_ENTRY_CLOSED_EVENT));
     if (previousFocus instanceof HTMLElement && previousFocus.isConnected) previousFocus.focus();
   }
 
@@ -91,6 +94,7 @@ export function mountTextEntry(
       return;
     }
     if (effect === 'type' || effect === 'delete') view.showValue(model.value, model.full);
+    view.showCase(model.lowercase);
     view.focus(model.selected);
   }
 

@@ -11,16 +11,33 @@ describe('text entry', () => {
 
     const keys = grid.cells.filter((cell) => cell.action === 'type');
     expect(
-      [0, 1, 2, 3].map((row) =>
+      [0, 1, 2].map((row) =>
         keys
           .filter((cell) => cell.row === row)
           .map((cell) => cell.character)
           .join(''),
       ),
-    ).toEqual(['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM', '0123456789']);
+    ).toEqual(['QWERTYUIOP', 'ASDFGHJKL', 'ZXCVBNM']);
+    expect(grid.cells.filter((cell) => cell.row === 3)).toEqual([
+      { action: 'type', character: ' ', row: 3, column: 0, width: 14 },
+      { action: 'done', row: 3, column: 14, width: 6 },
+    ]);
+    expect(grid.cells.find((cell) => cell.action === 'shift')).toEqual({
+      action: 'shift',
+      row: 2,
+      column: 0,
+      width: 3,
+    });
+    expect(grid.cells.find((cell) => cell.action === 'delete')).toEqual({
+      action: 'delete',
+      row: 2,
+      column: 17,
+      width: 3,
+    });
+    expect(grid.type('1')).toBeUndefined();
     press('down', ...Array<TextEntryButton>(7).fill('right'), 'confirm');
     press('up', ...Array<TextEntryButton>(5).fill('left'), 'confirm');
-    press('down', 'down', 'right', 'confirm');
+    press('down', 'down', 'right', 'right', 'right', 'confirm');
     expect(grid.value).toBe('KEV');
     expect(grid.onButton('start')).toBe('accept');
   });
@@ -138,6 +155,32 @@ describe('text entry', () => {
         new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: true, bubbles: true }),
       );
       expect(result).toHaveBeenCalledExactlyOnceWith('S T');
+    } finally {
+      view?.dispose();
+      host.remove();
+    }
+  });
+
+  it('lets the player toggle case and type a space with the on-screen keys', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const result = vi.fn();
+    const view = mountTextEntry(host, { kind: 'initials', maxLength: 3, initial: 'K' }, result);
+    try {
+      const key = (label: string) => host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+      const shift = key('Shift');
+      const e = [...host.querySelectorAll('button')].find((button) => button.textContent === 'E')!;
+
+      key('Space').click();
+      shift.click();
+      expect(shift.getAttribute('aria-pressed')).toBe('true');
+      expect(e.textContent).toBe('e');
+      e.click();
+      shift.click();
+      expect(shift.getAttribute('aria-pressed')).toBe('false');
+      expect(e.textContent).toBe('E');
+      key('Done').click();
+      expect(result).toHaveBeenCalledExactlyOnceWith('K e');
     } finally {
       view?.dispose();
       host.remove();

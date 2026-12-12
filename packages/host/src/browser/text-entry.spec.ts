@@ -60,7 +60,7 @@ test('enters initials on the 640×480 Mini layout while the game menu is suspend
   await pressPad(page, 'east');
   await pressPad(page, 'down');
   await pressPad(page, 'down');
-  await pressPad(page, 'right');
+  for (let steps = 0; steps < 3; steps += 1) await pressPad(page, 'right');
   await expect(key('V')).toBeFocused();
   await expect(dialog.getByRole('status')).toHaveText('Entered text: KE');
   const screenshot = testInfo.outputPath('player-name-640x480.png');

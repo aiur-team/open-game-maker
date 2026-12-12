@@ -14,7 +14,9 @@ const DELETE_ICON =
 const DONE_ICON =
   '<svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const SPACE_ICON =
-  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9v6h16V9"/></svg>';
+  '<svg viewBox="0 0 24 24" width="30" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v5h18v-5"/></svg>';
+const SHIFT_ICON =
+  '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4l8 8.5h-4.5V20h-7v-7.5H4z"/></svg>';
 const START_ICON =
   '<svg viewBox="0 0 30 24" width="32" height="26" aria-hidden="true"><rect x="2" y="7" width="26" height="10" rx="5" fill="currentColor"/><path class="ogm-text-entry-start-line" d="M11 12h8" stroke-width="2" stroke-linecap="round"/></svg>';
 
@@ -77,7 +79,7 @@ export function createGlassTextEntry(
 
   const grid = element('div', 'ogm-text-entry-grid');
   grid.setAttribute('role', 'group');
-  grid.setAttribute('aria-label', 'Letters');
+  grid.setAttribute('aria-label', 'Keyboard');
   const keys = options.cells.map((cell, index) => {
     const key = element('button', 'ogm-text-entry-key');
     key.type = 'button';
@@ -91,9 +93,13 @@ export function createGlassTextEntry(
       } else {
         key.textContent = cell.character;
       }
+    } else if (cell.action === 'shift') {
+      key.innerHTML = SHIFT_ICON;
+      key.setAttribute('aria-label', 'Shift');
+      key.setAttribute('aria-pressed', 'false');
     } else if (cell.action === 'delete') {
       key.innerHTML = DELETE_ICON;
-      key.setAttribute('aria-label', 'Delete');
+      key.setAttribute('aria-label', 'Backspace');
     } else {
       key.innerHTML = DONE_ICON;
       key.classList.add('ogm-text-entry-done');
@@ -122,8 +128,20 @@ export function createGlassTextEntry(
   root.append(glows, title, body, footer);
 
   let selected: HTMLButtonElement | undefined;
+  let lowercase = false;
   return {
     root,
+    showCase(nextLowercase: boolean) {
+      if (lowercase === nextLowercase) return;
+      lowercase = nextLowercase;
+      options.cells.forEach((cell, index) => {
+        const key = keys[index]!;
+        if (cell.action === 'shift') key.setAttribute('aria-pressed', String(lowercase));
+        if (cell.action === 'type' && cell.character !== ' ') {
+          key.textContent = lowercase ? cell.character.toLowerCase() : cell.character;
+        }
+      });
+    },
     focus(index: number) {
       const key = keys[index]!;
       if (key !== selected) {
