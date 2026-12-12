@@ -90,6 +90,8 @@ export class GamepadPoller {
     )
       return;
     this.releasePrevious();
+    // A remap keeps the held directions blocked individually, including after edit mode.
+    for (const blocked of this.blocked.values()) blocked.delete('dpad');
     this.actions = actions;
     this.mapping = nextMapping;
   }
@@ -102,7 +104,7 @@ export class GamepadPoller {
         const binding = this.mapping[action];
         const kind = this.actions[action];
         if (!binding || !kind) continue;
-        if (binding === 'dpad') this.blockDpad(playerIndex, previous.heldDpad);
+        if (binding === 'dpad') this.blockDpadDirections(playerIndex, previous.heldDpad);
         else if (this.active(value)) this.blockBinding(playerIndex, binding, kind);
       }
       if (this.mode === 'play') {
@@ -137,8 +139,9 @@ export class GamepadPoller {
         this.releaseInactiveBindings(pad, playerIndex);
         for (const [action, kind] of Object.entries(this.actions)) {
           const binding = this.mapping[action];
-          if (binding === 'dpad') this.blockDpad(playerIndex, this.heldDpadDirections(pad));
-          else if (binding && this.bindingActive(pad, binding, kind)) this.blockBinding(playerIndex, binding, kind);
+          if (!binding || !this.bindingActive(pad, binding, kind)) continue;
+          this.blockBinding(playerIndex, binding, kind);
+          if (binding === 'dpad') this.blockDpadDirections(playerIndex, this.heldDpadDirections(pad));
         }
       }
     }
@@ -259,7 +262,7 @@ export class GamepadPoller {
     this.blocked.set(playerIndex, blocked);
   }
 
-  private blockDpad(playerIndex: number, held: DpadDirection[]): void {
+  private blockDpadDirections(playerIndex: number, held: DpadDirection[]): void {
     for (const direction of held) this.blockBinding(playerIndex, direction, 'button');
   }
 
