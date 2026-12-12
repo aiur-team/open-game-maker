@@ -12,6 +12,7 @@ type Failures = {
   closeName?: string;
   closeBeforeName?: string;
   onGetFile?: () => void;
+  onRemove?: (name: string) => void;
   onWrite?: (name: string) => void;
   onClose?: (name: string) => void;
 };
@@ -84,6 +85,7 @@ class Directory {
   }
   async removeEntry(name: string) {
     if (!this.entries.delete(name)) throw new DOMException('not found', 'NotFoundError');
+    this.failures.onRemove?.(name);
   }
   async *values() {
     yield* this.entries.values();
@@ -189,9 +191,12 @@ describe('player-owned data store', () => {
     await f.store.importPack(pack());
     const signingOut = deferred();
     const signOutFinished = deferred();
-    const cleanup = f.store.deleteAll(async () => {
-      signingOut.resolve();
-      await signOutFinished.promise;
+    const cleanup = f.store.deleteAll({
+      checkCurrent: async () => undefined,
+      finish: async () => {
+        signingOut.resolve();
+        await signOutFinished.promise;
+      },
     });
     await expect(Promise.race([signingOut.promise.then(() => true), cleanup.then(() => false)])).resolves.toBe(true);
 
@@ -211,9 +216,14 @@ describe('player-owned data store', () => {
   it('resumes interrupted sign-out without clearing the fence or deleting a newer session’s pack', async () => {
     const f = fixture();
     await f.store.importPack(pack());
-    await expect(f.store.deleteAll(() => Promise.reject(new Error('Sign-out response lost')))).rejects.toThrow(
-      'Sign-out response lost',
-    );
+    await expect(
+      f.store.deleteAll({
+        checkCurrent: async () => undefined,
+        finish: async () => {
+          throw new Error('Sign-out response lost');
+        },
+      }),
+    ).rejects.toThrow('Sign-out response lost');
 
     expect(await f.store.hasCachedFiles()).toBe(true);
     await expect(f.otherTab.importPack(pack())).rejects.toThrow('waiting to finish signing out');
@@ -223,12 +233,66 @@ describe('player-owned data store', () => {
     await f.store.importPack(pack('new session'));
     f.setUser('alice');
 
-    const retry = vi.fn(async () => undefined);
+    const retry = { checkCurrent: vi.fn(), finish: vi.fn() };
     await f.store.deleteAll(retry);
-    expect(retry).toHaveBeenCalledOnce();
+    expect(retry.checkCurrent).not.toHaveBeenCalled();
+    expect(retry.finish).toHaveBeenCalledOnce();
     await expect(f.otherTab.getPack('example')).rejects.toThrow('waiting to finish signing out');
     f.renewSession();
     expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe('new session');
+  });
+
+  it('preserves the account files when the live session changed before cleanup', async () => {
+    const f = fixture();
+    await f.store.importPack(pack('new session files'));
+    const cleanup = {
+      checkCurrent: vi.fn().mockRejectedValue(new Error('The live session changed')),
+      finish: vi.fn(),
+    };
+
+    await expect(f.store.deleteAll(cleanup)).rejects.toThrow('The live session changed');
+    expect(cleanup.finish).not.toHaveBeenCalled();
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe('new session files');
+  });
+
+  it('fences the old session if cleanup stops after removing the account directory', async () => {
+    const f = fixture();
+    await f.store.importPack(pack());
+    const cleanup = { checkCurrent: vi.fn(), finish: vi.fn() };
+    f.failures.onRemove = (name) => {
+      if (name.startsWith('u-')) throw new Error('Cleanup interrupted');
+    };
+    await expect(f.store.deleteAll(cleanup)).rejects.toThrow('Cleanup interrupted');
+    expect(cleanup.finish).not.toHaveBeenCalled();
+    expect(await f.store.hasCachedFiles()).toBe(true);
+    await expect(f.otherTab.importPack(pack())).rejects.toThrow('waiting to finish signing out');
+
+    f.failures.onRemove = undefined;
+    await f.store.deleteAll(cleanup);
+    expect(cleanup.finish).toHaveBeenCalledOnce();
+    f.renewSession();
+    expect(await f.store.listPacks()).toEqual([]);
+  });
+
+  it('preserves a newer session’s files when an older tab retries interrupted deletion', async () => {
+    const f = fixture();
+    await f.store.importPack(pack());
+    const cleanup = { checkCurrent: vi.fn(), finish: vi.fn() };
+    f.failures.onRemove = () => {
+      throw new Error('Cleanup interrupted');
+    };
+    await expect(f.store.deleteAll(cleanup)).rejects.toThrow('Cleanup interrupted');
+
+    f.failures.onRemove = undefined;
+    f.renewSession();
+    await f.store.importPack(pack('new session files'));
+    f.setUser('alice');
+    cleanup.checkCurrent.mockRejectedValueOnce(new Error('The live session changed'));
+    await expect(f.store.deleteAll(cleanup)).rejects.toThrow('The live session changed');
+    expect(cleanup.finish).not.toHaveBeenCalled();
+
+    f.renewSession();
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe('new session files');
   });
 
   it('commits a streamed ZIP and preserves the pack if a replacement fails its checksum', async () => {

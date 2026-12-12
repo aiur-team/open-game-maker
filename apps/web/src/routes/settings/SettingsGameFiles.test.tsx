@@ -37,7 +37,8 @@ vi.mock('../../features/owned-data/store', async (importOriginal) => ({
     hasCachedFiles: () => local.hasFiles(),
     importPack: (...args: unknown[]) => local.store(dependencies.currentUserId(), ...args),
     deletePack: (...args: unknown[]) => local.remove(dependencies.currentUserId(), ...args),
-    deleteAll: (finishSignOut: () => Promise<void>) => local.removeAll(dependencies.currentUserId(), finishSignOut),
+    deleteAll: (cleanup: { checkCurrent(): Promise<void>; finish(): Promise<void> }) =>
+      local.removeAll(dependencies.currentUserId(), cleanup),
   }),
 }));
 
@@ -57,7 +58,10 @@ beforeEach(() => {
   vi.spyOn(sessionAtom, 'get').mockImplementation(() => ({ data: local.account }));
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 function open() {
   const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
@@ -212,7 +216,10 @@ it('waits for device cleanup before signing out and reports a failed cleanup wit
   const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
   fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
 
-  expect(local.removeAll).toHaveBeenCalledWith('player-one', expect.any(Function));
+  expect(local.removeAll).toHaveBeenCalledWith('player-one', {
+    checkCurrent: expect.any(Function),
+    finish: expect.any(Function),
+  });
   expect(local.signOut).not.toHaveBeenCalled();
   failCleanup(new Error('Private disk path'));
   expect(await within(confirm).findByRole('alert')).toHaveTextContent('Could not delete game files and sign out.');
@@ -221,7 +228,7 @@ it('waits for device cleanup before signing out and reports a failed cleanup wit
 
 it('binds the sign-out after cleanup to the session shown in Settings', async () => {
   local.hasFiles.mockResolvedValueOnce(true);
-  local.removeAll.mockImplementationOnce(async (_user, finishSignOut: () => Promise<void>) => finishSignOut());
+  local.removeAll.mockImplementationOnce(async (_user, cleanup: { finish(): Promise<void> }) => cleanup.finish());
   local.signOut.mockRejectedValueOnce(new Error('The signed-in session changed'));
   open();
   fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
@@ -230,6 +237,31 @@ it('binds the sign-out after cleanup to the session shown in Settings', async ()
 
   expect(await within(confirm).findByRole('alert')).toHaveTextContent('Could not delete game files and sign out.');
   expect(local.signOut).toHaveBeenCalledExactlyOnceWith('session-one');
+});
+
+it('checks the live session before clearing files for the account still shown in Settings', async () => {
+  local.hasFiles.mockResolvedValueOnce(true);
+  const fetch = vi.fn<typeof globalThis.fetch>(async () =>
+    Response.json({ user: { id: 'player-one' }, session: { id: 'session-two' } }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  local.removeAll.mockImplementationOnce(async (_user, cleanup: { checkCurrent(): Promise<void> }) => {
+    await cleanup.checkCurrent();
+    local.remove('player-one');
+  });
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
+
+  expect(await within(confirm).findByRole('alert')).toHaveTextContent('Could not delete game files and sign out.');
+  const [input] = fetch.mock.calls[0]!;
+  const url = new URL(String(input), window.location.origin);
+  expect(url.pathname).toBe('/auth/get-session');
+  expect(url.searchParams.get('disableCookieCache')).toBe('true');
+  expect(url.searchParams.get('disableRefresh')).toBe('true');
+  expect(local.remove).not.toHaveBeenCalled();
+  expect(local.signOut).not.toHaveBeenCalled();
 });
 
 it('does not delete files or sign out another account from a previously opened dialog', async () => {

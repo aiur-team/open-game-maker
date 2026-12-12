@@ -28,6 +28,11 @@ export type OwnedDataPackInfo = {
 export type OwnedDataPack = { info: OwnedDataPackInfo; files: OwnedDataFile[] };
 export type OwnedDataPackListEntry = (OwnedDataPackInfo & { status: 'ready' }) | { packId: string; status: 'damaged' };
 
+type OwnedDataSignOut = {
+  checkCurrent(): Promise<void>;
+  finish(): Promise<void>;
+};
+
 /** The local metadata or data files are inconsistent; no player data is included in this error. */
 export class OwnedDataDamagedError extends Error {
   constructor() {
@@ -188,6 +193,14 @@ async function fileHandle(parent: FileSystemDirectoryHandle, name: string): Prom
     if (isMissing(error)) return undefined;
     throw error;
   }
+}
+
+async function signOutStatus(
+  base: FileSystemDirectoryHandle,
+  marker: string,
+): Promise<'pending' | 'complete' | undefined> {
+  if (await fileHandle(base, marker)) return 'complete';
+  if (await fileHandle(base, `pending-${marker}`)) return 'pending';
 }
 
 async function write(
@@ -422,7 +435,7 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
     return lock(`${BASE}:${account}`, async () => {
       check();
       const base = await directory(await getRoot(), BASE);
-      if (base && (await fileHandle(base, await storageKey('signed-out', session))))
+      if (base && (await signOutStatus(base, await storageKey('signed-out', session))))
         throw new OwnedDataSignOutPendingError();
       check();
       let rollback: (() => Promise<void>) | undefined;
@@ -597,7 +610,7 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
     async hasCachedFiles(): Promise<boolean> {
       const { account, session, check } = await currentAccount();
       const base = await directory(await getRoot(), BASE);
-      const marked = base && (await fileHandle(base, await storageKey('signed-out', session)));
+      const marked = base && (await signOutStatus(base, await storageKey('signed-out', session)));
       check();
       if (marked) return true;
       const user = base && (await directory(base, account));
@@ -623,30 +636,35 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
       });
     },
 
-    async deleteAll(signOut?: () => Promise<void>): Promise<void> {
+    async deleteAll(signOut?: OwnedDataSignOut): Promise<void> {
       const { account, session, check } = await currentAccount();
       return lock(`${BASE}:${account}`, async () => {
         const root = await getRoot();
         const base = signOut ? await root.getDirectoryHandle(BASE, { create: true }) : await directory(root, BASE);
         const marker = await storageKey('signed-out', session);
-        const marked = base && (await fileHandle(base, marker));
+        const status = base && (await signOutStatus(base, marker));
         check();
-        if (marked) {
-          if (!signOut) throw new OwnedDataSignOutPendingError();
-          // Cleanup already completed. A newer session may have imported files since then.
-          return signOut();
+        if (status && !signOut) throw new OwnedDataSignOutPendingError();
+        if (status === 'complete') return signOut?.finish();
+        const pending = `pending-${marker}`;
+        if (base && signOut) {
+          // A tab may still show an older session after another tab has signed in and written files.
+          await signOut.checkCurrent();
+          check();
+          // Fence the old session before deletion so interrupted cleanup cannot be undone by a stale tab.
+          await base.getFileHandle(pending, { create: true });
+          check();
         }
         if (base)
           await base.removeEntry(account, { recursive: true }).catch((error: unknown) => {
             if (!isMissing(error)) throw error;
           });
+        if (base && signOut) {
+          await base.getFileHandle(marker, { create: true });
+          await base.removeEntry(pending).catch(() => undefined);
+        }
         check();
-        if (!base || !signOut) return;
-
-        // Fence stale tabs even if this tab closes or the sign-out response is lost.
-        await base.getFileHandle(marker, { create: true });
-        check();
-        await signOut();
+        await signOut?.finish();
       });
     },
   };

@@ -215,7 +215,10 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
                         onClick={() =>
                           void run(async () => {
                             session.check();
-                            await session.store.deleteAll(() => signOut(sessionId));
+                            await session.store.deleteAll({
+                              checkCurrent: session.checkLive,
+                              finish: () => signOut(sessionId),
+                            });
                             window.location.assign('/');
                           }, 'Could not delete game files and sign out.')
                         }
