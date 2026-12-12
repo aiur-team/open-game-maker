@@ -473,6 +473,60 @@ describe('external game scaffold', () => {
     canvas.remove();
   });
 
+  it('releases the old physical pause key after a keyboard rebind', async ({ onTestFinished }) => {
+    const { engine } = adapter();
+    const canvas = document.createElement('canvas');
+    document.body.append(canvas);
+    const runtime = await launch(engine, false, { ...manifest(), controlBindings: { Enter: 'start' } }, canvas);
+    onTestFinished(() => {
+      runtime.dispose();
+      canvas.remove();
+    });
+    const key = (type: string, code: string) => canvas.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+
+    key('keydown', 'Enter');
+    message('lifecycle.pause', {});
+    message('settings', {
+      mute: false,
+      volume: 1,
+      textScale: 1,
+      reduceMotion: false,
+      keyboardBindings: { KeyP: 'start' },
+    });
+    key('keyup', 'Enter');
+    message('lifecycle.resume', {});
+    key('keydown', 'KeyP');
+
+    expect(bridge.send.mock.calls.filter(([item]) => item.t === 'host.pause')).toHaveLength(2);
+  });
+
+  it('keeps pause latched until all held keyboard bindings are released', async ({ onTestFinished }) => {
+    const { engine } = adapter();
+    const canvas = document.createElement('canvas');
+    document.body.append(canvas);
+    const declared = { ...manifest(), controlBindings: { Enter: 'start', Space: 'start' } };
+    const runtime = await launch(engine, false, declared, canvas);
+    onTestFinished(() => {
+      runtime.dispose();
+      canvas.remove();
+    });
+    const key = (type: string, code: string) => canvas.dispatchEvent(new KeyboardEvent(type, { code, bubbles: true }));
+    const requests = () => bridge.send.mock.calls.filter(([item]) => item.t === 'host.pause');
+
+    key('keydown', 'Enter');
+    message('lifecycle.pause', {});
+    key('keydown', 'Space');
+    key('keyup', 'Enter');
+    message('lifecycle.resume', {});
+    key('keydown', 'Enter');
+    expect(requests()).toHaveLength(1);
+
+    key('keyup', 'Enter');
+    key('keyup', 'Space');
+    key('keydown', 'Enter');
+    expect(requests()).toHaveLength(2);
+  });
+
   it('rearms keyboard pause when the host takes focus before keyup', async () => {
     const { engine } = adapter();
     const canvas = document.createElement('canvas');

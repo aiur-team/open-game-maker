@@ -60,6 +60,20 @@ function physicalBinding(binding: PollBinding): HostBinding {
   return isExternalAxis(binding) ? EXTERNAL_AXES[binding].stick : binding;
 }
 
+function stickActionKinds(
+  stick: HostBinding,
+  mapping: ExternalGamepadMapping,
+  actions: ActionKinds,
+): Set<ActionKinds[string]> {
+  const kinds = new Set<ActionKinds[string]>();
+  for (const [action, kind] of Object.entries(actions)) {
+    const binding = mapping[action];
+    if ((kind === 'stick' && binding === stick) || (kind === 'axis' && binding && physicalBinding(binding) === stick))
+      kinds.add(kind);
+  }
+  return kinds;
+}
+
 export function defaultGamepadMapping(actions: ActionKinds): GamepadMapping {
   const mapping: GamepadMapping = Object.create(null) as GamepadMapping;
   const sticks = ['leftStick', 'rightStick'] as const;
@@ -86,6 +100,7 @@ export class GamepadPoller {
   private readonly cancelRaf: (handle: number) => void;
   private readonly now: () => number;
   private mapping: ExternalGamepadMapping = {};
+  private externalMapping = false;
   private actions: ActionKinds = {};
   private mode: 'play' | 'edit' = 'play';
   private rafHandle: number | undefined;
@@ -103,34 +118,52 @@ export class GamepadPoller {
 
   /** The external adapter can bind a scalar action to one component of a physical stick. */
   setExternalMapping(mapping: ExternalGamepadMapping, actions: ActionKinds, contextChanged = false): void {
-    this.applyMapping(mapping, actions, contextChanged);
+    this.applyMapping(mapping, actions, contextChanged, true);
   }
 
   private applyMapping(
     mapping: ExternalGamepadMapping | undefined,
     actions: ActionKinds,
     contextChanged: boolean,
+    external = false,
   ): void {
     const nextMapping = { ...defaultGamepadMapping(actions), ...mapping };
     if (
       !contextChanged &&
       JSON.stringify(this.actions) === JSON.stringify(actions) &&
       JSON.stringify(this.mapping) === JSON.stringify(nextMapping)
-    )
+    ) {
+      this.externalMapping = external;
       return;
-    if (contextChanged || this.claims.size > 0) {
-      // Layout messages can arrive between polls. Sample the directions held at the transition.
-      for (const pad of Array.from(this.getGamepads())) {
-        if (pad?.connected && (contextChanged || this.claims.has(pad.index))) this.updateDpadBlocks(pad);
+    }
+    const remappedSticks: HostBinding[] = [];
+    if (this.externalMapping || external) {
+      for (const stick of ['leftStick', 'rightStick'] as const) {
+        const oldKinds = stickActionKinds(stick, this.mapping, this.actions);
+        const newKinds = stickActionKinds(stick, nextMapping, actions);
+        if ((oldKinds.has('axis') && newKinds.has('stick')) || (oldKinds.has('stick') && newKinds.has('axis')))
+          remappedSticks.push(stick);
       }
     }
-    this.releasePrevious();
+    if (contextChanged || this.claims.size > 0) {
+      // Layout messages can arrive between polls. Sample the physical controls held at the transition.
+      for (const pad of Array.from(this.getGamepads())) {
+        if (!pad?.connected || (!contextChanged && !this.claims.has(pad.index))) continue;
+        this.updateDpadBlocks(pad);
+        for (const stick of remappedSticks) {
+          if (this.bindingActive(pad, stick, 'stick')) this.blockBinding(pad.index, stick, 'stick');
+          else this.blocked.get(pad.index)?.delete(stick);
+        }
+      }
+    }
+    this.releasePrevious(remappedSticks);
     this.actions = actions;
     this.mapping = nextMapping;
+    this.externalMapping = external;
   }
 
   /** Release the previous context before a physical button can acquire a new meaning. */
-  private releasePrevious(): void {
+  private releasePrevious(sampledSticks: readonly HostBinding[] = []): void {
     for (const [deviceIndex, playerIndex] of this.claims) {
       const previous = this.previous.get(playerIndex);
       if (!previous) continue;
@@ -138,7 +171,14 @@ export class GamepadPoller {
       for (const [action, value] of Object.entries(previous.actions)) {
         const binding = this.mapping[action];
         const kind = this.actions[action];
-        if (binding && binding !== 'dpad' && !Object.hasOwn(DPAD_BUTTONS, binding) && kind && this.active(value)) {
+        if (
+          binding &&
+          binding !== 'dpad' &&
+          !Object.hasOwn(DPAD_BUTTONS, binding) &&
+          !sampledSticks.includes(physicalBinding(binding)) &&
+          kind &&
+          this.active(value)
+        ) {
           this.blockBinding(deviceIndex, binding, kind);
         }
       }

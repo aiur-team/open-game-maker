@@ -1,6 +1,7 @@
-import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { copyFile, mkdir, mkdtemp, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { SDK_PROTOCOL } from '@ogm/contracts/bridge';
@@ -16,7 +17,7 @@ import {
 } from '@ogm/gm-verify';
 import { type Browser } from 'playwright';
 
-import { buildKinds, readBundle } from './build.js';
+import { BUILD_KINDS, buildKinds, readBundle } from './build.js';
 import { SAFE_INSETS, STILL_VIEWPORTS } from './checks/c07-stills.js';
 import { message } from './checks/util.js';
 import { loadGame, loadPrevious, readJsonIfPresent, writeRunRecord } from './game-source.js';
@@ -47,6 +48,14 @@ export async function runConformance(options: RunOptions): Promise<ConformanceRe
   const startedAt = new Date();
   const gameDir = resolve(options.gameDir);
   const outDir = resolve(options.outDir ?? (await mkdtemp(join(tmpdir(), 'gm-sdk-'))));
+  if (options.outDir !== undefined) {
+    const outputPath = existsSync(outDir) ? await realpath(outDir) : outDir;
+    const sourcePath = existsSync(gameDir) ? await realpath(gameDir) : gameDir;
+    const [sourceDirectory] = relative(outputPath, sourcePath).split(sep, 1);
+    const outputDirectories = ['.host', 'design', ...BUILD_KINDS.map((kind) => `build-${kind}`)];
+    if (!sourceDirectory || outputDirectories.includes(sourceDirectory))
+      throw new Error('Conformance output would overwrite files in the game directory');
+  }
   await mkdir(join(outDir, '.host'), { recursive: true });
   const closers: Closer[] = [];
   const slot = await acquireSlot({ runtimeDir: options.runtimeDir });

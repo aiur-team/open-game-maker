@@ -52,13 +52,14 @@ export function createExternalInput(
   isPaused: () => boolean = () => false,
 ) {
   const actions = manifest.inputs.actions;
-  if (input.pauseAction && actions[input.pauseAction] !== 'button')
+  if (input.pauseAction && (!Object.hasOwn(actions, input.pauseAction) || actions[input.pauseAction] !== 'button'))
     throw new Error('The external pause action must be a declared button');
   for (const action of Object.keys(actions)) {
-    if (typeof input.bindings[action] !== 'function') throw new Error(`Missing external input binding for ${action}`);
+    if (!Object.hasOwn(input.bindings, action) || typeof input.bindings[action] !== 'function')
+      throw new Error(`Missing external input binding for ${action}`);
   }
   for (const action of Object.keys(input.bindings)) {
-    if (!(action in actions)) throw new Error(`Undeclared external input binding ${action}`);
+    if (!Object.hasOwn(actions, action)) throw new Error(`Undeclared external input binding ${action}`);
   }
   const buttons = new Set(['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'select', 'start']);
   const sticks = new Set(['leftStick', 'rightStick', 'dpad']);
@@ -66,7 +67,7 @@ export function createExternalInput(
   for (const [layout, mapping] of Object.entries(input.gamepad ?? {})) {
     if (!/^[a-z][a-z0-9_-]{0,31}$/u.test(layout)) throw new Error(`Invalid external gamepad layout ${layout}`);
     for (const [action, binding] of Object.entries(mapping)) {
-      const kind = actions[action];
+      const kind = Object.hasOwn(actions, action) ? actions[action] : undefined;
       const valid =
         kind === 'button'
           ? buttons.has(binding)
@@ -104,13 +105,15 @@ export function createExternalInput(
       const previous = values.get(frame.playerIndex) ?? new Map<string, ActionValue>();
       values.set(frame.playerIndex, previous);
       for (const [name, type] of Object.entries(actions)) {
-        const value = frame.actions[name] ?? zero(type);
         if (name === input.pauseAction && requestPause) {
           continue;
         }
+        const neutral = zero(type);
+        const sample = Object.hasOwn(frame.actions, name) ? (frame.actions[name] ?? neutral) : neutral;
+        const value = type === 'axis' && typeof sample === 'boolean' ? Number(sample) : sample;
         const binding = input.bindings[name];
-        const pointerDelta = name === 'look' && frame.source === 'pointer' && !same(value, zero(type));
-        if (binding && (pointerDelta || !same(previous.get(name) ?? zero(type), value))) {
+        const pointerDelta = name === 'look' && frame.source === 'pointer' && !same(value, neutral);
+        if (binding && (pointerDelta || !same(previous.get(name) ?? neutral, value))) {
           previous.set(name, structuredClone(value));
           binding(value, frame.playerIndex);
         }
@@ -118,8 +121,8 @@ export function createExternalInput(
     },
     observeHost(frame: ActionFrame): void {
       if (frame.playerIndex !== localPlayer() || !input.pauseAction || !requestPause) return;
+      if (!Object.hasOwn(frame.actions, input.pauseAction)) return;
       const value = frame.actions[input.pauseAction];
-      if (value === undefined) return;
       observePause(frame.source, value === true || (typeof value === 'number' && value > 0.5));
     },
     observeKeyboard(held: boolean, repeat: boolean): void {
