@@ -23,6 +23,14 @@
     "./qr-decode": {
       "types": "./dist/qr-decode.d.ts",
       "default": "./dist/qr-decode.js"
+    },
+    "./save-qr": {
+      "types": "./dist/save-qr.d.ts",
+      "default": "./dist/save-qr.js"
+    },
+    "./save-qr-decode": {
+      "types": "./dist/save-qr-decode.d.ts",
+      "default": "./dist/save-qr-decode.js"
     }
   },
   "scripts": {
@@ -38,6 +46,7 @@
     "@noble/ed25519": "3.2.0",
     "@noble/hashes": "2.4.0",
     "@ogm/contracts": "workspace:*",
+    "pako": "3.0.3",
     "qrcode-generator": "2.0.4"
   },
   "devDependencies": {

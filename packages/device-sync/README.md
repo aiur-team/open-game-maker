@@ -16,4 +16,8 @@ Use `claimPairing(platform, http)` to exchange `pair.json` and recover interrupt
 
 Use `scoreClaimQr(appOrigin, score)` from `@gm/device-sync/qr` to draw a signed local score as a QR. Render the returned dark modules on a light background with an integer scale and a four-module margin. The phone opens the configured app's `/s` route and claims the original record using the paired account. A score that exceeds the QR limit can still sync over Wi-Fi or from its `.ogmsync` file.
 
+Use `@gm/device-sync/save-qr` to encode the existing signed record from `store.readSave`. If `encodeSaveQrEnvelope` returns null, offer SD or Wi-Fi export. The QR envelope caps the complete canonical record at 65,536 inflated bytes and the versioned compressed envelope at 2,292 bytes. Try `encodeSaveQrStatic` with the configured save-claim URL prefix ending in `#`. If the link exceeds the 213-byte V10-M budget, use `encodeSaveQrFrames` for up to twelve V10-M frames. Draw `renderSaveQr` modules with the same margin and scaling as score QR.
+
+On the receiving side, `@gm/device-sync/save-qr-decode` reads the envelope or URL and assembles numbered frames with one `SaveQrCollector` per scan session. The collector returns the record once and closes on a conflicting transfer. The caller must verify the record against the paired device's public key before importing it. QR preserves the device, sequence, signature and canonical record digest used by SD and Wi-Fi.
+
 Run `pnpm --filter @gm/device-sync test` for the package suite and the QuickJS run. The runtime check also builds the browser entry and enforces the minified device bundle limit of 80,000 bytes.

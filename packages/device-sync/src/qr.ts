@@ -59,8 +59,13 @@ export function scoreClaimUrl(appBase: string, record: ScoreRecord): string {
 
 /** Row-major dark modules. Reserve a light border of at least four modules when drawing. */
 export function scoreClaimQr(appBase: string, record: ScoreRecord): boolean[][] {
+  return renderQrModules(scoreClaimUrl(appBase, record), 'Byte');
+}
+
+/** Row-major dark modules at error correction level M. */
+export function renderQrModules(text: string, mode: 'Byte' | 'Alphanumeric'): boolean[][] {
   const qr = qrcode(0, 'M');
-  qr.addData(scoreClaimUrl(appBase, record), 'Byte');
+  qr.addData(text, mode);
   qr.make();
   const size = qr.getModuleCount();
   return Array.from({ length: size }, (_, row) => Array.from({ length: size }, (_, col) => qr.isDark(row, col)));
