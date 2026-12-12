@@ -432,10 +432,6 @@ export function GameScreen({
     [gameId],
   );
   const [editorPanelTool, setEditorPanelTool] = useState<string>();
-  const openScenes = (open: boolean) => {
-    setPanelMapOpen(open);
-    if (open) setEditorPanelTool(undefined);
-  };
   const { jobs, ...conversation } = useEditConversation(
     gameId,
     jobBranch,
@@ -1197,6 +1193,11 @@ export function GameScreen({
     }
     return true;
   }, [sessionStore]);
+  const openScenes = (open: boolean) => {
+    if (open && !canLeaveEditor()) return;
+    setPanelMapOpen(open);
+    if (open) setEditorPanelTool(undefined);
+  };
   useEffect(() => {
     if (!liveEdit || !frameController?.switchLiveMode || (mode === 'play' && routeMode === 'play')) {
       setLiveFrameMode(undefined);
@@ -1769,7 +1770,7 @@ export function GameScreen({
           key={gameId}
           gameId={gameId}
           preserveRun={liveEdit}
-          beforeOpen={liveEdit ? flushBeforeSceneChange : undefined}
+          beforeOpen={async () => canLeaveEditor() && (!liveEdit || (await flushBeforeSceneChange()))}
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={panelMapOpen}
@@ -2107,6 +2108,7 @@ export function GameScreen({
           );
         }}
         onTool={selectTool}
+        canChangeTool={canLeaveEditor}
         onUndo={() => void sessionStore.getState().undo()}
         onRedo={() => void sessionStore.getState().redo()}
         onDelete={(entityId) => {

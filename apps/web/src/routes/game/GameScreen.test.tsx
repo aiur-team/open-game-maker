@@ -1345,6 +1345,63 @@ describe('GameScreen', () => {
       expect(host.controller.dispose).not.toHaveBeenCalled();
     },
   );
+
+  it.each(['up', 'cancel'])('accepts a later touch after another finger ends during validation (%s)', async (end) => {
+    let validate!: (result: { ok: true }) => void;
+    host.controller.validatePlacement.mockImplementationOnce(() => new Promise((resolve) => (validate = resolve)));
+    renderGame('/g/game?mode=edit');
+    await readyPlayFrame(undefined, false, ['place'], false, [], {
+      categories: [{ id: 'actors', label: 'Actors', kind: 'items' }],
+      items: [{ prefab: 'skeleton', label: 'Skeleton', category: 'actors' }],
+    });
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Place' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Skeleton' }), { pointerId: 1 });
+    const canvas = screen.getByLabelText('Editor canvas');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    fireEvent.pointerDown(canvas, { pointerId: 2, pointerType: 'touch', clientX: 25, clientY: 50 });
+    fireEvent.pointerDown(canvas, { pointerId: 3, pointerType: 'touch', clientX: 40, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, pointerType: 'touch', clientX: 25, clientY: 50 });
+    if (end === 'cancel') fireEvent.pointerCancel(canvas, { pointerId: 3, pointerType: 'touch' });
+    else fireEvent.pointerUp(canvas, { pointerId: 3, pointerType: 'touch', clientX: 40, clientY: 50 });
+    await act(async () => validate({ ok: true }));
+    await waitFor(() => expect(editorApi.postTransaction).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
+
+    fireEvent.pointerDown(canvas, { pointerId: 4, pointerType: 'touch', clientX: 70, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 4, pointerType: 'touch', clientX: 70, clientY: 50 });
+    await waitFor(() => expect(editorApi.postTransaction).toHaveBeenCalledTimes(2));
+  });
+
+  it('ignores a rejected touch after validation finishes and another touch begins', async () => {
+    let validate!: (result: { ok: true }) => void;
+    host.controller.validatePlacement.mockImplementationOnce(() => new Promise((resolve) => (validate = resolve)));
+    renderGame('/g/game?mode=edit');
+    await readyPlayFrame(undefined, false, ['place'], false, [], {
+      categories: [{ id: 'actors', label: 'Actors', kind: 'items' }],
+      items: [{ prefab: 'skeleton', label: 'Skeleton', category: 'actors' }],
+    });
+    fireEvent.click(within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Place' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Skeleton' }), { pointerId: 1 });
+    const canvas = screen.getByLabelText('Editor canvas');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    fireEvent.pointerDown(canvas, { pointerId: 2, pointerType: 'touch', clientX: 25, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, pointerType: 'touch', clientX: 25, clientY: 50 });
+    fireEvent.pointerDown(canvas, { pointerId: 3, pointerType: 'touch', clientX: 80, clientY: 50 });
+    await act(async () => validate({ ok: true }));
+    await waitFor(() => expect(editorApi.postTransaction).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
+
+    fireEvent.pointerDown(canvas, { pointerId: 4, pointerType: 'touch', clientX: 25, clientY: 50 });
+    fireEvent.pointerMove(canvas, { pointerId: 3, pointerType: 'touch', clientX: 90, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 3, pointerType: 'touch', clientX: 90, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 4, pointerType: 'touch', clientX: 25, clientY: 50 });
+    await waitFor(() => expect(editorApi.postTransaction).toHaveBeenCalledTimes(2));
+    expect(editorApi.postTransaction.mock.calls[1]?.[2].commands).toEqual([
+      expect.objectContaining({
+        args: expect.objectContaining({ prefab: 'skeleton', props: { pose: { position: [80, 90, 0] } } }),
+      }),
+    ]);
+  });
   it('handles a refused Play after history interrupts the first Edit acknowledgement', async () => {
     let acknowledgeEdit!: () => void;
     host.controller.switchLiveMode.mockImplementation((mode: string) => {
@@ -2496,6 +2553,71 @@ describe('GameScreen', () => {
     expect(tools.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Resources' }));
     expect(await screen.findByRole('heading', { name: 'Resources destination' })).toBeVisible();
+  });
+
+  it.each([
+    ['another palette pick', false],
+    ['another canvas press', false],
+    ['another canvas cancellation', false],
+    ['a scene change', false],
+    ['another palette pick', true],
+    ['another canvas press', true],
+    ['another canvas cancellation', true],
+    ['a scene change', true],
+  ])('keeps a released placement during %s (live: %s)', async (action, live) => {
+    let validate!: (result: { ok: true }) => void;
+    host.controller.validatePlacement.mockImplementationOnce(() => new Promise((resolve) => (validate = resolve)));
+    editorApi.getEditorScenes.mockResolvedValue({ scenes: [{ id: 'cave', rev: 1, author: 'kevin' }] });
+    const { container } = renderGame('/g/game?mode=edit');
+    await readyPlayFrame(undefined, false, ['select', 'place'], false, live ? ['live-edit'] : [], {
+      categories: [{ id: 'actors', label: 'Actors', kind: 'items' }],
+      items: [
+        { prefab: 'skeleton', label: 'Skeleton', category: 'actors' },
+        { prefab: 'bat', label: 'Bat', category: 'actors' },
+      ],
+    });
+    const tools = within(await screen.findByRole('toolbar', { name: 'Tools' }));
+    await waitFor(() => expect(tools.getByRole('button', { name: 'Place' })).toBeEnabled());
+    fireEvent.click(tools.getByRole('button', { name: 'Place' }));
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Skeleton' }), { pointerId: 1 });
+    if (action === 'a scene change') {
+      await waitFor(() => expect(tools.getByRole('button', { name: 'Scenes' })).toBeEnabled());
+      fireEvent.click(tools.getByRole('button', { name: 'Scenes' }));
+    }
+    const canvas = screen.getByLabelText('Editor canvas');
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 25, clientY: 50 });
+    fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 25, clientY: 50 });
+    expect(host.controller.validatePlacement).toHaveBeenCalledOnce();
+
+    if (action === 'another palette pick') {
+      const palette = container.querySelector('.editor-palette')!;
+      vi.spyOn(palette, 'getBoundingClientRect').mockReturnValue({
+        left: 200,
+        top: 200,
+        width: 50,
+        height: 50,
+      } as DOMRect);
+      const bat = screen.getByRole('button', { name: 'Bat' });
+      fireEvent.pointerDown(bat, { pointerId: 3, pointerType: 'touch', clientX: 220, clientY: 220 });
+      fireEvent.pointerMove(bat, { pointerId: 3, pointerType: 'touch', clientX: 50, clientY: 50 });
+      fireEvent.pointerUp(bat, { pointerId: 3, pointerType: 'touch', clientX: 50, clientY: 50 });
+    } else if (action === 'another canvas press' || action === 'another canvas cancellation') {
+      fireEvent.pointerDown(canvas, { pointerId: 3, clientX: 70, clientY: 50 });
+      if (action === 'another canvas cancellation') fireEvent.pointerCancel(canvas, { pointerId: 3 });
+      else fireEvent.pointerUp(canvas, { pointerId: 3, clientX: 70, clientY: 50 });
+    } else {
+      fireEvent.click(screen.getByRole('button', { name: 'Cave, changed by you, revision 1' }));
+      expect(screen.getByTestId('location-search')).not.toHaveTextContent('scene=cave');
+    }
+
+    await act(async () => validate({ ok: true }));
+    await waitFor(() => expect(editorApi.postTransaction).toHaveBeenCalledOnce());
+    expect(editorApi.postTransaction.mock.calls[0]?.[2].commands).toEqual([
+      expect.objectContaining({
+        args: expect.objectContaining({ prefab: 'skeleton', props: { pose: { position: [80, 90, 0] } } }),
+      }),
+    ]);
   });
 
   it('opens the tools tray when the game only declares an additional tool', async () => {

@@ -48,7 +48,7 @@ type PaletteProps = {
   title?: string;
   showTabs?: boolean;
   onCategory?(id: string): void;
-  onPick(prefab: string): void;
+  onPick(prefab: string): boolean | void;
   sceneryAssets?: readonly { id: string; sha256: string; url: string }[];
   buildPinnedAssets?: boolean;
 };
@@ -133,7 +133,10 @@ export function Palette({
                 aria-label={`${item.label}${item.madeByGameMaker ? ', Made by Game Maker' : ''}`}
                 title={item.hint}
                 onPointerDown={(event) => {
-                  onPick(item.prefab);
+                  if (onPick(item.prefab) === false) {
+                    carried.current = undefined;
+                    return;
+                  }
                   /* A mouse picks, then clicks the game; a finger stays captured by the piece it pressed, so the palette carries it. */
                   carried.current =
                     event.pointerType === 'mouse' ? undefined : { pointerId: event.pointerId, entered: false };

@@ -44,6 +44,7 @@ type EditorChromeProps = {
   compareRoot?: HTMLElement | null;
   onCommand(command: EditorCommand): void;
   onTool(tool: string): void;
+  canChangeTool?(): boolean;
   onUndo(): void;
   onRedo(): void;
   onDelete(entityId: string): void;
@@ -78,6 +79,7 @@ export function EditorChrome({
   captureLook,
   compareRoot,
   onTool,
+  canChangeTool,
   onUndo,
   onRedo,
   onDelete,
@@ -190,6 +192,7 @@ export function EditorChrome({
       snap={snap}
       canRedo={session.canRedo}
       onTool={(tool) => {
+        if (canChangeTool?.() === false) return;
         if (tool !== 'place') setPickedPrefab(undefined);
         onTool(tool);
       }}
@@ -309,6 +312,7 @@ export function EditorChrome({
           buildPinnedAssets={buildPinnedAssets}
           onCategory={setCategory}
           onPick={(prefab) => {
+            if (canChangeTool?.() === false) return false;
             if (prefab.startsWith('scenery-backdrop:')) {
               setPickedPrefab(undefined);
               onTool('select');

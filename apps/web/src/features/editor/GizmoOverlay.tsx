@@ -118,6 +118,7 @@ export function GizmoOverlay({
   const validationTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pendingValidationRef = useRef<Ghost | undefined>(undefined);
   const dropCompleteRef = useRef<(() => void) | undefined>(undefined);
+  const ignoredPointersRef = useRef(new Set<number>());
   const finishDrop = useCallback(() => {
     dropCompleteRef.current?.();
     dropCompleteRef.current = undefined;
@@ -316,6 +317,11 @@ export function GizmoOverlay({
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (dropCompleteRef.current !== undefined) {
+      ignoredPointersRef.current.add(event.pointerId);
+      return;
+    }
+    ignoredPointersRef.current.delete(event.pointerId);
     const state = session.getState();
     if (state.readOnly && !(allowReadOnlyRequests && onRequestPlacement)) {
       if (state.tool === 'select') {
@@ -414,6 +420,7 @@ export function GizmoOverlay({
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (ignoredPointersRef.current.has(event.pointerId)) return;
     if (requestPointerRef.current !== undefined) {
       if (requestPointerRef.current === event.pointerId && activePrefab?.startsWith('scenery-band:')) {
         if (requestPathRef.current.length >= 255)
@@ -575,6 +582,10 @@ export function GizmoOverlay({
   };
 
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (ignoredPointersRef.current.delete(event.pointerId) || dropCompleteRef.current !== undefined) {
+      touchesRef.current.delete(event.pointerId);
+      return;
+    }
     if (requestPointerRef.current !== undefined) {
       if (requestPointerRef.current !== event.pointerId) return;
       requestPointerRef.current = undefined;
@@ -646,6 +657,10 @@ export function GizmoOverlay({
   };
 
   const onPointerCancel = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (ignoredPointersRef.current.delete(event.pointerId) || dropCompleteRef.current !== undefined) {
+      touchesRef.current.delete(event.pointerId);
+      return;
+    }
     if (requestPointerRef.current === event.pointerId) {
       requestPointerRef.current = undefined;
       requestTransformRef.current = undefined;
