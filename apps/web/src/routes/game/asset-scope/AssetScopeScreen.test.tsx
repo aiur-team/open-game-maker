@@ -156,6 +156,7 @@ it('keeps a newer draft through an earlier save and a catalogue refresh', async 
     exclude: Record<keyof typeof empty, string[]>;
   };
   let saved: Scope = { version: 1, include: empty, exclude: empty };
+  let kayKitPacks = 1;
   let releaseSave: (response: Response) => void = () => {};
   const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
@@ -170,7 +171,7 @@ it('keeps a newer draft through an earlier save and a catalogue refresh', async 
         scope: saved,
         artists: [
           { id: 'kenney', label: 'Kenney', packs: 1, assets: 5 },
-          { id: 'kaykit', label: 'KayKit', packs: 1, assets: 5 },
+          { id: 'kaykit', label: 'KayKit', packs: kayKitPacks, assets: 5 },
         ],
         styles: [],
         packs: [],
@@ -199,20 +200,21 @@ it('keeps a newer draft through an earlier save and a catalogue refresh', async 
   await waitFor(() => expect(save).toBeEnabled());
   expect(screen.getByRole('button', { name: 'Kenney, 1 pack, included' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'KayKit, 1 pack, included' })).toBeInTheDocument();
+  kayKitPacks = 2;
   await act(async () => {
     await client.invalidateQueries({ queryKey: ['asset-scope', 'game'] });
   });
-  expect(screen.getByRole('button', { name: 'KayKit, 1 pack, included' })).toBeInTheDocument();
+  const refreshed = await screen.findByRole('button', { name: 'KayKit, 2 packs, included' });
   expect(save).toBeEnabled();
 
-  fireEvent.click(screen.getByRole('button', { name: 'KayKit, 1 pack, included' }));
-  fireEvent.click(screen.getByRole('button', { name: 'KayKit, 1 pack, excluded' }));
+  fireEvent.click(refreshed);
+  fireEvent.click(screen.getByRole('button', { name: 'KayKit, 2 packs, excluded' }));
   expect(save).toBeDisabled();
   saved = { ...saved, exclude: { ...empty, artists: ['kaykit'] } };
   await act(async () => {
     await client.invalidateQueries({ queryKey: ['asset-scope', 'game'] });
   });
-  expect(screen.getByRole('button', { name: 'KayKit, 1 pack, excluded' })).toBeInTheDocument();
+  expect(await screen.findByRole('button', { name: 'KayKit, 2 packs, excluded' })).toBeInTheDocument();
   expect(save).toBeDisabled();
 });
 
