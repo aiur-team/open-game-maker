@@ -51,6 +51,23 @@ def add_collection(pack: Path):
     return card
 
 
+def add_confirmed_cc_intake(root: Path, licence: str) -> tuple[Path, dict, dict]:
+    pid = 'acme-' + licence.lower().replace('.', '-')
+    pack = add_pack(root, pid, 'acme', licence, {'asset.png': png(1, 1)})
+    manifest_path = pack / 'pack.json'
+    manifest = json.loads(manifest_path.read_text())
+    manifest['license_source'] = '1.0/extracted/License.txt'
+    manifest_path.write_text(json.dumps(manifest))
+    card = add_collection(pack)
+    confirmed = card['rights']['basis'][0]
+    confirmed.update(confirmed_by='kevin', attribution='Credit the specific artist')
+    card['rights'] = {**bcc.effective([confirmed]), 'processing': 'local-only', 'basis': [confirmed]}
+    manifest['usage_rights'] = {**card['rights'], 'confirmed_by': 'kevin', 'confirmed': confirmed['date']}
+    manifest_path.write_text(json.dumps(manifest))
+    (pack / 'collection.card.json').write_text(json.dumps(card))
+    return pack, manifest, card
+
+
 def validator_ok(*files: Path) -> bool:
     r = subprocess.run(["node", str(bcc.VALIDATOR), "--no-fixtures", *map(str, files)], capture_output=True, text=True)
     return r.returncode == 0 and "all checks passed" in r.stdout
@@ -103,6 +120,80 @@ class Library(unittest.TestCase):
         nd = card_of(self.root, 'acme-cc-by-nd-4-0')['rights']['uses']
         self.assertNotIn('derive-layout', nd)
         self.assertNotIn('style-reference', nd)
+
+    def test_creative_commons_rebuild_keeps_credit_confirmed_at_intake(self):
+        for licence in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0'):
+            with self.subTest(licence=licence):
+                pack, manifest, card = add_confirmed_cc_intake(self.root, licence)
+                pid = pack.name
+                path = pack / 'collection.card.json'
+                card['status'] = 'tagged'
+                card['describe'] = {'description': 'A dungeon monster', 'objects': ['slime'], 'roles': ['enemy']}
+                card['provenance']['*']['tool'] = 'build_collection_cards@0.1'
+                card['provenance']['describe'].update(by='model', model='claude-opus-5-5', tool='gm-tag-collection@0.1',
+                                                      confidence=0.7)
+                card['collection_info']['counts'].update({'audio': 3, 'audio/music/stinger': 3})
+                card['collection_info']['family_coverage'] = {'characters': True}
+                (pack / '1.0' / 'extracted' / 'new.png').write_bytes(png(1, 1))
+                path.write_text(json.dumps(card))
+
+                report = bcc.run(self.root, only=pid)
+
+                self.assertEqual(report['failures'], {})
+                rebuilt = card_of(self.root, pid)
+                self.assertEqual(rebuilt['rights'], card['rights'])
+                self.assertEqual(rebuilt['describe'], card['describe'])
+                self.assertEqual(rebuilt['provenance']['describe'], card['provenance']['describe'])
+                self.assertEqual(rebuilt['status'], 'tagged')
+                self.assertEqual(rebuilt['collection_info']['counts'], {'sprite': 2, 'audio': 3, 'audio/music/stinger': 3})
+                self.assertEqual(rebuilt['collection_info']['family_coverage'], {'characters': True})
+                self.assertTrue(validator_ok(path))
+
+                original = path.read_bytes()
+                self.assertEqual(bcc.run(self.root, only=pid)['vendors']['acme']['unchanged'], 1)
+                self.assertEqual(path.read_bytes(), original)
+                manifest['usage_rights']['basis'][0]['note'] = 'Different intake record'
+                (pack / 'pack.json').write_text(json.dumps(manifest))
+                report = bcc.run(self.root, only=pid)
+                self.assertIn('rebuild would change confirmed rights', report['failures'][pid][0])
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_creative_commons_intake_with_malformed_uses_fails_per_pack(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        path = pack / 'collection.card.json'
+        card['rights']['uses'] = manifest['usage_rights']['uses'] = None
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path.write_text(json.dumps(card))
+        original = path.read_bytes()
+        add_pack(self.root, 'acme-other', 'acme', 'CC-BY-4.0', {'asset.png': png(1, 1)})
+
+        report = bcc.run(self.root, only='acme-*')
+
+        self.assertEqual(list(report['failures']), [pack.name])
+        self.assertIn('rebuild would change confirmed rights', report['failures'][pack.name][0])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(report['vendors']['acme']['written'], 1)
+
+    def test_creative_commons_intake_credit_cannot_preserve_grants_beyond_ceiling(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-ND-4.0')
+        self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        path = pack / 'collection.card.json'
+        basis = card['rights']['basis']
+        basis.append({'type': 'interpretation', 'uses': ['style-reference'], 'audience': 'public', 'redistribution': 'free',
+                      'set_by': {'role': 'admin', 'name': 'kevin'}, 'date': '2026-11-28',
+                      'note': 'Treat style-reference as a permitted use'})
+        card['rights'].update(bcc.effective(basis))
+        manifest['usage_rights'].update(card['rights'])
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path.write_text(json.dumps(card))
+        original = path.read_bytes()
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertIn('rebuild would change confirmed rights', report['failures'][pack.name][0])
+        self.assertEqual(path.read_bytes(), original)
 
     def test_creative_commons_mismatch_does_not_replace_confirmed_rights(self):
         for licence in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0'):

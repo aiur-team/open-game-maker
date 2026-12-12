@@ -43,6 +43,7 @@ NOW = datetime.now().astimezone().isoformat(timespec="seconds")
 TODAY = date.today().isoformat()
 TOOL = "build_collection_cards@0.2"
 STRICT_DEFAULT = {"uses": ["vision-input"], "audience": "private", "redistribution": "none"}
+CC_LICENSES_WITH_CREDIT = ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0')
 ORDER = {"audience": ["private", "public"], "redistribution": ["none", "in-build", "free"]}
 KIND_BY_EXT = {"glb": "model", "gltf": "model", "fbx": "model", "obj": "model", "blend": "model", "dae": "model",
                "png": "sprite", "svg": "sprite", "jpg": "sprite", "tga": "texture", "psd": "texture",
@@ -220,19 +221,33 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     ref = m.get("license_source") or row["ref"]
     # Decisions only narrow, so they always survive; an interpretation belongs to the licence it was made for.
     same_licence = old is not None and table.get(str(old.get("license", "")).lower(), {}).get("id") == row["id"]
-    kept = [b for b in (old or {}).get("rights", {}).get("basis", [])
+    old_rights = (old or {}).get("rights", {})
+    kept = [b for b in old_rights.get("basis", [])
             if b["type"] == "decision" or (b["type"] == "interpretation" and same_licence)]
     basis = basis_from_row(row, ref, day)
+    intake_credit_confirmed = False
     # A pack-level confirmation remains valid only for the same evidence and
     # unchanged licence ceiling; stale confirmations must never widen rights.
     if same_licence and old.get('id') == f't1:{pid}@{ver}' and not row.get('confirmed') and row['id'] != 'NOASSERTION':
         expected = basis[0]
         fields = ('license', 'ref', 'uses', 'forbids', 'audience', 'redistribution', 'attribution')
-        confirmed = next((b for b in old.get('rights', {}).get('basis', [])
+        intake = m.get('usage_rights')
+        credit = old_rights.get('attribution')
+        uses = old_rights.get('uses')
+        intake_credit = (row['id'] in CC_LICENSES_WITH_CREDIT and isinstance(credit, str) and bool(credit.strip())
+                         and credit != expected['attribution'] and isinstance(intake, dict)
+                         and old_rights == {k: intake.get(k) for k in ('uses', 'audience', 'redistribution', 'attribution', 'processing', 'basis')}
+                         and isinstance(uses, list) and all(use in expected['uses'] for use in uses))
+        if intake_credit:
+            # Black Friday intake copied this rights block to the card, including the creator's specific credit.
+            expected = {**expected, 'attribution': credit, 'confirmed_by': 'kevin'}
+            fields += ('confirmed_by',)
+        confirmed = next((b for b in old_rights.get('basis', [])
                           if b.get('type') == 'license' and b.get('confirmed_by')
                           and all(b.get(k) == expected.get(k) for k in fields)), None)
         if confirmed:
             basis = [copy.deepcopy(confirmed)]
+            intake_credit_confirmed = intake_credit
     basis += kept
     t = tags.get(pid)
     # An importer's card (Sidetrax) keeps its describe and collection info; a tags row or this tool's own card is rebuilt.
@@ -254,6 +269,11 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                 describe["pov_fit"] = t["pov"]
             prov["describe"] = {"by": "model", "model": "claude-opus-5-5", "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
                                 "input": "pack title, top folders and filename words; no images seen"}
+        elif intake_credit_confirmed:
+            # Intake's tags may only exist on the prior card. Keep them while updating file counts.
+            describe = copy.deepcopy(old.get("describe", {}))
+            prov.update({key: entry for key, entry in old["provenance"].items()
+                         if key == "describe" or key.startswith("describe.")})
         else:
             describe = {"description": f"{m['title']} ({vendor.capitalize()})"}
             prov["describe"] = {"by": "filename", "tool": TOOL, "at": NOW, "input": "pack title"}
@@ -265,6 +285,8 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                 "creation_choice": False, "pack_manifest": f"assets-local/packs/{pid}/pack.json", "files_total": v.get("extracted_files", 0)}
         if t:
             info["family_coverage"] = {name: letter in t.get("fc", "") for letter, name in FAMILY_COVERAGE.items()}
+        elif intake_credit_confirmed and "family_coverage" in old["collection_info"]:
+            info["family_coverage"] = old["collection_info"]["family_coverage"]
     if compatibility := STYLE_COMPATIBILITY_BY_PACK.get(pid):
         describe["style_family"] = compatibility["family"]
         describe["set"] = compatibility["set"]
@@ -318,10 +340,9 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     out["status"] = status_for(out["describe"])  # derived from the content actually written, locks included
     out["rights"] = {**effective(basis), "processing": processing_for(row, out["status"]), "basis": basis}
     restore_locks()  # a locked status or rights block stays as it was
-    if (row['id'] in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0') and not row.get('confirmed') and same_licence
-            and old.get('id') == f't1:{pid}@{ver}' and old.get('rights') != out['rights']
-            and any(b.get('type') == 'license' and b.get('confirmed_by')
-                    for b in old.get('rights', {}).get('basis', []))):
+    if (row['id'] in CC_LICENSES_WITH_CREDIT and not row.get('confirmed') and same_licence
+            and old.get('id') == f't1:{pid}@{ver}' and old_rights != out['rights']
+            and any(b.get('type') == 'license' and b.get('confirmed_by') for b in old_rights.get('basis', []))):
         # Generic CC rows can disagree with a pack's confirmed rights or credit.
         raise ValueError('rebuild would change confirmed rights; card unchanged')
     return old if old and without_at(old) == without_at(out) else out  # equal content keeps the old timestamps
