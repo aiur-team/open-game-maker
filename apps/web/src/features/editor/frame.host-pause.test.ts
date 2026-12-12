@@ -8,7 +8,11 @@ import { hidesHostPause, mountGameFrame, type GameFrameState } from './frame';
 
 afterEach(() => document.body.replaceChildren());
 
-function mount(onPauseRequest: (() => void) | null = vi.fn(), onRootRequest = vi.fn()) {
+function mount(
+  onPauseRequest: (() => void) | null = vi.fn(),
+  onRootRequest = vi.fn(),
+  container = document.createElement('div'),
+) {
   const listeners = new Map<string, (payload: never) => void>();
   const stops = new Map<string, () => void>();
   const frame = {
@@ -27,7 +31,7 @@ function mount(onPauseRequest: (() => void) | null = vi.fn(), onRootRequest = vi
   const states: GameFrameState[] = [];
   let options: GameFrameOptions | undefined;
   const controller = mountGameFrame({
-    container: document.createElement('div'),
+    container,
     gamesOrigin: 'http://127.0.0.1:10001',
     gameId: 'game',
     buildId: 'build',
@@ -153,6 +157,54 @@ it('sends a controller system Back only while the game has enabled host Back', (
   controller.dispose();
   options!.onSystemButton!('back');
   expect(frame.send.mock.calls.filter(([type]) => type === 'navigation.back')).toHaveLength(1);
+});
+
+it('gives Start to the app when a nested route makes the game frame inert', () => {
+  const underlay = document.createElement('div');
+  const container = document.createElement('div');
+  underlay.append(container);
+  document.body.append(underlay);
+  const pause = vi.fn();
+  const { controller, options } = mount(pause, vi.fn(), container);
+  const buttons = Array.from({ length: 10 }, () => ({ pressed: false, value: 0 }));
+  vi.stubGlobal('navigator', { getGamepads: () => [{ index: 0, axes: [], buttons }] });
+  const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
+  const appKeydown = vi.fn();
+  document.body.addEventListener('keydown', appKeydown);
+  const stop = startGamepadPoller();
+  try {
+    underlay.setAttribute('inert', '');
+    buttons[9] = { pressed: true, value: 1 };
+    requestFrame.mock.lastCall![0](0);
+    expect(appKeydown).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: 'Escape' }));
+    options!.onSystemButton!('pause');
+    expect(appKeydown).toHaveBeenCalledOnce();
+    expect(pause).not.toHaveBeenCalled();
+  } finally {
+    stop();
+    controller.dispose();
+    document.body.removeEventListener('keydown', appKeydown);
+    requestFrame.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('keeps controller Back out of the game while its host HUD is open', () => {
+  const { controller, frame, options, tellBack } = mount();
+  const hud = document.createElement('div');
+  hud.setAttribute('data-gamepad-escape-target', '');
+  hud.innerHTML = '<div role="dialog"></div>';
+  document.body.append(hud);
+  try {
+    tellBack(true);
+    options!.onSystemButton!('back');
+    expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
+    hud.remove();
+    options!.onSystemButton!('back');
+    expect(frame.send).toHaveBeenCalledWith('navigation.back', {});
+  } finally {
+    controller.dispose();
+  }
 });
 
 it('forwards the host menu resume to the game', () => {

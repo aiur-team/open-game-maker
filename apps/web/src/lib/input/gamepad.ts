@@ -39,12 +39,16 @@ export function registerGamepadStartOwner(isPlaying: () => boolean): () => void 
   return () => startOwners.delete(isPlaying);
 }
 
+export function gamepadHudDialog(): Element | null {
+  return document.querySelector('[data-gamepad-escape-target] [role="dialog"]:not([inert], [inert] *)');
+}
+
 export function dispatchGamepadEscape(): boolean {
-  const focused = document.activeElement;
-  const hudDialog = document.querySelector('[data-gamepad-escape-target] [role="dialog"]');
+  const active = document.activeElement;
+  const focused = active?.closest('[inert]') ? null : active;
   return press(
     'Escape',
-    focused?.closest('[role="dialog"], dialog') ? focused : (hudDialog ?? focused ?? document.body),
+    focused?.closest('[role="dialog"], dialog') ? focused : (gamepadHudDialog() ?? focused ?? document.body),
   );
 }
 

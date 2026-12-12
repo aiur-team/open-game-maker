@@ -320,6 +320,7 @@ export class GamepadPoller {
       receive('pause', playerIndex);
     }
     if (systemBack && held.has(systemBack) && !previous?.has(systemBack)) {
+      this.blockBinding(playerIndex, systemBack, 'button');
       receive('back', playerIndex);
     }
   }
@@ -392,10 +393,8 @@ export class GamepadPoller {
       return Object.values(directions).some((button) => this.buttonActive(pad, button));
     }
     if (binding === 'leftStick') return this.stickActive(this.stick(pad, 0), kind);
-    if (Object.hasOwn(DPAD_BUTTONS, binding) || Object.values(FACE_BUTTONS).some((button) => button === binding)) {
-      return this.buttonActive(pad, binding as HostButton);
-    }
-    return this.active(this.readBinding(pad, binding, kind));
+    if (binding === 'rightStick') return this.stickActive(this.stick(pad, 2), kind);
+    return this.buttonActive(pad, binding);
   }
 
   private buttonActive(pad: StandardPad, binding: HostButton): boolean {
