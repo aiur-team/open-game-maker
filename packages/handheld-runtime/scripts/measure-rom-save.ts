@@ -22,16 +22,18 @@ const configSchema = z.object({
   samples: z.object({ fresh: sample, mid: sample, late: sample }),
 });
 
-// Check the fields the experiment relies on while keeping the original signed bytes.
-const recordSchema = z.object({
-  v: z.literal(1),
-  type: z.literal('save'),
-  game: text,
-  build: text,
-  saveSchemaVersion: z.literal(1),
-  data: z.string(),
-  sig: z.string().regex(/^[A-Za-z0-9_-]{86}$/u),
-});
+// SRAM records are flat, with Base64 text as their data. Keep the other signed fields for the canonical byte check.
+const recordSchema = z
+  .object({
+    v: z.literal(1),
+    type: z.literal('save'),
+    game: text,
+    build: text,
+    saveSchemaVersion: z.literal(1),
+    data: z.string(),
+    sig: z.string().regex(/^[A-Za-z0-9_-]{86}$/u),
+  })
+  .catchall(z.union([z.string(), z.number(), z.boolean(), z.null()]));
 
 function read(path: string, label: string): Buffer {
   try {
@@ -41,7 +43,7 @@ function read(path: string, label: string): Buffer {
   }
 }
 
-function parse<T>(bytes: Buffer, schema: z.ZodType<T>, label: string, compact = false): T {
+function parse<T>(bytes: Buffer, schema: z.ZodType<T>, label: string): T {
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -50,9 +52,6 @@ function parse<T>(bytes: Buffer, schema: z.ZodType<T>, label: string, compact = 
   }
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw new Error(`${label} has an invalid format.`);
-  if (compact && !bytes.equals(Buffer.from(JSON.stringify(value)))) {
-    throw new Error(`${label} must be the original compact JSON from the device store.`);
-  }
   return parsed.data;
 }
 
@@ -89,8 +88,12 @@ function run(configPath: string) {
     SAMPLE_NAMES.map((name) => {
       const { sram, record } = config.samples[name];
       const bytes = readSram(resolve(dir, sram), `${name} SRAM`);
-      const recordBytes = read(resolve(dir, record), `${name} signed record`);
-      const signed = parse(recordBytes, recordSchema, `${name} signed record`, true);
+      const label = `${name} signed record`;
+      const recordBytes = read(resolve(dir, record), label);
+      const signed = parse(recordBytes, recordSchema, label);
+      if (!recordBytes.equals(Buffer.from(JSON.stringify(signed, Object.keys(signed).sort())))) {
+        throw new Error(`${label} must be the original canonical JSON from the device store.`);
+      }
       if (signed.game !== game || signed.build !== build) {
         throw new Error(`${name} signed record does not match the expected game and build.`);
       }

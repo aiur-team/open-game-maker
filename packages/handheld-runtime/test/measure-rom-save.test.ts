@@ -133,7 +133,14 @@ describe('ROM save measurement', () => {
 
   it.each([
     ['different ROM bytes', (input) => input.write(input.config.rom.path, Buffer.from('another ROM'))],
-    ['wrong SRAM length', (input) => input.write(input.config.samples.fresh.sram, Buffer.alloc(sramLength + 1))],
+    [
+      'wrong SRAM length',
+      (input) => {
+        const oversized = Buffer.alloc(sramLength + 1);
+        input.write(input.config.samples.fresh.sram, oversized);
+        input.write(input.config.samples.fresh.record, record(oversized));
+      },
+    ],
     [
       'wrong record build',
       (input) => input.write(input.config.samples.fresh.record, record(input.samples[0].bytes, 'other-build')),
@@ -146,6 +153,14 @@ describe('ROM save measurement', () => {
       (input) => {
         const formatted = JSON.stringify(JSON.parse(input.samples[0].signed.toString('utf8')), null, 2);
         input.write(input.config.samples.fresh.record, Buffer.from(formatted));
+      },
+    ],
+    [
+      'compact record JSON with reordered keys',
+      (input) => {
+        const signed = JSON.parse(input.samples[0].signed.toString('utf8')) as Record<string, unknown>;
+        const reordered = Object.fromEntries(Object.entries(signed).reverse());
+        input.write(input.config.samples.fresh.record, Buffer.from(JSON.stringify(reordered)));
       },
     ],
   ] satisfies [string, (input: ReturnType<typeof fixture>) => void][])(
