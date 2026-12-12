@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 import type { Patch } from './bridge.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
-import { controlSetSchema, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
+import { controlSetSchema, MAX_PLAYERS, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
 import { netManifestSchema } from './net.js';
 import { ownedDataSchema } from './owned-data.js';
+import { portableManifestSchema } from './portable.js';
 
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
 
@@ -357,6 +358,25 @@ export const gameManifestSchema = z.looseObject({
   migratesFrom: z.number().int().nonnegative().optional(),
   /** Netcode v2 (`net.ts`). Absent means host authority, which is every build written before v2. */
   net: netManifestSchema.optional(),
+  /** Maximum player count declared by the game. */
+  maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  assetBudgets: z
+    .looseObject({
+      /** Per-group download budgets in bytes, as read by the asset builder. */
+      lazy: z
+        .record(
+          z.string(),
+          z
+            .looseObject({
+              mobile: z.number().nonnegative().nullish(),
+              desktop: z.number().nonnegative().nullish(),
+            })
+            .nullable(),
+        )
+        .nullish(),
+    })
+    .nullish(),
+  portable: portableManifestSchema.optional(),
   overrides: z.looseObject({
     aliases: z.record(z.string(), z.string()),
     retired: z.array(z.string()),
@@ -395,6 +415,8 @@ export interface GameInstance<D, S> {
   applyDesign(next: D, patches: Patch[]): 'live' | 'restart-scene';
   /** Also the `renderGameToText` source (A9 §3.1). */
   serialize(): SaveData<S>;
+  /** Called after the SDK sends a freshly serialized save to the host. */
+  onSaveWritten?(save: SaveData<S>): void;
   /** `false` mid-fight or mid-draft: the SDK's automatic save reuses the last safe save instead of `serialize()`. */
   canSaveNow?(): boolean;
   restore(save: SaveData<S>): void;
@@ -500,6 +522,8 @@ export type Viewport = {
   dpr: number;
   orientation: 'landscape' | 'portrait';
   safe: Insets;
+  /** Space covered by the host's visible on-screen controls, when the host reports it. */
+  controlsInset?: Insets;
 };
 export type PlayerSettings = {
   mute: boolean;
@@ -519,9 +543,23 @@ export type PlayerSettings = {
   keyboardBindings?: Record<string, string>;
 };
 
+/** One bundled game worker with replaceable pending input and output. */
+export interface GameWorker {
+  /** Start a self-contained module from a path relative to the game bundle. */
+  start(modulePath: string): void;
+  /** Snapshot the value and replace any input still waiting to be processed. */
+  postMessage(data: unknown): void;
+  /** Consume the newest available reply. A reply may itself contain undefined. */
+  takeMessage(): { data: unknown } | undefined;
+  /** Stop the worker and discard its pending messages. Another worker can then be started. */
+  terminate(): void;
+}
+
 /** A4 §6 host surface plus test-hook registration. */
 export interface HostApi {
   capabilities: ReadonlySet<string>;
+  /** Available on hosts that provide an isolated worker realm. */
+  worker?: GameWorker;
   /** Seeded random source for replayable game logic. The host supplies the seed for the session. */
   rng: { next(): number; int(n: number): number; seed(): number };
   input: { on(action: string, cb: (v: ActionValue) => void): () => void };
