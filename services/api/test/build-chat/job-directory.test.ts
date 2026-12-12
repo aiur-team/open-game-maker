@@ -217,7 +217,7 @@ describe('build chat job directory', () => {
     const state = vi.fn().mockResolvedValue({ running: [] });
     const usage = vi
       .fn()
-      .mockResolvedValue({ state: 'available', totals: { api_equivalent: { coverage: { status: 'complete' } } } });
+      .mockResolvedValue({ state: 'ok', totals: { api_equivalent: { coverage: { status: 'known' } } } });
     const clientForSlug = vi.fn(async (slug: string) =>
       slug === 'instance-daemon'
         ? ({ enqueueTodo, setSpendCap, cancel, ticketTranscript, state, usage } as unknown as AiurClient)

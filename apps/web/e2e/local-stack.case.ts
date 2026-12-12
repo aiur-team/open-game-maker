@@ -133,6 +133,7 @@ for (const viewport of [
         serviceWorkers: 'block',
         extraHTTPHeaders: { 'x-test-user': api.userId },
       });
+      let releaseDraft = () => {};
       try {
         const page = await context.newPage();
         await installAuthRoutes(page, { signedIn: true });
@@ -169,15 +170,29 @@ for (const viewport of [
         await expect(page.getByRole('heading', { name: 'Fonts' })).toBeVisible();
         await tap('Skip');
         await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
+        const draftCanOpen = new Promise<void>((resolve) => {
+          releaseDraft = resolve;
+        });
+        await page.route('**/api/v1/game-drafts', async (route) => {
+          if (route.request().method() === 'POST') await draftCanOpen;
+          await route.continue();
+        });
         await tap('Skip');
         const message = page.getByRole('textbox', { name: 'Message the builder' });
         await expect(message).toBeVisible({ timeout: 90_000 });
         await message.fill(scopeMessage);
-        const sent = page.waitForResponse(
-          (response) => response.url().includes('/chat') && response.request().method() === 'POST',
-        );
-        await tap('Send');
-        expect((await sent).status()).toBe(201);
+        await expect(page.getByText('Connecting…', { exact: true })).toBeVisible();
+        releaseDraft();
+        await expect(page.getByText('Connecting…', { exact: true })).toHaveCount(0, { timeout: 90_000 });
+        await expect(message).toHaveValue(scopeMessage);
+        const [sent] = await Promise.all([
+          page.waitForResponse(
+            (response) => response.url().includes('/chat') && response.request().method() === 'POST',
+            { timeout: 90_000 },
+          ),
+          tap('Send'),
+        ]);
+        expect(sent.status()).toBe(201);
         await expect(page.getByText(scopeMessage)).toBeVisible();
         await expect.poll(() => delivered).toContain(scopeMessage);
         await expect(page.getByRole('button', { name: 'Finish', exact: true })).toBeEnabled({ timeout: 90_000 });
@@ -233,6 +248,7 @@ for (const viewport of [
           await host.close();
         }
       } finally {
+        releaseDraft();
         await context.close();
       }
     } finally {
