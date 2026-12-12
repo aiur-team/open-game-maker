@@ -12,6 +12,7 @@ function mount(
   onPauseRequest: (() => void) | null = vi.fn(),
   onRootRequest = vi.fn(),
   container = document.createElement('div'),
+  menu: { isHostMenuOpen?(): boolean; canHandleGamepadStart?(): boolean } = {},
 ) {
   const listeners = new Map<string, (payload: never) => void>();
   const stops = new Map<string, () => void>();
@@ -45,6 +46,7 @@ function mount(
     },
     onState: (state) => states.push(state),
     ...(onPauseRequest ? { onPauseRequest } : {}),
+    ...menu,
   });
   expect(options?.capabilities).toContain('host.back');
   expect(options?.capabilities.includes('host.pause')).toBe(onPauseRequest !== null);
@@ -91,8 +93,11 @@ it('relays the controller system pause through the mounted frame pause handler',
   expect(onPauseRequest).toHaveBeenCalledOnce();
 });
 
-it.each(['failure', 'disposal'])('gives Start back to the app in edit mode and after frame %s', (end) => {
-  const { controller, onPauseRequest, options } = mount();
+it.each(['failure', 'disposal', 'editor preview'])('gives Start back to the app in edit mode and on %s', (end) => {
+  let canHandleGamepadStart = true;
+  const { controller, onPauseRequest, options } = mount(vi.fn(), vi.fn(), undefined, {
+    canHandleGamepadStart: () => canHandleGamepadStart,
+  });
   const buttons = Array.from({ length: 10 }, () => ({ pressed: false, value: 0 }));
   vi.stubGlobal('navigator', { getGamepads: () => [{ index: 0, axes: [0, 0, 0, 0], buttons }] });
   const requestFrame = vi.spyOn(window, 'requestAnimationFrame').mockReturnValue(1);
@@ -129,7 +134,8 @@ it.each(['failure', 'disposal'])('gives Start back to the app in edit mode and a
     expect(dismiss).toHaveBeenCalledTimes(2);
 
     if (end === 'failure') options!.onError!({ code: 'ready-timeout', message: 'The frame stopped.' });
-    else controller.dispose();
+    else if (end === 'disposal') controller.dispose();
+    else canHandleGamepadStart = false;
     pollStart(true, 96);
     expect(dismiss).toHaveBeenCalledTimes(2);
     pollStart(false, 112);
@@ -200,6 +206,29 @@ it('keeps controller Back out of the game while its host HUD is open', () => {
     options!.onSystemButton!('back');
     expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
     hud.remove();
+    options!.onSystemButton!('back');
+    expect(frame.send).toHaveBeenCalledWith('navigation.back', {});
+  } finally {
+    controller.dispose();
+  }
+});
+
+it('keeps simultaneous Start and Back out of the game before the pause dialog renders', () => {
+  let hostMenuOpen = false;
+  const { controller, frame, options, tellBack } = mount(
+    () => {
+      hostMenuOpen = true;
+    },
+    vi.fn(),
+    undefined,
+    { isHostMenuOpen: () => hostMenuOpen },
+  );
+  try {
+    tellBack(true);
+    options!.onSystemButton!('pause');
+    options!.onSystemButton!('back');
+    expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
+    hostMenuOpen = false;
     options!.onSystemButton!('back');
     expect(frame.send).toHaveBeenCalledWith('navigation.back', {});
   } finally {

@@ -25,6 +25,9 @@ type MockFrameState = {
 
 type MockMountOptions = {
   hostBack?: boolean;
+  canHandleGamepadStart?(): boolean;
+  isHostMenuOpen?(): boolean;
+  onPauseRequest?(): void;
   onRootRequest?(): void;
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
   onState?(state: MockFrameState): void;
@@ -1406,6 +1409,26 @@ describe('GameScreen', () => {
     await waitFor(() => expect(host.controller.resume).toHaveBeenCalledOnce());
   });
 
+  it('reports host menus to the controller before the pause dialog renders', async () => {
+    renderGame();
+    await readyPlayFrame();
+    const options = host.mountGameFrame.mock.calls.at(-1)![0]!;
+    expect(options.isHostMenuOpen!()).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
+    expect(options.isHostMenuOpen!()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
+    expect(options.isHostMenuOpen!()).toBe(false);
+
+    act(() => {
+      options.onPauseRequest!();
+      expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull();
+      expect(options.isHostMenuOpen!()).toBe(true);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(options.isHostMenuOpen!()).toBe(false);
+  });
+
   it('does not resume an away game when the global menu closes', async () => {
     renderGame();
     await readyPlayFrame();
@@ -1897,11 +1920,15 @@ describe('GameScreen', () => {
   it('keeps the mounted game container when returning from edit to play', async () => {
     const { container } = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+    const options = host.mountGameFrame.mock.calls.at(-1)![0]!;
+    expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
+    expect(options.canHandleGamepadStart!()).toBe(false);
     const frame = container.querySelector('.game-frame');
     expect(frame).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
     await waitFor(() => expect(container.querySelector('.game-screen')).toHaveClass('is-playing'));
     expect(container.querySelector('.game-frame')).toBe(frame);
+    expect(options.canHandleGamepadStart!()).toBe(true);
   });
 });
 

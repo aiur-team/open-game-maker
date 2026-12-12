@@ -168,6 +168,10 @@ export type MountGameFrameOptions = {
   onEvent?(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void;
   /** A non-fatal failure inside the game frame; the game keeps running. */
   onFault?(fault: GameFault): void;
+  /** Whether the embedding surface delegates Start to the frame. */
+  canHandleGamepadStart?(): boolean;
+  /** Pause or another host menu has taken input, including before its dialog renders. */
+  isHostMenuOpen?(): boolean;
   onPauseRequest?(): void;
   onRoomMessage?(envelope: Envelope<string, unknown>): void;
   onLoadDone?(measurement: GameLoadDone): void;
@@ -215,6 +219,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let currentMode = options.mode;
   const handlesSystemButtons = () =>
     currentMode === 'play' && current.bridgeState !== 'error' && !options.container.closest('[inert]');
+  const handlesGamepadStart = () => handlesSystemButtons() && options.canHandleGamepadStart?.() !== false;
   let roomMessageSequence = 0;
   const emitRoomMessage = (type: GameToHost['t'], payload: unknown) => {
     roomMessageSequence += 1;
@@ -359,10 +364,17 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
        */
       readyTimeoutMs: 30_000,
       onSystemButton: (button) => {
-        if (disposed || !handlesSystemButtons()) return;
+        if (disposed) return;
         if (button === 'pause') {
-          if (options.onPauseRequest && !dispatchGamepadEscape()) options.onPauseRequest();
-        } else if (current.back?.enabled && !gamepadHudDialog()) frame.send('navigation.back', {});
+          if (options.onPauseRequest && handlesGamepadStart() && !dispatchGamepadEscape()) options.onPauseRequest();
+        } else if (
+          handlesSystemButtons() &&
+          current.back?.enabled &&
+          !options.isHostMenuOpen?.() &&
+          !gamepadHudDialog()
+        ) {
+          frame.send('navigation.back', {});
+        }
       },
       onReady: (manifest, marks, startupHold) => {
         if (current.bridgeState === 'error') return;
@@ -566,7 +578,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       'net.pause.position',
     ] as const
   ).map((type) => frame.on(type, (payload) => emitRoomMessage(type, payload)));
-  const stopGamepadStart = options.onPauseRequest && registerGamepadStartOwner(handlesSystemButtons);
+  const stopGamepadStart = options.onPauseRequest && registerGamepadStartOwner(handlesGamepadStart);
 
   let currentSettings: PlayerSettings | undefined;
   let editorMusicMuted = false;

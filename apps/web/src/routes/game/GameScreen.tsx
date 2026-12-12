@@ -196,6 +196,8 @@ export function GameScreen({
   /* A room peer follows the host into a read-only edit view, so it needs no edit access; set once the room is known. */
   const [roomPeer, setRoomPeer] = useState(false);
   const mode: 'play' | 'edit' = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   useEffect(() => {
     if (holdingList || accessFailed) return;
     if (!wantsEdit || !game.data || accessPending || canEdit || roomPeer) return;
@@ -286,6 +288,7 @@ export function GameScreen({
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
   const skipRestore = useRef(false);
   const menuOpenRef = useRef(menuOpen);
+  const hostMenuOpenRef = useRef(menuOpen || globalOpen);
   const previousMenuOpen = useRef(menuOpen);
   const menuNeedsStart = useRef(false);
   const suppressMenuStart = useRef(false);
@@ -293,6 +296,7 @@ export function GameScreen({
   const [editorPlaying, setEditorPlaying] = useState(true);
   const [replayViewerOpen, setReplayViewerOpen] = useState(false);
   menuOpenRef.current = menuOpen;
+  hostMenuOpenRef.current = menuOpen || globalOpen;
   useEffect(() => {
     if (!previousMenuOpen.current && menuOpen)
       menuNeedsStart.current = mode === 'play' || (mode === 'edit' && editorPlaying);
@@ -835,8 +839,12 @@ export function GameScreen({
               onState: setFrameState,
               onSaveWrite: () => setLastSaveAt(new Date().toISOString()),
               onFault: reportFault,
+              canHandleGamepadStart: () => modeRef.current === 'play',
+              isHostMenuOpen: () => hostMenuOpenRef.current,
               onPauseRequest: () => {
-                if (!menuOpenRef.current) setMenuOpen(true);
+                if (menuOpenRef.current) return;
+                hostMenuOpenRef.current = true;
+                setMenuOpen(true);
               },
               onRootRequest: () => void returnToRootRef.current(),
               onRoomMessage: room.handleGameMessage,
