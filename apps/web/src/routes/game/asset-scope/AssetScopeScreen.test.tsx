@@ -10,7 +10,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 const empty = { artists: [], styles: [], packs: [], subpacks: [] };
 
-it('shows artists, styles, packs and sub-packs and saves a changed scope', async () => {
+it('switches scope panes, cycles tiles and saves catalogue IDs', async () => {
   const view = {
     scope: { version: 1, include: empty, exclude: empty },
     artists: [
@@ -60,10 +60,14 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
       },
     ],
   };
+  let saved = view.scope;
   const fetcher = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
     const url = String(input);
-    if (url.endsWith('/assets/scope') && init?.method === 'PUT') return Response.json({ ok: true });
-    if (url.endsWith('/assets/scope')) return Response.json(view);
+    if (url.endsWith('/assets/scope') && init?.method === 'PUT') {
+      saved = JSON.parse(String(init.body)).scope;
+      return Response.json({ scope: saved });
+    }
+    if (url.endsWith('/assets/scope')) return Response.json({ ...view, scope: saved });
     if (url.endsWith('/games/game')) return Response.json({ id: 'game', title: 'Sample' });
     return new Response(null, { status: 404 });
   });
@@ -78,43 +82,52 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
       </MemoryRouter>
     </QueryClientProvider>,
   );
+  const select = (name: string) => fireEvent.click(screen.getByRole('button', { name }));
   const kenney = await screen.findByRole('button', { name: 'Kenney, 3 packs' });
-  const lowPoly = screen.getByRole('button', { name: 'Kenney low poly, 2 packs' });
-  for (const card of [kenney, lowPoly]) {
-    expect(card).toHaveClass('ogm-glass-menu-item');
-    expect(card.closest('.ogm-glass-pane')).toBeInTheDocument();
-    expect(card.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
-    fireEvent.error(card.querySelector('img')!);
-    expect(card.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/village/media/sheet');
-    fireEvent.error(card.querySelector('img')!);
-    expect(card.querySelector('img')).toBeNull();
-    expect(card.firstElementChild?.tagName).toBe('svg');
-  }
-  for (const name of ['KayKit, 1 pack', 'Kenney Tiny, 1 pack']) {
-    const card = screen.getByRole('button', { name });
-    expect(card).toHaveClass('ogm-glass-menu-item');
-    expect(card.querySelector('img')).toBeNull();
-  }
+  expect(screen.getByRole('group', { name: 'Scope by' })).toHaveClass('ogm-glass-segmented');
+  expect(screen.getByRole('button', { name: 'Artists' })).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.queryByRole('region', { name: 'Styles' })).not.toBeInTheDocument();
+  expect(kenney).toHaveClass('catalogue-scope-tile');
+  expect(kenney.querySelector('.asset-browser-mosaic')).toHaveAttribute('data-size', '2');
+  expect(kenney.querySelectorAll('img')[0]).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
+  expect(kenney.querySelectorAll('img')[1]).toHaveAttribute('src', '/api/catalog/assets/village/media/sheet');
+  expect(screen.getByRole('button', { name: 'KayKit, 1 pack' }).querySelector('img')).toBeNull();
   expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
-  expect(screen.getByRole('button', { name: 'Castle Kit, 20 assets, in scope' })).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'walls, 4 assets' })).toBeInTheDocument();
-  // Core #2423: header orbs, pack cards and pack rows come from the UI library.
   expect(screen.getByRole('button', { name: 'Back' })).toHaveClass('ogm-glass-orb');
-  expect(screen.getByRole('button', { name: 'Save asset scope' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
-  const castle = screen.getByRole('button', { name: 'Castle Kit, 20 assets, in scope' });
-  expect(castle).toHaveClass('ogm-glass-menu-item');
-  expect(castle.closest('.scope-pack')).toHaveClass('ogm-glass-pane', 'is-in');
-  expect(castle.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
-  expect(rawControls()).toEqual([]);
-
+  expect(screen.getByRole('button', { name: 'Save asset scope' })).toHaveClass('ogm-glass-orb', 'ogm-tone-info');
   fireEvent.click(kenney);
   expect(screen.getByRole('button', { name: 'Kenney, 3 packs, included' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('button', { name: 'Dungeon Pack, 10 assets' })).toBeInTheDocument();
+
+  select('Styles');
+  expect(screen.queryByRole('region', { name: 'Artists' })).not.toBeInTheDocument();
+  const lowPoly = screen.getByRole('button', { name: 'Low-poly 3D, 2 packs' });
+  expect(lowPoly).toHaveTextContent('Kenney');
+  fireEvent.click(lowPoly);
+  expect(lowPoly).toHaveAttribute('data-scope-state', 'included');
+  fireEvent.click(lowPoly);
+  expect(lowPoly).toHaveAttribute('data-scope-state', 'excluded');
+  fireEvent.click(lowPoly);
+  expect(lowPoly).not.toHaveAttribute('data-scope-state');
+  fireEvent.error(lowPoly.querySelector('img')!);
+  expect(lowPoly.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/village/media/sheet');
+  fireEvent.error(lowPoly.querySelector('img')!);
+  expect(lowPoly.querySelector('img')).toBeNull();
+  expect(lowPoly.querySelector('.catalogue-image-fallback')).toBeInTheDocument();
   const tiny = screen.getByRole('button', { name: 'Kenney Tiny, 1 pack' });
   fireEvent.click(tiny);
   fireEvent.click(tiny);
   expect(screen.getByRole('button', { name: 'Kenney Tiny, 1 pack, excluded' })).toBeInTheDocument();
+
+  select('Packs');
+  expect(screen.queryByRole('region', { name: 'Styles' })).not.toBeInTheDocument();
+  const castle = screen.getByRole('button', { name: 'Castle Kit, 20 assets, in scope' });
+  expect(castle).toHaveClass('ogm-glass-menu-item');
+  expect(castle.closest('.scope-pack')).toHaveClass('ogm-glass-pane', 'is-in');
+  expect(castle.querySelector('img')).toHaveAttribute('src', '/api/catalog/assets/kit/media/thumb');
+  expect(screen.getByRole('button', { name: 'walls, 4 assets' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Tiny Dungeon, 10 assets' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Tiny Dungeon, 10 assets, in scope' })).not.toBeInTheDocument();
+  expect(rawControls()).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Save asset scope' }));
   await waitFor(() =>
     expect(fetcher).toHaveBeenCalledWith(
@@ -131,6 +144,9 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
       }),
     ),
   );
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled());
+  select('Artists');
+  expect(screen.getByRole('button', { name: 'Kenney, 3 packs, included' })).toBeInTheDocument();
 });
 
 it('explains when the scope is inaccessible', async () => {

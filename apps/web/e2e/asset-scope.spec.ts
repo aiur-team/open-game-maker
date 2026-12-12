@@ -67,3 +67,96 @@ test('non-owner gets an access message and can leave the screen', async ({ page 
   await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(page).toHaveURL(/\/g\/game(?:\?.*)?$/);
 });
+
+test('R10 scope cards reflow and round-trip included, excluded and cleared choices', async ({ page }) => {
+  test.skip(test.info().project.name !== 'desktop', 'One browser session covers both signed sizes.');
+  let saved = scopeView.scope as {
+    version: number;
+    include: Record<keyof typeof empty, string[]>;
+    exclude: Record<keyof typeof empty, string[]>;
+  };
+  const artists = ['kenney', 'kaykit', 'smallscaleint', 'quaternius', 'leartes'].map((id) => ({
+    id,
+    label: id,
+    packs: 1,
+    assets: 1,
+  }));
+  const packs = artists.map(({ id }) => ({
+    id: `${id}-kit`,
+    title: `${id} kit`,
+    artist: id,
+    styles: id === 'kenney' ? ['kenney-lowpoly-3d'] : [],
+    subpacks: [],
+    assets: 1,
+    previews: { thumb: `/api/catalog/assets/${id}/media/thumb` },
+  }));
+  await page.route('**/api/catalog/assets/*/media/thumb', (route) =>
+    route.fulfill({
+      contentType: 'image/png',
+      body: Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAAC0lEQVR42mNk+A8AAQgBAWfKQh8AAAAASUVORK5CYII=',
+        'base64',
+      ),
+    }),
+  );
+  await page.route('**/api/v1/games/game/assets/scope', (route) => {
+    if (route.request().method() === 'PUT') {
+      saved = route.request().postDataJSON().scope;
+      return route.fulfill({ json: { scope: saved } });
+    }
+    return route.fulfill({
+      json: {
+        scope: saved,
+        artists,
+        styles: [{ id: 'kenney-lowpoly-3d', label: 'Kenney Low Poly 3D', packs: 1, assets: 1 }],
+        packs,
+      },
+    });
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/g/game/assets/scope?test');
+  const cards = page.getByRole('region', { name: 'Artists' }).getByRole('button');
+  await expect(cards).toHaveCount(5);
+  const rowTops = () => cards.evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect().top));
+  const phone = await rowTops();
+  expect(phone[1]).toBe(phone[0]);
+  expect(phone[2]).toBeGreaterThan(phone[1]!);
+  await expect
+    .poll(() =>
+      cards
+        .first()
+        .locator('img')
+        .evaluate((img) => (img as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+  await page.setViewportSize({ width: 844, height: 390 });
+  expect(new Set(await rowTops()).size).toBe(1);
+
+  const kenney = page.getByRole('button', { name: /^Kenney, 1 pack/ });
+  const save = page.getByRole('button', { name: 'Save asset scope' });
+  await kenney.click();
+  await expect(kenney).toHaveAttribute('data-scope-state', 'included');
+  await page.getByRole('button', { name: 'Styles', exact: true }).click();
+  const lowPoly = page.getByRole('button', { name: /^Low-poly 3D, 1 pack/ });
+  await lowPoly.click();
+  await lowPoly.click();
+  await expect(lowPoly).toHaveAttribute('data-scope-state', 'excluded');
+  await save.click();
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await expect(kenney).toHaveAttribute('data-scope-state', 'included');
+  await page.getByRole('button', { name: 'Styles', exact: true }).click();
+  await expect(lowPoly).toHaveAttribute('data-scope-state', 'excluded');
+  await lowPoly.click();
+  await expect(lowPoly).not.toHaveAttribute('data-scope-state');
+  await save.click();
+  await expect(save).toBeDisabled();
+  await page.reload();
+  await page.getByRole('button', { name: 'Styles', exact: true }).click();
+  await expect(lowPoly).not.toHaveAttribute('data-scope-state');
+  expect(saved.include.artists).toEqual(['kenney']);
+  expect(saved.exclude.styles).toEqual([]);
+  await page.getByRole('button', { name: 'Packs', exact: true }).click();
+  await expect(page.getByRole('textbox', { name: 'Search packs' })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^kenney kit, 1 asset, in scope/ })).toBeVisible();
+});

@@ -7,15 +7,18 @@ import {
   CatalogueChip,
   CatalogueIcon,
   CatalogueSearch,
+  CatalogueScopeTile,
   GlassButton,
   GlassMenuItem,
   GlassOrb,
   GlassPane,
+  GlassSegmented,
 } from '../../../components/glass';
 import { getGame } from '../../../features/editor/api';
 import { api, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
 import { previewUrl } from '../../catalogue/api';
+import type { AssetBrowserImage } from '../../../components/glass/asset-browser/types';
 import '../allowlist/allowlist.css';
 import './asset-scope.css';
 
@@ -32,6 +35,7 @@ type PackOption = {
 type ScopeView = { scope: AssetScope; artists: Option[]; styles: Option[]; packs: PackOption[] };
 type Key = keyof AssetScope['include'];
 type State = 'in' | 'out' | undefined;
+type ScopeTab = Exclude<Key, 'subpacks'>;
 
 const stateOf = (scope: AssetScope, key: Key, id: string): State =>
   scope.include[key].includes(id) ? 'in' : scope.exclude[key].includes(id) ? 'out' : undefined;
@@ -48,6 +52,42 @@ function cycle(scope: AssetScope, key: Key, id: string): AssetScope {
 }
 
 const stateWords = { in: 'included', out: 'excluded' } as const;
+const tabs: { value: ScopeTab; label: string }[] = [
+  { value: 'artists', label: 'Artists' },
+  { value: 'styles', label: 'Styles' },
+  { value: 'packs', label: 'Packs' },
+];
+
+// The R10 artboards supply provisional display names. Saved scope always uses the catalogue IDs.
+const scopeNames = {
+  artists: new Map([
+    ['kenney', 'Kenney'],
+    ['kaykit', 'KayKit'],
+    ['smallscaleint', 'SmallScaleInt'],
+    ['quaternius', 'Quaternius'],
+    ['leartes', 'Leartes'],
+    ['hivemind', 'Hivemind'],
+    ['chierit', 'Chierit'],
+    ['abstraction', 'Abstraction'],
+  ]),
+  styles: new Map([
+    ['kenney-lowpoly-3d', 'Low-poly 3D'],
+    ['kaykit-lowpoly', 'Chunky low-poly'],
+    ['ssi-hd-iso', 'HD pixel, isometric'],
+    ['kenney-tiny-pixel', 'Tiny pixel'],
+    ['kenney-toon', 'Toon 3D'],
+    ['leartes-real', 'Realistic medieval'],
+    ['chierit-bosses', 'Pixel bosses'],
+    ['hivemind-fx', 'Spell effects'],
+  ]),
+};
+
+function scopeOptions(key: 'artists' | 'styles', options: Option[]) {
+  const ordered = new Map(options.map((option) => [option.id, option]));
+  return [...scopeNames[key].keys(), ...options.map(({ id }) => id).filter((id) => !scopeNames[key].has(id))].flatMap(
+    (id) => ordered.get(id) ?? [],
+  );
+}
 
 function SubpackChip({
   label,
@@ -118,20 +158,29 @@ function ScopeCardRow({
   );
 }
 
-/** Keep candidates in catalogue order, regardless of the current scope or pack search. */
+type ScopeArtwork = { images: AssetBrowserImage[]; artists: Set<string> };
+
+/** Keep previews independent of the current scope and only sample packs that own the option. */
 function groupPreviews(packs: PackOption[]) {
-  const artists = new Map<string, string[]>();
-  const styles = new Map<string, string[]>();
-  const add = (groups: Map<string, string[]>, id: string, image: string) => {
-    const images = groups.get(id);
-    if (images) images.push(image);
-    else groups.set(id, [image]);
+  const artists = new Map<string, ScopeArtwork>();
+  const styles = new Map<string, ScopeArtwork>();
+  const add = (groups: Map<string, ScopeArtwork>, id: string, pack: PackOption, image?: AssetBrowserImage) => {
+    const group: ScopeArtwork = groups.get(id) ?? { images: [], artists: new Set<string>() };
+    if (image && !group.images.some(({ src }) => src === image.src)) group.images.push(image);
+    if (pack.artist) group.artists.add(pack.artist);
+    groups.set(id, group);
   };
   for (const pack of packs) {
-    const image = pack.previews && previewUrl({ previews: pack.previews });
-    if (!image) continue;
-    if (pack.artist) add(artists, pack.artist, image);
-    for (const style of pack.styles) add(styles, style, image);
+    const source = pack.previews && previewUrl({ previews: pack.previews });
+    const mode =
+      !pack.previews?.thumb && pack.previews?.specimen
+        ? 'contain'
+        : !pack.previews?.thumb && !pack.previews?.diorama && pack.previews?.sheet
+          ? 'pixel'
+          : 'cover';
+    const image = source ? ({ src: source, mode } as const) : undefined;
+    if (pack.artist) add(artists, pack.artist, pack, image);
+    for (const style of pack.styles) add(styles, style, pack, image);
   }
   return { artists, styles };
 }
@@ -157,12 +206,14 @@ export function AssetScopeScreen() {
   const identity = JSON.stringify([gameId, userId]);
   const [draft, setDraft] = useState<{ identity: string; scope: AssetScope }>();
   const [query, setQuery] = useState('');
+  const [tab, setTab] = useState<ScopeTab>('artists');
   useEffect(() => {
     if (view.data) setDraft({ identity, scope: view.data.scope });
   }, [identity, view.data]);
   const scope = draft?.identity === identity ? draft.scope : view.data?.scope;
   const packs = useMemo(() => view.data?.packs ?? [], [view.data]);
   const previews = useMemo(() => groupPreviews(packs), [packs]);
+  const artistLabels = new Map(view.data?.artists.map(({ id, label }) => [id, scopeNames.artists.get(id) ?? label]));
   const resolved = useMemo(
     () =>
       scope
@@ -197,6 +248,7 @@ export function AssetScopeScreen() {
   const noAccess =
     (!accessUnavailable && readOnly) ||
     (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404));
+  const ready = !noAccess && !accessUnavailable && scope && view.data;
   return (
     <section className="cat allowlist-screen scope-screen">
       <div className="glows" aria-hidden="true">
@@ -205,13 +257,29 @@ export function AssetScopeScreen() {
         <i />
         <i />
       </div>
-      <header className="allowlist-head">
-        <GlassOrb aria-label="Back" onClick={() => navigate(noAccess ? gamePath : `${gamePath}/assets`)}>
+      <header className="scope-toolbar">
+        <GlassOrb
+          className="scope-back"
+          aria-label="Back"
+          onClick={() => navigate(noAccess ? gamePath : `${gamePath}/assets`)}
+        >
           <CatalogueIcon size={20} name="back" />
         </GlassOrb>
         <h1>{game.data?.title ?? ''}</h1>
+        {ready && (
+          <div className="scope-tabs">
+            <GlassSegmented
+              label="Scope by"
+              value={tab}
+              options={tabs}
+              variant="catalogue"
+              onValueChange={(value) => setTab(value as ScopeTab)}
+            />
+          </div>
+        )}
         <GlassOrb
-          tone="go"
+          className="scope-save"
+          tone="info"
           aria-label="Save asset scope"
           disabled={noAccess || accessUnavailable || !dirty || save.isPending}
           onClick={() => save.mutate()}
@@ -219,72 +287,76 @@ export function AssetScopeScreen() {
           <CatalogueIcon size={20} name="check" />
         </GlassOrb>
       </header>
-      {!noAccess && !accessUnavailable && scope && view.data && (
-        <div className="scope-body">
+      {ready && scope && (
+        <div className="scope-body" key={tab}>
           {view.isError && <p role="alert">Couldn’t refresh the asset scope. Try again later.</p>}
           {game.isError && <p role="alert">Couldn’t load the game title.</p>}
           {save.isError && <p role="alert">Couldn’t save the asset scope. Try again.</p>}
-          {(['artists', 'styles'] as const).map((key) => (
-            <section key={key} aria-labelledby={`scope-${key}`}>
-              <h2 id={`scope-${key}`}>{key === 'artists' ? 'Artists' : 'Styles'}</h2>
-              <ul className="scope-packs scope-options">
-                {view.data[key].map((option) => (
-                  <li key={option.id}>
-                    <GlassPane className="scope-card">
-                      <ScopeCardRow
-                        label={option.label}
-                        count={option.packs}
-                        unit="pack"
-                        images={previews[key].get(option.id)}
-                        state={stateOf(scope, key, option.id)}
-                        onClick={() => toggle(key, option.id)}
+          {tab !== 'packs' ? (
+            <section aria-label={tab === 'artists' ? 'Artists' : 'Styles'}>
+              <ul className="scope-choice-grid">
+                {scopeOptions(tab, ready[tab]).map((option) => {
+                  const artwork = previews[tab].get(option.id);
+                  const artist = artwork?.artists.size === 1 ? artwork.artists.values().next().value : undefined;
+                  const count = `${option.packs} pack${option.packs === 1 ? '' : 's'}`;
+                  const state = stateOf(scope, tab, option.id);
+                  return (
+                    <li key={option.id}>
+                      <CatalogueScopeTile
+                        title={scopeNames[tab].get(option.id) ?? option.label}
+                        subtitle={tab === 'styles' && artist ? (artistLabels.get(artist) ?? count) : count}
+                        description={count}
+                        images={artwork?.images ?? []}
+                        state={state ? stateWords[state] : undefined}
+                        onClick={() => toggle(tab, option.id)}
                       />
-                    </GlassPane>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             </section>
-          ))}
-          <section aria-labelledby="scope-packs">
-            <h2 id="scope-packs">
-              Packs <span className="scope-count">{inScope.size}</span>
-            </h2>
-            <CatalogueSearch value={query} onChange={setQuery} searchLabel="Search packs" />
-            <ul className="scope-packs">
-              {shown.map((pack) => {
-                const included = inScope.has(pack.id);
-                const image = pack.previews && previewUrl({ previews: pack.previews });
-                return (
-                  <li key={pack.id}>
-                    <GlassPane className={`scope-card scope-pack${included ? ' is-in' : ''}`}>
-                      <ScopeCardRow
-                        label={pack.title}
-                        count={pack.assets}
-                        unit="asset"
-                        images={image ? [image] : undefined}
-                        state={stateOf(scope, 'packs', pack.id)}
-                        inScope={included}
-                        onClick={() => toggle('packs', pack.id)}
-                      />
-                      {pack.subpacks.length > 0 && (
-                        <div className="scope-chips">
-                          {pack.subpacks.map((subpack) => (
-                            <SubpackChip
-                              key={subpack.id}
-                              label={subpack.label}
-                              count={subpack.assets}
-                              state={stateOf(scope, 'subpacks', subpack.id)}
-                              onClick={() => toggle('subpacks', subpack.id)}
-                            />
-                          ))}
-                        </div>
-                      )}
-                    </GlassPane>
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
+          ) : (
+            <section aria-labelledby="scope-packs">
+              <h2 id="scope-packs">
+                Packs <span className="scope-count">{inScope.size}</span>
+              </h2>
+              <CatalogueSearch value={query} onChange={setQuery} searchLabel="Search packs" />
+              <ul className="scope-packs">
+                {shown.map((pack) => {
+                  const included = inScope.has(pack.id);
+                  const image = pack.previews && previewUrl({ previews: pack.previews });
+                  return (
+                    <li key={pack.id}>
+                      <GlassPane className={`scope-card scope-pack${included ? ' is-in' : ''}`}>
+                        <ScopeCardRow
+                          label={pack.title}
+                          count={pack.assets}
+                          unit="asset"
+                          images={image ? [image] : undefined}
+                          state={stateOf(scope, 'packs', pack.id)}
+                          inScope={included}
+                          onClick={() => toggle('packs', pack.id)}
+                        />
+                        {pack.subpacks.length > 0 && (
+                          <div className="scope-chips">
+                            {pack.subpacks.map((subpack) => (
+                              <SubpackChip
+                                key={subpack.id}
+                                label={subpack.label}
+                                count={subpack.assets}
+                                state={stateOf(scope, 'subpacks', subpack.id)}
+                                onClick={() => toggle('subpacks', subpack.id)}
+                              />
+                            ))}
+                          </div>
+                        )}
+                      </GlassPane>
+                    </li>
+                  );
+                })}
+              </ul>
+            </section>
+          )}
         </div>
       )}
       {(noAccess || accessUnavailable || (view.isError && !view.data)) && (
