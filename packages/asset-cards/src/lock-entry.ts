@@ -3,7 +3,7 @@ import { createReadStream, existsSync } from 'node:fs';
 import { readFile, realpath, stat } from 'node:fs/promises';
 import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 
-import type { AssetMetadata, LockEntry } from '@ogm/contracts/assets';
+import { lockAssetIdSchema, type AssetMetadata, type LockEntry } from '@ogm/contracts/assets';
 import { assetCreditSchema, type AssetCredit } from '@ogm/contracts/credits';
 
 import { ATLAS_PACK } from './atlas-identity.js';
@@ -73,20 +73,27 @@ export function lockEntryFor(options: {
   card: ResolvedCard;
   collections: Record<string, ResolvedCard>;
   located: Pick<LockEntry, 'path' | 'sha256' | 'source' | 'files'>;
+  previous?: Pick<LockEntry, 'sha256' | 'derived_from'> | undefined;
   credit: AssetCredit;
   added: string;
 }): LockEntry {
-  const { card } = options;
+  const { card, located, previous } = options;
   const meta = lockMetadataFor(card);
   const pack = packOf(card.id);
   const set = pack === undefined ? undefined : setFor(pack)?.id;
+  const priorSources = previous?.sha256 === located.sha256 ? (previous.derived_from ?? []) : [];
+  const currentSources = (card.related ?? []).flatMap(({ rel, id }) =>
+    rel === 'derived-from' && lockAssetIdSchema.safeParse(id).success ? [id] : [],
+  );
+  const derivedFrom = [...new Set([...priorSources, ...currentSources])];
   return {
     id: card.id,
-    ...options.located,
+    ...located,
     license: card.resolved.license,
     rights: rightsForCard(card, options.collections),
     credit: options.credit,
     ...(meta === undefined ? {} : { meta }),
+    ...(derivedFrom.length === 0 ? {} : { derived_from: derivedFrom }),
     ...(set === undefined ? {} : { set }),
     added: options.added,
   };

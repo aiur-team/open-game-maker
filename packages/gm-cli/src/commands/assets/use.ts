@@ -346,6 +346,7 @@ export const command: GmCommand = {
           card: item.card,
           collections: index.collections,
           located,
+          previous: item.existing,
           credit: item.credit,
           added: item.existing?.added ?? new Date().toISOString().slice(0, 10),
         }),

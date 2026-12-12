@@ -106,19 +106,18 @@ const assetIdentitySchema = lockEntrySchema.pick({ id: true }).extend({
   path: lockEntrySchema.shape.path.catch('assets.lock.json'),
 });
 
-async function currentSourceIds(assetsRoot: string, card: ResolvedCard): Promise<string[]> {
+async function currentSourceIds(assetsRoot: string, card: ResolvedCard, lockedSha256?: string): Promise<string[]> {
   const generated = card.generated;
   const sources = [
     ...(generated?.derived_from ?? []),
     ...(card.related ?? []).flatMap(({ rel, id }) => (rel === 'derived-from' ? [id] : [])),
   ];
-  if (generated?.method !== '3d-render' || card.library_root !== `sets/${packOf(card.id)}`) {
-    return sources;
-  }
+  if (generated?.method !== '3d-render') return sources;
 
   // Older Sprite Forge cards omitted rights-bearing reference cards from their generated metadata.
-  const { slug, version } = collectionParts(card.id);
-  const extracted = await resolveContainedPath(assetsRoot, join(assetsRoot, 'sets', slug, version, 'extracted'));
+  if (!card.library_root) throw new Error('missing sprite library directory');
+  const { version } = collectionParts(card.id);
+  const extracted = await resolveContainedPath(assetsRoot, join(assetsRoot, card.library_root, version, 'extracted'));
   if (!extracted) throw new Error('missing sprite recipe directory');
   const { containedFile, readRecipe } = await import('../../sprite-forge.js');
   const recipe = await readRecipe(await containedFile(extracted, generated.recipe.path));
@@ -126,7 +125,8 @@ async function currentSourceIds(assetsRoot: string, card: ResolvedCard): Promise
   if (
     card.id !== `t1:${recipe.set}/${recipe.slug}@${recipe.version}` ||
     primary?.path !== `${recipe.slug}/${recipe.output}` ||
-    primary.sha256 !== `sha256:${recipe.output_sha256}`
+    primary.sha256 !== `sha256:${recipe.output_sha256}` ||
+    (lockedSha256 !== undefined && recipe.output_sha256 !== lockedSha256)
   ) {
     throw new Error('sprite recipe does not match card');
   }
@@ -239,7 +239,8 @@ export const command: GmCommand = {
     }
 
     const refusals: Refusal[] = [...stagingRefusals];
-    const directIds = lock.assets.map((entry) => entry.id);
+    const entriesById = new Map(lock.assets.map((entry) => [entry.id, entry]));
+    const directIds = [...entriesById.keys()];
     const isLibrarySource = (id: string) => /^t[12]:/.test(id);
     const sourceIds = new Set(exportMode ? lock.assets.flatMap(exportSourceIds).filter(isLibrarySource) : []);
     const hasLibraryEntries = directIds.some((id) => !id.startsWith('t3:'));
@@ -305,7 +306,7 @@ export const command: GmCommand = {
     const recordSource = async (id: string, card: ResolvedCard) => {
       if (currentSources.has(id)) return true;
       if (!assetsRoot) return false;
-      const derivedFrom = await currentSourceIds(assetsRoot, card).catch(() => null);
+      const derivedFrom = await currentSourceIds(assetsRoot, card, entriesById.get(id)?.sha256).catch(() => null);
       if (derivedFrom === null) return false;
       for (const source of derivedFrom.filter(isLibrarySource)) sourceIds.add(source);
       currentSources.set(id, {
@@ -408,13 +409,12 @@ export const command: GmCommand = {
           detail: 'the current asset library could not be read',
         });
       }
-      const pathsById = new Map(lock.assets.map((entry) => [entry.id, entry.path]));
       for (const blocker of exportBlockers(lock, exportMode, { currentRights: currentRightsById, currentSources })) {
         refusals.push({
           code: 'rights',
           rule: 'export',
           id: blocker.id,
-          path: pathsById.get(blocker.id)!,
+          path: entriesById.get(blocker.id)!.path,
           detail: `${blocker.pack} ${blocker.license}: ${blocker.reason}`,
         });
       }

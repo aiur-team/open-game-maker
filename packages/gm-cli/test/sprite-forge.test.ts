@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -181,6 +181,14 @@ describe('sprite forge', () => {
     expect(unrelatedRecipe.code).toBe(1);
     expect(unrelatedRecipe.out[0]).toContain('Current sprite recipe sources could not be verified');
 
+    const replacementCard = structuredClone(card);
+    replacementCard.source.files[0].sha256 = `sha256:${'0'.repeat(64)}`;
+    json(cardPath, replacementCard);
+    const replacedSprite = await checkExport();
+    expect(replacedSprite.code).toBe(1);
+    expect(replacedSprite.out[0]).toContain('Current sprite recipe sources could not be verified');
+
+    json(cardPath, card);
     json(recipePath, { ...recipe, derived_from: [] });
     const { generated: _generated, ...cardWithoutGeneration } = card;
     json(cardPath, cardWithoutGeneration);
@@ -189,8 +197,15 @@ describe('sprite forge', () => {
     expect(missingMetadata.out[0]).toContain('Current card is missing the generated provenance recorded in the lock');
 
     json(cardPath, card);
+    // The library importer restores collection directories under packs/.
+    renameSync(join(root, 'sets/example-generated'), join(root, 'packs/example-generated'));
+    const movedSprite = await checkExport();
+    expect(movedSprite.code).toBe(1);
+    expect(movedSprite.out[0]).toContain(`Source ${recipe.reference_card_ids[0]} could not be verified`);
+
     json(sourcePath, source);
-    writeFileSync(recipePath, 'unreadable JSON');
+    expect(await checkExport()).toMatchObject({ code: 0 });
+    writeFileSync(join(root, 'packs/example-generated/1/extracted/rock/recipe.json'), 'unreadable JSON');
     const invalidRecipe = await checkExport();
     expect(invalidRecipe.code).toBe(1);
     expect(invalidRecipe.out[0]).toContain('Current sprite recipe sources could not be verified');
