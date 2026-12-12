@@ -3,13 +3,13 @@ import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, 
 import type { ActionFrame } from '@ogm/contracts/input';
 import { openGameBridge } from '@ogm/iframe-bridge';
 
-import { STEP_MS } from './clock.js';
+import { createArenaSession } from './arena-session.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
 import { linkedHd2d, watchHd2d } from './hd2d-link.js';
 import { SdkHostApi, type SendEnvelope } from './host-api.js';
 import { RuntimeImpl, type BuildKind, type Runtime } from './runtime.js';
-import { SeededRng, type RngState } from './rng.js';
+import { SeededRng } from './rng.js';
 import { GM_PAUSED_FLAG, GM_PAUSE_EVENT } from '../audio/unlock.js';
 import { deliverMenuFrame, setMenuControlInputs } from '../menu/host-frames.js';
 import { createNetController } from '../net/index.js';
@@ -103,19 +103,6 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   let reportCapturesPending = 0;
   let reportViewHold: (() => () => void) | undefined;
   let reportInputHeld = false;
-  let arenaInputHeld = false;
-  const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
-    runtime.setLocalInputHeld(arenaInputHeld || reportInputHeld, arenaInputHeld);
-  };
-  let arenaSessionActive = false;
-  let arenaRecoveryRequired = false;
-  let arenaRecoveryNeedsResume = false;
-  let arenaSnapshot: { save: SaveData<S>; rng: RngState; tick: number; accumulatorMs: number } | undefined;
-  let arenaCloseCompleted = false;
-  let designRevision = 0;
-  let arenaDesignRevision = 0;
-  let arenaDesignPatches: Extract<HostToGame, { t: 'design.apply' }>['payload']['patches'] = [];
-  let arenaLayout: Extract<HostToGame, { t: 'editor.arena' }>['payload']['layout'] = [];
   let roomAttached = false;
   let roomDisconnecting = false;
   const deferredRoomMessages: HostToGame[] = [];
@@ -220,6 +207,44 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const rng = runtimeRng();
   const host = new SdkHostApi(send, (kind, payload) => events.push(++eventCursor, kind, payload), rng);
   const designState: { current?: D } = {};
+  const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
+    runtime.setLocalInputHeld(arena.inputHeld || reportInputHeld, arena.inputHeld);
+  };
+  const arena = createArenaSession<D, S>({
+    getManifest: () => module.manifest,
+    send,
+    getDesign: () => designState.current as D,
+    syncInputHold: syncLocalInputHold,
+    pauseForRecovery: (active) => {
+      const needsResume = !active.clock.paused || lifecyclePaused || networkPaused;
+      announcePause(true);
+      if (!active.clock.paused) {
+        captureCache?.pause();
+        active.clock.pause();
+        try {
+          active.instance.pause();
+        } catch {
+          // The fixed clock is paused even if the game's pause hook fails.
+        }
+      }
+      return needsResume;
+    },
+    resumeAfterRecovery: (active, needsResume) => {
+      if (lifecyclePaused || networkPaused) return;
+      if (needsResume && !replayMode) {
+        active.instance.resume();
+        active.clock.resume();
+        captureCache?.resume();
+      }
+      announcePause(false);
+      if (!cancelPausePreparation) deliverMenuResume();
+    },
+    onRestored: () => {
+      // Save thumbnails must come from frames rendered after rollback.
+      lastArenaCloseAt = performance.now();
+      awaitingArenaRestoreFrame = true;
+    },
+  });
   try {
     host.setCapabilities(hello.payload.capabilities);
     const initialDesign = module.designSchema.parse({});
@@ -270,7 +295,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         now: () => performance.timeOrigin + performance.now(),
         pauseClock: () => runtime.clock.pause(),
         resumeClock: () => {
-          if (!lifecyclePaused && !networkPaused && !arenaRecoveryRequired) runtime.clock.resume();
+          if (!lifecyclePaused && !networkPaused && !arena.needsRecovery) runtime.clock.resume();
         },
         resetClock: (tick) => runtime.clock.reset(tick),
       }),
@@ -294,7 +319,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     const reports = createReportFrameRing({
       onFrame: (callback) =>
         onFrame(() => {
-          if (!arenaSessionActive) awaitingArenaRestoreFrame = false;
+          if (!arena.active) awaitingArenaRestoreFrame = false;
           callback();
         }),
       snapshot: snapshotReportFrame,
@@ -326,7 +351,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         if (!scenario) instance.onSaveWritten?.(save);
       },
       captureThumbnail: () => thumbnails?.current(lastArenaCloseAt),
-      isSuspended: () => arenaSessionActive,
+      isSuspended: () => arena.active,
     });
     saveMachineState.current = saveMachine;
     runtime.addCleanup(() => saveMachine.dispose());
@@ -506,7 +531,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
               reportCapturesPending -= 1;
               if (reportCapturesPending === 0) {
                 reportViewHold = undefined;
-                if (!lifecyclePaused && !networkPaused && !arenaRecoveryRequired) reportCache?.resume();
+                if (!lifecyclePaused && !networkPaused && !arena.needsRecovery) reportCache?.resume();
               }
             });
           return;
@@ -519,13 +544,13 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'navigation.menuResume':
           menuResumePending = true;
-          if (!lifecyclePaused && !networkPaused && !arenaRecoveryRequired && !cancelPausePreparation)
+          if (!lifecyclePaused && !networkPaused && !arena.needsRecovery && !cancelPausePreparation)
             deliverMenuResume();
           return;
         case 'lifecycle.pause':
           if (lifecyclePaused) return;
           lifecyclePaused = true;
-          if (arenaRecoveryRequired) return;
+          if (arena.needsRecovery) return;
           announcePause(true);
           if (networkPaused || cancelPausePreparation) return;
           captureCache?.pause();
@@ -536,9 +561,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           events.push(++eventCursor, 'pause');
           return;
         case 'lifecycle.resume':
-          if (lifecyclePaused && !arenaRecoveryRequired) announcePause(false);
+          if (lifecyclePaused && !arena.needsRecovery) announcePause(false);
           lifecyclePaused = false;
-          if (networkPaused || arenaRecoveryRequired) return;
+          if (networkPaused || arena.needsRecovery) return;
           captureCache?.resume();
           active.discardPendingInput();
           active.instance.resume();
@@ -564,8 +589,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           try {
             const result = active.instance.applyDesign(nextDesign, envelope.payload.patches);
             designState.current = structuredClone(design.data);
-            designRevision += 1;
-            if (arenaSessionActive) arenaDesignPatches.push(...structuredClone(envelope.payload.patches));
+            arena.recordDesign(envelope.payload.patches);
             send('design.applied', { rev: envelope.payload.rev, result }, envelope.id);
           } catch (error) {
             try {
@@ -597,157 +621,11 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           }
           return;
         }
-        case 'editor.arena': {
-          const declaration = module.manifest.editorPanels?.find((panel) => panel.id === 'arena')?.arena;
-          const { phase, layout } = envelope.payload;
-          const acknowledge = () => {
-            if ((phase === 'reset' || phase === 'close') && envelope.payload.operationId)
-              send('editor.arenaApplied', { phase, operationId: envelope.payload.operationId }, envelope.id);
-          };
-          const declared = new Set(declaration?.enemies.map((enemy) => enemy.id));
-          const holdArenaInput = () => {
-            if (arenaInputHeld) return;
-            arenaInputHeld = true;
-            syncLocalInputHold(active);
-            const actions = Object.fromEntries(
-              Object.entries(module.manifest.inputs.actions).map(([name, kind]) => [
-                name,
-                kind === 'button' ? false : kind === 'axis' ? 0 : { x: 0, y: 0 },
-              ]),
-            );
-            active.releaseLocalActions(actions);
-          };
-          const reportArenaFailure = (error: unknown, holdInput = true) => {
-            if (phase === 'close' && arenaSessionActive) {
-              if (!arenaRecoveryRequired) {
-                arenaRecoveryRequired = true;
-                arenaRecoveryNeedsResume = !active.clock.paused || lifecyclePaused || networkPaused;
-                announcePause(true);
-                if (!active.clock.paused) {
-                  captureCache?.pause();
-                  active.clock.pause();
-                  try {
-                    active.instance.pause();
-                  } catch {
-                    // The fixed clock is paused even if the game's pause hook fails.
-                  }
-                }
-              }
-              try {
-                holdArenaInput();
-              } catch {
-                // The input hold is set before notifying game listeners of the release.
-              }
-            } else if (phase !== 'close' && holdInput) holdArenaInput();
-            else arenaInputHeld = false;
-            syncLocalInputHold(active);
-            send(
-              'error',
-              {
-                code: `editor_arena_${phase}_failed`,
-                message: String(error).slice(0, 1024),
-                ...(envelope.payload.operationId === undefined ? {} : { operationId: envelope.payload.operationId }),
-              },
-              envelope.id,
-            );
-          };
-          if (phase !== 'close' && (roomAttached || active.net.inRoom)) {
-            reportArenaFailure('arena is unavailable in a room', arenaSessionActive);
-            return;
-          }
-          if (phase !== 'close' && arenaRecoveryRequired) {
-            reportArenaFailure('arena recovery must finish before editing', true);
-            return;
-          }
-          try {
-            if (phase === 'close' && !arenaSessionActive) {
-              arenaInputHeld = false;
-              syncLocalInputHold(active);
-              acknowledge();
-              return;
-            }
-            if (
-              !declaration ||
-              !active.instance.editorArena ||
-              layout.some((item) => !declared.has(item.enemy)) ||
-              (phase !== 'reset' && phase !== 'close' && active.mode !== 'edit')
-            ) {
-              reportArenaFailure('arena is unavailable');
-              return;
-            }
-            if (phase !== 'close' && !arenaSessionActive) {
-              try {
-                if (active.instance.canSaveNow?.() === false) throw new Error('game state is not safe to save');
-                arenaSnapshot = {
-                  save: structuredClone(active.instance.serialize()),
-                  rng: active.rng.snapshot(),
-                  tick: active.clock.tick,
-                  accumulatorMs: active.clock.alpha * STEP_MS,
-                };
-                arenaDesignRevision = designRevision;
-                arenaDesignPatches = [];
-                arenaCloseCompleted = false;
-                arenaSessionActive = true;
-              } catch (error) {
-                reportArenaFailure(error);
-                return;
-              }
-            }
-            try {
-              if (phase !== 'play') holdArenaInput();
-              arenaLayout = structuredClone(layout);
-              if (phase !== 'close' || !arenaCloseCompleted) {
-                active.instance.editorArena(structuredClone({ phase, layout }));
-                if (phase === 'close') arenaCloseCompleted = true;
-              }
-              if (phase === 'close' && arenaSnapshot) {
-                active.clock.reset(arenaSnapshot.tick, arenaSnapshot.accumulatorMs);
-                active.instance.restore(structuredClone(arenaSnapshot.save));
-                active.rng.restore(arenaSnapshot.rng);
-                if (arenaDesignRevision !== designRevision && 'current' in designState)
-                  active.instance.applyDesign(
-                    structuredClone(designState.current as D),
-                    structuredClone(arenaDesignPatches),
-                  );
-                active.hooks.resetHistory();
-                if (arenaRecoveryRequired && !lifecyclePaused && !networkPaused) {
-                  if (arenaRecoveryNeedsResume && !replayMode) {
-                    active.instance.resume();
-                    active.clock.resume();
-                    captureCache?.resume();
-                  }
-                  announcePause(false);
-                  if (!cancelPausePreparation) deliverMenuResume();
-                }
-              }
-            } catch (error) {
-              reportArenaFailure(error);
-              return;
-            }
-            if (phase === 'close') {
-              // Save thumbnails must come from frames rendered after rollback.
-              lastArenaCloseAt = performance.now();
-              awaitingArenaRestoreFrame = true;
-              arenaSnapshot = undefined;
-              arenaDesignPatches = [];
-              arenaCloseCompleted = false;
-              arenaSessionActive = false;
-              arenaRecoveryRequired = false;
-              arenaRecoveryNeedsResume = false;
-            }
-            arenaInputHeld = phase === 'edit' || phase === 'reset';
-            syncLocalInputHold(active);
-            if (phase === 'play') active.focusLocalInput();
-            acknowledge();
-            if (phase === 'close' && deferredRoomMessages.length) {
-              for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
-            }
-          } catch (error) {
-            syncLocalInputHold(active);
-            send('error', { code: 'editor_action_failed', message: String(error) }, envelope.id);
+        case 'editor.arena':
+          if (arena.apply(active, envelope, roomAttached)) {
+            for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
           }
           return;
-        }
         case 'editor.select':
           if (active.instance.setSelection) active.instance.setSelection(envelope.payload.ids);
           else send('error', { code: 'unsupported', message: 'selection is not supported' }, envelope.id);
@@ -802,7 +680,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'input.frame':
           if (
-            (arenaInputHeld || (reportInputHeld && envelope.payload.playerIndex === active.localPlayerIndex)) &&
+            (arena.inputHeld || (reportInputHeld && envelope.payload.playerIndex === active.localPlayerIndex)) &&
             envelope.payload.source !== 'network'
           ) {
             if (replayEnabled && !replayMode)
@@ -834,7 +712,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         case 'save.capture': {
           /* A named snapshot (#2330): this moment, whether or not the game keeps player saves or runs a scenario. */
-          if (arenaSessionActive) {
+          if (arena.active) {
             send(
               'error',
               { code: 'save_unavailable', message: 'close the arena before capturing a save' },
@@ -852,7 +730,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'save.restore': {
-          if (arenaSessionActive) {
+          if (arena.active) {
             send(
               'error',
               { code: 'save_unsupported', message: 'close the arena before restoring a save' },
@@ -893,7 +771,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           networkResumeTimer = undefined;
           deferredRecoveries.length = 0;
           if (!attachmentDeferred) active.handleNet(envelope.t, envelope.payload);
-          if (wasNetworkPaused && !lifecyclePaused && !arenaRecoveryRequired) {
+          if (wasNetworkPaused && !lifecyclePaused && !arena.needsRecovery) {
             captureCache?.resume();
             active.discardPendingInput();
             active.instance.resume();
@@ -923,15 +801,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           /* Netcode v2 inbound: routing stays N3's, and the SDK consumes the names a per-seat match needs. */
           if (['net.players', 'net.role', 'net.seats', 'net.mode', 'net.start'].includes(envelope.t)) {
             roomAttached = true;
-            if (arenaSessionActive || arenaInputHeld) {
+            if (arena.active || arena.inputHeld) {
               dispatchRuntime({
                 v: 1,
                 id: envelope.id,
                 t: 'editor.arena',
-                payload: { phase: 'close', layout: arenaLayout },
+                payload: { phase: 'close', layout: arena.layout },
               });
-              send('editor.arenaInterrupted', { recovered: !arenaSessionActive });
-              if (arenaSessionActive) {
+              send('editor.arenaInterrupted', { recovered: !arena.active });
+              if (arena.active) {
                 deferredRoomMessages.push(envelope);
                 return;
               }
