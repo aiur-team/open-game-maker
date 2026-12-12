@@ -27,6 +27,16 @@ const payload = {
   [currentRuntime]: `${exp.playerVersion}\n`,
 };
 
+function installedRuntime(version: string) {
+  const folder = `OGM/runtime/${version}`;
+  return {
+    [`${folder}/run.sh`]: '#!/bin/sh\n',
+    [`${folder}/bin/ogmrt`]: 'runtime executable',
+    [`${folder}/js/player.js`]: 'player script',
+    [`${folder}/js/host.js`]: 'host script',
+  };
+}
+
 function manifest(tree: Record<string, string>) {
   const files = Object.fromEntries(
     Object.entries(tree).map(([path, text]) => [
@@ -181,7 +191,7 @@ it('keeps the previous builds for rollback and leaves other games and user files
     [`${game}/${past}/game.json`]: '{}',
     [previousGameJs]: 'previous',
     [currentRuntime]: '0.3.0\n',
-    [oldRuntime]: 'previous',
+    ...installedRuntime('0.3.0'),
   };
   const { root, tree, writes } = await card({
     ...installed,
@@ -199,7 +209,7 @@ it('keeps the previous builds for rollback and leaves other games and user files
   expect(tree.get(previousGameJs)).toBe('previous');
   expect(tree.get(`${game}/previous`)?.trim()).toBe(past);
   expect(writes.indexOf(`${game}/previous`)).toBeLessThan(writes.indexOf(currentGame));
-  expect(tree.get(oldRuntime)).toBe('previous');
+  expect(tree.get(oldRuntime)).toBe('#!/bin/sh\n');
   expect(tree.get(previousRuntime)?.trim()).toBe('0.3.0');
   expect(tree.has(olderGameJs)).toBe(false);
   expect(tree.has(olderRuntime)).toBe(false);
@@ -210,22 +220,29 @@ it('keeps the previous builds for rollback and leaves other games and user files
   expect(writes.at(-1)).toBe(manifestPath);
 });
 
-it('keeps a working rollback build when the current build is incomplete', async () => {
+it.each(['missing', 'empty'])('keeps working rollbacks when current launch payloads are %s', async (failure) => {
   const incomplete = 'build_01JF8Z6Q3W5Y7A9C1E3G5J7K8X';
   const fallback = 'build_01JF8Z6Q3W5Y7A9C1E3G5J7K7X';
   const previous = `${game}/previous`;
-  const fallbackStamp = `${game}/${fallback}/game.json`;
-  const fallbackRuntime = 'OGM/runtime/0.2.0/run.sh';
+  const fallbackEntry = `${game}/${fallback}/game.js`;
+  const fallbackRuntime = 'OGM/runtime/0.2.0/bin/ogmrt';
+  const incompleteEntry = `${game}/${incomplete}/game.js`;
+  const incompleteRuntime = 'OGM/runtime/0.3.0/bin/ogmrt';
+  const currentRuntimeFiles = installedRuntime('0.3.0');
+  delete currentRuntimeFiles[incompleteRuntime];
   const { root, tree, writes } = await card({
     [currentGame]: `${incomplete}\n`,
     [`${game}/${incomplete}/ogmpak.json`]: '{}',
+    [`${game}/${incomplete}/game.json`]: '{}',
     [previous]: `${fallback}\n`,
     [`${game}/${fallback}/ogmpak.json`]: '{}',
-    [fallbackStamp]: '{}',
+    [`${game}/${fallback}/game.json`]: '{}',
+    [fallbackEntry]: 'working game',
     [currentRuntime]: '0.3.0\n',
-    ['OGM/runtime/0.3.0/runtime.json']: '{}',
+    ...currentRuntimeFiles,
+    ...(failure === 'empty' ? { [incompleteEntry]: '', [incompleteRuntime]: '' } : {}),
     [previousRuntime]: '0.2.0\n',
-    [fallbackRuntime]: '#!/bin/sh\n',
+    ...installedRuntime('0.2.0'),
   });
 
   await expect(writeCard(root, exp, { fetchFile: exportFiles(payload) })).resolves.toMatchObject({ pruned: 2 });
@@ -233,7 +250,7 @@ it('keeps a working rollback build when the current build is incomplete', async 
   expect(writes).not.toContain(previousRuntime);
   expect(tree.get(previous)).toBe(`${fallback}\n`);
   expect(tree.get(previousRuntime)).toBe('0.2.0\n');
-  expect(tree.has(fallbackStamp)).toBe(true);
+  expect(tree.has(fallbackEntry)).toBe(true);
   expect(tree.has(fallbackRuntime)).toBe(true);
 });
 

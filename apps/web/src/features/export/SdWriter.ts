@@ -253,11 +253,12 @@ async function readPointer(root: FileSystemDirectoryHandle, path: string): Promi
 }
 
 async function hasLaunchFiles(root: FileSystemDirectoryHandle, folder: string, runtime: boolean): Promise<boolean> {
-  const dir = await optionalHandle(directory(root, folder));
-  if (!dir) return false;
-  const required = runtime ? ['run.sh'] : ['ogmpak.json', 'game.json'];
+  const required = runtime
+    ? ['run.sh', 'bin/ogmrt', 'js/player.js', 'js/host.js']
+    : ['ogmpak.json', 'game.json', 'game.js'];
   for (const name of required) {
-    if (!(await optionalHandle(dir.getFileHandle(name)))) return false;
+    const installed = await optionalHandle(file(root, `${folder}/${name}`));
+    if (!installed?.size) return false;
   }
   return true;
 }
