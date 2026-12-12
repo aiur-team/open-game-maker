@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { DPR_CAP, pickTier, readSignals, rememberTier } from './tier.js';
 
@@ -44,6 +44,15 @@ describe('pickTier', () => {
         remembered: 'mobile',
       }),
     ).toBe('mobile');
+  });
+
+  it.each(['override', 'remembered'] as const)('ignores Mini from a supplied %s signal', (field) => {
+    const legacyBrowserSignals = { coarse: false, iOS: false, dpr: 1, [field]: 'mini' };
+    expect(pickTier(legacyBrowserSignals)).toBe('desktop');
+  });
+
+  it('returns one of the three web tiers', () => {
+    expectTypeOf(pickTier).returns.toEqualTypeOf<'desktop' | 'mobile' | 'low'>();
   });
 
   it('exposes the researched DPR caps', () => {

@@ -1,6 +1,6 @@
 import subset from './subset.json' with { type: 'json' };
 
-export const { maxImageEdge } = subset;
+export const { maxImageEdge, maxSaveDepth } = subset;
 
 export function unavailable(api: string): TypeError {
   return new TypeError(subset.unavailable.replace('{api}', () => api));

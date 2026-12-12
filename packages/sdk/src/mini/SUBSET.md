@@ -10,7 +10,7 @@ Use the SDK for input, saves and audio. The table below covers the rendering and
 | Canvas | `width`, `height`, `getContext('2d')` | The host fixes the dimensions for the lifetime of the canvas. |
 | Image drawing | `drawImage(image, dx, dy)`, `drawImage(image, dx, dy, dw, dh)`, `drawImage(image, sx, sy, sw, sh, dx, dy, dw, dh)` | Use a bitmap from the SDK. All coordinates and dimensions are integers. Explicit destination sizes must be nonzero integer multiples of the source size. Negative dimensions extend the rectangle in the opposite direction with the original pixel orientation. |
 | Rectangles | `fillRect(x, y, w, h)`, `clearRect(x, y, w, h)` | Use integer coordinates and dimensions. Clearing reveals the host's backing color on the native Player. |
-| Drawing state | `save()`, `restore()` | Save and restore the transform, alpha, fill color and text state together. Restoring an empty stack has no effect. |
+| Drawing state | `save()`, `restore()` | Save and restore the transform, alpha, fill color and text state together. Saving beyond 32 levels throws a `RangeError`. Restoring an empty stack has no effect. |
 | Color | `fillStyle` | Solid `#rgb`, `#rrggbb`, `#rrggbbaa`, `rgb(r,g,b)` or `rgba(r,g,b,a)`. The default is black. |
 | Alpha | `globalAlpha` | Defaults to `1`. Use a number from `0` to `1`. Assignments outside that range have no effect. |
 | Compositing | `globalCompositeOperation` | Fixed at `'source-over'`. |
@@ -18,7 +18,7 @@ Use the SDK for input, saves and audio. The table below covers the rendering and
 | Sampling | `imageSmoothingEnabled` | Fixed at `false`. |
 | Text | `fillText(text, x, y)`, `font`, `textAlign`, `textBaseline` | See bitmap font rules below. |
 | Frame timing | `requestAnimationFrame(callback)`, `cancelAnimationFrame(id)`, `performance.now()` | Use the host frame clock in milliseconds. |
-| SDK images | `loadImage(path)` | Reads a bundle-relative PNG into a bitmap without applying PNG color profiles. Pass a FAT-safe file path with `/` separators and literal file names. The Mini asset tier caps each edge at 512 px. |
+| SDK images | `loadImage(path)` | Reads a bundle-relative PNG into a bitmap without applying PNG color profiles or EXIF orientation. Pass a FAT-safe file path with `/` separators and literal file names. The Mini asset tier caps each edge at 512 px. |
 | Bitmap | `width`, `height`, `close()` | Use the dimensions for sprite rectangles. Close a bitmap when its pixels are no longer needed. |
 | SDK fonts | `registerBitmapFont(definition, atlas)` | Registers a bitmap font for this canvas. |
 

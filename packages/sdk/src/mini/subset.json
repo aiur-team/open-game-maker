@@ -20,6 +20,7 @@
   "frame": ["requestAnimationFrame", "cancelAnimationFrame", "performance.now"],
   "bitmap": ["width", "height", "close"],
   "maxImageEdge": 512,
+  "maxSaveDepth": 32,
   "sdk": ["loadImage", "registerBitmapFont"],
   "unavailable": "mini subset: {api} is not available"
 }

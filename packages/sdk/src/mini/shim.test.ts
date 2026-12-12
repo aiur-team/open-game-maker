@@ -75,6 +75,35 @@ describe('Mini Canvas2D', () => {
     expect(() => ctx.clearRect(0, 0, 1, 0.5)).toThrow(/clearRect.*integer/);
   });
 
+  it('rejects a closed bitmap consistently in all three sprite overloads', () => {
+    const { ctx, image, methods } = setup();
+    Object.assign(image, { width: 0, height: 0 });
+    const error = new TypeError('mini subset: drawImage requires an open bitmap');
+    expect(() => ctx.drawImage(image, 0, 0)).toThrow(error);
+    expect(() => ctx.drawImage(image, 0, 0, 8, 6)).toThrow(error);
+    expect(() => ctx.drawImage(image, 0, 0, 8, 6, 0, 0, 8, 6)).toThrow(error);
+    expect(methods.drawImage).not.toHaveBeenCalled();
+  });
+
+  it('rejects the 33rd save without changing either stack and reuses space after restoring', () => {
+    const { ctx, methods } = setup();
+    for (let depth = 0; depth < 31; depth++) ctx.save();
+    ctx.textAlign = 'left';
+    ctx.save();
+    ctx.textAlign = 'center';
+
+    expect(() => ctx.save()).toThrow(new RangeError('mini subset: save() depth 32 exceeded'));
+    expect(methods.save).toHaveBeenCalledTimes(32);
+    ctx.restore();
+    expect(ctx.textAlign).toBe('left');
+    ctx.save();
+    expect(methods.save).toHaveBeenCalledTimes(33);
+
+    for (let depth = 0; depth < 33; depth++) ctx.restore();
+    expect(ctx.textAlign).toBe('start');
+    expect(methods.restore).toHaveBeenCalledTimes(33);
+  });
+
   it('uses nearest-neighbor source-over drawing and accepts solid colors and alpha', () => {
     const { ctx, raw } = setup();
     expect(ctx.imageSmoothingEnabled).toBe(false);
@@ -102,7 +131,7 @@ function setupRealm(origin = 'https://game.test', bundleUrl?: string) {
   // The decoder is mocked, so only the PNG signature and dimensions are needed.
   const header = Uint8Array.from(Buffer.from('89504e470d0a1a0a0000000d494844520000000800000008', 'hex'));
   const fetch = vi.fn(async () => ({ ok: true, blob: async () => new Blob([header]) }));
-  const decode = vi.fn(async () => bitmap);
+  const decode = vi.fn<(blob: Blob, options: ImageBitmapOptions) => Promise<typeof bitmap>>(async () => bitmap);
   const view = {
     origin,
     location: { origin: 'https://game.test' },
@@ -182,6 +211,26 @@ it('decodes Mini PNGs without applying embedded color profiles', async () => {
   await realm.loadImage('sprite.png');
 
   expect(decode).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), { colorSpaceConversion: 'none' });
+});
+
+it('keeps the encoded PNG pixels and dimensions when the image declares EXIF rotation', async () => {
+  const { realm, fetch, decode } = setupRealm();
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8DwHwQBEPgD/U6VwW8AAAAASUVORK5CYII=',
+    'base64',
+  );
+  const exif = Buffer.from('0000001a6558496649492a0008000000010012010300010000000600000000000000b7481129', 'hex');
+  // A 2×1 PNG with orientation 6 (90 degrees clockwise) after the IHDR chunk.
+  const oriented = new Blob([png.subarray(0, 33), exif, png.subarray(33)]);
+  fetch.mockResolvedValueOnce({ ok: true, blob: async () => oriented });
+
+  vi.stubGlobal('Blob', Blob);
+  try {
+    await realm.loadImage('sprite.png');
+    expect(Buffer.from(await decode.mock.calls[0]![0].arrayBuffer())).toEqual(png);
+  } finally {
+    vi.unstubAllGlobals();
+  }
 });
 
 it('names the bundle PNG when its pixels cannot be decoded', async () => {

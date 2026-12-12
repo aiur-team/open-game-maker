@@ -1,5 +1,5 @@
 import { createBitmapText, type BitmapFontDefinition } from './bitmap-font.js';
-import { guardSurface, maxImageEdge, unavailable } from './subset.js';
+import { guardSurface, maxImageEdge, maxSaveDepth, unavailable } from './subset.js';
 
 export type { BitmapFontDefinition } from './bitmap-font.js';
 
@@ -59,9 +59,12 @@ function wrapContext(
   raw.imageSmoothingEnabled = false;
   raw.globalCompositeOperation = 'source-over';
   const text = createBitmapText(raw, makeCanvas, get2D);
+  let saveDepth = 0;
   const context: MiniContext = {
     drawImage(image, a, b, c?: number, d?: number, e?: number, f?: number, g?: number, h?: number) {
       if (!bitmaps.has(image)) throw new TypeError('mini subset: drawImage needs a bitmap from loadImage()');
+      const width = image.width;
+      if (width === 0) throw new TypeError('mini subset: drawImage requires an open bitmap');
       if (!isInteger(a) || !isInteger(b)) throw integerError('drawImage');
       switch (arguments.length) {
         case 3:
@@ -69,7 +72,7 @@ function wrapContext(
           return;
         case 5:
           if (!isInteger(c) || !isInteger(d)) throw integerError('drawImage');
-          requireIntegerScale(c, d, image.width, image.height);
+          requireIntegerScale(c, d, width, image.height);
           raw.drawImage(image, a, b, c, d);
           return;
         case 9:
@@ -95,12 +98,16 @@ function wrapContext(
       text.fillText(value, x, y);
     },
     save() {
+      if (saveDepth === maxSaveDepth) throw new RangeError(`mini subset: save() depth ${maxSaveDepth} exceeded`);
       raw.save();
       text.save();
+      saveDepth++;
     },
     restore() {
+      if (saveDepth === 0) return;
       raw.restore();
       text.restore();
+      saveDepth--;
     },
     get fillStyle() {
       return String(raw.fillStyle);
@@ -257,22 +264,34 @@ function guardWindow(view: Window & typeof globalThis): void {
   }
 }
 
-async function checkPng(blob: Blob, path: string): Promise<void> {
-  const header = new DataView(await blob.slice(0, 24).arrayBuffer());
+async function preparePng(blob: Blob, path: string): Promise<Blob> {
+  const bytes = new DataView(await blob.arrayBuffer());
   if (
-    header.byteLength < 24 ||
-    header.getUint32(0) !== 0x89504e47 ||
-    header.getUint32(4) !== 0x0d0a1a0a ||
-    header.getUint32(8) !== 13 ||
-    header.getUint32(12) !== 0x49484452
+    bytes.byteLength < 24 ||
+    bytes.getUint32(0) !== 0x89504e47 ||
+    bytes.getUint32(4) !== 0x0d0a1a0a ||
+    bytes.getUint32(8) !== 13 ||
+    bytes.getUint32(12) !== 0x49484452
   ) {
     throw new TypeError(`mini subset: loadImage ${path} must contain a PNG image`);
   }
-  const width = header.getUint32(16);
-  const height = header.getUint32(20);
+  const width = bytes.getUint32(16);
+  const height = bytes.getUint32(20);
   if (width > maxImageEdge || height > maxImageEdge) {
     throw new RangeError(`mini subset: loadImage ${path} is ${width}x${height} and exceeds ${maxImageEdge} px`);
   }
+
+  // Chromium applies eXIf orientation independently of color conversion. The Mini decoder uses encoded pixels.
+  const chunkOverhead = 12; // Length, type, CRC.
+  for (let offset = 8; offset + chunkOverhead <= bytes.byteLength;) {
+    const end = offset + chunkOverhead + bytes.getUint32(offset);
+    if (end > bytes.byteLength) break;
+    const type = bytes.getUint32(offset + 4);
+    if (type === 0x65584966) return new Blob([blob.slice(0, offset), blob.slice(end)], { type: blob.type }); // eXIf
+    if (type === 0x49454e44) break; // IEND
+    offset = end;
+  }
+  return blob;
 }
 
 /** Install before evaluating a trusted Mini entry, in its own fresh browser frame. */
@@ -356,8 +375,7 @@ export function installMiniRealm(
       if (!root) throw new TypeError('mini subset: loadImage needs a bundle URL');
       const response = await fetch(new URL(segments.map(encodeURIComponent).join('/'), root), imageRequest);
       if (!response.ok) throw new Error(`mini subset: loadImage ${path} failed with HTTP ${response.status}`);
-      const blob = await response.blob();
-      await checkPng(blob, path);
+      const blob = await preparePng(await response.blob(), path);
       const bitmap = await decode(blob, { colorSpaceConversion: 'none' }).catch((cause: unknown) => {
         throw new TypeError(`mini subset: loadImage ${path} has invalid PNG pixels`, { cause });
       });
