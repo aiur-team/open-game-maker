@@ -44,15 +44,31 @@ export function createArenaSession<D, S>(options: {
       arenaDesignPatches.push(...structuredClone(patches));
     },
     apply(active: RuntimeImpl<D, S>, envelope: ArenaEnvelope, roomAttached: boolean) {
+      const { phase, operationId } = envelope.payload;
+      const sendArenaFailure = (error: unknown) => {
+        options.send(
+          'error',
+          {
+            code: `editor_arena_${phase}_failed`,
+            message: String(error).slice(0, 1024),
+            ...(operationId === undefined ? {} : { operationId }),
+          },
+          envelope.id,
+        );
+      };
+      if (phase === 'reset' && !arenaSessionActive) {
+        // Synchronizing the input hold would discard queued gameplay input.
+        sendArenaFailure('no active arena session');
+        return;
+      }
       const manifest = options.getManifest();
       const declaration = manifest.editorPanels?.find((panel) => panel.id === 'arena')?.arena;
-      const { phase } = envelope.payload;
       // The host's optimistic layout can include a placement the game rejected.
       const layout = phase === 'close' ? lastAppliedLayout : envelope.payload.layout;
       const declared = new Set(declaration?.enemies.map((enemy) => enemy.id));
       const acknowledge = () => {
-        if ((phase === 'reset' || phase === 'close') && envelope.payload.operationId)
-          options.send('editor.arenaApplied', { phase, operationId: envelope.payload.operationId }, envelope.id);
+        if ((phase === 'reset' || phase === 'close') && operationId)
+          options.send('editor.arenaApplied', { phase, operationId }, envelope.id);
       };
       const holdArenaInput = () => {
         if (arenaInputHeld) return;
@@ -80,15 +96,7 @@ export function createArenaSession<D, S>(options: {
         } else if (phase !== 'close' && holdInput) holdArenaInput();
         else arenaInputHeld = false;
         options.syncInputHold(active);
-        options.send(
-          'error',
-          {
-            code: `editor_arena_${phase}_failed`,
-            message: String(error).slice(0, 1024),
-            ...(envelope.payload.operationId === undefined ? {} : { operationId: envelope.payload.operationId }),
-          },
-          envelope.id,
-        );
+        sendArenaFailure(error);
       };
       if (phase !== 'close' && (roomAttached || active.net.inRoom)) {
         reportArenaFailure('arena is unavailable in a room', arenaSessionActive);

@@ -42,6 +42,47 @@ it('runs only declared actions in edit mode', async () => {
   runtime.dispose();
 });
 
+it.each(['play', 'edit'] as const)('rejects Reset without an arena session in %s mode', async (mode) => {
+  const game = createCounterGame().module;
+  const mount = game.mount;
+  const arena = vi.fn();
+  game.manifest.editorPanels = [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }];
+  game.mount = async (...args) => ({ ...(await mount(...args)), editorArena: arena });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(message('hello', { protocol: 1, capabilities: [], mode, build: 'draft', playerIndex: 0 }));
+  const runtime = await pending;
+  try {
+    bridge.onMessage!(message('input.frame', { playerIndex: 0, tick: 1, source: 'gamepad', actions: { go: true } }));
+    const request = message('editor.arena', { phase: 'reset', layout: [], operationId: 'inactive-reset' });
+    bridge.onMessage!(request);
+    expect(arena).not.toHaveBeenCalled();
+    expect(
+      bridge.send.mock.calls.map(([envelope]) => envelope).filter((envelope) => envelope.replyTo === request.id),
+    ).toEqual([
+      expect.objectContaining({
+        t: 'error',
+        payload: expect.objectContaining({ code: 'editor_arena_reset_failed', operationId: 'inactive-reset' }),
+      }),
+    ]);
+
+    runtime.hooks.advanceTime(17);
+    expect(runtime.hooks.probes()).toMatchObject({ counter: 1 });
+    bridge.onMessage!(message('input.frame', { playerIndex: 0, tick: 2, source: 'gamepad', actions: { go: true } }));
+    runtime.hooks.advanceTime(17);
+    expect(runtime.hooks.probes()).toMatchObject({ counter: 2 });
+    bridge.onMessage!(message('lifecycle.pause', {}));
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'save.write',
+        payload: expect.objectContaining({ data: expect.objectContaining({ counter: 2 }) }),
+      }),
+    );
+  } finally {
+    runtime.dispose();
+  }
+});
+
 it('routes an arena layout and gates host input during editing and reset', async () => {
   const game = createCounterGame().module;
   const arena = vi.fn();
@@ -71,8 +112,16 @@ it('routes an arena layout and gates host input during editing and reset', async
   expect(accepts).toHaveBeenCalledTimes(3);
   (runtime as import('./runtime.js').RuntimeImpl<unknown, unknown>).advance(100);
   expect(input).toHaveBeenLastCalledWith(true);
+  const reset = message('editor.arena', { phase: 'reset', layout, operationId: 'active-reset' });
+  bridge.onMessage!(reset);
+  expect(bridge.send).toHaveBeenCalledWith(
+    expect.objectContaining({
+      t: 'editor.arenaApplied',
+      replyTo: reset.id,
+      payload: { phase: 'reset', operationId: 'active-reset' },
+    }),
+  );
   bridge.onMessage!(message('mode.set', { mode: 'edit' }));
-  bridge.onMessage!(message('editor.arena', { phase: 'reset', layout }));
   expect(input).toHaveBeenLastCalledWith(false);
   bridge.onMessage!(message('input.frame', { playerIndex: 0, tick: 2, source: 'gamepad', actions: { go: true } }));
   expect(accepts).toHaveBeenCalledTimes(3);
