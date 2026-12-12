@@ -434,7 +434,7 @@ export function createPlayer(options: PlayerOptions) {
         return saveExport?.kind === 'unavailable'
           ? [
               { id: 'status', label: saveExport.message },
-              { id: 'fallback', label: 'Use SD card or Wi-Fi sync.' },
+              { id: 'fallback', label: 'Use Wi-Fi sync.' },
             ]
           : [];
       case 'who':

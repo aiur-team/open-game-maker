@@ -282,7 +282,7 @@ describe('handheld Player', () => {
     expect(f.view().rows[f.view().focus]?.label).toBe('Export Blobs save');
   });
 
-  it('offers the SD and Wi-Fi fallback when the complete signed save exceeds the QR cap', async () => {
+  it('offers Wi-Fi sync when the complete signed save exceeds the QR cap', async () => {
     const f = fixture();
     const device = 'dev_00000000000000000000000001';
     const blocks = Array.from({ length: 96 }, (_, index) => createHash('sha256').update(String(index)).digest());
@@ -311,10 +311,7 @@ describe('handheld Player', () => {
 
     player.press('confirm');
     player.tick();
-    expect(f.view().rows.map(({ label }) => label)).toEqual([
-      'Save is too large for QR.',
-      'Use SD card or Wi-Fi sync.',
-    ]);
+    expect(f.view().rows.map(({ label }) => label)).toEqual(['Save is too large for QR.', 'Use Wi-Fi sync.']);
     expect(f.view()).toMatchObject({ title: 'Save QR', confirmHint: '', backHint: 'Cancel' });
     expect(f.view().saveQr).toBeUndefined();
 

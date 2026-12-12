@@ -163,8 +163,10 @@ origin. Deploy the phone claim page before piloting the transfer.
 
 The full static URL must fit 213 bytes. A numbered export holds up to 2,292
 envelope bytes in 12 frames, with an initial dwell of 250 ms per frame. The
-record also has a 65,536-byte uncompressed limit. Use SD or Wi-Fi sync above
-either record limit. Keep saves and QR images private during the pilot.
+record also has a 65,536-byte uncompressed limit. Use Wi-Fi sync above either
+record limit. Before offering SD import for Blobs, verify that the web card
+reader and import API accept a signed Blobs match with its RNG seed intact.
+Keep saves and QR images private during the pilot.
 
 ## Mini game host
 
