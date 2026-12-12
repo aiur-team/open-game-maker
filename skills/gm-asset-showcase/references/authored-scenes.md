@@ -1,0 +1,84 @@
+# Authored 3D pack trailers
+
+Use the pack's demo scene with its authored lighting, post-processing and dressing. Keep one static camera for the
+establishing frame and one moving camera for a detail or reveal per pack. Pack characters can remain where the scene
+puts them. The camera moves through the environment without a walking protagonist.
+
+## Inventory and capture
+
+1. Start with installed collection cards and the local render inventory. For each pack record the style family, actual
+   demo map, engine and version, render pipeline, permissions, store page and official preview video if available. List
+   missing maps or unsupported formats. Prefer reusable approved takes that match the demo map, framing and camera
+   role. Check what a clip contains before treating a prior render as a static or moving take.
+2. Use the authored Unreal map when supplied, or the matching Unity demo scene. Keep the map's post-process volume in
+   Unreal. Match the original render pipeline and material dependencies in Unity and verify that environment lighting
+   is loaded before capture. Frame around stray objects and check for pink materials and crushed shadows.
+3. Hand the render operator one row per take with pack ID, demo map, camera position and target (or sequence asset),
+   camera keyframes and easing, lens or ortho scale, resolution, frame range, fps and intended output. Use the existing
+   [host render specs](../../gm-3d/references/host-renders.md) and run
+   `python3 -I scripts/assets/render_spec.py check "$spec"` when the authored project has the capture method or Movie
+   Render Queue assets in place. Capture on the authorized render host. Compose for both 16:9 and 9:16, reframing around
+   the focal point where a centre crop would hide it.
+
+## Edit and review
+
+1. Group by style family. Plan the order from the environments' own story cues, such as a road leading through a
+   doorway or a warm interior giving way to a cold ruin. Use direction, framing and lighting to bridge scenes without
+   an abrupt cut. Keep family trailers at 30 seconds or less and derive short per-pack cuts from their takes.
+2. Retain the private [cut lists](../../gm-trailer/references/cut-list.md) and use licensed library music. The
+   [trailer assembler](../../gm-trailer/scripts/assemble.py) normalizes the mix and joins input windows at beat
+   boundaries. Bake dissolves into those windows before assembly and set crop or framing for each output aspect.
+   Use the [self-check](../../gm-trailer/scripts/selfcheck.py) with targets based on the planned shot lengths and
+   static holds. Set `min_action_share` to zero for environment footage. Verify seamless joins by eye where
+   scene-change detection cannot see them. Tag each pack in the inventory and keep timing identical in the portrait
+   and landscape edits so both use the same stop times.
+3. Keep outputs in `assets-local/sets/<set>/showcase/out/media/`. Deliver family landscape and portrait MP4s, per-pack
+   clips, GIF and poster fallbacks, and a square C2 comparison where the brief calls for it. Keep captions outside the
+   frame. Probe expected dimensions and duration, H.264, `yuv420p`, and `moov` before `mdat`. Inspect the 1 fps timeline
+   and the frames around each join and loop boundary at phone size. Check muted inline playback and fallbacks on iPhone
+   Safari when available.
+4. Put per-pack comparison cards in `assets-local/review/`. Pair the original store still or raw render with the
+   matching finished still. Caption both with kind, model or source, cost, skill and finish preset. Link the pack store
+   and official preview video when available. Keep restricted sources and renders inside the private library and honour
+   NoAI input restrictions throughout the workflow.
+
+Run the edit and timeline checks from the core checkout for each output, with `timeline_dir` set to an existing
+private review directory.
+
+```sh
+python3 -I skills/gm-trailer/scripts/assemble.py "$cut_list" --out "$trailer"
+python3 -I skills/gm-trailer/scripts/selfcheck.py "$cut_list" "$trailer"
+ffprobe -v error -select_streams v:0 \
+  -show_entries stream=codec_name,pix_fmt,width,height:format=duration -of json "$trailer"
+ffmpeg -v error -i "$trailer" -vf fps=1 "$timeline_dir/frame-%03d.png"
+```
+
+For private review, use `manifest.json` with the [style-showcase response shape](../../../packages/contracts/src/style-showcase.ts).
+Point `regionVideoUrl` at the family track. Give each pack a stable `id`, `label`, `startSeconds` on the final edit and
+`region` URLs relative to the manifest for its cut, GIF and poster. Write the manifest after verifying the files and
+seek times. The app's deployed catalog discovers SmallScaleInt showcase manifests. Use the existing collection clip
+workflow for authorized catalogue previews, and require creator approval before making a new style selectable.
+
+## Isometric C2 comparison
+
+For a requested C2 comparison, use the same demo scenes and focal features through Dusk Helm's orthographic 2:1
+camera (45° yaw, 30° elevation above the ground). Render aligned 4× unfiltered beauty, albedo and 16-bit depth PNGs
+at each frame, with a fixed depth range and matching camera across the passes. Use SmallScaleInt environment
+references for the C2 ramps. Run from the core checkout with the forge Python dependencies installed.
+
+```sh
+python3 -I skills/gm-sprite-forge/scripts/pixel_finish_c.py \
+  "$beauty" "$albedo" "$depth" "$finished" --variant C2 --ssi "$ssi_reference" --ss 4
+```
+
+Inspect adjacent frames for flickering boundaries, heavy outlines and dropped detail at native pixel size. Compare
+like objects at the same scale and use integer nearest-neighbour scaling for the square edit. Record any missing
+capture passes in the handoff and name the actual preset on each comparison card.
+
+## 3D models in a sprite showcase
+
+Start with a renderable model from an installed card. Use the [forge preview command](../../gm-sprite-forge/references/pipeline-commands.md)
+with the pack's reference height, the showcase facing and the chosen finish. For C2, supply same-kind SSI references.
+Check the resulting model scale beside the SSI character and keep one pixel scale per sheet. Use the individual
+finished PNGs as the sprite source on local cards, with the correct pivots, footprint and facing metadata. Feed those
+cards to the existing [sprite showcase compositor](../SKILL.md#check-render-publish).

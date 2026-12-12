@@ -1,0 +1,15 @@
+{
+  "id": "pack-trailer-cameras",
+  "date": "2026-11-26",
+  "quote": "we only need one static camera and one moving per pack",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/1340#issuecomment-7200981566",
+  "scope": "role:visual",
+  "topic": "authored-pack-trailer-cameras",
+  "value": "one-static-and-one-moving-camera-per-pack",
+  "owner_ticket": 1340,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review the take list and footage for one fixed camera and one camera move per pack in authored-scene trailers."
+  },
+  "status": "active"
+}

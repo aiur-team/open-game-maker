@@ -1,18 +1,24 @@
 ---
 name: gm-asset-showcase
-description: Load when a newly installed asset set needs its style-picker showcase or review reel, or when asked to plan, render, repair or QA a set showcase. One living diorama world plus a synchronized sprite-sheet track, rights-gated from installed cards, delivered as pre-rendered MP4, GIF and poster; never a client-side compositor.
+description: Load when an asset set needs a style-picker showcase or review reel. Produce pre-rendered dioramas with synchronized sprite sheets, or edit camera fly-throughs of authored 3D demo scenes into a trailer per style family. Respect installed cards' rights and keep private outputs in the asset library.
 ---
 
 # Asset-set showcase
 
-The result is one compact living world, not separate levels or a contact sheet: one walking hero follows a closed
-route through small stories while nearby characters, animals and props do legible things, and one synchronized sheet
-track shows 24 other assets for each stop. Source cards, scene data, frames and media stay under ignored
-`assets-local/` or a scratch directory; never commit licensed art or publish private keys. Preserve every card's usage
-rights and local-processing limits. Never re-offer a rejected option (`gm-core`; `gm options check` before the creator
-sees choices).
+Keep source cards, scene data, frames and media under ignored `assets-local/` or in a scratch directory. Preserve each
+card's usage rights and local-processing limits. Check previous creator verdicts with `gm options check` before showing
+a choice again.
 
-## Inputs
+## Authored 3D scenes
+
+For an environment pack with a supplied demo scene and a trailer brief, use the [authored scene workflow](references/authored-scenes.md).
+Capture one static and one moving camera per pack and edit one trailer per style family. The camera leads the tour.
+The scene's own characters may appear as set dressing. Apply the authored scene review checks in that workflow.
+
+## Sprite showcase inputs
+
+Build one compact living world. One walking hero follows a closed route through small stories while characters,
+animals and props do legible things. A synchronized sheet track shows 24 other assets for each stop.
 
 The set id; the catalog card index (`cards.index.json`); the style family; the asset-library root; a scratch project
 directory and an authorized media destination; the matching store thumbnail or official pack screenshot per region.
@@ -20,8 +26,8 @@ Read [planning.md](references/planning.md) while planning, [sequence.md](referen
 and [showcase-lessons.md](references/showcase-lessons.md) for the known-good timing and composition. The
 LimeZu Modern project in [examples/limezu-modern](references/examples/limezu-modern/) is the runnable v1 example.
 
-A 3D pack set gets no walking hero unless the pack has characters: show camera fly-throughs of its demo scenes and one
-edited trailer per style family instead (Kevin, 2026-11-02).
+When a sprite showcase uses 3D model sources, follow the [model-to-sprite workflow](references/authored-scenes.md#3d-models-in-a-sprite-showcase)
+before authoring the world.
 
 ## Author the world
 
@@ -86,8 +92,8 @@ per-stop videos, runs the compositor, a game engine, or canvas rendering. Publis
   `texture_quality`, `assembly`, `scale`, `labels`; pass only with none below 6 and an average of 7 or more. Write the
   round as JSON and run `python3 -I scripts/assets/set_critic.py round.json` (with `--work <output-dir>` it refuses a
   pass while the manifest, lineup still or thumbs are missing); it caps fixes at five and stops at eight rounds, or
-  three without beating the best. Check proportion against a scale bar (`python3 -I scripts/assets/check_glb.py
-  --lineup`), because a diorama hides scale. Deliver the best version at the cap. Detail:
+  three without beating the best. A diorama hides scale, so check proportion against a scale bar with
+  `python3 -I scripts/assets/check_glb.py --lineup`. Deliver the best version at the cap. Detail:
   `docs/research/anykit-lessons-2026-11.md`.
 
 ## Completion gate
@@ -99,4 +105,5 @@ both tracks were inspected; the published surface seeks both tracks by manifest 
 Record a physical iPhone Safari playback check as post-deploy when the workspace cannot run it; never claim it ran.
 
 ## Other skills and tools
+
 Every skill: gm-core's [Load when… index](../gm-core/SKILL.md#load-when) (`gm skills search <words>`); every tool: [Other tools](../gm-core/SKILL.md#other-tools). This skill uses `gm options check`.
