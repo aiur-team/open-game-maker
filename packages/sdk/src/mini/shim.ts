@@ -358,7 +358,7 @@ export function installMiniRealm(
       if (!response.ok) throw new Error(`mini subset: loadImage ${path} failed with HTTP ${response.status}`);
       const blob = await response.blob();
       await checkPng(blob, path);
-      const bitmap = await decode(blob);
+      const bitmap = await decode(blob, { colorSpaceConversion: 'none' });
       bitmaps.add(bitmap);
       return bitmap;
     },
