@@ -16,13 +16,16 @@ export function useReviewPlayGate(gameId: string, url: string | undefined) {
     refetchInterval: 5000,
     retry: false,
   });
-  if (!url || !sessionId || query.isError || query.data?.state !== 'pass') return { checked: false as const };
+  const pending =
+    Boolean(url) && (session.isPending || Boolean(sessionId && (query.isPending || query.data?.state === 'checking')));
+  const failed = query.isError || query.data?.state === 'fail';
+  if (!url || !sessionId || failed || query.data?.state !== 'pass') return { checked: false as const, pending, failed };
   const target = new URL(query.data.url ?? url, window.location.origin);
   if (target.pathname.startsWith('/live/')) {
-    if (!query.data.generation) return { checked: false as const };
+    if (!query.data.generation) return { checked: false as const, pending: false, failed: false };
     target.searchParams.set('generation', query.data.generation);
   }
-  return { checked: true as const, url: target.href };
+  return { checked: true as const, pending: false, failed: false, url: target.href };
 }
 
 export function CheckedPlayLink({ gameId, url }: { gameId: string; url: string }) {

@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ComponentProps } from 'react';
 
 import type { ControlDecl, DesignDoc, EditorCommand, Entity, PlacementResult } from '@ogm/contracts/browser';
 
@@ -121,11 +121,13 @@ export function ControlWidget({
   onCommand,
   onInstanceCount,
   onPickAsset,
+  sliderState,
 }: {
   context: ControlContext;
   onCommand(command: EditorCommand): void;
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
   onPickAsset?(context: ControlContext): void;
+  sliderState?: Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset'>;
 }) {
   const { control, targets } = context;
   const [instanceError, setInstanceError] = useState<string>();
@@ -153,6 +155,12 @@ export function ControlWidget({
           max={control.widget.max}
           step={control.widget.step}
           value={value}
+          displayValue={
+            sliderState && typeof context.value === 'number'
+              ? `${context.value}${control.widget.unit ?? ''}`
+              : undefined
+          }
+          {...sliderState}
           onChange={(event) => set(event.currentTarget.valueAsNumber)}
         />
       );

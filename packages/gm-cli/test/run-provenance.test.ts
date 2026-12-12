@@ -98,6 +98,9 @@ it('rejects dirty and untracked sibling workspace inputs', () => {
   expect(cleanHead(game)).toBeUndefined();
   git('add', '-A');
   git('commit', '-qm', 'shared');
+  writeFileSync(join(root, 'packages/shared/src/new.woff2'), 'untracked font');
+  expect(cleanHead(game)).toBeUndefined();
+  rmSync(join(root, 'packages/shared/src/new.woff2'));
   writeFileSync(join(root, 'packages/shared/src/new.css'), 'untracked');
   expect(cleanHead(game)).toBeUndefined();
 });

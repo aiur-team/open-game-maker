@@ -84,6 +84,20 @@ function windowKey({ id, provider }: ProviderReading): string {
   return parts.join(':') || 'usage';
 }
 
+// Keep the player-facing binding id identical to the corresponding admin resource id.
+export function readingResourceId(reading: ProviderReading): string {
+  if (reading.provider === 'fal') return 'fal/ledger';
+  if (reading.provider === 'elevenlabs') return 'elevenlabs/characters';
+  if (
+    reading.kind === 'prepaid_balance' ||
+    (reading.kind !== 'cap' && reading.provider === 'openrouter' && reading.usedPercent === null)
+  ) {
+    return reading.capacityFreshness ? `${reading.provider}/balance` : 'openrouter/balance';
+  }
+  if (reading.kind === 'cap') return reading.id.includes('/limit/') ? reading.id : reading.id.replace(':', '/');
+  return `${reading.provider}/${windowKey(reading)}`;
+}
+
 function fromReading(reading: ProviderReading, now: Date): EnergyResource {
   const common = {
     id: `${reading.provider}/${windowKey(reading)}`,
@@ -111,7 +125,7 @@ function fromReading(reading: ProviderReading, now: Date): EnergyResource {
     return build(
       {
         ...common,
-        id: 'fal/ledger',
+        id: readingResourceId(reading),
         kind: 'metered_spend',
         serves: ['images'],
         unit: 'usd',
@@ -128,7 +142,7 @@ function fromReading(reading: ProviderReading, now: Date): EnergyResource {
     return build(
       {
         ...common,
-        id: 'elevenlabs/characters',
+        id: readingResourceId(reading),
         kind: 'quota',
         serves: ['voice'],
         unit: 'characters',
@@ -149,7 +163,7 @@ function fromReading(reading: ProviderReading, now: Date): EnergyResource {
     return build(
       {
         ...common,
-        id: reading.capacityFreshness ? `${reading.provider}/balance` : 'openrouter/balance',
+        id: readingResourceId(reading),
         kind: 'prepaid_balance',
         serves: ['coding'],
         unit: 'usd',
@@ -165,12 +179,7 @@ function fromReading(reading: ProviderReading, now: Date): EnergyResource {
   return build(
     {
       ...common,
-      id:
-        reading.kind === 'cap'
-          ? reading.id.includes('/limit/')
-            ? reading.id
-            : reading.id.replace(':', '/')
-          : `${reading.provider}/${windowKey(reading)}`,
+      id: readingResourceId(reading),
       kind: reading.kind,
       serves: reading.service ? [reading.service] : ['coding'],
       unit: reading.kind === 'cap' ? 'usd' : 'percent',

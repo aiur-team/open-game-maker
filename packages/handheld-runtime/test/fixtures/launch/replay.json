@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "meta": {
+    "game": "fixture",
+    "buildId": "dev",
+    "seed": 42,
+    "mode": "test",
+    "device": { "w": 9, "h": 7, "dpr": 1 },
+    "replayable": false
+  },
+  "inputs": [],
+  "keyframes": [],
+  "events": []
+}

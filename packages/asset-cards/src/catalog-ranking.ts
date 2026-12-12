@@ -1,7 +1,9 @@
-import { preparedSearchRank, type PreparedSearchRank } from './search.js';
+import { compareIds } from './catalog-ids.js';
+import { preparedSearchRank, spreadTies, type PreparedSearchRank } from './search.js';
 import type { CatalogAsset } from './catalog.js';
 
 export type CatalogRank = ReturnType<typeof preparedSearchRank>;
+export type RankedCatalogAsset = { asset: CatalogAsset; rank: CatalogRank };
 const normalizedTitles = new WeakMap<CatalogAsset, string>();
 const syntheticRanks = new Map<number, CatalogRank>();
 
@@ -36,4 +38,58 @@ export function catalogRank(
   if (titleMatch) rank.tier = 0.5;
   if (words.length && rank.score === 0) rank.score = 1;
   return rank;
+}
+
+function compareAssets(a: RankedCatalogAsset, b: RankedCatalogAsset): number {
+  return compareCatalogRank(a.rank, b.rank) || compareIds(a.asset.id, b.asset.id);
+}
+
+function keepInPack(pack: RankedCatalogAsset[], row: RankedCatalogAsset, limit: number): void {
+  if (pack.length === limit && compareAssets(row, pack[pack.length - 1]!) >= 0) return;
+  let start = 0;
+  let end = pack.length;
+  while (start < end) {
+    const middle = Math.floor((start + end) / 2);
+    if (compareAssets(row, pack[middle]!) < 0) end = middle;
+    else start = middle + 1;
+  }
+  pack.splice(start, 0, row);
+  if (pack.length > limit) pack.pop();
+}
+
+/** Count every match, but retain only rows that can still reach the first `limit` results. */
+export function rankCatalogMatches(
+  assets: Iterable<CatalogAsset>,
+  rank: (asset: CatalogAsset) => CatalogRank,
+  worded: boolean,
+  limit?: number,
+  filter?: (asset: CatalogAsset) => boolean,
+): { ranked: RankedCatalogAsset[]; matches: Record<string, number>; total: number } {
+  const rows: RankedCatalogAsset[] = [];
+  const packs = new Map<string, RankedCatalogAsset[]>();
+  const matches: Record<string, number> = Object.create(null) as Record<string, number>;
+  let total = 0;
+  for (const asset of assets) {
+    if (filter && !filter(asset)) continue;
+    const id = asset.pack.id;
+    matches[id] = (matches[id] ?? 0) + 1;
+    total++;
+    if (limit === undefined) rows.push({ asset, rank: rank(asset) });
+    else if (limit > 0) {
+      // A discarded row has `limit` predecessors from its own pack, even after ties alternate between packs.
+      const key = worded ? id : '';
+      let pack = packs.get(key);
+      if (!pack) packs.set(key, (pack = []));
+      keepInPack(pack, { asset, rank: rank(asset) }, limit);
+    }
+  }
+  const ordered = (limit === undefined ? rows : [...packs.values()].flat()).sort(compareAssets);
+  const ranked = worded
+    ? spreadTies(
+        ordered,
+        (a, b) => compareCatalogRank(a.rank, b.rank) === 0,
+        (row) => row.asset.pack.id,
+      )
+    : ordered;
+  return { ranked, matches, total };
 }

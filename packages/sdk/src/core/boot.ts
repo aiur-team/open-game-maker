@@ -26,6 +26,7 @@ import { installQa } from './qa.js';
 import { declaredScenarios, startScenario } from './scenarios.js';
 import { dispatchTest } from '../test/dispatch.js';
 import { SdkHooks } from '../test/hooks.js';
+import { missingWasmRequirement } from './wasm-runtime.js';
 
 declare const __GM_BUILD__: BuildKind | undefined;
 
@@ -180,6 +181,19 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     throw new Error('published build cannot enable test mode');
   }
 
+  if (module.manifest.wasmRuntime) {
+    const missing = missingWasmRequirement(module.manifest.wasmRuntime);
+    if (missing) {
+      const message = `Required browser feature is unavailable: ${missing}`;
+      try {
+        send('error', { code: 'runtime-unsupported', message });
+      } finally {
+        bridge.close();
+      }
+      throw new Error(message);
+    }
+  }
+
   const stopFaults =
     typeof window !== 'undefined' && !options.headless
       ? installFaultRelay(window, (fault) => send('fault', fault))
@@ -281,6 +295,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       instance,
       // A scenario run never writes the player's save.
       send: scenario ? () => undefined : send,
+      onSaveWritten: (save) => {
+        if (!scenario) instance.onSaveWritten?.(save);
+      },
       captureThumbnail: () => thumbnails?.current(),
     });
     saveMachineState.current = saveMachine;

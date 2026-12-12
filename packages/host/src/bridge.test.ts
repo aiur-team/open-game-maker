@@ -444,6 +444,19 @@ describe('HostBridge', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it('disposes a frame after a terminal runtime-unsupported failure', async () => {
+    const code = 'runtime-unsupported';
+    const onFatal = vi.fn();
+    const { bridge, close, inbound } = harness(() => 'owner', { onFatal });
+    const onError = vi.fn();
+    bridge.onError(onError);
+    inbound({ v: 1, id: 'runtime-failure', t: 'error', payload: { code, message: 'missing capability' } });
+    expect(onError).toHaveBeenCalledWith({ code, message: 'missing capability' });
+    expect(onFatal).toHaveBeenCalledOnce();
+    expect(close).toHaveBeenCalledOnce();
+    await expect(bridge.whenReady).rejects.toMatchObject({ code: 'closed' });
+  });
+
   it('keeps waiting while the game reports startup download progress, then fails once it goes silent', () => {
     // A phone on a slow link spends longer than the deadline downloading startup assets; that is not a dead frame.
     vi.useFakeTimers();

@@ -20,18 +20,3 @@
   flex-direction: column;
   gap: 6px;
 }
-.adjust-summary-row.ogm-glass-button {
-  justify-content: space-between;
-  width: 100%;
-  min-height: 56px;
-  text-align: left;
-}
-.adjust-summary-row span {
-  display: flex;
-  flex-direction: column;
-}
-.adjust-summary-row .catalogue-used {
-  position: static;
-  display: inline-flex;
-  flex-direction: row;
-}

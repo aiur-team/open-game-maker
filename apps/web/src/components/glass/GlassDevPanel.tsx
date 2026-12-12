@@ -1,0 +1,249 @@
+import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { GlassButton, GlassOrb, GlassPane } from './Glass';
+import { GlassControlReset } from './GlassForms';
+import { GlassEditorPickIcon, type EditorPickId } from './GlassEditorPickIcon';
+import './glass-dev-panel.css';
+
+type DevPanelActionsProps = {
+  onRevert(): void;
+  onSave(): void;
+  revertDisabled?: boolean;
+  saveDisabled?: boolean;
+  revertLabel?: string;
+  saveLabel?: string;
+};
+
+export function GlassDevPanelActions({
+  onRevert,
+  onSave,
+  revertDisabled,
+  saveDisabled,
+  revertLabel = 'Revert',
+  saveLabel = 'Save as default',
+}: DevPanelActionsProps) {
+  return (
+    <footer className="ogm-dev-panel-actions">
+      <GlassButton tone="ghost" size="sm" onClick={onRevert} disabled={revertDisabled}>
+        {revertLabel}
+      </GlassButton>
+      <GlassButton tone="go" size="sm" onClick={onSave} disabled={saveDisabled}>
+        {saveLabel}
+      </GlassButton>
+    </footer>
+  );
+}
+
+type DevPanelProps = Omit<DevPanelActionsProps, 'revertDisabled'> & {
+  title: string;
+  changed: number;
+  children: ReactNode;
+  saving?: boolean;
+  error?: string;
+  headerControls?: ReactNode;
+  className?: string;
+};
+
+export function GlassDevPanel({
+  title,
+  changed,
+  children,
+  saving = false,
+  error,
+  headerControls,
+  className,
+  saveDisabled,
+  ...actions
+}: DevPanelProps) {
+  const [expanded, setExpanded] = useState(true);
+  const bodyId = useId();
+  const inactive = changed === 0 || saving;
+  return (
+    <GlassPane
+      strong
+      role="region"
+      className={['ogm-dev-panel', className].filter(Boolean).join(' ')}
+      aria-label={title}
+    >
+      <header className="ogm-dev-panel-header">
+        <h2>{title}</h2>
+        {changed > 0 && (
+          <span className="ogm-dev-panel-count" aria-label={`${changed} changed`}>
+            {changed}
+          </span>
+        )}
+        {headerControls}
+        <GlassOrb
+          size="sm"
+          aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
+          aria-expanded={expanded}
+          aria-controls={bodyId}
+          onClick={() => setExpanded((open) => !open)}
+        >
+          <Chevron up={!expanded} />
+        </GlassOrb>
+      </header>
+      <div id={bodyId} className="ogm-dev-panel-content" hidden={!expanded}>
+        <div className="ogm-dev-panel-body">
+          {error && <p role="alert">{error}</p>}
+          {children}
+        </div>
+        <GlassDevPanelActions {...actions} revertDisabled={inactive} saveDisabled={inactive || saveDisabled} />
+      </div>
+    </GlassPane>
+  );
+}
+
+function Chevron({ size = 18, up = false }: { size?: number; up?: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      width={size}
+      height={size}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      <path d={up ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} />
+    </svg>
+  );
+}
+
+export function GlassDevControlGroup({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <section className="ogm-dev-control-group" aria-label={label}>
+      <h3>
+        {label}
+        <Chevron size={16} />
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+export function GlassDevControl({
+  label,
+  changed = false,
+  reset,
+  children,
+}: {
+  label: string;
+  changed?: boolean;
+  reset?: ComponentProps<typeof GlassControlReset>;
+  children: ReactNode;
+}) {
+  return (
+    <div className="ogm-dev-control" data-changed={changed || undefined}>
+      <span className="ogm-dev-control-label">{label}</span>
+      {children}
+      {changed && reset && <GlassControlReset {...reset} />}
+    </div>
+  );
+}
+
+export function GlassDevSwatches({
+  label,
+  value,
+  options,
+  onValueChange,
+  disabled,
+}: {
+  label: string;
+  value?: string;
+  options: readonly ({ value: string; label: string } & (
+    { color: string; spectrum?: never } | { spectrum: true; color?: never }
+  ))[];
+  onValueChange(value: string): void;
+  disabled?: boolean;
+}) {
+  return (
+    <div className="ogm-dev-swatches" role="group" aria-label={label}>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-label={option.label}
+          aria-pressed={option.value === value}
+          disabled={disabled}
+          data-spectrum={option.spectrum}
+          style={option.color ? { backgroundColor: option.color } : undefined}
+          onClick={() => onValueChange(option.value)}
+        />
+      ))}
+    </div>
+  );
+}
+
+export function GlassDevAction({
+  icon,
+  children,
+  className,
+  ...props
+}: Omit<ComponentProps<typeof GlassButton>, 'size'> & { icon?: ReactNode }) {
+  return (
+    <GlassButton {...props} size="sm" className={['ogm-dev-action', className].filter(Boolean).join(' ')}>
+      {icon}
+      {children}
+    </GlassButton>
+  );
+}
+
+export function GlassEditorPicks({
+  children,
+  label = 'Editor panels',
+  orientation = 'vertical',
+  className,
+}: {
+  children: ReactNode;
+  label?: string;
+  orientation?: 'horizontal' | 'vertical';
+  className?: string;
+}) {
+  return (
+    <GlassPane
+      className={['ogm-editor-picks', className].filter(Boolean).join(' ')}
+      data-orientation={orientation}
+      role="navigation"
+      aria-label={label}
+    >
+      {children}
+    </GlassPane>
+  );
+}
+
+const pickLabels: Record<EditorPickId, string> = {
+  map: 'Map',
+  arena: 'Arena',
+  visuals: 'Visuals',
+  characters: 'Characters',
+  tuning: 'Tuning',
+  audio: 'Audio',
+  chat: 'Chat',
+};
+
+export function GlassEditorPick({
+  id,
+  label = pickLabels[id],
+  selected,
+  className,
+  onClick,
+  ...props
+}: Omit<ComponentProps<typeof GlassOrb>, 'id' | 'aria-label' | 'pressed' | 'children' | 'tone' | 'size' | 'badge'> & {
+  id: EditorPickId;
+  label?: string;
+  selected?: boolean;
+}) {
+  return (
+    <GlassOrb
+      {...props}
+      className={['ogm-editor-pick', className].filter(Boolean).join(' ')}
+      aria-label={label}
+      pressed={selected}
+      onClick={onClick}
+    >
+      <GlassEditorPickIcon id={id} />
+    </GlassOrb>
+  );
+}

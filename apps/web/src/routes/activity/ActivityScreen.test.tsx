@@ -252,7 +252,7 @@ describe('Activity', () => {
         <ActivityScreen />
       </MemoryRouter>,
     );
-    expect(screen.getByText('Nothing running')).toBeInTheDocument();
+    expect(screen.getByText('Nothing running').closest('.ogm-glass-empty-state')).toBeVisible();
     expect(screen.queryByText(/0 done|no activity|unavailable/i)).not.toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     state.workCount = 1;

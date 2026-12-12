@@ -13,6 +13,8 @@ it('warns about all missing related work while retaining the ticket link gate', 
     execFileSync('git', ['-C', root, '-c', 'user.name=test', '-c', 'user.email=test@example.test', ...args]);
   git('init', '-q');
   writeFileSync(join(root, 'README.md'), 'base');
+  mkdirSync(join(root, 'apps', 'web'), { recursive: true });
+  writeFileSync(join(root, 'apps', 'web', 'package.json'), '{}');
   git('add', '-A');
   git('commit', '-qm', 'base');
   git('update-ref', 'refs/remotes/origin/main', 'HEAD');
@@ -83,6 +85,44 @@ it('requires a ticket link for documentation-only PRs without reading GitHub', a
   git('commit', '-qm', 'docs');
   writeFileSync(join(root, 'pr.md'), '');
   const ctx = { cwd: root, env: { PATH: process.env.PATH }, json: false, err() {}, out() {} } as GmContext;
+  expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(1);
+});
+
+it('keeps unrelated standalone docs independent of label lookup while checking UI design docs', async () => {
+  const root = tempDir('gm-pr-standalone-docs-');
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', root, '-c', 'user.name=test', '-c', 'user.email=test@example.test', ...args]);
+  git('init', '-q');
+  writeFileSync(join(root, 'README.md'), 'base');
+  git('add', 'README.md');
+  git('commit', '-qm', 'base');
+  git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  writeFileSync(join(root, 'README.md'), 'updated');
+  git('add', 'README.md');
+  git('commit', '-qm', 'docs');
+  const bin = join(root, 'bin');
+  mkdirSync(bin);
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho unavailable >&2\nexit 1\n');
+  chmodSync(join(bin, 'gh'), 0o755);
+  writeFileSync(join(root, 'pr.md'), 'Refs #10\n');
+  const ctx = { cwd: root, env: { PATH: `${bin}:${process.env.PATH}` }, json: false, err() {}, out() {} } as GmContext;
+  expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(0);
+  mkdirSync(join(root, 'design'), { recursive: true });
+  writeFileSync(join(root, 'design', 'ui.md'), 'UI design');
+  git('add', 'design');
+  git('commit', '-qm', 'ui design');
+  expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(1);
+  git('rm', '-r', 'design');
+  mkdirSync(join(root, 'docs', 'design'), { recursive: true });
+  writeFileSync(join(root, 'docs', 'design', 'hud.md'), 'HUD design');
+  git('add', 'docs');
+  git('commit', '-qm', 'move design docs');
+  expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(1);
+  git('rm', '-r', 'docs');
+  mkdirSync(join(root, 'src', 'ui'), { recursive: true });
+  writeFileSync(join(root, 'src', 'ui', 'hud.md'), 'HUD design');
+  git('add', 'src');
+  git('commit', '-qm', 'move ui docs');
   expect(await command.run(ctx, [], { body: 'pr.md', base: 'origin/main', pr: 99 })).toBe(1);
 });
 

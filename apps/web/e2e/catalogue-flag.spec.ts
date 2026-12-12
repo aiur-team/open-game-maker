@@ -34,7 +34,8 @@ test('flagging an asset sends the note, asset id and preview link to the chosen 
   page,
 }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'The viewport is set here; one browser covers it');
-  test.setTimeout(180_000); // Three viewport screenshots use the software renderer in CI.
+  // Three screenshots can take almost a minute on the parallel CI software renderer.
+  test.setTimeout(120_000);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.route('https://fonts.googleapis.com/**', (route) =>
     route.fulfill({ contentType: 'text/css; charset=utf-8', body: '' }),

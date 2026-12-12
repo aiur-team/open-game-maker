@@ -9,6 +9,7 @@ import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { answerJobCommand } from '../build-chat/commands';
 import { AiurComposer } from '../build-chat/AiurComposer';
+import { newGameAssetDraftKey } from '../build-chat/asset-draft';
 import { formatUnitCount } from '../build-chat/units';
 import { AiurConversation, draftJobScope, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { admitNewGame, type AdmissionResult, type SupportedOffer } from './admit';
@@ -175,6 +176,8 @@ export function ScopeChat({
         dictationTarget={dictationTarget}
         placeholder="Message the builder"
         attachmentsEnabled={Boolean(scopeSession.jobId)}
+        assetDraftKey={newGameAssetDraftKey}
+        assetGame={gameId === 'new-draft' ? undefined : { id: gameId, name: gameId }}
         postText={(_jobId, text, attachments) => scopeSession.send(text, attachments)}
         onOptimistic={scopeSession.jobId ? scopeSession.addMessage : undefined}
       />
@@ -184,23 +187,19 @@ export function ScopeChat({
   return (
     <div className="talk-host">
       <section className="talk-chat" aria-label="Scope conversation">
-        {scopeSession.jobId ? (
-          // New Game creation uses the same conversation component as the job modal; aiur replaces the transcript and
-          // composer once its element is installed, and the admission controls stay Open Game Maker's.
-          <AiurConversation
-            scope={
-              gameId === 'new-draft' && scopeSession.sessionId
-                ? draftJobScope(scopeSession.sessionId, scopeSession.jobId)
-                : jobScope(gameId, scopeSession.jobId, null)
-            }
-            title="New game"
-            onAnswer={answer}
-          >
-            {conversation}
-          </AiurConversation>
-        ) : (
-          conversation
-        )}
+        {/* Keep the fallback mounted while the builder joins so an unfinished message is not lost. */}
+        <AiurConversation
+          enabled={Boolean(scopeSession.jobId)}
+          scope={
+            gameId === 'new-draft' && scopeSession.sessionId
+              ? draftJobScope(scopeSession.sessionId, scopeSession.jobId ?? 'draft:pending')
+              : jobScope(gameId, scopeSession.jobId ?? 'draft:pending', null)
+          }
+          title="New game"
+          onAnswer={answer}
+        >
+          {conversation}
+        </AiurConversation>
         {refusal?.error === 'energy_limit_reached' ? (
           // The agreed scope stays in this draft, so the sheet shows it saved (#2255).
           <LimitReachedSheet

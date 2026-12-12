@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { assetCardMetaDefs, type AssetCard } from './card.generated.js';
 import { assetCreditSchema } from './credits.js';
 
-export const tierSchema = z.enum(['desktop', 'mobile', 'low']);
+export const webTierSchema = z.enum(['desktop', 'mobile', 'low']);
+export type WebTier = z.infer<typeof webTierSchema>;
+export const tierSchema = z.enum([...webTierSchema.options, 'mini']);
 export type Tier = z.infer<typeof tierSchema>;
 
 /**
@@ -78,31 +80,42 @@ const tierTotalsSchema = z.strictObject({
   desktop: phaseTotalsSchema,
   mobile: phaseTotalsSchema,
   low: phaseTotalsSchema,
+  mini: phaseTotalsSchema.optional(),
 });
 const tierBytesSchema = z.strictObject({
   desktop: z.number().int().min(0),
   mobile: z.number().int().min(0),
   low: z.number().int().min(0),
+  mini: z.number().int().min(0).optional(),
 });
 
-export const cachePlanSchema = z.looseObject({
-  version: z.literal(1),
-  gameId: z.string(),
-  buildId: z.string(),
-  built: z.iso.datetime(),
-  sdkVersion: z.string(),
-  tiers: z.array(tierSchema).min(1),
-  entries: z.array(cachePlanEntrySchema),
-  totals: tierTotalsSchema,
-  lineage: z
-    .strictObject({
-      previousBuildId: z.string().min(1),
-      added: z.array(digestSchema),
-      removed: z.array(digestSchema),
-      addedBytes: tierBytesSchema,
-    })
-    .optional(),
-});
+export const cachePlanSchema = z
+  .looseObject({
+    version: z.literal(1),
+    gameId: z.string(),
+    buildId: z.string(),
+    built: z.iso.datetime(),
+    sdkVersion: z.string(),
+    tiers: z.array(tierSchema).min(1),
+    entries: z.array(cachePlanEntrySchema),
+    totals: tierTotalsSchema,
+    lineage: z
+      .strictObject({
+        previousBuildId: z.string().min(1),
+        added: z.array(digestSchema),
+        removed: z.array(digestSchema),
+        addedBytes: tierBytesSchema,
+      })
+      .optional(),
+  })
+  .refine((plan) => !plan.tiers.includes('mini') || plan.totals.mini !== undefined, {
+    path: ['totals', 'mini'],
+    message: 'cache plans declaring the mini tier require mini totals',
+  })
+  .meta({
+    if: { properties: { tiers: { type: 'array', contains: { const: 'mini' } } } },
+    then: { properties: { totals: { type: 'object', properties: { mini: {} }, required: ['mini'] } } },
+  });
 export type CachePlan = z.infer<typeof cachePlanSchema>;
 
 const fileEntrySchema = z.looseObject({

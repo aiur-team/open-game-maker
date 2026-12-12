@@ -1,4 +1,4 @@
-import { closeSync } from 'node:fs';
+import { closeSync, openSync } from 'node:fs';
 import { mkdtemp, rm, symlink, unlink, writeFile } from 'node:fs/promises';
 import { createConnection, createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -35,10 +35,13 @@ describe.skipIf(process.platform !== 'linux')('QA sandbox output boundary', () =
   it('pins the socket inode and rejects a replacement symlink', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'ogm-qa-socket-'));
     const path = join(dir, 'daemon.sock');
+    // Bind through the directory descriptor so long TMPDIR values do not exceed sun_path.
+    const directoryFd = openSync(dir, 'r');
+    const bindPath = `/proc/self/fd/${directoryFd}/daemon.sock`;
     const server = createServer((socket) => socket.end('original'));
     let fd: number | undefined;
     try {
-      await new Promise<void>((resolve) => server.listen(path, resolve));
+      await new Promise<void>((resolve) => server.listen(bindPath, resolve));
       fd = openDaemonSocket(path);
       await unlink(path);
       await symlink('/does-not-exist', path);
@@ -56,6 +59,7 @@ describe.skipIf(process.platform !== 'linux')('QA sandbox output boundary', () =
     } finally {
       if (fd !== undefined) closeSync(fd);
       await new Promise<void>((resolve) => server.close(() => resolve()));
+      closeSync(directoryFd);
       await rm(dir, { recursive: true, force: true });
     }
   });

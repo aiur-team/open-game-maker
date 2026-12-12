@@ -14,13 +14,14 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
 | Home, card tilts toward the thumb | [HomeTilt](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeTilt) | existing | `/all` Tile, `tilt.ts` | #2160, #2161 |
 | Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail | #1419 |
-| New Game steps | [NewGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGame) | existing | `/new` NewGameScreen | #1419, #1424 |
+| New Game steps | [NewGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGame) | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537 |
 | New Game interview | [NewGameChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGameChat) | Monday | scope-chat | #1424, #1412, #1413 |
 | Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud | #1420, #1394 |
 | Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`) | #1542 |
 | Pause menu (play) | [PauseMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseMenu) | existing | PlatformHud, game-menu/family | #1420, #2155 |
 | Game credits (pause menu; app Settings has no Credits row) | [PauseCredits](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseCredits) | existing | PlatformHud credits page, CreditsList | #2160 |
 | Editor | [Editor](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Editor) | existing | `/g/:id?mode=edit` EditWorkspace, features/editor | #1420 (chrome), #1449 |
+| Editor asset picker | [CatEditorAnim](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-CatEditorAnim), [CatEditorMusic](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-CatEditorMusic) | existing | `EditorPicker`; catalogue add returns to the same editor slot | #1525 |
 | Menu and reviews (phone and tablet, approved) | `prototypes/menus-reviews-1789/` | Monday extension | StudioMenu, NeedsYou | #1789 |
 | Reviews list: one card per round, wait pill, dismiss + undo (awaiting review) | [ReviewsList](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ReviewsList), [ReviewsListSwipe](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ReviewsListSwipe), [ReviewsListUndo](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ReviewsListUndo), [ReviewsListDesktop](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ReviewsListDesktop) | existing restyle | NeedsYou, review/model `reviewCards` | #1914 |
 | Tasks (Reviews renamed): menu, list, admin-only Executor chat folded to one bar, chat open | [TasksGames](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksGames), [TasksMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksMenu), [Tasks](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Tasks), [TasksChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksChat), [TasksPlayer](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksPlayer), [TasksLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksLandscape), [TasksKit](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TasksKit) | Reviews restyle + new chat | StudioMenu, NeedsYou | #2191 |
@@ -29,8 +30,8 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Two-way voice | [VoiceLive](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-VoiceLive) | Monday | build-chat/voice | #1413, #1425 |
 | Report a bug | [BugReport](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-BugReport) | Monday | BugComposer, bug-report | #1334, #1450, #1408 |
 | Review question | [Review](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Review) | existing | `/game/:id/review/:cmd`, commands-inbox | #1426, #1415 |
-| Activity list | [Activity](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Activity) | Monday | worker-builds BuildTracker | #1451 |
-| Ticket conversation | [TicketChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TicketChat) | Monday | TicketConversation | #1451, #1417 |
+| Activity list | [Activity](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Activity) | Monday | worker-builds BuildTracker, `GlassEmptyState` | #1451, #2537 |
+| Ticket conversation | [TicketChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TicketChat) | Monday | TicketConversation, `GlassChatStep` | #1451, #1417, #2537 |
 | Workflow progress: one request's stages, review gates and parallel lanes (pass 2, awaiting review) | [WorkflowProgress](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-WorkflowProgress) | future | none (aiur workflow state; worker-builds BuildTracker shows one bar) | #1663; with #2159 |
 | Visual updates with capture time (pass 2, awaiting review) | [VisualUpdates](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-VisualUpdates) | future | none | #1663 |
 | Chat with an embedded review (pass 2, awaiting review) | [ChatReviews](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ChatReviews) | future | TicketConversation, review sheet | #1663; #1426 |
@@ -82,7 +83,7 @@ Canvas page **Developer console**. All of it is **Monday design, post-Monday bui
 | Arena, Dusk Helm, phone portrait | [Arena](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Arena) | Monday design, post-Monday build | OG #1102, core #1472 |
 | Arena, phone landscape | [ArenaLandscape](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-ArenaLandscape) | Monday design, post-Monday build | OG #1102 |
 | Visuals with before/after compare | [Visuals](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Visuals) | Monday design, post-Monday build | core #1472 |
-| Dev panel kit, picks per game | [DevPanelKit](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-DevPanelKit) | Monday design, post-Monday build | core #1472, #1449 |
+| Dev panel kit, picks per game | [DevPanelKit](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-DevPanelKit) | Shared controls at `/admin/ui#editor` | #2537, editor panel layout #2526 |
 | Choice: picks as bottom tabs | [PicksTabs](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PicksTabs) | choice | core #1472 |
 | Choice: panel as side drawer | [PanelDrawer](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PanelDrawer) | choice | core #1472 |
 
@@ -112,7 +113,10 @@ replaces that row of stills with real artboards on their page.
 | Menu family (play, edit and select menus, light and dark) | `DsMenufamily01`–`06` | approved, building | [prototype](https://claude.ai/artifact/ULfHk9cr6PV9humtkYg9xf), `menu-family-2155/` | #2155 |
 | Settings, cog (Versions, Access), Activity, play controls, run options | `DsSettings01`–`10` | approved, building | [prototype](https://claude.ai/artifact/KBsE67ffRHKjFZiqziNcMe), `settings-2041/` | #2041 |
 | Catalogue | `DsCatalogue01`–`08` | approved, building, with Kevin's changes not yet in the stills: three columns on phone when a level has many assets; Low Poly is one subcategory, sortable by pack; asset tile images release abandoned requests on filter changes | [prototype](https://claude.ai/artifact/EdUFpG2CmzJWuHo5Ki7qCF), `catalog-2157/` | #2157 |
+| Game asset scope | `AssetScope`, `AssetScopeLandscape`, `AssetScopeStyles`, `AssetScopeStylesLandscape` | R10 approved | `docs/design/ux-canvas/project/` | #2382 |
 | Usage (creator and admin, Minerals and Gas) | `DsUsage01`–`07` | pending review | `usage-2158/` | #2158 |
 | Workflow indicator in chat | `DsWorkflowinchat01`–`05` | pending review | [prototype](https://claude.ai/artifact/6Nzcdw1BwVajqb8tCJ311c), `workflow-2159/` | #2159 |
 
-Catalogue audio result tiles use `AudioAssetTile` with each file's cached waveform and playback progress (core #2517); the canvas artboard update is an Executor follow-up.
+The catalogue, New Game assets step, editor asset sheet, game allowlist and chat drawer use `GlassAssetBrowser` (core #2538). Start with asset type, then drill down with breadcrumbs. Visual assets group by look, style family and category. Pack filters and sorting stay available below the top level. Game-context browsers start on Allowed and can switch to All assets. Audio results show album art and the file's cached waveform and playback progress (core #2517). The Wave 3 approved artboards are pinned in PR #2603 at canvas `1797062506-120d`. Game-scoped cards use protected taxonomy thumbnails at 1x or 2x when available. The existing art and varied samples remain the fallback. Review controls open above the current screen, and phone selection separates running vote totals from the selected group.
+
+Chat's plus orb opens the shared asset browser in a bottom drawer (`ABChat`, core #2538). Select assets and press the message orb to add removable tags to the draft. The file attachment action remains in the drawer.

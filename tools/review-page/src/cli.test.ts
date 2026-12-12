@@ -263,7 +263,7 @@ it('builds a publish bundle, records a version, and relays picks once', () => {
     );
     const playGate = executable(
       'play-gate',
-      `console.log(JSON.stringify({url:process.argv[4],browser:'webkit',verdict:'pass',durationMs:60000,generation:'00000000-0000-0000-0000-000000000000',viewport:{width:390,height:844,deviceScaleFactor:3,hasTouch:true}}));`,
+      `console.log(JSON.stringify({url:process.argv[4],browser:'webkit',verdict:'pass',sessionRole:'qa',sessionVerified:true,durationMs:60000,generation:'00000000-0000-0000-0000-000000000000',viewport:{width:390,height:844,deviceScaleFactor:3,hasTouch:true}}));`,
     );
     const config = join(root, 'config.json');
     const inventory = join(root, 'inventory.json');
@@ -292,7 +292,12 @@ it('builds a publish bundle, records a version, and relays picks once', () => {
         mediaRoots: [assets],
         feeds: { rounds: feed },
         playLinks,
-        playGate: { command: playGate, origins: ['https://example.invalid'] },
+        playGate: {
+          command: playGate,
+          origins: ['https://example.invalid'],
+          storageState: '/private/qa.json',
+          liveStorageState: '/private/live.json',
+        },
         output: out,
         state,
         artifactUrl: 'https://example.invalid/artifact',
@@ -443,7 +448,7 @@ it('keeps a playable ticket card when a duplicate command is blocked', () => {
     );
     const playGate = executable(
       'play-gate',
-      `console.log(JSON.stringify({url:process.argv[4],browser:'webkit',verdict:'pass',durationMs:60000,generation:'00000000-0000-0000-0000-000000000000',viewport:{width:390,height:844,deviceScaleFactor:3,hasTouch:true}}));`,
+      `console.log(JSON.stringify({url:process.argv[4],browser:'webkit',verdict:'pass',sessionRole:'qa',sessionVerified:true,durationMs:60000,generation:'00000000-0000-0000-0000-000000000000',viewport:{width:390,height:844,deviceScaleFactor:3,hasTouch:true}}));`,
     );
     const inventory = join(root, 'inventory.json');
     writeFileSync(inventory, '[]');
@@ -463,7 +468,7 @@ it('keeps a playable ticket card when a duplicate command is blocked', () => {
           },
         ],
         mediaRoots: [root],
-        playGate: { command: playGate, origins: ['https://example.test'] },
+        playGate: { command: playGate, origins: ['https://example.test'], storageState: '/private/qa.json' },
         output: join(root, 'out'),
         state: join(root, 'state'),
         artifactUrl: 'https://example.test',

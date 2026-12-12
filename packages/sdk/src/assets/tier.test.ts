@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
 import { DPR_CAP, pickTier, readSignals, rememberTier } from './tier.js';
 
@@ -46,8 +46,17 @@ describe('pickTier', () => {
     ).toBe('mobile');
   });
 
+  it.each(['override', 'remembered'] as const)('ignores Mini from a supplied %s signal', (field) => {
+    const legacyBrowserSignals = { coarse: false, iOS: false, dpr: 1, [field]: 'mini' };
+    expect(pickTier(legacyBrowserSignals)).toBe('desktop');
+  });
+
+  it('returns one of the three web tiers', () => {
+    expectTypeOf(pickTier).returns.toEqualTypeOf<'desktop' | 'mobile' | 'low'>();
+  });
+
   it('exposes the researched DPR caps', () => {
-    expect(DPR_CAP).toEqual({ desktop: 2, mobile: 1.5, low: 1 });
+    expect(DPR_CAP).toEqual({ desktop: 2, mobile: 1.5, low: 1, mini: 1 });
   });
 });
 
@@ -96,6 +105,19 @@ describe('browser tier signals', () => {
     } as unknown as Window;
 
     expect(readSignals(win)).toMatchObject({ override: null, remembered: null });
+  });
+
+  it('keeps Mini out of browser tier selection', () => {
+    const win = {
+      devicePixelRatio: 1,
+      location: { search: '?tier=mini' },
+      localStorage: { getItem: vi.fn(() => 'mini') },
+      matchMedia: vi.fn(() => ({ matches: false })),
+      navigator: { hardwareConcurrency: 8, maxTouchPoints: 0, userAgent: 'Desktop' },
+    } as unknown as Window;
+
+    expect(readSignals(win)).toMatchObject({ override: null, remembered: null });
+    expect(pickTier(readSignals(win))).toBe('desktop');
   });
 
   it('remembers a computed tier but never the testing override', () => {

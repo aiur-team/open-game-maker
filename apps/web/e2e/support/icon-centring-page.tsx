@@ -28,8 +28,8 @@ import '../../src/features/game-menu/family/menu-family.css';
 import { Icon } from '../../src/components/Icon';
 import { GlassOrb } from '../../src/components/glass';
 import { CatalogueIcon, catalogueIconNames } from '../../src/components/glass/CatalogueIcon';
+import { GlassEditorPickIcon } from '../../src/components/glass/GlassEditorPickIcon';
 import { PreviewIcon } from '../../src/components/glass/catalogue/PreviewIcon';
-import { DevPanelIcon } from '../../src/features/editor/DevPanelIcon';
 import { ICONS } from '../../src/icons';
 import { CogGlyph } from '../../src/routes/games/CogGlyph';
 import kit from '../../src/routes/glass-kit.module.css';
@@ -43,13 +43,14 @@ const preview: Record<Parameters<typeof PreviewIcon>[0]['name'], true> = {
   pause: true,
   swap: true,
 };
-const devPanel: Record<Parameters<typeof DevPanelIcon>[0]['id'], true> = {
+const devPanel: Record<Parameters<typeof GlassEditorPickIcon>[0]['id'], true> = {
   map: true,
   arena: true,
   visuals: true,
   characters: true,
   tuning: true,
   audio: true,
+  chat: true,
 };
 
 function Orb({ probe, children }: { probe: string; children: ReactNode }) {
@@ -110,7 +111,7 @@ function Page() {
       ))}
       {(Object.keys(devPanel) as (keyof typeof devPanel)[]).map((id) => (
         <Orb key={id} probe={`dev panel ${id}`}>
-          <DevPanelIcon id={id} />
+          <GlassEditorPickIcon id={id} />
         </Orb>
       ))}
       {Object.entries(TOUCH_ICON_SVG).map(([name, svg]) => (

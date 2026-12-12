@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OgmHost } from '../../app/testHook';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { App } from '../../app/App';
+import { queryClient } from '../../app/query';
 import { bugContext } from '../../features/bug-report';
 import { GamesScreen } from '../games/GamesScreen';
 import { route as gameRoute } from './route';
@@ -17,6 +18,7 @@ type MockFrameState = {
   back?: { enabled: boolean; label?: string };
   manifest?: unknown;
   editorPanels?: Record<string, { visible: boolean; values?: Record<string, unknown> }>;
+  hd2d?: { doc: unknown; weather?: string };
   error?: string;
   errorCode?: string;
   load?: { phase: 'boot' | 'ready' | 'stream'; loaded: number; total: number; done: boolean };
@@ -71,6 +73,7 @@ vi.mock('../../lib/api/capability', () => ({
 const host = vi.hoisted(() => {
   const controller = {
     applyDesign: vi.fn(),
+    applyHd2d: vi.fn(),
     editorAction: vi.fn(),
     back: vi.fn(),
     camera: vi.fn(),
@@ -107,6 +110,16 @@ const host = vi.hoisted(() => {
 });
 
 vi.mock('../../features/editor/api', () => editorApi);
+// MapEditor has its own tests for editing a scene; this stateful stand-in checks that navigation keeps it mounted.
+vi.mock('../../features/editor/map/MapEditor', async () => {
+  const { useState } = await import('react');
+  return {
+    MapEditor: () => {
+      const [draft, setDraft] = useState('original');
+      return <input aria-label="Map draft" value={draft} onChange={(event) => setDraft(event.target.value)} />;
+    },
+  };
+});
 /* The signed-in game maker who owns the default game; tests switch it to a player or another user. */
 const session = vi.hoisted(() => ({
   userId: 'owner',
@@ -163,7 +176,10 @@ vi.mock('../../features/room/useRoomRuntime', async (importOriginal) => {
     },
   };
 });
-vi.mock('../games/useBranches', () => ({ useBranches: () => ({ data: branchList.value }) }));
+vi.mock('../games/useBranches', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../games/useBranches')>()),
+  useBranches: () => ({ data: branchList.value }),
+}));
 vi.mock('../../features/editor/frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/editor/frame')>()),
   ...host,
@@ -218,6 +234,15 @@ function LocationProbe() {
   return <output data-testid="location-search">{search}</output>;
 }
 
+function CatalogueProbe() {
+  const navigate = useNavigate();
+  return (
+    <div data-testid="catalogue-child">
+      <button onClick={() => navigate(-1)}>Return to editor</button>
+    </div>
+  );
+}
+
 function renderGame(
   entry = '/g/game',
   client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
@@ -232,6 +257,7 @@ function renderGame(
           <Routes>
             <Route path="/g/:gameId" element={<GameScreen {...props} />}>
               <Route path="versions" element={<div>Versions</div>} />
+              <Route path="assets" element={<CatalogueProbe />} />
               <Route path="assets/scope" element={<div>Scope access page</div>} />
             </Route>
             <Route path="/all" element={<h1>Games destination</h1>} />
@@ -383,6 +409,25 @@ describe('GameScreen', () => {
     renderGame('/g/game/assets/scope');
     expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
     expect(screen.queryByText('Scope access page')).toBeNull();
+  });
+  it('offers retry when account verification fails in the editor catalogue', async () => {
+    session.meError = true;
+    renderGame('/g/game/assets?mode=edit&add=1');
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(screen.queryByTestId('catalogue-child')).toBeNull();
+  });
+  it('offers retry when account verification fails on the versions page', async () => {
+    session.meError = true;
+    renderGame('/g/game/versions');
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeVisible();
+    expect(screen.queryByText('Versions')).toBeNull();
+  });
+  it('does not render a game error over an accessible child page', async () => {
+    editorApi.getDesignSnapshot.mockRejectedValue(new Error('offline'));
+    const { container } = renderGame('/g/game/versions');
+    expect(await screen.findByText('Versions')).toBeVisible();
+    await waitFor(() => expect(editorApi.getDesignSnapshot).toHaveBeenCalled());
+    await waitFor(() => expect(container.querySelector('.screen-error')).toBeNull());
   });
   it('does not reuse another account’s cached edit access', async () => {
     session.userId = 'other';
@@ -713,6 +758,101 @@ describe('GameScreen', () => {
     expect(screen.queryByRole('group', { name: 'Game orientation' })).toBeNull();
     expect(screen.queryByRole('button', { name: /(Wide|Vertical) game/ })).toBeNull();
     expect(container.querySelector('.game-stage .game-frame')).not.toBeNull();
+  });
+
+  it('restores a returned asset picker and consumes only its navigation parameters', async () => {
+    mockPublishedBuild();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string | URL | Request) => {
+        if (String(input).endsWith('/assets/allowlist')) return Response.json({ assets: [] });
+        return Response.json({});
+      }),
+    );
+    renderGame('/g/game?mode=edit&v=main&scene=map&assetPicker=scene.music');
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+    act(() => {
+      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
+        bridgeState: 'ready',
+        dropped: 0,
+        hd2d: {
+          doc: {
+            version: 1,
+            lighting: {
+              ambient: { color: '#ffffff', intensity: 1 },
+              shafts: {
+                direction: 1.1,
+                color: '#ffd77a',
+                intensity: 0.4,
+                count: 5,
+                cycle: 8,
+                chance: 0.8,
+                when: { weather: ['clear'] },
+              },
+            },
+            focus: { mode: 'depthBands', target: 'player', smoothing: 0.15, strength: 0.6, range: 0.25 },
+            atmosphere: {},
+            particles: { emitters: [], wind: { direction: [1, 0, 0], strength: 1, seed: 1 } },
+          },
+        },
+        manifest: {
+          id: 'cellar',
+          sdk: '^1',
+          title: 'Goblin Cellar',
+          inputs: { actions: {} },
+          presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
+          view: 'main',
+          dimension: '2d',
+          capabilities: [],
+          palette: { categories: [], items: [] },
+          tools: ['select'],
+          gizmos: {},
+          saves: false,
+          overrides: { aliases: {}, retired: [] },
+          controls: [
+            {
+              id: 'scene.music',
+              label: 'Music',
+              scope: 'global',
+              path: '/globals/scene.music',
+              widget: { kind: 'asset', assetKind: 'music' },
+              default: { id: 't3:game/default' },
+            },
+          ],
+        },
+      });
+    });
+    await waitFor(() => expect(document.querySelector('.ogm-editor-picker[aria-label="Music"]')).not.toBeNull());
+    expect(screen.getByTestId('location-search')).toHaveTextContent('?mode=edit&v=main&scene=map');
+    expect(screen.getByTestId('location-search')).not.toHaveTextContent('assetPicker');
+    fireEvent.click(screen.getByRole('button', { name: 'Lighting' }));
+    const lightingDraft = screen.getByRole('slider', { name: 'Brightness' });
+    fireEvent.change(lightingDraft, { target: { value: '0.6' } });
+    const mapDraft = screen.getByRole('textbox', { name: 'Map draft' });
+    fireEvent.change(mapDraft, { target: { value: 'unsaved map' } });
+    host.controller.setMode.mockClear();
+    host.controller.pause.mockClear();
+    host.controller.resume.mockClear();
+    const editorUnderlay = document.querySelector('[data-game-underlay]')!;
+    expect(editorUnderlay).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    expect(await screen.findByTestId('catalogue-child')).toBeVisible();
+    expect(document.querySelector('.editor-asset-picker')).toBeNull();
+    expect(document.querySelector('[data-game-underlay]')).toHaveAttribute('inert');
+    expect(editorUnderlay).not.toBeVisible();
+    expect(document.querySelector('.game-screen.is-editing')).not.toBeNull();
+    expect(screen.getByTestId('location-search')).toHaveTextContent('mode=edit');
+    expect(screen.getByTestId('location-search')).toHaveTextContent('v=main');
+    expect(lightingDraft).toHaveValue('0.6');
+    expect(mapDraft).toHaveValue('unsaved map');
+    expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
+    expect(host.controller.pause).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Return to editor' }));
+    expect(editorUnderlay).toBeVisible();
+    expect(screen.getByRole('slider', { name: 'Brightness' })).toHaveValue('0.6');
+    expect(screen.getByRole('textbox', { name: 'Map draft' })).toHaveValue('unsaved map');
+    expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
+    expect(host.controller.resume).toHaveBeenCalled();
   });
 
   it.each([
@@ -1170,6 +1310,22 @@ describe('GameScreen', () => {
       expect(host.mountGameFrame).toHaveBeenCalledTimes(2);
     },
   );
+
+  it('explains unsupported runtimes without automatically reloading', async () => {
+    renderGame();
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(1));
+    act(() =>
+      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
+        bridgeState: 'error',
+        dropped: 0,
+        errorCode: 'runtime-unsupported',
+        error: 'threads',
+      }),
+    );
+    expect(await screen.findByText(/isn.t available to play here yet/i)).toBeVisible();
+    expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
 
   it('retries a stalled load once, then shows Try again', async () => {
     renderGame();
@@ -1648,6 +1804,7 @@ describe('GameScreen', () => {
         expect.objectContaining({
           commands: [expect.objectContaining({ op: 'reset', control: 'hero.speed' })],
         }),
+        undefined,
       ),
     );
   }, 15000);
@@ -1822,7 +1979,7 @@ describe('loading music', () => {
     await waitFor(() => expect(lastCall()?.[0]).toBe('editor'));
   });
 
-  it('keeps the real list and menu music through the real editor first frame', async () => {
+  it('opens the editor with one click when the game detail is already fresh', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -1835,7 +1992,13 @@ describe('loading music', () => {
         return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
       }),
     );
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
+    client.setQueryData(['game', 'game', 'owner', undefined], {
+      id: 'game',
+      title: 'Goblin Cellar',
+      ownerId: 'owner',
+      canEdit: true,
+    });
     const router = createMemoryRouter(
       [
         {
@@ -1857,11 +2020,14 @@ describe('loading music', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Goblin Cellar' }, { timeout: 10_000 }));
+    expect(router.state.location).toMatchObject({ pathname: '/g/game', search: '?mode=edit' });
+    await waitFor(() => expect(editorApi.getGame).toHaveBeenCalledWith('game'));
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 10_000 });
     expect(screen.getByRole('button', { name: 'Edit Goblin Cellar' })).toHaveAttribute('aria-busy', 'true');
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
     act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.(shown));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Goblin Cellar' })).toBeNull());
+    expect(screen.getByRole('region', { name: 'Play and edit' })).toHaveClass('is-editing');
     expect(screen.queryByText('Title screen')).toBeNull();
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
   }, 30_000);

@@ -33,7 +33,16 @@ const emulatorSource = [
 ].join('\n');
 const managerSource =
   '"audio_latency = 64\\n" +\nthis.FS.mount(this.FS.filesystems.IDBFS, { autoPersist: true }, "/data/saves");';
-const glueSource = 'navigator.wakeLock.request("screen");';
+const dprCanvasSize =
+  'width=Math.round(entry.contentRect.width*window.devicePixelRatio);' +
+  'height=Math.round(entry.contentRect.height*window.devicePixelRatio)';
+const observedCanvasSize =
+  'if(entry.devicePixelContentBoxSize){' +
+  'width=entry.devicePixelContentBoxSize[0].inlineSize;height=entry.devicePixelContentBoxSize[0].blockSize}' +
+  `else{${dprCanvasSize}}`;
+const handlerStart = 'var entry=e.find(i=>i.target==Module.canvas);if(!entry)return;';
+const handlerEnd = 'RPE.canvasWidth=width;RPE.canvasHeight=height;';
+const glueSource = `navigator.wakeLock.request("screen");${handlerStart}${observedCanvasSize}${handlerEnd}`;
 
 describe('EmulatorJS patches for the OGM host', () => {
   it('loads the staged core without blob: scripts or eval and leaves input to the host', () => {
@@ -55,6 +64,34 @@ describe('EmulatorJS patches for the OGM host', () => {
     expect(manager).not.toContain('IDBFS');
     expect(manager).toContain('audio_sync = false');
     expect(patchCoreGlue(glueSource)).toContain('.catch(() => null)');
+  });
+
+  it('sizes the mGBA canvas from CSS pixels and DPR rather than a CSS-sized device-pixel box', () => {
+    const patched = patchCoreGlue(glueSource, 'css-dpr');
+    expect(patched).toContain(dprCanvasSize);
+    expect(patched).not.toContain('entry.devicePixelContentBoxSize');
+    const alreadyCorrect = `navigator.wakeLock.request("screen");${handlerStart}${dprCanvasSize};${handlerEnd}`;
+    expect(patchCoreGlue(alreadyCorrect, 'css-dpr')).toContain(dprCanvasSize);
+    const unfamiliarObserver = glueSource.replace(
+      'if(entry.devicePixelContentBoxSize)',
+      'if (entry.devicePixelContentBoxSize)',
+    );
+    expect(() => patchCoreGlue(unfamiliarObserver, 'css-dpr')).toThrow(/canvas size observer/u);
+    expect(() => patchCoreGlue(`${glueSource}if (entry.devicePixelContentBoxSize){}`, 'css-dpr')).toThrow(
+      /canvas size observer/u,
+    );
+    expect(() =>
+      patchCoreGlue(`navigator.wakeLock.request("screen");function other(entry){${dprCanvasSize}}`, 'css-dpr'),
+    ).toThrow(/canvas size observer/u);
+    expect(() => patchCoreGlue('navigator.wakeLock.request("screen");', 'css-dpr')).toThrow(/canvas size observer/u);
+    expect(() => patchCoreGlue(`${glueSource}${observedCanvasSize}`, 'css-dpr')).toThrow(/canvas size observer/u);
+  });
+
+  it('preserves game-supplied core resize code unless the checked patch is requested', () => {
+    const otherCore = 'navigator.wakeLock.request("screen");function resizeCanvas() {}';
+    expect(patchCoreGlue(otherCore)).toContain('function resizeCanvas() {}');
+    expect(() => patchCoreGlue(otherCore, 'css-dpr')).toThrow(/canvas size observer/u);
+    expect(() => patchCoreGlue(otherCore, 'css-dprr' as 'css-dpr')).toThrow(/canvasSizing/u);
   });
 
   it('refuses an EmulatorJS build whose anchors moved', () => {
@@ -112,6 +149,19 @@ describe('stageMgbaRuntime', () => {
     expect(await readFile(join(runtime, 'data/src/GameManager.js'), 'utf8')).toContain('MEMFS');
     expect(await readFile(join(runtime, 'data/cores/mgba-license.txt'), 'utf8')).toBe('MPL');
     expect(await readFile(join(runtime, 'data/emulatorjs-license.txt'), 'utf8')).toBe('GPL');
+  });
+
+  it('applies the requested canvas sizing patch while staging', async () => {
+    const options = { ...(await fixture()), canvasSizing: 'css-dpr' as const };
+    await stageMgbaRuntime(options);
+    const core = await readFile(join(options.gameDir, 'public/runtime/data/cores/mgba_libretro.js'), 'utf8');
+    expect(core).not.toContain('devicePixelContentBoxSize');
+    expect(core).toContain(`${handlerStart}${dprCanvasSize};${handlerEnd}`);
+  });
+
+  it('rejects an unsupported canvas sizing option from a JavaScript caller', async () => {
+    const options = { ...(await fixture()), canvasSizing: 'css-dprr' as 'css-dpr' };
+    await expect(stageMgbaRuntime(options)).rejects.toThrow(/canvasSizing/u);
   });
 
   it('refuses a different EmulatorJS version and a corrupt blob', async () => {

@@ -7,7 +7,14 @@ import type { TicketDetailView } from '../../features/worker-builds/TicketDetail
 import type { Round } from '../review/RoundReviews';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassMenuItem, GlassOrb, GlassSegmented, GlassStatus } from '../../components/glass';
+import {
+  GlassEmptyState,
+  GlassButton,
+  GlassMenuItem,
+  GlassOrb,
+  GlassSegmented,
+  GlassStatus,
+} from '../../components/glass';
 import { isTerminal } from '../../features/build-chat/jobs';
 import { openConversation } from '../../features/build-chat/conversation';
 import { TicketConversation, type ConversationTarget } from '../../features/worker-builds/TicketConversation';
@@ -185,9 +192,7 @@ export function ActivityScreen() {
           {otherError && <ActivityError text="Some activity is unavailable" onRetry={retry} />}
           {/* An error already explains an empty page; only a clean, empty answer means nothing is running. */}
           {!loading && !otherError && failedGames.length === 0 && live.length === 0 && (
-            <p className="activity-card activity-idle">
-              <Icon name="check" /> Nothing running
-            </p>
+            <GlassEmptyState message="Nothing running" icon={<Icon name="check" />} />
           )}
           {scopedGames.map((game) => {
             const rows = live.filter((row) => row.gameId === game.id);

@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 const root = resolve(process.argv[2] ?? '.');
 
 // The web system tests build and start the API from source, so it is a browser input without being a dependency.
-const sharedPaths = ['services/api/', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.github/workflows/', '.github/scripts/'];
+const sharedPaths = ['services/api/', 'scripts/test/', 'pnpm-lock.yaml', 'pnpm-workspace.yaml', '.github/workflows/', '.github/scripts/'];
 
 function workspaceDirs() {
   const yaml = readFileSync(join(root, 'pnpm-workspace.yaml'), 'utf8');

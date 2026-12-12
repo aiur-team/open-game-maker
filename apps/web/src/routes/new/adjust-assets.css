@@ -5,15 +5,3 @@
   gap: 10px;
   overflow-y: auto;
 }
-.adjust-asset {
-  min-width: 0;
-}
-.adjust-asset-choices {
-  display: flex;
-  gap: 6px;
-  margin-top: 6px;
-}
-.adjust-asset-choices button {
-  flex: 1;
-  min-width: 0;
-}

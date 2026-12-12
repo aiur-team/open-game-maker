@@ -35,8 +35,12 @@ export type ProviderReading = {
 };
 
 export interface ProviderReadings {
-  read(now: Date): Promise<ProviderReading[]>;
+  read(now: Date, options?: { fresh?: boolean }): Promise<ProviderReading[]>;
   capacity?(now: Date): Promise<CapacityView | null>;
+  snapshot?(
+    now: Date,
+    options?: { fresh?: boolean },
+  ): Promise<{ readings: ProviderReading[]; capacity: CapacityView | null }>;
 }
 
 export type ProviderReadingsDeps = {
@@ -66,20 +70,28 @@ const TIMEOUT_MS = 1_500;
 // Reads every source at most once per TTL; concurrent callers share one refresh.
 export function providerReadings(deps: ProviderReadingsDeps): ProviderReadings {
   const ttl = deps.ttlMs ?? TTL_MS;
-  let cached: { at: number; readings: Promise<ProviderReading[]> } | null = null;
+  let cached: { at: number; snapshot: Promise<{ readings: ProviderReading[]; capacity: CapacityView | null }> } | null =
+    null;
   let capacityCached: { at: number; view: Promise<CapacityView | null> } | null = null;
-  const getCapacity = (now: Date) => {
-    if (capacityCached && now.getTime() - capacityCached.at < ttl) return capacityCached.view;
+  const getCapacity = (now: Date, fresh = false) => {
+    if (!fresh && capacityCached && now.getTime() - capacityCached.at < ttl) return capacityCached.view;
     capacityCached = { at: now.getTime(), view: readCapacity(deps, now) };
     return capacityCached.view;
   };
+  const snapshot = (now: Date, options?: { fresh?: boolean }) => {
+    if (!options?.fresh && cached && now.getTime() - cached.at < ttl) return cached.snapshot;
+    const capacity = getCapacity(now, options?.fresh);
+    const result = Promise.all([readAll(deps, now, capacity), capacity]).then(([readings, view]) => ({
+      readings,
+      capacity: view,
+    }));
+    cached = { at: now.getTime(), snapshot: result };
+    return result;
+  };
   return {
-    read(now) {
-      if (cached && now.getTime() - cached.at < ttl) return cached.readings;
-      cached = { at: now.getTime(), readings: readAll(deps, now, getCapacity(now)) };
-      return cached.readings;
-    },
+    read: async (now, options) => (await snapshot(now, options)).readings,
     capacity: getCapacity,
+    snapshot,
   };
 }
 

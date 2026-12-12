@@ -88,10 +88,12 @@ export async function createInvitation(
       throw new HttpError(503, 'mail_sender_unavailable');
     }
     try {
+      const path =
+        input.kind === 'play' ? `/welcome?${new URLSearchParams({ invite: token.token })}` : `/join/${token.token}`;
       await mail.send({
         to: email,
         subject: 'Your Open Game Maker invitation',
-        text: `Open this invitation before it expires: ${deps.config.appOrigin}/join/${token.token}`,
+        text: `Open this invitation before it expires: ${deps.config.appOrigin}${path}`,
       });
     } catch {
       deps.db.delete(schema.invitations).where(eq(schema.invitations.id, id)).run();

@@ -80,7 +80,10 @@ sees, and how to tell it works. Unknowns go in "Open questions and defaults", ne
 ## 16. Decision log
 - The decision records from the conversation (see question-protocol.md).
 
-## 17. References
+## 17. Level dressing
+- Room purposes, prop groups and audit: follow [purposeful room dressing](https://github.com/its-everdred/open-game-maker/blob/main/skills/gm-level-design/references/scene-dressing.md).
+
+## 18. References
 - Attachments, sample media, asset lineups (opaque references to private storage for anything from the player).
 ```
 

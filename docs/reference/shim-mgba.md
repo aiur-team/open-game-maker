@@ -32,6 +32,7 @@ import { stageMgbaRuntime } from '@gm/sdk/shim-mgba/stage';
 await stageMgbaRuntime({
   gameDir: fileURLToPath(new URL('../', import.meta.url)),
   blobs: { root: process.env.OGM_BLOB_ROOT, ids: ['t3:<slug>/rom', 't3:<slug>/mgba-js', 't3:<slug>/mgba-wasm'] },
+  canvasSizing: 'css-dpr', // only for a core with the checked mGBA canvas handler
   coreReport: 'runtime-metadata/mgba.json',
   coreLicense: 'runtime-metadata/mgba-license.txt',
 });
@@ -48,10 +49,41 @@ await stageMgbaRuntime({
 - **Saves:** battery SRAM is the OGM save (`saveSchemaVersion` 1, base64 bytes or null). A restored save is written
   before the ROM boots (the start waits up to `RESTORE_WAIT_MS` for the host's restore); a ROM save is noticed within
   `SRAM_POLL_MS` or on pause and checkpointed at once. The browser's IndexedDB is never used.
+- **Editor:** a save observed while reading the panels or taking a design rollback snapshot remains available for
+  checkpointing. The shim reannounces panels during the startup hold and on resume. A game can call
+  `context.reannouncePanels?.()` after a live control change to show its current value without forcing a save.
+- **Playback speed:** a game with a speed setting can supply `onPlaybackStarted` to acquire the emulator's
+  fast-forward controls and reapply its selected speed after startup or a save restart.
 - **Viewport:** scaling in whole device pixels inside the host's safe area, with a row kept clear for touch controls on
-  a coarse pointer. A viewport too small for the native framebuffer shrinks it uniformly.
+  a coarse pointer. In landscape it can use the space between the resting sticks and above the shorter action row
+  when that gives a larger picture and all declared control sets use compatible stick or d-pad layouts. Other layouts
+  keep the conservative fit. A viewport too small for the native framebuffer shrinks it uniformly. The mGBA canvas
+  uses pixelated compositing. Opt in to `canvasSizing: 'css-dpr'` for the known mGBA canvas handler to render at the
+  display's device-pixel resolution; staging rejects a different handler instead of guessing. Without this option,
+  the supplied core's resize behavior is unchanged.
 - **Hosting:** the staged EmulatorJS needs no `blob:` scripts or `eval` (host CSP), polls no keyboard, gamepad or
   update server, and hides its own menu bar, pad and start button.
+- **Runtime:** the shim declares a single-thread Emscripten runtime requiring WebGL, and checks those features in the
+  game frame before fetching the emulator. Closing the frame releases its workers and audio with the document.
+
+## WebAssembly requirements
+
+Other SDK games can declare `wasmRuntime` in their manifest, for example:
+
+```json
+{ "wasmRuntime": { "family": "emscripten", "features": ["simd", "bulk-memory"], "threads": false, "webgl2": true } }
+```
+
+`family` is `wasm`, `emscripten` or `teavm`. The SDK checks the declared features before mounting the game, in the
+frame where it will run. A threaded build also needs `crossOriginIsolated`, `SharedArrayBuffer` and WebAssembly
+atomics in that frame; current OGM hosting does not promise them. `webgl` accepts a WebGL 1 or 2 context; `webgl2`
+requires WebGL 2. An unsupported runtime reports a player-facing refusal. This check runs after the entry module
+loads; static imports or fetches in that module run before the check.
+
+Draft and preview frames have opaque origins, where ordinary same-origin worker URLs may fail. Emscripten offers a
+cross-origin worker build option (`-sCROSS_ORIGIN`); its behavior under the real OGM CSP needs verification for each
+port. This declaration is checked in the frame, not before the frame document itself loads. Additional WASM features
+must be added to the contract and probe before a build can declare them.
 
 ## Version policy
 

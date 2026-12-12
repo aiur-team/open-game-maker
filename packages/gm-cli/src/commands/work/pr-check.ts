@@ -2,6 +2,9 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
+import { gameUiPrCheck } from '../../game-ui-pr-check.js';
+import { isStandaloneGame, isUiDocumentPath } from '../../game-workspace.js';
+import { workspaceRoot } from '../../outbox.js';
 import {
   docsOnly,
   latestReviewerNote,
@@ -11,13 +14,22 @@ import {
 } from '../../related-work-check.js';
 import { matchesWorkTicket, pullFiles, workRead as invoke } from '../../work-io.js';
 
-type Issue = { number: number; labels: { name: string }[] };
+type Issue = { number: number; labels: { name: string }[]; body?: string | null };
 type Pull = { number: number; state: string; body: string | null; head: { ref: string } };
 
 const refs = (body: string) =>
   [...body.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+#\d+(?:\s*(?:,|and)\s*#\d+)*/gi)].flatMap(
     (match) => [...match[0].matchAll(/#(\d+)\b/g)].map((id) => Number(id[1])),
   );
+
+function mightBeGameUi(file: string, standalone: boolean): boolean {
+  if (/(?:^|\/)(?:tests?|__tests__|fixtures?)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(file)) return false;
+  const prefix = /^games\/[^/]+\//.exec(file)?.[0];
+  if (!prefix && !standalone) return false;
+  const local = prefix ? file.slice(prefix.length) : file;
+  if (prefix) return /^(?:src\/|public\/|design\/|index\.html$)/.test(local) || isUiDocumentPath(local);
+  return !file.startsWith('games/');
+}
 
 /** CI-side check uses GitHub's feature label projection; no aiur daemon is required on the runner. */
 export const command: GmCommand = {
@@ -46,14 +58,20 @@ export const command: GmCommand = {
     } catch {
       throw new CommandError(`cannot read PR body ${flags.body}`);
     }
-    const changed = (await invoke(ctx, 'git', ['-C', ctx.cwd, 'diff', '--name-only', '-z', `${flags.base}...HEAD`]))
+    const root = workspaceRoot(ctx.cwd);
+    const standalone = isStandaloneGame(root);
+    const changed = (await invoke(ctx, 'git', ['-C', root, 'diff', '--name-only', '-z', `${flags.base}...HEAD`]))
       .split('\0')
       .filter(Boolean);
     const problems: string[] = [];
     const warnings = relatedWorkProblems(body, changed);
     const ticketIds = [...new Set(refs(body))];
     if (!ticketIds.length) problems.push('PR must link its ticket with Closes or Refs to check feature overlap');
-    if (!docsOnly(changed) && ticketIds.length) {
+    const gameDesign = changed.some((file) => {
+      const prefix = /^games\/[^/]+\//.exec(file)?.[0];
+      return (Boolean(prefix) || standalone) && isUiDocumentPath(prefix ? file.slice(prefix.length) : file);
+    });
+    if ((!docsOnly(changed) || gameDesign) && ticketIds.length) {
       try {
         if (ticketIds.length)
           warnings.push('Aiur reviewer notes are not head-bound and can arrive after this check starts.');
@@ -62,11 +80,25 @@ export const command: GmCommand = {
             .split('\n')
             .filter(Boolean)
             .map((line) => JSON.parse(line) as T);
-        const issues = await Promise.all(
-          ticketIds.map(
-            async (id) => JSON.parse(await invoke(ctx, 'gh', ['api', `repos/{owner}/{repo}/issues/${id}`])) as Issue,
-          ),
-        );
+        let issues: Issue[];
+        try {
+          issues = await Promise.all(
+            ticketIds.map(
+              async (id) => JSON.parse(await invoke(ctx, 'gh', ['api', `repos/{owner}/{repo}/issues/${id}`])) as Issue,
+            ),
+          );
+        } catch (error) {
+          if (changed.some((file) => mightBeGameUi(file, standalone)))
+            problems.push('Could not read linked ticket labels to check game UI work');
+          throw error;
+        }
+        try {
+          const ui = await gameUiPrCheck({ ...ctx, cwd: root }, flags.base, changed, issues, body);
+          problems.push(...ui.problems);
+          warnings.push(...ui.warnings);
+        } catch (error) {
+          problems.push(`Could not check game UI library: ${error instanceof Error ? error.message : String(error)}`);
+        }
         for (const id of ticketIds) {
           const comments = lines<{ body: string; author_association: string; created_at: string }>(
             await invoke(ctx, 'gh', [

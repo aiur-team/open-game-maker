@@ -338,3 +338,66 @@ flow. Undeclared panel and control IDs are ignored, and hidden panels are remove
 # Screen parity parts
 
 Screens compared with an approved design can expose their current visible bounds to capture tools with `reportParts(() => ({ board: { x, y, w, h } }))`. Coordinates are CSS pixels relative to the game frame. Return fresh bounds after layout changes, and call the returned cleanup function when the screen unmounts. Project Three.js objects into the game-frame viewport before reporting their bounds.
+
+## Pixel-art 3D characters in Phaser
+
+`createPixelCharacters` in `@gm/sdk/three` renders animated glTF rigs into Phaser canvas textures. One offscreen
+Three.js renderer is shared by all characters in the system. The default render is downsampled with nearest-neighbor
+sampling into a 128 × 128 cell, then given hard alpha, brightness bands, palette colors, and a one-pixel outer outline.
+Colors use `#rrggbb`; `outline: null` disables the outline. `shadingBands` defaults to four and may be 2–256.
+The finish reads pixels back to the CPU and uploads a texture for each character each frame. Profile the actual models
+and palettes on the target device, especially detailed textures with many changing colors.
+
+```ts
+import { createPixelCharacters } from '@gm/sdk/three';
+
+// Call from a Phaser Scene's create method. Use same-origin or CORS-enabled model resources.
+const characters = createPixelCharacters(this);
+const hero = await characters.load('/characters/hero.glb', {
+  key: 'hero-3d',
+  x: 120,
+  y: 160,
+  palette: ['#1a1c2c', '#3b5275', '#a94f38', '#e2ad78', '#ffffff'],
+});
+hero.play('walk');
+hero.setDirection('south-east'); // eight compass directions, in 45° steps
+
+// Later, in response to game events:
+const run = () => hero.play('run', { fadeSeconds: 0.3 });
+const attack = () => hero.play('attack', { fadeSeconds: 0.2, loop: false });
+const aim = () => hero.setFacing(Math.PI / 3); // free angle in radians
+const equip = () => hero.swapMesh('Hand', sword); // pass null to remove it
+
+// In the scene's update method (Phaser's delta is milliseconds):
+characters.update(delta / 1000);
+// In scene shutdown:
+characters.dispose();
+```
+
+`load` accepts glTF/GLB URLs and configures the existing meshopt decoder. For other extensions, provide a configured
+`GLTFLoader` in the system's `loader` option. `add({ gltf, ... })` accepts an already loaded `{ scene, animations }`;
+each instance clones the skeleton, so clips and hand attachments can change independently. `play` requires a named clip,
+`swapMesh` requires a named bone, and the game owns any attached mesh. The camera frames the bind pose; set
+`framingScale` (default 1.25) when long equipment or animations need more room. A loaded model is disposed by the system;
+models passed to `add` remain owned by the caller, which should dispose shared geometry, materials, and textures after all
+users are finished. Disposing a character removes its sprite and texture; disposing the system also disposes its own
+renderer. A renderer supplied in options remains caller-owned and is configured to the requested offscreen size.
+Use a dedicated renderer with an alpha-enabled WebGL context (`new WebGLRenderer({ alpha: true })`) because the system
+changes its size, pixel ratio, and clear color. A custom loader supplied to `load` must return a model whose resources
+are owned by that load; use `add` for models or textures shared with other owners.
+
+For the procedural, pack-free demo, build and serve the SDK fixture on a machine authorized for GPU rendering:
+
+```sh
+pnpm --filter @gm/sdk exec tsx src/three/pixel-character/fixture/build.ts
+pnpm --filter @gm/sdk exec tsx src/audio/fixture/server.ts
+```
+
+Open `http://127.0.0.1:4181/pixel-character/` for two characters. Use `?characters=1` and `?characters=3` for the
+other measurements; add `&full-palette=1` to exercise a 120-color palette (the browser performance probe uses it).
+The page and browser console report average frame interval, FPS, overlay update time, estimated
+canvas bytes, renderer geometry/texture counts, and JavaScript heap when the browser exposes it. Browser APIs do not
+expose total GPU memory; canvas bytes are an estimate, not a complete GPU-memory measurement. The demo cycles
+walk → run → attack and swaps the hand equipment. Run its browser checks with
+`pnpm --filter @gm/sdk exec playwright test --config playwright.config.ts src/three/pixel-character/browser.spec.ts`.
+Set `GM_VERIFY_SOFTWARE_GL=1` for CI's software-rendering correctness run; performance measurements require a real GPU.

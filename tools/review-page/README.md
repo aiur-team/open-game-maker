@@ -19,7 +19,7 @@ and must deliver it to the Executor, returning a nonzero exit on failure.
   "decisionsLogs": ["<decisions-log>"],
   "feeds": { "rounds": "<rounds-jsonl>" },
   "playLinks": "<verified-play-links-json>",
-  "playGate": { "command": "<absolute-gm-path>", "origins": ["https://<app-host>"], "storageState": "<qa-storage-state>" },
+  "playGate": { "command": "<absolute-gm-path>", "origins": ["https://<app-host>"], "storageState": "<qa-storage-state>", "liveStorageState": "<authorized-live-storage-state>" },
   "output": "<output-directory>",
   "state": "<private-state-directory>",
   "artifactUrl": "<artifact-url>",
@@ -50,7 +50,7 @@ An optional `ffmpeg` configuration value selects the executable. Each source
 may also specify `id` and `reviewLabel` when the same repository is served by
 more than one Aiur instance; its `aiur` and optional `gh` paths must address
 that instance.
-`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a configured origin, using the optional signed-in Playwright storage state. Only an exact URL with a passing 60-second iPhone WebKit result gets a Play button; an unavailable checker, failed result, or unconfigured origin shows “Not checked on iPhone”. Live results are pinned to the observed generation; the app refuses the link if that generation changes. The storage state must be a private QA account file. The build reports
+`playLinks` maps card keys to HTTPS playable URLs. `playGate` runs `gm qa review-play` on each Play URL in a configured origin. For normal game links, its `storageState` must be a private Playwright session for an operator-provisioned account with the read-only `qa` platform role; the checker verifies that role before and after the run. Do not use the health-player or a regular player session. Live links use `liveStorageState` when provided, otherwise `storageState`; this must be an account already authorized to inspect those previews, since the current live API does not permit the QA role. Do not grant new access or change a game's visibility for the gate. Both session files must be kept private. Only an exact URL with a passing 60-second iPhone WebKit result gets a Play button; an unavailable checker, missing session, failed result, or unconfigured origin shows “Not checked on iPhone”. Inspect the private `play-gate-results.json` for distinct session, access-denial, missing Play, and missing frame outcomes. Live results are pinned to the observed generation; the app refuses the link if that generation changes. The build reports
 and omits media-free cards without a review or play link; Executor-only and
 explicit non-product Commands are omitted from the creator-facing page.
 It fails the build and identifies a Command with unavailable media, incomplete audio picks,

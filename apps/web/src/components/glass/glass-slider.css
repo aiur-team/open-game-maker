@@ -1,0 +1,52 @@
+.ogm-slider-field {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.ogm-slider-field > input {
+  flex: 1;
+  min-width: 0;
+}
+.ogm-slider-field > output {
+  box-sizing: border-box;
+  flex: 0 0 40px;
+  color: var(--ogm-ink-ink-2);
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.ogm-slider-field[data-changed='true'] {
+  padding-inline-start: 9px;
+}
+.ogm-slider-field[data-changed='true']::before {
+  position: absolute;
+  inset-inline-start: 0;
+  inset-block-start: 50%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--ogm-role-create);
+  content: '';
+  translate: 0 -50%;
+}
+.ogm-slider-field[data-changed='true'] > output {
+  color: var(--ogm-role-create);
+}
+.ogm-glass-slider[data-changed='true'] {
+  --ogm-slider-accent: var(--ogm-role-create);
+}
+.ogm-glass-orb.ogm-glass-reset {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  color: var(--ogm-role-create);
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ogm-glass-orb.ogm-glass-reset::after {
+  content: none;
+}

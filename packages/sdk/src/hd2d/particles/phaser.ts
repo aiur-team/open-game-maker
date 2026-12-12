@@ -16,7 +16,7 @@ let instances = 0;
 
 /**
  * Phaser 4 particles: two layers of pooled Images (one per family) that the core pool's views position each frame,
- * so Phaser batches them and never simulates. Leaves snap to whole pixels at whole-number scales.
+ * so Phaser batches them and never simulates. Leaf texels are sized in screen pixels by the particle driver.
  */
 export function createPhaserParticles({ scene, scale = 1 }: { scene: Phaser.Scene; scale?: number }): ParticleBackend {
   const id = (instances += 1);
@@ -34,6 +34,7 @@ export function createPhaserParticles({ scene, scale = 1 }: { scene: Phaser.Scen
     layer.setDepth(PARTICLE_DEPTH);
   }
   const camera = scene.cameras.main;
+  let screenSized = false;
 
   function sprite(family: Family, slot: number): Phaser.GameObjects.Image {
     const list = sprites[family]!;
@@ -48,7 +49,18 @@ export function createPhaserParticles({ scene, scale = 1 }: { scene: Phaser.Scen
   }
 
   return {
-    begin() {},
+    begin() {
+      // One scale can match screen pixels only when the rendering cameras share a uniform zoom.
+      screenSized =
+        camera.zoomX === camera.zoomY &&
+        scene.cameras.cameras.every(
+          (view) =>
+            !view.visible ||
+            view.alpha <= 0 ||
+            (layers[0]!.cameraFilter & view.id) !== 0 ||
+            (view.zoomX === camera.zoomX && view.zoomY === camera.zoomY),
+        );
+    },
     screen(x, y, _z, out) {
       const view = camera.worldView;
       out[0] = (x * scale - view.x) / view.width;
@@ -59,7 +71,9 @@ export function createPhaserParticles({ scene, scale = 1 }: { scene: Phaser.Scen
     draw(family, slot, x, y, _z, rot, size, alpha, color) {
       const image = sprite(family, slot).setVisible(true).setAlpha(alpha).setTint(color).setRotation(rot);
       if (family === 0) {
-        image.setScale(Math.round((size * scale) / LEAF_SIZE));
+        const leafScale = (size * scale) / LEAF_SIZE;
+        // For incompatible zooms, preserve integer world texels for the other views and keep small leaves visible.
+        image.setScale(screenSized ? leafScale : Math.max(1, Math.round(leafScale)));
         image.setPosition(Math.round(x * scale), Math.round(-y * scale));
       } else {
         image.setScale((size * scale) / MOTE_SIZE);
