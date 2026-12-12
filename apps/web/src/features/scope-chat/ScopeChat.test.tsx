@@ -374,6 +374,7 @@ describe('ScopeChat offers', () => {
             jobId,
             command: {
               decision_id: 'd_2',
+              version: 2,
               question,
               options: [
                 { id: 'real-time', label: 'Real-time' },
@@ -442,7 +443,7 @@ describe('ScopeChat offers', () => {
     expect(screen.queryByRole('button', { name: 'Turn-based' })).not.toBeInTheDocument();
     expect(mocks.api).toHaveBeenCalledWith('/jobs/draft%3Ad_1/commands/m_2/answer', {
       method: 'POST',
-      json: { option_id: 'turn-based' },
+      json: { option_id: 'turn-based', expected_version: 2 },
       reauthenticate: true,
     });
   });

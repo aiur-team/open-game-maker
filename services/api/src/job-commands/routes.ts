@@ -75,7 +75,7 @@ export default new Hono<ApiBindings>()
     const job = await authorizedChatJob(c);
     const deps = c.get('deps');
     if (!allowAnswer(commandRuntime(deps), job.jobId)) throw new HttpError(429, 'rate_limited');
-    const { option_id, review } = await parseBody(c, AnswerBody);
+    const { option_id, expected_version, review } = await parseBody(c, AnswerBody);
     const draftChoice = job.kind === 'scope' && job.jobId.startsWith('draft:');
     const creatorId = draftChoice || review?.reReview !== undefined ? requirePrincipal(c, ['user']).userId : undefined;
     const row = findCommand(deps.sqlite, job.jobId, c.req.param('commandId'));
@@ -87,6 +87,7 @@ export default new Hono<ApiBindings>()
         job,
         row,
         optionId: option_id,
+        ...(draftChoice && expected_version !== undefined ? { expectedVersion: expected_version } : {}),
         source: 'player',
         creatorId,
         ...(review ? { review } : {}),

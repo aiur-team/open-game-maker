@@ -90,6 +90,34 @@ export function nativeChoiceKind(decision: Decision): 'media' | undefined {
   return undefined;
 }
 
+export function nativeDraftChoicePatch(
+  decision: Decision,
+  row: ChatRow,
+  command: StoredCommand,
+): Partial<StoredCommand> | undefined {
+  if (!row.jobId.startsWith('draft:') || command.command_id !== decision.decision_id) return undefined;
+  // Keep the displayed answer and choices together when enrichment preserves the recorded answer.
+  if (
+    command.status === 'answered' &&
+    statusOf(decision) === 'answered' &&
+    answeredOption(decision) === command.option_id
+  )
+    return {};
+  const options = isNativeChoice(decision) ? decision.options.map(({ id, label }) => ({ id, label })) : [];
+  const optionsChanged =
+    options.length !== command.options.length ||
+    options.some(({ id, label }, index) => {
+      const previous = command.options[index];
+      return previous?.id !== id || previous.label !== label;
+    });
+  return {
+    question: decision.question,
+    ...(optionsChanged ? { options } : {}),
+    recommend: options.length > 0 ? recommendationOf(decision) : undefined,
+    choice_kind: nativeChoiceKind(decision),
+  };
+}
+
 function isNativeChoice(decision: Decision): boolean {
   // Aiur sends an empty questions array when the decision uses top-level options.
   const questionCount = decision.questions?.length ?? 0;
@@ -154,7 +182,8 @@ export function correlate(decisions: Decision[], rows: ChatRow[]): CorrelationPl
         audience: creatorAudience(decision),
         text_only: isTextOnly(decision) ? true : undefined,
         summary: native ? summaryOf(decision) : undefined,
-        ...(native ? { choice_kind: nativeChoiceKind(decision) } : {}),
+        ...(nativeDraftChoicePatch(decision, found.row, found.command) ??
+          (native ? { choice_kind: nativeChoiceKind(decision) } : {})),
       },
     });
   }

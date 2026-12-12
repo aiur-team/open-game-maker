@@ -85,6 +85,11 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
   const step = validStep(search.get('step'));
   const stepIndex = STEP_ORDER.indexOf(step);
   const selectedFamily = families.find(({ id }) => id === choices.family?.picks[0]);
+  const alternateLook =
+    lookPickerFamilyId && lookPickerFamilyId !== selectedFamily?.familyId
+      ? catalog.data?.find(({ id }) => id === lookPickerFamilyId)?.label
+      : undefined;
+  const lookLabel = alternateLook ?? selectedFamily?.familyLabel ?? selectedFamily?.label;
   const genrePicks = choices.genre?.picks;
   const suggestedTags = useMemo(() => suggestedTagsFor(genrePicks ?? []), [genrePicks]);
   const suggestedBy = STATIC_STEPS.genre.options.find(
@@ -261,12 +266,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
     '';
   const answerValue = (key: 'genre' | 'vibe' | 'family' | 'world' | 'players') => {
     const choice = choices[key];
-    const labels =
-      key === 'family'
-        ? selectedFamily
-          ? [selectedFamily.familyLabel ?? selectedFamily.label]
-          : []
-        : choiceLabels(key, choice);
+    const labels = key === 'family' && lookLabel ? [lookLabel] : choiceLabels(key, choice);
     return [...labels, ...(choice?.other ? [choice.other] : [])].join(', ');
   };
 
@@ -334,7 +334,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
           <TalkStep
             choices={choices}
             fonts={fonts}
-            lookLabel={selectedFamily?.familyLabel ?? selectedFamily?.label}
+            lookLabel={lookLabel}
             camera={camera}
             canAnswerCommands={canAnswerCommands}
             onFinish={finish}

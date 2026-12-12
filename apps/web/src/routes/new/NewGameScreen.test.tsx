@@ -416,6 +416,11 @@ describe('NewGameScreen', () => {
   });
 
   it('keeps the Look card used to select an aliased set across wizard steps', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query.includes('min-width: 1024px'),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
     catalogResponse = [...catalog, { ...catalog[0], id: 'pixel-art', label: 'Pixel art', sets: [] }];
     renderScreen('/new?step=family');
 
@@ -426,7 +431,14 @@ describe('NewGameScreen', () => {
     expect(button('Isometric')).toHaveAttribute('aria-pressed', 'false');
 
     fireEvent.click(button('Next'));
-    fireEvent.click(button('Back'));
+    fireEvent.click(button('Next'));
+    fireEvent.click(button('Next'));
+    const answers = await screen.findByRole('region', { name: 'Your answers' });
+    const lookAnswer = within(answers).getByRole('button', { name: /Look\s*Pixel art/ });
+    expect(lookAnswer).toBeVisible();
+    expect(button('Look: SmallScaleInt')).toBeVisible();
+
+    fireEvent.click(lookAnswer);
     expect(button('Pixel art')).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(button('Skip'));

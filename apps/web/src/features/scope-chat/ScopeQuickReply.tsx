@@ -30,7 +30,7 @@ export function ScopeQuickReply({
     setPending(true);
     setFailed(false);
     try {
-      await answerJobCommand(jobId, id, optionId);
+      await answerJobCommand(jobId, id, optionId, undefined, command.version);
       onAnswer(jobId, id, optionId);
     } catch {
       setFailed(true);
