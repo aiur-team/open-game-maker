@@ -16,6 +16,7 @@ const scopeView = {
 test.beforeEach(async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
+  await page.route('**/api/v1/telemetry/client-events', (route) => route.fulfill({ status: 204 }));
 });
 
 test('artist cards still share a row above the compact breakpoint', async ({ page }) => {
@@ -25,7 +26,7 @@ test('artist cards still share a row above the compact breakpoint', async ({ pag
       json: { ...scopeView, artists: [...scopeView.artists, { id: 'kaykit', label: 'KayKit', packs: 1, assets: 1 }] },
     }),
   );
-  await page.goto('/g/game/assets/scope?test');
+  await page.goto('/g/game/assets/scope?test', { waitUntil: 'domcontentloaded' });
   const artists = page.getByRole('region', { name: 'Artists' }).getByRole('button');
   await expect(artists).toHaveCount(2);
   const tops = await artists.evaluateAll((cards) => cards.map((card) => card.getBoundingClientRect().top));
@@ -35,7 +36,7 @@ test('artist cards still share a row above the compact breakpoint', async ({ pag
 test('owner can edit the scope when the game design fails', async ({ page }) => {
   await page.route('**/api/v1/games/game/branches/main/design*', (route) => route.fulfill({ status: 503 }));
   await page.route('**/api/v1/games/game/assets/scope', (route) => route.fulfill({ json: scopeView }));
-  await page.goto('/g/game/assets/scope?test');
+  await page.goto('/g/game/assets/scope?test', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Kenney, 1 pack' }).click();
   await expect(page.getByRole('button', { name: 'Save asset scope' })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
@@ -49,7 +50,7 @@ test('owner can retry a cold catalogue and edit an empty scope', async ({ page }
       ? route.fulfill({ status: 503, json: { error: 'catalog_unavailable' } })
       : route.fulfill({ json: scopeView });
   });
-  await page.goto('/g/game/assets/scope?test');
+  await page.goto('/g/game/assets/scope?test', { waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Try again' }).click();
   await page.getByRole('button', { name: 'Kenney, 1 pack' }).click();
   await expect(page.getByRole('button', { name: 'Save asset scope' })).toBeEnabled();
@@ -61,7 +62,7 @@ test('non-owner gets an access message and can leave the screen', async ({ page 
       json: { id: 'game', title: 'Sample', ownerId: 'someone-else', canEdit: false, visibility: 'listed' },
     }),
   );
-  await page.goto('/g/game/assets/scope?test');
+  await page.goto('/g/game/assets/scope?test', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('alert').filter({ hasText: 'You do not have access' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -114,7 +115,7 @@ test('R10 scope cards reflow and round-trip included, excluded and cleared choic
     });
   });
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto('/g/game/assets/scope?test');
+  await page.goto('/g/game/assets/scope?test', { waitUntil: 'domcontentloaded' });
   const cards = page.getByRole('region', { name: 'Artists' }).getByRole('button');
   await expect(cards).toHaveCount(5);
   const rowTops = () => cards.evaluateAll((tiles) => tiles.map((tile) => tile.getBoundingClientRect().top));
@@ -149,7 +150,7 @@ test('R10 scope cards reflow and round-trip included, excluded and cleared choic
   await expect(lowPoly).toHaveAttribute('data-scope-state', 'excluded');
   await save.click();
   await expect(save).toBeDisabled();
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await expect(kenney).toHaveAttribute('data-scope-state', 'included');
   await page.getByRole('button', { name: 'Styles', exact: true }).click();
   await expect(lowPoly).toHaveAttribute('data-scope-state', 'excluded');
@@ -157,7 +158,7 @@ test('R10 scope cards reflow and round-trip included, excluded and cleared choic
   await expect(lowPoly).not.toHaveAttribute('data-scope-state');
   await save.click();
   await expect(save).toBeDisabled();
-  await page.reload();
+  await page.reload({ waitUntil: 'domcontentloaded' });
   await page.getByRole('button', { name: 'Styles', exact: true }).click();
   await expect(lowPoly).not.toHaveAttribute('data-scope-state');
   expect(saved.include.artists).toEqual(['kenney']);
