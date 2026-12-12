@@ -28,7 +28,8 @@
         "enum": [
           "desktop",
           "mobile",
-          "low"
+          "low",
+          "mini"
         ]
       }
     },
@@ -85,6 +86,7 @@
                 "desktop",
                 "mobile",
                 "low",
+                "mini",
                 "*"
               ]
             }
@@ -103,7 +105,8 @@
               "enum": [
                 "desktop",
                 "mobile",
-                "low"
+                "low",
+                "mini"
               ]
             },
             "additionalProperties": {
@@ -341,6 +344,77 @@
             "stream"
           ],
           "additionalProperties": false
+        },
+        "mini": {
+          "type": "object",
+          "properties": {
+            "boot": {
+              "type": "object",
+              "properties": {
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "files": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "bytes",
+                "files"
+              ],
+              "additionalProperties": false
+            },
+            "ready": {
+              "type": "object",
+              "properties": {
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "files": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "bytes",
+                "files"
+              ],
+              "additionalProperties": false
+            },
+            "stream": {
+              "type": "object",
+              "properties": {
+                "bytes": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "files": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "bytes",
+                "files"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "boot",
+            "ready",
+            "stream"
+          ],
+          "additionalProperties": false
         }
       },
       "required": [
@@ -388,6 +462,11 @@
               "type": "integer",
               "minimum": 0,
               "maximum": 9007199254740991
+            },
+            "mini": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
             }
           },
           "required": [
@@ -418,5 +497,28 @@
     "totals"
   ],
   "additionalProperties": {},
+  "if": {
+    "properties": {
+      "tiers": {
+        "type": "array",
+        "contains": {
+          "const": "mini"
+        }
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "totals": {
+        "type": "object",
+        "properties": {
+          "mini": {}
+        },
+        "required": [
+          "mini"
+        ]
+      }
+    }
+  },
   "$id": "https://open-game-maker-2000.local/schemas/cache-plan.v1.json"
 }

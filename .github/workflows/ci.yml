@@ -31,6 +31,7 @@ jobs:
     outputs:
       browser: ${{ steps.detect.outputs.browser }}
       voice_host: ${{ steps.detect.outputs.voice_host }}
+      handheld: ${{ steps.detect.outputs.handheld }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,11 +85,22 @@ jobs:
             echo "voice_host=true" >> "$GITHUB_OUTPUT"
           fi
 
+          if [[ "$EVENT_NAME" != "pull_request" || "$diff_available" != "true" ]]; then
+            echo "handheld=true" >> "$GITHUB_OUTPUT"
+          elif git diff --quiet "$base...$head" -- packages/handheld-runtime .github/workflows/ci.yml; then
+            echo "handheld=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "handheld=true" >> "$GITHUB_OUTPUT"
+          fi
+
   pr_body:
     # Runs beside the heavy jobs and fails in about 2 minutes, not at the end of the 20-minute workspace job (#1761).
     name: PR body check
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Allow the advisory selector's 35-second limit beyond the original 10-minute job budget.
+    timeout-minutes: 11
+    outputs:
+      app_parity_screens: ${{ steps.app_parity_scope.outputs.screens }}
     steps:
       - name: Pull request?
         if: github.event_name != 'pull_request'
@@ -107,7 +119,8 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: pnpm install --frozen-lockfile
       # tsc -b compiles gm-cli and its project references only; the full build (web shell, captures) is not needed.
-      - if: github.event_name == 'pull_request'
+      - id: build_pr_cli
+        if: github.event_name == 'pull_request'
         run: pnpm --filter @ogm/gm-cli exec tsc -b
       - name: Related-work PR check
         if: github.event_name == 'pull_request'
@@ -119,6 +132,68 @@ jobs:
           # The current body, not the event payload: a re-run after a body edit then checks the edit (#1761).
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr-body.md"
           node packages/gm-cli/dist/index.js work pr-check --body "$RUNNER_TEMP/pr-body.md" --base "$PR_BASE" --pr "$PR_NUMBER" --json
+      - name: Select changed app screens with a design source
+        id: app_parity_scope
+        # A PR body validation failure still allows advisory parity when the CLI is available.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build_pr_cli.conclusion == 'success' }}
+        continue-on-error: true
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! screens=$(timeout --kill-after=5s 30s node packages/gm-cli/dist/index.js design changed "$PR_BASE" --app --json); then
+            echo "::warning title=App design parity::Could not select changed app screens"
+            exit 1
+          fi
+          printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
+
+  app_parity:
+    name: App design parity (advisory)
+    needs: pr_body
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]' }}
+    # Advisory per #2154. Keep this job outside required.needs so even setup failures cannot block a PR.
+    continue-on-error: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ogm/gm-cli exec tsc -b
+      - name: Build the app for parity
+        run: node packages/gm-cli/dist/index.js design app-build
+      - name: Install Chromium
+        run: pnpm --filter @ogm/gm-verify exec playwright install --with-deps chromium
+      - name: Compare changed app screens
+        env:
+          APP_PARITY_SCREENS: ${{ needs.pr_body.outputs.app_parity_screens }}
+        run: |
+          screens=$(jq -r '.[].screen' <<< "$APP_PARITY_SCREENS")
+          while IFS= read -r screen; do
+            viewport_args=()
+            if sizes=$(jq -r --arg screen "$screen" '.screens[$screen].viewports | arrays | join(",")' apps/web/design-parity/screens.json) && [[ -n "$sizes" ]]; then
+              viewport_args=(--sizes "$sizes")
+            fi
+            if ! node packages/gm-cli/dist/index.js design parity --app --screen "$screen" --out "$RUNNER_TEMP/app-parity/$screen" "${viewport_args[@]}"; then
+              echo "::warning title=App design parity::$screen reported differences or a capture error"
+            fi
+          done <<< "$screens"
+      - name: Upload app parity reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-design-parity
+          path: |
+            ${{ runner.temp }}/app-parity/*/parity.json
+            ${{ runner.temp }}/app-parity/*/parity-*.png
+          if-no-files-found: ignore
 
   workspace:
     name: workspace
@@ -263,9 +338,47 @@ jobs:
         working-directory: services/voice-host
         run: mise exec -- mix test
 
+  handheld_runtime:
+    name: handheld runtime (x86 + armhf)
+    needs: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      HANDHELD_CHANGED: ${{ needs.changes.outputs.handheld }}
+    steps:
+      - name: Handheld paths changed?
+        run: |
+          case "$HANDHELD_CHANGED" in
+            true) echo "building and testing ogmrt on x86 and armhf" ;;
+            false) echo "handheld runtime not run: no changes to packages/handheld-runtime or ci.yml" ;;
+            *) echo "handheld runtime could not determine changed paths" >&2; exit 1 ;;
+          esac
+      - if: env.HANDHELD_CHANGED == 'true'
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # HX-38 builds the base commit for its Callgrind comparison.
+          persist-credentials: false
+      - if: env.HANDHELD_CHANGED == 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ogm
+          key: miyoo-toolchain-v0.0.3-e158b6eb
+      - name: Install qemu and Valgrind
+        if: env.HANDHELD_CHANGED == 'true'
+        run: sudo apt-get update && sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends qemu-user-static valgrind
+      - name: Build and test on x86
+        if: env.HANDHELD_CHANGED == 'true'
+        working-directory: packages/handheld-runtime
+        run: cmake --workflow --preset x86
+      - name: Build for Miyoo and test under qemu
+        if: env.HANDHELD_CHANGED == 'true'
+        env:
+          OGM_X86_TEST_OUTPUTS: ${{ github.workspace }}/packages/handheld-runtime/build/x86/test
+        run: packages/handheld-runtime/scripts/test-arm.sh
+
   required:
     name: required
-    needs: [changes, pr_body, workspace, browser, ops, voice_host]
+    needs: [changes, pr_body, workspace, browser, ops, voice_host, handheld_runtime]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -277,10 +390,11 @@ jobs:
           BROWSER_RESULT: ${{ needs.browser.result }}
           OPS_RESULT: ${{ needs.ops.result }}
           VOICE_HOST_RESULT: ${{ needs.voice_host.result }}
+          HANDHELD_RESULT: ${{ needs.handheld_runtime.result }}
         run: |
-          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$BROWSER_RESULT" == "success" && "$OPS_RESULT" == "success" && "$VOICE_HOST_RESULT" == "success" ]]; then
+          if [[ "$CHANGES_RESULT" == "success" && "$PR_BODY_RESULT" == "success" && "$WORKSPACE_RESULT" == "success" && "$BROWSER_RESULT" == "success" && "$OPS_RESULT" == "success" && "$VOICE_HOST_RESULT" == "success" && "$HANDHELD_RESULT" == "success" ]]; then
             exit 0
           fi
 
-          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT" >&2
+          echo "required check failed: changes=$CHANGES_RESULT pr-body=$PR_BODY_RESULT workspace=$WORKSPACE_RESULT browser=$BROWSER_RESULT ops=$OPS_RESULT voice-host=$VOICE_HOST_RESULT handheld=$HANDHELD_RESULT" >&2
           exit 1

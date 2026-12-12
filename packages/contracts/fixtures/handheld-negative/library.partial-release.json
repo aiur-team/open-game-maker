@@ -1,0 +1,47 @@
+{
+  "v": 1,
+  "generatedAt": "2026-12-15T08:30:00Z",
+  "target": "miyoo-mini",
+  "device": {
+    "deviceId": "dev_01JF90A1B2C3D4E5F6G7H8J9K0",
+    "name": "Pocket Console"
+  },
+  "account": {
+    "displayName": "Player"
+  },
+  "runtime": {
+    "version": "0.3.1",
+    "url": "https://ogm.example.test/api/v1/devices/me/files/runtime/0.3.1",
+    "sha256": "d4735e3a265e16eee03f59718b9b5d03019c07d8b6c51f90da3a666eec13ab35",
+    "sizeBytes": 3145728
+  },
+  "games": [
+    {
+      "gameId": "g_3f8a2c1e-9b4d-4e7a-8c21-5d6e7f8a9b0c",
+      "slug": "pocket-dash",
+      "title": "Pocket Dash",
+      "kind": "ogm",
+      "buildId": "build_01JF91M3N5P7Q9R1S3T5V7W9X1",
+      "releaseId": "rel_01JF91M4P6R8T0V2X4Z6B8D0F2",
+      "version": "1.3.0",
+      "url": "https://ogm.example.test/api/v1/devices/me/files/games/g_3f8a2c1e-9b4d-4e7a-8c21-5d6e7f8a9b0c/build_01JF91M3N5P7Q9R1S3T5V7W9X1",
+      "sha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+      "sizeBytes": 552960,
+      "minRuntime": "0.3.0"
+    },
+    {
+      "gameId": "g_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d",
+      "slug": "lantern-lab",
+      "title": "Lantern Lab",
+      "kind": "rom",
+      "buildId": "build_01JF8ZQ1R3S5T7V9W1X3Y5Z7A9",
+      "releaseId": "rel_01JF8ZQ2S4T6V8W0X2Y4Z6A8B0",
+      "releaseSeq": 7,
+      "version": "1.0.6",
+      "url": "https://ogm.example.test/api/v1/devices/me/files/games/g_a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d/build_01JF8ZQ1R3S5T7V9W1X3Y5Z7A9",
+      "sha256": "ef2d127de37b942baad06145e54b0c619a1f22327b2ebbcfbec78f5564afe39d",
+      "sizeBytes": 8417280
+    }
+  ],
+  "checkAfterSec": 21600
+}
