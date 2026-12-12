@@ -6,7 +6,7 @@
 #
 # usage: ogm-index-freshness <check|rebuild|smoke> [--repo <checkout>] [--root <assets-local>]
 #
-#   check    one line per index older than its builder's last change on main (or missing); exit 1 when any
+#   check    one line per outdated, missing, or incompatible index; exit 1 when any
 #   rebuild  rebuilds the stale indexes in ogm-heavy.slice (one run at a time), then runs smoke; log ends
 #            `exit=<n> index-freshness`
 #   smoke    `gm maps search --maps camp` must return at least one map; exit 1 otherwise
@@ -43,6 +43,7 @@ done
 [[ -n $action ]] || usage
 root=${root:-$repo/assets-local}
 lock=${OGM_INDEX_LOCK:-$HOME/.local/state/ogm/index-rebuild.lock}
+publication_checker=$repo/packages/asset-cards/dist/check-index-publication.js
 
 # index | rebuild step | builder paths. Rebuild order follows the table: the card index's search snapshot reads catalog.json.
 card_builders='packages/asset-cards/src/build.ts packages/asset-cards/src/id-index.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-load.ts packages/asset-cards/src/catalog-scope.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs packages/gm-cli/src/commands/packs/index.ts'
@@ -55,6 +56,10 @@ specs=(
 )
 
 utc() { date -u -d "@$1" +%FT%H:%MZ; }
+
+publication_current() {
+  node "$publication_checker" "$root" "$1"
+}
 
 # Prints "<step> <message>" for each stale index. --first-parent dates a builder change by its merge into main, not
 # by its authoring commit, so a branch written before the last build but merged after it still counts.
@@ -76,6 +81,12 @@ stale() {
       printf '%s %s predates index/cards.index.json\n' "$step" "$rel"
     elif [[ $rel == index/catalog-search.sqlite && $root/$rel -ot $root/catalog.json ]]; then
       printf '%s %s predates catalog.json\n' "$step" "$rel"
+    elif [[ $rel == index/*.sqlite && ! -r $publication_checker ]]; then
+      printf '%s %s publication check needs the @ogm/asset-cards build\n' "$step" "$rel"
+    elif [[ $rel == index/cards.ids.sqlite ]] && ! publication_current "$rel"; then
+      printf '%s %s has an unsupported format or does not match index/cards.index.json\n' "$step" "$rel"
+    elif [[ $rel == index/catalog-search.sqlite ]] && ! publication_current "$rel"; then
+      printf '%s %s has an unsupported format\n' "$step" "$rel"
     fi
   done
 }

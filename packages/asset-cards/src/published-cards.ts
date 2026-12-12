@@ -3,15 +3,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
 import { ATLAS_COLLECTION_ID, isAtlasSpriteId } from './atlas-identity.js';
-import {
-  ID_INDEX_PATH,
-  identityOf,
-  newerThan,
-  PUBLISHED_CARD_FORMAT,
-  sameIdentity,
-  sourcesOf,
-  type Identity,
-} from './id-index.js';
+import { ID_INDEX_PATH, identityOf, PUBLISHED_CARD_FORMAT, publishedSourcesMatch } from './id-index.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
 import type { LibrarySource } from './library.js';
 import type { CardIndex, ResolvedCard } from './types.js';
@@ -19,18 +11,23 @@ import type { CardIndex, ResolvedCard } from './types.js';
 type Publication = { db: DatabaseSync; stamp: string };
 let lastRead: { root: string; attempted: string | undefined; publication: Publication | undefined } | undefined;
 
-async function fileStamp(root: string): Promise<string | undefined> {
+async function fileStamp(root: string, path: string): Promise<string | undefined> {
   try {
-    return JSON.stringify(identityOf(await stat(join(root, ID_INDEX_PATH))));
+    return JSON.stringify(identityOf(await stat(join(root, path))));
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
 }
 
+async function matchesCurrentJson(root: string, db: DatabaseSync): Promise<boolean> {
+  const identity = db.prepare("SELECT value FROM meta WHERE key = 'identity'").get()?.value;
+  return typeof identity === 'string' && identity === (await fileStamp(root, INDEX_PATH));
+}
+
 /** Observe a complete generation even if an older writer temporarily replaces the sidecar. */
 async function publishedCards(root: string): Promise<Publication | undefined> {
-  const stamp = await fileStamp(root);
+  const stamp = await fileStamp(root, ID_INDEX_PATH);
   if (lastRead?.root === root && lastRead.attempted === stamp) return lastRead.publication;
   const db = stamp ? openPublishedCards(root) : undefined;
   const publication = db && stamp ? { db, stamp } : lastRead?.root === root ? lastRead.publication : undefined;
@@ -135,13 +132,8 @@ export async function readPublishedCards(root: string, selection: PublishedSelec
     }
     index.collections = Object.fromEntries(collections);
     if (selection.requireCurrentSources) {
-      const row = db.prepare("SELECT value FROM meta WHERE key = 'identity'").get();
-      const identity = JSON.parse(String(row?.value)) as Identity;
-      const sources = sourcesOf(db, [...index.cards, ...collections.values()]);
-      if (
-        (await newerThan(root, sources, identity.mtimeMs)) ||
-        !sameIdentity(identityOf(await stat(join(root, INDEX_PATH))), identity)
-      )
+      const sourceIds = new Set([...index.cards.map((card) => card.id), ...collections.keys()]);
+      if (!(await publishedSourcesMatch(root, db, sourceIds)) || !(await matchesCurrentJson(root, db)))
         return undefined;
     }
     if (collections.has(ATLAS_COLLECTION_ID)) {
@@ -161,6 +153,7 @@ export async function readPublishedCards(root: string, selection: PublishedSelec
 
 export async function isPublishedPublicThumbnail(root: string, hash: string): Promise<boolean> {
   const db = (await publishedCards(root))?.db;
-  if (!db) return false;
-  return db.prepare('SELECT 1 FROM public_thumbs WHERE hash = ?').get(hash) !== undefined;
+  if (!db?.prepare('SELECT 1 FROM public_thumbs WHERE hash = ?').get(hash)) return false;
+  // The preceding publication can serve browsing, but may contain a revoked grant.
+  return matchesCurrentJson(root, db);
 }

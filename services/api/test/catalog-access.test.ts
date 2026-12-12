@@ -1,4 +1,4 @@
-import { cp, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,7 +13,7 @@ const A = `sha256:${'a'.repeat(64)}` as BlobHash;
 const B = `sha256:${'b'.repeat(64)}` as BlobHash;
 const C = `sha256:${'c'.repeat(64)}` as BlobHash;
 
-it('honors public thumbnail rights from the latest complete SQLite publication', async () => {
+it('grants public thumbnails only from the SQLite publication for the current JSON', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ogm-catalog-access-'));
   try {
     expect(await isPublicCatalogThumbnail(A, root)).toBe(false);
@@ -34,13 +34,23 @@ it('honors public thumbnail rights from the latest complete SQLite publication',
     expect(hidden.resolved.rights.audience).toBe('public');
 
     await writeIndex(root, index);
-    await writeFile(join(root, 'index/cards.index.json'), 'a JSON rewrite is in progress');
     expect(await isPublicCatalogThumbnail(A, root)).toBe(true);
     expect(await isPublicCatalogThumbnail(B, root)).toBe(false);
     expect(await isPublicCatalogThumbnail(C, root)).toBe(false);
 
     open.visibility = 'private';
+    // A copied index does not carry writer metadata, so only the JSON is replaced.
+    await writeIndex(root, { ...index });
+    expect(await isPublicCatalogThumbnail(A, root)).toBe(false);
+
     await writeIndex(root, index);
+    expect(await isPublicCatalogThumbnail(A, root)).toBe(false);
+
+    open.visibility = 'library';
+    await writeIndex(root, index);
+    expect(await isPublicCatalogThumbnail(A, root)).toBe(true);
+
+    await rm(join(root, 'index/cards.index.json'));
     expect(await isPublicCatalogThumbnail(A, root)).toBe(false);
   } finally {
     await rm(root, { recursive: true, force: true });

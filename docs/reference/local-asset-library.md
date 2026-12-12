@@ -65,9 +65,10 @@ place can therefore be missed by a search that would newly match it until `gm pa
 that reads the whole index finds the edit and refreshes that pack.
 
 The API reads complete SQLite publications from `cards.ids.sqlite` and `catalog-search.sqlite`.
-It continues using the previous publication while a writer prepares a replacement. Run the updated
-`gm packs index` once when upgrading from older SQLite formats, before starting the API. Include
-`--import-previews` if the library serves imported thumbnail blobs. The host's
+Browsing can use the preceding publication while a writer prepares a replacement. Thumbnail grants
+require a sidecar for the current card JSON. Slot locks also verify the selected source cards against
+the publication. Run the updated `gm packs index` once when upgrading from older SQLite formats,
+before starting the API. Include `--import-previews` if the library serves imported thumbnail blobs. The host's
 `ogm-index-freshness rebuild` also updates both publications and preserves unchanged preview hashes.
 The ID sidecar stores card payloads alongside the existing offsets, so allow disk space for the
 previous database and its replacement during the rebuild.

@@ -136,17 +136,24 @@ function dependencies(root: string, catalogue: CatalogIndex): string[] {
   ];
 }
 
-function lastBuild(path: string): number {
+function currentBuild(path: string): number | undefined {
   let db: DatabaseSync | undefined;
   try {
     db = new DatabaseSync(path, { readOnly: true });
-    const row = db.prepare("SELECT value FROM meta WHERE key = 'built'").get() as { value: string } | undefined;
-    return row ? Number(row.value) : 0;
+    const get = db.prepare('SELECT value FROM meta WHERE key = ?');
+    if (get.get('version')?.value !== SNAPSHOT_VERSION) return undefined;
+    const built = Number(get.get('built')?.value);
+    return Number.isFinite(built) ? built : undefined;
   } catch {
-    return 0;
+    return undefined;
   } finally {
     db?.close();
   }
+}
+
+/** Check publication metadata without loading the search projection. */
+export function isCatalogSnapshotPublished(root: string): boolean {
+  return currentBuild(join(root, CATALOG_SNAPSHOT_PATH)) !== undefined;
 }
 
 /**
@@ -264,7 +271,7 @@ export async function writeCatalogSnapshot(
     const release = await lockIndex(root);
     if (!release) throw new Error('Could not lock catalogue snapshot publication');
     try {
-      if (lastBuild(target) > built) {
+      if ((currentBuild(target) ?? 0) > built) {
         unlinkSync(temporary);
         return target;
       }

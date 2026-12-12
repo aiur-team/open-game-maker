@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { CATALOG_SNAPSHOT_PATH, INDEX_PATH } from '@ogm/asset-cards';
+import { CATALOG_SNAPSHOT_PATH, INDEX_PATH, writeUsedIn } from '@ogm/asset-cards';
 import { expect, it, vi } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
@@ -100,6 +100,24 @@ it('reports a missing snapshot without creating library files', async () => {
   try {
     await expect(catalogCache(root)()).resolves.toBeUndefined();
     expect(readdirSync(root)).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('carries existing usage into the first catalogue publication', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'late-catalog-'));
+  try {
+    cpSync(fixture, root, { recursive: true });
+    writeFileSync(join(root, 'catalog.json'), JSON.stringify({ packs: [{ id: 'kenney-mini-dungeon' }] }));
+    await writeUsedIn(root, {
+      dungeon: { sha: null, builtAt: new Date().toISOString(), assets: { [orc]: [{ file: 'src/game.ts', line: 5 }] } },
+    });
+    const load = catalogCache(root);
+    expect(await load()).toBeUndefined();
+
+    await publishCatalog(root);
+    expect((await load())?.snapshot.asset(orc)?.usedIn).toEqual([{ game: 'dungeon', file: 'src/game.ts', line: 5 }]);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

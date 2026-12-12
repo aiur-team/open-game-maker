@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -177,6 +177,29 @@ describe('slot asset locker', () => {
     const client = commitClient({ ok: true, sha: 'commit' });
     const lock = createSlotAssetLocker({ assetsRoot: root, commit: () => client, log: vi.fn() });
     expect(await lock('g_1', [TRACK])).toBe('unavailable');
+    expect(client.execute).not.toHaveBeenCalled();
+  });
+
+  it('refuses to lock with collection rights revoked between sampling and publication', async () => {
+    const { root } = await library(false);
+    const started = Date.now();
+    const sampled = await buildIndex(root);
+    const collectionPath = join(root, 'packs/kenney-music-loops/collection.card.json');
+    const collection = JSON.parse(readFileSync(collectionPath, 'utf8')) as {
+      rights: { uses: string[]; basis: Array<{ uses: string[] }> };
+    };
+    collection.rights.uses = ['vision-input'];
+    collection.rights.basis[0]!.uses = ['vision-input'];
+    writeFileSync(collectionPath, JSON.stringify(collection));
+    await writeIndex(root, sampled, started);
+
+    const client = commitClient({ ok: true, sha: 'commit' });
+    const lock = createSlotAssetLocker({ assetsRoot: root, commit: () => client, log: vi.fn() });
+    expect(await lock('g_1', [TRACK])).toBe('unavailable');
+    expect(client.execute).not.toHaveBeenCalled();
+
+    await writeIndex(root, await buildIndex(root));
+    expect(await lock('g_1', [TRACK])).toBe('refused');
     expect(client.execute).not.toHaveBeenCalled();
   });
 

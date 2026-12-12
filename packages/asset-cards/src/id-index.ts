@@ -1,5 +1,5 @@
-import { randomUUID } from 'node:crypto';
-import { open, stat } from 'node:fs/promises';
+import { createHash, randomUUID } from 'node:crypto';
+import { open, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { Worker } from 'node:worker_threads';
@@ -18,15 +18,16 @@ import type { CardIndex, ResolvedCard } from './types.js';
  */
 export const ID_INDEX_PATH = join('index', 'cards.ids.sqlite');
 const FORMAT = '2';
-export const PUBLISHED_CARD_FORMAT = '1';
+export const PUBLISHED_CARD_FORMAT = '2';
 
 export type Identity = { dev: number; ino: number; size: number; mtimeMs: number; ctimeMs: number };
+export type CardSource = { path: string; digest: string };
 /** Facts known while building, keyed by pack (`<top>/<id>`) or parallel to the index's arrays. */
 export type BuildInfo = {
   stamps: LibraryStamps;
   packs: Record<string, { vocab: string; refs: string[] }>;
   /** Parallel to `index.cards`, `index.errors` and `index.soundSets`. */
-  paths: string[];
+  sources: CardSource[];
   errorPacks: string[];
   soundSetPacks: string[];
 };
@@ -45,6 +46,10 @@ export function sameIdentity(a: Identity, b: Identity): boolean {
   return a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs;
 }
 
+export function sourceDigest(contents: string): string {
+  return createHash('sha256').update(contents).digest('hex');
+}
+
 type SidecarRow = [
   id: string,
   offset: number,
@@ -53,6 +58,7 @@ type SidecarRow = [
   editorPack: string | null,
   editorSet: string | null,
   collectionPack: string | null,
+  sourceDigest: string,
 ];
 
 /** Self-contained so the writer worker can run its source text. */
@@ -76,11 +82,12 @@ function writeSidecarFile(
     db.exec(`PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE cards (position INTEGER PRIMARY KEY, id TEXT NOT NULL, offset INTEGER NOT NULL,
-        length INTEGER NOT NULL, path TEXT NOT NULL, editor_pack TEXT, editor_set TEXT, collection_pack TEXT);
+        length INTEGER NOT NULL, path TEXT NOT NULL, editor_pack TEXT, editor_set TEXT, collection_pack TEXT,
+        source_digest TEXT NOT NULL);
       CREATE TABLE payloads (position INTEGER PRIMARY KEY, data BLOB NOT NULL);
       CREATE TABLE public_thumbs (hash TEXT PRIMARY KEY) WITHOUT ROWID;
       BEGIN;`);
-    const card = db.prepare('INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+    const card = db.prepare('INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
     const payload = db.prepare('INSERT INTO payloads VALUES (?, ?)');
     const bytes = Buffer.allocUnsafe(128 * 1024);
     let start = 0;
@@ -148,7 +155,7 @@ export async function writeIdIndex(
   json: Identity,
   started: number,
 ): Promise<void> {
-  if (offsets.length !== index.cards.length || info.paths.length !== index.cards.length)
+  if (offsets.length !== index.cards.length || info.sources.length !== index.cards.length)
     throw new Error('sidecar rows do not match the index cards');
   const shell = Object.fromEntries(Object.entries(index).filter(([key]) => key !== 'cards' && key !== 'inputs'));
   const meta = {
@@ -194,6 +201,7 @@ export async function writeIdIndex(
       for (let at = 0; at < index.cards.length && !finished; at += 4096) {
         const rows = index.cards.slice(at, at + 4096).map((card, offset): SidecarRow => {
           const position = at + offset;
+          const source = info.sources[position]!;
           const pack = packOf(card.id) ?? null;
           const editorCard =
             card.card_type === 'asset' &&
@@ -204,10 +212,11 @@ export async function writeIdIndex(
             card.id,
             offsets[position]!.offset,
             offsets[position]!.length,
-            info.paths[position]!,
+            source.path,
             editorCard ? pack : null,
             editorCard ? (card.resolved.set ?? null) : null,
             card.card_type === 'collection' ? pack : null,
+            source.digest,
           ];
         });
         worker.postMessage({ rows });
@@ -220,7 +229,7 @@ export async function writeIdIndex(
 
 type Sidecar = { db: DatabaseSync; meta: Map<string, string>; identity: Identity };
 
-/** Used by the writer before skipping an equivalent JSON generation. */
+/** Whether the sidecar has the current publication format and belongs to this JSON generation. */
 export function isIdIndexPublished(root: string, identity: Identity): boolean {
   let db: DatabaseSync | undefined;
   try {
@@ -274,14 +283,14 @@ export function readBuildInfo(root: string, current: Identity): BuildInfo | unde
   const sidecar = openSidecar(root, current);
   if (!sidecar) return undefined;
   try {
-    const paths = (sidecar.db.prepare('SELECT path FROM cards ORDER BY position').all() as Array<{ path: string }>).map(
-      (row) => row.path,
-    );
+    const sources = sidecar.db
+      .prepare('SELECT path, source_digest AS digest FROM cards ORDER BY position')
+      .all() as CardSource[];
     const field = <T>(key: string) => JSON.parse(sidecar.meta.get(key)!) as T;
     return {
       stamps: field('stamps'),
       packs: field('packs'),
-      paths,
+      sources,
       errorPacks: field('errorPacks'),
       soundSetPacks: field('soundSetPacks'),
     };
@@ -349,6 +358,21 @@ export function sourcesOf(db: DatabaseSync, cards: readonly ResolvedCard[]): Set
 export async function newerThan(root: string, sources: Iterable<string>, built: number): Promise<boolean> {
   for (const source of sources) if ((await stat(join(root, source))).mtimeMs > built) return true;
   return false;
+}
+
+/** Compare only the selected source files with the inputs actually used to resolve their rights. */
+export async function publishedSourcesMatch(
+  root: string,
+  db: DatabaseSync,
+  ids: ReadonlySet<string>,
+): Promise<boolean> {
+  const lookup = db.prepare(`SELECT path, source_digest AS digest FROM cards
+    WHERE id = ? ORDER BY position DESC LIMIT 1`);
+  for (const id of ids) {
+    const source = lookup.get(id) as CardSource | undefined;
+    if (!source || sourceDigest(await readFile(join(root, source.path), 'utf8')) !== source.digest) return false;
+  }
+  return true;
 }
 
 /** False when any of these cards' files, or their collections' files, changed after the current index was written. */

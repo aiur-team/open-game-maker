@@ -27,6 +27,7 @@ export function catalogCache(root: string | undefined): () => Promise<PublishedC
   const path = join(root, CATALOG_SNAPSHOT_PATH);
   const usagePath = join(root, USED_IN_PATH);
   let current: PublishedCatalog | undefined;
+  let usage: PublishedCatalog['usedIn'];
   let lastSnapshot: string | undefined;
   let lastUsage: string | undefined;
   let loading: Promise<PublishedCatalog | undefined> | undefined;
@@ -34,7 +35,6 @@ export function catalogCache(root: string | undefined): () => Promise<PublishedC
   const refresh = async () => {
     const [snapshotStamp, usageStamp] = await Promise.all([stamp(path), stamp(usagePath)]);
     const updated = snapshotStamp !== lastSnapshot && snapshotStamp ? openPublishedCatalog(root) : undefined;
-    let usage = current?.usedIn;
     if (usageStamp !== lastUsage) {
       try {
         usage = usedInByAsset(await readUsedIn(root));

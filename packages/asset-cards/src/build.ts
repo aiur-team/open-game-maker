@@ -9,14 +9,15 @@ import { readIndexJson, writeIndexJson } from './index-json.js';
 import {
   buildInfo,
   identityOf,
-  isIdIndexPublished,
   publishedIdentity,
   publishedIndexStarted,
   readBuildInfo,
   restampIdIndex,
   sameIdentity,
+  sourceDigest,
   writeIdIndex,
   type BuildInfo,
+  type CardSource,
   type Identity,
 } from './id-index.js';
 import { refreshIndex } from './index-refresh.js';
@@ -90,9 +91,9 @@ type Parsed = {
   valid: AssetCard[];
   soundSets: SoundSetCard[];
   errors: IndexError[];
-  /** Pack key (`<top>/<id>`) and relative source path of each valid card. */
+  /** Pack key (`<top>/<id>`) and sampled source of each valid card. */
   roots: WeakMap<AssetCard, string>;
-  sources: WeakMap<AssetCard, string>;
+  sources: WeakMap<AssetCard, CardSource>;
   soundSetPacks: string[];
 };
 
@@ -138,7 +139,7 @@ export async function parseCardFiles(root: string, files: readonly string[]): Pr
     if (result.ok) {
       parsed.valid.push(result.card);
       parsed.roots.set(result.card, packKey(path));
-      parsed.sources.set(result.card, path);
+      parsed.sources.set(result.card, { path, digest: sourceDigest(contents) });
     } else parsed.errors.push({ path, errors: result.errors });
   }
   return parsed;
@@ -180,7 +181,7 @@ async function buildFromFiles(root: string, files: readonly string[], stamps?: L
     buildInfo.set(index, {
       stamps,
       packs: packFacts(parsed),
-      paths: resolved.map((card) => parsed.sources.get(card)!),
+      sources: resolved.map((card) => parsed.sources.get(card)!),
       errorPacks: [
         ...errors.slice(0, readErrors).map((error) => packKey(error.path)),
         ...failed.map((card) => parsed.roots.get(card)!),
@@ -269,13 +270,12 @@ async function publishIndex(root: string, index: CardIndex, started?: number, sa
   }
   await mkdir(directory, { recursive: true });
   try {
-    if (started !== undefined && (await newerEquivalent(path, temporary, index, started))) {
+    // Equivalent resolved JSON can carry different source evidence. A build with source facts publishes both.
+    if (!info && started !== undefined && (await newerEquivalent(path, temporary, index, started))) {
       const existing = identityOf(await stat(path));
-      if (!info || isIdIndexPublished(root, existing)) {
-        await unlink(temporary);
-        publishedIdentity.set(index, existing);
-        return path;
-      }
+      await unlink(temporary);
+      publishedIdentity.set(index, existing);
+      return path;
     }
     await unlink(temporary).catch(() => undefined);
     const offsets = await writeIndexJson(temporary, index);
