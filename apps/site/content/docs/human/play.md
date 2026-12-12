@@ -8,24 +8,23 @@ pair: publishing
 ---
 ## Play anywhere
 
-Games run in the browser on phones, tablets and computers. Touch controls are built in, and saves follow you between devices.
-
-The game host provides on-screen controls where needed, along with the menu and settings.
+Play in your browser on phones, tablets and computers. Games provide touch controls where needed. Use the game menu for settings. Saves follow you between devices.
 
 ## Share
 
-Invite people to play with a link. Each game gets its own short address.
+Invite people to play with your game's short link.
 
 ## Versions
 
-Every approved change becomes a new version. Try ideas on a copy without touching what your players see.
+Every approved change creates a version. Try ideas on a copy while players keep the published game.
 
 ## Replay a run
 
-For games that support it, open a session replay in the editor to revisit a run or jump to an event.
+For supported games, open a replay in the editor to revisit a run or jump to an event.
 
 ## Move a handheld save
 
-On a paired Miyoo Mini Flip, export a Blobs save. Scan the QR with your online phone. For numbered codes, tap
-**Scan with camera** on the claim page. Sign in with the paired account, review the save and tap **Confirm upload**.
-Find pending copies in **Menu → More → Saves**. For larger saves or scan trouble, import from SD or sync over Wi-Fi.
+Export a Blobs save from a paired Miyoo Mini Flip and scan it with your online phone. For numbered codes, tap
+**Scan with camera**. Sign in with the paired account, review the save and tap **Confirm upload**.
+Find pending copies in **Menu → More → Saves**. For larger Blobs saves or scan trouble, sync over Wi-Fi.
+SD import is available for compatible saves.

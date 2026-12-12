@@ -68,7 +68,7 @@ export function claimFailure(error: unknown): ClaimFailure {
       return { message: 'The game was updated. Check this save again.', action: 'preview' };
     }
     if (status >= 400 && status < 500 && status !== 429) {
-      return { message: 'This save could not be verified. Try SD or Wi-Fi sync.' };
+      return { message: 'This save could not be verified. Try Wi-Fi sync.' };
     }
   }
   return { message: 'Could not reach Open Game Maker. Try again.', action: 'retry' };

@@ -7,6 +7,7 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 
 const claimPath = '/connect/save-claim';
 const claimApi = '**/api/v1/me/save-claims';
+const coverUrl = '/brand/gm.webp';
 const record = JSON.parse(
   readFileSync(
     new URL(
@@ -20,6 +21,7 @@ const envelope = encodeSaveQrEnvelope(record);
 if (!envelope) throw new Error('The synthetic handheld save must fit in a QR transfer.');
 const payload = Buffer.from(envelope).toString('base64url');
 const staticLink = `${claimPath}#${payload}`;
+const gameApi = `**/api/v1/games/${record.game}`;
 const frames = encodeSaveQrFrames(envelope);
 if (!frames || frames.length < 2) throw new Error('The synthetic handheld save must produce multiple frames.');
 const firstFrame = frames[0]!;
@@ -59,6 +61,7 @@ test('strips the static fragment and retries a missed confirmation only after a 
   const confirm = page.getByRole('button', { name: 'Confirm upload' });
   await expect(confirm).toBeVisible();
   await expect(page.getByText('Blobs VS Blocks', { exact: true })).toBeVisible();
+  await expect(page.locator('.save-claim-cover img')).toHaveAttribute('src', coverUrl);
   expect(requests).toEqual([{ payload, preview: true }]);
 
   await confirm.click();
@@ -91,6 +94,37 @@ test('switches accounts without forcing the previous sign-in method', async ({ p
   const signIn = new URL(page.url());
   expect(signIn.searchParams.get('next')).toMatch(/^\/connect\/save-claim\?pending=[0-9a-f-]{36}$/u);
   expect(signIn.searchParams.has('reauth')).toBe(false);
+  expect(requests).toEqual([{ payload, preview: true }]);
+});
+
+test('waits for the game title before offering confirmation', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await page.clock.install();
+  const requests = await recordClaims(page, (route) => route.fulfill({ json: { status: 'applied' } }));
+  let replyToLookup!: () => void;
+  const lookupFailed = new Promise<void>((resolve) => {
+    replyToLookup = resolve;
+  });
+  await page.route(
+    gameApi,
+    async () => {
+      await lookupFailed;
+    },
+    { times: 1 },
+  );
+
+  await page.goto(staticLink);
+  const confirm = page.getByRole('button', { name: 'Confirm upload' });
+  await expect(page.getByText('Loading the game title…')).toBeVisible();
+  await expect(confirm).toHaveCount(0);
+  await page.clock.fastForward(10_001);
+  replyToLookup();
+  await expect(page.getByRole('alert')).toHaveText('Could not load the game title. Try again.');
+  await expect(confirm).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Blobs VS Blocks', { exact: true })).toBeVisible();
+  await expect(confirm).toBeVisible();
   expect(requests).toEqual([{ payload, preview: true }]);
 });
 
@@ -168,7 +202,7 @@ test('never sends an invalid fragment or confirms a rejected preview', async ({ 
   expect(requests).toEqual([]);
 
   await page.goto(staticLink);
-  await expect(page.getByRole('alert')).toHaveText('This save could not be verified. Try SD or Wi-Fi sync.');
+  await expect(page.getByRole('alert')).toHaveText('This save could not be verified. Try Wi-Fi sync.');
   await expect(page.getByRole('button', { name: 'Confirm upload' })).toHaveCount(0);
   expect(requests).toEqual([{ payload, preview: true }]);
 });
@@ -227,8 +261,8 @@ test('recovers from camera denial and stops the recovered camera when leaving th
 async function recordClaims(page: Page, reply: (route: Route, request: ClaimRequest) => Promise<void>) {
   const requests: ClaimRequest[] = [];
   await page.route('**/api/v1/telemetry/client-events', (route) => route.fulfill({ status: 204 }));
-  await page.route(`**/api/v1/games/resolve/${record.game}`, (route) =>
-    route.fulfill({ json: { game: { id: record.game, title: 'Blobs VS Blocks' } } }),
+  await page.route(gameApi, (route) =>
+    route.fulfill({ json: { id: record.game, title: 'Blobs VS Blocks', coverUrl } }),
   );
   await page.route(claimApi, (route) => {
     const request = route.request();

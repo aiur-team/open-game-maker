@@ -1,10 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
 
 import { GlassButton, GlassCover } from '../../components/glass';
+import { getGame } from '../../features/editor/api';
 import { saveSlotLabel } from '../../features/editor/hud/saves';
-import { signOut } from '../../lib/api/auth';
-import { usePlayLink } from '../play/api';
+import { signOut, type Session } from '../../lib/api/auth';
+import { withDeadline } from '../../lib/api/deadline';
 import { claimFailure, requestClaim, type Claim, type ClaimFailure, type ClaimResult } from './claim';
 import { signInForSave, storePendingClaim, takePendingClaim } from './pending-claim';
 
@@ -20,7 +22,7 @@ const outcomeText = {
   already_imported: 'Save already imported',
 };
 
-export function SaveClaimPreview({ claim, onReset }: { claim: Claim; onReset: () => void }) {
+export function SaveClaimPreview({ claim, session, onReset }: { claim: Claim; session: Session; onReset: () => void }) {
   const navigate = useNavigate();
   const [request, setRequest] = useState({ preview: true });
   const [state, setState] = useState<State>({ phase: 'loading' });
@@ -32,7 +34,14 @@ export function SaveClaimPreview({ claim, onReset }: { claim: Claim; onReset: ()
     state.phase === 'saving' ||
     state.phase === 'done' ||
     (state.phase === 'failed' && !state.preview);
-  const game = usePlayLink(hasPreview ? claim.gameId : '');
+  const game = useQuery({
+    queryKey: ['game', claim.gameId, session.user.id, session.session.id],
+    queryFn: ({ signal }) => withDeadline(signal, (requestSignal) => getGame(claim.gameId, requestSignal)),
+    enabled: hasPreview,
+    retry: false,
+  });
+  const gameTitle = game.data?.title;
+  const checkingGame = state.phase === 'confirm' && !gameTitle;
 
   useEffect(() => {
     const controller = new AbortController();
@@ -47,7 +56,7 @@ export function SaveClaimPreview({ claim, onReset }: { claim: Claim; onReset: ()
           if (result?.status !== 'applied' && result?.status !== 'pending' && result?.status !== 'already_imported') {
             setState({
               phase: 'failed',
-              failure: { message: 'This save could not be verified. Try SD or Wi-Fi sync.' },
+              failure: { message: 'This save could not be verified. Try Wi-Fi sync.' },
               preview,
             });
             return;
@@ -106,7 +115,7 @@ export function SaveClaimPreview({ claim, onReset }: { claim: Claim; onReset: ()
             {game.data?.coverUrl ? (
               <GlassCover className="save-claim-cover" title={game.data.title} image={game.data.coverUrl} />
             ) : (
-              <strong>{game.data?.title ?? 'Handheld save'}</strong>
+              <strong>{gameTitle ?? 'Handheld save'}</strong>
             )}
             <p>
               {saveSlotLabel(claim.slot)} · <time dateTime={claim.at}>{new Date(claim.at).toLocaleString()}</time>
@@ -114,7 +123,13 @@ export function SaveClaimPreview({ claim, onReset }: { claim: Claim; onReset: ()
           </>
         )}
         {state.phase === 'loading' && <p role="status">Checking save…</p>}
-        {state.phase === 'confirm' && (
+        {checkingGame &&
+          (game.isFetching ? (
+            <p role="status">Loading the game title…</p>
+          ) : (
+            <p role="alert">Could not load the game title. Try again.</p>
+          ))}
+        {state.phase === 'confirm' && gameTitle && (
           <p>{state.pending ? 'Upload this save as a pending copy?' : 'Upload this save to your account?'}</p>
         )}
         {state.phase === 'done' && (
@@ -126,9 +141,14 @@ export function SaveClaimPreview({ claim, onReset }: { claim: Claim; onReset: ()
         {state.phase === 'failed' && <p role="alert">{state.failure.message}</p>}
       </div>
       <footer>
-        {(state.phase === 'confirm' || state.phase === 'saving') && (
+        {((state.phase === 'confirm' && gameTitle) || state.phase === 'saving') && (
           <GlassButton tone="go" size="lg" block disabled={inFlight} onClick={() => send(false)}>
             {inFlight ? 'Uploading…' : 'Confirm upload'}
+          </GlassButton>
+        )}
+        {checkingGame && !game.isFetching && (
+          <GlassButton tone="go" size="lg" block onClick={() => void game.refetch()}>
+            Try again
           </GlassButton>
         )}
         {state.phase === 'done' && (

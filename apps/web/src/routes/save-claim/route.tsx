@@ -93,8 +93,9 @@ function SaveClaimRoute() {
         </header>
         {claim && session && !isPending && !hash ? (
           <SaveClaimPreview
-            key={`${session.user.id}:${attempt}`}
+            key={`${session.session.id}:${attempt}`}
             claim={claim}
+            session={session}
             onReset={() => {
               setClaim(null);
               setNotice('');
@@ -121,7 +122,7 @@ function SaveClaimRoute() {
                   <p role="status">Point your camera at the numbered codes on your handheld.</p>
                 </>
               ) : (
-                <p>Scan the save QR on your handheld, or use SD or Wi-Fi sync.</p>
+                <p>Scan the save QR on your handheld, or use Wi-Fi sync.</p>
               )}
             </div>
             <footer>
