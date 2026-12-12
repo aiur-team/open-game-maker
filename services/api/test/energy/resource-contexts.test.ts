@@ -241,6 +241,21 @@ describe('contextual Resources API', () => {
     expect(stopped?.mineralsPercent).toBe(75);
   });
 
+  it('keeps jobs waiting for the reset out of active work until they are admitted', async () => {
+    const deps = fixture();
+    const jobId = 'j_18000000-0000-4000-8000-000000000006';
+    insertJob(deps, { id: jobId, state: 'queued', start: 'at_reset', startAt: RESET });
+    const { app } = await makeApp(deps);
+    const readActive = async () => {
+      const response = await app.request(`${ROOT}/games/${ids.game}`, { headers: asUser(ids.creator) });
+      return ResourceContexts.parse(await response.json()).games[0]?.active.map(({ id }) => id);
+    };
+
+    expect(await readActive()).toEqual([ids.running]);
+    deps.db.update(schema.jobs).set({ state: 'admitted' }).where(eq(schema.jobs.id, jobId)).run();
+    expect(await readActive()).toEqual([ids.running, jobId]);
+  });
+
   it('provides admin-only player and generated asset drill-down using the same resource denominators', async () => {
     const { app } = await makeApp(fixture());
     const url = `${ROOT}/admin`;

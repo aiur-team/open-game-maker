@@ -3,7 +3,7 @@ import { schema, type Db } from '@ogm/db';
 import { and, desc, eq, gte, inArray, isNotNull, lte, or, sql } from 'drizzle-orm';
 
 import type { GameRow } from '../games/games.js';
-import { activeJobFilter } from '../jobs/repo.js';
+import { jobHasOutstandingWork } from '../jobs/creator-slot.js';
 import type { FalCall } from './providers.js';
 import { sharePercent } from './resource-assets.js';
 import type { ResourceTaskDetails } from './resource-images.js';
@@ -59,7 +59,7 @@ export function readResourceWork(db: Db, period: Window, now: Date, gasLedger: G
   const through = now.toISOString();
   const minerals = codingUsage(db, period.startsAt, through);
   const gas = gasUsage(gasLedger?.calls);
-  const active = activeJobFilter(db);
+  const active = jobHasOutstandingWork(db);
   const jobRows = db
     .select({
       id: schema.jobs.id,

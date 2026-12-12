@@ -14,6 +14,7 @@ import './resource-work.css';
 type WorkPeriod = { startsAt: string; resetsAt: string };
 const ACTIVE_TICKET_STATES = new Set(['in-progress', 'rework', 'ci-wait', 'merging', 'human-review']);
 const DESKTOP_RESOURCES = '(min-width: 1024px)';
+const IMAGE_REQUESTS_PER_BATCH = 4;
 
 function subscribeToLayout(listener: () => void) {
   const query = window.matchMedia?.(DESKTOP_RESOURCES);
@@ -126,24 +127,32 @@ function useTrackerWorkImages(
   tasks: ResourceTask[],
   enabled = true,
 ) {
-  // The activity feed includes answered rounds. Editors with shared access can still use open review stills.
+  // Ticket history includes answered rounds for shared editors and avoids the activity feed's page limit.
+  const tickets = [...linkedTickets(tasks)].filter((ticket) => /^[1-9]\d*$/u.test(ticket)).sort();
   const query = useQuery({
-    queryKey: ['resource-work-images', game.id, accountId, game.canReadActivity],
-    enabled: enabled && Boolean(accountId && tasks.length),
-    queryFn: ({ signal }) =>
-      api<{ rounds: Round[] }>(
-        `/games/${encodeURIComponent(game.id)}/review-rounds?includeGameplay=1${game.canReadActivity ? '&activity=1' : ''}`,
-        { signal },
-      ),
+    queryKey: ['resource-work-images', game.id, accountId, tickets],
+    enabled: enabled && Boolean(accountId && tickets.length),
+    queryFn: async ({ signal }) => {
+      const images = new Map<string, string>();
+      const history = `/games/${encodeURIComponent(game.id)}/review-rounds?includeGameplay=1&historyTicket=`;
+      for (let index = 0; index < tickets.length; index += IMAGE_REQUESTS_PER_BATCH) {
+        signal.throwIfAborted();
+        await Promise.all(
+          tickets.slice(index, index + IMAGE_REQUESTS_PER_BATCH).map(async (ticket) => {
+            const result = await api<{ rounds: Round[] }>(`${history}${ticket}`, { signal }).catch(() => undefined);
+            const still = result?.rounds
+              .flatMap(({ media }) => media)
+              .find((media) => media.kind === 'still' && media.role !== 'target' && media.url);
+            if (still?.url) images.set(ticket, still.url);
+          }),
+        );
+      }
+      return images;
+    },
     staleTime: 60_000,
     retry: false,
   });
-  const images = new Map<string, string>();
-  for (const round of query.data?.rounds ?? []) {
-    const still = round.media.find((media) => media.kind === 'still' && media.role !== 'target' && media.url);
-    if (still?.url && !images.has(round.ticket)) images.set(round.ticket, still.url);
-  }
-  return tasks.map((task) => ({ ...task, imageUrl: images.get(task.ticketIds?.[0] ?? '') ?? null }));
+  return tasks.map((task) => ({ ...task, imageUrl: query.data?.get(task.ticketIds?.[0] ?? '') ?? null }));
 }
 
 function PreviousWork({ game, period }: { game: ResourceGame; period?: WorkPeriod }) {

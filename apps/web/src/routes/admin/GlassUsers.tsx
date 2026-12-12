@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { GlassButton, GlassInput, GlassOrb, GlassSheet } from '../../components/glass/Glass';
 import { GlassMenuItem } from '../../components/glass/GlassChrome';
 import { GlassSegmented } from '../../components/glass/GlassForms';
 import type { AdminAllowedUser, AllowListRole } from './types';
 import kit from '../glass-kit.module.css';
+import { resourcesOrigin } from '../settings/resources-location';
 import '../games/game-access.css';
 import './glass-users.css';
 
@@ -59,6 +60,7 @@ export function GlassUsers({
   onRemove(user: AdminAllowedUser): void;
   onResend(user: AdminAllowedUser): void;
 }) {
+  const location = useLocation();
   const navigate = useNavigate();
   const [inviting, setInviting] = useState(false);
   const [selected, setSelected] = useState<AdminAllowedUser | null>(null);
@@ -190,7 +192,9 @@ export function GlassUsers({
               value="users"
               options={ADMIN_SECTIONS}
               onValueChange={(value) => {
-                if (value !== 'users') navigate(`/admin/${value}`);
+                if (value !== 'users') {
+                  navigate(`/admin/${value}`, value === 'energy' ? { state: resourcesOrigin(location) } : undefined);
+                }
               }}
             />
           </nav>

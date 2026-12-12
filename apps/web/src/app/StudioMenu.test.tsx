@@ -871,21 +871,35 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('button', { name: 'Minerals unknown, Gas unknown' })).toBeVisible();
   });
 
-  it('opens Resources in the games context with the selected game in the Back destination', () => {
+  it('focuses Resources when browser Forward reopens it from the game select menu', () => {
     state.session = { data: { user: { id: 'user-1' } } };
+    let navigateHistory: ReturnType<typeof useNavigate>;
     function ResourceLocation() {
+      navigateHistory = useNavigate();
       const { pathname, search, state } = useLocation();
-      return <output aria-label="Location">{`${pathname}${search}:${state?.resourcesFrom ?? ''}`}</output>;
+      if (pathname !== '/settings/energy') return null;
+      return (
+        <SettingsPage title="Resources" back={-1} controllerNavigation>
+          <output aria-label="Location">{`${pathname}${search}:${state?.resourcesFrom ?? ''}`}</output>
+        </SettingsPage>
+      );
     }
     render(
       <MemoryRouter initialEntries={['/all?spotlight=game-1']}>
-        <TestStudioMenu />
-        <ResourceLocation />
+        <div className="app-chrome">
+          <TestStudioMenu />
+          <ResourceLocation />
+        </div>
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Minerals unknown, Gas unknown' }));
     expect(screen.getByLabelText('Location')).toHaveTextContent('/settings/energy?from=games:/all?spotlight=game-1');
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    act(() => void navigateHistory(1));
+
+    expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
   });
 
   it('recovers controller focus inside the open Resources menu', () => {

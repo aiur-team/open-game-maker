@@ -147,18 +147,16 @@ export function byTicket(db: Db, daemonSlug: string, ticket: string): { id: stri
 
 const NON_TERMINAL_STATES: JobState[] = ['queued', 'admitted', 'filed', 'running', 'paused_budget'];
 
-export function activeJobFilter(db: Db) {
-  return or(
-    and(inArray(schema.jobs.state, NON_TERMINAL_STATES), isNull(schema.jobs.releasedAt)),
-    hasUnfinishedTickets(db),
-  );
-}
-
 export function activeJobs(db: Db, daemonSlug: string): { jobId: string; ticket: string }[] {
   return db
     .select({ jobId: schema.jobs.id, gameId: schema.jobs.gameId, issueNumber: schema.jobs.aiurIssueNumber })
     .from(schema.jobs)
-    .where(activeJobFilter(db))
+    .where(
+      or(
+        and(inArray(schema.jobs.state, NON_TERMINAL_STATES), isNull(schema.jobs.releasedAt)),
+        hasUnfinishedTickets(db),
+      ),
+    )
     .orderBy(asc(schema.jobs.aiurIssueNumber), asc(schema.jobs.id))
     .all()
     .filter((row) => daemonRowForGame(db, row.gameId)?.slug === daemonSlug)

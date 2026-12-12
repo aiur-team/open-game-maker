@@ -88,7 +88,7 @@ export function StudioMenu() {
   const trigger = useRef<HTMLButtonElement>(null);
   const libraryClose = useRef<HTMLButtonElement>(null);
   const playerPanel = useRef<HTMLDivElement>(null);
-  const wasOpen = useRef(false);
+  const openedOnPath = useRef<string | undefined>(undefined);
   const wasPaused = useRef(false);
   // On the games list the menu opens from its own button or from the sound control; focus goes back to the opener.
   const openedFromButton = useRef(false);
@@ -108,8 +108,9 @@ export function StudioMenu() {
   const moreHost = isEditorResources ? null : menu.moreHost;
   const pausePanelVisible = !isEditorResources && menu.pausePanelVisible;
   const hostsPlayMenu = !isEditorResources && menu.hostsPlayMenu;
-  const [open, setOpen] = useState(false);
+  const [menuOpen, setOpen] = useState(false);
   const lastPathname = useRef(location.pathname);
+  const open = menuOpen && lastPathname.current === location.pathname;
   useEffect(() => {
     if (lastPathname.current !== location.pathname) {
       lastPathname.current = location.pathname;
@@ -357,20 +358,22 @@ export function StudioMenu() {
   }, [pausePanelVisible]);
 
   useEffect(() => {
-    if (wasOpen.current && !open) {
+    if (openedOnPath.current !== undefined && !open) {
       setSheet(undefined);
       if (!pausePanelVisible) {
-        const soundTrigger =
-          hasStudioHeader && !openedFromButton.current
-            ? root.current?.querySelector<HTMLButtonElement>('.studio-library-volume button')
-            : null;
-        (soundTrigger ?? trigger.current)?.focus();
-        wasOpen.current = false;
+        if (openedOnPath.current === location.pathname) {
+          const soundTrigger =
+            hasStudioHeader && !openedFromButton.current
+              ? root.current?.querySelector<HTMLButtonElement>('.studio-library-volume button')
+              : null;
+          (soundTrigger ?? trigger.current)?.focus();
+        }
+        openedOnPath.current = undefined;
         openedFromButton.current = false;
       }
     }
-    if (open) wasOpen.current = true;
-  }, [hasStudioHeader, open, sheet, pausePanelVisible]);
+    if (open) openedOnPath.current ??= location.pathname;
+  }, [hasStudioHeader, location.pathname, open, sheet, pausePanelVisible]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);

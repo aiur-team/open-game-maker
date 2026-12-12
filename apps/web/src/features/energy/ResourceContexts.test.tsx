@@ -82,7 +82,8 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
-      const path = new URL(input instanceof Request ? input.url : String(input), window.location.origin).pathname;
+      const url = new URL(input instanceof Request ? input.url : String(input), window.location.origin);
+      const path = url.pathname;
       requests.push(path);
       if (path === '/api/v1/energy/resources/admin') return Response.json(admin);
       if (path === '/api/v1/energy/admin') {
@@ -146,18 +147,25 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
         });
       }
       if (path === `/api/v1/games/${game.id}/review-rounds`) {
+        const ticket = url.searchParams.get('historyTicket');
+        if (tracker && ticket === '11' && !url.searchParams.has('activity')) {
+          return Response.json({
+            rounds: [{ ticket, verdict: 'approved', media: [{ kind: 'still', url: '/shipped-tracker-work.webp' }] }],
+          });
+        }
         return Response.json({
-          rounds: tracker
-            ? [
-                {
-                  ticket: '10',
-                  media: [
-                    { kind: 'still', role: 'target', url: '/reference-only.webp' },
-                    { kind: 'still', url: '/tracker-work.webp' },
-                  ],
-                },
-              ]
-            : [],
+          rounds:
+            tracker && (ticket === null || ticket === '10')
+              ? [
+                  {
+                    ticket: '10',
+                    media: [
+                      { kind: 'still', role: 'target', url: '/reference-only.webp' },
+                      { kind: 'still', url: '/tracker-work.webp' },
+                    ],
+                  },
+                ]
+              : [],
         });
       }
       if (path === '/api/v1/energy/resources' || path === `/api/v1/energy/resources/games/${game.id}`) {
@@ -229,6 +237,20 @@ it('adds tracker-only work with unknown shares and deduplicates metered tasks', 
   expect(screen.getAllByText('Build bridge')).toHaveLength(1);
   expect(screen.queryByText('Earlier tracker task')).not.toBeInTheDocument();
 });
+
+it.each([true, false])(
+  'shows the still for an answered tracker ticket outside the review feed (activity=%s)',
+  async (canReadActivity) => {
+    renderContext({ kind: 'editor', gameId: game.id }, true, [{ ...game, canReadActivity }]);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Previous work (4)' }));
+
+    const task = await screen.findByText('Shipped tracker task');
+    await waitFor(() =>
+      expect(task.closest('li')?.querySelector('img[src="/shipped-tracker-work.webp"]')).toBeVisible(),
+    );
+  },
+);
 
 it('shows game covers and hides the work until a game is disclosed', async () => {
   renderContext({ kind: 'games' });

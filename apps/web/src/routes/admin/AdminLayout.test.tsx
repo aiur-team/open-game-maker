@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 import { AdminLayout } from './AdminLayout';
 import { AdminResourcesRoute } from './AdminResourcesRoute';
+import { GlassUsers } from './GlassUsers';
 
 vi.mock('./api', () => ({
   useAdminMe: () => ({ isPending: false, isError: false, data: { platformRole: 'admin', capability: 'creator' } }),
@@ -26,7 +27,10 @@ it('shows sign-in again when an admin action needs fresh proof', () => {
   expect(screen.getByText('Sign in again')).toBeTruthy();
 });
 
-it('returns to the Admin Resources opener and preserves the prior browser history', async () => {
+it.each([
+  { pathname: '/admin/budgets', search: '?tab=limits', role: 'link' },
+  { pathname: '/admin/users', search: '?filter=active', role: 'button' },
+])('returns from Admin Resources to $pathname and preserves browser history', async ({ pathname, search, role }) => {
   const router = createMemoryRouter(
     [
       {
@@ -35,11 +39,25 @@ it('returns to the Admin Resources opener and preserves the prior browser histor
         children: [
           { index: true, element: <h2>Oversight</h2> },
           { path: 'budgets', element: <h2>Budget settings</h2> },
+          {
+            path: 'users',
+            element: (
+              <GlassUsers
+                users={[]}
+                currentEmail=""
+                busy={false}
+                onInvite={vi.fn()}
+                onChange={vi.fn()}
+                onRemove={vi.fn()}
+                onResend={vi.fn()}
+              />
+            ),
+          },
           { path: 'energy', element: <AdminResourcesRoute /> },
         ],
       },
     ],
-    { initialEntries: ['/admin', '/admin/budgets?tab=limits'] },
+    { initialEntries: ['/admin', `${pathname}${search}`] },
   );
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
@@ -48,10 +66,10 @@ it('returns to the Admin Resources opener and preserves the prior browser histor
     </QueryClientProvider>,
   );
 
-  fireEvent.click(screen.getByRole('link', { name: 'Resources' }));
+  fireEvent.click(screen.getByRole(role, { name: 'Resources' }));
   expect(router.state.location.pathname).toBe('/admin/energy');
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(router.state.location).toMatchObject({ pathname: '/admin/budgets', search: '?tab=limits' });
+  expect(router.state.location).toMatchObject({ pathname, search });
   await act(() => router.navigate(-1));
   expect(router.state.location.pathname).toBe('/admin');
 });
