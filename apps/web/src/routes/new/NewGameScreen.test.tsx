@@ -579,6 +579,9 @@ describe('NewGameScreen', () => {
           .map((row) => row.getAttribute('aria-label')),
       ).toEqual(['Play Streamer', 'Play Wilder']),
     );
+    expect(requests.some((path) => path.includes('pack=sidetrax-42') && path.includes('audioSort=title-asc'))).toBe(
+      true,
+    );
     expect(screen.getByText('6:32')).toBeVisible();
     await waitFor(() => {
       const waveforms = Array.from(album.querySelectorAll('.catalogue-waveform-base'), (wave) =>
