@@ -671,17 +671,18 @@ only that abandoned directory. Do not weaken the namespace isolation if the host
 
 ## Check voice on prod
 
-`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, edit-chat dictation and two-way voice in the deployed
+`gm qa voice-e2e --sha <deployed sha>` checks New Game dictation, build-chat dictation and two-way voice in the deployed
 app as the QA creator, at 390×844. It seeds a QA-only New Game draft and a build named `QA voice` (filed and released,
 so the build takes no job slot and no daemon runs it), opens New Game chat and the build chat from the menu's builds
 sheet, and replaces the microphone with recorded speech (`packages/gm-cli/qa/voice-e2e/`, 4.84 s in all):
 
 1. New Game: dictates "Make the sky blue." and passes when the composer shows the clip's words. The words are cleared,
    never sent; the runner uses a QA draft fixture instead of filing a real request.
-2. Edit chat: repeats the same dictation check in the seeded build chat. The words are cleared, never sent.
+2. Build chat: opens the seeded build's Conversation from Ticket Builds and repeats the same dictation check.
+   The words are cleared without sending.
 3. Two-way: opens "Switch to voice conversation", plays "Hello, can you hear me?" and checks both captions and
    spoken reply in Live voice. It mutes and unmutes, returns to chat, reopens Live voice and ends the call. Both
-   captions remain in chat and the creator's turn is stored on the build.
+   captions remain in chat, and the build stores the agent's reply after the creator's turn.
 
 One run at a time per QA env dir: a second run waits up to 10 minutes, because each run replaces the voice build. It
 deletes the build and its chat, saves a still per step and `voice-e2e.json` (steps, socket tally, cost) in

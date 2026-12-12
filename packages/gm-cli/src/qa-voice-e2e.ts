@@ -172,7 +172,16 @@ export function dictationFailure(box: string): string | null {
   return null;
 }
 
-/** Two-way: require reply audio, playback after the prompt, and the creator's stored turn. */
+function storedVoiceFailure(stored: readonly { actor: string; text: string | null }[]): string | null {
+  const creatorTurn = stored.findIndex((message) => message.actor === 'creator' && message.text?.trim());
+  if (creatorTurn < 0) return "no transcript of the creator's turn was stored in the chat";
+  // The voice host delivers turns in order. A greeting before the creator speaks cannot count as the reply.
+  if (!stored.slice(creatorTurn + 1).some((message) => message.actor === 'agent' && message.text?.trim()))
+    return "no transcript of the agent's reply was stored in the chat";
+  return null;
+}
+
+/** Two-way: require reply audio, playback after the prompt, and both sides of the exchange in storage. */
 export function twoWayFailure(
   tally: VoiceTally,
   playedAfterPrompt: number,
@@ -182,9 +191,8 @@ export function twoWayFailure(
   if (tally.errors.length) failures.push(`the voice socket sent errors: ${tally.errors.join(', ')}`);
   if (tally.replyAudioFrames === 0) failures.push('no agent audio streamed back after the creator spoke');
   else if (playedAfterPrompt <= 0) failures.push('agent audio arrived but the app played none after the prompt');
-  // Only the creator's turn proves the clip was heard: an agent greeting alone would be stored without it.
-  if (!stored.some((message) => message.actor === 'creator' && message.text?.trim()))
-    failures.push("no transcript of the creator's turn was stored in the chat");
+  const storageFailure = storedVoiceFailure(stored);
+  if (storageFailure) failures.push(storageFailure);
   return failures.length ? failures.join('; ') : null;
 }
 
@@ -537,7 +545,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
       await until(async () => {
         const report = await internal(config, `/voice-fixtures/${run}`);
         stored = (report.messages as typeof stored) ?? [];
-        return stored.some((message) => message.actor === 'creator' && message.text?.trim());
+        return storedVoiceFailure(stored) === null;
       }, 15_000);
       const tally = tallyFrames(frames);
       const failure = twoWayFailure(tally, playedAfterPrompt, stored);
