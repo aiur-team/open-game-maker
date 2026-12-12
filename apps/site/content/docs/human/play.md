@@ -26,10 +26,9 @@ For games that support it, open a session replay in the editor to revisit a run 
 
 ## Handheld export
 
-On a Steam Deck, switch to Desktop Mode and open a published game in the browser. In the game menu, choose
-**More → Download → Steam Deck**. Open the downloaded installer and choose **Trust and Execute** if Desktop Mode
-asks. Then return to Gaming Mode and look for **Open Game Maker** under **Non-Steam** in your library. The shortcut
-opens this OGM instance in Chrome and needs an internet connection.
+On Steam Deck, open a published game in Desktop Mode. From its menu, choose **More → Download → Steam Deck**. Open the
+installer and select **Trust and Execute** if prompted. In Gaming Mode, launch **Open Game Maker** from
+**Library → Non-Steam**. The Chrome shortcut needs an internet connection.
 
-To remove the shortcut and restore the controller override, open Konsole in Desktop Mode and run
-`bash "${XDG_DATA_HOME:-$HOME/.local/share}/ogm/deck/uninstall.sh"`. Chrome remains available.
+To uninstall and restore controller permissions, run `bash "${XDG_DATA_HOME:-$HOME/.local/share}/ogm/deck/uninstall.sh"`
+in Desktop Mode’s Konsole. Chrome stays installed.
