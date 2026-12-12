@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, rmdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GmContext } from './command.js';
@@ -11,6 +11,7 @@ import {
   buildForkSnapshot,
   ensureForkDirectory,
   forkBuildRecipe,
+  readGamePackage,
 } from './fork-build.js';
 import { workspaceRoot } from './outbox.js';
 
@@ -60,9 +61,7 @@ export async function checkPlayArea(
     const recipe = lstatSync(join(game, '.ogm-build.json'), { throwIfNoEntry: false })
       ? forkBuildRecipe(workspaceRoot(game, ctx.env ?? {}), game)
       : null;
-    const pkg = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as {
-      scripts?: { build?: unknown; 'build:verify'?: unknown };
-    };
+    const pkg = readGamePackage(game, recipe !== null || standalone);
     const script = pkg.scripts?.build;
     if (typeof script !== 'string' || !script || /\bgm\s+build\b/u.test(script))
       throw new Error('play-area check needs a nonrecursive game build script in package.json');

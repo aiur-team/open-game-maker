@@ -21,6 +21,7 @@ import {
   buildForkSnapshot,
   ensureForkDirectory,
   forkLockCommand,
+  readGamePackage,
 } from './fork-build.js';
 
 /** Build into a private directory, then switch the live pointer after it succeeds. */
@@ -76,7 +77,7 @@ export async function buildLiveSnapshot(
     const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: 'production' };
     delete childEnv.OGM_INTERNAL_TOKEN;
     delete childEnv.OGM_HOOK_SECRET_FILE;
-    const pkg = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as { scripts?: { build?: string } };
+    const pkg = readGamePackage(game, fork);
     const script = pkg.scripts?.build ?? '';
     if (!script) throw new Error('the game has no build script');
     if (!recipe && script.includes('--outDir'))

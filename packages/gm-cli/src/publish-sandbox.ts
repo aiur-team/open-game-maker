@@ -144,6 +144,19 @@ export function writePublishSandbox(
     // The staged copies sit under the denied work root, and codex mounts only "write" carve-outs there: a "read"
     // carve-out left them missing, so every game build failed to find its blobs (#1548).
     for (const path of stagedRoots) permissions.set(path, 'write');
+    // Bubblewrap cannot mount a child inside an already masked directory. Keep a child mask if a more
+    // specific permission reopens its parent, such as a protected file under the staged asset directory.
+    for (const [path, permission] of permissions) {
+      if (permission !== 'deny' || !isAbsolute(path)) continue;
+      let ancestor = path;
+      while (dirname(ancestor) !== ancestor) {
+        ancestor = dirname(ancestor);
+        const inherited = permissions.get(ancestor);
+        if (!inherited) continue;
+        if (inherited === 'deny') permissions.delete(path);
+        break;
+      }
+    }
     return [
       `[permissions.${name}]`,
       'extends = ":workspace"',

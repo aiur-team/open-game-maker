@@ -80,6 +80,31 @@ export function forkBuildRecipe(root: string, game: string): { packageManager: '
   return { packageManager: 'npm' };
 }
 
+type GamePackage = {
+  dependencies?: Record<string, unknown>;
+  devDependencies?: Record<string, unknown>;
+  optionalDependencies?: Record<string, unknown>;
+  peerDependencies?: Record<string, unknown>;
+  scripts?: { build?: string; test?: string; 'ogm:test-build'?: string; 'build:verify'?: unknown };
+};
+
+/** Read standalone package metadata without following a link or waiting on a special file. */
+export function readGamePackage(game: string, standalone: boolean): GamePackage {
+  const file = join(game, 'package.json');
+  if (!standalone) return JSON.parse(readFileSync(file, 'utf8')) as GamePackage;
+  let fd: number | undefined;
+  try {
+    fd = openSync(file, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.nlink !== 1) throw new Error('invalid package file');
+    return JSON.parse(readFileSync(fd, 'utf8')) as GamePackage;
+  } catch {
+    throw new CommandError('standalone package.json must be a regular JSON file');
+  } finally {
+    if (fd !== undefined) closeSync(fd);
+  }
+}
+
 /** Do not read or package links and special files supplied by a build. */
 export function assertRegularBuildFiles(directory: string, label: string): void {
   for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -504,11 +529,7 @@ export async function buildForkSnapshot(
       },
       profile,
     );
-    const buildScript =
-      manager === 'pnpm' && !pnpmBuildArgs
-        ? ((JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as { scripts?: { build?: string } }).scripts
-            ?.build ?? '')
-        : '';
+    const buildScript = manager === 'pnpm' && !pnpmBuildArgs ? (readGamePackage(game, true).scripts?.build ?? '') : '';
     if (manager === 'pnpm' && buildScript.includes('--outDir'))
       throw new CommandError('the build script must allow the isolated output directory');
     const commands =

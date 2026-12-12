@@ -137,6 +137,26 @@ describe('gm decisions', () => {
       'root-only',
     ]);
   });
+
+  it('uses the registered slug for a scoped standalone legacy inventory', async () => {
+    const root = game();
+    const slug = 'registered-game';
+    const token = `${Buffer.from(JSON.stringify({ game: slug })).toString('base64url')}.signature`;
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, '.gm/context/preview.json'), JSON.stringify({ token }));
+    const legacy = join(root, 'docs', slug);
+    mkdirSync(legacy);
+    writeFileSync(join(legacy, 'decisions.json'), JSON.stringify([{ ...data[0], id: 'registered-enemies' }]));
+
+    const result = await gm(['decisions', 'next', '--ticket', '71'], { cwd: root });
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.out.join('\n')).decisions).toEqual([
+      expect.objectContaining({ id: 'registered-enemies' }),
+    ]);
+    expect((await gm(['decisions', 'render'], { cwd: root })).code).toBe(0);
+    expect(readFileSync(join(legacy, 'decisions.md'), 'utf8')).toContain('registered-enemies');
+  });
+
   it('refuses an ambiguous named game inventory when root and folder are both game candidates', () => {
     const root = game();
     const nested = join(root, 'games', 'demo');

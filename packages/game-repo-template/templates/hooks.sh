@@ -677,9 +677,10 @@ before_remove: |
         fd=fs.openSync("package.json",fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW|fs.constants.O_NONBLOCK);
         if(!fs.fstatSync(fd).isFile()) throw Error("invalid package file");
         const scripts=JSON.parse(fs.readFileSync(fd,"utf8")).scripts;
+        const build=typeof scripts?.build==="string" ? scripts.build : "";
         const test=typeof scripts?.test==="string" ? scripts.test : "";
         const npmTestBuild=typeof scripts?.["ogm:test-build"]==="string" && scripts["ogm:test-build"].trim()!=="";
-        process.stdout.write(JSON.stringify({test,npmTestBuild}));
+        process.stdout.write(JSON.stringify({build,test,npmTestBuild}));
       } catch { process.exitCode=1; }
       finally { if(fd!==undefined) fs.closeSync(fd); }
     ')"; then
@@ -765,10 +766,18 @@ before_remove: |
         install_ready=0
       fi
     fi
-    if [ "$assets_ready" = 1 ] && [ "$install_ready" = 1 ]; then build_result=failed; fi
+    build_options=()
+    if [ "$assets_ready" = 1 ] && [ "$install_ready" = 1 ]; then
+      build_result=failed
+      if [ "$root" = "$workspace_root" ] && [ "$build_manager" = pnpm ]; then
+        build_script="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).build)' "$package_scripts")"
+        [[ "$build_script" == *--base* ]] || build_options+=(--base=./)
+        [[ "$build_script" == *--mode* ]] || build_options+=(--mode=published)
+      fi
+    fi
     # npm lifecycle scripts can write dist during install. Only the build should supply its output.
     if [ "$assets_ready" = 1 ] && [ "$install_ready" = 1 ] &&
-      { [ "$build_manager" != npm ] || rm -rf dist; } && game_package run build >&2; then
+       { [ "$build_manager" != npm ] || rm -rf dist; } && game_package run build "${build_options[@]}" >&2; then
       build_result=passed
       snapshot_result=failed
       if build_output_safe "$root/dist"; then

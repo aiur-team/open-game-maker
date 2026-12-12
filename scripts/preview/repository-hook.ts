@@ -37,9 +37,10 @@ if (operation === 'remove') {
   }
 } else {
   const origin = (process.env.THIS_REPOSITORY_URL ?? '').trim();
-  const match = /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/iu.exec(
-    origin,
-  );
+  const match =
+    /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/iu.exec(
+      origin,
+    );
   if (!match) throw new Error('unsupported repository origin');
   const repo = match[1].toLowerCase();
   const repoHash = createHash('sha256').update(repo).digest('hex');

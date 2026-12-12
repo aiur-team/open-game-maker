@@ -5,11 +5,25 @@ import { CreatorDecision, DecisionInventory, type DecisionInventory as Inventory
 
 import { CommandError, UsageError } from './command.js';
 import { AmbiguousGameError, gameDir, hasRootGame, workspaceRoot } from './outbox.js';
+import { previewGame } from './preview-game.js';
+
+/** A standalone worker's checkout name can be a ticket number. Its preview claim supplies the local inventory slug. */
+export function inventoryGameSlug(root: string, game: string): string {
+  if (game === root && hasRootGame(root)) {
+    try {
+      const context = JSON.parse(readFileSync(join(root, '.gm/context/preview.json'), 'utf8')) as { token?: unknown };
+      if (typeof context.token === 'string') return previewGame(root, game, context.token);
+    } catch {
+      // Local and unscoped checkouts can still resolve their inventory without a preview credential.
+    }
+  }
+  return basename(game);
+}
 
 export function inventoryPath(cwd: string): { file: string; slug: string; rootGame: boolean } {
   const root = workspaceRoot(cwd);
   const game = gameDir(cwd, root);
-  const slug = basename(game);
+  const slug = inventoryGameSlug(root, game);
   const rootGame = game === root;
   return { file: inventoryFile(root, slug, rootGame), slug, rootGame };
 }

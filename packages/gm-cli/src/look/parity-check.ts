@@ -8,6 +8,7 @@ import { cleanHead } from './run-provenance.js';
 import { designFile } from './parity-design.js';
 import { parityExceptions } from './parity-exceptions.js';
 import { rejectSymlinkDirectories } from '../commands/capture/shell.js';
+import { inventoryGameSlug } from '../decision-inventory.js';
 
 /** The decisions file may live under the ignored review directory, so check its committed bytes explicitly. */
 export function decisionsAtHead(root: string, game: string): boolean {
@@ -49,7 +50,7 @@ export async function parityCheck(root: string, game: string, screen: Screen): P
         .update(readFileSync(resolve(game, path)))
         .digest('hex');
     /* The report may only mask what the committed inventory excepts now: nothing refused, nothing added or dropped. */
-    const recorded = parityExceptions(root, basename(game), screen.name, game === root);
+    const recorded = parityExceptions(root, inventoryGameSlug(root, game), screen.name, game === root);
     return (
       recorded.errors.length === 0 &&
       JSON.stringify(report.exceptions ?? []) === JSON.stringify(recorded.exceptions) &&

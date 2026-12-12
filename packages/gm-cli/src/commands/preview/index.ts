@@ -26,6 +26,7 @@ import {
   ensureForkDirectory,
   forkBuildRecipe,
   hasForkMetadataFile,
+  readGamePackage,
 } from '../../fork-build.js';
 import { previewGame } from '../../preview-game.js';
 import { sandboxPath, trustedExecutable } from '../../publish-sandbox.js';
@@ -109,7 +110,7 @@ export const command: GmCommand = {
     else mkdirSync(scratchRoot, { recursive: true });
     const scratch = mkdtempSync(join(scratchRoot, 'preview-'));
     try {
-      const pkg = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as { scripts?: { build?: string } };
+      const pkg = readGamePackage(game, game === root);
       const script = pkg.scripts?.build ?? '';
       if (!script) throw new CommandError('the game has no build script');
       const extra = [

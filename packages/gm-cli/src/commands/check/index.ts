@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, lstatSync, readFileSync } from 'node:fs';
-import { basename, dirname, join, relative, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 
 import type { GateResult, RunL0Options } from '@ogm/gm-verify';
 
@@ -17,7 +17,13 @@ import { checkImageSlots } from '../../image-slots-check.js';
 import { checkPlayArea } from '../../play-area-check.js';
 import { findPlayAreaGame } from '../../play-area-config.js';
 import { checkPrReview } from '../../pr-review-check.js';
-import { entriesForTicket, inventoryFile, readInventory, withSharedEntries } from '../../decision-inventory.js';
+import {
+  entriesForTicket,
+  inventoryFile,
+  inventoryGameSlug,
+  readInventory,
+  withSharedEntries,
+} from '../../decision-inventory.js';
 import { reviewScreens } from '../../look/screens.js';
 import { recipeSchema } from '../../sprite-forge.js';
 import {
@@ -142,7 +148,9 @@ function ticketGate(cwd: string, body: string, base: string, lane?: string, phas
       rethrowAmbiguousGame(error);
       // The ticket gate can run in a bare worktree fixture without a manifest.
     }
-    const slug = basename(game);
+    const slug = inventoryGameSlug(root, game);
+    const rootGame = game === root;
+    const inventory = inventoryFile(root, slug, rootGame);
     const requiredApprovalPhase = effectiveLabels.has('phase:build') ? 'prototype' : 'mock';
     const phaseRank = ['mock', 'prototype', 'build', 'polish'];
     const hasApprovalPhase = (phase: unknown) => {
@@ -161,9 +169,8 @@ function ticketGate(cwd: string, body: string, base: string, lane?: string, phas
     let hasTicketDecision = false;
     if (ticketNumber) {
       try {
-        const rootGame = game === root;
-        const inventory = withSharedEntries(root, slug, readInventory(inventoryFile(root, slug, rootGame)), rootGame);
-        hasTicketDecision = entriesForTicket(inventory, ticketNumber).some(
+        const decisions = withSharedEntries(root, slug, readInventory(inventory), rootGame);
+        hasTicketDecision = entriesForTicket(decisions, ticketNumber).some(
           (decision) =>
             decision.status === 'answered' &&
             typeof decision.answer === 'string' &&
@@ -178,7 +185,7 @@ function ticketGate(cwd: string, body: string, base: string, lane?: string, phas
     const recorded = hasApprovedScreen || hasTicketDecision;
     if (!recorded)
       problems.push(
-        `lane:creative ${effectiveLabels.has('phase:build') ? 'phase:build needs an approved prototype' : 'phase:prototype needs an approved mock'} recorded in games/${slug}/review/decisions.json or ${relative(root, inventoryFile(root, slug, game === root))}`,
+        `lane:creative ${effectiveLabels.has('phase:build') ? 'phase:build needs an approved prototype' : 'phase:prototype needs an approved mock'} recorded in ${relative(root, join(game, 'review/decisions.json'))} or ${relative(root, inventory)}`,
       );
   }
   if (effectiveLabels.has('lane:clone')) {
@@ -356,7 +363,7 @@ export const command: GmCommand = {
           ]
         : [];
     if (!ctx.json) prProblems.forEach(ctx.err);
-    const playAreaGame = findPlayAreaGame(checkDir, game);
+    const playAreaGame = findPlayAreaGame(checkDir, game, standalone);
     const pixelScaleWarnings = fractionalSetScale(game);
     if (!ctx.json) pixelScaleWarnings.forEach((warning) => ctx.err(`warning: ${warning}`));
     if (preferenceProblems.length === 0)

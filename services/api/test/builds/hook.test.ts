@@ -222,6 +222,22 @@ describe('before_remove hook to a playable build', () => {
     }
   }, 120_000);
 
+  it('passes the preview base and mode to a standalone pnpm build', async () => {
+    const { app } = hookWorld();
+    const api = await serveApi(app);
+    const { dir } = workspace(
+      'if (!process.argv.includes("--base=./") || !process.argv.includes("--mode=published")) throw Error("missing preview options");\n' +
+        COPY_WEB,
+    );
+    try {
+      const hook = await runHook(dir, api.base);
+      expect(hook.stderr).toContain('build upload: HTTP 202');
+    } finally {
+      await api.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 120_000);
+
   it('leaves generated files untouched when durable backup storage is unavailable', async () => {
     const { app } = hookWorld();
     const api = await serveApi(app);

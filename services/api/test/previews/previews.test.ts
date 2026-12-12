@@ -940,7 +940,7 @@ describe('review round previews', () => {
 });
 
 describe('preview builds', () => {
-  it("seeds only the granted fork game's offline npm cache into its workspace", () => {
+  it.each(['https://', 'ssh://git@'])('seeds only the granted fork game cache via %s', (origin) => {
     const home = mkdtempSync(join(tmpdir(), 'fork-cache-grant-'));
     try {
       const workspace = join(home, 'workspace');
@@ -976,7 +976,7 @@ describe('preview builds', () => {
           HOME: home,
           PATH: `${bin}:/usr/bin:/bin`,
           AIUR_HOOK_TICKET_IDENTIFIER: '12',
-          THIS_REPOSITORY_URL: `https://github.com/${REPO.toUpperCase()}.git`,
+          THIS_REPOSITORY_URL: `${origin}github.com/${REPO.toUpperCase()}.git`,
         },
       });
       expect(readFileSync(join(workspace, '.gm/cache/npm/package'), 'utf8')).toBe('own-cache');

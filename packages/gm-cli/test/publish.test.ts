@@ -624,6 +624,15 @@ describe('gm publish', () => {
 
   it.each([
     {
+      name: 'an ignored file created outside the standalone output paths',
+      prepare: (repo: string) => {
+        appendFileSync(join(repo, '.gitignore'), '\n/local-input.txt\n');
+        appendFileSync(join(repo, 'build.sh'), '\nprintf local > local-input.txt\n');
+      },
+      check: 'source integrity',
+      detail: 'the game checks left ignored files outside dependency, asset, and build output paths',
+    },
+    {
       name: 'linked build output',
       prepare: (repo: string) => appendFileSync(join(repo, 'build.sh'), '\nln -s index.html dist/index-copy.html\n'),
       check: 'production snapshot',
@@ -698,6 +707,66 @@ describe('gm publish', () => {
         expect.objectContaining({ checks: expect.arrayContaining([{ name: check, result: 'failed' }]) }),
       );
       expect(requests.some(({ url }) => url.endsWith('/builds'))).toBe(false);
+    } finally {
+      gameRepoPath = 'games/blobs';
+    }
+  });
+
+  it('refuses a linked standalone package manifest before invoking the build', async () => {
+    const upstream = tempDir('gm-publish-linked-package-');
+    writeStandaloneGame(upstream);
+    const pkg = join(upstream, 'package.json');
+    cpSync(pkg, join(upstream, 'package-metadata.json'));
+    rmSync(pkg);
+    symlinkSync('package-metadata.json', pkg);
+    git(upstream, 'add', '-A');
+    git(upstream, 'commit', '-qm', 'linked package manifest');
+    const sha = git(upstream, 'rev-parse', 'HEAD');
+    gameRepoPath = '';
+    try {
+      const result = await publish(['blobs', '--api', api, '--checkout', upstream, '--sha', sha]);
+      expect(result.code).toBe(1);
+      expect(result.err.join('\n')).toContain('standalone package.json must be a regular JSON file');
+      expect(result.pnpm).not.toContain('run build');
+      expect(requests.some(({ url }) => url.endsWith('/builds'))).toBe(false);
+    } finally {
+      gameRepoPath = 'games/blobs';
+    }
+  });
+
+  it('uses external host tools with a filtered PATH for standalone publishing', async () => {
+    const upstream = tempDir('gm-publish-host-tools-');
+    writeStandaloneGame(upstream);
+    git(upstream, 'add', '-A');
+    git(upstream, 'commit', '-qm', 'standalone publish fixture');
+    const sha = git(upstream, 'rev-parse', 'HEAD');
+    const localBin = join(upstream, 'bin');
+    mkdirSync(localBin);
+    const hostBin = tempDir('gm-publish-external-bin-');
+    const log = join(hostBin, 'tools.log');
+    for (const [tool, executable] of Object.entries({
+      git: '/usr/bin/git',
+      tar: '/usr/bin/tar',
+      pnpm: join(bin, 'pnpm'),
+    })) {
+      const report = `printf '%s %s\\n' '${tool}' "$PATH" >> "$HOST_TOOLS_LOG"`;
+      writeFileSync(
+        join(hostBin, tool),
+        `#!/bin/sh\n${tool === 'pnpm' ? `if [ "$*" = 'store path' ]; then ${report}; fi` : report}\nexec ${JSON.stringify(executable)} "$@"\n`,
+        { mode: 0o755 },
+      );
+    }
+    gameRepoPath = '';
+    uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_publish","buildId":"build_publish"}' };
+    try {
+      const result = await publish(['blobs', '--api', api, '--checkout', upstream, '--sha', sha], {
+        env: { PATH: `${localBin}:${hostBin}:${bin}:${process.env.PATH ?? ''}`, HOST_TOOLS_LOG: log },
+      });
+      expect(result.code, result.err.join('\n')).toBe(0);
+      expect(result.pnpm.split('\n')).toContain('gamebuilder run build --base=./ --mode=published');
+      const commands = readFileSync(log, 'utf8').trim().split('\n');
+      expect(new Set(commands.map((entry) => entry.split(' ')[0]))).toEqual(new Set(['git', 'pnpm', 'tar']));
+      expect(commands.every((entry) => !entry.includes(localBin))).toBe(true);
     } finally {
       gameRepoPath = 'games/blobs';
     }

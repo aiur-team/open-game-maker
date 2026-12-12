@@ -32,7 +32,13 @@ import { scanReferences, unlisted } from '../../references.js';
 import { saveMain, scanMain } from '../../used-in.js';
 import { mergePrototypeReviews, parsePrototypeReview } from '../../prototype-review.js';
 import { isTestPath } from '../../pr-review-check.js';
-import { publishSandboxEnv, sandboxExecutable, sandboxPath, writePublishSandbox } from '../../publish-sandbox.js';
+import {
+  publishSandboxEnv,
+  sandboxExecutable,
+  sandboxPath,
+  trustedExecutable,
+  writePublishSandbox,
+} from '../../publish-sandbox.js';
 import { publishBuildHash } from '../../publish-build-hash.js';
 import {
   legacyBlobGrants,
@@ -49,6 +55,7 @@ import {
   assertRegularBuildFiles,
   forkBuildRecipe,
   hasForkMetadataFile,
+  readGamePackage,
 } from '../../fork-build.js';
 import {
   failedTestFiles,
@@ -306,6 +313,16 @@ export const command: GmCommand = {
     const childEnv: Record<string, string | undefined> = { ...ctx.env, GIT_TERMINAL_PROMPT: '0' };
     delete childEnv.OGM_INTERNAL_TOKEN;
     const sandbox = { profile: '', workspace: '', launcher: '', path: '' };
+    const hostCommand = (cmd: string, extraEnv: Record<string, string>) => {
+      const env = { ...childEnv, ...extraEnv };
+      if (!standalone) return { executable: cmd, env };
+      const workspaces = sandbox.workspace ? [checkout, sandbox.workspace] : [checkout];
+      const path = sandboxPath(workspaces, env.PATH ?? '/usr/bin:/bin');
+      return {
+        executable: isAbsolute(cmd) ? cmd : trustedExecutable(cmd, workspaces, path),
+        env: { ...env, PATH: path },
+      };
+    };
     const exec = (
       cmd: string,
       cmdArgs: string[],
@@ -326,8 +343,24 @@ export const command: GmCommand = {
       const errFile = join(sandboxTmp, 'stderr');
       /* gametest lifts the sandbox's socket filter; the loopback-only network namespace is what keeps it offline. */
       const loopbackOnly = profile === 'gametest';
+      const launch = sandboxed
+        ? {
+            executable: sandbox.launcher,
+            env: publishSandboxEnv(
+              {
+                ...childEnv,
+                HOME: home,
+                TMPDIR: sandboxTmp,
+                XDG_RUNTIME_DIR: sandboxTmp,
+                ...extraEnv,
+                PATH: sandbox.path,
+              },
+              sandbox.profile,
+            ),
+          }
+        : hostCommand(cmd, extraEnv);
       const result = spawnSync(
-        sandboxed ? sandbox.launcher : cmd,
+        launch.executable,
         sandboxed
           ? [
               'sandbox',
@@ -350,19 +383,7 @@ export const command: GmCommand = {
           : cmdArgs,
         {
           cwd,
-          env: sandboxed
-            ? publishSandboxEnv(
-                {
-                  ...childEnv,
-                  HOME: home,
-                  TMPDIR: sandboxTmp,
-                  XDG_RUNTIME_DIR: sandboxTmp,
-                  ...extraEnv,
-                  PATH: sandbox.path,
-                },
-                sandbox.profile,
-              )
-            : { ...childEnv, ...extraEnv },
+          env: launch.env,
           encoding: 'utf8',
           maxBuffer: OUTPUT_BYTES,
           timeout,
@@ -419,6 +440,7 @@ export const command: GmCommand = {
     }
     say(`building ${facts.repoPath || '.'} at ${commit}`);
 
+    const storeCommand = hostCommand('pnpm', { HOME: home });
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
     mkdirSync(workRoot, { recursive: true });
     // git refuses a worktree path that already exists, so the scratch directory names a child git creates.
@@ -435,9 +457,9 @@ export const command: GmCommand = {
     // pnpm links every project into its store's registry and adds each local tarball to the store: the install may write
     // the store, builds and tests only its registry. The host's store is resolved outside the worktree, so a game's
     // .npmrc cannot choose what becomes writable.
-    const store = spawnSync('pnpm', ['store', 'path'], {
+    const store = spawnSync(storeCommand.executable, ['store', 'path'], {
       cwd: workRoot,
-      env: { ...childEnv, HOME: home },
+      env: storeCommand.env,
       encoding: 'utf8',
       timeout: 60_000,
     });
@@ -570,9 +592,7 @@ export const command: GmCommand = {
       }
       checks.push({ name: 'asset references', result: 'passed' });
 
-      const pkg = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as {
-        scripts?: { build?: string; test?: string; 'ogm:test-build'?: string };
-      };
+      const pkg = readGamePackage(game, standalone);
       const recipe = forkBuildRecipe(work, game);
       const manager = recipe?.packageManager ?? 'pnpm';
       if (recipe) {
@@ -657,13 +677,9 @@ export const command: GmCommand = {
       }
       checks.push({ name: 'dependency install', result: 'passed' });
       if (standalone) rmSync(join(game, 'dist'), { recursive: true, force: true });
-      const build = exec(
-        manager,
-        ['run', 'build', ...(!recipe && extra.length ? ['--', ...extra] : [])],
-        game,
-        buildEnv,
-        buildTimeout,
-      );
+      const buildArgs = ['run', 'build'];
+      if (!recipe && extra.length) buildArgs.push(...(standalone ? extra : ['--', ...extra]));
+      const build = exec(manager, buildArgs, game, buildEnv, buildTimeout);
       if (!build.ok) await failCheck(`${manager} run build`);
       if (build.timedOut)
         throw new CommandError(
@@ -826,19 +842,32 @@ export const command: GmCommand = {
       }
       const currentHead = exec('git', ['rev-parse', 'HEAD'], work);
       const sourceDiff = exec('git', ['diff', '--quiet', 'HEAD', '--'], work);
-      const sourceStatus = exec(
-        'git',
-        [
-          'status',
-          '--porcelain',
-          '--untracked-files=all',
-          '--',
-          '.',
-          `:(exclude)${basename(buildEnv.GM_ASSET_CACHE_DIR)}`,
-          ...(recipe ? [':(exclude)node_modules/**', ':(exclude)dist/**'] : []),
-        ],
-        work,
-      );
+      const sourcePaths = [
+        '--',
+        '.',
+        `:(exclude)${basename(buildEnv.GM_ASSET_CACHE_DIR)}`,
+        ...(standalone ? [':(exclude)node_modules/**', ':(exclude)dist/**'] : []),
+      ];
+      const ignoredSource = standalone
+        ? exec(
+            'git',
+            [
+              'ls-files',
+              '--others',
+              '--ignored',
+              '--exclude-standard',
+              ...sourcePaths,
+              ':(exclude)public/a/**',
+              ':(exclude)public/assets/**',
+            ],
+            work,
+          )
+        : undefined;
+      const sourceStatus = exec('git', ['status', '--porcelain', '--untracked-files=all', ...sourcePaths], work);
+      if (ignoredSource && (!ignoredSource.ok || ignoredSource.out)) {
+        await failCheck('source integrity');
+        throw new CommandError('the game checks left ignored files outside dependency, asset, and build output paths');
+      }
       if (
         !currentHead.ok ||
         currentHead.out.trim() !== commit ||
@@ -1364,6 +1393,7 @@ export const command: GmCommand = {
       } else {
         // Deleting the directory and pruning drops the worktree as `worktree remove --force` would.
         rmSync(scratch, { recursive: true, force: true });
+        sandbox.workspace = '';
         git(['worktree', 'prune']);
         rmSync(archive, { force: true });
       }

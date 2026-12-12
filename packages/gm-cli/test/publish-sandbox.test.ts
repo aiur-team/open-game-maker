@@ -105,6 +105,28 @@ it('hides the install profile through its denied publish parent without a nested
   expect(config).toContain(`${JSON.stringify(assets)} = "write"`);
 });
 
+it('omits redundant child masks and keeps masks inside reopened writable directories', () => {
+  const root = tempDir('publish-nested-masks-');
+  const profile = join(root, 'profile');
+  mkdirSync(profile);
+  const configRoot = join(root, '.config', 'ogm');
+  const history = join(configRoot, 'daemons', 'game', 'generated-asset-history');
+  const externalStore = join(root, 'external-store');
+  const workRoot = join(root, 'publish');
+  const checkout = join(workRoot, 'game');
+  const staging = join(workRoot, 'assets');
+  const protectedFile = join(staging, 'protected');
+  writePublishSandbox(profile, root, workRoot, checkout, [history, externalStore, protectedFile], [staging]);
+  const config = readFileSync(join(profile, 'config.toml'), 'utf8');
+  for (const section of config.split(/\[permissions\.[^\]]+\.filesystem\]/).slice(1)) {
+    expect(section).toContain(`${JSON.stringify(configRoot)} = "deny"`);
+    expect(section).not.toContain(`${JSON.stringify(history)} = "deny"`);
+    expect(section).toContain(`${JSON.stringify(externalStore)} = "deny"`);
+    expect(section).toContain(`${JSON.stringify(staging)} = "write"`);
+    expect(section).toContain(`${JSON.stringify(protectedFile)} = "deny"`);
+  }
+});
+
 it('limits npm installs to the npm cache without allowing writes to the pnpm store', ({ skip }) => {
   const root = tempDir('publish-npm-sandbox-');
   const workRoot = join(root, 'publish');
