@@ -27,6 +27,8 @@ suggestions.
 
 ## Library upkeep
 
+For core UI, the [source size gate](../../scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
+
 Find components in the catalogue at `/admin/ui` and the rules in `docs/design/ui-library.md` (core #2422): never write
 your own button, card, modal, form-control or progress CSS on a screen; add a missing variant to the library and its
 catalogue entry (`apps/web/src/routes/admin/ui/catalogue.tsx`). CI's UI library gate (`node apps/web/tools/ui-lint.mjs`)

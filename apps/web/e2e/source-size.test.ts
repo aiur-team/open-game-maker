@@ -1,0 +1,242 @@
+// @vitest-environment node
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { expect, it, onTestFinished } from 'vitest';
+
+import { removeTestTempDir } from '../../../scripts/test/temp-directories.js';
+
+const tool = fileURLToPath(new URL('../../../scripts/source-size.mjs', import.meta.url));
+const baselinePath = 'scripts/source-size-baseline.json';
+const sourcePath = 'apps/web/src/example.ts';
+const componentPath = 'apps/web/src/Screen.tsx';
+
+function write(root: string, path: string, text: string): void {
+  const file = join(root, path);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, text);
+}
+
+function git(root: string, ...args: string[]): string {
+  return execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.test', ...args], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+}
+
+function repo(files: Record<string, string> = {}, baseline: unknown = {}): string {
+  const root = mkdtempSync(join(tmpdir(), 'ogm-source-size-'));
+  onTestFinished(() => removeTestTempDir(root));
+  git(root, 'init', '-q');
+  for (const [file, contents] of Object.entries(files)) write(root, file, contents);
+  write(root, baselinePath, JSON.stringify(baseline));
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'base');
+  return root;
+}
+
+function lint(root: string, ...args: string[]) {
+  const result = spawnSync(process.execPath, [tool, ...args], { cwd: root, encoding: 'utf8' });
+  if (result.error) throw result.error;
+  return { code: result.status, out: result.stdout, err: result.stderr };
+}
+
+function functionOfSize(name: string, lines: number, result = '1'): string {
+  return `export function ${name}() {\n${'  // detail\n'.repeat(lines - 3)}  return ${result};\n}\n`;
+}
+
+it('passes files, functions and components exactly at their respective physical line limits', () => {
+  const root = repo({
+    'apps/web/src/example.css': '/* comment */\r\n'.repeat(500),
+    [sourcePath]: functionOfSize('helper', 100).trimEnd(),
+    [componentPath]: functionOfSize('Screen', 250, '<div />'),
+  });
+  const result = lint(root);
+  expect(result.code, result.err).toBe(0);
+});
+
+it('reports new file, function and component violations with their respective limits', () => {
+  const root = repo();
+  const cssPath = 'apps/web/src/example.css';
+  write(root, cssPath, '/* comment */\n'.repeat(501));
+  write(root, sourcePath, functionOfSize('helper', 101));
+  write(root, componentPath, functionOfSize('Screen', 251, '<div />'));
+
+  const result = lint(root, '--base', 'HEAD');
+  expect(result.code).toBe(1);
+  expect(result.err).toContain(`${cssPath} has 501 lines (maximum 500)`);
+  expect(result.err).toContain(`${sourcePath}:1 function helper has 101 lines (maximum 100)`);
+  expect(result.err).toContain(`${componentPath}:1 component Screen has 251 lines (maximum 250)`);
+});
+
+it('uses component budgets for React wrappers, createElement and classes', () => {
+  const root = repo({
+    [componentPath]: [
+      "import { Component as Boundary, createElement as element, memo as wrap } from 'react';",
+      'export const Wrapped = wrap(() => {',
+      '  // detail\n'.repeat(248).trimEnd(),
+      '  return null;',
+      '});',
+      'export const Compared = wrap(Wrapped, () => {',
+      '  // detail\n'.repeat(98).trimEnd(),
+      '  return true;',
+      '});',
+      functionOfSize('Programmatic', 251, "element('div')").trimEnd(),
+      'export class Screen extends Boundary {',
+      '  render() {',
+      '    // detail\n'.repeat(246).trimEnd(),
+      '    return <div />;',
+      '  }',
+      '}',
+    ].join('\n'),
+  });
+
+  const result = lint(root, '--snapshot');
+  expect(result.code, result.err).toBe(0);
+  expect(JSON.parse(result.out)).toEqual({
+    [componentPath]: {
+      lines: 855,
+      spans: {
+        'component Programmatic': [251],
+        'component Screen': [251],
+        'component Wrapped': [251],
+        'function Compared': [101],
+      },
+    },
+  });
+});
+
+it('uses the component budget for typed React components and named default exports', () => {
+  const root = repo({
+    [componentPath]: [
+      "import type { FC } from 'react';",
+      'const Panel: FC = () => {',
+      '  // detail\n'.repeat(99).trimEnd(),
+      '  return null;',
+      '};',
+      functionOfSize('page', 102, '<div />').replace('export function', 'export default function'),
+    ].join('\n'),
+  });
+  const result = lint(root);
+  expect(result.code, result.err).toBe(0);
+});
+
+it('keeps an oversized route callback allowance through edits to another route in the chain', () => {
+  const source = `router.get('/first', () => 'before').get('/second', () => {\n${'  // detail\n'.repeat(98)}  return 1;\n});\n`;
+  const root = repo({ [sourcePath]: source });
+  write(root, baselinePath, lint(root, '--snapshot').out);
+  git(root, 'commit', '-qam', 'baseline');
+  write(root, sourcePath, source.replace('before', 'edited'));
+
+  const result = lint(root, '--base', 'HEAD');
+  expect(result.code, result.err).toBe(0);
+});
+
+it('keeps separate size allowances for callbacks to different calls', () => {
+  const callbacks = (first: number, second: number) =>
+    `values.forEach(() => {\n${'  // detail\n'.repeat(first - 2)}});\n` +
+    `values.filter(() => {\n${'  // detail\n'.repeat(second - 2)}});\n`;
+  const root = repo({ [sourcePath]: callbacks(121, 90) });
+  write(root, baselinePath, lint(root, '--snapshot').out);
+  git(root, 'commit', '-qam', 'baseline');
+  write(root, sourcePath, callbacks(100, 111));
+
+  const result = lint(root, '--base', 'HEAD');
+  expect(result.code).toBe(1);
+  expect(result.err).toContain('function filter callback 1 has 111 lines (maximum 100)');
+});
+
+it('passes existing violations and lets them shrink', () => {
+  const cssPath = 'apps/web/src/example.css';
+  const root = repo(
+    { [sourcePath]: functionOfSize('helper', 121), [cssPath]: '/* detail */\n'.repeat(520) },
+    { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } }, [cssPath]: { lines: 520, spans: {} } },
+  );
+  const original = lint(root, '--base', 'HEAD');
+  expect(original.code, original.err).toBe(0);
+
+  write(root, sourcePath, functionOfSize('helper', 110));
+  write(root, cssPath, '/* detail */\n'.repeat(510));
+  const smaller = lint(root, '--base', 'HEAD');
+  expect(smaller.code, smaller.err).toBe(0);
+});
+
+it('rejects unrelated line growth in a file baselined for a long function', () => {
+  const source = functionOfSize('helper', 121);
+  const root = repo({ [sourcePath]: source }, { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } });
+  write(root, sourcePath, `${source}// unrelated line\n`);
+
+  const result = lint(root);
+  expect(result.code).toBe(1);
+  expect(result.err).toContain(`${sourcePath} has 122 lines (maximum 121)`);
+});
+
+it('rejects a new long function inside a baselined file whose line count stays flat', () => {
+  const root = repo(
+    { [sourcePath]: `${functionOfSize('old', 151)}${functionOfSize('newHelper', 90)}` },
+    { [sourcePath]: { lines: 241, spans: { 'function old': [151] } } },
+  );
+  write(root, sourcePath, `${functionOfSize('old', 140)}${functionOfSize('newHelper', 101)}`);
+
+  const result = lint(root);
+  expect(result.code).toBe(1);
+  expect(result.err).toContain('function newHelper has 101 lines (maximum 100)');
+});
+
+it('rejects newly raised baseline entries against the base revision', () => {
+  const root = repo(
+    { [sourcePath]: functionOfSize('helper', 121) },
+    { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } },
+  );
+  write(root, sourcePath, functionOfSize('helper', 122));
+  write(root, baselinePath, JSON.stringify({ [sourcePath]: { lines: 122, spans: { 'function helper': [122] } } }));
+
+  const result = lint(root, '--base', 'HEAD');
+  expect(result.code).toBe(1);
+  expect(result.err).toContain('increases the file baseline');
+  expect(result.err).toContain('increases the baseline for function helper');
+});
+
+it.each([110, 100])('rejects regrowth from a base containing a %i-line shrink', (lines) => {
+  const root = repo(
+    { [sourcePath]: functionOfSize('helper', lines) },
+    { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } },
+  );
+  write(root, sourcePath, `${functionOfSize('helper', lines)}// unrelated line\n`);
+
+  const result = lint(root, '--base', 'HEAD');
+  expect(result.code).toBe(1);
+  expect(result.err).toContain(`${sourcePath} has ${lines + 1} lines (maximum ${lines})`);
+});
+
+it('checks the last successful CI base when an unrelated push supersedes a regrowth', () => {
+  const baseline = { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } };
+  const root = repo({ [sourcePath]: functionOfSize('helper', 110) }, baseline);
+  const lastGood = git(root, 'rev-parse', 'HEAD').trim();
+  write(root, sourcePath, functionOfSize('helper', 111));
+  git(root, 'commit', '-qam', 'regrowth');
+
+  write(root, 'README.md', 'unrelated push\n');
+  const result = lint(root, '--base', 'HEAD', '--base', lastGood);
+  expect(result.code).toBe(1);
+  expect(result.err).toContain(`${sourcePath} has 111 lines (maximum 110)`);
+});
+
+it('accepts only pre-existing violations while introducing the baseline', () => {
+  const root = repo({ [sourcePath]: functionOfSize('helper', 121) });
+  rmSync(join(root, baselinePath));
+  git(root, 'commit', '-qam', 'before source-size baseline');
+  const proposed = JSON.parse(lint(root, '--snapshot').out);
+  write(root, baselinePath, JSON.stringify(proposed));
+  const initial = lint(root, '--base', 'HEAD');
+  expect(initial.code, initial.err).toBe(0);
+
+  proposed[sourcePath].lines += 1;
+  write(root, baselinePath, JSON.stringify(proposed));
+  const expanded = lint(root, '--base', 'HEAD');
+  expect(expanded.code).toBe(1);
+  expect(expanded.err).toContain(`${sourcePath} increases the file baseline`);
+});

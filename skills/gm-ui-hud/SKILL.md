@@ -8,6 +8,8 @@ description: Load for any game HUD, menu, title/won/lost screen, prompt, toast o
 Design and build screens or reusable UI through `gm-design-loop` (mock → prototype → implement). OGM's own app chrome
 is `gm-glass`, not this skill.
 
+For core UI, the [source size gate](../../scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
+
 ## Two HUDs
 
 The host owns the platform HUD: pause, saves, settings (sound and music volume, controls, text size, reduced motion), achievement toasts, bug report, and leaving the game; a game can never remove any of them (spec v0.4). Never draw, restyle, cover, or duplicate it. The game owns only what the game knows:

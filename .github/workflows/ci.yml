@@ -218,6 +218,20 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
+      - name: Source size gate
+        env:
+          SOURCE_SIZE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          MAIN_CI_BASE: ${{ needs.changes.outputs.main_base }}
+        run: |
+          args=()
+          if [[ -n "$SOURCE_SIZE_BASE" && ! "$SOURCE_SIZE_BASE" =~ ^0+$ ]]; then
+            args=(--base "$SOURCE_SIZE_BASE")
+          fi
+          # A newer main push can supersede the run that first introduced a change.
+          if [[ -n "$MAIN_CI_BASE" ]] && git cat-file -e "$MAIN_CI_BASE:scripts/source-size-baseline.json"; then
+            args+=(--base "$MAIN_CI_BASE")
+          fi
+          node scripts/source-size.mjs "${args[@]}"
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
       - run: pnpm exec prettier --check .
       - run: node .github/scripts/check-ignore.mjs

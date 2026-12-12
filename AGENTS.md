@@ -6,6 +6,7 @@
 - Install exactly from the lockfile: `pnpm install --frozen-lockfile`.
 - Before committing, run `pnpm exec prettier --write <changed files>`; the installed pre-commit hook also formats and re-stages staged files.
 - Run the repository gates: `pnpm lint`, `pnpm typecheck`, `pnpm test`, and `pnpm build`.
+- The [core source size gate](scripts/source-size.mjs) caps JS, TS, CSS, C and headers, Python, `.sh`, and Elixir source files at 500 lines, JS and TS functions at 100, and React components at 250.
 - Test one package with `pnpm --filter @ogm/<pkg> test`; Python workers use `make test` after OGM-009.
 - Browser tests use Playwright on Chromium with `--use-angle=gl-egl --enable-gpu --ignore-gpu-blocklist`; set
   `GM_VERIFY_SOFTWARE_GL=1` for SwiftShader (CI does).

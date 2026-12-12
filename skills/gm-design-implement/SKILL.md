@@ -7,6 +7,7 @@ description: Use on a ticket labelled phase:build or phase:polish, the last step
 
 Follow `gm-design-loop` for every turn; this skill adds only what the implement step does.
 
+- For core UI, the [source size gate](../../scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
 - **Start from the exported source** of the approved prototype (`prototypes/<name>/` or `games/<slug>/design/<name>/`)
   and the shared component library, never a screenshot reconstruction. Adapt it to the production framework and
   existing contracts while keeping the approved design exactly. Reuse existing components and tokens (a game's library
