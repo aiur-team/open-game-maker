@@ -242,3 +242,18 @@
 .cat .wv{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:1.5px;height:20px;overflow:hidden}
 .cat .wv i{flex:0 1 3px;min-width:1.5px;border-radius:1px;background:rgba(242,234,214,.42)}
 .cat .mrow:has(.mplay[aria-pressed="true"]) .wv i{background:var(--acc)}
+
+/* User list (Kevin 2026-12-12, core #2583): the one component for every list of users (Users, Admin, game Access):
+   one glass card with divided rows, the avatar coloured by role (admin blue, maker purple, player green, owner yellow). */
+.ulist{position:relative;border-radius:var(--r-lg);background:var(--card-gloss),var(--card-fill);border:1px solid rgba(242,234,214,.08);overflow:hidden}
+.ulist .u{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 10px 10px 14px;width:100%;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit;text-decoration:none}
+.ulist .u+.u{box-shadow:inset 0 1px 0 rgba(242,234,214,.08)}
+.ulist .grow{flex:1;min-width:0}
+.ulist .t{font:600 17px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ulist .s{display:flex;align-items:center;gap:10px;font:700 13px/1.3 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden}
+.ulist .chev{color:var(--muted)}
+.ua{--k:rgba(242,234,214,.14);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 17px var(--display);color:var(--dark);background:var(--gloss),var(--k)}
+.ua.admin{--k:var(--blue)}.ua.maker{--k:var(--purple)}.ua.player{--k:var(--green)}.ua.owner{--k:var(--yellow)}.ua.invited{color:var(--ink)}
+.rim .ulist{border-color:transparent}
+.rim .ulist::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}

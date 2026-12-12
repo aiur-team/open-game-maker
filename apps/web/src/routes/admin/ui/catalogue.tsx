@@ -44,7 +44,9 @@ import {
   NEW_GAME_COLLECTION,
   SLIDER_ENTRY,
 } from './canvas-catalogue';
+import { EditorPickerDemo } from './EditorPickerDemo';
 import { VOICE_LIVE_ENTRY } from './voice-catalogue';
+
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
  * to (/admin/ui#<collection>). Order is opinion: the preferred component of a collection comes first. A new export of
@@ -763,12 +765,32 @@ export const COLLECTIONS: Collection[] = [
       },
       {
         id: 'catalogue-tools',
-        name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail, EditorPicker',
+        name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail',
         status: 'use',
-        rule: 'Search, icons, detail page and the editor asset picker. The picker waits for saves before adding assets.',
-        importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail', 'EditorPicker'),
-        exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail', 'EditorPicker'],
+        rule: 'Search, icons and the asset detail page.',
+        importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'),
+        exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
         material: 'glass',
+      },
+      {
+        id: 'editor-picker-animation',
+        name: 'EditorPicker · animation',
+        status: 'use',
+        rule: 'Compare and swap compatible clips in an animation slot.',
+        importLine: lib('EditorPicker'),
+        exports: ['EditorPicker'],
+        material: 'glass',
+        demo: () => <EditorPickerDemo kind="animation" />,
+      },
+      {
+        id: 'editor-picker-music',
+        name: 'EditorPicker · music',
+        status: 'use',
+        rule: 'Preview and swap tracks in a music slot.',
+        importLine: lib('EditorPicker'),
+        exports: [],
+        material: 'glass',
+        demo: () => <EditorPickerDemo kind="music" />,
       },
       {
         id: 'asset-previews',
