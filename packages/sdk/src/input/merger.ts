@@ -206,6 +206,10 @@ export class InputMerger {
     this.pointer?.setPointerLock(enabled);
   }
 
+  setPointerLockHeld(held: boolean): void {
+    this.pointer?.setPointerLockHeld(held);
+  }
+
   dispose(): void {
     this.keyboard?.dispose();
     this.pointer?.dispose();

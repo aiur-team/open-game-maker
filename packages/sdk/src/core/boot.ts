@@ -537,20 +537,20 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             const wasHeld = editHeld;
             if (mode === 'edit') {
               active.discardPendingInput();
-              active.clock.setEditHeld(true);
+              active.setEditHeld(true);
             }
             const success = () => {
               if (runtimeState.current !== active) return;
               if (mode === 'play') active.discardPendingInput();
               editHeld = mode === 'edit';
-              active.clock.setEditHeld(editHeld);
+              active.setEditHeld(editHeld);
               active.setMode(mode);
               send('mode.changed', { mode, ok: true }, envelope.id);
             };
             const failure = () => {
               if (runtimeState.current !== active) return;
               if (mode === 'edit' && !wasHeld) active.discardPendingInput();
-              active.clock.setEditHeld(wasHeld);
+              active.setEditHeld(wasHeld);
               send('mode.changed', { mode, ok: false, error: 'mode change failed' }, envelope.id);
             };
             try {

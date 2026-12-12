@@ -14,6 +14,7 @@ export class PointerInput {
   private suppressHeldButtons = false;
   private readonly pressed = new Set<number>();
   private enabled: boolean;
+  private lockHeld = false;
   private last = { x: 0, y: 0 };
   private pointerLockErrorLogged = false;
 
@@ -40,6 +41,12 @@ export class PointerInput {
     if (!this.enabled) this.exitOwnedPointerLock();
   }
 
+  setPointerLockHeld(held: boolean): void {
+    if (held === this.lockHeld) return;
+    this.lockHeld = held;
+    if (held) this.exitOwnedPointerLock();
+  }
+
   dispose(): void {
     const canvas = this.options.canvas;
     canvas.removeEventListener('contextmenu', this.onContextMenu);
@@ -63,7 +70,8 @@ export class PointerInput {
     this.dragging = true;
     this.options.canvas.setPointerCapture?.(event.pointerId);
     this.last = { x: event.clientX, y: event.clientY };
-    if (!this.enabled || event.button !== 0 || globalThis.matchMedia?.('(pointer: coarse)').matches) return;
+    if (!this.enabled || this.lockHeld || event.button !== 0 || globalThis.matchMedia?.('(pointer: coarse)').matches)
+      return;
     try {
       const request = this.options.canvas.requestPointerLock?.();
       if (request && typeof request.catch === 'function') request.catch(() => this.onPointerLockError());
@@ -134,7 +142,7 @@ export class PointerInput {
   }
 
   private readonly onPointerLockChange = () => {
-    if (!this.enabled) this.exitOwnedPointerLock();
+    if (!this.enabled || this.lockHeld) this.exitOwnedPointerLock();
   };
 
   private readonly onPointerLockError = () => {

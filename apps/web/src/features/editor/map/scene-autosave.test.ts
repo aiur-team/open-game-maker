@@ -1,3 +1,4 @@
+import { SceneDocSchema, type SceneDoc } from '@ogm/contracts/browser';
 import { expect, it, vi } from 'vitest';
 import { rebaseSceneEdit, SceneAutosave } from './scene-autosave';
 
@@ -38,6 +39,38 @@ it('restores only newly edited tiles when an agent deleted their layer', () => {
   });
   const erased = { ...sent, layers: { floor: { ...floor, tiles: {} } } };
   expect(rebaseSceneEdit(sent, erased, saved)).toEqual(saved);
+});
+
+it('rebases a paint and its undo when a concurrent save changes the layer kind', () => {
+  const sent: SceneDoc = {
+    schemaVersion: 1,
+    game: 'game',
+    scene: 'room',
+    packAdapter: 'test',
+    layers: { floor: { kind: 'tiles', order: 0, tiles: { '1,1': { asset: 'old' } } } },
+    objects: {},
+    hd2d: {},
+  };
+  const saved: SceneDoc = {
+    ...sent,
+    layers: { floor: { kind: 'objects', order: 0 }, props: { kind: 'objects', order: 1 } },
+    objects: {
+      moved: { asset: 'chair', layer: 'floor', pose: { x: 1, y: 1 } },
+      kept: { asset: 'chair', layer: 'props', pose: { x: 2, y: 2 } },
+    },
+  };
+  const tiles = { '2,2': { asset: 'new' } };
+  const painted: SceneDoc = {
+    ...sent,
+    layers: { floor: { ...sent.layers.floor!, tiles: { ...sent.layers.floor!.tiles, ...tiles } } },
+  };
+  const rebased = SceneDocSchema.parse(rebaseSceneEdit(sent, painted, saved));
+  expect(rebased.layers).toEqual({ ...saved.layers, floor: { kind: 'tiles', order: 0, tiles } });
+  expect(rebased.objects).toEqual({ kept: saved.objects.kept });
+
+  const erased: SceneDoc = { ...sent, layers: { floor: { ...sent.layers.floor!, tiles: {} } } };
+  expect(rebaseSceneEdit(sent, erased, saved)).toEqual(saved);
+  expect(rebaseSceneEdit(painted, sent, saved)).toEqual(saved);
 });
 
 it('does not serialize an unchanged large scene subtree for each history entry', () => {

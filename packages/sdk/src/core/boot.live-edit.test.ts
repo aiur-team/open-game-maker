@@ -252,6 +252,76 @@ it.each(['play', 'edit'] as const)('discards input during a pending %s transitio
   }
 });
 
+it.each(['resume', 'reject edit', 'disable lock'] as const)(
+  'holds pointer lock during Edit and can %s',
+  async (exit) => {
+    const game = createCounterGame().module;
+    game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
+    let rejectEdit!: (error: Error) => void;
+    const editReady = new Promise<void>((_, reject) => {
+      rejectEdit = reject;
+    });
+    const setMode = (mode: 'play' | 'edit') => (mode === 'edit' && exit === 'reject edit' ? editReady : undefined);
+    const mount = game.mount;
+    game.mount = async (...args) => ({ ...(await mount(...args)), liveEdit: { setMode, applyScene: vi.fn() } });
+    const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(
+      message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+    );
+    const runtime = await pending;
+    const canvas = document.createElement('canvas');
+    let locked: Element | null = null;
+    const requestLock = vi.fn(() => {
+      locked = canvas;
+    });
+    const lockProperty = Object.getOwnPropertyDescriptor(document, 'pointerLockElement');
+    const exitProperty = Object.getOwnPropertyDescriptor(document, 'exitPointerLock');
+    Object.defineProperties(document, {
+      pointerLockElement: { configurable: true, get: () => locked },
+      exitPointerLock: { configurable: true, value: () => (locked = null) },
+    });
+    Object.defineProperty(canvas, 'requestPointerLock', { value: requestLock });
+
+    try {
+      const input = runtime.attachInput({
+        canvas,
+        mapping: { keyboard: {}, touch: 'stick', gamepad: {}, pointerLock: true },
+      });
+      const click = () => canvas.dispatchEvent(new MouseEvent('pointerdown', { button: 0 }));
+      click();
+      expect(locked).toBe(canvas);
+
+      bridge.onMessage!(message('edit', 'mode:edit'));
+      expect(locked).toBeNull();
+      click();
+      expect(requestLock).toHaveBeenCalledOnce();
+
+      // An already requested browser lock can arrive after Edit started.
+      locked = canvas;
+      document.dispatchEvent(new Event('pointerlockchange'));
+      expect(locked).toBeNull();
+
+      if (exit === 'reject edit') {
+        rejectEdit(new Error('edit unavailable'));
+        await vi.waitFor(() => expect(runtime.clock.paused).toBe(false));
+      } else {
+        if (exit === 'disable lock') input.setPointerLock(false);
+        bridge.onMessage!(message('play', 'mode:play'));
+      }
+
+      click();
+      expect(locked).toBe(exit === 'disable lock' ? null : canvas);
+    } finally {
+      runtime.dispose();
+      if (lockProperty) Object.defineProperty(document, 'pointerLockElement', lockProperty);
+      else Reflect.deleteProperty(document, 'pointerLockElement');
+      if (exitProperty) Object.defineProperty(document, 'exitPointerLock', exitProperty);
+      else Reflect.deleteProperty(document, 'exitPointerLock');
+    }
+  },
+);
+
 it('reports a rejected asynchronous scene hook as a failed acknowledgement', async () => {
   const game = createCounterGame().module;
   game.manifest = { ...game.manifest, capabilities: ['live-edit'] };

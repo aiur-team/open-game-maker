@@ -171,6 +171,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       },
     });
     this.inputMerger = merger;
+    merger.setPointerLockHeld(this.clock.isEditHeld);
     this.defaultKeyboardBindings = { ...options.mapping.keyboard };
     if (this.keyboardBindings) merger.setKeyboardMapping(this.keyboardBindings);
     return merger;
@@ -186,6 +187,11 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     for (const listener of this.hostInputListeners) listener(discarded, this.clock.tick, false);
     this.clock.discardInput();
     this.inputMerger?.discardTransient();
+  }
+
+  setEditHeld(held: boolean): void {
+    this.clock.setEditHeld(held);
+    this.inputMerger?.setPointerLockHeld(held);
   }
 
   setLocalInputHeld(held: boolean): void {

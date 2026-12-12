@@ -3,7 +3,7 @@ import { GlassButton, GlassOrb } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Outlet, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport, SceneDoc } from '@ogm/contracts/browser';
 import type { ReplayRecord } from '@gm/host';
@@ -143,8 +143,9 @@ export function GameScreen({
   const queryClient = useQueryClient();
   const { gameId = '' } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
-  const latestSearchParams = useRef(searchParams);
-  latestSearchParams.current = searchParams;
+  const location = useLocation();
+  const latestLocation = useRef(location);
+  latestLocation.current = location;
   const isSlice = searchParams.get('slice') === '1';
   const navigate = useNavigate();
   const { open: menuOpen, globalOpen, setOpen: setMenuOpen, setMoreHost, setCloseLocked } = useGameMenu();
@@ -218,7 +219,7 @@ export function GameScreen({
   const liveEditReady = acknowledgedMode === 'edit';
   const routeMode = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
   // Keep the editor and its lease mounted until a same-run history transition has saved and released the hold.
-  const mode = (isGameRoute ? acknowledgedMode : undefined) ?? routeMode;
+  const mode = (isGameRoute || liveEditReady ? acknowledgedMode : undefined) ?? routeMode;
   const latestRouteMode = useRef(routeMode);
   latestRouteMode.current = routeMode;
   const requestedScene = searchParams.get('scene');
@@ -239,7 +240,7 @@ export function GameScreen({
          or joined a room was sent to the games list by the router; a creator hosting a game it cannot edit swapped
          `mode=edit` and `mode=play` with the access effect thousands of times (open-games issue 1528, 2026-12-10). */
       if (nextMode === 'edit' && !(canCreate && (canEdit || roomPeer))) return;
-      const next = new URLSearchParams(latestSearchParams.current);
+      const next = new URLSearchParams(latestLocation.current.search);
       next.set('mode', nextMode);
       if (restoreScene === null) next.delete('scene');
       else if (restoreScene !== undefined) next.set('scene', restoreScene);
@@ -330,7 +331,7 @@ export function GameScreen({
   });
   const gizmoRef = useRef<GizmoOverlayHandle>(null);
   const modeChanging = useRef(false);
-  const historyPlay = useRef<URLSearchParams | undefined>(undefined);
+  const historyPlay = useRef<typeof location | undefined>(undefined);
   const recoveringPlay = useRef(false);
   const [modePending, setModePending] = useState(false);
   const screenMounted = useRef(true);
@@ -1115,10 +1116,11 @@ export function GameScreen({
     frameController?.camera(watcherCamera);
   }, [frameController, mode, room.snapshot?.phase, room.snapshot?.role, watcherCamera]);
 
+  const awaitingLiveEditCapability = liveEditAllowed.current && !noBuild && frameState.bridgeState === 'connecting';
   const { sessionStore, sessionView, editStartup } = useEditorSession({
     gameId,
     branch,
-    mode: mode === 'edit' && liveEdit && !liveEditReady ? 'play' : mode,
+    mode: awaitingLiveEditCapability || (liveEdit && !liveEditReady) ? 'play' : mode,
     role: room.snapshot?.role,
     /* A linked build is shown read-only: no branch lease, so the head design never replaces it in the frame. */
     activeSnapshot: otherBuild ? undefined : frameSnapshot,
@@ -1207,7 +1209,7 @@ export function GameScreen({
       if (mode === nextMode) return;
       if (modeChanging.current) return;
       if (liveEdit && frameController?.switchLiveMode) {
-        const startingSearch = latestSearchParams.current;
+        const startingLocation = latestLocation.current;
         modeChanging.current = true;
         setModePending(true);
         let switched = false;
@@ -1243,9 +1245,11 @@ export function GameScreen({
         if (!screenMounted.current || frameRef.current !== frameController || latestRunScope.current !== runScope)
           return;
         if (nextMode === 'play') sceneFlush.current = undefined;
-        if (nextMode === 'play' && (fromHistory || latestSearchParams.current !== startingSearch)) {
-          // Release the acknowledged hold and let the latest URL decide whether to enter Edit again.
-          setLiveFrameMode(undefined);
+        if (fromHistory || latestLocation.current !== startingLocation) {
+          // Keep the acknowledgement and let the latest URL decide whether to request a second transition.
+          setLiveFrameMode(
+            nextMode === 'edit' ? { frame: frameController, scope: runScope, mode: nextMode } : undefined,
+          );
           return;
         }
         if (nextMode === 'play') setLiveFrameMode({ frame: frameController, scope: runScope, mode: 'play' });
@@ -1271,10 +1275,10 @@ export function GameScreen({
   );
   useEffect(() => {
     if (!liveEditReady || mode !== 'edit' || routeMode !== 'play' || modePending || modeChanging.current) return;
-    if (historyPlay.current === searchParams) return;
-    historyPlay.current = searchParams;
+    if (historyPlay.current === location) return;
+    historyPlay.current = location;
     void requestMode('play', true);
-  }, [liveEditReady, mode, routeMode, modePending, requestMode, searchParams]);
+  }, [liveEditReady, mode, routeMode, modePending, requestMode, location]);
   const leaveRoom = useCallback(async () => {
     try {
       await room.session?.leave();

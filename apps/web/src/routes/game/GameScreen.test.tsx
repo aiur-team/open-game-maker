@@ -301,6 +301,7 @@ function renderGameHistory(initialEntries: string[]) {
             <GameScreen />
           </GameMenuProvider>
         ),
+        children: [{ path: 'versions', element: <h1>Versions</h1> }],
       },
     ],
     { initialEntries },
@@ -878,8 +879,8 @@ describe('GameScreen', () => {
       });
     });
     await waitFor(() => expect(document.querySelector('.ogm-editor-picker[aria-label="Music"]')).not.toBeNull());
+    await waitFor(() => expect(screen.getByTestId('location-search')).not.toHaveTextContent('assetPicker'));
     expect(screen.getByTestId('location-search')).toHaveTextContent('?mode=edit&v=main&scene=map');
-    expect(screen.getByTestId('location-search')).not.toHaveTextContent('assetPicker');
     fireEvent.click(screen.getByRole('button', { name: 'Lighting' }));
     const lightingDraft = screen.getByRole('slider', { name: 'Brightness' });
     fireEvent.change(lightingDraft, { target: { value: '0.6' } });
@@ -1039,6 +1040,28 @@ describe('GameScreen', () => {
     expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
     expect(host.controller.dispose).not.toHaveBeenCalled();
     expect(host.controller.pause).not.toHaveBeenCalled();
+  });
+  it('acquires only the live editor lease when opening an Edit link', async () => {
+    let acknowledgeEdit!: () => void;
+    host.controller.switchLiveMode.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          acknowledgeEdit = resolve;
+        }),
+    );
+    renderGame('/g/game?mode=edit');
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+    expect(editorApi.acquireLease).not.toHaveBeenCalled();
+
+    await readyPlayFrame(undefined, false, [], false, ['live-edit']);
+    await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('edit'));
+    expect(editorApi.acquireLease).not.toHaveBeenCalled();
+
+    await act(async () => acknowledgeEdit());
+
+    await waitFor(() => expect(editorApi.openTransactionStream).toHaveBeenCalledWith('game', 'main', 4));
+    expect(editorApi.acquireLease).toHaveBeenCalledOnce();
+    expect(editorApi.releaseLease).not.toHaveBeenCalled();
   });
   it('retains the live frame and editor lease across a same-build design refresh', async () => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -1334,6 +1357,35 @@ describe('GameScreen', () => {
     expect(container.querySelector('.game-screen.is-editing')).toBeVisible();
     expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
   });
+  it.each(['/g/game?mode=play', '/g/game?mode=play&net=1', '/g/game/versions?mode=play&net=1'])(
+    'honours Back to %s while Edit requested by the Mode control awaits acknowledgement',
+    async (destination) => {
+      let acknowledgeEdit!: () => void;
+      host.controller.switchLiveMode.mockImplementation(async (mode: string) => {
+        if (mode === 'play') return;
+        return new Promise<void>((resolve) => {
+          acknowledgeEdit = resolve;
+        });
+      });
+      const { container, router } = renderGameHistory([destination, '/g/game?mode=play&net=1']);
+      await readyPlayFrame(undefined, false, [], false, ['live-edit']);
+      fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Edit' }));
+      await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('edit'));
+
+      await act(async () => router.navigate(-1));
+      await act(async () => acknowledgeEdit());
+
+      const { pathname, search } = router.state.location;
+      expect(`${pathname}${search}`).toBe(destination);
+      await waitFor(() =>
+        expect(host.controller.switchLiveMode.mock.calls.map(([mode]) => mode)).toEqual(['edit', 'play']),
+      );
+      expect(container.querySelector('.game-screen.is-playing')).toBeVisible();
+      expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
+      expect(host.controller.dispose).not.toHaveBeenCalled();
+      expect(screen.queryByRole('dialog', { name: 'Paused' })).not.toBeInTheDocument();
+    },
+  );
   it.each(['browser Back', 'choosing another scene'])(
     'sends the saved scene before leaving it via %s',
     async (action) => {
@@ -1571,10 +1623,10 @@ describe('GameScreen', () => {
 
   it('shares mode in the query and acquires an edit lease', async () => {
     const { container } = renderGame();
-    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+    await readyPlayFrame(undefined, false, [], false);
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Menu' })).getByRole('button', { name: 'Edit' }));
 
     await waitFor(() => expect(editorApi.acquireLease).toHaveBeenCalledWith('game', 'main', expect.any(String)));
     expect(host.controller.setMode).toHaveBeenCalledWith('play');
@@ -1634,6 +1686,7 @@ describe('GameScreen', () => {
     editorApi.acquireLease.mockResolvedValue({ ok: false, kind: 'lease-lost', holder: 'other-session' });
 
     renderGame('/g/game?mode=edit');
+    await readyPlayFrame(undefined, false, [], false);
 
     expect(await screen.findByText('Read only')).toBeVisible();
   });
@@ -2228,11 +2281,18 @@ describe('GameScreen', () => {
       buildId: 'build',
       doc: { schemaVersion: 1, globals: { 'hero.speed': 4 }, entities: {} },
     });
-    editorApi.getBuildDesign.mockResolvedValue({
-      rev: 0,
-      buildId: 'build',
-      doc: { schemaVersion: 1, globals: { 'hero.speed': 1 }, entities: {} },
-    });
+    let resolveDefaults!: () => void;
+    editorApi.getBuildDesign.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          resolveDefaults = () =>
+            resolve({
+              rev: 0,
+              buildId: 'build',
+              doc: { schemaVersion: 1, globals: { 'hero.speed': 1 }, entities: {} },
+            });
+        }),
+    );
     renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 10000 });
     const manifest = {
@@ -2270,6 +2330,7 @@ describe('GameScreen', () => {
     expect(await screen.findByRole('button', { name: 'Scenes' })).toBeInTheDocument();
     act(() => onState?.({ bridgeState: 'ready', dropped: 0, manifest, editorPanels: { map: { visible: false } } }));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Scenes' })).not.toBeInTheDocument());
+    await act(async () => resolveDefaults());
     fireEvent.click(await screen.findByRole('button', { name: 'Arena' }, { timeout: 5000 }));
     fireEvent.click(screen.getByRole('button', { name: 'Clear all' }));
     expect(host.controller.setMode).toHaveBeenCalledWith('edit');

@@ -217,15 +217,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     pose: Pose;
     timeoutMs: number;
     resolve(result: PlacementResult): void;
+    timer?: ReturnType<typeof setTimeout>;
+    settled: boolean;
   };
   const placementQueue: PlacementRequest[] = [];
-  let activePlacement: (PlacementRequest & { timer: ReturnType<typeof setTimeout>; settled: boolean }) | undefined;
+  let activePlacement: PlacementRequest | undefined;
   let stopPlacement: () => void = () => undefined;
   const saveLoadErrors = new Set<(message: string) => void>();
   let pendingStartupRestore: { resolve(): void; reject(error: Error): void } | undefined;
   const startupWrites: SaveData<unknown>[] = [];
+  const saveWriteListeners = new Set<(save: SaveData<unknown>) => void>();
   let saveWriteSubscribers = 0;
   let startupWriteWindow = true;
+  let pendingPlayWrites: SaveData<unknown>[] | undefined;
   let currentMode = options.mode;
   let requestedLiveMode = options.mode;
   let liveEditing = false;
@@ -258,6 +262,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   };
   const reportLiveFailure = () => {
     if (!disposed) options.onLiveEditError?.();
+  };
+  const deliverSave = (save: SaveData<unknown>) => {
+    const migration = (save as { reason?: string }).reason === 'migration';
+    if ((startupWriteWindow || (current.startupSaveError && migration)) && saveWriteSubscribers === 0) {
+      if (startupWrites.length === 4) startupWrites.shift();
+      startupWrites.push(save);
+    }
+    for (const listener of saveWriteListeners) listener(save);
+  };
+  const subscribeSave = (callback: (save: SaveData<unknown>) => void) => {
+    const listener = (save: SaveData<unknown>) => callback(save);
+    saveWriteListeners.add(listener);
+    return () => saveWriteListeners.delete(listener);
   };
   const confirmDesign = async (payload: LiveDesign) => {
     if (!liveAllowed() || !frame.applyLiveDesign) throw new Error('live edit is unavailable');
@@ -315,9 +332,12 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         }
       }
       if (mode === 'edit' && !liveAllowed()) throw new Error('edit access was revoked');
+      // The mode hook can checkpoint before the game acknowledges Play.
+      if (mode === 'play' && currentMode === 'edit') pendingPlayWrites = [];
       try {
         await frame.changeLiveMode!(mode);
       } catch (error) {
+        pendingPlayWrites = undefined;
         // The game may have changed mode even if its acknowledgement was lost.
         try {
           let restoredMode: 'edit' | 'play' = liveEditing && liveAllowed() ? 'edit' : 'play';
@@ -347,6 +367,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       liveEditing = mode === 'edit';
       if (!liveEditing) unconfirmedDesign = undefined;
       currentMode = mode;
+      const confirmedWrites = pendingPlayWrites;
+      pendingPlayWrites = undefined;
+      for (const save of confirmedWrites ?? []) deliverSave(save);
     })
       .catch((error: unknown) => {
         if (requestedLiveMode === mode) requestedLiveMode = liveEditing ? 'edit' : 'play';
@@ -603,16 +626,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     if (pendingStartupRestore) pendingStartupRestore.resolve();
     pendingStartupRestore = undefined;
   });
-  const stopStartupWrites = frame.on('save.write', (save) => {
-    const migration = (save as { reason?: string }).reason === 'migration';
-    if (
-      currentMode === 'play' &&
-      (startupWriteWindow || (current.startupSaveError && migration)) &&
-      saveWriteSubscribers === 0
-    ) {
-      if (startupWrites.length === 4) startupWrites.shift();
-      startupWrites.push(save);
-    }
+  const stopSaveWrites = frame.on('save.write', (save) => {
+    if (pendingPlayWrites) {
+      if (pendingPlayWrites.length === 4) pendingPlayWrites.shift();
+      pendingPlayWrites.push(save);
+    } else if (currentMode === 'play') deliverSave(save);
   });
   const finishPlacement = (result: PlacementResult) => {
     const request = activePlacement;
@@ -622,16 +640,23 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     if (!request.settled) request.resolve(result);
     sendNextPlacement();
   };
+  const armPlacementTimeout = (request: PlacementRequest) => {
+    request.timer = setTimeout(() => {
+      if (activePlacement !== request) {
+        const index = placementQueue.indexOf(request);
+        if (index !== -1) placementQueue.splice(index, 1);
+      }
+      // Keep the active request reserved until its uncorrelated reply arrives.
+      request.settled = true;
+      request.resolve({ ok: false, reason: 'Placement validation timed out.' });
+    }, request.timeoutMs);
+  };
   const sendNextPlacement = () => {
     if (disposed || activePlacement !== undefined) return;
     const request = placementQueue.shift();
     if (request === undefined) return;
-    const timer = setTimeout(() => {
-      if (activePlacement === undefined || activePlacement.resolve !== request.resolve) return;
-      activePlacement.settled = true;
-      request.resolve({ ok: false, reason: 'Placement validation timed out.' });
-    }, request.timeoutMs);
-    activePlacement = { ...request, timer, settled: false };
+    activePlacement = request;
+    if (request.timer === undefined) armPlacementTimeout(request);
     frame.send('editor.validatePlacement', { prefab: request.prefab, pose: request.pose });
   };
   stopPlacement = frame.on('editor.placement', finishPlacement);
@@ -871,7 +896,10 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     },
     validatePlacement: (prefab, pose, timeoutMs = 3_000) =>
       new Promise((resolve) => {
-        placementQueue.push({ prefab, pose, timeoutMs, resolve });
+        const request: PlacementRequest = { prefab, pose, timeoutMs, resolve, settled: false };
+        // Play also waits for completed gestures that are still queued for validation.
+        if (liveEditing) armPlacementTimeout(request);
+        placementQueue.push(request);
         sendNextPlacement();
       }),
     back: () => frame.send('navigation.back', {}),
@@ -942,9 +970,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     onSaveWrite: (callback) => {
       startupWriteWindow = false;
       saveWriteSubscribers += 1;
-      const stop = frame.on('save.write', (save) => {
-        if (currentMode === 'play') callback(save);
-      });
+      const stop = subscribeSave(callback);
       for (const save of startupWrites.splice(0)) callback(save);
       let active = true;
       return () => {
@@ -954,10 +980,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         stop();
       };
     },
-    observeSaveWrite: (callback) =>
-      frame.on('save.write', (save) => {
-        if (currentMode === 'play') callback(save);
-      }),
+    observeSaveWrite: subscribeSave,
     onEvent: (callback) => frame.on('event', ({ kind, payload }) => callback(kind, payload)),
     dispose: () => {
       if (disposed) return;
@@ -967,7 +990,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       saveLoadErrors.clear();
       window.removeEventListener('message', observeOrigin);
       stopStartupRestore();
-      stopStartupWrites();
+      stopSaveWrites();
+      saveWriteListeners.clear();
+      pendingPlayWrites = undefined;
       stopPlacement();
       stopHostPause();
       stopPauseRequest();
@@ -983,6 +1008,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         activePlacement = undefined;
       }
       for (const request of placementQueue.splice(0)) {
+        clearTimeout(request.timer);
         request.resolve({ ok: false, reason: 'Game closed.' });
       }
       frame.iframe?.removeEventListener('load', onEntryLoad);

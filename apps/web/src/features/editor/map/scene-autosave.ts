@@ -18,13 +18,14 @@ export function rebaseSceneEdit<T>(sent: T, edited: T, saved: T): T {
     if (path[0] === 'layers' && path.length === 2) {
       const { tiles: beforeTiles, ...before } = base;
       const { tiles: nextTiles, ...after } = next;
-      const headLayer = record(head) ? head : undefined;
+      const headLayer = record(head) && head.kind === next.kind ? head : undefined;
       const { tiles: headTiles, ...headSettings } = headLayer ?? {};
       const settingsChanged = !equal(before, after);
       const settings = settingsChanged || !headLayer ? after : headSettings;
       const tiles = rebase(beforeTiles ?? {}, nextTiles ?? {}, headTiles ?? {}, [...path, 'tiles']);
-      // A deleted layer comes back only if the edit changed settings or left edited tiles in it.
-      if (!headLayer && !settingsChanged && record(tiles) && Object.keys(tiles).length === 0) return undefined;
+      // Keep a deleted or converted layer as it is unless the creator edited its settings or added tiles to it.
+      if (!headLayer && !settingsChanged && record(tiles) && Object.keys(tiles).length === 0) return head;
+      if (next.kind === 'objects') return settings;
       return nextTiles === undefined && headTiles === undefined ? settings : { ...settings, tiles };
     }
     if (!record(head)) return next;
@@ -52,15 +53,24 @@ export function rebaseSceneEdit<T>(sent: T, edited: T, saved: T): T {
   const result = rebase(sent, edited, saved);
   if (record(result) && record(result.layers) && record(result.objects) && record(edited) && record(edited.layers)) {
     let restoredLayers: Record<string, unknown> | undefined;
-    for (const object of Object.values(result.objects)) {
-      if (!record(object) || typeof object.layer !== 'string' || object.layer in result.layers) continue;
+    let compatibleObjects: Record<string, unknown> | undefined;
+    for (const [id, object] of Object.entries(result.objects)) {
+      if (!record(object) || typeof object.layer !== 'string') continue;
+      const resultLayer = (restoredLayers ?? result.layers)[object.layer];
+      if (record(resultLayer) && resultLayer.kind === 'objects') continue;
       const layer = edited.layers[object.layer];
-      if (layer !== undefined) {
+      const localObject = record(edited.objects) ? edited.objects[id] : undefined;
+      if (record(layer) && layer.kind === 'objects' && equal(object, localObject)) {
         restoredLayers ??= { ...result.layers };
         restoredLayers[object.layer] = layer;
+      } else {
+        // A concurrent object cannot stay in a layer where the creator's tile edit kept the tiles kind.
+        compatibleObjects ??= { ...result.objects };
+        delete compatibleObjects[id];
       }
     }
-    if (restoredLayers) result.layers = restoredLayers;
+    if (restoredLayers || compatibleObjects)
+      return { ...result, layers: restoredLayers ?? result.layers, objects: compatibleObjects ?? result.objects } as T;
   }
   return result as T;
 }

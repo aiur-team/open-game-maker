@@ -117,6 +117,78 @@ describe('game frame adapter', () => {
     controller.dispose();
   });
 
+  it('delivers only checkpoints from an acknowledged Play transition', async () => {
+    const listeners = new Map<string, Set<(payload: never) => void>>();
+    let acknowledge!: () => void;
+    let reject!: (error: Error) => void;
+    const refused = new Promise<void>((_resolve, fail) => {
+      reject = fail;
+    });
+    const accepted = new Promise<void>((resolve) => {
+      acknowledge = resolve;
+    });
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn((type: string, callback: (payload: never) => void) => {
+        const callbacks = listeners.get(type) ?? new Set();
+        callbacks.add(callback);
+        listeners.set(type, callbacks);
+        return () => callbacks.delete(callback);
+      }),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+      changeLiveMode: vi.fn().mockResolvedValue(undefined),
+    };
+    let options: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      allowLiveEdit: true,
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+    });
+    options!.onReady!({ ...manifest, capabilities: ['live-edit'] } as GameManifest, [], false);
+    const persist = vi.fn();
+    const observe = vi.fn();
+    controller.onSaveWrite(persist);
+    controller.observeSaveWrite!(observe);
+
+    const emitSave = (room: string) => {
+      const checkpoint = { saveSchemaVersion: 1, data: { room } };
+      for (const callback of listeners.get('save.write') ?? []) callback(checkpoint as never);
+      return checkpoint;
+    };
+    await controller.switchLiveMode!('edit');
+    emitSave('editing');
+    frame.changeLiveMode.mockReturnValueOnce(refused);
+    const rejectedPlay = controller.switchLiveMode!('play');
+    await vi.waitFor(() => expect(frame.changeLiveMode).toHaveBeenCalledWith('play'));
+    emitSave('rejected');
+    reject(new Error('Play refused'));
+    await expect(rejectedPlay).rejects.toThrow('Play refused');
+
+    frame.changeLiveMode.mockClear().mockReturnValueOnce(accepted);
+    const switching = controller.switchLiveMode!('play');
+    await vi.waitFor(() => expect(frame.changeLiveMode.mock.calls).toEqual([['play']]));
+    const checkpoint = emitSave('resuming');
+    expect(persist).not.toHaveBeenCalled();
+    expect(observe).not.toHaveBeenCalled();
+
+    acknowledge();
+    await switching;
+    expect(persist.mock.calls).toEqual([[checkpoint]]);
+    expect(observe.mock.calls).toEqual([[checkpoint]]);
+    controller.dispose();
+  });
+
   it('coalesces drag previews and applies the saved edit before Play even if a preview times out', async () => {
     let finishFirst!: () => void;
     const first = new Promise<void>((resolve) => {
@@ -1981,5 +2053,59 @@ describe('game frame adapter', () => {
     });
     listeners.get('editor.placement')?.({ ok: false, reason: 'blocked' } as never);
     await expect(second).resolves.toEqual({ ok: false, reason: 'blocked' });
+  });
+
+  it('allows Play to drain placement validations behind a lost reply', async () => {
+    vi.useFakeTimers();
+    const listeners = new Map<string, (payload: never) => void>();
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn((type: string, callback: (payload: never) => void) => {
+        listeners.set(type, callback);
+        return vi.fn();
+      }),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+      changeLiveMode: vi.fn().mockResolvedValue(undefined),
+    };
+    let options: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      allowLiveEdit: true,
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+    });
+    options!.onReady!({ ...manifest, capabilities: ['live-edit'] } as GameManifest, [], false);
+    await controller.switchLiveMode!('edit');
+    const pose = { position: [1, 0, 1] as [number, number, number] };
+    const first = controller.validatePlacement('skeleton', pose, 20);
+    const second = vi.fn();
+    void controller.validatePlacement('bat', pose, 10).then(second);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(second).toHaveBeenCalledWith({ ok: false, reason: 'Placement validation timed out.' });
+    await vi.advanceTimersByTimeAsync(10);
+    await expect(first).resolves.toEqual({ ok: false, reason: 'Placement validation timed out.' });
+
+    const third = vi.fn();
+    void controller.validatePlacement('ghost', pose, 10).then(third);
+    await vi.advanceTimersByTimeAsync(10);
+    expect(third).toHaveBeenCalledWith({ ok: false, reason: 'Placement validation timed out.' });
+    listeners.get('editor.placement')?.({ ok: false, reason: 'stale' } as never);
+    expect(frame.send.mock.calls.filter(([type]) => type === 'editor.validatePlacement')).toEqual([
+      ['editor.validatePlacement', { prefab: 'skeleton', pose }],
+    ]);
+    const recovered = controller.validatePlacement('goblin', pose, 10);
+    listeners.get('editor.placement')?.({ ok: true } as never);
+    await expect(recovered).resolves.toEqual({ ok: true });
+    controller.dispose();
   });
 });
