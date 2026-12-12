@@ -69,6 +69,7 @@ export type VoiceTally = {
   agentText: string[];
   agentAudioFrames: number;
   agentAudioBytes: number;
+  replyAudioFrames: number;
   errors: string[];
 };
 
@@ -127,6 +128,7 @@ export function tallyFrames(frames: readonly string[]): VoiceTally {
     agentText: [],
     agentAudioFrames: 0,
     agentAudioBytes: 0,
+    replyAudioFrames: 0,
     errors: [],
   };
   for (const raw of frames) {
@@ -142,7 +144,7 @@ export function tallyFrames(frames: readonly string[]): VoiceTally {
         if (typeof frame.state === 'string') tally.states.push(frame.state);
         break;
       case 'transcript':
-        if (frame.kind === 'final' && text) tally.finalTranscripts.push(text);
+        if (frame.kind === 'final' && text.trim()) tally.finalTranscripts.push(text);
         break;
       case 'agent_text':
         if (frame.final === true && text) tally.agentText.push(text);
@@ -151,6 +153,8 @@ export function tallyFrames(frames: readonly string[]): VoiceTally {
         if (typeof frame.data_b64 === 'string' && frame.data_b64.length > 0) {
           tally.agentAudioFrames += 1;
           tally.agentAudioBytes += Math.floor((frame.data_b64.length * 3) / 4);
+          // ElevenLabs finalizes the creator's turn immediately before the reply.
+          if (tally.finalTranscripts.length > 0) tally.replyAudioFrames += 1;
         }
         break;
       case 'error':
@@ -168,16 +172,16 @@ export function dictationFailure(box: string): string | null {
   return null;
 }
 
-/** Two-way: the agent's audio streamed back and played, and the creator's spoken turn is stored in the chat. */
+/** Two-way: require reply audio, playback after the prompt, and the creator's stored turn. */
 export function twoWayFailure(
   tally: VoiceTally,
-  playedSeconds: number,
+  playedAfterPrompt: number,
   stored: readonly { actor: string; text: string | null }[],
 ): string | null {
   const failures: string[] = [];
   if (tally.errors.length) failures.push(`the voice socket sent errors: ${tally.errors.join(', ')}`);
-  if (tally.agentAudioFrames === 0) failures.push('no agent audio streamed back');
-  else if (playedSeconds <= 0) failures.push('the agent audio arrived but the app played none of it');
+  if (tally.replyAudioFrames === 0) failures.push('no agent audio streamed back after the creator spoke');
+  else if (playedAfterPrompt <= 0) failures.push('agent audio arrived but the app played none after the prompt');
   // Only the creator's turn proves the clip was heard: an agent greeting alone would be stored without it.
   if (!stored.some((message) => message.actor === 'creator' && message.text?.trim()))
     failures.push("no transcript of the creator's turn was stored in the chat");
@@ -520,14 +524,13 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
         throw new StepFailed(
           `the session never reached listening (states: ${tallyFrames(frames).states.join(', ') || 'none'})`,
         );
+      const played = () => page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.playedSeconds);
+      const playedBeforePrompt = await played();
       await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.play('talk'));
       cost.audioSentSeconds += CLIP_SECONDS.talk;
-      const played = () => page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.playedSeconds);
-      await until(async () => tallyFrames(frames).agentAudioFrames > 0 && (await played()) > 0, wait);
-      // Let the first reply finish arriving, so its caption and stored turn have landed.
-      await until(() => tallyFrames(frames).agentText.length > 0, 5_000);
-      const playedSeconds = await played();
+      await until(async () => tallyFrames(frames).replyAudioFrames > 0 && (await played()) > playedBeforePrompt, wait);
       await finishVoiceLiveCall(live, dialog, wait, () => still('voice'));
+      const playedAfterPrompt = (await played()) - playedBeforePrompt;
       cost.callSeconds = (Date.now() - callStarted) / 1000;
       callStarted = undefined;
       let stored: { actor: string; text: string | null }[] = [];
@@ -537,13 +540,13 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
         return stored.some((message) => message.actor === 'creator' && message.text?.trim());
       }, 15_000);
       const tally = tallyFrames(frames);
-      const failure = twoWayFailure(tally, playedSeconds, stored);
+      const failure = twoWayFailure(tally, playedAfterPrompt, stored);
       if (failure) await failed('two-way', new StepFailed(failure));
       else
         steps.push({
           name: 'two-way',
           ok: true,
-          detail: `agent audio ${tally.agentAudioFrames} frames, ${playedSeconds.toFixed(1)} s played; stored ${stored.length} turns`,
+          detail: `reply audio ${tally.replyAudioFrames} frames, ${playedAfterPrompt.toFixed(1)} s played after prompt; stored ${stored.length} turns`,
         });
     } catch (error) {
       await failed('two-way', error);

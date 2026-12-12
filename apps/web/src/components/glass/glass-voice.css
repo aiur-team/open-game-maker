@@ -1,6 +1,16 @@
-/* VoiceLiveFull from the UX canvas export (af962e01). Shared controls keep the Glass rim and gloss. */
+/* VoiceLiveFull from the UX canvas export (796b3e5db). */
 .ogm-glass-scrim.ogm-voice-scrim {
   z-index: 1100;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* A separate layer keeps the blurred view visible to the timer and controls' own backdrop filters. */
+.ogm-voice-scrim::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   background: radial-gradient(70% 55% at 50% 38%, rgba(70, 40, 90, 0.25), rgba(15, 14, 22, 0.78) 75%);
   -webkit-backdrop-filter: blur(26px) saturate(1.2) brightness(0.85);
   backdrop-filter: blur(26px) saturate(1.2) brightness(0.85);
@@ -131,6 +141,38 @@
   border-radius: 50%;
   background: var(--ogm-role-agents);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--ogm-role-agents) 30%, transparent);
+}
+
+.ogm-voice-dialog [role='log']:not([data-reviewing]):not(:focus-visible) {
+  -webkit-mask-image: linear-gradient(180deg, transparent, var(--ogm-component-white) 34%);
+  mask-image: linear-gradient(180deg, transparent, var(--ogm-component-white) 34%);
+}
+
+.ogm-voice-dialog .ogm-message-agent {
+  background: var(--ogm-glass-gloss), rgba(14, 13, 20, 0.58);
+}
+
+.ogm-voice-dialog .ogm-message-self {
+  background: var(--ogm-glass-gloss), var(--ogm-role-chat);
+}
+
+.ogm-voice-interim {
+  color: var(--ogm-component-placeholder);
+}
+
+.ogm-voice-caret {
+  display: inline-block;
+  width: 2px;
+  height: calc(var(--ogm-voice-caret-height, 17px) * var(--ogm-text-scale, 1));
+  margin-inline-start: 3px;
+  vertical-align: -3px;
+  border-radius: 1px;
+  background: var(--ogm-role-agents);
+}
+
+.ogm-voice-dialog .ogm-glass-orb.ogm-tone-glass {
+  border-radius: 50%;
+  box-shadow: var(--ogm-component-orb-shadow);
 }
 
 .ogm-glass-orb.ogm-voice-end {

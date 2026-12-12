@@ -22,7 +22,10 @@ test('VoiceLive streams from the Edit composer and preserves the call and transc
   await expect(page.locator('.game-stage')).toBeVisible();
   await expect(chatSheet).toBeHidden();
   expect(await voice.boundingBox()).toEqual({ x: 0, y: 0, ...page.viewportSize() });
-  await expect(page.locator('.ogm-voice-scrim')).toHaveCSS('backdrop-filter', /blur\(/);
+  const blur = await page.locator('.ogm-voice-scrim').evaluate((scrim) => {
+    return getComputedStyle(scrim, '::before').backdropFilter;
+  });
+  expect(blur).toContain('blur(26px)');
   await expect(voice.getByRole('img', { name: 'Listening' })).toBeVisible();
 
   send({ type: 'transcript', kind: 'partial', text: 'Add a ladder' });
@@ -33,7 +36,9 @@ test('VoiceLive streams from the Edit composer and preserves the call and transc
 
   send({ type: 'agent_text', turn_id: 'builder-1', text: 'I can add', final: false });
   await expect(transcript.getByText('I can add', { exact: true })).toBeVisible();
-  send({ type: 'agent_text', turn_id: 'builder-1', text: 'a ladder by the door.', final: true });
+  send({ type: 'agent_text', turn_id: 'builder-1', text: ' a ladder', final: false });
+  await expect(transcript.getByText('I can add a ladder', { exact: true })).toBeVisible();
+  send({ type: 'agent_text', turn_id: 'builder-1', text: 'I can add a ladder by the door.', final: true });
   await expect(transcript.getByText('I can add a ladder by the door.', { exact: true })).toBeVisible();
 
   await voice.getByRole('button', { name: 'Mute', exact: true }).click();

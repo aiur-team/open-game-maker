@@ -1,5 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { GlassDialog, GlassVoiceControls, GlassVoiceOrb, GlassVoiceTimer } from '../../components/glass';
+import {
+  GlassChatMessage,
+  GlassDialog,
+  GlassVoiceControls,
+  GlassVoiceOrb,
+  GlassVoiceTimer,
+} from '../../components/glass';
 import './voice-live.css';
 
 const VOICE_STATUS = {
@@ -71,22 +77,26 @@ export function VoiceLive({ turns, status, startedAt, muted, onMute, onEnd, onCh
           onScroll={({ currentTarget }) => {
             followTranscript.current =
               currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight < 24;
+            currentTarget.toggleAttribute('data-reviewing', !followTranscript.current);
           }}
         >
-          {turns.map((turn) => {
-            const interim = turn.speaker === 'assistant' && turn.interim;
-            const interimFrom = interim ? (turn.interimFrom ?? 0) : turn.text.length;
-            return (
-              <p key={turn.id} data-speaker={turn.speaker}>
-                <span className="voice-live-speaker">{turn.speaker === 'user' ? 'You: ' : 'Agent: '}</span>
-                <span>
-                  {turn.text.slice(0, interimFrom)}
-                  {interim && <span className="voice-live-interim">{turn.text.slice(interimFrom)}</span>}
-                </span>
-                {interim && <i className="voice-live-caret" aria-hidden="true" />}
-              </p>
-            );
-          })}
+          <div className="voice-live-messages">
+            {turns.map((turn) => {
+              const self = turn.speaker === 'user';
+              const interim = !self && turn.interim;
+              const interimFrom = interim ? (turn.interimFrom ?? 0) : turn.text.length;
+              return (
+                <GlassChatMessage key={turn.id} tone={self ? 'self' : 'agent'} data-speaker={turn.speaker}>
+                  <span className="voice-live-speaker">{self ? 'You: ' : 'Agent: '}</span>
+                  <span>
+                    {turn.text.slice(0, interimFrom)}
+                    {interim && <span className="ogm-voice-interim">{turn.text.slice(interimFrom)}</span>}
+                    {interim && <i className="ogm-voice-caret" aria-hidden="true" />}
+                  </span>
+                </GlassChatMessage>
+              );
+            })}
+          </div>
         </div>
       </div>
     </GlassDialog>

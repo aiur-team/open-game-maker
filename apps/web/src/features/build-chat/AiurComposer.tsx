@@ -6,13 +6,7 @@ import { defineComposer, type AiurComposer as ComposerElement, type ComposerErro
 import { attachmentType, isLargeTextPaste, uploadChatAttachment, type UploadAttachment } from './attachments';
 import type { Composer } from './Composer';
 import { ComposerVoiceTranscript } from './ComposerVoiceTranscript';
-import {
-  emptyVoiceTranscript,
-  groupVoiceTurns,
-  reduceVoiceTranscript,
-  unpublishedVoiceTurns,
-  voiceTurns,
-} from './voice-transcript';
+import { emptyVoiceTranscript, reduceVoiceTranscript, unpublishedVoiceTurns, voiceTurns } from './voice-transcript';
 import { VoiceLive } from './VoiceLive';
 import { codedError, describeComposerError, reportComposerError } from './composer-errors';
 import { drawComposerWave } from './composer-wave';
@@ -635,7 +629,7 @@ export function AiurComposer({
     initialDraft,
     attachmentsEnabled,
   ]);
-  const turns = groupVoiceTurns(voiceTurns(voiceTranscript), voiceTranscript.latestAgentChunk);
+  const turns = voiceTurns(voiceTranscript);
   return (
     <>
       <div className="build-chat-composer-stack">

@@ -14,7 +14,7 @@ export async function finishVoiceLiveCall(
     .locator('[data-speaker="user"] ~ [data-speaker="assistant"] > span:not(.voice-live-speaker)')
     .first();
   await Promise.all([spoken.waitFor({ timeout }), reply.waitFor({ timeout })]);
-  // Live groups assistant sentences, while chat can render each sentence in its own row.
+  // Match the start of the visible caption because it may continue streaming before the call ends.
   const captions = (await Promise.all([spoken.innerText({ timeout }), reply.innerText({ timeout })])).map(leadWords);
   if (captions.some((text) => !text)) throw new Error('VoiceLive displayed an empty transcript');
   await capture();

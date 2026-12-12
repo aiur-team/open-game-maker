@@ -1,12 +1,11 @@
 .voice-live {
-  --voice-live-caption-top: min(430px, 51%);
   --voice-live-controls-bottom: max(env(safe-area-inset-bottom), min(56px, 6.65dvh));
 }
 
 .voice-live-orb {
   position: absolute;
   left: 50%;
-  top: min(150px, 18%);
+  top: min(150px, 17.78%);
   width: min(220px, 31dvh, 60vw);
   transform: translateX(-50%);
 }
@@ -21,30 +20,28 @@
 
 .voice-live-transcript {
   position: absolute;
-  top: var(--voice-live-caption-top);
-  left: max(28px, env(safe-area-inset-left), calc((100% - 640px) / 2));
-  right: max(28px, env(safe-area-inset-right), calc((100% - 640px) / 2));
-  max-height: calc(100% - var(--voice-live-caption-top) - var(--voice-live-controls-bottom) - 96px);
+  top: min(392px, 46.45%);
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: calc(var(--voice-live-controls-bottom) + 100px);
   overflow: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
   scrollbar-color: var(--ogm-ink-rule) transparent;
-  text-align: center;
+}
+
+.voice-live-messages {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 10px;
+  min-height: 100%;
+  overflow-wrap: anywhere;
 }
 
 .voice-live-transcript:focus-visible {
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
-}
-
-.voice-live-transcript p {
-  margin: 0;
-  overflow-wrap: anywhere;
-  text-wrap: balance;
-}
-
-.voice-live-transcript p + p {
-  margin-top: 12px;
 }
 
 .voice-live-speaker {
@@ -54,30 +51,6 @@
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
-}
-
-.voice-live-transcript [data-speaker='user'] {
-  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.4 var(--ogm-font-body);
-  color: color-mix(in srgb, var(--ogm-ink-ink) 74%, transparent);
-}
-
-.voice-live-transcript [data-speaker='assistant'] {
-  font: 600 calc(21px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-display);
-  color: var(--ogm-ink-ink);
-}
-
-.voice-live-interim {
-  color: color-mix(in srgb, var(--ogm-ink-ink) 45%, transparent);
-}
-
-.voice-live-caret {
-  display: inline-block;
-  width: 2px;
-  height: 0.95em;
-  margin-inline-start: 3px;
-  vertical-align: -0.14em;
-  border-radius: 1px;
-  background: var(--ogm-role-agents);
 }
 
 .voice-live-controls {
@@ -92,7 +65,7 @@
 
 @media (orientation: landscape) and (max-height: 540px) {
   .voice-live-orb {
-    left: 8.3%;
+    left: max(8.3%, env(safe-area-inset-left));
     top: 50%;
     width: min(240px, 28.44vw, 61.54dvh);
     transform: translateY(-50%);
@@ -115,7 +88,7 @@
   }
 
   .voice-live-transcript {
-    max-height: calc(100dvh - 80px);
+    height: min(286px, 73.34dvh);
   }
 
   .voice-live-controls {
@@ -132,7 +105,6 @@
 
 @media (min-width: 1024px) and (min-height: 541px) {
   .voice-live {
-    --voice-live-caption-top: min(510px, 57%);
     --voice-live-controls-bottom: min(72px, 8%);
   }
 
@@ -144,11 +116,12 @@
     width: min(300px, 34dvh);
   }
 
-  .voice-live-transcript [data-speaker='user'] {
-    font-size: calc(18px * var(--ogm-text-scale, 1));
-  }
-
-  .voice-live-transcript [data-speaker='assistant'] {
-    font-size: calc(26px * var(--ogm-text-scale, 1));
+  .voice-live-transcript {
+    top: min(478px, 53.11%);
+    left: max(16px, env(safe-area-inset-left), calc((100% - 640px) / 2));
+    right: max(16px, env(safe-area-inset-right), calc((100% - 640px) / 2));
+    bottom: calc(var(--voice-live-controls-bottom) + 104px);
+    --ogm-component-message-font: 600 calc(17px * var(--ogm-text-scale, 1)) / 1.38 var(--ogm-font-body);
+    --ogm-voice-caret-height: 19px;
   }
 }

@@ -234,6 +234,7 @@ describe('voice socket tally (#879)', () => {
       agentText: ['Yes, I can.'],
       agentAudioFrames: 2,
       agentAudioBytes: 9,
+      replyAudioFrames: 2,
       errors: [],
     });
   });
@@ -259,12 +260,14 @@ describe('verdicts', () => {
     expect(dictationFailure('Hello there')).toMatch(/not the clip's words/);
   });
 
-  const heard = tallyFrames([frame({ type: 'agent_audio', turn_id: 't', format: 'pcm', data_b64: 'AAAA' })]);
+  const creatorTurn = frame({ type: 'transcript', kind: 'final', text: 'Hello, can you hear me?' });
+  const audio = frame({ type: 'agent_audio', turn_id: 't', format: 'pcm_16000', data_b64: 'AAAA' });
+  const heard = tallyFrames([creatorTurn, audio]);
 
   it('passes two-way only when audio came back, played, and the creator turn is stored in the chat', () => {
     expect(twoWayFailure(heard, 1.2, [{ actor: 'creator', text: 'Hello, can you hear me?' }])).toBeNull();
     expect(twoWayFailure(tallyFrames([]), 0, [{ actor: 'creator', text: 'Hello' }])).toBe(
-      'no agent audio streamed back',
+      'no agent audio streamed back after the creator spoke',
     );
     expect(twoWayFailure(heard, 1.2, [])).toBe("no transcript of the creator's turn was stored in the chat");
     expect(twoWayFailure(heard, 1.2, [{ actor: 'creator', text: ' ' }])).toBe(
@@ -276,18 +279,24 @@ describe('verdicts', () => {
     );
   });
 
+  it('rejects greeting audio even when the actual reply has a caption', () => {
+    const reply = frame({ type: 'agent_text', turn_id: 'reply', text: 'Yes, I can.', final: true });
+    const tally = tallyFrames([audio, creatorTurn, reply]);
+    expect(tally.agentAudioFrames).toBe(1);
+    expect(twoWayFailure(tally, 1.2, [{ actor: 'creator', text: 'Hello' }])).toBe(
+      'no agent audio streamed back after the creator spoke',
+    );
+  });
+
   // Frames the app cannot decode never reach the speaker; Kevin would hear nothing, so the check must fail.
   it('fails two-way when audio frames arrived but the app played none of them', () => {
     expect(twoWayFailure(heard, 0, [{ actor: 'creator', text: 'Hello' }])).toBe(
-      'the agent audio arrived but the app played none of it',
+      'agent audio arrived but the app played none after the prompt',
     );
   });
 
   it('fails two-way when the host reported an error, even with audio', () => {
-    const tally = tallyFrames([
-      frame({ type: 'agent_audio', turn_id: 't', format: 'pcm', data_b64: 'AAAA' }),
-      frame({ type: 'error', code: 'transcript_store_failed' }),
-    ]);
+    const tally = tallyFrames([creatorTurn, audio, frame({ type: 'error', code: 'transcript_store_failed' })]);
     expect(twoWayFailure(tally, 1, [{ actor: 'creator', text: 'Hello' }])).toBe(
       'the voice socket sent errors: transcript_store_failed',
     );
