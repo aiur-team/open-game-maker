@@ -41,7 +41,7 @@ type EditorChromeProps = {
   onPanelRevert?(changes: readonly PanelChange[]): void;
   onPanelSave?(changes: readonly PanelChange[]): void;
   panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
-  captureLook?(): Promise<string | undefined>;
+  captureLook?(fresh?: boolean, signal?: AbortSignal): Promise<string | undefined>;
   compareRoot?: HTMLElement | null;
   lighting?: LightingPanelOptions;
   onCommand(command: EditorCommand): void;

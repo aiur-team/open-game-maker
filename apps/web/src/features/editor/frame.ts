@@ -30,7 +30,7 @@ import { breadcrumb } from '../telemetry/telemetry';
 
 type FrameLike = Pick<GameFrame, 'dispose' | 'on' | 'send' | 'setMode' | 'setSettings' | 'restoreSave'> & {
   iframe?: HTMLIFrameElement;
-  bridge: Pick<GameFrame['bridge'], 'dropped'>;
+  bridge: Pick<GameFrame['bridge'], 'dropped'> & Partial<Pick<GameFrame['bridge'], 'supportsFreshStill'>>;
   /** Optional so a test double need not answer diagnostics; `netInfo()` reports `undefined` when it cannot ask. */
   request?: GameFrame['request'];
   captureStill?: GameFrame['captureStill'];
@@ -123,7 +123,11 @@ export type GameFrameController = {
    * within `timeoutMs`. Read by the diagnostics overlay; nothing in the product path calls it.
    */
   netInfo(timeoutMs?: number): Promise<unknown>;
-  captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
+  captureStill(
+    offsetMs: 0 | 5_000 | 10_000,
+    fresh?: boolean,
+  ): Promise<{ image: string; fallback?: boolean; capturedAt?: number } | undefined>;
+  supportsFreshStill?(): boolean;
   captureReport?(): Promise<string | undefined>;
   /** The running game serialized now, for a named snapshot (#2330); rejects when the build cannot answer. */
   captureSave?(): Promise<SaveData<unknown>>;
@@ -732,8 +736,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             resolve(undefined);
           });
       }),
-    captureStill: (offsetMs) =>
-      disposed || frame.captureStill === undefined ? Promise.resolve(undefined) : frame.captureStill(offsetMs),
+    captureStill: (offsetMs, fresh) =>
+      disposed || frame.captureStill === undefined ? Promise.resolve(undefined) : frame.captureStill(offsetMs, fresh),
+    supportsFreshStill: () => !disposed && frame.bridge.supportsFreshStill === true,
     onSaveWrite: (callback) => {
       startupWriteWindow = false;
       saveWriteSubscribers += 1;

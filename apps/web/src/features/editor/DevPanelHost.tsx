@@ -50,7 +50,7 @@ type Props = {
   onSave(changes: readonly PanelChange[]): void;
   panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
   /** A still of the running game, for the saved side of the before/after split. */
-  captureLook?(): Promise<string | undefined>;
+  captureLook?(fresh?: boolean, signal?: AbortSignal): Promise<string | undefined>;
   /** The element the running game fills; the split covers it. */
   compareRoot?: HTMLElement | null;
 };
@@ -89,7 +89,10 @@ export function DevPanelHost({
 }: Props) {
   const navigation = usePanelNavigation();
   const arenaLandscape = useArenaLandscape();
-  const runtimeLighting = useHd2dDraft(lighting);
+  const runtimeLighting = useHd2dDraft(
+    lighting,
+    compareRoot && captureLook ? { root: compareRoot, capture: captureLook } : undefined,
+  );
   const available = order.flatMap((id) => {
     if (panelState[id]?.visible === false) return [];
     const panel = panels.find((candidate) => candidate.id === id);
@@ -193,6 +196,7 @@ export function DevPanelHost({
     compareRoot,
     captureLook,
     comparePanel === 'visuals' ? (runtimeLighting?.kept ?? shipped) : shipped,
+    comparePanel === 'visuals' ? runtimeLighting?.savedLook : undefined,
   );
   const savedLook = compareDetails ? undefined : compareImage;
   const selectedChanged = active.filter((change) => isPanelChange(change, overrideKeys));

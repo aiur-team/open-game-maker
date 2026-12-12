@@ -4,7 +4,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 export const SAVED_LOOK_SETTLE_MS = 6_000;
 const CAPTURE_RETRY_DELAYS = [250, SAVED_LOOK_SETTLE_MS];
 
-type Capture = () => Promise<string | undefined>;
+export type Capture = (fresh?: boolean, signal?: AbortSignal) => Promise<string | undefined>;
+export type SavedLook = { root: HTMLElement; capture: Capture; baseline: unknown; image: string };
 type Source = { root: HTMLElement; capture: Capture; baseline: unknown };
 type Look = Source & { unsaved: boolean; settledAt: number; retries: number; pending?: boolean; image?: string };
 
@@ -14,6 +15,7 @@ export function usePanelCompare(
   root: HTMLElement | null | undefined,
   capture: Capture | undefined,
   baseline: unknown,
+  savedLook?: SavedLook,
 ) {
   const looks = useRef(new Map<string, Look>());
   const [images, setImages] = useState<ReadonlyMap<string, Look>>(() => new Map());
@@ -28,6 +30,10 @@ export function usePanelCompare(
     const sameBaseline = sameFrame && previous.baseline === baseline;
     const needsCaptureAfterRevert = !unsaved && !previous?.image && !previous?.pending;
     const mustSettle = sameFrame && previous.unsaved && (!sameBaseline || needsCaptureAfterRevert);
+    const saved =
+      savedLook?.root === root && savedLook.capture === capture && savedLook.baseline === baseline
+        ? savedLook.image
+        : undefined;
     const look: Look =
       sameBaseline && !mustSettle
         ? previous
@@ -40,20 +46,25 @@ export function usePanelCompare(
             retries: 0,
           };
     look.unsaved = unsaved;
+    const previousImage = look.image;
+    if (saved) look.image = saved;
     if (look !== previous) {
       looks.current.set(panel, look);
       setImages((current) => {
-        if (!current.has(panel)) return current;
+        if (!current.has(panel) && !look.image) return current;
         const next = new Map(current);
-        next.delete(panel);
+        if (look.image) next.set(panel, look);
+        else next.delete(panel);
         return next;
       });
+    } else if (saved && previousImage !== saved) {
+      setImages((current) => new Map(current).set(panel, look));
     }
     if (unsaved || look.pending || look.image) return;
 
     const received = (image?: string) => {
       look.pending = false;
-      if (looks.current.get(panel) !== look) return;
+      if (looks.current.get(panel) !== look || look.image) return;
       if (!image) {
         // A cold editor can open before the game has sampled its first frame.
         const delay = CAPTURE_RETRY_DELAYS[look.retries];
@@ -79,7 +90,7 @@ export function usePanelCompare(
     }
     const timer = setTimeout(request, delay);
     return () => clearTimeout(timer);
-  }, [baseline, capture, panel, retry, root, unsaved]);
+  }, [baseline, capture, panel, retry, root, savedLook, unsaved]);
 
   useLayoutEffect(() => {
     if (!panel || !unsaved) setSplit(false);

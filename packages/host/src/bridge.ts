@@ -108,6 +108,10 @@ export class HostBridge {
     return dropped.invalid + dropped.rateLimited + dropped.tooLarge;
   }
 
+  get supportsFreshStill(): boolean {
+    return this.readyPayload?.freshStill === true;
+  }
+
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
     if (
       (type === 'design.apply' || type === 'hd2d.apply' || type === 'mode.set' || type === 'editor.action') &&
@@ -141,17 +145,28 @@ export class HostBridge {
   }
 
   /** Older and non-SDK games simply produce no still; bug reporting continues with diagnostics only. */
-  async captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined> {
+  async captureStill(
+    offsetMs: 0 | 5_000 | 10_000,
+    fresh = false,
+  ): Promise<{ image: string; fallback?: boolean; capturedAt?: number } | undefined> {
     if (!this.readyPayload) return undefined;
-    const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: 'capture.still', payload: { offsetMs } });
+    if (fresh && (offsetMs !== 0 || this.readyPayload.freshStill !== true)) return undefined;
+    const parsed = hostToGameSchema.safeParse({
+      v: 1,
+      id: this.nextId(),
+      t: 'capture.still',
+      payload: fresh ? { offsetMs, fresh: true } : { offsetMs },
+    });
     if (!parsed.success) throw new TypeError('invalid capture.still payload');
     try {
-      const timeout = this.readyPayload.reportCaptureAsync === true ? 55_000 : 500;
+      const timeout = fresh ? 15_000 : this.readyPayload.reportCaptureAsync === true ? 55_000 : 500;
       const reply = await this.transport.request<Envelope<string, unknown>>(parsed.data, timeout);
       const result = gameToHostSchema.safeParse(reply);
       if (!result.success || result.data.t !== 'capture.frame') return undefined;
-      const { image, fallback } = result.data.payload;
-      return image ? { image, ...(fallback ? { fallback: true } : {}) } : undefined;
+      const { image, fallback, capturedAt } = result.data.payload;
+      return image
+        ? { image, ...(fallback ? { fallback: true } : {}), ...(capturedAt !== undefined ? { capturedAt } : {}) }
+        : undefined;
     } catch {
       return undefined;
     }

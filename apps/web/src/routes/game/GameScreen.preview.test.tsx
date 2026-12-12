@@ -1,3 +1,4 @@
+import type { EditorLibrary } from '@ogm/contracts/browser';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
@@ -130,8 +131,7 @@ function GameMenuProbe() {
   );
 }
 
-function renderGame(entry = '/g/game') {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+function renderGame(entry = '/g/game', client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   return render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={[entry]}>
@@ -533,7 +533,7 @@ describe('GameScreen previews', () => {
     await waitFor(() => expect(host.controller.setMode).toHaveBeenLastCalledWith('play'));
     expect(screen.queryByLabelText('Editor canvas')).toBeNull();
   });
-  it('does not show fallback tools for a game without an editor', async () => {
+  it('shows the editor rail, chat, scenes and library without manifest editor declarations', async () => {
     editorApi.getFallbackPalette.mockResolvedValue({
       mode: 'request',
       palette: {
@@ -541,7 +541,13 @@ describe('GameScreen previews', () => {
         items: [{ prefab: 'tree', label: 'Tree', category: 'scenery' }],
       },
     });
-    renderGame('/g/game?mode=edit');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData<EditorLibrary>(['editor', 'library', 'game'], {
+      groups: [{ id: 'nature', label: 'Nature' }],
+      packs: [{ id: 'test-pack', label: 'Test pack' }],
+      items: [{ id: 'test-tree', label: 'Tree', group: 'nature', tag: 'Tree', pack: 'test-pack' }],
+    });
+    renderGame('/g/game?mode=edit', client);
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
     act(() =>
       host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
@@ -557,11 +563,15 @@ describe('GameScreen previews', () => {
           dimension: '2d',
           view: 'main',
           saves: false,
+          scenarios: ['cellar-entry'],
         },
       }),
     );
-    await waitFor(() => expect(editorApi.getFallbackPalette).toHaveBeenCalled());
-    expect(screen.queryByLabelText('Game editor')).toBeNull();
+    fireEvent.click(await screen.findByLabelText('Game editor'));
+    expect(await screen.findByRole('button', { name: 'Tree' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Chat' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Scenes' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Library' })).toBeVisible();
   });
   it('loads matching scenery thumbnail sources without restarting a running build', async () => {
     let finish!: (value: unknown) => void;

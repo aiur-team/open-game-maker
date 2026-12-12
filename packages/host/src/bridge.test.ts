@@ -273,7 +273,10 @@ describe('HostBridge', () => {
     const { bridge, inbound, requests } = harness(() => 'owner');
     inbound(ready());
     await bridge.whenReady;
-    await expect(bridge.captureStill(5_000)).resolves.toEqual({ image: 'data:image/webp;base64,YWJj' });
+    await expect(bridge.captureStill(5_000)).resolves.toEqual({
+      image: 'data:image/webp;base64,YWJj',
+      capturedAt: 1_000,
+    });
     expect(requests.at(-1)).toMatchObject({ t: 'capture.still', payload: { offsetMs: 5_000 } });
     bridge.close();
   });
@@ -292,6 +295,33 @@ describe('HostBridge', () => {
     await modern.bridge.whenReady;
     await modern.bridge.captureStill(0);
     expect(modern.requestTimeouts.at(-1)).toBe(55_000);
+    modern.bridge.close();
+  });
+
+  it('requests a fresh frame only from games that advertise it', async () => {
+    const legacy = harness(() => 'owner');
+    expect(legacy.bridge.supportsFreshStill).toBe(false);
+    legacy.inbound(ready());
+    await legacy.bridge.whenReady;
+    expect(legacy.bridge.supportsFreshStill).toBe(false);
+    await expect(legacy.bridge.captureStill(0, true)).resolves.toBeUndefined();
+    expect(legacy.requests).toHaveLength(0);
+    legacy.bridge.close();
+
+    const modern = harness(() => 'owner');
+    expect(modern.bridge.supportsFreshStill).toBe(false);
+    const message = ready();
+    modern.inbound({ ...message, payload: { ...(message.payload as object), freshStill: true } });
+    await modern.bridge.whenReady;
+    expect(modern.bridge.supportsFreshStill).toBe(true);
+    await expect(modern.bridge.captureStill(0, true)).resolves.toEqual({
+      image: 'data:image/webp;base64,YWJj',
+      capturedAt: 1_000,
+    });
+    expect(modern.requests.at(-1)).toMatchObject({ t: 'capture.still', payload: { offsetMs: 0, fresh: true } });
+    expect(modern.requestTimeouts.at(-1)).toBe(15_000);
+    await expect(modern.bridge.captureStill(5_000, true)).resolves.toBeUndefined();
+    expect(modern.requests).toHaveLength(1);
     modern.bridge.close();
   });
 

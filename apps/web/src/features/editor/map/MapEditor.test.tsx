@@ -154,6 +154,40 @@ it('fits the map beside a landscape tray wider than half of the map surface', as
   await waitFor(() => expect(screen.getByTestId('map-canvas')).toHaveAttribute('data-right-inset', '416'));
 });
 
+it('refits the map when the floating Chat control moves the tray', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly measure: () => void) {}
+      observe(element: HTMLElement) {
+        if (!element.classList.contains('map-tray')) return;
+        Object.defineProperties(element, {
+          offsetLeft: {
+            get: () => (element.closest('.edit-workspace')?.querySelector('.edit-workspace-chat-bubble') ? 244 : 320),
+          },
+          offsetHeight: { value: 360 },
+        });
+        Object.defineProperty(element.parentElement, 'offsetWidth', { value: 660 });
+        element.style.setProperty('--ogm-dev-panel-layout', 'side');
+        this.measure();
+      }
+      disconnect() {}
+    },
+  );
+  const workspace = (chat: boolean) => (
+    <div className="edit-workspace">
+      <MapEditor gameId="chat-tray" scene="cellar" />
+      {chat && <div className="edit-workspace-chat-bubble" />}
+    </div>
+  );
+  const view = render(workspace(false));
+  await waitFor(() => expect(screen.getByTestId('map-canvas')).toHaveAttribute('data-right-inset', '340'));
+  view.rerender(workspace(true));
+  await waitFor(() => expect(screen.getByTestId('map-canvas')).toHaveAttribute('data-right-inset', '416'));
+  view.rerender(workspace(false));
+  await waitFor(() => expect(screen.getByTestId('map-canvas')).toHaveAttribute('data-right-inset', '340'));
+});
+
 it('uses the locked palette with catalogue metadata for search, sets and tags', async () => {
   getEditorScene.mockResolvedValue({
     ...opened,

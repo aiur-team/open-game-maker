@@ -14,6 +14,7 @@ import { thumbnailUrl } from '../catalog/routes.js';
 import { getChatRow, listCommands } from '../build-chat/store.js';
 import { authorizedGame } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
 import { listEditorPreviews } from '../previews/store.js';
 import { listSceneDocs, readGameLock, readSceneryFile, readScenerySource } from './source.js';
 import { scopePaletteItems } from './scope-palette.js';
@@ -26,9 +27,7 @@ export const prefix = '/api/v1';
 export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
   function availableCheckout(c: Parameters<typeof requirePrincipal>[0], game: GameRow) {
     const deps = c.get('deps');
-    const daemon = game.slug
-      ? deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get()
-      : undefined;
+    const daemon = daemonRowForGame(deps.db, game.id);
     return daemon && game.githubPath != null
       ? { game, path: game.githubPath, checkout: daemon.checkoutPath }
       : undefined;
@@ -136,9 +135,7 @@ export function sceneryRoutes(assetsRoot?: string): Hono<ApiBindings> {
     .get('/games/:gameId/editor/fallback', async (c) => {
       const game = authorizedGame(c, 'game.edit');
       const deps = c.get('deps');
-      const daemon = game.slug
-        ? deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get()
-        : undefined;
+      const daemon = daemonRowForGame(deps.db, game.id);
       let assets: AssetsLock['assets'] = [];
       if (daemon && game.githubPath != null) {
         try {

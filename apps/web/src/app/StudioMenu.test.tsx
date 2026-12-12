@@ -238,7 +238,7 @@ type TestJob = {
   id: string;
   gameId: string;
   branchId: string;
-  state: 'queued' | 'running' | 'done';
+  state: 'queued' | 'running' | 'paused_budget' | 'done';
   stage?: 'queued_ogm' | 'building' | 'paused' | 'parked' | 'done';
   stageText?: string;
   progressPercent?: number;
@@ -1466,14 +1466,23 @@ describe('StudioMenu', () => {
       id: 'job-budget',
       aiurRepo: 'acme/games',
       aiurIssueNumber: 213,
+      state: 'paused_budget',
       pausedReason: 'budget_exhausted',
       plan: { title: 'Light the beacon' },
+    });
+    const reservation = runningJob({
+      id: 'job-reservation',
+      aiurRepo: 'acme/games',
+      aiurIssueNumber: 214,
+      state: 'paused_budget',
+      pausedReason: 'over_reservation',
+      plan: { title: 'Open the dam' },
     });
     const unfiled = runningJob({ id: 'job-unfiled', aiurIssueNumber: null, plan: { title: 'Dig the moat' } });
     state.session = { data: { user: { id: 'user-1' } } };
     state.jobs = {
-      jobs: [building, held, budget, unfiled],
-      active: [building, held, budget, unfiled],
+      jobs: [building, held, budget, reservation, unfiled],
+      active: [building, held, budget, reservation, unfiled],
       games: [{ id: 'game-1', title: 'Moon Vault' }],
     };
     jobControls.setJobPaused.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('daemon down'));
@@ -1481,6 +1490,14 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
 
+    expect(screen.getByRole('button', { name: /Light the beacon.*Paused: budget used up/ })).toHaveAttribute(
+      'data-status',
+      'paused',
+    );
+    expect(screen.getByRole('button', { name: /Open the dam.*Paused: over reservation/ })).toHaveAttribute(
+      'data-status',
+      'paused',
+    );
     expect(screen.queryByRole('button', { name: 'Pause Light the beacon' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Resume Light the beacon' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pause Dig the moat' })).not.toBeInTheDocument();

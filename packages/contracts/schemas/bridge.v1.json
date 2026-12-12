@@ -271,6 +271,9 @@
                       "const": 10000
                     }
                   ]
+                },
+                "fresh": {
+                  "type": "boolean"
                 }
               },
               "required": [
@@ -4546,6 +4549,9 @@
                   "type": "boolean"
                 },
                 "reportCaptureAsync": {
+                  "type": "boolean"
+                },
+                "freshStill": {
                   "type": "boolean"
                 },
                 "startupHold": {

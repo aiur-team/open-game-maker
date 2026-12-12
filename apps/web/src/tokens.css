@@ -1,4 +1,11 @@
 :root {
+  --editor-review-media-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  --editor-activity-needs-rim: linear-gradient(
+    var(--ogm-role-needs-you),
+    color-mix(in srgb, var(--ogm-role-needs-you) 45%, transparent)
+  );
+  --editor-activity-still-mask: linear-gradient(90deg, #000 0 34%, rgba(0, 0, 0, 0.5) 66%, transparent 100%);
+  --editor-activity-title-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(15, 14, 22, 0.85);
   /* UI library catalogue backdrops (/admin/ui, core #2422): Kevin's iOS references show glass over a colourful wallpaper,
      a flat dark and a flat light grey. */
   --ui-specimen-colour:

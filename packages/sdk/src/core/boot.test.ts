@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 
 import { boot } from './boot.js';
 import { RuntimeImpl } from './runtime.js';
+import { linkHd2d } from './hd2d-link.js';
+import { createShimHostV1 } from '../shim-core/host.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 import * as thumbnail from '../saves/thumbnail.js';
 import * as reportEncoding from '../saves/report-frame-encoding.js';
@@ -53,6 +55,7 @@ async function start(options: { helloBuild?: 'draft' | 'test' | 'published'; mig
 describe('boot', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     window.history.replaceState({}, '', '/');
     document.body.replaceChildren();
   });
@@ -134,6 +137,164 @@ describe('boot', () => {
     (runtime as RuntimeImpl<unknown, unknown>).render();
     await vi.waitFor(() => expect(snapshot).toHaveBeenCalledTimes(2));
     runtime.dispose();
+  });
+
+  it('captures the next draw after a lighting change instead of the old report frame', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    const oldFrame = { close: vi.fn() } as unknown as ImageBitmap;
+    const freshFrame = { close: vi.fn() } as unknown as ImageBitmap;
+    const snapshot = vi
+      .spyOn(thumbnail, 'snapshotReportFrame')
+      .mockResolvedValueOnce(oldFrame)
+      .mockResolvedValueOnce(freshFrame);
+    const encode = vi
+      .spyOn(reportEncoding, 'encodeReportFrame')
+      .mockResolvedValue({ image: 'data:image/webp;base64,bmV3', fallback: false });
+    const apply = vi.fn();
+    let drawn: (() => void) | undefined;
+    const lighting = linkHd2d({
+      state: () => ({ doc: {} }),
+      apply,
+      onRendered: (callback) => {
+        drawn = callback;
+        return () => {
+          drawn = undefined;
+        };
+      },
+    });
+    const { runtime } = await start();
+    const game = runtime as RuntimeImpl<unknown, unknown>;
+    try {
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ freshStill: true }) }),
+      );
+      game.render();
+      await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+      await Promise.resolve();
+      bridge.onMessage!(message('hd2d.apply', { doc: { lighting: 'saved' } }));
+      const request = message('capture.still', { offsetMs: 0, fresh: true });
+      bridge.onMessage!(request);
+      expect(apply).toHaveBeenCalledOnce();
+      expect(snapshot).toHaveBeenCalledOnce();
+
+      game.render();
+      expect(snapshot).toHaveBeenCalledOnce();
+      drawn!();
+      expect(snapshot).toHaveBeenCalledTimes(2);
+      expect(snapshot.mock.invocationCallOrder[1]).toBeGreaterThan(apply.mock.invocationCallOrder[0]!);
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'capture.frame',
+            replyTo: request.id,
+            payload: { image: 'data:image/webp;base64,bmV3', fallback: false, capturedAt: 1_000 },
+          }),
+        ),
+      );
+      expect(encode).toHaveBeenCalledWith(freshFrame, expect.any(Function));
+      expect(freshFrame.close).toHaveBeenCalledOnce();
+      expect(oldFrame.close).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+      lighting.unlink();
+    }
+  });
+
+  it('returns an empty fresh capture when no frame is drawn', async () => {
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame');
+    const lighting = linkHd2d({ state: () => ({ doc: {} }), apply() {}, onRendered: () => () => {} });
+    const { runtime } = await start();
+    vi.useFakeTimers();
+    try {
+      const request = message('capture.still', { offsetMs: 0, fresh: true });
+      bridge.onMessage!(request);
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'capture.frame', replyTo: request.id, payload: {} }),
+      );
+      expect(snapshot).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+      lighting.unlink();
+    }
+  });
+
+  it('does not claim freshness when a custom game has no target draw observer', async () => {
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame');
+    const lighting = linkHd2d({ state: () => ({ doc: {} }), apply() {} });
+    const { runtime } = await start();
+    try {
+      const request = message('capture.still', { offsetMs: 0, fresh: true });
+      bridge.onMessage!(request);
+      await Promise.resolve();
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'capture.frame', replyTo: request.id, payload: {} }),
+      );
+      expect(snapshot).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+      lighting.unlink();
+    }
+  });
+
+  it('cancels a fresh capture and closes a late bitmap on disposal', async () => {
+    let complete!: (bitmap: ImageBitmap) => void;
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    let drawn: (() => void) | undefined;
+    const lighting = linkHd2d({
+      state: () => ({ doc: {} }),
+      apply() {},
+      onRendered: (callback) => {
+        drawn = callback;
+        return () => {
+          drawn = undefined;
+        };
+      },
+    });
+    const { runtime } = await start();
+    const request = message('capture.still', { offsetMs: 0, fresh: true });
+    bridge.onMessage!(request);
+    drawn!();
+    expect(snapshot).toHaveBeenCalled();
+    runtime.dispose();
+    const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
+    complete(bitmap);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(bitmap.close).toHaveBeenCalledOnce();
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'capture.frame', replyTo: request.id }));
+    lighting.unlink();
+  });
+
+  it('cancels a fresh capture when a different scene becomes active', async () => {
+    let drawn: (() => void) | undefined;
+    const lighting = linkHd2d({
+      state: () => ({ doc: {} }),
+      apply() {},
+      onRendered: (callback) => {
+        drawn = callback;
+        return () => {
+          drawn = undefined;
+        };
+      },
+    });
+    const { runtime } = await start();
+    const request = message('capture.still', { offsetMs: 0, fresh: true });
+    bridge.onMessage!(request);
+    const next = linkHd2d({ state: () => ({ doc: {} }), apply() {} });
+    await Promise.resolve();
+    expect(drawn).toBeUndefined();
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'capture.frame', replyTo: request.id, payload: {} }),
+    );
+    runtime.dispose();
+    lighting.unlink();
+    next.unlink();
   });
 
   it('gates local touch and gamepad during fallback without stopping simulation', async () => {
@@ -345,6 +506,58 @@ describe('boot', () => {
     expect(runtime.clock.paused).toBe(false);
     expect(pauses).toEqual([true, false]);
     window.removeEventListener('gm-pause', onPause);
+    runtime.dispose();
+  });
+
+  it('delivers startup restore between bridge ready and the shim first frame', async () => {
+    const { module, metrics } = createCounterGame();
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    const start = hello();
+    bridge.onMessage!({ ...start, payload: { ...start.payload, startupHold: true } });
+    const runtime = await pending;
+    type Save = ReturnType<typeof runtime.instance.serialize>;
+    const save: Save = { saveSchemaVersion: 1, data: { counter: 42, entities: {}, players: [] } };
+    let complete!: (snapshot: Save) => void;
+    const restored = new Promise<Save>((resolve) => {
+      complete = resolve;
+    });
+    const restore = runtime.instance.restore;
+    vi.spyOn(runtime.instance, 'restore').mockImplementation((snapshot) => {
+      restore(snapshot);
+      complete(snapshot);
+    });
+    const report = { ms: 10, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null };
+    const shim = createShimHostV1(runtime, {
+      loadReport: () => report,
+      startupRestore: { pending: restored, timeoutMs: 1000 },
+    });
+    expect(runtime.clock.paused).toBe(true);
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ startupHold: true }) }),
+    );
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+    if (shim.startupRestore?.kind !== 'pending') throw new Error('expected pending startup restore');
+    bridge.onMessage!(message('save.restore', save));
+    await expect(shim.startupRestore.wait()).resolves.toEqual(save);
+    expect(metrics.restoreCalls).toEqual([save]);
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+
+    bridge.onMessage!(message('lifecycle.resume', {}));
+    const frame = document.createElement('div');
+    document.body.append(frame);
+    runtime.onFrame(() => {
+      frame.textContent = String(runtime.instance.serialize().data.counter);
+      shim.ready();
+    });
+    (runtime as RuntimeImpl<unknown, unknown>).render();
+    expect(frame.textContent).toBe('42');
+    expect(
+      bridge.send.mock.calls
+        .filter(([envelope]) => ['ready', 'save.restored', 'load.frame', 'load.done'].includes(envelope.t))
+        .map(([envelope]) => envelope.t),
+    ).toEqual(['ready', 'save.restored', 'load.frame', 'load.done']);
+    shim.dispose();
     runtime.dispose();
   });
 

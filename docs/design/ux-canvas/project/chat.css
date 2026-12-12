@@ -1,7 +1,7 @@
 /* One chat UI for every chat surface (Kevin 2026-12-11, on the asset browser chat drawer: "this is the chat UI i want
    everywhere, just update and use prods glossy glassy borders"). The sheet, thread and composer used by agent, ticket,
    Executor, New Game interview, editor and voice chats. Composer = ChatComposer.dc.html (prod: AiurComposer, core #932):
-   attach, type, one mic that offers dictation or two-way voice, send once there is text. Needs glass.css; put "rim" on
+   attach, type, one mic that starts voice at once (mute, Talk live, Send, X to close), send once there is text. Needs glass.css; put "rim" on
    the artboard root for the prod rim and gloss. Chat's one accent is blue. */
 .chat-sheet{position:absolute;left:0;right:0;bottom:0;border-radius:28px 28px 0 0;display:flex;flex-direction:column}
 .chat-grab{align-self:center;flex:none;width:44px;height:5px;border-radius:3px;background:rgba(242,234,214,.35);margin-top:8px}
@@ -26,22 +26,35 @@
   font:600 16px var(--body);color:var(--ink);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .crow .in::placeholder{color:rgba(242,234,214,.55)}
 .crow a.in,.crow span.in{color:rgba(242,234,214,.55)}
-.cwrap .orb.send{background:var(--gloss),var(--blue);color:var(--dark)}
-.cwrap .orb[aria-expanded="true"]{background:var(--gloss),var(--blue);color:var(--dark)}
-.cwrap .orb.end{background:var(--gloss),var(--red);color:var(--dark)}
+.cwrap .orb.send{background:var(--gloss),var(--blue);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 18px -2px var(--blue)}
 .cwrap.compact .cbox{padding:4px;border-radius:24px}.cwrap.compact .crow .in{height:36px;font-size:15px}
 .cwrap.compact .orb.sm{width:36px;height:36px}
 
-/* mic choice: one-way dictation or two-way voice */
-.mic-menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:6;display:flex;flex-direction:column;gap:2px;padding:6px;border-radius:22px;min-width:208px}
-.g .mic-menu .mi,.mic-menu .mi{display:flex;align-items:center;gap:12px;width:100%;height:52px;padding:0 16px 0 6px;border:0;border-radius:16px;background:transparent;
-  color:var(--ink);font:700 16px var(--body);text-align:left;text-decoration:none;cursor:pointer}
-.mic-menu .mi+.mi{border-top:1px solid rgba(242,234,214,.08);border-radius:0 0 16px 16px}
-.mic-menu .mi .ic{width:40px;height:40px;flex:none;border-radius:50%;display:grid;place-items:center;background:var(--gloss),rgba(57,54,67,.7)}
-
-/* listening (dictation) and live (two-way) bars */
-.crow .live-t{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:0 6px;font:700 15px var(--body);color:var(--ink-2)}
-.crow .live-t .wave{height:24px}.crow .live-t .wave i{background:var(--blue)}
+/* voice (Kevin 2026-12-11, wave 2): tap the mic and one-way voice starts at once. The mic slides left, Talk live and Send
+   slide in, the plus turns into an X that closes voice, and the dictated words fill the box above the buttons. Tap the mic
+   again to mute; Talk live starts two-way voice. No menu, no labels. */
+.cwrap .orb{transition:background .2s,box-shadow .2s}
+.cwrap .orb.plus svg{transition:transform .25s ease}
+.cwrap .orb.plus.x svg{transform:rotate(45deg)}
+.cwrap .vx{width:0;margin-left:-8px;opacity:0;transform:scale(.5);pointer-events:none;overflow:hidden;border-width:0;
+  transition:width .25s ease,margin .25s ease,opacity .2s,transform .25s ease}
+.cwrap .orb.sm.vx:not(.on){width:0}
+.cwrap .vx.on{width:40px;margin-left:0;opacity:1;transform:none;pointer-events:auto;border-width:1px}
+.cwrap .orb.mic.on{background:var(--gloss),var(--blue);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 18px -2px var(--blue)}
+.cwrap .orb.mic.muted{background:var(--gloss),rgba(57,54,67,.7);color:var(--red)}
+.cwrap .orb.live[aria-pressed="false"]{background:var(--gloss),color-mix(in srgb,var(--purple) 26%,rgba(57,54,67,.7));color:var(--purple)}
+.cwrap .orb.live[aria-pressed="true"]{background:var(--gloss),var(--purple);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 20px -2px var(--purple)}
+.ctext{min-height:66px;max-height:110px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:8px 10px 2px;
+  font:600 16px/1.4 var(--body);color:var(--ink)}
+.ctext .im{color:rgba(242,234,214,.5)}
+.ctext .caret{display:inline-block;width:2px;height:18px;margin-left:2px;vertical-align:-3px;border-radius:1px;background:var(--blue)}
+.cwrap.live .ctext .caret{background:var(--purple)}
+.crow .live-t{flex:1;min-width:0;display:flex;align-items:center;padding:0 6px}
+.crow .live-t .wave{height:24px}.crow .live-t .wave i{background:var(--blue);transition:height .2s}
+.cwrap.live .crow .live-t .wave i{background:var(--purple)}
+.cwrap.muted .crow .live-t .wave i{height:4px!important;background:rgba(242,234,214,.3)}
+.cwrap.compact .vx.on{width:36px}
+.cwrap.compact .ctext{min-height:44px;font-size:15px}
 
 /* asset chips above the input */
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 4px 0}
@@ -52,3 +65,11 @@
 .chip img{width:24px;height:24px;border-radius:7px;object-fit:contain;background:#1a1824}
 .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip button{width:24px;height:24px;border:0;border-radius:12px;background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}
+
+/* cost estimate (core #2622): Minerals range beside Send once there is text; orange with a line above the field when it
+   is more than what is left */
+.crow .cost{flex:none;display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 10px 0 6px;border-radius:16px;background:rgba(15,14,22,.45);
+  font:800 13px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+.crow .cost img,.cost-over img{width:18px;height:18px;object-fit:contain}
+.crow .cost.over{color:var(--orange);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--orange) 60%,transparent)}
+.cost-over{display:flex;align-items:center;gap:6px;padding:6px 10px 2px;font:700 13px/1.3 var(--body);color:var(--orange)}

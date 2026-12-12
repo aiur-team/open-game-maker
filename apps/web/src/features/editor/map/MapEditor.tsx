@@ -198,10 +198,14 @@ function MapEditorReady({
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     if (element.parentElement) observer.observe(element.parentElement);
+    const workspace = element.closest('.edit-workspace');
+    const workspaceObserver = workspace ? new MutationObserver(measure) : undefined;
+    if (workspace) workspaceObserver?.observe(workspace, { childList: true });
     // A breakpoint or safe area can move the drawer without changing either observed box's size.
     window.addEventListener('resize', measure);
     return () => {
       observer.disconnect();
+      workspaceObserver?.disconnect();
       window.removeEventListener('resize', measure);
     };
   }, []);

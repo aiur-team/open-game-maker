@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DevPanelHost } from './DevPanelHost';
+import { captureSavedLook } from './saved-look';
 import { SAVED_LOOK_SETTLE_MS } from './usePanelCompare';
 
 const roots: HTMLElement[] = [];
@@ -43,6 +44,41 @@ describe('before/after split', () => {
     const view = render(<DevPanelHost {...props} doc={shipped} />);
     fireEvent.click(screen.getByRole('button', { name: category === 'visuals' ? 'Visuals' : 'Tuning' }));
     return { root, rerender: (doc: typeof shipped) => view.rerender(<DevPanelHost {...props} doc={doc} />) };
+  }
+  function setupLighting(captureLook: (fresh?: boolean, signal?: AbortSignal) => Promise<string | undefined>) {
+    const root = document.createElement('div');
+    document.body.append(root);
+    roots.push(root);
+    const apply = vi.fn();
+    const lightingDoc = {
+      version: 1 as const,
+      lighting: {
+        ambient: { color: '#ffffff', intensity: 1 },
+        shafts: { direction: 1, color: '#ffffff', intensity: 0.2, count: 5, cycle: 8, chance: 0.8 },
+      },
+      focus: { mode: 'depthBands' as const, target: 'player', smoothing: 0.15, strength: 0.6, range: 0.25 },
+      atmosphere: {},
+      particles: { emitters: [], wind: { direction: [1, 0, 0] as [number, number, number], strength: 1, seed: 1 } },
+    };
+    render(
+      <DevPanelHost
+        panels={[]}
+        controls={[]}
+        doc={shipped}
+        shipped={shipped}
+        selectedIds={[]}
+        readOnly={false}
+        lighting={{ report: { doc: lightingDoc }, apply, onSave: async () => true }}
+        onCommand={vi.fn()}
+        onAction={vi.fn()}
+        onRevert={vi.fn()}
+        onSave={vi.fn()}
+        compareRoot={root}
+        captureLook={captureLook}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Visuals' }));
+    return { root, apply };
   }
   const settle = () => act(() => vi.advanceTimersByTimeAsync(SAVED_LOOK_SETTLE_MS));
 
@@ -192,5 +228,51 @@ describe('before/after split', () => {
     expect(capture).toHaveBeenCalledOnce();
     await settle();
     expect(capture).toHaveBeenCalledTimes(2);
+  });
+
+  it('compares against the newly saved look after an immediate second edit', async () => {
+    let finishCapture!: (image: string | undefined) => void;
+    const fresh = new Promise<string | undefined>((resolve) => (finishCapture = resolve));
+    const captureLook = vi.fn((current?: boolean) => (current ? fresh : Promise.resolve('data:image/jpeg;base64,old')));
+    const { root, apply } = setupLighting(captureLook);
+    await act(async () => undefined);
+    const slider = screen.getByRole('slider', { name: 'God rays' });
+    fireEvent.change(slider, { target: { value: '0.6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
+    await act(async () => undefined);
+    expect(apply.mock.lastCall?.[0].lighting.shafts.intensity).toBe(0.6);
+    expect(captureLook).toHaveBeenLastCalledWith(true, expect.any(AbortSignal));
+    expect(slider).toBeDisabled();
+
+    await act(async () => finishCapture('data:image/jpeg;base64,new'));
+    expect(slider).toBeEnabled();
+    fireEvent.change(slider, { target: { value: '0.8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+    expect(root.querySelector('.ogm-editor-compare-before')).toHaveAttribute('src', 'data:image/jpeg;base64,new');
+  });
+
+  it('waits for a new ring sample before accepting another edit on older games', async () => {
+    vi.useFakeTimers();
+    const capture = vi
+      .fn()
+      .mockResolvedValueOnce(undefined)
+      .mockResolvedValueOnce({ image: 'data:image/jpeg;base64,old', capturedAt: 100 })
+      .mockResolvedValueOnce({ image: 'data:image/jpeg;base64,old', capturedAt: 100 })
+      .mockResolvedValueOnce({ image: 'data:image/jpeg;base64,new', capturedAt: 5_100 });
+    const captureLook = (fresh?: boolean, signal?: AbortSignal) =>
+      fresh ? captureSavedLook(capture, () => !signal?.aborted) : Promise.resolve('data:image/jpeg;base64,old');
+    const { root } = setupLighting(captureLook);
+    await act(async () => undefined);
+    const slider = screen.getByRole('slider', { name: 'God rays' });
+    fireEvent.change(slider, { target: { value: '0.6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save as default' }));
+    await act(async () => undefined);
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(slider).toBeDisabled();
+    await act(() => vi.advanceTimersByTimeAsync(500));
+    expect(slider).toBeEnabled();
+    fireEvent.change(slider, { target: { value: '0.8' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+    expect(root.querySelector('.ogm-editor-compare-before')).toHaveAttribute('src', 'data:image/jpeg;base64,new');
   });
 });

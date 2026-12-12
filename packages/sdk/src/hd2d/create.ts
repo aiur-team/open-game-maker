@@ -2,6 +2,7 @@ import type { Camera, Object3D, Scene, WebGLRenderer } from 'three';
 import type Phaser from 'phaser';
 
 import { linkHd2d } from '../core/hd2d-link.js';
+import { observeHd2dDraw } from './draw-observer.js';
 import { createFocus, type Focus, type FocusTarget } from './focus/index.js';
 import { createLighting, type Lighting, type LightingTarget, type SkyConditions } from './lighting/index.js';
 import {
@@ -17,7 +18,7 @@ import { emitterEffect, parseHd2dScene, type Hd2dSceneConfig } from './scene.js'
 
 /**
  * What HD-2D draws into. three.js: the renderer, scene and camera the game renders with, and optionally the group
- * particles draw in (its scale sets the particle units). Phaser: the scene, and the screen pixels per particle unit.
+ * particles draw in (its scale sets the particle units). Phaser: the scene, and the world units per particle unit.
  * Scene objects are found by name: `focus.hero` names a three.js object or a Phaser game object.
  */
 export type Hd2dTarget =
@@ -200,6 +201,7 @@ export function createHd2d(target: Hd2dTarget, config: Hd2dSceneConfig, options:
   };
   const link = linkHd2d({
     state: () => ({ doc: authored, ...conditions }),
+    onRendered: (callback) => observeHd2dDraw(target, callback),
     apply(doc, weather) {
       hd2d.applyScene(parseHd2dScene(doc));
       if (weather !== undefined && weather !== conditions.weather) lighting.setConditions({ ...conditions, weather });

@@ -32,6 +32,7 @@ import {
 import { EditorChrome } from '../../features/editor/EditorChrome';
 import { ReplayViewer } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
+import { captureSavedLook } from '../../features/editor/saved-look';
 import { loadSettings } from '../../features/editor/hud/settings';
 import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
 import { Hd2dPanel, useLightingMenu } from '../../features/editor/hd2d/Hd2dPanel';
@@ -1120,7 +1121,16 @@ export function GameScreen({
     const images = await Promise.all(requests.map(([offsetMs]) => frame.captureStill(offsetMs)));
     return requests.flatMap((request, index) => (images[index] ? [{ label: request[1], ...images[index]! }] : []));
   }, []);
-  const captureLook = useCallback(async () => (await frameRef.current?.captureStill(0))?.image, []);
+  const captureLook = useCallback(async (fresh?: boolean, signal?: AbortSignal) => {
+    const frame = frameRef.current;
+    if (!frame) return undefined;
+    if (!fresh) return (await frame.captureStill(0))?.image;
+    const freshSupported = frame.supportsFreshStill?.() === true;
+    const report = frame.state().hd2d;
+    const active = () =>
+      !signal?.aborted && frameRef.current === frame && (freshSupported || frame.state().hd2d === report);
+    return captureSavedLook((now) => frame.captureStill(0, now), active, freshSupported);
+  }, []);
   const captureBugReplay = useCallback(
     async (): Promise<BugReplay | undefined> => frameRef.current?.captureReplay?.(),
     [],
@@ -1731,21 +1741,8 @@ export function GameScreen({
       </div>
     </div>
   );
-  const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
-  const hasEditor =
-    noBuild ||
-    lightingInRail ||
-    !!frameState.manifest?.palette?.items.length ||
-    !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
-    hasDeclaredEditorPanels;
   const editorChrome =
-    mode === 'edit' &&
-    hasEditor &&
-    editorManifest !== undefined &&
-    sessionView !== undefined &&
-    sessionStore !== undefined ? (
+    mode === 'edit' && editorManifest !== undefined && sessionView !== undefined && sessionStore !== undefined ? (
       <EditorChrome
         gameId={gameId}
         manifest={editorManifest}

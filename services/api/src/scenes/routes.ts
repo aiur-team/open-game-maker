@@ -11,6 +11,7 @@ import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { authorizedGame } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
 import { readGameLock, readSceneFiles } from '../scenery/source.js';
 import {
   creatorAuthor,
@@ -27,7 +28,7 @@ export const prefix = '/api/v1';
 /** The game's main checkout, where scenes committed to the repository are read from on first open. */
 function checkoutOf(c: { get(key: 'deps'): ApiBindings['Variables']['deps'] }, game: GameRow) {
   if (!game.slug || game.githubPath == null) return undefined;
-  const daemon = c.get('deps').db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get();
+  const daemon = daemonRowForGame(c.get('deps').db, game.id);
   return daemon ? { checkout: daemon.checkoutPath, path: game.githubPath } : undefined;
 }
 

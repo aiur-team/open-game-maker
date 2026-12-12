@@ -172,6 +172,29 @@ const json = (body: unknown, headers: Record<string, string> = {}) => ({
 });
 
 describe('shared scene store', () => {
+  it('lists and opens checkout scenes through a shared repository daemon', async () => {
+    const { root } = checkout();
+    const deps = setup(root);
+    deps.db
+      .update(schema.games)
+      .set({ githubOwner: 'instance', githubRepo: 'games' })
+      .where(eq(schema.games.id, ids.game))
+      .run();
+    deps.db.update(schema.gameDaemons).set({ slug: 'shared-repo' }).run();
+    const { app } = await makeApp(deps);
+    const url = `/api/v1/games/${ids.game}/editor/scenes`;
+    const headers = asUser(ids.creator);
+
+    const listed = await app.request(url, { headers });
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toMatchObject({
+      scenes: expect.arrayContaining([expect.objectContaining({ id: 'goblin-cave' })]),
+    });
+    const opened = await app.request(`${url}/goblin-cave`, { headers });
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toMatchObject({ doc: cave() });
+  });
+
   it('opens an empty named scene from the list even while its checkout is unavailable', async () => {
     const { root, game } = checkout();
     const deps = setup(root);

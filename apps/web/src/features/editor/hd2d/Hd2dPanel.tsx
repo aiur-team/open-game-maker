@@ -122,7 +122,7 @@ function Hd2dFields({ lighting, canSave, disabled, saveDisabled }: DetailsProps)
   const allowed = shaftWeathers(draft);
 
   return (
-    <fieldset className="hd2d-fields" disabled={disabled}>
+    <fieldset className="hd2d-fields" disabled={disabled || saving}>
       {error && (
         <p className="hd2d-error" role="alert">
           {error}

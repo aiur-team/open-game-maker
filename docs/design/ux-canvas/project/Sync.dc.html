@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Handheld sync</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* Handheld sync, later phase: import the card's OGM folder (#2667), Copy from device in Saves (#2670), score claim
+   by QR (#2671), owner review of flagged scores (#2672). Same sheet, ulist and go CTA as Play on a handheld. One
+   accent: green. */
+.sy-hd{display:flex;align-items:center;gap:10px;padding:16px 12px 10px 12px}
+.sy-hd .h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sy-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;padding:4px 14px 12px}
+.sy-body>*{flex:none}
+.sy-ft{display:flex;flex-direction:column;gap:10px;padding:6px 14px 18px}
+.g .sy-ft button.btn{font:600 18px/1 var(--display)}.g .sy-ft button.btn.lg{font-size:24px}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;min-height:300px;border-radius:var(--r-lg);border:2px dashed rgba(242,234,214,.28);background:var(--card-fill);color:var(--ink-2)}
+.ulist .u .v{font:700 17px/1 var(--display);color:var(--ink);font-variant-numeric:tabular-nums}
+.ulist .u .ico{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:rgba(242,234,214,.08);color:var(--ink-2)}
+.empty{display:flex;flex-direction:column;align-items:center;gap:14px;padding:40px 18px;text-align:center}
+.okc{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--gloss),var(--green);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 14px 34px -10px var(--green)}
+.dev{position:relative;display:flex;flex-direction:column;gap:12px;padding:14px;border-radius:18px;background:var(--card-gloss),var(--card-fill)}
+.dev::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.dev .top-l{display:flex;align-items:center;gap:12px}
+.dev .grow{flex:1;min-width:0}
+.dev .t{font:600 17px/1.2 var(--display)}
+.dev .s{font:700 13px/1.3 var(--body);color:var(--muted)}
+.dev .acts{display:flex;gap:8px}.dev .acts .act{flex:1;min-height:44px;font-size:15px}
+.claim{display:flex;flex-direction:column;align-items:center;gap:18px;padding:12px 0 0;text-align:center}
+.claim .cover{width:100%;aspect-ratio:16/9}
+.score{font:700 56px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.page{position:absolute;inset:0;display:flex;flex-direction:column}
+.page .sy-hd{padding:16px 14px 6px}
+</style>
+</helmet>
+<div class="g rim phone">
+<sc-if value="{{onGame}}" hint-placeholder-val="{{ true }}"><img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover"><div class="scrim"></div></sc-if>
+<sc-if value="{{onApp}}" hint-placeholder-val="{{ false }}"><div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div></sc-if>
+
+<sc-if value="{{isImport}}" hint-placeholder-val="{{ true }}">
+<div class="sheet pane strong" style="top:60px">
+<div class="sy-hd">
+<a class="orb sm" href="Settings.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="h2">Import from a card</h1>
+</div>
+<div class="sy-body">
+<sc-if value="{{isDrop}}" hint-placeholder-val="{{ true }}">
+<div class="drop"><svg viewBox="0 0 48 48" width="64" height="64" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="M6 12a3 3 0 0 1 3-3h10l4 5h16a3 3 0 0 1 3 3v19a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z"></path><path d="M24 34V21M18.5 26.5 24 21l5.5 5.5" stroke-linecap="round"></path></svg><span class="h3">Drop the OGM folder</span></div>
+</sc-if>
+<sc-if value="{{hasDevice}}" hint-placeholder-val="{{ false }}">
+<div class="ulist"><div class="u"><span class="ico"><svg viewBox="0 0 48 48" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="11" y="4" width="26" height="19" rx="3"></rect><rect x="11" y="25" width="26" height="19" rx="3"></rect><path d="M17 31v6M14 34h6"></path></svg></span><div class="grow"><div class="t">{{deviceName}}</div><div class="s">{{deviceSub}}</div></div></div></div>
+</sc-if>
+<sc-if value="{{isPreview}}" hint-placeholder-val="{{ false }}">
+<div class="ulist">
+<div class="u"><span class="grow t">Scores</span><span class="v">14</span></div>
+<div class="u"><span class="grow t">Saves</span><span class="v">3</span></div>
+<div class="u"><span class="grow t">Players</span><span class="v">2</span></div>
+</div>
+</sc-if>
+<sc-if value="{{isNothing}}" hint-placeholder-val="{{ false }}">
+<div class="empty"><span class="okc" aria-hidden="true"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="h3">Nothing new</span></div>
+</sc-if>
+</div>
+<div class="sy-ft">
+<sc-if value="{{isDrop}}" hint-placeholder-val="{{ true }}"><button class="btn block">Choose folder</button></sc-if>
+<sc-if value="{{isPreview}}" hint-placeholder-val="{{ false }}"><button class="btn go lg block">Import</button></sc-if>
+<sc-if value="{{isUnknown}}" hint-placeholder-val="{{ false }}"><button class="btn go lg block">Link to me</button></sc-if>
+<sc-if value="{{isNothing}}" hint-placeholder-val="{{ false }}"><a class="btn go lg block" href="Settings.dc.html">Done</a></sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isSaves}}" hint-placeholder-val="{{ false }}">
+<div class="sheet pane strong" style="top:60px">
+<div class="sy-hd" style="padding-left:18px">
+<h1 class="h2">Saves</h1>
+<a class="orb sm" href="PauseMenu.dc.html" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+</div>
+<div class="sy-body">
+<div class="dev">
+<div class="top-l"><span class="ua owner" style="width:44px;height:44px;border-radius:14px"><svg viewBox="0 0 48 48" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="11" y="4" width="26" height="19" rx="3"></rect><rect x="11" y="25" width="26" height="19" rx="3"></rect><path d="M17 31v6M14 34h6"></path></svg></span><div class="grow"><div class="t">From Kevin's Flip</div><div class="s">Slot 1 · Today, 08:12 · v14</div></div></div>
+<div class="acts"><button class="act">Dismiss</button><button class="act go">Use</button></div>
+</div>
+<div class="ulist">
+<div class="u"><div class="grow"><div class="t" style="font-size:16px">Auto save</div><div class="s">Today, 07:40 · v14</div></div><button class="act go" style="min-height:40px">Load</button></div>
+<div class="u"><div class="grow"><div class="t" style="font-size:16px">Slot 1</div><div class="s">Yesterday, 21:05 · v14</div></div><button class="act go" style="min-height:40px">Load</button></div>
+<div class="u"><div class="grow"><div class="t" style="font-size:16px">Slot 2</div><div class="s">Mon, 18:22 · v13</div></div><button class="act go" style="min-height:40px">Load</button></div>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isClaim}}" hint-placeholder-val="{{ false }}">
+<div class="page">
+<div class="sy-hd"><h1 class="h2">Claim a score</h1></div>
+<div class="sy-body">
+<div class="claim">
+<div class="cover"><img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt=""><div class="shade"></div><div class="meta"><span class="name">Dot Chase</span></div></div>
+<span class="score">48,210</span>
+<span class="sub">{{claimSub}}</span>
+<sc-if value="{{claimed}}" hint-placeholder-val="{{ false }}"><span class="okc" aria-label="Claimed" role="img"><svg viewBox="0 0 24 24" width="30" height="30" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></sc-if>
+</div>
+</div>
+<div class="sy-ft">
+<sc-if value="{{unclaimed}}" hint-placeholder-val="{{ true }}"><button class="btn go lg block">Claim</button></sc-if>
+<sc-if value="{{claimed}}" hint-placeholder-val="{{ false }}"><button type="button" class="btn lg block" disabled>Scores</button></sc-if>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isFlagged}}" hint-placeholder-val="{{ false }}">
+<div class="page">
+<div class="sy-hd">
+<a class="orb sm" href="GamesOpen.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="h2">Flagged scores</h1>
+</div>
+<div class="sy-body">
+<div class="ulist">
+<sc-for list="{{flags}}" as="f" hint-placeholder-count="3"><div class="u" style="flex-wrap:wrap"><span class="{{f.av}}">{{f.initial}}</span><div class="grow"><div class="t">{{f.score}}</div><div class="s">{{f.meta}}</div></div><button class="act" aria-label="Hide" style="min-height:40px;width:40px;padding:0"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3l18 18M10.6 6.1A9.8 9.8 0 0 1 12 6c5 0 9 6 9 6a16 16 0 0 1-2.6 3.2M6.6 7.6C4.4 9.2 3 12 3 12s4 6 9 6a8.8 8.8 0 0 0 4-1"></path><path d="M9.9 10a3 3 0 0 0 4.2 4.2"></path></svg></button><button class="act go" style="min-height:40px">Approve</button></div></sc-for>
+</div>
+</div>
+</div>
+</sc-if>
+
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["drop","preview","unknown","nothing","saves","claim","claimed","flagged"],"default":"preview"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var v = this.props.view || 'preview';
+    var imp = ['drop', 'preview', 'unknown', 'nothing'].indexOf(v) >= 0;
+    return {
+      onGame: imp || v === 'saves', onApp: !(imp || v === 'saves'),
+      isImport: imp, isDrop: v === 'drop', isPreview: v === 'preview', isUnknown: v === 'unknown', isNothing: v === 'nothing',
+      hasDevice: v === 'preview' || v === 'unknown',
+      deviceName: v === 'unknown' ? 'Miyoo Mini Flip' : "Kevin's Flip",
+      deviceSub: v === 'unknown' ? 'Not linked' : 'Linked · last import 3 Dec',
+      isSaves: v === 'saves',
+      isClaim: v === 'claim' || v === 'claimed', claimed: v === 'claimed', unclaimed: v === 'claim',
+      claimSub: "Kevin · Kevin's Flip · Today, 08:12",
+      isFlagged: v === 'flagged',
+      flags: [
+        { score: '999,999', meta: "Sam · Sam's Flip · Today", initial: 'S', av: 'ua player' },
+        { score: '412,050', meta: "Ada · Ada's Mini · Yesterday", initial: 'A', av: 'ua maker' },
+        { score: '388,400', meta: 'Jo · Steam Deck · Mon', initial: 'J', av: 'ua admin' }
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

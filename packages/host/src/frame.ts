@@ -6,7 +6,7 @@ import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
-import { GamepadPoller } from './gamepad.js';
+import { DEFAULT_GAMEPAD_BUTTONS, GamepadPoller, type GamepadMapping } from './gamepad.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { ViewportTracker } from './viewport.js';
@@ -73,7 +73,10 @@ export interface GameFrame {
   viewport: ViewportTracker;
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
-  captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
+  captureStill(
+    offsetMs: 0 | 5_000 | 10_000,
+    fresh?: boolean,
+  ): Promise<{ image: string; fallback?: boolean; capturedAt?: number } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
   captureReport(): Promise<string | undefined>;
   captureSave(): Promise<HostPayload<'save.restore'>>;
@@ -320,10 +323,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       if (controlInputs.actions[button.action] === 'button') actions[button.action] = 'button';
     }
     const explicit = options.inputMapping?.gamepad ?? {};
-    const bindings: Record<string, string> = Object.create(null) as Record<string, string>;
+    const bindings = Object.create(null) as GamepadMapping;
     const used = new Set(buttons.flatMap(({ action }) => (Object.hasOwn(explicit, action) ? [explicit[action]!] : [])));
     for (const { action, icon } of buttons) {
-      const preferred = icon === 'confirm' ? 'a' : icon === 'back' ? 'b' : undefined;
+      const preferred = icon === 'confirm' ? 'south' : icon === 'back' ? 'east' : undefined;
       if (!Object.hasOwn(explicit, action) && preferred && !used.has(preferred)) {
         bindings[action] = preferred;
         used.add(preferred);
@@ -331,7 +334,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     }
     for (const { action } of buttons) {
       if (Object.hasOwn(explicit, action) || Object.hasOwn(bindings, action)) continue;
-      const available = ['a', 'x', 'b', 'y', 'lb', 'rb'].find((button) => !used.has(button));
+      const available = DEFAULT_GAMEPAD_BUTTONS.find((button) => !used.has(button));
       if (available) {
         bindings[action] = available;
         used.add(available);
