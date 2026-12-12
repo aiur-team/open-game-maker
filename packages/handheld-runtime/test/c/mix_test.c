@@ -129,7 +129,7 @@ static void test_duck_ramp(void) {
   ogm_mix_destroy(mix);
 }
 
-static void test_replacement_and_budget(void) {
+static void test_replacement_and_budget(const char *path) {
   ogm_mix_t *mix = ogm_mix_create(0);
   CHECK(mix && ogm_mix_hz(mix) == OGM_AUDIO_HZ);
   const size_t capacity = OGM_SFX_BYTES / sizeof(int16_t);
@@ -155,8 +155,22 @@ static void test_replacement_and_budget(void) {
   ogm_mix_stop(mix, voice);
 
   CHECK(ogm_mix_load_pcm(mix, "effect", replacement, 1, OGM_AUDIO_HZ,
-                         &attempted) == OGM_EAUDIO_OK);
-  CHECK(ogm_mix_stats(mix).sfx_bytes == sizeof(int16_t));
+                         &attempted) == OGM_EAUDIO_BUDGET);
+  CHECK(attempted == OGM_SFX_BYTES + sizeof(int16_t));
+  FILE *mp3 = fopen(path, "rb");
+  CHECK(mp3);
+  CHECK(ogm_mix_load(mix, "effect", mp3, &attempted) == OGM_EAUDIO_BUDGET);
+  CHECK(attempted > OGM_SFX_BYTES);
+  CHECK(ogm_mix_stats(mix).sfx_bytes == OGM_SFX_BYTES);
+  CHECK(ogm_mix_play(mix, "effect", 1, 1, 0, OGM_AUDIO_VOICE_BUS, 0));
+  ogm_mix_render(mix, output, 1);
+  check_frames(output, current, 1);
+  ogm_mix_destroy(mix);
+
+  mix = ogm_mix_create(0);
+  CHECK(mix);
+  CHECK(ogm_mix_load_pcm(mix, "effect", replacement, 1, OGM_AUDIO_HZ, NULL) ==
+        OGM_EAUDIO_OK);
   CHECK(ogm_mix_play(mix, "effect", 1, 1, 0, OGM_AUDIO_VOICE_BUS, 0));
   CHECK(ogm_mix_load_pcm(mix, "effect", pcm, 1, OGM_AUDIO_HZ, &attempted) ==
         OGM_EAUDIO_OK);
@@ -254,7 +268,7 @@ int main(int argc, char **argv) {
   test_interpolation_and_clipping();
   test_priority_and_bus_gain();
   test_duck_ramp();
-  test_replacement_and_budget();
+  test_replacement_and_budget(argv[1]);
   test_trim(argv[1]);
   test_rejected_crossfade(argv[1]);
   test_music_read_failure(argv[1]);

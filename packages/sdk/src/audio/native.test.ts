@@ -109,6 +109,26 @@ describe('handheld SDK audio', () => {
     ]);
   });
 
+  it('skips a synth that exceeds the budget and keeps cached effects playable', () => {
+    const { audio, logger, mixer } = setup();
+    const cached = [1, 0.05, 220];
+    const rejected = [1, 0.05, 330];
+    const error = Object.assign(new RangeError('over budget'), { name: 'AudioBudgetError' });
+    audio.zzfx(cached);
+    mixer.loadPcm.mockImplementation(() => {
+      throw error;
+    });
+
+    audio.zzfx(rejected);
+    audio.zzfx(rejected);
+    audio.zzfx(cached);
+
+    const [cachedKey] = mixer.loadPcm.mock.calls[0]!;
+    const [rejectedKey] = mixer.loadPcm.mock.calls[1]!;
+    expect(mixer.play.mock.calls.map(([key]) => key)).toEqual([cachedKey, cachedKey]);
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('audio', rejectedKey, error);
+  });
+
   it('keeps rejected loads observable and stops pending playback on stop or dispose', async () => {
     const { audio, mixer } = setup();
     const error = Object.assign(new RangeError('over budget'), { name: 'AudioBudgetError' });
@@ -126,6 +146,16 @@ describe('handheld SDK audio', () => {
     await audio.preload(['cancelled', 'stopped', 'disposed']);
     expect(mixer.stopAll).toHaveBeenCalledTimes(2);
     expect(mixer.play).not.toHaveBeenCalled();
+  });
+
+  it('warns and allows preload to complete when an ordinary sample is unavailable', async () => {
+    const { audio, logger, mixer } = setup();
+    const missing = new TypeError('could not open bundle audio file');
+    mixer.load.mockRejectedValueOnce(missing);
+
+    await expect(audio.preload(['missing', 'present'])).resolves.toBeUndefined();
+    expect(logger.warn).toHaveBeenCalledExactlyOnceWith('audio', 'missing', missing);
+    expect(mixer.load).toHaveBeenCalledWith('present', 'audio/present.mp3');
   });
 
   it('streams music, applies settings, and exposes supported music controls', async () => {

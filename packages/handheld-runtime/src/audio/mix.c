@@ -226,12 +226,6 @@ static mix_clip_t **clip_slot(ogm_mix_t *mix, const char *id) {
   return slot;
 }
 
-static size_t retained_bytes(const ogm_mix_t *mix, const mix_clip_t *old) {
-  // Playing voices can finish from the old PCM. Its storage counts until the
-  // last reference drops, even after future plays switch to the new clip.
-  return mix->sfx_bytes - (old && !old->voices ? clip_bytes(old) : 0);
-}
-
 static void report_attempt(size_t retained, size_t samples, size_t *attempted) {
   if (attempted)
     *attempted = samples > (SIZE_MAX - retained) / sizeof(int16_t)
@@ -270,8 +264,8 @@ int ogm_mix_load(ogm_mix_t *mix, const char *id, FILE *file,
     fclose(file);
     return OGM_EAUDIO_OPTION;
   }
-  mix_clip_t **slot = clip_slot(mix, id);
-  const size_t retained = retained_bytes(mix, *slot);
+  // Keep the old PCM charged until the replacement commits.
+  const size_t retained = mix->sfx_bytes;
   const size_t room = (OGM_SFX_BYTES - retained) / sizeof(int16_t);
   int16_t *pcm = NULL;
   uint32_t len = 0, hz = 0;
@@ -281,7 +275,7 @@ int ogm_mix_load(ogm_mix_t *mix, const char *id, FILE *file,
   report_attempt(retained, needed, attempted_bytes);
   if (status != OGM_EAUDIO_OK)
     return status;
-  return install_clip(mix, slot, id, pcm, len, hz);
+  return install_clip(mix, clip_slot(mix, id), id, pcm, len, hz);
 }
 
 static int16_t quantize_sample(float value) {
@@ -294,8 +288,7 @@ int ogm_mix_load_pcm(ogm_mix_t *mix, const char *id, const float *pcm,
                      size_t samples, uint32_t hz, size_t *attempted_bytes) {
   if (!id || !*id || !pcm || !samples || !hz)
     return OGM_EAUDIO_OPTION;
-  mix_clip_t **slot = clip_slot(mix, id);
-  const size_t retained = retained_bytes(mix, *slot);
+  const size_t retained = mix->sfx_bytes;
   report_attempt(retained, samples, attempted_bytes);
   if (samples > (OGM_SFX_BYTES - retained) / sizeof(int16_t) ||
       samples > UINT32_MAX)
@@ -305,7 +298,7 @@ int ogm_mix_load_pcm(ogm_mix_t *mix, const char *id, const float *pcm,
     return OGM_EAUDIO_MEMORY;
   for (size_t i = 0; i < samples; i++)
     decoded[i] = quantize_sample(pcm[i]);
-  return install_clip(mix, slot, id, decoded, (uint32_t)samples, hz);
+  return install_clip(mix, clip_slot(mix, id), id, decoded, (uint32_t)samples, hz);
 }
 
 static unsigned bus_priority(ogm_audio_bus_t bus) {

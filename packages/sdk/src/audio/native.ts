@@ -18,6 +18,10 @@ export interface OgmAudioNative {
   stats(): { sfxBytes: number; voices: number; streams: number; musicPlaying: boolean };
 }
 
+function isAudioBudgetError(error: unknown): boolean {
+  return error instanceof Error && error.name === 'AudioBudgetError';
+}
+
 export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioNative): GmAudio {
   const { rng } = options;
   const random = typeof rng === 'function' ? rng : () => rng.next();
@@ -44,6 +48,12 @@ export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioN
   let disposed = false;
   let warnedLowPass = false;
 
+  const warnLoad = (id: string, error: unknown) => {
+    if (warnedLoads.has(id)) return;
+    warnedLoads.add(id);
+    logger.warn('audio', id, error);
+  };
+
   const load = (id: string) => {
     const pending = loads.get(id);
     if (pending) return pending;
@@ -69,11 +79,7 @@ export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioN
         const { pitch = 0.06, rate = 1, ...nativeOptions } = playOptions;
         voice = native.play(id, { ...nativeOptions, rate: rate * (1 + (random() * 2 - 1) * pitch) });
       })
-      .catch((error: unknown) => {
-        if (warnedLoads.has(id)) return;
-        warnedLoads.add(id);
-        logger.warn('audio', id, error);
-      });
+      .catch((error: unknown) => warnLoad(id, error));
     return {
       stop() {
         if (stopped) return;
@@ -150,7 +156,14 @@ export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioN
     },
     play,
     async preload(ids) {
-      await Promise.all(ids.map(load));
+      await Promise.all(
+        ids.map((id) =>
+          load(id).catch((error: unknown) => {
+            if (isAudioBudgetError(error)) throw error;
+            warnLoad(id, error);
+          }),
+        ),
+      );
     },
     playOneOf(ids, playOptions) {
       const choices = [...new Set(ids)];
@@ -176,7 +189,14 @@ export function createNativeAudio(options: CreateAudioOptions, native: OgmAudioN
       if (disposed) return;
       const key = `zzfx:${params.join(',')}`;
       if (!synths.has(key)) {
-        native.loadPcm(key, generateZzfx(params, random), 44_100);
+        const pcm = generateZzfx(params, random);
+        try {
+          native.loadPcm(key, pcm, 44_100);
+        } catch (error) {
+          if (!isAudioBudgetError(error)) throw error;
+          warnLoad(key, error);
+          return;
+        }
         synths.add(key);
       }
       native.play(key, effectOptions);
