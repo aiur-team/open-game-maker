@@ -133,6 +133,7 @@ class Library(unittest.TestCase):
                 card['provenance']['describe'].update(by='model', model='claude-opus-5-5', tool='gm-tag-collection@0.1',
                                                       confidence=0.7)
                 card['collection_info']['counts'].update({'audio': 3, 'audio/music/stinger': 3})
+                card['collection_info']['search_summary'] = '3 stingers for a dungeon encounter'
                 card['collection_info']['family_coverage'] = {'characters': True}
                 (pack / '1.0' / 'extracted' / 'new.png').write_bytes(png(1, 1))
                 path.write_text(json.dumps(card))
@@ -146,6 +147,7 @@ class Library(unittest.TestCase):
                 self.assertEqual(rebuilt['provenance']['describe'], card['provenance']['describe'])
                 self.assertEqual(rebuilt['status'], 'tagged')
                 self.assertEqual(rebuilt['collection_info']['counts'], {'sprite': 2, 'audio': 3, 'audio/music/stinger': 3})
+                self.assertEqual(rebuilt['collection_info']['search_summary'], card['collection_info']['search_summary'])
                 self.assertEqual(rebuilt['collection_info']['family_coverage'], {'characters': True})
                 self.assertTrue(validator_ok(path))
 
@@ -191,6 +193,27 @@ class Library(unittest.TestCase):
         self.assertEqual(report['failures'], {})
         rebuilt = card_of(self.root, pack.name)
         self.assertEqual(rebuilt['status'], 'rejected')
+        self.assertEqual(rebuilt['rights'], card['rights'])
+
+    def test_creative_commons_rebuild_keeps_quarantined_status(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        path = pack / 'collection.card.json'
+        card['status'] = 'quarantined'
+        card['describe'].update(objects=['slime'], roles=['enemy'])
+        basis = card['rights']['basis']
+        basis.append({'type': 'decision', 'uses': ['vision-input'], 'audience': 'private', 'redistribution': 'none',
+                      'set_by': {'role': 'admin', 'name': 'kevin'}, 'date': '2026-11-28', 'note': 'Quarantine this pack'})
+        card['rights'].update(bcc.effective(basis))
+        manifest['usage_rights'].update(card['rights'])
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertEqual(report['failures'], {})
+        rebuilt = card_of(self.root, pack.name)
+        self.assertEqual(rebuilt['status'], 'quarantined')
         self.assertEqual(rebuilt['rights'], card['rights'])
 
     def test_creative_commons_intake_with_malformed_uses_fails_per_pack(self):
@@ -483,6 +506,23 @@ class Library(unittest.TestCase):
         collection['collection_info']['version'] = '../other'
         (pack / 'collection.card.json').write_text(json.dumps(collection))
         self.assertIn(pid, bcc.run(self.root, only=pid, source_backfill=True)['failures'])
+        self.assertFalse((pack / 'cards').exists())
+
+    def test_source_reader_checks_version_before_skipping_rejected_collection(self):
+        pid = 'limezu-modern-exteriors'
+        pack = add_pack(self.root, pid, 'limezu', 'limezu-standard', {'wall.png': png(1, 1)})
+        path = pack / 'collection.card.json'
+        collection = add_collection(pack)
+        collection['status'] = 'rejected'
+        path.write_text(json.dumps(collection))
+        self.assertEqual(bcc.run(self.root, only=pid, source_backfill=True)['failures'], {})
+        self.assertFalse((pack / 'cards').exists())
+
+        add_pack(self.root, pid, 'limezu', 'limezu-standard', {'wall.png': png(1, 1)}, ver='2.0')
+        report = bcc.run(self.root, only=pid, source_backfill=True)
+
+        self.assertEqual(report['failures'][pid], ['collection card does not match current pack version'])
+        self.assertEqual(card_of(self.root, pid), collection)
         self.assertFalse((pack / 'cards').exists())
 
     def test_source_reader_rejects_symlinked_cards_or_source_root(self):

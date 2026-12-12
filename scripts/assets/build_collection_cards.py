@@ -306,11 +306,14 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     else:
         describe.pop("set", None)
         prov.pop("describe.set", None)
-    old_counts = (old or {}).get("collection_info", {}).get("counts", {})
+    old_info = (old or {}).get("collection_info", {})
+    old_counts = old_info.get("counts", {})
     if any(k.startswith("audio/") for k in old_counts):  # build_audio_cards.py owns the audio counts
         info["counts"] = {**{k: n for k, n in info["counts"].items() if not k.startswith("audio")},
                           **{k: n for k, n in old_counts.items() if k.startswith("audio")}}
-    if (ref_height := (old or {}).get("collection_info", {}).get("ref_height")) is not None:
+    if intake_credit_confirmed and "search_summary" in old_info:
+        info["search_summary"] = old_info["search_summary"]  # generated from item cards by build_audio_cards.py
+    if (ref_height := old_info.get("ref_height")) is not None:
         info["ref_height"] = ref_height  # measured at intake (gm-asset-intake 7b+); the pack scale of every render
     out = {"schema": "ogm.asset-card/1.0", "vocab": VOCAB, "id": f"t1:{pid}@{ver}", "card_type": "collection", "status": None,
            "title": (old or {}).get("title") if keep_old else f"{m['title']} ({vendor.capitalize()})", "license": row["id"],
@@ -346,9 +349,10 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             out["provenance"][path] = entry
 
     restore_locks()
-    # Rebuilds can refresh descriptions, but a rejected card is retained only for hash matching.
-    out["status"] = ('rejected' if intake_credit_confirmed and old.get('status') == 'rejected'
-                     else status_for(out["describe"]))
+    out["status"] = status_for(out["describe"])
+    # Rebuilding metadata must keep quarantined and rejected intake cards out of search.
+    if intake_credit_confirmed and old.get("status") in ("quarantined", "rejected"):
+        out["status"] = old["status"]
     out["rights"] = {**effective(basis), "processing": processing_for(row, out["status"]), "basis": basis}
     if intake_credit_confirmed and same_uses(old_rights["uses"], out["rights"]["uses"]):
         out["rights"]["uses"] = old_rights["uses"]
@@ -408,17 +412,18 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
                 raise ValueError('source-card backfill requires an existing collection card')
             built[pid] = (json.loads(cc.read_text()) if source_backfill
                           else card(pj, tags, table, json.loads(cc.read_text()) if cc.exists() else None))
+            if source_backfill:
+                version = json.loads(pj.read_text())['current']
+                if (not isinstance(version, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]*', version)
+                        or version in ('.', '..') or built[pid].get('collection_info', {}).get('version') != version
+                        or built[pid].get('id') != f't1:{pid}@{version}'):
+                    raise ValueError('collection card does not match current pack version')
             if built[pid]["status"] == "rejected":
                 continue
             if pid in smallscaleint.PACKS:
                 items[pid] = smallscaleint.build_cards(pj.parent, built[pid])
             elif builder and (not is_source or source_backfill):
-                if builder is limezu_source_cards.build_cards:
-                    version = json.loads(pj.read_text())['current']
-                    if (not isinstance(version, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]*', version)
-                            or version in ('.', '..') or built[pid].get('collection_info', {}).get('version') != version
-                            or built[pid].get('id') != f't1:{pid}@{version}'):
-                        raise ValueError('collection card does not match current pack version')
+                if is_source:
                     if (pj.parent / version).is_symlink() or (pj.parent / version / 'extracted').is_symlink():
                         raise ValueError('source version and extracted directory must not be symlinks')
                     if (pj.parent / 'cards').is_symlink():
@@ -433,7 +438,6 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
                         old = json.loads(existing.read_text())
                         if old.get('provenance', {}).get('*', {}).get('tool') != limezu_source_cards.TOOL:
                             raise ValueError(f'refusing to replace curated item card: {existing.relative_to(pj.parent)}')
-                if is_source:
                     cards = builder(pj.parent / version / 'extracted', built[pid], STYLE_COMPATIBILITY_BY_PACK.get(pid))
                 else:
                     cards = builder(pj.parent / built[pid]["collection_info"]["version"] / "extracted", built[pid])
