@@ -1,8 +1,8 @@
 import type { MouseEvent, PointerEvent } from 'react';
 
-// A restrained Apple TV-style tilt (ticket 2161): the card leans up to 10 degrees toward a touch (4 toward the mouse) and lifts
-// on a deeper shadow; on release it eases back. A vertical drag stays a scroll (the tile is touch-action
-// pan-y, so the browser cancels the pointer and the card settles), and a sideways slide never selects the game.
+// A restrained Apple TV-style tilt (ticket 2161): the card leans up to 10 degrees per axis on touch and
+// 4 degrees total with a mouse. It lifts on a deeper shadow and eases back on release. A vertical drag
+// stays a scroll (touch-action: pan-y cancels the pointer) and a sideways slide never selects the game.
 const MAX_TILT = 10;
 const MOUSE_TILT = 4;
 const SLIDE = 10;
@@ -18,13 +18,13 @@ function lean(tile: HTMLElement, event: PointerEvent<HTMLElement>) {
   const y = Math.max(0, Math.min(1, (event.clientY - rect.top) / rect.height));
   const offsetX = (x - 0.5) * 2;
   const offsetY = (y - 0.5) * 2;
-  const max = event.pointerType === 'mouse' ? MOUSE_TILT : MAX_TILT;
-  tile.style.setProperty('--tilt-x', `${(-offsetY * max).toFixed(2)}deg`);
-  tile.style.setProperty('--tilt-y', `${(offsetX * max).toFixed(2)}deg`);
-  // Cap the combined parallax offset so the logo moves up to 8px even at a corner.
-  const parallaxScale = Math.max(1, Math.hypot(offsetX, offsetY));
-  tile.style.setProperty('--tilt-px', String(offsetX / parallaxScale));
-  tile.style.setProperty('--tilt-py', String(offsetY / parallaxScale));
+  // Cap the combined mouse tilt and logo travel even at the corners.
+  const offsetScale = Math.max(1, Math.hypot(offsetX, offsetY));
+  const max = event.pointerType === 'mouse' ? MOUSE_TILT / offsetScale : MAX_TILT;
+  tile.style.setProperty('--tilt-x', `${-offsetY * max}deg`);
+  tile.style.setProperty('--tilt-y', `${offsetX * max}deg`);
+  tile.style.setProperty('--tilt-px', String(offsetX / offsetScale));
+  tile.style.setProperty('--tilt-py', String(offsetY / offsetScale));
   tile.classList.add('is-tilting');
 }
 
