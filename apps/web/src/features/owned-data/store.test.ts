@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { webcrypto } from 'node:crypto';
+import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createOwnedDataStore, type OwnedDataStoreDependencies } from './store';
+import { importOwnedDataZip } from './zip';
 
 type Node = Directory | FileEntry;
 type Failures = {
@@ -30,13 +32,13 @@ class FileEntry {
   async createWritable() {
     let pending = new Blob([]);
     return {
-      write: async (data: Blob | string) => {
+      write: async (data: BlobPart) => {
         if (this.failures.writeName === this.name) {
           this.failures.writeName = undefined;
           throw new DOMException('quota exceeded', 'QuotaExceededError');
         }
         this.failures.onWrite?.(this.name);
-        pending = new Blob([data]);
+        pending = new Blob([pending, data]);
       },
       close: async () => {
         this.failures.onClose?.(this.name);
@@ -155,6 +157,31 @@ async function abandonedRevision(packDirectory: Directory): Promise<void> {
 beforeEach(() => vi.stubGlobal('crypto', webcrypto));
 
 describe('player-owned data store', () => {
+  it('commits a streamed ZIP and preserves the pack if a replacement fails its checksum', async () => {
+    const f = fixture();
+    const marker = 'synthetic stored archive entry';
+    const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false });
+    await writer.add('Data/marker.dat', new TextReader(marker), { level: 0 });
+    const archive = await writer.close();
+    const declaration = {
+      id: 'example',
+      title: 'Example game',
+      accepts: ['zip' as const],
+      detect: [{ path: 'Data/marker.dat' }],
+      mount: '/Example',
+    };
+    await importOwnedDataZip(archive, declaration, f.store);
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe(marker);
+
+    const damaged = Buffer.from(await archive.arrayBuffer());
+    const offset = damaged.indexOf(marker);
+    expect(offset).toBeGreaterThan(0);
+    damaged[offset] = 0;
+    await expect(importOwnedDataZip(new Blob([damaged]), declaration, f.store)).rejects.toThrow(/damaged/i);
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe(marker);
+    expect(storedPack(f.root).entries.has('r-revision-2')).toBe(false);
+  });
+
   it('stores files locally, lists them per account and deletes only that account’s pack', async () => {
     const f = fixture();
     const fetchSpy = vi.spyOn(globalThis, 'fetch');

@@ -1,8 +1,17 @@
+import {
+  MAX_OWNED_DATA_FILE_BYTES as MAX_FILE_BYTES,
+  MAX_OWNED_DATA_FILES as MAX_FILES,
+  MAX_OWNED_DATA_PACK_BYTES as MAX_PACK_BYTES,
+  ownedDataFileSize,
+  type OwnedDataFile,
+  type OwnedDataImportFile,
+} from './files';
+
 /** Private, device-local storage for files supplied by a player. Nothing here contacts a server. */
-export type OwnedDataFile = { path: string; blob: Blob };
+export type { OwnedDataFile } from './files';
 export type OwnedDataImport = {
   packId: string;
-  files: readonly OwnedDataFile[];
+  files: readonly OwnedDataImportFile[];
   requiredPaths: readonly string[];
   edition?: string;
   /** A statement by the player, not proof of ownership or a licence. */
@@ -44,9 +53,6 @@ const POINTER = 'manifest.json';
 const PENDING = 'pending';
 const PACK_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
 const REVISION = /^[a-zA-Z0-9_-]{1,100}$/u;
-const MAX_FILES = 10_000;
-const MAX_FILE_BYTES = 4 * 1024 ** 3;
-const MAX_PACK_BYTES = 8 * 1024 ** 3;
 
 type RecordFile = { path: string; size: number; entry: string };
 type PackRecord = OwnedDataPackInfo & { version: 1; revision: string; files: RecordFile[] };
@@ -119,15 +125,18 @@ function validatePaths(paths: readonly string[]): void {
   }
 }
 
-function validateFiles(files: readonly OwnedDataFile[]): void {
+function validateFiles(files: readonly OwnedDataImportFile[]): void {
   if (!Array.isArray(files) || files.length === 0 || files.length > MAX_FILES)
     throw new Error('Invalid data file count');
   validatePaths(files.map((file) => file?.path));
   let total = 0;
   for (const file of files) {
-    if (!(file.blob instanceof Blob) || !Number.isSafeInteger(file.blob.size) || file.blob.size > MAX_FILE_BYTES)
+    if ('blob' in file ? !(file.blob instanceof Blob) : typeof file.copyTo !== 'function')
       throw new Error('Invalid or oversized data file');
-    total += file.blob.size;
+    const size = ownedDataFileSize(file);
+    if (!Number.isSafeInteger(size) || size < 0 || size > MAX_FILE_BYTES)
+      throw new Error('Invalid or oversized data file');
+    total += size;
     if (total > MAX_PACK_BYTES) throw new Error('Data pack exceeds the size limit');
   }
 }
@@ -172,13 +181,26 @@ async function fileHandle(parent: FileSystemDirectoryHandle, name: string): Prom
 async function write(
   parent: FileSystemDirectoryHandle,
   name: string,
-  data: Blob | string,
+  data: OwnedDataImportFile | string,
   beforeCommit?: () => void,
 ): Promise<void> {
   const file = await parent.getFileHandle(name, { create: true });
   const stream = await file.createWritable();
   try {
-    await stream.write(data);
+    if (typeof data === 'string') {
+      await stream.write(data);
+    } else if ('blob' in data) {
+      await stream.write(data.blob);
+    } else {
+      let size = 0;
+      await data.copyTo(async (chunk) => {
+        beforeCommit?.();
+        size += chunk.byteLength;
+        if (size > data.size) throw new Error('Unexpected data file size');
+        await stream.write(chunk);
+      });
+      if (size !== data.size) throw new Error('Unexpected data file size');
+    }
     beforeCommit?.();
     await stream.close();
   } catch (error) {
@@ -420,7 +442,11 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
         edition: input.edition,
         provenance: input.provenance,
         requiredPaths: [...input.requiredPaths],
-        files: input.files.map((file) => ({ path: file.path, blob: file.blob })),
+        files: input.files.map((file) =>
+          'blob' in file
+            ? { path: file.path, blob: file.blob }
+            : { path: file.path, size: file.size, copyTo: file.copyTo.bind(file) },
+        ),
       };
       validateImport(input);
       return withAccount(async (account, check, registerRollback) => {
@@ -457,7 +483,7 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
           await write(staging, PENDING, '', check);
           for (const [index, file] of input.files.entries()) {
             check();
-            await write(staging, String(index), file.blob);
+            await write(staging, String(index), file, check);
           }
           let persistent = false;
           try {
@@ -474,7 +500,11 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
             provenance: input.provenance,
             importedAt: (deps.now?.() ?? new Date()).toISOString(),
             persistent,
-            files: input.files.map(({ path, blob }, index) => ({ path, size: blob.size, entry: String(index) })),
+            files: input.files.map((file, index) => ({
+              path: file.path,
+              size: ownedDataFileSize(file),
+              entry: String(index),
+            })),
           };
           const recordJson = JSON.stringify(record);
           if (new Blob([recordJson]).size > 8 * 1024 * 1024) throw new Error('Data pack record is too large');

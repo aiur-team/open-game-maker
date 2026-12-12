@@ -1,0 +1,178 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import type { OwnedDataPackListEntry, OwnedDataStoreDependencies } from '../../features/owned-data/store';
+import { authClient } from '../../lib/api/auth';
+import { SettingsScreen } from './SettingsScreen';
+
+const local = vi.hoisted(() => ({
+  account: { user: { id: 'player-one' }, session: { id: 'session-one' } },
+  packs: [] as OwnedDataPackListEntry[],
+  list: vi.fn(),
+  store: vi.fn(),
+  remove: vi.fn(),
+  removeAll: vi.fn(),
+  signOut: vi.fn(),
+}));
+vi.mock('../../lib/api/auth', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/api/auth')>()),
+  signOut: local.signOut,
+}));
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: local.account }) }));
+vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
+vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
+vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
+vi.mock('../../features/owned-data/store', () => ({
+  createOwnedDataStore: (dependencies: OwnedDataStoreDependencies) => ({
+    listPacks: () => local.list(),
+    importPack: (...args: unknown[]) => local.store(dependencies.currentUserId(), ...args),
+    deletePack: (...args: unknown[]) => local.remove(dependencies.currentUserId(), ...args),
+    deleteAll: () => local.removeAll(dependencies.currentUserId()),
+  }),
+}));
+
+beforeEach(() => {
+  local.account.user.id = 'player-one';
+  local.account.session.id = 'session-one';
+  local.packs = [];
+  local.list.mockReset().mockImplementation(async () => local.packs);
+  local.store.mockReset();
+  local.remove.mockReset().mockImplementation(async () => {
+    local.packs = [];
+  });
+  local.removeAll.mockReset();
+  local.signOut.mockReset();
+  const sessionAtom = authClient.$store.atoms.session!;
+  vi.spyOn(sessionAtom, 'get').mockImplementation(() => ({ data: local.account }));
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+function open() {
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/settings']}>
+        <SettingsScreen />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  return view;
+}
+
+async function importForm(): Promise<HTMLElement> {
+  fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
+  fireEvent.click(await screen.findByRole('button', { name: /import rollercoaster tycoon 2/i }));
+  return screen.getByRole('dialog');
+}
+
+function chooseFolder(dialog: HTMLElement, path = 'RCT/Data/ch.dat') {
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Folder' }));
+  const file = new File(['synthetic'], 'ch.dat');
+  Object.defineProperty(file, 'webkitRelativePath', { value: path });
+  const input = within(dialog).getByLabelText('Game folder');
+  expect(input).toHaveAttribute('webkitdirectory');
+  fireEvent.change(input, { target: { files: [file] } });
+  return file;
+}
+
+it('states that the player needs an owned copy and stores a matching folder on the device', async () => {
+  open();
+  const dialog = await importForm();
+  expect(within(dialog).getByText(/choose files from a copy you own/i)).toBeInTheDocument();
+  expect(within(dialog).getByRole('button', { name: 'Import files' })).toBeDisabled();
+  const file = chooseFolder(dialog);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Import files' }));
+
+  await waitFor(() =>
+    expect(local.store).toHaveBeenCalledWith('player-one', {
+      packId: 'rct2',
+      files: [{ path: 'Data/ch.dat', blob: file }],
+      requiredPaths: ['Data/ch.dat'],
+      provenance: 'player-confirmed',
+    }),
+  );
+  expect(await screen.findByRole('dialog', { name: 'Game files' })).toBeInTheDocument();
+});
+
+it('rejects a folder without the game marker before writing files', async () => {
+  open();
+  const dialog = await importForm();
+  chooseFolder(dialog, 'RCT/Data/wrong.dat');
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Import files' }));
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Data/ch.dat');
+  expect(local.store).not.toHaveBeenCalled();
+});
+
+it('prevents a form opened under one session from writing under another', async () => {
+  open();
+  const dialog = await importForm();
+  chooseFolder(dialog);
+  local.account.session.id = 'session-two';
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Import files' }));
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('signed-in session changed');
+  expect(local.store).not.toHaveBeenCalled();
+});
+
+it('lists a damaged pack and deletes it only after confirmation', async () => {
+  local.packs = [{ packId: 'rct2', status: 'damaged' }];
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
+  expect(await screen.findByText('Missing or damaged files')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Delete RollerCoaster Tycoon 2 files' }));
+  expect(local.remove).not.toHaveBeenCalled();
+  const confirm = screen.getByRole('alertdialog');
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files' }));
+  await waitFor(() => expect(local.remove).toHaveBeenCalledWith('player-one', 'rct2'));
+  expect(await screen.findByText('No game files stored on this device.')).toBeInTheDocument();
+});
+
+it('offers an explicit device cleanup choice before signing out with stored files', async () => {
+  local.packs = [{ packId: 'rct2', status: 'damaged' }];
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+  const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
+  expect(within(confirm).getByRole('button', { name: 'Keep files and sign out' })).toBeInTheDocument();
+  expect(within(confirm).getByRole('button', { name: 'Delete files and sign out' })).toBeInTheDocument();
+  expect(local.removeAll).not.toHaveBeenCalled();
+});
+
+it('waits for device cleanup before signing out and reports a failed cleanup without signing out', async () => {
+  local.packs = [{ packId: 'rct2', status: 'damaged' }];
+  let failCleanup!: (error: Error) => void;
+  local.removeAll.mockImplementation(
+    () =>
+      new Promise<void>((_resolve, reject) => {
+        failCleanup = reject;
+      }),
+  );
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
+
+  expect(local.removeAll).toHaveBeenCalledWith('player-one');
+  expect(local.signOut).not.toHaveBeenCalled();
+  failCleanup(new Error('Private disk path'));
+  expect(await within(confirm).findByRole('alert')).toHaveTextContent('Could not delete game files and sign out.');
+  expect(local.signOut).not.toHaveBeenCalled();
+});
+
+it('does not delete files or sign out another account from a previously opened dialog', async () => {
+  local.packs = [{ packId: 'rct2', status: 'damaged' }];
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+  const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
+  local.account.user.id = 'player-two';
+  local.account.session.id = 'session-two';
+  fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files and sign out' }));
+
+  expect(await within(confirm).findByRole('alert')).toHaveTextContent('Could not delete game files and sign out.');
+  expect(local.removeAll).not.toHaveBeenCalled();
+  expect(local.signOut).not.toHaveBeenCalled();
+});

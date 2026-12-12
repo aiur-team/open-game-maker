@@ -121,3 +121,27 @@ After preparing the fork's OGM manifest and daemon configuration, use `gm games 
 --folder . --title <title> --checkout <new-checkout>` and the normal release checks. Registration and the existing
 publisher have their own build and rights requirements; this recipe does not bypass them. The supported catalog and
 second-instance proof are separate work.
+
+## Games that require player-owned files
+
+The `ownedData` manifest field describes a pack's accepted inputs, marker paths, optional edition hashes, and
+read-only mount path. It carries metadata only. Keep original game files and extracts out of the source repository,
+artifact, CI fixtures, asset library, and review media. The app stores a player's import on their device under their
+signed-in account. A compatible marker identifies the data layout and does not establish a purchase or license.
+
+The frame host can deliver files only to a reviewed adapter for the exact game and build selected by the app. The
+private play path uses a pinned adapter and a dedicated port. A game-supplied manifest cannot grant access. Review
+the full adapter and the executable dependencies it loads, including workers, before enabling a build. Test it with a
+synthetic pack on the deployed app and game origins. Check that the redirected frame, another account, and a preview
+receive no files, and that the session can end cleanly while the pack is being read.
+
+Use the SDK's `mountOwnedData` in the Emscripten worker with its explicit WORKERFS backend. Keep the mount outside
+every persistent filesystem and declare separate save roots. Run `assertOwnedDataSaveIsolation` before invoking the
+adapter's allowlisted save export. Export only specific native save files and reject symlinks at each path component.
+Verify that a saved game can be exported and restored with fresh owner-supplied files, and that the export, reports,
+and network requests contain no original game data. [Emscripten filesystem reference](https://emscripten.org/docs/api_reference/Filesystem-API.html).
+
+OpenRCT2 is the first candidate. Its original RollerCoaster Tycoon 2 data comes from the player. Playing it inside OGM
+requires a reviewed, pinned browser build and checks for CSP, worker support, and save isolation. DevilutionX stays out
+of the catalog under the current Sustainable Use License. [OpenRCT2 data requirements](https://docs.openrct2.io/en/latest/installing/getting-rct2.html),
+[DevilutionX license](https://github.com/diasurgical/DevilutionX/blob/master/LICENSE.md).
