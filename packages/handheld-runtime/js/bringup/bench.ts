@@ -1,6 +1,7 @@
 import { nobleSigner } from '../../../device-sync/src/sign.js';
 
 import { percentile } from './bench/stats.js';
+import { isGameClockMeasured } from './report.js';
 import type { BringupSteps, FrameBench } from './report.js';
 import type { BringupMetrics } from './runtime.js';
 import { runtime } from './runtime.js';
@@ -8,6 +9,10 @@ import { runtime } from './runtime.js';
 const CPU_TICKS = 60;
 const OBJECTS_PER_TICK = 20_000;
 export const FRAME_COUNT = 300;
+
+export function calibrationClock({ clockMHz, msPerWorkUnit }: BringupSteps['cpu']): number {
+  return clockMHz !== null && msPerWorkUnit !== null && isGameClockMeasured(clockMHz) ? clockMHz : 0;
+}
 
 /** The same object churn used for the emulation-harness calibration workload. */
 export function runCpuBench(emulated: boolean): BringupSteps['cpu'] {
@@ -34,12 +39,12 @@ export function runCpuBench(emulated: boolean): BringupSteps['cpu'] {
   elapsedMs += performance.now() - start;
   const final = runtime.sys.bringupMetrics();
   const workUnits = final.workUnits - initial.workUnits;
+  const clocks = [initial.clockMHz, midClockMHz, final.clockMHz].map((clock) =>
+    clock === null ? null : Math.ceil(clock),
+  );
   console.log(`CPU calibration checksum ${checksum}`);
   return {
-    clockMHz:
-      initial.clockMHz === null || midClockMHz === null || final.clockMHz === null
-        ? null
-        : Math.round(Math.max(initial.clockMHz, midClockMHz, final.clockMHz)),
+    clockMHz: clocks.every((clock) => clock === clocks[0]) ? clocks[0] : null,
     msPerTick: elapsedMs / CPU_TICKS,
     workUnits,
     msPerWorkUnit: workUnits > 0 ? elapsedMs / workUnits : null,
@@ -70,14 +75,15 @@ export async function runFrameBench(
   const presenter = runtime.sys.bringupMetrics();
   const { width, height } = runtime.canvas;
   const [outputWidth, outputHeight] = mode.split('x').map(Number);
+  const scale = mode === '640x480' ? 2 : 1;
   if (
     !emulated &&
     (presenter.presenter === 'none' ||
-      presenter.scale !== 2 ||
-      width * 2 !== outputWidth ||
-      height * 2 !== outputHeight ||
-      width * 2 > presenter.width ||
-      height * 2 > presenter.height)
+      presenter.scale !== scale ||
+      width * scale !== outputWidth ||
+      height * scale !== outputHeight ||
+      outputWidth > presenter.width ||
+      outputHeight > presenter.height)
   ) {
     return null;
   }

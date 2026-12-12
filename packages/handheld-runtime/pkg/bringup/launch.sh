@@ -150,7 +150,7 @@ run_leg() (
     fi
     logical=320x240
     if [ "$mode" = 752x560 ]; then
-        logical=376x280
+        logical=$mode
     fi
     printf '\n[%s] presenter=%s clock=%s mode=%s\n' "$step" "$requested" "$clock" "$mode"
     set -- "$binary" "$bundle" --real-time --presenter "$presenter" --pad-id miyoo-mini-flip \

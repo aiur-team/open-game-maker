@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { runCpuBench } from '../js/bringup/bench.js';
+import { calibrationClock, runCpuBench } from '../js/bringup/bench.js';
 import type { BringupMetrics } from '../js/bringup/runtime.js';
 
 const { readMetrics } = vi.hoisted(() => ({
@@ -17,10 +17,10 @@ afterEach(() => {
 });
 
 describe('QuickJS calibration', () => {
-  it('records the highest clock during the workload and excludes the sampling delay', () => {
+  it('records a consistent clock during the workload and excludes the sampling delay', () => {
     readMetrics
-      .mockReturnValueOnce({ clockMHz: 1300, workUnits: 20 })
-      .mockReturnValueOnce({ clockMHz: 1600, workUnits: 80 })
+      .mockReturnValueOnce({ clockMHz: 1400, workUnits: 20 })
+      .mockReturnValueOnce({ clockMHz: 1400, workUnits: 80 })
       .mockReturnValueOnce({ clockMHz: 1400, workUnits: 140 });
     vi.spyOn(performance, 'now')
       .mockReturnValueOnce(10)
@@ -29,11 +29,27 @@ describe('QuickJS calibration', () => {
       .mockReturnValueOnce(90);
 
     expect(runCpuBench(false)).toEqual({
-      clockMHz: 1600,
+      clockMHz: 1400,
       msPerTick: 1,
       workUnits: 120,
       msPerWorkUnit: 0.5,
     });
+  });
+
+  it('does not attribute a variable-clock workload to a fixed frequency', () => {
+    readMetrics
+      .mockReturnValueOnce({ clockMHz: 1300, workUnits: 20 })
+      .mockReturnValueOnce({ clockMHz: 1400, workUnits: 80 })
+      .mockReturnValueOnce({ clockMHz: 1300, workUnits: 140 });
+
+    expect(runCpuBench(false)).toMatchObject({ clockMHz: null, workUnits: 120 });
+  });
+
+  it('ranks a usable game-clock sample above slower or unqualified calibration', () => {
+    const sample = { clockMHz: 1400, msPerTick: 1, workUnits: 10, msPerWorkUnit: 0.1 };
+    expect(calibrationClock(sample)).toBeGreaterThan(calibrationClock({ ...sample, clockMHz: 1344 }));
+    expect(calibrationClock({ ...sample, clockMHz: 1600 })).toBe(0);
+    expect(calibrationClock({ ...sample, msPerWorkUnit: null })).toBe(0);
   });
 
   it('leaves the clock unmeasured when a hardware reading is missing', () => {

@@ -31,5 +31,5 @@ The 640×480 pass measures 320×240 content presented at 2× and centred on a 75
 ## Follow-ups after device results
 
 - Validate the returned JSON with `node packages/handheld-runtime/js/bringup/report.ts --check <report.json>` and add the measured values and photos above.
-- Copy the device's measured `cpu.msPerWorkUnit` into `perf/budgets.json` when `cpu.clockMHz` shows a measured game clock at or below 1400 MHz. Use the confirmed presenter, orientation, OSS and clock results to set the firmware defaults in `pkg/miyoo/run.sh`.
+- Copy the device's measured `cpu.msPerWorkUnit` into `perf/budgets.json` when `cpu.clockMHz` is present and at or below 1400 MHz. The diagnostic retains the fastest qualifying sample whose clock readings agree. Record the observed frequency with the calibration evidence and use the confirmed presenter, orientation, OSS and clock results to set the firmware defaults in `pkg/miyoo/run.sh`.
 - Send any changed evdev codes to the Mini Flip profile owner and measured memory to the portable standard owner. Record outstanding Player startup, worker transport, sound or TLS checks here.

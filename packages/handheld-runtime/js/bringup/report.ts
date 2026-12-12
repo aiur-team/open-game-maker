@@ -10,7 +10,7 @@ const buttonCodes: Record<string, number> = { ...requiredButtonCodes, ...optiona
 const buttonLabels: Record<string, string> = { ...profile.faceLabels, 'vol-up': 'Vol+', 'vol-down': 'Vol−' };
 const app = 'ogm-bringup 0.1.0';
 const maxFrameMs = 33.3;
-const maxGameClockMHz = 1400;
+export const maxGameClockMHz = 1400;
 const minimumMemKb = 65_536;
 
 const count = z.number().int().nonnegative();

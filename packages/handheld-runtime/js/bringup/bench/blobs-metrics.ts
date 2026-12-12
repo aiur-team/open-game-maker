@@ -9,14 +9,16 @@ let searches: number[] = [];
 let earliestLockTicks = Infinity;
 let deadlineMisses = 0;
 let measuredDeadlines = 0;
+let sampleClock: (() => void) | undefined;
 
-export function resetMetrics(): void {
+export function resetMetrics(readClock: () => void): void {
   ticks = 0;
   rulesMs = 0;
   searches = [];
   earliestLockTicks = Infinity;
   deadlineMisses = 0;
   measuredDeadlines = 0;
+  sampleClock = readClock;
 }
 
 export function recordRules(ms: number): void {
@@ -27,6 +29,8 @@ export function recordRules(ms: number): void {
 export function recordCpuFrame(ms: number, board: Board): void {
   // The spike classified CPU frame calls over 0.5 ms as searches.
   if (ms <= 0.5) return;
+  // Probe while the match is running, outside the timed search call.
+  if (searches.length === 0) sampleClock?.();
   searches.push(ms);
 
   // Measure the remaining passive fall and lock time on an independent copy.

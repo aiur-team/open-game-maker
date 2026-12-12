@@ -1,6 +1,6 @@
-import { FRAME_COUNT, runCpuBench, runFrameBench, runSignBench } from './bench.js';
+import { calibrationClock, FRAME_COUNT, runCpuBench, runFrameBench, runSignBench } from './bench.js';
 import { pressedCodes, readButtons, readYesOrNo, waitForPress } from './buttons.js';
-import { buildReport, initialSteps, isGameClockMeasured, reportStem, summarizeReport } from './report.js';
+import { buildReport, initialSteps, maxGameClockMHz, reportStem, summarizeReport } from './report.js';
 import type { BlobsBench, BringupSteps } from './report.js';
 import { nextFrame, runtime } from './runtime.js';
 import { line, rect, screen, testCard } from './screen.js';
@@ -127,12 +127,13 @@ async function measure(steps: BringupSteps, name: 'fbdev' | 'sdl2'): Promise<voi
       steps.memAvailableDuringBenchKb = Math.min(steps.memAvailableDuringBenchKb ?? ram, ram);
     }
   }
-  const needsCpuSample = steps.cpu.msPerTick === null || (!emulated && !isGameClockMeasured(steps.cpu.clockMHz));
+  const recordedClock = calibrationClock(steps.cpu);
+  const needsCpuSample = steps.cpu.msPerTick === null || (!emulated && recordedClock < maxGameClockMHz);
   if (clock === 'game' && mode === '640x480' && needsCpuSample) {
     screen(7, 'Bench', 'Measuring QuickJS and signing');
     await nextFrame();
     const cpu = runCpuBench(emulated);
-    if (steps.cpu.msPerTick === null || isGameClockMeasured(cpu.clockMHz)) steps.cpu = cpu;
+    if (steps.cpu.msPerTick === null || calibrationClock(cpu) > recordedClock) steps.cpu = cpu;
     if (steps.signMs.p50 === null) steps.signMs = runSignBench();
   }
 }
