@@ -28,10 +28,12 @@ export async function draw(fixture: TwinFixture): Promise<string> {
   for (const [slug, name] of Object.entries(fixture.logoUrls)) images.set(slug, await mini.loadImage(name));
   const backdrop = await mini.loadImage(fixture.width === 640 ? 'backdrop640.png' : 'backdrop752.png');
   const atlas = await mini.loadImage('fredoka.png');
+  const brand = await mini.loadImage(fixture.width === 640 ? 'gm-mark640.png' : 'gm-mark752.png');
   const render = createPlayerRenderer(mini.canvas, mini.registerBitmapFont, (png) => {
     const header = new DataView(png);
     if (header.getUint32(16) === backdrop.width && header.getUint32(20) === backdrop.height) return backdrop;
     if (header.getUint32(16) === atlas.width && header.getUint32(20) === atlas.height) return atlas;
+    if (header.getUint32(16) === brand.width && header.getUint32(20) === brand.height) return brand;
     throw new Error('Unexpected Player raster asset');
   });
   const files = new Map(Object.entries(fixture.files));

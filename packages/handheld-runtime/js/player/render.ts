@@ -1,4 +1,5 @@
 import type { BitmapFontDefinition, MiniCanvas, MiniRealm } from '../../../sdk/src/mini/shim.js';
+import { gmMark640, gmMark752 } from './brand-data.js';
 import { backdrop640, backdrop752, fontAtlas, fontMetrics } from './render-data.js';
 import { drawFaceBadge, drawPlayerIcon, palette, playerShapes } from './render-style.js';
 
@@ -62,6 +63,8 @@ function layoutFor(canvas: MiniCanvas) {
     header: u(wide ? 60 : 52),
     footer: u(wide ? 50 : 44),
     row: u(wide ? 66 : 56),
+    gameRow: u(wide ? 76 : 64),
+    gameLogoWidth: u(wide ? 210 : 170),
     gap: u(wide ? 8 : 6),
     icon: u(wide ? 44 : 36),
     title: u(wide ? 24 : 20),
@@ -105,10 +108,12 @@ export function createPlayerRenderer(
 ): (view: PlayerView) => void {
   const ctx = canvas.getContext('2d');
   const shapes = playerShapes(ctx);
-  const { fill, round, card } = shapes;
+  const { fill, round, card, libraryCard, focusLibraryRow } = shapes;
   const { width, height } = canvas;
-  const { unit, wide, u, pad, header, footer, row, gap, icon, title, small } = layoutFor(canvas);
+  const { unit, wide, u, pad, header, footer, row, gameRow, gameLogoWidth, gap, icon, title, small } =
+    layoutFor(canvas);
   const backdrop = decode(pngBytes(wide ? backdrop752 : backdrop640));
+  const brand = decode(pngBytes(wide ? gmMark752 : gmMark640));
   const fonts = loadFonts(registerBitmapFont, decode(pngBytes(fontAtlas)), [small, title]);
   const contentWidth = width - pad * 2;
   const middle = (size: number) => Math.floor(size / 2);
@@ -149,11 +154,10 @@ export function createPlayerRenderer(
     const center = middle(header);
     const statLeft = width - pad - u(view.battery === null ? 23 : 103);
     if (view.library) {
-      const markWidth = u(57);
-      const markHeight = header - u(22);
-      round(pad, center - middle(markHeight), markWidth, markHeight, u(10), palette.red);
-      fill(pad + u(10), center - middle(markHeight) + 1, markWidth - u(20), 1, 'rgba(255,255,255,0.44)');
-      text('OGM', pad + middle(markWidth), center, small, '#ffffff', 'center');
+      const scale = unit === 1 ? 2 : 1;
+      const markWidth = brand.width * scale;
+      const markHeight = brand.height * scale;
+      ctx.drawImage(brand, pad, center - middle(markHeight), markWidth, markHeight);
       const start = pad + markWidth + u(12);
       const avatar = header - u(26);
       if (view.account) {
@@ -186,12 +190,43 @@ export function createPlayerRenderer(
     return false;
   }
 
-  function drawRow(entry: PlayerRow, x: number, y: number, w: number, focused: boolean) {
-    card(x, y, w, row, focused, unit);
-    const center = y + middle(row);
+  function drawGameLogo(bitmap: ImageBitmap, x: number, y: number, boxWidth: number, boxHeight: number) {
+    // Mini Canvas only permits integer upscaling. The file loader already downsamples large pack icons.
+    const scale = Math.min(4, Math.floor(boxWidth / bitmap.width), Math.floor(boxHeight / bitmap.height));
+    if (scale < 1) return false;
+    const fittedWidth = bitmap.width * scale;
+    const fittedHeight = bitmap.height * scale;
+    ctx.drawImage(
+      bitmap,
+      x + middle(boxWidth - fittedWidth),
+      y + middle(boxHeight - fittedHeight),
+      fittedWidth,
+      fittedHeight,
+    );
+    return true;
+  }
+
+  function drawRow(
+    entry: PlayerRow,
+    x: number,
+    y: number,
+    w: number,
+    focused: boolean,
+    { grouped = false, height: rowHeight = row } = {},
+  ) {
+    if (!grouped) card(x, y, w, rowHeight, focused, unit);
+    else if (focused) focusLibraryRow(x, y, w, rowHeight, unit);
+    const center = y + middle(rowHeight);
     let left = x + u(10);
     let right = x + w - u(16);
-    if (entry.kind) {
+    const hasGameLogo =
+      grouped &&
+      entry.kind === 'game' &&
+      entry.icon !== undefined &&
+      drawGameLogo(entry.icon, left, y + u(4), gameLogoWidth, rowHeight - u(8));
+    if (hasGameLogo) {
+      left += gameLogoWidth + u(14);
+    } else if (entry.kind) {
       const iconY = center - middle(icon);
       if (!entry.icon || !logo(entry.icon, left, iconY)) {
         const active = entry.kind === 'update';
@@ -295,12 +330,63 @@ export function createPlayerRenderer(
       text(entry.badge, right + middle(size), center, small, positive ? palette.dark : palette.ink, 'center');
       right -= u(12);
     }
-    text(entry.label, left, center, title, palette.ink, 'left', right - left);
+    if (!hasGameLogo) text(entry.label, left, center, title, palette.ink, 'left', right - left);
     if (entry.progress !== undefined) {
       const span = x + w - u(16) - left;
-      const top = y + row - u(7);
+      const top = y + rowHeight - u(7);
       fill(left, top, span, u(2), palette.soft);
       fill(left, top, Math.round(span * entry.progress), u(2), palette.green);
+    }
+  }
+
+  function drawLibrary(view: PlayerView) {
+    let position = 0;
+    const groups = rowGroups(view.rows).map((entries) => {
+      const split = entries[0]!.row.split === true;
+      const height = entries[0]!.row.kind === 'game' ? gameRow : row;
+      if (split && position > 0) position += gap;
+      const top = position;
+      position += height;
+      return { entries, split, height, top, focused: entries.some(({ index }) => index === view.focus) };
+    });
+    const available = height - header - footer;
+    const focused = groups.find((group) => group.focused);
+    let first = 0;
+    while (focused && groups[first]!.top < focused.top && focused.top + focused.height - groups[first]!.top > available)
+      first += 1;
+    const top = groups[first]?.top ?? 0;
+    const visible = groups.slice(first).filter((group) => group.top + group.height <= top + available);
+    const games = visible.filter((group) => !group.split);
+    const firstGame = games[0];
+    const lastGame = games.at(-1);
+    if (firstGame && lastGame) {
+      libraryCard(
+        pad,
+        header + firstGame.top - top,
+        contentWidth,
+        lastGame.top + lastGame.height - firstGame.top,
+        unit,
+      );
+    }
+
+    for (const [index, group] of visible.entries()) {
+      const y = header + group.top - top;
+      const previous = visible[index - 1];
+      const columns = group.entries.length;
+      const firstWidth = columns === 1 ? contentWidth : middle(contentWidth);
+      if (group.split) {
+        libraryCard(pad, y, contentWidth, group.height, unit);
+        if (columns === 2) fill(pad + firstWidth, y + 1, 1, group.height - 2, palette.rowDivider);
+      } else if (previous && !previous.focused && !group.focused) {
+        fill(pad + 1, y, contentWidth - 2, 1, palette.rowDivider);
+      }
+      for (const [column, { row: entry, index: item }] of group.entries.entries()) {
+        const x = column === 0 ? pad : pad + firstWidth;
+        drawRow(entry, x, y, column === 0 ? firstWidth : width - pad - x, item === view.focus, {
+          grouped: true,
+          height: group.height,
+        });
+      }
     }
   }
 
@@ -394,6 +480,8 @@ export function createPlayerRenderer(
     drawHeader(view);
     if (view.nameGrid) {
       drawNameGrid(view.nameGrid);
+    } else if (view.library) {
+      drawLibrary(view);
     } else {
       const groups = rowGroups(view.rows);
       const visible = Math.max(1, Math.floor((height - header - footer + gap) / (row + gap)));

@@ -5,6 +5,9 @@ export const palette = {
   ink: '#f2ead6',
   muted: '#c4beb0',
   dark: '#1d1b16',
+  cardFill: 'rgba(14,13,20,0.30)',
+  cardFillHi: 'rgba(14,13,20,0.42)',
+  rowDivider: 'rgba(242,234,214,0.09)',
   focus: '#6fd6b4',
   green: '#94d742',
   red: '#e0453e',
@@ -22,6 +25,10 @@ export function playerShapes(ctx: MiniContext) {
     ctx.fillRect(x, y, w, h);
   };
 
+  function cornerInset(radius: number, offset: number) {
+    return offset >= radius ? 0 : Math.round(radius - Math.sqrt(radius ** 2 - (radius - offset - 0.5) ** 2));
+  }
+
   function round(x: number, y: number, w: number, h: number, radius: number, color: string) {
     const r = Math.min(radius, Math.floor(w / 2), Math.floor(h / 2));
     if (r <= 0) {
@@ -31,10 +38,45 @@ export function playerShapes(ctx: MiniContext) {
     fill(x, y + r, w, h - r * 2, color);
     ctx.fillStyle = color;
     for (let offset = 0; offset < r; offset += 1) {
-      const inset = Math.round(r - Math.sqrt(r * r - (r - offset - 0.5) ** 2));
+      const inset = cornerInset(r, offset);
       ctx.fillRect(x + inset, y + offset, w - inset * 2, 1);
       ctx.fillRect(x + inset, y + h - offset - 1, w - inset * 2, 1);
     }
+  }
+
+  function outline(x: number, y: number, w: number, h: number, radius: number, stroke: number, color: string) {
+    const outerRadius = Math.min(radius, Math.floor(w / 2), Math.floor(h / 2));
+    const innerRadius = Math.max(0, outerRadius - stroke);
+    for (let offset = 0; offset < h; offset += 1) {
+      const edge = Math.min(offset, h - offset - 1);
+      const outer = cornerInset(outerRadius, edge);
+      if (edge < stroke) {
+        fill(x + outer, y + offset, w - outer * 2, 1, color);
+      } else {
+        const inner = stroke + cornerInset(innerRadius, edge - stroke);
+        fill(x + outer, y + offset, inner - outer, 1, color);
+        fill(x + w - inner, y + offset, inner - outer, 1, color);
+      }
+    }
+  }
+
+  /** Glass list fill and shallow gloss for the Mini's integer canvas. */
+  function libraryCard(x: number, y: number, w: number, h: number, unit: number) {
+    const radius = Math.min(Math.round(16 / unit), Math.floor(w / 2), Math.floor(h / 2));
+    round(x, y, w, h, radius, palette.cardFill);
+    for (let offset = 0; offset < Math.ceil(h * 0.8); offset += 1) {
+      const at = offset / h;
+      const opacity = at < 0.45 ? 0.1 - (0.08 * at) / 0.45 : (0.02 * (0.8 - at)) / 0.35;
+      const inset = cornerInset(radius, Math.min(offset, h - offset - 1));
+      fill(x + inset, y + offset, w - inset * 2, 1, `rgba(255,255,255,${opacity.toFixed(4)})`);
+    }
+    outline(x, y, w, h, radius, 1, 'rgba(242,234,214,0.18)');
+  }
+
+  function focusLibraryRow(x: number, y: number, w: number, h: number, unit: number) {
+    const radius = Math.round(16 / unit);
+    round(x, y, w, h, radius, palette.cardFillHi);
+    outline(x, y, w, h, radius, Math.round(3 / unit), palette.focus);
   }
 
   function card(x: number, y: number, w: number, h: number, focus: boolean, unit: number) {
@@ -71,7 +113,7 @@ export function playerShapes(ctx: MiniContext) {
     round(x - radius, y - radius, radius * 2 + 1, radius * 2 + 1, radius, color);
   }
 
-  return { fill, round, card, path, disc };
+  return { fill, round, card, libraryCard, focusLibraryRow, path, disc };
 }
 
 export type PlayerShapes = ReturnType<typeof playerShapes>;

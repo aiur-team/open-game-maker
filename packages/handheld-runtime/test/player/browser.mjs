@@ -13,6 +13,7 @@ import pixelmatch from 'pixelmatch';
 import { PNG } from 'pngjs';
 
 import { backdrop640, backdrop752, fontAtlas } from '../../js/player/render-data.ts';
+import { gmMark640, gmMark752 } from '../../js/player/brand-data.ts';
 import { stagePlayerFixture } from './fixture.mjs';
 
 const file = (name) => fileURLToPath(new URL(name, import.meta.url));
@@ -28,6 +29,8 @@ const sharedImages = {
   '/backdrop640.png': Buffer.from(backdrop640, 'base64'),
   '/backdrop752.png': Buffer.from(backdrop752, 'base64'),
   '/fredoka.png': Buffer.from(fontAtlas, 'base64'),
+  '/gm-mark640.png': Buffer.from(gmMark640, 'base64'),
+  '/gm-mark752.png': Buffer.from(gmMark752, 'base64'),
 };
 
 function panelRgb565(data) {

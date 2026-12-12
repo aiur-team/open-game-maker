@@ -23,7 +23,7 @@ function surface(width: number, height: number) {
   return { render: createPlayerRenderer(canvas, register, decode), context, rectangles, fillText, register };
 }
 
-const logo = { width: 32, height: 32 } as ImageBitmap;
+const logo = { width: 16, height: 8 } as ImageBitmap;
 const library: PlayerView = {
   title: 'Library',
   library: true,
@@ -44,26 +44,47 @@ const library: PlayerView = {
 
 describe('Player artwork and list cards', () => {
   it.each([
-    { width: 640, height: 480, iconX: 26, iconY: 126, focusX: 11, focusY: 49, cardSpan: 618, titleSize: 20 },
-    { width: 752, height: 560, iconX: 34, iconY: 151, focusX: 15, focusY: 57, cardSpan: 722, titleSize: 24 },
+    {
+      width: 320,
+      height: 240,
+      iconX: 30,
+      iconY: 58,
+      iconWidth: 48,
+      iconHeight: 24,
+      pad: 7,
+      focusY: 34,
+      markW: 28,
+      markH: 17,
+      titleSize: 10,
+    },
+    {
+      width: 376,
+      height: 280,
+      iconX: 34,
+      iconY: 66,
+      iconWidth: 64,
+      iconHeight: 32,
+      pad: 9,
+      focusY: 38,
+      markW: 35,
+      markH: 21,
+      titleSize: 12,
+    },
   ])(
-    'draws the library at $width × $height',
-    ({ width, height, iconX, iconY, focusX, focusY, cardSpan, titleSize }) => {
+    'draws one grouped logo list on the $width × $height logical panel',
+    ({ width, height, iconX, iconY, iconWidth, iconHeight, pad, focusY, markW, markH, titleSize }) => {
       const { render, context, rectangles, fillText, register } = surface(width, height);
       render(library);
 
-      expect(context.drawImage).toHaveBeenNthCalledWith(
-        1,
-        { width: width / 2, height: height / 2 },
-        0,
-        0,
-        width,
-        height,
-      );
-      expect(context.drawImage).toHaveBeenNthCalledWith(2, logo, iconX, iconY);
-      expect(rectangles).toContainEqual(expect.objectContaining({ x: focusX, w: cardSpan, color: '#6fd6b4' }));
-      expect(rectangles.some(({ y, color }) => y === focusY && color === '#6fd6b4')).toBe(true);
-      expect(fillText).toHaveBeenCalledWith('Dot Chase', expect.any(Number), expect.any(Number));
+      expect(context.drawImage).toHaveBeenNthCalledWith(1, { width, height }, 0, 0, width, height);
+      expect(context.drawImage).toHaveBeenNthCalledWith(2, { width: markW, height: markH }, pad, 5, markW, markH);
+      expect(context.drawImage).toHaveBeenNthCalledWith(3, logo, iconX, iconY, iconWidth, iconHeight);
+      expect(rectangles).toContainEqual({ x: pad, y: focusY, w: 2, h: 1, color: '#6fd6b4' });
+      expect(
+        rectangles.filter(({ w, color }) => w === width - 2 * pad && color === 'rgba(14,13,20,0.30)'),
+      ).toHaveLength(2);
+      expect(fillText).not.toHaveBeenCalledWith('OGM', expect.any(Number), expect.any(Number));
+      expect(fillText).not.toHaveBeenCalledWith('Dot Chase', expect.any(Number), expect.any(Number));
       expect(fillText).toHaveBeenCalledWith('v1.3', expect.any(Number), expect.any(Number));
       expect(fillText).toHaveBeenCalledWith('Update ready', expect.any(Number), expect.any(Number));
       const [settings, sync] = fillText.mock.calls.filter(([label]) => label === 'Settings' || label === 'Sync scores');
@@ -76,8 +97,16 @@ describe('Player artwork and list cards', () => {
     },
   );
 
+  it('keeps the focused game visible when the list scrolls and falls back to its title without artwork', () => {
+    const { render, fillText } = surface(320, 240);
+    const games = Array.from({ length: 12 }, (_, index) => ({ label: `Game ${index + 1}`, kind: 'game' as const }));
+    render({ ...library, rows: [...games, ...library.rows.slice(2)], focus: games.length - 1 });
+    expect(fillText).toHaveBeenCalledWith('Game 12', expect.any(Number), expect.any(Number));
+    expect(fillText).not.toHaveBeenCalledWith('Game 1', expect.any(Number), expect.any(Number));
+  });
+
   it('keeps an unpaired settings screen and focused controls visible', () => {
-    const { render, fillText, rectangles } = surface(640, 480);
+    const { render, fillText, rectangles, context } = surface(640, 480);
     render({
       ...library,
       title: 'Settings',
@@ -100,5 +129,6 @@ describe('Player artwork and list cards', () => {
     }
     expect(rectangles).toContainEqual(expect.objectContaining({ w: 56, color: '#94d742' }));
     expect(rectangles.every(({ x, y, w, h }) => [x, y, w, h].every(Number.isInteger))).toBe(true);
+    expect(context.drawImage).toHaveBeenCalledTimes(1);
   });
 });
