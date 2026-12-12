@@ -1,0 +1,38 @@
+{
+  "screens": {
+    "new-game": {
+      "source": "prototypes/ogm-glass/NgGenre.html",
+      "route": "/new",
+      "fixture": "new-game",
+      "pendingDesignUpdate": "The approved genre selection indicator and label are not in this export; see #2551.",
+      "fonts": ["Fredoka", "Nunito"],
+      "viewports": ["390x844"],
+      "implementation": [
+        "apps/web/index.html",
+        "apps/web/public/brand/gm.webp",
+        "apps/web/src/main.tsx",
+        "apps/web/src/icons.ts",
+        "apps/web/src/components/Icon.tsx",
+        "apps/web/src/components/MenuCircle.tsx",
+        "apps/web/src/features/commands-inbox/GlowBackdrop.tsx",
+        "apps/web/src/features/commands-inbox/review-glass.css",
+        "apps/web/src/features/settings/text-scale.ts",
+        "apps/web/src/features/editor/hud/settings.ts",
+        "apps/web/src/routes/new/",
+        "apps/web/src/app/",
+        "apps/web/src/components/glass/",
+        "apps/web/src/glass-tokens.css",
+        "apps/web/src/tokens.css"
+      ],
+      "resources": [
+        "prototypes/ogm-glass/glass.css",
+        "prototypes/ogm-glass/catalogue.css",
+        "apps/web/design-parity/fonts/"
+      ],
+      "parts": {
+        "header": { "design": ".top", "live": ".new-game-head" },
+        "choices": { "design": "div[role='group']", "live": ".new-option-grid" }
+      }
+    }
+  }
+}

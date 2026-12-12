@@ -11,6 +11,7 @@ import type { ReplayRecord } from '@gm/host';
 import type { OgmHost } from '../../app/testHook';
 import { useGameMenu, useGameMenuControls } from '../../app/GameMenu';
 import { useDock } from '../../features/build-chat/dock';
+import { editorAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
 import { editJobRequest } from '../../features/build-chat/edit';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import {
@@ -81,7 +82,7 @@ import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { RoomLayer } from '../../features/room/RoomLayer';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
-import { useBranches } from '../games/useBranches';
+import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
@@ -164,6 +165,8 @@ export function GameScreen({
   /** The snapshot this frame fetched for its startup restore; ready without it is not a landed snapshot. */
   const [snapshotLoaded, setSnapshotLoaded] = useState<string>();
   const isGameRoute = useMatch('/g/:gameId') !== null;
+  const isGameRouteRef = useRef(isGameRoute);
+  isGameRouteRef.current = isGameRoute;
   const isScopeRoute = useMatch('/g/:gameId/assets/scope') !== null;
   const wantsEdit = searchParams.get('mode') === 'edit';
   const gamesOrigin = import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000';
@@ -172,6 +175,8 @@ export function GameScreen({
     queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
     queryFn: () => getGame(gameId),
     enabled: gameId !== '',
+    // Entry waits for fresh access data even when the last visit left a fresh cache entry.
+    refetchOnMount: 'always',
   });
   const me = useAdminMe(Boolean(session));
   const canCreate = creatorCapability && me.data?.capability === 'creator';
@@ -190,7 +195,7 @@ export function GameScreen({
         (!me.isError && me.attested === false) ||
         game.isPending ||
         (!game.isError && !game.isFetchedAfterMount)));
-  const accessFailed = (wantsEdit || isScopeRoute) && (game.isError || me.isError || account.isError);
+  const accessFailed = (wantsEdit || !isGameRoute) && (game.isError || me.isError || account.isError);
   /* A room peer follows the host into a read-only edit view, so it needs no edit access; set once the room is known. */
   const [roomPeer, setRoomPeer] = useState(false);
   const mode: 'play' | 'edit' = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
@@ -258,7 +263,7 @@ export function GameScreen({
   });
   const branches = useBranches(gameId === '' || !canEdit ? null : gameId);
   // Games open with the branch id in `v`; job admission only takes the canonical name of the main branch.
-  const jobBranch = branches.data?.find(({ id }) => id === branch)?.name === 'main' ? 'main' : branch;
+  const jobBranch = jobBranchName(branch, branches.data);
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const frameRef = useRef<GameFrameController | undefined>(undefined);
@@ -947,14 +952,24 @@ export function GameScreen({
   }, [frameController, mode]);
 
   useEffect(() => {
-    frameController?.setMode(mode === 'edit' && editorPlaying ? 'play' : mode);
-  }, [frameController, mode, editorPlaying]);
+    frameController?.setMode(mode === 'edit' && editorPlaying && isGameRoute ? 'play' : mode);
+  }, [frameController, mode, editorPlaying, isGameRoute]);
+
+  useEffect(() => {
+    if (mode !== 'edit' || isGameRoute || !frameController || roomId !== undefined) return;
+    frameController.pause();
+    return () => {
+      if (!menuOpenRef.current && !awayHold.current) frameController.resume();
+    };
+  }, [frameController, isGameRoute, mode, roomId]);
 
   // The editor's menu pauses a solo game like the play menu does (#1326); a room pauses through the match instead.
   useEffect(() => {
     if (mode !== 'edit' || !menuOpen || !frameController || roomId !== undefined) return;
     frameController.pause();
-    return () => frameController.resume();
+    return () => {
+      if (isGameRouteRef.current) frameController.resume();
+    };
   }, [frameController, menuOpen, mode, roomId]);
 
   useEffect(() => {
@@ -1675,23 +1690,36 @@ export function GameScreen({
       </div>
     </div>
   );
-  const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
-  const hasEditor =
-    noBuild ||
-    !!frameState.manifest?.palette?.items.length ||
-    !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
-    !!frameState.manifest?.editorPanels?.length;
   const editorChrome =
-    mode === 'edit' &&
-    hasEditor &&
-    editorManifest !== undefined &&
-    sessionView !== undefined &&
-    sessionStore !== undefined ? (
+    mode === 'edit' && editorManifest !== undefined && sessionView !== undefined && sessionStore !== undefined ? (
       <EditorChrome
         gameId={gameId}
+        gameName={game.data?.title}
+        gameImage={game.data?.coverUrl}
+        onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
         manifest={editorManifest}
+        editorSearch={searchParams.toString()}
+        onCatalogueNavigate={(path) => navigate(path)}
+        suspendEditorPortals={!isGameRoute}
+        requestedAssetSlot={
+          searchParams.has('assetPicker')
+            ? {
+                controlId: searchParams.get('assetPicker') ?? '',
+                entityId: searchParams.get('assetPickerTarget') ?? undefined,
+              }
+            : undefined
+        }
+        onAssetSlotRestored={() =>
+          setSearchParams(
+            (current) => {
+              const next = new URLSearchParams(current);
+              next.delete('assetPicker');
+              next.delete('assetPickerTarget');
+              return next;
+            },
+            { replace: true },
+          )
+        }
         sceneryAssets={scenerySource.data?.assets}
         buildPinnedAssets={!!paletteBuildId && !activePreview && !!scenerySource.data}
         session={sessionView}
@@ -1828,34 +1856,42 @@ export function GameScreen({
       className={`game-screen is-${mode === 'edit' ? 'editing' : 'playing'}${frameState.manifest?.capabilities.includes('scenery') ? ' is-scenery' : ''}${['not-saved', 'read-only', 'retrying'].includes(editStartup ?? sessionView?.saved ?? '') ? ' is-unsaved' : ''}`}
       aria-label="Play and edit"
     >
-      {mode === 'edit' ? (
-        <EditPlayBar
-          disabled={room.snapshot?.role === 'peer'}
-          onPlay={() => (editorPlaying ? requestMode('play') : setEditorPlaying(true))}
-          saved={savedLabel(editStartup ?? sessionView?.saved)}
+      <div
+        data-game-underlay
+        style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }}
+        inert={!isGameRoute}
+      >
+        {mode === 'edit' ? (
+          <EditPlayBar
+            disabled={room.snapshot?.role === 'peer'}
+            onPlay={() => (editorPlaying ? requestMode('play') : setEditorPlaying(true))}
+            saved={savedLabel(editStartup ?? sessionView?.saved)}
+          />
+        ) : null}
+        <GameEditWorkspace
+          editing={mode === 'edit'}
+          onPanelMap={() => setPanelMapOpen((value) => !value)}
+          onPanelMapClose={() => setPanelMapOpen(false)}
+          panelChat={
+            !!editorChrome &&
+            !!frameState.manifest?.editorPanels?.length &&
+            !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)
+          }
+          game={gameStage}
+          conversation={{
+            gameId,
+            branchId: jobBranch,
+            title: game.data?.title ?? '',
+            ...conversation,
+            reading: searchParams.get('composer') === 'stacked' ? 'stacked' : 'inline',
+          }}
+          editor={editorChrome}
         />
-      ) : null}
-      <GameEditWorkspace
-        editing={mode === 'edit'}
-        onPanelMap={() => setPanelMapOpen((value) => !value)}
-        onPanelMapClose={() => setPanelMapOpen(false)}
-        panelChat={
-          !!editorChrome &&
-          !!frameState.manifest?.editorPanels?.length &&
-          !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)
-        }
-        game={gameStage}
-        conversation={{
-          gameId,
-          branchId: jobBranch,
-          title: game.data?.title ?? '',
-          ...conversation,
-          reading: searchParams.get('composer') === 'stacked' ? 'stacked' : 'inline',
-        }}
-        editor={editorChrome}
-      />
+      </div>
       {/* The map maker edits the scene document, not the running build: a game that failed to load waits behind it. */}
-      {playFailed && !(isScopeRoute && verified && !me.isError && !account.isError) ? (
+      {playFailed &&
+      (isGameRoute || isScopeRoute || accessFailed) &&
+      !(isScopeRoute && verified && !me.isError && !account.isError) ? (
         <div className="screen-error" role="alert">
           {frameState.errorCode === 'runtime-unsupported' ? (
             <p>This game isn’t available to play here yet.</p>
@@ -1879,21 +1915,30 @@ export function GameScreen({
         </div>
       ) : null}
       {canEdit && pendingBuild ? (
-        <ReapplyCard
-          report={pendingBuild.report}
-          onConfirm={(choices) => {
-            void submitReapply(gameId, branch, choices)
-              .then(() => {
-                setAdopted({ gameId, branch, snapshot: pendingBuild.snapshot });
-                setPendingBuild(undefined);
-              })
-              .catch(() => pushToast('Update failed'));
-          }}
-        />
+        <div style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }} inert={!isGameRoute}>
+          <ReapplyCard
+            report={pendingBuild.report}
+            onConfirm={(choices) => {
+              void submitReapply(gameId, branch, choices)
+                .then(() => {
+                  setAdopted({ gameId, branch, snapshot: pendingBuild.snapshot });
+                  setPendingBuild(undefined);
+                })
+                .catch(() => pushToast('Update failed'));
+            }}
+          />
+        </div>
       ) : null}
       {(!isScopeRoute || (!me.isError && !account.isError)) &&
       (canEdit || (verified && (me.data?.platformRole === 'qa' || (isScopeRoute && !accessPending)))) ? (
-        <Outlet context={{ readOnly: !canEdit, accessUnavailable: game.isError, retryAccess: () => game.refetch() }} />
+        <Outlet
+          context={{
+            readOnly: !canEdit,
+            accessUnavailable: game.isError,
+            retryAccess: () => game.refetch(),
+            jobBranch,
+          }}
+        />
       ) : null}
     </section>
   );

@@ -26,6 +26,9 @@ export const EnergyServes = z.enum(['coding', 'images', 'voice', 'deploy']);
 // How a reading is known: reported by the provider, estimated from listed prices, or unknown (missing or stale).
 export const EnergyBasis = z.enum(['reported', 'estimate', 'unknown']);
 
+// A reserved source id carries the job's binding without adding fields to the strict v1 bundle.
+export const ENERGY_BINDING_SOURCE_PREFIX = 'ogm:energy-binding:';
+
 // null = no limit set, or usage unknown: shown as unknown, never as full or empty.
 const Percent = z.number().min(0).max(100).nullable();
 
@@ -42,6 +45,13 @@ export const EnergySource = z
     stale: z.boolean(),
   })
   .strict();
+
+// Badge levels use the same thresholds as the Energy ring; an unknown share is never full or empty.
+export function energyLevelFromUsedPercent(usedPercent: number | null): z.infer<typeof EnergyLevel> {
+  if (usedPercent === null) return 'unknown';
+  if (usedPercent >= 100) return 'critical';
+  return usedPercent > 75 ? 'limited' : 'healthy';
+}
 
 export const EnergyView = z
   .object({

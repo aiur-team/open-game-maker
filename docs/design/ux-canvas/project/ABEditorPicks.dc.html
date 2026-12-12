@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Editor: add assets</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="catalogue.css">
+<link rel="stylesheet" href="asset-browser.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}</style>
+</helmet>
+<div class="g phone rim">
+<img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt="Dusk Helm map" style="position:absolute;left:0;top:0;width:100%;height:330px;object-fit:cover;object-position:52% 60%">
+<a class="orb sm" href="Editor.dc.html" aria-label="Back to the editor" style="position:absolute;left:10px;top:10px"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div class="pane strong cat" style="position:absolute;left:0;right:0;bottom:0;top:250px;border-radius:28px 28px 0 0;display:flex;flex-direction:column;padding-top:8px">
+<div aria-hidden="true" style="align-self:center;width:44px;height:5px;border-radius:3px;background:rgba(242,234,214,.35);margin-bottom:8px;flex:none"></div>
+<div style="position:relative;flex:1;min-height:0"><dc-import name="AssetBrowser" surface="picks" game="{{ true }}" hint-size="100%,100%"></dc-import></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

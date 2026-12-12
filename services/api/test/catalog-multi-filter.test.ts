@@ -87,6 +87,27 @@ it('reads repeated kind, pack and style parameters as any-of filters', async () 
     expect(toolBody.facets.style).toMatchObject({ 'pixel-art': 1, 'flat-cartoon': 1, any: 1 });
     expect((await ids('kind=tool&style=any')).ids).toContain(tool.id);
     expect((await ids('kind=tool&style=chunky-low-poly')).ids).not.toContain(tool.id);
+
+    const editor = await app.request('/api/catalog/assets?editorKind=music&limit=1', { headers: asUser('u_multi') });
+    expect(editor.status).toBe(200);
+    expect(await editor.json()).toMatchObject({ editorFilterApplied: true });
+    const editorTiles = await app.request('/api/catalog/assets?editorKind=music&limit=1&view=tile', {
+      headers: asUser('u_multi'),
+    });
+    expect(editorTiles.status).toBe(200);
+    expect(await editorTiles.json()).toMatchObject({ editorFilterApplied: true });
+    const unfiltered = await app.request('/api/catalog/assets?limit=1', { headers: asUser('u_multi') });
+    const { nextCursor } = (await unfiltered.json()) as { nextCursor: string };
+    expect(
+      (
+        await app.request(`/api/catalog/assets?editorKind=music&limit=1&cursor=${nextCursor}`, {
+          headers: asUser('u_multi'),
+        })
+      ).status,
+    ).toBe(409);
+    expect((await app.request('/api/catalog/assets?editorKind=bogus', { headers: asUser('u_multi') })).status).toBe(
+      400,
+    );
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

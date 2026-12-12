@@ -2,7 +2,7 @@ import { useMemo, useState, type CSSProperties } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ScopeChoices } from '@ogm/contracts';
 
-import { CatalogueSearch, GlassButton, GlassOption, LicenceBadge } from '../../components/glass';
+import { CatalogueSearch, GlassButton, GlassFontPreview, GlassFontTile } from '../../components/glass';
 import { assetLicence } from '../catalogue/licence';
 import {
   changeFontStyle,
@@ -52,18 +52,14 @@ export function FontsStep({
   const textFamily = useFontPreview(textFace?.previews.source, fontWeightRange(textFace), fontFaceStyle(textFace));
   return (
     <div className="new-fonts">
-      <div className="new-font-preview" role="img" aria-label={`${title}. ${subtitle}`}>
-        {background && <img src={background} alt="" />}
-        <span className="new-font-preview-shade" />
-        <div className="new-font-preview-copy">
-          <span className="new-font-preview-title" style={fontStyle(titleFamily, value.title)}>
-            {title}
-          </span>
-          <span className="new-font-preview-subtitle" style={fontStyle(textFamily, value.gameText)}>
-            {subtitle}
-          </span>
-        </div>
-      </div>
+      <GlassFontPreview
+        appearance="new-game"
+        title={title}
+        subtitle={subtitle}
+        image={background}
+        titleStyle={fontStyle(titleFamily, value.title)}
+        subtitleStyle={fontStyle(textFamily, value.gameText)}
+      />
       {fonts.isPending ? (
         <p>Loading fonts…</p>
       ) : fonts.isError ? (
@@ -196,19 +192,17 @@ function FontTile({
   const face: FontAsset | undefined = group.faces.find(({ id }) => id === choice?.assetId);
   const family = useFontPreview(face?.previews.source, fontWeightRange(face), fontFaceStyle(face));
   return (
-    <div className="new-font-tile">
-      <GlassOption
-        accent="create"
-        material="catalogue"
-        label={group.family}
-        icon={<span style={fontStyle(family, choice)}>{sample}</span>}
-        selected={selected}
-        onClick={onSelect}
-      />
-      {face && <LicenceBadge kind={assetLicence(face)} />}
-      {face && /^(?:SIL-)?OFL(?:-|$)/i.test(face.license) && <LicenceBadge kind="OFL" />}
-      <small>{group.categories[0] ?? group.pack.title}</small>
-    </div>
+    <GlassFontTile
+      appearance="new-game"
+      name={group.family}
+      sample={sample}
+      sampleStyle={fontStyle(family, choice)}
+      detail={group.categories[0] ?? group.pack.title}
+      licence={face && assetLicence(face)}
+      openFontLicense={face && /^(?:SIL-)?OFL(?:-|$)/i.test(face.license)}
+      selected={selected}
+      onSelect={onSelect}
+    />
   );
 }
 

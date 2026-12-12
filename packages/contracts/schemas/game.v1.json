@@ -115,6 +115,147 @@
       "minLength": 1,
       "maxLength": 80
     },
+    "ownedData": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9][a-z0-9_-]*$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "pattern": "^[^\\u0000-\\u001f\\u007f]+$"
+        },
+        "accepts": {
+          "minItems": 1,
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "zip",
+              "folder",
+              "files"
+            ]
+          },
+          "uniqueItems": true
+        },
+        "detect": {
+          "minItems": 1,
+          "maxItems": 32,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 256,
+                "allOf": [
+                  {
+                    "pattern": "^(?!\\.{1,2}(?:\\/|$))(?![\\s\\S]*\\/\\.{1,2}(?:\\/|$))[^/\\\\\\u0000-\\u001f\\u007f]+(?:\\/[^/\\\\\\u0000-\\u001f\\u007f]+)*$"
+                  },
+                  {
+                    "pattern": "^(?!(?:[^/]+\\/)*(?:__[pP][rR][oO][tT][oO]__|__[dD][eE][fF][iI][nN][eE][gG][eE][tT][tT][eE][rR]__|__[dD][eE][fF][iI][nN][eE][sS][eE][tT][tT][eE][rR]__|__[lL][oO][oO][kK][uU][pP][gG][eE][tT][tT][eE][rR]__|__[lL][oO][oO][kK][uU][pP][sS][eE][tT][tT][eE][rR]__|[cC][oO][nN][sS][tT][rR][uU][cC][tT][oO][rR]|[hH][aA][sS][oO][wW][nN][pP][rR][oO][pP][eE][rR][tT][yY]|[iI][sS][pP][rR][oO][tT][oO][tT][yY][pP][eE][oO][fF]|[pP][rR][oO][pP][eE][rR][tT][yY][iI][sS][eE][nN][uU][mM][eE][rR][aA][bB][lL][eE]|[pP][rR][oO][tT][oO][tT][yY][pP][eE]|[tT][oO][lL][oO][cC][aA][lL][eE][sS][tT][rR][iI][nN][gG]|[tT][oO][sS][tT][rR][iI][nN][gG]|[vV][aA][lL][uU][eE][oO][fF])(?:\\/|$))"
+                  },
+                  {
+                    "pattern": "^(?:[^\\ud800-\\udfff]|[\\ud800-\\udbff][\\udc00-\\udfff])*$"
+                  },
+                  {
+                    "pattern": "^(?!(?:[^/]*\\/)*[^/]{256})"
+                  }
+                ]
+              }
+            },
+            "required": [
+              "path"
+            ],
+            "additionalProperties": false
+          },
+          "uniqueItems": true
+        },
+        "editions": {
+          "minItems": 1,
+          "maxItems": 16,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 64,
+                "pattern": "^[a-z0-9][a-z0-9_-]*$"
+              },
+              "sha256": {
+                "type": "object",
+                "propertyNames": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 256,
+                  "allOf": [
+                    {
+                      "pattern": "^(?!\\.{1,2}(?:\\/|$))(?![\\s\\S]*\\/\\.{1,2}(?:\\/|$))[^/\\\\\\u0000-\\u001f\\u007f]+(?:\\/[^/\\\\\\u0000-\\u001f\\u007f]+)*$"
+                    },
+                    {
+                      "pattern": "^(?!(?:[^/]+\\/)*(?:__[pP][rR][oO][tT][oO]__|__[dD][eE][fF][iI][nN][eE][gG][eE][tT][tT][eE][rR]__|__[dD][eE][fF][iI][nN][eE][sS][eE][tT][tT][eE][rR]__|__[lL][oO][oO][kK][uU][pP][gG][eE][tT][tT][eE][rR]__|__[lL][oO][oO][kK][uU][pP][sS][eE][tT][tT][eE][rR]__|[cC][oO][nN][sS][tT][rR][uU][cC][tT][oO][rR]|[hH][aA][sS][oO][wW][nN][pP][rR][oO][pP][eE][rR][tT][yY]|[iI][sS][pP][rR][oO][tT][oO][tT][yY][pP][eE][oO][fF]|[pP][rR][oO][pP][eE][rR][tT][yY][iI][sS][eE][nN][uU][mM][eE][rR][aA][bB][lL][eE]|[pP][rR][oO][tT][oO][tT][yY][pP][eE]|[tT][oO][lL][oO][cC][aA][lL][eE][sS][tT][rR][iI][nN][gG]|[tT][oO][sS][tT][rR][iI][nN][gG]|[vV][aA][lL][uU][eE][oO][fF])(?:\\/|$))"
+                    },
+                    {
+                      "pattern": "^(?:[^\\ud800-\\udfff]|[\\ud800-\\udbff][\\udc00-\\udfff])*$"
+                    },
+                    {
+                      "pattern": "^(?!(?:[^/]*\\/)*[^/]{256})"
+                    }
+                  ]
+                },
+                "additionalProperties": {
+                  "type": "string",
+                  "pattern": "^[a-f0-9]{64}$"
+                },
+                "minProperties": 1,
+                "maxProperties": 32
+              }
+            },
+            "required": [
+              "id",
+              "sha256"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "mount": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 256,
+          "allOf": [
+            {
+              "pattern": "^\\/(?!(?:[dD][eE][vV]|[pP][rR][oO][cC]|[sS][yY][sS]|[tT][mM][pP]|[hH][oO][mM][eE]|[pP][eE][rR][sS][iI][sS][tT][eE][nN][tT])(?:\\/|$))(?!\\.{1,2}(?:\\/|$))(?![\\s\\S]*\\/\\.{1,2}(?:\\/|$))[^/\\\\\\u0000-\\u001f\\u007f]+(?:\\/[^/\\\\\\u0000-\\u001f\\u007f]+)*$"
+            },
+            {
+              "pattern": "^\\/(?!(?:[^/]+\\/)*(?:__[pP][rR][oO][tT][oO]__|__[dD][eE][fF][iI][nN][eE][gG][eE][tT][tT][eE][rR]__|__[dD][eE][fF][iI][nN][eE][sS][eE][tT][tT][eE][rR]__|__[lL][oO][oO][kK][uU][pP][gG][eE][tT][tT][eE][rR]__|__[lL][oO][oO][kK][uU][pP][sS][eE][tT][tT][eE][rR]__|[cC][oO][nN][sS][tT][rR][uU][cC][tT][oO][rR]|[hH][aA][sS][oO][wW][nN][pP][rR][oO][pP][eE][rR][tT][yY]|[iI][sS][pP][rR][oO][tT][oO][tT][yY][pP][eE][oO][fF]|[pP][rR][oO][pP][eE][rR][tT][yY][iI][sS][eE][nN][uU][mM][eE][rR][aA][bB][lL][eE]|[pP][rR][oO][tT][oO][tT][yY][pP][eE]|[tT][oO][lL][oO][cC][aA][lL][eE][sS][tT][rR][iI][nN][gG]|[tT][oO][sS][tT][rR][iI][nN][gG]|[vV][aA][lL][uU][eE][oO][fF])(?:\\/|$))"
+            },
+            {
+              "pattern": "^(?:[^\\ud800-\\udfff]|[\\ud800-\\udbff][\\udc00-\\udfff])*$"
+            },
+            {
+              "pattern": "^(?!(?:[^/]*\\/)*[^/]{256})"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "accepts",
+        "detect",
+        "mount"
+      ],
+      "additionalProperties": false
+    },
     "genres": {
       "maxItems": 4,
       "type": "array",
@@ -960,6 +1101,619 @@
         "maxSeats"
       ],
       "additionalProperties": false
+    },
+    "maxPlayers": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 8
+    },
+    "assetBudgets": {
+      "anyOf": [
+        {
+          "type": "object",
+          "properties": {
+            "lazy": {
+              "anyOf": [
+                {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string"
+                  },
+                  "additionalProperties": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "mobile": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "desktop": {
+                            "anyOf": [
+                              {
+                                "type": "number",
+                                "minimum": 0
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          }
+                        },
+                        "additionalProperties": {}
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "additionalProperties": {}
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "portable": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "standard": {
+              "type": "number",
+              "const": 1
+            },
+            "targets": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "mini",
+                  "handheld-linux",
+                  "handheld-android",
+                  "deck"
+                ]
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "ogm"
+            },
+            "requires": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "webgl2",
+                  "canvas2d",
+                  "canvas2d-subset",
+                  "dom",
+                  "wasm",
+                  "webaudio",
+                  "touch",
+                  "stick",
+                  "keyboard",
+                  "network",
+                  "rooms",
+                  "text-keyboard"
+                ]
+              }
+            },
+            "entries": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "mini",
+                  "handheld-linux",
+                  "handheld-android",
+                  "deck"
+                ]
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "entry": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "requires": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "webgl2",
+                        "canvas2d",
+                        "canvas2d-subset",
+                        "dom",
+                        "wasm",
+                        "webaudio",
+                        "touch",
+                        "stick",
+                        "keyboard",
+                        "network",
+                        "rooms",
+                        "text-keyboard"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "entry",
+                  "requires"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "render": {
+              "type": "object",
+              "properties": {
+                "default": {
+                  "type": "object",
+                  "properties": {
+                    "api": {
+                      "type": "string",
+                      "enum": [
+                        "webgl2",
+                        "canvas2d",
+                        "canvas2d-subset"
+                      ]
+                    },
+                    "logical": {
+                      "type": "object",
+                      "properties": {
+                        "w": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "h": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "w",
+                        "h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fit": {
+                      "type": "string",
+                      "enum": [
+                        "responsive",
+                        "fixed",
+                        "integer"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "api",
+                    "fit"
+                  ],
+                  "additionalProperties": false
+                },
+                "web": {
+                  "type": "object",
+                  "properties": {
+                    "api": {
+                      "type": "string",
+                      "enum": [
+                        "webgl2",
+                        "canvas2d",
+                        "canvas2d-subset"
+                      ]
+                    },
+                    "logical": {
+                      "type": "object",
+                      "properties": {
+                        "w": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "h": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "w",
+                        "h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fit": {
+                      "type": "string",
+                      "enum": [
+                        "responsive",
+                        "fixed",
+                        "integer"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "api",
+                    "fit"
+                  ],
+                  "additionalProperties": false
+                },
+                "mini": {
+                  "type": "object",
+                  "properties": {
+                    "api": {
+                      "type": "string",
+                      "enum": [
+                        "webgl2",
+                        "canvas2d",
+                        "canvas2d-subset"
+                      ]
+                    },
+                    "logical": {
+                      "type": "object",
+                      "properties": {
+                        "w": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "h": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "w",
+                        "h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fit": {
+                      "type": "string",
+                      "enum": [
+                        "responsive",
+                        "fixed",
+                        "integer"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "api",
+                    "fit"
+                  ],
+                  "additionalProperties": false
+                },
+                "handheld-linux": {
+                  "type": "object",
+                  "properties": {
+                    "api": {
+                      "type": "string",
+                      "enum": [
+                        "webgl2",
+                        "canvas2d",
+                        "canvas2d-subset"
+                      ]
+                    },
+                    "logical": {
+                      "type": "object",
+                      "properties": {
+                        "w": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "h": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "w",
+                        "h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fit": {
+                      "type": "string",
+                      "enum": [
+                        "responsive",
+                        "fixed",
+                        "integer"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "api",
+                    "fit"
+                  ],
+                  "additionalProperties": false
+                },
+                "handheld-android": {
+                  "type": "object",
+                  "properties": {
+                    "api": {
+                      "type": "string",
+                      "enum": [
+                        "webgl2",
+                        "canvas2d",
+                        "canvas2d-subset"
+                      ]
+                    },
+                    "logical": {
+                      "type": "object",
+                      "properties": {
+                        "w": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "h": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "w",
+                        "h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fit": {
+                      "type": "string",
+                      "enum": [
+                        "responsive",
+                        "fixed",
+                        "integer"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "api",
+                    "fit"
+                  ],
+                  "additionalProperties": false
+                },
+                "deck": {
+                  "type": "object",
+                  "properties": {
+                    "api": {
+                      "type": "string",
+                      "enum": [
+                        "webgl2",
+                        "canvas2d",
+                        "canvas2d-subset"
+                      ]
+                    },
+                    "logical": {
+                      "type": "object",
+                      "properties": {
+                        "w": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        },
+                        "h": {
+                          "type": "integer",
+                          "exclusiveMinimum": 0,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "w",
+                        "h"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "fit": {
+                      "type": "string",
+                      "enum": [
+                        "responsive",
+                        "fixed",
+                        "integer"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "api",
+                    "fit"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": [
+                "default"
+              ],
+              "additionalProperties": false
+            },
+            "sim": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "pad": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 32
+              },
+              "additionalProperties": {
+                "type": "string",
+                "enum": [
+                  "south",
+                  "east",
+                  "west",
+                  "north",
+                  "l1",
+                  "r1",
+                  "l2",
+                  "r2",
+                  "select",
+                  "up",
+                  "down",
+                  "left",
+                  "right"
+                ]
+              }
+            },
+            "budgets": {
+              "type": "object",
+              "propertyNames": {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "mini",
+                  "handheld-linux",
+                  "handheld-android",
+                  "deck"
+                ]
+              },
+              "additionalProperties": {
+                "type": "object",
+                "properties": {
+                  "bundle": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "boot": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "peak": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "gpuTextures": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "maxTexture": {
+                    "type": "integer",
+                    "exclusiveMinimum": 0,
+                    "maximum": 9007199254740991
+                  },
+                  "decodedAudio": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "additionalProperties": false
+              }
+            },
+            "text": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "initials",
+                  "name",
+                  "code"
+                ]
+              }
+            },
+            "offlineModes": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "required": [
+            "standard",
+            "targets",
+            "requires",
+            "render"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "standard": {
+              "type": "number",
+              "const": 1
+            },
+            "targets": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "enum": [
+                  "web",
+                  "mini",
+                  "handheld-linux",
+                  "handheld-android",
+                  "deck"
+                ]
+              }
+            },
+            "kind": {
+              "type": "string",
+              "const": "rom"
+            },
+            "rom": {
+              "type": "object",
+              "properties": {
+                "system": {
+                  "type": "string",
+                  "const": "gba"
+                },
+                "file": {
+                  "type": "string",
+                  "pattern": "^(?!(?:[^/]+\\/)*\\.{1,2}\\/)(?:[A-Za-z0-9._ -]+\\/)*[A-Za-z0-9._ -]+\\.gba$"
+                },
+                "sram": {
+                  "type": "string",
+                  "const": "srm"
+                }
+              },
+              "required": [
+                "system",
+                "file",
+                "sram"
+              ],
+              "additionalProperties": false
+            }
+          },
+          "required": [
+            "standard",
+            "targets",
+            "kind",
+            "rom"
+          ],
+          "additionalProperties": false
+        }
+      ]
     },
     "overrides": {
       "type": "object",

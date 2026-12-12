@@ -5,6 +5,7 @@ import type { ResolvedCard } from '@ogm/asset-cards';
 import {
   CATALOG_KINDS,
   CATALOG_RIGHTS,
+  CatalogSearchBusyError,
   familyFor,
   formatCatalogRow,
   formatRow,
@@ -13,6 +14,7 @@ import {
   searchCatalogue,
   setFor,
   TOOLS_PACK,
+  withFullCatalogSearchLock,
   type CatalogKind,
   type CatalogRightsFilter,
 } from '@ogm/asset-cards/catalogue-search';
@@ -21,8 +23,13 @@ import { assetScopeMatcher, resolveAssetScope, type ResolvedAssetScope } from '@
 
 import { assetScopeLocation, catalogScopePacks, currentAssetScopeLocation, readAssetScope } from '../../asset-scope.js';
 import { CARD_KIND_ALIASES, CATALOG_FILTER_FLAGS, FILTER_FLAGS, catalogTag, toQuery } from '../../assets-query.js';
-import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
+
+function reportBusySearch(error: unknown): never {
+  if (error instanceof CatalogSearchBusyError) throw new CommandError(error.message);
+  throw error;
+}
 
 /** An installed tools pack can supply the first pack in an otherwise empty catalogue. */
 async function hasSearchCatalogue(root: string): Promise<boolean> {
@@ -136,7 +143,7 @@ export const command: GmCommand = {
     }
     let scope: ResolvedAssetScope | undefined;
     let toolScope: ResolvedAssetScope | undefined;
-    if (savedScope && !anyScope) {
+    if (savedScope && !anyScope && !allowed) {
       const packs = await catalogScopePacks(assetsRoot);
       scope = resolveAssetScope(savedScope, packs);
       // Art-pack inclusions do not prevent discovering tools. Explicit tool selections and exclusions still win.
@@ -175,8 +182,6 @@ export const command: GmCommand = {
       q.gameFamily = undefined;
       q.gameSets = undefined;
       q.gamePacks = undefined;
-      scope = undefined;
-      toolScope = undefined;
     }
     if (leaves) ctx.emit('assets.family_exception', { family: gameFamily, reason, query: args.join(' ') });
     // The catalogue and CLI share one index and ordering; a game lock is a filter on those results.
@@ -223,7 +228,9 @@ export const command: GmCommand = {
       };
       // A persisted snapshot: rebuilding the full projection per call took a minute on the real library (#1771).
       const matches: Record<string, number> = {};
-      const hits = (await searchCatalogue(assetsRoot, query, offset + ctx.limit, matches)).slice(offset);
+      const hits = (
+        await searchCatalogue(assetsRoot, query, offset + ctx.limit, matches).catch(reportBusySearch)
+      ).slice(offset);
       for (const hit of hits) {
         if (ctx.json) printJson(ctx, hit.card ?? hit.asset);
         else ctx.out(formatCatalogRow(hit));
@@ -232,98 +239,108 @@ export const command: GmCommand = {
         ctx.err('no hits. Try: fewer words, --include-draft, or gm assets facets');
       const line = worded && !ctx.json ? matchSummary(matches, offset, hits.length) : undefined;
       if (line) ctx.err(line);
-      // Tools rank below a pack's same-named assets ("snow" has hundreds of models), so name the matching tools
-      // under every worded search; agents look here before building from scratch (#1617).
-      if (worded && !ctx.json && offset === 0 && !query.kind && !hits.some(({ asset }) => asset.kind === 'tool')) {
-        const tools = await searchCatalogue(assetsRoot, { ...query, kind: 'tool' }, 3);
+      // A crowded first page can hide matching tools below same-named pack assets (#1617).
+      if (
+        worded &&
+        !ctx.json &&
+        offset === 0 &&
+        hits.length === ctx.limit &&
+        !query.kind &&
+        !hits.some(({ asset }) => asset.kind === 'tool')
+      ) {
+        const tools = await searchCatalogue(assetsRoot, { ...query, kind: 'tool' }, 3).catch(reportBusySearch);
         for (const hit of tools) if (hit.asset.cardType !== 'collection') ctx.err(`tool: ${formatCatalogRow(hit)}`);
       }
       ctx.emit('assets.search', { args, flags: { ...flags, help: undefined }, hits: hits.length });
       return EXIT.ok;
     }
-    // The card loaders are imported only here, so a catalogue search skips their start-up cost (#1896).
-    const { ATLAS_PACK, cardById, isAtlasSpriteId, loadIndex, search, searchAtlas } = await import('@ogm/asset-cards');
-    const index = await loadIndex(assetsRoot);
-    if (q.sameRigAs && !index.cards.some((card) => card.id === q.sameRigAs)) {
-      throw new UsageError(`unknown card id "${q.sameRigAs}"`, 'gm assets search <words> to find an id');
-    }
-    if (flags.rights)
-      throw new UsageError('--rights requires an ordinary catalogue search', 'gm assets search --rights cc0');
-    const catalogueOnly = ['pack', 'style', 'license', 'tag'].find((name) => flags[name] !== undefined);
-    const unsupported = catalogueOnly ?? (flags['ai-generated'] === true ? 'ai-generated' : undefined);
-    if (unsupported)
-      throw new UsageError(
-        `--${unsupported} requires an ordinary catalogue search`,
-        `gm assets search <words> --${unsupported}${unsupported === 'ai-generated' ? '' : ' <value>'}`,
+    return withFullCatalogSearchLock(assetsRoot, async () => {
+      // The card loaders are imported only here, so a catalogue search skips their start-up cost (#1896).
+      const { ATLAS_PACK, cardById, isAtlasSpriteId, loadIndex, search, searchAtlas } =
+        await import('@ogm/asset-cards');
+      const index = await loadIndex(assetsRoot);
+      if (q.sameRigAs && !index.cards.some((card) => card.id === q.sameRigAs)) {
+        throw new UsageError(`unknown card id "${q.sameRigAs}"`, 'gm assets search <words> to find an id');
+      }
+      if (flags.rights)
+        throw new UsageError('--rights requires an ordinary catalogue search', 'gm assets search --rights cc0');
+      const catalogueOnly = ['pack', 'style', 'license', 'tag'].find((name) => flags[name] !== undefined);
+      const unsupported = catalogueOnly ?? (flags['ai-generated'] === true ? 'ai-generated' : undefined);
+      if (unsupported)
+        throw new UsageError(
+          `--${unsupported} requires an ordinary catalogue search`,
+          `gm assets search <words> --${unsupported}${unsupported === 'ai-generated' ? '' : ' <value>'}`,
+        );
+      if (allUses)
+        throw new UsageError(
+          '--use all requires an ordinary catalogue search (no specialist card filters)',
+          'gm assets search <words> --use all',
+        );
+      // Specialist card filters use the card vocabulary; translate catalogue aliases for those searches.
+      const alias = q.kind && CARD_KIND_ALIASES[q.kind];
+      if (alias) {
+        q.kind = alias.kind;
+        q.subkind = [alias.subkind, q.subkind].filter(Boolean).join('/') || undefined;
+      }
+      const allowedAtlas =
+        allowed && !allowedPacks.has(ATLAS_PACK)
+          ? [...allowed]
+              .filter(isAtlasSpriteId)
+              .map((id) => cardById(assetsRoot, index, id))
+              .filter((card): card is ResolvedCard => card !== undefined && packOf(card.id) === ATLAS_PACK)
+          : undefined;
+      const inScope = scope ? assetScopeMatcher(scope) : () => true;
+      const inToolScope = toolScope ? assetScopeMatcher(toolScope) : inScope;
+      const want = offset + ctx.limit;
+      const atlasHits = allowedAtlas
+        ? search({ ...index, cards: allowedAtlas.filter((card) => !excluded.has(card.id)) }, { ...q, limit: want })
+        : searchAtlas(assetsRoot, index, { ...q, limit: want }, allowed ? [...excluded] : undefined);
+      const atlas = atlasHits.filter((card) => inScope(card.id));
+      const atlasSubjectPrefix = `t1:${ATLAS_PACK}/subjects/`;
+      const indexed = search(
+        {
+          ...index,
+          cards: index.cards.filter(
+            (card) =>
+              !card.id.startsWith(atlasSubjectPrefix) &&
+              !excluded.has(card.id) &&
+              (card.card_type === 'asset' && card.kind === 'tool' ? inToolScope(card.id) : inScope(card.id)) &&
+              (!allowed || allowed.has(card.id) || allowedPacks.has(packOf(card.id) ?? '')),
+          ),
+        },
+        { ...q, limit: undefined },
       );
-    if (allUses)
-      throw new UsageError(
-        '--use all requires an ordinary catalogue search (no specialist card filters)',
-        'gm assets search <words> --use all',
-      );
-    // Specialist card filters use the card vocabulary; translate catalogue aliases for those searches.
-    const alias = q.kind && CARD_KIND_ALIASES[q.kind];
-    if (alias) {
-      q.kind = alias.kind;
-      q.subkind = [alias.subkind, q.subkind].filter(Boolean).join('/') || undefined;
-    }
-    const allowedAtlas =
-      allowed && !allowedPacks.has(ATLAS_PACK)
-        ? [...allowed]
-            .filter(isAtlasSpriteId)
-            .map((id) => cardById(assetsRoot, index, id))
-            .filter((card): card is ResolvedCard => card !== undefined && packOf(card.id) === ATLAS_PACK)
-        : undefined;
-    const inScope = scope ? assetScopeMatcher(scope) : () => true;
-    const inToolScope = toolScope ? assetScopeMatcher(toolScope) : inScope;
-    const want = offset + ctx.limit;
-    const atlasHits = allowedAtlas
-      ? search({ ...index, cards: allowedAtlas.filter((card) => !excluded.has(card.id)) }, { ...q, limit: want })
-      : searchAtlas(assetsRoot, index, { ...q, limit: want }, allowed ? [...excluded] : undefined);
-    const atlas = atlasHits.filter((card) => inScope(card.id));
-    const atlasSubjectPrefix = `t1:${ATLAS_PACK}/subjects/`;
-    const indexed = search(
-      {
-        ...index,
-        cards: index.cards.filter(
-          (card) =>
-            !card.id.startsWith(atlasSubjectPrefix) &&
-            !excluded.has(card.id) &&
-            (card.card_type === 'asset' && card.kind === 'tool' ? inToolScope(card.id) : inScope(card.id)) &&
-            (!allowed || allowed.has(card.id) || allowedPacks.has(packOf(card.id) ?? '')),
-        ),
-      },
-      { ...q, limit: undefined },
-    );
-    const merged: typeof indexed = [];
-    const seen = new Set<string>();
-    for (let at = 0; merged.length < want && (at < indexed.length || at < atlas.length); at += 1) {
-      for (const card of [indexed[at], atlas[at]]) {
-        if (card && !seen.has(card.id) && merged.length < want) {
-          seen.add(card.id);
-          merged.push(card);
+      const merged: typeof indexed = [];
+      const seen = new Set<string>();
+      for (let at = 0; merged.length < want && (at < indexed.length || at < atlas.length); at += 1) {
+        for (const card of [indexed[at], atlas[at]]) {
+          if (card && !seen.has(card.id) && merged.length < want) {
+            seen.add(card.id);
+            merged.push(card);
+          }
         }
       }
-    }
-    const hits = merged.slice(offset);
-    const matches: Record<string, number> = {};
-    const indexedIds = new Set(indexed.map((card) => card.id));
-    for (const card of [...indexed, ...atlas.filter((card) => !indexedIds.has(card.id))]) {
-      const pack = packOf(card.id) ?? card.id;
-      matches[pack] = (matches[pack] ?? 0) + 1;
-    }
-    for (const card of hits) {
-      if (ctx.json) printJson(ctx, card);
-      else {
-        const subject = packOf(card.id) === ATLAS_PACK ? card.describe?.objects?.[0]?.replaceAll('-', ' ') : undefined;
-        ctx.out(`${formatRow(card)}${subject ? `  [subject: ${subject}]` : ''}`);
+      const hits = merged.slice(offset);
+      const matches: Record<string, number> = {};
+      const indexedIds = new Set(indexed.map((card) => card.id));
+      for (const card of [...indexed, ...atlas.filter((card) => !indexedIds.has(card.id))]) {
+        const pack = packOf(card.id) ?? card.id;
+        matches[pack] = (matches[pack] ?? 0) + 1;
       }
-    }
-    if (hits.length === 0 && !ctx.json && offset === 0)
-      ctx.err('no hits. Try: fewer words, --include-draft, or gm assets facets');
-    const line = worded && !ctx.json ? matchSummary(matches, offset, hits.length) : undefined;
-    if (line) ctx.err(line);
-    ctx.emit('assets.search', { args, flags: { ...flags, help: undefined }, hits: hits.length });
-    return EXIT.ok;
+      for (const card of hits) {
+        if (ctx.json) printJson(ctx, card);
+        else {
+          const subject =
+            packOf(card.id) === ATLAS_PACK ? card.describe?.objects?.[0]?.replaceAll('-', ' ') : undefined;
+          ctx.out(`${formatRow(card)}${subject ? `  [subject: ${subject}]` : ''}`);
+        }
+      }
+      if (hits.length === 0 && !ctx.json && offset === 0)
+        ctx.err('no hits. Try: fewer words, --include-draft, or gm assets facets');
+      const line = worded && !ctx.json ? matchSummary(matches, offset, hits.length) : undefined;
+      if (line) ctx.err(line);
+      ctx.emit('assets.search', { args, flags: { ...flags, help: undefined }, hits: hits.length });
+      return EXIT.ok;
+    }).catch(reportBusySearch);
   },
 };

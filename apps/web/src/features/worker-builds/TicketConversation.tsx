@@ -5,12 +5,13 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import { AiurComposer } from '../build-chat/AiurComposer';
+import { inlineTextAttachment } from '../build-chat/attachments';
 import { createReplyReader } from '../voice-preferences/reply-reader';
 import { ConversationReviews } from './ConversationReviews';
 import '../build-chat/conversation-modal.css';
 import '../build-chat/chat.css';
 import './review-sheet.css';
-import { GlassButton, GlassDialog, GlassOrb, GlassSegmented } from '../../components/glass';
+import { GlassChatStep, GlassButton, GlassDialog, GlassOrb, GlassSegmented } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 
 export type ConversationTarget =
@@ -139,7 +140,7 @@ export function TicketConversation({
         body: file,
       });
     const id = crypto.randomUUID();
-    pasted.current.set(id, `${file.name}:\n${await file.text()}`);
+    pasted.current.set(id, await inlineTextAttachment(file));
     return { id, kind: 'text', name: file.name, mime: 'text/plain', bytes: Math.max(1, file.size) } as ChatAttachment;
   };
   const post = async (_ticket: string, text: string, ids: string[] = []) => {
@@ -172,7 +173,11 @@ export function TicketConversation({
           onValueChange={(value) => setTab(value === 'reviews' ? 'reviews' : 'chat')}
         />
       )}
-      {conversation.data?.workerState === 'running' && <p role="status">Working</p>}
+      {conversation.data?.workerState === 'running' && (
+        <GlassChatStep state="working" role="status">
+          Working
+        </GlassChatStep>
+      )}
       <div
         className="build-chat-messages"
         ref={messagesRef}
@@ -236,6 +241,9 @@ export function TicketConversation({
             readAloud
             jobId={ticket.ticket}
             voiceTarget={voiceTarget}
+            assetGame={'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId }}
+            taggedMessageLimit={10_000}
+            inlineTextAttachments
             postText={post}
             uploadAttachment={upload}
             attachmentsEnabled={!('source' in ticket)}

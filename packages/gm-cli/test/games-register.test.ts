@@ -125,6 +125,21 @@ it('takes --repo-visibility instead of asking GitHub', async () => {
   expect(invalid.code).toBe(2);
 });
 
+it('registers an imported checkout with a case-insensitive Git suffix', async () => {
+  const home = tempDir();
+  const checkout = fixtureCheckout(home);
+  execFileSync('git', ['-C', checkout, 'remote', 'set-url', 'origin', 'https://github.com/example/fixture-repo.GIT']);
+  const fetchMock = vi.fn(
+    async () => new Response(JSON.stringify({ id: 'g-fixture', ownerId: 'u-owner' }), { status: 201 }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  const env = { OGM_INTERNAL_TOKEN: 'fixture-token-long-enough', OGM_API_PORT: '8000' };
+  const args = registerArgs.map((arg) => (arg === 'games/fixture' ? '.' : arg));
+  const result = await gm([...args, '--repo-visibility', 'private'], { home, env });
+  expect(result.code).toBe(0);
+  expect(fetchMock).toHaveBeenCalledOnce();
+});
+
 it('registers a standalone game at the repository root and publishes from that root', async () => {
   const home = tempDir();
   const checkout = fixtureCheckout(home);

@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play, tablet</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="cellar-ui.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&amp;family=Nunito:wght@600;700&amp;display=swap">
+<style>
+body{margin:0}
+a{color:#ffb648}a:hover{color:#ffd889}
+</style>
+</helmet>
+<div class="gc-screen gc-tablet" style="width: 820px; height: 1180px">
+  <img class="gc-scene" src="assets/scene-820x1180.jpg" alt="">
+  <div class="gc-hud-left">
+    <div class="gc-chip gc-hearts" role="img" aria-label="Health 5 of 5">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+      <svg viewBox="0 0 256 256" aria-hidden="true"><path class="gc-heart-full" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg>
+    </div>
+    <div class="gc-chip">
+      <div class="gc-count" role="img" aria-label="Health potions 2">
+        <span class="gc-count-tag"><img src="assets/potion-health.png" alt=""><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></svg></span>
+        <span>2</span>
+      </div>
+      <div class="gc-sep"></div>
+      <div class="gc-count" role="img" aria-label="Fire potions 1">
+        <span class="gc-count-tag"><img src="assets/potion-fire.png" alt=""><svg viewBox="0 0 256 256" aria-hidden="true"><path fill="currentColor" d="M128 228c-42 0-72-28-72-68 0-48 40-72 48-132 36 22 64 56 64 96 12-6 20-18 24-32 16 18 24 42 24 68 0 40-30 68-88 68Z"/></svg></span>
+        <span>1</span>
+      </div>
+    </div>
+  </div>
+  <div class="gc-hud-right">
+    <div class="gc-chip gc-floor" role="img" aria-label="Floor 2 of 3">
+      <img src="assets/stairs.png" alt="" style="width: 28px; height: 28px; display: block">
+      <div><b>2</b><span>/3</span></div>
+    </div>
+    <div class="gc-chip">
+      <div class="gc-count gc-zero" role="img" aria-label="Goblins left 0">
+        <img src="assets/character-orc.png" alt="">
+        <span>0</span>
+      </div>
+      <div class="gc-sep"></div>
+      <div class="gc-count" role="img" aria-label="Coins 11">
+        <img src="assets/coin.png" alt="" style="width: 24px; height: 24px">
+        <span>11</span>
+      </div>
+    </div>
+  </div>
+  <button class="host-orb" type="button" aria-label="Menu"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M48 76h160M48 128h160M48 180h160"/></g></svg></button>
+  <div class="host-stick" role="img" aria-label="Move"><span></span></div>
+  <button class="host-btn host-btn-attack" type="button" aria-label="Attack"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M216 40v40l-96 96-40-40 96-96Z"/><path d="m64 128 64 64M92 164l-52 52"/></g></svg></button>
+  <button class="host-btn host-btn-heal" type="button" aria-label="Drink health potion"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 216S40 164 40 100a48 48 0 0 1 88-26 48 48 0 0 1 88 26c0 64-88 116-88 116Z"/></g></svg></button>
+  <button class="host-btn host-btn-fire" type="button" aria-label="Throw fire potion"><svg viewBox="0 0 256 256" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"><path d="M128 228c-42 0-72-28-72-68 0-48 40-72 48-132 36 22 64 56 64 96 12-6 20-18 24-32 16 18 24 42 24 68 0 40-30 68-88 68Z"/><path d="M128 228c-18 0-32-14-32-32 0-24 20-36 32-60 12 24 32 36 32 60 0 18-14 32-32 32Z"/></g></svg></button>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":820,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

@@ -1,11 +1,9 @@
-import type { EditorCommand } from '@ogm/contracts/browser';
+import type { EditorCommand, PlacementResult } from '@ogm/contracts/browser';
 
-import { Icon } from '../../components/Icon';
-import { GlassOrb } from '../../components/glass';
+import { GlassDevControl, GlassDevControlGroup, GlassDevSwatches } from '../../components/glass/GlassDevPanel';
 
 import { ControlWidget, type ControlContext } from './Inspector';
 import type { InstanceCountChange } from './instanceCount';
-import type { PlacementResult } from '@ogm/contracts/browser';
 
 type Props = {
   contexts: readonly ControlContext[];
@@ -23,46 +21,38 @@ export function DevPanelControls({ contexts, changedIds, onReset, onCommand, onI
     groups.set(group, [...(groups.get(group) ?? []), context]);
   }
   return [...groups].map(([group, contexts]) => (
-    <section className="dev-control-group" key={group} aria-label={group}>
-      <h3>{group}</h3>
+    <GlassDevControlGroup key={group} label={group}>
       {contexts.map((context) => {
         const { control, value } = context;
         const changed = changedIds.has(control.id);
+        const reset = changed ? { label: `Reset ${control.label}`, onReset: () => onReset(control.id) } : undefined;
+        const slider = control.widget.kind === 'slider' ? { changed, reset } : undefined;
         return (
-          <div className={`dev-control${changed ? ' is-changed' : ''}`} key={control.id}>
-            <span>{control.label}</span>
+          <GlassDevControl key={control.id} label={control.label} changed={changed} reset={slider ? undefined : reset}>
             {control.widget.kind === 'color' && control.widget.palette?.length ? (
-              <div className="dev-control-swatches" role="group" aria-label={control.label}>
-                {control.widget.palette.map((color) => (
-                  <button
-                    key={color}
-                    type="button"
-                    aria-label={`${control.label}: ${color}`}
-                    aria-pressed={value === color}
-                    style={{ backgroundColor: color }}
-                    onClick={() =>
-                      onCommand({ op: 'set', control: control.id, targets: context.targets, value: color })
-                    }
-                  />
-                ))}
-              </div>
+              <GlassDevSwatches
+                label={control.label}
+                value={typeof value === 'string' ? value : undefined}
+                options={control.widget.palette.map((color) => ({
+                  value: color,
+                  label: `${control.label}: ${color}`,
+                  color,
+                }))}
+                onValueChange={(color) =>
+                  onCommand({ op: 'set', control: control.id, targets: context.targets, value: color })
+                }
+              />
             ) : (
-              <ControlWidget context={context} onCommand={onCommand} onInstanceCount={onInstanceCount} />
+              <ControlWidget
+                context={context}
+                onCommand={onCommand}
+                onInstanceCount={onInstanceCount}
+                sliderState={slider}
+              />
             )}
-            {control.widget.kind === 'slider' && typeof value === 'number' ? (
-              <output className="dev-control-value">
-                {value}
-                {control.widget.unit ?? ''}
-              </output>
-            ) : null}
-            {changed ? (
-              <GlassOrb size="sm" aria-label={`Reset ${control.label}`} onClick={() => onReset(control.id)}>
-                <Icon name="undo" />
-              </GlassOrb>
-            ) : null}
-          </div>
+          </GlassDevControl>
         );
       })}
-    </section>
+    </GlassDevControlGroup>
   ));
 }

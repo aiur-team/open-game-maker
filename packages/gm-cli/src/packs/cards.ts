@@ -111,7 +111,11 @@ function defaultRights(date: string): NonNullable<AssetCard['rights']> {
   };
 }
 
-async function measuredFields(item: Item, file: string): Promise<Partial<AssetCard>> {
+async function measuredFields(
+  item: Item,
+  file: string,
+  drawnView: NonNullable<AssetCard['sprite']>['drawn_view'] = 'none',
+): Promise<Partial<AssetCard>> {
   const extension = extname(file).slice(1).toLowerCase();
   if (extension === 'glb' || extension === 'gltf') {
     const measured = await measureGltf(file);
@@ -132,7 +136,7 @@ async function measuredFields(item: Item, file: string): Promise<Partial<AssetCa
     return {
       image: measured.image,
       look: measured.look,
-      sprite: { drawn_view: 'none', ...(item.vendor?.tilePx ? { tile_px: item.vendor.tilePx } : {}) },
+      sprite: { drawn_view: drawnView, ...(item.vendor?.tilePx ? { tile_px: item.vendor.tilePx } : {}) },
     };
   }
   return { flags: ['needs-review'] };
@@ -171,6 +175,11 @@ export async function createCards(options: CreateCardsOptions): Promise<CardSet>
         version: options.version,
         origin: options.origin,
         counts,
+        ...(options.styleFamily === 'isometric-2d' &&
+        (!options.cameras || options.cameras.every((camera) => camera === 'isometric')) &&
+        options.items.some((item) => item.kind === 'sprite')
+          ? { drawn_view: 'iso' as const }
+          : {}),
         pack_manifest: `${options.top}/${options.id}/pack.json`,
         hash_manifest: `${options.top}/${options.id}/${options.version}/${options.hashManifest}`,
         files_total: options.filesTotal,
@@ -198,9 +207,11 @@ export async function createCards(options: CreateCardsOptions): Promise<CardSet>
         ),
       ),
     );
-    const measured: Partial<AssetCard> = await measuredFields(item, join(options.extracted, item.path)).catch(() => ({
-      flags: ['needs-review'],
-    }));
+    const measured: Partial<AssetCard> = await measuredFields(
+      item,
+      join(options.extracted, item.path),
+      collection.collection_info?.drawn_view,
+    ).catch(() => ({ flags: ['needs-review'] }));
     let localId = slugFor(item.path) || primary.sha256.slice(7, 19);
     if (localId.length > 180) localId = `${localId.slice(0, 160)}-${primary.sha256.slice(7, 19)}`;
     const baseId = localId;

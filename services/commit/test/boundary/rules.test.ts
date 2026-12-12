@@ -107,6 +107,46 @@ describe('size rule', () => {
 });
 
 describe('secret rule', () => {
+  it('allows documented environment placeholders, paths and short settings through the release boundary', () => {
+    const path = 'games/restorebound/docs/character-art-inventory.md';
+    const content = [
+      'OGM_BLOB_ROOT=<blob-store-root> node games/restorebound/scripts/character-lineup.mjs',
+      'OGM_BLOB_ROOT=$BLOB_STORE_ROOT',
+      'AIUR_WORKTREE=${WORKTREE_ROOT}',
+      'GITHUB_TOKEN=...',
+      'OGM_BLOB_ROOT=/var/lib/open-game-maker/approved-blob-store',
+      'OGM_BLOB_ROOT=~/projects/open-game-maker/approved-blob-store',
+      'OGM_BLOB_ROOT=relative/path/to/approved-blob-store/',
+      'OGM_BLOB_ROOT="local files/blob store"',
+      '# OGM_BLOB_ROOT=~/.local/share/ogm/blobs,',
+      'NETLIFY_MODE=dev',
+      'OGM_ENABLED=true',
+      'OGM_WORKERS=1',
+    ].join('\n');
+
+    expect(evaluateTree(input({ files: [file(path, { content })] }))).toEqual({ allowed: true, reasons: [] });
+  });
+
+  it('still refuses synthetic credentials in environment assignments and near permitted examples', () => {
+    const opaque = 'aB3dE5gH7jK9mN2pQ4rS6tV8xY0zQwLu1cD2eF3g';
+    const github = `ghp_${'a'.repeat(36)}`;
+    const lines = [
+      `OGM_API_TOKEN=${opaque}`,
+      `OGM_API_TOKEN=${'a'.repeat(40)}`,
+      `GITHUB_TOKEN=${github}`,
+      `OGM_BLOB_ROOT=/var/lib/${opaque}/builds`,
+      `OGM_BLOB_ROOT=<blob-store-root> GITHUB_TOKEN=${github}`,
+      `OGM_BLOB_ROOT=<blob-store-root> NETLIFY_AUTH_TOKEN=${'a'.repeat(40)}`,
+    ];
+    const path = 'docs/release.md';
+    const verdict = evaluateTree(input({ files: [file(path, { content: lines.join('\n') })] }));
+
+    expect(verdict.allowed).toBe(false);
+    expect(verdict.reasons.filter(({ code }) => code === 'secret')).toEqual(
+      lines.map((_, index) => ({ code: 'secret', path, detail: `token-like string at line ${index + 1}` })),
+    );
+  });
+
   it('allows complete asset IDs while detecting adjacent secrets and incomplete IDs', () => {
     const id = 't1:limezu-modern-interiors/file-8c9b6504b5f5fa04a131a79f@2026-10-30';
     const token = 'aB3dE5gH7jK9mN2pQ4rS6tV8xY0z+/=_';

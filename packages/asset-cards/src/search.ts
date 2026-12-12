@@ -144,8 +144,10 @@ function scoreFields(fields: [number, string[]][], queryTokens: string[]): numbe
   return total;
 }
 
-/** The rig a card's skeleton is, plus the rig whose clips it can play (`retarget_rig_id`). */
+/** A model's own and retarget rigs, or the rig a standalone animation targets. */
 function rigIdsOf(card: ResolvedCard): string[] {
+  const targetRigId = card.kind === 'anim' ? card.anim?.target_rig_id : undefined;
+  if (targetRigId) return [targetRigId];
   return [card.rig?.rig_id, card.rig?.retarget_rig_id].filter((id): id is string => Boolean(id));
 }
 
@@ -214,7 +216,13 @@ export function passes(index: CardIndex, card: ResolvedCard, q: SearchQuery): bo
   }
   if (
     q.gameFamily &&
-    !(tool ? toolFitsFamily(toolStyles, q.gameFamily, card.resolved.style_family) : inFamily(card, q.gameFamily))
+    !(tool
+      ? toolFitsFamily(toolStyles, q.gameFamily, card.resolved.style_family)
+      : inFamily(card, q.gameFamily) ||
+        (q.gameFamily === 'isometric-2d' &&
+          !card.resolved.style_family &&
+          card.collection &&
+          index.collections[card.collection]?.collection_info?.drawn_view === 'iso'))
   )
     return false;
   if (q.gameSets?.length && card.resolved.style_family !== 'any' && !tool) {

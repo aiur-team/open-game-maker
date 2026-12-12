@@ -1,9 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ControlDecl, DesignDoc, EditorCommand, GameManifest } from '@ogm/contracts/browser';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassPane } from '../../components/glass';
+import { GlassOrb } from '../../components/glass';
+import {
+  GlassDevAction,
+  GlassDevControlGroup,
+  GlassEditorPick,
+  GlassEditorPicks,
+} from '../../components/glass/GlassDevPanel';
 import { DevPanel } from './DevPanel';
-import { DevPanelIcon } from './DevPanelIcon';
 import { DevPanelControls } from './DevPanelControls';
 import { SplitCompare } from './SplitCompare';
 import { usePanelNavigation } from './panel-navigation';
@@ -206,7 +211,7 @@ export function DevPanelHost({
   if (available.length === 0) return null;
   return (
     <div className="dev-panel-host">
-      <GlassPane strong role="navigation" className="dev-panel-picks" aria-label="Editor panels">
+      <GlassEditorPicks className="dev-panel-picks">
         <GlassOrb
           aria-label={railOpen ? 'Minimize editor panels' : 'Show editor panels'}
           aria-expanded={railOpen}
@@ -223,10 +228,10 @@ export function DevPanelHost({
         </GlassOrb>
         {railOpen &&
           available.map((item) => (
-            <GlassOrb
+            <GlassEditorPick
               key={item.id}
-              aria-label={labels[item.id]}
-              pressed={item.id === panel?.id}
+              id={item.id}
+              selected={item.id === panel?.id}
               onClick={() => {
                 navigation.closeChat();
                 if (item.id === 'map') {
@@ -237,33 +242,19 @@ export function DevPanelHost({
                   setSelected(item.id === selected ? undefined : item.id);
                 }
               }}
-            >
-              <DevPanelIcon id={item.id} />
-            </GlassOrb>
+            />
           ))}
         {railOpen && (
-          <GlassOrb
-            aria-label="Chat"
+          <GlassEditorPick
+            id="chat"
             onClick={() => {
               setSelected(undefined);
               navigation.closeMap();
               navigation.chat();
             }}
-          >
-            <svg
-              viewBox="0 0 24 24"
-              width="22"
-              height="22"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="2"
-              aria-hidden="true"
-            >
-              <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />
-            </svg>
-          </GlassOrb>
+          />
         )}
-      </GlassPane>
+      </GlassEditorPicks>
       {panel ? (
         <DevPanel
           key={panel.id}
@@ -286,20 +277,15 @@ export function DevPanelHost({
             />
           </fieldset>
           {[...actionGroups].map(([group, actions]) => (
-            <section className="dev-control-group" aria-label={group} key={group}>
-              <h3>{group}</h3>
-              {actions.map((action) => (
-                <GlassButton
-                  size="sm"
-                  className="dev-panel-action"
-                  key={action.id}
-                  disabled={readOnly}
-                  onClick={() => onAction(action.id)}
-                >
-                  {action.label}
-                </GlassButton>
-              ))}
-            </section>
+            <GlassDevControlGroup label={group} key={group}>
+              <div className="dev-panel-action-row">
+                {actions.map((action) => (
+                  <GlassDevAction key={action.id} disabled={readOnly} onClick={() => onAction(action.id)}>
+                    {action.label}
+                  </GlassDevAction>
+                ))}
+              </div>
+            </GlassDevControlGroup>
           ))}
         </DevPanel>
       ) : null}

@@ -13,6 +13,7 @@ export {
 export {
   GlassActivityBanner,
   GlassActivityRow,
+  GlassAssetChip,
   GlassChatMessage,
   GlassComposerChrome,
   GlassMenu,
@@ -28,6 +29,7 @@ export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice } from './Glas
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';
+export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
 export { AnimationPreview } from './catalogue/AnimationPreview';
 export { EditorPicker, type EditorPickerAsset, type EditorAssetSelection } from './catalogue/EditorPicker';
 export { CatalogueDetail } from './catalogue/CatalogueDetail';
@@ -36,3 +38,36 @@ export { MapPreview } from './catalogue/MapPreview';
 export { ModelPreview } from './catalogue/ModelPreview';
 export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
+export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
+export {
+  GlassAdjustTile,
+  GlassDrillTally,
+  GlassFontPreview,
+  GlassFontTile,
+  GlassStepDots,
+  GlassSummaryRow,
+  GlassWantButtons,
+} from './GlassNewGame';
+export {
+  GlassDevAction,
+  GlassDevControl,
+  GlassDevControlGroup,
+  GlassDevPanel,
+  GlassDevPanelActions,
+  GlassDevSwatches,
+  GlassEditorPick,
+  GlassEditorPicks,
+} from './GlassDevPanel';
+export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
+export type {
+  AssetBrowserCategory,
+  AssetBrowserFacet,
+  AssetBrowserGroup,
+  AssetBrowserImage,
+  AssetBrowserItem,
+  AssetBrowserScope,
+  AssetBrowserSort,
+  AssetBrowserSurface,
+  AssetBrowserWaveformLoader,
+  GlassAssetBrowserProps,
+} from './asset-browser/types';

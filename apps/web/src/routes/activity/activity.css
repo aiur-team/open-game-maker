@@ -60,13 +60,10 @@
   flex: 1;
   overflow-wrap: anywhere;
 }
-.activity-idle,
 .activity-error {
   flex-direction: row;
   align-items: center;
   font: var(--ogm-component-row-title-font);
-}
-.activity-error {
   border: 1px solid var(--ogm-role-danger);
   background: color-mix(in srgb, var(--ogm-role-danger) 18%, transparent);
 }
