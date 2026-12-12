@@ -15,6 +15,8 @@ import {
 import { readTar, writeTar, type TarMember } from './tar.js';
 
 const miniBudget = PROFILES.mini.budgets.bundle!;
+// Keep in sync with PAK_MANIFEST_MAX in the handheld runtime.
+const manifestMaxBytes = 1024 * 1024;
 const metadataPath = 'portable.json';
 const sizeOfSram = 32 * 1024;
 const outerBundleFiles = ['credits.json', 'rights.json', 'budget-report.json'];
@@ -176,7 +178,7 @@ export async function packPak(bundleDir: string, outFile: string, identity?: { s
   const manifest = ogmPakManifestSchema.parse({ ...base, ...game });
   checkRom(manifest);
   const manifestBytes = Buffer.from(`${JSON.stringify(manifest)}\n`);
-  if (manifestBytes.length > MINI_PAK_HARD_MAX_BYTES) throw new Error('Mini pak manifest exceeds the payload ceiling');
+  if (manifestBytes.length > manifestMaxBytes) throw new Error(`Mini pak manifest exceeds ${manifestMaxBytes} bytes`);
   const result = await writeTar(outFile, [{ path: OGMPAK_MANIFEST_FILE, bytes: manifestBytes }, ...entries]);
   return { manifest, pakSha256: result.sha256, pakBytes: result.size, largest, verdict };
 }
@@ -188,9 +190,11 @@ export async function readPak(file: string) {
   const seen = new Set<string>();
   for await (const member of readTar(file, MINI_PAK_HARD_MAX_BYTES * 2)) {
     if (!manifest) {
-      if (member.path !== OGMPAK_MANIFEST_FILE || member.bytes.length > MINI_PAK_HARD_MAX_BYTES) {
+      if (member.path !== OGMPAK_MANIFEST_FILE) {
         throw new Error(`Pak first member must be ${OGMPAK_MANIFEST_FILE}`);
       }
+      if (member.bytes.length > manifestMaxBytes)
+        throw new Error(`Mini pak manifest exceeds ${manifestMaxBytes} bytes`);
       manifest = ogmPakManifestSchema.parse(JSON.parse(member.bytes.toString('utf8')));
       manifestBytes = member.bytes;
       checkPaths([OGMPAK_MANIFEST_FILE, 'game.json', ...Object.keys(manifest.files)]);

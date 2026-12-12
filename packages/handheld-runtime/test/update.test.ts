@@ -393,6 +393,25 @@ describe('Player updates', () => {
     expect(fs.readText(`${gameDir}/${newBuild}/.ok`)).toBeNull();
   });
 
+  it('finishes pruning old game builds after the current pointer was written', async () => {
+    const { fs, platform, library } = harness();
+    const obsoleteBuild = 'bld_01JF0000000000000000000003';
+    fs.put(`${gameDir}/${obsoleteBuild}/game.js`, 'old build');
+    fs.json(`${gameDir}/${newBuild}/game.json`, { version: '1.3.0' });
+    fs.json(`${gameDir}/${newBuild}/ogmpak.json`, { v: 1 });
+    fs.json(`${gameDir}/${newBuild}/.ok`, { sha256: library.games[0].sha256 });
+    fs.put(`${gameDir}/previous`, `${oldBuild}\n`);
+    fs.put(`${gameDir}/current`, `${newBuild}\n`);
+
+    await createUpdater(platform).applyStagedOnStart();
+
+    expect(fs.readText(`${gameDir}/current`)).toBe(`${newBuild}\n`);
+    expect(fs.readText(`${gameDir}/previous`)).toBe(`${oldBuild}\n`);
+    expect(fs.stat(`${gameDir}/${oldBuild}/ogmpak.json`)).not.toBeNull();
+    expect(fs.stat(`${gameDir}/${obsoleteBuild}`)).toBeNull();
+    expect(fs.stat(`${gameDir}/${newBuild}/.ok`)).toBeNull();
+  });
+
   it('discards bad paks, retries once, and never extracts a bad digest', async () => {
     const { fs, platform, library, net } = harness();
     library.runtime = null;
@@ -656,6 +675,24 @@ describe('Player updates', () => {
     expect(fs.readText(`${runtime}/${oldRuntime}/run.sh`)).toBe('');
   });
 
+  it('reclaims an unmarked runtime extraction after the library supersedes it', async () => {
+    const { fs, platform, library } = harness();
+    const obsolete = `${runtime}/0.3.9`;
+    fs.put(`${obsolete}/run.sh`, 'extracted but not marked');
+    fs.put(`${runtime}/previous`, '0.2.9\n');
+    fs.put(`${runtime}/0.2.9/run.sh`, 'fallback runtime');
+    fs.free = () => (fs.stat(obsolete) ? 0 : Infinity);
+    library.games = [];
+
+    const updater = createUpdater(platform);
+    await updater.backgroundCheck();
+
+    expect(fs.stat(obsolete)).toBeNull();
+    expect(fs.readText(`${runtime}/${oldRuntime}/run.sh`)).toBe('');
+    expect(fs.readText(`${runtime}/0.2.9/run.sh`)).toBe('fallback runtime');
+    expect(updater.state().items).toMatchObject([{ to: newRuntime, status: 'staged' }]);
+  });
+
   it('retries an unmarked extraction from the cached library after a write failure', async () => {
     const { fs, platform, library, net } = harness();
     library.runtime = null;
@@ -672,6 +709,29 @@ describe('Player updates', () => {
     expect(updater.state().items[0].status).toBe('installed');
     expect(fs.readText(`${gameDir}/current`)).toBe(`${newBuild}\n`);
     expect(net.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('replaces incomplete staged payloads with matching verification markers', async () => {
+    const { fs, platform, library, net } = harness();
+    const [game] = library.games;
+    const gameStage = `${root}/cache/staged/${game.slug}/${game.buildId}`;
+    const runtimeStage = `${runtime}/${newRuntime}`;
+    fs.json(`${gameStage}/.ok`, { sha256: game.sha256 });
+    fs.json(`${runtimeStage}/.ok`, { sha256: library.runtime!.sha256 });
+    fs.json(`${runtimeStage}/runtime.json`, { v: 1, target: 'miyoo-mini', version: newRuntime });
+    fs.free = () => (fs.stat(gameStage) || fs.stat(runtimeStage) ? 0 : Infinity);
+
+    const updater = createUpdater(platform);
+    await updater.backgroundCheck();
+
+    expect(net.get.mock.calls.map(([url]) => url)).toEqual([
+      expect.stringContaining('/library?'),
+      game.url,
+      library.runtime!.url,
+    ]);
+    await expect(updater.updateAll()).resolves.toEqual({ restart: true });
+    expect(fs.readText(`${gameDir}/current`)).toBe(`${newBuild}\n`);
+    expect(fs.readText(`${runtime}/current`)).toBe(`${newRuntime}\n`);
   });
 
   it('installs with one press while a background download is pending', async () => {

@@ -120,7 +120,14 @@ const pairErrors = new Map<number, UpdateErrorCode>([
   [422, 'pairing_key'],
 ]);
 
-type GameStage = { dir: string; slug: string; buildId: string; title: string; installedAt: string };
+type GameStage = {
+  dir: string;
+  buildId: string;
+  title: string;
+  installedAt: string;
+  sha256: string;
+  minRuntime?: string;
+};
 const noRestart = { restart: false };
 
 export function createUpdater(platform: UpdatePlatform, settings: Partial<UpdateSettings> = {}): Updater {
@@ -262,9 +269,9 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
 
   function inspectStage(dir: string, slug: string, buildId: string): GameStage | null {
     const marker = jsonObject(readJson(`${dir}/.ok`, 1024));
+    if (!marker) return null;
     const stamp = jsonObject(readJson(`${dir}/game.json`, 4096));
     if (
-      !marker ||
       !stamp ||
       stamp.slug !== slug ||
       stamp.buildId !== buildId ||
@@ -277,20 +284,25 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     ) {
       return null;
     }
-    if (
-      typeof marker.minRuntime === 'string' &&
-      runtimeVersion.test(marker.minRuntime) &&
-      compareVersions(marker.minRuntime, runtimeInUse()) > 0
-    ) {
-      return null;
-    }
     return {
       dir,
-      slug,
       buildId,
       title: typeof stamp.version === 'string' ? `${stamp.title} ${stamp.version}` : stamp.title,
       installedAt: stamp.installedAt,
+      sha256: marker.sha256,
+      minRuntime:
+        typeof marker.minRuntime === 'string' && runtimeVersion.test(marker.minRuntime) ? marker.minRuntime : undefined,
     };
+  }
+
+  function finishGameInstall(dir: string, buildId: string): void {
+    const previous = pointer(dir, 'previous', buildIdPattern);
+    for (const name of fs.list(dir)) {
+      if (buildIdPattern.test(name) && name !== buildId && name !== previous)
+        fs.remove(`${dir}/${name}`, { recursive: true });
+    }
+    if (previous && previous !== buildId) fs.remove(`${dir}/${previous}/.ok`);
+    fs.remove(`${dir}/${buildId}/.ok`);
   }
 
   function installGames(): string[] {
@@ -301,7 +313,10 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
       const gameDir = `${games}/${slug}`;
       const stagedDir = `${staged}/${slug}`;
       const current = gameCurrent(gameDir);
-      if (current && fs.stat(`${gameDir}/${current}/.ok`)) fs.remove(`${gameDir}/${current}/.ok`);
+      if (current && current === pointer(gameDir, 'current', buildIdPattern) && fs.stat(`${gameDir}/${current}/.ok`)) {
+        // The pointer was committed before its cleanup finished.
+        finishGameInstall(gameDir, current);
+      }
       // Scan the installed directory too. A power cut can happen after the
       // verified tree moves but before the pointer write completes.
       const candidates: GameStage[] = [];
@@ -311,7 +326,7 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
           const path = `${dir}/${buildId}`;
           if (!fs.stat(`${path}/.ok`)) continue;
           const stage = inspectStage(path, slug, buildId);
-          if (stage) candidates.push(stage);
+          if (stage && !isDeferred(stage.minRuntime)) candidates.push(stage);
         }
       }
       candidates.sort((a, b) => b.installedAt.localeCompare(a.installedAt) || b.buildId.localeCompare(a.buildId));
@@ -328,12 +343,7 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
       }
       if (current) fs.writeAtomic(`${gameDir}/previous`, `${current}\n`);
       fs.writeAtomic(`${gameDir}/current`, `${selected.buildId}\n`);
-      const previous = pointer(gameDir, 'previous', buildIdPattern);
-      for (const name of fs.list(gameDir)) {
-        if (buildIdPattern.test(name) && name !== selected.buildId && name !== previous)
-          fs.remove(`${gameDir}/${name}`, { recursive: true });
-      }
-      fs.remove(`${target}/.ok`);
+      finishGameInstall(gameDir, selected.buildId);
       const item = state.items.find(
         (candidate) => candidate.kind === 'game' && candidate.key === slug && candidate.buildId === selected.buildId,
       );
@@ -494,12 +504,16 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     }
   }
 
-  function removeInterruptedExtractions(parent: string, versionPattern: RegExp, discardUnmarked = false): void {
+  function removeInterruptedExtractions(
+    parent: string,
+    versionPattern: RegExp,
+    discardUnmarked: (version: string) => boolean,
+  ): void {
     // The serialized update queue has no unpack request in flight here.
     for (const name of fs.list(parent)) {
       const path = `${parent}/${name}`;
       const temporary = name.endsWith('.tmp') && versionPattern.test(name.slice(0, -4));
-      const stagingDir = discardUnmarked && versionPattern.test(name);
+      const stagingDir = versionPattern.test(name) && discardUnmarked(name);
       if ((!temporary && !stagingDir) || !fs.stat(path)?.isDir) continue;
       if (temporary || !fs.stat(`${path}/.ok`)) fs.remove(path, { recursive: true });
     }
@@ -510,7 +524,11 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
   }
 
   function alreadyStaged(item: UpdateItem): boolean {
-    return jsonObject(readJson(`${stagePath(item)}/.ok`, 1024))?.sha256 === item.sha256;
+    const dir = stagePath(item);
+    if (item.kind === 'runtime') {
+      return jsonObject(readJson(`${dir}/.ok`, 1024))?.sha256 === item.sha256 && validRuntime(dir, item.to);
+    }
+    return item.buildId !== undefined && inspectStage(dir, item.key, item.buildId)?.sha256 === item.sha256;
   }
 
   function plan(result: Library): UpdateItem[] {
@@ -609,10 +627,16 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     const items = plan(parsed);
     removeObsoleteDownloads(items);
     removeBadRuntimePayloads();
-    removeInterruptedExtractions(runtimes, runtimeVersion);
+    const retainedRuntimes = retainedRuntimeVersions();
+    const current = runtimeInUse();
+    removeInterruptedExtractions(
+      runtimes,
+      runtimeVersion,
+      (version) => !retainedRuntimes.has(version) && compareVersions(version, current) > 0,
+    );
     for (const slug of fs.list(staged)) {
       if (slugPattern.test(slug) && fs.stat(`${staged}/${slug}`)?.isDir)
-        removeInterruptedExtractions(`${staged}/${slug}`, buildIdPattern, true);
+        removeInterruptedExtractions(`${staged}/${slug}`, buildIdPattern, () => true);
     }
     library = parsed;
     nextCheckAt = windowAfter(parsed.checkAfterSec);
@@ -740,9 +764,9 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
       need += item.sizeBytes * 2.2 - retained;
       const dir = stagePath(item);
       fs.remove(`${dir}.tmp`, { recursive: true });
-      // A failed marker write can leave the full extraction taking up the retry's space.
+      // The staged payload is unusable and can take up the space needed for its replacement.
       const canDiscard = item.kind === 'game' || !retainedRuntimes.has(item.to);
-      if (canDiscard && fs.stat(dir)?.isDir && !fs.stat(`${dir}/.ok`)) fs.remove(dir, { recursive: true });
+      if (canDiscard && fs.stat(dir)?.isDir) fs.remove(dir, { recursive: true });
     }
     if (fs.free(root) < need) {
       fail('space');

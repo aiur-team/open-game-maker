@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { budgetVerdict, packPak, readPak, unpackPak } from '../src/handheld/pack.js';
 import { stageMiniForPublish } from '../src/handheld/publish-step.js';
 import { smokePak } from '../src/handheld/smoke.js';
-import { readTar } from '../src/handheld/tar.js';
+import { readTar, writeTar } from '../src/handheld/tar.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/handheld/bundle-mini/', import.meta.url));
 const ogmrt = process.env.OGMRT_BIN;
@@ -136,6 +136,21 @@ describe('Mini pak', () => {
     const pak = join(scratch, 'bad.ogmpak');
     await expect(packPak(bundle, pak)).rejects.toThrow(/Largest files: large\.bin \(31457281 bytes\)/);
     expect(existsSync(pak)).toBe(false);
+  });
+
+  it('rejects a manifest larger than the handheld loader can read', async () => {
+    const assets = join(bundle, 'game', `assets-${'a'.repeat(130)}`);
+    await mkdir(assets);
+    for (let index = 0; index < 3_600; index++) {
+      await writeFile(join(assets, `${'b'.repeat(85)}-${index}.bin`), '');
+    }
+
+    const pak = join(scratch, 'bad.ogmpak');
+    await expect(packPak(bundle, pak).then(() => undefined)).rejects.toThrow('Mini pak manifest exceeds 1048576 bytes');
+    expect(existsSync(pak)).toBe(false);
+
+    await writeTar(pak, [{ path: 'ogmpak.json', bytes: Buffer.alloc(1024 * 1024 + 1) }]);
+    await expect(readPak(pak)).rejects.toThrow('Mini pak manifest exceeds 1048576 bytes');
   });
 
   it('preserves ROM and raw SRAM bytes with no ogmrt invocation', async () => {
