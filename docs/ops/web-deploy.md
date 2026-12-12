@@ -1,7 +1,8 @@
 # Nightly public app deploy
 
 The production user timer checks core `main` at 05:00 America/Los_Angeles, at the end of the Executor's quiet hours.
-It fetches main and waits up to five minutes for the production checkout to match. The timer skips missed runs while the user manager
+It fetches main and waits up to five minutes for the production checkout and, where present, the Executor's
+`.stack-deployed` marker to match. The timer skips missed runs while the user manager
 is down. It shares the public app deploy command and receipt with manual deploys. A deploy on the same Pacific
 calendar day or within the previous 20 hours uses the slot. The timer also skips if the last deploy matches main,
 or if post-deploy QA failed or was interrupted. A QA hold is reported to the Executor through `HS_ATTENTION`.
@@ -35,7 +36,8 @@ continues to run on stack releases.
    commit, and inspect `executor/.last-web-deploy` for the deploy time and QA result.
 
 For a manual app deploy, run `apps/web/tools/deploy.sh` from the production checkout. It reads the same Executor path
-from `web-deploy.env`. After a confirmed upload with `pending` or `failed` QA, a manual deploy can clear the hold
+from `~/.config/ogm/env/web-deploy.env`, including when `OGM_ENV_DIR` points to separate app build settings.
+After a confirmed upload with `pending` or `failed` QA, a manual deploy can clear the hold
 after investigation and once the daily cap allows it.
 
 An `uploading` receipt means the Netlify result is unresolved. Both paths hold until the operator checks Netlify's

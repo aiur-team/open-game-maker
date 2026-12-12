@@ -16,7 +16,7 @@ done
 exec /usr/bin/date -d "@$CLOCK" "$@"
 DATE
 chmod +x "$scratch/bin/date"
-export PATH="$scratch/bin:$PATH" TZ=UTC
+export PATH="$scratch/bin:$PATH" TZ=UTC HOME="$scratch/home"
 old=aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
 new=bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 
@@ -168,8 +168,9 @@ head=$(git -C "$checkout" rev-parse HEAD)
 export BUILD_CALLS="$scratch/build-calls" REAL_NODE
 REAL_NODE=$(command -v node)
 export OGM_ENV_DIR="$scratch/env"
-mkdir "$OGM_ENV_DIR"
-printf 'OGM_EXECUTOR_DIR="%s"\n' "$OGM_EXECUTOR_DIR" > "$OGM_ENV_DIR/web-deploy.env"
+release_env="$HOME/.config/ogm/env"
+mkdir -p "$OGM_ENV_DIR" "$release_env"
+printf 'OGM_EXECUTOR_DIR="%s"\n' "$OGM_EXECUTOR_DIR" > "$release_env/web-deploy.env"
 cat > "$scratch/bin/node" <<'COMMAND'
 #!/usr/bin/env bash
 if [[ ${0##*/} == node && ${1:-} == --input-type=module ]]; then
@@ -190,10 +191,10 @@ expect_status 0 bash "$checkout/apps/web/tools/deploy.sh" --nightly "$head"
 [[ ! -e "$BUILD_CALLS" ]]
 grep -Fq 'post-deploy QA status pending' "$HS_ATTENTION"
 
-printf 'OGM_EXECUTOR_DIR=relative\n' > "$OGM_ENV_DIR/web-deploy.env"
+printf 'OGM_EXECUTOR_DIR=relative\n' > "$release_env/web-deploy.env"
 expect_status 1 env -u OGM_EXECUTOR_DIR bash "$checkout/apps/web/tools/deploy.sh"
 expect_status 1 bash "$checkout/apps/web/tools/deploy.sh" --nightly "$head"
-printf 'OGM_EXECUTOR_DIR="%s"\n' "$OGM_EXECUTOR_DIR" > "$OGM_ENV_DIR/web-deploy.env"
+printf 'OGM_EXECUTOR_DIR="%s"\n' "$OGM_EXECUTOR_DIR" > "$release_env/web-deploy.env"
 alternate_dir="$scratch/other-executor"
 expect_status 1 env OGM_EXECUTOR_DIR="$alternate_dir" bash "$checkout/apps/web/tools/deploy.sh"
 expect_status 1 env OGM_EXECUTOR_DIR="$alternate_dir" bash "$checkout/apps/web/tools/deploy.sh" --nightly "$head"

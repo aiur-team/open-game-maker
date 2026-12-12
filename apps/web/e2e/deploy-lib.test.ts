@@ -221,21 +221,45 @@ describe('post-upload checks', () => {
     },
     { label: 'records failed after red app review', healthStatus: 0, reviewStatus: 1, preflight: 0, verdict: 'failed' },
     {
+      label: 'uses the configured HS_ATTENTION before the first game-health run',
+      healthStatus: 0,
+      reviewStatus: 0,
+      preflight: 0,
+      configuredAttention: true,
+      verdict: 'passed',
+    },
+    {
+      label: 'records passed when game health only skipped games without a QA invite',
+      healthStatus: 3,
+      reviewStatus: 0,
+      preflight: 0,
+      verdict: 'passed',
+    },
+    {
+      label: 'keeps a catalogue queue failure separate from the synchronous QA verdict',
+      healthStatus: 0,
+      reviewStatus: 0,
+      preflight: 0,
+      queueStatus: 1,
+      verdict: 'passed',
+    },
+    {
       label: 'leaves the daily slot open on failed provider preflight',
       healthStatus: 0,
       reviewStatus: 0,
       preflight: 1,
     },
-  ])('$label', async ({ healthStatus, reviewStatus, preflight, verdict }) => {
+  ])('$label', async ({ healthStatus, reviewStatus, preflight, configuredAttention, queueStatus, verdict }) => {
     const root = await dir();
     const bin = join(root, 'ops', 'bin');
     const web = join(root, 'apps', 'web');
     const sha = 'a'.repeat(40);
     const epoch = '1797080400';
     const reviewLog = join(root, 'review-args');
+    const attention = join(root, 'attention.log');
     await Promise.all([mkdir(bin, { recursive: true }), mkdir(web, { recursive: true })]);
     await Promise.all([
-      writeFile(join(bin, 'ogm-qa-catalogue-queue'), '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 }),
+      writeFile(join(bin, 'ogm-qa-catalogue-queue'), '#!/usr/bin/env bash\nexit "$QUEUE_STATUS"\n', { mode: 0o755 }),
       writeFile(
         join(bin, 'ogm-qa-review-hook'),
         '#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$APP_REVIEW_CALLS"\nexit "$APP_REVIEW_STATUS"\n',
@@ -243,6 +267,11 @@ describe('post-upload checks', () => {
       ),
       writeFile(join(web, '.netlify-site-id'), 'fixture'),
     ]);
+    if (configuredAttention) {
+      const envDir = join(root, '.config', 'ogm', 'env');
+      await mkdir(envDir, { recursive: true });
+      await writeFile(join(envDir, 'web-deploy.env'), `OGM_EXECUTOR_DIR="${root}"\nHS_ATTENTION="${attention}"\n`);
+    }
     const source = readFileSync(deploy, 'utf8');
     const recordStart = source.indexOf('record_check() {');
     const recordEnd = source.indexOf('\ncleanup() {', recordStart);
@@ -270,18 +299,26 @@ describe('post-upload checks', () => {
           upload|app-review) shift; "$@" ;;
           load-check) tail -n 1 "$OGM_EXECUTOR_DIR/.last-web-deploy" > "$ROOT/at-qa" ;;
           frame-check) return 0 ;;
-          game-health) return "$HEALTH_STATUS" ;;
+          game-health)
+            if [[ -n "$EXPECTED_ATTENTION" && $(printenv OGM_QA_ATTENTION) != "$EXPECTED_ATTENTION" ]]; then
+              return 2
+            fi
+            return "$HEALTH_STATUS"
+            ;;
           *) return 1 ;;
         esac
       }
       ${source.slice(recordStart, recordEnd)}
       ${source.slice(publishStart)}`,
       {
+        HOME: root,
         ROOT: root,
         SHA: sha,
         EPOCH: epoch,
         PREFLIGHT_STATUS: String(preflight),
         HEALTH_STATUS: String(healthStatus),
+        EXPECTED_ATTENTION: configuredAttention ? attention : '',
+        QUEUE_STATUS: String(queueStatus ?? 0),
         APP_REVIEW_STATUS: String(reviewStatus),
         APP_REVIEW_CALLS: reviewLog,
         STATE_LIB: deployState,
@@ -301,6 +338,9 @@ describe('post-upload checks', () => {
     expect(await readFile(join(root, 'at-qa'), 'utf8')).toBe('pending\n');
     expect(await readFile(reviewLog, 'utf8')).toContain(`--repo\n${root}\n`);
     expect(await readFile(receipt, 'utf8')).toBe(`${epoch}\n${sha}\n${verdict}\n`);
+    if (queueStatus) {
+      expect(await readFile(join(root, 'checks'), 'utf8')).toContain('"name":"catalogue-queued","result":"failed"');
+    }
   });
 
   it('appends a failure to the attention file the QA hook remembered', async () => {
@@ -366,6 +406,12 @@ describe('restore the previous deploy after a red load check', () => {
       expect(bash('netlify_published_deploy site-1', { PATH: `${bad.bin}:${PATH}` }).status).not.toBe(0);
     }
   }, 30_000);
+
+  it('rejects a production site whose published deploy is locked', async () => {
+    const netlify = await fakeNetlify(JSON.stringify({ published_deploy: { id: previous, locked: true } }));
+    const run = bash('netlify_published_deploy site-1', { PATH: `${netlify.bin}:${PATH}` });
+    expect([run.status, run.stdout]).toEqual([2, '']);
+  });
 
   it('publishes the saved deploy again, and never sends a malformed id', async () => {
     const netlify = await fakeNetlify('{}');

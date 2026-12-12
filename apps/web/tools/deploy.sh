@@ -319,10 +319,14 @@ if [[ -z "$SITE_ID" ]] || ! command -v netlify >/dev/null; then
   exit 1
 fi
 # Confirm Netlify can see the site before reserving the slot. A red load check can restore its published deploy.
-if ! PREVIOUS_DEPLOY="$(netlify_published_deploy "$SITE_ID")"; then
-  report_attention 'could not read the app site from Netlify; check the site ID and host credentials'
+PREVIOUS_DEPLOY="$(netlify_published_deploy "$SITE_ID")" || {
+  if (($? == 2)); then
+    report_attention 'Netlify production publishing is locked; check the app site before retrying'
+  else
+    report_attention 'could not read the app site from Netlify; check the site ID and host credentials'
+  fi
   exit 1
-fi
+}
 if ! source_unchanged "$ROOT" "$BUILD_GIT_SHA"; then
   record_check 'source integrity' failed
   printf 'deploy: commit or source files changed during staging\n' >&2
@@ -344,6 +348,8 @@ date -u +%Y-%m-%dT%H:%M:%SZ >>"$DEPLOY_LOG" ||
   printf 'deploy: succeeded, but could not record it in %s\n' "$DEPLOY_LOG" >&2
 web_deploy_record "$BUILD_GIT_SHA" pending "$UPLOAD_AT"
 total uploaded
+OGM_QA_ATTENTION=$(web_deploy_attention_path)
+export OGM_QA_ATTENTION
 # Post-deploy QA: the payload is live, so a failed load check wakes the Executor instead of holding the upload back.
 if timed load-check load_check; then
   record_check load-check passed
@@ -379,21 +385,25 @@ if timed game-health "$ROOT/ops/bin/ogm-qa-game-health" --repo "$ROOT"; then
   record_check game-health passed
 else
   health_rc=$?
-  record_check game-health failed
-  if ((health_rc == 1)); then
-    report_attention 'P0 game health check failed after web deploy (see the deploy log and game-health evidence)'
-  else
-    report_attention 'Game health check incomplete after web deploy (see the deploy log and game-health evidence)'
+  # Exit 3 is the runner's reported skip for an uninvited QA account, as in the stack release hook.
+  if ((health_rc != 3)); then
+    record_check game-health failed
+    if ((health_rc == 1)); then
+      report_attention 'P0 game health check failed after web deploy (see the deploy log and game-health evidence)'
+    else
+      report_attention 'Game health check incomplete after web deploy (see the deploy log and game-health evidence)'
+    fi
   fi
 fi
 # Run the same route and phone checks used by the Executor's release hook against the freshly deployed app.
-if timed app-review env OGM_QA_ATTENTION="${HS_ATTENTION:-${OGM_QA_ATTENTION:-}}" \
-  "$ROOT/ops/bin/ogm-qa-review-hook" "${WEB_PREVIOUS_SHA:-$BUILD_GIT_SHA}" "$BUILD_GIT_SHA" --repo "$ROOT" --web; then
+if timed app-review "$ROOT/ops/bin/ogm-qa-review-hook" \
+  "${WEB_PREVIOUS_SHA:-$BUILD_GIT_SHA}" "$BUILD_GIT_SHA" --repo "$ROOT" --web; then
   record_check app-review passed
 else
   record_check app-review failed
   report_attention 'App review QA failed after web deploy (see the deploy log and review hook evidence)'
 fi
+web_deploy_record "$BUILD_GIT_SHA" "$WEB_QA_RESULT" "$UPLOAD_AT"
 # The API release hook can run before this upload. Queue after the web payload is live so
 # the audit observes the deployed build; the worker records its actual web and API identities.
 if "$ROOT/ops/bin/ogm-qa-catalogue-queue" --repo "$ROOT" --sha "$BUILD_GIT_SHA" --event web; then
@@ -402,5 +412,4 @@ else
   record_check catalogue-queued failed
   report_attention 'Catalogue audit could not be queued after web deploy (see the deploy log)'
 fi
-web_deploy_record "$BUILD_GIT_SHA" "$WEB_QA_RESULT" "$UPLOAD_AT"
 total done

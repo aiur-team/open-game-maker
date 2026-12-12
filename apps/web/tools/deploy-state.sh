@@ -1,22 +1,36 @@
 # The public app's shared publish lock and receipt. Sourced by deploy.sh for production uploads only.
 web_deploy_lock() {
-  local config="${OGM_ENV_DIR:-$HOME/.config/ogm/env}/web-deploy.env" tools configured_dir
+  # Match the systemd unit even when a manual caller uses OGM_ENV_DIR for app build inputs.
+  local env_dir="$HOME/.config/ogm/env" tools settings configured_dir
+  local -a config_values
   local -a lock_wait=(-n)
   if [[ "${1:-manual}" == nightly ]]; then lock_wait=(-w 900); fi
-  if [[ -e "$config" || -L "$config" ]]; then
+  if [[ -e "$env_dir/web-deploy.env" || -L "$env_dir/web-deploy.env" ]]; then
     tools=$(dirname "${BASH_SOURCE[0]}")
-    configured_dir=$(node --input-type=module - "$tools/games-origin.mjs" "$config" <<'NODE'
-import { resolve } from 'node:path';
+    settings=$(node --input-type=module - "$tools/games-origin.mjs" "$env_dir" <<'NODE'
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 const { readEnvValue } = await import(pathToFileURL(resolve(process.argv[2])));
-process.stdout.write(readEnvValue(process.argv[3], 'OGM_EXECUTOR_DIR'));
+const web = join(process.argv[3], 'web-deploy.env');
+const qa = join(process.argv[3], 'qa-hook.env');
+const qaValue = (name) => existsSync(qa) ? readEnvValue(qa, name) : '';
+process.stdout.write([
+  readEnvValue(web, 'OGM_EXECUTOR_DIR'),
+  readEnvValue(web, 'HS_ATTENTION') || qaValue('HS_ATTENTION'),
+  readEnvValue(web, 'OGM_QA_ATTENTION') || qaValue('OGM_QA_ATTENTION'),
+].join('\n'));
 NODE
     ) || return 1
+    mapfile -t config_values <<< "$settings"
+    configured_dir=${config_values[0]}
     if [[ "$configured_dir" != /* || "${OGM_EXECUTOR_DIR:-$configured_dir}" != "$configured_dir" ]]; then
       printf 'deploy: set one absolute OGM_EXECUTOR_DIR in web-deploy.env for both manual and nightly deploys\n' >&2
       return 1
     fi
     OGM_EXECUTOR_DIR=$configured_dir
+    HS_ATTENTION=${HS_ATTENTION:-${config_values[1]:-}}
+    OGM_QA_ATTENTION=${OGM_QA_ATTENTION:-${config_values[2]:-}}
   fi
   OGM_EXECUTOR_DIR=${OGM_EXECUTOR_DIR:-${XDG_STATE_HOME:-$HOME/.local/state}/ogm/executor}
   if [[ "$OGM_EXECUTOR_DIR" != /* ]]; then

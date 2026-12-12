@@ -8,13 +8,18 @@ origin="$scratch/origin"
 checkout="$scratch/checkout"
 export DEPLOY_CALLS="$scratch/deploy-calls"
 export CHECKOUT="$checkout" ALIGN_CHECKOUT="$scratch/align" SLEEP_CALLS="$scratch/sleep-calls"
-mkdir "$scratch/bin"
+export OGM_EXECUTOR_DIR="$scratch/executor"
+export ALIGN_STACK="$scratch/align-stack"
+mkdir "$scratch/bin" "$OGM_EXECUTOR_DIR"
 cat > "$scratch/bin/sleep" <<'SLEEP'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$@" >> "$SLEEP_CALLS"
 if [[ -e "$ALIGN_CHECKOUT" ]]; then
   git -C "$CHECKOUT" merge --quiet --ff-only refs/remotes/origin/main
+fi
+if [[ -e "$ALIGN_STACK" ]]; then
+  git -C "$CHECKOUT" rev-parse HEAD > "$OGM_EXECUTOR_DIR/.stack-deployed"
 fi
 SLEEP
 chmod +x "$scratch/bin/sleep"
@@ -47,6 +52,20 @@ fi
 
 rm "$SLEEP_CALLS"
 touch "$ALIGN_CHECKOUT"
+"$checkout/ops/bin/ogm-web-deploy-nightly"
+diff -u <(printf '%s\n' --nightly "$latest") "$DEPLOY_CALLS"
+diff -u <(printf '%s\n' 10) "$SLEEP_CALLS"
+
+rm "$DEPLOY_CALLS" "$SLEEP_CALLS" "$ALIGN_CHECKOUT"
+printf '%s\n' "$previous" > "$OGM_EXECUTOR_DIR/.stack-deployed"
+if "$checkout/ops/bin/ogm-web-deploy-nightly"; then
+  printf 'nightly deploy accepted a checkout with an older stack release\n' >&2
+  exit 1
+fi
+[[ ! -e "$DEPLOY_CALLS" ]]
+
+rm "$SLEEP_CALLS"
+touch "$ALIGN_STACK"
 "$checkout/ops/bin/ogm-web-deploy-nightly"
 diff -u <(printf '%s\n' --nightly "$latest") "$DEPLOY_CALLS"
 diff -u <(printf '%s\n' 10) "$SLEEP_CALLS"
