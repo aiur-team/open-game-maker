@@ -26,20 +26,24 @@ function sha256(bytes: Uint8Array) {
 
 function record(sram: Buffer, buildId = build) {
   return Buffer.from(
-    JSON.stringify(
-      {
-        v: 1,
-        type: 'save',
-        game,
-        build: buildId,
-        saveSchemaVersion: 1,
-        data: sram.toString('base64'),
-        sig: signature,
-        fixture: privateMarker,
-      },
-      null,
-      2,
-    ),
+    JSON.stringify({
+      at: '2026-12-12T12:00:00.000Z',
+      baseRevision: 0,
+      build: buildId,
+      clock: 'untrusted',
+      data: sram.toString('base64'),
+      device: 'dev_00000000000000000000000001',
+      game,
+      id: 'dev_00000000000000000000000001:1',
+      profile: privateMarker,
+      reason: 'checkpoint',
+      saveSchemaVersion: 1,
+      seq: 1,
+      sig: signature,
+      slot: 'auto',
+      type: 'save',
+      v: 1,
+    }),
   );
 }
 
@@ -129,7 +133,6 @@ describe('ROM save measurement', () => {
 
   it.each([
     ['different ROM bytes', (input) => input.write(input.config.rom.path, Buffer.from('another ROM'))],
-    ['different baseline bytes', (input) => input.write(input.config.baseline.path, Buffer.from('another base'))],
     ['wrong SRAM length', (input) => input.write(input.config.samples.fresh.sram, Buffer.alloc(sramLength + 1))],
     [
       'wrong record build',
@@ -138,6 +141,13 @@ describe('ROM save measurement', () => {
     ['different SRAM bytes', (input) => input.write(input.config.samples.fresh.sram, Buffer.alloc(sramLength))],
     ['unreadable sample file', (input) => (input.config.samples.fresh.record = 'private-missing-file.json')],
     ['invalid record JSON', (input) => input.write(input.config.samples.fresh.record, Buffer.from(privateMarker))],
+    [
+      'reformatted record JSON',
+      (input) => {
+        const formatted = JSON.stringify(JSON.parse(input.samples[0].signed.toString('utf8')), null, 2);
+        input.write(input.config.samples.fresh.record, Buffer.from(formatted));
+      },
+    ],
   ] satisfies [string, (input: ReturnType<typeof fixture>) => void][])(
     'rejects %s without leaking input',
     (_label, corrupt) => {
@@ -154,4 +164,15 @@ describe('ROM save measurement', () => {
       expect(result.stderr).not.toContain(signature);
     },
   );
+
+  it('rejects a different baseline of the correct size', () => {
+    const input = fixture();
+    const changed = Buffer.from(input.baseline);
+    changed[0] = 0;
+    input.write(input.config.baseline.path, changed);
+    const result = input.run();
+    expect(result.status).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr.trim()).toBe('Baseline SRAM SHA-256 mismatch.');
+  });
 });

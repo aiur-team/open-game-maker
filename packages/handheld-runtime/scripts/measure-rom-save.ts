@@ -41,7 +41,7 @@ function read(path: string, label: string): Buffer {
   }
 }
 
-function parse<T>(bytes: Buffer, schema: z.ZodType<T>, label: string): T {
+function parse<T>(bytes: Buffer, schema: z.ZodType<T>, label: string, compact = false): T {
   let value: unknown;
   try {
     value = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
@@ -50,6 +50,9 @@ function parse<T>(bytes: Buffer, schema: z.ZodType<T>, label: string): T {
   }
   const parsed = schema.safeParse(value);
   if (!parsed.success) throw new Error(`${label} has an invalid format.`);
+  if (compact && !bytes.equals(Buffer.from(JSON.stringify(value)))) {
+    throw new Error(`${label} must be the original compact JSON from the device store.`);
+  }
   return parsed.data;
 }
 
@@ -87,7 +90,7 @@ function run(configPath: string) {
       const { sram, record } = config.samples[name];
       const bytes = readSram(resolve(dir, sram), `${name} SRAM`);
       const recordBytes = read(resolve(dir, record), `${name} signed record`);
-      const signed = parse(recordBytes, recordSchema, `${name} signed record`);
+      const signed = parse(recordBytes, recordSchema, `${name} signed record`, true);
       if (signed.game !== game || signed.build !== build) {
         throw new Error(`${name} signed record does not match the expected game and build.`);
       }
