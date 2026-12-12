@@ -24,7 +24,8 @@
         "enum": [
           "desktop",
           "mobile",
-          "low"
+          "low",
+          "mini"
         ]
       }
     },
@@ -91,6 +92,7 @@
                 "desktop",
                 "mobile",
                 "low",
+                "mini",
                 "*"
               ]
             },
@@ -126,7 +128,8 @@
               "enum": [
                 "desktop",
                 "mobile",
-                "low"
+                "low",
+                "mini"
               ]
             },
             "additionalProperties": {
