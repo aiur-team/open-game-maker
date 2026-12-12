@@ -425,7 +425,7 @@ describe('BuildChatDock', () => {
 
   it('clears expired pills and announces an unchanged warning only once', async () => {
     vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'performance'] });
-    const warning = editEstimate([8, 12], 8, true);
+    const warning = editEstimate([30, 40], 40, true);
     let resolveRefresh!: (value: typeof warning) => void;
     estimateApi.mockResolvedValueOnce(warning).mockReturnValueOnce(
       new Promise<typeof warning>((resolve) => {
@@ -435,7 +435,7 @@ describe('BuildChatDock', () => {
     const composer = openEditDraft();
     const status = quoteStatus(composer);
     await act(async () => enterDraft(composer, draftText));
-    expect(status).toHaveTextContent(/8% left/);
+    expect(status).toHaveTextContent('Over daily allowance. Estimated 40%, 40% left');
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
     expect(estimateApi).toHaveBeenCalledTimes(2);
@@ -444,7 +444,9 @@ describe('BuildChatDock', () => {
     expect(composer.shadowRoot!.querySelector('[part="send"]')).toBeEnabled();
 
     await act(async () => resolveRefresh(warning));
-    expect(allowanceChip(composer, '12%')?.previousElementSibling).toHaveTextContent('8% left');
+    expect(allowanceChip(composer, '40%')?.previousElementSibling).toHaveAccessibleName(
+      'Over daily allowance. 40% of your daily build allowance left',
+    );
     expect(status).toBeEmptyDOMElement();
   });
 

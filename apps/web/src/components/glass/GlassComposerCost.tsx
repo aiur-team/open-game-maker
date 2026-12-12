@@ -33,7 +33,7 @@ export function GlassComposerCost({ quote, refreshing }: { quote?: ComposerCostQ
             <span
               className="glass-composer-cost warn"
               role="img"
-              aria-label={`${left} of your daily build allowance left`}
+              aria-label={`Over daily allowance. ${left} of your daily build allowance left`}
             >
               <svg
                 viewBox="0 0 24 24"
