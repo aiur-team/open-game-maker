@@ -457,22 +457,17 @@ it('shows the counts the game sends with its controls, greying a button at 0 (#2
   expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.getAttribute('aria-disabled')).toBe('true');
   game('host.controls', { layout: 'gameplay' });
   expect(badge('cast')).toBeUndefined();
-  /* A reload starts without the last run's counts. */
-  game('host.controls', { layout: 'gameplay', badges: { cast: 0 } });
-  game('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true });
-  expect(badge('cast')).toBeUndefined();
-  expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.style.opacity).toBe('');
   frame.dispose();
 });
 
-it('updates and clears disabled state independently of the displayed count', () => {
+it('keeps controls sent during mount and updates availability independently of counts', () => {
   const { frame, game, layer } = phoneFrame();
   const ready = { protocol: 1, manifest, marks: [], firstFrameSignal: true };
   const controls = { layout: 'gameplay', badges: { use: 2, cast: 0 } };
   const button = (action: string) => layer.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
+  game('host.controls', { ...controls, disabled: { use: true } });
   game('ready', ready);
   game('load.frame', {});
-  game('host.controls', { ...controls, disabled: { use: true } });
   expect(button('use').getAttribute('aria-disabled')).toBe('true');
   expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
   game('host.controls', { ...controls, disabled: { cast: false } });
@@ -482,7 +477,14 @@ it('updates and clears disabled state independently of the displayed count', () 
   game('host.controls', { layout: 'gameplay', disabled: { use: true } });
   expect(button('use').getAttribute('aria-disabled')).toBe('true');
   expect(button('use').querySelector('[data-badge]')).toBeNull();
-  game('ready', ready);
-  expect(button('use').hasAttribute('aria-disabled')).toBe(false);
+  game('host.controls', { ...controls, disabled: { use: true } });
   frame.dispose();
+
+  /* The shell replaces the frame on reload. */
+  const replacement = phoneFrame();
+  replacement.game('ready', ready);
+  const reloadedButton = replacement.layer.querySelector('[data-action="use"]')!;
+  expect(reloadedButton.hasAttribute('aria-disabled')).toBe(false);
+  expect(reloadedButton.querySelector('[data-badge]')).toBeNull();
+  replacement.frame.dispose();
 });

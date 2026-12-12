@@ -275,13 +275,16 @@ export class TouchOverlay {
     const midFloor = Math.max(0, ...floatingZones.map((zone) => zone.height));
     const base = EDGE + (aboveStick ? STICK_SIZE + 12 : 0);
     const columns = aboveStick ? 3 : 2;
+    const midOnClusterSide = buttons.some(([, button]) => button?.position === 'mid-right');
     /* Mid buttons leave the cluster without a gap: the next button takes the primary slot. */
     let midsBefore = 0;
     buttons.forEach(([action, declaration], declared) => {
       const mid = declaration?.position === 'mid-left' || declaration?.position === 'mid-right';
       const index = declared - midsBefore;
       if (mid) midsBefore += 1;
-      const button = this.createButton(action, index, base, columns, declaration);
+      /* A mid-right button mirrors with the cluster. Leave the outer slot in the raised second row clear. */
+      const slot = aboveStick && midOnClusterSide && index === columns ? index + 1 : index;
+      const button = this.createButton(action, slot, base, columns, declaration);
       if (declaration?.position === 'bottom-center') {
         /* Centred on the bottom edge whatever the hand, lifted over the home indicator. */
         delete button.dataset.side;

@@ -367,7 +367,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateGamepad();
     const sticks = Object.values(inputs.actions).filter((kind) => kind === 'stick').length;
     const touch = options.inputMapping?.touch ?? (sticks > 1 ? 'two-stick' : 'stick');
-    overlay.setButtonState();
+    /* The SDK can send controls during mount. A reload creates a fresh frame and overlay. */
     overlay.setInputs(inputs, touch);
     overlay.setEnabled(frameMode === 'play' && !legacySelfControls);
     viewport.sendNow();

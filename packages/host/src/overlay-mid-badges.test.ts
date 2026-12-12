@@ -30,7 +30,15 @@ function cellar(set: Partial<ControlSet> = {}) {
   const overlay = new TouchOverlay({
     layer,
     inputs: {
-      actions: { move: 'stick', aim: 'stick', block: 'button', healthPotion: 'button', firePotion: 'button' },
+      actions: {
+        move: 'stick',
+        aim: 'stick',
+        block: 'button',
+        healthPotion: 'button',
+        firePotion: 'button',
+        attack: 'button',
+        use: 'button',
+      },
       controls: {
         gameplay: {
           layout: 'two-stick',
@@ -159,6 +167,26 @@ describe('heart and flame buttons at mid-left and mid-right', () => {
     const jump = layer.querySelector<HTMLElement>('[data-action="jump"]')!;
     expect([attack.style.width, attack.style.right, attack.style.bottom]).toEqual(['64px', '24px', '24px']);
     expect([jump.style.width, jump.style.right]).toEqual(['44px', '110px']);
+    overlay.dispose();
+  });
+
+  it.each(['left', 'right'] as const)('keeps the second cluster row inward of a mid button for %s hands', (hand) => {
+    const { overlay, button } = cellar({
+      buttons: [
+        { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
+        { action: 'block', icon: 'block', label: 'Block', behavior: 'hold' },
+        { action: 'healthPotion', icon: 'heart', label: 'Health potion', behavior: 'tap' },
+        { action: 'use', icon: 'use', label: 'Use', behavior: 'tap' },
+        { action: 'firePotion', icon: 'flame', label: 'Fire potion', behavior: 'tap', position: 'mid-right' },
+      ],
+    });
+    overlay.setTouchSide(hand);
+    const mid = button('firePotion');
+    const secondRow = button('use');
+    expect(Number.parseFloat(secondRow.style[hand])).toBeGreaterThanOrEqual(
+      Number.parseFloat(mid.style[hand]) + Number.parseFloat(mid.style.width),
+    );
+    expect(button('attack').style[hand]).toBe('24px');
     overlay.dispose();
   });
 

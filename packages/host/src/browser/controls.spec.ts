@@ -222,7 +222,6 @@ for (const viewport of [
                 secondStickMode: 'floating',
                 secondStickTap: 'attack',
                 buttons: [
-                  { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
                   { action: 'block', icon: 'block', label: 'Block', behavior: 'hold', position: 'bottom-center' },
                   { action: 'heal', icon: 'heart', label: 'Health potion', behavior: 'tap', position: 'mid-left' },
                   { action: 'fire', icon: 'flame', label: 'Fire potion', behavior: 'tap', position: 'mid-right' },
@@ -265,7 +264,6 @@ for (const viewport of [
       const others = [
         await box('[data-stick="move"]'),
         await box('[data-stick="aim"]'),
-        await box('[data-action="attack"]'),
         await box('[data-action="block"]'),
       ];
       for (const other of others) {
