@@ -201,6 +201,7 @@ describe('draft scope assistant ticket', () => {
       repo: 'owner/instance',
       draftId: 'd_draft-1',
       hardCapMicroUsd: 1_000_000,
+      offerQuickReplies: true,
       beforeDispatch,
       choices: {
         genre: 'platformer',
@@ -222,6 +223,7 @@ describe('draft scope assistant ticket', () => {
         body: expect.stringContaining('Do not create or modify files, branches, commits, or pull requests.'),
       }),
     );
+    expect(create.mock.calls[0]?.[1].body).toContain('`kind: "native_question"`, `audience: "creator"`');
     expect(ensureLabel).toHaveBeenCalledWith(
       'owner/instance',
       'feature:gm-d_draft-1',

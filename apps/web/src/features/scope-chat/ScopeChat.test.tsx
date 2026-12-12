@@ -386,6 +386,7 @@ describe('ScopeChat offers', () => {
       ],
       status: 'open',
       send: vi.fn(),
+      confirmQuickReply: vi.fn(),
     };
     mocks.scopeSession.mockReturnValue(openSession);
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -421,6 +422,22 @@ describe('ScopeChat offers', () => {
     expect(option).toBeEnabled();
 
     fireEvent.click(option);
+    await waitFor(() => expect(openSession.confirmQuickReply).toHaveBeenCalledWith(jobId, 'm_2', 'turn-based'));
+    mocks.scopeSession.mockReturnValue({
+      ...openSession,
+      turns: openSession.turns.map((turn) =>
+        turn.quickReply
+          ? {
+              ...turn,
+              quickReply: {
+                ...turn.quickReply,
+                command: { ...turn.quickReply.command, status: 'answered', option_id: 'turn-based' },
+              },
+            }
+          : turn,
+      ),
+    });
+    rerender(chat(queryClient, 'new-draft', true));
     expect(await screen.findByText('Turn-based', { selector: '.ogm-message-self' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Turn-based' })).not.toBeInTheDocument();
     expect(mocks.api).toHaveBeenCalledWith('/jobs/draft%3Ad_1/commands/m_2/answer', {

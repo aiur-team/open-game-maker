@@ -170,7 +170,7 @@ describe('StyleStep', () => {
     expect(screen.getByRole('button', { name: 'Select SmallScaleInt' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Back to Pixel art sets' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Select SmallScaleInt' }));
-    expect(onSelect).toHaveBeenCalledWith('smallscaleint', undefined);
+    expect(onSelect).toHaveBeenCalledWith('smallscaleint', undefined, 'pixel-art');
     expect(screen.getByRole('button', { name: 'Pixel art' })).toBeVisible();
   });
 
@@ -192,7 +192,7 @@ describe('StyleStep', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
-    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric');
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric', 'pixel-art');
   });
 
   it('uses the showcase source pack when another thumbnail has a different camera', () => {
@@ -213,7 +213,7 @@ describe('StyleStep', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
-    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric');
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric', 'pixel-art');
   });
 
   it('uses the visible thumbnail pack for a showcase without a card preview', () => {
@@ -239,7 +239,7 @@ describe('StyleStep', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
     fireEvent.click(screen.getByRole('button', { name: 'Mixed' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
-    expect(onSelect).toHaveBeenCalledWith('mixed', 'side');
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'side', 'pixel-art');
   });
 
   it('uses the displayed showcase source when a single set opens directly', () => {
@@ -264,7 +264,7 @@ describe('StyleStep', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
-    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric');
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric', 'pixel-art');
   });
 
   it('uses the displayed showcase source after cycling away from a grid card', () => {
@@ -291,7 +291,7 @@ describe('StyleStep', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Another' }));
     fireEvent.click(screen.getByRole('button', { name: 'Next style' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
-    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric');
+    expect(onSelect).toHaveBeenCalledWith('mixed', 'isometric', 'pixel-art');
   });
 
   it('treats a generic model pack with multiple supported views as 3D', () => {
@@ -317,7 +317,7 @@ describe('StyleStep', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Model' }));
-    expect(onSelect).toHaveBeenCalledWith('model', '3d');
+    expect(onSelect).toHaveBeenCalledWith('model', '3d', 'pixel-art');
   });
 
   it('does not choose a camera from an invisible pack when the card has no preview', () => {
@@ -338,7 +338,7 @@ describe('StyleStep', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Mixed' }));
-    expect(onSelect).toHaveBeenCalledWith('mixed', undefined);
+    expect(onSelect).toHaveBeenCalledWith('mixed', undefined, 'pixel-art');
   });
 
   it('uses the measured isometric perspective when the source pack is not tagged yet', () => {
@@ -355,7 +355,7 @@ describe('StyleStep', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Pixel art' }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Iso' }));
-    expect(onSelect).toHaveBeenCalledWith('iso', 'isometric');
+    expect(onSelect).toHaveBeenCalledWith('iso', 'isometric', 'pixel-art');
   });
 
   it('badges generated pack thumbnails and hides them when the game setting is off', () => {

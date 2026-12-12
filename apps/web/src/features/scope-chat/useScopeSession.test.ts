@@ -397,6 +397,47 @@ describe('useScopeSession', () => {
     unmount();
   });
 
+  it('carries a confirmed quick reply into the next draft in conversation order', async () => {
+    vi.useFakeTimers();
+    const transport = fakeTransport();
+    vi.mocked(transport.getSession).mockResolvedValue({ sessionId: 's_1', chatJobId: 'j_1', status: 'open' });
+    const { result } = renderHook(() => useScopeSession('new-draft', choices, transport));
+    await act(async () => Promise.resolve());
+    await act(async () => result.current.send('keep it small'));
+
+    act(() => {
+      result.current.addMessage({
+        id: 'm_3',
+        job_id: 'j_1',
+        at: '2026-11-02T07:01:00.000Z',
+        actor: 'agent',
+        kind: 'command',
+        command: {
+          decision_id: 'd_1',
+          question: 'Real-time or turn-based?',
+          options: [{ id: 'turn-based', label: 'Turn-based' }],
+          status: 'open',
+        },
+      });
+    });
+    act(() => result.current.confirmQuickReply('j_1', 'm_3', 'turn-based'));
+
+    vi.mocked(transport.getSession).mockResolvedValue({ sessionId: 's_1', chatJobId: 'j_1', status: 'abandoned' });
+    await act(async () => vi.advanceTimersByTime(2_000));
+    expect(result.current.status).toBe('error');
+
+    vi.mocked(transport.createSession).mockResolvedValue({ sessionId: 's_2', jobId: 'j_2' });
+    vi.mocked(transport.getSession).mockResolvedValue({ sessionId: 's_2', chatJobId: 'j_2', status: 'open' });
+    vi.mocked(transport.postText).mockClear();
+    await act(async () => result.current.tryAgain());
+    expect(transport.postText).toHaveBeenNthCalledWith(1, 'j_2', 'keep it small');
+    expect(transport.postText).toHaveBeenNthCalledWith(
+      2,
+      'j_2',
+      'My answer to “Real-time or turn-based?” was “Turn-based”.',
+    );
+  });
+
   it('keeps an open conversation and its history when a poll fails for a moment', async () => {
     vi.useFakeTimers();
     const transport = fakeTransport();

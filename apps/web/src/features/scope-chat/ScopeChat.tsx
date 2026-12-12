@@ -151,7 +151,13 @@ export function ScopeChat({
       <div className="talk-log" ref={log} role="log" aria-live="polite">
         {scopeSession.turns.map(({ id, text, who, quickReply }) =>
           quickReply ? (
-            <ScopeQuickReply key={id} id={id} canAnswer={canAnswerCommands} {...quickReply} />
+            <ScopeQuickReply
+              key={id}
+              id={id}
+              canAnswer={canAnswerCommands}
+              onAnswer={scopeSession.confirmQuickReply}
+              {...quickReply}
+            />
           ) : (
             <GlassChatMessage className="talk-message" key={id} tone={who === 'you' ? 'self' : 'agent'}>
               {text}

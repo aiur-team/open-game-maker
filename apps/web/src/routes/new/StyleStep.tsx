@@ -16,6 +16,7 @@ type FocusTarget = { kind: 'family' | 'set'; id: string };
 export function StyleStep({
   families,
   selected,
+  selectedPickerFamilyId,
   other,
   otherMaxLength,
   suggestedTags = [],
@@ -25,6 +26,7 @@ export function StyleStep({
 }: {
   families: CatalogFamily[];
   selected: string[];
+  selectedPickerFamilyId?: string;
   other: string | undefined;
   otherMaxLength?: number;
   /** Use tags the picked genres suggest; their packs and styles come first (#1540). */
@@ -32,7 +34,7 @@ export function StyleStep({
   /** The picked genre those tags come from; its badge marks the promoted styles and sets. */
   suggestedBy?: Option;
   onOtherChange(value: string | undefined): void;
-  onSelect(id: string, camera: string | undefined): void;
+  onSelect(id: string, camera: string | undefined, pickerFamilyId: string): void;
 }) {
   const [view, setView] = useState<View>({ kind: 'families' });
   const root = useRef<HTMLDivElement>(null);
@@ -122,8 +124,9 @@ export function StyleStep({
         : fallback && (cameras.length === 0 || fallback === '3d' || cameras.includes(fallback))
           ? fallback
           : undefined;
-    onSelect(choice.id, camera);
-    focusTarget.current = { kind: 'family', id: view.kind === 'detail' ? view.familyId : choice.familyId };
+    const pickerFamilyId = view.kind === 'detail' ? view.familyId : choice.familyId;
+    onSelect(choice.id, camera, pickerFamilyId);
+    focusTarget.current = { kind: 'family', id: pickerFamilyId };
     setView({ kind: 'families' });
   };
 
@@ -139,6 +142,7 @@ export function StyleStep({
             families={familyOptions}
             catalog={families}
             selected={selected[0]}
+            selectedPickerFamilyId={selectedPickerFamilyId}
             suggestedTags={suggestedTags}
             suggestedBy={suggestedBy}
             onOpen={openFamily}

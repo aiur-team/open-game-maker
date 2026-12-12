@@ -56,6 +56,15 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     (message: StreamedChatMessage) => setMessages((existing) => reduceMessagesInArrivalOrder(existing, message)),
     [],
   );
+  const confirmQuickReply = useCallback((replyJobId: string, id: string, optionId: string) => {
+    setMessages((existing) =>
+      existing.map((message) =>
+        message.job_id === replyJobId && message.id === id && message.command?.status === 'open'
+          ? { ...message, command: { ...message.command, status: 'answered', option_id: optionId } }
+          : message,
+      ),
+    );
+  }, []);
 
   useEffect(() => {
     let current = true;
@@ -217,31 +226,35 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     () => [...messages].sort((first, second) => Date.parse(first.at) - Date.parse(second.at)),
     [messages],
   );
-  const turns: ScopeTurn[] = [
-    ...orderedMessages.flatMap<ScopeTurn>(({ id, actor, text, job_id: replyJobId, command }) => {
-      if (actor === 'system') return [];
-      // Single text choices can be answered in the interview. Media and multi-pick reviews need their review surface.
-      if (
-        actor === 'agent' &&
-        command &&
-        command.choice_kind !== 'media' &&
-        command.pick !== 'many' &&
-        command.options.length > 0 &&
-        command.options.every((option) => !option.media_id && !option.playable)
-      ) {
-        return [{ id, who: 'builder', text: command.question, quickReply: { jobId: replyJobId, command } }];
-      }
-      return text ? [{ id, who: actor === 'creator' ? 'you' : 'builder', text }] : [];
-    }),
-    ...queued,
-  ];
+  const transcript = useMemo(
+    () =>
+      orderedMessages.flatMap<ScopeTurn>(({ id, actor, text, job_id: replyJobId, command }) => {
+        if (actor === 'system') return [];
+        // Single text choices can be answered in the interview. Media and multi-pick reviews need their review surface.
+        if (
+          actor === 'agent' &&
+          command &&
+          command.choice_kind !== 'media' &&
+          command.pick !== 'many' &&
+          command.options.length > 0 &&
+          command.options.every((option) => !option.media_id && !option.playable)
+        ) {
+          return [{ id, who: 'builder', text: command.question, quickReply: { jobId: replyJobId, command } }];
+        }
+        return text ? [{ id, who: actor === 'creator' ? 'you' : 'builder', text }] : [];
+      }),
+    [orderedMessages],
+  );
 
-  // A new attempt is a new draft: the failed one was already closed. The creator's own words carry over and are sent to
-  // the new draft, so a lost conversation never makes them say it all again.
+  // A new draft carries the creator's messages and agreed choices forward as text.
   const tryAgain = useCallback(() => {
-    const said = orderedMessages.flatMap((message) =>
-      message.actor === 'creator' && message.text ? [message.text] : [],
-    );
+    const said = transcript.flatMap(({ who, text, quickReply }) => {
+      if (who === 'you') return [text];
+      const command = quickReply?.command;
+      if (command?.status !== 'answered') return [];
+      const option = command.options.find(({ id }) => id === command.option_id);
+      return option ? [`My answer to “${command.question}” was “${option.label}”.`] : [];
+    });
     setSessionId(undefined);
     setJobId(undefined);
     setScope(undefined);
@@ -254,7 +267,19 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     setStatus('connecting');
     setError('');
     setAttempt((current) => current + 1);
-  }, [orderedMessages]);
+  }, [transcript]);
 
-  return { sessionId, jobId, scope, turns, status, error, send, addMessage, retain, tryAgain };
+  return {
+    sessionId,
+    jobId,
+    scope,
+    turns: [...transcript, ...queued],
+    status,
+    error,
+    send,
+    addMessage,
+    confirmQuickReply,
+    retain,
+    tryAgain,
+  };
 }

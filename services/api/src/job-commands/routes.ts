@@ -76,7 +76,8 @@ export default new Hono<ApiBindings>()
     const deps = c.get('deps');
     if (!allowAnswer(commandRuntime(deps), job.jobId)) throw new HttpError(429, 'rate_limited');
     const { option_id, review } = await parseBody(c, AnswerBody);
-    const creatorId = review ? requirePrincipal(c, ['user']).userId : undefined;
+    const draftChoice = job.kind === 'scope' && job.jobId.startsWith('draft:');
+    const creatorId = draftChoice || review?.reReview !== undefined ? requirePrincipal(c, ['user']).userId : undefined;
     const row = findCommand(deps.sqlite, job.jobId, c.req.param('commandId'));
     if (!row) throw new HttpError(404, 'command_not_found');
     return answerResponse(

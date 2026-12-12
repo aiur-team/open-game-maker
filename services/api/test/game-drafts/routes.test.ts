@@ -265,6 +265,19 @@ describe('temporary game drafts', () => {
     });
   });
 
+  it('enables draft quick replies for the command owner', async () => {
+    const { deps, app, create } = await setup();
+    deps.config.instanceOwnerId = user.userId;
+    const response = await app.request('/api/v1/game-drafts', {
+      method: 'POST',
+      headers: { ...asUser(user.userId), 'content-type': 'application/json' },
+      body: JSON.stringify({ choices }),
+    });
+
+    expect(response.status).toBe(201);
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ offerQuickReplies: true }));
+  });
+
   it('does not spend a new-game unit when scope drafts are abandoned', async () => {
     const { app, create } = await setup();
     for (let attempt = 0; attempt < 3; attempt += 1) {

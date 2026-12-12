@@ -331,30 +331,6 @@
   margin-top: 0;
 }
 
-@media (width < 1024px) and (min-height: 541px), (orientation: portrait) and (height < 541px) {
-  .new-game-screen[data-frame='canvas'] .new-game-head:has(.new-head-action) {
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-  }
-  .new-game-screen[data-frame='canvas'] .new-game-head:has(.new-head-action) > h1 {
-    grid-row: 1 / 3;
-    text-align: start;
-    transform: none;
-  }
-  .new-game-screen[data-frame='canvas'] .new-game-head:has(.new-head-action) > .new-dots {
-    display: none;
-  }
-  .new-game-screen[data-frame='canvas'] .new-head-action,
-  .new-head-drill-title {
-    display: block;
-  }
-  .new-head-root-title {
-    display: none;
-  }
-  .new-game-screen[data-frame='canvas'] .new-game-body:has(.adjust-step[data-browse='packs']) {
-    padding-top: 8px;
-  }
-}
-
 @media (min-width: 1024px) {
   .app-chrome:has(.new-game-screen[data-frame='canvas']:is([data-step='adjust'], [data-step='fonts'])) {
     padding-inline: max(28px, var(--safe-l)) max(28px, var(--safe-r));
@@ -426,11 +402,12 @@
     height: 44px;
     padding: 0;
   }
-  .new-game-screen[data-frame='canvas'][data-step='adjust'] .new-game-head:has(.new-head-action) {
-    grid-template-columns: 44px minmax(0, max-content) auto;
+  .new-game-screen[data-frame='canvas'][data-step='adjust']:has(.new-head-action) {
+    grid-template-rows: 56px minmax(0, 1fr) auto;
+    padding-bottom: 12px;
   }
-  .new-game-screen[data-frame='canvas'][data-step='adjust'] .new-head-action {
-    display: block;
+  .new-game-screen[data-frame='canvas'][data-step='adjust']:has(.new-head-action) .new-game-foot {
+    position: static;
   }
   .new-game-screen[data-frame='canvas'][data-step='fonts'] {
     grid-template-rows: minmax(0, 1fr);
@@ -445,12 +422,25 @@
   }
 }
 
-@media (orientation: landscape) and (height < 541px) and (width < 600px) {
-  .new-game-screen[data-frame='canvas'][data-step='adjust']:has(.new-head-action) {
-    grid-template-rows: 56px minmax(0, 1fr) auto;
-    padding-bottom: 12px;
+@media (width < 1024px), (orientation: landscape) and (height < 541px) {
+  .new-game-screen[data-frame='canvas'] .new-game-head:has(.new-head-action) {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
   }
-  .new-game-screen[data-frame='canvas'][data-step='adjust']:has(.new-head-action) .new-game-foot {
-    position: static;
+  .new-game-screen[data-frame='canvas'] .new-game-head:has(.new-head-action) > h1 {
+    grid-row: 1 / 3;
+    text-align: start;
+    transform: none;
+  }
+  .new-game-screen[data-frame='canvas'] .new-game-head:has(.new-head-action) > .new-dots,
+  .new-head-root-title {
+    display: none;
+  }
+  .new-game-screen[data-frame='canvas'] .new-head-action,
+  .new-head-drill-title {
+    display: block;
+  }
+  .new-game-screen[data-frame='canvas'] .new-game-body:has(.adjust-step[data-browse='packs']) {
+    padding-top: 8px;
   }
 }

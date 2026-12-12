@@ -19,6 +19,7 @@ export function FamilyStep({
   families,
   catalog,
   selected,
+  selectedPickerFamilyId,
   suggestedTags,
   suggestedBy,
   onOpen,
@@ -26,6 +27,7 @@ export function FamilyStep({
   families: PickerFamily[];
   catalog: CatalogFamily[];
   selected?: string;
+  selectedPickerFamilyId?: string;
   suggestedTags: readonly string[];
   suggestedBy?: Option;
   onOpen(id: string): void;
@@ -40,6 +42,7 @@ export function FamilyStep({
         family={family}
         sets={setsForFamily(catalog, family.id, suggestedTags)}
         selected={selected}
+        selectedPickerFamilyId={selectedPickerFamilyId}
         suggestedBy={suggestedBy}
         onOpen={() => onOpen(family.id)}
       />
@@ -50,12 +53,14 @@ function LookChoice({
   family,
   sets,
   selected,
+  selectedPickerFamilyId,
   suggestedBy,
   onOpen,
 }: {
   family: PickerFamily;
   sets: StyleChoice[];
   selected?: string;
+  selectedPickerFamilyId?: string;
   suggestedBy?: Option;
   onOpen(): void;
 }) {
@@ -74,7 +79,7 @@ function LookChoice({
       label={family.label}
       aria-label={family.label}
       icon={image ? <img src={image} alt="" /> : <Icon name={FAMILY_ICONS[family.id] ?? 'other'} />}
-      selected={sets.some((set) => set.id === selected && set.familyId === family.id)}
+      selected={sets.some((set) => set.id === selected && (selectedPickerFamilyId ?? set.familyId) === family.id)}
       accent="info"
       material="look"
       badge={

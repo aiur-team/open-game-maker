@@ -33,6 +33,7 @@ export type DraftScopeAssistant = {
     draftId: string;
     choices: import('@ogm/contracts').ScopeChoices;
     hardCapMicroUsd: number;
+    offerQuickReplies?: boolean;
     beforeDispatch?: () => void;
   }): Promise<{
     repo: string;

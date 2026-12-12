@@ -16,6 +16,7 @@ import type { ApiBindings } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
 import { getChatRuntime } from '../build-chat/routes.js';
 import { insertChatRow } from '../build-chat/store.js';
+import { isCommandOwner } from '../commands/owner.js';
 import { gameDrafts } from '../new-game/drafts.js';
 import { DraftDispatchUnknown, DraftScopeNotDispatched } from '../new-game/draft-assistant.js';
 import { discardGameDraft } from './cleanup.js';
@@ -136,6 +137,7 @@ const routes = new Hono<ApiBindings>()
           draftId: draft.id,
           choices: body.choices,
           hardCapMicroUsd,
+          ...(isCommandOwner(deps, principal) ? { offerQuickReplies: true } : {}),
           beforeDispatch: () => markPendingDispatch(deps.db, draft.id, repo, undefined, true),
         });
         if (!gameDrafts.attachTicket(deps.db, draft.id, ticket.repo, Number(ticket.ticket))) {

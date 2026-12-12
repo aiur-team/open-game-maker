@@ -9,18 +9,19 @@ export function ScopeQuickReply({
   jobId,
   command,
   canAnswer,
+  onAnswer,
 }: {
   id: string;
   jobId: string;
   command: ChatCommand;
   canAnswer: boolean;
+  onAnswer(jobId: string, id: string, optionId: string): void;
 }) {
   const label = useId();
   const sending = useRef(false);
   const [pending, setPending] = useState(false);
-  const [answered, setAnswered] = useState<string>();
   const [failed, setFailed] = useState(false);
-  const selected = command.status === 'answered' ? command.option_id : answered;
+  const selected = command.status === 'answered' ? command.option_id : undefined;
   const selectedLabel = command.options.find((option) => option.id === selected)?.label;
 
   const answer = async (optionId: string) => {
@@ -30,7 +31,7 @@ export function ScopeQuickReply({
     setFailed(false);
     try {
       await answerJobCommand(jobId, id, optionId);
-      setAnswered(optionId);
+      onAnswer(jobId, id, optionId);
     } catch {
       setFailed(true);
     } finally {
@@ -44,7 +45,7 @@ export function ScopeQuickReply({
       <GlassChatMessage className="talk-message" tone="agent" id={label}>
         {command.question}
       </GlassChatMessage>
-      {canAnswer && command.status === 'open' && command.decision_id && !selected ? (
+      {canAnswer && command.status === 'open' && command.decision_id ? (
         <div className="talk-replies" role="group" aria-labelledby={label}>
           {command.options.map((option) => (
             <GlassButton
@@ -65,7 +66,7 @@ export function ScopeQuickReply({
           Your answer could not be sent. Try again.
         </GlassChatMessage>
       )}
-      {selectedLabel && command.status !== 'moot' && (
+      {selectedLabel && (
         <GlassChatMessage className="talk-message" tone="self">
           {selectedLabel}
         </GlassChatMessage>

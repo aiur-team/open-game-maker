@@ -65,6 +65,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
   const [search, setSearch] = useSearchParams();
   const [choices, setChoices] = useState<NewGameChoices>({});
   const [camera, setCamera] = useState<string>();
+  const [lookPickerFamilyId, setLookPickerFamilyId] = useState<string>();
   const [fonts, setFonts] = useState<NonNullable<ScopeChoices['fonts']>>({});
   const [adjust, setAdjust] = useState(emptyAdjustSelection);
   /* Sounds liked or disliked on the Sound step: its button reads Next only for those, not for Adjust's picks. */
@@ -239,7 +240,10 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
   const skip = () => {
     if (current) {
       setChoice(current.key, { picks: [] });
-      if (current.key === 'family') setCamera(undefined);
+      if (current.key === 'family') {
+        setCamera(undefined);
+        setLookPickerFamilyId(undefined);
+      }
     }
     if (step === 'fonts') setFonts({});
     next();
@@ -425,19 +429,22 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
               <StyleStep
                 families={catalog.data ?? []}
                 selected={selected?.picks ?? []}
+                selectedPickerFamilyId={lookPickerFamilyId}
                 other={selected?.other}
                 otherMaxLength={otherMaxLength}
                 suggestedTags={suggestedTags}
                 suggestedBy={suggestedBy}
                 onOtherChange={(other) => {
                   setCamera(undefined);
+                  setLookPickerFamilyId(undefined);
                   setChoices((currentChoices) => ({
                     ...currentChoices,
                     family: { picks: [], ...(other ? { other } : {}) },
                   }));
                 }}
-                onSelect={(id, camera) => {
+                onSelect={(id, camera, pickerFamilyId) => {
                   setCamera(camera);
+                  setLookPickerFamilyId(pickerFamilyId);
                   setChoices((currentChoices) => ({
                     ...currentChoices,
                     family: { picks: [id] },

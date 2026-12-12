@@ -14,7 +14,7 @@ import { statusOf } from '../../src/job-commands/correlate.js';
 import { createInboxWriter } from '../../src/job-commands/inbox.js';
 import { handle as handleCommand } from '../../src/job-commands/outbox.js';
 import { createCommandPoller } from '../../src/job-commands/poller.js';
-import { as, chatJob, jobTable, JOB_ID, makeChatApp, makeChatDeps, OTHER_JOB_ID } from '../build-chat/setup.js';
+import { as, chatJob, jobTable, JOB_ID, makeChatApp, makeChatDeps, OTHER_JOB_ID, users } from '../build-chat/setup.js';
 
 const CP_ID = 'cp_01JBX2R1A2B3C4D5E6F7G8H9JK';
 const LINE_ID = '01JBX2R1A2B3C4D5E6F7G8H9JK';
@@ -459,6 +459,68 @@ describe('command routes and inbox', () => {
     expect(JSON.parse((answer?.body as { custom_response: string }).custom_response)).toMatchObject({
       reReview: true,
       notes: 'Change it',
+    });
+  });
+
+  it('answers a draft scope choice that requires the creator', async () => {
+    const draftId = 'd_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e01';
+    const jobId = `draft:${draftId}`;
+    const open = decision({
+      kind: 'native_question',
+      authority: 'human_required',
+      audience: 'creator',
+      context: { authority_basis: 'product' },
+    });
+    const terminal = { ...open, decision_status: 'decided', answer: { selected_option_id: 'iron' } };
+    const requests: { path: string; token: string | null; body: unknown }[] = [];
+    const fetchImpl = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const path = new URL(String(input)).pathname;
+      const token = new Headers(init?.headers).get('authorization');
+      const body: unknown = init?.body ? JSON.parse(String(init.body)) : undefined;
+      requests.push({ path, token, body });
+      if (path === '/api/v1/decisions') return Response.json({ decisions: [open] });
+      if (path === '/api/v1/commands/scope') return Response.json({ token: 'scoped' });
+      if (path === `/api/v1/commands/${DECISION_ID}/answer`) return Response.json({});
+      if (path === `/api/v1/decisions/${DECISION_ID}`) return Response.json(terminal);
+      return Response.json({ error: 'human_required' }, { status: 403 });
+    });
+    const client = createAiurClient(
+      { baseUrl: 'http://127.0.0.1:4101', token: 'client-token', supervisorToken: 'supervisor-token' },
+      fetchImpl,
+    );
+    const jobs = jobTable(chatJob({ jobId, gameId: draftId, kind: 'scope' }));
+    const { app, deps } = await makeChatApp(jobs, client, false);
+    await createCommandPoller({
+      db: deps.db,
+      sqlite: deps.sqlite,
+      jobs: () => jobs.directory,
+      clientFor: () => deps.registry.aiurClientFor,
+      inbox: createInboxWriter({ sqlite: deps.sqlite, log: deps.log }),
+      publish: vi.fn(),
+      log: deps.log,
+    }).tick();
+    const row = listSince(deps.sqlite, jobId, 0)[0]!;
+
+    const response = await app.request(`/api/v1/jobs/${encodeURIComponent(jobId)}/commands/${row.id}/answer`, {
+      method: 'POST',
+      headers: { ...json, ...as('owner') },
+      body: JSON.stringify({ option_id: 'iron' }),
+    });
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ status: 'answered', option_id: 'iron' });
+    expect(requests.find(({ path }) => path === '/api/v1/commands/scope')?.body).toMatchObject({
+      tickets: ['142'],
+      principal: users.owner.userId,
+    });
+    expect(requests.find(({ path }) => path === `/api/v1/commands/${DECISION_ID}/answer`)).toMatchObject({
+      token: 'Bearer scoped',
+      body: { option_id: 'iron', expected_version: 2 },
+    });
+    expect(requests.some(({ path }) => path.endsWith('/decide'))).toBe(false);
+    expect(parseCommand(listSince(deps.sqlite, jobId, 0)[0]!)).toMatchObject({
+      status: 'answered',
+      option_id: 'iron',
     });
   });
 

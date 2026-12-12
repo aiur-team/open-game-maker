@@ -39,16 +39,23 @@ test('Adjust preserves set and pack preferences from phone to desktop and Summar
   const header = page.locator('.new-game-head');
   const wantFromHeader = header.getByRole('button', { name: 'Want SmallScaleInt', exact: true });
   const avoidFromHeader = header.getByRole('button', { name: "Don't want SmallScaleInt", exact: true });
+  const setHeading = header.getByRole('heading', { name: 'SmallScaleInt', exact: true, level: 1 });
   await page.setViewportSize({ width: 480, height: 320 });
+  await expect(setHeading).toBeInViewport();
   await avoidFromHeader.click();
   await expect(avoidFromHeader).toHaveAttribute('aria-pressed', 'true');
   await wantFromHeader.click();
+  await expect(next).toBeInViewport();
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(setHeading).toBeInViewport();
+  await expect(wantFromHeader).toBeInViewport();
 
   await page.setViewportSize({ width: 390, height: 500 });
   await expect(wantFromHeader).toBeInViewport();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(detail).toBeHidden();
-  await expect(page.getByRole('heading', { name: 'SmallScaleInt', exact: true, level: 1 })).toBeVisible();
+  await expect(setHeading).toBeVisible();
   await expect(page.getByRole('button', { name: "Don't want Knight" })).toHaveAttribute('aria-pressed', 'true');
   await next.click();
   await expect(page).toHaveURL(/step=summary/);

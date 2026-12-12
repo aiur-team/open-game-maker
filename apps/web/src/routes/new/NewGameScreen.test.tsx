@@ -415,6 +415,25 @@ describe('NewGameScreen', () => {
     expect(screen.getByRole('button', { name: 'Select SmallScaleInt' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('keeps the Look card used to select an aliased set across wizard steps', async () => {
+    catalogResponse = [...catalog, { ...catalog[0], id: 'pixel-art', label: 'Pixel art', sets: [] }];
+    renderScreen('/new?step=family');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Pixel art' }));
+    fireEvent.click(button('SmallScaleInt'));
+    fireEvent.click(button('Select SmallScaleInt'));
+    expect(button('Pixel art')).toHaveAttribute('aria-pressed', 'true');
+    expect(button('Isometric')).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(button('Next'));
+    fireEvent.click(button('Back'));
+    expect(button('Pixel art')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(button('Skip'));
+    fireEvent.click(button('Back'));
+    expect(button('Pixel art')).toHaveAttribute('aria-pressed', 'false');
+  });
+
   it('keeps the games API untouched while the creator talks through scope', async () => {
     const calls: string[] = [];
     vi.stubGlobal(
