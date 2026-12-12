@@ -138,6 +138,17 @@ it('serves the last release while a broken build is checked, then restores it if
   });
   expect(recentlySupersededBuild(deps, ids.game, second.buildId, Date.parse(now))).toBe(false);
   expect(await live()).toEqual(third);
+  deps.db
+    .update(schema.builds)
+    .set({ createdAt: new Date(Date.parse(now) - 1000).toISOString() })
+    .where(eq(schema.builds.id, bad.buildId))
+    .run();
+  expect(await (await app.request(`${operator}/release-checks`, { headers })).json()).toMatchObject({
+    rejected: [{ buildId: second.buildId }],
+  });
+  const exactRejection = await app.request(`${operator}/release-checks?rejectedBuildId=${bad.buildId}`, { headers });
+  expect(exactRejection.status).toBe(200);
+  expect(await exactRejection.json()).toMatchObject({ rejected: [{ buildId: bad.buildId }] });
   const final = await upload('6'.repeat(40));
   expect(await (await verdict(final.buildId, 'passed')).json()).toMatchObject({ publishResult: 'published' });
   const fourth = await live();

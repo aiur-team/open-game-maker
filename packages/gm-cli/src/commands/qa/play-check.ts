@@ -631,9 +631,11 @@ async function runViewport(
             if (Date.now() >= deadline - 1_000)
               observation.stopped = 'inconclusive: wall-time budget expired while waiting for a tap';
             else if (error instanceof Error && error.name === 'TimeoutError') {
-              const starvedLine = await starved().catch(() => undefined);
+              const starvedLine = await starved().catch(() =>
+                releaseCheck ? 'check/host problem: could not measure renderer after tap timeout' : undefined,
+              );
               if (starvedLine) observation.stopped ??= starvedLine;
-              else {
+              else if (!releaseCheck || !observation.stopped) {
                 observation.tapFailed = text;
                 observation.tapError = tapErrorTail(error.message);
               }

@@ -621,12 +621,20 @@ describe('qa play-check published build', () => {
     { declared: true, failLandscape: false, requireReplay: false, tapTimeout: true, starved: true },
     { declared: true, failLandscape: false, requireReplay: false, tapTimeout: true, starvesDuringTap: true },
     { declared: true, failLandscape: false, requireReplay: false, tapTimeout: true, starved: true, pageError: true },
+    {
+      declared: true,
+      failLandscape: false,
+      requireReplay: false,
+      tapTimeout: true,
+      tapProbeFailed: true,
+      releaseCheck: true,
+    },
     // #2180: the build plays, but its game menu cannot be left.
     { declared: true, failLandscape: false, requireReplay: false, noLeaveGame: true },
     // #2180: a declared screen that forgot Back.
     { declared: true, failLandscape: false, requireReplay: false, brokenScreen: true },
   ])(
-    'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, tap only $tapOnly, unverified input $unverifiedInput, missing stick $missingStick, stick only $stickOnly, stick detaches $stickDetaches, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest)',
+    'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, tap only $tapOnly, unverified input $unverifiedInput, missing stick $missingStick, stick only $stickOnly, stick detaches $stickDetaches, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest, tap timeout $tapTimeout, failed tap probe $tapProbeFailed)',
     async ({
       declared,
       failLandscape,
@@ -638,6 +646,7 @@ describe('qa play-check published build', () => {
       firstPageError,
       tapTimeout,
       starvesDuringTap,
+      tapProbeFailed,
       noLeaveGame,
       brokenScreen,
       unrecorded,
@@ -717,7 +726,6 @@ describe('qa play-check published build', () => {
         const absentBoundingBox = vi.fn(async () => {
           throw new Error('Playwright waits for an absent locator');
         });
-        let budgetProbes = 0;
         let onResponse: ((response: unknown) => void) | undefined;
         let onPageError: ((error: Error) => void) | undefined;
         const goto = vi.fn(() => {
@@ -733,6 +741,7 @@ describe('qa play-check published build', () => {
           contextCount += 1;
           if (failLandscape && contextCount === 2) throw new Error('landscape unavailable');
           let shots = 0;
+          let budgetProbes = 0;
           const page = {
             route: vi.fn(),
             on: vi.fn((event: string, handler: (payload: unknown) => void) => {
@@ -748,10 +757,13 @@ describe('qa play-check published build', () => {
               if (releaseCheck) vi.setSystemTime(Date.now() + ms);
             }),
             evaluate: vi.fn(async (evaluate: () => unknown) => {
-              if (evaluate.name === 'waitForFrameBudget')
-                return starved || (starvesDuringTap && ++budgetProbes > 1)
+              if (evaluate.name === 'waitForFrameBudget') {
+                budgetProbes++;
+                if (tapProbeFailed && budgetProbes > 1) throw new Error('could not read the page');
+                return starved || (starvesDuringTap && budgetProbes > 1)
                   ? { met: false, gaps: [9_700, 9_650, 650] }
                   : { met: true, gaps: [16] };
+              }
               if (evaluate.name === 'samplePlayFrames' && (memoryExceeded || closeStuck))
                 throw new Error('page closed');
               return evaluate.name === 'samplePlayFrames'
@@ -865,7 +877,9 @@ describe('qa play-check published build', () => {
             ...(releaseCheck ? { 'release-check': true, 'release-rev': 17 } : {}),
           }),
         ).toBe(
-          pageError || firstPageError || (tapTimeout && !starved && !starvesDuringTap)
+          pageError ||
+            firstPageError ||
+            (tapTimeout && !starved && !starvesDuringTap && !(releaseCheck && tapProbeFailed))
             ? 1
             : starved ||
                 starvesDuringTap ||
@@ -874,6 +888,7 @@ describe('qa play-check published build', () => {
                 unrecorded ||
                 unverifiedInput ||
                 stickDetaches ||
+                (releaseCheck && tapProbeFailed) ||
                 (unsettledInput && !noLeaveGame) ||
                 failedRequest
               ? 75
@@ -924,6 +939,10 @@ describe('qa play-check published build', () => {
             expect.stringContaining('phone-landscape: the check stopped: inconclusive: renderer starved'),
           ]);
         else if (tapTimeout && (starved || starvesDuringTap)) expect(report.failures).toEqual([starvedLine]);
+        else if (releaseCheck && tapProbeFailed) {
+          expect(report.verdict).toBe('inconclusive-host');
+          expect(report.failures).toEqual(['phone: check/host problem: could not measure renderer after tap timeout']);
+        }
         // A failed tap is the verdict: a frame probe after it is no evidence of the host.
         else if (tapTimeout && closeStuck)
           expect(report.failures).toEqual([

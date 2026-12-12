@@ -240,7 +240,7 @@ it.each(['design', 'build'] as const)('does not reject a candidate after its %s 
   expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBe(initialId);
   const inventory = await app.request('/internal/operator/release-checks', { headers: operatorHeaders });
   expect(await inventory.json()).toMatchObject({
-    candidates: change === 'design' ? [{ buildId: ids.build2, designRev: 1 }] : [],
+    candidates: change === 'design' ? [{ buildId: ids.build2, designRev: 1, playPassed: false }] : [],
     rejected: [],
   });
   if (change === 'design') expect(await (await verdict(1)).json()).toMatchObject({ publishResult: 'published' });
@@ -287,7 +287,7 @@ it.each([
   const inventory = await app.request('/internal/operator/release-checks', { headers: operatorHeaders });
   const pending = expected === 'pending';
   expect(await inventory.json()).toMatchObject({
-    candidates: pending ? [{ buildId: ids.build2, designRev: 1 }] : [],
+    candidates: pending ? [{ buildId: ids.build2, designRev: 1, playPassed: true }] : [],
     rejected: pending ? [] : [{ buildId: ids.build2 }],
   });
   expect(await (await report()).json()).toMatchObject({ publishResult: pending ? 'published' : 'failed' });

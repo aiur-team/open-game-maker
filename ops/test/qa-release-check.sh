@@ -19,7 +19,7 @@ const state = process.env.STATE;
 const info = (buildId) => ({ gameId: 'g1', slug: 'example', buildId, gitSha: 'a'.repeat(40), designRev: 8 });
 let live = { ...info('good'), releaseId: 'r1' };
 let candidate = info('broken');
-let rejected = [];
+const rejected = [info('older-broken')];
 let brokenDesignRev = 8;
 let olderFailureAttempts = 0;
 let finishOlderRetry;
@@ -27,9 +27,12 @@ const newerFailureArrived = new Promise((resolve) => { finishOlderRetry = resolv
 const server = http.createServer(async (req, res) => {
   if (req.headers['x-ogm-internal'] !== 'test-operator') { res.writeHead(401).end(); return; }
   const send = (body) => res.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify(body));
-  if (req.url === '/internal/operator/release-checks') {
+  const url = new URL(req.url, 'http://127.0.0.1');
+  if (url.pathname === '/internal/operator/release-checks') {
+    const rejectedBuildId = url.searchParams.get('rejectedBuildId');
     send({ enabled: true, artifactReleaseGate: true, candidates: candidate ? [candidate] : [],
-      live: [{ ...live, reviewNeedsPlay: existsSync(state + '/review-waiting') }], rejected,
+      live: [{ ...live, reviewNeedsPlay: existsSync(state + '/review-waiting') }],
+      rejected: rejectedBuildId ? rejected.filter(({ buildId }) => buildId === rejectedBuildId) : rejected.slice(-1),
       skipped: existsSync(state + '/private-review-waiting') ? [{ ...info('private'), gameId: 'g2', slug: 'private-game',
         reviewNeedsPlay: !existsSync(state + '/private-review-played'), reviewNeedsPost: existsSync(state + '/private-review-played') }] : [] });
     return;
@@ -77,10 +80,15 @@ const server = http.createServer(async (req, res) => {
   if (!releaseId && designRev !== (build === 'broken' ? brokenDesignRev : 8)) { res.writeHead(409).end(); return; }
   appendFileSync(state + '/verdicts', [build, result, releaseId].filter(Boolean).join(' ') + '\n');
   if (result === 'failed') {
-    if (build === candidate?.buildId) { rejected = [candidate]; candidate = info('fixed'); }
+    if (build === candidate?.buildId) { rejected.push(candidate); candidate = info('fixed'); }
     if (releaseId === 'r2' && live.releaseId === releaseId) live = { ...info('good'), releaseId: 'r1' };
     send({ publishResult: 'failed', buildId: build });
   } else if (build === candidate?.buildId) {
+    if (existsSync(state + '/source-gate-pending')) {
+      candidate = { ...candidate, playPassed: true };
+      send({ publishResult: 'pending', buildId: build });
+      return;
+    }
     live = { ...candidate, releaseId: 'r2' };
     candidate = null;
     send({ publishResult: 'published', buildId: build, releaseId: 'r2' });
@@ -137,14 +145,23 @@ assert_eq good "$(live)" 'a confirmed broken candidate keeps the old live build'
 assert_eq 'broken failed' "$(cat "$scratch/verdicts")" 'broken game produced an exact failure'
 [[ ! -e $scratch/repair-delivered ]] || fail 'an unavailable tracker reported success'
 [[ -f $OGM_QA_ROOT/release-checks/failures/g1.broken.candidate-9.json ]] || fail 'the failed repair must remain queued'
+assert_grep '"publishResult":"failed"' <(check --game g1 --build older-broken)
 
 rm "$scratch/tracker-down"
 rc=0
 SCOPED_CHECK_STATUS=75 check --sweep || rc=$?
 assert_eq 75 "$rc" 'the next candidate can remain pending while the repair is retried'
 assert_eq 'broken candidate' "$(cat "$scratch/repair-delivered")" 'the durable failure was delivered'
-SCOPED_CHECK_STATUS=0 check --sweep
-assert_eq fixed "$(live)" 'a passing candidate moves the live pointer'
+touch "$scratch/source-gate-pending"
+rc=0
+SCOPED_CHECK_STATUS=0 check --sweep || rc=$?
+assert_eq 75 "$rc" 'the source gate can leave a passing candidate pending'
+assert_eq good "$(live)" 'a pending promotion leaves the previous release live'
+plays=$(cat "$scratch/plays")
+rm "$scratch/source-gate-pending"
+check --sweep
+assert_eq fixed "$(live)" 'the stored play verdict moves the live pointer once the source gate recovers'
+assert_eq "$plays" "$(cat "$scratch/plays")" 'promotion retry uses the pass for the exact revision without another play'
 check --sweep
 assert_eq 'broken candidate' "$(cat "$scratch/repair-delivered")" 'no duplicate ticket write after delivery'
 
@@ -234,7 +251,8 @@ assert_eq 75 "$rc" 'a failed maker check cannot consume a pending Player check'
 assert_grep 'P0 game health failed: example maker/iphone: bridge error' "$scratch/health-log"
 rc=0
 HEALTH_FAILURE='bridge error' OBSERVED_BUILD=other health > "$scratch/health-log" || rc=$?
-assert_eq 1 "$rc" 'wrong frame evidence still alerts'
+assert_eq 75 "$rc" 'wrong frame evidence keeps the release check queued'
+assert_grep 'P0 game health failed: example player/iphone: bridge error' "$scratch/health-log"
 assert_eq fixed "$(live)" 'wrong frame evidence cannot roll back a release'
 rc=0
 HEALTH_FAILURE='bridge error' OBSERVED_RELEASE=r3 health > "$scratch/health-log" || rc=$?
@@ -262,12 +280,14 @@ assert_eq fixed "$(live)" 'an origin outage cannot roll back a release'
 for failure in 'the shell shows Try again' 'bridge error'; do
   rc=0
   HEALTH_FAILURE="$failure" health > "$scratch/health-log" || rc=$?
-  assert_eq 1 "$rc" 'a generic shell error still alerts'
+  assert_eq 75 "$rc" 'a generic shell error without game evidence keeps the release check queued'
+  assert_grep "P0 game health failed: example player/iphone: $failure" "$scratch/health-log"
   assert_eq fixed "$(live)" 'a generic shell error without game evidence cannot roll back a release'
 done
 rc=0
 HEALTH_FAILURE='game asset HTTP 404: https://games.example/d/g1/fixed/redacted/main.js' health > "$scratch/health-log" || rc=$?
-assert_eq 1 "$rc" 'ambiguous asset response still alerts'
+assert_eq 75 "$rc" 'an ambiguous asset response keeps the release check queued'
+assert_grep 'P0 game health failed: example player/iphone: game asset HTTP 404' "$scratch/health-log"
 assert_eq fixed "$(live)" 'an ambiguous 404 cannot roll back a release'
 rc=0
 HEALTH_FAILURE='game asset HTTP 404: https://games.example/d/g1/fixed/redacted/index.html' VERIFIED_MISSING=1 RETRY_TRANSPORT_FAILED=1 health > "$scratch/health-log" || rc=$?

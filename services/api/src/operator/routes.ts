@@ -51,6 +51,12 @@ export const prefix = '/internal/operator';
 
 const SHA = /^[0-9a-f]{40}$/u;
 const releaseDesignQuery = z.object({ rev: z.coerce.number().int().nonnegative() }).strict();
+const releaseInventoryQuery = z.object({
+  rejectedBuildId: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{1,200}$/u)
+    .optional(),
+});
 const designRev = z.number().int().nonnegative();
 const releaseCheckBody = z.union([
   z.object({ result: z.literal('passed'), designRev }).strict(),
@@ -492,7 +498,8 @@ const routes = new Hono<ApiBindings>()
   })
   .get('/release-checks', (c) => {
     requireOperator(c);
-    return c.json(releaseCheckInventory(c.get('deps')));
+    const { rejectedBuildId } = parseQuery(c, releaseInventoryQuery);
+    return c.json(releaseCheckInventory(c.get('deps'), rejectedBuildId));
   })
   .get('/release-checks/backfill', async (c) => {
     requireOperator(c);

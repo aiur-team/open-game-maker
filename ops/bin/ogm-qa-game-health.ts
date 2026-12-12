@@ -396,38 +396,36 @@ async function main(): Promise<number> {
                 device,
                 row.releaseId,
               );
-              if (!evidence) {
+              if (!evidence?.length) {
                 keepPlayerPending();
                 continue;
               }
-              if (evidence.length) {
-                const retryOut = mkdtempSync(join(parent, 'run-'));
-                command[command.indexOf('--out') + 1] = retryOut;
-                const retry = spawnSync(gm[0]!, command, { cwd: repo, encoding: 'utf8', timeout: 540_000 });
-                const repeated = playerReleaseFailures(
-                  join(retryOut, 'health-check.json'),
-                  row.id,
-                  build!,
-                  device,
-                  row.releaseId,
-                );
-                if (
-                  retry.error ||
-                  ![0, 1].includes(retry.status ?? -1) ||
-                  !repeated ||
-                  (retry.status === 1 && !evidence.some((failure) => repeated.includes(failure)))
-                ) {
-                  keepPlayerPending();
-                } else if (retry.status === 1) {
-                  const outcome = await releaseHost.failure({
-                    gameId: row.id,
-                    slug,
-                    buildId: build!,
-                    releaseId: row.releaseId,
-                  });
-                  process.stdout.write(`${slug} ${build}: confirmed live failure (${outcome.publishResult})\n`);
-                  continue game;
-                }
+              const retryOut = mkdtempSync(join(parent, 'run-'));
+              command[command.indexOf('--out') + 1] = retryOut;
+              const retry = spawnSync(gm[0]!, command, { cwd: repo, encoding: 'utf8', timeout: 540_000 });
+              const repeated = playerReleaseFailures(
+                join(retryOut, 'health-check.json'),
+                row.id,
+                build!,
+                device,
+                row.releaseId,
+              );
+              if (
+                retry.error ||
+                ![0, 1].includes(retry.status ?? -1) ||
+                !repeated ||
+                (retry.status === 1 && !evidence.some((failure) => repeated.includes(failure)))
+              ) {
+                keepPlayerPending();
+              } else if (retry.status === 1) {
+                const outcome = await releaseHost.failure({
+                  gameId: row.id,
+                  slug,
+                  buildId: build!,
+                  releaseId: row.releaseId,
+                });
+                process.stdout.write(`${slug} ${build}: confirmed live failure (${outcome.publishResult})\n`);
+                continue game;
               }
             }
           } else {

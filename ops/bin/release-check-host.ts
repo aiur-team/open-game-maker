@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { parseEnv } from 'node:util';
 
 export type ReleaseBuild = { gameId: string; slug: string | null; buildId: string; gitSha: string };
-type CandidateBuild = ReleaseBuild & { designRev: number };
+type CandidateBuild = ReleaseBuild & { designRev: number; playPassed?: boolean };
 type ReviewBuild = ReleaseBuild & { reviewNeedsPlay?: boolean; reviewNeedsPost?: boolean };
 type LiveBuild = ReviewBuild & { releaseId: string };
 export type ReleaseInventory = {
@@ -78,8 +78,9 @@ export class ReleaseCheckHost {
     return (await response.json()) as T;
   }
 
-  inventory(): Promise<ReleaseInventory> {
-    return this.request('release-checks');
+  inventory(rejectedBuildId?: string): Promise<ReleaseInventory> {
+    const query = rejectedBuildId ? `?rejectedBuildId=${encodeURIComponent(rejectedBuildId)}` : '';
+    return this.request(`release-checks${query}`);
   }
 
   backfill(apply: boolean): Promise<Backfill> {
@@ -223,7 +224,7 @@ export class ReleaseCheckHost {
   }
 
   async check(build: CandidateBuild): Promise<Result> {
-    const verdict = this.play(build);
+    const verdict = build.playPassed ? 0 : this.play(build);
     if (verdict === 0) return this.queueVerdict({ ...build, verdict: 'passed' });
     if (verdict === 1) return this.failure(build);
     return { publishResult: 'pending' };

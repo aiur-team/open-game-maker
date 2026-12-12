@@ -52,7 +52,7 @@ async function main(): Promise<number> {
     }
     return verdict;
   }
-  const inventory = await host.inventory();
+  const inventory = await host.inventory(args.build);
   if (args.inventory) {
     output(inventory);
     return 0;

@@ -12,6 +12,7 @@ import {
   candidateRevisionFailed,
   failedCandidateRevisionPrefix,
   failedReleasePrefix,
+  passedReleaseRevision,
   promotionRefused,
   failedReleaseSnapshotPrefix,
   recordFailedCandidateRevision,
@@ -42,7 +43,7 @@ type Outcome = {
   skipReason?: 'private';
 };
 
-export function releaseCheckInventory(deps: AppDeps) {
+export function releaseCheckInventory(deps: AppDeps, rejectedBuildId: string | null = null) {
   const base = `SELECT g.id AS gameId, COALESCE(g.slug, g.id) AS slug, b.id AS buildId, b.git_sha AS gitSha`;
   const reviewPending = `(b.prototype_review_state = 'pending' AND g.release_state = 'released' AND g.slug IS NOT NULL
                           AND g.slug NOT LIKE 'qa-%') AS reviewPending`;
@@ -80,13 +81,17 @@ export function releaseCheckInventory(deps: AppDeps) {
          AND (result = 'pending' OR (result = 'passed' AND automatic))
        ORDER BY gameId, createdAt DESC, buildId DESC`,
     )
-    .all(releaseCheckPrefix, failedCandidateRevisionPrefix);
+    .all(releaseCheckPrefix, failedCandidateRevisionPrefix)
+    .map((candidate) => ({
+      ...candidate,
+      playPassed: passedReleaseRevision(deps, candidate.buildId) === candidate.designRev,
+    }));
   const rejected = deps.sqlite
-    .prepare<[string, string, string, string], BuildRef>(
+    .prepare<[string | null, string | null, string, string, string, string], BuildRef>(
       `WITH failures AS (
          ${base}, ROW_NUMBER() OVER (PARTITION BY g.id ORDER BY b.created_at DESC, b.id DESC) AS rank
          FROM games g JOIN builds b ON b.game_id = g.id
-         WHERE g.delisted_at IS NULL AND (
+         WHERE g.delisted_at IS NULL AND (? IS NULL OR b.id = ?) AND (
            EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id AND m.value = 'failed')
            OR EXISTS (SELECT 1 FROM publish_checks p JOIN app_meta m ON m.key = ? || b.id
                       WHERE p.game_id = g.id AND p.build_id = b.id AND p.publish_result = 'failed'
@@ -99,7 +104,14 @@ export function releaseCheckInventory(deps: AppDeps) {
          )
        ) SELECT gameId, slug, buildId, gitSha FROM failures WHERE rank = 1 ORDER BY gameId`,
     )
-    .all(releaseCheckPrefix, releaseCheckPrefix, failedCandidateRevisionPrefix, failedReleasePrefix);
+    .all(
+      rejectedBuildId,
+      rejectedBuildId,
+      releaseCheckPrefix,
+      releaseCheckPrefix,
+      failedCandidateRevisionPrefix,
+      failedReleasePrefix,
+    );
   const skipped = deps.sqlite
     .prepare<[], ReviewRef>(
       `${base}, ${reviewPending} FROM games g
