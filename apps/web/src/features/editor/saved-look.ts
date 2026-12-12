@@ -14,15 +14,20 @@ export async function captureSavedLook(
   const before = await capture(false);
   if (!active() || (before && before.capturedAt === undefined)) return undefined;
   let previousAt = before?.capturedAt;
-  for (let attempt = 0; attempt < 16; attempt += 1) {
+  let attempts = 0;
+  while (attempts < 16) {
     await new Promise((resolve) => setTimeout(resolve, 500));
+    attempts += 1;
     if (!active()) return undefined;
     const next = await capture(false);
     if (!active()) return undefined;
     if (next && next.capturedAt === undefined) return undefined;
     if (next?.capturedAt !== undefined) {
-      if (previousAt !== undefined && next.capturedAt > previousAt) return next.image;
-      previousAt = next.capturedAt;
+      if (previousAt === undefined) {
+        previousAt = next.capturedAt;
+        attempts = 0;
+      } else if (next.capturedAt > previousAt) return next.image;
+      else if (next.capturedAt < previousAt) return undefined;
     }
   }
   return undefined;

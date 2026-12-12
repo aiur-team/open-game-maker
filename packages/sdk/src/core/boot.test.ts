@@ -139,6 +139,35 @@ describe('boot', () => {
     runtime.dispose();
   });
 
+  it('does not sample a capture overlay that appears after a report frame is scheduled', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(undefined);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    const { runtime } = await start();
+    const game = runtime as RuntimeImpl<unknown, unknown>;
+    let release: (() => void) | undefined;
+    try {
+      game.render();
+      const bitmap = { width: 320, height: 180 } as ImageBitmap;
+      release = reportEncoding.createReportViewHold(bitmap)();
+      await Promise.resolve();
+      expect(snapshot).not.toHaveBeenCalled();
+
+      release();
+      release = undefined;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      now = 5_000;
+      game.render();
+      await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+    } finally {
+      release?.();
+      runtime.dispose();
+    }
+  });
+
   it('captures the next draw after a lighting change instead of the old report frame', async () => {
     vi.spyOn(performance, 'now').mockReturnValue(1_000);
     const oldFrame = { close: vi.fn() } as unknown as ImageBitmap;

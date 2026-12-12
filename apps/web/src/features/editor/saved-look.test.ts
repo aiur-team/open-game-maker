@@ -62,3 +62,16 @@ it('waits through an empty ring for two timestamped samples', async () => {
   await vi.advanceTimersByTimeAsync(1_000);
   await expect(result).resolves.toBe('saved');
 });
+
+it('waits for the next ring sample when the first frame arrives late', async () => {
+  vi.useFakeTimers();
+  let sample: { image: string; capturedAt: number } | undefined;
+  const capture = vi.fn(async (fresh: boolean) => (fresh ? undefined : sample));
+  const result = captureSavedLook(capture, () => true);
+  await vi.advanceTimersByTimeAsync(4_000);
+  sample = { image: 'old', capturedAt: 100 };
+  await vi.advanceTimersByTimeAsync(5_000);
+  sample = { image: 'saved', capturedAt: 5_100 };
+  await vi.advanceTimersByTimeAsync(1_000);
+  await expect(result).resolves.toBe('saved');
+});

@@ -21,7 +21,7 @@ import {
   thumbnailFromFrame,
 } from '../saves/thumbnail.js';
 import { createReportFrameRing } from '../saves/report-frame-ring.js';
-import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
+import { createReportViewHold, encodeReportFrame, reportViewHeld } from '../saves/report-frame-encoding.js';
 import { onThreeRender } from '../three/render-events.js';
 import { installQa } from './qa.js';
 import { declaredScenarios, startScenario } from './scenarios.js';
@@ -297,7 +297,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       !scenario && module.manifest.saves && module.manifest.manualSaveSlots
         ? createSaveThumbnailCache({ onFrame })
         : undefined;
-    const reports = createReportFrameRing({ onFrame, snapshot: snapshotReportFrame });
+    const reports = createReportFrameRing({
+      onFrame,
+      snapshot: () => (reportViewHeld() ? Promise.resolve(undefined) : snapshotReportFrame()),
+    });
     reportCache = reports;
     captureCache = {
       pause: () => {
