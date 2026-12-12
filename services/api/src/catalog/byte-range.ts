@@ -24,14 +24,14 @@ export function byteRange(value: string, bytes: number): { start: number; end: n
  * Streams a media file with `Accept-Ranges: bytes`: a whole file for 200, the requested slice for 206, or a 416 that
  * names the total when the range cannot be satisfied. A phone starts playing before the whole file arrives.
  */
-export function streamMedia(file: MediaFile, requested: string | undefined): Response {
+export function streamMedia(file: MediaFile, requested: string | undefined, { head = false } = {}): Response {
   const headers: Record<string, string> = {
     'Accept-Ranges': 'bytes',
     'Cache-Control': 'private, max-age=300',
     'Content-Type': file.mime,
   };
   const body = (start?: number, end?: number) =>
-    Readable.toWeb(createReadStream(file.path, { start, end })) as ReadableStream;
+    head ? null : (Readable.toWeb(createReadStream(file.path, { start, end })) as ReadableStream);
   if (!requested) {
     headers['Content-Length'] = String(file.bytes);
     return new Response(body(), { status: 200, headers });

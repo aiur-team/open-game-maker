@@ -50,3 +50,23 @@ export function GlassEmptyState({ message, icon, action, className, ...props }: 
     </GlassPane>
   );
 }
+
+export function GlassSuccessMark({ label }: { label: string }) {
+  return (
+    <span className="ogm-glass-success-mark ogm-tone-go" role="img" aria-label={label}>
+      <svg
+        width="30"
+        height="30"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M5 12.5l4.5 4.5L19 7.5" />
+      </svg>
+    </span>
+  );
+}

@@ -17,6 +17,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | New Game steps | [NewGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGame) | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537 |
 | New Game interview | [NewGameChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGameChat) | Monday | scope-chat | #1424, #1412, #1413 |
 | Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud | #1420, #1394 |
+| Handheld score claim | [ScoreClaim](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-ScoreClaim), [ScoreClaimed](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-ScoreClaimed) | Handheld | `/s` | #2671 |
 | Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`) | #1542 |
 | Pause menu (play) | [PauseMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseMenu) | existing | PlatformHud, game-menu/family | #1420, #2155 |
 | Game credits (pause menu; app Settings has no Credits row) | [PauseCredits](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseCredits) | existing | PlatformHud credits page, CreditsList | #2160 |

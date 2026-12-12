@@ -251,10 +251,13 @@ describe('screen route collection', () => {
     expect(segments.filter((segment) => !RESERVED_GAME_SLUGS.has(segment))).toEqual([]);
   });
 
-  it.each(['/new', '/settings', '/admin', '/all', '/login'])('keeps %s on its screen, not a game link', (path) => {
-    const matched = matchRoutes(screenRouteObjects, path)!;
-    expect(matched[0]!.route.path).toBe(path);
-  });
+  it.each(['/new', '/settings', '/admin', '/all', '/login', '/s'])(
+    'keeps %s on its screen, not a game link',
+    (path) => {
+      const matched = matchRoutes(screenRouteObjects, path)!;
+      expect(matched[0]!.route.path).toBe(path);
+    },
+  );
 
   it('collects a fixture screen from the glob result without router edits', () => {
     const fixture: ScreenRoute = {

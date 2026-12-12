@@ -42,6 +42,21 @@ export const deviceSyncBatches = sqliteTable(
   ],
 );
 
+export const deviceRecordReceipts = sqliteTable(
+  'device_record_receipts',
+  {
+    deviceId: text('device_id')
+      .notNull()
+      .references(() => devices.id, { onDelete: 'cascade' }),
+    clientSeq: integer('client_seq').notNull(),
+    contentSha256: text('content_sha256').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.deviceId, table.clientSeq] }),
+    check('device_record_receipts_seq_check', sql`${table.clientSeq} >= 0`),
+  ],
+);
+
 // Snapshot a build's manifest definitions on first use so they survive artifact collection.
 export const scoreboardDefs = sqliteTable(
   'scoreboard_defs',

@@ -31,6 +31,7 @@ import {
   GlassSelect,
   GlassSheet,
   GlassStatus,
+  GlassSuccessMark,
   GlassSwitch,
   GlassTag,
   GlassTextarea,
@@ -200,7 +201,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-button',
         name: 'GlassButton',
         status: 'preferred',
-        rule: 'Every button with words. tone="glass" by default; a tone (go, create, danger) only for the one main action. A toggle takes pressed (on is solid).',
+        rule: 'Every button with words. Use a solid tone (go, create, danger) only for the main action. Use glow for an approved stand-alone CTA. A toggle takes pressed (on is solid).',
         importLine: lib('GlassButton'),
         exports: ['GlassButton'],
         material: 'glass',
@@ -208,7 +209,9 @@ export const COLLECTIONS: Collection[] = [
           <>
             <Row>
               <GlassButton>Edit</GlassButton>
-              <GlassButton tone="go">Play</GlassButton>
+              <GlassButton tone="go" glow>
+                Play
+              </GlassButton>
               <GlassButton tone="create">Create</GlassButton>
               <GlassButton tone="danger">Delete</GlassButton>
             </Row>
@@ -541,6 +544,16 @@ export const COLLECTIONS: Collection[] = [
             <GlassProgress label="Needs you" value={35} tone="you" />
           </div>
         ),
+      },
+      {
+        id: 'glass-success-mark',
+        name: 'GlassSuccessMark',
+        status: 'use',
+        rule: 'A completed action marked by a green check. Supply its accessible state label.',
+        importLine: lib('GlassSuccessMark'),
+        exports: ['GlassSuccessMark'],
+        material: 'glass',
+        demo: () => <GlassSuccessMark label="Claimed" />,
       },
       {
         id: 'glass-status',

@@ -4,11 +4,11 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 
 | Component | Class | Spec |
 |---|---|---|
-| Glow backdrop | `.glows` | Four radial glows, 84 vw (330 px phone), drifting on 41/53/47/61 s. Shipped as `GlowBackdrop`; every app screen except play and the title town. |
+| Glow backdrop | `.glows` | Four radial glows, 84 vw (330 px phone), drifting on 41/53/47/61 s. Shipped as `GlowBackdrop`; every app screen except play and the title town. `still` matches the static four-glow Handheld artboard. |
 | Pane | `.pane`, `.pane.strong`, `.pane.tint` | Fill `glass.fill` (.55) or `fill-strong` (.88 over a live game); blur 22 saturate 1.4; masked 1 px rim `component.rim` (core #2422); radius 20 (28 for sheets). Tint mixes 14% of a role colour into the fill and keeps the shared rim. |
 | Sheet | `.sheet` | Pane strong, inset 10 px, radius 28, over `.scrim`. Bottom sheets: radius 28 28 0 0 with a 44×5 grab handle. Enters with spring 600 ms. |
 | Orb | `.orb` (+ `.sm` 40, `.lg` 60) | Round glass button, 48 px, soft gloss from the top, masked 1 px rim `component.rim` (brightest top and bottom, shaded sides; core #2422). Solid only for `.go` (green), `.new` (yellow), `.rec` (red), `.live` (purple), and `info` (blue) for an open toggle such as the catalogue's Filters (core #2423). Icon only; `aria-label` required. A toggle (`pressed`) is solid ink when on, like the active segment (#2423). Badge `.dot` is always orange. Activity choice B adds a purple progress `.ring`. Icon always centred by `components/glass/circle-button.css`: a 22 px box (`--ogm-orb-icon`) filled by the drawing, never a text glyph or a nudge (#2190). |
-| Pill button | `.btn` (+ `.go .new .warn .info .danger .ghost .glassy`, `.sm` 44, `.lg` 68, `.block`) | 52 px, Fredoka 18. Solid role colour with gloss and a coloured glow for the one main action per view; plain glass for secondary; ghost for cancel/skip. Disabled at 45% opacity, desaturated. `GlassButton shape="card"` is a pressable card (radius 20, content laid out by the screen; core #2423). A glass toggle (`pressed`) is solid ink when on (#2423). |
+| Pill button | `.btn` (+ `.go .new .warn .info .danger .ghost .glassy`, `.sm` 44, `.lg` 68, `.block`) | 52 px, Fredoka 18. Solid role colour with gloss for the one main action per view; `glow` preserves the approved coloured shadow on a stand-alone CTA. Plain glass for secondary; ghost for cancel/skip. Disabled at 45% opacity, desaturated. `GlassButton shape="card"` is a pressable card (radius 20, content laid out by the screen; core #2423). A glass toggle (`pressed`) is solid ink when on (#2423). |
 | Status pill | `.pill` (+ `.work .you .done .fail .wait .soon`) | 24 px, Nunito 800 12. Text never colour alone: always the word. |
 | Tag | `.tag` | 28 px outline chip: visibility (Published, Private), version, Estimate. |
 | Count | `.cnt` | 20 px chip after a section label. |
@@ -55,6 +55,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Audio asset tile | Catalogue audio results | `AudioAssetTile` wraps `AssetTile` with a token-coloured file waveform and a separate play/pause orb; its filled portion follows playback. Missing or unsupported audio is a flat line. |
 | Chat step line | `GlassChatStep` | One progress line in the flat chat thread. Blue dot while running, green check on completion. |
 | Empty state | `GlassEmptyState` | A centred message in a pane, with an optional icon and next action. |
+| Success mark | `GlassSuccessMark` | An accessible green check inside a 64 px glossy circle, as in the Handheld ScoreClaimed artboard. |
 | Want / don't want | `GlassWantButtons` | Two named buttons for asset preferences. Use the sound variant for Like and Dislike. |
 | Adjust tile | `GlassAdjustTile` | Set, pack or asset preview with drill and usage counts, licence and preference buttons. |
 | Drill tally | `GlassDrillTally` | Accessible count of wanted and unwanted items. |

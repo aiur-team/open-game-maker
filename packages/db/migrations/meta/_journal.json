@@ -547,6 +547,13 @@
       "when": 1797083276612,
       "tag": "20261212134756_handheld_scores",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797088698207,
+      "tag": "20261212151818_device_record_receipts",
+      "breakpoints": true
     }
   ]
 }

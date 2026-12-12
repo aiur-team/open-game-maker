@@ -66,6 +66,53 @@
   background: var(--glow-5);
 }
 
+/* Static four-glow artboard on standalone screens. */
+.glow-backdrop-still::after {
+  content: none;
+}
+
+.glow-backdrop-still span:nth-child(n) {
+  width: min(84.615vw, 900px);
+  aspect-ratio: 1;
+  height: auto;
+  border-radius: 50%;
+  filter: blur(8px);
+  background: radial-gradient(
+    closest-side,
+    var(--still-glow),
+    color-mix(in srgb, var(--still-glow) var(--still-glow-fade), transparent) 55%,
+    transparent
+  );
+  animation: none;
+  will-change: auto;
+}
+
+.glow-backdrop-still span:nth-child(1) {
+  --still-glow: var(--ogm-glow-1);
+  --still-glow-fade: 38%;
+}
+
+.glow-backdrop-still span:nth-child(2) {
+  --still-glow: var(--ogm-glow-2);
+  --still-glow-fade: 41%;
+  top: 16%;
+  left: 92%;
+}
+
+.glow-backdrop-still span:nth-child(3) {
+  --still-glow: var(--ogm-glow-3);
+  --still-glow-fade: 39%;
+  top: 92%;
+  left: 30%;
+}
+
+.glow-backdrop-still span:nth-child(4) {
+  --still-glow: var(--ogm-glow-4);
+  --still-glow-fade: 36%;
+  top: 86%;
+  left: 88%;
+}
+
 /* Held still (reduced motion), the glows needn't sit on their own layers; promoted, a software renderer composites all
    five screen-sized discs on every frame something else on the screen draws. */
 @media (prefers-reduced-motion: reduce) {

@@ -78,6 +78,26 @@ export function boardBests(sqlite: Sqlite, gameId: string, board: BoardKey, acco
   return { personal, household };
 }
 
+export function deviceProfileBests(
+  sqlite: Sqlite,
+  gameId: string,
+  board: BoardKey,
+  device: { id: string; userId: string },
+): { profileId: string; player: string; value: number }[] {
+  return sqlite
+    .prepare<[string, string, string, string], { profileId: string; player: string; value: number }>(
+      `SELECT profileId, player, value FROM (
+       SELECT s.profile_id AS profileId, s.player_name AS player, s.value,
+         ROW_NUMBER() OVER (PARTITION BY s.profile_id ORDER BY ${ranking(board.order)}) AS position
+       FROM game_scores s
+       JOIN device_profiles p ON p.device_id = s.device_id AND p.profile_id = s.profile_id
+       WHERE s.game_id = ? AND s.board_key = ? AND s.device_id = ?
+         AND s.account_user_id = coalesce(p.user_id, ?) AND s.review <> 'hidden' AND ${clean}
+     ) WHERE position = 1 ORDER BY profileId`,
+    )
+    .all(gameId, board.key, device.id, device.userId);
+}
+
 export function householdRank(sqlite: Sqlite, gameId: string, board: BoardKey, id: string): number | undefined {
   return sqlite
     .prepare<[string, string, string], { rank: number }>(
@@ -114,7 +134,13 @@ export function listScores(
        AND ((@scope = 'mine' AND s.account_user_id = @accountUserId) OR (@scope = 'household' AND ${clean}))
      ORDER BY ${ranking(board.order)} LIMIT @limit`,
   );
-  const entries = query.all({ gameId, board: board.key, accountUserId, scope, limit });
+  const entries = query.all({
+    gameId,
+    board: board.key,
+    accountUserId,
+    scope,
+    limit,
+  });
   const mine = bestFor(sqlite, gameId, board, accountUserId, true);
   const rank = mine && householdRank(sqlite, gameId, board, mine.id);
   return {

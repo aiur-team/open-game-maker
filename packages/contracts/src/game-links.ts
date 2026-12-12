@@ -32,6 +32,7 @@ export const RESERVED_GAME_SLUGS: ReadonlySet<string> = new Set([
   'play',
   'proto',
   'review',
+  's',
   'settings',
   'setup',
   'signin',

@@ -15,6 +15,22 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "default": "./dist/node.js"
+    },
+    "./qr": {
+      "types": "./dist/qr.d.ts",
+      "default": "./dist/qr.js"
+    },
+    "./qr-decode": {
+      "types": "./dist/qr-decode.d.ts",
+      "default": "./dist/qr-decode.js"
+    },
+    "./save-qr": {
+      "types": "./dist/save-qr.d.ts",
+      "default": "./dist/save-qr.js"
+    },
+    "./save-qr-decode": {
+      "types": "./dist/save-qr-decode.d.ts",
+      "default": "./dist/save-qr-decode.js"
     }
   },
   "scripts": {
@@ -29,10 +45,13 @@
   "dependencies": {
     "@noble/ed25519": "3.2.0",
     "@noble/hashes": "2.4.0",
-    "@ogm/contracts": "workspace:*"
+    "@ogm/contracts": "workspace:*",
+    "pako": "3.0.3",
+    "qrcode-generator": "2.0.4"
   },
   "devDependencies": {
     "esbuild": "0.28.2",
+    "jsqr": "1.4.0",
     "quickjs-emscripten": "0.31.0",
     "vitest": "5.0.5"
   }

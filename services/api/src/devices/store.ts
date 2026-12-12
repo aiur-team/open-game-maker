@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import type { Principal } from '@ogm/contracts';
 import type { DeviceSummary } from '@ogm/contracts/devices';
 import { schema, type Db, type Sqlite } from '@ogm/db';
-import type { Actor } from '@ogm/policy';
+import { authorize, type Actor } from '@ogm/policy';
 import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 
 import { accountRoleForUser } from '../accounts/actor.js';
@@ -11,13 +11,42 @@ import { HttpError } from '../app/errors.js';
 import type { Resolver } from '../app/registry.js';
 import type { AppDeps } from '../app/types.js';
 import { sessionDisplayName } from '../auth/principal.js';
+import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 
 type DevicePrincipal = Extract<Principal, { kind: 'device' }>;
-type DeviceRow = typeof schema.devices.$inferSelect;
+export type DeviceRow = typeof schema.devices.$inferSelect;
 const LAST_SEEN_INTERVAL_MS = 5 * 60_000;
 
 export function findDevice(db: Db, deviceId: string): DeviceRow | undefined {
   return db.select().from(schema.devices).where(eq(schema.devices.id, deviceId)).get();
+}
+
+export function reportDeviceRuntime(db: Db, device: DeviceRow, runtime: string): void {
+  if (device.runtime === runtime) return;
+  db.update(schema.devices)
+    .set({ runtime })
+    .where(
+      and(eq(schema.devices.id, device.id), eq(schema.devices.userId, device.userId), isNull(schema.devices.revokedAt)),
+    )
+    .run();
+}
+
+/** Pairing and library membership are both subject to the account's current play access. */
+export function findPlayableGame(db: Db, actor: Actor, gameId: string) {
+  try {
+    const game = findVisibleGame(db, gameId, actor);
+    const permission = authorize(actor, 'game.play', {
+      ownerId: game.ownerId,
+      visibility: game.visibility,
+      releaseState: game.releaseState,
+      granted: hasGameGrant(db, game.id, actor.userId),
+      gameAccess: getGameAccess(db, game.id, actor.userId),
+    });
+    return permission.ok ? game : undefined;
+  } catch (error) {
+    if (error instanceof HttpError && (error.status === 403 || error.status === 404)) return undefined;
+    throw error;
+  }
 }
 
 export function deviceDisplayName(db: Db, userId: string): string {

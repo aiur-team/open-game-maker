@@ -28,6 +28,9 @@
       "path": "../../packages/db"
     },
     {
+      "path": "../../packages/device-sync"
+    },
+    {
       "path": "../../packages/design-log"
     },
     {

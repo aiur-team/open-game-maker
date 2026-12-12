@@ -10,6 +10,7 @@ import { HttpError } from '../app/errors.js';
 import { hasInternalCredential } from '../app/internal-auth.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { ARCHIVE_LIMITS } from '../builds/untar.js';
+import { PLAYER_UPLOAD_LIMIT, putPlayerRelease } from '../exports/store.js';
 import { findGameBySlugOrId } from '../games/slug.js';
 import { reviewNumber } from '../reviews/numbers.js';
 import { parseBody } from '../app/validate.js';
@@ -289,6 +290,29 @@ const routes = new Hono<ApiBindings>()
     requireOperator(c);
     return c.json(reviewStalls(c.get('deps').db, Date.now()));
   })
+  .put(
+    '/handheld/player/:version',
+    async (c, next) => {
+      requireOperator(c);
+      await next();
+    },
+    bodyLimit({
+      maxSize: PLAYER_UPLOAD_LIMIT,
+      onError: () => {
+        throw new HttpError(413, 'player_upload_too_large');
+      },
+    }),
+    async (c) => {
+      const bytes = Buffer.from(await c.req.arrayBuffer());
+      const result = await putPlayerRelease(
+        c.get('deps').config.gamesRoot,
+        c.req.param('version'),
+        bytes,
+        c.req.header('x-ogm-sha256'),
+      );
+      return c.json(result.release, result.reused ? 200 : 201);
+    },
+  )
   .post('/games', async (c) => {
     requireOperator(c);
     const result = registerOperatorGame(c.get('deps'), await parseBody(c, OperatorRegisterBody));

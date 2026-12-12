@@ -1,4 +1,5 @@
 import { DeviceStore, canonicalize, memoryPlatform, readJsonl, verifyRecord, writeOgmsync } from '../../src/device.js';
+import { scoreClaimQr, scoreClaimUrl } from '../../src/qr.js';
 
 const globals = globalThis as typeof globalThis & {
   hx29Vectors: string;
@@ -28,6 +29,11 @@ const signMilliseconds = Date.now() - start;
 const verifyStart = Date.now();
 require(verifyRecord(first, store.identity.signer.publicKey), 'QuickJS signature did not verify');
 const verifyMilliseconds = Date.now() - verifyStart;
+const appOrigin = 'https://ogm.example';
+const claimUrl = scoreClaimUrl(appOrigin, first);
+require(claimUrl.startsWith(`${appOrigin}/s#`), 'QuickJS QR did not produce a score claim link');
+const qrSize = scoreClaimQr(appOrigin, first).length;
+require(qrSize >= 21 && qrSize <= 93, 'QuickJS did not encode a bounded QR');
 store.appendScore({ ...scope, board: 'high', value: 20 });
 store.appendScore({ ...scope, board: 'high', value: 30 });
 platform.fs.appendText(path, '{"type":"sco');
@@ -45,6 +51,7 @@ globals.hx29Result = {
   scores: 4,
   saves: 1,
   jcsVectors: vectors.length,
+  qrSize,
   signMilliseconds,
   verifyMilliseconds,
 };

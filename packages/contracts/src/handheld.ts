@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { Id } from './api.js';
+import { BoundaryVerdict } from './commit.js';
 import { IsoTimeSchema, Sha256Schema, StableIdSchema } from './design-log.js';
 import { DeviceSummarySchema } from './devices.js';
 import { exportTargetSchema, type ExportTarget } from './input-profile.js';
@@ -291,6 +292,13 @@ export const exportBlockerSchema = z.strictObject({
   license: z.string().min(1).max(120).optional(),
 });
 export type ExportBlocker = z.infer<typeof exportBlockerSchema>;
+
+/** Machine-readable result of `gm check assets --artifact --export … --json`. */
+export const artifactExportRightsSchema = BoundaryVerdict.extend({ blockers: z.array(exportBlockerSchema) }).refine(
+  ({ allowed, reasons, blockers }) => blockers.length === reasons.length && allowed === (blockers.length === 0),
+  'export rights reasons and blockers must agree with the decision',
+);
+export type ArtifactExportRights = z.infer<typeof artifactExportRightsSchema>;
 
 const exportModeCompatSchema = z.strictObject({
   allowed: z.boolean(),

@@ -23,6 +23,7 @@
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.15",
+    "@gm/device-sync": "workspace:*",
     "@hono/node-server": "2.1.5",
     "@ogm/aiur-client": "workspace:*",
     "@ogm/asset-cards": "workspace:*",

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { BoundaryVerdict, type AssetCard, type AssetsLock } from '@ogm/contracts';
+import { artifactExportRightsSchema, type AssetCard, type AssetsLock } from '@ogm/contracts';
 
 import { gm, tempDir } from './helpers.js';
 import { ORC, SYNTY, WALL, preparedLibrary, useOrc } from './assets-fixture.js';
@@ -201,8 +201,17 @@ describe('gm check assets', () => {
       const result = await gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], options);
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
+        blockers: [
+          {
+            kind: 'rights',
+            assetId: SYNTY,
+            pack: 'synty-polygon-goblin-war-camp',
+            license: 'LicenseRef-synty-personal',
+            reason: expect.any(String),
+          },
+        ],
         reasons: [
           {
             code: 'rights',
@@ -224,7 +233,11 @@ describe('gm check assets', () => {
       });
 
       expect(result.code).toBe(0);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({ allowed: true, reasons: [] });
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toEqual({
+        allowed: true,
+        reasons: [],
+        blockers: [],
+      });
     });
 
     it('rechecks a derived asset against the current source card even when only the derivative is locked', async () => {
@@ -252,7 +265,7 @@ describe('gm check assets', () => {
       const result = await check();
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [
           {
@@ -292,7 +305,7 @@ describe('gm check assets', () => {
         });
 
         expect(result.code).toBe(1);
-        expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+        expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
           allowed: false,
           reasons: [
             {
@@ -365,7 +378,7 @@ describe('gm check assets', () => {
       });
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [
           {
@@ -386,7 +399,7 @@ describe('gm check assets', () => {
       const result = await gm(['check', 'assets', '--artifact', '--export', 'personal', '--json'], { cwd });
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [{ code: 'rights', path: 'assets.lock.json', detail: expect.stringContaining('export') }],
       });

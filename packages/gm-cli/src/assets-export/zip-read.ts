@@ -5,7 +5,14 @@ import { createInflateRaw } from 'node:zlib';
 
 import { validName } from './zip-write.js';
 
-export type ZipEntry = { name: string; method: number; compressedSize: number; size: number; offset: number };
+export type ZipEntry = {
+  name: string;
+  method: number;
+  compressedSize: number;
+  size: number;
+  offset: number;
+  mode?: number;
+};
 
 const MAX32 = 0xffffffff;
 
@@ -147,7 +154,15 @@ async function readDirectory(handle: FileHandle, fileSize: number): Promise<ZipE
     }
     if (!name.endsWith('/')) {
       validName(name);
-      entries.push({ name, method: directory.readUInt16LE(cursor + 10), compressedSize, size: entrySize, offset });
+      const mode = directory[cursor + 5] === 3 ? directory.readUInt32LE(cursor + 38) >>> 16 : undefined;
+      entries.push({
+        name,
+        method: directory.readUInt16LE(cursor + 10),
+        compressedSize,
+        size: entrySize,
+        offset,
+        mode,
+      });
     }
     cursor = recordEnd;
   }
