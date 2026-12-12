@@ -13,7 +13,8 @@ function cliGame(spec: string, index: number): FakeLibraryInput['games'][number]
   }
   const gameSlug =
     slug ??
-    (basename(path, '.ogmpak')
+    (basename(path)
+      .replace(/(?:-mini)?\.ogmpak$/, '')
       .toLowerCase()
       .match(/[a-z0-9]+/g)
       ?.join('-')

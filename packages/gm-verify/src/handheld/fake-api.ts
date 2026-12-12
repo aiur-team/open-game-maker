@@ -16,7 +16,14 @@ import { pathToFileURL } from 'node:url';
 import { deviceLibraryPath, handheldLibrarySchema, type HandheldLibrary } from '@ogm/contracts';
 
 import { parseFakeApiArgs } from './fake-api-cli.js';
-import { API_PREFIX, buildLibrary, DEVICE_PREFIX, type FakeLibraryInput, type FixtureFile } from './fake-library.js';
+import {
+  API_PREFIX,
+  buildLibrary,
+  DEVICE_PREFIX,
+  sameArchive,
+  type FakeLibraryInput,
+  type FixtureFile,
+} from './fake-library.js';
 
 export type { FakeLibraryInput } from './fake-library.js';
 
@@ -137,10 +144,11 @@ function json(res: ServerResponse, entry: LogEntry, status: number, body: unknow
 }
 
 function matchesIfNoneMatch(req: IncomingMessage, etag: string): boolean {
+  const opaqueTag = etag.replace(/^W\//, '');
   return (
     req.headers['if-none-match']?.split(',').some((value) => {
       const candidate = value.trim();
-      return candidate === '*' || candidate.replace(/^W\//, '') === etag;
+      return candidate === '*' || candidate.replace(/^W\//, '') === opaqueTag;
     }) ?? false
   );
 }
@@ -162,12 +170,15 @@ async function download(
   res: ServerResponse,
   entry: LogEntry,
   file: FixtureFile,
-  fault: Fault | undefined,
+  takeBodyFault: (includesLastByte: boolean) => Fault | undefined,
 ): Promise<void> {
   await using handle = await open(file.path, 'r').catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') throw new RequestError(404, 'not_in_library');
     throw error;
   });
+  if (!sameArchive(file.stats, await handle.stat({ bigint: true }))) {
+    throw new RequestError(404, 'not_in_library');
+  }
   const { sizeBytes, sha256 } = file;
   const etag = `"${sha256}"`;
   res.setHeader('Accept-Ranges', 'bytes');
@@ -197,6 +208,8 @@ async function download(
     return;
   }
 
+  const fault = takeBodyFault(end === sizeBytes - 1);
+  if (fault) entry.fault = fault.kind;
   const truncate = fault?.kind === 'truncate';
   const bytesToSend = truncate ? Math.min(fault.afterBytes ?? Math.floor(length / 2), length - 1) : length;
   if (bytesToSend > 0) {
@@ -224,13 +237,8 @@ function syncRecords(body: unknown, stored: Map<string, unknown>) {
   let syncedThrough = 0;
   const results = body.records.map((record: unknown) => {
     const { id, seq } = isObject(record) ? record : {};
-    if (
-      typeof id !== 'string' ||
-      !/^dev_[0-9A-Z]{26}:\d+$/.test(id) ||
-      typeof seq !== 'number' ||
-      !Number.isSafeInteger(seq) ||
-      seq < 0
-    ) {
+    const device = typeof id === 'string' && /^(dev_[0-9A-Z]{26}):\d+$/.exec(id)?.[1];
+    if (!device || typeof seq !== 'number' || !Number.isSafeInteger(seq) || seq < 0 || id !== `${device}:${seq}`) {
       return {
         ...(typeof id === 'string' && id.length > 0 ? { id } : {}),
         status: 'rejected',
@@ -271,14 +279,16 @@ export async function startFakeHandheldApi(options: FakeApiOptions): Promise<Fak
   const entries: LogEntry[] = [];
   let snapshot: Awaited<ReturnType<typeof buildLibrary>> | undefined;
 
-  function takeFault(route: Fault['route'], method: string, query: string | null): Fault | undefined {
+  function findFault(route: Fault['route'], method: string, query: string | null): Fault | undefined {
     const applicable = (kind: Fault['kind']) =>
       (kind !== 'truncate' && kind !== 'badsha') || (route === 'download' && method === 'GET');
     if (isOneOf(faultKinds, query) && applicable(query)) return { route, kind: query };
-    const index = faults.findIndex((fault) => (fault.route === route || fault.route === '*') && applicable(fault.kind));
-    if (index < 0) return undefined;
-    const fault = faults[index];
-    if (fault.times !== undefined && --fault.times === 0) faults.splice(index, 1);
+    return faults.find((fault) => (fault.route === route || fault.route === '*') && applicable(fault.kind));
+  }
+
+  function consumeFault(fault: Fault | undefined): Fault | undefined {
+    if (fault?.times === 0) return undefined;
+    if (fault?.times !== undefined && --fault.times === 0) faults = faults.filter((queued) => queued !== fault);
     return fault;
   }
 
@@ -300,7 +310,9 @@ export async function startFakeHandheldApi(options: FakeApiOptions): Promise<Fak
 
     const route = routeFor(method, path);
     if (!route) return reply(404, { error: 'not_found' });
-    const fault = takeFault(route, method, request.searchParams.get('fault'));
+    const pending = findFault(route, method, request.searchParams.get('fault'));
+    const bodyFault = pending?.kind === 'truncate' || pending?.kind === 'badsha' ? pending : undefined;
+    const fault = bodyFault ? undefined : consumeFault(pending);
     entry.fault = fault?.kind ?? null;
     switch (fault?.kind) {
       case '500':
@@ -362,7 +374,7 @@ export async function startFakeHandheldApi(options: FakeApiOptions): Promise<Fak
         const { generatedAt, ...fields } = library;
         const device = (token && devices.get(token)) || library.device;
         const data = { ...fields, device };
-        const etag = `"${createHash('sha256').update(JSON.stringify(data)).digest('hex')}"`;
+        const etag = `W/"${createHash('sha256').update(JSON.stringify(data)).digest('hex')}"`;
         res.setHeader('ETag', etag);
         res.setHeader('Cache-Control', 'private, max-age=0');
         if (matchesIfNoneMatch(req, etag)) {
@@ -375,7 +387,11 @@ export async function startFakeHandheldApi(options: FakeApiOptions): Promise<Fak
       case 'download': {
         const file = files.get(path);
         if (!file) return reply(404, { error: 'not_in_library' });
-        return download(req, res, entry, file, fault);
+        return download(req, res, entry, file, (includesLastByte) =>
+          bodyFault?.kind === 'truncate' || (bodyFault?.kind === 'badsha' && includesLastByte)
+            ? consumeFault(bodyFault)
+            : undefined,
+        );
       }
       case 'sync':
         return reply(200, syncRecords(await readBody(req), records));
@@ -449,17 +465,13 @@ export async function startFakeHandheldApi(options: FakeApiOptions): Promise<Fak
   const setLibrary = async (input: FakeLibraryInput) => {
     const next = await buildLibrary(url, input);
     const gameIds = new Set(next.library.games.map(({ gameId }) => gameId));
-    const nextDigestsByPath = new Map([...next.files.values()].map(({ path, sha256 }) => [path, sha256]));
+    const nextFilesByPath = new Map([...next.files.values()].map((file) => [file.path, file]));
     // Devices can resume previously advertised archives while the game or runtime remains available.
     for (const [path, file] of snapshot?.files ?? []) {
       const available = file.gameId ? gameIds.has(file.gameId) : next.library.runtime !== null;
-      const replacementDigest = nextDigestsByPath.get(file.path);
-      if (
-        available &&
-        !next.files.has(path) &&
-        (replacementDigest === undefined || replacementDigest === file.sha256)
-      ) {
-        next.files.set(path, file);
+      const replacement = nextFilesByPath.get(file.path);
+      if (available && !next.files.has(path) && (!replacement || replacement.sha256 === file.sha256)) {
+        next.files.set(path, replacement ? { ...file, stats: replacement.stats } : file);
       }
     }
     snapshot = next;
