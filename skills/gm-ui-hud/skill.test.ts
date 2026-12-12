@@ -40,6 +40,7 @@ const sdkExports = {
   >,
   HostApi: {
     capabilities: 1,
+    worker: 1,
     input: 1,
     rng: 1,
     viewport: { current: 1, onChange: 1 } satisfies Record<keyof HostApi['viewport'], 1>,

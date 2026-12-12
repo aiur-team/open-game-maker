@@ -77,6 +77,8 @@ export type AdminGame = {
   title: string;
   visibility: 'listed' | 'private';
   releaseState?: 'released' | 'coming_soon';
+  publishedReleaseId: string | null;
+  publishedVersion: string | null;
   repoVisibility: 'public' | 'private';
   createdAt: string;
   delistedAt: string | null;

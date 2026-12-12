@@ -117,7 +117,7 @@ export function Oversight() {
                 <td data-label="Game">{game.title}</td>
                 <td data-label="Owner">{owners.get(game.ownerId) ?? 'Unknown'}</td>
                 <td data-label="Visibility">{game.delistedAt ? 'delisted' : game.visibility}</td>
-                <td data-label="Published version">Unknown</td>
+                <td data-label="Published version">{game.publishedVersion ?? 'Not published'}</td>
                 <td data-label="Last build">{latest.get(game.id)?.job.state ?? 'No builds'}</td>
                 <td data-label="Actions">
                   <div className="admin-row-actions">
