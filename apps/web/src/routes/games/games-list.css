@@ -314,32 +314,20 @@
   height: 100%;
 }
 
-/* Play and Edit take half each of what's left; the cog is a fixed circle at the right. */
+/* Play, Edit and the settings cog share one touch target size. */
 .games-screen .games-spotlight-actions {
   --h: 50px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  grid-auto-columns: var(--h);
+  justify-content: start;
   gap: 10px;
 }
 
-.games-screen .games-spotlight-actions[data-buttons='2'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-}
-
-.games-screen .games-spotlight-actions[data-buttons='3'] {
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--h);
-}
-
-.games-screen .games-play,
-.games-screen .games-edit {
-  min-width: 0;
-  min-height: var(--h);
-  padding: 0 10px;
-}
-
-.games-screen .games-settings {
-  width: var(--h);
+.games-screen .games-spotlight-actions > * {
+  width: 100%;
   height: var(--h);
+  padding: 0;
 }
 
 /* A review notice would sit on the opened game's X; it moves to the top left while a game is open. */

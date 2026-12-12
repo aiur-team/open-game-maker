@@ -183,18 +183,13 @@ export function GameDetail({
             ))}
           </ul>
         )}
-        <div className="games-spotlight-actions" data-buttons={1 + Number(edit) + Number(settings)}>
-          <GlassPlayButton
-            wide
-            className="games-play"
-            onClick={onPlay}
-            disabled={editLoading || game.canPlay === false}
-          />
+        <div className="games-spotlight-actions">
+          <GlassPlayButton className="games-play" onClick={onPlay} disabled={editLoading || game.canPlay === false} />
           {edit && (
             <GlassButton
               tone="glassy"
               accent="create"
-              size="lg"
+              size="sm"
               className="games-edit"
               aria-label={`Edit ${game.title}`}
               onClick={onEdit}

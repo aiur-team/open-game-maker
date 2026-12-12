@@ -92,10 +92,9 @@ describe('game detail', () => {
     const view = detail({ ...blobs, canManageAccess: true, canEdit: true }, { canManage: true });
     for (const name of ['Publish', 'Versions', 'Activity', 'Access', 'Release', 'Coming Soon'])
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
-    expect(view.container.querySelector('.games-spotlight-actions')).toHaveAttribute('data-buttons', '3');
     // Core #2423: the detail's controls are the UI library's, one filled (tone) button per view.
-    expect(screen.getByRole('button', { name: 'Play' })).toHaveClass(
-      'ogm-glass-button',
+    expect(screen.getByRole('button', { name: /^Play$/ })).toHaveClass(
+      'ogm-glass-orb',
       'ogm-glass-play',
       'ogm-tone-go',
     );
@@ -105,11 +104,10 @@ describe('game detail', () => {
     for (const button of view.container.querySelectorAll('button'))
       expect(button.matches('.ogm-glass-button, .ogm-glass-orb, .ogm-glass-menu-item')).toBe(true);
     cleanup();
-    const player = detail({ ...blobs, canManageAccess: false, canEdit: false }, { canManage: true });
+    detail({ ...blobs, canManageAccess: false, canEdit: false }, { canManage: true });
     expect(screen.queryByRole('button', { name: 'Blobs settings' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Edit Blobs' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
-    expect(player.container.querySelector('.games-spotlight-actions')).toHaveAttribute('data-buttons', '1');
   });
   it('does not offer play or edit to a restricted viewer', () => {
     detail({ ...blobs, releaseState: 'coming_soon', canPlay: false, canEdit: false });

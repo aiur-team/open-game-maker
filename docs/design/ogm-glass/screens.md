@@ -118,4 +118,4 @@ replaces that row of stills with real artboards on their page.
 
 Catalogue audio result tiles use `AudioAssetTile` with each file's cached waveform and playback progress (core #2517); the canvas artboard update is an Executor follow-up.
 
-Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Variants and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses the pill layout from GamesOpen, GamesOpenPlayer and GamesLandscape.
+Game launch actions in Games, Activity, review cards and slices, Edit, Run Options, Versions, Variants and Releases use the filled triangle from the Components artboard (`GlassPlayButton`, core #2821). The Games spotlight uses a Play orb sized to match Edit.

@@ -257,11 +257,11 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   await expect(play).toBeEnabled({ timeout: 30_000 });
   await expect(create).toHaveCount(0);
 
-  // The approved list (#1639, Kevin 2026-12-01) sizes Play and Edit at 50px and the X at 40px on a phone.
-  for (const target of [play, edit]) {
-    const box = (await target.boundingBox())!;
-    expect(box.height).toBeGreaterThanOrEqual(50);
-  }
+  // The spotlight's Play orb and Edit have matching touch targets (#2821).
+  const playBox = (await play.boundingBox())!;
+  expect(playBox.height).toBeGreaterThanOrEqual(50);
+  expect(playBox.width).toBe(playBox.height);
+  expect(await edit.boundingBox()).toMatchObject({ width: playBox.width, height: playBox.height });
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(40);
 
   await close.click();
