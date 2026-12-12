@@ -25,10 +25,9 @@ function estimateQuote(estimate: MemberEstimate): Quote | undefined {
   const shownCost = overBalance || low === high ? high : `${low}–${high}`;
   let cost = `${shownCost}${inBudgetUnits ? '' : '%'}`;
   if (maximum === 0) cost = inBudgetUnits ? 'under 0.1' : 'under 1%';
-  const balanceUnit = rangePercent !== null || remainingPercent > 0 ? '%' : '';
   return {
     cost,
-    left: overBalance ? `${estimateNumber.format(remainingPercent)}${balanceUnit}` : undefined,
+    left: overBalance ? `${estimateNumber.format(remainingPercent)}%` : undefined,
     inBudgetUnits,
   };
 }
@@ -73,7 +72,6 @@ export function EditComposerEstimate({
       const hasVisibleDraft =
         composer.value.trim() !== '' &&
         !composer.hasAttribute('data-recording') &&
-        !composer.hasAttribute('data-voice-live') &&
         !document.hidden &&
         !composer.closest('[inert], [hidden]') &&
         composer.checkVisibility?.() !== false;

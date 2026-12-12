@@ -167,6 +167,9 @@ export function AiurComposer({
       :host([data-recording]) .voice, :host([data-voice-live]) .voice { grid-column:3; grid-row:2; }
       :host([data-recording]) .mic, :host([data-voice-live]) .mic { grid-column:4; grid-row:2; }
       :host([data-recording]) .send, :host([data-voice-live]) .send { grid-column:5; grid-row:2; }
+      :host([data-voice-live]) .row:has(.glass-composer-cost) { grid-template-columns:40px minmax(0,1fr) 40px 40px minmax(0,max-content) 40px; }
+      :host([data-voice-live]) .glass-composer-cost { grid-column:5; grid-row:2; min-height:32px; height:auto; white-space:normal; overflow-wrap:anywhere; }
+      :host([data-voice-live]) .row:has(.glass-composer-cost) .send { grid-column:6; }
       .wave i { background:var(--blue-b); }
       .stop { display:none !important; }
       .wave { order:2; }

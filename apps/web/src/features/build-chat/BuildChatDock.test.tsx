@@ -269,13 +269,13 @@ describe('BuildChatDock', () => {
       rangeUnits: [15, 40],
       overBalance: true,
       cost: '40',
-      warning: 'Over daily allowance. Estimated 40 budget units, 0 left',
+      warning: 'Over daily allowance. Estimated 40 budget units, 0% left',
     },
     {
       rangeUnits: [0, 0],
       overBalance: true,
       cost: 'under 0.1',
-      warning: 'Over daily allowance. Estimated under 0.1 budget units, 0 left',
+      warning: 'Over daily allowance. Estimated under 0.1 budget units, 0% left',
     },
   ])('labels absolute budget estimates in units ($cost)', async ({ rangeUnits, overBalance, cost, warning }) => {
     estimateApi.mockResolvedValue({

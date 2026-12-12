@@ -1,6 +1,7 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import * as apiClient from '../../lib/api/client';
 import { AiurComposer } from './AiurComposer';
 
 const fake = vi.hoisted(() => ({
@@ -520,6 +521,51 @@ it('keeps the microphone as a mute control and shows both live voice transcripts
   const lines = Array.from(transcript.querySelectorAll('.build-chat-row'));
   expect(lines.map((line) => line.classList.contains('creator'))).toEqual([true, false]);
   expect(lines.map((line) => line.classList.contains('agent'))).toEqual([false, true]);
+});
+
+it('quotes a typed edit before sending it during live voice', async () => {
+  const estimate = vi.spyOn(apiClient, 'api').mockResolvedValue({
+    sizeClass: 'medium',
+    confidence: 'low',
+    fits: false,
+    rangeUnits: [15, 40],
+    allowance: { rangePercent: [8, 12], remainingPercent: 8, overBalance: true },
+  });
+  const startJob = vi.fn().mockResolvedValue('job-1');
+  try {
+    const { container } = render(
+      <AiurComposer
+        jobId="draft"
+        estimateGameId="game"
+        voiceTarget={voiceTarget}
+        startJob={startJob}
+        postText={vi.fn()}
+      />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    const shadow = composer.shadowRoot!;
+    const mic = shadow.querySelector<HTMLButtonElement>('[part="mic"]')!;
+    const voice = shadow.querySelector<HTMLButtonElement>('[part="voice"]')!;
+    fireEvent.click(mic);
+    await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
+    fireEvent.click(voice);
+    act(() => fake.listeners.get('transcript')!({ kind: 'final', text: '' }));
+    await waitFor(() => expect(composer).toHaveAttribute('data-voice-live'));
+    expect(estimate).not.toHaveBeenCalled();
+
+    fireEvent.input(shadow.querySelector('textarea')!, { target: { value: 'Make the sky purple' } });
+    const send = shadow.querySelector<HTMLButtonElement>('[part="send"]')!;
+    await waitFor(() => {
+      expect(estimate).toHaveBeenCalledWith('/budget/estimate', expect.anything());
+      expect(send.previousElementSibling).toHaveTextContent('12% daily');
+      expect(shadow.querySelector('[role="status"]')).toHaveTextContent('Estimated 12%, 8% left');
+    });
+    expect(startJob).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(send));
+    expect(startJob).toHaveBeenCalledWith('Make the sky purple');
+  } finally {
+    estimate.mockRestore();
+  }
 });
 
 it.each(['Enter', 'Space'])('starts dictation on idle microphone %s and mutes on the next activation', async (code) => {
