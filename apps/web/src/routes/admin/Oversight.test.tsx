@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { Oversight } from './Oversight';
 import { adminRequest } from './api';
@@ -14,7 +14,26 @@ vi.mock('./api', () => ({
     data: {
       builds: [],
       games: [
-        { id: 'g', ownerId: 'o', title: 'Soon', visibility: 'listed', releaseState: 'coming_soon', delistedAt: null },
+        {
+          id: 'g',
+          ownerId: 'o',
+          title: 'Soon',
+          visibility: 'listed',
+          releaseState: 'coming_soon',
+          delistedAt: null,
+          publishedReleaseId: null,
+          publishedVersion: null,
+        },
+        {
+          id: 'released',
+          ownerId: 'o',
+          title: 'Released game',
+          visibility: 'listed',
+          releaseState: 'released',
+          delistedAt: null,
+          publishedReleaseId: 'r1',
+          publishedVersion: '1.2.0',
+        },
       ],
       accounts: [{ userId: 'tester', email: 'tester@example.test' }],
     },
@@ -23,6 +42,18 @@ vi.mock('./api', () => ({
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+});
+
+it('shows the live version for published games and labels unpublished games', () => {
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <Oversight />
+    </QueryClientProvider>,
+  );
+  const draft = screen.getByRole('row', { name: /^Soon / });
+  const published = screen.getByRole('row', { name: /^Released game / });
+  expect(within(draft).getByRole('cell', { name: 'Not published' })).toBeVisible();
+  expect(within(published).getByRole('cell', { name: '1.2.0' })).toBeVisible();
 });
 
 it('grants early access to a selected member', async () => {
