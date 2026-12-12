@@ -14,6 +14,7 @@ export {
 export {
   GlassActivityBanner,
   GlassActivityRow,
+  GlassAssetChip,
   GlassChatMessage,
   GlassComposerChrome,
   GlassMenu,
@@ -57,3 +58,16 @@ export {
   GlassEditorPick,
   GlassEditorPicks,
 } from './GlassDevPanel';
+export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
+export type {
+  AssetBrowserCategory,
+  AssetBrowserFacet,
+  AssetBrowserGroup,
+  AssetBrowserImage,
+  AssetBrowserItem,
+  AssetBrowserScope,
+  AssetBrowserSort,
+  AssetBrowserSurface,
+  AssetBrowserWaveformLoader,
+  GlassAssetBrowserProps,
+} from './asset-browser/types';

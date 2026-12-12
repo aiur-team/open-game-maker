@@ -8,6 +8,8 @@ import {
   CatalogueChip,
   GlassActivityBanner,
   GlassActivityRow,
+  GlassAssetBrowser,
+  GlassAssetChip,
   GlassButton,
   GlassChatMessage,
   GlassCheckbox,
@@ -38,6 +40,7 @@ import {
   GlassToast,
   LicenceBadge,
   UsedInBadge,
+  type AssetBrowserItem,
 } from '../../../components/glass';
 import {
   CHAT_STEP_ENTRY,
@@ -75,6 +78,88 @@ const gas = <img src="/resources/gas.svg" alt="" width={16} height={16} />;
 
 function Row({ children }: { children: ReactNode }) {
   return <div className="ui-demo-row">{children}</div>;
+}
+
+function AssetBrowserDemo() {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<readonly AssetBrowserItem[]>([]);
+  const [review, setReview] = useState<Pick<AssetBrowserItem, 'review' | 'note'>>({});
+  return (
+    <div className="ui-demo-asset-browser">
+      <GlassAssetBrowser
+        breadcrumbs={[
+          { id: 'assets', label: 'Assets', onClick: () => setOpen(false) },
+          ...(open ? [{ id: 'visual', label: 'Visual', onClick: () => setOpen(true) }] : []),
+        ]}
+        categories={
+          open
+            ? undefined
+            : [
+                {
+                  id: 'visual',
+                  label: 'Visual',
+                  subtitle: 'Kenney Mini Dungeon',
+                  count: 1,
+                  thumb: { src: '/proto/art/dungeon.png' },
+                  onClick: () => setOpen(true),
+                },
+              ]
+        }
+        groups={
+          open
+            ? [
+                {
+                  id: 'dungeon',
+                  label: 'Kenney Mini Dungeon',
+                  items: [{ id: 'dungeon', name: 'Dungeon', image: '/proto/art/dungeon.png', license: 'CC0' }],
+                },
+              ]
+            : undefined
+        }
+        selected={selected}
+        itemReview={(item) => ({
+          title: item.name,
+          vote: review.review ?? undefined,
+          note: review.note,
+          canAllow: true,
+          onApply: (vote, note) =>
+            setReview((prior) => ({
+              review: vote === undefined ? prior.review : vote,
+              note: note === undefined ? prior.note : note,
+            })),
+        })}
+        reviewTotals={{ up: Number(review.review === 'want'), down: Number(review.review === 'avoid') }}
+        onToggle={(item) => setSelected((current) => (current.length ? [] : [item]))}
+        onClear={() => setSelected([])}
+        onAttach={() => setSelected([])}
+      />
+      <AudioBrowserDemo />
+    </div>
+  );
+}
+
+const demoTrack: AssetBrowserItem = {
+  id: 'overworld',
+  name: 'Overworld',
+  kind: 'music',
+  audio: { duration: 98, waveform: [0.3, 0.8, 0.5, 0.6, 0.9, 0.4, 0.7, 0.5, 0.8, 0.3] },
+};
+
+function AudioBrowserDemo() {
+  const [selected, setSelected] = useState(false);
+  const toggle = () => setSelected((current) => !current);
+  return (
+    <GlassAssetBrowser
+      surface="newgame"
+      audioLayout
+      breadcrumbs={[{ id: 'music', label: 'Music', onClick: () => undefined }]}
+      tracks={[demoTrack]}
+      albums={[{ id: 'pixel', title: 'Pixel Soundtrack', count: 1, tracks: [demoTrack], selected, onToggle: toggle }]}
+      selected={selected ? [demoTrack] : []}
+      onToggle={toggle}
+      onClear={() => setSelected(false)}
+    />
+  );
 }
 
 function SwitchDemo() {
@@ -731,13 +816,33 @@ export const COLLECTIONS: Collection[] = [
         exports: ['GlassComposerChrome'],
         material: 'glass',
       },
+      {
+        id: 'glass-asset-chip',
+        name: 'GlassAssetChip',
+        status: 'use',
+        rule: 'A removable asset tag in a chat draft. The thumbnail stays local to the composer.',
+        importLine: lib('GlassAssetChip'),
+        exports: ['GlassAssetChip'],
+        material: 'glass',
+        demo: () => <GlassAssetChip label="Pine tree" onRemove={() => undefined} />,
+      },
     ],
   },
   {
     id: 'assets',
     title: 'Asset catalogue',
-    rule: 'Asset browsing screens only (catalogue, editor picker). Shown live on /catalogue.',
+    rule: 'Use the shared asset browser for catalogue, New Game, editor and chat. Shown live on /catalogue.',
     entries: [
+      {
+        id: 'asset-browser',
+        name: 'GlassAssetBrowser',
+        status: 'use',
+        rule: 'Breadcrumbs, filters, visual cards, audio rows and selection actions. New Game also supports whole-album selection.',
+        importLine: lib('GlassAssetBrowser'),
+        exports: ['GlassAssetBrowser'],
+        material: 'glass',
+        demo: () => <AssetBrowserDemo />,
+      },
       {
         id: 'asset-tile',
         name: 'AssetTile, CatalogueChip, LicenceBadge, UsedInBadge',

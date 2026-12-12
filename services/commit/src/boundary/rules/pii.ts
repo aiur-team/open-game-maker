@@ -1,4 +1,5 @@
 import type { BoundaryReason, BoundaryRule } from '../types.js';
+import { isScaledImageFilename } from './asset-filenames.js';
 
 // A real address shape: the local part starts with a letter or digit and is not glued to a run of punctuation, each
 // domain label starts and ends with a letter or digit, and the TLD is not followed by more address characters.
@@ -40,9 +41,13 @@ export const piiRule: BoundaryRule = (input) => {
     file.content.split(/\r?\n/u).forEach((line, index) => {
       const publicEmails =
         file.path === 'pnpm-lock.yaml' && input.scopedRootLockfile ? input.publicLockfileEmailMatches : undefined;
-      const privateEmail = [...line.matchAll(EMAILS)].some(
-        (match) => !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`),
-      );
+      const privateEmail = [...line.matchAll(EMAILS)].some((match) => {
+        const isMailto = line.slice(Math.max(0, match.index - 7), match.index).toLowerCase() === 'mailto:';
+        return (
+          (isMailto || !isScaledImageFilename(match[0])) &&
+          !publicEmails?.has(`${index + 1}:${match.index}:${match[0].toLowerCase()}`)
+        );
+      });
       const classes = [
         ...(profilePatterns.some((pattern) => pattern.test(line)) ? ['profile term'] : []),
         ...(privateEmail ? ['email address'] : []),

@@ -193,6 +193,51 @@ it('changes someone’s access in place and keeps Edit off for players', async (
   );
 });
 
+it('sends a play invitation for this game and only submits once while sending', async () => {
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Invite by email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Invite by email' }));
+  fireEvent.change(dialog.getByLabelText('Email'), { target: { value: 'guest@example.test' } });
+
+  let finishSend: (response: Response) => void = () => {};
+  fetcher.mockImplementationOnce(() => new Promise((resolve) => (finishSend = resolve)));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  const sending = await dialog.findByRole('button', { name: 'Sending…' });
+  expect(sending).toBeDisabled();
+  fireEvent.click(sending);
+  expect(fetcher.mock.calls.filter(([path]) => path === '/api/v1/invites')).toHaveLength(1);
+  expect(fetcher).toHaveBeenCalledWith(
+    '/api/v1/invites',
+    expect.objectContaining({
+      method: 'POST',
+      body: JSON.stringify({ kind: 'play', email: 'guest@example.test', gameId: 'g1' }),
+    }),
+  );
+
+  finishSend(new Response(null, { status: 201 }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Access' })).toBeVisible();
+});
+
+it('keeps the invitation address and lets the owner retry after a sending error', async () => {
+  const { fetcher } = renderCog();
+  fireEvent.click(screen.getByRole('button', { name: /^Access/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Invite by email' }));
+  const dialog = within(screen.getByRole('dialog', { name: 'Invite by email' }));
+  const email = dialog.getByLabelText('Email');
+  fireEvent.change(email, { target: { value: 'guest@example.test' } });
+
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 502 }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Couldn’t send the invitation.');
+  expect(email).toHaveValue('guest@example.test');
+  fetcher.mockResolvedValueOnce(new Response(null, { status: 201 }));
+  fireEvent.click(dialog.getByRole('button', { name: 'Send invitation' }));
+  expect(await screen.findByRole('status')).toHaveTextContent('Invitation sent.');
+});
+
 // An admin may release another creator's coming-soon game but not manage its people.
 it('leaves Access out for someone who can only release the game', () => {
   const { fetcher } = renderCog({ canManageAccess: false });

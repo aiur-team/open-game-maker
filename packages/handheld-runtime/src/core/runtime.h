@@ -1,0 +1,80 @@
+#ifndef OGM_CORE_RUNTIME_H
+#define OGM_CORE_RUNTIME_H
+
+#include "ogm.h"
+#include "quickjs.h"
+
+typedef struct ogm_rejection {
+  struct ogm_rejection *next;
+  JSValue promise;
+  JSValue reason;
+} ogm_rejection_t;
+
+typedef struct {
+  void (*fn)(void *user, uint32_t tick);
+  void *user;
+} ogm_tick_hook_t;
+
+struct ogm_rt {
+  JSRuntime *js;
+  JSContext *ctx;
+  JSValue api;
+  JSValue run_frame;
+  JSValue state_json;
+  JSValue oom_message;
+  JSValue internal_error_name;
+  JSValue syntax_error_name;
+  ogm_rejection_t *rejections;
+  ogm_fb_t fb;
+  uint64_t work_units;
+  size_t mem_kb;
+  size_t heap_bytes;
+  size_t peak_heap_bytes;
+  bool alloc_failed;
+  bool rejection_alloc_failed;
+  uint32_t seed;
+  uint32_t pad;
+  uint32_t tick;
+  double now_ms;
+  double wall_origin_ms;
+  double epoch_ms;
+  char *bundle_dir;
+  int bundle_fd;
+  struct ogm_worker *worker;
+  uint64_t worker_generation;
+  bool worker_sync;
+  bool bundle_dir_fixed;
+  bool real_time;
+  bool measuring_work;
+  bool exit_requested;
+  int exit_code;
+  int binding_status;
+  ogm_tick_hook_t *hooks;
+  size_t hook_count;
+};
+
+extern const JSMallocFunctions ogm_heap_allocator;
+
+int ogm_install_bindings(ogm_rt_t *rt, const ogm_opts_t *opts);
+int ogm_set_js_prop(JSContext *ctx, JSValueConst obj, const char *name,
+                    JSValue value);
+double ogm_monotonic_ms(void);
+void ogm_track_rejection(JSContext *ctx, JSValueConst promise,
+                         JSValueConst reason, bool handled, void *opaque);
+int ogm_drain_jobs(ogm_rt_t *rt);
+int ogm_oom(ogm_rt_t *rt, bool startup);
+int ogm_report_exception(ogm_rt_t *rt);
+int ogm_report_error(ogm_rt_t *rt, JSValueConst error);
+bool ogm_error_is_oom(ogm_rt_t *rt, JSValueConst error);
+bool ogm_error_is(ogm_rt_t *rt, JSValueConst error, const char *property,
+                  JSValueConst expected);
+
+int ogm_set_bundle_dir(ogm_rt_t *rt, const char *path);
+int ogm_read_source(ogm_rt_t *rt, const char *path, char **source,
+                    size_t *length);
+JSValue ogm_read_asset(JSContext *ctx, JSValueConst this_val, int argc,
+                       JSValueConst *argv);
+JSValue ogm_decode_text(JSContext *ctx, JSValueConst this_val, int argc,
+                        JSValueConst *argv);
+
+#endif
