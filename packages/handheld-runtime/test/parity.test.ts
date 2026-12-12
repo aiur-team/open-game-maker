@@ -115,22 +115,34 @@ printf '%s\\n' 'state {"tick":120,"state":0,"fingerprint":"${'a'.repeat(64)}"}'`
     }
   });
 
-  it('checks deterministic CLI work while allowing architecture-specific heap usage', () => {
-    const stats = (work: number, heap: number) =>
-      `printf '%s\\n' '{"exit":"ok","ticks":5,"workUnits":${work},"bootWorkUnits":3,"maxWuPer60":0,"peakHeapBytes":${heap}}' > stats.json`;
-    const script = join(testDir, 'run_cli.cmake');
-    const x86 = join(scratch, 'x86');
-    const arm = join(scratch, 'arm');
-    const baseline = runCase(script, 'exit-request', runtime('x86-runtime', stats(2, 20)), x86);
-    expect(baseline.status, baseline.stderr).toBe(0);
+  it.each([
+    { name: 'exit-request', exit: 'ok', ticks: 5, diagnostic: '' },
+    {
+      name: 'uncaught-error',
+      exit: 'error',
+      ticks: 10,
+      diagnostic: `printf '%s\\n' 'ogmrt: uncaught RangeError: boom' 'throw.js:1' >&2\nexit 2`,
+    },
+  ])(
+    'checks deterministic CLI work for $name while allowing different heap usage',
+    ({ name, exit, ticks, diagnostic }) => {
+      const stats = (work: number, heap: number) => `
+printf '%s\\n' '{"exit":"${exit}","ticks":${ticks},"workUnits":${work},"bootWorkUnits":3,"maxWuPer60":0,"peakHeapBytes":${heap}}' > stats.json
+${diagnostic}`;
+      const script = join(testDir, 'run_cli.cmake');
+      const x86 = join(scratch, 'x86');
+      const arm = join(scratch, 'arm');
+      const baseline = runCase(script, name, runtime('x86-runtime', stats(2, 20)), x86);
+      expect(baseline.status, baseline.stderr).toBe(0);
 
-    const heapOnly = runCase(script, 'exit-request', runtime('arm-runtime', stats(2, 10)), arm, x86);
-    expect(heapOnly.status, heapOnly.stderr).toBe(0);
+      const heapOnly = runCase(script, name, runtime('arm-runtime', stats(2, 10)), arm, x86);
+      expect(heapOnly.status, heapOnly.stderr).toBe(0);
 
-    const mismatch = runCase(script, 'exit-request', runtime('arm-runtime', stats(4, 10)), arm, x86);
-    expect(mismatch.status).toBe(1);
-    expect(mismatch.stderr).toContain('exit-request: work-stats.txt differs from x86');
-  });
+      const mismatch = runCase(script, name, runtime('arm-runtime', stats(4, 10)), arm, x86);
+      expect(mismatch.status).toBe(1);
+      expect(mismatch.stderr).toContain(`${name}: work-stats.txt differs from x86`);
+    },
+  );
 
   it.each([
     ['a changed traced frame', 'printf wrong > 0.ppm', 'Frame 0 differs from the PPM or PNG golden'],
