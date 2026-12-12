@@ -9,7 +9,7 @@ import { useBugDictation } from './use-bug-dictation';
 import './game-menu.css';
 import './bug-report-sheet.css';
 
-type Report = { text: string; captures: BugCapture[]; jobId?: string };
+type Report = { text: string; jobId?: string };
 type DictationOwner = { gameId: string; creatorId: string };
 
 const CAPTURE_NAMES: Readonly<Record<string, string>> = {
@@ -108,18 +108,19 @@ export function PlayBugReportForm({
     if (state === 'sending') sendingStatus.current?.closest<HTMLElement>('.play-bug-sheet')?.focus();
   }, [state]);
 
-  const send = async (report: Report) => {
-    if (submission.current) return;
+  const send = async (text: string) => {
+    if (submission.current || capturePending) return;
     const request = new AbortController();
+    const included = captures.filter(({ label }) => selected.has(label));
     submission.current = request;
-    setSent(report);
+    setSent({ text });
     setState('sending');
     try {
       const replay = await replayRequest.current;
       if (request.signal.aborted) return;
-      const result = await fileBug(report.text, log, bugId, report.captures, replay, { signal: request.signal });
+      const result = await fileBug(text, log, bugId, included, replay, { signal: request.signal });
       if (request.signal.aborted) return;
-      setSent({ ...report, jobId: result.jobId });
+      setSent({ text, jobId: result.jobId });
       setState('sent');
     } catch {
       if (!request.signal.aborted) setState('failed');
@@ -130,9 +131,7 @@ export function PlayBugReportForm({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const text = draft.trim();
-    if (text && state === 'compose' && !capturePending && voice.state === 'idle') {
-      void send({ text, captures: captures.filter(({ label }) => selected.has(label)) });
-    }
+    if (text && state === 'compose' && voice.state === 'idle') void send(text);
   };
   const toggleCapture = (label: string) => {
     setSelected((current) => {
@@ -154,7 +153,7 @@ export function PlayBugReportForm({
                 shape="screenshot"
                 aria-pressed={selected.has(label)}
                 aria-label={`Screenshot ${CAPTURE_NAMES[label] ?? label}`}
-                disabled={state !== 'compose'}
+                disabled={state === 'sending' || state === 'sent'}
                 onClick={() => toggleCapture(label)}
               >
                 <img src={image} alt={`Game screenshot ${label}`} />
@@ -215,7 +214,7 @@ export function PlayBugReportForm({
         {state === 'failed' && sent && (
           <div className="game-menu-stat">
             Not sent
-            <GlassButton tone="ghost" size="sm" autoFocus onClick={() => void send(sent)}>
+            <GlassButton tone="ghost" size="sm" autoFocus onClick={() => void send(sent.text)}>
               Retry
             </GlassButton>
           </div>

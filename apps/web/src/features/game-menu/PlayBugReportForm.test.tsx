@@ -283,4 +283,31 @@ describe('Play bug report sheet', () => {
     await act(async () => rejectReport(new Error('offline')));
     expect(screen.getByRole('button', { name: 'Retry' })).toHaveFocus();
   });
+
+  it('can exclude screenshots before retrying the same report', async () => {
+    const screenshot = { label: 'Now', image: 'data:image/webp;base64,screenshot' };
+    const fileBug = vi.fn().mockRejectedValueOnce(new Error('report_captures_not_stored')).mockResolvedValue({});
+    render(
+      <BugReportSheet log="game g1" fileBug={fileBug} onBack={vi.fn()} captureStills={async () => [screenshot]} />,
+    );
+    const capture = await screen.findByRole('button', { name: 'Screenshot now', pressed: true });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+      target: { value: 'Frozen goblin' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(capture).toBeEnabled();
+    fireEvent.click(capture);
+    expect(capture).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(retry);
+
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible();
+    const attempt = fileBug.mock.calls[0]?.[2];
+    expect(attempt).toEqual(expect.any(String));
+    expect(fileBug.mock.calls.map((args) => args.slice(0, 4))).toEqual([
+      ['Frozen goblin', 'game g1', attempt, [screenshot]],
+      ['Frozen goblin', 'game g1', attempt, []],
+    ]);
+  });
 });
