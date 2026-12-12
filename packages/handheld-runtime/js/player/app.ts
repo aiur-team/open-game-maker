@@ -516,7 +516,7 @@ export function createPlayer(options: PlayerOptions) {
     account = services.credential();
     if (!started) return;
     rebuild(previous);
-    if (screen() === 'library' && !matches?.view() && !hadUpdate && entries[0]?.id === '$update') focus = 0;
+    if (screen() === 'library' && !matches?.isOpen() && !hadUpdate && entries[0]?.id === '$update') focus = 0;
     if (state.notice && state.notice !== lastNotice) {
       lastNotice = state.notice;
       announce(state.notice);

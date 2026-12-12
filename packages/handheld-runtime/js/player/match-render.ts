@@ -207,10 +207,13 @@ export function drawPlayerMatchChoices(
   const glyph = u(20);
   const rim = Math.max(1, u(3));
   const available = width - gap * (view.choices.length - 1);
-  const w = Math.floor(available / view.choices.length);
+  const equalWidth = Math.floor(available / view.choices.length);
+  const widths = view.choices.map(({ label }) => Math.max(equalWidth, glyph + gap + textWidth(label, small) + u(12)));
+  // Keep the two longer labels intact at 640px by using the solo chip's spare width.
+  widths[0] = widths[0]! + available - widths.reduce((total, w) => total + w, 0);
+  let left = x;
   for (const [index, choice] of view.choices.entries()) {
-    const left = x + index * (w + gap);
-    const finalWidth = index === view.choices.length - 1 ? x + width - left : w;
+    const finalWidth = widths[index]!;
     if (view.focus === index)
       shapes.round(left - rim, top - rim, finalWidth + rim * 2, h + rim * 2, half(h) + rim, palette.focus);
     shapes.round(left, top, finalWidth, h, half(h), 'rgba(255,255,255,0.26)');
@@ -222,6 +225,7 @@ export function drawPlayerMatchChoices(
     if (choice.id === 'nearby') drawPlayerIcon(shapes, 'wifi', start, iconY, glyph, color);
     else matchIcon(shapes, choice.id, start, iconY, glyph, color);
     text(choice.label, start + glyph + gap, top + half(h), small, color, 'left', combined - glyph - gap);
+    left += finalWidth + gap;
   }
 }
 

@@ -238,6 +238,7 @@ export function createPlayerMatchFlow(service: PlayerMatchService, changed: () =
   }
 
   return {
+    isOpen: () => selection !== undefined,
     choose(game: InstalledGame, solo: () => void): boolean {
       const options = service.options(game);
       if (!options.online && !options.nearby) return false;
