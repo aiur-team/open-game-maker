@@ -227,6 +227,7 @@ export function PlatformHud({
     return () => clearInterval(timer);
   }, [resumeAt]);
   const resumeRef = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const slotsRef = useRef(slots);
@@ -287,34 +288,50 @@ export function PlatformHud({
     if (!browseSaves || !saveApi.listImports) return;
     const listImports = saveApi.listImports;
     let active = true;
-    const refresh = saveQueueRef.current.then(async () => {
-      if (!active) return;
-      const result = await listImports(gameId).catch(() => {
+    const listPending = async () => {
+      try {
+        const result = await listImports(gameId);
+        return result.available ? result.value.imports : undefined;
+      } catch {
         if (active) toast('Could not check for device saves');
-        return undefined;
-      });
-      if (!active) return;
-      const awaiting = importsAwaitingSlotRefresh.current;
-      // A device or another tab may have advanced the slot while this HUD was open.
-      const refreshed = (result?.available || awaiting.size > 0) && (await refreshImportSlots(() => active));
-      if (!active || !result?.available) return;
-
-      const pending = result.value.imports;
-      const pendingIds = new Set(pending.map(({ id }) => id));
-      if (refreshed) {
-        for (const id of awaiting) {
-          if (!pendingIds.has(id)) awaiting.delete(id);
-        }
-        setSaveImports(pending);
-      } else {
-        const retryIds = new Set(awaiting);
-        setSaveImports((current) => [
-          ...pending,
-          ...current.filter(({ id }) => retryIds.has(id) && !pendingIds.has(id)),
-        ]);
       }
-    });
-    saveQueueRef.current = refresh;
+    };
+    const queueSlotRefresh = (discovered?: SaveImport[]) => {
+      saveQueueRef.current = saveQueueRef.current.then(async () => {
+        if (!active) return;
+        const pending = discovered ?? (await listPending());
+        if (!active) return;
+        const awaiting = importsAwaitingSlotRefresh.current;
+        // A device or another tab may have advanced the slot while this HUD was open.
+        const refreshed = (pending !== undefined || awaiting.size > 0) && (await refreshImportSlots(() => active));
+        if (!active || pending === undefined) return;
+
+        const pendingIds = new Set(pending.map(({ id }) => id));
+        if (refreshed) {
+          for (const id of awaiting) {
+            if (!pendingIds.has(id)) awaiting.delete(id);
+          }
+          setSaveImports(pending);
+        } else {
+          const retryIds = new Set(awaiting);
+          setSaveImports((current) => [
+            ...pending,
+            ...current.filter(({ id }) => retryIds.has(id) && !pendingIds.has(id)),
+          ]);
+        }
+      });
+    };
+    if (importsAwaitingSlotRefresh.current.size > 0) {
+      // Wait for a local resolution before reconciling its retry card with the server.
+      queueSlotRefresh();
+    } else {
+      // Pending imports are independent of browser autosave writes.
+      void listPending().then((pending) => {
+        if (!active || pending === undefined) return;
+        setSaveImports(pending);
+        queueSlotRefresh(pending);
+      });
+    }
     return () => {
       active = false;
       const retryIds = new Set(importsAwaitingSlotRefresh.current);
@@ -391,7 +408,8 @@ export function PlatformHud({
   useEffect(() => {
     /* The bug page focuses its own text box. */
     if (!visible || page === 'bug') return;
-    const target = (page !== 'pause' ? backRef : resumeRef).current;
+    const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
+    const target = page === 'pause' ? pauseTarget : backRef.current;
     if (!target) return;
     if (page !== 'pause') {
       target.focus();
@@ -460,6 +478,7 @@ export function PlatformHud({
     const slot = slots?.find((candidate) => candidate.slotId === slotId);
     if (!saveSlotLoadable(slot)) return;
     loadingSaveRef.current = true;
+    backRef.current?.focus();
     setCloseLocked?.(true);
     setClosingSaveLocked(true);
     setLoadingSave(true);
@@ -497,13 +516,12 @@ export function PlatformHud({
     loadingSaveRef.current = true;
     backRef.current?.focus();
     setLoadingSave(true);
-    // Keep Use retryable even if the player closes Saves before the queued request starts.
-    if (action === 'use') importsAwaitingSlotRefresh.current.add(id);
+    // Either action may discover a copied save after the player closes the sheet.
+    importsAwaitingSlotRefresh.current.add(id);
     const transaction = saveQueueRef.current.then(async () => {
       const result = await resolve(gameId, id, action);
       if (result === 'already-resolved') toast('This device save was already resolved.');
       if (action === 'use' || result === 'already-resolved') {
-        importsAwaitingSlotRefresh.current.add(id);
         // Keep Use available for an idempotent retry if the copy lands before the slot list can be refreshed.
         if (!(await refreshImportSlots())) return;
       }
@@ -717,6 +735,7 @@ export function PlatformHud({
                   settings={settings}
                   onSettings={update}
                   resumeRef={resumeRef}
+                  moreRef={moreRef}
                   resumeDisabled={resumeDisabled}
                   editDisabled={editDisabled}
                   onResume={onResume}

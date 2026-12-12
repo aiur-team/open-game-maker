@@ -129,7 +129,14 @@ describe('PlatformHud', () => {
       retryUse: false,
       retryAfterReopen: true,
     },
-  ])('recovers a copied auto save by $recovery', async ({ useTimedOut, retryUse, retryAfterReopen }) => {
+    {
+      recovery: 'retrying after closing during Dismiss when another tab used the copy',
+      useTimedOut: false,
+      retryUse: false,
+      retryAfterReopen: true,
+      otherTabUsed: true,
+    },
+  ])('recovers a copied auto save by $recovery', async ({ useTimedOut, retryUse, retryAfterReopen, otherTabUsed }) => {
     const { frame, saveWrite } = frameHarness();
     const toast = vi.fn();
     const slot: SaveSlot = {
@@ -156,11 +163,11 @@ describe('PlatformHud', () => {
       .mockResolvedValue({ available: true, value: { imports: [] } })
       .mockResolvedValueOnce({ available: true, value: { imports: [copy] } });
     const resolveImport = vi.fn(async () => {
-      const firstUse = !applied;
+      const firstResolve = !applied;
       applied = true;
-      if (firstUse && useTimedOut) throw new Error('Use response timed out');
-      if (firstUse) refreshFailures = retryAfterReopen ? 2 : 1;
-      return 'resolved' as const;
+      if (firstResolve && useTimedOut) throw new Error('Use response timed out');
+      if (firstResolve) refreshFailures = retryAfterReopen ? 2 : 1;
+      return firstResolve && otherTabUsed ? ('already-resolved' as const) : ('resolved' as const);
     });
     const payload = { saveSchemaVersion: 1, data: { level: 6 } };
     const read = vi.fn().mockResolvedValue(payload);
@@ -190,7 +197,7 @@ describe('PlatformHud', () => {
       saveWrite(payload);
       await waitFor(() => expect(write).toHaveBeenCalledOnce());
     }
-    fireEvent.click(screen.getByRole('button', { name: 'Use' }));
+    fireEvent.click(screen.getByRole('button', { name: otherTabUsed ? 'Dismiss' : 'Use' }));
     if (retryAfterReopen) {
       fireEvent.click(screen.getByRole('button', { name: 'Close' }));
       finishWrite?.();
@@ -207,7 +214,9 @@ describe('PlatformHud', () => {
       await openSettingsSection('Saves');
     }
     if (retryAfterReopen) {
-      await waitFor(() => expect(toast).toHaveBeenCalledTimes(2));
+      await waitFor(() =>
+        expect(toast.mock.calls.filter(([message]) => message === 'Could not refresh save slots.')).toHaveLength(2),
+      );
       fireEvent.click(screen.getByRole('button', { name: 'Use' }));
     }
     const load = screen.getByRole('button', { name: 'Load Auto save' });
@@ -253,7 +262,51 @@ describe('PlatformHud', () => {
     expect(screen.getByRole('button', { name: 'Load Auto save' })).toBeEnabled();
   });
 
-  it('moves focus from the play menu to the device save actions with controller arrow keys', async () => {
+  it('shows pending device saves while a browser autosave is still writing', async () => {
+    const { frame, saveWrite } = frameHarness();
+    const resolveImport = vi.fn().mockResolvedValue('resolved');
+    let finishWrite!: () => void;
+    const write = vi.fn(
+      () =>
+        new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        }),
+    );
+    render(
+      <PlatformHud
+        build="published"
+        frame={frame}
+        gameId="game"
+        paused
+        saves
+        saveContext={saveContext}
+        saveApi={{
+          list: vi.fn().mockResolvedValue({ available: true, value: { slots: [] } }),
+          read: vi.fn(),
+          write,
+          resolveImport,
+          listImports: vi.fn().mockResolvedValue({
+            available: true,
+            value: {
+              imports: [{ id: 'copy', deviceName: 'Mini', slotId: 'auto', savedAt: '2026-12-12T08:12:00Z', schema: 1 }],
+            },
+          }),
+        }}
+        onResume={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(frame.onSaveWrite).toHaveBeenCalledOnce());
+    saveWrite({ saveSchemaVersion: 1, data: {} });
+    await waitFor(() => expect(write).toHaveBeenCalledOnce());
+    await openSettingsSection('Saves');
+    expect(screen.getByText('From Mini')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Use' }));
+    expect(resolveImport).not.toHaveBeenCalled();
+    await act(async () => finishWrite());
+    expect(resolveImport).toHaveBeenCalledWith('game', 'copy', 'use');
+  });
+
+  it.each([false, true])('moves controller focus to device saves with Resume disabled=%s', async (resumeDisabled) => {
     const { frame } = frameHarness();
     render(
       <PlatformHud
@@ -261,6 +314,7 @@ describe('PlatformHud', () => {
         frame={frame}
         gameId="game"
         paused
+        resumeDisabled={resumeDisabled}
         saves
         saveContext={saveContext}
         saveApi={{
@@ -281,8 +335,10 @@ describe('PlatformHud', () => {
     const press = (key: string) => fireEvent.keyDown(document.activeElement!, { key });
     // The app's gamepad poller turns confirm into a click on the focused button.
     const confirm = () => fireEvent.click(document.activeElement!);
-    expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
-    press('ArrowUp');
+    if (!resumeDisabled) {
+      expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
+      press('ArrowUp');
+    }
     expect(screen.getByRole('button', { name: 'More' })).toHaveFocus();
     confirm();
     await screen.findByRole('button', { name: 'Saves' });
@@ -299,7 +355,7 @@ describe('PlatformHud', () => {
     press('ArrowRight');
     expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
     press('Escape');
-    expect(screen.getByRole('button', { name: 'Resume' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: resumeDisabled ? 'More' : 'Resume' })).toHaveFocus();
   });
   /* A run starts with the options the game asked for; Play must answer only after the picked values reach the game. */
   it('shows the run-start sheet, sends picks before Play, and answers Play', async () => {
@@ -975,8 +1031,11 @@ describe('PlatformHud', () => {
       />,
     );
     await openSettingsSection('Saves');
-    fireEvent.click(await screen.findByRole('button', { name: 'Load Auto save' }));
+    const load = await screen.findByRole('button', { name: 'Load Auto save' });
+    load.focus();
+    fireEvent.click(load);
     await waitFor(() => expect(toast).toHaveBeenCalledWith('Load failed'));
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveFocus();
     expect(test.frame.confirmSaveRecovery).not.toHaveBeenCalled();
     expect(onResume).not.toHaveBeenCalled();
   });
