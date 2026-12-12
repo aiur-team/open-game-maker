@@ -9,6 +9,7 @@ import { signOut } from '../../lib/api/auth';
 import { api, ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { playLinkDenial, usePlayLink } from '../play/api';
+import { PlayLinkMessage } from '../play/PlayScreen';
 import { consumePendingClaim, loadPendingClaim, signInForClaim, storePendingClaim } from './pending-claim';
 import './score-claim.css';
 
@@ -105,13 +106,15 @@ function ScoreClaimRoute() {
   if (shortLink && legacyGame.data) {
     return <Navigate replace to={`/all?${new URLSearchParams({ spotlight: legacyGame.data.id })}`} />;
   }
-  if (
-    shortLink &&
-    !session &&
-    legacyGame.error instanceof ApiError &&
-    (legacyGame.error.status === 401 || playLinkDenial(legacyGame.error) === 'coming_soon')
-  ) {
-    return <Navigate replace to="/signin?next=%2Fs" />;
+  if (shortLink && legacyGame.isError) {
+    const denial = playLinkDenial(legacyGame.error);
+    if (
+      !session &&
+      (denial === 'coming_soon' || (legacyGame.error instanceof ApiError && legacyGame.error.status === 401))
+    ) {
+      return <Navigate replace to="/signin?next=%2Fs" />;
+    }
+    if (denial !== 'missing') return <PlayLinkMessage denial={denial} />;
   }
 
   return (
