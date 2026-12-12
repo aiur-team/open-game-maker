@@ -51,11 +51,13 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
   const packs = useQuery({
     queryKey: ['owned-data-packs', userId, sessionId],
     enabled: Boolean(session && panel?.kind === 'packs'),
+    networkMode: 'always',
     retry: false,
     staleTime: 0,
     gcTime: 0,
     queryFn: async () => (await session!.store.listPacks()).map(packSummary),
   });
+  const showPackList = packs.isSuccess && !packs.isFetching;
 
   const show = (next?: Panel) => {
     setError(undefined);
@@ -145,9 +147,9 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
                     {!packs.isFetching && packs.isError && (
                       <p role="alert">Could not read game files on this device.</p>
                     )}
-                    {!packs.isFetching && packs.data?.length === 0 && <p>No game files stored on this device.</p>}
-                    {!packs.isFetching &&
-                      packs.data?.map(({ packId, detail }) => (
+                    {showPackList && packs.data.length === 0 && <p>No game files stored on this device.</p>}
+                    {showPackList &&
+                      packs.data.map(({ packId, detail }) => (
                         <GlassRow key={packId} className="settings-row">
                           <span className="settings-grow">
                             {packTitle(packId)}
@@ -209,8 +211,8 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
                         onClick={() =>
                           void run(async () => {
                             session.check();
-                            await session.store.deleteAll();
-                            await finishSignOut();
+                            await session.store.deleteAll(signOut);
+                            window.location.assign('/');
                           }, 'Could not delete game files and sign out.')
                         }
                       >

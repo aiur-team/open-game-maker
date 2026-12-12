@@ -146,15 +146,26 @@ describe('approved owned-data frames', () => {
   });
 
   it('does not expose unstructured events, game faults, or room messages to the play surface', () => {
-    const { frame } = launch();
-    const subscribe = vi.spyOn(frame.bridge, 'on');
+    const onEvent = vi.fn();
+    const onFault = vi.fn();
+    const { frame } = launch({ onEvent, onFault });
+    const bridge = frame.bridge as unknown as { receive(message: unknown): void };
     const handler = vi.fn();
+    const bridgeHandler = vi.fn();
     frame.on('event', handler);
     frame.on('fault', handler);
-    frame.on('net.event', handler);
-    expect(subscribe).not.toHaveBeenCalled();
-    frame.on('ready', handler);
-    expect(subscribe).toHaveBeenCalledWith('ready', handler);
+    frame.on('net.ready', handler);
+    frame.bridge.on('event', bridgeHandler);
+    frame.bridge.on('fault', bridgeHandler);
+    frame.bridge.on('net.ready', bridgeHandler);
+
+    bridge.receive({ v: 1, id: 'event', t: 'event', payload: { kind: 'analytics', payload: 'synthetic detail' } });
+    bridge.receive({ v: 1, id: 'fault', t: 'fault', payload: { kind: 'error', message: 'synthetic detail' } });
+    bridge.receive({ v: 1, id: 'net', t: 'net.ready', payload: { ready: true } });
+    expect(handler).not.toHaveBeenCalled();
+    expect(bridgeHandler).not.toHaveBeenCalled();
+    expect(onEvent).not.toHaveBeenCalled();
+    expect(onFault).not.toHaveBeenCalled();
   });
 
   it('uses a generic error for the play surface instead of forwarding bridge details', () => {
@@ -165,6 +176,29 @@ describe('approved owned-data frames', () => {
       code: 'owned-data-frame',
       message: 'The game could not communicate with the app.',
     });
+  });
+
+  it('replaces game error details across callbacks and subscriptions', () => {
+    const onError = vi.fn();
+    const { frame } = launch({ onError });
+    const bridgeOnError = vi.fn();
+    const frameError = vi.fn();
+    const bridgeError = vi.fn();
+    frame.bridge.onError(bridgeOnError);
+    frame.on('error', frameError);
+    frame.bridge.on('error', bridgeError);
+    (frame.bridge as unknown as { receive(message: unknown): void }).receive({
+      v: 1,
+      id: 'game-error',
+      t: 'error',
+      payload: { code: 'synthetic-code', message: 'synthetic error detail' },
+    });
+    for (const listener of [onError, bridgeOnError, frameError, bridgeError]) {
+      expect(listener).toHaveBeenCalledExactlyOnceWith({
+        code: 'owned-data-frame',
+        message: 'The game could not communicate with the app.',
+      });
+    }
   });
 
   it('ignores a same-window request from a replacement document or a different origin or window', () => {

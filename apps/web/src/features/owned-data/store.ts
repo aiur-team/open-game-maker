@@ -54,6 +54,11 @@ const PENDING = 'pending';
 const PACK_ID = /^[a-z0-9][a-z0-9_-]{0,63}$/u;
 const REVISION = /^[a-zA-Z0-9_-]{1,100}$/u;
 
+async function storageKey(prefix: string, id: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+  return `${prefix}-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+}
+
 type RecordFile = { path: string; size: number; entry: string };
 type PackRecord = OwnedDataPackInfo & { version: 1; revision: string; files: RecordFile[] };
 type EmptyPointer = { version: 1; packId: string; empty: true };
@@ -394,10 +399,9 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
       if (deps.currentUserId() !== user || deps.currentSessionId() !== session)
         throw new Error('The signed-in session changed');
     };
-    const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(user));
-    const account = `u-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
+    const account = await storageKey('u', user);
     check();
-    return { account, check };
+    return { account, session, check };
   }
 
   async function withAccount<T>(
@@ -407,8 +411,12 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
       registerRollback: (action: () => Promise<void>) => void,
     ) => Promise<T>,
   ): Promise<T> {
-    const { account, check } = await currentAccount();
+    const { account, session, check } = await currentAccount();
     return lock(`${BASE}:${account}`, async () => {
+      check();
+      const base = await directory(await getRoot(), BASE);
+      if (base && (await fileHandle(base, await storageKey('signed-out', session))))
+        throw new Error('The signed-in session changed');
       check();
       let rollback: (() => Promise<void>) | undefined;
       try {
@@ -604,14 +612,31 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
       });
     },
 
-    async deleteAll(): Promise<void> {
-      return withAccount(async (account, check) => {
-        const base = await directory(await getRoot(), BASE);
+    async deleteAll(signOut?: () => Promise<void>): Promise<void> {
+      const { account, session, check } = await currentAccount();
+      return lock(`${BASE}:${account}`, async () => {
+        const root = await getRoot();
+        const base = signOut ? await root.getDirectoryHandle(BASE, { create: true }) : await directory(root, BASE);
+        const marker = await storageKey('signed-out', session);
+        if (base && (await fileHandle(base, marker))) throw new Error('The signed-in session changed');
         check();
         if (base)
           await base.removeEntry(account, { recursive: true }).catch((error: unknown) => {
             if (!isMissing(error)) throw error;
           });
+        check();
+        if (!base || !signOut) return;
+
+        // Other tabs can still see the old auth session after sign-out. Fence their queued operations
+        // before releasing the account lock, using a digest rather than persisting the session ID.
+        await base.getFileHandle(marker, { create: true });
+        try {
+          check();
+          await signOut();
+        } catch (error) {
+          await base.removeEntry(marker);
+          throw error;
+        }
       });
     },
   };

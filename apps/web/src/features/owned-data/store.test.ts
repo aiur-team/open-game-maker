@@ -98,6 +98,7 @@ function fixture() {
   let sessionId: string | undefined = 'session-alice';
   let revision = 0;
   const persist = vi.fn(async () => true);
+  const lockRequested = vi.fn();
   const deps: OwnedDataStoreDependencies = {
     currentUserId: () => userId,
     currentSessionId: () => sessionId,
@@ -109,6 +110,7 @@ function fixture() {
       let release!: () => void;
       const next = new Promise<void>((resolve) => (release = resolve));
       queues.set(name, next);
+      lockRequested();
       await previous;
       try {
         return await operation();
@@ -119,6 +121,8 @@ function fixture() {
   };
   return {
     store: createOwnedDataStore(deps),
+    otherTab: createOwnedDataStore(deps),
+    lockRequested,
     root,
     failures,
     persist,
@@ -154,6 +158,14 @@ async function abandonedRevision(packDirectory: Directory): Promise<void> {
   payload.data = new Blob(['synthetic abandoned data']);
 }
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 beforeEach(() => vi.stubGlobal('crypto', webcrypto));
 
 describe('player-owned data store', () => {
@@ -170,6 +182,40 @@ describe('player-owned data store', () => {
     f.setUser('alice');
     await f.store.deleteAll();
     expect(await f.store.hasCachedFiles()).toBe(false);
+  });
+
+  it('prevents another tab with the old session from restoring files during sign-out', async () => {
+    const f = fixture();
+    await f.store.importPack(pack());
+    const signingOut = deferred();
+    const signOutFinished = deferred();
+    const cleanup = f.store.deleteAll(async () => {
+      signingOut.resolve();
+      await signOutFinished.promise;
+    });
+    await expect(Promise.race([signingOut.promise.then(() => true), cleanup.then(() => false)])).resolves.toBe(true);
+
+    const queued = deferred();
+    f.lockRequested.mockImplementationOnce(queued.resolve);
+    const imported = expect(f.otherTab.importPack(pack())).rejects.toThrow('The signed-in session changed');
+    await queued.promise;
+    signOutFinished.resolve();
+
+    await cleanup;
+    await imported;
+    f.renewSession();
+    expect(await f.store.listPacks()).toEqual([]);
+    await expect(f.store.importPack(pack())).resolves.toMatchObject({ packId: 'example' });
+  });
+
+  it('allows local imports again if sign-out fails', async () => {
+    const f = fixture();
+    await f.store.importPack(pack());
+    await expect(f.store.deleteAll(() => Promise.reject(new Error('Sign-out failed')))).rejects.toThrow(
+      'Sign-out failed',
+    );
+    expect(await f.store.listPacks()).toEqual([]);
+    await expect(f.store.importPack(pack())).resolves.toMatchObject({ packId: 'example' });
   });
 
   it('commits a streamed ZIP and preserves the pack if a replacement fails its checksum', async () => {

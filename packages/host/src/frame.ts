@@ -220,6 +220,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     iframe,
     origin: gamesOrigin.origin,
     ...(isPreview ? { opaqueOrigin: true } : {}),
+    ...(ownedData ? { ownedData: true } : {}),
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
     onFatal: dispose,
@@ -294,11 +295,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       dispose();
     });
   }
-  bridge.onError((failure) =>
-    options.onError?.(
-      ownedData ? { code: 'owned-data-frame', message: 'The game could not communicate with the app.' } : failure,
-    ),
-  );
+  bridge.onError((failure) => options.onError?.(failure));
   bridge.on('replay.input', ({ frame, applied }) => {
     pendingReplayInputs = Math.max(0, pendingReplayInputs - 1);
     if (applied) recorder?.input(frame);
@@ -401,13 +398,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   bridge.on('haptics.pulse', ({ pattern }) => haptics.pulse(pattern));
   bridge.on('save.write', (payload) => options.onSaveWrite?.(payload));
   bridge.on('event', ({ kind, payload }) => {
-    if (ownedData) return;
     if (recorder) recorder.event(recorder.latestTick, kind, payload);
     options.onEvent?.(kind, payload);
   });
-  bridge.on('fault', (payload) => {
-    if (!ownedData) options.onFault?.(payload);
-  });
+  bridge.on('fault', (payload) => options.onFault?.(payload));
   bridge.on('load.progress', (payload) => options.onLoad?.({ t: 'load.progress', payload }));
   bridge.on('load.frame', (payload) => {
     overlay.setLoading(false);
@@ -438,9 +432,9 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     viewport,
     send: bridge.send.bind(bridge) as GameFrame['send'],
     request: bridge.request.bind(bridge) as GameFrame['request'],
-    captureStill: ownedData ? async () => undefined : bridge.captureStill.bind(bridge),
+    captureStill: bridge.captureStill.bind(bridge),
     restoreSave: bridge.restoreSave.bind(bridge),
-    captureReport: ownedData ? async () => undefined : bridge.captureReport.bind(bridge),
+    captureReport: bridge.captureReport.bind(bridge),
     captureSave: bridge.captureSave.bind(bridge),
     captureReplay: async () => {
       if (!recorder) return undefined;
@@ -458,12 +452,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
-    on: <T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void) => {
-      if (ownedData && (type === 'event' || type === 'fault' || type.startsWith('net.'))) return () => undefined;
-      return (bridge.on as GameFrame['on'])(type, callback);
-    },
+    on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
-      if (ownedData && mode === 'edit') return;
       if (!bridge.send('mode.set', { mode })) return;
       frameMode = mode;
       gamepads.setMode(mode);

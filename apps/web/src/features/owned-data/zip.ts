@@ -77,6 +77,8 @@ async function readZipFiles(reader: ZipReader<BlobReader>): Promise<OwnedDataImp
       if (entry.directory) continue;
       if (entry.compressionMethod !== 0 && entry.compressionMethod !== 8)
         throw new OwnedDataZipError('The ZIP uses an unsupported compression method.');
+      // Finder stores AppleDouble sidecars beside the game folder in a separate metadata tree.
+      if (path.startsWith('__MACOSX/') && path.slice(path.lastIndexOf('/') + 1).startsWith('._')) continue;
       if (files.length >= MAX_OWNED_DATA_FILES) throw new OwnedDataZipError('The ZIP contains too many files.');
       files.push(streamedFile(entry));
     }

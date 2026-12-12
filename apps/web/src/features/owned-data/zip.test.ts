@@ -59,6 +59,18 @@ describe('owned-data ZIP import', () => {
     }
   });
 
+  it('imports the wrapped game folder from a Finder ZIP without AppleDouble metadata', async () => {
+    const store = storage();
+    const archive = await zip(['__MACOSX/RCT/Data/._ch.dat', 'RCT/Data/ch.dat', 'RCT/Obj/object.dat']);
+    await importOwnedDataZip(archive, declaration, store);
+    expect(store.contents).toEqual(
+      new Map([
+        ['Data/ch.dat', data],
+        ['Obj/object.dat', data],
+      ]),
+    );
+  });
+
   it('checks the required marker before starting storage', async () => {
     const store = storage();
     await expect(importOwnedDataZip(await zip(['Data/other.dat']), declaration, store)).rejects.toThrow('Data/ch.dat');

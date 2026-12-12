@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -133,6 +133,34 @@ it('lists a damaged pack and deletes it only after confirmation', async () => {
   fireEvent.click(within(confirm).getByRole('button', { name: 'Delete files' }));
   await waitFor(() => expect(local.remove).toHaveBeenCalledWith('player-one', 'rct2'));
   expect(await screen.findByText('No game files stored on this device.')).toBeInTheDocument();
+});
+
+it('lists cached game files while offline', async () => {
+  const wasOnline = onlineManager.isOnline();
+  onlineManager.setOnline(false);
+  try {
+    local.packs = [{ packId: 'rct2', status: 'damaged' }];
+    open();
+    fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
+    expect(await screen.findByRole('button', { name: 'Delete RollerCoaster Tycoon 2 files' })).toBeInTheDocument();
+  } finally {
+    onlineManager.setOnline(wasOnline);
+  }
+});
+
+it('does not show a previously read list after refreshing device storage fails', async () => {
+  local.packs = [{ packId: 'rct2', status: 'damaged' }];
+  open();
+  const trigger = screen.getByRole('button', { name: 'Game files' });
+  fireEvent.click(trigger);
+  const removeName = 'Delete RollerCoaster Tycoon 2 files';
+  expect(await screen.findByRole('button', { name: removeName })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+  local.list.mockRejectedValueOnce(new Error('Private disk path'));
+  fireEvent.click(trigger);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not read game files on this device.');
+  expect(screen.queryByRole('button', { name: removeName })).not.toBeInTheDocument();
 });
 
 it('offers an explicit device cleanup choice before signing out with stored files', async () => {
