@@ -16,6 +16,7 @@ import { AllowanceStatus } from '../scope-chat/ScopeChat';
 import { Conversation } from './Conversation';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
+import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageRows } from './MessageList';
 import { ConversationReviews } from '../worker-builds/ConversationReviews';
@@ -83,6 +84,7 @@ export function Chat({
     enabled: waitingForAdmin,
     refetchInterval: waitingForAdmin ? 30_000 : false,
   });
+  const paused = job && budgetPauseLabel(job);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -257,6 +259,7 @@ export function Chat({
           />
         </div>
       )}
+      {paused && <p role="status">{paused}</p>}
       {job?.aiurIssueNumber != null && (
         <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
           <ConversationReviews

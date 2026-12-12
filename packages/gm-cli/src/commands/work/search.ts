@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 import { loadIndex, search, searchCatalogue } from '@ogm/asset-cards';
+import { CatalogSearchBusyError, withFullCatalogSearchLock } from '@ogm/asset-cards/catalogue-search';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { inventoryRecords } from '../../decision-inventory.js';
@@ -176,13 +177,23 @@ export const command: GmCommand = {
       .split('\n')
       .filter((line) => [...workIds].some((number) => new RegExp(`(?:^|/)${number}(?:-|$)`).test(line)));
     // With a catalogue, the persisted snapshot answers in seconds; loading the full card index took a minute (#1771).
-    const assets = !ctx.assetsRoot
-      ? null
-      : existsSync(join(ctx.assetsRoot, 'catalog.json'))
-        ? (await searchCatalogue(ctx.assetsRoot, { words: [...words].join(' '), use: 'in-game' }, ctx.limit)).map(
-            (hit) => hit.card ?? hit.asset,
-          )
-        : search(await loadIndex(ctx.assetsRoot), { words: [...words], use: 'in-game', limit: ctx.limit });
+    let assets = null;
+    let assetLimitation = 'Asset catalog unavailable.';
+    const assetsRoot = ctx.assetsRoot;
+    if (assetsRoot) {
+      try {
+        assets = existsSync(join(assetsRoot, 'catalog.json'))
+          ? (await searchCatalogue(assetsRoot, { words: [...words].join(' '), use: 'in-game' }, ctx.limit)).map(
+              (hit) => hit.card ?? hit.asset,
+            )
+          : await withFullCatalogSearchLock(assetsRoot, async () =>
+              search(await loadIndex(assetsRoot), { words: [...words], use: 'in-game', limit: ctx.limit }),
+            );
+      } catch (error) {
+        if (!(error instanceof CatalogSearchBusyError)) throw error;
+        assetLimitation = `Asset catalog temporarily unavailable: ${error.message}.`;
+      }
+    }
     const report = {
       query,
       features: details,
@@ -206,7 +217,7 @@ export const command: GmCommand = {
         ...(missingMembers.length
           ? [`Feature members not found in this repository: ${missingMembers.join(', ')}.`]
           : []),
-        ...(ctx.assetsRoot ? [] : ['Asset catalog unavailable.']),
+        ...(assets === null ? [assetLimitation] : []),
       ],
     };
     ctx.out(JSON.stringify(report, null, ctx.json ? undefined : 2));

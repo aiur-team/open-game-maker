@@ -8,7 +8,7 @@ import { GlassDialog, GlassOrb } from '../../components/glass';
 import { AiurConversation, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { Chat } from './Chat';
 import { answerJobCommand } from './commands';
-import { useConversation } from './conversation';
+import { conversationJobQueryKey, useConversation } from './conversation';
 import { useMyJobs } from './jobs';
 import './conversation-modal.css';
 import { Icon } from '../../components/Icon';
@@ -29,7 +29,7 @@ export function JobConversationModal() {
   const mayReadOther = Boolean(adminRole && reviewGames.data);
   const own = jobId === undefined ? undefined : jobs.find(({ id }) => id === jobId);
   const other = useQuery({
-    queryKey: ['conversation-job', session?.user?.id, session?.session?.id, jobId],
+    queryKey: [...conversationJobQueryKey(jobId ?? ''), session?.user?.id, session?.session?.id],
     enabled: Boolean(session?.user?.id && jobId && !own && mayReadOther),
     queryFn: () => api<MemberJob>(`/jobs/${encodeURIComponent(jobId!)}`),
     retry: false,

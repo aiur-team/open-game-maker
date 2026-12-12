@@ -901,6 +901,9 @@ Measured audio cards are searchable before model tagging and their text rows sho
 
 `--allowed` restricts results to the current game's allowlist, before applying the result limit.
 
+Searches can read the saved catalogue in parallel. If a search needs to load or rebuild the full catalogue and
+another search is already doing so, retry after it finishes.
+
 ## Catalogue a tool
 
 ```text
