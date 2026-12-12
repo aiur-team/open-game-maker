@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
+import { queryClient } from '../../app/query';
 import type { OwnedDataPackListEntry, OwnedDataStoreDependencies } from '../../features/owned-data/store';
 import { authClient } from '../../lib/api/auth';
 import { SettingsScreen } from './SettingsScreen';
@@ -11,6 +12,7 @@ const local = vi.hoisted(() => ({
   account: { user: { id: 'player-one' }, session: { id: 'session-one' } },
   packs: [] as OwnedDataPackListEntry[],
   list: vi.fn(),
+  hasFiles: vi.fn(),
   store: vi.fn(),
   remove: vi.fn(),
   removeAll: vi.fn(),
@@ -27,6 +29,7 @@ vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
 vi.mock('../../features/owned-data/store', () => ({
   createOwnedDataStore: (dependencies: OwnedDataStoreDependencies) => ({
     listPacks: () => local.list(),
+    hasCachedFiles: () => local.hasFiles(),
     importPack: (...args: unknown[]) => local.store(dependencies.currentUserId(), ...args),
     deletePack: (...args: unknown[]) => local.remove(dependencies.currentUserId(), ...args),
     deleteAll: () => local.removeAll(dependencies.currentUserId()),
@@ -38,6 +41,7 @@ beforeEach(() => {
   local.account.session.id = 'session-one';
   local.packs = [];
   local.list.mockReset().mockImplementation(async () => local.packs);
+  local.hasFiles.mockReset().mockImplementation(async () => local.packs.length > 0);
   local.store.mockReset();
   local.remove.mockReset().mockImplementation(async () => {
     local.packs = [];
@@ -51,7 +55,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 function open() {
-  const client = new QueryClient();
+  const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
   const view = render(
     <QueryClientProvider client={client}>
       <MemoryRouter initialEntries={['/settings']}>
@@ -140,6 +144,18 @@ it('offers an explicit device cleanup choice before signing out with stored file
   expect(within(confirm).getByRole('button', { name: 'Keep files and sign out' })).toBeInTheDocument();
   expect(within(confirm).getByRole('button', { name: 'Delete files and sign out' })).toBeInTheDocument();
   expect(local.removeAll).not.toHaveBeenCalled();
+});
+
+it('offers the cleanup choice when local storage cannot be checked', async () => {
+  const unavailable = new Error('Private disk path');
+  local.hasFiles.mockRejectedValue(unavailable);
+  local.list.mockRejectedValue(unavailable);
+  open();
+  fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+
+  const confirm = await screen.findByRole('alertdialog', { name: 'Sign out' });
+  expect(within(confirm).getByRole('button', { name: 'Keep files and sign out' })).toBeInTheDocument();
+  expect(local.signOut).not.toHaveBeenCalled();
 });
 
 it('waits for device cleanup before signing out and reports a failed cleanup without signing out', async () => {

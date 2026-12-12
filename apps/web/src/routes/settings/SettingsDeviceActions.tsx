@@ -52,6 +52,7 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
     queryKey: ['owned-data-packs', userId, sessionId],
     enabled: Boolean(session && panel?.kind === 'packs'),
     retry: false,
+    staleTime: 0,
     gcTime: 0,
     queryFn: async () => (await session!.store.listPacks()).map(packSummary),
   });
@@ -83,9 +84,9 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
 
   const requestSignOut = () =>
     run(async () => {
-      const local = await session?.store.listPacks().catch(() => []);
+      const hasFiles = await session?.store.hasCachedFiles().catch(() => true);
       session?.check();
-      if (local?.length) show({ kind: 'sign-out' });
+      if (hasFiles) show({ kind: 'sign-out' });
       else await finishSignOut();
     }, 'Could not sign out');
 
@@ -194,7 +195,7 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
                 )}
                 {panel.kind === 'sign-out' && (
                   <>
-                    <p>Keep or delete the game files stored in this browser for your account.</p>
+                    <p>Keep or delete any game files stored in this browser for your account.</p>
                     <div className="settings-files-actions">
                       <GlassButton disabled={busy} onClick={close}>
                         Cancel

@@ -386,13 +386,7 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
     });
   const randomId = deps.randomId ?? (() => crypto.randomUUID());
 
-  async function withAccount<T>(
-    operation: (
-      account: string,
-      check: () => void,
-      registerRollback: (action: () => Promise<void>) => void,
-    ) => Promise<T>,
-  ): Promise<T> {
+  async function currentAccount() {
     const user = deps.currentUserId();
     const session = deps.currentSessionId();
     if (!user || !session) throw new Error('Sign in to use owned game data');
@@ -403,6 +397,17 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(user));
     const account = `u-${Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('')}`;
     check();
+    return { account, check };
+  }
+
+  async function withAccount<T>(
+    operation: (
+      account: string,
+      check: () => void,
+      registerRollback: (action: () => Promise<void>) => void,
+    ) => Promise<T>,
+  ): Promise<T> {
+    const { account, check } = await currentAccount();
     return lock(`${BASE}:${account}`, async () => {
       check();
       let rollback: (() => Promise<void>) | undefined;
@@ -571,6 +576,20 @@ export function createOwnedDataStore(deps: OwnedDataStoreDependencies) {
         }
         return records.sort((a, b) => a.packId.localeCompare(b.packId));
       });
+    },
+
+    /** Check for a cleanup candidate without reading files or waiting behind an active import. */
+    async hasCachedFiles(): Promise<boolean> {
+      const { account, check } = await currentAccount();
+      const user = await findAccount(account);
+      check();
+      if (!user) return false;
+      for await (const entry of user.values()) {
+        check();
+        if (entry.name.startsWith('p-')) return true;
+      }
+      check();
+      return false;
     },
 
     async deletePack(packId: string): Promise<void> {

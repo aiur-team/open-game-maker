@@ -108,8 +108,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     (options.preview ||
       options.live ||
       options.mode !== 'play' ||
-      options.build === 'test' ||
+      options.build !== 'published' ||
       options.replay ||
+      options.audioOutput ||
+      options.gateEntryAudio ||
+      Object.keys(options.params ?? {}).length > 0 ||
       !ownedDataBuildApproved(ownedData, options.gameId, options.buildId, options.draftGrant))
   )
     throw new HostError('owned-data-build');
@@ -291,7 +294,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
       dispose();
     });
   }
-  bridge.onError((failure) => options.onError?.(failure));
+  bridge.onError((failure) =>
+    options.onError?.(
+      ownedData ? { code: 'owned-data-frame', message: 'The game could not communicate with the app.' } : failure,
+    ),
+  );
   bridge.on('replay.input', ({ frame, applied }) => {
     pendingReplayInputs = Math.max(0, pendingReplayInputs - 1);
     if (applied) recorder?.input(frame);
@@ -451,7 +458,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
-    on: bridge.on.bind(bridge) as GameFrame['on'],
+    on: <T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void) => {
+      if (ownedData && (type === 'event' || type === 'fault' || type.startsWith('net.'))) return () => undefined;
+      return (bridge.on as GameFrame['on'])(type, callback);
+    },
     setMode: (mode) => {
       if (ownedData && mode === 'edit') return;
       if (!bridge.send('mode.set', { mode })) return;

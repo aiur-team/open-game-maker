@@ -135,11 +135,36 @@ describe('approved owned-data frames', () => {
       { preview: true },
       { live: true },
       { mode: 'edit' as const },
+      { build: 'draft' as const },
       { build: 'test' as const },
       { replay: { seed: 0 } },
+      { gateEntryAudio: true },
+      { params: { scenario: 'test' } },
       { draftGrant: undefined },
     ])
       expect(() => launch(overrides)).toThrow(expect.objectContaining({ code: 'owned-data-build' }));
+  });
+
+  it('does not expose unstructured events, game faults, or room messages to the play surface', () => {
+    const { frame } = launch();
+    const subscribe = vi.spyOn(frame.bridge, 'on');
+    const handler = vi.fn();
+    frame.on('event', handler);
+    frame.on('fault', handler);
+    frame.on('net.event', handler);
+    expect(subscribe).not.toHaveBeenCalled();
+    frame.on('ready', handler);
+    expect(subscribe).toHaveBeenCalledWith('ready', handler);
+  });
+
+  it('uses a generic error for the play surface instead of forwarding bridge details', () => {
+    const onError = vi.fn();
+    const { frame } = launch({ role: () => 'player', onError });
+    expect(frame.bridge.send('mode.set', { mode: 'edit' })).toBe(false);
+    expect(onError).toHaveBeenCalledWith({
+      code: 'owned-data-frame',
+      message: 'The game could not communicate with the app.',
+    });
   });
 
   it('ignores a same-window request from a replacement document or a different origin or window', () => {

@@ -157,6 +157,21 @@ async function abandonedRevision(packDirectory: Directory): Promise<void> {
 beforeEach(() => vi.stubGlobal('crypto', webcrypto));
 
 describe('player-owned data store', () => {
+  it('checks for files to clean up without opening pack contents or exposing another account', async () => {
+    const f = fixture();
+    expect(await f.store.hasCachedFiles()).toBe(false);
+    await f.store.importPack(pack());
+    f.failures.onGetFile = () => {
+      throw new Error('Could not read local files');
+    };
+    expect(await f.store.hasCachedFiles()).toBe(true);
+    f.setUser('bob');
+    expect(await f.store.hasCachedFiles()).toBe(false);
+    f.setUser('alice');
+    await f.store.deleteAll();
+    expect(await f.store.hasCachedFiles()).toBe(false);
+  });
+
   it('commits a streamed ZIP and preserves the pack if a replacement fails its checksum', async () => {
     const f = fixture();
     const marker = 'synthetic stored archive entry';

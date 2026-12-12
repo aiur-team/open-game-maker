@@ -15,7 +15,7 @@ The game host provides on-screen controls where needed, along with the menu and 
 ## Bring your own game files
 
 In **Settings → Game files**, import your RollerCoaster Tycoon 2 ZIP or installation folder. Files stay on this device
-and can be deleted here or at sign-out. Playing requires a supported OpenRCT2 build.
+and can be deleted here or when signing out from Settings. Playing requires a supported OpenRCT2 build.
 
 ## Share
 
