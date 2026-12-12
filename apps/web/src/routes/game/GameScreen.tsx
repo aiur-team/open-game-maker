@@ -175,6 +175,8 @@ export function GameScreen({
     queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
     queryFn: () => getGame(gameId),
     enabled: gameId !== '',
+    // Entry waits for fresh access data even when the last visit left a fresh cache entry.
+    refetchOnMount: 'always',
   });
   const me = useAdminMe(Boolean(session));
   const canCreate = creatorCapability && me.data?.capability === 'creator';
