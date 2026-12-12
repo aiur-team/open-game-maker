@@ -287,33 +287,38 @@ export function PlatformHud({
     if (!browseSaves || !saveApi.listImports) return;
     const listImports = saveApi.listImports;
     let active = true;
-    void saveQueueRef.current
-      .then(() => (active ? listImports(gameId) : undefined))
-      .catch(() => {
+    const refresh = saveQueueRef.current.then(async () => {
+      if (!active) return;
+      const result = await listImports(gameId).catch(() => {
         if (active) toast('Could not check for device saves');
         return undefined;
-      })
-      .then(async (result) => {
-        if (active && importsAwaitingSlotRefresh.current.size > 0) {
-          // Read slot heads after the pending list so a copy resolved during reopening is loadable.
-          const refresh = saveQueueRef.current.then(async () => {
-            if (!active || importsAwaitingSlotRefresh.current.size === 0) return;
-            const refreshed = await refreshImportSlots(() => active);
-            if (refreshed && result?.available) {
-              const pendingIds = new Set(result.value.imports.map(({ id }) => id));
-              for (const id of importsAwaitingSlotRefresh.current) {
-                if (!pendingIds.has(id)) importsAwaitingSlotRefresh.current.delete(id);
-              }
-            }
-          });
-          saveQueueRef.current = refresh;
-          await refresh;
-        }
-        if (active && result?.available) setSaveImports(result.value.imports);
       });
+      if (!active) return;
+      const awaiting = importsAwaitingSlotRefresh.current;
+      // A device or another tab may have advanced the slot while this HUD was open.
+      const refreshed = (result?.available || awaiting.size > 0) && (await refreshImportSlots(() => active));
+      if (!active || !result?.available) return;
+
+      const pending = result.value.imports;
+      const pendingIds = new Set(pending.map(({ id }) => id));
+      if (refreshed) {
+        for (const id of awaiting) {
+          if (!pendingIds.has(id)) awaiting.delete(id);
+        }
+        setSaveImports(pending);
+      } else {
+        const retryIds = new Set(awaiting);
+        setSaveImports((current) => [
+          ...pending,
+          ...current.filter(({ id }) => retryIds.has(id) && !pendingIds.has(id)),
+        ]);
+      }
+    });
+    saveQueueRef.current = refresh;
     return () => {
       active = false;
-      setSaveImports([]);
+      const retryIds = new Set(importsAwaitingSlotRefresh.current);
+      setSaveImports((current) => current.filter(({ id }) => retryIds.has(id)));
     };
   }, [browseSaves, gameId, refreshImportSlots, saveApi, toast]);
 
@@ -492,9 +497,9 @@ export function PlatformHud({
     loadingSaveRef.current = true;
     backRef.current?.focus();
     setLoadingSave(true);
+    // Keep Use retryable even if the player closes Saves before the queued request starts.
+    if (action === 'use') importsAwaitingSlotRefresh.current.add(id);
     const transaction = saveQueueRef.current.then(async () => {
-      // A copy can land even if its response is lost.
-      if (action === 'use') importsAwaitingSlotRefresh.current.add(id);
       const result = await resolve(gameId, id, action);
       if (result === 'already-resolved') toast('This device save was already resolved.');
       if (action === 'use' || result === 'already-resolved') {
@@ -645,6 +650,20 @@ export function PlatformHud({
           data-gm-overlay-allowed
           onPointerDown={(event) => {
             if (event.target === event.currentTarget && page === 'pause' && !resumeAt && !resumeDisabled) onResume();
+          }}
+          onKeyDown={(event) => {
+            if (event.defaultPrevented || (page !== 'pause' && page !== 'more' && page !== 'saves')) return;
+            const forward = event.key === 'ArrowRight' || event.key === 'ArrowDown';
+            if (!forward && event.key !== 'ArrowLeft' && event.key !== 'ArrowUp') return;
+            const buttons = Array.from(
+              event.currentTarget.querySelectorAll<HTMLButtonElement>(
+                'button:not(:disabled):not([aria-disabled="true"])',
+              ),
+            ).filter((button) => button.tabIndex >= 0 && !button.closest('[hidden], [inert]'));
+            const index = buttons.findIndex((button) => button === event.target);
+            if (index < 0) return;
+            event.preventDefault();
+            buttons[(index + (forward ? 1 : -1) + buttons.length) % buttons.length]?.focus();
           }}
         >
           {showDeviceSaves ? (

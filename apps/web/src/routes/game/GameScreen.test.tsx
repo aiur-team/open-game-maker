@@ -51,6 +51,7 @@ const editorApi = vi.hoisted(() => ({
   getScenerySource: vi.fn(),
   getOptionalPublished: vi.fn(),
   getOptionalReapply: vi.fn(),
+  getOptionalSaveImports: vi.fn().mockResolvedValue({ available: false }),
   getOptionalSaves: vi.fn(),
   getSave: vi.fn(),
   getScores: vi.fn(),
@@ -63,6 +64,7 @@ const editorApi = vi.hoisted(() => ({
   putSave: vi.fn(),
   releaseLease: vi.fn(),
   requestDraftGrant: vi.fn(),
+  resolveSaveImport: vi.fn(),
   submitReapply: vi.fn(),
 }));
 const capability = vi.hoisted(() => ({ creator: true }));

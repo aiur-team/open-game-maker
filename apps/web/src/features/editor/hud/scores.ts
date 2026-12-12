@@ -121,7 +121,7 @@ export function createWebScoreHost(options: {
     return draining;
   }
 
-  const onOnline = () => void drain(true);
+  const onOnline = () => void Promise.resolve(draining).then(() => drain(true));
   options.target.addEventListener('online', onOnline);
   void drain();
 

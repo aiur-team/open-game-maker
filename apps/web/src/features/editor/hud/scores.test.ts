@@ -176,3 +176,56 @@ it('retries a due score after an in-flight drain finishes sending another score'
     await deleteDB(dbName);
   }
 });
+
+it('drains scores queued offline when reconnect happens during an in-flight drain', async () => {
+  const dbName = 'ogm-scores-overlapping-reconnect-test';
+  const target = new EventTarget();
+  const outbox = await ScoresOutbox.open(accountId, dbName);
+  const gameId = 'g-real';
+  const buildId = 'bld-published';
+  const slowId = 'web_00000000000000000000000002';
+  await outbox.enqueue({
+    gameId,
+    body: { id: slowId, buildId, board: 'high', value: 400 },
+    createdAt: Date.now(),
+    attempts: 0,
+    nextAttemptAt: 0,
+  });
+  let completeSlow!: () => void;
+  const slowSubmission = new Promise<void>((resolve) => {
+    completeSlow = resolve;
+  });
+  let online = true;
+  const api = {
+    post: vi.fn(async (_gameId: string, _accountId: string, body: { id: string }) => {
+      if (body.id === slowId) await slowSubmission;
+      return { id: body.id, status: 'accepted' as const, personalBest: false };
+    }),
+    get: vi.fn(),
+  };
+  const host = createWebScoreHost({
+    gameId,
+    buildId,
+    accountId,
+    api,
+    online: () => online,
+    target,
+    openOutbox: () => ScoresOutbox.open(accountId, dbName),
+  });
+  try {
+    await vi.waitFor(() => expect(api.post).toHaveBeenCalledTimes(1));
+    online = false;
+    const queued = await host.handle(submission);
+    expect(queued.submit?.status).toBe('pending');
+    online = true;
+    target.dispatchEvent(new Event('online'));
+    completeSlow();
+    await vi.waitFor(async () => expect(await outbox.pending()).toEqual([]));
+    expect(api.post.mock.calls.map(([, , body]) => body.id)).toEqual([slowId, queued.submit?.id]);
+  } finally {
+    completeSlow();
+    host.dispose();
+    outbox.close();
+    await deleteDB(dbName);
+  }
+});
