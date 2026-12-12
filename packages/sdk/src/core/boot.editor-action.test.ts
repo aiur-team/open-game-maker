@@ -258,6 +258,55 @@ it('restores saving after a failed arena reset if closing restores the original 
   runtime.dispose();
 });
 
+it.each(['close', 'room attachment'] as const)(
+  'uses the last accepted layout to roll back Arena on %s',
+  async (exit) => {
+    const game = createCounterGame().module;
+    const mount = game.mount;
+    const accepted = [{ id: 'one', enemy: 'slime', position: [4, 0, -3] as [number, number, number] }];
+    const rejected = [...accepted, { id: 'two', enemy: 'slime', position: [20, 0, 0] as [number, number, number] }];
+    const arena = vi.fn(({ layout }: Extract<HostToGame, { t: 'editor.arena' }>['payload']) => {
+      if (layout.some(({ position }) => position[0] > 10)) throw new Error('outside the arena');
+    });
+    game.manifest.editorPanels = [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }];
+    game.mount = async (...args) => ({ ...(await mount(...args)), editorArena: arena });
+    const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(
+      message('hello', { protocol: 1, capabilities: [], mode: 'edit', build: 'draft', playerIndex: 0 }),
+    );
+    const runtime = await pending;
+    try {
+      bridge.onMessage!(message('editor.arena', { phase: 'edit', layout: accepted }));
+      bridge.onMessage!(message('editor.arena', { phase: 'edit', layout: rejected, operationId: 'rejected-edit' }));
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'error',
+          payload: expect.objectContaining({ code: 'editor_arena_edit_failed', operationId: 'rejected-edit' }),
+        }),
+      );
+
+      if (exit === 'close')
+        bridge.onMessage!(message('editor.arena', { phase: 'close', layout: rejected, operationId: 'close' }));
+      else bridge.onMessage!(message('net.role', { role: 'host' }));
+
+      expect(arena).toHaveBeenLastCalledWith({ phase: 'close', layout: accepted });
+      if (exit === 'close')
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({ t: 'editor.arenaApplied', payload: { phase: 'close', operationId: 'close' } }),
+        );
+      else
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({ t: 'editor.arenaInterrupted', payload: { recovered: true } }),
+        );
+      bridge.onMessage!(message('save.capture', {}));
+      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.captured' }));
+    } finally {
+      runtime.dispose();
+    }
+  },
+);
+
 it('rejects arena entry when the current game state cannot be safely captured', async () => {
   const game = createCounterGame().module;
   const mount = game.mount;

@@ -55,6 +55,7 @@ export class InputMerger {
   private localPlayerIndex: number;
   private localInputHeld = false;
   private allLocalInputHeld = false;
+  private pointerLockEnabled = true;
 
   constructor(private readonly options: InputMergerOptions) {
     this.maxLocalPlayers = Math.min(MAX_PLAYERS, options.maxLocalPlayers ?? 4);
@@ -129,6 +130,7 @@ export class InputMerger {
   setLocalInputHeld(held: boolean, allPlayers = false): void {
     this.localInputHeld = held;
     this.allLocalInputHeld = held && allPlayers;
+    this.pointer?.setPointerLock(this.pointerLockEnabled && !this.allLocalInputHeld);
     this.resetLocalInput(allPlayers);
   }
 
@@ -210,7 +212,8 @@ export class InputMerger {
   }
 
   setPointerLock(enabled: boolean): void {
-    this.pointer?.setPointerLock(enabled);
+    this.pointerLockEnabled = enabled;
+    this.pointer?.setPointerLock(enabled && !this.allLocalInputHeld);
   }
 
   dispose(): void {

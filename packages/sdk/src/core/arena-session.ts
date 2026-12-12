@@ -26,7 +26,7 @@ export function createArenaSession<D, S>(options: {
   let arenaCloseCompleted = false;
   let designChanged = false;
   let arenaDesignPatches: DesignPatches = [];
-  let arenaLayout: ArenaEnvelope['payload']['layout'] = [];
+  let lastAppliedLayout: ArenaEnvelope['payload']['layout'] = [];
 
   return {
     get active() {
@@ -38,9 +38,6 @@ export function createArenaSession<D, S>(options: {
     get needsRecovery() {
       return arenaRecoveryRequired;
     },
-    get layout() {
-      return arenaLayout;
-    },
     recordDesign(patches: DesignPatches) {
       if (!arenaSessionActive) return;
       designChanged = true;
@@ -49,7 +46,9 @@ export function createArenaSession<D, S>(options: {
     apply(active: RuntimeImpl<D, S>, envelope: ArenaEnvelope, roomAttached: boolean) {
       const manifest = options.getManifest();
       const declaration = manifest.editorPanels?.find((panel) => panel.id === 'arena')?.arena;
-      const { phase, layout } = envelope.payload;
+      const { phase } = envelope.payload;
+      // The host's optimistic layout can include a placement the game rejected.
+      const layout = phase === 'close' ? lastAppliedLayout : envelope.payload.layout;
       const declared = new Set(declaration?.enemies.map((enemy) => enemy.id));
       const acknowledge = () => {
         if ((phase === 'reset' || phase === 'close') && envelope.payload.operationId)
@@ -135,10 +134,10 @@ export function createArenaSession<D, S>(options: {
         }
         try {
           if (phase !== 'play') holdArenaInput();
-          arenaLayout = structuredClone(layout);
           if (phase !== 'close' || !arenaCloseCompleted) {
             active.instance.editorArena(structuredClone({ phase, layout }));
             if (phase === 'close') arenaCloseCompleted = true;
+            else lastAppliedLayout = structuredClone(layout);
           }
           if (phase === 'close' && arenaSnapshot) {
             active.clock.reset(arenaSnapshot.tick, arenaSnapshot.accumulatorMs);
@@ -159,6 +158,7 @@ export function createArenaSession<D, S>(options: {
           options.onRestored();
           arenaSnapshot = undefined;
           arenaDesignPatches = [];
+          lastAppliedLayout = [];
           arenaCloseCompleted = false;
           arenaSessionActive = false;
           arenaRecoveryRequired = false;

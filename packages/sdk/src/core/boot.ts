@@ -806,7 +806,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
                 v: 1,
                 id: envelope.id,
                 t: 'editor.arena',
-                payload: { phase: 'close', layout: arena.layout },
+                payload: { phase: 'close', layout: [] },
               });
               send('editor.arenaInterrupted', { recovered: !arena.active });
               if (arena.active) {
