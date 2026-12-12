@@ -153,18 +153,20 @@ production origin.
    patch beside the updater, so the replacement is atomic. The patch expects the existing web-lag observer.
 
 ```sh
-stage=$(mktemp -d "$E/.web-preview-patch.XXXXXX") &&
-cp -p "$E/auto-update.sh" "$E/auto-update.sh.pre-web-preview" &&
-cp -p "$E/auto-update.sh" "$stage/auto-update.sh" &&
-patch --dry-run --batch --fuzz=0 -d "$stage" -p0 < "$STACK/ops/patches/ogm-auto-update-web-preview.patch" &&
-patch --batch --fuzz=0 -d "$stage" -p0 < "$STACK/ops/patches/ogm-auto-update-web-preview.patch" &&
-bash -n "$stage/auto-update.sh" &&
-mv -f "$stage/auto-update.sh" "$E/auto-update.sh" &&
-rmdir "$stage"
+(
+  stage=$(mktemp -d "$E/.web-preview-patch.XXXXXX") || exit
+  trap 'rm -rf -- "$stage"' EXIT
+  cp -p "$E/auto-update.sh" "$stage/auto-update.sh" &&
+    patch --dry-run --batch --forward --fuzz=0 -d "$stage" -p0 < "$STACK/ops/patches/ogm-auto-update-web-preview.patch" &&
+    patch --batch --forward --fuzz=0 -d "$stage" -p0 < "$STACK/ops/patches/ogm-auto-update-web-preview.patch" &&
+    bash -n "$stage/auto-update.sh" &&
+    cp -p "$E/auto-update.sh" "$E/auto-update.sh.pre-web-preview" &&
+    mv -f "$stage/auto-update.sh" "$E/auto-update.sh"
+)
 ```
 
-Run each command only after the preceding one succeeds. Let the patched updater run on its normal schedule, and
-inspect `journalctl --user -u ogm-web-preview-build.service -n 50`. The transient unit uses
+Let the patched updater run on its normal schedule and inspect `journalctl --user -u ogm-web-preview-build.service -n 50`.
+The transient unit uses
 `~/.local/state/ogm/scratch/heavy-run.sh` and builds in a dedicated worktree under
 `~/.local/share/ogm/web-preview/checkout`. The first run copies the generated asset inputs from the stack and
 installs dependencies from the host's pnpm store. A staging failure leaves the current build live and the next pass

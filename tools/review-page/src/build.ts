@@ -67,5 +67,5 @@ export function selectCards(
 /** JSON is inert inside the script element even when a title contains HTML. */
 export function renderPage(template: string, cards: Card[]): string {
   if (!template.includes('__DATA__')) throw new Error('Review page template is missing its data placeholder');
-  return template.replace('__DATA__', JSON.stringify(cards).replaceAll('</', '<\\/'));
+  return template.replace('__DATA__', () => JSON.stringify(cards).replaceAll('</', '<\\/'));
 }

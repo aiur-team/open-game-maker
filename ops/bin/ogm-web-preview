@@ -27,7 +27,7 @@ has_build() {
 }
 
 prepare_checkout() {
-  local live=$1 target=$2 sha=$3 input
+  local live=$1 target=$2 sha=$3 input copy original
   if [[ -f $target/.git ]]; then
     git -C "$target" checkout --quiet --detach "$sha"
   else
@@ -42,10 +42,21 @@ prepare_checkout() {
   done
   # Bakes and vendor inputs can be refreshed on the host between main merges.
   for input in apps/web/title-town/{models,vendor}; do
-    if [[ -d $live/$input ]]; then
-      mkdir -p -- "$target/$input"
-      cp -au --reflink=auto -- "$live/$input/." "$target/$input/"
+    if [[ ! -d $live/$input ]]; then
+      rm -rf -- "$target/$input"
+      continue
     fi
+    mkdir -p -- "$target/$input"
+    # Drop removed or rolled-back inputs before copying the changed files.
+    find "$target/$input" -mindepth 1 -depth -print0 |
+      while IFS= read -r -d '' copy; do
+        original=$live/$input/${copy#"$target/$input/"}
+        if [[ -d $copy && ! -L $copy && -d $original && ! -L $original ]]; then continue; fi
+        if [[ -d $copy || -L $copy || -d $original || -L $original || $copy -nt $original ]]; then
+          rm -rf -- "$copy"
+        fi
+      done
+    cp -au --reflink=auto -- "$live/$input/." "$target/$input/"
   done
   for input in prototypes/studio-v0/{art,demo,town}; do
     if [[ ! -e $target/$input && -d $live/$input ]]; then

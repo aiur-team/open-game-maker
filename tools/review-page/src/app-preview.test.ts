@@ -13,20 +13,33 @@ it('opens the configured app preview from core UI cards and preserves other revi
       writeFileSync(path, `#!${process.execPath}\n${script}\n`, { mode: 0o755 });
       return path;
     };
-    const aiur = executable('aiur', "console.log('Commands captured')");
+    const aiur = executable(
+      'aiur',
+      `if (process.argv.includes('--filter')) {
+        console.log('Commands captured\\ndec_a9 Needs you\\ndec_a10 Needs you');
+      } else {
+        const id = process.argv[3];
+        console.log(JSON.stringify({ data: { selected: {
+          decision_id: id, question: 'Review ' + id, created_at: '2026-12-12T00:00:00Z',
+          ticket: { identifier: id.slice(5) }, options: [{ id: 'yes', label: 'Yes' }],
+        } } }));
+      }`,
+    );
+    const gamesAiur = executable('games-aiur', "console.log('Commands captured')");
     const gh = executable(
       'gh',
       `const args = process.argv.slice(2);
       const repository = args[args.indexOf('--repo') + 1];
-      const labels = (number) => ({ 1: ['role:ui'], 2: ['role:ops'], 3: ['role:ui'], 5: ['role:ui'] }[number] ?? [])
+      const labels = (number) => ([1, 3, 5, 7, 9].includes(number) ? ['role:ui'] : ['role:ops'])
         .map((name) => ({ name }));
       const issue = (number) => ({
         number, title: 'Review ' + number, author: { login: 'worker' }, labels: labels(number),
-        body: '![Phone screenshot](https://media.example.test/phone.png)', updatedAt: '2026-12-12T00:00:00Z',
+        body: number <= 3 ? '![Phone screenshot](https://media.example.test/phone.png)' : '',
+        updatedAt: '2026-12-12T00:00:00Z',
       });
       let result;
       if (args[0] === 'pr') result = [];
-      else if (args[1] === 'list') result = (repository.endsWith('/core') ? [1, 2] : [3]).map(issue);
+      else if (args[1] === 'list') result = (repository.endsWith('/core') ? [1, 2, 7, 8] : [3]).map(issue);
       else if (args.includes('comments')) result = { comments: [] };
       else result = { labels: labels(Number(args[2])) };
       console.log(JSON.stringify(result));`,
@@ -39,7 +52,7 @@ it('opens the configured app preview from core UI cards and preserves other revi
     const photo = join(root, 'phone.png');
     writeFileSync(photo, 'fixture image bytes');
     const rounds = join(root, 'rounds.jsonl');
-    const reviewUrl = `${origin}/all?view=review`;
+    const reviewUrl = `${origin}/all?view=review&literal=$$`;
     const gameUrl = 'https://games.example.test/details';
     writeFileSync(
       rounds,
@@ -60,7 +73,7 @@ it('opens the configured app preview from core UI cards and preserves other revi
       JSON.stringify({
         sources: [
           { ...source, key: 'core', repository: 'example/core', decideRepo: 'core', appPreviewOrigin: origin },
-          { ...source, key: 'open-games', repository: 'example/games', decideRepo: 'og' },
+          { ...source, aiur: gamesAiur, key: 'open-games', repository: 'example/games', decideRepo: 'og' },
         ],
         mediaRoots: [root],
         feeds: { rounds },
@@ -79,6 +92,10 @@ it('opens the configured app preview from core UI cards and preserves other revi
       expect(link('ticket-core-1')?.href).toBe(`${origin}/`);
       expect(link('ticket-core-2')).toBeNull();
       expect(link('ticket-open-games-3')).toBeNull();
+      expect(link('ticket-core-7')?.href).toBe(`${origin}/`);
+      expect(dom.window.document.querySelector('#ticket-core-8')).toBeNull();
+      expect(link('dec_a9')?.href).toBe(`${origin}/`);
+      expect(dom.window.document.querySelector('#dec_a10')).toBeNull();
       expect(link('pack-rounds-app')?.textContent).toBe('Open app preview');
       expect(link('pack-rounds-app')?.href).toBe(reviewUrl);
       expect(dom.window.document.querySelectorAll('#pack-rounds-app a')).toHaveLength(1);

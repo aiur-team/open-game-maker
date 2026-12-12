@@ -187,7 +187,7 @@ export function feedCards(
     });
 }
 
-/** Build review cards only for open review tickets that contain usable media. */
+/** Build cards for open review tickets with evidence or an app preview. */
 export function collectReviewTickets(source: Source, run: Run, mediaFromText: (text: string) => Media[]): Card[] {
   const rows = JSON.parse(
     run(
@@ -266,26 +266,29 @@ export function collectReviewTickets(source: Source, run: Run, mediaFromText: (t
       .at(-1);
     const media = texts.flatMap((text) => mediaFromText(text || ''));
     const unique = [...new Map(media.map((item) => [item.src, item])).values()];
-    if (!unique.length && !play && !requiresPlay) return [];
-    return [
-      {
-        key: `ticket-${source.key}-${source.id ? `${source.id}-` : ''}${issue.number}`,
-        repo: source.key,
-        ticket: issue.number,
-        decision: '',
-        title: issue.title,
-        at: issue.updatedAt,
-        mode: 'review' as const,
-        ...(requiresPlay ? { requiresPlay: true } : {}),
-        ...(play ? { play, playSource: 'preview' as const } : {}),
-        ...(parity ? { parity } : {}),
-        shared: unique,
-        options: [
-          { id: 'approve', label: 'Looks good', media: [] },
-          { id: 'changes', label: 'Needs changes', media: [] },
-        ],
-        ...(source.id ? { source: source.id } : {}),
-      },
-    ];
+    const card: Card = {
+      key: `ticket-${source.key}-${source.id ? `${source.id}-` : ''}${issue.number}`,
+      repo: source.key,
+      ticket: issue.number,
+      decision: '',
+      title: issue.title,
+      at: issue.updatedAt,
+      mode: 'review',
+      ...(requiresPlay ? { requiresPlay: true } : {}),
+      ...(play ? { play, playSource: 'preview' as const } : {}),
+      ...(parity ? { parity } : {}),
+      shared: unique,
+      options: [
+        { id: 'approve', label: 'Looks good', media: [] },
+        { id: 'changes', label: 'Needs changes', media: [] },
+      ],
+      ...(source.id ? { source: source.id } : {}),
+    };
+    addAppPreview(
+      card,
+      source.appPreviewOrigin,
+      (issue.labels ?? []).map(({ name }) => name),
+    );
+    return unique.length || play || requiresPlay || card.appPreview ? [card] : [];
   });
 }

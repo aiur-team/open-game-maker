@@ -1,13 +1,19 @@
 // @vitest-environment node
+import { statSync } from 'node:fs';
 import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPreviewServer } from '../tools/preview-server.mjs';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return { ...fs, statSync: vi.fn(fs.statSync) };
+});
 
 const listen = (server: Server) =>
   new Promise<string>((done) =>
@@ -22,10 +28,11 @@ describe('internal app preview server', () => {
   let preview: Server;
   let base = '';
   let scratch: string;
+  let dir: string;
 
   beforeAll(async () => {
     scratch = await mkdtemp(join(tmpdir(), 'ogm-preview-'));
-    const dir = join(scratch, 'build.aaaaaaaaaaaa.first');
+    dir = join(scratch, 'build.aaaaaaaaaaaa.first');
     await mkdir(dir);
     await symlink(dir, join(scratch, 'current'));
     await mkdir(join(dir, 'assets'));
@@ -78,6 +85,15 @@ describe('internal app preview server', () => {
     expect((await fetch(`${base}/`)).status).toBe(200);
   });
 
+  it('treats a failed static file lookup as a miss', async () => {
+    vi.mocked(statSync).mockImplementationOnce(() => {
+      throw new Error('fixture file lookup failed');
+    });
+
+    expect((await fetch(`${base}/assets/app-1.js`)).status).toBe(404);
+    expect((await fetch(`${base}/assets/app-1.js`)).status).toBe(200);
+  });
+
   it('proxies the API, auth and web shell with method, body, query, origin and cookies intact', async () => {
     const signIn = await fetch(`${base}/auth/sign-in/magic-link?x=1`, {
       method: 'POST',
@@ -100,7 +116,9 @@ describe('internal app preview server', () => {
 
     expect(await (await fetch(`${base}/api/v1/me`)).text()).toBe('api /api/v1/me');
     // The web shell decides access; an allowed page is this build's index.html, not the API's (prod's) copy.
+    vi.mocked(statSync).mockClear();
     expect(await (await fetch(`${base}/g/abc`)).text()).toContain('<title>app</title>');
+    expect(statSync).not.toHaveBeenCalledWith(join(dir, 'g', 'abc'), expect.anything());
     expect(seen.at(-1)!.url).toBe('/api/v1/web-shell/g/abc');
     expect(seen.at(-1)!.headers.accept).toBe('application/vnd.ogm.web-shell-authorization');
     expect(await (await fetch(`${base}/blobs/edit`)).text()).toContain('<title>app</title>');

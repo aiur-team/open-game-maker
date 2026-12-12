@@ -35,6 +35,8 @@ first=$(git -C "$checkout" rev-parse HEAD)
 mkdir -p "$checkout/apps/web/title-town/models"
 printf 'old asset\n' > "$checkout/apps/web/title-town/models/input.txt"
 touch -t 202001010000 "$checkout/apps/web/title-town/models/input.txt"
+printf 'remove me\n' > "$checkout/apps/web/title-town/models/removed.txt"
+printf 'current bake\n' > "$checkout/apps/web/title-town/models/bake.txt"
 preview=$repo/ops/bin/ogm-web-preview
 
 "$preview" ensure "$checkout" "$first"
@@ -76,6 +78,9 @@ assert_grep "$first" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 
 mkdir "$OGM_WEB_PREVIEW_DIR/.pending.abandoned"
 printf 'host asset\n' > "$checkout/apps/web/title-town/models/input.txt"
+rm "$checkout/apps/web/title-town/models/removed.txt"
+printf 'restored bake\n' > "$checkout/apps/web/title-town/models/bake.txt"
+touch -t 202001010000 "$checkout/apps/web/title-town/models/bake.txt"
 git -C "$checkout" -c user.name=Tester -c user.email=test@example.test commit -qm second --allow-empty
 second=$(git -C "$checkout" rev-parse HEAD)
 if "$preview" ensure "$checkout" "$first"; then
@@ -92,6 +97,8 @@ assert_grep "$first" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 "$preview" ensure "$checkout" "$second"
 assert_grep "$second" "$OGM_WEB_PREVIEW_DIR/current/ogm-build.json"
 assert_grep 'host asset' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/input.txt"
+[[ ! -e $OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/removed.txt ]] || fail 'a removed host input should not be staged'
+assert_grep 'restored bake' "$OGM_WEB_PREVIEW_DIR/checkout/apps/web/title-town/models/bake.txt"
 if PREVIEW_TEST_FAIL=1 "$preview" build "$checkout"; then
   fail 'a failed manual rebuild should fail'
 fi

@@ -215,10 +215,11 @@ function build(config: Config): void {
   }))
     blockedKeys.add(key);
   open.splice(0, open.length, ...oneCardPerRound(open, blockedKeys));
-  for (const card of open.filter(isReviewable)) {
+  for (const card of open) {
     if (!card.ticket) continue;
     const labels = labelsOf(card);
     addAppPreview(card, sourceOf(card).appPreviewOrigin, labels);
+    if (!isReviewable(card)) continue;
     const phase = phaseFor(labels);
     if (phase) card.phase = phase;
   }

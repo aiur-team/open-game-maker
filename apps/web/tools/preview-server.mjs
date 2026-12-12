@@ -102,23 +102,28 @@ export function createPreviewServer({ dir, api, origin }) {
   let rules = [];
   let headerBlocks = [];
   const staticFile = (root, path) => {
-    let decoded;
     try {
-      decoded = decodeURIComponent(path);
+      const file = resolve(root, `.${decodeURIComponent(path)}`);
+      if (file !== root && !file.startsWith(root + sep)) return undefined;
+      const stat = statSync(file, { throwIfNoEntry: false });
+      if (stat?.isFile()) return file;
+      const index = join(file, 'index.html');
+      return stat?.isDirectory() && existsSync(index) ? index : undefined;
     } catch {
-      return undefined; // a malformed escape is a 404, never a crash of the preview
+      // Invalid paths and files the server cannot inspect are static misses.
+      return undefined;
     }
-    const file = resolve(root, `.${decoded}`);
-    if (file !== root && !file.startsWith(root + sep)) return undefined;
-    const stat = statSync(file, { throwIfNoEntry: false });
-    if (stat?.isFile()) return file;
-    const index = join(file, 'index.html');
-    return stat?.isDirectory() && existsSync(index) ? index : undefined;
   };
   const retainedAsset = (root, path) => {
     if (root === current || !/^\/assets\/[\w.-]+-[\w-]{8}\.[\w.]+$/u.test(path)) return undefined;
     const releases = dirname(current);
-    for (const entry of readdirSync(releases, { withFileTypes: true })) {
+    let entries;
+    try {
+      entries = readdirSync(releases, { withFileTypes: true });
+    } catch {
+      return undefined;
+    }
+    for (const entry of entries) {
       // Include the earlier manual preview directory names. Pending stages start with .pending.
       if (!entry.isDirectory() || !/^(?:build\.[0-9a-f]{12}\.[\w]+|[0-9a-f]{12})$/u.test(entry.name)) continue;
       const prior = join(releases, entry.name);
@@ -147,8 +152,14 @@ export function createPreviewServer({ dir, api, origin }) {
       releaseRoot = root;
     }
     const url = new URL(req.url ?? '/', 'http://preview.invalid');
-    const requestedFile = staticFile(root, url.pathname) ?? retainedAsset(root, url.pathname);
-    const target = resolveRequest(rules, url.pathname, (path) => requestedFile !== undefined && path !== '/');
+    let requestedFile;
+    const findRequestedFile = () => {
+      if (requestedFile === undefined) {
+        requestedFile = staticFile(root, url.pathname) ?? retainedAsset(root, url.pathname) ?? null;
+      }
+      return requestedFile;
+    };
+    const target = resolveRequest(rules, url.pathname, (path) => path !== '/' && findRequestedFile() !== null);
     if (target.kind === 'redirect') {
       res.writeHead(target.status, { location: target.to });
       return res.end();
@@ -188,7 +199,7 @@ export function createPreviewServer({ dir, api, origin }) {
       return void req.pipe(proxied);
     }
     const file =
-      (target.path === url.pathname ? requestedFile : staticFile(root, target.path)) ??
+      (target.path === url.pathname ? findRequestedFile() : staticFile(root, target.path)) ??
       (target.status === 404 ? staticFile(root, '/404.html') : undefined);
     if (!file) {
       res.writeHead(404, { 'content-type': 'text/plain' });
