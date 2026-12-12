@@ -139,6 +139,7 @@ export function GizmoOverlay({
     pendingEditRef,
     () => () =>
       dropCompleteRef.current !== undefined ||
+      requestPointerRef.current !== undefined ||
       dragRef.current !== undefined ||
       pinchRef.current !== undefined ||
       terrain.hasPendingEdit(),

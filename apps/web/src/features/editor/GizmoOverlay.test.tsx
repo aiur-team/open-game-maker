@@ -304,6 +304,7 @@ describe('GizmoOverlay', () => {
     const test = harness();
     test.session.getState().readOnly = true;
     const request = vi.fn();
+    const pendingEdit = createRef<() => boolean>();
     render(
       <GizmoOverlay
         activePrefab="scenery-band:path"
@@ -312,14 +313,18 @@ describe('GizmoOverlay', () => {
         session={test.session}
         snap={{ version: 1, enabled: false, grid: 1 }}
         onRequestPlacement={request}
+        pendingEditRef={pendingEdit}
         allowReadOnlyRequests
       />,
     );
     const canvas = screen.getByLabelText('Editor canvas');
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    expect(pendingEdit.current?.()).toBe(false);
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 10, clientY: 20 });
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 40, clientY: 50 });
+    expect(pendingEdit.current?.()).toBe(true);
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 80, clientY: 90 });
+    expect(pendingEdit.current?.()).toBe(false);
     expect(request).toHaveBeenCalledWith('scenery-band:path', { x: 0.8, y: 0.9 }, [
       { x: 0.1, y: 0.2 },
       { x: 0.4, y: 0.5 },

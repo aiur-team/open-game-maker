@@ -2465,11 +2465,11 @@ describe('GameScreen', () => {
     expect(screen.getByRole('button', { name: 'Skeleton' })).toBeVisible();
   }, 10_000);
 
-  it('keeps a released placement while validation is pending when leaving via the editor header', async () => {
+  it('keeps a released placement while validation is pending during tool and header actions', async () => {
     let validate!: (result: { ok: true }) => void;
     host.controller.validatePlacement.mockImplementationOnce(() => new Promise((resolve) => (validate = resolve)));
     renderGame('/g/game?mode=edit');
-    await readyPlayFrame(undefined, false, ['place'], false, [], {
+    await readyPlayFrame(undefined, false, ['select', 'place'], false, [], {
       categories: [{ id: 'actors', label: 'Actors', kind: 'items' }],
       items: [{ prefab: 'skeleton', label: 'Skeleton', category: 'actors' }],
     });
@@ -2483,12 +2483,17 @@ describe('GameScreen', () => {
     expect(host.controller.validatePlacement).toHaveBeenCalledOnce();
     expect(editorApi.postTransaction).not.toHaveBeenCalled();
 
+    fireEvent.click(tools.getByRole('button', { name: 'Select' }));
+    expect(tools.getByRole('button', { name: 'Place' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play' }));
     fireEvent.click(screen.getByRole('button', { name: 'Resources' }));
     expect(screen.getByTestId('location-search')).toHaveTextContent('mode=edit');
 
     await act(async () => validate({ ok: true }));
     await waitFor(() => expect(editorApi.postTransaction).toHaveBeenCalledOnce());
+    await waitFor(() => expect(screen.getByText('Saved')).toBeInTheDocument());
+    fireEvent.click(tools.getByRole('button', { name: 'Select' }));
+    expect(tools.getByRole('button', { name: 'Select' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Resources' }));
     expect(await screen.findByRole('heading', { name: 'Resources destination' })).toBeVisible();
   });

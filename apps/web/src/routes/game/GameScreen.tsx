@@ -2216,6 +2216,7 @@ export function GameScreen({
                 onTool={
                   sessionStore && !mapOpen
                     ? (tool) => {
+                        if (!canLeaveEditor()) return;
                         selectTool(tool);
                         setPanelMapOpen(false);
                         setEditorPanelTool((current) => (current === tool ? undefined : tool));

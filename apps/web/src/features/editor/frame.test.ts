@@ -1940,7 +1940,7 @@ describe('game frame adapter', () => {
     expect(controller.state().bridgeState).toBe('connecting');
   });
 
-  it('does not misattribute a late placement reply after timeout', async () => {
+  it('expires queued placements without misattributing a late reply', async () => {
     vi.useFakeTimers();
     const listeners = new Map<string, (payload: never) => void>();
     const frame = {
@@ -1965,20 +1965,33 @@ describe('game frame adapter', () => {
     });
 
     const first = controller.validatePlacement('skeleton', { position: [1, 0, 1] }, 10);
-    const second = controller.validatePlacement('bat', { position: [2, 0, 2] }, 10);
+    const onQueuedResult = vi.fn();
+    void controller.validatePlacement('bat', { position: [2, 0, 2] }, 10).then(onQueuedResult);
+    const successor = controller.validatePlacement('tree', { position: [3, 0, 3] }, 20);
     await vi.advanceTimersByTimeAsync(10);
     await expect(first).resolves.toEqual({ ok: false, reason: 'Placement validation timed out.' });
-    expect(frame.send).not.toHaveBeenCalledWith('editor.validatePlacement', {
-      prefab: 'bat',
-      pose: { position: [2, 0, 2] },
-    });
+    expect(onQueuedResult).toHaveBeenCalledWith({ ok: false, reason: 'Placement validation timed out.' });
+    const onLaterResult = vi.fn();
+    void controller.validatePlacement('rock', { position: [4, 0, 4] }, 5).then(onLaterResult);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(onLaterResult).toHaveBeenCalledWith({ ok: false, reason: 'Placement validation timed out.' });
+    expect(frame.send).not.toHaveBeenCalledWith(
+      'editor.validatePlacement',
+      expect.objectContaining({ prefab: 'tree' }),
+    );
 
     listeners.get('editor.placement')?.({ ok: true } as never);
+    expect(frame.send).not.toHaveBeenCalledWith('editor.validatePlacement', expect.objectContaining({ prefab: 'bat' }));
     expect(frame.send).toHaveBeenCalledWith('editor.validatePlacement', {
-      prefab: 'bat',
-      pose: { position: [2, 0, 2] },
+      prefab: 'tree',
+      pose: { position: [3, 0, 3] },
     });
     listeners.get('editor.placement')?.({ ok: false, reason: 'blocked' } as never);
-    await expect(second).resolves.toEqual({ ok: false, reason: 'blocked' });
+    await expect(successor).resolves.toEqual({ ok: false, reason: 'blocked' });
+    expect(frame.send).not.toHaveBeenCalledWith(
+      'editor.validatePlacement',
+      expect.objectContaining({ prefab: 'rock' }),
+    );
+    controller.dispose();
   });
 });
