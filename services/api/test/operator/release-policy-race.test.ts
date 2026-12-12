@@ -4,6 +4,8 @@ import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { expect, it, vi } from 'vitest';
 
+import { recentlySupersededBuild } from '../../src/artifacts/published.js';
+import { setPaidApisDuringGameplay } from '../../src/gameplay/policy.js';
 import { createPublishJob } from '../../src/operator/publish.js';
 import { recordReleaseCheck, releaseFailed } from '../../src/releases/release-check-store.js';
 import { setReleaseRuntime } from '../../src/releases/routes.js';
@@ -117,6 +119,87 @@ it('rechecks listed asset policy if visibility changes during automatic promotio
   );
 });
 
+it('keeps an automatic candidate pending if paid gameplay is disabled during its release commit', async () => {
+  const { deps, source, runtime } = setup();
+  insertBuild(deps, source);
+  const { app } = await makeApp(deps);
+  const initial = await publish(app);
+  expect(initial.status).toBe(201);
+  const { id: initialId } = (await initial.json()) as { id: string };
+  queueCandidate({ deps, source });
+  writeFileSync(join(deps.config.gamesRoot, ids.game, ids.build2, 'provider.js'), '// api.openai.com\n');
+  deps.config.artifactReleaseGate = true;
+  deps.config.gameReleaseCheck = true;
+  setPaidApisDuringGameplay(deps.db, true);
+
+  const started = Promise.withResolvers<void>();
+  const resume = Promise.withResolvers<void>();
+  setReleaseRuntime(deps, {
+    ...runtime,
+    commit: {
+      execute: async (op) => {
+        started.resolve();
+        await resume.promise;
+        return runtime.commit.execute(op);
+      },
+    },
+  });
+  const verdict = () =>
+    app.request(releaseCheckPath(ids.build2), {
+      method: 'POST',
+      headers: operatorHeaders,
+      body: JSON.stringify({ result: 'passed', designRev: 0 }),
+    });
+  const inFlight = Promise.resolve(verdict());
+  try {
+    expect(await Promise.race([started.promise, inFlight])).toBeUndefined();
+    setPaidApisDuringGameplay(deps.db, false);
+  } finally {
+    resume.resolve();
+  }
+  expect(await (await inFlight).json()).toMatchObject({ publishResult: 'pending' });
+  expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBe(initialId);
+  expect(await (await verdict()).json()).toMatchObject({ publishResult: 'failed' });
+});
+
+it('retries automatic recovery if paid gameplay is disabled during predecessor validation', async () => {
+  const { deps, source, runtime } = setup();
+  insertBuild(deps, source);
+  insertBuild(deps, source, { id: ids.build2 });
+  writeFileSync(join(deps.config.gamesRoot, ids.game, ids.build, 'provider.js'), '// api.openai.com\n');
+  setPaidApisDuringGameplay(deps.db, true);
+  const { app } = await makeApp(deps);
+  expect((await publish(app)).status).toBe(201);
+  const second = await publish(app, ids.build2);
+  expect(second.status).toBe(201);
+  const { id: secondId } = (await second.json()) as { id: string };
+  deps.config.artifactReleaseGate = true;
+  deps.config.gameReleaseCheck = true;
+
+  const rights = pauseRightsCheck();
+  setReleaseRuntime(deps, { ...runtime, checkRights: rights.checkRights });
+  const verdict = () =>
+    app.request(releaseCheckPath(ids.build2), {
+      method: 'POST',
+      headers: operatorHeaders,
+      body: JSON.stringify({ result: 'failed', releaseId: secondId }),
+    });
+  const inFlight = Promise.resolve(verdict());
+  try {
+    expect(await Promise.race([rights.started, inFlight])).toBeUndefined();
+    setPaidApisDuringGameplay(deps.db, false);
+  } finally {
+    rights.resume();
+  }
+  const pending = await inFlight;
+  expect(pending.status).toBe(409);
+  expect(await pending.json()).toEqual({ error: 'release_policy_changed' });
+  expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBe(secondId);
+
+  expect(await (await verdict()).json()).toMatchObject({ publishResult: 'failed', rolledBack: false });
+  expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBeNull();
+});
+
 it('keeps source intact if a delayed health failure rules out the in-flight rollback target', async () => {
   const { deps, runtime, source, operations } = setup();
   insertBuild(deps, source);
@@ -198,6 +281,34 @@ it.each(['release ID', 'candidate revision'])(
     expect(await (await reportFailure()).json()).toMatchObject({ publishResult: 'failed' });
   },
 );
+
+it('revokes grace for a superseded build whose retagged snapshot was rejected', async () => {
+  const { deps, source } = setup();
+  insertBuild(deps, source);
+  insertBuild(deps, source, { id: ids.build2 });
+  deps.db.update(schema.games).set({ releaseState: 'released' }).where(eq(schema.games.id, ids.game)).run();
+  const { app } = await makeApp(deps);
+  const first = await publish(app);
+  expect(first.status).toBe(201);
+  const { id: firstId } = (await first.json()) as { id: string };
+  expect((await publish(app)).status).toBe(201);
+  const current = await publish(app, ids.build2);
+  expect(current.status).toBe(201);
+  const { id: liveId } = (await current.json()) as { id: string };
+  deps.config.artifactReleaseGate = true;
+  deps.config.gameReleaseCheck = true;
+  const withinGrace = () => recentlySupersededBuild(deps, ids.game, ids.build, Date.parse(now));
+  expect(withinGrace()).toBe(true);
+
+  const verdict = await app.request(releaseCheckPath(ids.build), {
+    method: 'POST',
+    headers: operatorHeaders,
+    body: JSON.stringify({ result: 'failed', releaseId: firstId }),
+  });
+  expect(await verdict.json()).toMatchObject({ publishResult: 'failed' });
+  expect(withinGrace()).toBe(false);
+  expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBe(liveId);
+});
 
 it('restores an earlier release after a different design revision of its build fails candidate QA', async () => {
   const { deps, source } = setup();
@@ -346,6 +457,23 @@ it.each(['passed', 'failed'])(
     expect((await publish(app, ids.build2)).status).toBe(201);
   },
 );
+
+it('only checks a superseded build when it has an explicit historical publish request', async () => {
+  const { deps, source } = setup();
+  insertBuild(deps, source);
+  deps.config.artifactReleaseGate = true;
+  deps.config.gameReleaseCheck = true;
+  queueCandidate({ deps, source });
+  deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
+  const { app } = await makeApp(deps);
+  const inventory = async () =>
+    (await app.request('/internal/operator/release-checks', { headers: operatorHeaders })).json();
+  expect(await inventory()).toMatchObject({ candidates: [] });
+
+  expect(await (await publish(app, ids.build2)).json()).toEqual({ error: 'release_check_required' });
+  expect(deps.db.select().from(schema.publishChecks).get()?.publishResult).toBe('skipped');
+  expect(await inventory()).toMatchObject({ candidates: [{ buildId: ids.build2, designRev: 0 }] });
+});
 
 it.each(['cancelled', 'failed'] as const)('does not promote a staged build from a %s job', async (state) => {
   const { deps, source, operations } = setup();

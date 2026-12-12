@@ -92,6 +92,19 @@ function argsOf(argv: string[]): Record<string, string> {
 }
 
 type Row = { id: string; slug: string | null; build: string | null; releaseId: string | null };
+function isCurrentRelease(dbPath: string, gameId: string, releaseId: string): boolean {
+  const db = new DatabaseSync(dbPath, { readOnly: true });
+  try {
+    return Boolean(
+      db
+        .prepare('select 1 from games where id = ? and published_release_id = ? and delisted_at is null')
+        .get(gameId, releaseId),
+    );
+  } finally {
+    db.close();
+  }
+}
+
 function frameStarved(failures: unknown[]): boolean {
   return (
     failures.some((failure) => /^inconclusive: host (?:frame|capture) /u.test(String(failure))) &&
@@ -131,7 +144,8 @@ async function main(): Promise<number> {
     } catch (error) {
       if (!args['--db']) throw error;
     }
-    const db = new DatabaseSync(args['--db'] || join(api.OGM_DATA_DIR || '', 'ogm.sqlite3'), { readOnly: true });
+    const dbPath = args['--db'] || join(api.OGM_DATA_DIR || '', 'ogm.sqlite3');
+    const db = new DatabaseSync(dbPath, { readOnly: true });
     let rows: Row[];
     const releaseHost = releaseChecksEnabled(api) ? new ReleaseCheckHost(repo, api) : undefined;
     const releaseGate = api.OGM_ARTIFACT_RELEASE_GATE === 'true' || api.OGM_ARTIFACT_RELEASE_GATE === '1';
@@ -245,7 +259,6 @@ async function main(): Promise<number> {
           let actualRole: string | undefined;
           let emulatedDeviceScaleFactor: number | undefined;
           let missingQaInvite = false;
-          let releaseTransportFailed = false;
           try {
             const report = JSON.parse(readFileSync(join(out, 'health-check.json'), 'utf8')) as {
               failures?: unknown;
@@ -253,7 +266,6 @@ async function main(): Promise<number> {
               emulatedDeviceScaleFactor?: unknown;
               sessionUserHash?: unknown;
               missingQaInvite?: unknown;
-              releaseTransportFailed?: unknown;
             };
             if (!Array.isArray(report.failures)) throw new Error('invalid report');
             failures = report.failures;
@@ -263,7 +275,6 @@ async function main(): Promise<number> {
             )
               emulatedDeviceScaleFactor = report.emulatedDeviceScaleFactor;
             missingQaInvite = report.missingQaInvite === true;
-            releaseTransportFailed = report.releaseTransportFailed === true;
             if ((result.status === 0 && failures.length === 0) || missingQaInvite) {
               if (typeof report.sessionUserHash !== 'string' || !/^[0-9a-f]{64}$/u.test(report.sessionUserHash)) {
                 failures.push('session identity was not recorded');
@@ -372,10 +383,6 @@ async function main(): Promise<number> {
               `${slug} ${role}/${device}: ${details}; session role: ${actualRole ?? 'unknown'}; evidence ${out}`,
             );
             if (releaseHost && row.releaseId && role === 'player' && result.status === 1 && !result.error) {
-              if (releaseTransportFailed) {
-                releaseUnsettled = true;
-                continue;
-              }
               const evidence = playerReleaseFailures(
                 join(out, 'health-check.json'),
                 row.id,
@@ -383,7 +390,11 @@ async function main(): Promise<number> {
                 device,
                 row.releaseId,
               );
-              if (evidence?.length) {
+              if (!evidence) {
+                if (isCurrentRelease(dbPath, row.id, row.releaseId)) releaseUnsettled = true;
+                continue;
+              }
+              if (evidence.length) {
                 const retryOut = mkdtempSync(join(parent, 'run-'));
                 command[command.indexOf('--out') + 1] = retryOut;
                 const retry = spawnSync(gm[0]!, command, { cwd: repo, encoding: 'utf8', timeout: 540_000 });
@@ -400,7 +411,7 @@ async function main(): Promise<number> {
                   !repeated ||
                   (retry.status === 1 && !evidence.some((failure) => repeated.includes(failure)))
                 ) {
-                  releaseUnsettled = true;
+                  if (isCurrentRelease(dbPath, row.id, row.releaseId)) releaseUnsettled = true;
                 } else if (retry.status === 1) {
                   const outcome = await releaseHost.failure({
                     gameId: row.id,

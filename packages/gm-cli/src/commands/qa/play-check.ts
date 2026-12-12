@@ -645,13 +645,17 @@ async function runViewport(
       }
       if (!observation.stopped) await page.waitForTimeout(3_000);
       const frame = observation.stopped ? null : await page.locator('.game-frame').boundingBox();
-      if (frame && observation.tapFailed === undefined) {
+      const canTryInput = frame && observation.tapFailed === undefined;
+      const moveStick = page.locator('[data-stick="move"]').first();
+      const stick = canTryInput
+        ? await (releaseCheck && observation.expectsStick
+            ? moveStick.boundingBox()
+            : moveStick.boundingBox().catch(() => null))
+        : null;
+      if (canTryInput && releaseCheck && observation.expectsStick && !stick)
+        observation.stopped = 'the required mobile move stick is missing';
+      if (frame && canTryInput && !observation.stopped) {
         const shot = () => page.screenshot({ clip: frame, scale: 'css', timeout: left(20_000 * factor) });
-        const stick = await page
-          .locator('[data-stick="move"]')
-          .first()
-          .boundingBox()
-          .catch(() => null);
         // The stick moves with the input: measure the game's drawn area only.
         // Its nub travels up to 22 px past the stick's box (packages/host/src/overlay.ts).
         const nub = 22;
@@ -704,7 +708,7 @@ async function runViewport(
         const touchTarget = dpad
           ? page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first()
           : stick
-            ? page.locator('[data-stick="move"]').first()
+            ? moveStick
             : null;
         await keepState();
         if (input === 'key') await page.keyboard.down(key!);
@@ -826,7 +830,6 @@ async function runViewport(
     crashWatch = undefined;
   } catch (error) {
     const message = error instanceof Error ? error.message.split('\n')[0]! : String(error);
-    if (releaseCheck && !gameOpened) errors.length = 0;
     errors.push(`check: ${message}`);
     observation.stopped = !gameOpened
       ? (observation.stopped ?? `${BROWSER_SETUP_STOP} ${message}`)

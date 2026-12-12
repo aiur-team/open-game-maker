@@ -18,6 +18,7 @@ async function main(): Promise<void> {
   if (!existsSync(dbPath)) throw new Error('database unavailable');
   const db = new DatabaseSync(dbPath);
   try {
+    const health = process.env.OGM_QA_GAME_HEALTH || join(repo, 'ops/bin/ogm-qa-game-health');
     const saved = db.prepare('select value from game_health_cursors where name = ?').get('release') as
       { value: number } | undefined;
     const cursor = saved?.value ?? 0;
@@ -37,11 +38,10 @@ async function main(): Promise<void> {
       state: string | null;
       current: string | null;
     }[];
-    for (const row of rows) {
+    const releaseStatus = await drain(db, 'release', rows, async (row) => {
       if (row.slug?.startsWith('qa-')) {
         process.stdout.write(`release ${row.n}: not checked (ineligible)\n`);
-        save(db, 'release', row.n);
-        continue;
+        return;
       }
       if (row.state !== 'released' || row.delisted) {
         if (
@@ -50,8 +50,7 @@ async function main(): Promise<void> {
           ))
         )
           throw new Error('could not report unavailable release');
-        save(db, 'release', row.n);
-        continue;
+        return;
       }
       if (row.current !== row.releaseId) {
         if (
@@ -60,19 +59,10 @@ async function main(): Promise<void> {
           ))
         )
           throw new Error('could not report superseded release');
-        save(db, 'release', row.n);
-        continue;
+        return;
       }
-      const health = process.env.OGM_QA_GAME_HEALTH || join(repo, 'ops/bin/ogm-qa-game-health');
-      const result = spawnSync(health, ['--repo', repo, '--game', row.gameId, '--build', row.buildId], {
-        stdio: 'inherit',
-      });
-      // A failed game check writes a P0 itself; retain the cursor on startup/crash failures so a later sweep retries.
-      if (result.status === 75 && !result.error) throw new HostStarvation();
-      if (result.error || result.status === null || (result.status > 1 && result.status !== 3))
-        throw new Error('health run did not finish');
-      save(db, 'release', row.n);
-    }
+      check(health, ['--repo', repo, '--game', row.gameId, '--build', row.buildId]);
+    });
     const activationCursor =
       (
         db.prepare('select value from game_health_cursors where name = ?').get('activation') as
@@ -90,11 +80,8 @@ async function main(): Promise<void> {
       state: string | null;
       delisted: string | null;
     }[];
-    for (const activation of activations) {
-      if (activation.slug?.startsWith('qa-')) {
-        save(db, 'activation', activation.n);
-        continue;
-      }
+    const activationStatus = await drain(db, 'activation', activations, async (activation) => {
+      if (activation.slug?.startsWith('qa-')) return;
       if (activation.state !== 'released' || activation.delisted) {
         if (
           !(await reportFailure(
@@ -103,18 +90,57 @@ async function main(): Promise<void> {
         )
           throw new Error('could not report unavailable activation');
       } else {
-        const health = process.env.OGM_QA_GAME_HEALTH || join(repo, 'ops/bin/ogm-qa-game-health');
-        const result = spawnSync(health, ['--repo', repo, '--game', activation.gameId], { stdio: 'inherit' });
-        if (result.status === 75 && !result.error) throw new HostStarvation();
-        if (result.error || result.status === null || (result.status > 1 && result.status !== 3))
-          throw new Error('activation health run did not finish');
+        check(health, ['--repo', repo, '--game', activation.gameId]);
       }
-      save(db, 'activation', activation.n);
-    }
+    });
+    if (releaseStatus === 1 || activationStatus === 1) throw new Error('health run did not finish');
+    if (releaseStatus === 75 || activationStatus === 75) throw new HostStarvation();
   } finally {
     db.close();
   }
 }
+
+function check(health: string, args: string[]): void {
+  const result = spawnSync(health, args, { stdio: 'inherit' });
+  // A failed game check writes a P0 itself; an inconclusive or interrupted check stays queued.
+  if (result.status === 75 && !result.error) throw new HostStarvation();
+  if (result.error || result.status === null || ![0, 1, 3].includes(result.status))
+    throw new Error('health run did not finish');
+}
+
+async function drain<Row extends { n: number }>(
+  db: DatabaseSync,
+  name: 'release' | 'activation',
+  rows: Row[],
+  checkEvent: (row: Row) => Promise<void>,
+): Promise<0 | 1 | 75> {
+  const prefix = `${name}:completed:`;
+  const pattern = `${prefix}*`;
+  const entries = db.prepare('select value from game_health_cursors where name glob ?').all(pattern) as {
+    value: number;
+  }[];
+  const completed = new Set(entries.map(({ value }) => value));
+  let status: 0 | 1 | 75 = 0;
+  for (const row of rows) {
+    if (!completed.has(row.n)) {
+      try {
+        await checkEvent(row);
+      } catch (error) {
+        if (status !== 1) status = error instanceof HostStarvation ? 75 : 1;
+        continue;
+      }
+      // Keep completions after a pending event so the next sweep only retries missing checks.
+      if (status) save(db, `${prefix}${row.n}`, row.n);
+    }
+    if (!status) save(db, name, row.n);
+  }
+  if (completed.size)
+    db.prepare(
+      'delete from game_health_cursors where name glob ? and value <= (select value from game_health_cursors where name = ?)',
+    ).run(pattern, name);
+  return status;
+}
+
 function save(db: DatabaseSync, name: string, value: number): void {
   db.prepare(
     'insert into game_health_cursors (name, value) values (?, ?) on conflict(name) do update set value = excluded.value',
@@ -140,7 +166,9 @@ async function run(): Promise<number> {
     await main();
   } catch (error) {
     if (error instanceof HostStarvation) {
-      process.stderr.write('Game health inconclusive: host frame starvation or an API restart; retrying next minute\n');
+      process.stderr.write(
+        'Game health inconclusive: a release or activation check is pending; retrying next minute\n',
+      );
       status = 75;
     } else {
       await reportFailure();

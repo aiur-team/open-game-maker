@@ -61,7 +61,10 @@ def env_file(path):
             for line in handle:
                 if '=' in line and not line.lstrip().startswith('#'):
                     key, value = line.split('=', 1)
-                    values[key.strip()] = value.strip().strip('"')
+                    value = value.strip()
+                    if len(value) >= 2 and value[0] in ('"', "'") and value[-1] == value[0]:
+                        value = value[1:-1]
+                    values[key.strip()] = value
     except FileNotFoundError:
         pass
     return values

@@ -28,6 +28,7 @@ import {
   releaseFailed,
   releaseSnapshotFailed,
   requireReleaseCheck,
+  skipSupersededCandidates,
 } from './release-check-store.js';
 import { requireReleaseArtifact } from './artifact.js';
 
@@ -289,6 +290,7 @@ function appendRelease(
     // The game's folder name under games/, so tags read `<slug>/v<version>` and never collide across games.
     slug: string;
     policy?: ReleasePolicy;
+    paidApisAtValidation?: boolean;
     requireListed?: boolean;
     mode?: PublishMode;
     designRev?: number;
@@ -319,6 +321,7 @@ function appendRelease(
       )
         throw new ReleaseError('game_unpublished', 409);
       requireSameReleasePolicy(input.policy, current);
+      requireSamePaidReleasePolicy(deps, input.paidApisAtValidation);
       if (input.requireListed || input.mode || input.designRev !== undefined) {
         const branch = deps.sqlite
           .prepare<[string], { latest_build_id: string | null; head_rev: number }>(
@@ -404,10 +407,16 @@ function appendRelease(
 // A release is what players run: it holds no provider credential, and names no paid provider while paid APIs during
 // gameplay are off (a build ingested while they were on is refused once they are off). A listed game's release holds
 // no asset whose pack forbids redistribution unless the lock keeps it sign-in only (#2141, #2217).
-async function requireGameplayCompliant(deps: AppDeps, artifactPath: string, listed: boolean): Promise<void> {
+async function requireGameplayCompliant(
+  deps: AppDeps,
+  artifactPath: string,
+  listed: boolean,
+  paidApisAllowed?: boolean,
+): Promise<void> {
   const integrations = await scanBuild(artifactPath);
   if (integrations.credentials.length > 0) throw new ReleaseError('provider_credential', 422);
-  if (integrations.paid.length > 0 && !paidApisDuringGameplay(deps.db)) throw new ReleaseError('paid_integration', 422);
+  if (integrations.paid.length > 0 && !(paidApisAllowed ?? paidApisDuringGameplay(deps.db)))
+    throw new ReleaseError('paid_integration', 422);
   const restricted = listed ? restrictedAssets(artifactPath) : [];
   if (restricted.length > 0) {
     const rights = restricted.map((id) => ({
@@ -423,14 +432,20 @@ export async function requireReleasePolicy(
   runtime: ReleaseRuntime,
   artifactPath: string,
   game: ReleasePolicy,
+  paidApisAllowed?: boolean,
 ): Promise<void> {
-  await requireGameplayCompliant(deps, artifactPath, game.visibility === 'listed');
+  await requireGameplayCompliant(deps, artifactPath, game.visibility === 'listed', paidApisAllowed);
   const rights = await runtime.checkRights(artifactPath, game.repoVisibility);
   if (rights.length) throw new ReleaseError('rights', 422, { rights });
 }
 
 function requireSameReleasePolicy(checked: ReleasePolicy | undefined, current: ReleasePolicy): void {
   if (checked && (checked.visibility !== current.visibility || checked.repoVisibility !== current.repoVisibility))
+    throw new ReleaseError('release_policy_changed', 409);
+}
+
+export function requireSamePaidReleasePolicy(deps: AppDeps, checked: boolean | undefined): void {
+  if (checked !== undefined && checked !== paidApisDuringGameplay(deps.db))
     throw new ReleaseError('release_policy_changed', 409);
 }
 
@@ -464,12 +479,21 @@ export async function publish(
     throw new ReleaseError('game_unpublished', 409);
   const branch = requireGameBranch(deps, input.gameId, build.branchId);
   const gated = input.mode !== 'backfill' && deps.config.gameReleaseCheck;
+  // An explicit publish can request a fresh check for an older build even if its automatic check was pending.
+  if (gated && !input.mode && !input.requireListed && branch.latestBuildId !== build.id)
+    skipSupersededCandidates(deps, branch.id, build.id);
   requireReleaseCheck(deps, build.id, gated ? branch.headRev : undefined);
   if ((input.requireListed || input.mode) && branch.latestBuildId !== build.id)
     throw new ReleaseError('build_superseded', 409);
   if (input.mode === 'automatic' && build.jobId) requireReleaseJob(deps, input.gameId, build.jobId, true);
   await requireReleaseArtifact(deps, build);
-  await requireReleasePolicy(deps, runtime, build.artifactPath, game);
+  const paidApisAtValidation = input.mode ? paidApisDuringGameplay(deps.db) : undefined;
+  try {
+    await requireReleasePolicy(deps, runtime, build.artifactPath, game, paidApisAtValidation);
+  } catch (error) {
+    requireSamePaidReleasePolicy(deps, paidApisAtValidation);
+    throw error;
+  }
   return withPublishLock(deps, input.gameId, async () => {
     const current = deps.db
       .select({
@@ -482,6 +506,7 @@ export async function publish(
       .get();
     if (!current || current.publishedReleaseId !== expected) throw new ReleaseError('pointer_moved', 409);
     if (input.mode) requireSameReleasePolicy(game, current);
+    requireSamePaidReleasePolicy(deps, paidApisAtValidation);
     const snapshot = await prepareSnapshot(deps, runtime, build, gated === true);
     const { prepared } = await preparePublish(deps, runtime, input.gameId, input.changelog);
     const version = reserveReleaseVersion(deps, runtime, input.gameId);
@@ -507,6 +532,7 @@ export async function publish(
         slug: releaseSlug(game),
         ...(input.requireListed ? { requireListed: true } : {}),
         ...(input.mode ? { mode: input.mode, policy: game } : {}),
+        ...(paidApisAtValidation !== undefined ? { paidApisAtValidation } : {}),
         ...(gated || input.mode === 'backfill' ? { designRev: snapshot.headRev } : {}),
         ...(input.activeJobId ? { activeJobId: input.activeJobId } : {}),
       }),

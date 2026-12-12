@@ -20,7 +20,12 @@ import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
 import { publish, registerBuild, ReleaseError, updateBuild } from '../releases/service.js';
-import { recordReleaseCheck, releaseCheckActor, releaseCheckEnabled } from '../releases/release-check-store.js';
+import {
+  recordReleaseCheck,
+  releaseCheckActor,
+  releaseCheckEnabled,
+  skipSupersededCandidates,
+} from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
 import { BadArchive, untarGz } from './untar.js';
@@ -288,6 +293,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     }
     if (checkId)
       deps.db.update(schema.publishChecks).set({ publishResult }).where(eq(schema.publishChecks.id, checkId)).run();
+    if (publishResult === 'pending') skipSupersededCandidates(deps, published.branchId);
 
     if (publishResult === 'failed') {
       settle(deps, jobId, 'failed', errors);

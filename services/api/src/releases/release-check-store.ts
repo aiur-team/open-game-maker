@@ -52,6 +52,25 @@ export function releaseCheckEnabled(deps: AppDeps): boolean {
   return deps.config.gameReleaseCheck === true && deps.config.artifactReleaseGate === true;
 }
 
+export function skipSupersededCandidates(deps: AppDeps, branchId: string, buildId: string | null = null): boolean {
+  return deps.sqlite
+    .transaction(() => {
+      const skipped = deps.sqlite
+        .prepare<[string, string | null, string | null], { build_id: string }>(
+          `UPDATE publish_checks SET publish_result = 'skipped'
+           WHERE publish_result = 'pending' AND build_id IN (
+             SELECT b.id FROM builds b JOIN branches br ON br.id = b.branch_id AND br.game_id = b.game_id
+             WHERE br.id = ? AND b.id IS NOT br.latest_build_id AND (? IS NULL OR b.id = ?)
+           ) RETURNING build_id`,
+        )
+        .all(branchId, buildId, buildId);
+      const clear = deps.sqlite.prepare("DELETE FROM app_meta WHERE key = ? AND value = 'pending'");
+      for (const row of skipped) clear.run(releaseCheckPrefix + row.build_id);
+      return skipped.length > 0;
+    })
+    .immediate();
+}
+
 export function canAutomaticallyPublish(
   deps: AppDeps,
   game: { id: string; visibility: string; publishedReleaseId: string | null },

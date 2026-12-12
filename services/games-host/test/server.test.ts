@@ -866,10 +866,15 @@ describe('games-host server', () => {
     const blob = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
     expect(blob.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect((await privateHost.request(`/d/fork/b2/${token}/index.html`)).headers.get('cache-control')).toBe('no-store');
+    await unlink(join(root, '_a', `${validSha}.webp`));
+    const missing = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('x-ogm-artifact-status')).toBe('missing');
     allowed = false;
     const revoked = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
     expect(revoked.status).toBe(404);
     expect(revoked.headers.get('cache-control')).toBe('no-store');
+    expect(revoked.headers.has('x-ogm-artifact-status')).toBe(false);
     expect(await (await app().request('/g/fork/b2/game.js')).text()).toContain('/g/fork/b2/other.js');
     expect(await (await app().request('/g/fork/b2/')).text()).toContain('src=/g/fork/b2/game.js');
   });

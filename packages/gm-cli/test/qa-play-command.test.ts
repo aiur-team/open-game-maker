@@ -336,6 +336,7 @@ describe('qa play-check published build', () => {
     'scoped bridge stalled',
     'scoped game bridge error',
     'scoped game page error',
+    'scoped navigation page error',
     'scoped shell page error',
     'scoped unrelated frame page error',
   ])('classifies %s failures and cleans up the browser', async (stage) => {
@@ -417,6 +418,7 @@ describe('qa play-check published build', () => {
               'navigation crash',
               'navigation memory',
               'navigation page error',
+              'scoped navigation page error',
             ].includes(stage)
           )
             return fail();
@@ -473,6 +475,7 @@ describe('qa play-check published build', () => {
         [
           'navigation page error',
           'scoped game page error',
+          'scoped navigation page error',
           'scoped game bridge error',
           'scoped module missing',
         ].includes(stage);
@@ -572,6 +575,7 @@ describe('qa play-check published build', () => {
     { declared: true, failLandscape: false, requireReplay: false },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, unverifiedInput: true },
+    { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, missingStick: true },
     { declared: true, failLandscape: false, requireReplay: false, releaseCheck: true, unsettledInput: true },
     {
       declared: true,
@@ -604,7 +608,7 @@ describe('qa play-check published build', () => {
     // #2180: a declared screen that forgot Back.
     { declared: true, failLandscape: false, requireReplay: false, brokenScreen: true },
   ])(
-    'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, unverified input $unverifiedInput, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest)',
+    'checks direct play after capture ($declared, landscape failure $failLandscape, replay required $requireReplay, unrecorded $unrecorded, release check $releaseCheck, unverified input $unverifiedInput, missing stick $missingStick, unsettled input $unsettledInput, missing Leave game $noLeaveGame, failed request $failedRequest)',
     async ({
       declared,
       failLandscape,
@@ -621,6 +625,7 @@ describe('qa play-check published build', () => {
       unrecorded,
       releaseCheck,
       unverifiedInput,
+      missingStick,
       unsettledInput,
       failedRequest,
     }) => {
@@ -644,6 +649,7 @@ describe('qa play-check published build', () => {
             return Response.json({
               playArea: { tap: tapTimeout ? 'Play' : '', ...(declared ? { directToPlay: true } : {}) },
               ...(unverifiedInput ? {} : { controlBindings: { KeyD: 'move.right' } }),
+              ...(missingStick ? { inputs: { controls: { gameplay: { stick: 'move' } } } } : {}),
               ...(brokenScreen ? { screens: [{ id: 'lobby', tap: 'Online VS' }] } : {}),
             });
           }),
@@ -835,7 +841,7 @@ describe('qa play-check published build', () => {
                 (unsettledInput && !noLeaveGame) ||
                 failedRequest
               ? 75
-              : requireReplay || memoryExceeded || noLeaveGame || brokenScreen
+              : requireReplay || memoryExceeded || noLeaveGame || brokenScreen || missingStick
                 ? 1
                 : 0,
         );
@@ -945,6 +951,11 @@ describe('qa play-check published build', () => {
         } else if (failedRequest) {
           expect(report.verdict).toBe('inconclusive-host');
           expect(report.failures).toEqual([expect.stringContaining('the scoped game returned HTTP 503')]);
+        } else if (missingStick) {
+          expect(report.failures).toEqual([
+            'phone: the check stopped: the required mobile move stick is missing',
+            'phone-landscape: the check stopped: the required mobile move stick is missing',
+          ]);
         } else if (unrecorded) {
           expect(report.failures).toEqual(['check/host problem: the API did not record the play']);
           expect(report.verdict).toBe('inconclusive-host');

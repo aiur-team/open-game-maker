@@ -282,7 +282,7 @@ assert_eq 64 "$rc" 'an empty build id is refused, never replaced by the latest b
 
 # The release pointer is authoritative when the artifact release gate is enabled.
 cp "$scratch/env/api.env" "$scratch/original-api.env"
-printf 'OGM_ARTIFACT_RELEASE_GATE=true\n' >> "$scratch/env/api.env"
+printf "OGM_ARTIFACT_RELEASE_GATE=false\n  OGM_ARTIFACT_RELEASE_GATE = 'true'  \n" >> "$scratch/env/api.env"
 : > "$scratch/calls"
 "$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
 assert_eq "qa play-check g_ok build_old --out $stack/assets-local/review/app/play-check/build_old" "$(cat "$scratch/calls")" \

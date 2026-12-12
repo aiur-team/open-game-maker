@@ -109,8 +109,16 @@ it('serves the last release while a broken build is checked, then restores it if
   expect(await (await publish(app, bad.buildId)).json()).toEqual({ error: 'release_check_failed' });
   expect(await live()).toEqual(first);
 
-  const next = await upload('3'.repeat(40));
+  const superseded = await upload('3'.repeat(40));
+  expect(superseded.publishResult).toBe('pending');
+  const next = await upload('4'.repeat(40));
   expect(next.publishResult).toBe('pending');
+  expect(
+    deps.db.select().from(schema.publishChecks).where(eq(schema.publishChecks.buildId, superseded.buildId)).get(),
+  ).toMatchObject({ publishResult: 'skipped' });
+  expect(await (await app.request(`${operator}/release-checks`, { headers })).json()).toMatchObject({
+    candidates: [{ buildId: next.buildId }],
+  });
   expect(await live()).toEqual(first);
   expect(await (await verdict(next.buildId, 'passed')).json()).toMatchObject({ publishResult: 'published' });
   expect(await reviewGaps()).toContain(next.buildId);
@@ -121,7 +129,7 @@ it('serves the last release while a broken build is checked, then restores it if
   });
   expect(await live()).toEqual(second);
 
-  const newest = await upload('4'.repeat(40));
+  const newest = await upload('5'.repeat(40));
   expect(await (await verdict(newest.buildId, 'passed')).json()).toMatchObject({ publishResult: 'published' });
   const third = await live();
   expect(recentlySupersededBuild(deps, ids.game, second.buildId, Date.parse(now))).toBe(true);
@@ -130,7 +138,7 @@ it('serves the last release while a broken build is checked, then restores it if
   });
   expect(recentlySupersededBuild(deps, ids.game, second.buildId, Date.parse(now))).toBe(false);
   expect(await live()).toEqual(third);
-  const final = await upload('5'.repeat(40));
+  const final = await upload('6'.repeat(40));
   expect(await (await verdict(final.buildId, 'passed')).json()).toMatchObject({ publishResult: 'published' });
   const fourth = await live();
   // Existing last-good releases are still subject to today's policy when used for recovery.

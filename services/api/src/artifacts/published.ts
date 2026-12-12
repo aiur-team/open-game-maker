@@ -1,5 +1,10 @@
 import type { AppDeps } from '../app/types.js';
-import { failedReleasePrefix, releaseCheck, releaseCheckPrefix } from '../releases/release-check-store.js';
+import {
+  failedReleasePrefix,
+  failedReleaseSnapshotPrefix,
+  releaseCheck,
+  releaseCheckPrefix,
+} from '../releases/release-check-store.js';
 
 export type PublishedBuild = { game_id: string; build_id: string; visibility: string };
 
@@ -59,20 +64,22 @@ export function recentlySupersededBuild(deps: AppDeps, gameId: string, buildId: 
   if (releaseCheck(deps, buildId) === 'failed') return false;
   const row = deps.config.artifactReleaseGate
     ? deps.sqlite
-        .prepare<[string, string, string], { superseded_at: string | null }>(
+        .prepare<[string, string, string, string], { superseded_at: string | null }>(
           `
     SELECT n.published_at AS superseded_at FROM games g
     JOIN builds b ON b.id = ? AND b.game_id = g.id
     JOIN releases prior ON prior.game_id = g.id AND prior.seq = (
       SELECT MAX(r.seq) FROM releases r WHERE r.game_id = g.id AND r.build_id = b.id)
+    JOIN override_snapshots s ON s.id = prior.snapshot_id AND s.game_id = g.id AND s.build_id = b.id
     JOIN releases n ON n.game_id = g.id AND n.seq = (
       SELECT MIN(x.seq) FROM releases x WHERE x.game_id = g.id AND x.seq > prior.seq)
     WHERE g.id = ? AND g.delisted_at IS NULL AND g.release_state = 'released' AND g.published_release_id IS NOT NULL
       AND b.status = 'tested' AND b.artifact = 'present' AND n.kind = 'publish'
       AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || prior.id)
+      AND NOT EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || b.id || ':' || s.sha256)
   `,
         )
-        .get(buildId, gameId, failedReleasePrefix)
+        .get(buildId, gameId, failedReleasePrefix, failedReleaseSnapshotPrefix)
     : deps.sqlite
         .prepare<[string, string], { superseded_at: string | null }>(
           `

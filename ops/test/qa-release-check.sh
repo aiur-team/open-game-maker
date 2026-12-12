@@ -187,6 +187,12 @@ const { existsSync, writeFileSync } = require('node:fs');
 const arg = (flag) => process.argv[process.argv.indexOf(flag) + 1];
 const role = arg('--role');
 const playerIphone = role === 'player' && arg('--device') === 'iphone';
+if (playerIphone && process.env.MOVED_POINTER) {
+  const { DatabaseSync } = require('node:sqlite');
+  const db = new DatabaseSync(process.env.STATE + '/db/ogm.sqlite3');
+  db.prepare("update games set published_release_id = ? where id = 'g1'").run(process.env.MOVED_POINTER);
+  db.close();
+}
 const firstAttempt = process.env.STATE + '/first-confirmation-attempt';
 const retryTransportFailure = !!(playerIphone && process.env.RETRY_TRANSPORT_FAILED && existsSync(firstAttempt));
 if (playerIphone && process.env.RETRY_TRANSPORT_FAILED && !retryTransportFailure) writeFileSync(firstAttempt, arg('--out'));
@@ -221,8 +227,22 @@ assert_eq 1 "$rc" 'wrong frame evidence still alerts'
 assert_eq fixed "$(live)" 'wrong frame evidence cannot roll back a release'
 rc=0
 HEALTH_FAILURE='bridge error' OBSERVED_RELEASE=r3 health > "$scratch/health-log" || rc=$?
-assert_eq 1 "$rc" 'another release of the same build still alerts'
+assert_eq 75 "$rc" 'an unexpected release identity leaves the still-live release queued'
+assert_grep 'P0 game health failed: example player/iphone: bridge error' "$scratch/health-log"
 assert_eq fixed "$(live)" 'a different release of the same build cannot roll back this one'
+rc=0
+HEALTH_FAILURE='bridge error' OBSERVED_RELEASE=r3 MOVED_POINTER=r3 health > "$scratch/health-log" || rc=$?
+assert_eq 1 "$rc" 'a superseded release does not leave an obsolete confirmation queued'
+python3 - "$scratch/db/ogm.sqlite3" <<'PY'
+import sqlite3, sys
+db = sqlite3.connect(sys.argv[1])
+db.execute("update games set published_release_id = 'r2' where id = 'g1'")
+db.commit()
+PY
+rc=0
+HEALTH_FAILURE='HTTP 429 https://app.example/api/v1/games/g1/published' health > "$scratch/health-log" || rc=$?
+assert_eq 75 "$rc" 'inconclusive HTTP evidence stays queued even without a transport flag'
+assert_eq fixed "$(live)" 'an inconclusive response cannot roll back a release'
 rc=0
 HEALTH_FAILURE='HTTP 503 https://games.example/' TRANSPORT_FAILED=1 health > "$scratch/health-log" || rc=$?
 assert_eq 75 "$rc" 'an initial Player transport failure keeps the release check queued'

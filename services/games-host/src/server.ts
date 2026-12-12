@@ -343,6 +343,8 @@ export function createApp(options: GamesHostOptions): Hono {
         const binary = !isCompressiblePath(name) && !name.endsWith('.svg');
         if (file === null && draftIndex.names.has(name)) {
           file = blobPath(options.root, name);
+          if (!(await regularFileStat(file)))
+            return context.text('Not Found', 404, { 'x-ogm-artifact-status': 'missing' });
         }
         if (file && binary && cacheableFiles.has(context.req.raw) && (await isVerifiedAsset(file, name.slice(0, 64)))) {
           immutableFiles.add(context.req.raw);

@@ -2,6 +2,7 @@ import { schema } from '@ogm/db';
 import { and, eq } from 'drizzle-orm';
 
 import type { AppDeps } from '../app/types.js';
+import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import { heldRound, latestPlayCheck, phonePass } from '../review-rounds/play-checks.js';
 import { ReleaseError } from './errors.js';
 import { requireGameBranch, requireMainBuild } from './preview.js';
@@ -22,9 +23,10 @@ import {
   releaseCheckPrefix,
   releaseFailed,
   releaseSnapshotFailed,
+  skipSupersededCandidates,
 } from './release-check-store.js';
 import { requireReleaseArtifact } from './artifact.js';
-import { publish, requireReleasePolicy, type ReleaseRuntime } from './service.js';
+import { publish, requireReleasePolicy, requireSamePaidReleasePolicy, type ReleaseRuntime } from './service.js';
 
 type BuildRef = { gameId: string; slug: string; buildId: string; gitSha: string };
 type ReviewRef = BuildRef & { reviewPending: 0 | 1 };
@@ -61,19 +63,20 @@ export function releaseCheckInventory(deps: AppDeps) {
     .map(reviewWork);
   const candidates = deps.sqlite
     .prepare<[string, string], CandidateRef>(
-      `${base}, br.head_rev AS designRev
-       FROM games g JOIN builds b ON b.game_id = g.id
-       JOIN branches br ON br.id = b.branch_id AND br.game_id = g.id AND br.name = 'main'
-       JOIN app_meta m ON m.key = ? || b.id
-       WHERE g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
-         AND NOT EXISTS (SELECT 1 FROM app_meta f WHERE f.key = ? || b.id || ':' || br.head_rev)
-         AND (
-         m.value = 'pending' OR (
-           m.value = 'passed' AND EXISTS (
-             SELECT 1 FROM publish_checks p WHERE p.build_id = b.id AND p.publish_result = 'pending'
-           )
-         )
-       ) ORDER BY g.id, b.created_at DESC, b.id DESC`,
+      `WITH checks AS (
+         ${base}, br.head_rev AS designRev, br.latest_build_id AS latestBuildId, b.created_at AS createdAt,
+           m.value AS result, EXISTS (
+             SELECT 1 FROM publish_checks p WHERE p.game_id = g.id AND p.build_id = b.id AND p.publish_result = 'pending'
+           ) AS automatic
+         FROM games g JOIN builds b ON b.game_id = g.id
+         JOIN branches br ON br.id = b.branch_id AND br.game_id = g.id AND br.name = 'main'
+         JOIN app_meta m ON m.key = ? || b.id
+         WHERE g.delisted_at IS NULL AND b.status = 'tested' AND b.artifact = 'present'
+           AND NOT EXISTS (SELECT 1 FROM app_meta f WHERE f.key = ? || b.id || ':' || br.head_rev)
+       ) SELECT gameId, slug, buildId, gitSha, designRev FROM checks
+       WHERE (NOT automatic OR buildId = latestBuildId)
+         AND (result = 'pending' OR (result = 'passed' AND automatic))
+       ORDER BY gameId, createdAt DESC, buildId DESC`,
     )
     .all(releaseCheckPrefix, failedCandidateRevisionPrefix);
   const rejected = deps.sqlite
@@ -155,18 +158,6 @@ function candidateCheck(deps: AppDeps, buildId: string) {
   throw new ReleaseError('release_check_not_requested', 409);
 }
 
-function skipSupersededCandidate(deps: AppDeps, gameId: string, branchId: string, buildId: string): boolean {
-  return deps.sqlite
-    .transaction(() => {
-      if (requireGameBranch(deps, gameId, branchId).latestBuildId === buildId) return false;
-      if (!updatePublishResult(deps, buildId, 'skipped')) return false;
-      // A future explicit publish can request a new check for this older build.
-      deps.sqlite.prepare("DELETE FROM app_meta WHERE key = ? AND value = 'pending'").run(releaseCheckPrefix + buildId);
-      return true;
-    })
-    .immediate();
-}
-
 type RollbackTarget = { releaseId: string; gameId: string; id: string; artifactPath: string; snapshotHash: string };
 
 async function previousPlayableRelease(
@@ -176,6 +167,7 @@ async function previousPlayableRelease(
   releaseId: string,
   buildId: string,
   snapshotHash: string,
+  paidApisAllowed: boolean,
 ) {
   const predecessors = deps.sqlite
     .prepare<[string, string, string, string, string, string, string, string], RollbackTarget>(
@@ -208,7 +200,7 @@ async function previousPlayableRelease(
   for (const predecessor of predecessors) {
     try {
       await requireReleaseArtifact(deps, predecessor);
-      await requireReleasePolicy(deps, runtime, predecessor.artifactPath, game);
+      await requireReleasePolicy(deps, runtime, predecessor.artifactPath, game, paidApisAllowed);
       return predecessor;
     } catch (error) {
       if (!(error instanceof ReleaseError) || (error.code !== 'artifact_missing' && error.status !== 422)) throw error;
@@ -250,9 +242,18 @@ async function rejectRelease(
       if (releaseFailed(deps, releaseId) && !matchesFailure(release)) return failure;
     } else if (check === 'failed' || (designRev !== undefined && candidateRevisionFailed(deps, buildId, designRev)))
       return failure;
+    const paidApisAtValidation = paidApisDuringGameplay(deps.db);
     const restore =
       release && matchesFailure(release)
-        ? await previousPlayableRelease(deps, runtime, game, release.id, buildId, release.snapshotHash)
+        ? await previousPlayableRelease(
+            deps,
+            runtime,
+            game,
+            release.id,
+            buildId,
+            release.snapshotHash,
+            paidApisAtValidation,
+          )
         : null;
     return deps.sqlite
       .transaction((): Outcome => {
@@ -260,10 +261,11 @@ async function rejectRelease(
         if (!releaseId) {
           if (designRev === undefined) return skipped;
           if (live?.buildId === buildId && live.designRev === designRev) throw new ReleaseError('pointer_moved', 409);
-          if (skipSupersededCandidate(deps, gameId, branchId, buildId)) return skipped;
+          if (skipSupersededCandidates(deps, branchId, buildId)) return skipped;
           if (requireGameBranch(deps, gameId, branchId).headRev !== designRev)
             return { publishResult: 'pending', buildId };
         } else if (live && matchesFailure(live)) {
+          requireSamePaidReleasePolicy(deps, paidApisAtValidation);
           // A rebuild or manual rollback may have moved the publication while policy checks were in flight.
           if (
             live.id !== release?.id ||
@@ -332,11 +334,7 @@ export async function applyReleaseCheck(
   const branch = requireGameBranch(deps, gameId, build.branchId);
   const live = currentRelease(deps, gameId);
   const alreadyLive = live?.buildId === buildId && live.designRev === designRev;
-  if (
-    !alreadyLive &&
-    branch.latestBuildId !== buildId &&
-    skipSupersededCandidate(deps, gameId, build.branchId, buildId)
-  )
+  if (!alreadyLive && branch.latestBuildId !== buildId && skipSupersededCandidates(deps, build.branchId, buildId))
     return { publishResult: 'skipped', buildId };
   if (designRev === undefined || branch.headRev !== designRev) return { publishResult: 'pending', buildId };
   if (candidateRevisionFailed(deps, buildId, designRev)) return { publishResult: 'failed', buildId };
