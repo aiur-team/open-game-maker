@@ -49,9 +49,9 @@ OGMR v1 replays hold standard-gamepad button masks until the next record. Each t
 - `--worker-sync` runs each worker message inline in a separate JavaScript runtime. The worker's clock follows the simulation tick, and its random sequence uses the run seed. Use this mode for replay and parity checks.
 - `OGM_MEM_KB` sets the JavaScript heap cap in KiB. An uncaught out-of-memory error exits with status 3.
 
-After building `build/x86/ogmrt`, run `pnpm test:player` to compare the library
-and settings replays with their checked-in RGB565 frames and verify that each
-confirm mapping selects and launches the requested profile. Run
+After building `build/x86/ogmrt` and running `pnpm --filter @gm/device-sync... build`,
+run `pnpm test:player` to compare the library and settings replays with their
+checked-in RGB565 frames, verify the confirm mappings and scan the save QR replay. Run
 `node test/player/goldens.mjs --refresh` after building the JS bundle to update
 the frames. For ARM, set `OGM_RUNTIME_TEST_BINARY` and
 `OGM_RUNTIME_TEST_EMULATOR` to the runtime and qemu executables. Set
@@ -147,6 +147,24 @@ sh test/update/docker-smoke.sh build/arm/ogmrt /path/to/qemu-arm-static out/bin/
 The flow uses a loopback fake API, the headless Player fixture, and the real
 launcher and pak tools. The Docker smoke uses the same flow in an armv7
 container with a 128 MiB limit.
+
+### Blobs save QR pilot
+
+On a paired Player, open **Settings → Players**, choose the local profile, and
+open **Export Blobs save**. Choose **Autosave** or a numbered slot. For a single
+QR, scan with the phone camera. If the Player shows **Open scanner on phone**,
+scan the stationary link, open the in-page scanner, and select **Start frames**
+on the Player. Keep the Mini offline and the phone online. Use **Cancel** to
+return to the same slot. Export leaves the local save available.
+
+When staging the pilot card, write the paired instance's HTTPS web app origin
+as one line in `OGM/app-origin`. The phone opens `/connect/save-claim` on that
+origin. Deploy the phone claim page before piloting the transfer.
+
+The full static URL must fit 213 bytes. A numbered export holds up to 2,292
+envelope bytes in 12 frames, with an initial dwell of 250 ms per frame. The
+record also has a 65,536-byte uncompressed limit. Use SD or Wi-Fi sync above
+either record limit. Keep saves and QR images private during the pilot.
 
 ## Mini game host
 

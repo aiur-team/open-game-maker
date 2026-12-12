@@ -1,4 +1,8 @@
+import { createHash } from 'node:crypto';
+
+import { nobleSigner, signRecord } from '@gm/device-sync/device';
 import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/host-buttons';
+import type { SaveRecord } from '@ogm/contracts/scores';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createPlayer, type PlayerOptions } from '../js/player/app.js';
@@ -13,6 +17,7 @@ const data = `${root}/data`;
 const run = '/run';
 const oldBuild = 'bld_01JX0000000000000000000001';
 const build = 'bld_01JX0000000000000000000002';
+const gameId = 'g_01JX0000000000000000000001';
 const profile = { profileId: 'prf_00000000000000000000000001', name: 'Ada', color: 'red', createdAt: '' };
 const second = { ...profile, profileId: 'prf_00000000000000000000000002', name: 'Sam' };
 
@@ -49,7 +54,7 @@ function fixture() {
         slug,
         title,
         buildId,
-        gameId: 'g_01JX0000000000000000000001',
+        gameId,
         kind: 'ogm',
         version: '1.2.3',
       }),
@@ -105,6 +110,8 @@ function fixture() {
       },
       poll: vi.fn(),
       credential: () => 'Kevin',
+      readSave: () => null,
+      saveClaimUrl: () => 'https://ogm.invalid/connect/save-claim',
       profiles: () => [profile, second],
       addProfile: () => second,
       renameProfile: vi.fn(),
@@ -125,6 +132,25 @@ function fixture() {
       callback(next);
     },
   };
+}
+
+async function selectSecondPlayerSlot(f: ReturnType<typeof fixture>) {
+  f.install('blobs', 'Blobs VS Blocks');
+  const player = createPlayer(f.options);
+  await player.start();
+  player.press('down');
+  player.press('confirm'); // Settings
+  player.press('down');
+  player.press('confirm'); // Players
+  player.press('down');
+  player.press('confirm'); // Sam
+  player.press('down');
+  player.press('confirm'); // Export Blobs save
+  player.press('down');
+  player.press('down');
+  player.tick();
+  expect(f.view().rows[f.view().focus]?.label).toBe('Slot 2');
+  return player;
 }
 
 describe('handheld Player', () => {
@@ -236,6 +262,65 @@ describe('handheld Player', () => {
     player.tick();
 
     expect(f.view().rows[f.view().focus]?.label).toBe('Settings');
+  });
+
+  it('keeps the selected profile and slot focused when the save is missing', async () => {
+    const f = fixture();
+    const readSave = vi.fn(() => null);
+    f.options.services.readSave = readSave;
+    const player = await selectSecondPlayerSlot(f);
+
+    player.press('confirm');
+    player.tick();
+    expect(readSave).toHaveBeenCalledExactlyOnceWith(gameId, second.profileId, '2');
+    expect(f.view()).toMatchObject({ title: 'Export Blobs save', toast: 'No save in this slot.' });
+    expect(f.view().rows[f.view().focus]?.label).toBe('Slot 2');
+
+    player.press('back');
+    player.tick();
+    expect(f.view().title).toBe(second.name);
+    expect(f.view().rows[f.view().focus]?.label).toBe('Export Blobs save');
+  });
+
+  it('offers the SD and Wi-Fi fallback when the complete signed save exceeds the QR cap', async () => {
+    const f = fixture();
+    const device = 'dev_00000000000000000000000001';
+    const blocks = Array.from({ length: 96 }, (_, index) => createHash('sha256').update(String(index)).digest());
+    const record: SaveRecord = signRecord(
+      {
+        v: 1,
+        type: 'save',
+        id: `${device}:11`,
+        device,
+        seq: 11,
+        game: gameId,
+        build,
+        profile: second.profileId,
+        at: '2026-12-12T12:00:00.000Z',
+        clock: 'untrusted',
+        slot: '2',
+        reason: 'manual',
+        baseRevision: 3,
+        saveSchemaVersion: 1,
+        data: { board: Buffer.concat(blocks).toString('base64url') },
+      } satisfies Omit<SaveRecord, 'sig'>,
+      nobleSigner(new Uint8Array(32).fill(3)),
+    );
+    f.options.services.readSave = () => record;
+    const player = await selectSecondPlayerSlot(f);
+
+    player.press('confirm');
+    player.tick();
+    expect(f.view().rows.map(({ label }) => label)).toEqual([
+      'Save is too large for QR.',
+      'Use SD card or Wi-Fi sync.',
+    ]);
+    expect(f.view()).toMatchObject({ title: 'Save QR', confirmHint: '', backHint: 'Cancel' });
+    expect(f.view().saveQr).toBeUndefined();
+
+    player.press('back');
+    player.tick();
+    expect(f.view().rows[f.view().focus]?.label).toBe('Slot 2');
   });
 
   it('queues paired auto-sync before the updater starts a download', async () => {

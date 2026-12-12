@@ -1,10 +1,12 @@
 import type { DeviceProfile } from '@gm/device-sync/device';
+import type { SaveRecord } from '@ogm/contracts/scores';
 
 import { syncMessage, updateError, wifiHelp } from './copy.js';
 import type { ConfirmSetting, PlayerButton } from './input.js';
 import { readJson, readLibrary, readPointer, type InstalledGame } from './library.js';
 import { runtimeVersion } from './library-check.js';
 import type { PlayerView } from './render.js';
+import { prepareSaveExport, saveSlots, showSaveFrame, type SaveExport } from './save-export.js';
 import type { PlayerServices } from './services.js';
 import type { openSettings } from './settings.js';
 import type { OgmFs } from './update.js';
@@ -34,7 +36,19 @@ export interface PlayerOptions {
   log: (message: string) => void;
 }
 
-type Screen = 'library' | 'settings' | 'players' | 'profile' | 'name' | 'who' | 'dialog' | 'wifi' | 'pair' | 'about';
+type Screen =
+  | 'library'
+  | 'settings'
+  | 'players'
+  | 'profile'
+  | 'save-slots'
+  | 'save-qr'
+  | 'name'
+  | 'who'
+  | 'dialog'
+  | 'wifi'
+  | 'pair'
+  | 'about';
 const confirmSettings = ['auto', 'east', 'south'] as const;
 const nameKeys = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 ';
 const clamp = (n: number, max: number) => Math.min(Math.max(0, n), Math.max(0, max));
@@ -77,6 +91,7 @@ export function createPlayer(options: PlayerOptions) {
   let lastNotice: string | undefined;
   let selectedGame: InstalledGame | undefined;
   let selectedProfile: DeviceProfile | undefined;
+  let saveExport: SaveExport | undefined;
   let profiles: DeviceProfile[] = [];
   let dialog: { title: string; accept: () => void } | undefined;
   let editor: { value: string; cursor: number } | undefined;
@@ -107,9 +122,21 @@ export function createPlayer(options: PlayerOptions) {
   }
 
   function back() {
+    if (screen() === 'save-qr') saveExport = undefined;
     screens.pop();
     focus = 0;
     rebuild(screens.at(-1)?.focusId);
+  }
+
+  function exportSave(game: InstalledGame, profile: DeviceProfile, slot: SaveRecord['slot']) {
+    try {
+      const record = services.readSave(game.gameId, profile.profileId, slot);
+      if (!record) return announce('No save in this slot.');
+      saveExport = prepareSaveExport(record, services.saveClaimUrl());
+    } catch {
+      return announce("Couldn't open this save.");
+    }
+    enter('save-qr');
   }
 
   function question(title: string, accept: () => void) {
@@ -372,6 +399,9 @@ export function createPlayer(options: PlayerOptions) {
       case 'profile':
         return [
           { id: 'rename', label: 'Rename', press: () => editName(selectedProfile) },
+          ...(games.some(({ slug, kind }) => slug === 'blobs' && kind === 'ogm')
+            ? [{ id: 'export', label: 'Export Blobs save', chevron: true, press: () => enter('save-slots') }]
+            : []),
           ...(profiles.length > 1 && selectedProfile
             ? [
                 {
@@ -390,6 +420,23 @@ export function createPlayer(options: PlayerOptions) {
               ]
             : []),
         ];
+      case 'save-slots': {
+        const game = games.find(({ slug, kind }) => slug === 'blobs' && kind === 'ogm');
+        const profile = selectedProfile;
+        if (!game || !profile) return [{ id: 'no-blobs', label: 'Blobs is unavailable.' }];
+        return saveSlots.map(([slot, label]) => ({
+          id: slot,
+          label,
+          press: () => exportSave(game, profile, slot),
+        }));
+      }
+      case 'save-qr':
+        return saveExport?.kind === 'unavailable'
+          ? [
+              { id: 'status', label: saveExport.message },
+              { id: 'fallback', label: 'Use SD card or Wi-Fi sync.' },
+            ]
+          : [];
       case 'who':
         return profiles.map((profile) => ({
           id: profile.profileId,
@@ -445,6 +492,8 @@ export function createPlayer(options: PlayerOptions) {
       settings: 'Settings',
       players: 'Players',
       profile: selectedProfile?.name ?? 'Player',
+      'save-slots': 'Export Blobs save',
+      'save-qr': 'Save QR',
       name: selectedProfile ? 'Rename player' : 'Add player',
       who: "Who's playing?",
       dialog: dialog?.title ?? '',
@@ -461,13 +510,17 @@ export function createPlayer(options: PlayerOptions) {
             : row?.press
               ? 'Open'
               : ''
-        : current === 'name'
-          ? 'Type'
-          : row?.adjust
-            ? 'Change'
-            : row?.press
-              ? 'Select'
-              : '';
+        : current === 'save-qr'
+          ? saveExport?.kind === 'scanner'
+            ? 'Start frames'
+            : ''
+          : current === 'name'
+            ? 'Type'
+            : row?.adjust
+              ? 'Change'
+              : row?.press
+                ? 'Select'
+                : '';
     const visibleRows = entries.map((entry, index) => {
       if (entry.kind !== 'game' || Math.abs(index - focus) > 6) return entry;
       const game = games.find(({ slug }) => slug === entry.id);
@@ -485,9 +538,10 @@ export function createPlayer(options: PlayerOptions) {
       focus,
       confirm: options.confirm(settings.confirmButton),
       confirmHint,
-      backHint: current === 'library' ? 'Quit' : 'Back',
+      backHint: current === 'library' ? 'Quit' : current === 'save-qr' ? 'Cancel' : 'Back',
       toast,
       ...(current === 'name' && editor ? { nameGrid: editor } : {}),
+      ...(current === 'save-qr' && saveExport && 'qr' in saveExport ? { saveQr: saveExport.qr } : {}),
     });
     dirty = false;
   }
@@ -530,6 +584,13 @@ export function createPlayer(options: PlayerOptions) {
               options.exit(0);
             });
           else back();
+          return;
+        }
+        if (screen() === 'save-qr') {
+          if (button === 'confirm' && saveExport?.kind === 'scanner') {
+            saveExport = showSaveFrame(saveExport.frames, 0, now());
+            rebuild();
+          }
           return;
         }
         const row = entries[focus];
@@ -582,6 +643,11 @@ export function createPlayer(options: PlayerOptions) {
       if (toast && at >= toastUntil) {
         toast = undefined;
         dirty = true;
+      }
+      if (saveExport?.kind === 'loop' && at >= saveExport.nextAt) {
+        const { frames, index } = saveExport;
+        saveExport = showSaveFrame(frames, (index + 1) % frames.length, at);
+        rebuild();
       }
       if (dirty) paint();
     },

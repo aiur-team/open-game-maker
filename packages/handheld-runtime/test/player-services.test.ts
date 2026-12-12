@@ -7,7 +7,7 @@ const run = '/run';
 const net = `${run}/net`;
 const api = 'https://api.example.com/api/v1';
 
-function fixture(online = true) {
+function fixture(online = true, appOrigin?: string) {
   let seed = 0;
   const device = memoryPlatform({
     random: (count) => new Uint8Array(count).fill(++seed),
@@ -23,6 +23,7 @@ function fixture(online = true) {
     sha256: () => null,
   };
   fs.mkdirp(`${device.root}/data`);
+  if (appOrigin) fs.writeAtomic(`${device.root}/app-origin`, `${appOrigin}\n`);
   const services = createPlayerServices({
     fs,
     sys: {
@@ -82,6 +83,18 @@ it('skips sync requests until the Player is paired and online', async () => {
   expect(services.credential()).toBe('Mia');
   await expect(services.sync()).resolves.toEqual({ status: 'offline' });
   expect(requests()).toEqual([]);
+});
+
+it('uses the configured web app for save QR claims while offline', () => {
+  const { services, pair, requests } = fixture(false, 'https://app.example.com/');
+  expect(services.saveClaimUrl()).toBeNull();
+  pair();
+  expect(services.saveClaimUrl()).toBe('https://app.example.com/connect/save-claim');
+  expect(requests()).toEqual([]);
+
+  const invalid = fixture(false, 'https://app.example.com/another-path');
+  invalid.pair();
+  expect(invalid.services.saveClaimUrl()).toBeNull();
 });
 
 it('uses the launcher transport and advances the real sync cursor before a retry', async () => {

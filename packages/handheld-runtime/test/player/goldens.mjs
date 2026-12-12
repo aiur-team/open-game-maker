@@ -11,6 +11,7 @@ import { PNG } from 'pngjs';
 
 import { encodeReplay } from '../../scripts/replay.mjs';
 import { stagePlayerFixture } from './fixture.mjs';
+import { verifySaveExport } from './save-export.mjs';
 
 const at = (name) => fileURLToPath(new URL(name, import.meta.url));
 const runtime = resolve(process.env.OGM_RUNTIME_TEST_BINARY ?? at('../../build/x86/ogmrt'));
@@ -19,6 +20,7 @@ const sysroot = process.env.OGM_RUNTIME_TEST_SYSROOT;
 const bundle = at('../../dist/player.js');
 const goldens = at('./goldens/');
 const refresh = process.argv.includes('--refresh');
+const saveExportOnly = process.argv.includes('--save-export');
 const scratch = mkdtempSync(join(tmpdir(), 'ogm-player-replay-'));
 
 // Standard pad-mask parity with @ogm/contracts/host-buttons.
@@ -36,21 +38,15 @@ const scenarios = [
   { name: 'quit', buttons: [south], tick: 34 },
 ];
 
-function replay({ name, buttons, tick, screen, confirm, dump, status = 0 }) {
+function replay({ name, buttons, presses = [], tick, screen, confirm, dump, captures = [], prepare, status = 0 }) {
   const directory = join(scratch, `${name}-${screen}`);
   const { root, run, sys } = stagePlayerFixture(directory, name, confirm);
+  prepare?.(root);
   const input = join(directory, 'pad.bin');
+  const timedButtons = buttons.map((mask, index) => ({ mask, tick: 8 + index * 6 }));
   writeFileSync(
     input,
-    encodeReplay(
-      buttons.flatMap((mask, index) => {
-        const at = 8 + index * 6;
-        return [
-          { mask, tick: at },
-          { mask: 0, tick: at + 2 },
-        ];
-      }),
-    ),
+    encodeReplay([...timedButtons, ...presses].flatMap((press) => [press, { mask: 0, tick: press.tick + 2 }])),
   );
   const args = [
     '--player',
@@ -69,6 +65,7 @@ function replay({ name, buttons, tick, screen, confirm, dump, status = 0 }) {
     '--quiet',
   ];
   if (dump) args.push('--dump-screen', `${tick}:${dump}`);
+  for (const capture of captures) args.push('--dump-screen', `${capture.tick}:${capture.path}`);
   const emulatorArgs = emulator ? [...(sysroot ? ['-L', sysroot] : []), runtime] : [];
   const result = spawnSync(emulator ?? runtime, [...emulatorArgs, ...args], {
     encoding: 'utf8',
@@ -94,7 +91,7 @@ function replay({ name, buttons, tick, screen, confirm, dump, status = 0 }) {
   return { root, run };
 }
 
-try {
+function verifyExistingScenarios() {
   if (refresh) mkdirSync(goldens, { recursive: true });
   for (const scenario of scenarios) {
     for (const screen of ['640x480', '752x560']) {
@@ -133,6 +130,11 @@ try {
   log(
     `${scenarios.length * 2} Player frames ${refresh ? 'updated' : 'matched'}, both confirm settings selected the right profile, and Update all installed offline.`,
   );
+}
+
+try {
+  if (!saveExportOnly) verifyExistingScenarios();
+  verifySaveExport({ replay, scratch, settings, confirm: east, back: south, down });
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }

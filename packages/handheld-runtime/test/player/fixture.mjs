@@ -77,7 +77,7 @@ export function stagePlayerFixture(directory, scenario, confirmButton = 'auto') 
 
   const games = [
     {
-      slug: 'blobs-flip',
+      slug: scenario.startsWith('save-export') ? 'blobs' : 'blobs-flip',
       title: 'Blobs Flip',
       version: '1.2.0',
       colors: [

@@ -101,4 +101,34 @@ describe('Player artwork and list cards', () => {
     expect(rectangles).toContainEqual(expect.objectContaining({ w: 56, color: '#94d742' }));
     expect(rectangles.every(({ x, y, w, h }) => [x, y, w, h].every(Number.isInteger))).toBe(true);
   });
+
+  it.each([640, 752])('draws QR modules with an integer scale and four-module border at %i px', (width) => {
+    const { render, fillText, rectangles } = surface(width, width === 640 ? 480 : 560);
+    const modules = Array.from({ length: 57 }, (_, row) =>
+      Array.from({ length: 57 }, (_, col) => (row === 0 && col === 0) || (row === 56 && col === 56)),
+    );
+    render({
+      ...library,
+      library: false,
+      title: 'Save QR',
+      rows: [],
+      saveQr: { modules, message: 'Open scanner on phone' },
+      confirmHint: 'Start frames',
+      backHint: 'Cancel',
+    });
+
+    const paper = rectangles.find(({ color }) => color === '#ffffff');
+    const ink = rectangles.filter(({ color }) => color === '#000000');
+    expect(paper).toBeDefined();
+    const { x, y, w, h } = paper!;
+    const scale = w / 65;
+    expect(scale).toBeGreaterThan(0);
+    expect(Number.isInteger(scale)).toBe(true);
+    expect(h).toBe(w);
+    expect(ink).toEqual([
+      { color: '#000000', x: x + 4 * scale, y: y + 4 * scale, w: scale, h: scale },
+      { color: '#000000', x: x + 60 * scale, y: y + 60 * scale, w: scale, h: scale },
+    ]);
+    expect(fillText).toHaveBeenCalledWith('Open scanner on phone', expect.any(Number), expect.any(Number));
+  });
 });

@@ -15,6 +15,7 @@ for (const [name, limit] of [
     entryPoints: [`js/${name}/main.ts`],
     alias: {
       '@gm/device-sync/device': resolve('../../device-sync/src/device.ts'),
+      '@gm/device-sync/save-qr': resolve('../../device-sync/src/save-qr.ts'),
       '@ogm/contracts/bridge-limits': resolve('../../contracts/src/bridge-limits.ts'),
       '@ogm/contracts/host-buttons': resolve('../../contracts/src/host-buttons.ts'),
     },

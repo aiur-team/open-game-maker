@@ -112,6 +112,8 @@ export async function draw(fixture: TwinFixture): Promise<string> {
         onChange: () => () => {},
       },
       credential: () => account,
+      readSave: () => null,
+      saveClaimUrl: () => null,
       profiles: () => profiles,
       addProfile: () => {
         throw new Error('Unexpected profile creation');

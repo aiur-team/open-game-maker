@@ -30,6 +30,12 @@ export interface PlayerView {
   backHint: string;
   toast?: string;
   nameGrid?: { value: string; cursor: number };
+  saveQr?: SaveQrView;
+}
+
+export interface SaveQrView {
+  modules: readonly (readonly boolean[])[];
+  message: string;
 }
 
 const base64Alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
@@ -385,6 +391,31 @@ export function createPlayerRenderer(
     }
   }
 
+  function drawSaveQr({ modules, message }: SaveQrView) {
+    const quietZone = 4;
+    const messageHeight = u(28);
+    const codeHeight = height - header - footer - messageHeight;
+    const moduleSize = Math.floor(Math.min(contentWidth, codeHeight) / (modules.length + quietZone * 2));
+    if (moduleSize < 1) return;
+    const size = (modules.length + quietZone * 2) * moduleSize;
+    const x = middle(width - size);
+    const y = header + middle(codeHeight - size);
+    fill(x, y, size, size, '#ffffff');
+    for (const [rowIndex, cells] of modules.entries()) {
+      for (const [columnIndex, dark] of cells.entries()) {
+        if (dark)
+          fill(
+            x + (columnIndex + quietZone) * moduleSize,
+            y + (rowIndex + quietZone) * moduleSize,
+            moduleSize,
+            moduleSize,
+            '#000000',
+          );
+      }
+    }
+    text(message, middle(width), height - footer - middle(messageHeight), small, palette.ink, 'center', contentWidth);
+  }
+
   return (view) => {
     const scale = unit === 1 ? 2 : 1;
     const w = backdrop.width * scale;
@@ -392,7 +423,9 @@ export function createPlayerRenderer(
     if (w !== width || h !== height) fill(0, 0, width, height, palette.night);
     ctx.drawImage(backdrop, middle(width - w), middle(height - h), w, h);
     drawHeader(view);
-    if (view.nameGrid) {
+    if (view.saveQr) {
+      drawSaveQr(view.saveQr);
+    } else if (view.nameGrid) {
       drawNameGrid(view.nameGrid);
     } else {
       const groups = rowGroups(view.rows);

@@ -8,6 +8,7 @@ import {
 } from '@gm/device-sync/device';
 
 import { parseCredential, parseHttpUrl } from './library-check.js';
+import { readPointer } from './library.js';
 import { createNetClient } from './net.js';
 import { createUpdater, type UpdatePlatform, type UpdateSettings } from './update.js';
 
@@ -22,7 +23,8 @@ export type PlayerSyncResult = { status: 'synced'; count: number } | { status: '
 
 export function createPlayerServices({ fs, sys, device, runRoot, settings, runtimeVersion }: Options) {
   const run = runRoot.replace(/\/+$/, '');
-  const data = `${device.root.replace(/\/+$/, '')}/data`;
+  const root = device.root.replace(/\/+$/, '');
+  const data = `${root}/data`;
   const net = createNetClient(fs, run);
   let store: DeviceStore | undefined;
   const openStore = () => (store ??= DeviceStore.open(device, undefined, runtimeVersion));
@@ -41,6 +43,8 @@ export function createPlayerServices({ fs, sys, device, runRoot, settings, runti
   );
 
   const allowHttp = sys.env('OGM_ALLOW_HTTP') === '1';
+  const app = parseHttpUrl(readPointer(fs, `${root}/app-origin`, /^https?:\/\/[!-~]+$/u), allowHttp);
+  const appOrigin = app && app.href === `${app.origin}/` ? app.origin : null;
   function readCredential() {
     const path = `${data}/credential.json`;
     try {
@@ -102,6 +106,8 @@ export function createPlayerServices({ fs, sys, device, runRoot, settings, runti
     updater,
     poll: net.poll,
     credential: () => readCredential()?.displayName ?? null,
+    saveClaimUrl: () => (appOrigin && readCredential() ? `${appOrigin}/connect/save-claim` : null),
+    readSave: (...args: Parameters<DeviceStore['readSave']>) => openStore().readSave(...args),
     profiles: () => openStore().profiles(),
     addProfile: (name: string) => openStore().addProfile(name),
     renameProfile(id: string, name: string): void {
