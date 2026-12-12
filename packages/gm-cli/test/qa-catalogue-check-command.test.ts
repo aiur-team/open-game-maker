@@ -1,0 +1,80 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, expect, it, vi } from 'vitest';
+
+import { EXIT, type GmContext } from '../src/command.js';
+import { command } from '../src/commands/qa/catalogue-check.js';
+import { CatalogueBrowseHttpError } from '../src/qa-catalogue-browse.js';
+
+const { checkCatalogueBrowse, launchWebkit } = vi.hoisted(() => ({
+  checkCatalogueBrowse: vi.fn(),
+  launchWebkit: vi.fn(),
+}));
+vi.mock('@ogm/gm-verify', () => ({ launchWebkit }));
+vi.mock('../src/qa-catalogue-browse.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../src/qa-catalogue-browse.js')>()),
+  checkCatalogueBrowse,
+}));
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.resetAllMocks();
+});
+
+it('keeps confirmed regular audit failures when the owner browse is forbidden', async () => {
+  const app = 'https://app.example.test';
+  const envDir = mkdtempSync(join(tmpdir(), 'qa-catalogue-command-'));
+  try {
+    writeFileSync(join(envDir, 'api.env'), `OGM_APP_ORIGIN=${app}\n`);
+    writeFileSync(join(envDir, 'qa.env'), 'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=regular\n');
+    writeFileSync(
+      join(envDir, 'qa-health-owner.env'),
+      'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=owner\n',
+    );
+    const ctx: GmContext = {
+      cwd: envDir,
+      assetsRoot: null,
+      skillsDir: null,
+      config: { verifySoftwareGl: true, verifyQueue: true },
+      json: false,
+      limit: 10,
+      fields: null,
+      out: vi.fn(),
+      err: vi.fn(),
+      emit() {},
+      blobRoot: null,
+      blocklistFile: null,
+      env: { OGM_ENV_DIR: envDir, OGM_QA_ROOT: envDir },
+    };
+    vi.stubGlobal('fetch', async (url: string) => {
+      if (url === `${app}/ogm-build.json`) return Response.json({ sha: 'a'.repeat(40) });
+      if (url === `${app}/api/catalog/identity`)
+        return Response.json({ generation: 'current', version: 'api', startedAtMs: 1 });
+      throw new Error(`Unexpected QA request ${url}`);
+    });
+    const get = vi.fn().mockResolvedValue({ ok: () => false, status: () => 404 });
+    const context = {
+      addCookies: vi.fn(),
+      newPage: vi.fn().mockResolvedValue({ on: vi.fn(), isClosed: () => false }),
+      request: { get },
+      close: vi.fn(),
+    };
+    launchWebkit.mockResolvedValue({
+      newContext: vi.fn().mockResolvedValue(context),
+      isConnected: () => true,
+      close: vi.fn().mockResolvedValue(undefined),
+    });
+    checkCatalogueBrowse.mockRejectedValue(new CatalogueBrowseHttpError('catalogue browse', 403));
+
+    expect(await command.run(ctx, [], { 'browse-only': true })).toBe(EXIT.timeout);
+    expect(get).not.toHaveBeenCalled();
+
+    expect(await command.run(ctx, [], {})).toBe(EXIT.failed);
+    expect(context.addCookies).toHaveBeenLastCalledWith([expect.objectContaining({ value: 'regular' })]);
+    expect(get).toHaveBeenCalledWith(`${app}/api/catalog/assets?use=all&limit=100&kind=sprite`, expect.anything());
+    expect(ctx.err).toHaveBeenCalledWith('Sprites: reading the catalogue failed: catalogue request returned 404');
+  } finally {
+    rmSync(envDir, { recursive: true, force: true });
+  }
+});

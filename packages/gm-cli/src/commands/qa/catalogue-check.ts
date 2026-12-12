@@ -136,30 +136,36 @@ export const command: GmCommand = {
             );
           } catch (error) {
             if (error instanceof AuditIncomplete) throw error;
-            if (error instanceof CatalogueBrowseHttpError && needsRetry(error.status))
-              throw new AuditIncomplete(`phone catalogue browse: ${error.message}`);
-            if (
-              catalogueBrowserInterrupted(error, page.isClosed(), browser.isConnected()) ||
+            if (!browser.isConnected()) throw new AuditIncomplete('phone catalogue browser interrupted');
+            if (error instanceof CatalogueBrowseHttpError && needsRetry(error.status)) {
+              ownerProblem = `phone catalogue browse: ${error.message}`;
+            } else if (
+              catalogueBrowserInterrupted(error, page.isClosed(), true) ||
               (error instanceof Error && catalogueBrowserInterrupted(error.cause, false, true))
-            )
-              throw new AuditIncomplete('phone catalogue browser interrupted');
-            await requireSameDeployment();
-            failures.push('Phone catalogue browse');
-            const detail = error instanceof Error ? error.message : 'unknown error';
-            ctx.err(
-              `Phone catalogue browse: ${
-                detail
-                  .replaceAll(owner.OGM_QA_SESSION_COOKIE!, '<redacted>')
-                  .replace(/https?:\/\/[^\s)]+/g, '<app>')
-                  .split('\n')[0]
-              }`,
-            );
+            ) {
+              ownerProblem = 'phone catalogue browser interrupted';
+            } else {
+              await requireSameDeployment();
+              failures.push('Phone catalogue browse');
+              const detail = error instanceof Error ? error.message : 'unknown error';
+              ctx.err(
+                `Phone catalogue browse: ${
+                  detail
+                    .replaceAll(owner.OGM_QA_SESSION_COOKIE!, '<redacted>')
+                    .replace(/https?:\/\/[^\s)]+/g, '<app>')
+                    .split('\n')[0]
+                }`,
+              );
+            }
           }
         } finally {
           await ownerContext.close();
         }
       }
-      if (browseOnly) return failures.length ? EXIT.failed : EXIT.ok;
+      if (browseOnly) {
+        if (ownerProblem) throw new AuditIncomplete(ownerProblem);
+        return failures.length ? EXIT.failed : EXIT.ok;
+      }
 
       const context = await browser.newContext({
         viewport: { width: 390, height: 844 },
