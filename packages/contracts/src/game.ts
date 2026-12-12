@@ -586,10 +586,15 @@ export interface HostApi {
   back?: { set(options: { enabled: boolean; label?: string }): void; on(callback: () => void): () => void };
   /**
    * Choose the host touch controls for the current screen; `gameplay` until set, and again after a reload. `badges`
-   * shows a count on each named button action until the next call; at 0 the button greys and ignores presses.
+   * shows a count on each named touch button. At 0 or when `disabled[action]` is true, the button greys and
+   * ignores touch presses. Each call replaces both maps.
    */
   controls?: {
-    set(options: { layout: ControlsLayout; badges?: Readonly<Record<string, number>> }): void;
+    set(options: {
+      layout: ControlsLayout;
+      badges?: Readonly<Record<string, number>>;
+      disabled?: Readonly<Record<string, boolean>>;
+    }): void;
     /** The icon the host shows for an action, for in-game prompts: draw it instead of a key or button letter. */
     glyph(action: string): { icon: TouchIcon; svg: string };
   };

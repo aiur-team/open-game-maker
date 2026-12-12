@@ -367,8 +367,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateGamepad();
     const sticks = Object.values(inputs.actions).filter((kind) => kind === 'stick').length;
     const touch = options.inputMapping?.touch ?? (sticks > 1 ? 'two-stick' : 'stick');
-    /* A reloaded game starts with no counts until it sends its own (#2395). */
-    overlay.setBadges();
+    overlay.setButtonState();
     overlay.setInputs(inputs, touch);
     overlay.setEnabled(frameMode === 'play' && !legacySelfControls);
     viewport.sendNow();
@@ -387,11 +386,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.setLoading(false);
     options.onLoad?.({ t: 'load.frame', payload });
   });
-  bridge.on('host.controls', ({ layout, badges }) => {
+  bridge.on('host.controls', ({ layout, badges, disabled }) => {
     const contextChanged = layout !== controlLayout;
     controlLayout = layout;
     overlay.setLayout(layout);
-    overlay.setBadges(badges);
+    overlay.setButtonState({ badges, disabled });
     updateGamepad(contextChanged);
   });
   bridge.on('load.done', (payload) => options.onLoad?.({ t: 'load.done', payload }));

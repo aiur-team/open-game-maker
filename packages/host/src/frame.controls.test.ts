@@ -464,3 +464,25 @@ it('shows the counts the game sends with its controls, greying a button at 0 (#2
   expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.style.opacity).toBe('');
   frame.dispose();
 });
+
+it('updates and clears disabled state independently of the displayed count', () => {
+  const { frame, game, layer } = phoneFrame();
+  const ready = { protocol: 1, manifest, marks: [], firstFrameSignal: true };
+  const controls = { layout: 'gameplay', badges: { use: 2, cast: 0 } };
+  const button = (action: string) => layer.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
+  game('ready', ready);
+  game('load.frame', {});
+  game('host.controls', { ...controls, disabled: { use: true } });
+  expect(button('use').getAttribute('aria-disabled')).toBe('true');
+  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
+  game('host.controls', { ...controls, disabled: { cast: false } });
+  expect(button('use').hasAttribute('aria-disabled')).toBe(false);
+  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
+  expect(button('cast').getAttribute('aria-disabled')).toBe('true');
+  game('host.controls', { layout: 'gameplay', disabled: { use: true } });
+  expect(button('use').getAttribute('aria-disabled')).toBe('true');
+  expect(button('use').querySelector('[data-badge]')).toBeNull();
+  game('ready', ready);
+  expect(button('use').hasAttribute('aria-disabled')).toBe(false);
+  frame.dispose();
+});

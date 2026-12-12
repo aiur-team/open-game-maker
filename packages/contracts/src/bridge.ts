@@ -469,6 +469,8 @@ export const gameToHostSchema = z
          * ignores its touch presses (#2395).
          */
         badges: z.record(z.string().min(1).max(32), z.number().int().min(0).max(999)).optional(),
+        /** Disables named on-screen buttons even when their count is positive or absent. */
+        disabled: z.record(z.string().min(1).max(32), z.boolean()).optional(),
       }),
     ),
     envelope('host.back', z.looseObject({ enabled: z.boolean(), label: z.string().min(1).max(80).optional() })),
