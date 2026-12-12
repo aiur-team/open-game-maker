@@ -17,7 +17,7 @@ it('keeps the retired hammer icon out of the menu icon set', () => {
 });
 
 it('keeps one thin line pencil in the icon set', () => {
-  const pencilNames = Object.keys(ICONS).filter((name) => /pencil|sketch|^edit/i.test(name));
+  const pencilNames = Object.keys(ICONS).filter((name) => /pencil|sketch|^edit|^ng-rpg$/i.test(name));
   expect(pencilNames).toEqual(['edit']);
   expect(ICONS.edit).toContain('stroke-width="16"');
   expect(ICONS.edit).toContain('<path d="m48 176-8 40 40-8L200 88l-32-32Z"/>');
