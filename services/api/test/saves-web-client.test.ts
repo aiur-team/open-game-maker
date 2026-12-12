@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // The web player's own save client, run against this app: the 404 and the format mismatch both hid here (#281).
 import { getOptionalSaves, getSave, putSave } from '../../../apps/web/src/features/editor/api.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
+import { ids as releaseIds, insertBuild, publish, setup as setupRelease } from './release-fixtures.js';
 
 const now = '2026-11-02T16:00:00.000Z';
 const ids = {
@@ -38,10 +39,10 @@ async function setup() {
 }
 
 /** A browser fetch: signed in as the test user, and gunzipping bodies served with `content-encoding: gzip`. */
-function browserFetch(app: Awaited<ReturnType<typeof makeApp>>['app']) {
+function browserFetch(app: Awaited<ReturnType<typeof makeApp>>['app'], userId: string = ids.user) {
   return async (path: string, init: RequestInit = {}): Promise<Response> => {
     const headers = new Headers(init.headers);
-    for (const [name, value] of Object.entries(asUser(ids.user))) headers.set(name, value);
+    for (const [name, value] of Object.entries(asUser(userId))) headers.set(name, value);
     const response = await app.request(path, { ...init, headers });
     if (response.headers.get('content-encoding') !== 'gzip' || response.body === null) return response;
     return new Response(response.body.pipeThrough(new DecompressionStream('gzip')), {
@@ -137,6 +138,46 @@ describe('web save client against the API', () => {
       listed('needs_migration'),
     );
     await expect(getOptionalSaves(ids.game, { schema: 2 })).resolves.toEqual(listed('incompatible_after_rollback'));
+  });
+
+  it('returns a saved release label and only the requested slot history screenshot to the active player', async () => {
+    const { deps, source } = setupRelease();
+    const buildId = insertBuild(deps, source);
+    const { app } = await makeApp(deps);
+    expect((await publish(app, buildId)).status).toBe(201);
+    vi.stubGlobal('fetch', browserFetch(app, releaseIds.user));
+
+    const context = { branch: 'main', buildId, expectedUserId: releaseIds.user };
+    const makeSave = (thumbnail?: string) => ({ saveSchemaVersion: 1, data: { room: 'crypt' }, thumbnail });
+    const oldShot = 'data:image/webp;base64,YWJj';
+    const autoShot = 'data:image/webp;base64,ZGVm';
+    await putSave(releaseIds.game, '1', makeSave(oldShot), undefined, context);
+    await putSave(releaseIds.game, '1', makeSave(), 1, context);
+    await putSave(releaseIds.game, 'auto', makeSave(autoShot), undefined, context);
+    await putSave(releaseIds.game, 'auto', makeSave('data:image/webp;base64,Z2hp'), 1, context);
+
+    const normal = await getOptionalSaves(releaseIds.game, { schema: 1 }, releaseIds.user);
+    if (!normal.available) throw new Error('Saves should be available');
+    const [auto, manual] = normal.value.slots;
+    expect(auto).toMatchObject({ releaseVersion: '1.0.0', thumbnail: 'data:image/webp;base64,Z2hp' });
+    expect(manual).toMatchObject({ releaseVersion: '1.0.0', headRevision: 2 });
+    expect(manual?.thumbnail).toBeUndefined();
+    expect(manual?.earlierRevisions?.[0]?.thumbnail).toBeUndefined();
+
+    const history = await getOptionalSaves(releaseIds.game, { schema: 1, historyFor: '1' }, releaseIds.user);
+    if (!history.available) throw new Error('Save history should be available');
+    expect(history.value.slots[0]?.earlierRevisions?.[0]?.thumbnail).toBeUndefined();
+    expect(history.value.slots[1]?.earlierRevisions?.[0]).toMatchObject({
+      revision: 1,
+      releaseVersion: '1.0.0',
+      thumbnail: oldShot,
+    });
+    const changedAccount = await app.request(`/api/v1/games/${releaseIds.game}/saves?historyFor=1`, {
+      headers: { ...asUser(releaseIds.user), 'x-ogm-expected-user-id': 'another-user' },
+    });
+    expect(changedAccount.status).toBe(409);
+    expect(changedAccount.headers.get('cache-control')).toBe('private, no-store');
+    expect(await changedAccount.text()).not.toContain(oldShot);
   });
 
   it('keeps every web save request bound to the account that started it', async () => {

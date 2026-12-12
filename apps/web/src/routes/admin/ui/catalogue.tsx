@@ -195,6 +195,7 @@ function DialogDemo() {
 function SaveSheetDemo() {
   const [open, setOpen] = useState(false);
   const [slot, setSlot] = useState(false);
+  const sampleShot = '/proto/art/goblin-play.webp';
   const sampleAction = (label: string, disabled?: boolean) => ({ label, disabled, run: () => undefined });
   const close = () => {
     setSlot(false);
@@ -205,14 +206,14 @@ function SaveSheetDemo() {
       <GlassButton onClick={() => setOpen(true)}>Open saves</GlassButton>
       {open && (
         <GlassSaveSheet
-          title={slot ? 'Slot 1' : 'Saves'}
+          title={slot ? 'History' : 'Saves'}
           onBack={slot ? () => setSlot(false) : undefined}
           onClose={close}
         >
           {slot ? (
             <>
               <GlassSaveSlot
-                marker="1"
+                thumbnail={sampleShot}
                 title="Today, 09:10"
                 detail="v14 · revision 6"
                 save={sampleAction('Save here')}
@@ -226,6 +227,7 @@ function SaveSheetDemo() {
                     id: 5,
                     title: 'Yesterday, 21:44',
                     detail: 'v14 · revision 5',
+                    thumbnail: sampleShot,
                     load: sampleAction('Load revision 5'),
                   },
                 ]}
@@ -235,27 +237,26 @@ function SaveSheetDemo() {
           ) : (
             <div data-part="slots">
               <GlassSaveSlot
-                marker="1"
-                title="Slot 1"
-                detail="Today, 09:10 · v14"
+                thumbnail={sampleShot}
+                title="Today, 09:10"
+                detail="Auto save · v14"
                 open={{ label: 'Open Slot 1', run: () => setSlot(true) }}
                 save={sampleAction('Save to Slot 1')}
                 load={sampleAction('Load Slot 1')}
                 spatial
               />
               <GlassSaveSlot
-                marker="2"
-                title="Slot 2"
-                detail="Mon, 21:05 · v13"
+                thumbnail={sampleShot}
+                title="Mon, 21:05"
+                detail="v13"
                 status="Updates on load"
                 save={sampleAction('Save to Slot 2')}
                 load={sampleAction('Load Slot 2')}
                 spatial
               />
               <GlassSaveSlot
-                marker="3"
-                title="Slot 3"
-                detail="2 Nov · v9"
+                title="2 Nov"
+                detail="v9"
                 status="Too old"
                 state="unavailable"
                 save={sampleAction('Save to Slot 3')}

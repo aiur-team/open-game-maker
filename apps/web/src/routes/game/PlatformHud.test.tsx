@@ -586,6 +586,66 @@ describe('PlatformHud', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it('uses the saved time and screenshot for each row and requests previews only in the selected history', async () => {
+    const { frame } = frameHarness();
+    const currentShot = 'data:image/webp;base64,YWJj';
+    const previousShot = 'data:image/webp;base64,ZGVm';
+    const savedAt = '2026-11-01T16:00:00.000Z';
+    const earlier = {
+      revision: 2,
+      buildId: saveContext.buildId,
+      releaseVersion: '13.0.0',
+      savedAt,
+      status: 'ok',
+    } as const;
+    const slots = [
+      { slotId: 'auto', headRevision: 3, status: 'ok', savedAt, releaseVersion: '14.0.0', thumbnail: currentShot },
+      { slotId: '1', headRevision: 4, status: 'ok', savedAt, releaseVersion: '14.0.0', earlierRevisions: [earlier] },
+    ] as SaveSlot[];
+    const list = vi.fn(async (_gameId: string, query?: { historyFor?: string }) => ({
+      available: true as const,
+      value: {
+        slots:
+          query?.historyFor === '1'
+            ? [slots[0]!, { ...slots[1]!, earlierRevisions: [{ ...earlier, thumbnail: previousShot }] }]
+            : slots,
+      },
+    }));
+    render(
+      <PlatformHud
+        build="draft"
+        frame={frame}
+        gameId="game"
+        paused
+        saveContext={saveContext}
+        saves
+        manualSaveSlots
+        saveSchema={1}
+        saveApi={{ list, read: vi.fn(), write: vi.fn() }}
+        onResume={vi.fn()}
+      />,
+    );
+
+    await openSettingsSection('Saves');
+    const auto = document.querySelector('[data-part="slot-auto"]')!;
+    expect(auto.querySelector('.ogm-save-title time')).toHaveAttribute('datetime', savedAt);
+    expect(auto.querySelector('.ogm-save-meta')).toHaveTextContent('Auto save · v14');
+    expect(auto.querySelector('img')).toHaveAttribute('src', currentShot);
+    expect(document.querySelector('[data-part="slot-1"] img')).toBeNull();
+    expect(screen.queryByText('Slot 1')).not.toBeInTheDocument();
+    expect(list).toHaveBeenCalledExactlyOnceWith('game', { schema: 1 });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Slot 1' }));
+    expect(screen.getByRole('heading', { name: 'History' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Load revision 2' })).toBeEnabled();
+    await waitFor(() =>
+      expect(document.querySelector('[data-part="earlier"] img')).toHaveAttribute('src', previousShot),
+    );
+    expect(list).toHaveBeenLastCalledWith('game', { schema: 1, historyFor: '1' });
+    expect(document.querySelector('[data-part="current"] img')).toBeNull();
+    expect(screen.getByText('v13')).toBeVisible();
+  });
+
   it('sends the running build save facts on the list request', async () => {
     const test = frameHarness();
     const list = vi.fn().mockResolvedValue({ available: true, value: { slots: [] } });
@@ -748,7 +808,7 @@ describe('PlatformHud', () => {
 
     await openSettingsSection('Saves');
     fireEvent.click(await screen.findByRole('button', { name: 'Open Slot 1' }));
-    expect(screen.getByRole('heading', { name: 'Slot 1' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'History' })).toBeVisible();
     test.saveWrite({ saveSchemaVersion: 1, data: { checkpoint: 1 } });
 
     await waitFor(() =>
@@ -828,7 +888,7 @@ describe('PlatformHud', () => {
     expect(save).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.getByRole('heading', { name: 'Slot 1' })).toBeVisible();
+    expect(screen.getByRole('heading', { name: 'History' })).toBeVisible();
 
     await act(async () => finishWrite());
     expect(toast).toHaveBeenCalledWith('Saved');

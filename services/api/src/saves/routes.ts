@@ -32,6 +32,7 @@ const reasonSchema = z.enum(['pause', 'checkpoint', 'interval', 'hidden', 'manua
 const listQuery = z.object({
   schema: z.coerce.number().int().nonnegative().optional(),
   migratesFrom: z.coerce.number().int().nonnegative().optional(),
+  historyFor: slotSchema.optional(),
 });
 const revisionQuery = z.object({ revision: z.coerce.number().int().positive().optional() });
 const leaseBody = z
@@ -132,9 +133,18 @@ saves.get('/', (c) => {
   const { sqlite } = c.get('deps');
   const slots = listSaveSlots(sqlite, principal.userId, gameId).map(({ headSchema, ...slot }) => {
     const schema = query.schema ?? headSchema;
-    const revisions = listSaveRevisionSummaries(sqlite, principal.userId, gameId, slot.slotId);
+    const revisions = listSaveRevisionSummaries(
+      sqlite,
+      principal.userId,
+      gameId,
+      slot.slotId,
+      query.historyFor === slot.slotId
+        ? { before: slot.headRevision, schema, migratesFrom: query.migratesFrom }
+        : undefined,
+    );
     return {
       ...slot,
+      releaseVersion: revisions.find((revision) => revision.revision === slot.headRevision)?.releaseVersion,
       status: deriveSaveStatus(headSchema, schema, query.migratesFrom),
       // The SDK consumes the revision numbers from this existing field.
       olderCompatible: revisions.filter((revision) => revision.saveSchemaVersion <= schema).map((row) => row.revision),

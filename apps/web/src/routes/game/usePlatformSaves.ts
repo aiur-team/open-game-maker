@@ -29,6 +29,7 @@ type PlatformSavesOptions = {
   onSavePersisted?(save: SaveData<unknown>): void;
   saveSchema?: number;
   migratesFrom?: number;
+  historySlot?: SaveSlotId;
   saveContext: SaveContext;
   saveApi?: PlatformSaveApi;
   toast(message: string): void;
@@ -64,6 +65,7 @@ export function usePlatformSaves({
   onSavePersisted,
   saveSchema,
   migratesFrom,
+  historySlot,
   saveContext,
   saveApi: providedSaveApi,
   toast,
@@ -79,6 +81,10 @@ export function usePlatformSaves({
     [expectedUserId, providedSaveApi],
   );
   const [slots, setSlots] = useState<SaveSlot[]>();
+  const [history, setHistory] = useState<{ scope: string; thumbnails: ReadonlyMap<number, string> }>();
+  const detail = slots?.find((slot) => slot.slotId === historySlot);
+  const historyHead = detail?.earlierRevisions?.some(saveSlotLoadable) ? detail.headRevision : undefined;
+  const historyScope = JSON.stringify([expectedUserId, gameId, historySlot, historyHead, saveSchema, migratesFrom]);
   const savesAvailable = slots !== undefined;
   const [saveBusy, setSaveBusy] = useState(false);
   const saveAction = useRef<SaveAction | undefined>(undefined);
@@ -107,6 +113,31 @@ export function usePlatformSaves({
       active = false;
     };
   }, [gameId, migratesFrom, saveApi, saveSchema, saves, toast]);
+
+  useEffect(() => {
+    if (!saves || historySlot === undefined || historyHead === undefined) return;
+    let active = true;
+    void saveApi
+      .list(gameId, { ...listQuery(saveSchema, migratesFrom), historyFor: historySlot })
+      .then((result) => {
+        if (!active || !result.available) return;
+        const current = result.value.slots.find(
+          (slot) => slot.slotId === historySlot && slot.headRevision === historyHead,
+        );
+        if (!current) return;
+        const thumbnails = new Map<number, string>();
+        for (const revision of current.earlierRevisions ?? []) {
+          if (revision.thumbnail && saveSlotLoadable(revision)) thumbnails.set(revision.revision, revision.thumbnail);
+        }
+        setHistory({ scope: historyScope, thumbnails });
+      })
+      .catch(() => {
+        // Preview availability cannot prevent reading or loading the existing saved revision.
+      });
+    return () => {
+      active = false;
+    };
+  }, [gameId, historyHead, historyScope, historySlot, migratesFrom, saveApi, saveSchema, saves]);
 
   useEffect(() => {
     let active = true;
@@ -239,5 +270,11 @@ export function usePlatformSaves({
     });
   };
 
-  return { slots, busy: saveBusy, load, save };
+  return {
+    slots,
+    historyThumbnails: history?.scope === historyScope ? history.thumbnails : undefined,
+    busy: saveBusy,
+    load,
+    save,
+  };
 }

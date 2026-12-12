@@ -192,6 +192,7 @@ export function PlatformHud({
 
   const {
     slots,
+    historyThumbnails,
     busy: saveBusy,
     load,
     save,
@@ -206,6 +207,7 @@ export function PlatformHud({
     onSavePersisted,
     saveSchema,
     migratesFrom,
+    historySlot: visible && page === 'saves' ? detailSlot : undefined,
     saveContext,
     saveApi,
     toast,
@@ -429,6 +431,7 @@ export function PlatformHud({
       {visible && page === 'saves' && slots !== undefined ? (
         <SaveSlotsSheet
           slots={slots}
+          historyThumbnails={historyThumbnails}
           detailSlot={detailSlot}
           busy={saveBusy}
           loadDisabled={manualLoadDisabled}

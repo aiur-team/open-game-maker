@@ -33,7 +33,13 @@ function SaveTime({ savedAt, now }: { savedAt: string; now: Date }) {
   );
 }
 
-function BuildLabel({ buildId }: { buildId: string }) {
+function BuildLabel({ buildId, releaseVersion }: { buildId?: string; releaseVersion?: string }) {
+  if (releaseVersion) {
+    const version = releaseVersion.replace(/^v/u, '');
+    const short = /^(\d+)\.0\.0$/u.exec(version)?.[1] ?? version;
+    return <span title={`v${version}`}>v{short}</span>;
+  }
+  if (!buildId) return null;
   if (buildId.length <= 12) return buildId;
   return (
     <span title={buildId}>
@@ -43,12 +49,20 @@ function BuildLabel({ buildId }: { buildId: string }) {
   );
 }
 
-function RevisionLabel({ buildId, revision }: { buildId?: string; revision: number }) {
+function RevisionLabel({
+  buildId,
+  releaseVersion,
+  revision,
+}: {
+  buildId?: string;
+  releaseVersion?: string;
+  revision: number;
+}) {
   return (
     <>
-      {buildId && (
+      {(buildId || releaseVersion) && (
         <>
-          <BuildLabel buildId={buildId} /> ·{' '}
+          <BuildLabel buildId={buildId} releaseVersion={releaseVersion} /> ·{' '}
         </>
       )}
       revision {revision}
@@ -56,13 +70,10 @@ function RevisionLabel({ buildId, revision }: { buildId?: string; revision: numb
   );
 }
 
-function marker(id: SaveSlotId): string {
-  return id === 'auto' ? 'A' : id;
-}
-
 export function SaveSlotsSheet({
   slots,
   detailSlot,
+  historyThumbnails,
   busy,
   loadDisabled,
   saveDisabled,
@@ -75,6 +86,7 @@ export function SaveSlotsSheet({
 }: {
   slots: readonly SaveSlot[];
   detailSlot?: SaveSlotId;
+  historyThumbnails?: ReadonlyMap<number, string>;
   busy?: boolean;
   loadDisabled?: boolean;
   saveDisabled?: boolean;
@@ -87,7 +99,6 @@ export function SaveSlotsSheet({
 }) {
   const now = new Date();
   const selected = slots.find((slot) => slot.slotId === detailSlot);
-  const detail = detailSlot === undefined ? undefined : saveSlotLabel(detailSlot);
   const canWrite = !busy && !saveDisabled;
 
   function loadAction(id: SaveSlotId, slot: SaveSlot | undefined) {
@@ -101,7 +112,7 @@ export function SaveSlotsSheet({
 
   return (
     <GlassSaveSheet
-      title={detail ?? 'Saves'}
+      title={detailSlot === undefined ? 'Saves' : 'History'}
       className="platform-pause-dialog"
       backdropClassName="platform-pause-shade"
       onBack={detailSlot === undefined ? undefined : onBack}
@@ -119,18 +130,16 @@ export function SaveSlotsSheet({
               <GlassSaveSlot
                 key={id}
                 data-part={`slot-${id}`}
-                marker={marker(id)}
-                title={slot?.label || name}
+                thumbnail={slot?.thumbnail}
+                title={slot?.savedAt ? <SaveTime savedAt={slot.savedAt} now={now} /> : slot ? 'Saved game' : 'Empty'}
                 detail={
                   slot ? (
                     <>
-                      {slot.savedAt && <SaveTime savedAt={slot.savedAt} now={now} />}
-                      {slot.savedAt && slot.buildId && ' · '}
-                      {slot.buildId && <BuildLabel buildId={slot.buildId} />}
+                      {id === 'auto' && 'Auto save'}
+                      {id === 'auto' && (slot.buildId || slot.releaseVersion) && ' · '}
+                      <BuildLabel buildId={slot.buildId} releaseVersion={slot.releaseVersion} />
                     </>
-                  ) : (
-                    'Empty'
-                  )
+                  ) : undefined
                 }
                 state={state}
                 status={slot ? statusLabels[slot.status] : undefined}
@@ -146,10 +155,18 @@ export function SaveSlotsSheet({
         <>
           <GlassSaveSlot
             data-part="current"
-            marker={marker(detailSlot)}
-            title={selected ? selected.savedAt ? <SaveTime savedAt={selected.savedAt} now={now} /> : detail : 'Empty'}
+            thumbnail={selected?.thumbnail}
+            title={
+              selected?.savedAt ? <SaveTime savedAt={selected.savedAt} now={now} /> : selected ? 'Saved game' : 'Empty'
+            }
             detail={
-              selected ? <RevisionLabel buildId={selected.buildId} revision={selected.headRevision} /> : undefined
+              selected ? (
+                <RevisionLabel
+                  buildId={selected.buildId}
+                  releaseVersion={selected.releaseVersion}
+                  revision={selected.headRevision}
+                />
+              ) : undefined
             }
             status={selected ? statusLabels[selected.status] : undefined}
             state={!selected ? 'empty' : saveSlotLoadable(selected) ? undefined : 'unavailable'}
@@ -161,10 +178,11 @@ export function SaveSlotsSheet({
           <GlassSaveHistory
             entries={(selected?.earlierRevisions ?? [])
               .filter(saveSlotLoadable)
-              .map(({ revision, buildId, savedAt }) => ({
+              .map(({ revision, buildId, releaseVersion, savedAt, thumbnail }) => ({
                 id: revision,
                 title: <SaveTime savedAt={savedAt} now={now} />,
-                detail: <RevisionLabel buildId={buildId} revision={revision} />,
+                detail: <RevisionLabel buildId={buildId} releaseVersion={releaseVersion} revision={revision} />,
+                thumbnail: historyThumbnails?.get(revision) ?? thumbnail,
                 load: {
                   label: `Load revision ${revision}`,
                   disabled: busy || loadDisabled,

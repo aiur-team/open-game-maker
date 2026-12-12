@@ -59,7 +59,8 @@ export type StoredSaveSlot = {
   thumbnail?: string;
 };
 
-function saveThumbnail(payload: Buffer): string | undefined {
+function saveThumbnail(payload: Buffer | null): string | undefined {
+  if (payload === null) return undefined;
   try {
     const parsed: unknown = JSON.parse(gunzipSync(payload, { maxOutputLength: 8 * 1024 * 1024 }).toString('utf8'));
     const thumbnail =
@@ -258,7 +259,10 @@ export function listSaveSlots(sqlite: Sqlite, userId: string, gameId: string): S
     }));
 }
 
-type StoredSaveRevisionSummary = Pick<SaveRevisionSummary, 'revision' | 'buildId' | 'savedAt'> & {
+type StoredSaveRevisionSummary = Pick<
+  SaveRevisionSummary,
+  'revision' | 'buildId' | 'savedAt' | 'thumbnail' | 'releaseVersion'
+> & {
   saveSchemaVersion: number;
 };
 
@@ -267,15 +271,33 @@ export function listSaveRevisionSummaries(
   userId: string,
   gameId: string,
   slotId: SaveSlotId,
+  previews?: { before: number; schema: number; migratesFrom?: number },
 ): StoredSaveRevisionSummary[] {
   return sqlite
-    .prepare<[string, string, SaveSlotId], StoredSaveRevisionSummary>(
-      `SELECT revision, build_id AS buildId, created_at AS savedAt, save_schema_version AS saveSchemaVersion
-       FROM save_revisions
-       WHERE user_id = ? AND game_id = ? AND slot_id = ?
-       ORDER BY revision DESC`,
+    .prepare<
+      [number | null, number | null, number | null, string, string, SaveSlotId],
+      Omit<StoredSaveRevisionSummary, 'thumbnail' | 'releaseVersion'> & {
+        releaseVersion: string | null;
+        screenshotPayload: Buffer | null;
+      }
+    >(
+      `SELECT r.revision, r.build_id AS buildId, r.created_at AS savedAt, r.save_schema_version AS saveSchemaVersion,
+              (SELECT v.version FROM releases v
+               WHERE v.game_id = r.game_id AND v.build_id = r.build_id
+                 AND (r.release_id IS NULL OR v.id = r.release_id) AND v.published_at <= r.created_at
+               ORDER BY v.seq DESC LIMIT 1) AS releaseVersion,
+              CASE WHEN r.revision < ? AND (r.save_schema_version = ? OR r.save_schema_version = ?)
+                THEN r.payload END AS screenshotPayload
+       FROM save_revisions r
+       WHERE r.user_id = ? AND r.game_id = ? AND r.slot_id = ?
+       ORDER BY r.revision DESC`,
     )
-    .all(userId, gameId, slotId);
+    .all(previews?.before ?? null, previews?.schema ?? null, previews?.migratesFrom ?? null, userId, gameId, slotId)
+    .map(({ releaseVersion, screenshotPayload, ...summary }) => ({
+      ...summary,
+      releaseVersion: releaseVersion ?? undefined,
+      thumbnail: saveThumbnail(screenshotPayload),
+    }));
 }
 
 export function countSavesAboveSchema(sqlite: Sqlite, gameId: string, schema: number): number {

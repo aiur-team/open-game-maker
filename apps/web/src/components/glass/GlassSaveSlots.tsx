@@ -140,8 +140,18 @@ function LoadButton({ action, spatial }: { action: Action; spatial?: boolean }) 
   );
 }
 
+function SavePreview({ thumbnail }: { thumbnail?: string }) {
+  if (!thumbnail) return null;
+  return (
+    <>
+      <img className="ogm-save-shot" src={thumbnail} alt="" draggable={false} />
+      <span className="ogm-save-fade" aria-hidden="true" />
+    </>
+  );
+}
+
 export function GlassSaveSlot({
-  marker,
+  thumbnail,
   title,
   detail,
   status,
@@ -153,7 +163,7 @@ export function GlassSaveSlot({
   spatial,
   ...props
 }: Omit<ComponentPropsWithoutRef<'div'>, 'title'> & {
-  marker: string;
+  thumbnail?: string;
   title: ReactNode;
   detail?: ReactNode;
   status?: string;
@@ -167,22 +177,26 @@ export function GlassSaveSlot({
   const openFocus = useControlFocus(Boolean(spatial && open && !open.disabled));
   const saveFocus = useControlFocus(Boolean(spatial && !save.disabled));
   return (
-    <GlassRow {...props} className="ogm-save-slot" data-state={state} data-expanded={expanded || undefined}>
+    <GlassRow
+      {...props}
+      className="ogm-save-slot"
+      data-state={state}
+      data-expanded={expanded || undefined}
+      data-thumbnail={thumbnail ? true : undefined}
+    >
+      <SavePreview thumbnail={thumbnail} />
+      {open && (
+        <GlassButton
+          {...openFocus}
+          className="ogm-save-open"
+          tone="ghost"
+          shape="card"
+          aria-label={open.label}
+          disabled={open.disabled}
+          onClick={open.run}
+        />
+      )}
       <div className="ogm-save-slot-info">
-        {open && (
-          <GlassButton
-            {...openFocus}
-            className="ogm-save-open"
-            tone="ghost"
-            shape="card"
-            aria-label={open.label}
-            disabled={open.disabled}
-            onClick={open.run}
-          />
-        )}
-        <span className="ogm-save-marker" aria-hidden="true">
-          {marker}
-        </span>
         <div className="ogm-save-copy">
           <span className="ogm-save-title">{title}</span>
           <span className="ogm-save-detail-line">
@@ -218,7 +232,7 @@ export function GlassSaveHistory({
   entries,
   spatial,
 }: {
-  entries: readonly { id: number; title: ReactNode; detail: ReactNode; load: Action }[];
+  entries: readonly { id: number; title: ReactNode; detail: ReactNode; load: Action; thumbnail?: string }[];
   spatial?: boolean;
 }) {
   if (entries.length === 0) return null;
@@ -228,8 +242,9 @@ export function GlassSaveHistory({
         Earlier <GlassTag className="ogm-save-count">{entries.length}</GlassTag>
       </h3>
       <div className="ogm-save-history-list">
-        {entries.map(({ id, title, detail, load }) => (
-          <GlassRow className="ogm-save-history-row" key={id}>
+        {entries.map(({ id, title, detail, load, thumbnail }) => (
+          <GlassRow className="ogm-save-history-row" key={id} data-thumbnail={thumbnail ? true : undefined}>
+            <SavePreview thumbnail={thumbnail} />
             <div className="ogm-save-copy">
               <span className="ogm-save-title">{title}</span>
               <span className="ogm-save-meta">{detail}</span>
