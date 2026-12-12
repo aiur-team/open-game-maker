@@ -1,0 +1,47 @@
+# Handheld runtime
+
+`ogmrt` runs single-file JavaScript bundles in QuickJS-ng with a 60 Hz simulation clock and an XRGB8888 framebuffer. The default logical size is 320×240.
+
+## Build and test
+
+Run these commands from `packages/handheld-runtime` with CMake 3.25 or later and a C compiler.
+
+```sh
+cmake --workflow --preset x86
+```
+
+The release executable is `build/x86/ogmrt`. The `x86-debug` configure, build and test presets use AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The `armhf-gnu13` presets build a static ARM executable in `build/arm-gnu13` with the GNU arm-linux-gnueabihf cross compiler. The Miyoo presets build a dynamic executable in `build/arm` with GCC 8.3.0.
+
+```sh
+cmake --preset armhf-gnu13
+cmake --build --preset armhf-gnu13
+ctest --preset armhf-gnu13
+```
+
+```sh
+toolchain_env=$(./scripts/fetch-toolchain.sh) && eval "$toolchain_env"
+cmake --preset armhf-miyoo
+cmake --build --preset armhf-miyoo
+ctest --preset armhf-miyoo
+```
+
+The ARM tests use `qemu-arm-static` or `qemu-arm` from `PATH`. The toolchain script checks the archive's SHA-256 before extracting it. `OGM_TOOLCHAIN_CACHE` changes the download directory and `OGM_TOOLCHAIN_DIR` changes the installation directory.
+
+## Replay a fixture
+
+```sh
+node scripts/replay.mjs txt2bin test/fixtures/dot-chase.replay.txt build/x86/dot-chase.bin
+build/x86/ogmrt test/fixtures/dot-chase.js --test-api --logical 640x480 \
+  --replay build/x86/dot-chase.bin --ticks 300 --dump 299:build/x86/dot-chase.png --state-json
+```
+
+OGMR v1 replays hold standard-gamepad button masks until the next record. Each text line contains a tick and an unsigned mask, with optional `#` comments. Use `bin2txt` to read a binary replay back as text. Replays ending in `.json` are exposed to a host shim as `ogm.replayRecord`.
+
+- `--game <dir>` resolves the entry and logical size from `portable.json` or `ogmpak.json`, with `game.js` as the default entry. With `--host <host.js> --game <dir>`, the host loads the game from the bundle-relative `ogm.entry`. With a positional bundle path, the runtime evaluates the host first and then the bundle.
+- `--ticks <N>` defaults to 600. Use `--ticks 0` to run until the bundle calls `ogm.exit(code)`.
+- `--dump <tick>:<path>` can be repeated. Use `.png` or `.ppm` and zero-based tick indices.
+- `--state-json` prints the final state and its fingerprint. `--trace <file>` writes one fingerprint per tick, including its calculation in the tick's work units. `--stats-json <file>` writes the run summary. `--quiet` suppresses per-window performance lines.
+- `--seed <u32>` defaults to 1. `OGM_EPOCH_MS` overrides the virtual Date epoch. `--real-time` uses the host clock and QuickJS's default random generator.
+- `OGM_MEM_KB` sets the JavaScript heap cap in KiB. An uncaught out-of-memory error exits with status 3.
