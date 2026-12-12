@@ -23,7 +23,7 @@ import { listWorkers } from './list.js';
 import { logIncomplete, sourceError } from './incomplete-log.js';
 import { recentCompletions } from './completions.js';
 import { belongsToGame, ticketScope } from './scope.js';
-import { isQaGame } from '../qa/state.js';
+import { isQaGame, qaTicketChatKey } from '../qa/state.js';
 import type { GameRow } from '../games/games.js';
 import { qaCompleted, qaWorkers } from '../qa/tickets.js';
 import { AiurHttpError } from '@ogm/aiur-client';
@@ -304,7 +304,7 @@ async function chatTicket(c: Context<ApiBindings>, game: GameRow) {
 export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: string) {
   if (isQaGame(deps.db, game.id)) {
     if (!qaWorkers(deps).some((worker) => worker.ticket === ticket)) throw new HttpError(404, 'ticket_not_found');
-    return { ticket, key: `ticket:${game.id}:qa:${ticket}`, repo: null };
+    return { ticket, key: qaTicketChatKey(game.id, ticket), repo: null };
   }
   const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
   if (!repo || !game.slug || !deps.registry.trackerTickets || !deps.registry.ticketConversation)
