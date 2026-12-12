@@ -14,7 +14,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { build as viteBuild } from 'vite';
-import { UI_LIBRARY_MAX_FILES, type GameManifest } from '@ogm/contracts';
+import { UI_LIBRARY_LOCK_FILE, UI_LIBRARY_MAX_FILES, type GameManifest } from '@ogm/contracts';
 import { gmBuildArtifacts } from './index.js';
 
 const roots: string[] = [];
@@ -172,6 +172,10 @@ describe('published game UI library', () => {
     ['font source', 'gallery.css', '@font-face { src: url(https://fonts.example/gallery.woff2) }'],
     ['style block', 'index.html', '<style>@import "https://fonts.example/gallery.css";</style>'],
     ['style attribute', 'index.html', '<div style="background: url(https://images.example/chip.png)"></div>'],
+    ['root-relative stylesheet', 'index.html', '<link rel="stylesheet" href="/ui-library/gallery.css">'],
+    ['root-relative font source', 'gallery.css', '@font-face { src: url(/ui-library/gallery.woff2) }'],
+    ['root-relative style block', 'index.html', '<style>@import "/ui-library/gallery.css";</style>'],
+    ['root-relative style attribute', 'index.html', '<div style="background: url(/ui-library/chip.png)"></div>'],
   ])('omits a gallery whose %s would be blocked by the games host', (_dependency, file, contents) => {
     const input = game();
     mkdirSync(join(input.design, 'ui'));
@@ -509,6 +513,39 @@ describe('published game UI library', () => {
     expect(JSON.parse(readFileSync(join(input.root, 'dist/manifest.json'), 'utf8')).uiLibrary).toBeUndefined();
     expect(existsSync(join(input.root, 'dist/ui-library'))).toBe(false);
     expect(existsSync(join(input.root, 'dist/retained.txt'))).toBe(true);
+  });
+
+  it('replaces stale generated gallery output with authored public files in each output directory', async () => {
+    const input = game();
+    const gallery = join(input.design, 'ui');
+    mkdirSync(gallery);
+    pointer(input.design, 'design/ui/index.html');
+    writeFileSync(join(gallery, 'index.html'), 'gallery');
+    writeFileSync(join(input.root, 'index.html'), '<!doctype html><title>fixture</title>');
+    const output = ['dist', 'other-dist'].map((dir) => ({ dir: join(input.root, dir) }));
+    const rebuild = () =>
+      viteBuild({
+        root: input.root,
+        configFile: false,
+        logLevel: 'silent',
+        build: { emptyOutDir: false, rolldownOptions: { output } },
+        plugins: [gmBuildArtifacts({ manifest: input.manifest, designDir: input.design })],
+      });
+
+    await rebuild();
+    for (const { dir } of output) expect(existsSync(join(dir, UI_LIBRARY_LOCK_FILE))).toBe(true);
+    rmSync(join(input.design, 'ui-library.json'));
+    const authored = join(input.root, 'public/ui-library');
+    mkdirSync(authored, { recursive: true });
+    writeFileSync(join(authored, 'authored.txt'), 'authored asset');
+
+    await rebuild();
+    for (const { dir } of output) {
+      expect(readFileSync(join(dir, 'ui-library/authored.txt'), 'utf8')).toBe('authored asset');
+      expect(existsSync(join(dir, UI_LIBRARY_LOCK_FILE))).toBe(false);
+      expect(existsSync(join(dir, 'ui-library/index.html'))).toBe(false);
+      expect(JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'))).not.toHaveProperty('uiLibrary');
+    }
   });
 
   it('rejects generated game assets anywhere in the reserved gallery directory', () => {

@@ -9,3 +9,11 @@ it('checks escaped CSS URLs in style attributes when inline style checks are ena
     'a stylesheet load of https://images.example/chip.png from another origin',
   ]);
 });
+
+it('requires build-relative loads only when enabled', () => {
+  const html = '<img src="/ui-library/chip.png"><a href="/">Home</a>';
+  expect(cspProblemsInHtml(html)).toEqual([]);
+  expect(cspProblemsInHtml(html, { requireRelativeUrls: true })).toEqual([
+    '<img> loading /ui-library/chip.png from the origin root',
+  ]);
+});

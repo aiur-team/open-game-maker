@@ -42,10 +42,15 @@ function attributes(source: string): Map<string, string> {
   return result;
 }
 
-const offOrigin = (url: string) => /^(?:[a-z][a-z\d+.-]*:)?\/\//iu.test(url.trim());
+type LoadOptions = { requireRelativeUrls?: boolean };
+
+function loadLocation(url: string, { requireRelativeUrls }: LoadOptions): string | undefined {
+  if (/^(?:[a-z][a-z\d+.-]*:)?\/\//iu.test(url)) return 'another origin';
+  if (requireRelativeUrls && url.startsWith('/')) return 'the origin root';
+}
 
 /** The CSP problems in one HTML document, each naming the element the games host would block. */
-export function cspProblemsInHtml(html: string, { checkInlineStyles = false } = {}): string[] {
+export function cspProblemsInHtml(html: string, options: LoadOptions & { checkInlineStyles?: boolean } = {}): string[] {
   const problems: string[] = [];
   const text = html.replace(/<!--[\s\S]*?-->/gu, '');
   const bodiless = text.replace(
@@ -54,7 +59,7 @@ export function cspProblemsInHtml(html: string, { checkInlineStyles = false } = 
       const type = (attributes(attrs).get('type') ?? '').trim().toLowerCase();
       if (tag.toLowerCase() === 'script' && !attributes(attrs).has('src') && JS_TYPES.has(type) && body.trim())
         problems.push('an inline <script>');
-      if (checkInlineStyles && tag.toLowerCase() === 'style') problems.push(...cspProblemsInCss(body));
+      if (options.checkInlineStyles && tag.toLowerCase() === 'style') problems.push(...cspProblemsInCss(body, options));
       return `<${tag}${attrs}>`;
     },
   );
@@ -62,9 +67,9 @@ export function cspProblemsInHtml(html: string, { checkInlineStyles = false } = 
     const tag = rawTag!.toLowerCase();
     const attrs = attributes(rawAttrs!);
     const inlineStyle = attrs.get('style');
-    if (checkInlineStyles && inlineStyle) {
+    if (options.checkInlineStyles && inlineStyle) {
       const css = inlineStyle.replace(/&(?:quot|#0*34|#x0*22);/giu, '"').replace(/&(?:apos|#0*39|#x0*27);/giu, "'");
-      problems.push(...cspProblemsInCss(css));
+      problems.push(...cspProblemsInCss(css, options));
     }
     for (const name of attrs.keys())
       if (/^on[a-z]+$/u.test(name)) problems.push(`an inline ${name} handler on <${tag}>`);
@@ -74,24 +79,29 @@ export function cspProblemsInHtml(html: string, { checkInlineStyles = false } = 
     if (['iframe', 'frame', 'object', 'embed'].includes(tag)) problems.push(`an <${tag}>`);
     for (const url of [
       ...(attrs.get('srcset') ?? '').split(',').map((item) => item.trim().split(/\s+/u)[0] ?? ''),
-      attrs.get('poster') ?? '',
-    ])
-      if (offOrigin(url)) problems.push(`<${tag}> loading ${url.trim().slice(0, 80)} from another origin`);
+      attrs.get('poster')?.trim() ?? '',
+    ]) {
+      const location = loadLocation(url, options);
+      if (location) problems.push(`<${tag}> loading ${url.slice(0, 80)} from ${location}`);
+    }
     const load = LOADS[tag];
-    const url = load && attrs.get(load);
-    if (!url || !offOrigin(url)) continue;
+    const url = load && attrs.get(load)?.trim();
+    if (!url) continue;
     if (tag === 'link' && !LOADING_LINKS.test(attrs.get('rel') ?? '')) continue;
     if (tag === 'input' && (attrs.get('type') ?? '').toLowerCase() !== 'image') continue;
-    problems.push(`<${tag}> loading ${url.trim().slice(0, 80)} from another origin`);
+    const location = loadLocation(url, options);
+    if (location) problems.push(`<${tag}> loading ${url.slice(0, 80)} from ${location}`);
   }
   return [...new Set(problems)];
 }
 
-/** Off-origin `@import` and `url()` loads (fonts, images, stylesheets) in a stylesheet. */
-export function cspProblemsInCss(css: string): string[] {
+/** Off-origin and optionally root-relative `@import` and `url()` loads in a stylesheet. */
+export function cspProblemsInCss(css: string, options: LoadOptions = {}): string[] {
   const problems: string[] = [];
   const text = css.replace(/\/\*[\s\S]*?\*\//gu, '');
-  for (const [, url] of text.matchAll(/(?:url\(\s*["']?|@import\s+["'])([^"')\s]+)/giu))
-    if (offOrigin(url!)) problems.push(`a stylesheet load of ${url!.slice(0, 80)} from another origin`);
+  for (const [, url] of text.matchAll(/(?:url\(\s*["']?|@import\s+["'])([^"')\s]+)/giu)) {
+    const location = loadLocation(url!, options);
+    if (location) problems.push(`a stylesheet load of ${url!.slice(0, 80)} from ${location}`);
+  }
   return [...new Set(problems)];
 }

@@ -138,15 +138,16 @@ export function uiLibraryArtifacts(gameRoot: string, foldedDesignDir: string): U
   return { path: `ui-library/${basename(source)}`, sourceDirectory: dirname(source), files };
 }
 
-/** Gallery pages and stylesheets must pass the same content policy checks as the game. */
+/** Gallery loads must stay build-relative and pass the games host's content policy checks. */
 export function uiLibraryCspFiles(files: UiLibraryFile[]): string[] {
   const blocked: string[] = [];
   const decoder = new TextDecoder();
+  const options = { requireRelativeUrls: true, checkInlineStyles: true };
   for (const { fileName, source } of files) {
     const ext = extname(fileName).toLowerCase();
     if (ext !== '.css' && ext !== '.html' && ext !== '.htm') continue;
     const text = decoder.decode(source);
-    const problems = ext === '.css' ? cspProblemsInCss(text) : cspProblemsInHtml(text, { checkInlineStyles: true });
+    const problems = ext === '.css' ? cspProblemsInCss(text, options) : cspProblemsInHtml(text, options);
     if (problems.length > 0) blocked.push(fileName);
   }
   return blocked;

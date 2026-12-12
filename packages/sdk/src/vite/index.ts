@@ -180,6 +180,19 @@ type EmitContext = {
   emitFile(file: { type: 'asset'; fileName: string; source: string | Uint8Array }): string;
   warn?(message: string): void;
 };
+type OutputDirectory = { dir?: string };
+type BuildStartContext = {
+  environment: {
+    config: {
+      root: string;
+      build: {
+        write: boolean;
+        outDir: string;
+        rollupOptions: { output?: OutputDirectory | OutputDirectory[] };
+      };
+    };
+  };
+};
 
 function uiLibraryGameRoot(designDir: string): string {
   const start = resolve(designDir);
@@ -222,27 +235,58 @@ export function gmBuildArtifacts(options: {
   const gameRoot = options.gameRoot ? resolve(options.gameRoot) : dirname(foldedDesignDir);
   const galleryRoot = options.gameRoot ? gameRoot : uiLibraryGameRoot(foldedDesignDir);
   let publicDir: string | false | undefined;
+  let isBuild = false;
+  const preparedOutputs = new WeakSet<BuildStartContext['environment']>();
   return {
     name: 'gm-build-artifacts',
     /* After Vite emits the page, so the menu check also reads index.html. */
     enforce: 'post' as const,
     configResolved(config: { publicDir: string | false; command?: string; build?: { copyPublicDir?: boolean } }) {
       publicDir = config.build?.copyPublicDir === false ? false : config.publicDir;
-      if (config.command === 'build' && publicDir) {
+      isBuild = config.command === 'build';
+      if (isBuild && publicDir) {
         const source = uiLibrarySource(galleryRoot, foldedDesignDir);
         if (source) assertGalleryOutsidePublic(dirname(source), publicDir);
       }
     },
+    buildStart(this: BuildStartContext) {
+      if (!isBuild || preparedOutputs.has(this.environment)) return;
+      const { root, build } = this.environment.config;
+      if (!build.write) return;
+      const { output } = build.rollupOptions;
+      const outputs = Array.isArray(output) ? output : [output];
+      const publicRoot = publicDir && existsSync(publicDir) ? realpathSync(publicDir) : undefined;
+      // Vite merges public files into every configured output directory at the first renderStart.
+      for (const option of outputs) {
+        const outDir = resolve(root, option?.dir || build.outDir);
+        const previous = join(outDir, 'ui-library');
+        if (
+          !lstatSync(previous, { throwIfNoEntry: false })?.isDirectory() ||
+          !lstatSync(join(outDir, UI_LIBRARY_LOCK_FILE), { throwIfNoEntry: false })?.isFile()
+        )
+          continue;
+        const previousDirectory = realpathSync(previous);
+        const source = uiLibrarySource(galleryRoot, foldedDesignDir);
+        if (source && containsPath(previousDirectory, realpathSync(dirname(source))))
+          throw new Error('design/ui-library.json: gallery source is inside the gallery output directory');
+        if (publicRoot && (containsPath(publicRoot, previousDirectory) || containsPath(previousDirectory, publicRoot)))
+          continue;
+        rmSync(previous, { force: true, recursive: true });
+      }
+      preparedOutputs.add(this.environment);
+    },
+    watchChange(this: BuildStartContext) {
+      preparedOutputs.delete(this.environment);
+    },
     generateBundle(
       this: EmitContext,
-      output?: { dir?: string },
+      output?: OutputDirectory,
       bundle: Record<string, BundleFile> = {},
       isWrite = false,
     ) {
       assertNoGameMenu(options.manifest, bundle);
       const lockFile = options.assetsLockFile ?? join(gameRoot, 'assets.lock.json');
       let library = uiLibraryArtifacts(galleryRoot, foldedDesignDir);
-      const gallerySource = library?.sourceDirectory;
       let libraryLock: string | undefined;
       if (library) assertGalleryOutsidePublic(library.sourceDirectory, publicDir);
       if (library && Object.keys(bundle).some((name) => name === 'ui-library' || name.startsWith('ui-library/'))) {
@@ -260,7 +304,7 @@ export function gmBuildArtifacts(options: {
         else if (unverified.length)
           message = `register redistributable assets and remove embedded media or authored .br files: ${unverified.slice(0, 5).join(', ')}`;
         else if (blocked.length)
-          message = `use local dependencies and separate scripts to comply with the games host CSP: ${blocked.slice(0, 5).join(', ')}`;
+          message = `use build-relative dependencies and follow the games host CSP: ${blocked.slice(0, 5).join(', ')}`;
         if (message) {
           message = `design/ui-library.json: gallery omitted; ${message}`;
           if (this.warn) this.warn(message);
@@ -353,18 +397,6 @@ export function gmBuildArtifacts(options: {
         }
       }
       const credits = regenerateCredits(lockFile, options.creditsFile ?? join(gameRoot, 'CREDITS.md'), gameRoot);
-      // Vite may be configured to preserve output files. Replace only our previous generated gallery.
-      if (isWrite && output?.dir && (!publicDir || !existsSync(join(publicDir, 'ui-library')))) {
-        const previous = join(output.dir, 'ui-library');
-        if (
-          lstatSync(previous, { throwIfNoEntry: false })?.isDirectory() &&
-          lstatSync(join(output.dir, UI_LIBRARY_LOCK_FILE), { throwIfNoEntry: false })?.isFile()
-        ) {
-          if (gallerySource && containsPath(realpathSync(previous), realpathSync(gallerySource)))
-            throw new Error('design/ui-library.json: gallery source is inside the gallery output directory');
-          rmSync(previous, { force: true, recursive: true });
-        }
-      }
       if (library) {
         const paths = [
           ...Object.keys(bundle),

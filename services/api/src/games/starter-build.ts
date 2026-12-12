@@ -67,7 +67,9 @@ export async function installStarterBuild(
       },
     );
     if (!hasAssetManifest) {
-      for (const path of [localLock, templateLock]) {
+      // Only gallery builds use the dist-local lock as verification input.
+      const starterLocks = manifest.uiLibrary ? [localLock, templateLock] : [templateLock];
+      for (const path of starterLocks) {
         const lock = await readFile(path, 'utf8').catch((error: NodeJS.ErrnoException) => {
           if (error.code === 'ENOENT') return null;
           throw error;
@@ -90,6 +92,11 @@ export async function installStarterBuild(
       privateAssets: true,
       uiLibrary: manifest.uiLibrary,
     });
+    if (manifest.uiLibrary) {
+      const temporaryDisplay = join(staging, `.ogm-display-${randomUUID()}.tmp`);
+      await writeFile(temporaryDisplay, JSON.stringify({ uiLibrary: manifest.uiLibrary }));
+      await rename(temporaryDisplay, join(staging, '.ogm-display.json'));
+    }
     await markComplete(staging);
     await mkdir(join(deps.config.gamesRoot, gameId), { recursive: true });
     await rename(staging, target);

@@ -6,8 +6,9 @@ import { join } from 'node:path';
 import { schema } from '@ogm/db';
 import { expect, it } from 'vitest';
 
+import { gameMedia } from '../../src/games/media.js';
 import { installStarterBuild } from '../../src/games/starter-build.js';
-import { builtFiles, ids, SHA, world } from '../builds/fixtures.js';
+import { builtFiles, ids, manifest as fixtureManifest, SHA, world } from '../builds/fixtures.js';
 
 it('installs a private playable starter once without replacing a later build', async () => {
   const { deps } = world();
@@ -35,6 +36,43 @@ it('installs a private playable starter once without replacing a later build', a
   });
   await installStarterBuild(deps, ids.game, SHA, source);
   expect(deps.db.select().from(schema.builds).all()).toHaveLength(1);
+});
+
+it('exposes the installed gallery when the starter manifest exceeds the legacy read limit', async () => {
+  const { deps } = world();
+  const source = builtFiles();
+  const uiLibrary = 'ui-library/index.html';
+  writeFileSync(
+    join(source, 'manifest.json'),
+    JSON.stringify({ ...fixtureManifest(), uiLibrary, padding: 'x'.repeat(1024 * 1024) }),
+  );
+  mkdirSync(join(source, 'ui-library'));
+  writeFileSync(join(source, uiLibrary), 'gallery');
+  await installStarterBuild(deps, ids.game, SHA, source);
+
+  const [build] = deps.db.select().from(schema.builds).all();
+  const media = await gameMedia(deps, [ids.game], {
+    principal: {
+      kind: 'user',
+      userId: ids.user,
+      displayName: 'Creator',
+      platformRole: 'none',
+      capability: 'creator',
+    },
+    headers: new Headers(),
+  });
+  expect(media.get(ids.game)).toMatchObject({ uiLibrary, uiLibraryBuildId: build!.id });
+});
+
+it('preserves a runtime file at the lock path in a starter without a gallery', async () => {
+  const { deps } = world();
+  const source = builtFiles();
+  writeFileSync(join(source, 'assets.lock.json'), '{"runtime":true}');
+
+  await installStarterBuild(deps, ids.game, SHA, source);
+
+  const [build] = deps.db.select().from(schema.builds).all();
+  expect(readFileSync(join(build!.artifactPath, 'assets.lock.json'), 'utf8')).toBe('{"runtime":true}');
 });
 
 it('refuses a starter that loads assets from the origin root, since drafts are served under a scoped path', async () => {
