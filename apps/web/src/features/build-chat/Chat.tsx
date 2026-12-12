@@ -41,6 +41,7 @@ export function Chat({
   onMessages,
   heading = true,
   headerActions,
+  suspendLimitSheet = false,
   useAiurComposer = false,
   composerReading = 'inline',
   dictationTarget,
@@ -55,6 +56,7 @@ export function Chat({
   // The dock keeps its own header; the conversation modal already names the job, so it hides this one.
   heading?: boolean;
   headerActions?: ReactNode;
+  suspendLimitSheet?: boolean;
   useAiurComposer?: boolean;
   composerReading?: 'inline' | 'stacked';
   dictationTarget?: VoiceTarget;
@@ -252,7 +254,7 @@ export function Chat({
       )}
       <div style={{ display: tab === 'chat' ? 'contents' : 'none' }}>
         <MessageList messages={messages} />
-        {limit ? (
+        {limit && !suspendLimitSheet ? (
           <LimitReachedSheet
             resetsAt={limit.resetsAt}
             request={limit.text}

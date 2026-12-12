@@ -15,6 +15,7 @@ export function EditConversation({
   completedJobId,
   onAdmitted,
   reading,
+  suspendEditorPortals = false,
   onMessages,
 }: {
   gameId: string;
@@ -25,11 +26,14 @@ export function EditConversation({
   completedJobId?: string;
   onAdmitted(id: string): void;
   reading: 'inline' | 'stacked';
+  suspendEditorPortals?: boolean;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
 }) {
   const { data: session } = useSession();
   const { chatOpen } = usePanelNavigation();
-  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(chatOpen ? job : undefined);
+  const { settingsOpen, settingsButton, settingsSheet } = useAgentModelSettings(
+    chatOpen && !suspendEditorPortals ? job : undefined,
+  );
   const [sessionId, setSessionId] = useState(() => crypto.randomUUID());
   const lastCompleted = useRef<string | undefined>(undefined);
   useEffect(() => {
@@ -61,6 +65,7 @@ export function EditConversation({
           job={job}
           heading={false}
           headerActions={settingsButton}
+          suspendLimitSheet={settingsOpen || suspendEditorPortals}
           onBack={() => {}}
           onAdmitted={onAdmitted}
           onMessages={onMessages}

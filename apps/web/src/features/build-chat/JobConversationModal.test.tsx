@@ -1,5 +1,6 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import type { AiurComposer } from '@aiur/conversation';
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { AIUR_CONVERSATION_TAG } from '../aiur/embed';
@@ -19,13 +20,14 @@ const state = vi.hoisted(() => ({
     pausedReason?: MemberJob['pausedReason'];
     reservationUnits?: number;
     usageUnits?: number;
+    reservationUsedPercent?: number;
     plan: { title: string };
   }>,
 }));
 
 vi.mock('./jobs', () => ({
   useMyJobs: () => ({ jobs: state.jobs, active: state.jobs, games: [] }),
-  isTerminal: () => false,
+  isTerminal: (status: MemberJob['state']) => status === 'done',
   myJobsQueryKey: ['build-chat', 'jobs'],
 }));
 
@@ -52,6 +54,7 @@ vi.mock('./stream', async (importOriginal) => ({
 const calls: Array<{ url: string; method: string; body: unknown }> = [];
 
 beforeEach(() => {
+  localStorage.clear();
   calls.length = 0;
   state.canAdmin = true;
   state.modelSettings = { configuredRoutes: null };
@@ -86,6 +89,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  onlineManager.setOnline(true);
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
@@ -104,7 +108,7 @@ describe('JobConversationModal', () => {
   });
 
   it('opens truthful per-chat settings over the fallback and presents only verified daemon configuration', async () => {
-    state.jobs = [{ ...state.jobs[0]!, reservationUnits: 20, usageUnits: 5 }];
+    state.jobs = [{ ...state.jobs[0]!, reservationUnits: 0.1, usageUnits: 0.1, reservationUsedPercent: 43 }];
     state.modelSettings = {
       configuredRoutes: [
         { position: 1, backend: 'codex', model: 'First model', effort: 'high' },
@@ -135,7 +139,7 @@ describe('JobConversationModal', () => {
     expect(within(routeRows[1]!).getByText('Second model')).toBeVisible();
     expect(within(drawer).getByRole('progressbar', { name: 'Job reservation used' })).toHaveAttribute(
       'aria-valuenow',
-      '25',
+      '43',
     );
     expect(document.querySelector('aiur-composer')).toBe(composer);
     expect(composer?.closest('[inert]')).not.toBeNull();
@@ -151,6 +155,73 @@ describe('JobConversationModal', () => {
         body: undefined,
       },
     ]);
+  });
+
+  it('restores focus to the settings trigger after a pointer click that leaves focus elsewhere', () => {
+    useConversation.getState().open('j_1');
+    renderModal();
+    const trigger = screen.getByRole('button', { name: 'Model and effort settings' });
+    screen.getByRole('button', { name: 'Close' }).focus();
+
+    fireEvent.click(trigger);
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Moon gate model and effort' }), { key: 'Escape' });
+
+    expect(trigger).toHaveFocus();
+  });
+
+  it('shows configured routes as unavailable when opening settings offline', () => {
+    onlineManager.setOnline(false);
+    useConversation.getState().open('j_1');
+    renderModal();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Model and effort settings' }));
+
+    expect(screen.getByText('Configured routes unavailable.')).toBeVisible();
+    expect(calls.some(({ url }) => url.endsWith('/model-settings'))).toBe(false);
+  });
+
+  it('shows a delayed out-of-Minerals notice after the settings sheet closes', async () => {
+    let finishAdmission!: (response: Response) => void;
+    const admission = new Promise<Response>((resolve) => {
+      finishAdmission = resolve;
+    });
+    const mockFetch = vi.mocked(fetch);
+    const respond = mockFetch.getMockImplementation()!;
+    mockFetch.mockImplementation((input, init) =>
+      input === '/api/v1/jobs' && init?.method === 'POST' ? admission : respond(input, init),
+    );
+    state.jobs = [{ ...state.jobs[0]!, state: 'done' }];
+    useConversation.getState().open('j_1');
+    renderModal();
+    const composer = document.querySelector<AiurComposer>('aiur-composer')!;
+    composer.value = 'Keep this request';
+    let sent: Promise<boolean>;
+    act(() => {
+      sent = composer.send();
+    });
+    await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/api/v1/jobs', expect.anything()));
+    fireEvent.click(screen.getByRole('button', { name: 'Model and effort settings' }));
+
+    await act(async () => {
+      finishAdmission(
+        Response.json(
+          {
+            error: 'energy_limit_reached',
+            window: 'week',
+            remainingUnits: 0,
+            resetsAt: '2027-01-04T08:00:00.000Z',
+            offers: ['ask_admin'],
+          },
+          { status: 402 },
+        ),
+      );
+      await sent;
+    });
+    expect(screen.queryByRole('dialog', { name: 'Out of Minerals' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Close model settings' })).toHaveFocus();
+
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Out of Minerals' })).toHaveTextContent('Keep this request');
   });
 
   it.each([

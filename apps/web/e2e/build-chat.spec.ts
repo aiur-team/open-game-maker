@@ -30,6 +30,7 @@ const job = {
   reservation: { sizeClass: 'medium', confidence: 'low' },
   reservationUnits: 4,
   usageUnits: 1.5,
+  reservationUsedPercent: 38,
   aiurRepo: null,
   aiurIssueNumber: 57,
   idempotencyKey: null,

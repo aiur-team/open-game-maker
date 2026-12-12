@@ -122,6 +122,7 @@ export const MemberJob = Job.omit({ hardCapMicroUsd: true, usageMicroUsd: true, 
   reservation: MemberReservation,
   reservationUnits: Units,
   usageUnits: Units,
+  reservationUsedPercent: z.number().int().nonnegative().nullable().optional(),
 });
 
 /** Daemon configuration visible in an authorized job's settings sheet. */

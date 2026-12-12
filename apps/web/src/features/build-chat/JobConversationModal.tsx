@@ -76,7 +76,14 @@ function JobConversation({ job, close }: { job: MemberJob; close(): void }) {
           title={job.plan.title}
           onAnswer={answer}
         >
-          <Chat jobId={job.id} job={job} onBack={close} heading={false} useAiurComposer />
+          <Chat
+            jobId={job.id}
+            job={job}
+            onBack={close}
+            heading={false}
+            suspendLimitSheet={settingsOpen}
+            useAiurComposer
+          />
         </AiurConversation>
       </GlassDialog>
       {settingsSheet}

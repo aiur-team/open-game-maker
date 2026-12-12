@@ -78,6 +78,7 @@ export function BuildChatDock() {
       onAdmitted={dock.admitted}
       onMessages={recordMessages}
       headerActions={settingsButton}
+      suspendLimitSheet={settingsOpen}
       useAiurComposer
     />
   );

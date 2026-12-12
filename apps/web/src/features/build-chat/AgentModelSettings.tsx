@@ -21,7 +21,10 @@ export function useAgentModelSettings(job?: MemberJob) {
       size="sm"
       aria-label="Model and effort settings"
       aria-haspopup="dialog"
-      onClick={() => setOpenedFor(identity)}
+      onClick={(event) => {
+        event.currentTarget.focus({ preventScroll: true });
+        setOpenedFor(identity);
+      }}
     >
       <Icon name="settings" />
     </GlassOrb>
@@ -51,10 +54,7 @@ function AgentModelSettings({
     retry: false,
   });
   const routes = models.isFetching ? undefined : models.isError ? null : models.data?.configuredRoutes;
-  const used =
-    job.reservationUnits > 0 && Number.isFinite(job.usageUnits)
-      ? Math.round((job.usageUnits / job.reservationUnits) * 100)
-      : null;
+  const used = job.reservationUsedPercent ?? null;
 
   return (
     <GlassDialog
@@ -94,7 +94,7 @@ function AgentModelSettings({
           </ol>
         ) : (
           <span role="status">
-            {models.isPending || models.isFetching
+            {models.isFetching
               ? 'Loading configured routes…'
               : routes
                 ? 'No routes configured.'

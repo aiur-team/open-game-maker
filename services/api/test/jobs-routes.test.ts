@@ -82,6 +82,37 @@ function registerSettingsDaemon(deps: ReturnType<typeof setup>) {
 }
 
 describe('jobs routes', () => {
+  it.each([
+    { amountMicroUsd: 14_000, usageMicroUsd: 6_000, reservationUnits: 0.1, reservationUsedPercent: 43 },
+    { amountMicroUsd: 20_000, usageMicroUsd: 2_900, reservationUnits: 0.2, reservationUsedPercent: 15 },
+    { amountMicroUsd: 4_000, usageMicroUsd: 1_000, reservationUnits: 0, reservationUsedPercent: 25 },
+    { amountMicroUsd: 0, usageMicroUsd: 0, reservationUnits: 0, reservationUsedPercent: null },
+  ])('keeps reservation usage accurate when the displayed reservation is $reservationUnits units', async (fixture) => {
+    const deps = setup();
+    const { app } = await makeApp(deps);
+    const created = await createJob(app);
+    expect(created.status).toBe(202);
+    const { jobId } = (await created.json()) as { jobId: string };
+    deps.db
+      .update(schema.jobs)
+      .set({
+        usageMicroUsd: fixture.usageMicroUsd,
+        reservation: JSON.stringify({ amountMicroUsd: fixture.amountMicroUsd, sizeClass: 'small', confidence: 'low' }),
+      })
+      .where(eq(schema.jobs.id, jobId))
+      .run();
+
+    const response = await app.request(`/api/v1/jobs/${jobId}`, { headers: asUser(ids.user) });
+    expect(response.status).toBe(200);
+    const job = await response.json();
+    expect(job).toMatchObject({
+      reservationUnits: fixture.reservationUnits,
+      reservationUsedPercent: fixture.reservationUsedPercent,
+    });
+    expect(job).not.toHaveProperty('usageMicroUsd');
+    expect(job).not.toHaveProperty('reservation.amountMicroUsd');
+  });
+
   it('returns only scoped daemon model configuration to callers who can read the job', async () => {
     const deps = setup();
     const route = {
