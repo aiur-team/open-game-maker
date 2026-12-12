@@ -186,15 +186,7 @@ export function CogTools({
     ? ['activity', 'versions', 'variants', 'access']
     : ['activity', 'versions', 'variants'];
   const scoreReview = onReviewScores && (
-    <GlassMenuItem
-      className="mf-tile"
-      onClick={onReviewScores}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter') return;
-        event.preventDefault();
-        onReviewScores();
-      }}
-    >
+    <GlassMenuItem className="mf-tile" onClick={onReviewScores}>
       <span className="mf-tint" style={{ '--k': 'var(--green-b)' } as React.CSSProperties}>
         <Icon name="eye" />
       </span>

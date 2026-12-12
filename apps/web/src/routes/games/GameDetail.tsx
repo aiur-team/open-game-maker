@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from 'react';
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
@@ -24,6 +24,30 @@ const genreKeys = new Set(STATIC_STEPS.genre.options.map(({ id }) => id));
 const playModeKeys = new Set(['coop', 'versus', 'online', 'bots', 'pass']);
 
 const tagPalette = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple'].map((name) => `var(--${name}-b)`);
+const spotlightControls = '.games-close, .games-spotlight-actions > button, .mf-tiles > button';
+
+function handleSpotlightControls(event: KeyboardEvent<HTMLElement>) {
+  const { key, target, currentTarget } = event;
+  if (event.defaultPrevented || !(target instanceof HTMLButtonElement) || !currentTarget.contains(target)) return;
+  if (!target.matches(spotlightControls)) return;
+
+  if (key === 'Enter') {
+    // These buttons use native clicks or the gamepad's click fallback, so spatial navigation must leave Enter alone.
+    event.stopPropagation();
+    return;
+  }
+  const step = key === 'ArrowRight' || key === 'ArrowDown' ? 1 : key === 'ArrowLeft' || key === 'ArrowUp' ? -1 : 0;
+  if (!step) return;
+
+  const buttons = [...currentTarget.querySelectorAll<HTMLButtonElement>(spotlightControls)].filter(
+    (button) => !button.disabled,
+  );
+  const index = buttons.indexOf(target);
+  if (index < 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  buttons[index + step]?.focus();
+}
 
 function tagColor(key: string): string {
   const known = curatedColors.get(key);
@@ -134,6 +158,8 @@ export function GameDetail({
         if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
           event.preventDefault();
           onClose();
+        } else if (onReviewScores && !editLoading) {
+          handleSpotlightControls(event);
         }
       }}
     >

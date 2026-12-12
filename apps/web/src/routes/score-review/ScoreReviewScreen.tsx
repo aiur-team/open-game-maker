@@ -44,6 +44,17 @@ const flagLabels = new Map([
 const scoreFormat = new Intl.NumberFormat();
 const dateFormat = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric' });
 
+function isAccountChanged(error: unknown): boolean {
+  return (
+    error instanceof ApiError &&
+    error.status === 409 &&
+    error.body !== null &&
+    typeof error.body === 'object' &&
+    'error' in error.body &&
+    error.body.error === 'account_changed'
+  );
+}
+
 export function ScoreReviewScreen() {
   const { gameId = '' } = useParams();
   const { data: session } = useSession();
@@ -60,6 +71,7 @@ export function ScoreReviewScreen() {
   const client = useQueryClient();
   const path = scoresPath(gameId);
   const key = ['score-review', gameId, userId, sessionId] as const;
+  const headers = userId ? { 'x-ogm-score-account': userId } : undefined;
   const viewingAsPlayer = viewAs === 'player';
   const game = useQuery({
     queryKey: ['score-review-access', gameId, userId, sessionId],
@@ -82,28 +94,30 @@ export function ScoreReviewScreen() {
   const queue = useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
-      withDeadline(signal, (requestSignal) => api<ReviewQueue>(`${path}/review`, { signal: requestSignal })),
+      withDeadline(signal, (requestSignal) => api<ReviewQueue>(`${path}/review`, { headers, signal: requestSignal })),
     enabled: canReview,
     gcTime: 0,
     staleTime: 0,
     retry: false,
   });
   const decide = useMutation({
+    mutationKey: key,
     mutationFn: ({ id, action }: { id: string; action: ReviewAction }) =>
       withDeadline(new AbortController().signal, (signal) =>
-        api(`${path}/${encodeURIComponent(id)}`, { method: 'PATCH', json: { action }, signal }),
+        api(`${path}/${encodeURIComponent(id)}`, { method: 'PATCH', json: { action }, headers, signal }),
       ),
-    onSuccess: (_result, { id }) => {
+    onSuccess: (_result, { id, action }) => {
       if (document.activeElement?.getAttribute('data-score-review-id') === id) back.ref.current?.focus();
       client.setQueryData<ReviewQueue>(key, (current) =>
         current ? { entries: current.entries.filter((score) => score.id !== id) } : current,
       );
       void client.invalidateQueries({ queryKey: key });
+      if (action === 'approve') void client.invalidateQueries({ queryKey: ['games', userId] });
     },
     onError: (error) => {
       if (error instanceof ApiError && [404, 409].includes(error.status)) {
         back.ref.current?.focus();
-        void client.invalidateQueries({ queryKey: key });
+        if (!isAccountChanged(error)) void client.invalidateQueries({ queryKey: key });
       }
     },
   });
@@ -112,10 +126,14 @@ export function ScoreReviewScreen() {
   const denied = [game.error, queue.error, decide.error].some(
     (error) => error instanceof ApiError && [401, 403].includes(error.status),
   );
+  const accountChanged = isAccountChanged(queue.error) || isAccountChanged(decide.error);
   const unavailable = denied || viewingAsPlayer || (game.isSuccess && !canReview);
   const requestError = game.isError ? game : queue.isError ? queue : undefined;
   const tryAgain = () => void requestError?.refetch();
-  const retry = useFocusable({ focusable: Boolean(requestError && !unavailable), onEnterPress: tryAgain });
+  const retry = useFocusable({
+    focusable: Boolean(requestError && !unavailable && !accountChanged),
+    onEnterPress: tryAgain,
+  });
   const waiting = game.isPending || queue.isPending;
 
   return (
@@ -136,7 +154,9 @@ export function ScoreReviewScreen() {
           <h1>Review scores</h1>
         </header>
         <div className="score-review-body">
-          {unavailable ? (
+          {accountChanged ? (
+            <p role="alert">Your account changed. Reload this page to review scores.</p>
+          ) : unavailable ? (
             <p role="alert">You don’t have access to review these scores.</p>
           ) : requestError ? (
             <p role="alert">

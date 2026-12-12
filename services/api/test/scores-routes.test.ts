@@ -290,6 +290,27 @@ it('withdraws review access when the game owner becomes a Player', async () => {
   expect((await review(firstId, 'approve')).status).toBe(403);
 });
 
+it('rejects review requests from a tab whose signed-in account changed', async () => {
+  const { app, deps, reviewQueue, submit } = await scoreApp();
+  deps.db.update(schema.games).set({ visibility: 'listed' }).run();
+  expect((await submit({ ...body, value: 9999 })).status).toBe(200);
+  // Both the old and current accounts can review this game.
+  expect((await reviewQueue(admin)).status).toBe(200);
+  const headers = { ...asUser(admin), 'x-ogm-score-account': ids.user };
+
+  const queue = await app.request(`${path}/review`, { headers });
+  expect(queue.status).toBe(409);
+  expect(await queue.json()).toMatchObject({ error: 'account_changed' });
+  const decision = await app.request(`${path}/${firstId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ action: 'approve' }),
+    headers: { ...headers, 'content-type': 'application/json' },
+  });
+  expect(decision.status).toBe(409);
+  expect(await decision.json()).toMatchObject({ error: 'account_changed' });
+  expect(await (await reviewQueue()).json()).toMatchObject({ entries: [{ id: firstId }] });
+});
+
 it('keeps a hidden score visible only to its player and scopes decisions to the requested game', async () => {
   const { deps, scores, review, reviewQueue } = await scoreApp();
   deps.db.update(schema.games).set({ visibility: 'listed' }).run();

@@ -46,10 +46,15 @@ export function setup(deps: AppDeps): void {
 type UserPrincipal = Extract<Principal, { kind: 'user' }>;
 type WebScoreResult = ScoreSubmitResult & { flags: string[] };
 
-function playableGame(c: Parameters<typeof requirePrincipal>[0]): { principal: UserPrincipal; game: GameRow } {
+function scorePrincipal(c: Parameters<typeof requirePrincipal>[0]): UserPrincipal {
   const principal = requirePrincipal(c, ['user']);
   const expectedAccount = c.req.header('x-ogm-score-account');
   if (expectedAccount && expectedAccount !== principal.userId) throw new HttpError(409, 'account_changed');
+  return principal;
+}
+
+function playableGame(c: Parameters<typeof requirePrincipal>[0]): { principal: UserPrincipal; game: GameRow } {
+  const principal = scorePrincipal(c);
   const actor = actorFromPrincipal(principal);
   const { db } = c.get('deps');
   const gameId = c.req.param('gameId');
@@ -68,7 +73,7 @@ function playableGame(c: Parameters<typeof requirePrincipal>[0]): { principal: U
 }
 
 function reviewableGame(c: Parameters<typeof requirePrincipal>[0]): GameRow {
-  const principal = requirePrincipal(c, ['user']);
+  const principal = scorePrincipal(c);
   const deps = c.get('deps');
   const gameId = c.req.param('gameId');
   if (!gameId) throw new HttpError(400, 'invalid_request');

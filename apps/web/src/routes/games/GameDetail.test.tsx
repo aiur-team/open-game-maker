@@ -1,6 +1,8 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { initFocus } from '../../lib/input';
 import { detailOf, gameAccent, GameDetail } from './GameDetail';
 import { GameTrailer } from './GameTrailer';
 import { mergeShowcase } from './showcase';
@@ -8,6 +10,7 @@ import records from './showcase-data.json';
 import type { GameSummary } from './types';
 
 vi.mock('../../features/commands-inbox/CommandsInbox', () => ({ CommandsInbox: () => null }));
+vi.mock('../../features/game-menu/family/useActivity', () => ({ useActivity: () => ({ rows: [] }) }));
 
 beforeEach(() => {
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
@@ -120,6 +123,40 @@ describe('game detail', () => {
     expect(onReviewScores).toHaveBeenCalledOnce();
     expect(screen.getByRole('button', { name: 'Play Blobs' })).toBeEnabled();
     expect(screen.getByRole('button', { name: 'Edit Blobs' })).toBeEnabled();
+  });
+  it('reaches score review from game detail using controller directions and confirm', () => {
+    initFocus();
+    const onReviewScores = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <GameDetail
+          game={{ ...blobs, canManageRelease: true }}
+          canManage
+          onPlay={vi.fn()}
+          onClose={vi.fn()}
+          onReviewScores={onReviewScores}
+        />
+      </QueryClientProvider>,
+    );
+    const press = (key: string) => {
+      const target = document.activeElement as HTMLButtonElement;
+      // The gamepad clicks the focused button when its synthetic Enter was not canceled.
+      if (fireEvent.keyDown(target, { key }) && key === 'Enter') fireEvent.click(target);
+    };
+
+    expect(screen.getByRole('button', { name: 'Close game' })).toHaveFocus();
+    press('ArrowDown');
+    expect(screen.getByRole('button', { name: 'Play Blobs' })).toHaveFocus();
+    press('ArrowRight');
+    expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveFocus();
+    press('Enter');
+    expect(screen.getByRole('button', { name: 'Activity' })).toHaveFocus();
+    press('ArrowRight');
+    press('ArrowDown');
+    press('ArrowRight');
+    expect(screen.getByRole('button', { name: 'Review scores' })).toHaveFocus();
+    press('Enter');
+    expect(onReviewScores).toHaveBeenCalledOnce();
   });
   it('can dismiss with Escape as soon as the detail is committed', () => {
     const onClose = vi.fn();
