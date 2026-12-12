@@ -1,5 +1,6 @@
 import { readFile, writeFile, mkdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
+import sharp from 'sharp';
 import { afterEach, describe, expect, it } from 'vitest';
 import { gm, library, tempDir } from './helpers.js';
 import { filterLicensedItems } from '../src/packs/license-map.js';
@@ -194,4 +195,48 @@ describe('pack discovery', () => {
     expect(invalid.code).toBe(2);
     expect(invalid.err.join('\n')).toContain('unknown style family');
   }, 120_000);
+
+  it('reimports the same legacy perspective without a metadata conflict', async () => {
+    const root = tempDir('packs-legacy-view-');
+    roots.push(root);
+    const input = join(root, 'input');
+    await mkdir(input);
+    await writeFile(join(input, 'scene.unity'), 'scene data');
+    await sharp({ create: { width: 16, height: 16, channels: 4, background: '#ff00ffff' } })
+      .png()
+      .toFile(join(input, 'sprite.png'));
+    const args = ['packs', 'import', input, '--id', 'test-view', '--version', '1', '--style', 'isometric-2d'];
+    const options = { env: { OGM_ASSETS_ROOT: root } };
+    const first = await gm(args, options);
+    expect(first.code, first.err.join('\n')).toBe(0);
+    const card = JSON.parse(await readFile(join(root, 'packs/test-view/collection.card.json'), 'utf8'));
+    expect(card.style_family).toBeUndefined();
+    expect(card.collection_info.drawn_view).toBe('iso');
+    expect(
+      JSON.parse(await readFile(join(root, 'packs/test-view/cards/sprite.card.json'), 'utf8')).sprite.drawn_view,
+    ).toBe('iso');
+    const taxonomyPath = join(root, 'packs/test-view/taxonomy.v1.json');
+    const before = JSON.parse(await readFile(taxonomyPath, 'utf8')) as { source: string; assets: { id: string }[] };
+    const updatedArgs = [...args, '--title', 'Updated view'];
+    const again = await gm(updatedArgs, options);
+    expect(again.code, again.err.join('\n')).toBe(0);
+    const after = JSON.parse(await readFile(taxonomyPath, 'utf8')) as { source: string; assets: { id: string }[] };
+    expect(after.source).not.toBe(before.source);
+    expect(after.assets.map((asset) => asset.id)).toEqual(before.assets.map((asset) => asset.id));
+    await rm(taxonomyPath);
+    const restored = await gm(updatedArgs, options);
+    expect(restored.code, restored.err.join('\n')).toBe(0);
+    expect(JSON.parse(await readFile(taxonomyPath, 'utf8')).source).toBe(after.source);
+    await rm(taxonomyPath);
+    await mkdir(taxonomyPath);
+    const obstructed = await gm([...args, '--title', 'Retried view', '--json'], options);
+    expect(obstructed.code, obstructed.err.join('\n')).toBe(0);
+    expect(JSON.parse(obstructed.out[0])).toMatchObject({
+      status: 'quarantined',
+      taxonomy_error: expect.stringContaining('taxonomy.v1.json'),
+    });
+    expect(JSON.parse(await readFile(join(root, 'packs/test-view/collection.card.json'), 'utf8')).title).toBe(
+      'Retried view',
+    );
+  }, 240_000);
 });

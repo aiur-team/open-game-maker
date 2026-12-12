@@ -111,16 +111,57 @@ async function createInvite(
   });
 }
 
-function tokenFrom(mail: RecordingMailSender, index = -1): string {
-  const message = mail.messages.at(index);
-  const match = /\/join\/([A-Za-z0-9_-]+)/.exec(message?.text ?? '');
-  if (!match) throw new Error('invite token missing from mail');
-  return match[1];
+function invitationUrl(mail: RecordingMailSender): URL {
+  const url = /https?:\/\/\S+$/.exec(mail.messages.at(-1)?.text ?? '')?.[0];
+  if (!url) throw new Error('invite URL missing from mail');
+  return new URL(url);
+}
+
+function tokenFrom(mail: RecordingMailSender): string {
+  const link = invitationUrl(mail);
+  const token = link.searchParams.get('invite') ?? /^\/join\/([A-Za-z0-9_-]+)$/.exec(link.pathname)?.[1];
+  if (!token) throw new Error('invite token missing from mail');
+  return token;
 }
 
 const play = (email = invitee.email) => ({ kind: 'play', email, gameId: 'g-private' });
 
 describe('invitation routes', () => {
+  it('emails a welcome link, lists the play invite as pending, and grants the game on acceptance', async () => {
+    const { deps, mail } = setup();
+    const { app } = await makeApp(deps);
+    const created = await createInvite(app, creator, play());
+    expect(created.status).toBe(201);
+    const { id } = (await created.json()) as { id: string };
+
+    const pending = await app.request('/api/v1/admin/invites', { headers: asUser(admin.userId) });
+    expect(pending.status).toBe(200);
+    expect(await pending.json()).toMatchObject({
+      invitations: [{ id, email: invitee.email, kind: 'play', acceptedAt: null, revokedAt: null }],
+    });
+    expect(deps.db.select().from(schema.gameGrants).all()).toEqual([]);
+
+    expect(mail.messages).toHaveLength(1);
+    expect(mail.messages[0]?.to).toBe(invitee.email);
+    const link = invitationUrl(mail);
+    expect(link.origin).toBe(deps.config.appOrigin);
+    expect(link.pathname).toBe('/welcome');
+    const token = link.searchParams.get('invite');
+    expect(token).toBeTruthy();
+
+    const accepted = await app.request(`/api/v1/invites/${token}/accept`, {
+      method: 'POST',
+      headers: asUser(invitee.userId),
+    });
+    expect(accepted.status).toBe(200);
+    expect(await accepted.json()).toEqual({ kind: 'play', gameId: 'g-private' });
+    expect(deps.db.select().from(schema.gameGrants).get()).toMatchObject({
+      gameId: 'g-private',
+      userId: invitee.userId,
+      sourceInviteId: id,
+    });
+  });
+
   it('adds the invitee to the allow list on acceptance, so they stay signed in after the invitation closes', async () => {
     const { deps, mail } = setup();
     const { app } = await makeApp(deps);
@@ -169,8 +210,8 @@ describe('invitation routes', () => {
     expect(await response.json()).toEqual({ error: 'not_allowed' });
   });
 
-  // A play invitation's mail link is /join/<token>; opening it must grant play, not fail as a missing room.
-  it('accepts a play invitation from its join link and lets only the invitee reopen it', async () => {
+  // Older play invitations emailed a join link. Those links still grant access to the intended invitee.
+  it('accepts a play invitation from the legacy join route', async () => {
     const { deps, mail } = setup();
     const { app } = await makeApp(deps);
     await createInvite(app, creator, play());
@@ -335,7 +376,7 @@ describe('invitation routes', () => {
     expect(await response.json()).toEqual({ error: 'mail_failed' });
     expect(deps.db.select().from(schema.invitations).all()).toEqual([]);
     expect(deps.lines).toContainEqual(expect.objectContaining({ event: 'invite-mail-failed', reason: 'send_failed' }));
-    expect(deps.lines.some((line) => JSON.stringify(line).includes('/join/'))).toBe(false);
+    expect(deps.lines.some((line) => JSON.stringify(line).includes('/welcome?invite='))).toBe(false);
   });
 
   it('allows ten invitations per inviter in a rolling day and rejects the eleventh', async () => {
