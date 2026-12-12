@@ -4,6 +4,10 @@
 - Tag `v0.18.0`
 - Commit `d7215b0ad3fc2c562e8317fd9bca058fd4863804`
 - Fetched 2026-12-12
-- No local patches
+- Local patch adds an opt-in structured-clone mode to binary object IO for
+  `src/core/clone.c`. The mode copies enumerable string-keyed properties,
+  preserves sparse arrays and graph identity, snapshots collections before
+  getters run, and rejects unsupported values with `DataCloneError`. Default
+  binary object serialization is unchanged.
 
 This directory contains the files required to build the runtime engine. When upgrading the engine, re-record the fixture work-unit counts and re-baseline `perf/budgets.json` in the same PR.

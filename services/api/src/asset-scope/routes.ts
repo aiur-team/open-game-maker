@@ -28,6 +28,28 @@ type Options = { artists: Option[]; styles: Option[]; packs: PackOption[] };
 
 const cached = new WeakMap<CatalogIndex['assets'], Options>();
 
+const artistNames = new Map([
+  ['kaykit', 'KayKit'],
+  ['smallscaleint', 'SmallScaleInt'],
+]);
+
+function labelFromId(id: string): string {
+  return id
+    .replaceAll('-', ' ')
+    .replace(/\blowpoly\b/gu, 'low-poly')
+    .replace(/\b[23]d\b/gu, (dimension) => dimension.toUpperCase())
+    .replace(/^[a-z]/u, (initial) => initial.toUpperCase());
+}
+
+function artistLabel(id: string, vendor: string): string {
+  const name = vendor.trim();
+  const vendorId = name
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/gu, '-')
+    .replace(/^-+|-+$/gu, '');
+  return artistNames.get(id) ?? (vendorId === id && name !== id ? name : labelFromId(id));
+}
+
 /** Artists, styles, packs and sub-packs a scope can name, with counts and one preview per pack (#2382). */
 export function scopeOptions(index: CatalogIndex): Options {
   const hit = cached.get(index.assets);
@@ -39,7 +61,8 @@ export function scopeOptions(index: CatalogIndex): Options {
     // The pack's collection card speaks for it; otherwise its first asset with a picture.
     const collection = asset.cardType === 'collection';
     const current = previews.get(asset.pack.id);
-    if ((asset.previews.thumb || asset.previews.specimen) && (!current || (collection && !current.collection)))
+    const { thumb, specimen, diorama, sheet } = asset.previews;
+    if ((thumb || specimen || diorama || sheet) && (!current || (collection && !current.collection)))
       previews.set(asset.pack.id, { media: asset.previews, collection });
     if (!subpackIds.size || asset.cardType === 'collection') continue;
     // Each prefix ending at a '/' or '@' is looked up once: a loop over every sub-pack per asset ran for minutes on
@@ -51,7 +74,9 @@ export function scopeOptions(index: CatalogIndex): Options {
       if (subpackIds.has(id)) subpackAssets.set(id, (subpackAssets.get(id) ?? 0) + 1);
     }
   }
-  const setLabels = new Map(loadFamilies().flatMap((family) => family.sets.map((set) => [set.id, set.label])));
+  const styleLabels = new Map(
+    loadFamilies().flatMap((family) => [family, ...family.sets].map(({ id, label }) => [id, label] as const)),
+  );
   const artists = new Map<string, Option>();
   const styles = new Map<string, Option>();
   const packs: PackOption[] = [];
@@ -59,13 +84,18 @@ export function scopeOptions(index: CatalogIndex): Options {
     const assets = Object.values(pack.counts).reduce((sum: number, n) => sum + (n ?? 0), 0);
     const artist = pack.artist ?? null;
     if (artist) {
-      const entry = artists.get(artist) ?? { id: artist, label: pack.vendor || artist, packs: 0, assets: 0 };
+      const entry = artists.get(artist) ?? { id: artist, label: artistLabel(artist, pack.vendor), packs: 0, assets: 0 };
       entry.packs += 1;
       entry.assets += assets;
       artists.set(artist, entry);
     }
     for (const style of pack.styles ?? []) {
-      const entry = styles.get(style) ?? { id: style, label: setLabels.get(style) ?? style, packs: 0, assets: 0 };
+      const entry = styles.get(style) ?? {
+        id: style,
+        label: styleLabels.get(style) ?? labelFromId(style),
+        packs: 0,
+        assets: 0,
+      };
       entry.packs += 1;
       entry.assets += assets;
       styles.set(style, entry);

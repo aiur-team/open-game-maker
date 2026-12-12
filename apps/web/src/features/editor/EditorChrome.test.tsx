@@ -5,7 +5,27 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { GameManifest } from '@ogm/contracts/browser';
 
 import { EditorChrome } from './EditorChrome';
+import { PanelNavigationContext } from './panel-navigation';
 import type { EditorSessionState } from './session';
+
+vi.mock('./EditorAssetPicker', () => ({
+  EditorAssetPicker: ({ onAdd }: { onAdd(): void }) => <button onClick={onAdd}>Add from the catalogue</button>,
+}));
+vi.mock('../../components/asset-browser/AssetBrowser', () => ({
+  AssetBrowser: ({
+    game,
+    surface,
+    onAttach,
+  }: {
+    game: { id: string; name: string };
+    surface: string;
+    onAttach(items: { id: string; name: string }[]): void;
+  }) => (
+    <button onClick={() => onAttach([{ id: 'knight', name: 'Knight' }])}>
+      {surface}: {game.name}
+    </button>
+  ),
+}));
 
 const manifest = {
   palette: {
@@ -48,6 +68,53 @@ function Screen() {
 afterEach(cleanup);
 
 describe('EditorChrome', () => {
+  it('opens the shared picks sheet over the editor and sends IDs to the existing chat', () => {
+    const onAttachAssets = vi.fn();
+    const openChat = vi.fn();
+    const withAssetSlot = {
+      ...manifest,
+      controls: [
+        {
+          id: 'world.music',
+          label: 'Music',
+          scope: 'global',
+          path: '/globals/world.music',
+          widget: { kind: 'asset', assetKind: 'music' },
+          default: { id: 'original' },
+        },
+      ],
+    };
+    render(
+      <PanelNavigationContext.Provider
+        value={{ chat: vi.fn(), closeChat: vi.fn(), map: vi.fn(), closeMap: vi.fn(), openChat }}
+      >
+        <EditorChrome
+          gameId="game"
+          gameName="Sample"
+          manifest={withAssetSlot}
+          session={session}
+          onCommand={vi.fn()}
+          onTool={vi.fn()}
+          onUndo={vi.fn()}
+          onRedo={vi.fn()}
+          onDelete={vi.fn()}
+          onDuplicate={vi.fn()}
+          onInstanceCount={vi.fn()}
+          onAttachAssets={onAttachAssets}
+        />
+      </PanelNavigationContext.Provider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    expect(screen.getByRole('region', { name: 'Add assets' })).toHaveClass('ogm-glass-sheet');
+    fireEvent.click(screen.getByRole('button', { name: 'Back to the editor' }));
+    expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'picks: Sample' }));
+    expect(onAttachAssets).toHaveBeenCalledWith([{ id: 'knight', name: 'Knight' }]);
+    expect(openChat).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('region', { name: 'Add assets' })).toBeNull();
+  });
   it('opens the first category with a placeable starter item', () => {
     const starter = {
       ...manifest,

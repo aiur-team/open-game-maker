@@ -13,6 +13,7 @@ export {
 export {
   GlassActivityBanner,
   GlassActivityRow,
+  GlassAssetChip,
   GlassChatMessage,
   GlassComposerChrome,
   GlassMenu,
@@ -29,6 +30,7 @@ export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice } from './Glas
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';
+export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
 export { AnimationPreview } from './catalogue/AnimationPreview';
 export { EditorPicker, type EditorPickerAsset, type EditorAssetSelection } from './catalogue/EditorPicker';
 export { CatalogueDetail } from './catalogue/CatalogueDetail';
@@ -59,3 +61,16 @@ export {
 } from './GlassDevPanel';
 export { GlassEditorActivityBanner, GlassEditorTopBar } from './GlassEditorChrome';
 export { GlassToolRail } from './GlassToolRail';
+export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
+export type {
+  AssetBrowserCategory,
+  AssetBrowserFacet,
+  AssetBrowserGroup,
+  AssetBrowserImage,
+  AssetBrowserItem,
+  AssetBrowserScope,
+  AssetBrowserSort,
+  AssetBrowserSurface,
+  AssetBrowserWaveformLoader,
+  GlassAssetBrowserProps,
+} from './asset-browser/types';

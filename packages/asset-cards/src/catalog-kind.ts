@@ -4,6 +4,7 @@ import { extname } from 'node:path';
 export const CATALOG_KINDS = [
   'sprite',
   'sheet',
+  'texture',
   'model',
   'animation',
   'map',
@@ -24,7 +25,7 @@ export function sourceFileKind(file: string, pack: { id: string; title?: string 
   const ext = extname(file).toLowerCase();
   const hints = `${pack.id} ${pack.title ?? ''} ${file}`.toLowerCase();
   if (['.ttf', '.otf'].includes(ext)) return 'font';
-  if (['.mp3', '.ogg', '.wav', '.flac', '.m4a'].includes(ext)) {
+  if (['.mp3', '.ogg', '.opus', '.wav', '.flac', '.m4a', '.aif', '.aiff'].includes(ext)) {
     if (/\b(voice|voices|voiceover|dialogue|vocal)\b/.test(hints)) return 'voice';
     return /\b(music|track|soundtrack|song|jingle)\b/.test(hints) ? 'music' : 'sfx';
   }
@@ -60,6 +61,8 @@ export function catalogKind(kind: string, subkind = ''): CatalogKind | undefined
       return 'tile';
     case 'sheet':
       return 'sheet';
+    case 'texture':
+      return 'texture';
     case 'vfx':
     case 'effect':
       return 'effect';

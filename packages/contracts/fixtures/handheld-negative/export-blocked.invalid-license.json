@@ -1,0 +1,21 @@
+{
+  "error": "export_blocked",
+  "message": "2 assets cannot leave OGM in a shareable export",
+  "details": {
+    "blockers": [
+      {
+        "kind": "rights",
+        "reason": "audience is private",
+        "assetId": "t3:lantern-lab/rom",
+        "pack": "lantern-lab"
+      },
+      {
+        "kind": "rights",
+        "reason": "licence is NOASSERTION",
+        "assetId": "t1:sample-tiles/tiles-01",
+        "pack": "sample-tiles",
+        "license": ""
+      }
+    ]
+  }
+}

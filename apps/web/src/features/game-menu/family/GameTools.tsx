@@ -1,9 +1,19 @@
 import { useIsMutating, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 
-import { GlassMenuItem, GlassOrb, GlassRow, GlassSegmented } from '../../../components/glass';
+import {
+  GlassButton,
+  GlassDialog,
+  GlassField,
+  GlassInput,
+  GlassMenuItem,
+  GlassOrb,
+  GlassRow,
+  GlassSegmented,
+} from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import { api } from '../../../lib/api/client';
+import { adminKeys } from '../../../routes/admin/api';
 import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { VariantsTool } from './VariantsTool';
@@ -86,6 +96,73 @@ const ACCESS = [
   { value: 'edit', icon: 'edit', label: 'Edit' },
 ] as const;
 
+function InviteByEmail({ gameId }: { gameId: string }) {
+  const queryClient = useQueryClient();
+  const fieldId = useId();
+  const [open, setOpen] = useState(false);
+  const [email, setEmail] = useState('');
+  const invite = useMutation({
+    mutationFn: (recipient: string) =>
+      api('/invites', { method: 'POST', json: { kind: 'play', email: recipient, gameId } }),
+    retry: false,
+    onSuccess: () => {
+      setOpen(false);
+      void queryClient.invalidateQueries({ queryKey: adminKeys.invites() });
+    },
+  });
+
+  function close() {
+    if (!invite.isPending) setOpen(false);
+  }
+
+  return (
+    <>
+      <GlassMenuItem
+        onClick={() => {
+          invite.reset();
+          setEmail('');
+          setOpen(true);
+        }}
+      >
+        Invite by email
+      </GlassMenuItem>
+      {invite.isSuccess ? <p role="status">Invitation sent.</p> : null}
+      {open ? (
+        <GlassDialog title="Invite by email" onClose={close}>
+          <form
+            onSubmit={(event) => {
+              event.preventDefault();
+              const recipient = email.trim();
+              if (recipient && !invite.isPending) invite.mutate(recipient);
+            }}
+          >
+            <GlassField id={fieldId} label="Email">
+              <GlassInput
+                id={fieldId}
+                type="email"
+                autoComplete="email"
+                required
+                disabled={invite.isPending}
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+            </GlassField>
+            {invite.isError ? <p role="alert">Couldn’t send the invitation. Try again.</p> : null}
+            <div className="mf-quiet">
+              <GlassButton size="sm" disabled={invite.isPending} onClick={close}>
+                Cancel
+              </GlassButton>
+              <GlassButton tone="go" size="sm" type="submit" disabled={invite.isPending}>
+                {invite.isPending ? 'Sending…' : 'Send invitation'}
+              </GlassButton>
+            </div>
+          </form>
+        </GlassDialog>
+      ) : null}
+    </>
+  );
+}
+
 function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
   const queryClient = useQueryClient();
   const mutationKey = ['game-access-update', gameId] as const;
@@ -135,6 +212,7 @@ function AccessTool({ gameId, ownerId }: { gameId: string; ownerId: string }) {
             </GlassRow>
           );
         })}
+        {users.isSuccess ? <InviteByEmail key={gameId} gameId={gameId} /> : null}
       </div>
       {update.isError ? <p role="alert">Couldn’t change access.</p> : null}
     </>

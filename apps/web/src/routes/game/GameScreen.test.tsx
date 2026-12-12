@@ -15,6 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { OgmHost } from '../../app/testHook';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { App } from '../../app/App';
+import { queryClient } from '../../app/query';
 import { GlassEditorTopBar } from '../../components/glass';
 import { bugContext } from '../../features/bug-report';
 import { GamesScreen } from '../games/GamesScreen';
@@ -204,7 +205,10 @@ vi.mock('../../features/room/useRoomRuntime', async (importOriginal) => {
     },
   };
 });
-vi.mock('../games/useBranches', () => ({ useBranches: () => ({ data: branchList.value }) }));
+vi.mock('../games/useBranches', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../games/useBranches')>()),
+  useBranches: () => ({ data: branchList.value }),
+}));
 vi.mock('../../features/editor/frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/editor/frame')>()),
   ...host,
@@ -2799,7 +2803,7 @@ describe('loading music', () => {
     await waitFor(() => expect(lastCall()?.[0]).toBe('editor'));
   });
 
-  it('keeps the real list and menu music through the real editor first frame', async () => {
+  it('opens the editor with one click when the game detail is already fresh', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: RequestInfo | URL) => {
@@ -2812,7 +2816,13 @@ describe('loading music', () => {
         return new Response(JSON.stringify(body), { headers: { 'content-type': 'application/json' } });
       }),
     );
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const client = new QueryClient({ defaultOptions: queryClient.getDefaultOptions() });
+    client.setQueryData(['game', 'game', 'owner', undefined], {
+      id: 'game',
+      title: 'Goblin Cellar',
+      ownerId: 'owner',
+      canEdit: true,
+    });
     const router = createMemoryRouter(
       [
         {
@@ -2834,11 +2844,14 @@ describe('loading music', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Goblin Cellar' }, { timeout: 10_000 }));
+    expect(router.state.location).toMatchObject({ pathname: '/g/game', search: '?mode=edit' });
+    await waitFor(() => expect(editorApi.getGame).toHaveBeenCalledWith('game'));
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 10_000 });
     expect(screen.getByRole('button', { name: 'Edit Goblin Cellar' })).toHaveAttribute('aria-busy', 'true');
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
     act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.(shown));
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Goblin Cellar' })).toBeNull());
+    expect(screen.getByRole('region', { name: 'Play and edit' })).toHaveClass('is-editing');
     expect(screen.queryByText('Title screen')).toBeNull();
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
   }, 30_000);

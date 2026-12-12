@@ -228,11 +228,15 @@ export async function buildIndex(root: string): Promise<CardIndex> {
 }
 
 /** Resolve only named packs, without reading or writing the library-wide index. Invalid/path-like ids are ignored. */
-export async function buildPackIndex(root: string, packIds: readonly string[]): Promise<CardIndex> {
+export async function buildPackIndex(
+  root: string,
+  packIds: readonly string[],
+  { includeInspiration = false } = {},
+): Promise<CardIndex> {
   const files: string[] = [];
+  const tops = includeInspiration ? TOPS : ['packs', 'sets'];
   for (const id of [...new Set(packIds)].filter((candidate) => PACK_ID.test(candidate)).sort()) {
-    files.push(...(await cardFilesFor(root, 'packs', id)));
-    files.push(...(await cardFilesFor(root, 'sets', id)));
+    for (const top of tops) files.push(...(await cardFilesFor(root, top, id)));
   }
   return buildFromFiles(root, files);
 }
