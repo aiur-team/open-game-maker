@@ -40,6 +40,7 @@ export function CatalogueDetailScreen({
   const camera = search.get('camera');
   const navigate = useNavigate();
   const location = useLocation();
+  const fromCatalogue = (location.state as { catalogue?: boolean } | null)?.catalogue === true;
   const [compareAsset, setCompareAsset] = useState<string>();
   const [flagging, setFlagging] = useState<string>();
   const comparing = compareAsset === assetId;
@@ -187,7 +188,13 @@ export function CatalogueDetailScreen({
           selected: entry.id === item.id,
         }))}
         onSelect={(id) =>
-          onSelectAsset ? onSelectAsset(id) : navigate(`/all/catalogue/asset/${encodeURIComponent(id)}`)
+          onSelectAsset
+            ? onSelectAsset(id)
+            : navigate(`/all/catalogue/asset/${encodeURIComponent(id)}${location.search}`, {
+                // Keep Back one step from the original catalogue level across related previews.
+                replace: fromCatalogue,
+                state: location.state,
+              })
         }
       />
     );
@@ -253,10 +260,7 @@ export function CatalogueDetailScreen({
       onBack={
         onBack ??
         (() =>
-          // Opened from a catalogue level: return to that level rather than the catalogue's top.
-          (location.state as { catalogue?: boolean } | null)?.catalogue
-            ? navigate(-1)
-            : navigate(`/all/catalogue${rigId ? `?rig=${encodeURIComponent(rigId)}` : ''}`))
+          fromCatalogue ? navigate(-1) : navigate(`/all/catalogue${rigId ? `?rig=${encodeURIComponent(rigId)}` : ''}`))
       }
     >
       {player}
