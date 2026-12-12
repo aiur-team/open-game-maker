@@ -29,11 +29,10 @@ function testSaveQr(save: SaveRecord, publicKey: Uint8Array) {
 
   const frames = encodeSaveQrFrames(envelope);
   require(frames && frames.length > 1, 'QuickJS did not encode a multipart save');
-  const qr = renderSaveQr(frames[0]!);
-  require(qr && qr.length >= 21 && qr.length <= 57, 'QuickJS did not render a bounded save QR');
   const collector = new SaveQrCollector();
   let completions = 0;
   for (const frame of [...frames].reverse()) {
+    require(renderSaveQr(frame)?.length === 57, 'QuickJS did not render a version 10 save QR');
     const decoded = collector.push(frame);
     if (decoded) {
       checkRecord(decoded, 'animated QR');

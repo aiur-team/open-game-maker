@@ -60,9 +60,13 @@ export function scoreClaimQr(appBase: string, record: ScoreRecord): boolean[][] 
   return renderQrModules(scoreClaimUrl(appBase, record), 'Byte');
 }
 
-/** Row-major dark modules at error correction level M. */
-export function renderQrModules(text: string, mode: 'Byte' | 'Alphanumeric'): boolean[][] {
-  const qr = qrcode(0, 'M');
+/** Row-major dark modules at error correction level M. Version 0 sizes to the text. */
+export function renderQrModules(
+  text: string,
+  mode: 'Byte' | 'Alphanumeric',
+  version: Parameters<typeof qrcode>[0] = 0,
+): boolean[][] {
+  const qr = qrcode(version, 'M');
   qr.addData(text, mode);
   qr.make();
   const size = qr.getModuleCount();

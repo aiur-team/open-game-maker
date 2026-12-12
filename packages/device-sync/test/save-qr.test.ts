@@ -83,9 +83,11 @@ describe('save QR', () => {
     expect(staticLink).toBe(prefix + Buffer.from(wire).toString('base64url'));
     expect(encodeSaveQrStatic(wire, prefix)).toBeNull();
     const collector = new SaveQrCollector();
-    const complete = required(encodeSaveQrFrames(wire))
-      .map((frame) => collector.push(frame))
-      .filter(Boolean);
+    const frames = required(encodeSaveQrFrames(wire));
+    const lastFrame = required(frames.at(-1));
+    expect(lastFrame.length).toBeLessThan(311);
+    expect(renderAndScan(lastFrame)).toEqual({ modules: 57, text: lastFrame });
+    const complete = frames.map((frame) => collector.push(frame)).filter(Boolean);
     expect(complete).toHaveLength(1);
     for (const restored of [
       decodeSaveQrEnvelope(rawEnvelope(canonical)),

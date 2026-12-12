@@ -79,7 +79,7 @@ export function encodeSaveQrFrames(envelope: Uint8Array): string[] | null {
 export function renderSaveQr(text: string): boolean[][] | null {
   if (text.startsWith('OGS1/')) {
     if (text.length > maxFrameChars || framePattern.exec(text)?.[0] !== text) return null;
-    return renderQrModules(text, 'Alphanumeric');
+    return renderQrModules(text, 'Alphanumeric', 10);
   }
   if (text.length > SAVE_QR_MAX_STATIC_URL_BYTES || /^[!-~]+$/u.exec(text)?.[0] !== text) return null;
   return renderQrModules(text, 'Byte');
