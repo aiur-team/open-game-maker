@@ -9,6 +9,7 @@ import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { answerJobCommand } from '../build-chat/commands';
 import { AiurComposer } from '../build-chat/AiurComposer';
+import { newGameAssetDraftKey } from '../build-chat/asset-draft';
 import { formatUnitCount } from '../build-chat/units';
 import { AiurConversation, draftJobScope, jobScope, type AiurCommandAnswer } from '../aiur/embed';
 import { admitNewGame, type AdmissionResult, type SupportedOffer } from './admit';
@@ -175,6 +176,8 @@ export function ScopeChat({
         dictationTarget={dictationTarget}
         placeholder="Message the builder"
         attachmentsEnabled={Boolean(scopeSession.jobId)}
+        assetDraftKey={newGameAssetDraftKey}
+        assetGame={gameId === 'new-draft' ? undefined : { id: gameId, name: gameId }}
         postText={(_jobId, text, attachments) => scopeSession.send(text, attachments)}
         onOptimistic={scopeSession.jobId ? scopeSession.addMessage : undefined}
       />

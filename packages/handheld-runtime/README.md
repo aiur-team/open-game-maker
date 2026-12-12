@@ -44,4 +44,15 @@ OGMR v1 replays hold standard-gamepad button masks until the next record. Each t
 - `--dump <tick>:<path>` can be repeated. Use `.png` or `.ppm` and zero-based tick indices.
 - `--state-json` prints the final state and its fingerprint. `--trace <file>` writes one fingerprint per tick, including its calculation in the tick's work units. `--stats-json <file>` writes the run summary. `--quiet` suppresses per-window performance lines.
 - `--seed <u32>` defaults to 1. `OGM_EPOCH_MS` overrides the virtual Date epoch. `--real-time` uses the host clock and QuickJS's default random generator.
+- `--worker-sync` runs each worker message inline in a separate JavaScript runtime. The worker's clock follows the simulation tick, and its random sequence uses the run seed. Use this mode for replay and parity checks.
 - `OGM_MEM_KB` sets the JavaScript heap cap in KiB. An uncaught out-of-memory error exits with status 3.
+
+## Game worker
+
+`ogm.worker` provides an isolated realm for work such as a CPU opponent's search. Handheld and browser hosts can expose the channel as `HostApi.worker` using the adapters in `js/host/worker.ts`.
+
+Call `worker.start('cpu-worker.mjs')` with a self-contained JavaScript module relative to the game bundle. The module assigns `globalThis.onmessage = ({ data }) => { … }` and calls `postMessage(result)` to publish a reply. The game sends input with `worker.postMessage(view)` and polls `worker.takeMessage()` during its tick. Polling consumes the latest available `{ data }` envelope or returns `undefined` if there is none. A worker failure is reported when polling, and `worker.terminate()` clears the channel so a later match can start a new worker.
+
+Each direction replaces its pending value when a newer one arrives. Messages copy the value at send time using structured clone. The handheld runtime supports plain objects, arrays, Map, Set, Date, ArrayBuffer, typed arrays, and shared references and cycles within those values. Functions throw `DataCloneError`. Use message callbacks and Promise microtasks for portable worker logic.
+
+In ordinary handheld play the worker runs on a separate pthread and uses the second CPU when available. In `--worker-sync` mode the worker handles each send before control returns to the game, so the result is available on the same tick.

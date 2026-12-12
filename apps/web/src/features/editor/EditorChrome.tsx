@@ -10,7 +10,8 @@ import {
   type PlacementResult,
 } from '@ogm/contracts/browser';
 
-import { GlassButton } from '../../components/glass';
+import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
+import { CatalogueIcon, GlassButton, GlassOrb, GlassSheet, type AssetBrowserItem } from '../../components/glass';
 import type { EditorSessionState } from './session';
 import { DevPanelHost, type PanelChange } from './DevPanelHost';
 import { HintStrip } from './HintStrip';
@@ -20,6 +21,7 @@ import { EditorAssetPickerOverlay } from './EditorAssetPickerOverlay';
 import { editorAssetCatalogueUrl } from './asset-picker-navigation';
 import type { InstanceCountChange } from './instanceCount';
 import { Palette } from './Palette';
+import { usePanelNavigation } from './panel-navigation';
 import { Rail } from './Rail';
 import { loadSnapPrefs, saveSnapPrefs, type SnapPrefs } from './SnapPrefs';
 import { Tools } from './Tools';
@@ -28,6 +30,8 @@ import './editor.css';
 
 type EditorChromeProps = {
   gameId: string;
+  gameName?: string;
+  gameImage?: string;
   manifest: GameManifest;
   session: EditorSessionState;
   sceneryAssets?: readonly { id: string; sha256: string; url: string }[];
@@ -52,6 +56,7 @@ type EditorChromeProps = {
   onInstanceCount(change: InstanceCountChange): Promise<PlacementResult>;
   onSelection?(ids: string[]): void;
   onCanvasChange?(value: { prefab?: string; snap: SnapPrefs }): void;
+  onAttachAssets?(assets: readonly AssetBrowserItem[]): void;
   onRequestLight?(preset: 'warm-forest' | 'night' | 'cave'): void;
   requestedAssetSlot?: { controlId: string; entityId?: string };
   onAssetSlotRestored?(): void;
@@ -62,6 +67,8 @@ type EditorChromeProps = {
 
 export function EditorChrome({
   gameId,
+  gameName,
+  gameImage,
   manifest,
   session,
   sceneryAssets,
@@ -86,6 +93,7 @@ export function EditorChrome({
   onInstanceCount,
   onSelection,
   onCanvasChange,
+  onAttachAssets,
   onRequestLight,
   requestedAssetSlot,
   onAssetSlotRestored,
@@ -109,6 +117,8 @@ export function EditorChrome({
   }>();
   const closeAssetPicker = useCallback(() => setAssetSlot(undefined), []);
   const restoredAssetSlot = useRef<string | undefined>(undefined);
+  const [addingAssets, setAddingAssets] = useState(false);
+  const { openChat } = usePanelNavigation();
   const allControls = useMemo(() => manifestControls(manifest), [manifest]);
   const controls = useMemo(
     () =>
@@ -237,38 +247,78 @@ export function EditorChrome({
   );
   return (
     <div className="editor-chrome">
-      {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext && (
-        <EditorAssetPickerOverlay opener={assetSlot.opener} onClose={closeAssetPicker}>
-          <EditorAssetPicker
-            gameId={gameId}
-            context={liveAssetContext}
-            addDisabled={session.ephemeral || session.saved !== 'saved'}
-            onAdd={() => {
-              const path = editorAssetCatalogueUrl(
-                gameId,
-                liveAssetContext,
-                assetSlot.entityId,
-                editorSearch ?? window.location.search,
-              );
-              if (onCatalogueNavigate) onCatalogueNavigate(path);
-              else window.location.assign(path);
-            }}
-            onUndo={() => {
-              onUndo();
-              setAssetSlot(undefined);
-            }}
-            onSwap={(value) => {
-              onCommand({
-                op: 'set',
-                control: liveAssetContext.control.id,
-                targets: liveAssetContext.targets,
-                value,
-              });
-              setAssetSlot(undefined);
-            }}
-          />
-        </EditorAssetPickerOverlay>
-      )}
+      {!suspendEditorPortals && !session.readOnly && assetSlot && liveAssetContext ? (
+        addingAssets ? (
+          createPortal(
+            <div
+              className="editor-asset-browser-overlay"
+              onKeyDown={(event) => {
+                if (event.key !== 'Escape' || event.defaultPrevented) return;
+                event.stopPropagation();
+                setAddingAssets(false);
+              }}
+            >
+              <GlassOrb
+                className="editor-asset-browser-back"
+                aria-label="Back to the editor"
+                autoFocus
+                onClick={() => setAddingAssets(false)}
+              >
+                <CatalogueIcon name="back" size={18} />
+              </GlassOrb>
+              <GlassSheet placement="bottom" className="editor-asset-browser" role="region" aria-label="Add assets">
+                <AssetBrowser
+                  surface="picks"
+                  game={{ id: gameId, name: gameName ?? 'Game', image: gameImage }}
+                  use="in-game"
+                  onAttach={(items) => {
+                    onAttachAssets?.(items);
+                    setAddingAssets(false);
+                    setAssetSlot(undefined);
+                    openChat?.();
+                  }}
+                />
+              </GlassSheet>
+            </div>,
+            document.body,
+          )
+        ) : (
+          <EditorAssetPickerOverlay opener={assetSlot.opener} onClose={closeAssetPicker}>
+            <EditorAssetPicker
+              gameId={gameId}
+              context={liveAssetContext}
+              addDisabled={session.ephemeral || session.saved !== 'saved'}
+              onAdd={() => {
+                if (!onCatalogueNavigate) {
+                  setAddingAssets(true);
+                  return;
+                }
+                onCatalogueNavigate(
+                  editorAssetCatalogueUrl(
+                    gameId,
+                    liveAssetContext,
+                    assetSlot.entityId,
+                    editorSearch ?? window.location.search,
+                  ),
+                );
+              }}
+              onUndo={() => {
+                onUndo();
+                closeAssetPicker();
+              }}
+              onSwap={(value) => {
+                onCommand({
+                  op: 'set',
+                  control: liveAssetContext.control.id,
+                  targets: liveAssetContext.targets,
+                  value,
+                });
+                closeAssetPicker();
+              }}
+            />
+          </EditorAssetPickerOverlay>
+        )
+      ) : null}
       {manifest.editorPanels && defaults && onPanelAction && onPanelRevert && onPanelSave
         ? createPortal(
             <div hidden={suspendEditorPortals}>

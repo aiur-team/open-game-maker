@@ -22,6 +22,8 @@ facet counts count individual assets. Font cards use `kind=font` and include the
 Use the returned `nextCursor` as an opaque value for the next page of the same search. A cursor from another search, or
 one issued before the catalogue was rebuilt, returns `409` with `restart: true`: fetch the first page again.
 
+Taxonomy tree nodes can include `thumbnail: { url, url2x }` for 256 px and 512 px cover images. A node keeps its cover when the game scope or filters change. The authenticated media route rechecks the depicted catalogue assets and their current rights.
+
 ## Layout
 
 ```
@@ -42,6 +44,7 @@ assets-local/
   previews/<hh>/<hash>-<kind>.<ext>   # card previews (thumb, sheet, waveform PNG, 2 s clip OGG) of shareable assets
   private/
     previews/<hh>/...                  # previews of private vendors' assets (never served publicly)
+    catalogue-thumbnails/taxonomy-v1/ # content-addressed taxonomy card WebP images and their manifest
     hash-manifests/<name>.txt          # "sha256  bytes  path" of every file of a collection, carded or not
     blocklist/redistribution-none.txt  # gm packs blocklist: the commit check's hash feed (OGM_BLOCKLIST_FILE)
   derived/<pack-id>/                   # variants made from a pack's files; inherit its rights
@@ -186,7 +189,7 @@ assets-local/packs/<pack-id>/
 ## Audio: carding every library and finding it by mood
 
 Every music track and sound effect gets a C3 audio card, so a game build never has to listen to a file to choose it.
-One pass runs over the whole library, in this order:
+For collections whose licences allow local model processing, run:
 
 ```sh
 .venv/bin/python -I scripts/py/audio/analyze.py --packs assets-local/packs       # measures + CLAP embeddings, one sidecar per file
@@ -202,6 +205,21 @@ carries `collection_info.search_summary`, one line saying what the library holds
 answer to "which pack has feet on gravel" before opening anything. Mood, genre, instrument and `game_fit` values are
 the enums in `packages/contracts/schemas/asset-card.schema.json`; `scripts/py/audio/test_labels.py` fails if the card
 step's label table and that schema drift apart.
+
+For installed Sonniss GameAudioGDC packs, use the metadata-only card and listing tool on the asset host. Build the
+Contracts validator first. The first command reports gaps for the selected packs. Add `--write` only after that review,
+and run the write through the existing heavy-work wrapper.
+
+```sh
+pnpm --filter @ogm/contracts build
+python3 -I scripts/py/audio/sfx_library.py --packs assets-local/packs --only 'sonniss-*'
+~/.local/state/ogm/scratch/heavy-run.sh python3 -I scripts/py/audio/sfx_library.py --packs assets-local/packs --only 'sonniss-*' --write
+gm packs index
+```
+
+The tool fills missing item cards from filenames, library folders, optional Filelist metadata, and local audio
+measurements. It preserves existing cards and inherits the collection's recorded rights. Its per-pack `listing.txt`
+groups the effects by library. The normal audio analysis and model-card passes skip these packs.
 
 Search by the direction, not the pack:
 
@@ -279,6 +297,27 @@ Confirmation recomputes effective rights from the licence table and makes draft/
 requires effective `vision-input` rights, honors `local-only` processing, and restores prior card files if a worker or
 schema validation fails. Human or vendor guidance in `pack.json` is copied to descriptive hints; it is not recorded as
 a measured fact. Private collections write derivatives only below `private/previews/`.
+
+### Taxonomy thumbnails
+
+Confirmed game pack imports refresh taxonomy thumbnails after the cards are installed. If a refresh fails, `thumbnail_error` appears in the import result and in the Drive intake service log for queued imports. Fix the cause and rerun `gm packs thumbnails --json`. On the asset host, the job runs in `ogm-heavy.slice`. Repeat runs reuse the same content-addressed WebP files.
+
+To use a capture from an owned game or scene, put the still in `private/catalogue-thumbnails/taxonomy-v1/captures/` and add an entry to `scenes.json` in the parent directory. Use the taxonomy path from the catalogue tree and list the current catalogue asset IDs visible in the capture so the API can check their rights. `capture` is the image's file name.
+
+```json
+{
+  "version": 1,
+  "scenes": [
+    {
+      "node": ["visual", "pixel-art", "example-family"],
+      "capture": "example-scene.png",
+      "assetIds": ["t1:example-pack/character@1", "t1:example-pack/tree@1"]
+    }
+  ]
+}
+```
+
+Run `gm packs thumbnails --json` after changing the registry. A usable scene takes precedence over the 2×2 grid of representative previews selected by tag coverage. The report names nodes whose assets have no usable image.
 
 ## Pinned tier-2 mirrors
 

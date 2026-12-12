@@ -6,12 +6,14 @@ import { dirname, join, resolve } from 'node:path';
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson, requireAssetsRoot } from '../../context.js';
 import { lpcCollectionLicense } from '../../packs/credits-csv.js';
+import { terminalText } from '../../packs/discovery.js';
 import { cloneAtPin } from '../../packs/git.js';
 import { importPack } from '../../packs/importer.js';
 import { validateLicenseMap, type LicenseMap } from '../../packs/license-map.js';
 import { fontsourceMap, gameIconsMap, lpcCreditsMap, mapEveryFile } from '../../packs/mappers.js';
 import { findMirror, MIRRORS, type Mirror } from '../../packs/mirrors.js';
 import { packNpm } from '../../packs/npm.js';
+import { refreshIntakeTaxonomyThumbnails } from '../../packs/taxonomy-thumbnail-backfill.js';
 
 type SyncOptions = { pin: string; destination: string; includeSa: boolean; confirmedBy: string };
 
@@ -159,12 +161,13 @@ export async function syncMirror(ctx: GmContext, mirror: Mirror, options: SyncOp
     source: { type: mirror.kind, url: mirror.source, pin: options.pin },
     inspiration: false,
   });
+  if (result.taxonomy_error) ctx.err(`Pack taxonomy: ${terminalText(result.taxonomy_error)}`);
   const payload = {
     mirror: mirror.id,
     pin: options.pin,
     resolved_pin: resolvedPin,
     destination: options.destination,
-    ...result,
+    ...(await refreshIntakeTaxonomyThumbnails(ctx, assetsRoot, result)),
   };
   ctx.emit('packs.sync', payload);
   return payload;
