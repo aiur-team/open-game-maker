@@ -139,6 +139,28 @@ describe('UI library gate', () => {
     expect(rules[8]).toEqual([]);
   });
 
+  it('checks stylesheets in site HTML generated from a template string', () => {
+    const source = [
+      'return `',
+      '  <title>${title}</title>',
+      '  <style>',
+      '    main > button {',
+      '      padding: var(--space);',
+      '    }',
+      '  </style>`;',
+    ].join('\n');
+
+    expect(sourceRules('apps/site/src/render/html.ts', source)).toEqual([
+      [],
+      [],
+      [],
+      ['element-styling'],
+      ['element-styling'],
+      [],
+      [],
+    ]);
+  });
+
   it('checks declarations that span lines in CSS and HTML stylesheets', () => {
     const style = [
       '.banner {',
@@ -223,6 +245,10 @@ describe('UI library gate', () => {
       added: [],
       raised: [],
     });
+    expect(decide({ current: renamed, baseline: renamed, main, update: true, renames })).toEqual({
+      added: [],
+      raised: [],
+    });
     const retiredDestination = { ...main, 'b.tsx': { 'raw-button': 4 } };
     const newAtDestination = { 'b.tsx': { 'raw-button': 3 } };
     expect(
@@ -237,6 +263,32 @@ describe('UI library gate', () => {
     expect(decide({ current: raisedBaseline, baseline: main, main, update: true }).raised).toHaveLength(1);
     expect(decide({ current: raisedBaseline, baseline: main, main: null, update: true }).raised).toHaveLength(1);
     expect(decide({ current: main, baseline: main, main: null, update: false }).raised).toEqual([]);
+  });
+
+  it('does not restore a persisted allowance that has already shrunk', () => {
+    const main = { 'old.tsx': { 'raw-button': 2 } };
+    const baseline = { 'old.tsx': { 'raw-button': 1 } };
+    expect(decide({ current: main, baseline, main, update: true }).raised).toEqual([
+      { file: 'old.tsx', rule: 'raw-button', count: 2, allowed: 1 },
+    ]);
+
+    const renames = new Map([['old.tsx', 'moved.tsx']]);
+    const moved = { 'moved.tsx': { 'raw-button': 2 } };
+    const withRetiredDestination = { ...baseline, 'moved.tsx': { 'raw-button': 4 } };
+    expect(decide({ current: moved, baseline: withRetiredDestination, main, update: true, renames }).raised).toEqual([
+      { file: 'moved.tsx', rule: 'raw-button', count: 2, allowed: 1 },
+    ]);
+
+    const recordedRenames = new Map([['intermediate.tsx', 'moved.tsx']]);
+    const intermediate = { 'intermediate.tsx': baseline['old.tsx'] };
+    const shrunk = { 'moved.tsx': baseline['old.tsx'] };
+    expect(decide({ current: shrunk, baseline: intermediate, main, update: true, renames, recordedRenames })).toEqual({
+      added: [],
+      raised: [],
+    });
+    expect(
+      decide({ current: moved, baseline: intermediate, main, update: true, renames, recordedRenames }).raised,
+    ).toEqual([{ file: 'moved.tsx', rule: 'raw-button', count: 2, allowed: 1 }]);
   });
 
   it('rejects a malformed baseline instead of passing everything', () => {

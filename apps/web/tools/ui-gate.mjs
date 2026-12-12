@@ -229,8 +229,10 @@ export function sourceRules(file, source) {
   const css = file.endsWith('.css');
   const html = file.endsWith('.html');
   const stylesheets = [];
-  const markup = html
+  const markup = !css
     ? clean.replace(/<style\b[^>]*>([\s\S]*?)(?:<\/style\s*>|$)/gi, (tag, stylesheet, start) => {
+        // Site renderers emit style blocks from template strings. Leave JSX expressions for the script scan.
+        if (!html && (stylesheet.trimStart().startsWith('{') || !/<\/style\s*>$/i.test(tag))) return tag;
         stylesheets.push({ stylesheet, firstLine: lineBreaks(clean.slice(0, start + tag.indexOf('>') + 1)) });
         return tag.replace(/[^\n]/g, ' ');
       })
@@ -282,11 +284,12 @@ export function counts(found) {
 }
 
 /** Entries of `next` above `allowed`: new violations, or a baseline that grew. */
-export function grown(next, allowed) {
+export function grown(next, allowed, ceiling = allowed) {
   return Object.entries(next).flatMap(([file, rules]) =>
-    Object.entries(rules)
-      .filter(([rule, count]) => count > (allowed[file]?.[rule] ?? 0))
-      .map(([rule, count]) => ({ file, rule, count, allowed: allowed[file]?.[rule] ?? 0 })),
+    Object.entries(rules).flatMap(([rule, count]) => {
+      const allowance = Math.min(allowed[file]?.[rule] ?? 0, ceiling[file]?.[rule] ?? 0);
+      return count > allowance ? [{ file, rule, count, allowed: allowance }] : [];
+    }),
   );
 }
 
@@ -302,22 +305,24 @@ export function assertTable(table, name) {
   return table;
 }
 
-/**
- * New violations and baseline raises. A baseline allowance follows its file across a Git-detected rename.
- */
-export function decide({ current, baseline, main, update, renames = new Map() }) {
+function moveAllowances(table, renames) {
   const destinations = new Set(renames.values());
-  const allowed = main
-    ? Object.fromEntries(
-        Object.entries(main)
-          .filter(([file]) => !destinations.has(file) || renames.has(file))
-          .map(([file, rules]) => [renames.get(file) ?? file, rules]),
-      )
-    : baseline;
-  return {
-    added: update ? [] : grown(current, baseline),
-    raised: grown(update ? current : baseline, allowed),
-  };
+  const allowed = Object.fromEntries(
+    Object.entries(table).filter(([file]) => !destinations.has(file) && !renames.has(file)),
+  );
+  for (const [from, to] of renames) if (Object.hasOwn(table, from)) allowed[to] = table[from];
+  return allowed;
+}
+
+/** New violations and baseline raises, allowing counts to follow a Git-detected rename. */
+export function decide({ current, baseline, main, update, renames = new Map(), recordedRenames = renames }) {
+  const allowed = main && moveAllowances(main, renames);
+  if (!update) return { added: grown(current, baseline), raised: grown(baseline, allowed ?? baseline) };
+
+  // If the baseline has already been updated for a rename, its allowance is at the destination.
+  const pending = new Map([...recordedRenames].filter(([from]) => Object.hasOwn(baseline, from)));
+  const recorded = moveAllowances(baseline, pending);
+  return { added: [], raised: grown(current, recorded, allowed ?? recorded) };
 }
 
 function sorted(table) {
@@ -384,6 +389,10 @@ function baseBaseline() {
   const main = hasBaseline
     ? assertTable(JSON.parse(git(['show', `${baseRef}:${BASELINE}`])), `${baseRef}:${BASELINE}`)
     : initialBaseline(baseRef);
+  return { main, renames: fileRenames(baseRef) };
+}
+
+function fileRenames(baseRef) {
   const paths = git([
     'diff',
     '--name-status',
@@ -398,7 +407,7 @@ function baseBaseline() {
   for (let index = 0; index + 2 < paths.length; index += 3) {
     renames.set(paths[index + 1], paths[index + 2]);
   }
-  return { main, renames };
+  return renames;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
@@ -410,14 +419,15 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const fix =
     'Use a component from apps/web/src/components/glass (catalogue: /admin/ui, rules: docs/design/ui-library.md).\n' +
     'If the library lacks it, add it to the library with a catalogue entry in the same PR; never style it on the screen.';
-  const { added, raised } = decide({ current, baseline, update, ...base });
+  const recordedRenames = update ? new Map([...(base.renames ?? []), ...fileRenames('HEAD')]) : undefined;
+  const { added, raised } = decide({ current, baseline, update, ...base, recordedRenames });
   if (added.length || raised.length) {
     console.error('UI library gate: new UI styling outside the library.');
     for (const { file, rule, count, allowed } of added)
       console.error(`  ${file}: ${rule} ${count} (allowed ${allowed}) at lines ${found[file][rule].join(', ')}`);
     for (const { file, rule, count, allowed } of raised)
       console.error(
-        `  ${update ? 'this change' : BASELINE} raises ${rule} in ${file} to ${count} (${base.main ? 'base allowance' : 'current baseline'} ${allowed})`,
+        `  ${update ? 'this change' : BASELINE} raises ${rule} in ${file} to ${count} (${!update && base.main ? 'base allowance' : 'allowed'} ${allowed})`,
       );
     console.error(fix);
     process.exit(1);

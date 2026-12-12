@@ -14,8 +14,13 @@ export function decide(input: {
   main: Table | null;
   update: boolean;
   renames?: ReadonlyMap<string, string>;
+  recordedRenames?: ReadonlyMap<string, string>;
 }): {
   added: { file: string; rule: string; count: number; allowed: number }[];
   raised: { file: string; rule: string; count: number; allowed: number }[];
 };
-export function grown(next: Table, allowed: Table): { file: string; rule: string; count: number; allowed: number }[];
+export function grown(
+  next: Table,
+  allowed: Table,
+  ceiling?: Table,
+): { file: string; rule: string; count: number; allowed: number }[];

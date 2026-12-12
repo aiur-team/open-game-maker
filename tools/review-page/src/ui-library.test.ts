@@ -139,6 +139,31 @@ it('reads Git-quoted paths when a UI stylesheet has a non-ASCII name', () => {
   ]);
 });
 
+it.each(['pure', 'edited'])('flags newly out-of-library styles on a %s rename', (kind) => {
+  const escaped = 'caf\\303\\251.css';
+  const before = `apps/web/src/components/glass/${escaped}`;
+  const after = `apps/web/src/${escaped}`;
+  const source = ['.account-card { color: red; }', '.account { display: grid; }'];
+  const patch = [
+    `diff --git "a/${before}" "b/${after}"`,
+    `rename from "${before}"`,
+    `rename to "${after}"`,
+    ...(kind === 'edited'
+      ? [
+          `--- "a/${before}"`,
+          `+++ "b/${after}"`,
+          '@@ -1,2 +1,2 @@',
+          ' ' + source[0],
+          '-.account { display: flex; }',
+          '+' + source[1],
+        ]
+      : []),
+  ].join('\n');
+  const file = 'apps/web/src/café.css';
+
+  expect(uiLibraryUse(patch, (path) => (path === file ? source.join('\n') : '')).outside).toEqual([file]);
+});
+
 it('flags a new declaration when the unchanged selector falls outside the diff', () => {
   const file = 'apps/web/src/panel.css';
   const patch = [

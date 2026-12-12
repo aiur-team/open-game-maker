@@ -23,17 +23,15 @@ function exportName(specifier: string): string | undefined {
 
 const gitEscapes: Record<string, string> = { a: '\x07', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v' };
 
-function diffPath(header: string): string {
-  const value = header.slice(4).split('\t', 1)[0]!;
+function decodeGitPath(value: string): string {
   // Git quotes special characters and may write UTF-8 as octal bytes.
-  const path = value.startsWith('"')
+  return value.startsWith('"')
     ? Buffer.concat(
         [...value.slice(1, -1).matchAll(/\\(?:([0-7]{3})|(.))|([^\\]+)/g)].map(([, octal, escape, plain]) =>
           octal ? Buffer.from([Number.parseInt(octal, 8)]) : Buffer.from(plain ?? gitEscapes[escape!] ?? escape!),
         ),
       ).toString('utf8')
     : value;
-  return path.replace(/^b\//, '');
 }
 
 export interface UiLibraryUse {
@@ -43,38 +41,48 @@ export interface UiLibraryUse {
   incomplete?: true;
 }
 
-function addedLines(diff: string) {
-  const files = new Map<string, Map<number, string>>();
+function changedFiles(diff: string) {
+  const files = new Map<string, { added: Map<number, string>; newlyGated?: true }>();
   let file = '';
+  let renameFrom: string | undefined;
   let lineNumber = 0;
   for (const line of diff.split(/\r?\n/)) {
     if (line.startsWith('diff --git ')) {
       file = '';
+      renameFrom = undefined;
       lineNumber = 0;
       continue;
     }
-    if (!lineNumber && line.startsWith('+++ ')) {
-      file = diffPath(line);
-      continue;
+    if (!lineNumber) {
+      if (line.startsWith('rename from ')) renameFrom = decodeGitPath(line.slice('rename from '.length));
+      else if (line.startsWith('rename to ')) {
+        const destination = decodeGitPath(line.slice('rename to '.length));
+        if (renameFrom && !isGatedSource(renameFrom) && isGatedSource(destination)) {
+          files.set(destination, { added: new Map(), newlyGated: true });
+        }
+      } else if (line.startsWith('+++ ')) {
+        file = decodeGitPath(line.slice(4).split('\t', 1)[0]!).replace(/^b\//, '');
+        continue;
+      }
     }
     const hunk = /^@@ -\d+(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
     if (hunk) lineNumber = Number(hunk[1]);
     if (!lineNumber || !isGatedSource(file)) continue;
     if (line.startsWith('+')) {
-      if (!files.has(file)) files.set(file, new Map());
-      files.get(file)!.set(lineNumber, line.slice(1));
+      if (!files.has(file)) files.set(file, { added: new Map() });
+      files.get(file)!.added.set(lineNumber, line.slice(1));
     }
     if (line.startsWith('+') || line.startsWith(' ')) lineNumber++;
   }
   return files;
 }
 
-function changedLibraryUses(file: string, source: string, added: ReadonlyMap<number, string>): Set<string> {
+function changedLibraryUses(file: string, source: string, changedLine: (line: number) => boolean): Set<string> {
   const tree = ts.createSourceFile(file, source, ts.ScriptTarget.Latest);
-  const touchesAddedLine = (node: ts.Node) => {
+  const touchesChangedLine = (node: ts.Node) => {
     const first = tree.getLineAndCharacterOfPosition(node.getStart(tree)).line + 1;
     const last = tree.getLineAndCharacterOfPosition(node.getEnd() - 1).line + 1;
-    for (let line = first; line <= last; line++) if (added.has(line)) return true;
+    for (let line = first; line <= last; line++) if (changedLine(line)) return true;
     return false;
   };
 
@@ -89,16 +97,16 @@ function changedLibraryUses(file: string, source: string, added: ReadonlyMap<num
     const clause = statement.importClause;
     if (!clause?.namedBindings || clause.isTypeOnly) continue;
     const bindings = clause.namedBindings;
-    const pathChanged = touchesAddedLine(statement.moduleSpecifier);
+    const pathChanged = touchesChangedLine(statement.moduleSpecifier);
     if (ts.isNamespaceImport(bindings)) {
-      namespaces.set(bindings.name.text, pathChanged || touchesAddedLine(bindings));
+      namespaces.set(bindings.name.text, pathChanged || touchesChangedLine(bindings));
       continue;
     }
     for (const specifier of bindings.elements) {
       if (specifier.isTypeOnly) continue;
       names.set(specifier.name.text, {
         exported: (specifier.propertyName ?? specifier.name).text,
-        changed: pathChanged || touchesAddedLine(specifier),
+        changed: pathChanged || touchesChangedLine(specifier),
       });
     }
   }
@@ -109,10 +117,10 @@ function changedLibraryUses(file: string, source: string, added: ReadonlyMap<num
       const tag = node.tagName;
       if (ts.isIdentifier(tag)) {
         const binding = names.get(tag.text);
-        if (binding && (binding.changed || touchesAddedLine(node))) used.add(binding.exported);
+        if (binding && (binding.changed || touchesChangedLine(node))) used.add(binding.exported);
       } else if (ts.isPropertyAccessExpression(tag) && ts.isIdentifier(tag.expression)) {
         const changed = namespaces.get(tag.expression.text);
-        if (changed !== undefined && (changed || touchesAddedLine(node))) used.add(tag.name.text);
+        if (changed !== undefined && (changed || touchesChangedLine(node))) used.add(tag.name.text);
       }
     }
     ts.forEachChild(node, visit);
@@ -122,13 +130,13 @@ function changedLibraryUses(file: string, source: string, added: ReadonlyMap<num
 }
 
 export function uiLibraryUse(diff: string, readHead: (file: string) => string): UiLibraryUse {
-  const files = addedLines(diff);
+  const files = changedFiles(diff);
   const used = new Set<string>();
   const outside = new Set<string>();
   const candidates = new Set<string>();
   let available = files.size === 0;
   let incomplete = false;
-  for (const [file, added] of files) {
+  for (const [file, { added, newlyGated }] of files) {
     try {
       const source = readHead(file);
       const lines = source.split(/\r?\n/);
@@ -137,10 +145,11 @@ export function uiLibraryUse(diff: string, readHead: (file: string) => string): 
         continue;
       }
       available = true;
+      const changedLine = (line: number) => newlyGated === true || added.has(line);
       const rules = sourceRules(file, source);
-      if ([...added.keys()].some((line) => rules[line - 1]?.length)) outside.add(file);
+      if (rules.some((atLine, index) => atLine.length && changedLine(index + 1))) outside.add(file);
       if (!/\.[jt]sx$/.test(file)) continue;
-      for (const name of changedLibraryUses(file, source, added)) candidates.add(name);
+      for (const name of changedLibraryUses(file, source, changedLine)) candidates.add(name);
     } catch {
       incomplete = true;
     }
