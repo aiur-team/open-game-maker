@@ -13,7 +13,7 @@ const sramLength = 32_768;
 const game = 'synthetic-game';
 const build = 'synthetic-build';
 const signature = Buffer.alloc(64, 127).toString('base64url');
-const privateMarker = 'synthetic-content-marker';
+const privateMarker = 'prf_00000000000000000000000001';
 const scratchDirectories: string[] = [];
 
 afterEach(() => {
@@ -148,6 +148,14 @@ describe('ROM save measurement', () => {
     ['different SRAM bytes', (input) => input.write(input.config.samples.fresh.sram, Buffer.alloc(sramLength))],
     ['unreadable sample file', (input) => (input.config.samples.fresh.record = 'private-missing-file.json')],
     ['invalid record JSON', (input) => input.write(input.config.samples.fresh.record, Buffer.from(privateMarker))],
+    [
+      'canonical record missing its base revision',
+      (input) => {
+        const signed = JSON.parse(input.samples[0].signed.toString('utf8')) as Record<string, unknown>;
+        delete signed.baseRevision;
+        input.write(input.config.samples.fresh.record, Buffer.from(JSON.stringify(signed)));
+      },
+    ],
     [
       'reformatted record JSON',
       (input) => {

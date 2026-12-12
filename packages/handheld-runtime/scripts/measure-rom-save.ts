@@ -22,18 +22,35 @@ const configSchema = z.object({
   samples: z.object({ fresh: sample, mid: sample, late: sample }),
 });
 
-// SRAM records are flat, with Base64 text as their data. Keep the other signed fields for the canonical byte check.
+const stableId = z.string().regex(/^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$/u);
+const artifactId = z
+  .string()
+  .min(1)
+  .max(200)
+  .refine((value) => !/[\uD800-\uDFFF]/u.test(value));
+
+// The DeviceStore contract is still in flight. Require its complete flat version 1 SRAM record for measurement.
 const recordSchema = z
-  .object({
+  .strictObject({
     v: z.literal(1),
     type: z.literal('save'),
-    game: text,
-    build: text,
+    id: text,
+    device: stableId,
+    seq: z.number().int().nonnegative(),
+    game: artifactId,
+    release: artifactId.optional(),
+    build: artifactId,
+    profile: stableId,
+    at: z.iso.datetime({ offset: true }),
+    clock: z.enum(['trusted', 'untrusted']),
+    slot: z.enum(['auto', '1', '2', '3']),
+    reason: z.enum(['pause', 'checkpoint', 'interval', 'hidden', 'manual', 'migration', 'update']),
+    baseRevision: z.number().int().nonnegative(),
     saveSchemaVersion: z.literal(1),
     data: z.string(),
-    sig: z.string().regex(/^[A-Za-z0-9_-]{86}$/u),
+    sig: z.string().regex(/^[A-Za-z0-9_-]{85}[AQgw]$/u),
   })
-  .catchall(z.union([z.string(), z.number(), z.boolean(), z.null()]));
+  .refine(({ id, device, seq }) => id === `${device}:${seq}`);
 
 function read(path: string, label: string): Buffer {
   try {
