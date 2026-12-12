@@ -1,4 +1,4 @@
-import { buildIdPattern, jsonObject, slugPattern } from './library-check.js';
+import { buildIdPattern, jsonObject, pakManifestMaxBytes, slugPattern } from './library-check.js';
 import type { OgmFs } from './update.js';
 
 type ReadFs = Pick<OgmFs, 'list' | 'readText' | 'stat'>;
@@ -39,13 +39,12 @@ export function readPointer(fs: ReadFs, path: string, pattern: RegExp): string |
   }
 }
 
-function readBuild(fs: ReadFs, root: string, slug: string, pointer: string): InstalledGame | null {
-  const folder = `${root}/games/${slug}`;
+function readBuild(fs: ReadFs, folder: string, slug: string, pointer: string): InstalledGame | null {
   const buildId = readPointer(fs, `${folder}/${pointer}`, buildIdPattern);
   if (!buildId) return null;
   const directory = `${folder}/${buildId}`;
   const stamp = jsonObject(readJson(fs, `${directory}/game.json`, 16 * 1024));
-  const pak = jsonObject(readJson(fs, `${directory}/ogmpak.json`));
+  const pak = jsonObject(readJson(fs, `${directory}/ogmpak.json`, pakManifestMaxBytes));
   if (
     stamp?.v !== 1 ||
     stamp.slug !== slug ||
@@ -64,13 +63,16 @@ function readBuild(fs: ReadFs, root: string, slug: string, pointer: string): Ins
 
   const entry = stamp.kind === 'ogm' ? pak.entry : jsonObject(pak.rom)?.file;
   const files = jsonObject(pak.files);
-  if (
-    typeof entry !== 'string' ||
-    !files ||
-    !Object.hasOwn(files, entry) ||
-    (stamp.kind === 'ogm' && entry !== 'game.js')
-  )
-    return null;
+  if (typeof entry !== 'string' || !files || !Object.hasOwn(files, entry)) return null;
+  if (stamp.kind === 'ogm') {
+    if (entry !== 'game.js') return null;
+    try {
+      const info = fs.stat(`${directory}/${entry}`);
+      if (info?.isDir !== false || info.size !== jsonObject(files[entry])?.size) return null;
+    } catch {
+      return null;
+    }
+  }
   const iconPath =
     typeof pak.icon === 'string' &&
     Object.hasOwn(files, pak.icon) &&
@@ -84,10 +86,21 @@ function readBuild(fs: ReadFs, root: string, slug: string, pointer: string): Ins
     gameId: stamp.gameId,
     title: stamp.title,
     kind: stamp.kind,
-    version: typeof stamp.version === 'string' && stamp.version.length <= 24 ? stamp.version : buildId.slice(-6),
+    version:
+      typeof stamp.version === 'string' && stamp.version.length > 0 && stamp.version.length <= 32
+        ? stamp.version
+        : buildId.slice(-6),
     iconPath,
     installedAt: typeof stamp.installedAt === 'string' ? stamp.installedAt : '',
   };
+}
+
+export function readInstalledGame(fs: ReadFs, folder: string, slug: string, log?: (message: string) => void) {
+  const current = readBuild(fs, folder, slug, 'current');
+  if (current) return current;
+  const previous = readBuild(fs, folder, slug, 'previous');
+  log?.(previous ? `Using previous build for ${slug}` : `Skipping invalid installed game ${slug}`);
+  return previous;
 }
 
 export function readLibrary(fs: ReadFs, root: string, log: (message: string) => void): InstalledGame[] {
@@ -101,14 +114,8 @@ export function readLibrary(fs: ReadFs, root: string, log: (message: string) => 
   const order = Array.isArray(recent) ? recent : [];
   const games: InstalledGame[] = [];
   for (const slug of slugs.filter((name) => slugPattern.test(name))) {
-    const current = readBuild(fs, root, slug, 'current');
-    if (current) {
-      games.push(current);
-      continue;
-    }
-    const previous = readBuild(fs, root, slug, 'previous');
-    if (previous) games.push(previous);
-    log(previous ? `Using previous build for ${slug}` : `Skipping invalid installed game ${slug}`);
+    const game = readInstalledGame(fs, `${root}/games/${slug}`, slug, log);
+    if (game) games.push(game);
   }
   const rank = (slug: string) => {
     const index = order.indexOf(slug);

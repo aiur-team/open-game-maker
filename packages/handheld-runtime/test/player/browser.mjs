@@ -77,7 +77,7 @@ async function readFixture(scratch, scenario) {
     if (!entry.isFile()) continue;
     const path = join(entry.parentPath, entry.name);
     const inCard = relative(root, path);
-    if (entry.name.endsWith('.json') || entry.name === 'current')
+    if (entry.name.endsWith('.json') || ['current', 'previous', 'game.js'].includes(entry.name))
       files[`/OGM/${inCard}`] = await readFile(path, 'utf8');
     if (inCard.startsWith('games/') && (entry.name === 'icon-32.png' || entry.name === 'icon.png')) {
       const slug = inCard.split('/')[1];

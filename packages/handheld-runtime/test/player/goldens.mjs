@@ -89,7 +89,7 @@ function replay({ name, buttons, tick, screen, confirm, dump, status = 0 }) {
     assert.equal(JSON.parse(readFileSync(join(root, 'data/update-state.json'), 'utf8')).phase, 'ready');
   }
   if (name === 'library-downloading') {
-    assert.match(readFileSync(join(run, 'net/000000000002.req'), 'utf8'), /\.ogmpak\n/u);
+    assert.match(readFileSync(join(run, 'net/000000000003.req'), 'utf8'), /\.ogmpak\n/u);
   }
   return { root, run };
 }

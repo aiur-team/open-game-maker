@@ -23,7 +23,7 @@ function fixture() {
     writeAtomic: (path, contents) => {
       files.set(path, contents);
     },
-    stat: (path) => (files.has(path) ? { isDir: false, size: files.get(path)!.length } : null),
+    stat: (path) => (files.has(path) ? { isDir: false, size: Buffer.byteLength(files.get(path)!) } : null),
     list: (path) => [
       ...new Set(
         [...files.keys()]
@@ -33,7 +33,9 @@ function fixture() {
     ],
     mkdirp: vi.fn(),
     free: () => 1_000_000_000,
-    remove: vi.fn(),
+    remove: (path) => {
+      files.delete(path);
+    },
     rename: vi.fn(),
     sha256: () => null,
   };
@@ -52,6 +54,8 @@ function fixture() {
         version: '1.2.3',
       }),
     );
+    const entry = '/* installed game */';
+    fs.writeAtomic(`${directory}/game.js`, entry);
     fs.writeAtomic(
       `${directory}/ogmpak.json`,
       JSON.stringify({
@@ -59,7 +63,7 @@ function fixture() {
         kind: 'ogm',
         profile: 'mini',
         entry: 'game.js',
-        files: { 'game.js': { size: 200 } },
+        files: { 'game.js': { size: entry.length } },
       }),
     );
     return directory;
@@ -155,6 +159,36 @@ describe('handheld Player', () => {
     expect(f.options.exit).toHaveBeenCalledWith(10);
   });
 
+  it.each(['missing', 'truncated'])('uses the previous build when the current game.js is %s', (damage) => {
+    const f = fixture();
+    const previous = f.install('blobs', 'Working build', oldBuild);
+    const current = f.install('blobs', 'Incomplete build');
+    f.fs.writeAtomic(`${root}/games/blobs/previous`, oldBuild);
+    if (damage === 'missing') f.fs.remove(`${current}/game.js`);
+    else f.fs.writeAtomic(`${current}/game.js`, '/*');
+
+    expect(readLibrary(f.fs, root, f.options.log)).toMatchObject([{ directory: previous, buildId: oldBuild }]);
+  });
+
+  it('reads a large supported pak manifest and its full release version', () => {
+    const f = fixture();
+    const directory = f.install('blobs', 'Blobs VS Blocks');
+    const stampPath = `${directory}/game.json`;
+    const version = '1.2.3-abcdefghijklmnopqrstuvwxyz';
+    f.fs.writeAtomic(stampPath, JSON.stringify({ ...JSON.parse(f.fs.readText(stampPath)!), version }));
+    const pakPath = `${directory}/ogmpak.json`;
+    const pak = JSON.parse(f.fs.readText(pakPath)!);
+    for (let index = 0; index < 5_000; index++) {
+      pak.files[`media/extra-${index}.png`] = { size: 1, sha256: 'a'.repeat(64) };
+    }
+    const json = JSON.stringify(pak);
+    expect(Buffer.byteLength(json)).toBeGreaterThan(512 * 1024);
+    expect(Buffer.byteLength(json)).toBeLessThan(1024 * 1024);
+    f.fs.writeAtomic(pakPath, json);
+
+    expect(readLibrary(f.fs, root, f.options.log)).toMatchObject([{ directory, version }]);
+  });
+
   it('shows paired and unpaired states, saves confirm preference and restores focus after Back', async () => {
     const f = fixture();
     f.install('blobs', 'Blobs VS Blocks');
@@ -189,6 +223,36 @@ describe('handheld Player', () => {
     unpaired.press('confirm');
     unpaired.tick();
     expect(f.view().rows.some(({ label }) => label === 'Not paired')).toBe(true);
+  });
+
+  it('keeps the focused library row when cancelling Quit', async () => {
+    const f = fixture();
+    f.install('blobs', 'Blobs VS Blocks');
+    const player = createPlayer(f.options);
+    await player.start();
+    player.press('down');
+    player.press('back');
+    player.press('confirm');
+    player.tick();
+
+    expect(f.view().rows[f.view().focus]?.label).toBe('Settings');
+  });
+
+  it('queues paired auto-sync before the updater starts a download', async () => {
+    const f = fixture();
+    const sync = vi.fn(async () => ({ status: 'synced' as const, count: 0 }));
+    const check = vi.fn(() => new Promise<void>(() => {}));
+    f.options.services.sync = sync;
+    f.options.services.updater.backgroundCheck = check;
+    const player = createPlayer(f.options);
+    await player.start();
+    player.tick();
+    f.time(1100);
+    player.tick();
+
+    expect(sync).toHaveBeenCalledOnce();
+    expect(check).toHaveBeenCalledOnce();
+    expect(sync.mock.invocationCallOrder[0]!).toBeLessThan(check.mock.invocationCallOrder[0]!);
   });
 
   it('focuses staged updates on boot and exits 75 after one confirm', async () => {

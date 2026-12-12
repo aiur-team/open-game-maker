@@ -11,6 +11,8 @@ export const runtimeVersion = /^(0|[1-9]\d{0,3})\.(0|[1-9]\d{0,3})\.(0|[1-9]\d{0
 export const slugPattern = /^(?=.{1,64}$)[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const buildIdPattern = stableId;
 export const sha256Pattern = /^[0-9a-f]{64}$/;
+// Match the native unpacker and game loader.
+export const pakManifestMaxBytes = 1024 * 1024;
 
 export interface HttpUrl {
   origin: string;

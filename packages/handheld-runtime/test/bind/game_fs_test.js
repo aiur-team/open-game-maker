@@ -27,6 +27,7 @@ const save = `${gameData}/saves/prf_01JF0000000000000000000000/auto.json`;
 fs.writeAtomic(save, '{}', { backup: true });
 fs.append(`${gameData}/scores.jsonl`, '{}\n');
 fs.writeAtomic(`${root}/data/seq`, '16');
+fs.writeAtomic(`${root}/data/last-session.json`, '{"ticks":1}');
 fs.append(`${run}/faults.log`, 'fixture\n');
 check(fs.readText(save) === '{}', 'preserve save access');
 check(fs.readText(`${gameData}/scores.jsonl`) === '{}\n', 'preserve score access');
@@ -34,6 +35,7 @@ check(fs.readText(`${root}/data/seq`) === '16', 'preserve sequence access');
 check(fs.readText(`${run}/faults.log`) === 'fixture\n', 'preserve fault logging');
 
 expectDenied(() => fs.readText(`${root}/data/credential.json`), 'credential access denied');
+expectDenied(() => fs.readText(`${root}/data/last-session.json`), 'session statistics are write-only');
 expectDenied(() => fs.readText(`${run}/net/auth.hdr`), 'auth header access denied');
 expectDenied(() => fs.remove(`${root}/data`, { recursive: true }), 'private data parent protected');
 expectDenied(() => fs.rename(save, `${root}/runtime/current`), 'runtime pointer protected');

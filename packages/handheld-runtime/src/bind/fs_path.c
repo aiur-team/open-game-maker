@@ -76,6 +76,8 @@ static bool game_path_allowed(enum root_kind kind, const char *path, bool write,
   if (!strcmp(data, "device.json") || !strcmp(data, "device.key") ||
       !strcmp(data, "seq"))
     return true;
+  if (write && !strcmp(data, "last-session.json"))
+    return true;
   return !write &&
          (!strcmp(data, "profiles.json") || !strcmp(data, "profiles.json.bak") ||
           !strcmp(data, "player-settings.json") || !strcmp(data, "remote.json"));

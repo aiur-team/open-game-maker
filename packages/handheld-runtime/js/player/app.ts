@@ -100,6 +100,7 @@ export function createPlayer(options: PlayerOptions) {
   }
 
   function enter(next: Screen) {
+    screens.at(-1)!.focusId = entries[focus]?.id;
     screens.push({ screen: next });
     focus = 0;
     rebuild();
@@ -191,8 +192,11 @@ export function createPlayer(options: PlayerOptions) {
 
   function checkOnline() {
     if (!network.up || exiting) return;
+    const alreadyPaired = Boolean(account);
+    // The launcher serves requests in order. Queue sync ahead of large update downloads.
+    if (alreadyPaired) void sync(false);
     void updater.backgroundCheck().then(() => {
-      if (!exiting && account) return sync(false);
+      if (!alreadyPaired && !exiting && account) return sync(false);
     });
   }
 
@@ -530,7 +534,6 @@ export function createPlayer(options: PlayerOptions) {
         }
         const row = entries[focus];
         if (!row) return;
-        screens.at(-1)!.focusId = row.id;
         if (button === 'up' || button === 'down') focus = clamp(focus + (button === 'up' ? -1 : 1), entries.length - 1);
         if (button === 'left' || button === 'right') {
           const delta = button === 'left' ? -1 : 1;

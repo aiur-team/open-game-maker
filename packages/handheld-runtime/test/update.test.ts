@@ -135,8 +135,17 @@ function harness() {
   fs.put(`${runtime}/current`, `${oldRuntime}\n`);
   fs.put(`${runtime}/${oldRuntime}/run.sh`, '');
   fs.put(`${gameDir}/current`, `${oldBuild}\n`);
-  fs.json(`${gameDir}/${oldBuild}/game.json`, { version: '1.2.0' });
-  fs.json(`${gameDir}/${oldBuild}/ogmpak.json`, { v: 1 });
+  const { gameId, slug, title, kind } = library.games[0];
+  fs.json(`${gameDir}/${oldBuild}/game.json`, { v: 1, gameId, slug, title, kind, buildId: oldBuild, version: '1.2.0' });
+  fs.json(`${gameDir}/${oldBuild}/ogmpak.json`, {
+    v: 1,
+    slug,
+    kind,
+    profile: 'mini',
+    entry: 'game.js',
+    files: { 'game.js': { size: 0 } },
+  });
+  fs.put(`${gameDir}/${oldBuild}/game.js`, '');
   const net = {
     get: vi.fn<NetClient['get']>(async (url, out) => {
       const error = errors.get(url);
@@ -155,7 +164,15 @@ function harness() {
         fs.put(`${out}/run.sh`, '');
         fs.json(`${out}/runtime.json`, { v: 1, version: newRuntime, target: 'miyoo-mini' });
       } else {
-        fs.json(`${out}/ogmpak.json`, { v: 1, slug: library.games[0].slug, kind: library.games[0].kind });
+        fs.json(`${out}/ogmpak.json`, {
+          v: 1,
+          slug,
+          kind,
+          profile: 'mini',
+          entry: 'game.js',
+          files: { 'game.js': { size: 0 } },
+        });
+        fs.put(`${out}/game.js`, '');
       }
       return done;
     }),
@@ -371,6 +388,26 @@ describe('Player updates', () => {
     await createUpdater(platform).applyStagedOnStart();
     expect(fs.readText(`${gameDir}/current`)).toBe(`${newBuild}\n`);
     expect(fs.readText(`${gameDir}/${newBuild}/.ok`)).toBeNull();
+  });
+
+  it('keeps the last playable build when updating an incomplete current build', async () => {
+    const { fs, platform, library } = harness();
+    library.runtime = null;
+    const broken = 'build_01JF91M3N5P7Q9R1S3T5V7W9X2';
+    const brokenDir = `${gameDir}/${broken}`;
+    const stamp = JSON.parse(fs.readText(`${gameDir}/${oldBuild}/game.json`)!);
+    fs.json(`${brokenDir}/game.json`, { ...stamp, buildId: broken });
+    fs.put(`${brokenDir}/ogmpak.json`, fs.readText(`${gameDir}/${oldBuild}/ogmpak.json`)!);
+    fs.put(`${gameDir}/previous`, `${oldBuild}\n`);
+    fs.put(`${gameDir}/current`, `${broken}\n`);
+
+    const updater = createUpdater(platform);
+    await updater.backgroundCheck();
+    await updater.updateAll();
+
+    expect(fs.readText(`${gameDir}/current`)).toBe(`${newBuild}\n`);
+    expect(fs.readText(`${gameDir}/previous`)).toBe(`${oldBuild}\n`);
+    expect(fs.stat(`${gameDir}/${oldBuild}/game.js`)).toMatchObject({ isDir: false });
   });
 
   it('discards bad paks, retries once, and never extracts a bad digest', async () => {

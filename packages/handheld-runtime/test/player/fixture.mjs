@@ -170,7 +170,9 @@ export function stagePlayerFixture(directory, scenario, confirmButton = 'auto') 
     });
     if (updating) {
       // The transport reads this fixture reply through its usual daemon inbox.
-      write(join(run, 'net/000000000001.res'), 'status=done\nhttp=200\ncurl=0\nbytes=1000\n');
+      json(join(run, 'net/sync-response.json'), { games: [], profiles: [] });
+      write(join(run, 'net/000000000001.res'), 'status=done\nhttp=200\ncurl=0\nbytes=0\n');
+      write(join(run, 'net/000000000002.res'), 'status=done\nhttp=200\ncurl=0\nbytes=1000\n');
     }
     if (scenario !== 'library-downloading') {
       const build = cache(`staged/${slug}/${buildId}`);

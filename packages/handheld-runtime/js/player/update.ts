@@ -1,9 +1,11 @@
+import { readInstalledGame } from './library.js';
 import {
   buildIdPattern,
   checkLibrary,
   compareVersions,
   isoTime,
   jsonObject,
+  pakManifestMaxBytes,
   parseClaim,
   parseCredential,
   parseHttpUrl,
@@ -249,17 +251,8 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     return result;
   }
 
-  function gameCurrent(dir: string): string | null {
-    for (const name of ['current', 'previous']) {
-      const version = pointer(dir, name, buildIdPattern);
-      if (
-        version &&
-        fs.stat(`${dir}/${version}/ogmpak.json`)?.isDir === false &&
-        fs.stat(`${dir}/${version}/game.json`)?.isDir === false
-      )
-        return version;
-    }
-    return null;
+  function gameCurrent(slug: string): string | null {
+    return readInstalledGame(fs, `${games}/${slug}`, slug)?.buildId ?? null;
   }
 
   function inspectStage(dir: string, slug: string, buildId: string): GameStage | null {
@@ -295,12 +288,12 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     };
   }
 
-  function gameStages(slug: string, current: string | null): GameStage[] {
+  function gameStages(slug: string): GameStage[] {
     const candidates: GameStage[] = [];
     // A power cut can happen after the verified tree moves but before the pointer write completes.
     for (const dir of [`${staged}/${slug}`, `${games}/${slug}`]) {
       for (const buildId of fs.list(dir)) {
-        if (buildId === current || !buildIdPattern.test(buildId)) continue;
+        if (!buildIdPattern.test(buildId)) continue;
         const path = `${dir}/${buildId}`;
         if (!fs.stat(`${path}/.ok`)) continue;
         const stage = inspectStage(path, slug, buildId);
@@ -317,11 +310,13 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
   function installGames(): string[] {
     const installed: string[] = [];
     for (const slug of gameSlugs()) {
+      const stages = gameStages(slug);
+      if (!stages.length) continue;
       const gameDir = `${games}/${slug}`;
       const stagedDir = `${staged}/${slug}`;
-      const current = gameCurrent(gameDir);
+      const current = gameCurrent(slug);
       if (current && fs.stat(`${gameDir}/${current}/.ok`)) fs.remove(`${gameDir}/${current}/.ok`);
-      const candidates = gameStages(slug, current);
+      const candidates = stages.filter((stage) => stage.buildId !== current);
       const selected = candidates[0];
       if (!selected) continue;
       const target = `${gameDir}/${selected.buildId}`;
@@ -498,7 +493,7 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     for (const game of result.games) {
       const { slug, title, buildId, url, sha256, sizeBytes } = game;
       const dir = `${games}/${slug}`;
-      const current = gameCurrent(dir);
+      const current = gameCurrent(slug);
       if (current === buildId) continue;
       const stamp = current ? jsonObject(readJson(`${dir}/${current}/game.json`, 4096)) : null;
       const item: UpdateItem = {
@@ -600,8 +595,7 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
   }
 
   function writeGameStamp(dir: string, game: LibraryGame): boolean {
-    // Match the manifest limit in the native unpacker and game loader.
-    const manifest = jsonObject(readJson(`${dir}/ogmpak.json`, 1024 * 1024));
+    const manifest = jsonObject(readJson(`${dir}/ogmpak.json`, pakManifestMaxBytes));
     if (manifest?.v !== 1 || manifest.slug !== game.slug || manifest.kind !== game.kind) return false;
     fs.writeAtomic(
       `${dir}/game.json`,
@@ -771,7 +765,12 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     stagedUpdates() {
       try {
         return {
-          games: gameSlugs().filter((slug) => gameStages(slug, gameCurrent(`${games}/${slug}`)).length > 0),
+          games: gameSlugs().filter((slug) => {
+            const candidates = gameStages(slug);
+            if (candidates.length === 0) return false;
+            const current = gameCurrent(slug);
+            return candidates.some((stage) => stage.buildId !== current);
+          }),
           runtime: selectStagedRuntime(),
         };
       } catch {
