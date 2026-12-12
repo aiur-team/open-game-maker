@@ -27,12 +27,28 @@ function ogmPthreadUrl(scriptUrl) {
   return entry + glue.replace(pthreadEntry, 'var pthreadMainJs=ogmPthreadUrl(_scriptName);');
 }
 
-function patchPreloadUrl(glue, threads) {
-  if (glue.split(preloadUrl).length !== 2) throw new Error('Unexpected Emscripten preload loader glue');
+function patchPreloadLoader(glue, threads) {
+  const load = 'async function loadPackage(metadata){';
+  const download = 'fetchPromise=fetchRemotePackage(REMOTE_PACKAGE_NAME,REMOTE_PACKAGE_SIZE)';
+  const mount = 'async function runWithFS(Module){';
+  const unpack = 'processPackageData(fetched)}';
+  if ([preloadUrl, load, download, mount, unpack].some((anchor) => glue.split(anchor).length !== 2)) {
+    throw new Error('Unexpected Emscripten preload loader glue');
+  }
   // The compiler resolves its default data URL relative to the page. Keep the file beside the engine.
   const engineUrl = threads ? '_scriptName || self.location.href' : 'import.meta.url';
   const fallback = `:new URL(REMOTE_PACKAGE_BASE,${engineUrl}).href;`;
-  return glue.replace(preloadUrl, preloadUrl.replace(':REMOTE_PACKAGE_BASE;', fallback));
+  // The download can fail before preRun observes it. preRun does not wait for async callbacks.
+  const mountWithFailure = `function runWithFS(Module) {
+  ogmMountPreload(Module).catch(error => readyPromiseReject(error));
+}
+async function ogmMountPreload(Module){`;
+  return glue
+    .replace(preloadUrl, preloadUrl.replace(':REMOTE_PACKAGE_BASE;', fallback))
+    .replace(load, 'function loadPackage(metadata){')
+    .replace(download, `${download};fetchPromise.catch(()=>{});`)
+    .replace(mount, mountWithFailure)
+    .replace(unpack, `await ${unpack}`);
 }
 
 async function build(args) {
@@ -78,7 +94,7 @@ async function build(args) {
       const path = join(output, script);
       let glue = await readFile(path, 'utf8');
       if (threads) glue = patchPthreadWorker(glue);
-      if (data) glue = patchPreloadUrl(glue, threads);
+      if (data) glue = patchPreloadLoader(glue, threads);
       await writeFile(path, glue);
     }
     const sidecars = data ? ['engine.wasm', 'engine.data'] : ['engine.wasm'];

@@ -1351,36 +1351,36 @@ describe('GameScreen', () => {
     }
   });
 
-  it.each(['/g/game', '/g/game//'])(
-    'canonicalizes %s for isolation and records no play before reload',
-    async (path) => {
-      const oldLocation = window.location.href;
-      const entry = `${path}?scenario=town&seed=42#scene`;
-      window.history.replaceState(null, '', entry);
-      vi.stubGlobal('crossOriginIsolated', false);
-      const recordPlay = vi.spyOn(playActivity, 'recordPlay');
-      editorApi.getDesignSnapshot.mockResolvedValue({
-        rev: 4,
-        buildId: 'build',
-        doc: { schemaVersion: 1, globals: {}, entities: {} },
-        wasmRuntime: { family: 'emscripten', threads: true },
-      });
-      try {
-        renderGame(entry);
-        await waitFor(() => expect(replacePlayDocument).toHaveBeenCalledTimes(1));
-        const url = vi.mocked(replacePlayDocument).mock.calls[0]![0];
-        expect(url.pathname).toBe('/g/game');
-        expect(Object.fromEntries(url.searchParams)).toEqual({ scenario: 'town', seed: '42', wasmThreads: '1' });
-        expect(url.hash).toBe('#scene');
-        expect(host.mountGameFrame).not.toHaveBeenCalled();
-        expect(recordPlay).not.toHaveBeenCalled();
-      } finally {
-        recordPlay.mockRestore();
-        window.history.replaceState(null, '', oldLocation);
-        vi.unstubAllGlobals();
-      }
-    },
-  );
+  it.each([
+    '/g/game?scenario=town&seed=42#scene',
+    '/g/game//?scenario=town&seed=42#scene',
+    '/g/game//?scenario=town&seed=42&wasmThreads=1#scene',
+  ])('canonicalizes %s for isolation and records no play before reload', async (entry) => {
+    const oldLocation = window.location.href;
+    window.history.replaceState(null, '', entry);
+    vi.stubGlobal('crossOriginIsolated', false);
+    const recordPlay = vi.spyOn(playActivity, 'recordPlay');
+    editorApi.getDesignSnapshot.mockResolvedValue({
+      rev: 4,
+      buildId: 'build',
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+      wasmRuntime: { family: 'emscripten', threads: true },
+    });
+    try {
+      renderGame(entry);
+      await waitFor(() => expect(replacePlayDocument).toHaveBeenCalledTimes(1));
+      const url = vi.mocked(replacePlayDocument).mock.calls[0]![0];
+      expect(url.pathname).toBe('/g/game');
+      expect(Object.fromEntries(url.searchParams)).toEqual({ scenario: 'town', seed: '42', wasmThreads: '1' });
+      expect(url.hash).toBe('#scene');
+      expect(host.mountGameFrame).not.toHaveBeenCalled();
+      expect(recordPlay).not.toHaveBeenCalled();
+    } finally {
+      recordPlay.mockRestore();
+      window.history.replaceState(null, '', oldLocation);
+      vi.unstubAllGlobals();
+    }
+  });
 
   it('records a single play when the current game switches to an uncached branch', async () => {
     const recordPlay = vi.spyOn(playActivity, 'recordPlay').mockResolvedValue(undefined);

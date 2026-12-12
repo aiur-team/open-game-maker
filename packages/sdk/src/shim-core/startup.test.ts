@@ -34,6 +34,7 @@ describe('WASM startup reporting', () => {
 
   it.each([
     new RangeError('WebAssembly.Memory(): could not allocate memory'),
+    new RangeError('Array buffer allocation failed'),
     new Error('Out of memory'),
     new WebAssembly.RuntimeError('Aborted(OOM)'),
   ])('reports a memory refusal once and stops sending progress (%s)', (error) => {

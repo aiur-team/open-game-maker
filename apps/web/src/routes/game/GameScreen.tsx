@@ -3,10 +3,11 @@ import { GlassButton, GlassOrb } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Outlet, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import {
   missingWasmRequirement,
+  requestsIsolatedGameShell,
   WASM_THREADS_PARAM,
   type CreateJobRequest,
   type EditorCommand,
@@ -150,6 +151,7 @@ export function GameScreen({
   const account = useCapability();
   const queryClient = useQueryClient();
   const { gameId = '' } = useParams();
+  const { pathname } = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const isSlice = searchParams.get('slice') === '1';
   const navigate = useNavigate();
@@ -450,7 +452,7 @@ export function GameScreen({
         : activeSnapshot?.wasmRuntime;
   const isolated = window.crossOriginIsolated === true;
   const requestIsolation =
-    wasmRuntime?.threads === true && !isolated && isGameRoute && searchParams.get(WASM_THREADS_PARAM) !== '1';
+    wasmRuntime?.threads === true && !isolated && isGameRoute && !requestsIsolatedGameShell(pathname, searchParams);
   const playDocumentPending =
     !activeSnapshot || (otherBuild && !linkedSnapshot) || waitingForPreview || requestIsolation;
   // A new branch or build can reload the metadata during the same play entry.

@@ -11,6 +11,58 @@ import { expect, it } from 'vitest';
 
 const recipe = fileURLToPath(new URL('../../scripts/build-browser-wasm.mjs', import.meta.url));
 
+// Model the pinned loader's detached download and synchronous preRun dispatch.
+const preloadGlue = `async function fixtureFactory(Module, _scriptName, fetchRemotePackage, mountData) {
+  let readyPromiseResolve;
+  let readyPromiseReject;
+  async function loadPackage(metadata){
+    const REMOTE_PACKAGE_BASE = 'engine.data';
+    const REMOTE_PACKAGE_SIZE = metadata.size;
+    var REMOTE_PACKAGE_NAME=Module["locateFile"]?Module["locateFile"](REMOTE_PACKAGE_BASE,""):REMOTE_PACKAGE_BASE;
+    var fetchPromise;
+    let fetched = Module.getPreloadedPackage?.(REMOTE_PACKAGE_NAME, REMOTE_PACKAGE_SIZE);
+    if (!fetched) {fetchPromise=fetchRemotePackage(REMOTE_PACKAGE_NAME,REMOTE_PACKAGE_SIZE)}
+    async function runWithFS(Module){
+      if (!fetched) fetched = await fetchPromise;
+      async function processPackageData(data) {
+        await mountData(data);
+        readyPromiseResolve();
+      }
+      processPackageData(fetched)}
+    Module.preRun = [runWithFS];
+  }
+  loadPackage({size: 12});
+  await new Promise(resolve => setTimeout(resolve, 0));
+  Module.preRun[0](Module);
+  return new Promise((resolve, reject) => { readyPromiseResolve = resolve; readyPromiseReject = reject; });
+}`;
+
+const checkPreload = `
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { runInNewContext } from 'node:vm';
+
+const entry = process.argv[1];
+const url = pathToFileURL(entry).href;
+const factory = entry.endsWith('.mjs')
+  ? (await import(url)).default
+  : runInNewContext(readFileSync(entry, 'utf8') + '\\nfixtureFactory;', { URL, setTimeout });
+await factory({}, url, async (dataUrl) => {
+  assert.equal(dataUrl, new URL('engine.data', url).href);
+  return 'fixture data';
+}, async (data) => assert.equal(data, 'fixture data'));
+await factory({ locateFile: (name) => 'custom/' + name }, url, async (dataUrl) => {
+  assert.equal(dataUrl, 'custom/engine.data');
+  return 'fixture data';
+}, async (data) => assert.equal(data, 'fixture data'));
+await assert.rejects(factory({ locateFile: () => { throw new Error('Invalid data path'); } }, url), /Invalid data path/);
+await assert.rejects(factory({}, url, async () => { throw new Error('HTTP 404'); }), /HTTP 404/);
+await assert.rejects(factory({}, url, async () => 'fixture data', async () => {
+  throw new RangeError('Out of memory');
+}), /Out of memory/);
+`;
+
 it.each([
   { threads: false, data: false },
   { threads: false, data: true },
@@ -31,7 +83,7 @@ if (flags[0] === '--version') {
   if (process.env.EMCC_CFLAGS) process.exit(9);
   const name = flags[flags.indexOf('-o') + 1];
   const worker = 'function worker() { var pthreadMainJs=_scriptName; return new Worker(pthreadMainJs,{name:"em-pthread"}); }';
-  const preload = 'var REMOTE_PACKAGE_NAME=Module["locateFile"]?Module["locateFile"](REMOTE_PACKAGE_BASE,""):REMOTE_PACKAGE_BASE;';
+  const preload = ${JSON.stringify(preloadGlue)} + (name.endsWith('.mjs') ? '\\nexport default fixtureFactory;' : '');
   writeFileSync('flags.json', JSON.stringify(flags));
   writeFileSync(name, [
     flags.includes('-pthread') ? worker : '',
@@ -72,6 +124,11 @@ if (flags[0] === '--version') {
       expect(glue).toContain(
         `new URL(REMOTE_PACKAGE_BASE,${threads ? '_scriptName || self.location.href' : 'import.meta.url'}).href`,
       );
+      const probe = spawnSync(process.execPath, ['--input-type=module', '--eval', checkPreload, entry], {
+        encoding: 'utf8',
+        timeout: 5_000,
+      });
+      expect(probe.status, probe.stderr || probe.error?.message).toBe(0);
     }
     expect(JSON.parse(readFileSync(join(output, 'wasm-runtime.json'), 'utf8'))).toEqual({
       family: 'emscripten',

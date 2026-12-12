@@ -24,7 +24,7 @@ export function beginWasmStartup(runtime: Pick<Runtime<unknown, unknown>, 'send'
       const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
       // Allocation failures are browser-specific. A plain RangeError can also be a bug in the port.
       if (
-        /\bout of memory\b|could not allocate (?:wasm )?memory|cannot enlarge memory arrays|\baborted\(oom\)/iu.test(
+        /\bout of memory\b|could not allocate (?:wasm )?memory|array buffer allocation failed|cannot enlarge memory arrays|\baborted\(oom\)/iu.test(
           message,
         )
       ) {
