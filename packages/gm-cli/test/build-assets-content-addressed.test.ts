@@ -9,7 +9,6 @@ import {
   type AssetManifest,
   type CachePlan,
   type LoadPhase,
-  type Tier,
 } from '@ogm/contracts';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
@@ -161,7 +160,7 @@ function expectContentAddresses(cwd: string, assetManifest: AssetManifest, cache
       const entries = cachePlan.entries.filter(
         (entry) => entry.phase === phase && (entry.tiers.includes('*') || entry.tiers.includes(tier)),
       );
-      expect(cachePlan.totals[tier as Tier][phase]).toEqual({
+      expect(cachePlan.totals[tier]?.[phase]).toEqual({
         bytes: entries.reduce((sum, entry) => sum + entry.bytes, 0),
         files: entries.length,
       });

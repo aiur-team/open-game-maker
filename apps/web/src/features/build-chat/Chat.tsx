@@ -16,6 +16,7 @@ import { Offers } from '../scope-chat/Offers';
 import { AllowanceStatus } from '../scope-chat/ScopeChat';
 import { Composer } from './Composer';
 import { AiurComposer } from './AiurComposer';
+import { editorAssetDraftKey, removeChatAssets, type ChatAsset } from './asset-draft';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
 import { budgetPauseLabel } from './job-status';
@@ -64,13 +65,14 @@ export function Chat({
     ? { gameId: job.gameId, branchId: job.branchId, title: job.plan.title }
     : (draft ?? { gameId: '', branchId: 'main', title: '' });
   const canPost = streamId !== undefined && !(job && job.id === streamId && isTerminal(job.state));
+  const assetDraftKey = editorAssetDraftKey(target.gameId, target.branchId);
   const composerRef = useRef<ComposerElement>(null);
   const estimateGameId = useAiurComposer && !canPost ? target.gameId : undefined;
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
   const [tab, setTab] = useState<'chat' | 'reviews'>('chat');
-  const [pendingText, setPendingText] = useState('');
+  const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
   const [submitting, setSubmitting] = useState(false);
@@ -148,7 +150,11 @@ export function Chat({
     [canPost, job, conversationVoiceTarget, voiceSession],
   );
 
-  const admit = async (text: string, start: 'now' | 'at_reset'): Promise<string | undefined> => {
+  const admit = async (
+    text: string,
+    start: 'now' | 'at_reset',
+    assets: readonly ChatAsset[] = [],
+  ): Promise<string | undefined> => {
     if (admittingRef.current) throw new Error('admission in flight');
     admittingRef.current = true;
     setSubmitting(true);
@@ -165,7 +171,7 @@ export function Chat({
     try {
       const result = await admitJob(editJobRequest(target, text, start, admissionKeyRef.current.key));
       if (result.kind === 'refused') {
-        setPendingText(text);
+        setPendingDraft({ text, assets });
         if (waitingForAdmin && result.error !== 'energy_limit_reached') {
           setAdmissionError('The build still exceeds the available allowance.');
         }
@@ -183,6 +189,7 @@ export function Chat({
       clearSavedRequest(limitScope);
       admissionKeyRef.current = undefined;
       admissionReused.current = result.reused === true && result.samePlan !== true;
+      setPendingDraft(undefined);
       setRefusal(undefined);
       setWaitingForAdmin(false);
       void queryClient.invalidateQueries({ queryKey: myJobsQueryKey });
@@ -196,8 +203,10 @@ export function Chat({
   };
 
   const retry = async (start: 'now' | 'at_reset') => {
+    if (!pendingDraft) return;
     try {
-      await admit(pendingText, start);
+      const id = await admit(pendingDraft.text, start, pendingDraft.assets);
+      if (id && !admissionReused.current) removeChatAssets(assetDraftKey, pendingDraft.assets);
     } catch {
       setAdmissionError('The build could not be started. Try again.');
     }
@@ -284,13 +293,16 @@ export function Chat({
           <AiurComposer
             readAloud
             reading={composerReading}
+            placeholder={draft ? 'Ask for a change' : undefined}
             initialDraft={savedReady ? savedRequest?.text : undefined}
             dictationTarget={dictationTarget}
             jobId={streamId ?? `edit-${target.gameId}-${target.branchId}`}
             voiceTarget={voiceTarget}
+            assetDraftKey={assetDraftKey}
+            assetGame={target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined}
             postText={postChatText}
             draftRef={composerRef}
-            startJob={canPost ? undefined : (text) => admit(text, 'now')}
+            startJob={canPost ? undefined : (text, assets) => admit(text, 'now', assets)}
             wasAdmissionReused={() => admissionReused.current}
             onOptimistic={addMessage}
             onPosted={addMessage}

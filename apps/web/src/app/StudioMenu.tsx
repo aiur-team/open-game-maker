@@ -33,6 +33,7 @@ import { BugButton, BugSheet, useBugDraft } from '../features/bug-report';
 import { EnergyButton, EnergyDetail } from '../features/energy/EnergyButton';
 import { ResourceChip } from '../features/energy/ResourceChip';
 import { JobConversationModal } from '../features/build-chat/JobConversationModal';
+import { resetChatAssetDrafts } from '../features/build-chat/asset-draft';
 import { openConversation } from '../features/build-chat/conversation';
 import { resetReviewDrafts } from '../features/commands-inbox/drafts';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
@@ -415,6 +416,7 @@ export function StudioMenu() {
     setSigningOut(true);
     try {
       await signOut();
+      resetChatAssetDrafts();
       resetReviewDrafts();
     } catch {
       setAnnouncement('Sign out failed. Try again.');

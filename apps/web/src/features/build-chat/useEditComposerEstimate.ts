@@ -46,7 +46,7 @@ export function useEditComposerEstimate(composerRef: RefObject<ComposerElement |
 
     const updateEstimate = (expired = false) => {
       const hasVisibleDraft =
-        composer.value.trim() !== '' &&
+        (composer.value.trim() !== '' || composer.hasAttribute('data-asset-tags')) &&
         !document.hidden &&
         !composer.closest('[inert], [hidden]') &&
         composer.checkVisibility?.() !== false;
@@ -90,7 +90,10 @@ export function useEditComposerEstimate(composerRef: RefObject<ComposerElement |
 
     const syncDraft = () => updateEstimate();
     const observer = new MutationObserver(syncDraft);
-    observer.observe(composer, { attributes: true, attributeFilter: ['data-recording', 'data-voice-live'] });
+    observer.observe(composer, {
+      attributes: true,
+      attributeFilter: ['data-recording', 'data-voice-live', 'data-asset-tags'],
+    });
     // The asset catalogue keeps the editor mounted and marks its underlay inert without resizing it.
     for (let parent = composer.parentElement; parent; parent = parent.parentElement) {
       observer.observe(parent, { attributes: true, attributeFilter: ['inert', 'hidden'] });
