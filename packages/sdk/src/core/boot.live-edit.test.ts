@@ -117,8 +117,8 @@ it('rejects scene updates until the live edit hold is active', async () => {
   runtime.dispose();
 });
 
-it('waits for an asynchronous scene edit before acknowledging it or resuming play', async () => {
-  const game = createCounterGame().module;
+it('finishes an asynchronous scene edit before applying an entity edit or resuming play', async () => {
+  const { module: game, metrics } = createCounterGame();
   game.manifest = { ...game.manifest, capabilities: ['live-edit'] };
   let finish!: () => void;
   const applyScene = vi.fn(
@@ -136,23 +136,34 @@ it('waits for an asynchronous scene edit before acknowledging it or resuming pla
     message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
   );
   const runtime = await pending;
-  bridge.onMessage!(message('edit', 'mode:edit'));
-  await vi.waitFor(() =>
-    expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'mode.changed', replyTo: 'edit' })),
-  );
-  bridge.onMessage!(message('scene', 'scene.apply', { doc: scene }));
-  bridge.onMessage!(message('play', 'mode:play'));
-  await vi.waitFor(() => expect(applyScene).toHaveBeenCalledOnce());
-  expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'scene.applied', replyTo: 'scene' }));
-  expect(setMode).not.toHaveBeenCalledWith('play');
-  finish();
-  await vi.waitFor(() =>
-    expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'mode.changed', replyTo: 'play' })),
-  );
-  expect(bridge.send).toHaveBeenCalledWith(
-    expect.objectContaining({ t: 'scene.applied', replyTo: 'scene', payload: { ok: true } }),
-  );
-  runtime.dispose();
+  try {
+    bridge.onMessage!(message('edit', 'mode:edit'));
+    await vi.waitFor(() =>
+      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'mode.changed', replyTo: 'edit' })),
+    );
+    bridge.send.mockClear();
+    bridge.onMessage!(message('scene', 'scene.apply', { doc: scene }));
+    const entities = { added: { x: 2, y: 3 } };
+    bridge.onMessage!(message('design', 'design.apply', { rev: 1, doc: { entities }, patches: [] }));
+    bridge.onMessage!(message('play', 'mode:play'));
+    await vi.waitFor(() => expect(applyScene).toHaveBeenCalledOnce());
+    expect(metrics.applyCalls).toBe(0);
+    expect(bridge.send).not.toHaveBeenCalled();
+    expect(setMode).not.toHaveBeenCalledWith('play');
+
+    finish();
+    await vi.waitFor(() =>
+      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'mode.changed', replyTo: 'play' })),
+    );
+    expect(bridge.send.mock.calls.map(([reply]) => reply)).toEqual([
+      expect.objectContaining({ t: 'scene.applied', replyTo: 'scene', payload: { ok: true } }),
+      expect.objectContaining({ t: 'design.applied', replyTo: 'design', payload: { rev: 1, result: 'live' } }),
+      expect.objectContaining({ t: 'mode.changed', replyTo: 'play', payload: { mode: 'play', ok: true } }),
+    ]);
+    expect(runtime.instance.serialize().data.entities).toEqual(entities);
+  } finally {
+    runtime.dispose();
+  }
 });
 
 it.each(['mode', 'scene'])('discards queued live edits when disposed during an asynchronous %s hook', async (hook) => {

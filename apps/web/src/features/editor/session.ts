@@ -362,9 +362,11 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
       const state = get();
       if (transaction.rev <= state.headRev) return;
       if (transaction.rev !== state.headRev + 1) {
-        reviewRequired = true;
-        reviewBaseline = undefined;
-        reviewNoticeSeen = false;
+        if (options.liveEdit) {
+          reviewRequired = true;
+          reviewBaseline = undefined;
+          reviewNoticeSeen = false;
+        }
         set({ saved: 'not-saved', error: 'Design updates arrived out of order' });
         return;
       }

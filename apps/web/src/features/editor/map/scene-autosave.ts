@@ -14,24 +14,32 @@ export function rebaseSceneEdit<T>(sent: T, edited: T, saved: T): T {
       ((path[0] === 'objects' || path[0] === 'hd2d') && path.length === 2)
     )
       return equal(base, next) ? head : next;
-    if (!record(base) || !record(next) || !record(head)) return next;
+    if (!record(base) || !record(next)) return next;
     if (path[0] === 'layers' && path.length === 2) {
       const { tiles: beforeTiles, ...before } = base;
       const { tiles: nextTiles, ...after } = next;
-      const { tiles: headTiles, ...headSettings } = head;
-      const settings = equal(before, after) ? headSettings : after;
+      const headLayer = record(head) ? head : undefined;
+      const { tiles: headTiles, ...headSettings } = headLayer ?? {};
+      const settingsChanged = !equal(before, after);
+      const settings = settingsChanged || !headLayer ? after : headSettings;
       const tiles = rebase(beforeTiles ?? {}, nextTiles ?? {}, headTiles ?? {}, [...path, 'tiles']);
+      // A deleted layer comes back only if the edit changed settings or left edited tiles in it.
+      if (!headLayer && !settingsChanged && record(tiles) && Object.keys(tiles).length === 0) return undefined;
       return nextTiles === undefined && headTiles === undefined ? settings : { ...settings, tiles };
     }
+    if (!record(head)) return next;
     const result = new Map(Object.entries(head));
     for (const key of new Set([...Object.keys(base), ...Object.keys(next)])) {
       const had = Object.hasOwn(base, key);
       const has = Object.hasOwn(next, key);
       if (had === has && same(base[key], next[key])) continue;
       if (!has) result.delete(key);
-      else if (!had || !result.has(key)) {
-        if (!had || !equal(base[key], next[key])) result.set(key, next[key]);
-      } else result.set(key, rebase(base[key], next[key], result.get(key), [...path, key]));
+      else if (!had) result.set(key, next[key]);
+      else if (result.has(key)) result.set(key, rebase(base[key], next[key], result.get(key), [...path, key]));
+      else if (!equal(base[key], next[key])) {
+        const value = rebase(base[key], next[key], undefined, [...path, key]);
+        if (value !== undefined) result.set(key, value);
+      }
     }
     if (path.length === 0 && !equal([base.packAdapter, base.bounds], [next.packAdapter, next.bounds])) {
       for (const key of ['packAdapter', 'bounds']) {

@@ -792,6 +792,24 @@ describe('editor session', () => {
     expect(store.getState().doc.entities[entityId]?.props['enemy.speed']).toBe(3);
     expect(applyDesign).toHaveBeenCalledOnce();
   });
+
+  it('lets a legacy editor refresh and save after it misses a streamed revision', async () => {
+    const { store, postTransaction, getSnapshot } = setupSession(
+      [
+        { ok: false, kind: 'conflict', headRev: 6 },
+        { ok: true, rev: 7 },
+      ],
+      snapshot(6),
+    );
+    const remote = intent(doc(), 3);
+    store.getState().receive({ rev: 6, baseRev: 5, patches: remote.patches, inverse: remote.inverse } as Transaction);
+
+    await store.getState().submit(intent());
+
+    expect(getSnapshot).toHaveBeenCalledOnce();
+    expect(postTransaction.mock.calls.map(([body]) => body.baseRev)).toEqual([4, 6]);
+    expect(store.getState()).toMatchObject({ headRev: 7, saved: 'saved' });
+  });
 });
 
 it('records a server structural reset for undo and redo with its inverse commands', async () => {

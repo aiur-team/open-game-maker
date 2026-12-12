@@ -1570,8 +1570,9 @@ export function GameScreen({
   );
   useGameMenuControls(holdingList ? undefined : playMenuControls);
 
-  const hudShown =
-    mode === 'play' &&
+  // Keep the player save queue alive while the same frame is held for editing.
+  const hudAvailable =
+    (mode === 'play' || liveEdit) &&
     frameRef.current !== undefined &&
     frameState.manifest !== undefined &&
     activeSnapshot !== undefined;
@@ -1591,7 +1592,7 @@ export function GameScreen({
     gameId: isSlice || snapshotId ? '' : gameId,
     buildId: isSlice || snapshotId ? undefined : runningBuildId,
     solo: roomId === undefined,
-    captureSaves: hudShown && !isSlice && !snapshotId,
+    captureSaves: mode === 'play' && hudAvailable && !isSlice && !snapshotId,
     menuOpen,
     requestRoomPause: () => requestRoomPause(true),
     openMenu: () => {
@@ -1788,12 +1789,13 @@ export function GameScreen({
             allowReadOnlyRequests={noBuild}
           />
         ) : null}
-        {hudShown &&
+        {hudAvailable &&
         frameRef.current !== undefined &&
         frameState.manifest !== undefined &&
         activeSnapshot !== undefined ? (
           <PlatformHud
             key={`platform-hud-${gameId}`}
+            playActive={mode === 'play'}
             build={build}
             frame={frameRef.current}
             gameId={gameId}

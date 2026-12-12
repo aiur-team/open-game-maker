@@ -116,12 +116,13 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   let lifecyclePaused = false;
   let editHeld = false;
   let livePending: Promise<void> | undefined;
-  const enqueueLive = (task: () => void | Promise<void>) => {
+  const enqueueLive = (task: () => void | Promise<void>, onError?: (error: unknown) => void) => {
     const start = () => {
       if (!runtimeState.current) return;
       try {
         return task();
-      } catch {
+      } catch (error) {
+        onError?.(error);
         return undefined;
       }
     };
@@ -591,30 +592,37 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'design.apply': {
-          const design = module.designSchema.safeParse(envelope.payload.doc);
-          if (!design.success) {
-            send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
-            return;
-          }
-          const before = active.instance.serialize();
-          const nextDesign = structuredClone(design.data);
-          try {
-            const result = active.instance.applyDesign(nextDesign, envelope.payload.patches);
-            designState.current = structuredClone(design.data);
-            send('design.applied', { rev: envelope.payload.rev, result }, envelope.id);
-          } catch (error) {
-            try {
-              if ('current' in designState) active.instance.applyDesign(structuredClone(designState.current as D), []);
-            } catch {
-              // The original apply failure remains the useful host-facing error.
-            }
-            try {
-              active.instance.restore(before);
-            } catch {
-              // Preserve the original apply failure when game rollback also fails.
-            }
-            send('error', { code: 'apply_failed', message: String(error) }, envelope.id);
-          }
+          // A host request can time out before the preceding scene hook has finished in the game.
+          enqueueLive(
+            () => {
+              const design = module.designSchema.safeParse(envelope.payload.doc);
+              if (!design.success) {
+                send('error', { code: 'apply_failed', message: design.error.message }, envelope.id);
+                return;
+              }
+              const before = active.instance.serialize();
+              const nextDesign = structuredClone(design.data);
+              try {
+                const result = active.instance.applyDesign(nextDesign, envelope.payload.patches);
+                designState.current = structuredClone(design.data);
+                send('design.applied', { rev: envelope.payload.rev, result }, envelope.id);
+              } catch (error) {
+                try {
+                  if ('current' in designState)
+                    active.instance.applyDesign(structuredClone(designState.current as D), []);
+                } catch {
+                  // The original apply failure remains the useful host-facing error.
+                }
+                try {
+                  active.instance.restore(before);
+                } catch {
+                  // Preserve the original apply failure when game rollback also fails.
+                }
+                send('error', { code: 'apply_failed', message: String(error) }, envelope.id);
+              }
+            },
+            (error) => send('error', { code: 'runtime_failed', message: String(error) }, envelope.id),
+          );
           return;
         }
         case 'editor.action': {

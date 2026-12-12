@@ -1040,6 +1040,53 @@ describe('GameScreen', () => {
     expect(host.controller.dispose).not.toHaveBeenCalled();
     expect(host.controller.pause).not.toHaveBeenCalled();
   });
+  it('persists a save emitted on live resume behind any write already in flight', async () => {
+    const subscribers = new Set<(save: unknown) => void>();
+    await host.controller.onSaveWrite.withImplementation(
+      (callback) => {
+        subscribers.add(callback);
+        return vi.fn(() => {
+          subscribers.delete(callback);
+        });
+      },
+      async () => {
+        editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
+        let finishWrite!: () => void;
+        const firstWrite = new Promise<void>((resolve) => {
+          finishWrite = resolve;
+        });
+        editorApi.putSave.mockResolvedValue({ revision: 2 }).mockReturnValueOnce(firstWrite);
+        const { container } = renderGame('/g/game?mode=play');
+        await readyPlayFrame(undefined, true, [], false, ['live-edit']);
+        await waitFor(() => expect(subscribers.size).toBe(2));
+
+        const emitSave = (room: string) => {
+          for (const callback of subscribers) callback({ saveSchemaVersion: 1, data: { room } });
+        };
+        emitSave('crypt');
+        await waitFor(() => expect(editorApi.putSave).toHaveBeenCalledTimes(1));
+
+        const mode = () => within(screen.getByRole('group', { name: 'Mode' }));
+        fireEvent.click(mode().getByRole('button', { name: 'Edit' }));
+        await waitFor(() => expect(container.querySelector('.game-screen.is-editing')).toBeVisible());
+        host.controller.switchLiveMode.mockImplementationOnce(async () => emitSave('vault'));
+        fireEvent.click(mode().getByRole('button', { name: 'Play' }));
+        await waitFor(() => expect(container.querySelector('.game-screen.is-playing')).toBeVisible());
+        expect(editorApi.putSave).toHaveBeenCalledTimes(1);
+
+        finishWrite();
+        await waitFor(() =>
+          expect(editorApi.putSave).toHaveBeenLastCalledWith(
+            'game',
+            'auto',
+            { saveSchemaVersion: 1, data: { room: 'vault' } },
+            undefined,
+            { branch: 'main', buildId: 'build' },
+          ),
+        );
+      },
+    );
+  });
   it('reopens a live editor from the saved head without replaying the original design', async () => {
     const { container } = renderGame('/g/game?mode=play');
     await readyPlayFrame(undefined, false, [], false, ['live-edit']);

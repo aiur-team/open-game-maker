@@ -25,6 +25,21 @@ it('restores an agent-deleted layer when a pending creator edit still needs it',
   expect(saved).toEqual({ layers: {}, objects: {} });
 });
 
+it('restores only newly edited tiles when an agent deleted their layer', () => {
+  const originalTiles = { '1,1': { asset: 'old' } };
+  const floor = { kind: 'tiles', order: 0, tiles: originalTiles };
+  const sent = { layers: { floor }, objects: {}, hd2d: {} };
+  const saved = { ...sent, layers: {} };
+  const addedTiles = { '2,2': { asset: 'new' } };
+  const painted = { ...sent, layers: { floor: { ...floor, tiles: { ...originalTiles, ...addedTiles } } } };
+  expect(rebaseSceneEdit(sent, painted, saved)).toEqual({
+    ...sent,
+    layers: { floor: { ...floor, tiles: addedTiles } },
+  });
+  const erased = { ...sent, layers: { floor: { ...floor, tiles: {} } } };
+  expect(rebaseSceneEdit(sent, erased, saved)).toEqual(saved);
+});
+
 it('does not serialize an unchanged large scene subtree for each history entry', () => {
   const untouched = {
     floor: {

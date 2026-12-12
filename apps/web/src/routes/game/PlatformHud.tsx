@@ -66,6 +66,8 @@ type PlatformHudProps = {
   runOptions?: { title: string; options: readonly string[] };
   /** Answers the run-start sheet: Play, or backed out. */
   onRunOptionsClose?(play: boolean): void;
+  /** Suppress play UI and controls while keeping the running frame's save queue. */
+  playActive?: boolean;
   open?: boolean;
   /** The global game menu pauses solo play while it is open; room play remains live. */
   paused: boolean;
@@ -151,6 +153,7 @@ export function PlatformHud({
   gameOptions,
   runOptions,
   onRunOptionsClose,
+  playActive = true,
   open,
   paused,
   resumeDisabled,
@@ -181,21 +184,23 @@ export function PlatformHud({
   bugLog,
   onResume,
 }: PlatformHudProps) {
-  const visible = open ?? paused;
+  const visible = playActive && (open ?? paused);
   const gameMenu = useOptionalGameMenu();
   const setPausePanelVisible = gameMenu?.setPausePanelVisible;
   const setHostsPlayMenu = gameMenu?.setHostsPlayMenu;
   // The Menu orb opens this panel for as long as a game with a host pause is on screen (ticket 2155).
   useLayoutEffect(() => {
+    if (!playActive) return;
     setHostsPlayMenu?.(true);
     return () => setHostsPlayMenu?.(false);
-  }, [setHostsPlayMenu]);
+  }, [playActive, setHostsPlayMenu]);
   // The game's own extras (a room invite) sit in More; players never get them (#1420).
   const hasExtras = !playerOnly && (gameMenu?.controls?.extras.length ?? 0) > 0;
   useLayoutEffect(() => {
+    if (!playActive) return;
     setPausePanelVisible?.(visible);
     return () => setPausePanelVisible?.(false);
-  }, [setPausePanelVisible, visible]);
+  }, [playActive, setPausePanelVisible, visible]);
   const [slots, setSlots] = useState<SaveSlot[]>();
   const [savesAvailable, setSavesAvailable] = useState(false);
   const [loadingSave, setLoadingSave] = useState(false);
@@ -225,10 +230,12 @@ export function PlatformHud({
   const slotsRef = useRef(slots);
   const selectedSlotRef = useRef(selectedSlot);
   const saveContextRef = useRef(saveContext);
+  const onSavePersistedRef = useRef(onSavePersisted);
   const saveQueueRef = useRef(Promise.resolve());
   slotsRef.current = slots;
   selectedSlotRef.current = selectedSlot;
   saveContextRef.current = saveContext;
+  onSavePersistedRef.current = onSavePersisted;
 
   useEffect(() => {
     if (!manualSaveSlots) setSelectedSlot('auto');
@@ -265,13 +272,14 @@ export function PlatformHud({
   }, [gameId, controlBindings, actions, controlReservedKeys]);
 
   useEffect(() => {
+    if (!playActive) return;
     const normalized = saveSettings(settings);
     frame.setSettings({
       ...normalized,
       ...(gameOptions?.length ? { gameOptions: optionValues } : {}),
       ...(controlBindings ? { keyboardBindings: bindings } : {}),
     });
-  }, [frame, settings, gameOptions, optionValues, controlBindings, bindings]);
+  }, [playActive, frame, settings, gameOptions, optionValues, controlBindings, bindings]);
 
   useEffect(() => {
     let active = true;
@@ -280,13 +288,14 @@ export function PlatformHud({
         ? frame.onSaveWrite((payload) => {
             const selected = selectedSlotRef.current;
             const context = saveContextRef.current;
+            const notifyPersisted = onSavePersistedRef.current;
             saveQueueRef.current = saveQueueRef.current
               .then(async () => {
                 try {
                   for (const slot of selected === 'auto' ? (['auto'] as const) : (['auto', selected] as const)) {
                     await storeSaveWrite(gameId, slot, payload, slotsRef.current ?? [], saveApi.write, context);
                   }
-                  onSavePersisted?.(payload);
+                  notifyPersisted?.(payload);
                 } finally {
                   // A write whose response was lost may still have landed: reread the heads either way.
                   const result = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
@@ -301,26 +310,21 @@ export function PlatformHud({
               .catch(() => toast('Save failed'));
           })
         : () => undefined;
-    const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
-    const stopLoadError = frame.onSaveLoadError(() => toast('Load failed'));
     return () => {
       active = false;
       stopSave();
+    };
+  }, [frame, gameId, migratesFrom, saveApi, saveSchema, savesAvailable, saveWritesDisabled, toast]);
+
+  useEffect(() => {
+    if (!playActive) return;
+    const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
+    const stopLoadError = frame.onSaveLoadError(() => toast('Load failed'));
+    return () => {
       stopEvent();
       stopLoadError();
     };
-  }, [
-    build,
-    frame,
-    gameId,
-    migratesFrom,
-    onSavePersisted,
-    saveApi,
-    saveSchema,
-    savesAvailable,
-    saveWritesDisabled,
-    toast,
-  ]);
+  }, [build, frame, playActive, toast]);
 
   useEffect(() => {
     /* The bug page focuses its own text box. */
@@ -352,9 +356,9 @@ export function PlatformHud({
   const runOptionList = runOptions
     ? runOptions.options.flatMap((id) => gameOptions?.find((option) => option.id === id) ?? [])
     : [];
-  const runSheet = runOptions !== undefined && runOptionList.length > 0 && !visible;
+  const runSheet = playActive && runOptions !== undefined && runOptionList.length > 0 && !visible;
   /* A request naming no declared option has nothing to show: answer it so the game falls back to its own screen. */
-  const runOptionsUnknown = runOptions !== undefined && runOptionList.length === 0;
+  const runOptionsUnknown = playActive && runOptions !== undefined && runOptionList.length === 0;
   useEffect(() => {
     if (runOptionsUnknown) onRunOptionsClose?.(false);
   }, [runOptionsUnknown, onRunOptionsClose]);
@@ -363,10 +367,10 @@ export function PlatformHud({
   }, [runSheet]);
 
   useEffect(() => {
-    if (!paused) return;
+    if (!playActive || !paused) return;
     frame.pause();
     return () => frame.resume();
-  }, [frame, paused]);
+  }, [frame, paused, playActive]);
 
   useEffect(() => {
     setCredits(undefined);
@@ -436,6 +440,7 @@ export function PlatformHud({
     }
   };
   const update = (patch: Partial<PlayerSettings>) => setSettings((current) => ({ ...current, ...patch }));
+  if (!playActive) return null;
   const label = paused ? 'Paused' : 'Game menu';
   const pages: Array<{ page: Page; title: string; icon: string; color: string; shown: boolean }> = [
     { page: 'controls', title: 'Controls', icon: 'versus', color: 'var(--blue-b)', shown: true },
