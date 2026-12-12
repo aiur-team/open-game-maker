@@ -30,6 +30,7 @@ import {
   type DesignSnapshot,
 } from '../../features/editor/api';
 import { EditorChrome } from '../../features/editor/EditorChrome';
+import { HintStrip } from '../../features/editor/HintStrip';
 import { ReplayViewer } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { loadSettings } from '../../features/editor/hud/settings';
@@ -1691,6 +1692,11 @@ export function GameScreen({
           snapshot={room.snapshot}
         />
       </div>
+      {mode === 'edit' && sideBranch && (
+        <div data-bubble-clear>
+          <HintStrip hint={AGENT_EDITS_REQUIRE_MAIN} />
+        </div>
+      )}
     </div>
   );
   const editorChrome =
