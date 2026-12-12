@@ -79,6 +79,7 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
   let unavailable = false;
   let falUsed = 3;
   let adminStatus = 200;
+  let trackerStillReady = true;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL) => {
@@ -155,7 +156,7 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
         }
         return Response.json({
           rounds:
-            tracker && (ticket === null || ticket === '10')
+            tracker && trackerStillReady && (ticket === null || ticket === '10')
               ? [
                   {
                     ticket: '10',
@@ -191,6 +192,9 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
     setAdminStatus: (status: number) => {
       adminStatus = status;
     },
+    setTrackerStillReady: (ready: boolean) => {
+      trackerStillReady = ready;
+    },
     failRefresh: () => {
       unavailable = true;
       return client.invalidateQueries({ queryKey: ['resource-contexts'] });
@@ -201,6 +205,7 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
 it('keeps the shared meters visible while revealing shipped work for the editor game', async () => {
   const { requests } = renderContext({ kind: 'editor', gameId: game.id });
   const activeTask = (await screen.findByText('Place pine trees')).closest('.ogm-work-card');
+  expect(screen.getByRole('list', { name: 'Active agents' })).toHaveClass('ogm-glass-rows');
   expect(activeTask).toHaveClass('ogm-work-card-illustrated');
   expect(activeTask?.querySelector('[data-work-card-gradient]')).toHaveAttribute('data-work-card-gradient', '3');
   expect(screen.getByText('This game, this period').parentElement).toHaveTextContent('4%');
@@ -216,6 +221,10 @@ it('keeps the shared meters visible while revealing shipped work for the editor 
   expect(shippedTask).toHaveClass('ogm-work-card-illustrated');
   expect(shippedTask?.querySelector('img[src="/finished-bridge.webp"]')).toBeVisible();
   expect(shippedTask?.querySelector('[data-work-card-gradient]')).toBeNull();
+  fireEvent.error(shippedTask!.querySelector('img[src="/finished-bridge.webp"]')!);
+  expect(shippedTask?.querySelector('img[src="/finished-bridge.webp"]')).toBeNull();
+  expect(shippedTask).toHaveClass('ogm-work-card-illustrated');
+  expect(shippedTask?.querySelector('[data-work-card-gradient]')).toBeVisible();
   expect(requests).toContain(`/api/v1/energy/resources/games/${game.id}`);
   expect(requests).not.toContain('/api/v1/energy/resources');
 });
@@ -238,7 +247,7 @@ it('adds tracker-only work with unknown shares and deduplicates metered tasks', 
   expect(within(shippedChild.closest('li')!).getByRole('img', { name: 'Minerals: Unknown' })).toBeVisible();
   expect(shippedChild.closest('li')?.querySelector('[data-work-card-gradient]')).toHaveAttribute(
     'data-work-card-gradient',
-    '5',
+    '11',
   );
   const shippedSibling = screen.getByText('Shipped child of active build');
   expect(within(shippedSibling.closest('li')!).getByRole('img', { name: 'Minerals: Unknown' })).toBeVisible();
@@ -248,6 +257,20 @@ it('adds tracker-only work with unknown shares and deduplicates metered tasks', 
   );
   expect(screen.getAllByText('Build bridge')).toHaveLength(1);
   expect(screen.queryByText('Earlier tracker task')).not.toBeInTheDocument();
+});
+
+it('replaces the active gradient when a still arrives for the same tracker ticket', async () => {
+  vi.useFakeTimers();
+  const { setTrackerStillReady } = renderContext({ kind: 'editor', gameId: game.id }, true);
+  setTrackerStillReady(false);
+  await act(async () => vi.advanceTimersByTimeAsync(20));
+  const row = screen.getByText('Tracker-only task').closest('li');
+  expect(row?.querySelector('[data-work-card-gradient]')).toBeVisible();
+
+  setTrackerStillReady(true);
+  await act(async () => vi.advanceTimersByTimeAsync(60_000));
+  expect(row?.querySelector('img[src="/tracker-work.webp"]')).toBeVisible();
+  expect(row?.querySelector('[data-work-card-gradient]')).toBeNull();
 });
 
 it.each([true, false])(

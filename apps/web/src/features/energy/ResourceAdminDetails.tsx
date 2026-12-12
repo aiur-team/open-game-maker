@@ -30,7 +30,7 @@ type SourceRow = { id: string; label: string; left: number | null; note: string 
 
 function AdminPanel({ desktop, children }: AdminPanelProps) {
   return desktop ? (
-    <GlassPane className="resource-admin-panel resource-admin-pane">{children}</GlassPane>
+    <GlassPane className="ogm-resource-pane resource-admin-panel resource-admin-pane">{children}</GlassPane>
   ) : (
     <div className="resource-admin-panel">{children}</div>
   );
@@ -252,7 +252,7 @@ export function ResourceAdminDetails({
               {tab === 'players' ? (
                 <>
                   {players.length ? (
-                    <ul className="resource-admin-list" aria-label="Players">
+                    <ul className="ogm-glass-rows" aria-label="Players">
                       {players.map((item) => (
                         <li key={item.id} id={`${listId}-${item.id}`}>
                           <GlassWorkCard
@@ -276,7 +276,7 @@ export function ResourceAdminDetails({
                   {unassigned}
                 </>
               ) : assets.length ? (
-                <ul className="resource-admin-list" aria-label="Assets">
+                <ul className="ogm-glass-rows" aria-label="Assets">
                   {assets.map((item) => (
                     <li key={item.kind} id={`${listId}-${item.kind}`}>
                       <GlassWorkCard
@@ -326,7 +326,7 @@ export function ResourceAdminDetails({
                 <section className="resource-admin-panel" aria-label="Games, this period">
                   <h3 className="resource-admin-cap">Games, this period</h3>
                   {player.games.length ? (
-                    <ul className="resource-admin-list" aria-label="Games">
+                    <ul className="ogm-glass-rows" aria-label="Games">
                       {player.games.map((game) => (
                         <li key={game.id}>
                           <ResourceDisclosure
@@ -347,7 +347,7 @@ export function ResourceAdminDetails({
               {asset && (
                 <section className="resource-admin-panel" aria-label="Recent asset uses">
                   <h3 className="resource-admin-cap">Recent</h3>
-                  <ul className="resource-admin-list" aria-label={asset.label}>
+                  <ul className="ogm-glass-rows" aria-label={asset.label}>
                     {asset.items.map((item) => (
                       <li key={item.id}>
                         <GlassWorkCard

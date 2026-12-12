@@ -64,8 +64,7 @@
 
 .app-chrome.is-game-playing .studio-logo,
 .app-chrome:has(.game-screen.is-editing) .studio-logo,
-.app-chrome:has(.resources-screen) > .studio-logo,
-.app-chrome:has(.showcase-play) .studio-logo {
+.app-chrome:has(.resources-screen) > .studio-logo {
   display: none;
 }
 

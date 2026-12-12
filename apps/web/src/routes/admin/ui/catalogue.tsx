@@ -46,6 +46,7 @@ import {
   NEW_GAME_COLLECTION,
   SLIDER_ENTRY,
 } from './canvas-catalogue';
+import { EditorPickerDemo } from './EditorPickerDemo';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
@@ -363,22 +364,26 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-work-card',
         name: 'GlassWorkCard',
         status: 'use',
-        rule: 'Use a still or pass a ticket ID for a gradient of the same height. Use the game variant for thumbnail and share.',
+        rule: 'Use a still or pass a ticket ID for a stable gradient of the same height. Adjacent work cards can share a divided list.',
         importLine: lib('GlassWorkCard'),
         exports: ['GlassWorkCard'],
         material: 'glass',
         demo: () => (
-          <>
-            <GlassWorkCard
-              title="Goblin Cellar"
-              detail="3 active"
-              variant="game"
-              image="/proto/art/goblin-play.webp"
-              metrics="12%"
-              progress={12}
-            />
-            <GlassWorkCard title="Light the cellar" detail="Working 8 min" placeholderId="ticket:2539" metrics="4%" />
-          </>
+          <ul className="ogm-glass-rows">
+            <li>
+              <GlassWorkCard
+                title="Goblin Cellar"
+                detail="3 active"
+                variant="game"
+                image="/proto/art/goblin-play.webp"
+                metrics="12%"
+                progress={12}
+              />
+            </li>
+            <li>
+              <GlassWorkCard title="Light the cellar" detail="Working 8 min" placeholderId="ticket:2539" metrics="4%" />
+            </li>
+          </ul>
         ),
       },
       {
@@ -655,21 +660,25 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-row',
         name: 'GlassRow',
         status: 'preferred',
-        rule: 'A row in a list (settings, users, versions).',
+        rule: 'A row in a list (settings, users, versions). Use ogm-glass-rows on a divided list.',
         importLine: lib('GlassRow'),
         exports: ['GlassRow'],
         material: 'glass',
         demo: () => (
-          <div className="ui-demo-stack">
-            <GlassRow>
-              <span>Music</span>
-              <GlassTag>On</GlassTag>
-            </GlassRow>
-            <GlassRow>
-              <span>Effects</span>
-              <GlassTag>Off</GlassTag>
-            </GlassRow>
-          </div>
+          <ul className="ogm-glass-rows">
+            <li>
+              <GlassRow>
+                <span>Music</span>
+                <GlassTag>On</GlassTag>
+              </GlassRow>
+            </li>
+            <li>
+              <GlassRow>
+                <span>Effects</span>
+                <GlassTag>Off</GlassTag>
+              </GlassRow>
+            </li>
+          </ul>
         ),
       },
       {
@@ -786,12 +795,32 @@ export const COLLECTIONS: Collection[] = [
       },
       {
         id: 'catalogue-tools',
-        name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail, EditorPicker',
+        name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail',
         status: 'use',
-        rule: 'Search, icons, detail page and the editor asset picker. The picker waits for saves before adding assets.',
-        importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail', 'EditorPicker'),
-        exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail', 'EditorPicker'],
+        rule: 'Search, icons and the asset detail page.',
+        importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'),
+        exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
         material: 'glass',
+      },
+      {
+        id: 'editor-picker-animation',
+        name: 'EditorPicker · animation',
+        status: 'use',
+        rule: 'Compare and swap compatible clips in an animation slot.',
+        importLine: lib('EditorPicker'),
+        exports: ['EditorPicker'],
+        material: 'glass',
+        demo: () => <EditorPickerDemo kind="animation" />,
+      },
+      {
+        id: 'editor-picker-music',
+        name: 'EditorPicker · music',
+        status: 'use',
+        rule: 'Preview and swap tracks in a music slot.',
+        importLine: lib('EditorPicker'),
+        exports: [],
+        material: 'glass',
+        demo: () => <EditorPickerDemo kind="music" />,
       },
       {
         id: 'asset-previews',

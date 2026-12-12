@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../Icon';
 import { GlassProgress, GlassRow } from './Glass';
 import { GlassMenuItem } from './GlassChrome';
@@ -23,7 +23,7 @@ function placeholderGradient(id: string) {
   for (let index = 0; index < id.length; index += 1) {
     hash = (hash * 31 + id.charCodeAt(index)) % 997;
   }
-  return hash % 6;
+  return hash % 12;
 }
 
 /** A readable title and metrics over an optional, decorative cover from the work itself. */
@@ -40,10 +40,12 @@ export function GlassWorkCard({
   onSelect,
   disclosure,
 }: Props) {
-  const gradient = !image && placeholderId !== undefined ? placeholderGradient(placeholderId) : null;
+  const [failedImage, setFailedImage] = useState<string>();
+  const still = image === failedImage ? undefined : image;
+  const gradient = !still && placeholderId !== undefined ? placeholderGradient(placeholderId) : null;
   const className = [
     'ogm-work-card',
-    (image || gradient !== null) && 'ogm-work-card-illustrated',
+    (still || gradient !== null) && 'ogm-work-card-illustrated',
     variant === 'game' && 'ogm-work-card-game',
     selected && 'ogm-work-card-selected',
   ]
@@ -51,9 +53,22 @@ export function GlassWorkCard({
     .join(' ');
   const contents = (
     <>
-      {image && <img className="ogm-work-card-media" src={image} alt="" loading="lazy" />}
+      {still && (
+        <img
+          className="ogm-work-card-media"
+          src={still}
+          alt=""
+          loading="lazy"
+          onError={placeholderId === undefined ? undefined : () => setFailedImage(still)}
+        />
+      )}
       {gradient !== null && (
-        <span className="ogm-work-card-media" data-work-card-gradient={gradient} aria-hidden="true" />
+        <span
+          className="ogm-work-card-media"
+          data-work-card-gradient={gradient}
+          style={{ '--ogm-work-card-gradient': `var(--ogm-component-work-card-gradient-${gradient})` } as CSSProperties}
+          aria-hidden="true"
+        />
       )}
       {leading && (
         <span className="ogm-work-card-leading" aria-hidden="true">

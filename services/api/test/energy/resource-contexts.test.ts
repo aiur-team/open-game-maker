@@ -347,6 +347,7 @@ describe('contextual Resources API', () => {
   it('prefers an equivalent named window and retains tighter capacity readings', async () => {
     const deps = worked();
     let capacityAccount = 'codex:default';
+    let namedUsedPercent = 67;
     const capacity: ProviderReading = {
       id: 'codex:codex:default',
       label: 'codex',
@@ -375,7 +376,7 @@ describe('contextual Resources API', () => {
             label: 'five_hour',
             account: 'default',
             durationMinutes: 300,
-            usedPercent: 67,
+            usedPercent: namedUsedPercent,
             reportedUsedPercent: undefined,
             reportedResetsAt: undefined,
             resetsAt: '2026-10-31T22:00:00.000Z',
@@ -398,6 +399,12 @@ describe('contextual Resources API', () => {
     });
     expect(body.attribution.minerals.startsAt).toBe('2026-10-31T17:00:00.000Z');
 
+    capacity.reportedUsedPercent = 67.8;
+    namedUsedPercent = 67.7;
+    expect((await read()).meters.minerals).toEqual({ ...body.meters.minerals, usedPercent: 67.7 });
+
+    capacity.reportedUsedPercent = 67.4;
+    namedUsedPercent = 67;
     capacityAccount = 'backup';
     const separateAccount = await read();
     expect(separateAccount.meters.minerals).toEqual({

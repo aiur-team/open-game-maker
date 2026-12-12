@@ -1,4 +1,5 @@
 .resource-work-panes,
+.resource-work-pane-content,
 .resource-work-section {
   display: grid;
   gap: 8px;
@@ -12,10 +13,6 @@
 
 .resource-work-pane {
   display: contents;
-}
-
-.resource-work-panes .resource-list {
-  gap: 8px;
 }
 
 .resource-work-panes .resource-work-caption,
@@ -61,7 +58,7 @@
   margin: 0;
   padding: 2px 6px;
   color: var(--ogm-ink-muted);
-  font: var(--ogm-component-row-detail-font);
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
 
 @media (max-width: 1023px) {
@@ -90,7 +87,12 @@
     overflow-y: auto;
   }
 
-  .resource-work-pane > .resource-list {
+  .resource-work-pane-content {
+    display: contents;
+  }
+
+  .resource-work-detail,
+  .resource-work-previous {
     gap: 12px;
   }
 }

@@ -50,6 +50,7 @@ test('publishes edited preview text only from main', async ({ page }, testInfo) 
     .poll(() => api.publishes)
     .toEqual([{ buildId: 'build_main', changelog: { summary: 'A sharper release note', items: [] } }]);
 
+  await expect(page).toHaveURL(/\/g\/game\?v=main$/);
   await page.goto('/g/game/releases?v=ae3', { waitUntil: 'domcontentloaded' });
   await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);

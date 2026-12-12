@@ -1,6 +1,5 @@
 .resource-admin-columns,
-.resource-admin-panel,
-.resource-admin-list {
+.resource-admin-panel {
   display: grid;
   min-width: 0;
   align-content: start;
@@ -13,19 +12,9 @@
 }
 
 .resource-admin-panel p,
-.resource-admin-list,
 .resource-admin-cap,
 .resource-admin-heading h2 {
   margin: 0;
-}
-
-.resource-admin-list {
-  padding: 0;
-  list-style: none;
-}
-
-.resource-admin-list > li {
-  min-width: 0;
 }
 
 .resource-admin-heading,
@@ -105,8 +94,7 @@
     overflow-y: auto;
   }
 
-  .resource-admin-panel,
-  .resource-admin-list {
+  .resource-admin-panel {
     gap: 12px;
   }
 }

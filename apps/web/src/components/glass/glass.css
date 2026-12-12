@@ -335,6 +335,34 @@
   background: var(--ogm-component-row-fill);
   text-align: left;
 }
+
+/* Adjacent rows form one card. A disclosure can wrap its row and expanded content in a single list item. */
+.ogm-glass-rows {
+  display: grid;
+  align-content: start;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.ogm-glass-rows > li {
+  min-width: 0;
+}
+.ogm-glass-rows > li:focus-within {
+  position: relative;
+  z-index: 1;
+}
+.ogm-glass-rows > li:not(:last-child) > .ogm-glass-row,
+.ogm-glass-rows > li:not(:last-child) > :first-child > .ogm-glass-row {
+  border-bottom-left-radius: 0;
+  border-bottom-right-radius: 0;
+  border-bottom-color: transparent;
+}
+.ogm-glass-rows > li + li > .ogm-glass-row,
+.ogm-glass-rows > li + li > :first-child > .ogm-glass-row {
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
 .ogm-glass-input {
   width: 100%;
   height: var(--ogm-pill-md);
@@ -816,6 +844,7 @@ textarea.ogm-glass-input {
 .ogm-meter-used {
   gap: 6px;
   padding: 12px 14px;
+  border: 0;
   background: color-mix(in srgb, var(--ogm-meter-tint) 12%, var(--ogm-glass-fill));
 }
 .ogm-meter-minerals {
@@ -850,7 +879,7 @@ textarea.ogm-glass-input {
   flex-wrap: wrap;
   column-gap: 6px;
   color: var(--ogm-ink-muted);
-  font: var(--ogm-component-row-detail-font);
+  font: 600 calc(14px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
 .ogm-meter-usage > strong {
   color: var(--ogm-ink-ink);
@@ -1208,6 +1237,15 @@ div.ogm-choice-picture {
 }
 .ogm-glass-pane::before {
   background: var(--ogm-component-rim);
+}
+.ogm-glass-pane:is(.ogm-meter-used, .ogm-resource-pane)::before {
+  background: var(--ogm-glass-edge);
+}
+.ogm-meter-used.ogm-low::before {
+  background: var(--ogm-role-needs-you);
+}
+.ogm-meter-used.ogm-out::before {
+  background: var(--ogm-role-danger);
 }
 .glass-controls:not([data-theme='light']) {
   --control-rim: var(--ogm-component-rim);

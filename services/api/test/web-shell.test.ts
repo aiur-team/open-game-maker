@@ -47,7 +47,13 @@ describe('web shell authorization', () => {
       '/g/game/releases',
       '/g/game/merge/a',
       `/g/${listed.id}/resources?mode=edit`,
-      '/g/showcase/a',
+      '/g/showcase/assets',
+      '/g/showcase/merge',
+      '/g/showcase/play',
+      '/g/showcase/releases',
+      '/g/showcase/resources',
+      '/g/showcase/review-play-test',
+      '/g/showcase/versions',
       '/game/a/review/b',
       '/castle/review',
       '/castle/review/a',
@@ -74,6 +80,24 @@ describe('web shell authorization', () => {
       200,
     );
     expect(getShell).toHaveBeenCalledTimes(2);
+  });
+
+  it('serves the app shell on retired showcase bookmarks so the client can redirect', async () => {
+    const deps = makeDeps();
+    installUsers(deps, [player, creator]);
+    const { app } = await makeApp(deps);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>app</html>')),
+    );
+
+    for (const user of [player, creator]) {
+      const response = await app.request('/api/v1/web-shell/G/%73howcase/blobs//?mode=edit', {
+        headers: asUser(user.userId),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.text()).toBe('<html>app</html>');
+    }
   });
 
   it('allows listed games by slug and id while rejecting private ones', async () => {

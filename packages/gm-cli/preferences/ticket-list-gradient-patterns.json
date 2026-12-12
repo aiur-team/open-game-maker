@@ -1,0 +1,16 @@
+{
+  "id": "ticket-list-gradient-patterns",
+  "date": "2026-12-12",
+  "quote": "make colors gradient prettier, sometimes two colors in random patterns",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2539#issuecomment-7658058197",
+  "scope": "role:ui",
+  "topic": "ticket-list-gradient-patterns",
+  "value": "approved-varied-blends",
+  "compatible_with": ["ticket-list-gradient-fallback"],
+  "owner_ticket": 2539,
+  "check": {
+    "kind": "review-only",
+    "reason": "Inspect the linear, radial and mesh patterns alongside the approved canvas."
+  },
+  "status": "active"
+}

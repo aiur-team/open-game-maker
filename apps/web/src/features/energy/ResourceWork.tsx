@@ -15,6 +15,7 @@ type WorkPeriod = { startsAt: string; resetsAt: string };
 const ACTIVE_TICKET_STATES = new Set(['in-progress', 'rework', 'ci-wait', 'merging', 'human-review']);
 const DESKTOP_RESOURCES = '(min-width: 1024px)';
 const IMAGE_REQUESTS_PER_BATCH = 4;
+const WORK_IMAGE_REFRESH_MS = 60_000;
 
 function subscribeToLayout(listener: () => void) {
   const query = window.matchMedia?.(DESKTOP_RESOURCES);
@@ -88,7 +89,7 @@ export function ResourceDisclosure({
 
 function Tasks({ tasks, label }: { tasks: ResourceTask[]; label: string }) {
   return (
-    <ul className="resource-list" aria-label={label}>
+    <ul className="ogm-glass-rows" aria-label={label}>
       {tasks.map((task) => (
         <li key={task.id}>
           <GlassWorkCard
@@ -131,7 +132,7 @@ function useTrackerWorkImages(
   game: ResourceGame,
   accountId: string | undefined,
   tasks: ResourceTask[],
-  enabled = true,
+  { enabled = true, refreshMissing = false }: { enabled?: boolean; refreshMissing?: boolean } = {},
 ) {
   // Ticket history includes answered rounds for shared editors and avoids the activity feed's page limit.
   const tickets = [...linkedTickets(tasks)].filter((ticket) => /^[1-9]\d*$/u.test(ticket)).sort();
@@ -155,7 +156,9 @@ function useTrackerWorkImages(
       }
       return images;
     },
-    staleTime: 60_000,
+    staleTime: WORK_IMAGE_REFRESH_MS,
+    refetchInterval: ({ state }) =>
+      refreshMissing && (state.data?.size ?? 0) < tickets.length ? WORK_IMAGE_REFRESH_MS : false,
     retry: false,
   });
   return tasks.map((task) => ({ ...task, imageUrl: query.data?.get(task.ticketIds?.[0] ?? '') ?? null }));
@@ -185,11 +188,11 @@ function PreviousWork({ game, period }: { game: ResourceGame; period?: WorkPerio
         ]
       : [];
   });
-  const trackerTasks = useTrackerWorkImages(game, session?.user.id, trackerOnly, expanded);
+  const trackerTasks = useTrackerWorkImages(game, session?.user.id, trackerOnly, { enabled: expanded });
   const tasks = [...game.previous, ...trackerTasks];
   const count = history.loading || history.error ? null : tasks.length;
   return (
-    <div className="resource-work-section">
+    <div className="resource-work-section resource-work-previous">
       <GlassMenuItem
         className="ogm-resource-previous"
         aria-label={count === null ? 'Previous work' : `Previous work (${count})`}
@@ -219,6 +222,14 @@ function PreviousWork({ game, period }: { game: ResourceGame; period?: WorkPerio
   );
 }
 
+function ResourceWorkPane({ children }: { children: ReactNode }) {
+  return (
+    <GlassPane className="ogm-resource-pane resource-work-pane">
+      <div className="resource-work-pane-content">{children}</div>
+    </GlassPane>
+  );
+}
+
 export function GameWork({
   game,
   period,
@@ -237,7 +248,7 @@ export function GameWork({
   const trackerOnly = activeWorkers
     .filter(({ worker }) => !linked.has(worker.ticket))
     .map(({ worker }) => trackerTask(worker.ticket, worker.title, workerDetail(worker)));
-  const trackerTasks = useTrackerWorkImages(game, session?.user.id, trackerOnly);
+  const trackerTasks = useTrackerWorkImages(game, session?.user.id, trackerOnly, { refreshMissing: true });
   const details = new Map(activeWorkers.map(({ worker }) => [worker.ticket, workerDetail(worker)]));
   const metered = game.active.map((task) => {
     const detail = task.ticketIds?.map((ticket) => details.get(ticket)).find(Boolean);
@@ -261,7 +272,7 @@ export function GameWork({
   const previousWork = <PreviousWork game={game} period={period} />;
   if (!editor)
     return (
-      <div className="resource-work-section">
+      <div className="resource-work-section resource-work-detail">
         {activeWork}
         {previousWork}
       </div>
@@ -269,14 +280,14 @@ export function GameWork({
 
   return (
     <div className="resource-work-panes">
-      <GlassPane className="resource-work-pane">
+      <ResourceWorkPane>
         <div className="resource-work-summary resource-work-inset">
           <span className="resource-work-caption resource-work-grow">This game, this period</span>
           <Share {...game} />
         </div>
         {activeWork}
-      </GlassPane>
-      <GlassPane className="resource-work-pane">{previousWork}</GlassPane>
+      </ResourceWorkPane>
+      <ResourceWorkPane>{previousWork}</ResourceWorkPane>
     </div>
   );
 }
@@ -309,9 +320,9 @@ function GamePicker({ games, period }: { games: ResourceGame[]; period?: WorkPer
   return (
     <div className="resource-work-panes">
       {(wide || !selected) && (
-        <GlassPane className="resource-work-pane">
+        <ResourceWorkPane>
           <h2 className="resource-work-caption resource-work-inset">This period by game</h2>
-          <ul className="resource-list" aria-label="Games" ref={list}>
+          <ul className="ogm-glass-rows" aria-label="Games" ref={list}>
             {games.map((game) => (
               <li key={game.id} data-resource-game={game.id}>
                 <GlassWorkCard
@@ -330,10 +341,10 @@ function GamePicker({ games, period }: { games: ResourceGame[]; period?: WorkPer
               </li>
             ))}
           </ul>
-        </GlassPane>
+        </ResourceWorkPane>
       )}
       {selected && (
-        <GlassPane className="resource-work-pane">
+        <ResourceWorkPane>
           <div className="resource-work-summary resource-work-crumb">
             {!wide && (
               <GlassOrb
@@ -353,7 +364,7 @@ function GamePicker({ games, period }: { games: ResourceGame[]; period?: WorkPer
             <Share {...selected} />
           </div>
           <GameWork key={selected.id} game={selected} period={period} />
-        </GlassPane>
+        </ResourceWorkPane>
       )}
     </div>
   );
@@ -370,7 +381,7 @@ export function GameUsage({
 }) {
   if (context && games.length) return <GamePicker games={games} period={period} />;
   return games.length ? (
-    <ul className="resource-list" aria-label="Games">
+    <ul className="ogm-glass-rows" aria-label="Games">
       {games.map((game) => (
         <li key={game.id}>
           <ResourceDisclosure title={game.title} image={game.imageUrl} metrics={<Share {...game} />}>

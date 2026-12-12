@@ -89,8 +89,8 @@ export function resourceMeters(readings: ProviderReading[], now: Date, zone: str
   const mineral = windows.find(({ reading, used }) => {
     if (!reading.account || reading.durationMinutes !== undefined) return true;
     const named = namedByAccount.get(codingSourceId(reading));
-    // Aiur capacity can pair usage with a planning reset. Account usage can round the same measurement.
-    return !named || Math.round(used) > named.used;
+    // Prefer the named reset when both sources agree to the displayed precision.
+    return !named || Math.round(used) > Math.round(named.used);
   });
   const knownPeriod = mineral?.period ?? null;
   const resetsAt = mineral?.reading.resetsAt ?? null;

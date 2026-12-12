@@ -1,0 +1,16 @@
+{
+  "id": "ticket-list-gradient-fallback",
+  "date": "2026-12-12",
+  "quote": "add random color gradient in all locations whenever a game ticket doesn’t have a screenshot and have them take same height.",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2539#issuecomment-7657156353",
+  "scope": "role:ui",
+  "topic": "ticket-list-gradient-fallback",
+  "value": "same-height-gradient",
+  "compatible_with": ["ticket-list-work-images", "ticket-list-gradient-patterns"],
+  "owner_ticket": 2539,
+  "check": {
+    "kind": "review-only",
+    "reason": "Check each game-ticket surface with and without a screenshot and compare the card dimensions."
+  },
+  "status": "active"
+}

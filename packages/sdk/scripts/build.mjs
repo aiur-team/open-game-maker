@@ -31,6 +31,7 @@ await build({
     'proc/index': 'src/proc/index.ts',
     'saves/index': 'src/saves/index.ts',
     'scenery/index': 'src/scenery/index.ts',
+    'shim-core/index': 'src/shim-core/index.ts',
     'shim-freeciv/index': 'src/shim-freeciv/index.ts',
     'shim-luanti/index': 'src/shim-luanti/index.ts',
     'shim-mgba/index': 'src/shim-mgba/index.ts',

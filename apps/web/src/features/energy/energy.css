@@ -229,11 +229,6 @@
   margin: 0;
 }
 
-ul.resource-list {
-  padding: 0;
-  list-style: none;
-}
-
 .resource-list h2 {
   font: var(--ogm-component-row-title-font);
 }

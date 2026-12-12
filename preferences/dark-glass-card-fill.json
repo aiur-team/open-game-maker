@@ -1,0 +1,15 @@
+{
+  "id": "dark-glass-card-fill",
+  "date": "2026-12-12",
+  "quote": "let’s remove that light gray card style from UI library and canvas and in app completely. darker and more transparent",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2539#issuecomment-7654358590",
+  "scope": "role:ui",
+  "topic": "glass-card-fill",
+  "value": "dark-translucent",
+  "owner_ticket": 2539,
+  "check": {
+    "kind": "review-only",
+    "reason": "Compare the approved canvas and the rendered library cards over their real backdrops."
+  },
+  "status": "active"
+}
