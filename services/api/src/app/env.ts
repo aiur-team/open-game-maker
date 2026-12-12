@@ -28,6 +28,7 @@ export const apiEnvSpec = {
   OGM_GAMES_ROOT: { kind: 'path', required: false },
   OGM_GAMES_ORIGIN: { kind: 'url' },
   OGM_INTERNAL_TOKEN: { kind: 'secret' },
+  OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret', required: false },
   OGM_ASSET_WATCH_TOKEN: { kind: 'secret', required: false },
   OGM_JOB_TOKEN_SECRET: { kind: 'secret' },
   OGM_BLOB_ROOT: { kind: 'path' },
@@ -43,6 +44,7 @@ export const apiEnvSpec = {
   // The one implementation repository this instance keeps its games in, as `owner/repository`.
   OGM_INSTANCE_REPO: { kind: 'string' },
   OGM_QA_INSTANCE_REPO: { kind: 'string', required: false },
+  OGM_QA_AIUR_RELEASE_DIR: { kind: 'path', required: false },
   OGM_INSTANCE_OWNER_ID: { kind: 'string', required: false },
   OGM_BUILDER_BOT_TOKEN: { kind: 'secret' },
   OGM_BUILDER_BOT_LOGIN: { kind: 'string' },

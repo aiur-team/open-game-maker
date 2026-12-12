@@ -15,6 +15,8 @@ import sharp from 'sharp';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings } from '../app/types.js';
 import { streamMedia, type MediaFile } from './byte-range.js';
+import { optimizedThumbnail, type ThumbnailSource } from './thumbnail-cache.js';
+import { supportsPrivateTiles } from './private-tile-capability.js';
 
 const MIME: Record<string, string> = {
   '.png': 'image/png',
@@ -39,6 +41,37 @@ const MIME: Record<string, string> = {
   '.woff2': 'font/woff2',
 };
 const PREVIEWS = new Set(['thumb', 'sheet', 'waveform', 'clip', 'phone', 'specimen', 'diorama', 'loop']);
+
+async function tileResponse(
+  root: string,
+  source: ThumbnailSource,
+  role: string,
+  url: string,
+  ifNoneMatch: string | undefined,
+  pixel: boolean,
+  supports: () => Promise<boolean>,
+  signal: AbortSignal,
+): Promise<Response> {
+  const tile = await optimizedThumbnail(root, source, { pixel, beforeGenerate: supports, signal });
+  signal.throwIfAborted();
+  if (!(await supports())) throw new Error('private thumbnail protection unavailable');
+  signal.throwIfAborted();
+  const requested = /^tile-([a-f0-9]{64})$/.exec(role)?.[1];
+  if (requested && requested !== tile.digest) return new Response(null, { status: 404 });
+  const location = new URL(url);
+  if (!requested) location.pathname = location.pathname.replace(/\/tile$/, `/tile-${tile.digest}`);
+  const etag = `"${tile.digest}"`;
+  const headers = {
+    'Cache-Control': 'private, max-age=0, must-revalidate, immutable',
+    'Content-Location': `${location.pathname}${location.search}`,
+    ETag: etag,
+    Vary: 'Cookie, Authorization',
+  };
+  if (ifNoneMatch === etag) return new Response(null, { status: 304, headers });
+  return new Response(new Uint8Array(tile.bytes), {
+    headers: { ...headers, 'Content-Type': 'image/webp', 'Content-Length': String(tile.bytes.length) },
+  });
+}
 
 /** Some older cards omit one vendor wrapper directory. Accept only a unique suffix match. */
 async function safeSourceFile(root: string, path: string | undefined): Promise<MediaFile | undefined> {
@@ -83,11 +116,11 @@ export async function safeMediaFile(root: string, path: string | undefined): Pro
   }
 }
 
-async function atlasThumbnail(
+async function atlasSource(
   root: string,
   id: string,
   cards: NonNullable<CatalogIndex['atlas']>['cards'],
-): Promise<Response | undefined> {
+): Promise<{ input: ThumbnailSource } | undefined> {
   if (!isAtlasSpriteId(id)) return;
   const card = cardById(root, cards, id);
   const collection = card?.collection ? cards.collections[card.collection] : undefined;
@@ -104,16 +137,39 @@ async function atlasThumbnail(
     const base = await realpath(root);
     const extracted = atlasExtractedRoot(base);
     if ((await realpath(extracted)) !== extracted) return;
+    const identity = [id, extracted];
     for (const name of ['tokens.npy', 'palette.npy']) {
       const path = join(extracted, name);
       const [info, resolved] = await Promise.all([lstat(path), realpath(path)]);
       if (!info.isFile() || info.isSymbolicLink() || resolved !== path) return;
+      identity.push([name, info.dev, info.ino, info.size, info.mtimeMs, info.ctimeMs].join(':'));
     }
     const row = Number(id.slice(id.lastIndexOf('/') + 1, id.lastIndexOf('@')));
-    const pixels = readAtlasRgba(extracted, row);
-    const png = await sharp(pixels, { raw: { width: 16, height: 16, channels: 4 } })
-      .png()
-      .toBuffer();
+    return {
+      input: {
+        identity: identity.join('\0'),
+        async load() {
+          const pixels = readAtlasRgba(extracted, row);
+          return sharp(pixels, { raw: { width: 16, height: 16, channels: 4 } })
+            .png()
+            .toBuffer();
+        },
+      },
+    };
+  } catch {
+    return;
+  }
+}
+
+async function atlasThumbnail(
+  root: string,
+  id: string,
+  cards: NonNullable<CatalogIndex['atlas']>['cards'],
+): Promise<Response | undefined> {
+  const atlas = await atlasSource(root, id, cards);
+  if (!atlas || typeof atlas.input !== 'object' || Buffer.isBuffer(atlas.input)) return;
+  try {
+    const png = await atlas.input.load();
     return new Response(new Uint8Array(png), {
       headers: { 'Content-Type': 'image/png', 'Cache-Control': 'private, max-age=300' },
     });
@@ -122,9 +178,82 @@ async function atlasThumbnail(
   }
 }
 
+/** Resolve the same rights-checked media for playback and derived previews. */
+export async function resolveCatalogMediaFile(
+  assetsRoot: string,
+  catalogue: CatalogIndex,
+  id: string,
+  role: string,
+): Promise<MediaFile | undefined> {
+  const recovered = catalogue.recovered.get(id);
+  const clipThumb = /^clip-thumb-(0|[1-9]\d*)$/.exec(role);
+  const sourceFile = /^source-file-(0|[1-9]\d*)$/.exec(role);
+  let file: MediaFile | undefined;
+  if (recovered?.rights.uses.length) {
+    if (clipThumb && !recovered.rights.uses.includes('in-game') && !recovered.sourcePath) return undefined;
+    const path =
+      role === 'source' && recovered.rights.uses.includes('in-game')
+        ? recovered.sourcePath
+        : sourceFile && recovered.rights.uses.includes('in-game')
+          ? recovered.sourceFiles?.[Number(sourceFile[1])]
+          : clipThumb
+            ? recovered.clipThumbs?.[Number(clipThumb[1])]
+            : PREVIEWS.has(role)
+              ? recovered.previews[role as Exclude<CatalogMediaRole, 'source'>]
+              : undefined;
+    file =
+      role === 'source' || sourceFile ? await safeSourceFile(assetsRoot, path) : await safeMediaFile(assetsRoot, path);
+    if (file && clipThumb && path) {
+      const match = /^packs\/([a-z0-9][a-z0-9-]*)\//.exec(path);
+      try {
+        if (!match) throw new Error('Invalid pack path');
+        const base = await realpath(assetsRoot);
+        const expectedPack = join(base, 'packs', match[1]!);
+        const pack = await realpath(expectedPack);
+        const withinPack = relative(pack, file.path);
+        const info = await stat(file.path);
+        if (pack !== expectedPack || withinPack.startsWith('..') || isAbsolute(withinPack) || info.nlink !== 1)
+          file = undefined;
+      } catch {
+        file = undefined;
+      }
+    }
+    if (file && role !== 'source' && !recovered.rights.uses.includes('in-game') && recovered.sourcePath) {
+      const source = await safeSourceFile(assetsRoot, recovered.sourcePath);
+      if (!source) file = undefined;
+      else {
+        const [previewStat, sourceStat] = await Promise.all([stat(file.path), stat(source.path)]).catch(() => []);
+        if (!previewStat || !sourceStat || (previewStat.dev === sourceStat.dev && previewStat.ino === sourceStat.ino))
+          file = undefined;
+      }
+    }
+  }
+  return file;
+}
+
+/** Resolve exactly the same rights-checked preview for prewarming and live tile requests. */
+export async function tileSource(
+  root: string,
+  catalogue: CatalogIndex,
+  id: string,
+): Promise<{ input: ThumbnailSource; role: string } | undefined> {
+  if (catalogue.atlas?.cards) {
+    const atlas = await atlasSource(root, id, catalogue.atlas.cards);
+    if (atlas) return { ...atlas, role: 'thumb' };
+  }
+  const recovered = catalogue.recovered.get(id);
+  if (!recovered?.rights.uses.length) return;
+  const role = (['thumb', 'specimen', 'diorama', 'sheet'] as const).find((name) => recovered.previews[name]);
+  if (!role) return;
+  const file = await resolveCatalogMediaFile(root, catalogue, id, role);
+  if (!file || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.mime)) return;
+  return { input: file.path, role };
+}
+
 export function catalogMediaRoutes(
   assetsRoot: string | undefined,
   index: () => Promise<CatalogIndex | undefined>,
+  capability?: () => Promise<boolean>,
 ): Hono<ApiBindings> {
   return new Hono<ApiBindings>().get('/assets/:id/media/:role', async (c) => {
     requirePrincipal(c, ['user']);
@@ -133,57 +262,37 @@ export function catalogMediaRoutes(
     if (!catalogue) return c.json({ error: 'catalog_unavailable' }, 503);
     const cards = catalogue?.atlas?.cards;
     if (!cards) return c.json({ error: 'not_found' }, 404);
-    if (c.req.param('role') === 'thumb') {
+    const role = c.req.param('role');
+    const isTile = role === 'tile' || /^tile-[a-f0-9]{64}$/.test(role);
+    if (isTile) {
+      const source = await tileSource(assetsRoot, catalogue, c.req.param('id'));
+      if (!source) return c.json({ error: 'not_found' }, 404);
+      const { commitInternalUrl, commitServiceToken } = c.get('deps').config;
+      return tileResponse(
+        assetsRoot,
+        source.input,
+        role,
+        c.req.url,
+        c.req.header('if-none-match'),
+        c.req.query('pixel') === '1',
+        capability ?? (() => supportsPrivateTiles(commitInternalUrl, commitServiceToken)),
+        c.req.raw.signal,
+      ).catch(() => {
+        if (c.req.raw.signal.aborted) return new Response(null, { status: 499 });
+        if (role !== 'tile') return c.json({ error: 'not_found' }, 404);
+        const location = new URL(c.req.url);
+        location.pathname = location.pathname.replace(/\/tile(?:-[a-f0-9]{64})?$/, `/${source.role}`);
+        return new Response(null, {
+          status: 302,
+          headers: { Location: location.pathname, 'Cache-Control': 'private, no-store', Vary: 'Cookie, Authorization' },
+        });
+      });
+    }
+    if (role === 'thumb') {
       const thumbnail = await atlasThumbnail(assetsRoot, c.req.param('id'), cards);
       if (thumbnail) return thumbnail;
     }
-    const recovered = catalogue.recovered.get(c.req.param('id'));
-    const role = c.req.param('role');
-    const clipThumb = /^clip-thumb-(0|[1-9]\d*)$/.exec(role);
-    const sourceFile = /^source-file-(0|[1-9]\d*)$/.exec(role);
-    let file: MediaFile | undefined;
-    if (recovered?.rights.uses.length) {
-      if (clipThumb && !recovered.rights.uses.includes('in-game') && !recovered.sourcePath)
-        return c.json({ error: 'not_found' }, 404);
-      const path =
-        role === 'source' && recovered.rights.uses.includes('in-game')
-          ? recovered.sourcePath
-          : sourceFile && recovered.rights.uses.includes('in-game')
-            ? recovered.sourceFiles?.[Number(sourceFile[1])]
-            : clipThumb
-              ? recovered.clipThumbs?.[Number(clipThumb[1])]
-              : PREVIEWS.has(role)
-                ? recovered.previews[role as Exclude<CatalogMediaRole, 'source'>]
-                : undefined;
-      file =
-        role === 'source' || sourceFile
-          ? await safeSourceFile(assetsRoot, path)
-          : await safeMediaFile(assetsRoot, path);
-      if (file && clipThumb && path) {
-        const match = /^packs\/([a-z0-9][a-z0-9-]*)\//.exec(path);
-        try {
-          if (!match) throw new Error('Invalid pack path');
-          const base = await realpath(assetsRoot);
-          const expectedPack = join(base, 'packs', match[1]!);
-          const pack = await realpath(expectedPack);
-          const withinPack = relative(pack, file.path);
-          const info = await stat(file.path);
-          if (pack !== expectedPack || withinPack.startsWith('..') || isAbsolute(withinPack) || info.nlink !== 1)
-            file = undefined;
-        } catch {
-          file = undefined;
-        }
-      }
-      if (file && role !== 'source' && !recovered.rights.uses.includes('in-game') && recovered.sourcePath) {
-        const source = await safeSourceFile(assetsRoot, recovered.sourcePath);
-        if (!source) file = undefined;
-        else {
-          const [previewStat, sourceStat] = await Promise.all([stat(file.path), stat(source.path)]).catch(() => []);
-          if (!previewStat || !sourceStat || (previewStat.dev === sourceStat.dev && previewStat.ino === sourceStat.ino))
-            file = undefined;
-        }
-      }
-    }
+    const file = await resolveCatalogMediaFile(assetsRoot, catalogue, c.req.param('id'), role);
     if (!file) return c.json({ error: 'not_found' }, 404);
     return streamMedia(file, c.req.header('range'));
   });

@@ -285,12 +285,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       deps.db.update(schema.publishChecks).set({ publishResult }).where(eq(schema.publishChecks.id, checkId)).run();
 
     if (publishResult === 'failed') {
-      deps.db
-        .update(schema.jobs)
-        .set({ failureReasons: JSON.stringify(errors) })
-        .where(eq(schema.jobs.id, jobId))
-        .run();
-      settle(deps, jobId, 'failed');
+      settle(deps, jobId, 'failed', errors);
       return { state: 'failed', reason: 'auto_publish_failed', errors };
     }
 
@@ -298,8 +293,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     deps.log({ event: 'build_published', jobId, gameId: job.gameId, buildId: published.buildId });
     return { state: 'done', buildId: published.buildId };
   } catch (error) {
-    const reason =
-      error instanceof PublishFailure || error instanceof BuildCacheError ? error.message : errorName(error);
+    const validationError = error instanceof PublishFailure || error instanceof BuildCacheError;
+    const reason = validationError ? error.message : errorName(error);
     if (checkId)
       deps.db
         .update(schema.publishChecks)
@@ -314,7 +309,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     if (target) await rm(target, { recursive: true, force: true }).catch(() => undefined);
     if (buildId) await rm(displayMarker(deps, buildId), { force: true }).catch(() => undefined);
     if (buildId) await updateBuild(deps, release, buildId, 'failed').catch(() => undefined);
-    settle(deps, jobId, 'failed');
+    settle(deps, jobId, 'failed', [validationError ? reason : 'build_publish_failed']);
     deps.log({ event: 'build_publish_failed', jobId, gameId: job.gameId, reason });
     return { state: 'failed', reason };
   } finally {
@@ -537,8 +532,15 @@ export function startBuildSweep(deps: AppDeps, options: { graceMs: number; inter
 }
 
 // A job cancelled while its build was publishing has already ended; its terminal state stands.
-function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed'): void {
+function settle(deps: AppDeps, jobId: string, state: 'done' | 'failed', failureReasons?: readonly string[]): void {
   try {
+    // The operator polls by job ID after losing the upload response, so keep the same refusal on the job.
+    if (state === 'failed' && failureReasons && awaitsBuild(deps, jobId))
+      deps.db
+        .update(schema.jobs)
+        .set({ failureReasons: JSON.stringify(failureReasons) })
+        .where(eq(schema.jobs.id, jobId))
+        .run();
     markTerminal(lifecycle(deps), jobId, state, { deferRelease: true });
   } catch (error) {
     deps.log({ event: 'build_job_not_settled', jobId, state, reason: errorName(error) });

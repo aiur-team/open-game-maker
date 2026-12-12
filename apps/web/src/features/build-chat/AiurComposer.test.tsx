@@ -10,6 +10,7 @@ const fake = vi.hoisted(() => ({
   start: vi.fn().mockResolvedValue(undefined),
   dictationMuted: vi.fn(),
   dictationEnd: vi.fn(),
+  dictations: [] as Array<{ setMuted: ReturnType<typeof vi.fn> }>,
   voiceMuted: vi.fn(),
   voiceLevel: undefined as ((level: number) => void) | undefined,
   captureContext: undefined as AudioContext | undefined,
@@ -24,6 +25,9 @@ vi.mock('@ogm/voice-client', async (importOriginal) => {
   return {
     ...original,
     Dictation: class {
+      constructor() {
+        fake.dictations.push(this);
+      }
       static isSupported() {
         return true;
       }
@@ -33,7 +37,7 @@ vi.mock('@ogm/voice-client', async (importOriginal) => {
       }
       pressStart() {}
       pressEnd = fake.dictationEnd;
-      setMuted = fake.dictationMuted;
+      setMuted = vi.fn((muted: boolean) => fake.dictationMuted(muted));
       cancel() {}
     },
     VoiceClient: class {
@@ -276,6 +280,43 @@ it('keeps an unconfirmed dictation from being sent or passed to voice until edit
   composer.shadowRoot!.querySelector('textarea')!.dispatchEvent(new Event('input', { bubbles: true }));
   await composer.onSend!('corrected words', []);
   expect(postText).toHaveBeenCalledWith('job-1', 'corrected words', undefined);
+});
+
+it('keeps an unconfirmed dictation blocked when the job connects', async () => {
+  const postText = vi.fn();
+  const { container, rerender } = render(
+    <AiurComposer jobId="draft:pending" dictationTarget={voiceTarget} voicePending postText={postText} />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.dictation).toBeDefined());
+  const session = await composer.adapters.dictation!.start({ onPartial: vi.fn(), onLevel: vi.fn() });
+  fake.listeners.get('transcript')!({ kind: 'partial', text: 'partial words' });
+  fake.listeners.get('error')!({ code: 'incomplete_transcript', message: 'Final words missing' });
+  await expect(session.stop()).rejects.toThrow('Final words missing');
+
+  rerender(<AiurComposer jobId="job-1" dictationTarget={voiceTarget} voiceTarget={voiceTarget} postText={postText} />);
+  await expect(composer.onSend!('partial words', [])).rejects.toThrow('Review the dictation');
+  expect(postText).not.toHaveBeenCalled();
+});
+
+it('mutes the active dictation when the job connects during recording', async () => {
+  fake.dictations.length = 0;
+  const postText = vi.fn();
+  const { container, rerender } = render(
+    <AiurComposer jobId="draft:pending" dictationTarget={voiceTarget} voicePending postText={postText} />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.dictation).toBeDefined());
+  const mic = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+  mic.click();
+  await waitFor(() => expect(composer.hasAttribute('data-recording')).toBe(true));
+  const active = fake.dictations.at(-1)!;
+
+  rerender(<AiurComposer jobId="job-1" dictationTarget={voiceTarget} voiceTarget={voiceTarget} postText={postText} />);
+  expect(fake.dictations.at(-1)).not.toBe(active);
+  mic.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true, button: 0 }));
+  expect(active.setMuted).toHaveBeenCalledWith(true);
+  expect(fake.dictations.at(-1)!.setMuted).not.toHaveBeenCalled();
 });
 
 it('allows a voice attempt after microphone denial without a transcript', async () => {

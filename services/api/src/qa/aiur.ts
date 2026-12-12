@@ -5,7 +5,8 @@ import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import type { BlobHash, BlobStore } from '@ogm/blob-store';
 import type { Db } from '@ogm/db';
 
-import { isQaGame, readQaState, updateQaState } from './state.js';
+import type { QaReviewDaemon } from './daemon.js';
+import { isQaGame, QA_DAEMON_TICKET, readQaState, updateQaState } from './state.js';
 
 const DAEMON = 'qa';
 
@@ -13,28 +14,48 @@ async function unsupported(): Promise<never> {
   throw new AiurHttpError(501, 'qa_unsupported', 'the QA aiur boundary does not serve this call', DAEMON);
 }
 
-// The QA game's aiur instance (#859). It serves the Commands a review E2E seeded and records every answer and rework
-// that reaches it, so the E2E can assert that a verdict left the app the way a real game's would, with no agent run.
-// Everything else a real instance does is refused loudly.
-export function createQaAiurClient(db: Db, blobStore: () => BlobStore): AiurClient {
+// By default the QA game records verdicts without an agent. During the isolated daemon check, only that check's
+// registered decisions and numeric ticket go to the disposable daemon; other QA fixtures keep their recording path.
+export function createQaAiurClient(
+  db: Db,
+  blobStore: () => BlobStore,
+  daemon: () => QaReviewDaemon | undefined = () => undefined,
+): AiurClient {
   const decision = (id: string) => {
     const found = readQaState(db)?.decisions.find((item) => item.decision_id === id);
     if (!found) throw new AiurHttpError(404, 'not_found', 'decision not found', DAEMON);
     return found;
   };
+  const daemonDecision = (id: string) => Object.values(readQaState(db)?.daemonDecisions ?? {}).includes(id);
+  const real = () => {
+    const instance = daemon();
+    if (!instance) throw new AiurHttpError(503, 'qa_daemon_unavailable', 'the QA daemon is unavailable', DAEMON);
+    return instance.client;
+  };
   return {
     baseUrl: 'qa://aiur',
     startAgentConversation: unsupported,
+    configuredModelRoutes: unsupported,
     async capacity() {
       return unsupported();
     },
-    async decisions() {
-      return readQaState(db)?.decisions ?? [];
+    async decisions(query, signal) {
+      const state = readQaState(db);
+      const instance = daemon();
+      if (!instance) return state?.decisions ?? [];
+      const ids = new Set(Object.values(state?.daemonDecisions ?? {}));
+      const decisions = await instance.client.decisions(query, signal);
+      return [...(state?.decisions ?? []), ...decisions.filter((item) => ids.has(item.decision_id))];
     },
     async decision(id) {
+      if (daemonDecision(id)) return real().decision(id);
       return decision(id);
     },
     async answerAsCreator(id, answer) {
+      if (daemonDecision(id)) {
+        if (answer.ticket !== QA_DAEMON_TICKET) throw new AiurHttpError(404, 'not_found', 'decision not found', DAEMON);
+        return real().answerAsCreator(id, answer);
+      }
       const at = new Date().toISOString();
       updateQaState(db, (state) => {
         const found = state.decisions.find((item) => item.decision_id === id);
@@ -54,7 +75,8 @@ export function createQaAiurClient(db: Db, blobStore: () => BlobStore): AiurClie
         });
       });
     },
-    async decisionMedia(id, attachmentId) {
+    async decisionMedia(id, attachmentId, signal) {
+      if (daemonDecision(id)) return real().decisionMedia(id, attachmentId, signal);
       const known = decision(id).options.some((option) =>
         (option.media ?? []).some((item) => item.locator?.attachment_id === attachmentId),
       );
@@ -81,10 +103,12 @@ export function createQaAiurClient(db: Db, blobStore: () => BlobStore): AiurClie
         body: Readable.toWeb(Readable.from(file.stream)) as ReadableStream<Uint8Array>,
       };
     },
-    async ticketTranscript() {
+    async ticketTranscript(id, cursor) {
+      if (id === QA_DAEMON_TICKET) return real().ticketTranscript(id, cursor);
       return { events: [], nextCursor: null };
     },
     async rework(ticket, reason, key) {
+      if (ticket === QA_DAEMON_TICKET) return real().rework(ticket, reason, key);
       const at = new Date().toISOString();
       updateQaState(db, (state) => {
         state.received.push({ kind: 'rework', at, ticket, key, reason });
@@ -116,7 +140,10 @@ export function createQaAiurClient(db: Db, blobStore: () => BlobStore): AiurClie
       return true;
     },
     state: unsupported,
-    issue: unsupported,
+    async issue(id) {
+      if (id === QA_DAEMON_TICKET) return real().issue(id);
+      return unsupported();
+    },
     usage: unsupported,
     progress: unsupported,
     setSpendCap: unsupported,

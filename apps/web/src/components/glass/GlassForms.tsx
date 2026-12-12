@@ -1,11 +1,14 @@
-import type {
-  CSSProperties,
-  InputHTMLAttributes,
-  ReactNode,
-  SelectHTMLAttributes,
-  TextareaHTMLAttributes,
+import {
+  useRef,
+  type CSSProperties,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
 } from 'react';
+import { GlassOrb } from './Glass';
 import './glass.css';
+import './glass-slider.css';
 
 type Segment = { value: string; label: ReactNode; ariaLabel?: string; disabled?: boolean };
 export function GlassSegmented({
@@ -43,8 +46,22 @@ type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' 
   value: number;
   min?: number;
   max?: number;
+  displayValue?: ReactNode;
+  changed?: boolean;
+  reset?: { label: string; onReset(): void };
 };
-export function GlassSlider({ value, min = 0, max = 100, className, style, ...props }: SliderProps) {
+export function GlassSlider({
+  value,
+  min = 0,
+  max = 100,
+  className,
+  style,
+  displayValue,
+  changed,
+  reset,
+  ...props
+}: SliderProps) {
+  const inputRef = useRef<HTMLInputElement>(null);
   const low = Number.isFinite(min) ? min : 0;
   const high = Number.isFinite(max) && max > low ? max : low + 1;
   const bounded = Number.isFinite(value) ? Math.max(low, Math.min(high, value)) : low;
@@ -57,16 +74,59 @@ export function GlassSlider({ value, min = 0, max = 100, className, style, ...pr
       ? bounded
       : Number((low + Math.min(Math.round((bounded - low) / step), maxSteps) * step).toPrecision(15));
   const fill = `${((current - low) / (high - low)) * 100}%`;
-  return (
+  const input = (
     <input
       {...props}
+      ref={inputRef}
       type="range"
       min={low}
       max={high}
       value={current}
       className={['ogm-glass-slider', className].filter(Boolean).join(' ')}
+      data-changed={changed || undefined}
       style={{ ...style, '--ogm-slider-fill': fill } as CSSProperties}
     />
+  );
+  if (displayValue == null && changed === undefined && !reset) return input;
+  return (
+    <span className="ogm-slider-field" data-changed={changed || undefined}>
+      {input}
+      {displayValue == null ? null : <output>{displayValue}</output>}
+      {changed && reset && (
+        <GlassControlReset
+          label={reset.label}
+          onReset={() => {
+            reset.onReset();
+            inputRef.current?.focus();
+          }}
+          disabled={props.disabled || props.readOnly}
+        />
+      )}
+    </span>
+  );
+}
+
+export function GlassControlReset({
+  label,
+  onReset,
+  disabled,
+}: NonNullable<SliderProps['reset']> & { disabled?: boolean }) {
+  return (
+    <GlassOrb size="sm" className="ogm-glass-reset" aria-label={label} onClick={onReset} disabled={disabled}>
+      <svg
+        viewBox="0 -0.5 24 24"
+        width="16"
+        height="16"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d="M9 14 4 9l5-5M4 9h11a5 5 0 0 1 0 10h-3" />
+      </svg>
+    </GlassOrb>
   );
 }
 

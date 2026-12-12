@@ -20,6 +20,7 @@ import {
   HEALTH_DEVICES,
   HEALTH_ROLES,
   drainHealthResponseReadings,
+  dragHealthStick,
   expectedHealthHttpError,
   healthCaptureFrame,
   healthFrameReady,
@@ -568,10 +569,13 @@ export const command: GmCommand = {
             .locator('[data-action="hardDrop"], [data-action="attack"], [data-action="rotateCW"]')
             .filter({ visible: true })
             .first();
+          const dpad = page.locator('[data-stick="move"][data-dpad] [data-direction="right"]').first();
           if (await button.count()) await button.tap();
-          else if (stickBox)
-            throw new Error('touch drag is unsupported by the browser check and no gameplay button is available');
-          else await page.locator('.game-frame').tap();
+          else if (stickBox && (await dpad.isVisible())) await dpad.tap();
+          else if (stickBox) {
+            await stick.tap({ trial: true, timeout: 5_000 });
+            await dragHealthStick(stick, stickBox, (ms) => page.waitForTimeout(ms));
+          } else await page.locator('.game-frame').tap();
           await page.waitForTimeout(400);
           const afterRevision = await revision();
           if (

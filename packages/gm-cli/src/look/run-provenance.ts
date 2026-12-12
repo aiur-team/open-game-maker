@@ -29,7 +29,7 @@ export function cleanHead(cwd: string, outputPaths: string[] = []): string | und
     const buildInput = (path: string) =>
       !outputNames.has(path) &&
       !/(?:^|\/)(?:\.gm(?:-mock)?|shots?|looks?|review|node_modules|dist)(?:\/|$)/.test(path) &&
-      /\.(?:[cm]?[jt]sx?|html?|css|s[ac]ss|json|glsl|wgsl|png|jpe?g|webp|gif|svg|avif|glb|gltf|ktx2?|basis|hdr|exr)$/i.test(
+      /\.(?:[cm]?[jt]sx?|html?|css|s[ac]ss|json|glsl|wgsl|png|jpe?g|webp|gif|svg|avif|glb|gltf|ktx2?|basis|hdr|exr|woff2?|ttf|otf|eot)$/i.test(
         path,
       );
     if (untracked.some(buildInput)) return undefined;

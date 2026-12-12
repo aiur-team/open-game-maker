@@ -141,6 +141,37 @@ export function GizmoOverlay({
   }, [frame, manifest, session]);
 
   useEffect(
+    () =>
+      session.subscribe((state, previous) => {
+        const recoveredAsset = state.assetRecoveryGeneration !== previous.assetRecoveryGeneration;
+        if ((!state.readOnly || previous.readOnly) && !recoveredAsset) return;
+        const hadTransform = dragRef.current !== undefined || pinchRef.current !== undefined;
+        if (dragRef.current?.projection) dragRef.current.projection.cancelled = true;
+        dragRef.current = undefined;
+        pinchRef.current = undefined;
+        touchesRef.current.clear();
+        if (holdRef.current) clearTimeout(holdRef.current.timer);
+        holdRef.current = undefined;
+        if (validationTimerRef.current !== undefined) clearTimeout(validationTimerRef.current);
+        validationTimerRef.current = undefined;
+        pendingValidationRef.current = undefined;
+        ghostRef.current = undefined;
+        setGhost(undefined);
+        projectionSequence.current += 1;
+        projectingRef.current = false;
+        dropRequestedRef.current = false;
+        if (!allowReadOnlyRequests || recoveredAsset) {
+          requestPointerRef.current = undefined;
+          requestTransformRef.current = undefined;
+          requestPathRef.current = [];
+          requestInterruptedRef.current = false;
+        }
+        if (hadTransform) frame.applyDesign(state.headRev, state.doc, []);
+      }),
+    [allowReadOnlyRequests, frame, session],
+  );
+
+  useEffect(
     () => () => {
       if (holdRef.current) clearTimeout(holdRef.current.timer);
       holdRef.current = undefined;
@@ -326,6 +357,18 @@ export function GizmoOverlay({
       }
       return;
     }
+    if (session.getState().readOnly) {
+      const held = holdRef.current;
+      if (
+        held &&
+        event.pointerId === held.pointerId &&
+        Math.hypot(event.clientX - held.x, event.clientY - held.y) > 12
+      ) {
+        clearTimeout(held.timer);
+        holdRef.current = undefined;
+      }
+      return;
+    }
     if (terrain.move(event)) return;
     if (activePrefab?.startsWith('scenery-band:')) return;
     if (touchesRef.current.has(event.pointerId))
@@ -482,6 +525,14 @@ export function GizmoOverlay({
       requestTransformRef.current = undefined;
       requestPathRef.current = [];
       requestInterruptedRef.current = false;
+      return;
+    }
+    if (session.getState().readOnly) {
+      touchesRef.current.delete(event.pointerId);
+      if (holdRef.current?.pointerId === event.pointerId) {
+        clearTimeout(holdRef.current.timer);
+        holdRef.current = undefined;
+      }
       return;
     }
     if (onRequestPlacement) {

@@ -120,7 +120,7 @@ async function runIndex(ctx: GmContext, flags: Record<string, unknown>): Promise
   if (familyReport && familyReport.failures.length === 0) writeFamilies(familyReport.families);
   await writeIndex(root, index);
   // The map-inspiration index is derived from the same cards + layout specs, so one command keeps both current.
-  const { specs } = await indexedSpecs(root, index);
+  const { specs, invalid } = await indexedSpecs(root, index);
   const { maps, hidden } = buildMapIndex(index, specs);
   await Promise.all([writeMapIndex(root, maps), writeMapLayouts(root, maps, specs)]);
   // Searches read this persisted catalogue snapshot instead of re-walking every pack per call (#1771).
@@ -152,6 +152,7 @@ async function runIndex(ctx: GmContext, flags: Record<string, unknown>): Promise
       ctx.out(`previews: ${imported.put} put, ${imported.skipped} already stored, ${imported.mapped} cards mapped`);
     if (familyReport) coverageTable(familyReport.families).forEach(ctx.out);
   }
+  for (const line of invalid) ctx.err(`invalid: ${line}`);
   for (const failure of familyReport?.failures ?? []) ctx.err(failure);
   ctx.emit('assets.index', summary);
   return familyReport && familyReport.failures.length > 0 ? EXIT.failed : EXIT.ok;

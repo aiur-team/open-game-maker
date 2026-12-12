@@ -1,6 +1,16 @@
 import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { chmodSync, existsSync, linkSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  existsSync,
+  linkSync,
+  mkdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
@@ -13,7 +23,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import previewRoutes from '../../src/previews/routes.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
-import { answerPreview, previewDirectory } from '../../src/previews/store.js';
+import { answerPreview, listPreviewHistory, previewDirectory } from '../../src/previews/store.js';
 import { getRound, postRound, submitRound } from '../../src/review-rounds/store.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import type { AiurClient } from '@ogm/aiur-client';
@@ -25,7 +35,7 @@ import { buildRoutes } from '../../src/builds/routes.js';
 import { mintPreviewToken } from '../../src/builds/preview-token.js';
 import { hookPreviewToken } from '../../src/internal/bundle.js';
 import { asUser, seedAccounts } from '../helpers.js';
-import { validPreview } from '../../src/artifacts/grants.js';
+import { bindPreview, validPreview } from '../../src/artifacts/grants.js';
 import { builtFiles, ids, REPO, SECRET, SHA, world } from '../builds/fixtures.js';
 
 const archive = () => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', builtFiles(), '.']);
@@ -119,7 +129,7 @@ function enableTracks(deps: ReturnType<typeof setup>['deps']) {
 
 describe('review round previews', () => {
   it('keeps an existing preview reachable while refusing a new preview for a held ticket', async () => {
-    const { deps, app, upload, list } = setup();
+    const { deps, upload, list } = setup();
     expect((await upload()).status).toBe(201);
     const before = await (await list()).json();
     deps.registry.reviewHold = async () => true;
@@ -129,10 +139,7 @@ describe('review round previews', () => {
     deps.registry.reviewHold = async () => ++checks > 1;
     expect((await upload()).status).toBe(409);
     expect(await (await list()).json()).toEqual(before);
-    const history = await app.request(`http://example.test/api/v1/games/${ids.game}/editor/preview-history`, {
-      headers: { ...asUser(ids.user), cookie: 'session=test' },
-    });
-    expect(await history.json()).toMatchObject({ previews: [] });
+    expect(await listPreviewHistory(deps, ids.game)).toEqual([]);
     deps.registry.reviewHold = async () => {
       throw new Error('offline');
     };
@@ -909,14 +916,16 @@ describe('review round previews', () => {
     ).json()) as { previews: { accessId: string }[] };
     expect((await upload()).status).toBe(201);
     expect(existsSync(join(previewDirectory(deps, ids.game, first.buildId), 'index.html'))).toBe(true);
-    const history = (await (
-      await app.request(`http://example.test/api/v1/games/${ids.game}/editor/preview-history`, {
-        headers: { ...asUser(ids.user), cookie: 'session=test' },
-      })
-    ).json()) as { previews: { buildId: string; accessId: string }[] };
-    expect(history.previews).toHaveLength(1);
-    expect(history.previews[0]?.buildId).toBe(first.buildId);
-    expect(history.previews[0]?.accessId).not.toBe(before.previews[0]?.accessId);
+    const history = await listPreviewHistory(deps, ids.game);
+    expect(history.map(({ buildId }) => buildId)).toEqual([first.buildId]);
+    const historyAccessId = bindPreview(
+      deps,
+      ids.game,
+      history[0]!.accessId,
+      ids.user,
+      new Headers({ cookie: 'session=test' }),
+    );
+    expect(historyAccessId).not.toBe(before.previews[0]?.accessId);
     const host = createGamesHost({
       root: deps.config.gamesRoot,
       appOrigin: 'https://app.example.test',
@@ -925,7 +934,7 @@ describe('review round previews', () => {
       resolvePreview: (game, accessId) => validPreview(deps, game, accessId),
     });
     expect((await host.request(`/p/${ids.game}/${before.previews[0]!.accessId}/index.html`)).status).toBe(404);
-    expect((await host.request(`/p/${ids.game}/${history.previews[0]!.accessId}/index.html`)).status).toBe(200);
+    expect((await host.request(`/p/${ids.game}/${historyAccessId}/index.html`)).status).toBe(200);
   });
 });
 
@@ -1214,6 +1223,62 @@ describe('preview builds', () => {
       rmSync(home, { recursive: true, force: true });
     }
   });
+  it('scans checkout roots without descending into their contents and discovers moved workspaces', async () => {
+    const { deps } = setup();
+    deps.db
+      .insert(schema.gameDaemons)
+      .values({
+        slug: 'castle-game',
+        repo: REPO,
+        checkoutPath: '/fixture',
+        unit: 'fixture',
+        envFile: '/fixture',
+        port: 12345,
+        status: 'running',
+        createdAt: '2026-11-13T00:00:00.000Z',
+      })
+      .run();
+    const home = mkdtempSync(join(tmpdir(), 'preview-relay-scan-'));
+    try {
+      const root = join(home, '.local/share/ogm/daemons/castle-game/workspaces', REPO);
+      const worktree = join(root, '12');
+      const checkout = join(root, '13');
+      const legacy = join(root, 'legacy', '14');
+      const output = join(worktree, 'build', 'nested');
+      mkdirSync(output, { recursive: true });
+      mkdirSync(join(checkout, '.git'), { recursive: true });
+      mkdirSync(join(checkout, 'src', 'nested'), { recursive: true });
+      writeFileSync(join(worktree, '.git'), 'gitdir: /fixture/git/worktrees/12\n');
+
+      const pending = (workspace: string) => {
+        const dir = join(workspace, '.gm', 'preview');
+        mkdirSync(dir, { recursive: true });
+        const id = randomUUID();
+        writeFileSync(join(dir, `${id}.json`), JSON.stringify({ state: 'pending' }));
+        return join(dir, `${id}.response`);
+      };
+      const nestedResponse = pending(output);
+      const legacyResponse = pending(legacy);
+      const initial = await scanPreviewRelay(deps, home);
+      expect(existsSync(nestedResponse)).toBe(false);
+      expect(existsSync(legacyResponse)).toBe(true);
+      expect(existsSync(join(worktree, '.gm'))).toBe(false);
+      expect(initial).toEqual({ directoriesVisited: 7, worktreesFound: 2, repositoryGrants: 0 });
+
+      const lateResponse = pending(worktree);
+      await scanPreviewRelay(deps, home);
+      expect(existsSync(lateResponse)).toBe(true);
+
+      const moved = join(root, '15');
+      renameSync(worktree, moved);
+      rmSync(checkout, { recursive: true });
+      const movedResponse = pending(moved);
+      expect(await scanPreviewRelay(deps, home)).toEqual({ ...initial, directoriesVisited: 6, worktreesFound: 1 });
+      expect(existsSync(movedResponse)).toBe(true);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
   it('publishes a scoped workspace request without network or a registered job', async () => {
     const { deps } = setup();
     deps.db
@@ -1238,6 +1303,7 @@ describe('preview builds', () => {
       mkdirSync(dir, { recursive: true });
       const grant = randomUUID();
       const workspace = join(dir, '..', '..');
+      writeFileSync(join(workspace, '.git'), 'gitdir: /fixture/git/worktrees/12\n');
       const grantDir = join(secretDir, 'preview-grants');
       mkdirSync(grantDir);
       const grantPath = join(grantDir, `${createHash('sha256').update(workspace).digest('hex')}.json`);

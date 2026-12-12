@@ -15,6 +15,8 @@ export interface StageMgbaOptions {
    * (`runtime/data/cores/mgba_libretro.{js,wasm}`).
    */
   blobs: { root: string; ids: string[] };
+  /** Apply the checked CSS-times-DPR resize patch to a core with the known mGBA canvas handler. */
+  canvasSizing?: 'css-dpr';
   /** The core's build report and licence, copied beside the core. */
   coreReport: string;
   coreLicense: string;
@@ -29,6 +31,7 @@ type LockEntry = { id: string; source: string; path: string; sha256: string };
  * Every patch checks its anchor and throws on an unexpected EmulatorJS build.
  */
 export async function stageMgbaRuntime(options: StageMgbaOptions): Promise<void> {
+  assertCanvasSizing(options.canvasSizing);
   const { gameDir } = options;
   const require = createRequire(join(gameDir, 'package.json'));
   const ejsPackage = require.resolve('@emulatorjs/emulatorjs/package.json');
@@ -53,7 +56,7 @@ export async function stageMgbaRuntime(options: StageMgbaOptions): Promise<void>
   }
 
   const data = join(runtime, 'data');
-  await patchFile(join(data, 'cores/mgba_libretro.js'), patchCoreGlue);
+  await patchFile(join(data, 'cores/mgba_libretro.js'), (source) => patchCoreGlue(source, options.canvasSizing));
   await mkdir(join(data, 'cores/reports'), { recursive: true });
   await copyFile(options.coreReport, join(data, 'cores/reports/mgba.json'));
   await copyFile(options.coreLicense, join(data, 'cores/mgba-license.txt'));
@@ -71,10 +74,36 @@ function replaceOnce(source: string, before: string, after: string, what: string
   return source.replace(before, () => after);
 }
 
+function assertCanvasSizing(value: unknown): void {
+  if (value !== undefined && value !== 'css-dpr') throw new Error('Unsupported mGBA canvasSizing option');
+}
+
 /** Wake Lock may be denied in an embedded frame; the upstream glue leaves that rejection unhandled. */
-export function patchCoreGlue(source: string): string {
+export function patchCoreGlue(source: string, canvasSizing?: StageMgbaOptions['canvasSizing']): string {
+  assertCanvasSizing(canvasSizing);
   const wakeLock = 'navigator.wakeLock.request("screen")';
-  return replaceOnce(source, wakeLock, `${wakeLock}.catch(() => null)`, 'mGBA Wake Lock glue');
+  const patched = replaceOnce(source, wakeLock, `${wakeLock}.catch(() => null)`, 'mGBA Wake Lock glue');
+  if (canvasSizing === undefined) return patched;
+  const dprCanvasSize =
+    'width=Math.round(entry.contentRect.width*window.devicePixelRatio);' +
+    'height=Math.round(entry.contentRect.height*window.devicePixelRatio)';
+  const observedCanvasSize =
+    'if(entry.devicePixelContentBoxSize){' +
+    'width=entry.devicePixelContentBoxSize[0].inlineSize;height=entry.devicePixelContentBoxSize[0].blockSize}' +
+    `else{${dprCanvasSize}}`;
+  const handlerStart = 'var entry=e.find(i=>i.target==Module.canvas);if(!entry)return;';
+  const handlerEnd = 'RPE.canvasWidth=width;RPE.canvasHeight=height;';
+  const observedHandler = `${handlerStart}${observedCanvasSize}${handlerEnd}`;
+  const correctHandler = `${handlerStart}${dprCanvasSize};${handlerEnd}`;
+  const observedCount = patched.split(observedHandler).length - 1;
+  const resized = observedCount === 1 ? patched.replace(observedHandler, () => correctHandler) : patched;
+  if (
+    observedCount <= 1 &&
+    !resized.includes('devicePixelContentBoxSize') &&
+    resized.split(correctHandler).length === 2
+  )
+    return resized;
+  throw new Error('Unexpected EmulatorJS mGBA canvas size observer');
 }
 
 export function patchGameManager(source: string): string {

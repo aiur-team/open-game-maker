@@ -153,7 +153,7 @@ export function jobState(deps: ReturnType<typeof world>['deps']) {
 }
 
 // The real games host over `root` on a free loopback port.
-export async function gamesHost(root: string) {
+export async function gamesHost(root: string, apiOrigin = 'http://127.0.0.1:8787') {
   const port = await new Promise<number>((resolve) => {
     const probe = createServer().listen(0, '127.0.0.1', () => {
       const { port: free } = probe.address() as AddressInfo;
@@ -163,7 +163,7 @@ export async function gamesHost(root: string) {
   const server = startGamesHost({
     OGM_GAMES_PORT: String(port),
     OGM_GAMES_ROOT: root,
-    OGM_API_INTERNAL_URL: 'http://127.0.0.1:8787',
+    OGM_API_INTERNAL_URL: apiOrigin,
     OGM_APP_ORIGIN: 'https://app.example.test',
     // These tests check #1473's privacy, which holds only with the release gate on (#1505).
     OGM_ARTIFACT_RELEASE_GATE: '1',

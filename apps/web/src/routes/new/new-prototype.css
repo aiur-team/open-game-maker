@@ -66,11 +66,6 @@
   justify-self: end;
 }
 
-.new-dots i {
-  width: 18px;
-  height: 18px;
-}
-
 .new-game-body {
   padding-top: 4px;
 }

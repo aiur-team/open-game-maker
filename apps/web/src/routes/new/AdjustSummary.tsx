@@ -1,7 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
-import { CatalogueIcon, GlassButton, GlassPane, UsedInBadge } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { CatalogueIcon, GlassButton, GlassPane, GlassSummaryRow } from '../../components/glass';
 import type { StyleChoice } from './catalog';
 import { loadAdjustInventory } from './adjust-inventory';
 import { fetchAdjustPage, fetchAdjustUsage } from './adjust-catalog';
@@ -128,15 +127,14 @@ function SummaryRow({
     retry: false,
     staleTime: 60_000,
   });
-  const count = row.usedInCount ?? usage.data;
   return (
-    <GlassButton className="adjust-summary-row" onClick={onEdit}>
-      <span>
-        <b>{row.title}</b>
-        {row.detail && <small>{row.detail}</small>}
-      </span>
-      {count !== undefined && <UsedInBadge count={count} />}
-      <Icon name={row.choice === 'want' ? 'thumbsUp' : 'thumbsDown'} />
-    </GlassButton>
+    <GlassSummaryRow
+      appearance="new-game"
+      title={row.title}
+      detail={row.detail}
+      usedInCount={row.usedInCount ?? usage.data}
+      choice={row.choice}
+      onEdit={onEdit}
+    />
   );
 }

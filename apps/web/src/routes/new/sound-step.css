@@ -153,27 +153,6 @@
   color: var(--ogm-ink-muted);
   font-variant-numeric: tabular-nums;
 }
-.new-sound-choices {
-  flex: none;
-  display: flex;
-  gap: 6px;
-}
-.new-sound-choices .ogm-glass-button {
-  width: 40px;
-  min-width: 40px;
-  min-height: 36px;
-  height: 36px;
-  padding: 0;
-  box-shadow: none;
-}
-.new-sound-choices .new-sound-want[aria-pressed='true'] {
-  background: var(--sound-acc);
-  color: var(--sound-acc-ink);
-}
-.new-sound-choices .new-sound-avoid[aria-pressed='true'] {
-  background: color-mix(in srgb, var(--ogm-ink-ink) 86%, transparent);
-  color: var(--ogm-ground-night);
-}
 .new-sound-more {
   align-self: center;
 }

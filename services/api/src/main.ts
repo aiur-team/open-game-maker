@@ -6,10 +6,11 @@ import { reviewPlayGate } from './review-rounds/play-gate.js';
 import { previewTicketVerifier } from './previews/ticket.js';
 import { settlePreviewDismissal } from './previews/store.js';
 import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { serve } from '@hono/node-server';
+import { createAdaptorServer } from '@hono/node-server';
 
 import { FsBlobStore } from '@ogm/blob-store';
 import { AiurHttpError, createAiurClient } from '@ogm/aiur-client';
@@ -19,6 +20,7 @@ import { migrate, openDb } from '@ogm/db';
 import { skillPack } from '@ogm/game-repo-template';
 
 import { createApp } from './app/app.js';
+import { listenOn } from './app/listen.js';
 import { shutdown } from './app/shutdown.js';
 import { API_HOST, loadApiEnv } from './app/env.js';
 import { createAppEvents } from './app/events.js';
@@ -72,6 +74,7 @@ import { startAppCheckQueue } from './builds/app-check-queue.js';
 import { questionSession } from './voice/question-session.js';
 import { ticketSession } from './voice/ticket.js';
 import { createQaAiurClient, withQaAiur } from './qa/aiur.js';
+import { endQaReviewDaemon } from './qa/daemon-lifecycle.js';
 import { startQaReportDelivery } from './reports/qa-outbox.js';
 
 const log = (line: LogLine) => console.log(JSON.stringify({ service: 'api', ...line }));
@@ -96,8 +99,12 @@ const fleet = createFleet({
   readTokenStatus: (daemon, missing) => recordDaemonReadTokenStatus(deps, daemon, missing),
 });
 const daemonDirectory = createDaemonDirectory(db, fleet);
-// The QA game (#859) answers to a recording aiur boundary instead of a daemon.
-const qaAiur = createQaAiurClient(db, () => deps.blobStore);
+// The QA game uses its recorder unless an isolated review-daemon check is active.
+const qaAiur = createQaAiurClient(
+  db,
+  () => deps.blobStore,
+  () => deps.qaReviewDaemon,
+);
 const issues = createIssuesClient({ token: env.OGM_INTAKE_GITHUB_TOKEN });
 
 const deps: AppDeps = {
@@ -105,6 +112,7 @@ const deps: AppDeps = {
   sqlite,
   config: {
     internalToken: env.OGM_INTERNAL_TOKEN,
+    ...(env.OGM_ARTIFACT_PROOF_SECRET ? { artifactProofSecret: env.OGM_ARTIFACT_PROOF_SECRET } : {}),
     jobTokenSecret: env.OGM_JOB_TOKEN_SECRET,
     blobSigningKey: env.OGM_BLOB_SIGNING_KEY,
     appOrigin: env.OGM_APP_ORIGIN,
@@ -118,6 +126,7 @@ const deps: AppDeps = {
     gameTemplateRef: env.OGM_GAME_TEMPLATE_REF,
     instanceRepo: parseRepositoryName(env.OGM_INSTANCE_REPO),
     qaInstanceRepo: env.OGM_QA_INSTANCE_REPO ? parseRepositoryName(env.OGM_QA_INSTANCE_REPO) : undefined,
+    qaAiurReleaseDir: env.OGM_QA_AIUR_RELEASE_DIR,
     coreRepo: env.OGM_CORE_BUMP_CORE_REPO ? parseRepositoryName(env.OGM_CORE_BUMP_CORE_REPO) : undefined,
     pcCoreRepo: env.OGM_CORE_PC_REPO ? parseRepositoryName(env.OGM_CORE_PC_REPO) : undefined,
     instanceOwnerId: env.OGM_INSTANCE_OWNER_ID,
@@ -438,14 +447,28 @@ await fleet
   .catch((error: unknown) =>
     log({ event: 'daemon_hooks_refresh_failed', reason: error instanceof Error ? error.name : 'unknown_error' }),
   );
-const server = serve({ fetch: app.fetch, hostname: API_HOST, port: env.OGM_API_PORT });
-const publicServer = serve({
+const server = createAdaptorServer({ fetch: app.fetch, hostname: API_HOST });
+const publicServer = createAdaptorServer({
   fetch: publicFetch(app.fetch, deps.config.internalToken),
   hostname: API_HOST,
-  port: env.OGM_PUBLIC_API_PORT,
 });
-server.once('listening', () => log({ event: 'listening', host: API_HOST, port: env.OGM_API_PORT }));
-publicServer.once('listening', () => log({ event: 'public_listening', host: API_HOST }));
+// 'listening' fires on a later tick, so these handlers registered after listen() still run.
+const mismatch = (listener: string) => (): never => {
+  log({ event: 'socket_port_mismatch', listener });
+  process.exit(1);
+};
+const socket = listenOn(server as Server, 'internal', env.OGM_API_PORT, API_HOST, {
+  onMismatch: mismatch('listening'),
+});
+const publicSocket = listenOn(publicServer as Server, 'public', env.OGM_PUBLIC_API_PORT, API_HOST, {
+  onMismatch: mismatch('public_listening'),
+});
+const logListening = (s: Server, event: string, socket: string) => () => {
+  const port = (s.address() as AddressInfo | null)?.port;
+  log({ event, host: API_HOST, port, socket });
+};
+server.once('listening', logListening(server as Server, 'listening', socket));
+publicServer.once('listening', logListening(publicServer as Server, 'public_listening', publicSocket));
 process.once('SIGTERM', () => {
   void shutdown({
     stop: () => {
@@ -474,6 +497,7 @@ process.once('SIGTERM', () => {
       firstPlayableNotifications: firstPlayableNotifications.idle(),
       appCheckQueue: stopAppCheckQueue(),
       resourceMail: resourceMailPending,
+      qaReviewDaemon: endQaReviewDaemon(deps),
     }),
     servers: [publicServer as Server, server as Server],
     close: () => sqlite.close(),

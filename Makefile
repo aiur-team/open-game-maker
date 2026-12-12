@@ -7,6 +7,7 @@ DRIVE_SYNC_PYTHON := scripts/py/drive-sync/.venv/bin/python
 test: test-py
 
 test-py:
+	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I -m unittest discover -s scripts/meta/skill-usage -p 'test_*.py'
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/py/drive-sync/test_drive_sync.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_audit.py
 	PYTHONDONTWRITEBYTECODE=1 $(PYTHON) -I scripts/assets/test_check_glb.py

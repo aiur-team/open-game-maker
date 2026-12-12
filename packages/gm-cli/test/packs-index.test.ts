@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { StyleFamily } from '@ogm/asset-cards';
 
 import { gm, tempDir } from './helpers.js';
-import { MANIFEST_LINES, SOURCE_CARD, put, rightsLibrary } from './library-rights.js';
+import { MANIFEST_LINES, SOURCE_CARD, mapsLibrary, put, rightsLibrary } from './library-rights.js';
 
 const familyState = vi.hoisted(() => ({ enabled: false, written: [] as StyleFamily[] }));
 
@@ -58,6 +58,19 @@ function blobs(blobRoot: string): string[] {
 }
 
 describe('gm packs index', () => {
+  it('reports an invalid layout when rebuilding the map index', async () => {
+    const root = mapsLibrary();
+    const relative = 'inspiration/cc0-dungeon-maps/layouts/small-crypt.layout.json';
+    const path = join(root, relative);
+    const layout = JSON.parse(readFileSync(path, 'utf8'));
+    layout.source.content_hash = `sha256:${'f'.repeat(64)}`;
+    writeFileSync(path, JSON.stringify(layout));
+
+    const result = await gm(['packs', 'index', '--json'], { env: { OGM_ASSETS_ROOT: root } });
+    expect(result.code).toBe(0);
+    expect(result.err).toContainEqual(expect.stringContaining(`invalid: ${relative}: source content hash`));
+  });
+
   it('rebuilds the index and prints counts and errors', async () => {
     const root = rightsLibrary();
     const result = await gm(['packs', 'index', '--json'], { env: { OGM_ASSETS_ROOT: root } });

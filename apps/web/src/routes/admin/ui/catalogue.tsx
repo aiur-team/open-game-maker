@@ -4,6 +4,7 @@ import { Icon } from '../../../components/Icon';
 import { Pill } from '../../../components/Pill';
 import {
   AssetTile,
+  AudioAssetTile,
   CatalogueChip,
   GlassActivityBanner,
   GlassActivityRow,
@@ -29,7 +30,6 @@ import {
   GlassSegmented,
   GlassSelect,
   GlassSheet,
-  GlassSlider,
   GlassStatus,
   GlassSwitch,
   GlassTag,
@@ -38,6 +38,14 @@ import {
   LicenceBadge,
   UsedInBadge,
 } from '../../../components/glass';
+import {
+  CHAT_STEP_ENTRY,
+  EDITOR_COLLECTION,
+  EMPTY_STATE_ENTRY,
+  NEW_GAME_COLLECTION,
+  SLIDER_ENTRY,
+} from './canvas-catalogue';
+import { EditorPickerDemo } from './EditorPickerDemo';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
@@ -78,11 +86,6 @@ function SwitchDemo() {
       <GlassSwitch aria-label="Disabled" checked={false} onCheckedChange={() => undefined} disabled />
     </Row>
   );
-}
-
-function SliderDemo() {
-  const [value, setValue] = useState(60);
-  return <GlassSlider aria-label="Volume" value={value} onChange={(event) => setValue(Number(event.target.value))} />;
 }
 
 function SegmentedDemo({ label }: { label: string }) {
@@ -355,6 +358,7 @@ export const COLLECTIONS: Collection[] = [
           </div>
         ),
       },
+      EMPTY_STATE_ENTRY,
       {
         id: 'glass-activity-banner',
         name: 'GlassActivityBanner',
@@ -514,16 +518,7 @@ export const COLLECTIONS: Collection[] = [
           </Row>
         ),
       },
-      {
-        id: 'glass-slider',
-        name: 'GlassSlider',
-        status: 'preferred',
-        rule: 'A value along a range (volume, size).',
-        importLine: lib('GlassSlider'),
-        exports: ['GlassSlider'],
-        material: 'glass',
-        demo: () => <SliderDemo />,
-      },
+      SLIDER_ENTRY,
     ],
   },
   {
@@ -710,6 +705,7 @@ export const COLLECTIONS: Collection[] = [
           </div>
         ),
       },
+      CHAT_STEP_ENTRY,
       {
         id: 'glass-composer',
         name: 'GlassComposerChrome',
@@ -746,13 +742,54 @@ export const COLLECTIONS: Collection[] = [
         ),
       },
       {
-        id: 'catalogue-tools',
-        name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail, EditorPicker',
+        id: 'audio-asset-tile',
+        name: 'AudioAssetTile',
         status: 'use',
-        rule: 'Search, icons, detail page and the editor asset picker.',
-        importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail', 'EditorPicker'),
-        exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail', 'EditorPicker'],
+        rule: 'A cached waveform and playback progress in an audio asset grid.',
+        importLine: lib('AudioAssetTile'),
+        exports: ['AudioAssetTile'],
+        material: 'flat',
+        demo: () => (
+          <div className="ui-demo-tile">
+            <AudioAssetTile
+              title="Forest ambience"
+              pack="Sound collection"
+              kind="sfx"
+              licence="In-game"
+              peaks={[0.1, 0.3, 0.7, 0.4, 0.9, 0.5, 0.2, 0.6]}
+              progress={0.4}
+            />
+          </div>
+        ),
+      },
+      {
+        id: 'catalogue-tools',
+        name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail',
+        status: 'use',
+        rule: 'Search, icons and the asset detail page.',
+        importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'),
+        exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
         material: 'glass',
+      },
+      {
+        id: 'editor-picker-animation',
+        name: 'EditorPicker · animation',
+        status: 'use',
+        rule: 'Compare and swap compatible clips in an animation slot.',
+        importLine: lib('EditorPicker'),
+        exports: ['EditorPicker'],
+        material: 'glass',
+        demo: () => <EditorPickerDemo kind="animation" />,
+      },
+      {
+        id: 'editor-picker-music',
+        name: 'EditorPicker · music',
+        status: 'use',
+        rule: 'Preview and swap tracks in a music slot.',
+        importLine: lib('EditorPicker'),
+        exports: [],
+        material: 'glass',
+        demo: () => <EditorPickerDemo kind="music" />,
       },
       {
         id: 'asset-previews',
@@ -774,4 +811,6 @@ export const COLLECTIONS: Collection[] = [
       },
     ],
   },
+  NEW_GAME_COLLECTION,
+  EDITOR_COLLECTION,
 ];

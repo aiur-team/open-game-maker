@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Outlet, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import { rawControls } from '../../../test/library-controls';
@@ -106,4 +106,152 @@ it('shows artists, styles, packs and sub-packs and saves a changed scope', async
       }),
     ),
   );
+});
+
+it('explains when the scope is inaccessible', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL | Request) =>
+      String(input).includes('get-session')
+        ? Response.json(null)
+        : String(input).endsWith('/assets/scope')
+          ? Response.json({ error: 'not_owner' }, { status: 403 })
+          : Response.json({ id: 'game', title: 'Sample' }),
+    ),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
+        <Routes>
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('alert')).toHaveTextContent('You do not have access to this asset scope.');
+  expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
+});
+
+it('retries an unavailable scope and opens the empty scope for editing', async () => {
+  let scopeReads = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('get-session')) return Response.json(null);
+      if (url.endsWith('/assets/scope')) {
+        scopeReads++;
+        if (scopeReads === 1) return Response.json({ error: 'catalog_unavailable' }, { status: 503 });
+        return Response.json({
+          scope: { version: 1, include: empty, exclude: empty },
+          artists: [{ id: 'kenney', label: 'Kenney', packs: 1, assets: 1 }],
+          styles: [],
+          packs: [],
+        });
+      }
+      return Response.json({ id: 'game', title: 'Sample' });
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
+        <Routes>
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Try again' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Kenney, 1 pack' }));
+  expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeEnabled();
+});
+
+it('hides cached scope when a refresh reports revoked access', async () => {
+  let scopeReads = 0;
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url.includes('get-session')) return Response.json(null);
+      if (url.endsWith('/assets/scope')) {
+        scopeReads++;
+        if (scopeReads > 1) return Response.json({ error: 'forbidden' }, { status: 403 });
+        return Response.json({
+          scope: { version: 1, include: empty, exclude: empty },
+          artists: [{ id: 'kenney', label: 'Kenney', packs: 1, assets: 1 }],
+          styles: [],
+          packs: [],
+        });
+      }
+      return Response.json({ id: 'game', title: 'Sample' });
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
+        <Routes>
+          <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByRole('button', { name: 'Kenney, 1 pack' })).toBeInTheDocument();
+  await client.invalidateQueries({ queryKey: ['asset-scope', 'game'] });
+  expect(await screen.findByRole('alert')).toHaveTextContent('You do not have access');
+  expect(screen.queryByRole('button', { name: 'Kenney, 1 pack' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Save asset scope' })).toBeDisabled();
+});
+
+it('takes a read-only visitor back to the game without fetching the scope', async () => {
+  const fetcher = vi.fn(async (input: string | URL | Request) =>
+    String(input).includes('get-session') ? Response.json(null) : Response.json({ id: 'game', title: 'Sample' }),
+  );
+  vi.stubGlobal('fetch', fetcher);
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
+        <Routes>
+          <Route path="/g/:gameId" element={<Outlet context={{ readOnly: true }} />}>
+            <Route index element={<p>Game destination</p>} />
+            <Route path="assets/scope" element={<AssetScopeScreen />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent('You do not have access');
+  expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/assets/scope'))).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(await screen.findByText('Game destination')).toBeInTheDocument();
+});
+
+it('offers an access retry when game metadata is unavailable', async () => {
+  const retryAccess = vi.fn();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL | Request) =>
+      String(input).includes('get-session')
+        ? Response.json(null)
+        : Response.json({ error: 'offline' }, { status: 503 }),
+    ),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={['/g/game/assets/scope']}>
+        <Routes>
+          <Route element={<Outlet context={{ readOnly: true, accessUnavailable: true, retryAccess }} />}>
+            <Route path="/g/:gameId/assets/scope" element={<AssetScopeScreen />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole('alert')).toHaveTextContent('Couldn’t load the asset scope');
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+  expect(retryAccess).toHaveBeenCalledOnce();
 });

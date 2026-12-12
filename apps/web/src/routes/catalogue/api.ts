@@ -18,6 +18,7 @@ export type Asset = {
   title: string;
   kind: string | null;
   cardType?: 'collection';
+  unindexed?: boolean;
   tags?: string[];
   /** Music genres (`describe.genre`), on audio assets. */
   genres?: string[];
@@ -42,6 +43,7 @@ export type Asset = {
   targetRigId?: string;
   mannequin?: boolean;
   durationSeconds?: number;
+  waveform?: { url: string; source?: string; peaks?: number[] };
   sourceResources?: { path: string; url: string }[];
   sprite?: {
     sheet: { frame_w: number; frame_h: number; cols: number; rows: number; spacing_px?: number; margin_px?: number };
@@ -90,11 +92,20 @@ export function catalogueMediaUrl(path?: string): string | undefined {
   }
 }
 
-export function previewUrl(asset: Asset): string | undefined {
+export function previewUrl(asset: Pick<Asset, 'previews'>): string | undefined {
   const path = asset.previews.thumb ?? asset.previews.specimen ?? asset.previews.diorama ?? asset.previews.sheet;
   return catalogueMediaUrl(path);
 }
 
 export function audioSource(asset: Asset): string | undefined {
   return catalogueMediaUrl(asset.previews.source ?? asset.previews.loop ?? asset.previews.clip);
+}
+
+/** Peaks are small server-generated metadata, never a browser-side audio decode. */
+export function catalogueWaveform(
+  path: string,
+  signal?: AbortSignal,
+): Promise<{ peaks?: number[]; pending?: boolean; retryAfterMs?: number }> {
+  if (!catalogueMediaUrl(path)) return Promise.reject(new Error('Invalid catalogue waveform URL'));
+  return catalogRequest(path.slice('/api/catalog'.length), signal);
 }

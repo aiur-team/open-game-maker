@@ -174,6 +174,21 @@ describe('buildMapIndex', () => {
     expect(built.maps.rows[0]?.rooms).toBe(7);
     expect(built.maps.rows[0]?.size).toBe('medium');
   });
+
+  it('does not substitute another revision for the layout linked by the card', () => {
+    const document = resolved(card('example-dungeon-01'), ['derive-layout']);
+    document.map = { ...document.map!, layout_spec: { id: SPEC.id, status: 'extracted' } };
+    const other = { ...SPEC, id: 'layout:profantasy-cartographers-annual/example-dungeon-01@illustrative#9' };
+    const built = buildMapIndex(indexOf([document]), [other]);
+    expect(built.maps.rows[0]).toMatchObject({ from: 'card', layout_id: null, rooms: null });
+  });
+
+  it('does not attach a layout that the card has not linked', () => {
+    const document = resolved(card('example-dungeon-01'), ['derive-layout']);
+    document.map = { ...document.map!, layout_spec: { status: 'pending' } };
+    const built = buildMapIndex(indexOf([document]), [SPEC]);
+    expect(built.maps.rows[0]).toMatchObject({ from: 'card', layout_id: null, rooms: null });
+  });
 });
 
 describe('the map index file', () => {

@@ -215,6 +215,7 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
         id: card.id,
         title: card.title,
         kind,
+        unindexed: true,
         pack: { id: pack.id, vendor: pack.vendor, title: pack.title, storeUrl: pack.storeUrl },
         license: card.license ?? parent.data.license ?? 'NOASSERTION',
         rights,

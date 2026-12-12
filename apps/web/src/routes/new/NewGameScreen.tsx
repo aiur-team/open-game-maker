@@ -5,7 +5,7 @@ import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
 import { GENRE_SUGGESTED_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
 
 import { registerTestApi } from '../../app/testHook';
-import { GlassButton } from '../../components/glass';
+import { GlassButton, GlassStepDots } from '../../components/glass';
 import { ScopeChat } from '../../features/scope-chat';
 import { CatalogueDetailScreen } from '../catalogue-detail/CatalogueDetailScreen';
 import { AdjustStep, initialAdjustView } from './AdjustStep';
@@ -255,11 +255,7 @@ export function NewGameScreen() {
                     ? 'Adjust'
                     : current?.title}
         </h1>
-        <div className="new-dots" role="img" aria-label={`Step ${stepIndex + 1} of ${PROTOTYPE_STEPS.length}`}>
-          {PROTOTYPE_STEPS.map((key, index) => (
-            <i className={index < stepIndex ? 'done' : index === stepIndex ? 'now' : ''} key={key} />
-          ))}
-        </div>
+        <GlassStepDots appearance="new-game" step={stepIndex + 1} total={PROTOTYPE_STEPS.length} />
       </header>
 
       <div

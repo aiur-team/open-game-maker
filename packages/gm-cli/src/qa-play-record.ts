@@ -5,7 +5,14 @@ import { classifyPlayFrameRate, RENDERER_STARVED } from './qa-play-frame-rate.js
 export type PlayCheckVerdict = 'pass' | 'fail' | 'inconclusive-host';
 
 /* Stops where the host withheld what the play needs. Other check/host stops (a tap, a mode, a fetch) can be the game's. */
-export const HOST_STOPS = ['check/host problem: capture slot:', 'check/host problem: browser launch:'];
+export const BROWSER_SETUP_STOP = 'check/host problem: browser setup:';
+export const BUILD_FETCH_STOP = 'check/host problem: published build fetch unavailable:';
+export const HOST_STOPS = [
+  'check/host problem: capture slot:',
+  'check/host problem: browser launch:',
+  BROWSER_SETUP_STOP,
+  BUILD_FETCH_STOP,
+];
 
 /** The device a play ran on, so a pass says which phone profile it proves. */
 export type PlayDevice = {

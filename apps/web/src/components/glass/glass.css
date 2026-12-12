@@ -275,9 +275,6 @@
 .ogm-glass-pane.ogm-tint {
   background: color-mix(in srgb, var(--ogm-action-color) var(--ogm-component-tint-mix), var(--ogm-glass-fill));
 }
-.ogm-glass-pane.ogm-tint::before {
-  background: var(--ogm-component-tint-edge);
-}
 .ogm-glass-sheet {
   position: absolute;
   inset: 10px;

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
@@ -17,6 +17,7 @@ import { Composer } from './Composer';
 import { AiurComposer } from './AiurComposer';
 import type { EditDraft } from './dock';
 import { editJobRequest } from './edit';
+import { budgetPauseLabel } from './job-status';
 import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageList } from './MessageList';
 import { ConversationReviews } from '../worker-builds/ConversationReviews';
@@ -38,6 +39,7 @@ export function Chat({
   onAdmitted,
   onMessages,
   heading = true,
+  headerActions,
   useAiurComposer = false,
   composerReading = 'inline',
   dictationTarget,
@@ -51,6 +53,7 @@ export function Chat({
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   // The dock keeps its own header; the conversation modal already names the job, so it hides this one.
   heading?: boolean;
+  headerActions?: ReactNode;
   useAiurComposer?: boolean;
   composerReading?: 'inline' | 'stacked';
   dictationTarget?: VoiceTarget;
@@ -86,6 +89,7 @@ export function Chat({
     enabled: waitingForAdmin,
     refetchInterval: waitingForAdmin ? 30_000 : false,
   });
+  const paused = job && budgetPauseLabel(job);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -158,6 +162,10 @@ export function Chat({
       const result = await admitJob(editJobRequest(target, text, start, admissionKeyRef.current.key));
       if (result.kind === 'refused') {
         setPendingText(text);
+        if (waitingForAdmin && result.error !== 'energy_limit_reached') {
+          setAdmissionError('The build still exceeds the available allowance.');
+        }
+        setWaitingForAdmin(false);
         if (result.error === 'energy_limit_reached') {
           const saved = { text, resetsAt: result.resetsAt };
           saveRefusedRequest(limitScope, saved);
@@ -193,6 +201,7 @@ export function Chat({
 
   const choose = (offer: SupportedOffer) => {
     if (offer === 'queue') return retry('at_reset');
+    setAdmissionError('');
     setWaitingForAdmin(true);
   };
 
@@ -204,18 +213,23 @@ export function Chat({
             Back
           </GlassButton>
           <h3>{job?.plan.title ?? target.title}</h3>
+          {headerActions}
         </header>
       ) : null}
-      {job?.aiurIssueNumber != null && (
+      {(job?.aiurIssueNumber != null || (!heading && headerActions)) && (
         <div className="build-chat-tabs">
-          <GlassSegmented
-            label="Conversation"
-            value={tab}
-            options={CONVERSATION_TABS}
-            onValueChange={(value) => setTab(value as typeof tab)}
-          />
+          {job?.aiurIssueNumber != null && (
+            <GlassSegmented
+              label="Conversation"
+              value={tab}
+              options={CONVERSATION_TABS}
+              onValueChange={(value) => setTab(value as typeof tab)}
+            />
+          )}
+          {!heading && headerActions}
         </div>
       )}
+      {paused && <p role="status">{paused}</p>}
       {job?.aiurIssueNumber != null && (
         <div style={{ display: tab === 'reviews' ? 'contents' : 'none' }}>
           <ConversationReviews

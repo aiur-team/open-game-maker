@@ -11,6 +11,7 @@ export type BoundaryFile = {
   bytes: number;
   sha256: string;
   binary: boolean;
+  privateCatalogueTile?: boolean;
   content?: string;
   mode?: string;
 };

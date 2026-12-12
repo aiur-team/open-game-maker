@@ -252,6 +252,55 @@ describe('ScopeChat offers', () => {
     expect(screen.getByRole('button', { name: 'Finish' })).toBeDisabled();
   });
 
+  it('shows the refusal options again when an admin retry is refused', async () => {
+    mocks.admit.mockResolvedValue({ kind: 'refused', ...refusal });
+    mocks.api.mockResolvedValue({
+      units: refusal.remainingUnits,
+      remainingPercent: 50,
+      unitLabel: 'credits',
+      resetsAt: refusal.resetsAt,
+      freeSlots: { new_game: 0, edit: 0 },
+      queued: [],
+    });
+    renderChat();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask an admin' }));
+    await screen.findByText(/remain/);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByText('The build still exceeds the available allowance.')).toHaveAttribute(
+      'role',
+      'alert',
+    );
+    expect(screen.getByRole('button', { name: 'Ask an admin' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('moves to the limit sheet if an admin retry hits an energy limit', async () => {
+    mocks.admit
+      .mockResolvedValueOnce({ kind: 'refused', ...refusal })
+      .mockResolvedValueOnce({ kind: 'refused', ...refusal, error: 'energy_limit_reached', window: 'week' });
+    mocks.api.mockResolvedValue({
+      units: refusal.remainingUnits,
+      remainingPercent: 50,
+      unitLabel: 'credits',
+      resetsAt: refusal.resetsAt,
+      freeSlots: { new_game: 0, edit: 0 },
+      queued: [],
+    });
+    renderChat();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Ask an admin' }));
+    await screen.findByText(/remain/);
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByRole('dialog', { name: 'Out of Minerals' })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Allowance status' })).not.toBeInTheDocument();
+    expect(screen.queryByText('The build still exceeds the available allowance.')).not.toBeInTheDocument();
+  });
+
   // New Game creation hands its job-backed conversation to aiur's element; the admission controls stay OGM's (#478, A2).
   it('hands the job-backed scope conversation to aiur’s element when installed', () => {
     if (!customElements.get(AIUR_CONVERSATION_TAG)) {
@@ -326,6 +375,37 @@ describe('ScopeChat offers', () => {
     await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
     composer.value = 'A bakery on floating islands';
     await composer.send();
+    expect(send).toHaveBeenCalledWith('A bakery on floating islands', undefined);
+  });
+
+  it('keeps an unsent message when the builder joins', async () => {
+    vi.spyOn(customElements, 'get').mockImplementation((name) =>
+      name === AIUR_CONVERSATION_TAG ? undefined : CustomElementRegistry.prototype.get.call(customElements, name),
+    );
+    const send = vi.fn().mockResolvedValue(undefined);
+    const connecting = {
+      sessionId: undefined,
+      jobId: undefined,
+      scope: undefined,
+      turns: [],
+      status: 'connecting',
+      error: '',
+      send,
+      addMessage: vi.fn(),
+    };
+    mocks.scopeSession.mockReturnValue(connecting);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container, rerender } = render(chat(queryClient, 'new-draft'));
+    const composer = container.querySelector('aiur-composer') as AiurComposerElement;
+    await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+    composer.value = 'A bakery on floating islands';
+
+    mocks.scopeSession.mockReturnValue({ ...connecting, sessionId: 's_1', jobId: 'j_1', status: 'open' });
+    rerender(chat(queryClient, 'new-draft'));
+    const joinedComposer = container.querySelector('aiur-composer') as AiurComposerElement;
+    await waitFor(() => expect(joinedComposer.onSend).toBeTypeOf('function'));
+    expect(joinedComposer.value).toBe('A bakery on floating islands');
+    await joinedComposer.send();
     expect(send).toHaveBeenCalledWith('A bakery on floating islands', undefined);
   });
 
@@ -432,5 +512,27 @@ describe('AllowanceStatus library surfaces (core 2423)', () => {
     const tryAgain = screen.getByRole('button', { name: 'Try again' });
     expect(tryAgain).toHaveClass('ogm-glass-button');
     expect(tryAgain).toBeDisabled();
+  });
+
+  it('allows a retry when a changed allowance may round to the same units', () => {
+    const onTry = vi.fn();
+    render(
+      <AllowanceStatus
+        budget={{
+          units: refusal.remainingUnits,
+          label: 'credits',
+          unitLabel: 'credits',
+          remainingPercent: 50,
+          resetsAt: refusal.resetsAt,
+          freeSlots: { new_game: 0, edit: 0 },
+          queued: [],
+        }}
+        fallback={{ kind: 'refused', ...refusal, offers: ['queue', 'ask_admin'] }}
+        disabled={false}
+        onTry={onTry}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(onTry).toHaveBeenCalledOnce();
   });
 });

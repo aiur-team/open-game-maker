@@ -46,6 +46,8 @@ import {
   webglRenderer,
 } from '../../qa-play-frame-rate.js';
 import {
+  BROWSER_SETUP_STOP,
+  BUILD_FETCH_STOP,
   classifyPlay,
   combinedVerdict,
   definitivePlayFailure,
@@ -146,14 +148,15 @@ export const command: GmCommand = {
     /* A pass the API never heard of leaves the round held with nothing to post it: not done, and not the game's fault. */
     const unrecorded = checks.length ? await recordPlayCheck(ctx, record) : undefined;
     if (unrecorded && verdict === 'pass') failures.push(`check/host problem: ${unrecorded}`);
+    const finalVerdict = unrecorded && verdict === 'pass' ? 'inconclusive-host' : verdict;
     writeFileSync(
       join(out, 'play-check.json'),
-      `${JSON.stringify({ gameId: args[0], buildId: args[1], ...record, failures, unchecked, observation: results.find((item) => item.failures?.length)?.observation ?? results[0]?.observation, viewports: results }, null, 2)}\n`,
+      `${JSON.stringify({ gameId: args[0], buildId: args[1], ...record, verdict: finalVerdict, failures, unchecked, observation: results.find((item) => item.failures?.length)?.observation ?? results[0]?.observation, viewports: results }, null, 2)}\n`,
     );
     if (cleanup.backstop !== undefined) ctx.onTestTimeout?.(cleanup.backstop);
     if (ctx.json)
       printJson(ctx, {
-        verdict,
+        verdict: finalVerdict,
         out: relative(ctx.cwd, out) || '.',
         failures,
         unchecked,
@@ -201,16 +204,16 @@ async function runViewport(
   const games = api.OGM_GAMES_ORIGIN?.replace(/\/$/u, '');
   if (!app || !games || !URL.canParse(app) || !URL.canParse(games)) {
     ctx.err(`qa play-check: OGM_APP_ORIGIN and OGM_GAMES_ORIGIN must be set in ${envDir}/api.env`);
-    return EXIT.failed;
+    return EXIT.host;
   }
   const qa = readEnvFile(join(envDir, 'qa.env'));
   if (!(qa.OGM_QA_SESSION_COOKIE_NAME && qa.OGM_QA_SESSION_COOKIE)) {
     ctx.err(`qa play-check: missing the QA session in ${envDir}/qa.env; run ops/bin/ogm-qa-session`);
-    return EXIT.failed;
+    return EXIT.host;
   }
   if (qa.OGM_QA_SESSION_EXPIRES && Date.parse(qa.OGM_QA_SESSION_EXPIRES) <= Date.now()) {
     ctx.err('qa play-check: the QA session expired; run ops/bin/ogm-qa-session');
-    return EXIT.failed;
+    return EXIT.host;
   }
 
   let build = `${games}/g/${encodeURIComponent(gameId)}/${encodeURIComponent(buildId)}/`;
@@ -228,7 +231,7 @@ async function runViewport(
         ctx.err(
           `qa play-check: scoped build access refused (${error instanceof Error ? error.message : String(error)})`,
         );
-        return EXIT.failed;
+        return EXIT.host;
       }
       // After its retries this is the host's internal API, never the game: exit 75 so the hook plays it again later.
       ctx.err(
@@ -355,7 +358,8 @@ async function runViewport(
           ? [`${index === 0 ? 'manifest.json' : 'design/design.json'}: empty JSON`]
           : [],
     );
-    observation.stopped = `check/host problem: published build fetch failed: ${failures.join('; ')}`;
+    const hostOnly = fetched.every((item) => (item.error ? item.failure === 'host' : Boolean(item.value)));
+    observation.stopped = `${hostOnly ? BUILD_FETCH_STOP : 'check/host problem: published build fetch failed:'} ${failures.join('; ')}`;
     return report(observation, []);
   }
   if (typeof flags.mode === 'string' && !manifest.modes?.some((mode) => mode.id === flags.mode)) {
@@ -397,9 +401,12 @@ async function runViewport(
   }
   // Past the deadline the browser closes, every pending step throws, and the report still gets written.
   let deadlineExpired = false;
+  let navigationStarted = false;
+  let gameOpened = false;
   const stop = setTimeout(() => {
     deadlineExpired = true;
-    observation.stopped = `inconclusive: exceeded ${Math.round(budgetMs / 1000)} s wall-time budget (load factor ${factor.toFixed(2)}); game or host may be slow`;
+    const reason = `inconclusive: exceeded ${Math.round(budgetMs / 1000)} s wall-time budget (load factor ${factor.toFixed(2)}); game or host may be slow`;
+    observation.stopped = gameOpened ? reason : `${BROWSER_SETUP_STOP} ${reason}`;
     void browser.close();
   }, deadline - Date.now());
   let crashWatch: ReturnType<typeof verify.watchReviewCrash> | undefined;
@@ -460,7 +467,8 @@ async function runViewport(
        checks" (#2213): the check's own navigation, never the game, so only those are dropped. */
     let reloading = false;
     page.on('pageerror', (error) => {
-      if (keepPageError(reloading, error.message)) errors.push(`pageerror: ${error.message.slice(0, 300)}`);
+      if (navigationStarted && keepPageError(reloading, error.message))
+        errors.push(`pageerror: ${error.message.slice(0, 300)}`);
     });
     const prefix = `/api/v1/games/${gameId}`;
     const title = manifest.title ?? gameId;
@@ -487,9 +495,12 @@ async function runViewport(
     progress('opening the game');
     const opening = `${app}/g/${encodeURIComponent(gameId)}?test=1&build=${encodeURIComponent(buildId)}`;
     observation.steps!.push(typeof flags.mode === 'string' ? `open the game (mode ${flags.mode})` : 'open the game');
+    // Page errors can identify a game failure during navigation, even if navigation itself does not complete.
+    navigationStarted = true;
     await page.goto(opening, {
       timeout: left(30_000 * factor),
     });
+    gameOpened = true;
     const state = () =>
       page
         .evaluate(() => {
@@ -743,8 +754,9 @@ async function runViewport(
   } catch (error) {
     const message = error instanceof Error ? error.message.split('\n')[0]! : String(error);
     errors.push(`check: ${message}`);
-    observation.stopped =
-      !deadlineExpired && crashWatch?.crashed()
+    observation.stopped = !gameOpened
+      ? (observation.stopped ?? `${BROWSER_SETUP_STOP} ${message}`)
+      : !deadlineExpired && crashWatch?.crashed()
         ? 'WebKit tab crash'
         : (observation.stopped ?? `check/host problem: ${message}`);
   } finally {
@@ -752,7 +764,8 @@ async function runViewport(
     await memoryPending;
     crashWatch?.dispose();
     clearTimeout(stop);
-    if (await verify.pageExceededMemory(browser)) observation.stopped = 'page exceeded 4 GB';
+    if (await verify.pageExceededMemory(browser))
+      observation.stopped = gameOpened ? 'page exceeded 4 GB' : `${BROWSER_SETUP_STOP} browser exceeded 4 GB`;
     if (
       measuredPage &&
       judgePlay(

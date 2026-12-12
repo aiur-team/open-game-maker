@@ -31,6 +31,27 @@ const assets = [
 ];
 
 describe('editor picker', () => {
+  it('prevents opening the catalogue when the editor is still saving', () => {
+    const add = vi.fn();
+    const pending = { addDisabled: true };
+    render(
+      <EditorPicker
+        title="Music"
+        kind="music"
+        assets={assets}
+        current={{ id: 'a' }}
+        onAdd={add}
+        onUndo={vi.fn()}
+        onSwap={vi.fn()}
+        {...pending}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'Add from the catalogue' });
+    expect(button).toBeDisabled();
+    fireEvent.click(button);
+    expect(add).not.toHaveBeenCalled();
+  });
+
   it.each(['music', 'animation'] as const)('commits the selected %s only on swap', (kind) => {
     const swap = vi.fn();
     render(

@@ -26,6 +26,7 @@ export function main(environment: NodeJS.ProcessEnv = env): ServerType {
     audioOutput: config.audioOutput,
     onAuthorizationFailure: createAuthorizationLogger((line) => console.warn(line)),
     ...(config.gamesOrigin ? { gamesOrigin: config.gamesOrigin } : {}),
+    ...(config.artifactProofSecret ? { artifactProofSecret: config.artifactProofSecret } : {}),
     authorize: async (request) => {
       return check(request);
     },

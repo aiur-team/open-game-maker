@@ -172,3 +172,28 @@
   border: 2px solid var(--catalogue-marker-border);
   background: var(--catalogue-marker-empty);
 }
+
+.catalogue-audio-tile {
+  position: relative;
+  min-width: 0;
+}
+.catalogue-waveform {
+  position: absolute;
+  inset: 20% 12%;
+  width: 76%;
+  height: 60%;
+  fill: none;
+  stroke: var(--ogm-role-working);
+  stroke-width: 1.2;
+  stroke-linecap: round;
+}
+.catalogue-waveform-base {
+  opacity: 0.5;
+}
+.catalogue-audio-tile .catalogue-audio-play {
+  position: absolute;
+  left: 6px;
+  top: calc(100% - 84px);
+  width: 44px;
+  height: 44px;
+}

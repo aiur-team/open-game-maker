@@ -6,6 +6,10 @@ order: 1
 kicker: Get started
 pair: assets
 ---
+## Set a visibility preference
+
+After connecting in **Settings → GitHub**, use **New games** to set visibility for asset checks. The default is **Private**. The operator controls access to the shared GitHub repository.
+
 ## Say what you want
 
 Start a new game and describe it out loud or in writing. Talk through your idea, choose a style and sound, and agree the scope with your agents.

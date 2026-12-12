@@ -1,4 +1,4 @@
-import type { AiurClient } from '@ogm/aiur-client';
+import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
@@ -64,7 +64,91 @@ async function createJob(
   });
 }
 
+function registerSettingsDaemon(deps: ReturnType<typeof setup>) {
+  deps.db.update(schema.games).set({ slug: 'settings-game' }).where(eq(schema.games.id, ids.game)).run();
+  deps.db
+    .insert(schema.gameDaemons)
+    .values({
+      slug: 'settings-game',
+      port: 12345,
+      repo: 'owner/game',
+      checkoutPath: '/fixture',
+      unit: 'fixture',
+      envFile: '/fixture',
+      status: 'running',
+      createdAt: '2026-11-01T16:00:00.000Z',
+    })
+    .run();
+}
+
 describe('jobs routes', () => {
+  it('returns only scoped daemon model configuration to callers who can read the job', async () => {
+    const deps = setup();
+    const route = {
+      position: 1,
+      backend: 'codex',
+      model: 'first-model',
+      effort: 'high',
+    };
+    const configuredModelRoutes = vi.fn().mockResolvedValue({
+      observed_at: '2026-12-12T00:00:00Z',
+      routes: [
+        {
+          ...route,
+          accounts: ['private'],
+          dispatch: 'private',
+          source: 'priority',
+        },
+      ],
+    });
+    const { app } = await makeApp(deps);
+    const created = await createJob(app);
+    expect(created.status).toBe(202);
+    const { jobId } = (await created.json()) as { jobId: string };
+    registerSettingsDaemon(deps);
+    deps.aiurClientForGame = vi.fn(async () => ({ configuredModelRoutes }) as unknown as AiurClient);
+    const url = `/api/v1/jobs/${jobId}/model-settings`;
+
+    expect((await app.request(url)).status).toBe(401);
+    expect(configuredModelRoutes).not.toHaveBeenCalled();
+    const response = await app.request(url, { headers: asUser(ids.user) });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toEqual({ configuredRoutes: [route] });
+    expect(deps.aiurClientForGame).toHaveBeenCalledExactlyOnceWith(ids.game);
+    expect(configuredModelRoutes).toHaveBeenCalledExactlyOnceWith(expect.any(AbortSignal));
+    expect((await app.request(url, { method: 'PATCH', headers: asUser(ids.user) })).status).toBe(404);
+  });
+
+  it('returns an explicit missing capability for unregistered or older Aiur daemons', async () => {
+    const deps = setup();
+    const configuredModelRoutes = vi
+      .fn()
+      .mockRejectedValue(new AiurHttpError(404, 'not_found', 'Missing endpoint', 'test'));
+    const { app } = await makeApp(deps);
+    const created = await createJob(app);
+    expect(created.status).toBe(202);
+    const { jobId } = (await created.json()) as { jobId: string };
+    deps.aiurClientForGame = vi.fn(async () => ({ configuredModelRoutes }) as unknown as AiurClient);
+    const url = `/api/v1/jobs/${jobId}/model-settings`;
+    const headers = asUser(ids.user);
+
+    const unregistered = await app.request(url, { headers });
+    expect(unregistered.status).toBe(200);
+    expect(await unregistered.json()).toEqual({ configuredRoutes: null });
+    expect(deps.aiurClientForGame).not.toHaveBeenCalled();
+    registerSettingsDaemon(deps);
+    const older = await app.request(url, { headers });
+    expect(older.status).toBe(200);
+    expect(await older.json()).toEqual({ configuredRoutes: null });
+    configuredModelRoutes.mockRejectedValueOnce(new AiurHttpError(500, 'unavailable', 'Unavailable', 'test'));
+    const failed = await app.request(url, { headers });
+    expect(failed.status).toBe(503);
+    expect(await failed.json()).toMatchObject({
+      error: 'model_routes_unavailable',
+    });
+  });
+
   it('stores a typed editor opening once even when it shares a voice-session key', async () => {
     const deps = setup();
     const { app } = await makeApp(deps);
@@ -178,6 +262,7 @@ describe('jobs routes', () => {
     const headers = asUser(guest.userId);
     expect((await app.request(`/api/v1/jobs?gameId=${ids.game}`, { headers })).status).toBe(403);
     expect((await app.request(`/api/v1/jobs/${jobId}`, { headers })).status).toBe(403);
+    expect((await app.request(`/api/v1/jobs/${jobId}/model-settings`, { headers })).status).toBe(403);
     const active = await app.request('/api/v1/jobs?state=active', { headers });
     expect(((await active.json()) as { jobs: unknown[] }).jobs).toEqual([]);
     deps.db.update(schema.gameAccess).set({ access: 'edit' }).where(eq(schema.gameAccess.email, guest.email)).run();

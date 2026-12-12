@@ -15,6 +15,8 @@ let root: string;
 let broken = false;
 let missingAsset = false;
 let requireStick = false;
+let dragOnly = false;
+let coveredStick = false;
 let animatedNoop = false;
 let noSignal = false;
 let canvasTitle = false;
@@ -97,7 +99,7 @@ beforeAll(async () => {
     res.setHeader('content-type', 'text/html');
     if (path === '/g/g1/b1/index.html')
       return res.end(
-        `${starvedGame ? '<script>requestAnimationFrame = () => 0;</script>' : ''}<style>canvas { display:block; width:200px; height:100px } ${animatedNoop ? 'html { animation: pulse .8s steps(2,end) infinite } @keyframes pulse { from { background: red } to { background: blue } }' : ''}</style>${canvasTitle ? '<canvas width="200" height="100" style="width:200px;height:100px" onclick="if(Math.abs(event.offsetX-100)>2||Math.abs(event.offsetY-80)>2)console.error(\'wrong canvas coordinates\');this.remove()"></canvas>' : '<canvas width="200" height="100"></canvas><button onclick="this.remove()">Play</button>'}<script>const canvas = document.querySelector("canvas"); const ctx = canvas.getContext("2d"); ctx.fillStyle = "red"; ctx.fillRect(0, 0, 100, 100); ctx.fillStyle = "blue"; ctx.fillRect(100, 0, 100, 100); ${noSignal ? '' : 'window.__ogmHealth={inputRevision:0};'} document.body.addEventListener("pointerdown",()=>{ ${animatedNoop || noSignal ? '' : 'window.__ogmHealth.inputRevision++; document.body.style.background=document.body.style.background==="red"?"blue":"red";'} }); ${missingAsset ? "fetch('/g/g1/b1/missing.js'); fetch('http://127.0.0.1:65535/refused').catch(() => {}); console.error('failed /d/g1/b1/secret/file');" : ''}</script>`,
+        `${starvedGame ? '<script>requestAnimationFrame = () => 0;</script>' : ''}<style>canvas { display:block; width:200px; height:100px } ${animatedNoop ? 'html { animation: pulse .8s steps(2,end) infinite } @keyframes pulse { from { background: red } to { background: blue } }' : ''}</style>${canvasTitle ? '<canvas width="200" height="100" style="width:200px;height:100px" onclick="if(Math.abs(event.offsetX-100)>2||Math.abs(event.offsetY-80)>2)console.error(\'wrong canvas coordinates\');this.remove()"></canvas>' : '<canvas width="200" height="100"></canvas><button onclick="this.remove()">Play</button>'}<script>const canvas = document.querySelector("canvas"); const ctx = canvas.getContext("2d"); ctx.fillStyle = "red"; ctx.fillRect(0, 0, 100, 100); ctx.fillStyle = "blue"; ctx.fillRect(100, 0, 100, 100); ${noSignal ? '' : 'window.__ogmHealth={inputRevision:0};'} ${dragOnly ? 'window.addEventListener("message", e => { if (e.data === "drag") window.__ogmHealth.inputRevision++; });' : ''} document.body.addEventListener("pointerdown",()=>{ ${animatedNoop || noSignal || dragOnly ? '' : 'window.__ogmHealth.inputRevision++; document.body.style.background=document.body.style.background==="red"?"blue":"red";'} }); ${missingAsset ? "fetch('/g/g1/b1/missing.js'); fetch('http://127.0.0.1:65535/refused').catch(() => {}); console.error('failed /d/g1/b1/secret/file');" : ''}</script>`,
       );
     return res.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><div data-game-id="g1"><button id="tile">Game</button></div><script>
       ${checkIphoneDpr ? "if (devicePixelRatio !== 1) console.error('unexpected iphone dpr');" : ''}
@@ -117,6 +119,17 @@ beforeAll(async () => {
           ${omitFrame ? '' : delayedFrame ? "document.body.insertAdjacentHTML('beforeend', '<div class=game-loading-layer>Loading</div>'); setTimeout(() => { window.__playTrace.push({ms: 2500, dir: 'in', t: 'load.frame', n: 1}); document.querySelector('.game-loading-layer').remove(); }, 2500);" : "window.__playTrace.push({ms: 1, dir: 'in', t: 'load.frame', n: 1});"}
           ${stuckLoading ? "document.body.insertAdjacentHTML('beforeend', '<div class=game-loading-layer>Loading</div>');" : ''}
           document.body.insertAdjacentHTML('beforeend', '<div class="game-frame"><iframe sandbox="allow-scripts" src="/g/g1/b1/index.html"></iframe></div>${missingMenu ? '' : '<button id="menu" aria-label="Menu">Menu</button>'}');
+          ${
+            dragOnly
+              ? `document.body.insertAdjacentHTML('beforeend', '<div data-stick="move" style="position:fixed;left:20px;bottom:40px;width:100px;height:100px;touch-action:none"></div>');
+          let dragging = false;
+          const stick = document.querySelector('[data-stick="move"]');
+          stick.addEventListener('pointerdown', () => { dragging = true; });
+          stick.addEventListener('pointermove', e => { if (dragging && e.clientX > 80) document.querySelector('iframe').contentWindow.postMessage('drag', '*'); });
+          stick.addEventListener('pointerup', () => { dragging = false; });`
+              : ''
+          }
+          ${coveredStick ? "document.body.insertAdjacentHTML('beforeend', '<div style=\"position:fixed;left:20px;bottom:40px;width:100px;height:100px;z-index:100\"></div>');" : ''}
           ${coveredMenu ? "document.body.insertAdjacentHTML('beforeend', '<div style=\"position:fixed;inset:0;z-index:100\"></div>');" : ''}
           const menu = document.querySelector('#menu'); if (menu) menu.onclick = () => { ${triggerSave ? "fetch('/api/v1/games/g1/saves/auto',{method:'PUT'}).catch(()=>{}); fetch('/api/v1/saves/g1/lease',{method:'POST'}).catch(()=>{});" : ''} document.body.insertAdjacentHTML('beforeend', '<div role="dialog" aria-label="${playerMenu ? 'Menu' : 'Paused'}">Menu</div>'); };`
           }
@@ -523,6 +536,30 @@ describe('real tile-to-pause check', () => {
     expect(await check('android', 'old-build', 'b2', true)).toBe(1);
     const report = JSON.parse(readFileSync(join(root, 'old-build', 'health-check.json'), 'utf8'));
     expect(report.failures).toContain('the tile opened a different build than the one published');
+  }, 120_000);
+  it('drives a drag-only host stick on iPhone', async () => {
+    requireStick = true;
+    dragOnly = true;
+    try {
+      expect(await check('iphone', 'drag-only')).toBe(0);
+      const report = JSON.parse(readFileSync(join(root, 'drag-only', 'health-check.json'), 'utf8'));
+      expect(report.failures).toEqual([]);
+    } finally {
+      requireStick = false;
+      dragOnly = false;
+    }
+  }, 120_000);
+  it('does not credit a joystick covered by another element', async () => {
+    requireStick = true;
+    dragOnly = true;
+    coveredStick = true;
+    try {
+      expect(await check('iphone', 'covered-stick')).toBe(1);
+    } finally {
+      requireStick = false;
+      dragOnly = false;
+      coveredStick = false;
+    }
   }, 120_000);
   it('fails when a declared mobile stick is absent', async () => {
     broken = false;

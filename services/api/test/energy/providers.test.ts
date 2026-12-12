@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { EnergyAdminView, EnergyView } from '@ogm/contracts';
+import { ENERGY_BINDING_SOURCE_PREFIX, EnergyAdminView, EnergyView } from '@ogm/contracts';
 
 import {
   aiurReadings,
@@ -15,8 +15,8 @@ import {
   providerReadings,
   type ProviderReading,
 } from '../../src/energy/providers.js';
-import { energySource } from '../../src/energy/source.js';
-import { energyLevel, playerView } from '../../src/energy/view.js';
+import { energySource, readEnergySnapshot } from '../../src/energy/source.js';
+import { energyLevel, jobEnergyView, playerView } from '../../src/energy/view.js';
 import { asUser, makeApp } from '../helpers.js';
 import { ids, NOW, worked, ZONE } from '../budget/fixture.js';
 
@@ -275,6 +275,97 @@ describe('provider readings', () => {
     expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/capacity'))).toHaveLength(1);
   });
 
+  it('refreshes both capacity and provider readings when requested inside the cache window', async () => {
+    let current = capacity;
+    const fetcher = vi.fn((input: RequestInfo | URL) =>
+      String(input).endsWith('/capacity') ? respond(current) : live(input),
+    );
+    const readings = providerReadings({
+      aiur: { baseUrl: 'http://127.0.0.1:4999', token: 't' },
+      elevenLabsKey: () => 'k',
+      falLedger: ledger(),
+      falCapUsd: 9,
+      fetcher,
+    });
+    await readings.read(at);
+    current = { ...capacity, energy: { ...capacity.energy, level: 0.1 } };
+    const later = new Date(at.getTime() + 10_000);
+    await readings.read(later, { fresh: true });
+    expect((await readings.capacity!(later))?.energy.level).toBe(0.1);
+    expect(fetcher.mock.calls.filter(([url]) => String(url).endsWith('/capacity'))).toHaveLength(2);
+    expect(fetcher).toHaveBeenCalledTimes(4);
+  });
+
+  it('keeps each overlapping refresh paired with its own capacity result', async () => {
+    const exhausted = {
+      ...capacity,
+      energy: {
+        ...capacity.energy,
+        state: 'exhausted',
+        level: 0,
+        binding_source: null,
+        observed_at: at.toISOString(),
+        age_ms: 0,
+      },
+    };
+    const capacityFetcher = vi.fn().mockResolvedValueOnce(exhausted).mockResolvedValueOnce(null);
+    let releaseFirst!: (response: Response) => void;
+    let firstStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      firstStarted = resolve;
+    });
+    const firstVoice = new Promise<Response>((resolve) => {
+      releaseFirst = resolve;
+    });
+    let voiceCalls = 0;
+    const fetcher: typeof fetch = (input) => {
+      if (String(input).includes('elevenlabs')) {
+        voiceCalls++;
+        if (voiceCalls === 1) {
+          firstStarted();
+          return firstVoice;
+        }
+        return respond(subscription);
+      }
+      return respond({}, 503);
+    };
+    const readings = providerReadings({
+      aiur: { baseUrl: 'http://127.0.0.1:4999', token: 't' },
+      capacityFetcher,
+      elevenLabsKey: () => 'k',
+      falLedger: ledger(),
+      falCapUsd: 9,
+      fetcher,
+    });
+    const db = worked().db;
+    const deps = { db, zone: ZONE, readings, netlifyLog: null };
+    const first = readEnergySnapshot(deps, at, { fresh: true });
+    await started;
+    await readEnergySnapshot(deps, new Date(at.getTime() + 1), { fresh: true });
+    releaseFirst(new Response(JSON.stringify(subscription), { status: 200 }));
+    const snapshot = await first;
+    expect(snapshot.capacity?.energy.state).toBe('exhausted');
+    expect(energyLevel(snapshot)).toBe('critical');
+  });
+
+  it('ages cached capacity against the snapshot time', async () => {
+    const nearExpiry = structuredClone(capacity);
+    nearExpiry.energy.observed_at = new Date(at.getTime() - 119_500).toISOString();
+    nearExpiry.energy.age_ms = 119_500;
+    nearExpiry.sources[0].accounts[0].observed_at = nearExpiry.energy.observed_at;
+    nearExpiry.sources[0].accounts[0].age_ms = 119_500;
+    const readings = providerReadings({
+      aiur: null,
+      capacityFetcher: async () => nearExpiry,
+      elevenLabsKey: () => null,
+      falLedger: ledger(),
+      falCapUsd: 9,
+    });
+    const deps = { db: worked().db, zone: ZONE, readings, netlifyLog: null };
+    expect(energyLevel(await readEnergySnapshot(deps, at))).toBe('healthy');
+    expect(energyLevel(await readEnergySnapshot(deps, new Date(at.getTime() + 1_000)))).toBe('unknown');
+  });
+
   it('falls back to valid usage readings when the capacity response has malformed nested data', async () => {
     const fetcher = vi.fn((input: RequestInfo | URL) => {
       const url = String(input);
@@ -347,6 +438,12 @@ describe('Energy with provider readings', () => {
   });
   const level = (readings: ProviderReading[]) =>
     energyLevel(energySource({ db: worked().db, zone: ZONE, readings }).snapshot(NOW));
+  const jobBinding = (snapshot: Parameters<typeof jobEnergyView>[0]) => {
+    const source = jobEnergyView(snapshot, 'save').sources.find(({ id }) =>
+      id.startsWith(ENERGY_BINDING_SOURCE_PREFIX),
+    );
+    return source ? { id: source.id.slice(ENERGY_BINDING_SOURCE_PREFIX.length), resetsAt: source.resetsAt } : null;
+  };
 
   it('lets the tightest known reading decide the ring', () => {
     expect(level([reading('claude:week', 53)])).toBe('healthy');
@@ -357,6 +454,11 @@ describe('Energy with provider readings', () => {
   it('lets no unknown or stale reading decide it', () => {
     expect(level([reading('codex:primary', null, { stale: true, observedAt: NOW.toISOString() })])).toBe('unknown');
     expect(level([reading('claude:week', 10), reading('codex:primary', null)])).toBe('healthy');
+  });
+
+  it('does not report Healthy from fal alone when coding capacity is unknown', () => {
+    expect(level([reading('codex:primary', null), reading('fal', 0)])).toBe('unknown');
+    expect(level([reading('codex:primary', null), reading('fal', 90)])).toBe('limited');
   });
 
   it('uses aiur capacity level and reports null as unknown', () => {
@@ -382,6 +484,132 @@ describe('Energy with provider readings', () => {
     ).toBe('unknown');
   });
 
+  it('reports the resource behind aiur capacity, not a tighter reserved or image resource', () => {
+    const snapshot = energySource({
+      db: worked().db,
+      zone: ZONE,
+      capacity,
+      readings: [
+        reading('fal', 99, {
+          kind: 'metered_spend',
+          basis: 'estimate',
+          spentMicroUsd: 8_910_000,
+          capMicroUsd: 9_000_000,
+        }),
+      ],
+    }).snapshot(NOW);
+    const view = playerView(snapshot, 'save');
+    expect(view.level).toBe('healthy');
+    expect(jobBinding(snapshot)).toEqual({ id: 'codex/default', resetsAt: '2026-11-09T17:00:00.000Z' });
+    expect(view.services.find(({ service }) => service === 'images')).toEqual({
+      service: 'images',
+      usedPercent: 99,
+    });
+  });
+
+  it('reports an instance cap when it is tighter than aiur and does not invent an unknown reason', () => {
+    const snapshot = energySource({ db: worked().db, zone: ZONE, capacity }).snapshot(NOW);
+    const day = snapshot.resources.find(({ id }) => id === 'instance/day')!;
+    day.limit = 100;
+    day.left = 10;
+    expect(playerView(snapshot, 'balanced').level).toBe('limited');
+    expect(jobBinding(snapshot)).toEqual({ id: 'instance/day', resetsAt: day.resetsAt });
+
+    const noSource = {
+      ...capacity,
+      energy: { ...capacity.energy, level: null, state: 'exhausted', binding_source: null },
+    };
+    const unknown = energySource({ db: worked().db, zone: ZONE, capacity: noSource }).snapshot(NOW);
+    expect(playerView(unknown, 'balanced').level).toBe('critical');
+    expect(jobBinding(unknown)).toBeNull();
+  });
+
+  it('uses the actual fresh legacy reading for the binding and never attributes it to a stale one', () => {
+    const snapshot = energySource({
+      db: worked().db,
+      zone: ZONE,
+      readings: [
+        reading('claude:week', 90, { provider: 'claude', stale: true, basis: 'unknown' }),
+        reading('codex:primary', 80, { provider: 'codex', resetsAt: '2026-11-25T16:28:48.000Z' }),
+      ],
+    }).snapshot(NOW);
+    expect(playerView(snapshot, 'save').level).toBe('limited');
+    expect(jobBinding(snapshot)).toEqual({ id: 'codex/primary', resetsAt: '2026-11-25T16:28:48.000Z' });
+  });
+
+  it('identifies aiur accounts after subtracting their reserve', () => {
+    const reserved = structuredClone(capacity);
+    reserved.energy = { ...reserved.energy, binding_source: 'claude', level: 0.4 };
+    const source = reserved.sources.find((item: { backend: string }) => item.backend === 'claude');
+    source.state = 'available';
+    source.accounts[0] = { ...source.accounts[0], reserved: true, projected_percent: 70, reserve_percent: 30 };
+    const snapshot = energySource({ db: worked().db, zone: ZONE, capacity: reserved }).snapshot(NOW);
+    expect(jobBinding(snapshot)).toEqual({ id: 'claude/default', resetsAt: '2026-11-09T15:00:00.000Z' });
+  });
+
+  it('identifies the reset of a sole exhausted account without inventing a prepaid binding', () => {
+    const single = structuredClone(capacity);
+    single.sources = [single.sources[0]];
+    single.sources[0].state = 'reserved';
+    single.sources[0].reason = 'reserve';
+    single.sources[0].accounts[0] = {
+      ...single.sources[0].accounts[0],
+      reserved: true,
+      projected_percent: 20,
+      reserve_percent: 30,
+    };
+    single.energy = { ...single.energy, state: 'exhausted', binding_source: null, level: 0 };
+    const exhausted = energySource({ db: worked().db, zone: ZONE, capacity: single }).snapshot(NOW);
+    expect(jobBinding(exhausted)).toEqual({ id: 'codex/default', resetsAt: '2026-11-09T17:00:00.000Z' });
+
+    const prepaid = structuredClone(capacity);
+    prepaid.sources = [prepaid.sources.find((source: { backend: string }) => source.backend === 'openrouter')];
+    prepaid.energy = { ...prepaid.energy, binding_source: 'openrouter', level: 0.5 };
+    const ambiguous = energySource({ db: worked().db, zone: ZONE, capacity: prepaid }).snapshot(NOW);
+    expect(jobBinding(ambiguous)).toBeNull();
+  });
+
+  it('does not misidentify a global limit or an aged partial reading as the account binding', () => {
+    const globalLimit = structuredClone(capacity);
+    globalLimit.sources = [globalLimit.sources[0]];
+    globalLimit.sources[0].state = 'held';
+    globalLimit.sources[0].reason = 'limit_global';
+    globalLimit.energy = { ...globalLimit.energy, state: 'exhausted', binding_source: null, level: 0 };
+    expect(jobBinding(energySource({ db: worked().db, zone: ZONE, capacity: globalLimit }).snapshot(NOW))).toBeNull();
+
+    const stale = structuredClone(capacity);
+    stale.sources[0].accounts[0].freshness = 'partial';
+    stale.sources[0].accounts[0].age_ms = 120_001;
+    expect(jobBinding(energySource({ db: worked().db, zone: ZONE, capacity: stale }).snapshot(NOW))).toBeNull();
+    stale.energy.freshness = 'stale';
+    stale.energy.age_ms = 120_001;
+    const unknown = energySource({ db: worked().db, zone: ZONE, capacity: stale }).snapshot(NOW);
+    const day = unknown.resources.find(({ id }) => id === 'instance/day')!;
+    day.limit = 100;
+    day.left = 90;
+    expect(playerView(unknown, 'balanced').level).toBe('unknown');
+    day.left = 10;
+    expect(playerView(unknown, 'balanced').level).toBe('limited');
+    expect(jobBinding(unknown)).toEqual({ id: 'instance/day', resetsAt: day.resetsAt });
+  });
+
+  it('preserves exact provider shares through the service badge boundaries', () => {
+    const ledger = join(tmp(), 'fal-ledger.json');
+    writeFileSync(ledger, JSON.stringify({ stop_usd: 100, calls: [{ usd: 75.4 }] }));
+    const snapshot = energySource({
+      db: worked().db,
+      zone: ZONE,
+      readings: [
+        falReading(ledger, 100, NOW),
+        { ...elevenLabsReading({ character_count: 996, character_limit: 1000 }, NOW.toISOString()), service: 'voice' },
+      ],
+    }).snapshot(NOW);
+    expect(playerView(snapshot, 'balanced').services).toEqual([
+      { service: 'voice', usedPercent: 99.6 },
+      { service: 'images', usedPercent: 75.4 },
+    ]);
+  });
+
   it('fills the voice service from ElevenLabs and lists every source without money', () => {
     const snapshot = energySource({
       db: worked().db,
@@ -399,13 +627,30 @@ describe('Energy with provider readings', () => {
     const view = playerView(snapshot, 'balanced');
     expect(view.services).toEqual([
       { service: 'voice', usedPercent: 40 },
-      { service: 'images', usedPercent: null },
+      { service: 'images', usedPercent: 20 },
     ]);
     expect(view.sources.map(({ id, basis }) => [id, basis])).toEqual([
       ['elevenlabs', 'reported'],
       ['fal', 'estimate'],
     ]);
     expect(JSON.stringify(view)).not.toMatch(/MicroUsd/);
+  });
+
+  it('uses the tightest known service cap and ignores stale service readings', () => {
+    const snapshot = energySource({
+      db: worked().db,
+      zone: ZONE,
+      readings: [
+        reading('elevenlabs', 90, { service: 'voice' }),
+        reading('fal', 100, { stale: true, basis: 'unknown' }),
+      ],
+    }).snapshot(NOW);
+    snapshot.usage.voice = 75;
+    snapshot.limits.voice = 100;
+    expect(playerView(snapshot, 'balanced').services).toEqual([
+      { service: 'voice', usedPercent: 90 },
+      { service: 'images', usedPercent: null },
+    ]);
   });
 
   it('serves the readings on /energy and the dollars only on /energy/admin', async () => {

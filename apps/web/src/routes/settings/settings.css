@@ -236,3 +236,33 @@
 .settings-tags .settings-role-admin {
   border-color: var(--ogm-role-agents);
 }
+
+.settings-github-link,
+.settings-visibility-label {
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+.settings-github-link > svg,
+.settings-github-link > .icon {
+  flex: none;
+}
+.settings-github-link .settings-grow {
+  overflow-wrap: anywhere;
+}
+.settings-visibility-label {
+  flex: 0 0 84px;
+}
+.settings-visibility {
+  flex-wrap: wrap;
+}
+.settings-visibility > .ogm-glass-segmented {
+  flex: 1 0 auto;
+  max-width: 100%;
+  flex-wrap: wrap;
+}
+.settings-visibility-option {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  vertical-align: middle;
+  font: var(--ogm-component-segment-font);
+}

@@ -79,6 +79,87 @@ describe('gm maps index', () => {
     expect(result.err).toContainEqual(expect.stringContaining(`invalid: ${DRIFTED}: tags.computed.loop_count is 4`));
   });
 
+  it.each(['different', 'missing', 'different primary'] as const)(
+    'does not index a layout when its card hash is %s',
+    async (hashState) => {
+      const library = mapsLibrary();
+      await index(library);
+      const before = await gm(['maps', 'info', CC0_MAP, '--json'], { env: { OGM_ASSETS_ROOT: library } });
+      expect(before.code).toBe(0);
+      const path = join(library, 'inspiration/cc0-dungeon-maps/cards/roads-of-the-old-crypt.card.json');
+      const card = JSON.parse(readFileSync(path, 'utf8'));
+      if (hashState === 'different') card.source.content_hash = `sha256:${'f'.repeat(64)}`;
+      if (hashState === 'missing') delete card.source.content_hash;
+      if (hashState === 'different primary') card.source.files[0].sha256 = `sha256:${'f'.repeat(64)}`;
+      writeFileSync(path, JSON.stringify(card));
+
+      const result = await index(library);
+      expect(result.err).toContainEqual(expect.stringContaining('source content hash does not match the source card'));
+      const info = await gm(['maps', 'info', CC0_MAP, '--json'], { env: { OGM_ASSETS_ROOT: library } });
+      expect(info.code).toBe(1);
+      expect(info.err).toContainEqual(expect.stringContaining('has no validated layout graph'));
+      const valid = await gm(['maps', 'info', EXAMPLE_MAP, '--json'], { env: { OGM_ASSETS_ROOT: library } });
+      expect(valid.code).toBe(0);
+    },
+  );
+
+  it.each(['missing', 'different'] as const)('reports a layout when its card link is %s', async (linkState) => {
+    const library = mapsLibrary();
+    const cardPath = join(library, 'inspiration/cc0-dungeon-maps/cards/roads-of-the-old-crypt.card.json');
+    const card = JSON.parse(readFileSync(cardPath, 'utf8'));
+    if (linkState === 'missing') delete card.map.layout_spec.id;
+    else card.map.layout_spec.id = 'layout:cc0-dungeon-maps/small-crypt@v1#2';
+    writeFileSync(cardPath, JSON.stringify(card));
+
+    for (const command of ['maps', 'packs']) {
+      const result = await gm([command, 'index', '--json'], { env: { OGM_ASSETS_ROOT: library } });
+      expect(result.code).toBe(0);
+      expect(result.err).toContainEqual(
+        expect.stringContaining(
+          'invalid: inspiration/cc0-dungeon-maps/layouts/small-crypt.layout.json: source card does not link this layout',
+        ),
+      );
+    }
+    const info = await gm(['maps', 'info', CC0_MAP, '--json'], { env: { OGM_ASSETS_ROOT: library } });
+    expect(info.code).toBe(1);
+    expect(info.err).toContainEqual(expect.stringContaining('has no validated layout graph'));
+  });
+
+  it.each(['room area', 'total area', 'missing total area', 'image-only'] as const)(
+    'does not index a layout that info cannot serve: %s',
+    async (problem) => {
+      const library = mapsLibrary();
+      const relative = 'inspiration/cc0-dungeon-maps/layouts/small-crypt.layout.json';
+      const path = join(library, relative);
+      const layout = JSON.parse(readFileSync(path, 'utf8')) as MapLayoutSpec;
+      if (problem === 'room area') layout.rooms[0]!.area_cells = 17;
+      if (problem === 'total area') layout.tags.computed.total_area_cells = 65;
+      if (problem === 'missing total area') delete layout.tags.computed.total_area_cells;
+      if (problem === 'image-only') {
+        layout.extraction.status = 'image-only';
+        layout.rooms = [];
+        layout.connections = [];
+        layout.features = [];
+        Object.assign(layout.tags.computed, {
+          room_count: 0,
+          connection_count: 0,
+          loop_count: 0,
+          entrance_count: 0,
+          dead_end_count: 0,
+          secret_count: 0,
+          total_area_cells: 0,
+        });
+      }
+      writeFileSync(path, JSON.stringify(layout));
+
+      const result = await index(library);
+      expect(result.err).toContainEqual(expect.stringContaining(`invalid: ${relative}:`));
+      const info = await gm(['maps', 'info', CC0_MAP, '--json'], { env: { OGM_ASSETS_ROOT: library } });
+      expect(info.code).toBe(1);
+      expect(info.err).toContainEqual(expect.stringContaining('has no validated layout graph'));
+    },
+  );
+
   it('carries layout columns and vision-authorized preview paths without descriptions', async () => {
     const library = mapsLibrary();
     await gm(['maps', 'index'], { env: { OGM_ASSETS_ROOT: library } });

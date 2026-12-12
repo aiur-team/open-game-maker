@@ -130,8 +130,10 @@ function scoreFields(fields: [number, string[]][], queryTokens: string[]): numbe
   return total;
 }
 
-/** The rig a card's skeleton is, plus the rig whose clips it can play (`retarget_rig_id`). */
+/** A model's own and retarget rigs, or the rig a standalone animation targets. */
 function rigIdsOf(card: ResolvedCard): string[] {
+  const targetRigId = card.kind === 'anim' ? card.anim?.target_rig_id : undefined;
+  if (targetRigId) return [targetRigId];
   return [card.rig?.rig_id, card.rig?.retarget_rig_id].filter((id): id is string => Boolean(id));
 }
 
@@ -360,5 +362,7 @@ export function formatRow(card: ResolvedCard): string {
   const status =
     card.status === 'measured' && kindsOf(card).includes('audio') ? 'measured [low-confidence]' : card.status;
   const tool = card.tool ? `  ${safe(card.tool.url)}` : '';
-  return `${[card.id, kind, status, card.resolved.style_family ?? '-', card.title].map(safe).join('  ')}${tool}${generation}${madeBy}`;
+  const preview = card.card_type === 'asset' && card.kind === 'tool' && (card.previews?.sheet ?? card.previews?.thumb);
+  const previewRow = preview ? `  preview=${safe(preview)}` : '';
+  return `${[card.id, kind, status, card.resolved.style_family ?? '-', card.title].map(safe).join('  ')}${tool}${previewRow}${generation}${madeBy}`;
 }

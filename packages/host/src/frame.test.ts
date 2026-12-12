@@ -6,6 +6,33 @@ import { createGameFrame, HostError } from './frame.js';
 afterEach(() => document.body.replaceChildren());
 
 describe('createGameFrame', () => {
+  it('removes the game frame on an unsupported runtime failure', () => {
+    const container = document.createElement('div');
+    const onError = vi.fn();
+    const frame = createGameFrame({
+      container,
+      gamesOrigin: 'https://games.test',
+      appOrigin: 'https://app.test',
+      gameId: 'g1',
+      buildId: 'b1',
+      build: 'published',
+      mode: 'play',
+      playerIndex: 0,
+      capabilities: [],
+      role: () => 'player',
+      onError,
+    });
+    expect(container.querySelector('iframe')).not.toBeNull();
+    (frame.bridge as unknown as { receive(message: unknown): void }).receive({
+      v: 1,
+      id: 'unsupported-runtime',
+      t: 'error',
+      payload: { code: 'runtime-unsupported', message: 'threads' },
+    });
+    expect(onError).toHaveBeenCalledWith({ code: 'runtime-unsupported', message: 'threads' });
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
   it('records the SDK applied tick instead of host elapsed time', async () => {
     let now = 1_000_000;
     const nowSpy = vi.spyOn(performance, 'now').mockImplementation(() => now);

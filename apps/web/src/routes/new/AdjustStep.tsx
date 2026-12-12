@@ -4,13 +4,11 @@ import { PACK_USE_TAGS } from '@ogm/contracts/browser';
 import {
   CatalogueChip,
   CatalogueIcon,
+  GlassAdjustTile,
   GlassButton,
-  GlassOption,
-  LicenceBadge,
-  UsedInBadge,
+  GlassDrillTally,
   type LicenceKind,
 } from '../../components/glass';
-import { Icon } from '../../components/Icon';
 import { cataloguePacks, type Asset } from '../catalogue/api';
 import { assetLicence } from '../catalogue/licence';
 import { AdjustAssetGrid } from './AdjustAssetGrid';
@@ -258,12 +256,7 @@ export function AdjustStep({
           ))}
         </div>
       )}
-      <div className="adjust-tally" role="status" aria-label={`${count.want} wanted, ${count.avoid} not wanted`}>
-        <Icon name="thumbsUp" />
-        {count.want}
-        <Icon name="thumbsDown" />
-        {count.avoid}
-      </div>
+      <GlassDrillTally appearance="new-game" wanted={count.want} unwanted={count.avoid} />
     </section>
   );
 }
@@ -295,31 +288,15 @@ function Group({
     staleTime: 60_000,
   });
   return (
-    <div className="adjust-group">
-      <div className="adjust-group-media">
-        <GlassOption
-          material="catalogue"
-          accent="create"
-          label={title}
-          selected={false}
-          icon={image ? <img src={image} alt="" /> : undefined}
-          onClick={onOpen}
-        />
-        {licence && <LicenceBadge kind={licence} />}
-        {usage.data !== undefined && <UsedInBadge count={usage.data} />}
-      </div>
-      <div className="adjust-asset-choices" role="group" aria-label={title}>
-        {(['want', 'avoid'] as const).map((value) => (
-          <GlassButton
-            key={value}
-            aria-label={`${value === 'want' ? 'Want' : "Don't want"} ${title}`}
-            aria-pressed={choice === value}
-            onClick={() => onChoice(value)}
-          >
-            <Icon name={value === 'want' ? 'thumbsUp' : 'thumbsDown'} />
-          </GlassButton>
-        ))}
-      </div>
-    </div>
+    <GlassAdjustTile
+      variant="group"
+      title={title}
+      image={image}
+      licence={licence}
+      usedInCount={usage.data}
+      value={choice}
+      onOpen={onOpen}
+      onChange={onChoice}
+    />
   );
 }

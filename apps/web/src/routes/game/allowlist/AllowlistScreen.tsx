@@ -16,13 +16,15 @@ import {
 } from '../../../components/glass';
 import { useGameMenu } from '../../../app/GameMenu';
 import { getGame } from '../../../features/editor/api';
+import { editorAssetReturnUrl } from '../../../features/editor/asset-picker-navigation';
+import { editorAssetCompatible } from '../../../features/editor/editor-asset-compatibility';
 import { api, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
 import { assetLicence } from '../../catalogue/CatalogueScreen';
 import { previewUrl, type Asset } from '../../catalogue/api';
 import './allowlist.css';
 
-type CatalogueAsset = Omit<Asset, 'usedIn'> & {
+type CatalogueAsset = Pick<Asset, 'id' | 'title' | 'kind' | 'pack' | 'license' | 'rights' | 'previews'> & {
   style?: string | null;
   cardType?: 'collection';
   usedIn: { game: string; file: string; line: number }[];
@@ -49,6 +51,7 @@ type CatalogResult = {
   assets: CatalogueAsset[];
   nextCursor: string | null;
   facets: { license: Record<string, number> };
+  editorFilterApplied?: boolean;
 };
 
 async function catalogue(
@@ -58,18 +61,30 @@ async function catalogue(
   license: string,
   cursor?: string,
   pack?: string,
+  signal?: AbortSignal,
+  includeRigModels = false,
+  editorKind?: 'animation' | 'music' | 'sfx',
+  editorRig?: string,
 ): Promise<CatalogResult> {
-  const params = new URLSearchParams({ q: query, kind, limit: '100' });
-  if (style) params.set('style', style);
+  const params = new URLSearchParams({ q: query, kind, limit: '100', view: 'tile' });
+  if (includeRigModels) params.append('kind', 'model');
+  if (editorKind) params.set('editorKind', editorKind);
+  if (editorRig) params.set('editorRig', editorRig);
+  if (style) {
+    params.set('style', style);
+    if (style !== 'any') params.append('style', 'any');
+  }
   if (license) params.set('license', license);
   if (cursor) params.set('cursor', cursor);
   if (pack) {
     params.set('pack', pack);
     params.set('use', 'in-game');
   }
-  const response = await fetch(`/api/catalog/assets?${params}`, { credentials: 'include' });
+  const response = await fetch(`/api/catalog/assets?${params}`, { credentials: 'include', signal });
   if (!response.ok) throw new ApiError(response.status, 'catalogue unavailable');
-  return response.json() as Promise<CatalogResult>;
+  const page = (await response.json()) as CatalogResult;
+  if (editorKind && page.editorFilterApplied !== true) throw new Error('editor catalogue filter unavailable');
+  return page;
 }
 
 export function AllowlistScreen() {
@@ -82,7 +97,17 @@ export function AllowlistScreen() {
   const queryClient = useQueryClient();
   const path = `/games/${encodeURIComponent(gameId)}/assets/allowlist`;
   const gamePath = `/g/${encodeURIComponent(gameId)}`;
-  const [kind, setKind] = useState('sprite');
+  const returnToEditor = editorAssetReturnUrl(gameId, params.get('returnTo'), params);
+  const requestedKind = params.get('kind');
+  const editorKind =
+    returnToEditor && (requestedKind === 'animation' || requestedKind === 'music' || requestedKind === 'sfx')
+      ? requestedKind
+      : undefined;
+  const editorRig = editorKind ? (params.get('rigId') ?? undefined) : undefined;
+  const [kind, setKind] = useState(() => {
+    const requested = params.get('kind');
+    return kinds.some(([id]) => id === requested) ? requested! : 'sprite';
+  });
   const [query, setQuery] = useState('');
   const [styleOnly, setStyleOnly] = useState(true);
   const [license, setLicense] = useState('');
@@ -91,8 +116,9 @@ export function AllowlistScreen() {
   const tiles = useRef<HTMLDivElement>(null);
   const cursorRecovery = useRef(false);
   const atlasCursorRecovery = useRef<string | null>(null);
-  const activePicker = useRef({ adding, gameId });
-  activePicker.current = { adding, gameId };
+  const returnKey = params.get('returnTo');
+  const activePicker = useRef({ adding, gameId, returnKey, returnToEditor });
+  activePicker.current = { adding, gameId, returnKey, returnToEditor };
   useEffect(() => {
     if (!adding) setSelected([]);
   }, [adding]);
@@ -113,16 +139,38 @@ export function AllowlistScreen() {
     enabled: adding,
   });
   const gameStyle = families.data?.find((family) => family.sets.some((set) => set.id === library.data?.set))?.id;
+  const includeRigModels = editorKind === 'animation' && kind === 'animation' && !!editorRig;
   const searchKey = useMemo(
-    () => ['catalogue-allow', query, kind, styleOnly ? gameStyle : undefined, license],
-    [query, kind, styleOnly, gameStyle, license],
+    () => [
+      'catalogue-allow',
+      query,
+      kind,
+      styleOnly ? gameStyle : undefined,
+      license,
+      includeRigModels,
+      editorKind,
+      editorRig,
+    ],
+    [query, kind, styleOnly, gameStyle, license, includeRigModels, editorKind, editorRig],
   );
   useEffect(() => {
     cursorRecovery.current = false;
   }, [searchKey]);
   const search = useInfiniteQuery({
     queryKey: searchKey,
-    queryFn: ({ pageParam }) => catalogue(query, kind, styleOnly ? gameStyle : undefined, license, pageParam),
+    queryFn: ({ pageParam, signal }) =>
+      catalogue(
+        query,
+        kind,
+        styleOnly ? gameStyle : undefined,
+        license,
+        pageParam,
+        undefined,
+        signal,
+        includeRigModels,
+        editorKind,
+        editorRig,
+      ),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: adding && !game.isPending && !library.isPending && !families.isPending,
@@ -134,7 +182,8 @@ export function AllowlistScreen() {
   }, [atlasKey]);
   const atlas = useInfiniteQuery({
     queryKey: atlasKey,
-    queryFn: ({ pageParam }) => catalogue('', 'sprite', undefined, '', pageParam, 'angais-pixel-art-atlas'),
+    queryFn: ({ pageParam, signal }) =>
+      catalogue('', 'sprite', undefined, '', pageParam, 'angais-pixel-art-atlas', signal),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (last) => last.nextCursor ?? undefined,
     enabled: !adding && atlasAdmitted && kind === 'sprite' && !game.isPending,
@@ -201,7 +250,10 @@ export function AllowlistScreen() {
   const save = useMutation({
     mutationFn: () => api(path, { method: 'POST', json: { ids: selected } }),
     onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['allowlist', gameId] });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['allowlist', gameId] }),
+        queryClient.invalidateQueries({ queryKey: ['editor-picker-allowlist', gameId] }),
+      ]);
     },
   });
   const entries = list.data?.assets ?? [];
@@ -218,7 +270,12 @@ export function AllowlistScreen() {
         )
       : undefined) ?? [];
   const assets = adding
-    ? (search.data?.pages.flatMap((page) => page.assets.filter((asset) => asset.cardType !== 'collection')) ?? [])
+    ? (search.data?.pages.flatMap((page) =>
+        page.assets.filter(
+          (asset) =>
+            asset.cardType !== 'collection' && (!editorKind || editorAssetCompatible(asset, editorKind, editorRig)),
+        ),
+      ) ?? [])
     : [
         ...new Map(
           [
@@ -245,7 +302,7 @@ export function AllowlistScreen() {
         <GlassOrb
           aria-label={adding ? 'Close' : 'Back'}
           disabled={adding && save.isPending}
-          onClick={() => navigate(adding ? `${gamePath}/assets` : gamePath)}
+          onClick={() => navigate(adding ? (returnToEditor ?? `${gamePath}/assets`) : gamePath)}
         >
           <CatalogueIcon size={20} name="back" />
         </GlassOrb>
@@ -274,11 +331,16 @@ export function AllowlistScreen() {
               {title} style
             </CatalogueChip>
             <GlassSelect aria-label="Type" value={kind} onChange={(event) => setKind(event.target.value)}>
-              {kinds.map(([id, label]) => (
-                <option key={id} value={id}>
-                  {label}
-                </option>
-              ))}
+              {kinds
+                .filter(
+                  ([id]) =>
+                    !editorKind || id === editorKind || (editorKind === 'animation' && !!editorRig && id === 'model'),
+                )
+                .map(([id, label]) => (
+                  <option key={id} value={id}>
+                    {label}
+                  </option>
+                ))}
             </GlassSelect>
             <GlassSelect aria-label="Licence" value={license} onChange={(event) => setLicense(event.target.value)}>
               <option value="">Licence</option>
@@ -369,9 +431,13 @@ export function AllowlistScreen() {
           onClick={() =>
             save.mutate(undefined, {
               onSuccess: () => {
-                if (activePicker.current.adding && activePicker.current.gameId === gameId) {
+                if (
+                  activePicker.current.adding &&
+                  activePicker.current.gameId === gameId &&
+                  activePicker.current.returnKey === returnKey
+                ) {
                   setSelected([]);
-                  navigate(`${gamePath}/assets`);
+                  navigate(activePicker.current.returnToEditor ?? `${gamePath}/assets`);
                 }
               },
             })

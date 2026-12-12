@@ -164,6 +164,9 @@ export function GameScreen({
   /** The snapshot this frame fetched for its startup restore; ready without it is not a landed snapshot. */
   const [snapshotLoaded, setSnapshotLoaded] = useState<string>();
   const isGameRoute = useMatch('/g/:gameId') !== null;
+  const isGameRouteRef = useRef(isGameRoute);
+  isGameRouteRef.current = isGameRoute;
+  const isScopeRoute = useMatch('/g/:gameId/assets/scope') !== null;
   const wantsEdit = searchParams.get('mode') === 'edit';
   const gamesOrigin = import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000';
   const { data: session, isPending: sessionPending } = useSession();
@@ -189,7 +192,7 @@ export function GameScreen({
         (!me.isError && me.attested === false) ||
         game.isPending ||
         (!game.isError && !game.isFetchedAfterMount)));
-  const accessFailed = wantsEdit && (game.isError || me.isError || account.isError);
+  const accessFailed = (wantsEdit || !isGameRoute) && (game.isError || me.isError || account.isError);
   /* A room peer follows the host into a read-only edit view, so it needs no edit access; set once the room is known. */
   const [roomPeer, setRoomPeer] = useState(false);
   const mode: 'play' | 'edit' = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
@@ -946,14 +949,24 @@ export function GameScreen({
   }, [frameController, mode]);
 
   useEffect(() => {
-    frameController?.setMode(mode === 'edit' && editorPlaying ? 'play' : mode);
-  }, [frameController, mode, editorPlaying]);
+    frameController?.setMode(mode === 'edit' && editorPlaying && isGameRoute ? 'play' : mode);
+  }, [frameController, mode, editorPlaying, isGameRoute]);
+
+  useEffect(() => {
+    if (mode !== 'edit' || isGameRoute || !frameController || roomId !== undefined) return;
+    frameController.pause();
+    return () => {
+      if (!menuOpenRef.current && !awayHold.current) frameController.resume();
+    };
+  }, [frameController, isGameRoute, mode, roomId]);
 
   // The editor's menu pauses a solo game like the play menu does (#1326); a room pauses through the match instead.
   useEffect(() => {
     if (mode !== 'edit' || !menuOpen || !frameController || roomId !== undefined) return;
     frameController.pause();
-    return () => frameController.resume();
+    return () => {
+      if (isGameRouteRef.current) frameController.resume();
+    };
   }, [frameController, menuOpen, mode, roomId]);
 
   useEffect(() => {
@@ -1674,23 +1687,33 @@ export function GameScreen({
       </div>
     </div>
   );
-  const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
-  const hasEditor =
-    noBuild ||
-    !!frameState.manifest?.palette?.items.length ||
-    !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
-    !!frameState.manifest?.editorPanels?.length;
   const editorChrome =
-    mode === 'edit' &&
-    hasEditor &&
-    editorManifest !== undefined &&
-    sessionView !== undefined &&
-    sessionStore !== undefined ? (
+    mode === 'edit' && editorManifest !== undefined && sessionView !== undefined && sessionStore !== undefined ? (
       <EditorChrome
         gameId={gameId}
         manifest={editorManifest}
+        editorSearch={searchParams.toString()}
+        onCatalogueNavigate={(path) => navigate(path)}
+        suspendEditorPortals={!isGameRoute}
+        requestedAssetSlot={
+          searchParams.has('assetPicker')
+            ? {
+                controlId: searchParams.get('assetPicker') ?? '',
+                entityId: searchParams.get('assetPickerTarget') ?? undefined,
+              }
+            : undefined
+        }
+        onAssetSlotRestored={() =>
+          setSearchParams(
+            (current) => {
+              const next = new URLSearchParams(current);
+              next.delete('assetPicker');
+              next.delete('assetPickerTarget');
+              return next;
+            },
+            { replace: true },
+          )
+        }
         sceneryAssets={scenerySource.data?.assets}
         buildPinnedAssets={!!paletteBuildId && !activePreview && !!scenerySource.data}
         session={sessionView}
@@ -1827,66 +1850,83 @@ export function GameScreen({
       className={`game-screen is-${mode === 'edit' ? 'editing' : 'playing'}${frameState.manifest?.capabilities.includes('scenery') ? ' is-scenery' : ''}${['not-saved', 'read-only', 'retrying'].includes(editStartup ?? sessionView?.saved ?? '') ? ' is-unsaved' : ''}`}
       aria-label="Play and edit"
     >
-      {mode === 'edit' ? (
-        <EditPlayBar
-          disabled={room.snapshot?.role === 'peer'}
-          onPlay={() => (editorPlaying ? requestMode('play') : setEditorPlaying(true))}
-          saved={savedLabel(editStartup ?? sessionView?.saved)}
+      <div
+        data-game-underlay
+        style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }}
+        inert={!isGameRoute}
+      >
+        {mode === 'edit' ? (
+          <EditPlayBar
+            disabled={room.snapshot?.role === 'peer'}
+            onPlay={() => (editorPlaying ? requestMode('play') : setEditorPlaying(true))}
+            saved={savedLabel(editStartup ?? sessionView?.saved)}
+          />
+        ) : null}
+        <GameEditWorkspace
+          editing={mode === 'edit'}
+          onPanelMap={() => setPanelMapOpen((value) => !value)}
+          onPanelMapClose={() => setPanelMapOpen(false)}
+          panelChat={
+            !!editorChrome &&
+            !!frameState.manifest?.editorPanels?.length &&
+            !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)
+          }
+          game={gameStage}
+          conversation={{
+            gameId,
+            branchId: jobBranch,
+            title: game.data?.title ?? '',
+            ...conversation,
+            reading: searchParams.get('composer') === 'stacked' ? 'stacked' : 'inline',
+          }}
+          editor={editorChrome}
         />
-      ) : null}
-      <GameEditWorkspace
-        editing={mode === 'edit'}
-        onPanelMap={() => setPanelMapOpen((value) => !value)}
-        onPanelMapClose={() => setPanelMapOpen(false)}
-        panelChat={
-          !!editorChrome &&
-          !!frameState.manifest?.editorPanels?.length &&
-          !!(activePreview ? previewDesign.data?.doc : shippedDesign.data?.doc)
-        }
-        game={gameStage}
-        conversation={{
-          gameId,
-          branchId: jobBranch,
-          title: game.data?.title ?? '',
-          ...conversation,
-          reading: searchParams.get('composer') === 'stacked' ? 'stacked' : 'inline',
-        }}
-        editor={editorChrome}
-      />
+      </div>
       {/* The map maker edits the scene document, not the running build: a game that failed to load waits behind it. */}
-      {playFailed ? (
+      {playFailed &&
+      (isGameRoute || isScopeRoute || accessFailed) &&
+      !(isScopeRoute && verified && !me.isError && !account.isError) ? (
         <div className="screen-error" role="alert">
-          <GlassButton
-            tone="go"
-            onClick={() => {
-              if (game.isError) void game.refetch();
-              if (me.isError) void me.refetch();
-              if (account.isError) void account.refetch();
-              if (designLoadFailed) void design.refetch();
-              if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();
-              if (linkedDesign.isError) void linkedDesign.refetch();
-              if (draftGrant.isError) void draftGrant.refetch();
-              setFrameAttempt((attempt) => attempt + 1);
-            }}
-          >
-            Try again
-          </GlassButton>
+          {frameState.errorCode === 'runtime-unsupported' ? (
+            <p>This game isn’t available to play here yet.</p>
+          ) : (
+            <GlassButton
+              tone="go"
+              onClick={() => {
+                if (game.isError) void game.refetch();
+                if (me.isError) void me.refetch();
+                if (account.isError) void account.refetch();
+                if (designLoadFailed) void design.refetch();
+                if (activeSnapshot?.buildId === NO_BUILD_ID) void scenerySource.refetch();
+                if (linkedDesign.isError) void linkedDesign.refetch();
+                if (draftGrant.isError) void draftGrant.refetch();
+                setFrameAttempt((attempt) => attempt + 1);
+              }}
+            >
+              Try again
+            </GlassButton>
+          )}
         </div>
       ) : null}
       {canEdit && pendingBuild ? (
-        <ReapplyCard
-          report={pendingBuild.report}
-          onConfirm={(choices) => {
-            void submitReapply(gameId, branch, choices)
-              .then(() => {
-                setAdopted({ gameId, branch, snapshot: pendingBuild.snapshot });
-                setPendingBuild(undefined);
-              })
-              .catch(() => pushToast('Update failed'));
-          }}
-        />
+        <div style={{ display: 'contents', visibility: isGameRoute ? 'visible' : 'hidden' }} inert={!isGameRoute}>
+          <ReapplyCard
+            report={pendingBuild.report}
+            onConfirm={(choices) => {
+              void submitReapply(gameId, branch, choices)
+                .then(() => {
+                  setAdopted({ gameId, branch, snapshot: pendingBuild.snapshot });
+                  setPendingBuild(undefined);
+                })
+                .catch(() => pushToast('Update failed'));
+            }}
+          />
+        </div>
       ) : null}
-      {canEdit || (verified && me.data?.platformRole === 'qa') ? <Outlet context={{ readOnly: !canEdit }} /> : null}
+      {(!isScopeRoute || (!me.isError && !account.isError)) &&
+      (canEdit || (verified && (me.data?.platformRole === 'qa' || (isScopeRoute && !accessPending)))) ? (
+        <Outlet context={{ readOnly: !canEdit, accessUnavailable: game.isError, retryAccess: () => game.refetch() }} />
+      ) : null}
     </section>
   );
 }

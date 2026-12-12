@@ -8,6 +8,7 @@ const FOCUSABLE =
 // the studio chrome, that closes on Escape and keeps focus inside until it unmounts. Colours and shape come from the
 // caller's classes so each surface keeps its own look.
 export function Dialog({
+  inert,
   title,
   className,
   backdropClassName,
@@ -15,6 +16,7 @@ export function Dialog({
   children,
   role = 'dialog',
 }: {
+  inert?: boolean;
   title: ReactNode;
   className: string;
   backdropClassName: string;
@@ -75,6 +77,7 @@ export function Dialog({
         ref={dialogRef}
         aria-labelledby={titleId}
         aria-modal="true"
+        inert={inert}
         className={className}
         role={role}
         tabIndex={-1}

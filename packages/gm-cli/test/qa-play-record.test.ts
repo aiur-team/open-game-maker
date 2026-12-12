@@ -82,10 +82,15 @@ describe('play-check verdict records (#2150)', () => {
     expect(record(stalled, [], 30).verdict).toBe('fail');
   });
 
-  /* A capture slot or browser launch the host could not give is not the game's failure. */
+  /* A capture slot, browser launch or browser setup the host could not provide is not the game's failure. */
   it('calls a check the host could not run inconclusive-host', () => {
     const blocked = played({ stopped: 'check/host problem: capture slot: no free capture slot after 90000 ms' });
     expect(record(blocked).verdict).toBe('inconclusive-host');
+    const setup = played({ stopped: 'check/host problem: browser setup: cannot create context' });
+    expect(record(setup)).toMatchObject({
+      verdict: 'inconclusive-host',
+      host: { reason: 'check/host problem: browser setup: cannot create context' },
+    });
   });
 
   /* #2118: a tap stop and a missing mode are the game's or the publish's, so they still fail the build. */

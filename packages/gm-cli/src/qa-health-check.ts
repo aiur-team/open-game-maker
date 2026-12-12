@@ -3,6 +3,32 @@
 export const HEALTH_ROLES = ['owner', 'player', 'maker', 'admin'] as const;
 export const HEALTH_DEVICES = ['iphone', 'android'] as const;
 
+/** Exercise the host's pointer-based joystick; this is synthetic, not a physical touch. */
+export async function dragHealthStick(
+  stick: {
+    dispatchEvent(
+      type: string,
+      event: { pointerId: number; pointerType: string; clientX: number; clientY: number },
+    ): Promise<void>;
+  },
+  box: { x: number; y: number; width: number; height: number },
+  wait: (ms: number) => Promise<void>,
+): Promise<void> {
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const event = { pointerId: 1, pointerType: 'touch', clientX: x, clientY: y };
+  await stick.dispatchEvent('pointerdown', event);
+  try {
+    for (let step = 1; step <= 5; step++) {
+      await stick.dispatchEvent('pointermove', { ...event, clientX: x + step * 10 });
+      await wait(16);
+    }
+    await wait(400);
+  } finally {
+    await stick.dispatchEvent('pointerup', { ...event, clientX: x + 50 });
+  }
+}
+
 /** Compare the frame with the supplied build without reporting an untrusted URL segment. */
 export function healthFrameBuildMatches(
   raw: string,

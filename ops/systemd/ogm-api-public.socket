@@ -1,0 +1,12 @@
+# Holds the API's public ingress port across restarts, so requests queue in the kernel instead of failing (#2377).
+# ops/bin/ogm-host-setup.sh renders it from OGM_PUBLIC_API_PORT in ~/.config/ogm/env/api.env.
+[Unit]
+Description=OGM API public ingress socket
+
+[Socket]
+ListenStream=127.0.0.1:@OGM_PUBLIC_API_PORT@
+FileDescriptorName=public
+Service=ogm-api.service
+
+[Install]
+WantedBy=sockets.target

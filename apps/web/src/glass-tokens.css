@@ -99,6 +99,8 @@
   --ogm-component-live-fill: color-mix(in srgb, #d795e4 70%, #2a2140);
   --ogm-component-button-font-sm: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-button-font-lg: 600 calc(24px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
+  --ogm-component-dev-tint-warm: #ffb36b;
+  --ogm-component-dev-tint-cool: #7fb3ff;
   --ogm-component-tag-fill: rgba(57, 54, 67, 0.45);
   --ogm-component-tag-font: 700 calc(13px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   --ogm-component-tag-radius: 14px;
@@ -142,6 +144,14 @@
   --ogm-component-slider-track-height: 8px;
   --ogm-component-slider-knob-offset: -9px;
   --ogm-component-slider-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --ogm-component-dev-swatch-spectrum: conic-gradient(
+    var(--ogm-role-danger),
+    var(--ogm-role-create),
+    var(--ogm-role-go),
+    var(--ogm-role-working),
+    var(--ogm-role-agents),
+    var(--ogm-role-danger)
+  );
   --ogm-component-menu-font: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
   --ogm-component-meter-fill: rgba(57, 54, 67, 0.42);
   --ogm-component-meter-title-font: 600 calc(16px * var(--ogm-text-scale, 1))/1 var(--ogm-font-display);
@@ -262,7 +272,7 @@
 .ogm-glass-slider {
   --ogm-component-slider-track: linear-gradient(
     to right,
-    var(--ogm-role-go) 0 var(--ogm-slider-fill),
+    var(--ogm-slider-accent, var(--ogm-role-go)) 0 var(--ogm-slider-fill),
     var(--ogm-component-progress-track) var(--ogm-slider-fill) 100%
   );
 }

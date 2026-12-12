@@ -23,11 +23,11 @@ usage: ogm-qa-game-play [--db <ogm.sqlite3>] [--game <slug> [--build <id>]] [--r
   --frames-only  run only the frame check (web deploys)
 Stills and play-check.json land in <repo>/assets-local/review/app/play-check/<build>/. Prints one line per game, a `frames` line, and
 `exit=<n> qa-game-play`. exit 0 every game played; 1 a game or the frame check failed (its attention line is written);
-64 bad usage; 70 the check itself crashed (no per-game line); 75 a host problem, never a game failure: the API's /healthz
-did not answer within OGM_QA_HEALTH_WAIT_SEC (default 600 s, auto-update's restart window) or scoped build access stayed
-down after its retries (#1777). No attention line; the review hook plays it again later.
+64 bad usage; 70 the check itself crashed (no per-game line); 75 a host/check problem, never a game failure. This includes
+an unavailable API, failed browser setup, or missing, invalid, mismatched, or incomplete play evidence. Repeated
+inconclusive plays raise one attention line; the review hook plays them again later.
 
-A play whose report says `inconclusive-host` (the host could not run it: a starved renderer, a capture slot it never got)
+A play with a host exit or an `inconclusive-host` report (a starved renderer, a capture slot it never got)
 is played once more when the load allows: the 1-minute load per CPU falls to OGM_QA_LOAD_MAX (default 1.0) within
 OGM_QA_LOAD_WAIT_SEC (default 600 s). It never counts as a pass or a failure. Inconclusive plays of one build are counted
 in <OGM_QA_ROOT>/play-inconclusive.json; the second one writes a single `qa-game-play inconclusive-host` attention line
@@ -141,6 +141,123 @@ def trace_line(report):
     return '>'.join(parts) or 'no bridge messages'
 
 
+def valid_play_observation(observation):
+    if not isinstance(observation, dict) or not isinstance(observation.get('trace', []), list):
+        return False
+    return all(
+        isinstance(entry, dict)
+        and isinstance(entry.get('t'), str)
+        and isinstance(entry.get('n', 1), int)
+        for entry in observation.get('trace', [])
+    )
+
+
+def play_record_reason(failure):
+    """Match playRecord's JavaScript slice, including a surrogate split at the UTF-16 boundary."""
+    units = failure.encode('utf-16-le', 'surrogatepass')
+    return units[:598].decode('utf-16-le', 'surrogatepass') + '…' if len(units) > 600 else failure
+
+
+def valid_play_result(report, code, game_id, build_id):
+    """Accept a game verdict only when the aggregate contains a matching, recorded viewport play."""
+    if report.get('gameId') != game_id or report.get('buildId') != build_id:
+        return False
+    build = report.get('build')
+    if not isinstance(build, dict) or build.get('gameId') != game_id or build.get('buildId') != build_id:
+        return False
+    expected = 'pass' if code == 0 else 'fail'
+    failures = report['failures']
+    if report.get('verdict') != expected or bool(failures) != (code == 1):
+        return False
+    if not all(item.strip() for item in failures):
+        return False
+    unchecked = report.get('unchecked', [])
+    if not isinstance(unchecked, list) or not all(isinstance(item, str) for item in unchecked):
+        return False
+    if not valid_play_observation(report.get('observation', {})):
+        return False
+    viewports = report.get('viewports')
+    if not isinstance(viewports, list) or not viewports or not all(isinstance(item, dict) for item in viewports):
+        return False
+    dimensions = {'phone': (390, 844), 'phone-landscape': (844, 390)}
+    by_profile = {}
+    viewport_failures = []
+    for viewport in viewports:
+        profile = viewport.get('viewport')
+        if not isinstance(profile, str) or profile not in dimensions or profile in by_profile:
+            return False
+        by_profile[profile] = viewport
+        if ('gameId' in viewport and viewport['gameId'] != game_id) or (
+            'buildId' in viewport and viewport['buildId'] != build_id
+        ):
+            return False
+        viewport_build = viewport.get('build', {'gameId': game_id, 'buildId': build_id})
+        if not isinstance(viewport_build, dict) or viewport_build.get('gameId') != game_id or viewport_build.get('buildId') != build_id:
+            return False
+        failures_here = viewport.get('failures')
+        observation = viewport.get('observation', {})
+        if not isinstance(failures_here, list) or not all(isinstance(item, str) and item.strip() for item in failures_here):
+            return False
+        verdict = viewport.get('verdict')
+        if verdict not in ('pass', 'fail', 'inconclusive-host'):
+            return False
+        if verdict == 'pass' and 'device' not in viewport:
+            return False
+        if type(viewport.get('result')) is not int or viewport['result'] != {'pass': 0, 'fail': 1, 'inconclusive-host': HOST_PROBLEM}[verdict]:
+            return False
+        if bool(failures_here) != (verdict != 'pass'):
+            return False
+        if not valid_play_observation(observation):
+            return False
+        viewport_failures.extend(f'{profile}: {failure}' for failure in failures_here)
+    if viewport_failures != failures:
+        return False
+    checks = report.get('checks')
+    if not isinstance(checks, list) or not checks:
+        return False
+    profiles = set()
+    verdicts = []
+    for check in checks:
+        if not isinstance(check, dict) or check.get('verdict') not in ('pass', 'fail', 'inconclusive-host'):
+            return False
+        device = check.get('device')
+        if not isinstance(device, dict) or device.get('profile') not in ('phone', 'phone-landscape'):
+            return False
+        if device['profile'] in profiles or device.get('browser') != 'webkit':
+            return False
+        profiles.add(device['profile'])
+        if not all(type(device.get(key)) is int for key in ('width', 'height')) or (
+            device['width'], device['height']
+        ) != dimensions[device['profile']]:
+            return False
+        if not isinstance(check.get('path'), list) or not all(isinstance(item, str) for item in check['path']):
+            return False
+        verdict = check['verdict']
+        viewport = by_profile.get(device['profile'])
+        if not viewport or viewport.get('verdict') != verdict or any(
+            viewport.get(key) != check.get(key) for key in ('device', 'path', 'game', 'host')
+        ):
+            return False
+        evidence = check.get('game' if verdict == 'fail' else 'host')
+        if verdict != 'pass' and (
+            not isinstance(evidence, dict)
+            or not isinstance(evidence.get('reason'), str)
+            or not evidence['reason'].strip()
+        ):
+            return False
+        if verdict != 'pass':
+            reason = evidence['reason']
+            first_failure = viewport['failures'][0]
+            if reason != play_record_reason(first_failure):
+                return False
+        verdicts.append(verdict)
+    if profiles != {profile for profile, viewport in by_profile.items() if 'device' in viewport}:
+        return False
+    if code == 0:
+        return profiles == {'phone', 'phone-landscape'} and all(verdict == 'pass' for verdict in verdicts)
+    return 'fail' in verdicts
+
+
 def play(gm, repo, game_id, build_id, out):
     os.makedirs(out, exist_ok=True)
     report_path = os.path.join(out, 'play-check.json')
@@ -159,10 +276,28 @@ def play(gm, repo, game_id, build_id, out):
     try:
         with open(report_path) as handle:
             report = json.load(handle)
-    except (FileNotFoundError, json.JSONDecodeError):
-        report = {'failures': [f'check/host problem: gm qa play-check exited {code} without a report: {stderr.strip()[-300:]}']}
-    if code != 0 and not report.get('failures'):
-        report['failures'] = [f'check/host problem: gm qa play-check exited {code}: {stderr.strip()[-300:]}']
+        if not isinstance(report, dict) or not isinstance(report.get('failures'), list) or not all(
+            isinstance(item, str) for item in report['failures']
+        ):
+            raise ValueError('invalid play report')
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError):
+        report = {
+            'verdict': 'inconclusive-host',
+            'failures': [f'check/host problem: gm qa play-check exited {code} without a valid report: {stderr.strip()[-300:]}'],
+        }
+        return report, HOST_PROBLEM
+    # Every host exit is inconclusive and needs per-build retry and attention tracking, regardless of report verdict.
+    if code == HOST_PROBLEM and report['failures']:
+        report['verdict'] = 'inconclusive-host'
+        return report, HOST_PROBLEM
+    # Setup errors get synthetic `fail` viewports but no recorded checks. They cannot prove a game failure.
+    if code not in (0, 1) or not valid_play_result(report, code, game_id, build_id):
+        detail = '; '.join(report['failures']) or stderr.strip()[-300:]
+        report = {
+            'verdict': 'inconclusive-host',
+            'failures': [f'check/host problem: gm qa play-check exited {code} without a valid game verdict: {detail}'],
+        }
+        return report, HOST_PROBLEM
     return report, code
 
 
@@ -230,6 +365,20 @@ def frame_check(gm, repo, frame_url, apps):
     try:
         run = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=300)
         code, output = run.returncode, (run.stdout + run.stderr).strip()
+        if code == 1:
+            # Navigation errors are emitted as `fail <app>: did not load: ...`; retain an independently observed
+            # refusal, empty frame, or bad redirect, even if a different domain also timed out.
+            observations = re.split(r'(?m)^(?=(?:fail|ok) )', run.stdout)
+            failures = [part.partition(': ')[2] for part in observations if part.startswith('fail ')]
+            concrete = any(
+                reason and (
+                    not reason.startswith('did not load: ')
+                    or any(marker in reason for marker in ('; refused: ', '; stayed on ', '; the game frame stayed empty'))
+                )
+                for reason in failures
+            )
+            if not concrete:
+                code = HOST_PROBLEM
     except subprocess.TimeoutExpired:
         code, output = 124, 'timed out after 300 s'
     return code, output
@@ -241,6 +390,9 @@ def cards_check(gm, repo, app):
     try:
         run = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=600)
         code, output = run.returncode, (run.stdout + run.stderr).strip()
+        # Missing sessions and process errors also exit 1, but never produce a card-failure line on stdout.
+        if code == 1 and not any(line.startswith('fail: ') for line in run.stdout.splitlines()):
+            code = HOST_PROBLEM
     except subprocess.TimeoutExpired:
         code, output = 124, 'timed out after 600 s'
     return code, output, out
@@ -251,7 +403,15 @@ def resume_check(gm, repo, app):
     command = [*gm, 'qa', 'resume-check', '--app', app, '--out', out]
     try:
         run = subprocess.run(command, cwd=repo, capture_output=True, text=True, timeout=600)
-        return run.returncode, (run.stdout + run.stderr).strip(), out
+        code, output = run.returncode, (run.stdout + run.stderr).strip()
+        # The summary and report-write, browser, and setup errors all start with `fail:` as well. Only the sampled
+        # viewport result proves a product failure, including when a subsequent check error is also present.
+        if code == 1 and not any(
+            re.match(r'^fail: (?:phone|tablet): selected game did not return within 1 s after ', line)
+            for line in output.splitlines()
+        ):
+            code = HOST_PROBLEM
+        return code, output, out
     except subprocess.TimeoutExpired:
         return 124, 'timed out after 600 s', out
 
@@ -317,12 +477,12 @@ def main(argv):
     if not framed:
         print('frames: not checked (no tested build yet)')
     elif not (apps and games):
-        failed = 1
+        host = HOST_PROBLEM
         line = 'frames: not checked: OGM_PUBLIC_APP_ORIGIN in web.env or OGM_GAMES_ORIGIN in api.env is missing'
         print(line)
         if attention:
             with open(attention, 'a') as handle:
-                handle.write(f'{stamp()} qa-frame-check failed: {line}\n')
+                handle.write(f'{stamp()} qa-frame-check incomplete: {line}\n')
     else:
         try:
             frame_url = scoped_url(api, games, framed[0], framed[2])
@@ -331,42 +491,53 @@ def main(argv):
             print(f'exit={HOST_PROBLEM} qa-game-play')
             return HOST_PROBLEM
         except RuntimeError as error:
-            print(f'frames {framed[1]} {framed[2]}: {error}')
-            return 1
+            print(f'frames {framed[1]} {framed[2]}: {error}, not a game failure')
+            print(f'exit={HOST_PROBLEM} qa-game-play')
+            return HOST_PROBLEM
         code, output = frame_check(gm, repo, frame_url, apps)
+        first_code = code
         if code != 0:
             print(f'frames {framed[1]} {framed[2]}: first check failed ({clean(output)}), checking again')
             code, output = frame_check(gm, repo, frame_url, apps)
         if code == 0:
             print(f'frames {framed[1]} {framed[2]}: ok on {" ".join(apps)}')
         else:
-            failed = 1
+            confirmed = first_code == 1 and code == 1
+            if confirmed:
+                failed = 1
+            else:
+                host = HOST_PROBLEM
             line = f'frames {framed[1]} {framed[2]}: {clean(output, 600)}'
             print(line)
             if attention:
                 with open(attention, 'a') as handle:
-                    handle.write(f'{stamp()} qa-frame-check failed: {line}\n')
+                    handle.write(f'{stamp()} qa-frame-check {"failed" if confirmed else "incomplete"}: {line}\n')
     # Every game card's thumbnail and logo must show and stay for 5 s on the list (#1312: logos showed, then vanished).
     if apps:
         code, output, out = cards_check(gm, repo, apps[0])
+        first_code = code
         if code != 0:
             print(f'cards: first check failed ({clean(output)}), checking again')
             code, output, out = cards_check(gm, repo, apps[0])
         if code == 0:
             print('cards: ok')
         else:
-            failed = 1
+            confirmed = first_code == 1 and code == 1
+            if confirmed:
+                failed = 1
+            else:
+                host = HOST_PROBLEM
             line = f'cards: {clean(output, 600)}; report {out}'
             print(line)
             if attention:
                 with open(attention, 'a') as handle:
-                    handle.write(f'{stamp()} qa-cards-check failed: {line}\n')
+                    handle.write(f'{stamp()} qa-cards-check {"failed" if confirmed else "incomplete"}: {line}\n')
         # A targeted publish sweep has a five-minute service deadline; the full resume sample alone takes 330 s.
         if '--game' not in args:
             code, output, out = resume_check(gm, repo, apps[0])
             if code == 0:
                 print('resume: ok (simulated WebKit visibility)')
-            elif code == HOST_PROBLEM:
+            elif code != 1:
                 host = HOST_PROBLEM
                 line = f'resume: {clean(output, 600)}; report {out}'
                 print(line)
@@ -404,6 +575,8 @@ def main(argv):
             print(f"{slug} {build_id}: first play failed ({clean('; '.join(failures))}), playing again")
             report, code = play(gm, repo, game_id, build_id, out)
             failures = report.get('failures') or []
+            if code == HOST_PROBLEM and inconclusive(report):
+                note_inconclusive(slug, build_id, report, out, attention)
         if code == HOST_PROBLEM:
             host = HOST_PROBLEM
             label = 'inconclusive-host: ' if inconclusive(report) else ''

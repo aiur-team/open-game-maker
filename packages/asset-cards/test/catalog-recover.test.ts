@@ -29,6 +29,7 @@ it('recovers compatible fields from an older card only after validating its pare
     const index = await loadCatalog(root);
     const recovered = index.assets.find((asset) => asset.id === card.id);
     expect(recovered?.rights.uses).toContain('in-game');
+    expect(recovered).toMatchObject({ unindexed: true });
     expect(recovered?.style).toBe('flat-cartoon');
     expect(recovered?.previews.source).toContain('/media/source');
     expect(recovered?.mannequin).toBe(true);

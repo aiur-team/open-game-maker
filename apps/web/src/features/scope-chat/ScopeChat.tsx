@@ -108,7 +108,13 @@ export function ScopeChat({
             { gameId, sessionId: scopeSession.sessionId, scope: scopeSession.scope, attempt, start },
             { request: api, navigate },
           );
-      if (result.kind === 'refused') setRefusal(result);
+      if (result.kind === 'refused') {
+        if (waitingForAdmin && result.error !== 'energy_limit_reached') {
+          setAdmissionError('The build still exceeds the available allowance.');
+        }
+        setRefusal(result);
+        setWaitingForAdmin(false);
+      }
       if (!onFinish && result.kind === 'accepted') scopeSession.retain();
       setAttempt((current) => current + 1);
     } catch {
@@ -121,6 +127,7 @@ export function ScopeChat({
 
   const choose = (offer: SupportedOffer) => {
     if (offer === 'queue') return admit('at_reset');
+    setAdmissionError('');
     setWaitingForAdmin(true);
   };
 
@@ -177,23 +184,19 @@ export function ScopeChat({
   return (
     <div className="talk-host">
       <section className="talk-chat" aria-label="Scope conversation">
-        {scopeSession.jobId ? (
-          // New Game creation uses the same conversation component as the job modal; aiur replaces the transcript and
-          // composer once its element is installed, and the admission controls stay Open Game Maker's.
-          <AiurConversation
-            scope={
-              gameId === 'new-draft' && scopeSession.sessionId
-                ? draftJobScope(scopeSession.sessionId, scopeSession.jobId)
-                : jobScope(gameId, scopeSession.jobId, null)
-            }
-            title="New game"
-            onAnswer={answer}
-          >
-            {conversation}
-          </AiurConversation>
-        ) : (
-          conversation
-        )}
+        {/* Keep the fallback mounted while the builder joins so an unfinished message is not lost. */}
+        <AiurConversation
+          enabled={Boolean(scopeSession.jobId)}
+          scope={
+            gameId === 'new-draft' && scopeSession.sessionId
+              ? draftJobScope(scopeSession.sessionId, scopeSession.jobId ?? 'draft:pending')
+              : jobScope(gameId, scopeSession.jobId ?? 'draft:pending', null)
+          }
+          title="New game"
+          onAnswer={answer}
+        >
+          {conversation}
+        </AiurConversation>
         {refusal?.error === 'energy_limit_reached' ? (
           // The agreed scope stays in this draft, so the sheet shows it saved (#2255).
           <LimitReachedSheet
@@ -258,9 +261,11 @@ export function AllowanceStatus({
   // once an admin has raised the limit (admission re-checks).
   const energy = fallback?.error === 'energy_limit_reached' ? fallback : undefined;
   const reset = energy ? energy.resetsAt : (budget?.resetsAt ?? fallback?.resetsAt);
+  // A small increase can round to the same unit value; admission still checks the actual allowance on retry.
   const canTry =
     energy !== undefined ||
-    (budget !== undefined && (budget.freeSlots[slot] > 0 || budget.units > (fallback?.remainingUnits ?? budget.units)));
+    (budget !== undefined &&
+      (budget.freeSlots[slot] > 0 || budget.units >= (fallback?.remainingUnits ?? budget.units)));
   const status = energy
     ? energyRefusalText(energy.window, energy.resetsAt, energy.reason)
     : budget

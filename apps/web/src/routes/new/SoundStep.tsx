@@ -11,6 +11,7 @@ import {
   GlassOrb,
   GlassSegmented,
   GlassSheet,
+  GlassWantButtons,
 } from '../../components/glass';
 import { audioSource, cataloguePacks, cataloguePage, type Asset } from '../catalogue/api';
 import { toggleAdjustChoice, type AdjustChoice, type AdjustSelection } from './adjust-selection';
@@ -337,24 +338,7 @@ function SoundRow({
         {asset.title}
         <small>{soundLength(asset.durationSeconds)}</small>
       </span>
-      <div className="new-sound-choices" role="group" aria-label={asset.title}>
-        <GlassButton
-          className="new-sound-want"
-          aria-label={`Like ${asset.title}`}
-          aria-pressed={choice === 'want'}
-          onClick={() => onChoice('want')}
-        >
-          <CatalogueIcon name="like" size={18} />
-        </GlassButton>
-        <GlassButton
-          className="new-sound-avoid"
-          aria-label={`Dislike ${asset.title}`}
-          aria-pressed={choice === 'avoid'}
-          onClick={() => onChoice('avoid')}
-        >
-          <CatalogueIcon name="dislike" size={18} />
-        </GlassButton>
-      </div>
+      <GlassWantButtons variant="sound" label={asset.title} value={choice} onChange={onChoice} />
     </div>
   );
 }

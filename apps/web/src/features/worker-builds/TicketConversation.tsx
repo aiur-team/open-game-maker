@@ -10,7 +10,7 @@ import { ConversationReviews } from './ConversationReviews';
 import '../build-chat/conversation-modal.css';
 import '../build-chat/chat.css';
 import './review-sheet.css';
-import { GlassButton, GlassDialog, GlassOrb, GlassSegmented } from '../../components/glass';
+import { GlassChatStep, GlassButton, GlassDialog, GlassOrb, GlassSegmented } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 
 export type ConversationTarget =
@@ -172,7 +172,11 @@ export function TicketConversation({
           onValueChange={(value) => setTab(value === 'reviews' ? 'reviews' : 'chat')}
         />
       )}
-      {conversation.data?.workerState === 'running' && <p role="status">Working</p>}
+      {conversation.data?.workerState === 'running' && (
+        <GlassChatStep state="working" role="status">
+          Working
+        </GlassChatStep>
+      )}
       <div
         className="build-chat-messages"
         ref={messagesRef}

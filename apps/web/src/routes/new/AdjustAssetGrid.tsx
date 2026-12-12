@@ -1,7 +1,6 @@
 import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef } from 'react';
-import { AssetTile, GlassButton } from '../../components/glass';
-import { Icon } from '../../components/Icon';
+import { GlassAdjustTile, GlassButton } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
 import { assetLicence } from '../catalogue/licence';
 import { previewUrl, type Asset } from '../catalogue/api';
@@ -130,29 +129,19 @@ export function AdjustAssetGrid({
     >
       {assets.length === 0 && <p>No matching assets.</p>}
       {assets.map((asset) => (
-        <div className="adjust-asset" key={asset.id}>
-          <AssetTile
-            title={asset.title}
-            pack={asset.pack.title}
-            image={previewUrl(asset)}
-            kind={asset.kind}
-            licence={assetLicence(asset)}
-            usedInCount={distinctGameCount(asset.usedIn)}
-            onClick={() => onPreview(asset)}
-          />
-          <div className="adjust-asset-choices" role="group" aria-label={asset.title}>
-            {(['want', 'avoid'] as const).map((choice) => (
-              <GlassButton
-                key={choice}
-                aria-label={`${choice === 'want' ? 'Want' : "Don't want"} ${asset.title}`}
-                aria-pressed={choices[asset.id] === choice}
-                onClick={() => onChoice(asset.id, choice, asset)}
-              >
-                <Icon name={choice === 'want' ? 'thumbsUp' : 'thumbsDown'} />
-              </GlassButton>
-            ))}
-          </div>
-        </div>
+        <GlassAdjustTile
+          key={asset.id}
+          variant="asset"
+          title={asset.title}
+          pack={asset.pack.title}
+          image={previewUrl(asset)}
+          kind={asset.kind}
+          licence={assetLicence(asset)}
+          usedInCount={distinctGameCount(asset.usedIn)}
+          value={choices[asset.id]}
+          onOpen={() => onPreview(asset)}
+          onChange={(choice) => onChoice(asset.id, choice, asset)}
+        />
       ))}
       <div ref={sentinel} aria-hidden="true" />
       {cursorLoop && (

@@ -26,26 +26,6 @@
   grid-column: 1;
 }
 
-.new-dots {
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.new-dots i {
-  width: 10px;
-  height: 10px;
-  border: 2px solid var(--rule);
-  border-radius: 50%;
-}
-.new-dots i.done {
-  background: var(--ink);
-  border-color: var(--ink);
-}
-.new-dots i.now {
-  background: var(--yellow-b);
-  border-color: var(--yellow-b);
-}
-
 .new-game-body {
   align-self: start;
 }
@@ -635,9 +615,8 @@
     margin-bottom: 4px;
     font-size: 20px;
   }
-  .new-game-screen:has(.new-style-detail) .new-dots i {
-    width: 7px;
-    height: 7px;
+  .new-game-screen:has(.new-style-detail) .new-dots {
+    --ogm-step-dot-size: 7px;
   }
   .new-game-screen:has(.new-style-detail) .new-ask {
     font-size: 18px;

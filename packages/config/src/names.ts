@@ -231,6 +231,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'separate owner/repository for games created by the QA account',
   },
   {
+    name: 'OGM_QA_AIUR_RELEASE_DIR',
+    unit: 'api',
+    kind: 'path',
+    doc: 'development Aiur release used only by the isolated review-daemon check',
+  },
+  {
     name: 'OGM_BUILDER_BOT_TOKEN',
     unit: 'api',
     kind: 'secret',
@@ -273,6 +279,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     unit: 'shared',
     kind: 'secret',
     doc: 'service -> API bearer (X-Ogm-Service names the caller)',
+  },
+  {
+    name: 'OGM_ARTIFACT_PROOF_SECRET',
+    unit: 'api',
+    kind: 'secret',
+    doc: 'shared API and games-host key for authenticated asset requests',
   },
   { name: 'OGM_ASSET_WATCH_TOKEN', unit: 'api', kind: 'secret', doc: 'scoped asset watcher credential' },
   { name: 'OGM_JOB_TOKEN_SECRET', unit: 'api', kind: 'secret', doc: 'HMAC key for gmj1 job tokens' },

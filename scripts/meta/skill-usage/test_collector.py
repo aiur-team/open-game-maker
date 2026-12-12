@@ -1,8 +1,11 @@
+import io
 import json
 from pathlib import Path
+import subprocess
 import tempfile
 import threading
 import unittest
+from unittest.mock import patch
 
 import collector
 
@@ -12,6 +15,67 @@ def record(out, value):
 
 
 class CollectorTest(unittest.TestCase):
+    def test_pc_recovery_stops_at_unrelated_session_metadata(self):
+        for record_data in ({'type': 'session_meta', 'payload': {'cwd': '/unrelated/project'}},
+                            {'type': 'user', 'cwd': '/unrelated/project'}):
+            with self.subTest(record_data=record_data):
+                first = (json.dumps(record_data) + '\n').encode()
+                source = io.BytesIO(first + b'x' * 1024 * 1024 + b'\n')
+                self.assertFalse(collector.checkpointed_pc_context(source, len(source.getvalue())))
+                self.assertEqual(source.tell(), len(first))
+
+    def test_pc_workspace_uses_recorded_repo_origin(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'ogm-codex' / 'w' / '1627'
+            root.mkdir(parents=True)
+            subprocess.run(['git', 'init', '-q', str(root)], check=True)
+            subprocess.run(['git', '-C', str(root), 'remote', 'add', 'origin',
+                            'https://github.com/its-everdred/open-games.git'], check=True)
+            origin = 'https://github.com/its-everdred/open-game-maker.git'
+            self.assertEqual(collector.workspace(str(root), origin), ('open-game-maker', 1627))
+            self.assertEqual(collector.workspace(str(root / 'nested'), origin), ('open-game-maker', 1627))
+            self.assertIsNone(collector.workspace(str(root)))
+            rollout = Path(tmp) / 'rollout.jsonl'
+            with rollout.open('w') as out:
+                record(out, {'type': 'session_meta', 'payload': {'cwd': str(root),
+                             'git': {'repository_url': origin}}})
+                record(out, {'type': 'turn_context', 'timestamp': '2026-12-11T12:00:00Z',
+                             'payload': {'turn_id': 'pc-turn'}})
+            db = collector.open_db(Path(tmp) / 'state.db')
+            self.addCleanup(db.close)
+            collector.ingest(db, rollout)
+            row = json.loads(db.execute('SELECT row FROM turns').fetchone()[0])
+            self.assertEqual((row['repo'], row['ticket'], row['turn_id']), ('open-game-maker', 1627, 'pc-turn'))
+            self.assertIsNone(collector.workspace(str(root), 'https://github.com/example/unrelated.git'))
+
+    def test_recovers_checkpointed_pc_source_after_upgrade(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / 'ogm-codex' / 'w' / '42'
+            rollout = Path(tmp) / 'rollout.jsonl'
+            with rollout.open('w') as out:
+                record(out, {'type': 'session_meta', 'payload': {'cwd': str(root),
+                             'git': {'repository_url': 'git@github.com:its-everdred/open-games.git'}}})
+                record(out, {'type': 'turn_context', 'timestamp': '2026-12-11T12:00:00Z',
+                             'payload': {'turn_id': 'first'}})
+                record(out, {'type': 'token_usage_record', 'payload': {'turn_id': 'first', 'usage': {'total_tokens': 7}}})
+            db = collector.open_db(Path(tmp) / 'state.db')
+            self.addCleanup(db.close)
+            with patch.object(collector, 'workspace', return_value=None):
+                collector.ingest(db, rollout)
+            self.assertEqual(db.execute('SELECT count(*) FROM turns').fetchone()[0], 0)
+            # Simulate a checkpoint written before PC workspace support existed.
+            db.execute('UPDATE sources SET context=?', (json.dumps({'turn': 'first'}),))
+            db.commit()
+            with rollout.open('a') as out:
+                record(out, {'type': 'turn_context', 'timestamp': '2026-12-11T12:30:00Z',
+                             'payload': {'turn_id': 'second'}})
+                record(out, {'type': 'token_usage_record', 'payload': {'turn_id': 'second', 'usage': {'total_tokens': 4}}})
+            collector.ingest(db, rollout)
+            collector.ingest(db, rollout)
+            rows = [json.loads(row[0]) for row in db.execute('SELECT row FROM turns ORDER BY turn_id')]
+            self.assertEqual([(row['repo'], row['ticket'], row['turn_id'], row['tokens']) for row in rows],
+                             [('open-games', 42, 'first', 7), ('open-games', 42, 'second', 4)])
+
     def test_incremental_turns_and_restart(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

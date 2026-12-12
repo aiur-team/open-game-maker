@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { homedir } from 'node:os';
+import { homedir, loadavg } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 
@@ -89,6 +89,16 @@ function argsOf(argv: string[]): Record<string, string> {
 }
 
 type Row = { id: string; slug: string | null; build: string | null };
+function frameStarved(failures: unknown[]): boolean {
+  return (
+    failures.some((failure) => /^inconclusive: host (?:frame|capture) /u.test(String(failure))) &&
+    failures.every((failure) =>
+      /^(?:inconclusive: host frame control failed or fell below 20 fps|inconclusive: host frame starvation \(game \d+ frames in 3 s\)|inconclusive: host capture starvation \(\d+ canvas captures timed out\)|game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?|browser (?:context )?did not close)$/u.test(
+        String(failure),
+      ),
+    )
+  );
+}
 async function main(): Promise<number> {
   const args = argsOf(process.argv.slice(2));
   const attention = args['--attention'] || attentionPath();
@@ -192,7 +202,7 @@ async function main(): Promise<number> {
         for (const device of ['iphone', 'android']) {
           const parent = join(repo, 'assets-local/review/app/game-health', build!, role, device);
           mkdirSync(parent, { recursive: true });
-          const out = mkdtempSync(join(parent, 'run-'));
+          let out = mkdtempSync(join(parent, 'run-'));
           const command = [
             ...gm.slice(1),
             'qa',
@@ -208,7 +218,20 @@ async function main(): Promise<number> {
           ];
           if (args['--build'] && role === 'player' && (releaseGate || row.build === args['--build']))
             command.push('--expect-build');
-          const result = spawnSync(gm[0]!, command, { cwd: repo, encoding: 'utf8', timeout: 540_000 });
+          let result = spawnSync(gm[0]!, command, { cwd: repo, encoding: 'utf8', timeout: 540_000 });
+          if (result.status === 75 && !result.error && (loadavg()[0] ?? 0) >= 50) {
+            let starved = false;
+            try {
+              const report = JSON.parse(readFileSync(join(out, 'health-check.json'), 'utf8')) as { failures?: unknown };
+              starved = Array.isArray(report.failures) && frameStarved(report.failures);
+            } catch {}
+            if (starved) {
+              process.stdout.write(`${slug} ${role}/${device}: host busy; retrying once; first evidence ${out}\n`);
+              out = mkdtempSync(join(parent, 'run-'));
+              command[command.indexOf('--out') + 1] = out;
+              result = spawnSync(gm[0]!, command, { cwd: repo, encoding: 'utf8', timeout: 540_000 });
+            }
+          }
           let failures: unknown[];
           let actualRole: string | undefined;
           let emulatedDeviceScaleFactor: number | undefined;
@@ -298,16 +321,7 @@ async function main(): Promise<number> {
             process.stdout.write(`${slug} ${role}/${device}: ${failures.join('; ')}; evidence ${out}\n`);
             continue;
           }
-          if (
-            result.status === 75 &&
-            !result.error &&
-            failures.some((failure) => /^inconclusive: host (?:frame|capture) /u.test(String(failure))) &&
-            failures.every((failure) =>
-              /^(?:inconclusive: host frame control failed or fell below 20 fps|inconclusive: host frame starvation \(game \d+ frames in 3 s\)|inconclusive: host capture starvation \(\d+ canvas captures timed out\)|game did not reach a ready first frame|locator\.tap: Timeout \d+ms exceeded\.?|browser (?:context )?did not close)$/u.test(
-                String(failure),
-              ),
-            )
-          ) {
+          if (result.status === 75 && !result.error && frameStarved(failures)) {
             hostInconclusive = true;
             process.stdout.write(`${slug} ${role}/${device}: inconclusive: ${failures.join('; ')}; evidence ${out}\n`);
             continue;

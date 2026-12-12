@@ -105,6 +105,7 @@ export function EditWorkspace({
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
+        chatOpen: open && editing,
       }}
     >
       <div

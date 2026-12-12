@@ -86,6 +86,17 @@ describe('ogm-env-init', () => {
     expect(result.stdout).not.toContain(sharedSecret);
   });
 
+  it('keeps the artifact proof secret out of unrelated unit files', () => {
+    const home = temporaryDirectory();
+    const directory = join(home, '.config', 'ogm', 'env');
+    expect(runInitializer(home, 'api').status).toBe(0);
+    expect(readFileSync(join(directory, 'api.env'), 'utf8')).toMatch(/^OGM_ARTIFACT_PROOF_SECRET=[a-f0-9]{64}$/m);
+    for (const unit of ['games', 'rooms', 'intake', 'drive-sync', 'aiur']) {
+      expect(runInitializer(home, unit).status).toBe(0);
+      expect(readFileSync(join(directory, `${unit}.env`), 'utf8')).not.toContain('OGM_ARTIFACT_PROOF_SECRET=');
+    }
+  });
+
   it.each(['intake', 'drive-sync'])('creates %s files with their shared rows', (unit) => {
     const home = temporaryDirectory();
     const result = runInitializer(home, unit);

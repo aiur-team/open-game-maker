@@ -12,6 +12,10 @@
       "types": "./dist/layout.d.ts",
       "import": "./dist/layout.js"
     },
+    "./artifact-proof": {
+      "types": "./dist/artifact-proof.d.ts",
+      "import": "./dist/artifact-proof.js"
+    },
     "./live-files": {
       "types": "./dist/live-files.d.ts",
       "import": "./dist/live-files.js"

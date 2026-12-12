@@ -28,6 +28,23 @@ test('opens a collection from its deep link for an admin', async ({ page }) => {
   await expect(page.getByTestId('specimen-glass-button').getByRole('button', { name: 'Edit' })).toBeVisible();
 });
 
+test('uses the shared rim on tinted cards as well as ordinary cards', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await installMe(page, 'admin');
+  await page.goto('/admin/ui#cards');
+
+  const cards = page.getByTestId('specimen-glass-pane');
+  const plain = cards.locator('.ogm-glass-pane').first();
+  const tinted = cards.locator('.ogm-glass-pane.ogm-tint');
+  await expect(tinted).toBeVisible();
+  const rim = (element: Element) => getComputedStyle(element, '::before').backgroundImage;
+  expect(await tinted.evaluate(rim)).toBe(await plain.evaluate(rim));
+  expect(await tinted.evaluate(rim)).not.toBe('none');
+  expect(await tinted.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(
+    await plain.evaluate((element) => getComputedStyle(element).backgroundColor),
+  );
+});
+
 test('keeps the catalogue behind admin access', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installMe(page, 'none');

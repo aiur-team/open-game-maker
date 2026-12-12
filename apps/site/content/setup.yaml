@@ -229,6 +229,33 @@ steps:
         writes: [~/.config/ogm/env/api.env, ~/.config/ogm/env/ogm-commit.env]
         check: grep -l '^OGM_INTERNAL_TOKEN=' ~/.config/ogm/env/*.env lists both files
         cites: [docs/ops/runbook.md, .env.example]
+      - kind: run
+        text: Set the same independently generated OGM_ARTIFACT_PROOF_SECRET in api.env and games.env to enable authenticated asset byte requests.
+        command: |-
+          node <<'NODE'
+          const { readFileSync, lstatSync, writeFileSync, chmodSync } = require('node:fs');
+          const { randomBytes } = require('node:crypto');
+          const { homedir } = require('node:os');
+          const { join } = require('node:path');
+          const files = ['api.env', 'games.env'].map(name => join(homedir(), '.config/ogm/env', name));
+          const rows = files.map(path => {
+            if (!lstatSync(path).isFile()) throw new Error('Expected an ordinary env file');
+            const text = readFileSync(path, 'utf8');
+            const values = [...text.matchAll(/^OGM_ARTIFACT_PROOF_SECRET=(.*)$/gm)].map(match => match[1].trim()).filter(Boolean);
+            if (values.length > 1) throw new Error('Duplicate artifact proof secrets');
+            return { path, text, value: values[0] };
+          });
+          if (rows[0].value && rows[1].value && rows[0].value !== rows[1].value) throw new Error('Artifact proof secrets differ');
+          const secret = rows[0].value || rows[1].value || randomBytes(32).toString('hex');
+          for (const row of rows) {
+            const text = row.text.replace(/^OGM_ARTIFACT_PROOF_SECRET=.*\n?/gm, '');
+            writeFileSync(row.path, `${text.trimEnd()}\nOGM_ARTIFACT_PROOF_SECRET=${secret}\n`, { mode: 0o600 });
+            chmodSync(row.path, 0o600);
+          }
+          NODE
+        writes: [~/.config/ogm/env/api.env, ~/.config/ogm/env/games.env]
+        check: Both files contain the same OGM_ARTIFACT_PROOF_SECRET and have mode 0600.
+        cites: [docs/ops/runbook.md]
 
   - id: 5
     title: Find assets

@@ -5,9 +5,8 @@ Research, 2026-12-10. OGM core main at `0a9146128`. OpenFront read at
 (2026-12-10), the same commit #1377 (PR #2414) read. Docs only: no code, fork, install, adapter, server, deployment,
 catalog entry or ticket comes from this page.
 
-**Status.** External-game work is still research-only (Kevin, 2026-11-26: "save the rest in tickets though, just park
-them"). Kevin listed this ticket as P4 research on 2026-12-10. This page does not unpark #1378–#1391. It does not approve
-a server, a deployment or any spending. A like is not approval to import.
+**Status.** Research is complete for #1391. The external-game queue resumed on 2026-12-11. A separate decision is
+still needed on any server exception, OGM rooms protocol change, or public lobby scope.
 
 **What this page answers.** IMP-14 in the 11-26 context dump (`docs/research/2026-11-26-armor-voice-external-games/
 context-dump.md`, `research` branch, sections 5.4, 8 "When the existing database can replace a backend" and 9). For one
@@ -38,7 +37,8 @@ not from a live test.
    **game socket from the frame** if the upstream server were kept. See §4.
 4. **Recommendation (proposed): no separate OpenFront server.** Scope multiplayer to private matches of 2–8 people,
    with the game's AI nations filling the map. Carry it over OGM rooms with a new, game-neutral "ordered turns" room
-   option. That adds no process, no host, no secret and no service, so the running cost is $0. Public lobbies, ranked,
+   option. It uses the existing rooms process and adds no billed provider. CPU, network and memory headroom on that
+   process still need measuring. Public lobbies, ranked,
    clans, cosmetics, stats and the upstream API are dropped. Keeping the upstream Node server as a scoped exception is the
    fallback (§5, option B). It costs one more process on the NUC and a second WebSocket origin.
 5. **The one decision to make before any build:** OGM's netcode design rule 1 says the room "relays, validates envelopes
@@ -148,10 +148,8 @@ shim. The engine, the `Turn` shape and the worker protocol stay unchanged.
   worker as `Turn` messages (§3.3). Lobby setup becomes the OGM room's ready check plus a host-chosen config. AI nations
   fill the map, as in a private lobby upstream.
 - **Dropped:** public lobbies, ranked, clans, cosmetics, Turnstile, archive, winner replay, the closed API.
-- **Cost:** no new process, host, port, secret or service; $0 a month. Load on the existing room process: 10 turn sends
-  per second per match, each tiny when nobody acts. **Proposed estimate, unmeasured.** The turn log grows with the
-  match. Long matches reach "tens of thousands of turns" (`WinnerReplay.ts` comment), and most turns are empty. Cap it
-  per room and measure it in the first test.
+- **Cost:** no new process, host, port, secret or billed provider. Each room makes 10 turns per second and delivers
+  each turn to every active seat. §5.1 gives the budget for eight seats. Shared host headroom is unmeasured.
 - **Why:** it keeps one multiplayer stack, follows "no game code on the server", and serves any future lockstep game
   (RTS, turn-based), not just OpenFront.
 
@@ -175,9 +173,32 @@ shim. The engine, the `Turn` shape and the worker protocol stay unchanged.
 #2414's solo path (`LocalServer`, `toggle_pause`, no server). It is the floor for the first integration whatever is
 chosen here, and it loses the game's main mode.
 
-**Recommendation: A, then C as the first step.** Ship solo first (no server question). Add Option A only if Kevin plays
-OpenFront (#1376 impressions log) and wants to play it with friends. Option B only if he wants public lobbies, and only
-with an explicit approval of the process, the CSP change and the ops.
+**Recommendation: start with Option C.** Add Option A if Kevin plays OpenFront (#1376 impressions log) and wants
+private multiplayer. Consider Option B for public lobbies after explicit approval of the process, the CSP change,
+and its ongoing operation.
+
+### 5.1 Capacity estimate for Option A
+
+At 100 ms per turn, a one-hour match produces 36,000 turns. An eight-seat room sends 80 copies per second, assuming
+one connected session per seat and no spectators. The following figures model encoded payload size, excluding
+transport overhead and runtime object memory. The two row sizes are assumptions, pending a measured trace.
+
+| Encoded bytes per turn | Outbound payload per eight-seat room | One-hour replay payload | Last 30 seconds |
+| ---------------------: | -----------------------------------: | ----------------------: | --------------: |
+| 256                    | 20 KiB/s                            | 8.8 MiB                 | 75 KiB          |
+| 4,096                  | 320 KiB/s                           | 140.6 MiB               | 1.17 MiB        |
+
+A 4,096-byte turn already represents only eight times the current protocol-2 `inputsBytes` limit, before any
+framing overhead. The default 30-second rejoin window is a seat reservation, as defined by `LIMITS_V2.seatReconnectSec`.
+It does not bound how much history a refreshed client needs. A fresh client without a retained simulation must
+recover from a checkpoint plus ordered turns, or replay from turn zero. Even the 256-byte row's last 30 seconds
+exceeds the current 64 KiB `LIMITS_V2.recoveryBytes` limit. Keep one bounded hot log per epoch and require an
+explicit recovery protocol before offering refresh-and-rejoin. The existing rooms design deliberately stores no
+history, so the architecture approval needs to cover that change as well as the turn clock.
+
+For an approved local prototype, record encoded turn sizes, maximum and p95 fan-out time, host CPU and RSS under
+concurrent rooms, and recovery bytes and time on a reload. Test saturation and oversized input against a declared
+byte and room cap. Keep solo as the integration path until a test on comparable hardware establishes capacity.
 
 ## 6. Client/server boundary (Option A)
 

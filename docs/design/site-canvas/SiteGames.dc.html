@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Games</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="site-app.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+</helmet>
+<div class="a-Games" style="position: relative; width: 390px; height: 844px; overflow: hidden">
+<div class="g gl" id="root">
+<div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div class="bar">
+<a href="#" aria-label="Home"><img class="logo" src="assets/239e9abc0a4d197eb3c047e9270da6ff.webp" alt="Open Game Maker 2000"></a>
+<div class="sp"></div>
+<a class="orb" href="#" aria-label="Sound on"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"></path><path d="M16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10"></path></svg></a>
+<a class="orb" href="#" aria-label="Build, 64 jobs"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6-3 3-6-6zM12.5 8.5 4 17l3 3 8.5-8.5"></path></svg><span class="dot">64</span></a>
+</div>
+<div class="list" id="list"><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="assets/851dc96d0981dc8b23b4b5aafaaebd70.png" alt="">
+  </button></div><div class="unit"><button class="art" type="button" aria-label="Blobs VS Blocks">
+  <img class="bg" src="assets/25850d76ec82d0fbaf5494cb6fe63547.jpg" alt=""><img class="lg" src="assets/8c3d7885e57d21cf0ad37495cbc24d8b.png" alt="">
+  </button></div><div class="unit"><button class="art" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="assets/4eea095ff6fffe5459b591d6c58dcc12.jpg" alt=""><img class="lg" src="assets/5c7dbbec5465fd9ee03687eaaea468c6.png" alt="">
+  <span class="pill soon">Coming soon</span></button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="assets/78cd34df9cddc5ed0920352c15e4f464.png" alt=""><img class="lg" src="assets/d2bd668b7b7f82dd0b7c37b670848917.png" alt="">
+  </button></div></div>
+<div class="grid" id="grid"><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="assets/851dc96d0981dc8b23b4b5aafaaebd70.png" alt="">
+  </button><button class="art" type="button" aria-label="Blobs VS Blocks">
+  <img class="bg" src="assets/25850d76ec82d0fbaf5494cb6fe63547.jpg" alt=""><img class="lg" src="assets/8c3d7885e57d21cf0ad37495cbc24d8b.png" alt="">
+  </button><button class="art" type="button" aria-label="Dusk Helm">
+  <img class="bg" src="assets/4eea095ff6fffe5459b591d6c58dcc12.jpg" alt=""><img class="lg" src="assets/5c7dbbec5465fd9ee03687eaaea468c6.png" alt="">
+  <span class="pill soon">Coming soon</span></button><button class="art" type="button" aria-label="Restorebound">
+  <img class="bg" src="assets/78cd34df9cddc5ed0920352c15e4f464.png" alt=""><img class="lg" src="assets/d2bd668b7b7f82dd0b7c37b670848917.png" alt="">
+  </button></div>
+<div class="stage" id="stage"><div class="rail" id="rail"></div><div class="panel" id="panel"></div></div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>

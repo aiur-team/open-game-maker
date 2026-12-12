@@ -276,7 +276,11 @@ export class HostBridge {
      * deadline, so a slow phone link only fails when the frame goes silent (Dusk Helm on iPhone, 2026-11-24).
      */
     if (parsed.data.t === 'load.progress' && !this.readyPayload) this.armReadyTimer();
-    if (parsed.data.t === 'error') this.report(parsed.data.payload);
+    if (parsed.data.t === 'error') {
+      const { code, message } = parsed.data.payload;
+      if (code === 'runtime-unsupported') return this.fatal(code, message);
+      this.report(parsed.data.payload);
+    }
     for (const callback of this.handlers.get(parsed.data.t) ?? []) callback(parsed.data.payload);
   }
 

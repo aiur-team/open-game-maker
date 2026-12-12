@@ -4,44 +4,6 @@
   width: min(100%, 900px);
   margin-inline: auto;
 }
-.new-font-preview {
-  position: relative;
-  height: 188px;
-  overflow: hidden;
-  border-radius: var(--ogm-radius-lg);
-  background: var(--ogm-component-cover-fill);
-}
-.new-font-preview > img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-}
-.new-font-preview-shade {
-  position: absolute;
-  inset: 0;
-  background: var(--ogm-component-cover-shade);
-}
-.new-font-preview-copy {
-  position: absolute;
-  left: 20px;
-  right: 20px;
-  bottom: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-shadow: var(--ogm-component-cover-name-shadow);
-}
-.new-font-preview-title {
-  font-size: var(--ogm-component-font-preview-title-size);
-  line-height: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.new-font-preview-subtitle {
-  font-size: var(--ogm-component-font-preview-subtitle-size);
-  line-height: 1.3;
-}
 .new-font-sections {
   display: grid;
   gap: 22px;
@@ -82,31 +44,4 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
-}
-.new-font-tile {
-  position: relative;
-  min-width: 0;
-}
-.new-font-tile .ogm-glass-option {
-  width: 100%;
-}
-.new-font-tile .ogm-option-icon {
-  width: 100%;
-  height: auto;
-  overflow: hidden;
-}
-.new-font-tile > span {
-  position: absolute;
-  top: 6px;
-  left: auto;
-  right: 6px;
-  font-size: var(--ogm-component-font-license-size);
-}
-.new-font-tile > span + span {
-  left: 6px;
-  right: auto;
-}
-.new-font-tile > small {
-  display: block;
-  text-transform: capitalize;
 }

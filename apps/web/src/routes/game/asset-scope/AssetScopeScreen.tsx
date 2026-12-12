@@ -1,18 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useParams } from 'react-router';
+import { useNavigate, useOutletContext, useParams } from 'react-router';
 import { normalizeAssetScope, resolveAssetScope, type AssetScope } from '@ogm/contracts/browser';
 
 import {
   CatalogueChip,
   CatalogueIcon,
   CatalogueSearch,
+  GlassButton,
   GlassMenuItem,
   GlassOrb,
   GlassPane,
 } from '../../../components/glass';
 import { getGame } from '../../../features/editor/api';
-import { api } from '../../../lib/api/client';
+import { api, ApiError } from '../../../lib/api/client';
 import { useSession } from '../../../lib/api/session';
 import { catalogueMediaUrl } from '../../catalogue/api';
 import '../allowlist/allowlist.css';
@@ -78,18 +79,28 @@ function ScopeChip({
 export function AssetScopeScreen() {
   const { gameId = '' } = useParams();
   const navigate = useNavigate();
+  const access = useOutletContext<
+    { readOnly?: boolean; accessUnavailable?: boolean; retryAccess?: () => unknown } | undefined
+  >();
+  const readOnly = access?.readOnly === true;
+  const accessUnavailable = access?.accessUnavailable === true;
   const userId = useSession().data?.user.id;
   const queryClient = useQueryClient();
   const path = `/games/${encodeURIComponent(gameId)}/assets/scope`;
-  const back = `/g/${encodeURIComponent(gameId)}/assets`;
+  const gamePath = `/g/${encodeURIComponent(gameId)}`;
   const game = useQuery({ queryKey: ['allowlist-game', gameId, userId], queryFn: () => getGame(gameId) });
-  const view = useQuery({ queryKey: ['asset-scope', gameId, userId], queryFn: () => api<ScopeView>(path) });
-  const [draft, setDraft] = useState<AssetScope>();
+  const view = useQuery({
+    queryKey: ['asset-scope', gameId, userId],
+    queryFn: () => api<ScopeView>(path),
+    enabled: !readOnly,
+  });
+  const identity = JSON.stringify([gameId, userId]);
+  const [draft, setDraft] = useState<{ identity: string; scope: AssetScope }>();
   const [query, setQuery] = useState('');
   useEffect(() => {
-    if (view.data) setDraft(view.data.scope);
-  }, [view.data]);
-  const scope = draft ?? view.data?.scope;
+    if (view.data) setDraft({ identity, scope: view.data.scope });
+  }, [identity, view.data]);
+  const scope = draft?.identity === identity ? draft.scope : view.data?.scope;
   const packs = useMemo(() => view.data?.packs ?? [], [view.data]);
   const resolved = useMemo(
     () =>
@@ -121,7 +132,10 @@ export function AssetScopeScreen() {
   const shown = packs
     .filter((pack) => !words || `${pack.title} ${pack.id}`.toLowerCase().includes(words))
     .sort((a, b) => Number(inScope.has(b.id)) - Number(inScope.has(a.id)));
-  const toggle = (key: Key, id: string) => scope && setDraft(cycle(scope, key, id));
+  const toggle = (key: Key, id: string) => scope && setDraft({ identity, scope: cycle(scope, key, id) });
+  const noAccess =
+    (!accessUnavailable && readOnly) ||
+    (view.error instanceof ApiError && (view.error.status === 403 || view.error.status === 404));
   return (
     <section className="cat allowlist-screen scope-screen">
       <div className="glows" aria-hidden="true">
@@ -131,21 +145,24 @@ export function AssetScopeScreen() {
         <i />
       </div>
       <header className="allowlist-head">
-        <GlassOrb aria-label="Back" onClick={() => navigate(back)}>
+        <GlassOrb aria-label="Back" onClick={() => navigate(noAccess ? gamePath : `${gamePath}/assets`)}>
           <CatalogueIcon size={20} name="back" />
         </GlassOrb>
         <h1>{game.data?.title ?? ''}</h1>
         <GlassOrb
           tone="go"
           aria-label="Save asset scope"
-          disabled={!dirty || save.isPending}
+          disabled={noAccess || accessUnavailable || !dirty || save.isPending}
           onClick={() => save.mutate()}
         >
           <CatalogueIcon size={20} name="check" />
         </GlassOrb>
       </header>
-      {scope && view.data && (
+      {!noAccess && !accessUnavailable && scope && view.data && (
         <div className="scope-body">
+          {view.isError && <p role="alert">Couldn’t refresh the asset scope. Try again later.</p>}
+          {game.isError && <p role="alert">Couldn’t load the game title.</p>}
+          {save.isError && <p role="alert">Couldn’t save the asset scope. Try again.</p>}
           <section aria-labelledby="scope-artists">
             <h2 id="scope-artists">Artists</h2>
             <div className="scope-chips">
@@ -221,7 +238,26 @@ export function AssetScopeScreen() {
           </section>
         </div>
       )}
-      {(view.isError || game.isError || save.isError) && <p role="alert">Couldn’t load the asset scope. Try again.</p>}
+      {(noAccess || accessUnavailable || (view.isError && !view.data)) && (
+        <div className="scope-body">
+          {noAccess ? (
+            <p role="alert">You do not have access to this asset scope.</p>
+          ) : (
+            <p role="alert">
+              Couldn’t load the asset scope.{' '}
+              <GlassButton
+                size="sm"
+                onClick={() => {
+                  if (accessUnavailable) void access?.retryAccess?.();
+                  else void Promise.all([view.refetch(), game.refetch()]);
+                }}
+              >
+                Try again
+              </GlassButton>
+            </p>
+          )}
+        </div>
+      )}
     </section>
   );
 }

@@ -11,5 +11,6 @@
     "kind": "review-only",
     "reason": "Natural transitions, distribution and scene detail require inspection of rendered views."
   },
-  "status": "active"
+  "status": "active",
+  "compatible_with": ["purposeful-room-dressing"]
 }

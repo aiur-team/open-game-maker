@@ -7,8 +7,12 @@ import { schema, type Db } from '@ogm/db';
 // table of its own and a restart keeps them.
 export const QA_STATE_KEY = 'qa:review';
 
-// The aiur ticket every QA round and Command belongs to. The QA game has no aiur instance, so nothing dispatches it.
+// The recording-mode ticket; the optional real-daemon check uses a separate numeric memory-tracker ticket.
 export const QA_TICKET = 'qa-review';
+
+// Used only in the disposable memory tracker. It must never be resolved against a game's real tracker.
+export const QA_DAEMON_TICKET = '86102';
+export const isQaReviewTicket = (ticket: string) => ticket === QA_TICKET || ticket === QA_DAEMON_TICKET;
 
 // What reached the QA game's aiur boundary: a Command answer, a round's rework or a ticket message, as the real client
 // gets it.
@@ -30,6 +34,7 @@ export type QaState = {
   email: string;
   gameId: string;
   decisions: Decision[];
+  daemonDecisions?: Record<string, string>;
   received: QaReceived[];
   // Ticket details a ticket-detail E2E seeded (#873): open ones list as the game's builds, closed ones as completed.
   tickets?: TicketDetail[];

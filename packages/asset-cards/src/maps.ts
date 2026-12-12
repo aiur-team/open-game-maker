@@ -251,11 +251,10 @@ export function buildMapIndex(index: CardIndex, specs: LayoutSpecRow[] = []): { 
   let hidden = 0;
   for (const card of index.cards) {
     if (!statusAllowed(card.kind, card.status)) continue;
-    // One spec per card: the one the card points at wins, so a newer extraction on the same image never displaces it.
     const candidates = byCard.get(card.id) ?? [];
     const uses = card.resolved.rights.uses;
     const spec = uses.includes('derive-layout')
-      ? (candidates.find((one) => one.id === card.map?.layout_spec.id) ?? candidates[0])
+      ? candidates.find((one) => one.id === card.map?.layout_spec.id)
       : undefined;
     const row = layoutRow(card, spec);
     if (!row) continue;

@@ -64,9 +64,6 @@
   "apps/web/src/features/commands-inbox/review-glass.css": {
     "box-shadow": 3
   },
-  "apps/web/src/features/editor/DevPanelControls.tsx": {
-    "own-button": 1
-  },
   "apps/web/src/features/editor/GizmoOverlay.tsx": {
     "own-button": 3
   },
@@ -80,7 +77,7 @@
     "own-input": 1
   },
   "apps/web/src/features/editor/dev-panel.css": {
-    "box-shadow": 2
+    "box-shadow": 1
   },
   "apps/web/src/features/editor/editor.css": {
     "backdrop-filter": 2,

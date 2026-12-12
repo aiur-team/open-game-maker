@@ -13,6 +13,7 @@ import {
   catalogMedia,
   writeIndex,
 } from '@ogm/asset-cards';
+import { PRIVATE_CATALOGUE_TILE_MARKER } from '@ogm/contracts';
 import { afterEach, expect, it } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
@@ -332,7 +333,7 @@ it('serves a private thumbnail for an atlas result without materializing files',
     },
   ]);
   const app = createApp(deps);
-  app.route(prefix, catalogRoutes({ assetsRoot: root }));
+  app.route(prefix, catalogRoutes({ assetsRoot: root, supportsPrivateTiles: async () => true }));
   const id = 't1:angais-pixel-art-atlas/sprites/0@1.4m';
   const detail = await app.request(`/api/catalog/assets/${encodeURIComponent(id)}`, { headers: asUser('u_media') });
   expect(((await detail.json()) as { pack: { storeUrl: string } }).pack.storeUrl).toBe('https://example.test/atlas');
@@ -342,6 +343,15 @@ it('serves a private thumbnail for an atlas result without materializing files',
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toBe('image/png');
   expect([...new Uint8Array(await response.arrayBuffer()).slice(0, 4)]).toEqual([137, 80, 78, 71]);
+  const tile = url.replace('/thumb', '/tile?pixel=1');
+  const first = await app.request(tile, { headers: asUser('u_media') });
+  expect(Buffer.from(await first.arrayBuffer()).includes(PRIVATE_CATALOGUE_TILE_MARKER)).toBe(true);
+  const location = first.headers.get('content-location')!;
+  expect(location).toMatch(/\/tile-[a-f0-9]{64}\?pixel=1$/);
+  expect((await app.request(location, { headers: asUser('u_media') })).headers.get('content-type')).toBe('image/webp');
+  expect((await app.request(tile, { headers: asUser('u_media') })).headers.get('content-location')).toBe(location);
+  writeFileSync(join(extracted, 'palette.npy'), npy('|u1', [2, 3], Buffer.from([0, 0, 0, 0, 255, 0])));
+  expect((await app.request(tile, { headers: asUser('u_media') })).headers.get('content-location')).not.toBe(location);
 });
 
 it('serves only same-pack thumbnail references for recovered animation clips', async () => {

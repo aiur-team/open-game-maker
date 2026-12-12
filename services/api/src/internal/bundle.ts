@@ -12,7 +12,7 @@ import type { ApiBindings, AppDeps } from '../app/types.js';
 import { getAttachment, jobAttachments, readBlob, workspacePath } from '../build-chat/attachments.js';
 import { readEnergySnapshot } from '../energy/source.js';
 import { readPreference } from '../energy/store.js';
-import { playerView } from '../energy/view.js';
+import { energyCapacityCurrent, jobEnergyView } from '../energy/view.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
 import { scopeSessions } from '../scope/store.js';
 import { LEAKY } from './leaky.js';
@@ -212,16 +212,22 @@ export function bundleRoutes(opts: {
           .from(schema.jobs)
           .where(eq(schema.jobs.id, job.jobId))
           .get()?.creatorId;
-        const energy = playerView(
-          await readEnergySnapshot(
-            {
-              db: deps.db,
-              zone: deps.config.resetZoneDefault,
-              readings: deps.registry.energyReadings,
-              netlifyLog: deps.registry.energyNetlifyLog,
-            },
-            new Date(),
-          ),
+        const fresh = c.req.query('fresh') === '1';
+        if (fresh && creatorId === undefined) return c.json({ error: { code: 'energy_unavailable' } }, 503);
+        const energySnapshot = await readEnergySnapshot(
+          {
+            db: deps.db,
+            zone: deps.config.resetZoneDefault,
+            readings: deps.registry.energyReadings,
+            netlifyLog: deps.registry.energyNetlifyLog,
+          },
+          new Date(),
+          { fresh },
+        );
+        if (fresh && !energyCapacityCurrent(energySnapshot))
+          return c.json({ error: { code: 'energy_unavailable' } }, 503);
+        const energy = jobEnergyView(
+          energySnapshot,
           creatorId === undefined ? 'balanced' : readPreference(deps.db, creatorId),
         );
         const scopeSessionId = job.kind === 'scope' ? scopeSessions.getByJob(deps.db, job.jobId)?.id : undefined;

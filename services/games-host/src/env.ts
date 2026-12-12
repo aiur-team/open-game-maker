@@ -21,6 +21,7 @@ export interface GamesHostEnv {
   requireGameGrants: boolean;
   audioOutput: boolean;
   gamesOrigin?: string;
+  artifactProofSecret?: string;
 }
 
 export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnvironment): GamesHostEnv {
@@ -31,6 +32,7 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
     OGM_REQUIRE_GAME_GRANTS: requireGameGrants,
     OGM_GAMES_AUDIO_OUTPUT: audioOutput,
     OGM_GAMES_ORIGIN: configuredGamesOrigin,
+    OGM_ARTIFACT_PROOF_SECRET: artifactProofSecret,
   } = loadEnv(
     'games',
     {
@@ -40,6 +42,7 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
       OGM_REQUIRE_GAME_GRANTS: { kind: 'bool', required: false },
       OGM_GAMES_AUDIO_OUTPUT: { kind: 'bool', required: false },
       OGM_GAMES_ORIGIN: { kind: 'string', required: false },
+      OGM_ARTIFACT_PROOF_SECRET: { kind: 'secret', required: false },
     },
     environment,
   );
@@ -86,6 +89,7 @@ export function loadGamesHostEnv(environment: NodeJS.ProcessEnv = processEnviron
     requireGameGrants: true,
     audioOutput: audioOutput !== false,
     ...(configuredGamesOrigin ? { gamesOrigin: new URL(configuredGamesOrigin).origin } : {}),
+    ...(artifactProofSecret ? { artifactProofSecret } : {}),
   };
 }
 

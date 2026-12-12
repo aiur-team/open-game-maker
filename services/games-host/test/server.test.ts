@@ -11,6 +11,7 @@ import { main } from '../src/index.js';
 import { markComplete } from '../src/layout.js';
 import { createApp } from '../src/server.js';
 import { createAuthorizationLogger } from '../src/auth-diagnostics.js';
+import { createArtifactProof } from '../src/artifact-proof.js';
 
 describe('games-host server', () => {
   const blobSha = 'a'.repeat(64);
@@ -119,6 +120,29 @@ describe('games-host server', () => {
       releaseGate: true,
     });
     expect((await unavailable.request('/g/demo/b1/')).status).toBe(404);
+  });
+
+  it('accepts one request-bound proof and never caches the response', async () => {
+    const secret = 'test-internal-secret';
+    const authorize = vi.fn(async () => true);
+    const host = createApp({
+      root,
+      appOrigin: 'https://app.example.test',
+      version: 'test',
+      workerScript,
+      authorizationReuseMs: 60_000,
+      artifactProofSecret: secret,
+      authorize,
+    });
+    const proof = createArtifactProof(secret, 'GET', '/h/demo/b1/game.js');
+    const headers = { 'x-ogm-artifact-proof': proof };
+    expect((await host.request('/h/demo/b1/game.js')).status).toBe(404);
+    expect((await host.request('/h/demo/b1/index.html', { headers })).status).toBe(404);
+    const first = await host.request('/h/demo/b1/game.js', { headers });
+    expect(first.status).toBe(200);
+    expect(first.headers.get('cache-control')).toBe('no-store');
+    expect((await host.request('/h/demo/b1/game.js', { headers })).status).toBe(404);
+    expect(authorize).not.toHaveBeenCalled();
   });
 
   it('reports release authorization failures as retryable but continues to deny revoked access', async () => {

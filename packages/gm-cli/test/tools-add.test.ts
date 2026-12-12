@@ -52,7 +52,16 @@ describe('gm tools add', () => {
   // Kevin 2026-11-29: an agent asked for "snow" must find the snow tool through search instead of drawing snow itself.
   it('makes a confirmed MIT tool findable by the plain word for one of its capabilities', async () => {
     const root = catalogued();
-    const added = await add(root, ['--license', 'MIT', '--confirmed-by', 'kevin (standing words)']);
+    const preview = join(tempDir(), 'preview.png');
+    writeFileSync(preview, 'preview');
+    const added = await add(root, [
+      '--license',
+      'MIT',
+      '--confirmed-by',
+      'kevin (standing words)',
+      '--preview',
+      preview,
+    ]);
     expect(added.code, added.err.join('\n')).toBe(0);
     expect(added.out[0]).toBe(`${ID}  tool/library  measured  MIT  xprite-phase`);
 
@@ -67,6 +76,7 @@ describe('gm tools add', () => {
     const snow = await gm(['assets', 'search', 'snow'], { env: { OGM_ASSETS_ROOT: root } });
     expect(snow.out[0]).toContain(ID);
     expect(snow.out[0]).toContain(XPRITE);
+    expect(snow.out[0]).toContain('preview=tools/xprite-phase/preview.png');
     // When pack assets fill the page (as hundreds of snow models do on the host), the tool is still named after them.
     const crowded = await gm(['assets', 'search', 'dungeon', '--limit', '1'], { env: { OGM_ASSETS_ROOT: root } });
     expect(crowded.out).toHaveLength(1);

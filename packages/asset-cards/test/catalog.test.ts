@@ -4,6 +4,32 @@ import { CATALOG_KINDS, buildCatalog, buildIndex, searchCatalog, searchCatalogPa
 import { FIXTURE } from './helpers.js';
 
 describe('asset catalogue projection', () => {
+  it('filters editor candidates before pagination and scopes their cursors', async () => {
+    const catalogue = buildCatalog(await buildIndex(FIXTURE), [{ id: 'kenney-mini-dungeon' }]);
+    const template = catalogue.assets.find((asset) => asset.cardType !== 'collection')!;
+    const base = {
+      ...template,
+      kind: 'animation' as const,
+      targetRigId: 'rig:hero',
+      previews: { source: '/api/catalog/media/clip' },
+      clips: [{ name: 'swing', duration_s: 1 }],
+    };
+    catalogue.assets = [
+      { ...base, id: 'a-unindexed', unindexed: true },
+      { ...base, id: 'b-other', targetRigId: 'rig:other' },
+      { ...base, id: 'c-noclip', clips: [] },
+      { ...base, id: 'd-no-source', previews: {} },
+      { ...base, id: 'e-match' },
+      { ...base, id: 'f-model', kind: 'model', rigId: 'rig:hero', targetRigId: undefined },
+    ];
+    const filter = { editorKind: 'animation' as const, editorRig: 'rig:hero' };
+    const first = searchCatalogPage(catalogue, filter, 1);
+    expect(first.assets.map((asset) => asset.id)).toEqual(['e-match']);
+    expect(searchCatalogPage(catalogue, filter, 1, first.nextCursor!).assets.map((asset) => asset.id)).toEqual([
+      'f-model',
+    ]);
+    expect(() => searchCatalogPage(catalogue, { ...filter, editorRig: 'rig:other' }, 1, first.nextCursor!)).toThrow();
+  });
   it('keeps source-only image kind filters after a card is generated', async () => {
     const cards = await buildIndex(FIXTURE);
     const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;

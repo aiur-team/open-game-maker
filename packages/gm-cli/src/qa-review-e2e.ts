@@ -42,6 +42,8 @@ export type ReviewE2eConfig = {
   stamp: string;
   /** Run creator-accessible checks only; owner verdicts are checked separately. */
   creatorOnly?: boolean;
+  /** The lease must still own the isolated daemon when every fixture is seeded. */
+  daemonLease?: string;
 };
 
 export type ViewportResult = { viewport: string; ok: boolean; failure?: string; stills: string[]; url?: string };
@@ -58,8 +60,15 @@ class StepFailed extends Error {}
 async function internal(config: ReviewE2eConfig, path: string, init: RequestInit = {}) {
   const response = await fetch(`${config.api}/internal/qa${path}`, {
     ...init,
-    headers: { 'content-type': 'application/json', 'x-ogm-internal': config.internalToken, ...init.headers },
-    signal: AbortSignal.timeout(30_000),
+    headers: {
+      'content-type': 'application/json',
+      'x-ogm-internal': config.internalToken,
+      ...(path.startsWith('/review-fixtures') && config.daemonLease
+        ? { 'x-ogm-qa-daemon-lease': config.daemonLease }
+        : {}),
+      ...init.headers,
+    },
+    signal: AbortSignal.timeout(path === '/review-fixtures' && init.method === 'POST' ? 120_000 : 30_000),
   });
   const body = (await response.json().catch(() => ({}))) as Record<string, unknown>;
   if (!response.ok) throw new StepFailed(`${init.method ?? 'GET'} ${path} answered ${response.status}`);
@@ -158,8 +167,10 @@ async function runViewport(
       body: JSON.stringify({
         run,
         media: { still: media('still.png'), clip: media('clip.mp4'), audio: media('sound.mp3') },
+        ...(config.daemonLease ? { daemonLease: config.daemonLease } : {}),
       }),
     });
+    if (config.daemonLease && seeded.mode !== 'daemon') throw new StepFailed('the fixture did not use the QA daemon');
     if (typeof seeded.gameId !== 'string' || typeof seeded.decisionId !== 'string')
       throw new StepFailed('the fixture seed did not identify its game Command');
     if (config.creatorOnly) {

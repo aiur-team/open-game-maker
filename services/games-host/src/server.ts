@@ -21,6 +21,7 @@ import { ENTRY_AUDIO, ENTRY_AUDIO_FILE } from './entry-audio.js';
 import { rewriteRootReferences } from './root-references.js';
 import { scanLegacyText } from './text-scan.js';
 import { authorizationResource, type AuthorizationDiagnostic } from './auth-diagnostics.js';
+import { createArtifactProofVerifier } from './artifact-proof.js';
 
 export interface GamesHostOptions {
   appOrigin: string;
@@ -47,6 +48,7 @@ export interface GamesHostOptions {
   audioOutput?: boolean;
   /** This host's public origin. A sandboxed frame's policy names it beside 'self' (see secureResponse). */
   gamesOrigin?: string;
+  artifactProofSecret?: string;
 }
 
 export function createApp(options: GamesHostOptions): Hono {
@@ -57,6 +59,7 @@ export function createApp(options: GamesHostOptions): Hono {
   const fileChecks = new WeakSet<Request>();
   const cacheableFiles = new WeakSet<Request>();
   const immutableFiles = new WeakSet<Request>();
+  const verifyArtifactProof = createArtifactProofVerifier(options.artifactProofSecret ?? '');
   const reportFailure = (context: Context, diagnostic: AuthorizationDiagnostic) => {
     reported.add(context.req.raw);
     options.onAuthorizationFailure?.(diagnostic);
@@ -128,7 +131,7 @@ export function createApp(options: GamesHostOptions): Hono {
     await next();
     if (context.res.status === 404 && !reported.has(context.req.raw)) {
       const pathname = new URL(context.req.url).pathname;
-      const scopedBuild = /^\/(?:d|g)\//u.test(pathname);
+      const scopedBuild = /^\/(?:d|g|h)\//u.test(pathname);
       const gameId = scopedBuild ? context.req.param('gameId') : undefined;
       const buildId = scopedBuild ? context.req.param('buildId') : undefined;
       reportFailure(context, {
@@ -161,7 +164,13 @@ export function createApp(options: GamesHostOptions): Hono {
       if (scoped)
         context.res.headers.set('Content-Security-Policy', `${scoped}; sandbox allow-scripts allow-pointer-lock`);
     }
-    if (context.res.status === 200 && cacheableFiles.has(context.req.raw) && immutableFiles.has(context.req.raw)) {
+    if (new URL(context.req.url).pathname.startsWith('/h/')) {
+      context.res.headers.set('Cache-Control', 'no-store');
+    } else if (
+      context.res.status === 200 &&
+      cacheableFiles.has(context.req.raw) &&
+      immutableFiles.has(context.req.raw)
+    ) {
       context.res.headers.set('Cache-Control', 'private, max-age=31536000, immutable');
     } else if (
       context.res.status !== 200 ||
@@ -177,6 +186,7 @@ export function createApp(options: GamesHostOptions): Hono {
   app.use('/p/*', secureResponse);
   app.use('/l/*', secureResponse);
   app.use('/d/*', secureResponse);
+  app.use('/h/*', secureResponse);
   app.use('/a/*', secureResponse);
   app.use('/game-cache.js', secureResponse);
   app.use('/diag/*', secureResponse);
@@ -239,9 +249,20 @@ export function createApp(options: GamesHostOptions): Hono {
       return context.text('Not Found', 404);
     }
 
-    const isDraft = new URL(context.req.url).pathname.startsWith('/d/');
-    const grant = isDraft ? context.req.param('grant') : undefined;
-    if (isDraft && (!grant || !/^[A-Za-z0-9_-]{43,2048}$/u.test(grant))) {
+    const isHeaderGrant = new URL(context.req.url).pathname.startsWith('/h/');
+    const isDraft = isHeaderGrant || new URL(context.req.url).pathname.startsWith('/d/');
+    const grant = isDraft && !isHeaderGrant ? context.req.param('grant') : undefined;
+    const url = new URL(context.req.url);
+    if (
+      isHeaderGrant &&
+      !verifyArtifactProof(
+        context.req.header('x-ogm-artifact-proof') ?? '',
+        context.req.method,
+        url.pathname + url.search,
+      )
+    )
+      return context.text('Not Found', 404);
+    if (isDraft && !isHeaderGrant && (!grant || !/^[A-Za-z0-9_-]{43,2048}$/u.test(grant))) {
       reportFailure(context, {
         gameId,
         buildId,
@@ -250,10 +271,10 @@ export function createApp(options: GamesHostOptions): Hono {
       });
       return context.text('Not Found', 404);
     }
-    if (!new URL(context.req.url).pathname.startsWith('/p/') && (options.releaseGate || isDraft)) {
+    if (!isHeaderGrant && !new URL(context.req.url).pathname.startsWith('/p/') && (options.releaseGate || isDraft)) {
       const rawPath = new URL(context.req.url).pathname
         .split('/')
-        .slice(isDraft ? 5 : 4)
+        .slice(isDraft && !isHeaderGrant ? 5 : 4)
         .join('/');
       let path: string;
       try {
@@ -282,7 +303,7 @@ export function createApp(options: GamesHostOptions): Hono {
 
     const urlPath = new URL(context.req.url).pathname
       .split('/')
-      .slice(isDraft ? 5 : 4)
+      .slice(isDraft && !isHeaderGrant ? 5 : 4)
       .join('/');
     if (
       !isPreview &&
@@ -442,6 +463,7 @@ export function createApp(options: GamesHostOptions): Hono {
   });
   app.on(['GET', 'HEAD'], '/g/:gameId/:buildId/*', serveGame);
   app.on(['GET', 'HEAD'], '/d/:gameId/:buildId/:grant/*', serveGame);
+  app.on(['GET', 'HEAD'], '/h/:gameId/:buildId/*', serveGame);
   app.on(['GET', 'HEAD'], '/p/:gameId/:buildId/*', serveGame);
   app.on(['GET', 'HEAD'], '/l/:gameId/:accessId', liveEntry(options.root, options.resolvePreview));
   app.on(['GET', 'HEAD'], '/l/:gameId/:accessId/', liveEntry(options.root, options.resolvePreview));

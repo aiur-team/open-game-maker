@@ -221,7 +221,7 @@ describe('BuildChatDock', () => {
     api.mockImplementation(async (path: string, init?: { json?: { start?: string } }) => {
       if (path === '/budget/status') {
         return {
-          units: 0.0001,
+          units: 0,
           remainingPercent: 1,
           unitLabel: 'coins',
           resetsAt: '2026-11-03T07:00:00.000Z',
@@ -242,6 +242,13 @@ describe('BuildChatDock', () => {
     // Enabled only because the edit slot (not the new-game slot) has room.
     expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
     expect(api).toHaveBeenCalledWith('/budget/status');
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('The build still exceeds the available allowance.')).toHaveAttribute(
+      'role',
+      'alert',
+    );
+    expect(screen.getByRole('button', { name: 'Ask an admin' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 
   // Kevin's approved LimitReached artboard (#2255): at zero Minerals the creator sees when agents return, that hand

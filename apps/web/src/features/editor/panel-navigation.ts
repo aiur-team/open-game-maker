@@ -6,5 +6,6 @@ export const PanelNavigationContext = createContext({
   closeChat: () => {},
   map: () => {},
   closeMap: () => {},
+  chatOpen: false,
 });
 export const usePanelNavigation = () => useContext(PanelNavigationContext);
