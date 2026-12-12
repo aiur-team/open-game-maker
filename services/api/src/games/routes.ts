@@ -28,7 +28,7 @@ import {
   listGames,
   provisionGame,
 } from './games.js';
-import { gameMedia } from './media.js';
+import { gameMedia, withWizardLogo } from './media.js';
 import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
@@ -211,7 +211,9 @@ const routes = new Hono<ApiBindings>()
           game: createGameRow(deps.db, {
             ownerId: principal.userId,
             title: body.title,
-            ...(body.logo ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) } : {}),
+            ...(body.logo
+              ? { newGameLogo: chooseGameLogo(deps, principal.userId, body.title, body.logo) ?? undefined }
+              : {}),
             repoVisibility: body.repoVisibility,
             repository,
           }),
@@ -318,6 +320,7 @@ const routes = new Hono<ApiBindings>()
         const viewerMedia = media.get(game.id);
         const card = cardMedia.get(game.id);
         const trailerUrl = trailers.get(game.id);
+        const artwork = game.releaseState === 'coming_soon' ? publicCardMedia(game.id, card) : viewerMedia;
         return {
           ...gameResponse(game),
           creatorName: creatorNames.get(game.id),
@@ -335,13 +338,8 @@ const routes = new Hono<ApiBindings>()
                 ownerId: game.ownerId,
               }).ok),
           canPlay,
-          ...(game.releaseState === 'coming_soon'
-            ? {
-                ...publicCardMedia(game.id, card),
-                ...(trailerUrl ? { trailerUrl } : {}),
-              }
-            : viewerMedia),
-          ...(await gameLogoMedia(c.get('deps'), game, logoRequests)),
+          ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game, logoRequests)),
+          ...(trailerUrl ? { trailerUrl } : {}),
           stats: stats.get(game.id),
           lastPlayedAt: playedAt.get(game.id) ?? null,
           live: live.has(game.id),
@@ -376,13 +374,7 @@ const routes = new Hono<ApiBindings>()
           viewerTrailerUrl(c.get('deps'), game.id, viewerMedia) ??
           (await mainTrailer(c.get('deps'), game.id))?.url)
         : undefined;
-    const media =
-      game.releaseState === 'coming_soon'
-        ? {
-            ...publicCardMedia(game.id, card),
-            ...(trailerUrl ? { trailerUrl } : {}),
-          }
-        : viewerMedia;
+    const artwork = game.releaseState === 'coming_soon' ? publicCardMedia(game.id, card) : viewerMedia;
     const stats = gameStats(c.get('deps').db, [game]);
     return c.json({
       ...gameResponse(game),
@@ -396,8 +388,8 @@ const routes = new Hono<ApiBindings>()
         (principal.platformRole === 'admin' ||
           principal.platformRole === 'maintainer' ||
           game.ownerId === principal.userId),
-      ...media,
-      ...(await gameLogoMedia(c.get('deps'), game)),
+      ...withWizardLogo(artwork, await gameLogoMedia(c.get('deps'), game)),
+      ...(trailerUrl ? { trailerUrl } : {}),
       stats: stats.get(game.id),
     });
   })

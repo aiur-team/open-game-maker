@@ -46,7 +46,7 @@ export {
   GlassSummaryRow,
   GlassWantButtons,
 } from './GlassNewGame';
-export { GlassLogoOption, GlassLogoPreview, GlassLogoTitle } from './GlassLogo';
+export { GlassLogoFontChip, GlassLogoOption, GlassLogoPreview } from './GlassLogo';
 export {
   GlassDevAction,
   GlassDevControl,

@@ -46,6 +46,7 @@ export type GameMetadata = {
   demo?: boolean;
   logoUrl?: string;
   logoInArt?: boolean;
+  logoStatus?: import('../../routes/games/types').GameSummary['logoStatus'];
   coverUrl?: string;
   loadingUrls?: { portrait?: string; landscape: string };
   loadingMusicUrl?: string;

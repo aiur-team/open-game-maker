@@ -17,7 +17,7 @@ import {
   GlassFontTile,
   GlassLogoOption,
   GlassLogoPreview,
-  GlassLogoTitle,
+  GlassLogoFontChip,
   GlassSegmented,
   GlassSlider,
   GlassStepDots,
@@ -80,11 +80,6 @@ function WantDemo() {
       <GlassWantButtons label="Pack" size="sm" value={pack} onChange={setPack} />
     </div>
   );
-}
-
-function LogoTitleDemo() {
-  const [value, setValue] = useState(title);
-  return <GlassLogoTitle value={value} onChange={setValue} onRefresh={() => setValue(title)} />;
 }
 
 function AdjustDemo() {
@@ -453,36 +448,22 @@ export const NEW_GAME_COLLECTION: Collection = {
     entry('glass-font-tile', ['GlassFontTile'], 'Compare font samples and choose a face.', 'flat', () => (
       <FontTilesDemo />
     )),
-    entry('glass-logo-preview', ['GlassLogoPreview'], 'Show the selected logo over the chosen look.', 'flat', () => (
-      <GlassLogoPreview
-        title={title}
-        logo="/brand/logo.webp"
-        background={sampleAssets.cover}
-        style={{ aspectRatio: '16 / 9' }}
-      />
+    entry(
+      'glass-logo-preview',
+      ['GlassLogoPreview'],
+      'Preview the selected logo on a transparency grid.',
+      'flat',
+      () => <GlassLogoPreview title={title} logo="/brand/logo.webp" style={{ aspectRatio: '16 / 9' }} />,
+    ),
+    entry('glass-logo-option', ['GlassLogoOption'], 'Choose an image from a logo chat reply.', 'flat', () => (
+      <GlassLogoOption label="Logo option 1" logo="/brand/logo.webp" selected onSelect={() => undefined} />
     )),
     entry(
-      'glass-logo-option',
-      ['GlassLogoOption'],
-      'Show a selectable logo with its origin and selection state.',
+      'glass-logo-font-chip',
+      ['GlassLogoFontChip'],
+      'Show font feedback attached to a logo chat message.',
       'flat',
-      () => (
-        <GlassLogoOption
-          label="Logo option 1"
-          logo="/brand/logo.webp"
-          background={sampleAssets.cover}
-          selected
-          aiGenerated={false}
-          onSelect={() => undefined}
-        />
-      ),
-    ),
-    entry(
-      'glass-logo-title',
-      ['GlassLogoTitle'],
-      'Edit the game title and request another set of logo options.',
-      'glass',
-      () => <LogoTitleDemo />,
+      () => <GlassLogoFontChip preference="like" font="Lilita One" />,
     ),
   ],
 };

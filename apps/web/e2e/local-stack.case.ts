@@ -1,10 +1,11 @@
 import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { env, execPath } from 'node:process';
 
 import { expect, test } from '@playwright/test';
+import sharp from 'sharp';
 
 import { startLocalApi } from '../../../services/api/test/system/local-api';
 import { localProvisioner } from '../../../services/api/test/system/local-provisioner';
@@ -13,6 +14,28 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { createLocalInstance } from './support/local-instance';
 
 const webOrigin = 'http://127.0.0.1:43179';
+
+async function completeLogoRequest(workspace: string, requestId: string) {
+  // The app and API exercise the normal queue, sheet validation, storage and serving paths.
+  const colors = await Promise.all(
+    ['red', 'blue'].map((background) =>
+      sharp({ create: { width: 102, height: 102, channels: 4, background } })
+        .png()
+        .toBuffer(),
+    ),
+  );
+  const sheet = await sharp({ create: { width: 256, height: 128, channels: 4, background: '#00000000' } })
+    .composite(colors.map((input, index) => ({ input, left: 13 + index * 128, top: 13 })))
+    .png()
+    .toBuffer();
+  const output = join(workspace, '.gm-mock', 'new-game-logos');
+  mkdirSync(output, { recursive: true });
+  writeFileSync(join(output, `${requestId}.png`), sheet);
+  writeFileSync(
+    join(workspace, '.gm-mock', 'done', `${requestId}.json`),
+    JSON.stringify({ ok: true, model: 'codex-cli', cost_usd: 0 }),
+  );
+}
 
 async function startWeb(apiOrigin: string): Promise<ChildProcess> {
   const child = spawn(
@@ -127,6 +150,7 @@ for (const viewport of [
           },
         },
       });
+      const logoWorkspace = (api.deps.config.newGameLogoWorkspace = join(root, 'logo-queue'));
       web = await startWeb(api.origin);
       const context = await browser.newContext({
         viewport,
@@ -173,15 +197,29 @@ for (const viewport of [
         await expect(page.getByRole('heading', { name: 'Fonts' })).toBeVisible();
         await tap('Skip');
         await expect(page.getByRole('heading', { name: 'Sound' })).toBeVisible();
+        const nextLogoRequest = () =>
+          page.waitForResponse(
+            (response) =>
+              new URL(response.url()).pathname === '/api/v1/new-game/logos' && response.request().method() === 'POST',
+          );
+        const defaultLogo = nextLogoRequest();
         await tap('Skip');
         await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
+        let logoRequest = await defaultLogo;
+        expect(logoRequest.status()).toBe(202);
         const chooseLogo = viewport.width === 390;
-        const titleInput = page.getByRole('textbox', { name: 'Game title' });
         if (chooseLogo) {
-          await titleInput.fill('Lantern Walk');
-          await tap('New logo options');
+          const directed = nextLogoRequest();
+          const direction = 'Frame the title with leafy branches and an owl.';
+          await page.getByPlaceholder('Describe your logo').fill(direction);
+          await tap('Send');
+          logoRequest = await directed;
+          expect(logoRequest.status()).toBe(202);
+          await expect(page.getByRole('log', { name: 'Logo chat' }).getByText(direction)).toBeVisible();
         }
-        const title = await titleInput.inputValue();
+        const { title } = logoRequest.request().postDataJSON() as { title: string };
+        const { id: logoRequestId } = (await logoRequest.json()) as { id: string };
+        await completeLogoRequest(logoWorkspace, logoRequestId);
         const optionLabel = chooseLogo ? 'Logo option 2' : 'Logo option 1';
         const option = page.getByRole('button', { name: optionLabel, exact: true });
         await expect(option).toBeVisible();
@@ -244,11 +282,13 @@ for (const viewport of [
           logoMeta: { aiGenerated: boolean; source: string };
         };
         expect(savedTitle).toBe(title);
-        expect(logoMeta).toMatchObject({ aiGenerated: false, source: 'ogm-wordmark' });
+        expect(logoMeta).toMatchObject({ aiGenerated: true, source: 'mock-broker/codex-cli' });
         expect(logoUrl).toBeTruthy();
         const logo = await context.request.get(new URL(logoUrl, webOrigin).href);
         expect(logo.ok()).toBe(true);
-        expect((await logo.body()).equals(optionBytes)).toBe(true);
+        const savedLogo = await logo.body();
+        expect(savedLogo.equals(optionBytes)).toBe(true);
+        expect((await sharp(savedLogo).stats()).channels[3]?.min).toBe(0);
         const spotlight = page.locator('.games-spotlight-media');
         await expect(spotlight.locator('img.game-logo')).toHaveAttribute('src', logoUrl);
         await tap('Close game');

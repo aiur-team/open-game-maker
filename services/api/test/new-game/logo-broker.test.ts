@@ -167,10 +167,10 @@ it('accepts separated logos and rejects artwork crossing the cell boundaries', a
     const writeSheet = (offset: number, stride: number) =>
       sharp({ create: { width: 256, height: 256, channels: 4, background: '#00000000' } })
         .composite(
-          Array.from({ length: 4 }, (_, index) => ({
+          Array.from({ length: 2 }, (_, index) => ({
             input: logo,
-            left: offset + (index % 2) * stride,
-            top: offset + Math.floor(index / 2) * stride,
+            left: offset + index * stride,
+            top: 64,
           })),
         )
         .png()

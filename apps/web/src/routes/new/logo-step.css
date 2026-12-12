@@ -2,9 +2,10 @@
   --logo-top: max(16px, var(--safe-t));
   --logo-bottom: max(26px, var(--safe-b));
   display: grid;
-  grid-template-rows: 68px 1fr;
+  grid-template-rows: 68px minmax(0, 1fr);
   gap: 16px;
-  min-height: calc(100svh - var(--logo-top) - var(--logo-bottom));
+  height: calc(100svh - var(--logo-top) - var(--logo-bottom));
+  min-height: 420px;
   margin-inline: clamp(-2px, calc(var(--safe-l) - 16px), 0px) clamp(-2px, calc(var(--safe-r) - 16px), 0px);
 }
 
@@ -28,7 +29,7 @@
 
 .new-logo-back {
   justify-self: start;
-  /* The app's persistent home link stays alongside the artboard's Back control. */
+  /* Leave room for the app's persistent Home control. */
   margin-left: 96px;
 }
 
@@ -39,36 +40,98 @@
 }
 
 .new-logo-layout,
-.new-logo-controls,
-.new-logo-options {
+.new-logo-controls {
   display: grid;
   min-width: 0;
+  min-height: 0;
 }
 
 .new-logo-layout {
-  grid-template-rows: 224px minmax(0, 1fr);
-  gap: 14px;
+  grid-template-rows: clamp(112px, 26svh, 190px) minmax(0, 1fr);
+  gap: 16px;
 }
 
 .new-logo-controls {
-  grid-template-rows: auto auto minmax(56px, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto auto;
   gap: 12px;
+}
+
+.new-logo-history {
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  margin-bottom: 10px;
+}
+
+.new-logo-thread {
+  display: flex;
+  flex-direction: column;
+  margin-top: auto;
+  gap: 10px;
+}
+
+.new-logo-message {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.new-logo-message > button {
+  align-self: start;
+}
+
+.new-logo-font-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.new-logo-draft-fonts {
+  grid-column: 2;
+  display: flex;
+  align-items: start;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.new-logo-response {
+  width: 84%;
+  padding: 8px;
 }
 
 .new-logo-options {
+  display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+  gap: 8px;
 }
 
-.new-logo-options > p {
-  grid-column: 1 / -1;
-  margin-block: 8px;
+.new-logo-compose {
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: end;
+  gap: 8px;
 }
 
-.new-logo-actions {
+.new-logo-fonts {
+  grid-column: 1;
+  width: 52px;
+  height: 52px;
+}
+
+.new-logo-composer {
+  grid-column: 2;
+  min-width: 0;
+}
+
+.new-logo-actions,
+.new-logo-font-actions {
   display: flex;
   align-items: center;
-  align-self: end;
   gap: 10px;
 }
 
@@ -80,73 +143,70 @@
   flex: 1;
 }
 
+.new-logo-font-dialog.ogm-glass-sheet {
+  inset: auto;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50%;
+  width: min(calc(100% - 32px), 360px);
+  max-height: calc(100% - 32px);
+  padding: 20px;
+  gap: 12px;
+}
+
+.new-logo-font-dialog form {
+  display: grid;
+  gap: 12px;
+}
+
 @media (orientation: landscape) and (max-height: 540px) {
   .new-logo-step {
     --logo-bottom: max(14px, var(--safe-b));
-    grid-template-rows: 52px minmax(0, 1fr);
+    grid-template-rows: 50px minmax(0, 1fr);
     gap: 10px;
-    min-height: calc(100svh - var(--logo-top) - var(--logo-bottom) + 2px);
+    min-height: 260px;
     margin-top: 2px;
   }
 
   .new-logo-layout {
+    --ogm-logo-option-height: 64px;
     grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);
     grid-template-rows: minmax(0, 1fr);
-    gap: 16px;
   }
 
   .new-logo-controls {
-    --ogm-logo-title-height: 48px;
-    --ogm-logo-option-height: clamp(64px, 24.7vh, 96px);
-    --ogm-logo-option-ratio: auto;
-    --ogm-logo-skip-padding: 18px;
-    grid-template-columns: minmax(0, 1fr) 76px;
-    grid-template-rows: auto minmax(0, 1fr);
-    gap: 10px;
-  }
-
-  .new-logo-title {
-    grid-column: 1 / -1;
-  }
-
-  .new-logo-options {
+    grid-template-columns: minmax(0, 1fr) 64px;
+    grid-template-rows: minmax(0, 1fr) auto;
     gap: 8px;
   }
 
-  .new-logo-preview {
-    --ogm-logo-width: 100%;
+  .new-logo-history {
+    grid-column: 1 / -1;
+    margin-bottom: 0;
   }
 
   .new-logo-actions {
-    grid-column: 2;
-    flex-direction: column;
+    align-self: end;
   }
 
   .new-logo-actions > * {
-    width: 100%;
-  }
-
-  .new-logo-actions > :first-child {
     height: 52px;
   }
 
-  .new-logo-actions > :last-child {
-    flex: none;
-    height: var(--ogm-logo-option-height);
+  .new-logo-actions > .ogm-logo-skip {
+    display: none;
   }
 }
 
 @media (min-width: 960px) and (min-height: 541px) {
   .new-logo-step {
-    --ogm-logo-skip-padding: 26px;
-    grid-template-rows: 80px auto;
-    align-content: start;
+    grid-template-rows: 80px minmax(0, 700px);
     gap: 24px;
   }
 
   .new-logo-layout {
+    --ogm-logo-option-height: 130px;
     width: min(100%, 1120px);
-    min-height: min(620px, 69vh);
     margin-inline: auto;
     grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
@@ -155,15 +215,18 @@
 
   .new-logo-preview {
     --ogm-logo-preview-radius: 28px;
-    --ogm-logo-width: 100%;
+    height: min(620px, 100%);
   }
 
-  .new-logo-controls,
-  .new-logo-options {
-    gap: 16px;
+  .new-logo-controls {
+    gap: 14px;
+  }
+
+  .new-logo-history {
+    margin-bottom: 0;
   }
 
   .new-logo-actions {
-    gap: 12px;
+    margin-top: 4px;
   }
 }

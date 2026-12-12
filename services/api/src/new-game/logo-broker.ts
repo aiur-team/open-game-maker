@@ -12,7 +12,9 @@ import {
 import { defaultProcessing } from '@ogm/contracts';
 import sharp from 'sharp';
 import { z } from 'zod';
+import { HttpError } from '../app/errors.js';
 import { safeMediaFile } from '../catalog/media.js';
+import { productionCatalog } from '../catalog/production.js';
 
 const inbox = '.gm-mock';
 const output = `${inbox}/new-game-logos`;
@@ -20,7 +22,7 @@ const maxBytes = 16 * 1024 * 1024;
 const packBatchSize = 4;
 const minReferences = 2;
 const maxReferences = 4;
-export const logoOptionCount = 4;
+export const logoOptionCount = 2;
 const resultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), model: z.literal('codex-cli'), cost_usd: z.literal(0) }),
   z.object({ ok: z.literal(false) }),
@@ -28,6 +30,41 @@ const resultSchema = z.discriminatedUnion('ok', [
 
 export type LogoBrokerResult = { state: 'pending' | 'failed' } | { state: 'ready'; images: Buffer[]; source: string };
 type LogoReferences = { paths: string[]; cards: CardSource[] };
+type LogoDirection = {
+  look?: string;
+  vibe?: string;
+  messages?: string[];
+  fonts?: { like?: { family: string; categories: string[] }; dislike?: { family: string; categories: string[] } };
+};
+
+export function logoLookDirection(lookId: string): string | undefined {
+  for (const family of loadFamilies()) {
+    if (family.id === lookId && family.creation_choice) return `${family.label}, ${family.fidelity}`;
+    const set = family.sets.find(({ id }) => id === lookId);
+    if (set) return [set.label, ...Object.values(set.traits)].join(', ');
+  }
+  return undefined;
+}
+
+/** Send catalogue font styles as direction. Font files stay within the library. */
+export async function logoFontDirection(
+  fonts: { like?: string; dislike?: string } | undefined,
+): Promise<LogoDirection['fonts']> {
+  if (!fonts?.like && !fonts?.dislike) return undefined;
+  const catalog = await productionCatalog();
+  if (!catalog) throw new HttpError(503, 'logo_font_catalog_unavailable');
+  const resolve = (id: string | undefined) => {
+    if (!id) return undefined;
+    const asset = catalog.assets.find((item) => item.id === id && item.kind === 'font');
+    if (!asset?.font || !asset.previews.source || !asset.rights.uses.includes('in-game'))
+      throw new HttpError(400, 'invalid_logo_font');
+    return { family: asset.font.family, categories: asset.font.categories ?? [] };
+  };
+  const like = resolve(fonts.like);
+  const dislike = resolve(fonts.dislike);
+  if (like && dislike && like.family === dislike.family) throw new HttpError(400, 'conflicting_logo_fonts');
+  return { like, dislike };
+}
 
 function allowsRemoteProcessing(card: ResolvedCard): boolean {
   return card.rights?.processing !== 'local-only' && defaultProcessing(card.resolved.license, card.status) === 'any';
@@ -83,7 +120,7 @@ export async function logoLookReferences(assetsRoot: string, lookId: string): Pr
 /** The broker calls the existing signed-in image generator, with its paid comparison disabled. */
 export async function enqueueLogoSheet(
   workspace: string,
-  request: { id: string; title: string; references: LogoReferences; expiresAt: number },
+  request: { id: string; title: string; direction: LogoDirection; references: LogoReferences; expiresAt: number },
 ): Promise<void> {
   const directory = join(workspace, inbox, 'requests');
   const privateDirectory = { recursive: true, mode: 0o700 };
@@ -95,11 +132,12 @@ export async function enqueueLogoSheet(
       id: request.id,
       kind: 'new-game-logo',
       title: request.title,
+      direction: request.direction,
       expiresAt: request.expiresAt,
       refs: request.references.paths,
       referenceCards: request.references.cards,
       out: output,
-      aspect: '1:1',
+      aspect: '3:2',
     }),
     { mode: 0o600 },
   );
@@ -117,15 +155,16 @@ export async function readLogoSheet(workspace: string, id: string): Promise<Logo
     const image = sharp(await readFile(imagePath), { limitInputPixels: 4_194_304 });
     const { width, height, format, hasAlpha } = await image.metadata();
     if (format !== 'png' || !hasAlpha || width < 128 || height < 128) return { state: 'failed' };
-    const cellWidth = Math.floor(width / 2);
-    const cellHeight = Math.floor(height / 2);
+    if (width % logoOptionCount !== 0) return { state: 'failed' };
+    const cellWidth = width / logoOptionCount;
+    const cellHeight = height;
     const cells = await Promise.all(
       Array.from({ length: logoOptionCount }, (_, index) =>
         image
           .clone()
           .extract({
-            left: (index % 2) * cellWidth,
-            top: Math.floor(index / 2) * cellHeight,
+            left: index * cellWidth,
+            top: 0,
             width: cellWidth,
             height: cellHeight,
           })

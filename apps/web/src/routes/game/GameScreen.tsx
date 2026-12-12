@@ -174,6 +174,7 @@ export function GameScreen({
     queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
     queryFn: () => getGame(gameId),
     enabled: gameId !== '',
+    refetchInterval: ({ state }) => (state.data?.logoStatus === 'pending' ? 5000 : false),
   });
   const me = useAdminMe(Boolean(session));
   const canCreate = creatorCapability && me.data?.capability === 'creator';

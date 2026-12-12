@@ -54,6 +54,11 @@ A pasted file or an image's bytes are served one at a time from
 `GET /internal/new-game/requests/:requestId/attachments/:attachmentId`, with the row's content type. An attachment id
 that belongs to another request is `404`.
 
+Once available, the chosen game's logo appears as `logo` in the private context with its attachment id, filename,
+MIME type and provenance. The same scoped attachment route serves its PNG. A linked logo that is unavailable reports
+`logoStatus` as `pending` or `failed`. A media worker can also retrieve its own game's logo through its existing
+workspace grant. The worker's ticket and game must match that grant.
+
 ### Authorisation
 
 The route accepts either credential and nothing else — a user session cannot read it:
@@ -73,15 +78,20 @@ which request ids exist.
 
 ## Logo generation
 
-The Logo step can continue with a typeset wordmark while image generation runs. To enable image options, set
-`OGM_NEW_GAME_LOGO_WORKSPACE` in both `api.env` and `mock-broker.env` to the same private directory writable by the API
-and the broker. Point `OGM_ASSETS_ROOT` (API) and `MOCK_LIBRARY` (broker) at the same asset library so they can use the
-selected look's style references. Restart the API and the repository's `ogm-mock-broker` unit with the updated environments.
+The Logo chat starts a default generation for the game title and selected look. A creator can describe a new direction
+and optionally attach fonts they like and dislike from the catalogue. Each round offers two transparent generated PNGs.
+Skip chooses the first option and lets creation continue while it is generating. A cover without ready artwork keeps
+the game's title in its accessible name.
+
+Set `OGM_NEW_GAME_LOGO_WORKSPACE` in both `api.env` and `mock-broker.env` to the same private directory writable by
+the API and the broker. Point `OGM_ASSETS_ROOT` (API) and `MOCK_LIBRARY` (broker) at the same asset library so they can use
+rights-cleared style references from the selected look. Restart the API and the repository's `ogm-mock-broker` unit with
+the updated environments.
 On a host that still runs the Executor's separate broker, complete the cutover to the repository unit before enabling
 this queue. See the [Executor broker runbook](../../ops/patches/ogm-mock-broker-scope.md) for the single-broker requirement.
 
-The broker uses its signed-in Codex image generator for logo requests. The API records the generator as the source
-of its options and records the wordmark source when a typeset option is used.
+The broker uses its signed-in Codex image generator. The API records the AI-generated flag and the generator source
+for each logo. The Games cover, detail view and loading screen use the selected PNG with title-free artwork.
 
 ## Automatic planning
 

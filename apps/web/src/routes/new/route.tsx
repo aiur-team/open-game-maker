@@ -12,7 +12,7 @@ function MakerWizard({ waiting }: { waiting: boolean }) {
   // Keep the active Talk draft alive while a renewed session is being checked.
   return (
     <div hidden={waiting} style={{ display: waiting ? 'none' : 'contents' }}>
-      <NewGameScreen />
+      <NewGameScreen visible={!waiting} />
     </div>
   );
 }
@@ -21,9 +21,9 @@ function MakerScreen() {
   const { data: session } = useSession();
   const me = useAdminMe(Boolean(session));
   const userId = session?.user?.id;
-  const waiting = me.isPending || me.attested === false;
+  const waiting = me.isPending || me.isError || me.attested === false;
   /* Do not expose creation controls until the account's capability is known. */
-  if (me.isError || !userId) return null;
+  if (!userId) return null;
   if (!waiting && (me.data?.user?.id !== userId || me.data?.capability !== 'creator'))
     return <Navigate to="/all" replace />;
   return <MakerWizard key={userId} waiting={waiting} />;

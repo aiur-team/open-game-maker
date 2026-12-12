@@ -108,9 +108,9 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
     return json(route, {
       id: `logo-batch-${state.logoRequests.length}`,
       status: 'ready',
-      options: Array.from({ length: 4 }, (_, option) => ({
-        index: option + 4,
-        url: `/e2e/logo-${option}.svg`,
+      options: [0, 1].map((index) => ({
+        index,
+        url: `/e2e/logo-${state.logoRequests.length}-${index}.svg`,
         meta: { aiGenerated: true, source: 'browser fixture' },
       })),
     });
@@ -216,7 +216,7 @@ function agreedScope() {
   return {
     session_id: sessionId,
     revision: 1,
-    title: 'Moonlit Delivery',
+    title: 'Adventure',
     summary: 'Deliver bread between three floating islands.',
     scope: { included: ['three islands'], excluded: ['online multiplayer'] },
     tickets: [

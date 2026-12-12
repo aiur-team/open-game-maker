@@ -93,4 +93,22 @@ describe('new game route', () => {
     rerender(newRoute());
     expect(screen.getByRole('textbox', { name: 'Game title' })).toHaveValue('Lantern Bay');
   });
+
+  it('keeps an opened wizard through an account lookup failure while hiding its controls', () => {
+    abandonDraft.mockClear();
+    access.capability = 'creator';
+    access.failed = false;
+    access.attested = true;
+    const { rerender } = renderNew();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Game title' }), { target: { value: 'Lantern Bay' } });
+
+    access.failed = true;
+    rerender(newRoute());
+    expect(screen.queryByRole('textbox', { name: 'Game title' })).toBeNull();
+    expect(abandonDraft).not.toHaveBeenCalled();
+
+    access.failed = false;
+    rerender(newRoute());
+    expect(screen.getByRole('textbox', { name: 'Game title' })).toHaveValue('Lantern Bay');
+  });
 });

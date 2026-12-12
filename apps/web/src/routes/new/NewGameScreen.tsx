@@ -54,7 +54,7 @@ const testState: { step: StepKey; picks: NewGameChoices; sessionId?: string } = 
 };
 let testApiRegistered = false;
 
-export function NewGameScreen() {
+export function NewGameScreen({ visible = true }: { visible?: boolean }) {
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const [choices, setChoices] = useState<NewGameChoices>({});
@@ -84,12 +84,7 @@ export function NewGameScreen() {
     vibe: [choices.family?.other, vibe].filter(Boolean).join(', ').slice(0, 200) || undefined,
   };
   const titleSuggestion = suggestedGameTitle(choices);
-  const logo = useNewGameLogo(step === 'logo', titleSuggestion, logoLook);
-  const logoScene = selectedFamily?.showcase?.stops[0];
-  const lookImage =
-    logoScene?.region?.posterUrl ??
-    logoScene?.tileFallbackUrl ??
-    selectedFamily?.packs.find((pack) => pack.thumbnailUrl)?.thumbnailUrl;
+  const logo = useNewGameLogo(step === 'logo' && visible, titleSuggestion, logoLook);
   const availableSettings = selectedFamily?.packs.some((pack) => pack.settings?.length)
     ? selectedFamily.packs.flatMap((pack) => pack.settings ?? [])
     : undefined;
@@ -139,7 +134,7 @@ export function NewGameScreen() {
     retainDraft();
     let gameId: string;
     const title = scope.title;
-    const logoSelection = logo.confirmed?.title === title ? logo.confirmed.selection : logoLook;
+    const logoSelection = await logo.finishSelection(title);
     try {
       gameId = await ensureGame(choices, { title, logo: logoSelection });
       const inventory = await loadAdjustInventory(adjust, adjustStyles, true);
@@ -235,7 +230,7 @@ export function NewGameScreen() {
     return (
       <LogoStep
         model={logo}
-        background={lookImage}
+        visible={visible}
         step={stepIndex + 1}
         total={STEP_ORDER.length}
         onBack={back}

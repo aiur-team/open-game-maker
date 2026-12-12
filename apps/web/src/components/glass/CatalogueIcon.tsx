@@ -90,8 +90,6 @@ const paths: Record<string, ReactNode> = {
   ),
   back: <path d="M15 5l-7 7 7 7" />,
   next: <path d="M5 12h14M13 6l6 6-6 6" />,
-  refresh: <path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4" />,
-  sparkle: <path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z" />,
   close: <path d="M6 6l12 12M18 6L6 18" />,
   filter: <path d="M4 5h16l-6 7.5V19l-4-2v-4.5z" />,
   art: (
@@ -150,7 +148,6 @@ const centre: Record<string, [number, number]> = {
   NoAI: [0, -0.5],
   search: [0.5, 0.5],
   back: [-0.5, 0],
-  sparkle: [0, -2.5],
   audio: [0, 0.5],
   'ui-sound': [0.5, 0],
   font: [0.5, 0],

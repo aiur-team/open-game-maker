@@ -134,21 +134,23 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await activate(page, 'Skip');
   await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Logo option 1' })).toHaveAttribute('aria-pressed', 'true');
-  await page.getByRole('textbox', { name: 'Game title' }).fill('Moonlit Delivery');
-  await activate(page, 'New logo options');
-  await activate(page, 'Logo option 3');
-  await expect(page.getByRole('img', { name: 'Moonlit Delivery logo' })).toHaveAttribute('src', '/e2e/logo-2.svg');
+  await page.getByRole('textbox', { name: 'Describe your logo' }).fill('Draw chunky gold lettering.');
+  await activate(page, 'Send');
+  const replies = page.getByRole('group', { name: 'Generated logos' });
+  await expect(replies).toHaveCount(2);
+  await replies.last().getByRole('button', { name: 'Logo option 2' }).click();
+  await expect(page.getByRole('img', { name: 'Adventure logo' })).toHaveAttribute('src', '/e2e/logo-2-1.svg');
   await activate(page, 'Next');
 
   await expect(page.getByText('“Moonlit”')).toBeVisible();
   await expect(page.getByText('Three small islands will make a good first version.')).toBeVisible();
   expect(routes.logoRequests.at(-1)).toMatchObject({
-    title: 'Moonlit Delivery',
+    title: 'Adventure',
     lookId: 'smallscaleint',
-    refresh: true,
+    messages: ['Draw chunky gold lettering.'],
   });
   expect(routes.scopeRequests[0]).toMatchObject({
-    choices: { family: 'smallscaleint', pov: 'isometric', title: 'Moonlit Delivery' },
+    choices: { family: 'smallscaleint', pov: 'isometric', title: 'Adventure' },
   });
   expect(routes.gameCreations).toBe(0);
   await page.getByRole('textbox', { name: 'Message the builder' }).fill('Keep the first version small.');
@@ -169,8 +171,8 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await expect(page.getByRole('button', { name: 'Queue for the reset' })).toBeVisible();
   expect(routes.gameCreations).toBe(1);
   expect(routes.gameRequests[0]).toMatchObject({
-    title: 'Moonlit Delivery',
-    logo: { requestId: 'logo-batch-2', index: 6 },
+    title: 'Adventure',
+    logo: { requestId: 'logo-batch-2', index: 1 },
   });
   expect(routes.allowlistChanges).toEqual([{ method: 'POST', ids: ['e2e:smallscaleint-knight'] }]);
   await activate(page, 'Queue for the reset');

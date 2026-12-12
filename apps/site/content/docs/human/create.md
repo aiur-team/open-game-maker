@@ -16,7 +16,7 @@ Choose a style family: pixel, low poly, isometric and more. One style per game k
 
 ## Choose a logo
 
-After Sound, preview logos over your selected look. Edit the title for new options. Pick a logo or skip to use the first. It appears on the cover, in game details and while loading.
+Describe your logo in the chat after Sound. Add optional font likes or dislikes from the catalogue. Choose a logo or skip to use the first. It appears on covers, details and loading screens.
 
 ## Bring your own assets
 

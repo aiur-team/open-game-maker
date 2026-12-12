@@ -74,6 +74,96 @@ describe('games routes', () => {
     expect(one).toBeGreaterThan(0);
     expect(six).toBe(one);
   });
+
+  it('keeps build art while the wizard logo generates and uses the chosen PNG once ready', async () => {
+    const deps = makeDeps();
+    seedFamily(deps);
+    deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue');
+    const requestId = '47500000-0000-4000-8000-000000000010';
+    const first = await deps.blobStore.put(Buffer.from('first logo'), 'image/png');
+    const second = await deps.blobStore.put(Buffer.from('selected logo'), 'image/png');
+    deps.db
+      .insert(schema.newGameLogoRequests)
+      .values({
+        id: requestId,
+        ownerId: creator.userId,
+        title: 'Lantern Bay',
+        createdAt: new Date().toISOString(),
+        status: 'pending',
+      })
+      .run();
+    const game = createGameRow(deps.db, {
+      ownerId: creator.userId,
+      title: 'Lantern Bay',
+      repoVisibility: 'private',
+      newGameLogo: { requestId, index: null },
+    });
+    deps.db
+      .insert(schema.branches)
+      .values({
+        id: 'branch-with-wizard-logo',
+        gameId: game.id,
+        name: 'main',
+        gitRef: 'main',
+        latestBuildId: 'build1',
+        status: 'active',
+        createdBy: creator.userId,
+        createdAt: now,
+      })
+      .run();
+    const directory = join(deps.config.gamesRoot, game.id, 'build1');
+    mkdirSync(join(directory, 'media'), { recursive: true });
+    for (const file of ['thumbnail.png', 'landscape.png', 'old-logo.png']) {
+      writeFileSync(join(directory, 'media', file), 'fixture');
+    }
+    writeFileSync(join(directory, '.complete'), '');
+    const manifest = { logo: 'media/old-logo.png', loading: { landscape: 'media/landscape.png' } };
+    const writeManifest = (logoInArt: boolean) =>
+      writeFileSync(join(directory, 'manifest.json'), JSON.stringify({ ...manifest, logoInArt }));
+    writeManifest(true);
+    const { app } = await makeApp(deps);
+    const get = (path: string) => app.request(path, { headers: asUser(creator.userId) });
+    const detail = `/api/v1/games/${game.id}`;
+    const pendingMedia = {
+      logoStatus: 'pending',
+      logoInArt: true,
+      logoUrl: expect.stringContaining('/media/old-logo.png'),
+      coverUrl: expect.stringContaining('/media/thumbnail.png'),
+      loadingUrls: { landscape: expect.stringContaining('/media/landscape.png') },
+    };
+    expect(await (await get(detail)).json()).toMatchObject(pendingMedia);
+    expect(await (await get('/api/v1/games')).json()).toMatchObject({ games: [pendingMedia] });
+    deps.db
+      .update(schema.newGameLogoRequests)
+      .set({ status: 'ready', generated: { hashes: [first.hash, second.hash], source: 'mock-broker/codex-cli' } })
+      .where(eq(schema.newGameLogoRequests.id, requestId))
+      .run();
+    const chosen = await app.request(detail, {
+      method: 'PATCH',
+      headers: { ...asUser(creator.userId), 'content-type': 'application/json' },
+      body: JSON.stringify({ logo: { requestId, index: 1 } }),
+    });
+    expect(chosen.status).toBe(200);
+    const baked = await (await get(detail)).json();
+    expect(baked).toMatchObject({
+      logoInArt: false,
+      logoUrl: expect.stringContaining('/new-game-logo/'),
+      logoMeta: { aiGenerated: true, source: 'mock-broker/codex-cli' },
+    });
+    expect(baked).not.toHaveProperty('coverUrl');
+    expect(baked).not.toHaveProperty('loadingUrls');
+    const { games } = await (await get('/api/v1/games')).json();
+    expect(games[0]).toMatchObject({ logoUrl: baked.logoUrl, logoInArt: false });
+    expect(games[0]).not.toHaveProperty('coverUrl');
+    expect(await (await get(baked.logoUrl)).text()).toBe('selected logo');
+
+    writeManifest(false);
+    expect(await (await get(detail)).json()).toMatchObject({
+      logoUrl: baked.logoUrl,
+      coverUrl: expect.stringContaining('/media/thumbnail.png'),
+      loadingUrls: { landscape: expect.stringContaining('/media/landscape.png') },
+    });
+  });
   it('returns an owner name and an editable creator override in the list and detail', async () => {
     const deps = makeDeps();
     seedFamily(deps);

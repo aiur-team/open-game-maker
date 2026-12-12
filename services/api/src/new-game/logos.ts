@@ -8,8 +8,14 @@ import { HttpError } from '../app/errors.js';
 import type { AppDeps } from '../app/types.js';
 import { readBlob } from '../build-chat/attachments.js';
 import type { GameRow } from '../games/games.js';
-import { enqueueLogoSheet, logoLookReferences, logoOptionCount, readLogoSheet } from './logo-broker.js';
-import { logoWordmark } from './logo-wordmark.js';
+import {
+  enqueueLogoSheet,
+  logoFontDirection,
+  logoLookDirection,
+  logoLookReferences,
+  logoOptionCount,
+  readLogoSheet,
+} from './logo-broker.js';
 
 const table = schema.newGameLogoRequests;
 type LogoRequest = typeof table.$inferSelect;
@@ -19,8 +25,7 @@ const optionIndex = z
   .number()
   .int()
   .min(0)
-  .max(logoOptionCount * 2 - 1);
-const isGenerated = (index: number) => index >= logoOptionCount;
+  .max(logoOptionCount - 1);
 const look = {
   lookId: z
     .string()
@@ -28,8 +33,25 @@ const look = {
     .optional(),
   vibe: z.string().trim().min(1).max(200).optional(),
 };
+const fontId = z.string().trim().min(1).max(300).optional();
 export const logoRequestBody = z
-  .object({ title: z.string().trim().min(1).max(120), refresh: z.boolean().optional(), ...look })
+  .object({
+    title: z
+      .string()
+      .trim()
+      .min(1)
+      .max(120)
+      .regex(/[^\p{C}\s]/u),
+    refresh: z.boolean().optional(),
+    requestKey: requestId.transform((value) => value.toLowerCase()).optional(),
+    messages: z.array(z.string().trim().min(1).max(500)).max(8).optional(),
+    fonts: z
+      .object({ like: fontId, dislike: fontId })
+      .strict()
+      .refine(({ like, dislike }) => !like || like !== dislike)
+      .optional(),
+    ...look,
+  })
   .strict();
 export const logoChoice = z.union([
   z.object({ requestId, index: optionIndex.optional() }).strict(),
@@ -60,7 +82,7 @@ export function ownedLogoRequest(deps: AppDeps, ownerId: string, id: string): Lo
 
 function writeRequest(deps: AppDeps, ownerId: string, input: LogoInput, status: LogoRequest['status']): LogoRequest {
   const request: LogoRequest = {
-    id: randomUUID(),
+    id: input.requestKey ?? randomUUID(),
     ownerId,
     title: input.title,
     lookId: input.lookId ?? null,
@@ -101,10 +123,22 @@ function recentRequest(deps: AppDeps, ownerId: string, input: LogoInput): LogoRe
 
 export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: LogoInput): Promise<LogoRequest> {
   const { newGameLogoWorkspace, assetsRoot } = deps.config;
-  const configured = !!(newGameLogoWorkspace && assetsRoot && input.lookId);
+  const configured = !!newGameLogoWorkspace;
   const request = deps.sqlite
     .transaction(() => {
-      if (!input.refresh) {
+      if (input.requestKey) {
+        const existing = findRequest(deps, input.requestKey);
+        if (existing) {
+          if (
+            existing.ownerId !== ownerId ||
+            existing.title !== input.title ||
+            existing.lookId !== (input.lookId ?? null) ||
+            existing.vibe !== (input.vibe ?? null)
+          )
+            throw new HttpError(409, 'logo_request_key_used');
+          return { request: existing, enqueue: false };
+        }
+      } else if (!input.refresh && !input.messages?.length && !input.fonts?.like && !input.fonts?.dislike) {
         const existing = recentRequest(deps, ownerId, input);
         if (existing) return { request: existing, enqueue: false };
       }
@@ -125,20 +159,29 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
       return { request: writeRequest(deps, ownerId, input, enqueue ? 'pending' : 'fallback'), enqueue };
     })
     .immediate();
-  if (!request.enqueue || !newGameLogoWorkspace || !assetsRoot || !input.lookId)
-    return settleLogoOptions(deps, request.request);
+  if (!request.enqueue || !newGameLogoWorkspace) return settleLogoOptions(deps, request.request);
   try {
-    const references = await logoLookReferences(assetsRoot, input.lookId);
-    if (references.paths.length < 2) return finishPendingRequest(deps, request.request, 'fallback');
+    const [references, fonts] = await Promise.all([
+      assetsRoot && input.lookId ? logoLookReferences(assetsRoot, input.lookId) : { paths: [], cards: [] },
+      logoFontDirection(input.fonts),
+    ]);
     await enqueueLogoSheet(newGameLogoWorkspace, {
       id: request.request.id,
       title: input.title,
+      direction: {
+        look: input.lookId ? logoLookDirection(input.lookId) : undefined,
+        vibe: input.vibe,
+        messages: input.messages,
+        fonts,
+      },
       references,
       expiresAt: generationDeadline(request.request),
     });
     return request.request;
-  } catch {
-    return finishPendingRequest(deps, request.request, 'fallback');
+  } catch (error) {
+    const failed = finishPendingRequest(deps, request.request, 'fallback');
+    if (error instanceof HttpError) throw error;
+    return failed;
   }
 }
 
@@ -147,18 +190,17 @@ export function chooseGameLogo(
   ownerId: string,
   title: string,
   choice: z.infer<typeof logoChoice> = {},
-): LogoSelection {
+): LogoSelection | null {
   if ('requestId' in choice) {
     const logo = ownedLogoRequest(deps, ownerId, choice.requestId);
     if (logo.title !== title) throw new HttpError(409, 'logo_title_changed');
-    if (choice.index !== undefined && isGenerated(choice.index) && !logo.generated)
+    if (choice.index !== undefined && !logo.generated?.hashes[choice.index])
       throw new HttpError(409, 'logo_options_pending');
     return { requestId: logo.id, index: choice.index ?? null };
   }
-  // Direct Talk, rapid Skip, and older clients can create before the options endpoint returns.
-  const input = { title, ...choice };
-  const request = recentRequest(deps, ownerId, input) ?? writeRequest(deps, ownerId, input, 'fallback');
-  return { requestId: request.id, index: null };
+  // Rapid Skip can link a reserved request while the options endpoint prepares its inputs.
+  const request = recentRequest(deps, ownerId, { title, ...choice });
+  return request ? { requestId: request.id, index: null } : null;
 }
 
 export function settleLogoOptions(deps: AppDeps, request: LogoRequest): Promise<LogoRequest> {
@@ -194,31 +236,27 @@ async function ingestLogoSheet(deps: AppDeps, request: LogoRequest): Promise<Log
   return request;
 }
 
-function logoMeta(request: LogoRequest, index: number) {
-  return isGenerated(index) && request.generated
-    ? { aiGenerated: true, source: request.generated.source }
-    : { aiGenerated: false, source: 'ogm-wordmark' };
-}
+const logoMeta = (source: string) => ({ aiGenerated: true, source });
 
 const previewPath = (id: string, index: number) => `/api/v1/new-game/logos/${id}/${index}.png`;
 
 export function logoOptionsView(request: LogoRequest) {
-  const first = request.generated ? logoOptionCount : 0;
+  const generated = request.generated;
   return {
     id: request.id,
-    status: request.status === 'pending' ? 'pending' : 'ready',
-    options: Array.from({ length: logoOptionCount }, (_, offset) => {
-      const index = first + offset;
-      return { index, url: previewPath(request.id, index), meta: logoMeta(request, index) };
-    }),
+    status: generated ? 'ready' : request.status === 'pending' ? 'pending' : 'failed',
+    options:
+      generated?.hashes.map((_, index) => ({
+        index,
+        url: previewPath(request.id, index),
+        meta: logoMeta(generated.source),
+      })) ?? [],
   };
 }
 
 export async function logoBytes(deps: AppDeps, request: LogoRequest, index: number): Promise<Buffer> {
   if (!optionIndex.safeParse(index).success) throw new HttpError(404, 'logo_not_found');
-  if (!isGenerated(index))
-    return logoWordmark(request.title, [request.lookId, request.vibe, request.id].join(':'), index);
-  const hash = request.generated?.hashes[index - logoOptionCount];
+  const hash = request.generated?.hashes[index];
   if (!hash) throw new HttpError(404, 'logo_not_found');
   const bytes = await readBlob(deps.blobStore, hash);
   if (!bytes) throw new HttpError(404, 'logo_not_found');
@@ -234,28 +272,37 @@ export function gameLogoRequests(deps: AppDeps, games: GameRow[]): Map<string, L
   return new Map(rows.map((row) => [row.id, row]));
 }
 
-export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
+export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
   const choice = game.newGameLogo;
-  if (!choice) return {};
+  if (!choice) return undefined;
   const row = requests ? requests.get(choice.requestId) : findRequest(deps, choice.requestId);
-  if (!row) return {};
+  if (!row || row.ownerId !== game.ownerId) return { status: 'failed' as const };
   const request = choice.index === null ? await settleLogoOptions(deps, row).catch(() => row) : row;
-  const index = choice.index ?? (request.generated ? logoOptionCount : 0);
+  const index = choice.index ?? 0;
+  const generated = request.generated;
+  const hash = generated?.hashes[index];
+  return hash
+    ? { status: 'ready' as const, requestId: request.id, index, hash, source: generated.source }
+    : { status: request.status === 'pending' ? ('pending' as const) : ('failed' as const) };
+}
+
+export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
+  const logo = await gameLogoSelection(deps, game, requests);
+  if (!logo) return {};
+  if (logo.status !== 'ready') return { logoStatus: logo.status };
   return {
-    logoUrl: `/api/v1/games/${encodeURIComponent(game.id)}/new-game-logo/${gameLogoFile(request.id, index)}`,
-    logoMeta: logoMeta(request, index),
-    logoImage: undefined,
+    logoUrl: `/api/v1/games/${encodeURIComponent(game.id)}/new-game-logo/${gameLogoFile(logo.requestId, logo.index)}`,
+    logoMeta: logoMeta(logo.source),
   };
 }
 
 export async function gameLogoBytes(deps: AppDeps, game: GameRow, path: string): Promise<Buffer> {
-  const choice = game.newGameLogo;
-  if (!choice) throw new HttpError(404, 'logo_not_found');
-  const request = findRequest(deps, choice.requestId);
-  const indices = choice.index === null ? [0, logoOptionCount] : [choice.index];
-  const index = indices.find((candidate) => path === gameLogoFile(choice.requestId, candidate));
-  if (!request || index === undefined) throw new HttpError(404, 'logo_not_found');
-  return logoBytes(deps, request, index);
+  const selected = await gameLogoSelection(deps, game);
+  if (selected?.status !== 'ready' || path !== gameLogoFile(selected.requestId, selected.index))
+    throw new HttpError(404, 'logo_not_found');
+  const bytes = await readBlob(deps.blobStore, selected.hash);
+  if (!bytes) throw new HttpError(404, 'logo_not_found');
+  return bytes;
 }
 
 export function logoImageResponse(bytes: Buffer): Response {

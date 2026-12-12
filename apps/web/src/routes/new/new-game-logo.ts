@@ -1,16 +1,60 @@
-import { useId, useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
+import { useQueries, type UseQueryOptions } from '@tanstack/react-query';
 
 import { api, ApiError } from '../../lib/api/client';
+import { withDeadline } from '../../lib/api/deadline';
 
 export type LogoLook = { lookId?: string; vibe?: string };
 export type LogoSelection = { requestId: string; index?: number } | LogoLook;
-
-type LogoBatch = {
-  id: string;
-  status: 'pending' | 'ready' | 'failed';
-  options: { index: number; url: string; meta: { aiGenerated: boolean; source: string } }[];
+export type LogoFontFeedback = { like?: { id: string; label: string }; dislike?: { id: string; label: string } };
+type LogoOption = { index: number; url: string; meta: { aiGenerated: boolean; source: string } };
+type LogoBatch = { id: string; status: 'pending' | 'ready' | 'failed'; options: LogoOption[] };
+type Request = {
+  id: number;
+  requestKey: string;
+  messages: string[];
+  text?: string;
+  fonts?: LogoFontFeedback;
+  refresh?: boolean;
 };
+type Pick = { requestId: string; index: number; explicit: boolean };
+type Thread = {
+  key: string;
+  requests: Request[];
+  fonts: LogoFontFeedback;
+  pick?: Pick;
+  confirmed?: { turnId: number; index?: number };
+};
+
+export const LOGO_MESSAGE_LIMIT = 500;
+
+function postLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
+  const fonts = request.fonts && { like: request.fonts.like?.id, dislike: request.fonts.dislike?.id };
+  return api<LogoBatch>('/new-game/logos', {
+    method: 'POST',
+    json: {
+      title,
+      ...look,
+      requestKey: request.requestKey,
+      ...(request.messages.length ? { messages: request.messages } : {}),
+      ...(fonts?.like || fonts?.dislike ? { fonts } : {}),
+      ...(request.refresh ? { refresh: true } : {}),
+    },
+    signal,
+  });
+}
+
+async function queueLogoForFinish(title: string, look: LogoLook, request: Request): Promise<LogoSelection> {
+  try {
+    const { id } = await withDeadline(AbortSignal.timeout(2500), (signal) =>
+      postLogoRequest(title, look, request, signal),
+    );
+    return { requestId: id };
+  } catch {
+    // Game creation can still link a request the server reserved before the connection was lost.
+    return look;
+  }
+}
 
 function needsFreshSignIn(error: unknown) {
   return (
@@ -23,86 +67,144 @@ function needsFreshSignIn(error: unknown) {
   );
 }
 
-export function useNewGameLogo(enabled: boolean, suggestion: string, look: LogoLook) {
+function newThread(key: string): Thread {
+  return { key, requests: [newDefaultRequest()], fonts: {} };
+}
+
+function newDefaultRequest(): Request {
+  return { id: 0, requestKey: crypto.randomUUID(), messages: [] };
+}
+
+export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) {
   const wizard = useId();
-  const [titleInput, setTitle] = useState<string>();
-  const [request, setRequest] = useState<{ title: string; round: number; lookKey: string }>();
-  const [pick, setPick] = useState<{ requestId: string; index: number; options: LogoBatch['options'] }>();
-  const [confirmed, setConfirmed] = useState<{ title: string; lookKey: string; selection: LogoSelection }>();
-  const title = titleInput ?? suggestion;
-  const cleanTitle = title.trim();
-  const lookKey = JSON.stringify([look.lookId, look.vibe]);
-  const requestedTitle = request?.title === cleanTitle ? cleanTitle : suggestion;
-  const refreshRequest = request?.title === requestedTitle && request.lookKey === lookKey ? request : undefined;
-  const matchesTitle = cleanTitle === requestedTitle;
-  const initial = useQuery({
-    queryKey: ['new-game-logos', wizard, requestedTitle, look, refreshRequest?.round],
-    enabled: enabled && matchesTitle,
-    staleTime: Infinity,
-    retry: false,
-    queryFn: ({ signal }) =>
-      api<LogoBatch>('/new-game/logos', {
-        method: 'POST',
-        json: { title: requestedTitle, ...look, ...(refreshRequest ? { refresh: true } : {}) },
-        signal,
-      }),
+  const key = JSON.stringify([title, look.lookId, look.vibe]);
+  const finishDefaults = useRef(new Map<string, Request>());
+  const [saved, setThread] = useState(() => newThread(key));
+  const thread = saved.key === key ? saved : newThread(key);
+  if (saved !== thread) setThread(thread);
+  const post = useQueries<[LogoBatch, Error][]>({
+    queries: thread.requests.map((request): UseQueryOptions<LogoBatch> => ({
+      queryKey: ['new-game-logos', wizard, key, request.id, request.requestKey],
+      enabled: enabled || request.id !== 0,
+      staleTime: Infinity,
+      retry: false,
+      refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
+      queryFn: ({ signal }) => postLogoRequest(title, look, request, signal),
+    })),
   });
-  const requestId = initial.data?.id;
-  const progress = useQuery({
-    queryKey: ['new-game-logo-progress', wizard, requestId],
-    enabled: enabled && matchesTitle && Boolean(requestId) && initial.data?.status === 'pending',
-    queryFn: ({ signal }) => api<LogoBatch>(`/new-game/logos/${encodeURIComponent(requestId!)}`, { signal }),
-    refetchInterval: (query) =>
-      query.state.data?.status === 'pending' && !needsFreshSignIn(query.state.error) ? 1500 : false,
-    refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
-    initialData: initial.data,
+  const progress = useQueries<[LogoBatch, Error][]>({
+    queries: post.map(({ data: batch }, position): UseQueryOptions<LogoBatch> => ({
+      queryKey: ['new-game-logo-progress', wizard, key, position, batch?.id],
+      enabled: enabled && batch?.status === 'pending',
+      queryFn: ({ signal }) => api<LogoBatch>(`/new-game/logos/${encodeURIComponent(batch!.id)}`, { signal }),
+      refetchInterval: (query) =>
+        query.state.data?.status === 'pending' && !needsFreshSignIn(query.state.error) ? 1500 : false,
+      refetchOnWindowFocus: (query) => needsFreshSignIn(query.state.error),
+      initialData: batch,
+    })),
   });
-  const batch = progress.data ?? initial.data;
-  const activePick = pick?.requestId === requestId ? pick : undefined;
-  // The generated batch may arrive after someone chose a wordmark. Keep the exact artwork they picked on screen.
-  const options = matchesTitle ? (activePick?.options ?? batch?.options ?? []) : [];
-  const selected = activePick ? options.find(({ index }) => index === activePick.index) : options[0];
-  const busy = matchesTitle && !options.length && (initial.isPending || batch?.status === 'pending');
-  const signInRequired = matchesTitle && (needsFreshSignIn(initial.error) || needsFreshSignIn(progress.error));
-  let status: string | undefined;
-  if (busy) status = 'Generating logo options…';
-  if (matchesTitle && !options.length && (initial.isError || progress.isError || batch?.status === 'failed')) {
-    status = 'Logo options are unavailable.';
-  }
-  if (!matchesTitle && cleanTitle) status = 'Generate logo options for this title.';
+  const turns = thread.requests.map(({ id, text, fonts }, position) => {
+    const batch = progress.at(position)?.data ?? post.at(position)?.data;
+    const error = post.at(position)?.error ?? progress.at(position)?.error;
+    const status = error ? 'failed' : (batch?.status ?? 'sending');
+    return { id, text, fonts, batch, status, signInRequired: needsFreshSignIn(error) } as const;
+  });
+  const ready = [...turns].reverse().find(({ batch }) => batch?.status === 'ready');
+  const latest = turns.at(-1)!;
+  const latestPending = latest.status === 'sending' || latest.batch?.status === 'pending';
+  const byRequest = (requestId: string) => turns.find(({ batch }) => batch?.id === requestId);
+  const picked =
+    thread.pick && byRequest(thread.pick.requestId)?.batch?.options.find(({ index }) => index === thread.pick?.index);
+  const first = ready?.batch?.options[0];
+  const defaultPick = first && ready?.batch && { ...first, requestId: ready.batch.id };
+  const selected = picked && thread.pick ? { ...picked, requestId: thread.pick.requestId } : defaultPick;
+  const confirmedBatch = turns.find(({ id }) => id === thread.confirmed?.turnId)?.batch;
+  const confirmed = thread.confirmed && {
+    title,
+    selection: confirmedBatch
+      ? {
+          requestId: confirmedBatch.id,
+          ...(thread.confirmed.index !== undefined ? { index: thread.confirmed.index } : {}),
+        }
+      : look,
+  };
 
   return {
     title,
-    setTitle,
-    options,
+    turns,
+    fonts: thread.fonts,
     selected,
-    status,
-    signInRequired,
-    busy,
-    refreshDisabled: !cleanTitle || (matchesTitle && initial.isFetching),
-    refresh: () => {
-      setPick(undefined);
-      setRequest((current) => ({ title: cleanTitle, round: (current?.round ?? 0) + 1, lookKey }));
-    },
-    select: (index: number) => {
-      if (requestId) setPick({ requestId, index, options });
-    },
-    confirmed: confirmed && {
-      title: confirmed.title,
-      selection: confirmed.lookKey === lookKey ? confirmed.selection : look,
-    },
-    confirm: (index?: number) => {
-      const approvedTitle = cleanTitle || suggestion;
-      if (matchesTitle && requestId && index !== undefined) setPick({ requestId, index, options });
-      setConfirmed({
-        title: approvedTitle,
-        lookKey,
-        // Skip can reach Talk before a preview request has returned. Game creation can generate the default directly.
-        selection:
-          approvedTitle === requestedTitle && requestId
-            ? { requestId, ...(index === undefined ? {} : { index }) }
-            : look,
+    confirmed,
+    busy: turns.some(({ status }) => status === 'sending' || status === 'pending'),
+    setFonts: (fonts: LogoFontFeedback) => setThread((current) => ({ ...current, fonts })),
+    send: async (value: string) => {
+      const text = value.trim();
+      if (text.length > LOGO_MESSAGE_LIMIT) throw new RangeError('Keep each logo message to 500 characters.');
+      if (!text && !thread.fonts.like && !thread.fonts.dislike) return;
+      const requestKey = crypto.randomUUID();
+      setThread((current) => {
+        const previous = current.requests.at(-1)!;
+        const messages = text ? [...previous.messages, text].slice(-8) : previous.messages;
+        const round = { id: previous.id + 1, requestKey, text, messages, fonts: current.fonts };
+        return {
+          ...current,
+          pick: current.pick?.explicit ? current.pick : undefined,
+          requests: [...current.requests, round],
+        };
       });
+    },
+    retry: (id = latest.id) => {
+      const position = turns.findIndex((turn) => turn.id === id);
+      const turn = turns[position];
+      if (turn?.status !== 'failed') return;
+      if (turn.batch?.status === 'pending') {
+        void progress[position]?.refetch();
+      } else if (!turn.batch) {
+        void post[position]?.refetch();
+      } else {
+        const requestKey = crypto.randomUUID();
+        setThread((current) => ({
+          ...current,
+          requests: current.requests.map((request) =>
+            request.id === id ? { ...request, requestKey, refresh: true } : request,
+          ),
+        }));
+      }
+    },
+    select: (requestId: string, index: number) =>
+      setThread((current) => ({ ...current, pick: { requestId, index, explicit: true } })),
+    confirm: (action: 'skip' | 'next') => {
+      const explicit = action === 'next' && thread.pick?.explicit === true;
+      const chosen = explicit ? selected : latestPending ? undefined : defaultPick;
+      const pending = [...turns]
+        .reverse()
+        .find((turn) => turn.batch?.status === 'pending' || turn.status === 'sending');
+      const turn = chosen ? byRequest(chosen.requestId)! : (pending ?? latest);
+      setThread((current) => ({
+        ...current,
+        pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit },
+        confirmed: { turnId: turn.id, index: chosen?.index },
+      }));
+    },
+    finishSelection: (agreedTitle: string): Promise<LogoSelection> => {
+      if (agreedTitle === title) {
+        const position = thread.requests.findIndex(({ id }) => id === (thread.confirmed?.turnId ?? 0));
+        const batch = turns[position]?.batch;
+        if (batch?.status !== 'failed') {
+          if (batch)
+            return Promise.resolve({
+              requestId: batch.id,
+              ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
+            });
+          const request = thread.requests[position];
+          if (request) return queueLogoForFinish(title, look, request);
+        }
+      }
+      // A title agreed in Talk needs its own logo. Reuse that request key if Finish is retried.
+      const finishKey = JSON.stringify([agreedTitle, look.lookId, look.vibe]);
+      const request = finishDefaults.current.get(finishKey) ?? newDefaultRequest();
+      finishDefaults.current.set(finishKey, request);
+      return queueLogoForFinish(agreedTitle, look, request);
     },
   };
 }
