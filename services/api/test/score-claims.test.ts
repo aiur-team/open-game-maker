@@ -105,3 +105,25 @@ it('rejects unauthorized and tampered claims before they can occupy a record rec
   expect((await post({ payload })).status).toBe(404);
   expect(deps.db.select().from(schema.gameScores).all()).toHaveLength(1);
 });
+
+it('accepts the first score in a file after the second score was claimed by QR', async () => {
+  const { deps, store, device, post } = await fixture();
+  const scope = { gameId: ids.game, build: ids.build, profileId: store.profiles()[0]!.profileId, board: 'high' };
+  const first = store.appendScore({ ...scope, value: 1_000 });
+  const best = store.appendScore({ ...scope, value: 2_000 });
+  const claim = await post({ payload: encodeScoreClaim(best) });
+  expect(await claim.json()).toMatchObject({ results: [{ id: best.id, status: 'accepted' }] });
+
+  const file = parseOgmsync(writeOgmsync(store));
+  const imported = ingestDeviceRecords(deps, {
+    device,
+    accountUserId: owner.userId,
+    source: 'file',
+    header: file.header!,
+    records: file.records,
+  });
+  expect(imported.results).toEqual([
+    { id: first.id, status: 'accepted', flags: [] },
+    { id: best.id, status: 'duplicate' },
+  ]);
+});

@@ -9,7 +9,13 @@ import { makeStore } from './fixture.js';
 const appOrigin = 'https://ogm.example';
 
 function signedBest() {
-  const { store, scope } = makeStore();
+  const { store, scope: fixtureScope } = makeStore();
+  const scope = {
+    ...fixtureScope,
+    gameId: 'g_12345678-1234-4123-8123-123456789abc',
+    build: 'build_01J00000000000000000000000',
+    release: 'rel_01J00000000000000000000001',
+  };
   store.appendScore({ ...scope, board: 'high', value: 42 });
   const score = store.appendScore({
     ...scope,

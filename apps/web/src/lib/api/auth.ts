@@ -73,11 +73,13 @@ export async function authFetch(input: RequestInfo | URL, init: RequestInit = {}
   }
 }
 
-export async function signOut(destination = '/'): Promise<void> {
+export async function signOut(destination?: string): Promise<void> {
   const result = await authClient.signOut();
   if (result.error) throw result.error;
   clearViewAs();
-  navigate(destination);
+  // A fresh sign-in page must start without the cached session from this document.
+  if (destination) window.location.replace(safeNext(destination, '/'));
+  else navigate('/');
 }
 
 export type GitHubStatus = { connected: boolean; login?: string };

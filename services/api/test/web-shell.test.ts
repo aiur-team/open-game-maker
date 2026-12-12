@@ -98,6 +98,23 @@ describe('web shell authorization', () => {
     }
   });
 
+  it('serves the claim shell at /s and checks game access on a legacy /s/play link', async () => {
+    const deps = makeDeps();
+    const game = createGameRow(deps.db, {
+      ownerId: creator.userId,
+      title: 'Private Game',
+      repoVisibility: 'private',
+    });
+    deps.db.insert(schema.gameSlugs).values({ slug: 's', gameId: game.id, createdAt: game.createdAt }).run();
+    installUsers(deps, [player, creator]);
+    const { app } = await makeApp(deps);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('<html>app</html>')));
+
+    const headers = asUser(player.userId);
+    expect((await app.request('/api/v1/web-shell/s/play', { headers })).status).toBe(403);
+    expect((await app.request('/api/v1/web-shell/s', { headers })).status).toBe(200);
+  });
+
   it('allows listed games by slug and id while rejecting private ones', async () => {
     const deps = makeDeps();
     const game = createGameRow(deps.db, {

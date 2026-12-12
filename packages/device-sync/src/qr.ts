@@ -3,10 +3,12 @@ import qrcode from 'qrcode-generator';
 
 import { b64uDecode, b64uEncode, utf8Encode } from './bytes.js';
 import { canonicalize } from './jcs.js';
-import { MAX_SCORE_CLAIM_PAYLOAD_LENGTH, scoreClaimSignatureBytes, scoreClaimVersion } from './qr-format.js';
-
-// Keep the complete ASCII URL within a version 19 QR symbol at correction level M.
-const maxUrlLength = 624;
+import {
+  MAX_SCORE_CLAIM_PAYLOAD_LENGTH,
+  MAX_SCORE_CLAIM_URL_LENGTH,
+  scoreClaimSignatureBytes,
+  scoreClaimVersion,
+} from './qr-format.js';
 
 /** Transport one existing signature and every signed field in a compact v1 tuple. */
 export function encodeScoreClaim(record: ScoreRecord): string {
@@ -51,7 +53,7 @@ export function scoreClaimUrl(appBase: string, record: ScoreRecord): string {
   if (!origin || origin[0] !== appBase || Number(origin[1]) > 65_535)
     throw new TypeError('Invalid score claim app origin');
   const url = `${appBase.replace(/\/$/u, '')}/s#${encodeScoreClaim(record)}`;
-  if (url.length > maxUrlLength) throw new RangeError('Score claim URL is too large for a QR code');
+  if (url.length > MAX_SCORE_CLAIM_URL_LENGTH) throw new RangeError('Score claim URL is too large for a QR code');
   return url;
 }
 

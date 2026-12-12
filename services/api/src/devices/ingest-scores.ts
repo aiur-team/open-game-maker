@@ -30,13 +30,15 @@ export function ingestScore(deps: AppDeps, record: ScoreRecord, context: ScoreCo
      ORDER BY client_seq DESC LIMIT 1`,
       )
       .get(record.device, record.game, record.seq)?.record_json ?? null;
-  // Even without a lower sequence, earlier arrivals make a new genesis an unexpected reorder.
+  // An ordered sync can establish a genesis. A QR can arrive ahead of the rest of the chain.
   const hasEarlier =
     predecessor !== null ||
     (record.prev === '' &&
       Boolean(
         sqlite
-          .prepare<[string, string]>('SELECT 1 FROM game_scores WHERE device_id = ? AND game_id = ? LIMIT 1')
+          .prepare<[string, string]>(
+            "SELECT 1 FROM game_scores WHERE device_id = ? AND game_id = ? AND source <> 'qr' LIMIT 1",
+          )
           .get(record.device, record.game),
       ));
   const integrity = scoreIntegrity(record, {

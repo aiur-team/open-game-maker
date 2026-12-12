@@ -8,7 +8,7 @@ import { GlassButton, GlassCover, GlassSuccessMark } from '../../components/glas
 import { signOut } from '../../lib/api/auth';
 import { api, ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import { usePlayLink } from '../play/api';
+import { playLinkDenial, usePlayLink } from '../play/api';
 import { consumePendingClaim, loadPendingClaim, signInForClaim, storePendingClaim } from './pending-claim';
 import './score-claim.css';
 
@@ -105,7 +105,12 @@ function ScoreClaimRoute() {
   if (shortLink && legacyGame.data) {
     return <Navigate replace to={`/all?${new URLSearchParams({ spotlight: legacyGame.data.id })}`} />;
   }
-  if (shortLink && !session && legacyGame.error instanceof ApiError && legacyGame.error.status === 401) {
+  if (
+    shortLink &&
+    !session &&
+    legacyGame.error instanceof ApiError &&
+    (legacyGame.error.status === 401 || playLinkDenial(legacyGame.error) === 'coming_soon')
+  ) {
     return <Navigate replace to="/signin?next=%2Fs" />;
   }
 

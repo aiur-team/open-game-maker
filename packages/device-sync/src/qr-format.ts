@@ -1,3 +1,6 @@
 export const scoreClaimVersion = 1;
 export const scoreClaimSignatureBytes = 64;
-export const MAX_SCORE_CLAIM_PAYLOAD_LENGTH = 512;
+// Version 19 QR capacity in byte mode at error correction level M.
+export const MAX_SCORE_CLAIM_URL_LENGTH = 624;
+// Standalone payloads have no origin to count. The sender also checks the full URL.
+export const MAX_SCORE_CLAIM_PAYLOAD_LENGTH = MAX_SCORE_CLAIM_URL_LENGTH;

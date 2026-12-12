@@ -3,15 +3,13 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
-import { signOut } from '../../lib/api/auth';
 import { api, ApiError } from '../../lib/api/client';
 import { route } from './route';
 
-const session = vi.hoisted(() => ({ userId: 'paired-user' }));
+const session = vi.hoisted(() => ({ userId: 'paired-user' as string | null }));
 vi.mock('../../lib/api/session', () => ({
-  useSession: () => ({ data: { user: { id: session.userId } }, isPending: false }),
+  useSession: () => ({ data: session.userId ? { user: { id: session.userId } } : null, isPending: false }),
 }));
-vi.mock('../../lib/api/auth', () => ({ signOut: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('../../app/StudioChrome', () => ({ StudioBackdrop: () => null }));
 vi.mock('../../lib/api/client', async (original) => ({
   ...(await original<typeof import('../../lib/api/client')>()),
@@ -38,13 +36,13 @@ function open(entry: string) {
 
 beforeEach(() => {
   vi.mocked(api).mockReset();
-  vi.mocked(signOut).mockClear();
   session.userId = 'paired-user';
 });
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllGlobals();
 });
 
 it('opens the game when a legacy short link at /s resolves', async () => {
@@ -56,6 +54,15 @@ it('opens the game when a legacy short link at /s resolves', async () => {
   expect(router.state.location.search).toBe('?spotlight=g_legacy');
 });
 
+it('signs in a visitor following the legacy short link to a coming-soon game', async () => {
+  session.userId = null;
+  vi.mocked(api).mockRejectedValue(new ApiError(403, { error: 'coming_soon' }));
+  const router = open('/s');
+
+  expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeVisible();
+  expect(new URLSearchParams(router.state.location.search).get('next')).toBe('/s');
+});
+
 it('keeps expired sign-in callbacks on the score scan prompt', async () => {
   open('/s?pending=');
 
@@ -64,13 +71,20 @@ it('keeps expired sign-in callbacks on the score scan prompt', async () => {
 });
 
 it('retains the scanned score through signing out from the wrong account', async () => {
+  const replace = vi.fn<(destination: string) => void>();
+  vi.stubGlobal('location', { ...window.location, replace });
+  const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ success: true }));
+  vi.stubGlobal('fetch', fetch);
   session.userId = 'other-user';
   vi.mocked(api).mockRejectedValue(new ApiError(404, { error: 'device_not_found' }));
   const router = open('/s#signed-score');
 
   fireEvent.click(await screen.findByRole('button', { name: 'Switch account' }));
-  expect(signOut).toHaveBeenCalledOnce();
-  const destination = vi.mocked(signOut).mock.calls[0]![0]!;
+  await waitFor(() => expect(replace).toHaveBeenCalledOnce());
+  const [request, init] = fetch.mock.calls[0]!;
+  expect(new URL(String(request)).pathname).toBe('/auth/sign-out');
+  expect(init?.method).toBe('POST');
+  const destination = replace.mock.calls[0]![0];
   expect(destination).toMatch(/^\/signin\?/);
   const next = new URL(destination, 'https://ogm.example').searchParams.get('next');
   expect(next).toMatch(/^\/s\?pending=[0-9a-f-]{36}$/);

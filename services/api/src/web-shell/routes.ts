@@ -58,8 +58,12 @@ const routes = new Hono<ApiBindings>().get('/*', async (c) => {
     const directGame = gamePath ? findGameBySlugOrId(c.get('deps').db, gamePath[1]!) : null;
     const alias = /^\/(?:play\/([^/]+)|([^/]+)(?:\/play)?)\/?$/iu.exec(path);
     const ref = alias?.[1] ?? alias?.[2];
+    // The score claim owns bare /s. A historical game's /s/play still plays that game.
+    const legacyScoreSlugPlay = /^\/s\/play\/?$/iu.test(path);
     const game =
-      ref && (alias?.[1] || !isReservedGameSlug(ref.toLowerCase())) ? findGameBySlugOrId(c.get('deps').db, ref) : null;
+      ref && (alias?.[1] || legacyScoreSlugPlay || !isReservedGameSlug(ref.toLowerCase()))
+        ? findGameBySlugOrId(c.get('deps').db, ref)
+        : null;
     const visible = (id: string) => {
       try {
         findVisibleGame(c.get('deps').db, id, actorFromPrincipal(principal));
