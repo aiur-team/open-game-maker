@@ -137,6 +137,9 @@
       var st = el.getAttribute('style');
       if (st && st.indexOf('/_blob/') >= 0) el.setAttribute('style', st.replace(/(url\(\s*['"]?)\/_blob\//g, '$1' + BLOB_ROOT));
     });
+    Array.prototype.slice.call(root.querySelectorAll('image[href^="/_blob/"]')).forEach(function (image) {
+      image.setAttribute('href', BLOB_ROOT + image.getAttribute('href').slice(7));
+    });
   }
 
   /* Exported /_blob files have no extension, so a plain static server sends an SVG as octet-stream: re-type it. */

@@ -3,8 +3,8 @@
 This is an export of the Claude Design canvas "OGM app: full UX":
 https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr
 
-- Re-exported 2026-12-12 from version 1797091876-5469 (earlier exports: 1797016371-0661, 1797031595-de98,
-  1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1).
+- Re-exported 2026-12-12 from version 1797100681-57cc (earlier exports: 1797016371-0661, 1797031595-de98,
+  1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1, 1797091876-5469).
 - 16 pages and 276 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
   holds the layout, notes and page order.
 
@@ -73,7 +73,16 @@ Copy them in to see those images and hear those tracks.
 - **System** (6): Tokens, Components, CatKit, ChatComposer, Themes, ThemeOptions
 - **Handheld** (51): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged, ExportPersonal, ExportMorePlayer, GameMore, PlayerScoreQR, PlayerScoreQR640, CursorPC
 
-## Changes in 1797091876-5469 (this export)
+## Changes in 1797100681-57cc (this export)
+
+- Player uses the GM logo in its header, centers each game logo in a fixed-width box, and shows the three play
+  options in the selected multiplayer game's row.
+- Handheld export shows the asset licence status and offers Download for either licence status. The install guide
+  uses the GM logo on the launcher tile.
+- Activity and Resources show a per-ticket gradient wherever a work card has no still. Activity uses five standard
+  board columns, a desktop list with a still or gradient column, and a build-order graph with dependency arrows.
+
+## Changes in 1797091876-5469
 
 Kevin's review notes of 2026-12-12 on the handheld and held screens. Every changed artboard waits for his look (see
 `signoff.md`):

@@ -1,23 +1,28 @@
 // @vitest-environment jsdom
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { expect, it } from 'vitest';
 
 const project = resolve('docs/design/ux-canvas/project');
 const runtime = readFileSync(resolve(project, 'support.js'), 'utf8');
 
-function preview(file, props = {}, connectedDoc) {
+function preview(file, props = {}, connectedDoc, base = 'https://preview.test/project/') {
   const parser = new DOMParser();
-  const location = new URL(file, 'https://preview.test/project/');
-  const parsed = parser.parseFromString(
-    readFileSync(resolve(project, '..', '.' + location.pathname), 'utf8'),
-    'text/html',
-  );
+  const location = new URL(file, base);
+  const readPreview = (url) =>
+    readFileSync(url.protocol === 'file:' ? url : resolve(project, '..', '.' + url.pathname), 'utf8');
+  const parsed = parser.parseFromString(readPreview(location), 'text/html');
   const doc = connectedDoc ?? parsed;
   if (connectedDoc) {
     doc.head.replaceChildren(...parsed.head.childNodes);
     doc.body.replaceChildren(...parsed.body.childNodes);
+  }
+  if (location.protocol === 'file:') {
+    const currentScript = doc.querySelector('script[src="./support.js"]');
+    currentScript.src = new URL('support.js', location).href;
+    Object.defineProperty(doc, 'currentScript', { value: currentScript });
   }
   const script = doc.querySelector('[data-dc-script]');
   const spec = JSON.parse(script.getAttribute('data-props'));
@@ -27,10 +32,10 @@ function preview(file, props = {}, connectedDoc) {
   script.setAttribute('data-props', JSON.stringify(spec));
   class LocalRequest {
     open(_method, path) {
-      this.path = new URL(path, location).pathname;
+      this.url = new URL(path, location);
     }
     send() {
-      this.responseText = readFileSync(resolve(project, '..', '.' + this.path), 'utf8');
+      this.responseText = readPreview(this.url);
       this.onload?.();
     }
   }
@@ -76,6 +81,19 @@ it('identifies the MinUI zip and launch instruction in the install guide', () =>
   expect(root.querySelector('.gd .pic svg text')?.textContent).toBe('Tools');
   expect(root.textContent).toContain('Open Tools → OGM');
 });
+
+it.each(['ExportDone', 'ExportDoneLandscape', 'ExportDoneDesktop'])(
+  'resolves the launcher logo when %s is opened directly from disk',
+  (file) => {
+    const base = pathToFileURL(project + '/');
+    const root = preview(file + '.dc.html', {}, undefined, base);
+    const href = root.querySelector('.gd svg image')?.getAttribute('href');
+    const logo = preview('Player.dc.html', {}, undefined, base).querySelector('img.mark');
+
+    expect(href).toBe(logo.getAttribute('src'));
+    expect(existsSync(new URL(href))).toBe(true);
+  },
+);
 
 it('keeps Credits a placeholder in the More preview', () => {
   const root = preview('GameMore.dc.html');
@@ -227,6 +245,22 @@ it('joins the rims of Activity rows and leaves game covers outside the card list
     style.remove();
   }
 });
+
+it.each(['ActivityBuildOrder', 'ActivityBuildOrderDesktop'])(
+  'distinguishes cleared and blocking dependencies in %s',
+  (file) => {
+    const root = preview(file + '.dc.html');
+    const cards = Array.from(root.querySelectorAll('.bo-graph a, .bo-map > a'));
+    const labelFor = (name) =>
+      cards.find((card) => card.querySelector('.t').textContent === name)?.getAttribute('aria-label');
+    const [clearedLine, blockingLine] = root.querySelectorAll('.links path[stroke]');
+
+    expect(labelFor('First half playable')).toEqual(expect.stringContaining('After Hero base bodies'));
+    expect(labelFor('Cave entrance')).toEqual(expect.stringContaining('Waits on First half playable'));
+    expect(clearedLine.hasAttribute('stroke-dasharray')).toBe(false);
+    expect(blockingLine.hasAttribute('stroke-dasharray')).toBe(true);
+  },
+);
 
 it.each(['NgLogo.dc.html', 'NgLogoLandscape.dc.html', 'NgLogoDesktop.dc.html'])(
   'adds font feedback without leaving the logo chat on %s',
