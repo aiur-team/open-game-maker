@@ -132,7 +132,6 @@ function AppChrome({ children }: { children: ReactNode }) {
     (matchPath('/g/:gameId', path) !== null && new URLSearchParams(location.search).get('mode') === 'edit') ||
     Boolean(
       matchPath('/game/:gameId/review/:commandId', path) ||
-      matchPath('/g/showcase/:id', path) ||
       matchPath('/:slug/review/*', path) ||
       matchPath('/:slug/review', path) ||
       matchPath('/:slug/edit', path) ||
