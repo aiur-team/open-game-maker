@@ -120,7 +120,8 @@ function sameMember(actual: Candidate | undefined, expected: Candidate) {
     actual?.sha === expected.sha &&
     actual.owningTicket === expected.owningTicket &&
     actual.tickets.join(',') === expected.tickets.join(',') &&
-    actual.closes.join(',') === expected.closes.join(',')
+    actual.closes.join(',') === expected.closes.join(',') &&
+    actual.uiReview?.designSources.join('\0') === expected.uiReview?.designSources.join('\0')
   );
 }
 
@@ -143,7 +144,7 @@ function redFile(base: string, member: Candidate) {
 function sendBack(base: string, member: Candidate, evidence: string, allowPC: boolean) {
   const file = redFile(base, member);
   if (existsSync(file)) return;
-  const current = github.candidate(github.pull(member.number), allowPC);
+  const current = github.candidate(github.pull(member.number), allowPC, false);
   if (!sameMember(current, member) || remoteMain() !== base) {
     console.log(`#${member.number}: failure deferred because the head, holds or main changed`);
     return;
@@ -271,21 +272,43 @@ function handlePending(batch: Batch, open: Pull[]) {
   );
 }
 
-function ordered(pulls: Pull[], base: string) {
+function queueTickets(): number[] {
   const queueFile = process.env.CORE_BATCH_QUEUE_FILE;
-  const queue = queueFile ? readFileSync(queueFile, 'utf8').split(/\s+/).filter(Boolean).map(Number) : [];
+  if (queueFile) return readFileSync(queueFile, 'utf8').split(/\s+/).filter(Boolean).map(Number);
+  try {
+    const snapshot = JSON.parse(
+      execFileSync(process.env.CORE_BATCH_AIUR_CLI ?? 'aiur-main', ['queue', 'show', '--json'], {
+        cwd: process.env.CORE_BATCH_AIUR_ROOT ?? root,
+        encoding: 'utf8',
+        stdio: ['ignore', 'pipe', 'pipe'],
+        maxBuffer: 16 * 1024 * 1024,
+        timeout: 60_000,
+      }),
+    ) as { schema_version: number; status: string; queues: { items: { number: number }[] }[] };
+    if (snapshot.schema_version === 1 && ['running', 'writes_paused'].includes(snapshot.status)) {
+      // Aiur emits rank-ordered sets and their members in planner order.
+      return snapshot.queues.flatMap((queue) => queue.items.map((item) => item.number));
+    }
+  } catch {
+    throw new Error('could not read the ranked Aiur queue with `queue show --json`');
+  }
+  throw new Error('ranked Aiur queue is unavailable or has an unsupported format');
+}
+
+function ordered(pulls: Pull[], base: string) {
+  const candidates = pulls
+    .map((pull) => github.candidate(pull, includePC))
+    .filter((pr): pr is Candidate => Boolean(pr && !existsSync(redFile(base, pr))));
+  if (!candidates.length) return candidates;
+  const queue = queueTickets();
   if (queue.some((ticket) => !Number.isSafeInteger(ticket) || ticket < 1))
     throw new Error('invalid ranked queue ticket number');
-  const ranks = new Map(queue.map((ticket, index) => [ticket, index]));
+  const ranks = new Map([...new Set(queue)].map((ticket, index) => [ticket, index]));
   const rank = ({ tickets }: Candidate) =>
     Math.min(Number.MAX_SAFE_INTEGER, ...tickets.map((ticket) => ranks.get(ticket) ?? Number.MAX_SAFE_INTEGER));
-  return pulls
-    .map((pull) => github.candidate(pull, includePC))
-    .filter((pr): pr is Candidate => Boolean(pr && !existsSync(redFile(base, pr))))
-    .sort(
-      (a, b) =>
-        rank(a) - rank(b) || a.priority - b.priority || a.created.localeCompare(b.created) || a.number - b.number,
-    );
+  return candidates.sort(
+    (a, b) => rank(a) - rank(b) || a.priority - b.priority || a.created.localeCompare(b.created) || a.number - b.number,
+  );
 }
 
 function sourceTree(base: string, candidates: Candidate[]) {
@@ -387,11 +410,6 @@ function runChecks(repo: string, head: string, base: string, members: Candidate[
 function build(base: string, candidates: Candidate[], open: Pull[]) {
   const { repo, eligible } = sourceTree(base, candidates);
   const approved = eligible.filter((member) => {
-    const embedded = embeddedPull(repo, base, member.sha, [member], open);
-    if (embedded) {
-      console.log(`#${member.number}: waiting for embedded PR #${embedded.number} to land first`);
-      return false;
-    }
     const reviews = github.reviews(member.number, member.sha);
     const changed = git(repo, 'diff', '--name-only', '--no-renames', '-z', `${base}...${member.sha}`).split('\0');
     member.needsApproval = changed.some((path) => protectedPath.test(path));
@@ -416,6 +434,11 @@ function build(base: string, candidates: Candidate[], open: Pull[]) {
     const set = [];
     let head = parent;
     for (const member of remaining) {
+      const embedded = embeddedPull(repo, base, member.sha, [...prefix, ...set, member], open);
+      if (embedded) {
+        console.log(`#${member.number}: waiting for embedded PR #${embedded.number} to land first`);
+        continue;
+      }
       const merged = merge(repo, head, member);
       if (merged) {
         set.push(member);

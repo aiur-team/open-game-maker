@@ -34,6 +34,7 @@ export type Candidate = {
   priority: number;
   created: string;
   needsApproval?: boolean;
+  uiReview?: { designSources: string[] };
 };
 
 const ownRepo = (actual: string | undefined, expected: string) => actual?.toLowerCase() === expected.toLowerCase();
@@ -43,6 +44,28 @@ export const isSha = (value: string) => shaPattern.test(value);
 const blockedLabel = (label: string) =>
   label === 'hold-for-look' || label.startsWith('hold:') || /^(agent|pc):(paused|parked|rework)$/.test(label);
 const trusted = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
+const interruptedCheck = new Set(['cancelled', 'timed_out', 'stale', 'startup_failure', 'action_required']);
+const requiredJobs = new Set([
+  'detect changes',
+  'PR body check',
+  'workspace',
+  'ops shell tests',
+  'voice host',
+  'handheld runtime (x86 + armhf)',
+]);
+
+function uiReview(body: string): Candidate['uiReview'] {
+  const heading = /^##[ \t]+UI review[ \t]*\r?\n/m.exec(body);
+  if (!heading) return;
+  const section = body.slice(heading.index + heading[0].length).split(/^##[ \t]+/m, 1)[0];
+  const critique = /^[ \t]*(?:[-*][ \t]*)?Impeccable:[ \t]*(\S.*)$/m.exec(section)?.[1].trim();
+  if (!critique || /^(?:none|n\/?a|todo|tbd|pending|<.*>)\.?$/i.test(critique)) return;
+  const design = /^[ \t]*(?:[-*][ \t]*)?Design:[ \t]*(\S.*)$/m.exec(section)?.[1] ?? '';
+  const paths = design.match(/(?:games\/[a-z0-9][a-z0-9-]*\/design|docs\/design)\/[^\s`'"()<>[\]]+/g) ?? [];
+  return {
+    designSources: paths.map((path) => path.replace(/[.,;:]+$/, '')).filter((path) => !path.includes('#')),
+  };
+}
 
 export class Github {
   readonly repo: string;
@@ -92,7 +115,7 @@ export class Github {
     );
   }
 
-  candidate(pull: Pull, includePC: boolean): Candidate | undefined {
+  candidate(pull: Pull, includePC: boolean, checkRequired = true): Candidate | undefined {
     if (!this.eligible(pull)) return;
     // Only promote the opening ticket links to closing keywords on the batch PR.
     const links = [];
@@ -132,8 +155,7 @@ export class Github {
     const pc = labels.some((label) => label.startsWith('pc:'));
     if (labels.some(blockedLabel) || (pc && !includePC)) return;
 
-    const result = this.required(pull.head.sha);
-    if (result.state === 'red') return;
+    if (checkRequired && this.required(pull.head.sha).state === 'red') return;
     const priorities = labels.map((label) => /^priority:(\d+)$/.exec(label)).filter((match) => match !== null);
     return {
       number: pull.number,
@@ -144,6 +166,7 @@ export class Github {
       pc,
       priority: Math.min(Number.MAX_SAFE_INTEGER, ...priorities.map((match) => Number(match[1]))),
       created: pull.created_at,
+      uiReview: uiReview(pull.body ?? ''),
     };
   }
 
@@ -185,13 +208,11 @@ export class Github {
           .filter((row) => row.context === 'required')
           .sort((a, b) => b.id - a.id)[0];
     if (status?.state === 'failure' || status?.state === 'error') return { state: 'red' };
-    if (
-      check?.status === 'completed' &&
-      ['cancelled', 'timed_out', 'stale', 'startup_failure'].includes(check.conclusion ?? '')
-    ) {
+    if (check?.status === 'completed' && interruptedCheck.has(check.conclusion ?? '')) {
       return { state: 'retry' };
     }
     if (check?.status === 'completed' && !['success', 'neutral', 'skipped'].includes(check.conclusion ?? '')) {
+      if (actionsOnly && !this.hostedGateFailed(check)) return { state: 'retry' };
       return { state: 'red', url: check.html_url };
     }
     return {
@@ -204,6 +225,20 @@ export class Github {
             ? 'retry'
             : 'pending',
     };
+  }
+
+  private hostedGateFailed(check: Check): boolean {
+    const job = this.api<{ run_id: number; run_attempt: number }>(`actions/jobs/${check.id}`);
+    const jobs = this.pages<{ jobs: { name: string; conclusion: string | null }[] }>(
+      `actions/runs/${job.run_id}/attempts/${job.run_attempt}/jobs?per_page=100`,
+    )
+      .flatMap((page) => page.jobs)
+      .filter(({ name }) => requiredJobs.has(name) || name.startsWith('browser tests ('));
+    // The required job reports failure for every non-success, including interrupted dependencies.
+    return (
+      !jobs.some(({ conclusion }) => !conclusion || interruptedCheck.has(conclusion)) &&
+      jobs.some(({ conclusion }) => conclusion === 'failure')
+    );
   }
 
   batchBody({
@@ -219,6 +254,8 @@ export class Github {
   }) {
     const closes = [...new Set(candidates.flatMap((pr) => pr.closes))];
     const tickets = [...new Set(candidates.flatMap((pr) => pr.tickets))].filter((id) => !closes.includes(id));
+    const reviewedUI = candidates.filter((pr) => pr.uiReview);
+    const designSources = [...new Set(reviewedUI.flatMap((pr) => pr.uiReview?.designSources ?? []))];
     return [
       ...closes.map((id) => `Closes #${id}`),
       ...tickets.map((id) => `Refs #${id}`),
@@ -232,6 +269,15 @@ export class Github {
       'Reused: The reviewed changes in the member PRs listed above.',
       `Overlap: ${candidates.map((pr) => `#${pr.number}`).join(', ')} are the source PRs in this batch.`,
       'Verdict: Build and validate the combined change on main.',
+      ...(reviewedUI.length
+        ? [
+            '',
+            '## UI review',
+            '',
+            `Impeccable: See the member critiques in ${reviewedUI.map((pr) => `#${pr.number}`).join(', ')}.`,
+            ...(designSources.length ? [`Design: ${designSources.map((path) => `\`${path}\``).join(', ')}`] : []),
+          ]
+        : []),
       '',
       '## Local tests',
       '',

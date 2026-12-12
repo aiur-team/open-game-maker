@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -107,6 +107,10 @@ function mockGithub(args) {
       return paginated({ total_count: checkRuns.length, check_runs: checkRuns });
     }
     if (kind === 'commits' && operation === 'statuses') return paginated([]);
+    if (kind === 'actions' && id === 'jobs') return { run_id: 500, run_attempt: 1 };
+    if (path === 'actions/runs/500/attempts/1/jobs') {
+      return paginated({ jobs: state.hostedJobs ?? [{ name: 'workspace', conclusion: 'failure' }] });
+    }
     if (kind === 'compare') {
       const [base, head] = id.split('...');
       return { merge_base_commit: { sha: git(remote, 'merge-base', base, head) } };
@@ -161,6 +165,7 @@ function mockRunner(runner, tree, base) {
     .filter(Boolean)
     .map((sha) => git(tree, 'show', '--format=%P', '--no-patch', sha).split(' ').at(-1));
   state.runs.push({ runner, files, parents, base });
+  if (state.finishRedCheck && files.includes('red')) state.checks[state.finishRedCheck] = 'failure';
   writeJson(process.env.CORE_BATCH_FIXTURE, state);
   if (state.runnerExits?.[runner]) return state.runnerExits[runner];
   if (files.includes('red')) {
@@ -206,7 +211,7 @@ function setup(parent, name, entries) {
   }
   writeJson(state, initial);
   writeFileSync(queue, '');
-  for (const command of ['gh', 'pc', 'nuc']) {
+  for (const command of ['aiur-main', 'gh', 'pc', 'nuc']) {
     writeFileSync(join(bin, command), `#!/usr/bin/env bash\nexec node "$CORE_BATCH_FIXTURE_SCRIPT" ${command} "$@"\n`, {
       mode: 0o755,
     });
@@ -248,7 +253,9 @@ exec "$CORE_BATCH_FIXTURE_REAL_GIT" "$@"
           CORE_BATCH_REPO: repository,
           CORE_BATCH_REMOTE: remote,
           CORE_BATCH_STATE_DIR: join(temp, 'state'),
-          CORE_BATCH_QUEUE_FILE: queue,
+          CORE_BATCH_QUEUE_FILE: existsSync(queue) ? queue : undefined,
+          CORE_BATCH_AIUR_CLI: join(bin, 'aiur-main'),
+          CORE_BATCH_AIUR_ROOT: root,
           CORE_BATCH_PC_RUNNER: join(bin, 'pc'),
           CORE_BATCH_NUC_RUNNER: join(bin, 'nuc'),
           CORE_BATCH_FIXTURE: state,
@@ -279,6 +286,10 @@ function runTests() {
       [106, 'hosted-red', { check: 'failure' }],
     ]);
     writeFileSync(healthy.queue, '101\n103\n');
+    healthy.update((current) => {
+      current.pulls[0].body += '\n## UI review\n\nImpeccable: Controls checked.\nDesign: docs/design/controls.md\n';
+      current.pulls[2].body += '\n## UI review\n\nImpeccable: Layout checked.\nDesign: docs/design/layout.md\n';
+    });
     const [lower, , higher] = healthy.read().pulls.map((entry) => entry.head.sha);
     passes(healthy.run('--dry-run'));
     assert.equal(healthy.read().writes.length, 0, 'dry-run may not mutate GitHub');
@@ -297,6 +308,8 @@ function runTests() {
     );
     const batch = data.pulls.find((entry) => entry.number === 900);
     assert.equal(batch.draft, false);
+    assert.match(batch.body, /Impeccable: See the member critiques in #101, #103\./);
+    assert.match(batch.body, /Design: `docs\/design\/controls\.md`, `docs\/design\/layout\.md`/);
     assert.equal(git(healthy.remote, 'rev-parse', 'refs/heads/main'), healthy.base);
 
     passes(healthy.run());
@@ -307,13 +320,38 @@ function runTests() {
     assert.equal(git(healthy.remote, 'rev-parse', 'main'), batch.head.sha, 'main must receive the tested commit');
     for (const head of [lower, higher]) git(healthy.remote, 'merge-base', '--is-ancestor', head, 'main');
 
+    const ranked = setup(temp, 'live-queue', [
+      [107, 'unranked', { labels: ['priority:1'] }],
+      [108, 'second-set', { labels: ['priority:1'] }],
+      [109, 'first-set', { labels: ['priority:2'] }],
+    ]);
+    rmSync(ranked.queue);
+    ranked.update((current) => {
+      current.aiurQueue = {
+        schema_version: 1,
+        status: 'running',
+        queues: [{ items: [{ number: 109 }] }, { items: [{ number: 108 }] }],
+      };
+    });
+    const ranking = ranked.run('--dry-run');
+    passes(ranking);
+    assert.match(ranking.output, /Core batch on \w+: \[109 108 107\]/);
+    ranked.update((current) => delete current.aiurQueue);
+    const unavailableQueue = ranked.run();
+    assert.equal(unavailableQueue.status, 2, unavailableQueue.output);
+    assert.match(unavailableQueue.output, /could not read the ranked Aiur queue/);
+    assert.equal(ranked.read().writes.length, 0);
+    assert.equal(ranked.read().runs.length, 0);
+
     const red = setup(temp, 'red', [
       [111, 'green-a'],
       [112, 'red', { ticket: 812 }],
       [113, 'green-b'],
     ]);
+    red.update((current) => (current.finishRedCheck = current.pulls[1].head.sha));
     red.run();
     data = red.read();
+    assert.equal(data.checks[data.finishRedCheck], 'failure', 'individual required turns red during batch tests');
     assert.deepEqual(data.runs[0].files, ['green-a', 'green-b', 'red']);
     assert.ok(
       data.runs.some(({ files }) => files.includes('red') && !files.includes('green-b')),
@@ -392,6 +430,33 @@ function runTests() {
       'a ready child cannot bring a held ancestor into the batch',
     );
 
+    const readyStack = setup(temp, 'ready-ancestor', [
+      [141, 'ready-parent'],
+      [142, 'ready-child', { parent: 141 }],
+    ]);
+    passes(readyStack.run());
+    data = readyStack.read();
+    assert.equal(data.runs.length, 1);
+    assert.deepEqual(
+      data.runs[0].parents,
+      data.pulls.slice(0, 2).map((entry) => entry.head.sha),
+      'a ready ancestor and its child enter the same ordered batch',
+    );
+
+    const rejectedStack = setup(temp, 'red-ancestor', [
+      [143, 'red'],
+      [144, 'ready-child', { parent: 143 }],
+      [145, 'independent'],
+    ]);
+    passes(rejectedStack.run());
+    const rejectedBatch = rejectedStack.read().pulls.find((entry) => entry.number === 900);
+    assert.ok(rejectedBatch);
+    assert.equal(
+      git(rejectedStack.remote, 'diff', '--name-only', rejectedStack.base, rejectedBatch.head.sha),
+      'independent',
+      'a child cannot reintroduce an ancestor rejected during bisection',
+    );
+
     const movedBase = setup(temp, 'base-drift', [[123, 'one']]);
     passes(movedBase.run());
     checkout(movedBase.tree, movedBase.base);
@@ -426,6 +491,26 @@ function runTests() {
     passes(hosted.run());
     assert.ok(hosted.read().pulls.some((entry) => entry.number === 901 && entry.state === 'open'));
 
+    const interrupted = setup(temp, 'hosted-interrupted', [[137, 'one']]);
+    passes(interrupted.run());
+    interrupted.update((current) => {
+      current.checks[current.pulls.at(-1).head.sha] = 'failure';
+      current.hostedJobs = [
+        { name: 'workspace', conclusion: 'timed_out' },
+        { name: 'App design parity (advisory)', conclusion: 'failure' },
+      ];
+    });
+    passes(interrupted.run());
+    assert.equal(
+      interrupted.read().writes.some(({ path }) => path.endsWith('/comments')),
+      false,
+    );
+    passes(interrupted.run());
+    assert.ok(
+      interrupted.read().pulls.some((entry) => entry.number === 901 && entry.state === 'open'),
+      'an interrupted hosted run leaves the same member eligible to retry',
+    );
+
     const fallback = setup(temp, 'pc-request', [[124, 'one', { labels: ['pc:ci'] }]]);
     fallback.update((current) => (current.runnerExits = { pc: 75 }));
     passes(fallback.run('--include-pc'));
@@ -455,7 +540,12 @@ function runTests() {
 }
 
 const [command, ...args] = process.argv.slice(2);
-if (command === 'gh') {
+if (command === 'aiur-main') {
+  assert.deepEqual(args, ['queue', 'show', '--json']);
+  const snapshot = readJson(process.env.CORE_BATCH_FIXTURE).aiurQueue;
+  if (snapshot) console.log(JSON.stringify(snapshot));
+  else process.exitCode = 1;
+} else if (command === 'gh') {
   const response = mockGithub(args);
   assert.notEqual(response, undefined, `Missing fixture response for ${args.join(' ')}`);
   console.log(JSON.stringify(response));

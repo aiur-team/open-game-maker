@@ -18,10 +18,13 @@ runner="$checkout/ops/executor/core-batch-isolate.sh"
 
 slots=${CORE_BATCH_PC_CI_DIR:-"$HOME/ogm-ci"}
 [[ -d $slots ]] || defer 'PC CI slot directory has not been provisioned'
-exec 8>"$slots/.batch.lock" || defer 'cannot open the PC batch lock'
-flock -n 8 || defer 'PC batch slot is busy'
-exec 9>"$slots/.run.lock" || defer 'cannot open the PC run lock'
-flock -n 9 || defer 'PC run slot is busy'
+shopt -s nullglob
+lock_fds=()
+for lock in "$slots"/.batch.lock "$slots"/.batch?*.lock "$slots"/.run.lock; do
+  exec {lock_fd}>>"$lock" || defer "cannot open PC CI lock ${lock##*/}"
+  lock_fds+=("$lock_fd")
+  flock -n "$lock_fd" || defer "PC CI slot ${lock##*/} is busy"
+done
 
 scratch=$(mktemp -d "${TMPDIR:-/tmp}/core-batch-pc-receive.XXXXXX") || defer 'cannot create a scratch checkout'
 trap 'rm -rf -- "$scratch"' EXIT
@@ -53,7 +56,12 @@ GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null git -C "$tree" -c core.hooksPa
   defer 'cannot check out the exact batch head'
 
 result=0
-"$runner" "$tree" "$base" 8>&- 9>&- || result=$?
+(
+  for lock_fd in "${lock_fds[@]}"; do
+    exec {lock_fd}>&-
+  done
+  exec "$runner" "$tree" "$base"
+) || result=$?
 case "$result" in
   0|1|3) exit "$result" ;;
   *) defer "isolated CI exited $result" ;;

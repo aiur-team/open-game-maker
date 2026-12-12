@@ -71,7 +71,7 @@ grep -Fxq "$head" "$TEST_CALLS"
 
 TEST_RESULT=1 run 1
 grep -Fxq "$head" "$TEST_CALLS"
-for lock in .run.lock .batch.lock; do
+for lock in .run.lock .batch.lock .batchb.lock .batchc.lock; do
   (
     flock -n 7
     run 2
