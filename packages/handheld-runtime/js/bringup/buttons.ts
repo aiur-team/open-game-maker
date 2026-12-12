@@ -1,5 +1,5 @@
 import type { ButtonResult } from './report.js';
-import { optionalButtonCodes } from './report.js';
+import { optionalButtonCodes, requiredButtonCodes } from './report.js';
 import { nextFrame, runtime } from './runtime.js';
 import { rect, screen } from './screen.js';
 
@@ -50,9 +50,21 @@ export async function waitForPress(test: (code: number) => boolean, ticks: numbe
   return null;
 }
 
-function drawButton(target: string, optional: boolean): void {
+export async function readYesOrNo(buttons: ButtonResult[]): Promise<boolean | null> {
+  const directionCode = (target: 'up' | 'down') => {
+    const got = buttons.find((button) => button.target === target)?.got;
+    return got?.length === 1 && got[0] !== 0 && got[0] !== 116 ? got[0] : requiredButtonCodes[target];
+  };
+  const up = directionCode('up');
+  const down = directionCode('down');
+  if (up === down) return null;
+  const code = await waitForPress((value) => value === up || value === down, 60 * 60);
+  return code === null ? null : code === up;
+}
+
+function drawButton(target: string, optional: boolean, step: 1 | 4): void {
   const name = faceNames[target] ?? target;
-  screen(4, 'Buttons', optional ? `Press ${name} or wait 5 seconds` : `Press ${name}`);
+  screen(step, 'Buttons', optional ? `Press ${name} or wait 5 seconds` : `Press ${name}`);
   rect(91, 74, 138, 110, '#476073');
   rect(95, 78, 130, 102, '#192532');
   rect(102, 82, 110, 44, '#476073');
@@ -62,12 +74,18 @@ function drawButton(target: string, optional: boolean): void {
   }
 }
 
-export async function readButtons(buttons: ButtonResult[], emulated: boolean): Promise<void> {
-  for (const [target] of Object.entries(positions)) {
+export async function readButtons(
+  buttons: ButtonResult[],
+  emulated: boolean,
+  group: 'directions' | 'remaining',
+): Promise<void> {
+  for (const target of Object.keys(positions)) {
+    const direction = target === 'up' || target === 'down';
+    if (direction !== (group === 'directions')) continue;
     const row = buttons.find((button) => button.target === target);
     if (!row) throw new Error(`Missing Flip button profile for ${target}`);
     const optional = Object.hasOwn(optionalButtonCodes, target);
-    drawButton(target, optional);
+    drawButton(target, optional, direction ? 1 : 4);
     const received = new Set<number>();
     let limit = optional ? 300 : 600;
     for (let tick = 0; tick < limit; tick++) {

@@ -1,6 +1,6 @@
 import { FRAME_COUNT, runCpuBench, runFrameBench, runSignBench } from './bench.js';
-import { pressedCodes, readButtons, waitForPress } from './buttons.js';
-import { buildReport, initialSteps, reportStem, requiredButtonCodes, summarizeReport } from './report.js';
+import { pressedCodes, readButtons, readYesOrNo, waitForPress } from './buttons.js';
+import { buildReport, initialSteps, isGameClockMeasured, reportStem, summarizeReport } from './report.js';
 import type { BlobsBench, BringupSteps } from './report.js';
 import { nextFrame, runtime } from './runtime.js';
 import { line, rect, screen, testCard } from './screen.js';
@@ -13,14 +13,6 @@ const output = sys.env('OGM_BRINGUP');
 const scratch = sys.env('OGM_RUN');
 const power = 116;
 
-async function yesOrNo(): Promise<boolean | null> {
-  const code = await waitForPress(
-    (value) => value === requiredButtonCodes.up || value === requiredButtonCodes.down,
-    60 * 60,
-  );
-  return code === null ? null : code === requiredButtonCodes.up;
-}
-
 async function orientation(steps: BringupSteps, name: 'fbdev' | 'sdl2', runPath: string): Promise<number> {
   const firstPresenter = steps.firstKey === null;
   if (firstPresenter) {
@@ -32,9 +24,10 @@ async function orientation(steps: BringupSteps, name: 'fbdev' | 'sdl2', runPath:
     }
     steps.firstKey = first;
     steps.diagnosticFirstFrameMs = sys.bringupMetrics().firstFrameMs;
+    await readButtons(steps.buttons, emulated, 'directions');
   }
   testCard(name === 'sdl2' ? 3 : 2, name, firstPresenter);
-  const answer = await yesOrNo();
+  const answer = await readYesOrNo(steps.buttons);
   const metrics = sys.bringupMetrics();
   const presenter = steps.presenters[name];
   presenter.available = emulated || metrics.presenter === name;
@@ -97,7 +90,7 @@ async function recordAudio(steps: BringupSteps): Promise<void> {
     pressedCodes();
   }
   screen(6, 'Sound', 'Heard the beep? Up = yes, Down = no');
-  steps.audio.heard = await yesOrNo();
+  steps.audio.heard = await readYesOrNo(steps.buttons);
 }
 
 async function measure(steps: BringupSteps, name: 'fbdev' | 'sdl2'): Promise<void> {
@@ -134,11 +127,13 @@ async function measure(steps: BringupSteps, name: 'fbdev' | 'sdl2'): Promise<voi
       steps.memAvailableDuringBenchKb = Math.min(steps.memAvailableDuringBenchKb ?? ram, ram);
     }
   }
-  if (clock === 'game' && steps.cpu.msPerTick === null) {
+  const needsCpuSample = steps.cpu.msPerTick === null || (!emulated && !isGameClockMeasured(steps.cpu.clockMHz));
+  if (clock === 'game' && mode === '640x480' && needsCpuSample) {
     screen(7, 'Bench', 'Measuring QuickJS and signing');
     await nextFrame();
-    steps.cpu = runCpuBench(clockMHz);
-    steps.signMs = runSignBench();
+    const cpu = runCpuBench(emulated);
+    if (steps.cpu.msPerTick === null || isGameClockMeasured(cpu.clockMHz)) steps.cpu = cpu;
+    if (steps.signMs.p50 === null) steps.signMs = runSignBench();
   }
 }
 
@@ -187,7 +182,7 @@ async function main(): Promise<void> {
       return;
     }
   } else if (step === 'controls') {
-    await readButtons(steps.buttons, emulated);
+    await readButtons(steps.buttons, emulated, 'remaining');
     await recordLid(steps, scratch);
     await recordAudio(steps);
   } else if (step === 'bench') {

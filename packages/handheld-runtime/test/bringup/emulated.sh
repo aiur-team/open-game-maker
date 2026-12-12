@@ -71,17 +71,19 @@ press() {
 }
 {
     press 12 57
-    press 30 103
+    press 30 104
+    press 48 109
+    press 66 104
 } > "$replays/fbdev.txt"
-press 12 103 > "$replays/sdl2.txt"
+press 12 104 > "$replays/sdl2.txt"
 {
     tick=12
-    for code in 103 108 105 106 57 29 42 56 18 20 15 14 97 28 1 115 114; do
+    for code in 105 106 57 29 42 56 18 20 15 14 97 28 1 115 114; do
         press "$tick" "$code"
         tick=$((tick + 8))
     done
-    press 360 103
-    press 420 103
+    press 360 104
+    press 420 104
 } > "$replays/controls.txt"
 press 15 57 > "$replays/summary.txt"
 
@@ -127,7 +129,9 @@ assert.equal(report.fb.mode, '752x560');
 assert.equal(report.presenters.fbdev.orientationOk, true);
 assert.equal(report.presenters.sdl2.orientationOk, true);
 assert.equal(report.buttons.length, 17);
-assert.ok(report.buttons.every((button) => button.match));
+assert.deepEqual(report.buttons.find(({ target }) => target === 'up')?.got, [104]);
+assert.deepEqual(report.buttons.find(({ target }) => target === 'down')?.got, [109]);
+assert.deepEqual(report.buttons.filter(({ match }) => !match).map(({ target }) => target).sort(), ['down', 'up']);
 assert.equal(report.lid.sensor, true);
 assert.ok(report.lid.closedMs > 0);
 assert.equal(report.audio.heard, true);

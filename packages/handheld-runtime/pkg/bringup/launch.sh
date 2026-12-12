@@ -228,12 +228,12 @@ run_spike() (
             export OGM_BRINGUP_BLOBS_CPU=1
             set -- taskset 2 "$@"
         fi
-        if command -v timeout >/dev/null 2>&1; then
-            if timeout 1 sh -c : >/dev/null 2>&1; then
-                set -- timeout 150 "$@"
-            elif timeout -t 1 sh -c : >/dev/null 2>&1; then
-                set -- timeout -t 150 "$@"
-            fi
+        if timeout 1 sh -c : >/dev/null 2>&1; then
+            set -- timeout 150 "$@"
+        elif timeout -t 1 sh -c : >/dev/null 2>&1; then
+            set -- timeout -t 150 "$@"
+        else
+            set -- sh "$OGM_APP/run-with-deadline.sh" 150 "$@"
         fi
     fi
     run_binary "$@"

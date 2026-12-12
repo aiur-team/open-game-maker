@@ -10,11 +10,19 @@ const OBJECTS_PER_TICK = 20_000;
 export const FRAME_COUNT = 300;
 
 /** The same object churn used for the emulation-harness calibration workload. */
-export function runCpuBench(clockMHz: number | null): BringupSteps['cpu'] {
+export function runCpuBench(emulated: boolean): BringupSteps['cpu'] {
   let checksum = 0;
-  const initialUnits = runtime.sys.bringupMetrics().workUnits;
-  const start = performance.now();
+  const initial = runtime.sys.bringupMetrics();
+  let midClockMHz: number | null = null;
+  let elapsedMs = 0;
+  let start = performance.now();
   for (let tick = 0; tick < CPU_TICKS; tick++) {
+    if (tick === CPU_TICKS / 2 && !emulated) {
+      // Exclude the clock probe's filesystem reads from the calibration.
+      elapsedMs += performance.now() - start;
+      midClockMHz = runtime.sys.bringupMetrics().clockMHz;
+      start = performance.now();
+    }
     const objects = [];
     for (let index = 0; index < OBJECTS_PER_TICK; index++) {
       objects.push({ x: index, y: (index * 17 + tick) & 255, live: (index & 7) !== 0 });
@@ -23,11 +31,15 @@ export function runCpuBench(clockMHz: number | null): BringupSteps['cpu'] {
       if (object.live) checksum = (checksum + object.x + object.y) | 0;
     }
   }
-  const elapsedMs = performance.now() - start;
-  const workUnits = runtime.sys.bringupMetrics().workUnits - initialUnits;
+  elapsedMs += performance.now() - start;
+  const final = runtime.sys.bringupMetrics();
+  const workUnits = final.workUnits - initial.workUnits;
   console.log(`CPU calibration checksum ${checksum}`);
   return {
-    clockMHz,
+    clockMHz:
+      initial.clockMHz === null || midClockMHz === null || final.clockMHz === null
+        ? null
+        : Math.round(Math.max(initial.clockMHz, midClockMHz, final.clockMHz)),
     msPerTick: elapsedMs / CPU_TICKS,
     workUnits,
     msPerWorkUnit: workUnits > 0 ? elapsedMs / workUnits : null,

@@ -220,7 +220,7 @@ function checkButtons(buttons: readonly ButtonResult[]): string[] {
   return reasons;
 }
 
-function isGameClockMeasured(clockMHz: number | null): boolean {
+export function isGameClockMeasured(clockMHz: number | null): boolean {
   return clockMHz !== null && clockMHz > 0 && clockMHz <= maxGameClockMHz;
 }
 
