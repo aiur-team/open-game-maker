@@ -97,10 +97,12 @@ describe('New Game logos', () => {
       options: [{ index: 0, meta: wordmark }, { index: 1 }, { index: 2 }, { index: 3 }],
     });
     const { id } = batch;
+    const row = deps.db.select().from(schema.newGameLogoRequests).where(eq(schema.newGameLogoRequests.id, id)).get()!;
     const queued = JSON.parse(await readFile(join(workspace, '.gm-mock', 'requests', `${id}.json`), 'utf8'));
     expect(queued).toMatchObject({
       kind: 'new-game-logo',
       title,
+      expiresAt: Date.parse(row.createdAt) + 20 * 60 * 1000,
       refs: expect.arrayContaining([expect.stringContaining('/packs/kenney-mini-dungeon/')]),
       referenceCards: expect.arrayContaining([
         { path: 'packs/kenney-mini-dungeon/collection.card.json', sha256: expect.stringMatching(/^[a-f\d]{64}$/u) },
@@ -182,6 +184,23 @@ describe('New Game logos', () => {
     expect((await (await get(`${games}/${generic.id}`)).json()).logoUrl).toBeUndefined();
   });
 
+  it('loads selected logo requests in one query for the Games list', async () => {
+    const { deps, get, post } = await setup();
+    for (const title of ['Lantern Bay', 'Moonlit Forest']) {
+      expect((await post(games, { title, repoVisibility: 'private', logo: {} })).status).toBe(201);
+    }
+    const prepare = vi.spyOn(deps.sqlite, 'prepare');
+    const list = await (await get(games)).json();
+    expect(list.games).toEqual(
+      expect.arrayContaining(
+        ['Lantern Bay', 'Moonlit Forest'].map((title) =>
+          expect.objectContaining({ title, logoUrl: expect.any(String), logoMeta: wordmark }),
+        ),
+      ),
+    );
+    expect(prepare.mock.calls.filter(([sql]) => /from\s+"new_game_logo_requests"/iu.test(String(sql)))).toHaveLength(1);
+  });
+
   it('varies the fallback artwork across batches while keeping each option stable', async () => {
     const render = (seed: string) =>
       Promise.all(Array.from({ length: 4 }, (_, index) => logoWordmark('Lantern Bay', seed, index)));
@@ -252,6 +271,25 @@ describe('New Game logos', () => {
       .run();
     const batch = await (await get(`${wizard}/${id}`)).json();
     expect(batch).toMatchObject({
+      status: 'ready',
+      options: Array.from({ length: 4 }, (_, index) => ({ index: index + 4, meta: generated })),
+    });
+  });
+
+  it('allows a receipt to arrive just after the generation deadline', async () => {
+    const { deps, get, post } = await setup();
+    const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+    deps.config.assetsRoot = join(deps.config.gamesRoot, 'assets');
+    await seedLogoPacks(deps.config.assetsRoot);
+    const { id } = await (await post(wizard, { title: 'Lantern Bay', lookId: 'kenney-colormap' })).json();
+    deps.db
+      .update(schema.newGameLogoRequests)
+      .set({ createdAt: new Date(Date.now() - 20 * 60 * 1000 - 1).toISOString() })
+      .where(eq(schema.newGameLogoRequests.id, id))
+      .run();
+    expect(await (await get(`${wizard}/${id}`)).json()).toMatchObject({ status: 'pending' });
+    await finishGeneration(workspace, id);
+    expect(await (await get(`${wizard}/${id}`)).json()).toMatchObject({
       status: 'ready',
       options: Array.from({ length: 4 }, (_, index) => ({ index: index + 4, meta: generated })),
     });

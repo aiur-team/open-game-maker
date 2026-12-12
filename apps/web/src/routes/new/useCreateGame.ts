@@ -48,7 +48,8 @@ export function useCreateGame() {
       while (state.recoveringTitle || state.desired?.logo) {
         const next = state.desired!;
         const titleChanged = state.synced?.title !== next.title;
-        const logoChanged = next.logo && JSON.stringify(state.synced?.logo) !== JSON.stringify(next.logo);
+        const logoChanged =
+          next.logo && (titleChanged || JSON.stringify(state.synced?.logo) !== JSON.stringify(next.logo));
         if (!titleChanged && !logoChanged) break;
         await api<GameResponse>(`/games/${encodeURIComponent(id)}`, {
           method: 'PATCH',

@@ -20,6 +20,7 @@ const scope: AgreedScope = {
   open_questions: [],
   ideas: [],
 };
+let titleAgreedInTalk: string | undefined;
 
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('../../features/scope-chat', () => ({
@@ -39,7 +40,15 @@ vi.mock('../../features/scope-chat', () => ({
     <>
       <output aria-label="Scope choices">{JSON.stringify(choices)}</output>
       <button
-        onClick={() => void onFinish({ sessionId: 'draft-1', scope, attempt: 1, start: 'now', retainDraft() {} })}
+        onClick={() =>
+          void onFinish({
+            sessionId: 'draft-1',
+            scope: { ...scope, title: titleAgreedInTalk ?? choices.title ?? scope.title },
+            attempt: 1,
+            start: 'now',
+            retainDraft() {},
+          })
+        }
       >
         Finish
       </button>
@@ -49,6 +58,7 @@ vi.mock('../../features/scope-chat', () => ({
 
 afterEach(() => {
   cleanup();
+  titleAgreedInTalk = undefined;
   focusManager.setFocused(undefined);
   vi.unstubAllGlobals();
 });
@@ -131,6 +141,22 @@ it('passes the regenerated logo pick and edited title through Talk to game creat
   expect(requests.find(({ path }) => path === '/api/v1/jobs')?.body).toMatchObject({
     plan: { title: 'Lantern Hollow' },
   });
+});
+
+it('uses the title agreed in Talk and a matching default when the previous logo is for a different title', async () => {
+  titleAgreedInTalk = 'Moonlit Bay';
+  const requests = visitLogo(() => Response.json(batch('logos', 'ready', true)));
+  fireEvent.click(await screen.findByRole('button', { name: 'Logo option 2' }));
+  fireEvent.click(button('Next'));
+  expect(screen.getByLabelText('Scope choices')).toHaveTextContent('"title":"New game"');
+  fireEvent.click(button('Finish'));
+  await screen.findByRole('heading', { name: 'Games' });
+  expect(requests.find(({ path }) => path === '/api/v1/games')?.body).toEqual({
+    title: 'Moonlit Bay',
+    logo: {},
+    repoVisibility: expect.any(String),
+  });
+  expect(requests.find(({ path }) => path === '/api/v1/jobs')?.body).toMatchObject({ plan: { title: 'Moonlit Bay' } });
 });
 
 it('pins the first visible option when skipping a pending request', async () => {

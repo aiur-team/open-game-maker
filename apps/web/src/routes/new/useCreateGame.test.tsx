@@ -149,4 +149,24 @@ describe('useCreateGame', () => {
       logo: { requestId: 'edited', index: 5 },
     });
   });
+
+  it('updates the default logo with a new title even if the look is unchanged', async () => {
+    const fetch = vi.fn().mockImplementation(async () => Response.json({ id: 'g_1' }));
+    vi.stubGlobal('fetch', fetch);
+    const { result } = renderHook(() => useCreateGame());
+    const logo = { lookId: 'kenney-colormap' };
+
+    await act(async () => {
+      await result.current({}, { title: 'Cozy Adventure', logo });
+      await result.current({}, { title: 'Lantern Hollow', logo });
+    });
+
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenLastCalledWith('/api/v1/games/g_1', expect.objectContaining({ method: 'PATCH' }));
+    expect(JSON.parse(fetch.mock.calls[1]![1]!.body as string)).toEqual({
+      title: 'Lantern Hollow',
+      preserveSlug: true,
+      logo,
+    });
+  });
 });

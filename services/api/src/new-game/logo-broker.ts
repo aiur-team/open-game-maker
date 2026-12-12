@@ -83,7 +83,7 @@ export async function logoLookReferences(assetsRoot: string, lookId: string): Pr
 /** The broker calls the existing signed-in image generator, with its paid comparison disabled. */
 export async function enqueueLogoSheet(
   workspace: string,
-  request: { id: string; title: string; references: LogoReferences },
+  request: { id: string; title: string; references: LogoReferences; expiresAt: number },
 ): Promise<void> {
   const directory = join(workspace, inbox, 'requests');
   const privateDirectory = { recursive: true, mode: 0o700 };
@@ -95,6 +95,7 @@ export async function enqueueLogoSheet(
       id: request.id,
       kind: 'new-game-logo',
       title: request.title,
+      expiresAt: request.expiresAt,
       refs: request.references.paths,
       referenceCards: request.references.cards,
       out: output,

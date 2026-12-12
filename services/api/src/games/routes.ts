@@ -47,7 +47,14 @@ import {
   viewerTrailerUrl,
 } from './public-card.js';
 import { gameAccesses, playGrants } from './access-batch.js';
-import { chooseGameLogo, gameLogoBytes, gameLogoMedia, logoChoice, logoImageResponse } from '../new-game/logos.js';
+import {
+  chooseGameLogo,
+  gameLogoBytes,
+  gameLogoMedia,
+  gameLogoRequests,
+  logoChoice,
+  logoImageResponse,
+} from '../new-game/logos.js';
 
 export const prefix = '/api/v1';
 
@@ -304,6 +311,7 @@ const routes = new Hono<ApiBindings>()
       else missing.push(game.id);
     }
     for (const [gameId, trailer] of await mainTrailers(c.get('deps'), missing)) trailers.set(gameId, trailer.url);
+    const logoRequests = gameLogoRequests(c.get('deps'), games);
     const responseGames = await Promise.all(
       games.map(async (game) => {
         const canPlay = canPlayByGame.get(game.id) === true;
@@ -333,7 +341,7 @@ const routes = new Hono<ApiBindings>()
                 ...(trailerUrl ? { trailerUrl } : {}),
               }
             : viewerMedia),
-          ...(await gameLogoMedia(c.get('deps'), game)),
+          ...(await gameLogoMedia(c.get('deps'), game, logoRequests)),
           stats: stats.get(game.id),
           lastPlayedAt: playedAt.get(game.id) ?? null,
           live: live.has(game.id),

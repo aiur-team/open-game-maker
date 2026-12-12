@@ -138,9 +138,10 @@ export function NewGameScreen() {
   }) => {
     retainDraft();
     let gameId: string;
-    const title = logo.confirmed?.title ?? scope.title;
+    const title = scope.title;
+    const logoSelection = logo.confirmed?.title === title ? logo.confirmed.selection : logoLook;
     try {
-      gameId = await ensureGame(choices, { title, logo: logo.confirmed?.selection ?? logoLook });
+      gameId = await ensureGame(choices, { title, logo: logoSelection });
       const inventory = await loadAdjustInventory(adjust, adjustStyles, true);
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
     } catch (error) {
@@ -155,7 +156,7 @@ export function NewGameScreen() {
     });
     await api(`/game-drafts/${encodeURIComponent(sessionId)}/complete`, { method: 'POST', reauthenticate: true });
     const result = await admitNewGame(
-      { gameId, sessionId, scope: { ...scope, title }, attempt, start },
+      { gameId, sessionId, scope, attempt, start },
       { request: api, navigate: () => undefined },
     );
     if (result.kind === 'accepted') {

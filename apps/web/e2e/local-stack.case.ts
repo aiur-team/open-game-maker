@@ -80,6 +80,7 @@ for (const viewport of [
     try {
       instance = createLocalInstance();
       let draftId = '';
+      let suggestedTitle: string | undefined;
       const delivered: string[] = [];
       const scopeMessage = 'A small forest game with a helpful owl.';
       const agreed = JSON.parse(
@@ -109,6 +110,7 @@ for (const viewport of [
         draftScopeAssistant: {
           async create(input) {
             draftId = input.draftId;
+            suggestedTitle = input.choices.title;
             return { repo: 'instance/games', ticket: '42' };
           },
           async close() {},
@@ -117,7 +119,7 @@ for (const viewport of [
             return [
               {
                 body: hasMessage
-                  ? `Agreed.\n\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: draftId })}\n\`\`\``
+                  ? `Agreed.\n\`\`\`ogm-scope\n${JSON.stringify({ ...agreed, session_id: draftId, title: suggestedTitle ?? agreed.title })}\n\`\`\``
                   : 'Tell me about the game.',
                 turn_id: hasMessage ? 'agreed' : 'initial',
               },

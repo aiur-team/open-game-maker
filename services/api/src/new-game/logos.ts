@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 
 import { schema } from '@ogm/db';
-import { and, count, desc, eq, gte, isNull, ne } from 'drizzle-orm';
+import { and, count, desc, eq, gte, inArray, isNull, ne } from 'drizzle-orm';
 import { z } from 'zod';
 
 import { HttpError } from '../app/errors.js';
@@ -39,8 +39,13 @@ type LogoInput = z.infer<typeof logoRequestBody>;
 
 const hourMs = 60 * 60 * 1000;
 const generationTimeoutMs = 20 * 60 * 1000;
+const receiptGraceMs = 5000;
 const maxQueuedPerHour = 6;
 const ingestions = new WeakMap<AppDeps, Map<string, Promise<LogoRequest>>>();
+
+function generationDeadline(request: LogoRequest): number {
+  return Date.parse(request.createdAt) + generationTimeoutMs;
+}
 
 function findRequest(deps: AppDeps, id: string): LogoRequest | undefined {
   return deps.db.select().from(table).where(eq(table.id, id)).get();
@@ -125,7 +130,12 @@ export async function requestLogoOptions(deps: AppDeps, ownerId: string, input: 
   try {
     const references = await logoLookReferences(assetsRoot, input.lookId);
     if (references.paths.length < 2) return finishPendingRequest(deps, request.request, 'fallback');
-    await enqueueLogoSheet(newGameLogoWorkspace, { id: request.request.id, title: input.title, references });
+    await enqueueLogoSheet(newGameLogoWorkspace, {
+      id: request.request.id,
+      title: input.title,
+      references,
+      expiresAt: generationDeadline(request.request),
+    });
     return request.request;
   } catch {
     return finishPendingRequest(deps, request.request, 'fallback');
@@ -168,7 +178,7 @@ export function settleLogoOptions(deps: AppDeps, request: LogoRequest): Promise<
 async function ingestLogoSheet(deps: AppDeps, request: LogoRequest): Promise<LogoRequest> {
   const workspace = deps.config.newGameLogoWorkspace;
   if (!workspace) return finishPendingRequest(deps, request, 'failed');
-  const expiresAt = Date.parse(request.createdAt) + generationTimeoutMs;
+  const expiresAt = generationDeadline(request);
   // A creator can return after the deadline and still use work the broker already finished.
   const result = await readLogoSheet(workspace, request.id);
   if (result.state === 'ready') {
@@ -178,7 +188,9 @@ async function ingestLogoSheet(deps: AppDeps, request: LogoRequest): Promise<Log
     deps.db.update(table).set({ status: 'ready', generated }).where(eq(table.id, request.id)).run();
     return { ...request, status: 'ready', generated };
   }
-  if (result.state === 'failed' || Date.now() >= expiresAt) return finishPendingRequest(deps, request, 'failed');
+  // The broker may still be publishing its image and receipt when the render deadline passes.
+  if (result.state === 'failed' || Date.now() >= expiresAt + receiptGraceMs)
+    return finishPendingRequest(deps, request, 'failed');
   return request;
 }
 
@@ -215,10 +227,17 @@ export async function logoBytes(deps: AppDeps, request: LogoRequest, index: numb
 
 const gameLogoFile = (id: string, index: number) => `${id}-${index}.png`;
 
-export async function gameLogoMedia(deps: AppDeps, game: GameRow) {
+export function gameLogoRequests(deps: AppDeps, games: GameRow[]): Map<string, LogoRequest> {
+  const ids = [...new Set(games.flatMap(({ newGameLogo }) => (newGameLogo ? [newGameLogo.requestId] : [])))];
+  if (!ids.length) return new Map();
+  const rows = deps.db.select().from(table).where(inArray(table.id, ids)).all();
+  return new Map(rows.map((row) => [row.id, row]));
+}
+
+export async function gameLogoMedia(deps: AppDeps, game: GameRow, requests?: ReadonlyMap<string, LogoRequest>) {
   const choice = game.newGameLogo;
   if (!choice) return {};
-  const row = findRequest(deps, choice.requestId);
+  const row = requests ? requests.get(choice.requestId) : findRequest(deps, choice.requestId);
   if (!row) return {};
   const request = choice.index === null ? await settleLogoOptions(deps, row).catch(() => row) : row;
   const index = choice.index ?? (request.generated ? logoOptionCount : 0);

@@ -344,8 +344,10 @@ def handle(ws, f):
     done = os.path.join(ws, '.gm-mock', 'done', rid + '.json')
     try:
         if logo:
-            remaining = LOGO_MAX_AGE_SECONDS - (time.time() - os.path.getmtime(f + '.taken'))
-            if remaining <= 0:
+            expires_ms = req.get('expiresAt')
+            deadline = (os.path.getmtime(f + '.taken') + LOGO_MAX_AGE_SECONDS
+                        if expires_ms is None else expires_ms / 1000)
+            if deadline <= time.time():
                 raise RuntimeError('queued logo request expired')
         if req.get('kind') == 'voice': return voice(ws, req, done)
         if req.get('kind') == 'look': return look(ws, req, done)
@@ -366,7 +368,13 @@ def handle(ws, f):
         if logo:
             verify_logo_reference_cards(req.get('referenceCards'))
         t0 = time.time()
-        png, cost, model, said = generate_logo_sheet(req, refs, min(900, remaining)) if logo else generate(req, refs)
+        if logo:
+            remaining = deadline - t0
+            if remaining <= 0:
+                raise RuntimeError('queued logo request expired')
+            png, cost, model, said = generate_logo_sheet(req, refs, min(900, remaining))
+        else:
+            png, cost, model, said = generate(req, refs)
         secs = round(time.time() - t0, 1)
         os.makedirs(out, exist_ok=True); name = re.sub(r'[^A-Za-z0-9_.-]', '_', rid) + '.png'
         open(os.path.join(out, name), 'wb').write(png)
