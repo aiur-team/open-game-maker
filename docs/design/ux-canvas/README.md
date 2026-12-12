@@ -3,9 +3,10 @@
 This is an export of the Claude Design canvas "OGM app: full UX":
 https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr
 
-- Re-exported 2026-12-12 from version 1797091876-5469 (earlier exports: 1797016371-0661, 1797031595-de98,
-  1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1).
-- 16 pages and 276 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
+- Re-exported 2026-12-12 from version 1797104574-ff92 (earlier exports: 1797016371-0661, 1797031595-de98,
+  1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1, 1797091876-5469,
+  1797098160-6b22, 1797100681-57cc).
+- 16 pages and 280 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
   holds the layout, notes and page order.
 
 Other files in this folder:
@@ -64,7 +65,7 @@ Copy them in to see those images and hear those tracks.
 - **Edit** (20): Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver
 - **Play / Edit test** (14): CellarLinks, CellarPlay, CellarPlayLandscape, CellarPlayTablet, CellarVictoryPortrait, CellarDefeatPortrait, CellarVictoryLandscape, CellarDefeatLandscape, CellarVictoryTablet, CellarDefeatTablet, CellarStates, ProdPlayGcPe, ProdPlayGcMenuPe, ProdSliceGcPe
 - **Review & activity** (12): Review, Activity ("Activity · list"), ActivityBoard, TicketChat, BuildOrder ("Activity · timeline"), ActivityBuildOrder, ActivityListDesktop, ActivityBoardDesktop, BuildOrderDesktop ("Activity · timeline, desktop"), ActivityBuildOrderDesktop, ProdReviewQa, ProdReviewBlobs
-- **Catalogue** (19): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters, AssetBrowser, ABCatalogue, ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop
+- **Catalogue** (23): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters, AssetBrowser, ABCatalogue, ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop, AssetScope, AssetScopeStyles, AssetScopeLandscape, AssetScopeStylesLandscape
 - **Settings & admin** (31): Settings, Resources, Admin, Users, UsersInvite, UserType, ProdSettings, ProdSettingsCredits, ProdSettingsEnergy, ProdAdmin, ProdAdminMembers, ProdAdminInvites, ProdAdminUsers, ProdAdminBudgets, ProdAdminEnergy, ProdAdminBuilds, ProdAdminBuildDetail, ProdAdminIntake, ResourcesGames, ResourcesAdmin, ResourcesDesktop, ResourcesGamesDesktop, ResourcesAdminDesktop, SettingsGithubOff, AdminImport, AdminImportError, AdminImportDone, AdminMail, AdminMailOpen, AdminImportDesktop, AdminMailDesktop
 - **Future** (8): Saves, Forks, MapBrowse, ExternalGames, ModelSettings, SavesSlot, SavesLandscape, SavesDesktop
 - **Landscape & desktop** (31): TitleSoundLandscape, GamesLandscape, PauseLandscape, EditorLandscape, ArenaLandscape, AccessLandscape, UsersLandscape, CatHomeLandscape, NgAdjustLandscape, NgFontsLandscape, EditorDesktop, CatHomeDesktop, NgAdjustDesktop, NgFontsDesktop, DevPanelKit, ProdGamesLandscape, ProdPlayGcLandscape, ProdEditGcLandscape, ProdCatalogueLandscape, ProdSettingsLandscape, ProdGamesDesktop, ProdPlayGcDesktop, ProdEditGcDesktop, ProdCatalogueDesktop, ProdSettingsDesktop, ProdAdminDesktop, ProdAdminMembersDesktop, ProdAdminInvitesDesktop, ProdAdminBudgetsDesktop, ProdAdminBuildsDesktop, ProdAdminBuildDetailDesktop
@@ -73,7 +74,49 @@ Copy them in to see those images and hear those tracks.
 - **System** (6): Tokens, Components, CatKit, ChatComposer, Themes, ThemeOptions
 - **Handheld** (51): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged, ExportPersonal, ExportMorePlayer, GameMore, PlayerScoreQR, PlayerScoreQR640, CursorPC
 
-## Changes in 1797091876-5469 (this export)
+## Changes in 1797104574-ff92 (this export)
+
+Kevin's wave 8 Needs-changes notes of 2026-12-12 (r9). Every changed artboard waits for his look (see `signoff.md`):
+
+1. **Work card gradients** (#2539, "make colors gradient prettier, sometimes two colors in random patterns"):
+   `workcard.css` has twelve placeholder gradients (`.wk-ph` g0-g11), each two token colours as a linear at one of
+   several angles, a radial glow or a two-blob mesh, still fixed per item id. Activity and Resources pick from twelve.
+2. **Asset scope** (#2382, "players will not know these names, they should be cards with thumbnails"): four new
+   artboards on the Catalogue page, AssetScope, AssetScopeStyles, AssetScopeLandscape and AssetScopeStylesLandscape.
+   Each artist or style is a catalogue tile showing its own assets with the name under it; tap to include, exclude,
+   clear. The approved Packs list is not drawn.
+3. **Cost estimate** (#2622): out of the composer input and into pills at the top right of the "Which one?" card
+   (ComposerCost); over the balance, a warning "8% left" pill sits left of the orange "~12%" pill (ComposerCostOver).
+   `chat.css` gains `.ask-hd` and `.cost-pills`.
+4. **Saves** (#2618): every save row, auto and manual, shows a game screenshot on the left fading behind the date and
+   time; no number circles or slot names (Saves, SavesSlot, now "History", and the copy-from-device view in Sync).
+
+`canvas.json` gained the four AssetScope frames. The Saves preview test expects the new open-link label.
+
+## Changes in 1797100681-57cc
+
+Kevin's wave 7 Needs-changes notes of 2026-12-12 (r8):
+
+1. **Play nearby match** (#2691): Play, Play online and Play nearby share the game logo's row; logos sit centred in a
+   fixed logo box, so Dusk Helm's narrower logo no longer hugs the left (PlayerMatch, PlayerMatch640).
+2. **Player library** (#2657): the GM logo replaces the red OGM badge, also on the install guide's launcher tile.
+3. **Export** (#2664): personal use is a licence status, not a choice: a warning triangle with "Personal use only" and
+   "Some assets are not licensed for publishing or resale" (ExportBlocked, ExportPersonal), or a tick with "Licensed
+   for publishing". No checkbox and no "Who it's for" choice; Download is always open.
+4. **Work cards** (#2539): tickets without a screenshot get a per-id gradient from a six-token palette at the image
+   card height (`workcard.css` `.wk-ph`), in Activity and Resources.
+5. **Activity** (#2584): board columns Backlog, Todo, In progress, In review, Done; the build order is drawn like the
+   aiur dashboard (top-down S-curves with arrowheads, green cleared, red blocking) without needs/blocks tags; the
+   desktop list is a table with a still column and a 10px bar; ActivityBoardDesktop shows the board.
+
+The preview tests check the licence status instead of the flag.
+
+## Changes in 1797098160-6b22
+
+The on-screen keyboard is QWERTY (#2711, missed in r7): PlayerName and PlayerName640 show Q-P / A-L / Z-M rows with
+Shift, Delete, Space and Done on the dark card keys, keeping the aqua d-pad focus ring.
+
+## Changes in 1797091876-5469
 
 Kevin's review notes of 2026-12-12 on the handheld and held screens. Every changed artboard waits for his look (see
 `signoff.md`):
