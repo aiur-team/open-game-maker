@@ -7,7 +7,7 @@ import { adminRequest } from './api';
 vi.mock('./api', () => ({
   adminKeys: { builds: () => ['builds'] },
   invalidateAdmin: vi.fn(async () => undefined),
-  adminRequest: vi.fn(async () => undefined),
+  adminRequest: vi.fn(async (_path: string, init?: RequestInit) => (init ? undefined : { userIds: [] })),
   useAdminBuilds: () => ({
     isPending: false,
     isError: false,

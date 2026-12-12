@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play on a handheld</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* Play on a handheld (core #2664, HX-22): the game menu's More page gains a Download row; it opens a sub-page of the
+   same panel with three steps: device, check and choose, downloaded. Same sheet as Saves (#2618), ulist rows, seg, the
+   go CTA with its bottom glow. One accent: green. Failures use the red-ink cross, never colour alone. */
+.ex-hd{display:flex;align-items:center;gap:10px;padding:16px 12px 10px 12px}
+.ex-hd .h2{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ex-hd.nb{padding-left:18px}
+.ex-body{flex:1;min-height:0;display:flex;flex-direction:column;gap:16px;padding:4px 14px 12px}
+.ex-body>*{flex:none}
+.ex-ft{display:flex;flex-direction:column;gap:10px;padding:6px 14px 18px}
+.ex-ft .btn.lg{font-size:22px}
+.ex-row2{display:flex;gap:10px}.ex-row2 .btn{flex:1}
+/* device tiles: GlassOption */
+.dv{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.dv .opt{min-height:150px;gap:10px;font:600 16px/1.15 var(--display);text-align:center;padding:14px 8px}
+.dv .opt svg{color:var(--ink)}
+.dv a.opt{color:var(--ink)}
+.dv .opt.off{opacity:.55}
+.dv .opt.off svg{color:var(--muted)}
+.dv .opt.foc{outline:3px solid var(--aqua);outline-offset:2px}
+.dv .opt .pill{position:absolute;top:10px;right:10px;height:22px;font-size:11.5px}
+/* check rows: a status shape, the row name, the value */
+.ck{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none}
+.ck.ok{background:var(--gloss),var(--green);color:var(--dark)}
+.ck.no{background:rgba(247,109,103,.16);color:var(--red-ink);box-shadow:inset 0 0 0 2px var(--red-ink)}
+.ck.na{background:rgba(242,234,214,.08);color:var(--muted)}
+.ulist .u .v{font:700 15px/1.2 var(--display);color:var(--ink-2);white-space:nowrap;font-variant-numeric:tabular-nums}
+.ulist .u .v.bad{color:var(--red-ink)}
+.ulist .u.dim .t,.ulist .u.dim .v{color:var(--muted)}
+.ex-seg{display:flex;flex-direction:column;gap:8px}
+.ex-seg .seg button:disabled{opacity:.45}
+.pk{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:none;background:rgba(242,234,214,.08);color:var(--ink-2)}
+/* downloaded: file row and the three-step picture guide */
+.gd{display:flex;flex-direction:column;gap:8px}
+.gd .st{position:relative;display:flex;align-items:center;gap:14px;padding:8px 14px 8px 8px;border-radius:18px;background:var(--card-gloss),var(--card-fill)}
+.gd .st::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.gd .pic{position:relative;width:132px;height:88px;border-radius:12px;overflow:hidden;flex:none;background:#1a1824}
+.gd .pic svg{width:100%;height:100%}
+.gd .n{position:absolute;left:6px;top:6px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font:700 14px/1 var(--display);background:var(--gloss),var(--ink);color:var(--dark)}
+.gd .t{font:600 17px/1.2 var(--display)}
+.ex-land .gd{flex-direction:row}.ex-land .gd .st{flex:1;flex-direction:column;align-items:stretch;gap:8px;padding:8px 8px 12px}
+.ex-land .gd .pic{width:100%;height:96px}.ex-land .gd .t{padding:0 4px;font-size:16px}
+.ex-land .ex-hd{padding:8px 10px 6px 10px}.ex-land .ex-hd.nb{padding-left:18px}
+.ex-land .ex-body{padding:0 12px 8px;gap:10px}
+.ex-land .ex-ft{padding:4px 12px 12px}
+.ex-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;flex:1;min-height:0}
+.ex-cols>div{display:flex;flex-direction:column;gap:10px;min-width:0}
+.ex-land .ulist .u{min-height:52px;padding:7px 10px 7px 12px}
+.ex-land .dv{grid-template-columns:repeat(4,minmax(0,1fr))}.ex-land .dv .opt{min-height:256px}
+.ex-land .ex-ft{flex-direction:row;align-items:center;justify-content:flex-end}
+.ex-land .ex-ft .btn{display:inline-flex;width:auto;min-height:52px;font-size:18px;padding:0 26px}
+.ex-land .ex-ft .btn.go{min-width:180px}
+.ex-land .dlagain{order:-1;margin-right:auto}
+.ex-land .gd .pic{height:84px}
+.fn{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.prog{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;flex:1;padding:24px 22px;text-align:center}
+.prog .bar{width:100%;max-width:300px}
+.prog .bar>b{background:var(--green)}
+.g .ex-ft button.btn{font:600 18px/1 var(--display)}
+.dlagain{align-self:center;font:700 15px/1 var(--body);padding:10px 12px}
+</style>
+</helmet>
+<div class="g rim {{wideCls}}" style="{{rootStyle}}">
+<img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+<div class="scrim"></div>
+<div class="sheet pane strong" style="{{sheetStyle}}">
+
+<sc-if value="{{isMore}}" hint-placeholder-val="{{ false }}">
+<div class="ex-hd">
+<a class="orb sm" href="PauseMenuPlayer.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="h2">More</h1>
+<a class="orb sm" href="PlayView.dc.html" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+</div>
+<div class="ex-body">
+<div class="ulist">
+<a class="u" href="GameControls.dc.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 8h10a5 5 0 0 1 4.9 6l-.6 3a2.5 2.5 0 0 1-4.3 1.1L15 16H9l-2 2.1A2.5 2.5 0 0 1 2.7 17l-.6-3A5 5 0 0 1 7 8z"></path><path d="M7 11v3M5.5 12.5h3"></path><circle cx="16" cy="11.5" r=".9" fill="currentColor"></circle><circle cx="18" cy="13.5" r=".9" fill="currentColor"></circle></svg><span class="grow t">Controls</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
+<a class="u" href="Saves.dc.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18a4.5 4.5 0 0 1-.6-9A6 6 0 0 1 18 8.5a4 4 0 0 1-.5 9.5"></path><path d="M12 11v8M9 14l3-3 3 3"></path></svg><span class="grow t">Saves</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
+<a class="u" href="ExportDevice.dc.html"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#94d742" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg><span class="grow t">Download</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></a>
+<button type="button" class="u" disabled><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 11v6M12 7.5v.5"></path></svg><span class="grow t">Credits</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{hasSubHd}}" hint-placeholder-val="{{ true }}">
+<div class="ex-hd">
+<a class="orb sm" href="{{backHref}}" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="h2">{{title}}</h1>
+<a class="orb sm" href="PlayView.dc.html" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+</div>
+</sc-if>
+
+<sc-if value="{{isDevice}}" hint-placeholder-val="{{ true }}">
+<div class="ex-body">
+<div class="dv" role="group" aria-label="Device">
+<a class="opt foc" href="{{checkHref}}"><svg viewBox="0 0 48 48" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="11" y="4" width="26" height="19" rx="3"></rect><rect x="15" y="8" width="18" height="11" rx="1"></rect><rect x="11" y="25" width="26" height="19" rx="3"></rect><path d="M17 31v6M14 34h6"></path><circle cx="30" cy="32" r="1.6" fill="currentColor"></circle><circle cx="33" cy="36" r="1.6" fill="currentColor"></circle></svg>Miyoo Mini Flip</a>
+<button class="opt off" aria-disabled="true"><span class="pill wait">Soon</span><svg viewBox="0 0 48 48" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="14" width="44" height="20" rx="10"></rect><rect x="14" y="18" width="20" height="12" rx="1.5"></rect><circle cx="8.5" cy="20.5" r="2.4"></circle><circle cx="39.5" cy="20.5" r="2.4"></circle><path d="M7 27v4M5 29h4"></path><circle cx="39.5" cy="28.5" r="1.4" fill="currentColor"></circle></svg>Steam Deck</button>
+<button class="opt off" aria-disabled="true"><span class="pill wait">Soon</span><svg viewBox="0 0 48 48" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="12" width="40" height="24" rx="6"></rect><rect x="13" y="16" width="22" height="16" rx="1.5"></rect><path d="M8.5 21v6M5.5 24h6"></path><circle cx="39" cy="21.5" r="1.5" fill="currentColor"></circle><circle cx="39" cy="27" r="1.5" fill="currentColor"></circle></svg>Android handheld</button>
+<button class="opt off" aria-disabled="true"><span class="pill wait">Soon</span><svg viewBox="0 0 48 48" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 15h20a10 10 0 0 1 9.8 12l-1.2 6a5 5 0 0 1-8.6 2.2L30 31H18l-4 4.2a5 5 0 0 1-8.6-2.2l-1.2-6A10 10 0 0 1 14 15z"></path><path d="M14 21v7M10.5 24.5h7"></path><circle cx="32" cy="22.5" r="1.6" fill="currentColor"></circle><circle cx="36" cy="27" r="1.6" fill="currentColor"></circle></svg>Other handhelds</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isDeckDevice}}" hint-placeholder-val="{{ false }}">
+<div class="ex-body">
+<div class="dv" role="group" aria-label="Device">
+<a class="opt" href="{{checkHref}}"><svg viewBox="0 0 48 48" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="11" y="4" width="26" height="19" rx="3"></rect><rect x="15" y="8" width="18" height="11" rx="1"></rect><rect x="11" y="25" width="26" height="19" rx="3"></rect><path d="M17 31v6M14 34h6"></path><circle cx="30" cy="32" r="1.6" fill="currentColor"></circle><circle cx="33" cy="36" r="1.6" fill="currentColor"></circle></svg> Miyoo Mini Flip</a>
+<a class="opt foc" href="ExportDeckDone.dc.html"><svg viewBox="0 0 48 48" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="14" width="44" height="20" rx="10"></rect><rect x="14" y="18" width="20" height="12" rx="1.5"></rect><circle cx="8.5" cy="20.5" r="2.4"></circle><circle cx="39.5" cy="20.5" r="2.4"></circle><path d="M7 27v4M5 29h4"></path><circle cx="39.5" cy="28.5" r="1.4" fill="currentColor"></circle></svg> Steam Deck</a>
+<button class="opt off" aria-disabled="true"><span class="pill wait">Soon</span><svg viewBox="0 0 48 48" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="12" width="40" height="24" rx="6"></rect><rect x="13" y="16" width="22" height="16" rx="1.5"></rect><path d="M8.5 21v6M5.5 24h6"></path><circle cx="39" cy="21.5" r="1.5" fill="currentColor"></circle><circle cx="39" cy="27" r="1.5" fill="currentColor"></circle></svg>Android handheld</button>
+<button class="opt off" aria-disabled="true"><span class="pill wait">Soon</span><svg viewBox="0 0 48 48" width="60" height="60" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 15h20a10 10 0 0 1 9.8 12l-1.2 6a5 5 0 0 1-8.6 2.2L30 31H18l-4 4.2a5 5 0 0 1-8.6-2.2l-1.2-6A10 10 0 0 1 14 15z"></path><path d="M14 21v7M10.5 24.5h7"></path><circle cx="32" cy="22.5" r="1.6" fill="currentColor"></circle><circle cx="36" cy="27" r="1.6" fill="currentColor"></circle></svg>Other handhelds</button>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isWritten}}" hint-placeholder-val="{{ false }}">
+<div class="ex-body">
+<div class="ulist">
+<div class="u"><span class="ck ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="grow t">Files updated</span><span class="v">12</span></div>
+<div class="u"><span class="ck ok" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="grow t">Scores read</span><span class="v">4</span></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isDeckDone}}" hint-placeholder-val="{{ false }}">
+<div class="ex-body">
+<div class="ulist"><div class="u"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M9 13h6M9 17h4"></path></svg><div class="grow"><div class="t" style="font-size:15px">ogm-deck-install.desktop</div><div class="s">6 KB</div></div></div></div>
+<ol class="gd" style="margin:0;padding:0;list-style:none">
+<li class="st"><span class="pic"><svg viewBox="0 0 132 88" aria-hidden="true"><rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect><rect x="18" y="12" width="96" height="64" rx="6" fill="#0f0e16" stroke="rgba(242,234,214,.35)" stroke-width="1.5"></rect><rect x="18" y="64" width="96" height="12" fill="rgba(242,234,214,.12)"></rect><rect x="26" y="20" width="16" height="14" rx="2" fill="#94d742"></rect><rect x="26" y="40" width="16" height="14" rx="2" fill="rgba(242,234,214,.2)"></rect></svg><span class="n">1</span></span><span class="t">Desktop Mode</span></li>
+<li class="st"><span class="pic"><svg viewBox="0 0 132 88" aria-hidden="true"><rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect><rect x="18" y="12" width="96" height="64" rx="6" fill="#0f0e16" stroke="rgba(242,234,214,.35)" stroke-width="1.5"></rect><path d="M54 24h18l8 8v30H54z" fill="#282532" stroke="#94d742" stroke-width="2"></path><path d="M60 46l5 5 9-10" stroke="#94d742" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="n">2</span></span><span class="t">Open the installer</span></li>
+<li class="st"><span class="pic"><svg viewBox="0 0 132 88" aria-hidden="true"><rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect><rect x="10" y="26" width="112" height="40" rx="20" fill="#282532" stroke="rgba(242,234,214,.5)" stroke-width="1.5"></rect><rect x="38" y="32" width="56" height="28" rx="3" fill="#0f0e16"></rect><rect x="46" y="38" width="12" height="16" rx="2" fill="#f76d67" stroke="#94d742" stroke-width="2"></rect><rect x="62" y="38" width="12" height="16" rx="2" fill="rgba(242,234,214,.2)"></rect><rect x="78" y="38" width="10" height="16" rx="2" fill="rgba(242,234,214,.2)"></rect></svg><span class="n">3</span></span><span class="t">Back to Gaming Mode</span></li>
+</ol>
+</div>
+</sc-if>
+
+<sc-if value="{{isChecking}}" hint-placeholder-val="{{ false }}">
+<div class="ex-body">
+<div class="prog" role="status">
+<span class="h3">{{progLabel}}</span>
+<div class="bar"><b style="width:38%"></b></div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isCheckPhone}}" hint-placeholder-val="{{ true }}">
+<div class="ex-body">
+<div class="ulist" role="list" aria-label="Checks">
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="3"><div class="{{c.cls}}" role="listitem"><span class="{{c.ck}}" aria-hidden="true"><sc-if value="{{c.ok}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></sc-if><sc-if value="{{c.no}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"></path></svg></sc-if></span><span class="grow t">{{c.name}}</span><span class="{{c.vcls}}">{{c.value}}</span></div></sc-for>
+</div>
+<sc-if value="{{showPacks}}" hint-placeholder-val="{{ false }}">
+<div class="sec"><div class="cap">Packs <span class="cnt">2</span></div>
+<div class="ulist">
+<div class="u"><span class="pk" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg></span><div class="grow"><div class="t">Pixel Dungeon Tiles</div><div class="s">Store licence · no redistribution</div></div></div>
+<div class="u"><span class="pk" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M9 18V6l11-2v12"></path><circle cx="6.5" cy="18" r="2.5"></circle><circle cx="17.5" cy="16" r="2.5"></circle></svg></span><div class="grow"><div class="t">Retro Battle Music</div><div class="s">CC BY-NC 4.0</div></div></div>
+</div></div>
+</sc-if>
+<sc-if value="{{showSuggest}}" hint-placeholder-val="{{ false }}">
+<div class="sec"><div class="cap">Plays on</div>
+<div class="dv" style="grid-template-columns:minmax(0,1fr)"><button class="opt off" aria-disabled="true" style="min-height:96px;flex-direction:row;gap:14px"><span class="pill wait">Soon</span><svg viewBox="0 0 48 48" width="52" height="52" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="14" width="44" height="20" rx="10"></rect><rect x="14" y="18" width="20" height="12" rx="1.5"></rect><circle cx="8.5" cy="20.5" r="2.4"></circle><circle cx="39.5" cy="20.5" r="2.4"></circle><path d="M7 27v4M5 29h4"></path><circle cx="39.5" cy="28.5" r="1.4" fill="currentColor"></circle></svg>Steam Deck</button></div>
+</div>
+</sc-if>
+<sc-if value="{{showChoices}}" hint-placeholder-val="{{ true }}">
+<div class="ex-seg"><div class="cap" id="ex-who" style="padding:0 6px">Who it's for</div>
+<div class="seg" role="group" aria-labelledby="ex-who"><button aria-pressed="{{personalOn}}">For my devices</button><button aria-pressed="{{shareOn}}">Shareable</button></div></div>
+<div class="ulist"><button class="u" aria-label="Card system: {{firmwareLabel}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"></path><path d="M10 3v4M13 3v4"></path></svg><span class="grow t">Card system</span><span class="v">{{firmwareLabel}}</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isCheckLand}}" hint-placeholder-val="{{ false }}">
+<div class="ex-body">
+<div class="ex-cols">
+<div>
+<div class="ulist" role="list" aria-label="Checks">
+<sc-for list="{{checks}}" as="c" hint-placeholder-count="3"><div class="{{c.cls}}" role="listitem"><span class="{{c.ck}}" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span><span class="grow t">{{c.name}}</span><span class="{{c.vcls}}">{{c.value}}</span></div></sc-for>
+</div>
+</div>
+<div>
+<div class="ex-seg"><div class="cap" id="ex-who-l" style="padding:0 6px">Who it's for</div>
+<div class="seg" role="group" aria-labelledby="ex-who-l"><button aria-pressed="true">For my devices</button><button aria-pressed="false">Shareable</button></div></div>
+<div class="ulist"><button class="u" aria-label="Card system: {{firmwareLabel}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"></path><path d="M10 3v4M13 3v4"></path></svg><span class="grow t">Card system</span><span class="v">{{firmwareLabel}}</span><svg class="chev" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"></path></svg></button></div>
+<a class="btn go block" href="{{doneHref}}" style="margin-top:auto;min-height:56px;font-size:20px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Download · 1.8 MB</a>
+</div>
+</div>
+</div>
+</sc-if>
+
+<sc-if value="{{isDone}}" hint-placeholder-val="{{ false }}">
+<div class="ex-body">
+<div class="ulist"><div class="u"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"></path><path d="M11 3v2h2v2h-2v2h2v2h-2"></path><rect x="10" y="13" width="4" height="4" rx="1"></rect></svg><div class="grow"><div class="t" style="font-size:15px">dot-chase-1.4.0-{{firmware}}-personal.zip</div><div class="s fn"><span>1.8 MB</span><span class="tag" style="height:22px;font-size:12px;padding:0 9px"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"></path></svg>Pairs to you</span></div></div></div></div>
+<ol class="gd" style="margin:0;padding:0;list-style:none">
+<li class="st"><span class="pic"><svg viewBox="0 0 132 88" aria-hidden="true"><rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect><path d="M14 10h26l8 8v62H14z" fill="#282532" stroke="rgba(242,234,214,.5)" stroke-width="1.5"></path><path d="M22 10v8M28 10v8M34 10v8" stroke="rgba(242,234,214,.5)" stroke-width="1.5"></path><rect x="58" y="22" width="64" height="20" rx="5" fill="rgba(242,234,214,.1)"></rect><path d="M64 28h7l2 2h7v7H64z" fill="#94d742"></path><text x="86" y="36" fill="#f2ead6" font-family="Nunito" font-weight="800" font-size="10">{{launcherFolder}}</text><rect x="58" y="48" width="64" height="20" rx="5" fill="rgba(242,234,214,.1)"></rect><path d="M64 54h7l2 2h7v7H64z" fill="#94d742"></path><text x="86" y="62" fill="#f2ead6" font-family="Nunito" font-weight="800" font-size="10">OGM</text></svg><span class="n">1</span></span><span class="t">Unzip to the card</span></li>
+<li class="st"><span class="pic"><svg viewBox="0 0 132 88" aria-hidden="true"><rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect><rect x="30" y="44" width="52" height="36" rx="6" fill="#282532" stroke="rgba(242,234,214,.5)" stroke-width="1.5"></rect><rect x="30" y="8" width="52" height="34" rx="6" fill="#282532" stroke="rgba(242,234,214,.5)" stroke-width="1.5"></rect><rect x="37" y="14" width="38" height="22" rx="2" fill="#0f0e16"></rect><path d="M41 58v10M36 63h10" stroke="rgba(242,234,214,.6)" stroke-width="2.5" stroke-linecap="round"></path><circle cx="68" cy="60" r="2.5" fill="rgba(242,234,214,.6)"></circle><circle cx="74" cy="66" r="2.5" fill="rgba(242,234,214,.6)"></circle><path d="M100 54h12l4 4v16h-16z" fill="#94d742"></path><path d="M96 64h-8M91 60l-4 4 4 4" stroke="#94d742" stroke-width="2.5" fill="none" stroke-linecap="round" stroke-linejoin="round"></path></svg><span class="n">2</span></span><span class="t">Card into the Flip</span></li>
+<li class="st"><span class="pic"><svg viewBox="0 0 132 88" aria-hidden="true"><rect x="0" y="0" width="132" height="88" fill="#1a1824"></rect><rect x="16" y="10" width="100" height="68" rx="6" fill="#0f0e16" stroke="rgba(242,234,214,.35)" stroke-width="1.5"></rect><rect x="24" y="18" width="20" height="20" rx="5" fill="rgba(242,234,214,.14)"></rect><rect x="56" y="18" width="20" height="20" rx="5" fill="rgba(242,234,214,.14)"></rect><rect x="86" y="16" width="24" height="24" rx="6" fill="#f76d67" stroke="#94d742" stroke-width="2.5"></rect><text x="98" y="32" text-anchor="middle" fill="#1d1b16" font-family="Fredoka" font-weight="700" font-size="9">OGM</text><rect x="24" y="48" width="20" height="20" rx="5" fill="rgba(242,234,214,.14)"></rect><rect x="56" y="48" width="20" height="20" rx="5" fill="rgba(242,234,214,.14)"></rect><rect x="88" y="48" width="20" height="20" rx="5" fill="rgba(242,234,214,.14)"></rect></svg><span class="n">3</span></span><span class="t">{{step3}}</span></li>
+</ol>
+</div>
+</sc-if>
+
+<sc-if value="{{hasFoot}}" hint-placeholder-val="{{ true }}">
+<div class="ex-ft">
+<sc-if value="{{ctaDownload}}" hint-placeholder-val="{{ true }}"><a class="btn go lg block" href="{{doneHref}}"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11M7 10l5 5 5-5M5 20h14"></path></svg>Download · 1.8 MB</a></sc-if>
+<sc-if value="{{ctaSwitch}}" hint-placeholder-val="{{ false }}"><button class="btn block">Use For my devices</button></sc-if>
+<sc-if value="{{ctaPick}}" hint-placeholder-val="{{ false }}"><a class="btn block" href="{{pickerHref}}">Pick another device</a></sc-if>
+<sc-if value="{{ctaOk}}" hint-placeholder-val="{{ false }}"><a class="btn go lg block" href="PlayView.dc.html">Done</a></sc-if>
+<sc-if value="{{ctaDone}}" hint-placeholder-val="{{ false }}"><button class="btn block"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M7 3h8l4 4v14H7z"></path><path d="M10 3v4M13 3v4"></path></svg>Write to SD card</button><a class="btn go lg block" href="PlayView.dc.html">Done</a><a class="dlagain" href="{{doneHref}}">Download again</a></sc-if>
+</div>
+</sc-if>
+
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"layout":{"editor":"enum","options":["phone","landscape","desktop"],"default":"phone"},"step":{"editor":"enum","options":["more","device","checking","check","blocked","incompatible","done","sdwriting","sdwritten","deck","deckdone"],"default":"check"},"firmware":{"editor":"enum","options":["spruce","minui"],"default":"spruce"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var layout = this.props.layout || 'phone';
+    var step = this.props.step || 'check';
+    var land = layout === 'landscape';
+    var firmware = this.props.firmware === 'minui' ? 'minui' : 'spruce';
+    var pickerHref = land ? 'ExportDeviceLandscape.dc.html' : 'ExportDevice.dc.html';
+    var checkHref = { phone: 'Export.dc.html', landscape: 'ExportCheckLandscape.dc.html', desktop: 'ExportCheckDesktop.dc.html' }[layout];
+    var doneHref = { phone: 'ExportDone.dc.html', landscape: 'ExportDoneLandscape.dc.html', desktop: 'ExportDoneDesktop.dc.html' }[layout];
+    var backHref = {
+      device: 'ExportMore.dc.html', deck: 'ExportMore.dc.html',
+      done: checkHref, deckdone: 'ExportDeck.dc.html'
+    }[step] || pickerHref;
+    var dims = { phone: [390, 844], landscape: [844, 390], desktop: [1440, 900] }[layout];
+    var sheet = { phone: 'top:60px', landscape: 'left:50%;right:auto;width:700px;margin-left:-350px;top:8px;bottom:8px', desktop: 'left:50%;right:auto;top:50%;bottom:auto;width:560px;margin:-' + (step === 'done' ? 340 : 262) + 'px 0 0 -280px;height:auto' }[layout];
+    var isCheck = step === 'check' || step === 'blocked' || step === 'incompatible';
+    var checks = {
+      check: [['Game type', 'Canvas 2D', 'ok'], ['Rights', 'For my devices', 'ok'], ['Size', '1.8 MB', 'ok']],
+      blocked: [['Game type', 'Canvas 2D', 'ok'], ['Rights', '2 packs', 'no'], ['Size', '1.8 MB', 'ok']],
+      incompatible: [['Game type', 'Needs 3D graphics', 'no'], ['Rights', '', 'na'], ['Size', '', 'na']]
+    }[isCheck ? step : 'check'].map(function (r) {
+      return { name: r[0], value: r[1], ok: r[2] === 'ok', no: r[2] === 'no', ck: 'ck ' + r[2], cls: 'u' + (r[2] === 'na' ? ' dim' : ''), vcls: 'v' + (r[2] === 'no' ? ' bad' : '') };
+    });
+    return {
+      wideCls: layout === 'desktop' ? 'wide' : (land ? 'ex-land' : ''),
+      rootStyle: 'width:' + dims[0] + 'px;height:' + dims[1] + 'px',
+      sheetStyle: sheet,
+      title: 'Play on a handheld',
+      backHref: backHref, pickerHref: pickerHref, checkHref: checkHref, doneHref: doneHref,
+      isMore: step === 'more', hasSubHd: step !== 'more',
+      isDevice: step === 'device', isChecking: step === 'checking' || step === 'sdwriting', progLabel: step === 'sdwriting' ? 'Writing to the card' : 'Checking the game',
+      isDeckDevice: step === 'deck', isWritten: step === 'sdwritten', isDeckDone: step === 'deckdone', ctaOk: step === 'sdwritten' || step === 'deckdone',
+      isCheckPhone: isCheck && !(land && step === 'check'), isCheckLand: land && step === 'check',
+      isDone: step === 'done',
+      checks: checks,
+      showPacks: step === 'blocked', showSuggest: step === 'incompatible', showChoices: step !== 'incompatible',
+      personalOn: step === 'blocked' ? 'false' : 'true', shareOn: step === 'blocked' ? 'true' : 'false',
+      firmware: firmware, firmwareLabel: firmware === 'minui' ? 'MinUI' : 'spruceOS',
+      launcherFolder: firmware === 'minui' ? 'Tools' : 'App',
+      step3: firmware === 'minui' ? 'Open Tools → OGM' : 'Open Apps → OGM',
+      hasFoot: (isCheck && !(land && step === 'check')) || step === 'done' || step === 'sdwritten' || step === 'deckdone',
+      ctaDownload: step === 'check', ctaSwitch: step === 'blocked', ctaPick: step === 'incompatible', ctaDone: step === 'done'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -301,10 +301,11 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     };
     if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
     runtime.addCleanup(() => reports.dispose());
+    const savesEnabled = !scenario && module.manifest.saves;
     const saveMachine = createSaveMachine({
       instance,
-      // A scenario run never writes the player's save.
-      send: scenario || !module.manifest.saves ? () => undefined : send,
+      send: savesEnabled ? send : () => undefined,
+      onSaveWritten: savesEnabled ? (save) => instance.onSaveWritten?.(save) : undefined,
       captureThumbnail: () => thumbnails?.current(),
     });
     saveMachineState.current = saveMachine;
