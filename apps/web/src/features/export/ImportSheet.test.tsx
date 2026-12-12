@@ -126,6 +126,39 @@ it('shows the other-account message and still allows another card to be selected
   expect(screen.queryByRole('alert')).toBeNull();
 });
 
+it('lets the owner link again when a device was removed before import', async () => {
+  vi.mocked(readCardImport).mockResolvedValue(card);
+  const pairJson = {
+    v: 1,
+    claimToken: 'first-fixture',
+    apiBase: 'https://example.test',
+    expiresAt: '',
+    account: 'Mia',
+  };
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(unknown))
+    .mockResolvedValueOnce(Response.json({ device: preview.device, pairJson }))
+    .mockResolvedValueOnce(Response.json(preview))
+    .mockResolvedValueOnce(Response.json(unknown))
+    .mockResolvedValueOnce(
+      Response.json({ device: preview.device, pairJson: { ...pairJson, claimToken: 'second-fixture' } }),
+    )
+    .mockResolvedValueOnce(Response.json(preview));
+  vi.stubGlobal('fetch', fetch);
+
+  render(<ImportSheet userId="owner" onClose={vi.fn()} onLinked={vi.fn()} />);
+  chooseFolder();
+  fireEvent.click(await screen.findByRole('button', { name: 'Link to me' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Import' }));
+
+  const linkAgain = await screen.findByRole('button', { name: 'Link to me' });
+  expect(screen.queryByRole('button', { name: 'Download pair.json' })).toBeNull();
+  fireEvent.click(linkAgain);
+  expect(await screen.findByRole('button', { name: 'Import' })).toBeVisible();
+  expect(fetch.mock.calls.map(([url]) => url).filter((url) => url.endsWith('/link'))).toHaveLength(2);
+});
+
 it('rechecks counts before enabling import when a player mapping succeeds but preview fails', async () => {
   vi.mocked(readCardImport).mockResolvedValue(card);
   const fetch = vi

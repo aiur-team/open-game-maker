@@ -178,20 +178,33 @@ it('bounds the import body, rejects ambiguous preview requests and limits linkin
   await expectError(await link(device, asUser(other.userId)), 409, 'device_paired_elsewhere');
 });
 
-it('reissues a pairing file only for the owner of an active file-linked device', async () => {
-  const { app, authorization, deps, device, link, other } = fixture();
+it('reissues a pairing file only for its owner and expires outstanding files on removal', async () => {
+  const { app, authorization, deps, device, header, link, other } = fixture();
   const { deviceId } = device;
+  const claim = (claimToken: string) =>
+    app.request('/api/v1/devices/pair/claim', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...device, runtime: header.runtime, claimToken }),
+    });
   await expectError(await link({ deviceId }), 404, 'device_not_found');
   expect((await link()).status).toBe(200);
 
   await expectError(await link({ deviceId }, asUser(other.userId)), 409, 'device_paired_elsewhere');
   const response = await link({ deviceId });
   expect(response.status).toBe(200);
-  expect(PairJsonSchema.parse((await response.json()).pairJson).claimToken).toMatch(/^ogp1\./u);
+  const { claimToken } = PairJsonSchema.parse((await response.json()).pairJson);
   expect(findDevice(deps.db, deviceId)?.tokenHash).toBeNull();
 
   expect(
     (await app.request(`/api/v1/me/devices/${deviceId}`, { method: 'DELETE', headers: authorization })).status,
   ).toBe(204);
   await expectError(await link({ deviceId }), 404, 'device_not_found');
+  await expectError(await claim(claimToken), 410, 'claim_token_expired');
+  expect(findDevice(deps.db, deviceId)?.tokenHash).toBeNull();
+
+  const relink = await link();
+  expect(relink.status).toBe(200);
+  const replacement = PairJsonSchema.parse((await relink.json()).pairJson);
+  expect((await claim(replacement.claimToken)).status).toBe(200);
 });

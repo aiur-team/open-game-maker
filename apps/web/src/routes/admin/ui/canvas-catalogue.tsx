@@ -1,5 +1,6 @@
 import { useState } from 'react';
 
+import { Icon } from '../../../components/Icon';
 import {
   GlassAdjustTile,
   GlassButton,
@@ -496,5 +497,10 @@ export const EMPTY_STATE_ENTRY = entry(
   ['GlassEmptyState'],
   'Show an empty view and its next action when available.',
   'glass',
-  () => <EmptyDemo />,
+  () => (
+    <div className="ui-demo-stack">
+      <EmptyDemo />
+      <GlassEmptyState tone="done" message="Nothing new" icon={<Icon name="check" />} />
+    </div>
+  ),
 );

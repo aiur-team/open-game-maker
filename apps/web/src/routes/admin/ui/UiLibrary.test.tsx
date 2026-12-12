@@ -59,6 +59,9 @@ describe('UI library catalogue', () => {
     }
     const demos = COLLECTIONS.flatMap((c) => c.entries).filter((e) => e.demo);
     expect(document.querySelectorAll('.ui-specimen')).toHaveLength(demos.length);
+    const emptyStates = within(screen.getByTestId('specimen-glass-empty-state'));
+    expect(emptyStates.getByText('Nothing in progress')).toBeVisible();
+    expect(emptyStates.getByText('Nothing new')).toBeVisible();
   });
 
   it('switches every specimen to the chosen backdrop and width', () => {

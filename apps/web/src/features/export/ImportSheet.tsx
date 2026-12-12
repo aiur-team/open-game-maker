@@ -230,11 +230,16 @@ export function ImportSheet({ userId, onClose, onLinked }: { userId: string; onC
     if (!inFlight.current) void selectFiles(collectDroppedFiles(event.dataTransfer));
   }
 
+  function showPreview(card: CardImport, preview: DeviceImport) {
+    if (!preview.device.known) setPairJson(undefined);
+    setSelection({ card, preview });
+    setPreviewStale(false);
+  }
+
   async function refreshPreview(card: CardImport, signal: AbortSignal) {
     const next = await postDeviceImport(card.body, true, signal);
     signal.throwIfAborted();
-    setSelection({ card, preview: next });
-    setPreviewStale(false);
+    showPreview(card, next);
   }
 
   async function link(device: UnlinkedImportDevice) {
@@ -266,7 +271,7 @@ export function ImportSheet({ userId, onClose, onLinked }: { userId: string; onC
       const imported = await postDeviceImport(selection.card.body, false, signal);
       signal.throwIfAborted();
       if ('summary' in imported) setResult(imported);
-      else setSelection({ card: selection.card, preview: imported });
+      else showPreview(selection.card, imported);
     });
   }
 

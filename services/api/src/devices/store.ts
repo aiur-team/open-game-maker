@@ -4,7 +4,7 @@ import type { Principal } from '@ogm/contracts';
 import type { DeviceSummary } from '@ogm/contracts/devices';
 import { schema, type Db, type Sqlite } from '@ogm/db';
 import { authorize, type Actor } from '@ogm/policy';
-import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gt, isNull, sql } from 'drizzle-orm';
 
 import { accountRoleForUser } from '../accounts/actor.js';
 import { HttpError } from '../app/errors.js';
@@ -88,17 +88,33 @@ export function renameDevice(db: Db, userId: string, deviceId: string, name: str
 }
 
 export function revokeDevice(db: Db, userId: string, deviceId: string, nowMs = Date.now()): boolean {
-  return (
-    db
+  const now = new Date(nowMs).toISOString();
+  return db.transaction((tx) => {
+    const revoked = tx
       .update(schema.devices)
       .set({
-        revokedAt: sql`coalesce(${schema.devices.revokedAt}, ${new Date(nowMs).toISOString()})`,
+        revokedAt: sql`coalesce(${schema.devices.revokedAt}, ${now})`,
         tokenHash: null,
         pairingId: null,
       })
       .where(and(eq(schema.devices.id, deviceId), eq(schema.devices.userId, userId)))
-      .run().changes === 1
-  );
+      .run();
+    if (revoked.changes === 0) return false;
+
+    const pairings = schema.devicePairings;
+    tx.update(pairings)
+      .set({ expiresAt: now })
+      .where(
+        and(
+          eq(pairings.userId, userId),
+          eq(pairings.deviceId, deviceId),
+          isNull(pairings.consumedAt),
+          gt(pairings.expiresAt, now),
+        ),
+      )
+      .run();
+    return true;
+  });
 }
 
 export function gameIdsForUser(db: Db, userId: string): string[] {
