@@ -153,10 +153,11 @@ jobs:
           UI_LINT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
           MAIN_CI_BASE: ${{ needs.changes.outputs.main_base }}
         run: |
-          node apps/web/tools/ui-lint.mjs ${UI_LINT_BASE:+--base "$UI_LINT_BASE"}
-          if [[ -n "$MAIN_CI_BASE" && "$MAIN_CI_BASE" != "$UI_LINT_BASE" ]]; then
-            node apps/web/tools/ui-lint.mjs --base "$MAIN_CI_BASE"
+          args=(${UI_LINT_BASE:+--base "$UI_LINT_BASE"})
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            args+=(--baseline-since "$MAIN_CI_BASE")
           fi
+          node apps/web/tools/ui-lint.mjs "${args[@]}"
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build

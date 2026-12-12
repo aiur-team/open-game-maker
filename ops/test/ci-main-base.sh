@@ -37,6 +37,7 @@ cat > bin/gh <<'EOF'
 set -euo pipefail
 [[ "$1" == api && "$2" == --paginate && "$3" == --jq && "$4" == '.workflow_runs[].head_sha' ]]
 [[ "$5" == 'repos/example/project/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=100' ]]
+[[ "${CI_TEST_API_FAIL:-}" != true ]] || exit 1
 printf '%s\n' "$CI_TEST_SUCCESSFUL_HEADS"
 EOF
 chmod +x bin/gh
@@ -58,7 +59,10 @@ fi
 assert_grep 'the baseline may only shrink' stderr
 
 CI_TEST_SUCCESSFUL_HEADS="$other"
-if bash "$root/.github/scripts/main-ci-base.sh" "$tip" >stdout 2>stderr; then
-  fail 'the baseline lookup succeeded without a checked main ancestor'
-fi
+base=$(bash "$root/.github/scripts/main-ci-base.sh" "$tip" 2>stderr)
+assert_eq '' "$base" 'without a checked ancestor, an empty base must select full voice validation'
 assert_grep 'No successful main CI run found' stderr
+
+base=$(CI_TEST_API_FAIL=true bash "$root/.github/scripts/main-ci-base.sh" "$tip" 2>stderr)
+assert_eq '' "$base" 'an API failure must also select full voice validation'
+assert_grep 'Could not list successful main CI runs' stderr

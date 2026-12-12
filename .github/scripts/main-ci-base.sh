@@ -2,14 +2,17 @@
 set -euo pipefail
 
 head=$1
-successful_heads=$(gh api --paginate --jq '.workflow_runs[].head_sha' \
-  "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=100")
+if ! successful_heads=$(gh api --paginate --jq '.workflow_runs[].head_sha' \
+  "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&event=push&status=success&per_page=100"); then
+  echo "Could not list successful main CI runs for $head. Running full voice and UI history checks." >&2
+  exit 0
+fi
 
 # API order follows run creation. Use Git history to find the nearest checked main tip and exclude this run's SHA.
-ancestors=$(git rev-list --first-parent "$head^1")
+ancestors=$(git rev-list --first-parent --skip=1 "$head")
 if ! base=$(grep -m 1 -Fx -f <(printf '%s\n' "$successful_heads") <<< "$ancestors"); then
-  echo "No successful main CI run found in the history before $head" >&2
-  exit 1
+  echo "No successful main CI run found before $head. Running full voice and UI history checks." >&2
+  exit 0
 fi
 
 printf '%s\n' "$base"
