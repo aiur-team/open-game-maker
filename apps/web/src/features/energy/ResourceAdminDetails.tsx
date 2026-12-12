@@ -159,9 +159,9 @@ function Sources({
   const fal = resources.find(({ id }) => id === 'fal/ledger') ?? resources.find(({ id }) => id === 'fal/balance');
   const voice = resources.find(({ id }) => id === 'elevenlabs/characters');
   const paid = [fal, voice].filter((item) => item !== undefined);
-  const paidContent = data && (
+  const paidContent = !lostAccess && (
     <>
-      <SourceGroup kind="gas" rows={paid.map(sourceRow)} />
+      {data && <SourceGroup kind="gas" rows={paid.map(sourceRow)} />}
       <Link to="/admin/energy/sources" className="ogm-glass-row settings-row">
         Limits and usage history
       </Link>
@@ -171,19 +171,19 @@ function Sources({
     <>
       <AdminPanel desktop={desktop}>
         {navigation}
-        {data ? (
+        {lostAccess ? (
+          <AdminError errors={[admin.error]} />
+        ) : (
           <>
-            {admin.isRefetchError && (
+            {admin.isPending && <p>Loading…</p>}
+            {admin.isLoadingError && <p role="alert">Additional source readings unavailable</p>}
+            {data && admin.isRefetchError && (
               <small role="status" className="resource-share-note">
                 Showing the last source readings
               </small>
             )}
-            <SourceGroup kind="minerals" rows={[...observed, ...otherCoding]} />
+            {(data || observed.length > 0) && <SourceGroup kind="minerals" rows={[...observed, ...otherCoding]} />}
           </>
-        ) : admin.isPending ? (
-          <p>Loading…</p>
-        ) : (
-          <AdminError errors={[admin.error]} />
         )}
         {!desktop && paidContent}
       </AdminPanel>

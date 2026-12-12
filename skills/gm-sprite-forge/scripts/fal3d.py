@@ -189,7 +189,11 @@ def run_command(args):
     parser.add_argument('params', nargs='*', metavar='key=value')
     parsed = parser.parse_intermixed_args(args)
     try:
-        job_id = parsed.job_id or os.environ.get('GM_JOB', '').strip() or workspace_job_id()
+        job_id = (
+            parsed.job_id.strip()
+            if parsed.job_id is not None
+            else os.environ.get('GM_JOB', '').strip() or workspace_job_id()
+        )
     except (OSError, ValueError):
         parser.error('could not read the OGM workspace job ID')
     if job_id is not None and not re.fullmatch(r'j_[a-f0-9-]{36}', job_id):

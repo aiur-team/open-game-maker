@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { CapacityViewSchema } from '@ogm/aiur-client';
 import { ResourceAdminContexts, ResourceContexts } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
@@ -339,6 +340,7 @@ describe('contextual Resources API', () => {
       kind: 'subscription_window',
       usedPercent: 73,
       reportedUsedPercent: 67.4,
+      reportedResetsAt: null,
       resetsAt: RESET,
       observedAt: NOW.toISOString(),
       stale: false,
@@ -360,6 +362,7 @@ describe('contextual Resources API', () => {
             durationMinutes: 300,
             usedPercent: 67,
             reportedUsedPercent: undefined,
+            reportedResetsAt: undefined,
             resetsAt: '2026-10-31T22:00:00.000Z',
           },
         ];
@@ -384,26 +387,35 @@ describe('contextual Resources API', () => {
     const separateAccount = await read();
     expect(separateAccount.meters.minerals).toEqual({
       usedPercent: 67.4,
-      resetsAt: RESET,
-      period: 'Provider window',
+      resetsAt: null,
+      period: null,
       basis: 'reported',
     });
 
     capacityAccount = 'codex:default';
     capacity.reportedUsedPercent = 85;
-    expect((await read()).meters.minerals).toMatchObject({ usedPercent: 85, period: 'Provider window' });
+    expect((await read()).meters.minerals).toMatchObject({ usedPercent: 85, resetsAt: null, period: null });
 
     const adminResponse = await app.request(`${ROOT}/admin`, { headers: asUser(ids.admin) });
     const admin = ResourceAdminContexts.parse(await adminResponse.json());
     expect(admin.codingSources).toMatchObject([{ id: 'codex/default', ...body.meters.minerals }]);
   });
 
-  it('uses measured capacity in Admin Sources when named windows are unavailable', async () => {
+  it.each([
+    { kind: 'legacy', planning: false, resetsAt: '2026-11-09T15:00:00.000Z', period: 'Provider window' },
+    { kind: 'planning', planning: true, resetsAt: null, period: null },
+  ])('uses measured $kind capacity when named windows are unavailable', async ({ planning, resetsAt, period }) => {
     vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
-    const capacity = readFileSync(
-      new URL('../../../../packages/aiur-client/test/fixtures/capacity.json', import.meta.url),
-      'utf8',
+    const capacity = CapacityViewSchema.parse(
+      JSON.parse(
+        readFileSync(new URL('../../../../packages/aiur-client/test/fixtures/capacity.json', import.meta.url), 'utf8'),
+      ),
     );
+    if (planning) {
+      for (const { accounts } of capacity.sources) {
+        for (const account of accounts) account.hours_to_reset = 3;
+      }
+    }
     const deps = worked();
     deps.registry.energyReadings = providerReadings({
       aiur: { baseUrl: 'http://127.0.0.1:4000', token: 'test' },
@@ -411,20 +423,15 @@ describe('contextual Resources API', () => {
       falLedger: join(scratch, 'missing.json'),
       falCapUsd: 9,
       fetcher: async (url) =>
-        String(url).endsWith('/capacity') ? new Response(capacity) : new Response(null, { status: 404 }),
+        String(url).endsWith('/capacity') ? Response.json(capacity) : new Response(null, { status: 404 }),
     });
 
     const { app } = await makeApp(deps);
+    const meter = { usedPercent: 67, resetsAt, period, basis: 'reported' };
     const response = await app.request(`${ROOT}/admin`, { headers: asUser(ids.admin) });
     expect(response.status).toBe(200);
     const admin = ResourceAdminContexts.parse(await response.json());
-    expect(admin.codingSources).toContainEqual({
-      id: 'claude/default',
-      label: 'Claude',
-      usedPercent: 67,
-      resetsAt: '2026-11-09T15:00:00.000Z',
-      period: 'Provider window',
-      basis: 'reported',
-    });
+    expect(admin.codingSources).toContainEqual({ id: 'claude/default', label: 'Claude', ...meter });
+    expect(admin.meters.minerals).toEqual(meter);
   });
 });

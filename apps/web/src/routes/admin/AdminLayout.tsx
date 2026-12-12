@@ -2,6 +2,7 @@ import { AdminError, FreshSignIn } from './AdminError';
 import { useEffect, useState } from 'react';
 import { Navigate, NavLink, Outlet, useLocation } from 'react-router';
 
+import { resourcesOrigin } from '../settings/resources-location';
 import { useAdminMe } from './api';
 import { requireAdmin } from './guard';
 import { registerAdminTestApi } from './test-state';
@@ -45,7 +46,7 @@ export function AdminLayout() {
       </header>
       <nav aria-label="Admin sections" className="admin-nav">
         {links.map(([to, label]) => (
-          <NavLink key={to} end={to === '.'} to={to}>
+          <NavLink key={to} end={to === '.'} to={to} state={to === 'energy' ? resourcesOrigin(location) : undefined}>
             {label}
           </NavLink>
         ))}

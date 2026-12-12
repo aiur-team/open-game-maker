@@ -16,9 +16,12 @@ export function resourcesOrigin({ pathname, search, hash }: Pick<Location, 'path
   return { resourcesFrom: `${pathname}${search}${hash}` };
 }
 
-export function resourcesBack(state: unknown, fallback: string): string | -1 {
+export function resourcesBack(state: unknown, fallback: string, openerScope?: RegExp): string | -1 {
   const from = (state as ReturnType<typeof resourcesOrigin> | null)?.resourcesFrom;
-  if (typeof from !== 'string' || from.split(/[?#]/u, 1)[0] !== fallback.split(/[?#]/u, 1)[0]) return fallback;
+  if (typeof from !== 'string') return fallback;
+  const pathname = (value: string) => value.split(/[?#]/u, 1)[0]?.replace(/\/+$/u, '');
+  const opener = pathname(from) ?? '';
+  if (openerScope ? !openerScope.test(opener) : opener !== pathname(fallback)) return fallback;
   // In-app links push Resources above the opener. Forward navigation retains the same opener.
   return -1;
 }

@@ -34,11 +34,11 @@ function codingSourceId(reading: ProviderReading): string {
 function codingWindows(readings: ProviderReading[], now: Date) {
   const candidates = readings
     .filter((reading) => CODING_PROVIDERS.has(reading.provider) && reading.kind === 'subscription_window')
-    .map((reading) => ({
-      reading,
-      used: reading.reportedUsedPercent === undefined ? reading.usedPercent : reading.reportedUsedPercent,
-      period: period(reading),
-    }));
+    .map((source) => {
+      const reported = source.reportedUsedPercent;
+      const reading = source.reportedResetsAt === undefined ? source : { ...source, resetsAt: source.reportedResetsAt };
+      return { reading, used: reported === undefined ? source.usedPercent : reported, period: period(reading) };
+    });
   const windows = candidates
     .flatMap(({ reading, used, period }) =>
       used !== null &&

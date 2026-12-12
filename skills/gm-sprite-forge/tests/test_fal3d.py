@@ -64,6 +64,12 @@ class Fal3dLedgerTests(unittest.TestCase):
             self.fal.run_command(['--job-id', 'ticket-4', 'fal-ai/trellis-2', 'out', '0.25'])
         self.assertEqual(self.sent, [])
 
+    def test_refuses_an_empty_explicit_build_job_without_falling_back(self):
+        job_id = 'j_18000000-0000-4000-8000-000000000002'
+        with patch.dict(os.environ, {'GM_JOB': job_id}), self.assertRaises(SystemExit):
+            self.fal.run_command(['--job-id', '', 'fal-ai/trellis-2', 'out', '0.25'])
+        self.assertEqual(self.sent, [])
+
     def test_reads_the_workspace_context_when_the_job_environment_is_absent(self):
         job_id = 'j_18000000-0000-4000-8000-000000000002'
         root = Path(self.tmp.name)

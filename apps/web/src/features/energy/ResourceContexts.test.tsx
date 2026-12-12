@@ -17,7 +17,7 @@ const game = {
   imageUrl: '/forest-road.webp',
   canReadActivity: true,
   ...share,
-  active: [{ id: 'pines', ticketIds: ['9'], title: 'Place pine trees', imageUrl: null, ...share }],
+  active: [{ id: 'pines', ticketIds: ['9', '14'], title: 'Place pine trees', imageUrl: null, ...share }],
   previous: [{ id: 'bridge', ticketIds: ['8'], title: 'Build bridge', imageUrl: '/finished-bridge.webp', ...share }],
 };
 const readings = {
@@ -134,6 +134,13 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
                   closedAt: '2026-12-11T09:00:00Z',
                   jobId: 'cancelled-build',
                 },
+                {
+                  ticket: '14',
+                  title: 'Shipped child of active build',
+                  outcome: 'Completed',
+                  closedAt: '2026-12-11T09:00:00Z',
+                  jobId: 'pines',
+                },
               ]
             : [],
         });
@@ -213,10 +220,12 @@ it('adds tracker-only work with unknown shares and deduplicates metered tasks', 
   expect(screen.getAllByText('Place pine trees')).toHaveLength(1);
   expect(within(screen.getByText('Place pine trees').closest('li')!).getByText('Working 14 min')).toBeVisible();
   expect(screen.queryByText('Shipped tracker task')).not.toBeInTheDocument();
-  fireEvent.click(await screen.findByRole('button', { name: 'Previous work (3)' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Previous work (4)' }));
   expect(await screen.findByText('Shipped tracker task')).toBeVisible();
   const shippedChild = await screen.findByText('Shipped child of cancelled build');
   expect(within(shippedChild.closest('li')!).getByRole('img', { name: 'Minerals: Unknown' })).toBeVisible();
+  const shippedSibling = screen.getByText('Shipped child of active build');
+  expect(within(shippedSibling.closest('li')!).getByRole('img', { name: 'Minerals: Unknown' })).toBeVisible();
   expect(screen.getAllByText('Build bridge')).toHaveLength(1);
   expect(screen.queryByText('Earlier tracker task')).not.toBeInTheDocument();
 });
@@ -308,7 +317,18 @@ it('refreshes Sources, retaining readings for a temporary error and hiding them 
   setAdminStatus(403);
   await act(() => vi.advanceTimersByTimeAsync(60_000));
   expect(fal).not.toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Minerals sources' })).not.toBeInTheDocument();
   expect(screen.getByText('Not allowed')).toBeVisible();
+});
+
+it('shows measured Minerals and the history link if the first request for extra Sources fails', async () => {
+  const { setAdminStatus } = renderContext({ kind: 'admin' });
+  setAdminStatus(503);
+  fireEvent.click(await screen.findByRole('button', { name: 'Sources' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Additional source readings unavailable');
+  expect(screen.getByRole('progressbar', { name: 'Codex remaining' })).toHaveAttribute('aria-valuenow', '62');
+  expect(screen.getByRole('link', { name: 'Limits and usage history' })).toBeVisible();
 });
 
 it('keeps expanded work and its last reading if a background refresh fails', async () => {

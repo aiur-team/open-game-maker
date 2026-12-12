@@ -97,8 +97,8 @@ function Tasks({ tasks, label }: { tasks: ResourceTask[]; label: string }) {
   );
 }
 
-function linkedTickets(game: ResourceGame) {
-  return new Set([...game.active, ...game.previous].flatMap(({ ticketIds }) => ticketIds ?? []));
+function linkedTickets(tasks: ResourceTask[]) {
+  return new Set(tasks.flatMap(({ ticketIds }) => ticketIds ?? []));
 }
 
 function trackerTask(ticket: string, title: string, detail?: string): ResourceTask {
@@ -151,7 +151,7 @@ function PreviousWork({ game, period }: { game: ResourceGame; period?: WorkPerio
   const [expanded, setExpanded] = useState(false);
   const { data: session } = useSession();
   const history = usePastTickets(period ? [game] : [], session?.user.id);
-  const linked = linkedTickets(game);
+  const linked = linkedTickets(game.previous);
   const start = period ? Date.parse(period.startsAt) : 0;
   const end = period ? Math.min(Date.now(), Date.parse(period.resetsAt)) : 0;
   const trackerOnly = history.tickets.flatMap(({ ticket, title, outcome, closedAt }) => {
@@ -215,7 +215,7 @@ export function GameWork({
 }) {
   const { data: session } = useSession();
   const workers = useWorkers(period ? [game] : [], game.id, session?.user.id, game.canReadActivity, 30_000);
-  const linked = linkedTickets(game);
+  const linked = linkedTickets([...game.active, ...game.previous]);
   const activeWorkers = workers.activity.filter(
     ({ worker }) => worker.running || ACTIVE_TICKET_STATES.has(worker.state ?? ''),
   );

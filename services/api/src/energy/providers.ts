@@ -22,6 +22,7 @@ export type ProviderReading = {
   capMicroUsd: number | null;
   // Capacity may project through a reset. Resources shows the observed amount.
   reportedUsedPercent?: number | null;
+  reportedResetsAt?: string | null;
   durationMinutes?: number;
   falCalls?: FalCall[];
   // The player-facing service this reading stands for, if any.
@@ -301,6 +302,7 @@ export function aiurCapacityReadings(view: CapacityView): ProviderReading[] {
     if (source.accounts.length === 0 && !source.balance) readings.push(sourceReading);
     for (const account of source.accounts) {
       const remaining = account.projected_percent ?? account.remaining_percent;
+      const resetsAt = iso(account.resets_at);
       readings.push(
         capacityReading({
           id: `${provider}:${account.account}`,
@@ -309,7 +311,9 @@ export function aiurCapacityReadings(view: CapacityView): ProviderReading[] {
           kind: source.billing === 'subscription' ? 'subscription_window' : 'metered_spend',
           usedPercent: remaining === null ? null : 100 - remaining,
           reportedUsedPercent: account.remaining_percent === null ? null : 100 - account.remaining_percent,
-          resetsAt: iso(account.resets_at),
+          // Capacity's planning fields replace the observed reset with one that may be for a different window.
+          reportedResetsAt: 'hours_to_reset' in account ? null : resetsAt,
+          resetsAt,
           observedAt: iso(account.observed_at),
           freshness: account.freshness,
           ageMs: account.age_ms,

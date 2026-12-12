@@ -1,7 +1,7 @@
 import type { ScreenRoute } from '../../app/screen';
 import { EnergyAdmin } from '../../features/energy/EnergyAdmin';
-import { EnergyScreen } from '../../features/energy/EnergyScreen';
 import { AdminLayout } from './AdminLayout';
+import { AdminResourcesRoute } from './AdminResourcesRoute';
 import { Budgets } from './Budgets';
 import { Intake } from './Intake';
 import { Invites } from './Invites';
@@ -21,7 +21,7 @@ export const route: ScreenRoute = {
     { path: 'invites', element: <Invites /> },
     { path: 'users', element: <Users /> },
     { path: 'budgets', element: <Budgets /> },
-    { path: 'energy', element: <EnergyScreen context={{ kind: 'admin' }} back="/admin" /> },
+    { path: 'energy', element: <AdminResourcesRoute /> },
     { path: 'energy/sources', element: <EnergyAdmin /> },
     { path: 'builds', element: <BuildsList /> },
     { path: 'builds/:jobId', element: <BuildDetail /> },

@@ -75,12 +75,12 @@ it('replaces a direct Resources entry with the canonical internal fallback', asy
   expect(router.state.location.pathname).toBe('/settings');
 });
 
-it('returns to the Settings entry without reopening Resources on browser Back', async () => {
-  const router = mountResources(['/all', '/settings']);
+it.each(['/settings', '/settings/'])('returns to %s without reopening Resources on browser Back', async (settings) => {
+  const router = mountResources(['/all', settings]);
   fireEvent.click(screen.getByRole('link', { name: 'Resources' }));
   expect(router.state.location.pathname).toBe(SETTINGS_RESOURCES_PATH);
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(router.state.location.pathname).toBe('/settings');
+  expect(router.state.location.pathname).toBe(settings);
   await act(() => router.navigate(-1));
   expect(router.state.location.pathname).toBe('/all');
 });
