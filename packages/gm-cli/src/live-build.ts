@@ -44,7 +44,7 @@ export async function buildLiveSnapshot(
       : forkLockCommand(lockPath, [game], hostPath);
   const child = spawn(lock, lockArgs, {
     stdio: ['pipe', 'pipe', 'pipe'],
-    ...(hostPath === undefined ? {} : { env: { PATH: hostPath } }),
+    ...(hostPath === undefined ? {} : { detached: true, env: { PATH: hostPath } }),
   });
   const done = new Promise<void>((resolve) => {
     child.once('close', () => resolve());

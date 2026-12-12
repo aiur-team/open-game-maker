@@ -294,7 +294,7 @@ export const command: GmCommand = {
     const lane = flags.lane as string | undefined;
     if (lane !== undefined && !['creative', 'clone'].includes(lane))
       throw new UsageError(`invalid ticket lane "${lane}"`, 'use --lane creative|clone');
-    const { checkDir, game } = checkGameLocation(ctx.cwd);
+    const { checkDir, game, standalone } = checkGameLocation(ctx.cwd);
     const verify = await import('@ogm/gm-verify');
     const gate = verify.runL0(checkDir);
 
@@ -366,7 +366,7 @@ export const command: GmCommand = {
         ctx.err(`warning: ${warning}${warning.startsWith('no installed') ? '' : '; update the CLI and skill pack'}`),
       );
     if (playAreaGame) {
-      playArea = await checkPlayArea(ctx, playAreaGame);
+      playArea = await checkPlayArea(ctx, playAreaGame, standalone);
       if (!ctx.json) playArea.output.forEach(playArea.ok ? ctx.out : ctx.err);
     }
     const controlsGame = findControlsGame(checkDir);

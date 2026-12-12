@@ -326,6 +326,7 @@ beforeAll(async () => {
       'printf "%s %s\\n" "${SANDBOX_PROFILE:-host}" "$*" >> "$PNPM_LOG"',
       'if [[ ${1:-} == install ]] && [[ -f .fail-install ]]; then echo "ERR_PNPM_EROFS cannot link the project" >&2; exit 9; fi',
       'if [[ ${1:-} == install ]] && [[ -f .slow-install ]]; then sleep 3; fi',
+      'if [[ ${1:-} == install ]] && [[ -f .install-output ]]; then sh build.sh; exit 0; fi',
       '[[ ${1:-} == install ]] && exit 0',
       'if [[ ${1:-} == exec ]]; then touch dist/.test-mode; exit 0; fi',
       '[[ ${1:-} == run ]] && shift',
@@ -633,6 +634,26 @@ describe('gm publish', () => {
       prepare: (repo: string) => symlinkSync('manifest.json', join(repo, 'achievements.json')),
       check: 'production snapshot',
       detail: 'fork publish metadata must be a regular file inside its workspace: achievements.json',
+    },
+    {
+      name: 'production output left behind by installation',
+      prepare: (repo: string) => {
+        writeFileSync(join(repo, '.install-output'), '');
+        writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { build: 'true', test: 'true' } }));
+      },
+      check: 'production snapshot',
+      detail: 'cannot snapshot the production build',
+    },
+    {
+      name: 'production output left behind for a test build',
+      prepare: (repo: string) => {
+        writeFileSync(
+          join(repo, 'package.json'),
+          JSON.stringify({ scripts: { build: 'sh build.sh', test: 'gm test' } }),
+        );
+      },
+      check: 'test-mode build',
+      detail: "the game's test-mode build failed",
     },
     {
       name: 'a blob with only the fork lockfile as authorization',

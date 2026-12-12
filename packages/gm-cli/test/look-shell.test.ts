@@ -149,6 +149,44 @@ describe('gm look shell', () => {
     }
   });
 
+  it('runs a standalone pnpm verification script in the fork sandbox and restores its prior dist', async () => {
+    const root = tempDir();
+    try {
+      writeFileSync(
+        join(root, 'package.json'),
+        JSON.stringify({ scripts: { build: 'vite build', 'build:verify': 'node verify.cjs' } }),
+      );
+      mkdirSync(join(root, 'dist'));
+      writeFileSync(join(root, 'dist/index.html'), 'previous production build');
+      const builder = vi.mocked(buildForkSnapshot);
+      builder.mockClear();
+      builder.mockImplementationOnce(async (_game, _env, output) => {
+        expect(readFileSync(join(root, 'dist/index.html'), 'utf8')).toBe('previous production build');
+        mkdirSync(join(output, 'design'), { recursive: true });
+        writeFileSync(join(output, 'index.html'), 'verification build');
+        writeFileSync(join(output, 'design/design.json'), '{}');
+        return undefined;
+      });
+
+      const result = await checkPlayArea({ config: { runtimeDir: root }, env: {} } as GmContext, root, true);
+      expect(result).toMatchObject({ ok: true });
+      const build = builder.mock.calls[0]!;
+      expect(build).toEqual([
+        root,
+        expect.anything(),
+        expect.stringContaining(join(root, '.gm/tmp/')),
+        600_000,
+        'pnpm',
+        ['run', 'build:verify'],
+      ]);
+      expect(capture.calls.at(-1)?.[1]).toBe(build[2]);
+      expect(existsSync(build[2])).toBe(false);
+      expect(readFileSync(join(root, 'dist/index.html'), 'utf8')).toBe('previous production build');
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
   it('uses game play-area configuration with explicit flags taking precedence', async () => {
     const root = tempDir();
     mkdirSync(join(root, 'build/web/design'), { recursive: true });
@@ -274,7 +312,8 @@ describe('gm look shell', () => {
   });
 
   it('fails gm check for a small board and names its viewport', async () => {
-    const root = tempDir();
+    const workspace = tempDir();
+    const root = join(workspace, 'games', 'demo');
     mkdirSync(join(root, 'dist/design'), { recursive: true });
     writeFileSync(join(root, 'dist/index.html'), 'game');
     writeFileSync(join(root, 'dist/design/design.json'), '{}');
@@ -286,9 +325,9 @@ describe('gm look shell', () => {
     );
     writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: { build: 'node build.cjs' } }));
     const git = (...args: string[]) =>
-      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: root });
+      execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args], { cwd: workspace });
     git('init', '-q');
-    git('add', 'gm.manifest.json');
+    git('add', 'games/demo/gm.manifest.json');
     git('commit', '-qm', 'fixture');
     git('update-ref', 'refs/remotes/origin/main', 'HEAD');
     capture.smallBoard = true;
@@ -335,7 +374,7 @@ describe('gm look shell', () => {
       capture.distortion = false;
       capture.undeclared = false;
       capture.screenshotTimeout = false;
-      rmSync(root, { recursive: true, force: true });
+      rmSync(workspace, { recursive: true, force: true });
     }
   }, 180_000);
   it('uses the workspace for scratch when the system temporary directory is unavailable', () => {

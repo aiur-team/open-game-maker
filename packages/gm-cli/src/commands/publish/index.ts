@@ -656,7 +656,7 @@ export const command: GmCommand = {
         throw new CommandError(`${manager} install failed in the worktree:\n${install.failure}`);
       }
       checks.push({ name: 'dependency install', result: 'passed' });
-      if (recipe) rmSync(join(game, 'dist'), { recursive: true, force: true });
+      if (standalone) rmSync(join(game, 'dist'), { recursive: true, force: true });
       const build = exec(
         manager,
         ['run', 'build', ...(!recipe && extra.length ? ['--', ...extra] : [])],
@@ -724,7 +724,7 @@ export const command: GmCommand = {
       let testBuildHash: string | undefined;
       if (needsTestBuild) {
         checks.push({ name: 'test configuration', result: 'passed' });
-        if (recipe) rmSync(dist, { recursive: true, force: true });
+        if (standalone) rmSync(dist, { recursive: true, force: true });
         const testBuild = exec(
           manager,
           recipe ? ['run', 'ogm:test-build'] : ['exec', 'vite', 'build', '--mode', 'test', '--base=./'],

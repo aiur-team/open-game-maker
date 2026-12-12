@@ -44,6 +44,7 @@ export const command: GmCommand = {
     const root = workspaceRoot(ctx.cwd, ctx.env ?? {});
     const path = sandboxPath([root], ctx.env?.PATH ?? '/usr/bin:/bin');
     const hostGit = trustedExecutable('git', [root], path);
+    const hostTar = trustedExecutable('tar', [root], path);
     const branch = spawnSync(hostGit, ['-C', root, 'branch', '--show-current'], {
       encoding: 'utf8',
       env: { PATH: path },
@@ -155,7 +156,10 @@ export const command: GmCommand = {
         cpSync(join(game, file), join(stage, file));
       }
       const archive = join(scratch, 'build.tgz');
-      const tar = spawnSync('tar', ['--format=ustar', '-czf', archive, '-C', stage, '.'], { encoding: 'utf8' });
+      const tar = spawnSync(hostTar, ['--format=ustar', '-czf', archive, '-C', stage, '.'], {
+        encoding: 'utf8',
+        env: { PATH: path },
+      });
       if (tar.status !== 0)
         throw new CommandError(`cannot archive the build: ${tar.stderr || tar.error?.message || ''}`);
       let preview: { buildId: string; gameId: string };

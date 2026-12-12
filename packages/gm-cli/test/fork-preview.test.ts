@@ -69,6 +69,7 @@ it('isolates a root pnpm preview and permits ignored injected skills', async () 
     writeFileSync(join(root, directory, 'state'), 'Aiur runtime data');
   }
   const marker = join(area, 'sandbox-ran');
+  const archiveMarker = join(area, 'host-archive-ran');
   const historyRoot = join(area, 'history');
   mkdirSync(historyRoot, { mode: 0o700 });
   writeFileSync(
@@ -81,6 +82,9 @@ it('isolates a root pnpm preview and permits ignored injected skills', async () 
     '#!/bin/sh\nset -eu\ntest -z "${GITHUB_TOKEN+x}"\ntest -d "$OGM_ASSETS_ROOT/packs"\ntest ! -e public/a/asset\ntest "$(cat public/assets/retained-source.txt)" = "upstream source"\nmkdir -p public/a public/assets\nprintf generated > public/a/asset\nprintf generated > public/assets/manifest.json\nwhile [ "$1" != --outDir ]; do shift; done\nshift\nout="$1"\nmkdir -p "$out/design"\ncp source.txt "$out/index.html"\ncp manifest.json "$out/manifest.json"\nprintf \'{"schemaVersion":1,"globals":{},"entities":{}}\' > "$out/design/design.json"\nprintf \'{"version":1,"packs":[]}\' > "$out/credits.json"\n',
     { mode: 0o755 },
   );
+  writeFileSync(join(bin, 'tar'), `#!/bin/sh\ntouch ${JSON.stringify(archiveMarker)}\nexec /usr/bin/tar "$@"\n`, {
+    mode: 0o755,
+  });
   let sent = false;
   const relay = setInterval(() => {
     const directory = join(root, '.gm/preview');
@@ -103,6 +107,7 @@ it('isolates a root pnpm preview and permits ignored injected skills', async () 
     expect(result.code, result.err.join('\n')).toBe(0);
     expect(sent).toBe(true);
     expect(existsSync(marker)).toBe(true);
+    expect(existsSync(archiveMarker)).toBe(true);
     expect(existsSync(join(root, 'dist'))).toBe(false);
     expect(readFileSync(join(root, 'public/a/asset'), 'utf8')).toBe('generated');
     expect(result.err.join('\n')).toContain('previous generated assets kept at');

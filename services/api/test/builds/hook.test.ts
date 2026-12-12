@@ -88,7 +88,21 @@ async function runHook(cwd: string, api: string, extra: Record<string, string> =
   const bin = mkdtempSync(join(tmpdir(), 'ogm-hook-bin-'));
   writeFileSync(
     join(bin, 'codex'),
-    '#!/usr/bin/env bash\nsandbox-helper || exit 42\nprintf "%s\\0" "$@" >> "$(dirname "$0")/sandbox-arguments"\nfor fd in /proc/$$/fd/*; do [[ "$(readlink "$fd" 2>/dev/null)" != "$PWD/.gm" ]] || exit 42; done\nwhile [[ "$1" != -- ]]; do shift; done\nshift\nexec "$@"\n',
+    [
+      '#!/usr/bin/env bash',
+      'sandbox-helper || exit 42',
+      'printf "%s\\0" "$@" >> "$(dirname "$0")/sandbox-arguments"',
+      'for fd in /proc/$$/fd/*; do [[ "$(readlink "$fd" 2>/dev/null)" != "$PWD/.gm" ]] || exit 42; done',
+      'inherit=core',
+      'while [[ "$1" != -- ]]; do',
+      '  [[ "$1" != \'shell_environment_policy.inherit="all"\' ]] || inherit=all',
+      '  shift',
+      'done',
+      // The daemon's profile drops these build variables unless the launcher overrides inheritance.
+      'if [[ "$inherit" = core ]]; then unset NODE_ENV OGM_BUILD_OUTPUT_DIR npm_config_cache; fi',
+      'shift',
+      'exec "$@"',
+    ].join('\n'),
   );
   chmodSync(join(bin, 'codex'), 0o755);
   writeFileSync(join(bin, 'sandbox-helper'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
@@ -172,6 +186,8 @@ describe('before_remove hook to a playable build', () => {
       });
       expect(hook.sandboxArgs).toContain(`permissions.gamebuilder.filesystem.${JSON.stringify(assets)}="deny"`);
       expect(hook.sandboxArgs).toContain(`permissions.gamebuilder.filesystem.${JSON.stringify(blobs)}="deny"`);
+      const history = join(dirname(hook.secretFile), 'generated-asset-history');
+      expect(hook.sandboxArgs).toContain(`permissions.gamebuilder.filesystem.${JSON.stringify(history)}="deny"`);
       expect(hook.sandboxArgs).toContainEqual(expect.stringMatching(/\/\.gm\/publish-assets\.[^"]+"="write"$/u));
       expect(hook.stderr).toContain('build upload: HTTP 202');
     } finally {
@@ -315,13 +331,18 @@ describe('before_remove hook to a playable build', () => {
       const store = join(protectedDir, 'store');
       const home = join(protectedDir, 'home');
       const repoHash = createHash('sha256').update(REPO.toLowerCase()).digest('hex');
-      const seed = join(home, '.config', 'ogm', 'npm-cache');
+      const config = join(home, '.config', 'ogm');
+      const seed = join(config, 'npm-cache');
+      const daemonDir = join(config, 'daemons', 'castle-game');
+      const secretFile = join(daemonDir, 'hook-secret');
       const scopedCache = join(seed, repoHash, 'castle-game');
       const unscopedCache = join(seed, 'castle-game');
       const sharedCache = join(store, 'npm-cache', repoHash, 'castle-game');
       mkdirSync(scopedCache, { recursive: true });
       mkdirSync(unscopedCache, { recursive: true });
       mkdirSync(sharedCache, { recursive: true });
+      mkdirSync(daemonDir, { recursive: true });
+      writeFileSync(secretFile, SECRET);
       writeFileSync(join(scopedCache, 'package-marker'), 'own-cache');
       writeFileSync(join(unscopedCache, 'package-marker'), 'unscoped-cache');
       writeFileSync(join(sharedCache, 'package-marker'), 'shared-cache');
@@ -345,6 +366,7 @@ describe('before_remove hook to a playable build', () => {
           "if (existsSync('public/a/asset')) throw Error('stale generated asset');",
           "if (readFileSync('public/assets/upstream.txt', 'utf8') !== 'upstream source') throw Error('lost source');",
           "if (readFileSync(process.env.npm_config_cache + '/package-marker', 'utf8') !== 'own-cache') throw Error('wrong npm cache');",
+          "if (process.env.NODE_ENV !== 'production') throw Error('wrong build environment');",
           "mkdirSync('public/a', { recursive: true });",
           "mkdirSync('public/assets', { recursive: true });",
           "writeFileSync('public/a/asset', 'previous generation');",
@@ -394,12 +416,16 @@ describe('before_remove hook to a playable build', () => {
       writeFileSync(join(localBin, 'sandbox-helper'), '#!/bin/sh\nexit 42\n', { mode: 0o755 });
       const hook = await runHook(dir, api.base, {
         HOME: home,
+        OGM_HOOK_SECRET_FILE: secretFile,
         TEST_EXPECTED_STAGING_MODE: '--standalone',
         TEST_PNPM_STORE: store,
         TEST_UNTRUSTED_BIN: localBin,
         PATH: `${protectedDir}:${dirname(npm)}:${HOOK_PATH}`,
       });
       expect(hook.stderr).toContain('build upload: HTTP 202');
+      expect(hook.sandboxArgs).toContain(`permissions.gamebuilder.filesystem.${JSON.stringify(config)}="deny"`);
+      const history = join(daemonDir, 'generated-asset-history');
+      expect(hook.sandboxArgs).not.toContain(`permissions.gamebuilder.filesystem.${JSON.stringify(history)}="deny"`);
       expect(readFileSync(protectedFile, 'utf8')).toBe('do not truncate');
       expect(readFileSync(join(dir, 'public/a/asset'), 'utf8')).toBe('previous generation');
       completeRun(deps);
@@ -474,7 +500,8 @@ describe('before_remove hook to a playable build', () => {
             '#!/bin/sh',
             'case "$1 $2" in',
             '  "ci --offline") exit 0 ;;',
-            '  "run build"|"run ogm:test-build"|"exec vite") mkdir -p dist && cp -R web/. manifest.json design dist/ ;;',
+            '  "run build") mkdir -p dist && cp -R web/. manifest.json design dist/ ;;',
+            '  "run ogm:test-build"|"exec vite") [ ! -e dist ] && mkdir dist && cp -R web/. manifest.json design dist/ ;;',
             '  "run test")',
             '    shift 2',
             `    if [ "$#" -gt 0 ] && [ "${manager}" = npm ]; then [ "$1" = -- ] || exit 1; shift; fi`,
@@ -846,6 +873,7 @@ describe('before_remove hook to a playable build', () => {
     try {
       const hook = await runHook(dir, api.base, { TEST_EXPECTED_STAGING_MODE: '' });
       expect(hook.stderr).not.toContain('game publish context unavailable');
+      expect(hook.sandboxArgs).not.toContain('shell_environment_policy.inherit="all"');
       completeRun(deps);
       expect(await publishStaged(deps, ids.job)).toMatchObject({ state: 'done' });
     } finally {

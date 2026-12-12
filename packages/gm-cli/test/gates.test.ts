@@ -154,7 +154,7 @@ describe('gm check', () => {
     try {
       const result = await gm(['check'], { cwd: example });
       expect(state.l0Root).toBe(root);
-      expect(capture).toHaveBeenCalledWith(expect.anything(), root);
+      expect(capture).toHaveBeenCalledWith(expect.anything(), root, true);
       expect(result.code).toBe(1);
       expect(result.err.join('\n')).toContain('assets/unchecked.png');
     } finally {

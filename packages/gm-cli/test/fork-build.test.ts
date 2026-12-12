@@ -133,6 +133,89 @@ it('times out a stuck fork build and removes its private sandbox profile', async
   ).toBe(false);
 });
 
+it('stops interrupted fork verification before restoring assets and the previous dist', async () => {
+  const root = tempDir('fork-interrupt-');
+  const bin = join(root, 'bin');
+  const game = join(root, 'game');
+  const history = join(root, 'history');
+  const asset = join(game, 'public/a/original');
+  const legacyDist = join(game, 'dist');
+  mkdirSync(bin);
+  mkdirSync(history, { mode: 0o700 });
+  mkdirSync(join(game, 'public/a'), { recursive: true });
+  mkdirSync(legacyDist);
+  writeFileSync(join(legacyDist, 'previous'), 'original build');
+  execFileSync('git', ['-C', game, 'init', '-q']);
+  writeFileSync(join(game, '.gitignore'), 'public/a/\n');
+  writeFileSync(asset, 'original asset');
+  writeFileSync(join(bin, 'codex'), '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n', {
+    mode: 0o755,
+  });
+  writeFileSync(
+    join(bin, 'pnpm'),
+    '#!/bin/sh\nmkdir "$OGM_BUILD_OUTPUT_DIR"\nprintf "%s\\n" "$$" > "$OGM_BUILD_OUTPUT_DIR/started"\nexec sleep 30\n',
+    { mode: 0o755 },
+  );
+  const output = join(game, '.gm', 'out');
+  const started = join(legacyDist, 'started');
+  const env = { PATH: `${bin}:/usr/bin:/bin`, HOME: root, OGM_FORK_ASSET_HISTORY_DIR: history };
+  const cancelled = buildForkSnapshot(game, env, output, 5000, 'pnpm', ['run', 'build:verify']).catch(
+    (error: unknown) => error,
+  );
+  await expect.poll(() => existsSync(started)).toBe(true);
+  const pid = Number(readFileSync(started, 'utf8'));
+  expect(existsSync(asset)).toBe(false);
+  process.emit('SIGINT', 'SIGINT');
+  expect(await cancelled).toMatchObject({ message: expect.stringContaining('standalone build interrupted') });
+  expect(() => process.kill(pid, 0)).toThrow();
+  expect(readFileSync(asset, 'utf8')).toBe('original asset');
+  expect(readdirSync(legacyDist)).toEqual(['previous']);
+  expect(readFileSync(join(legacyDist, 'previous'), 'utf8')).toBe('original build');
+  expect(readdirSync(join(game, '.gm')).filter((name) => /^(fork-build|verify-dist)-/u.test(name))).toEqual([]);
+});
+
+it.each([
+  { name: 'completes', command: 'mkdir dist; printf fresh > dist/index.html' },
+  { name: 'fails', command: 'mkdir dist; printf partial > dist/index.html; exit 7', error: 'fork build failed' },
+  { name: 'produces nothing', command: 'exit 0', error: 'fork build output must be a real directory' },
+])('preserves root dist when pnpm verification $name', async ({ command, error }) => {
+  const root = tempDir('fork-verify-dist-');
+  const bin = join(root, 'bin');
+  const game = join(root, 'game');
+  const legacyDist = join(game, 'dist');
+  const output = join(game, '.gm', 'tmp', 'verify', 'dist');
+  mkdirSync(bin);
+  mkdirSync(legacyDist, { recursive: true });
+  writeFileSync(join(legacyDist, 'index.html'), 'previous');
+  writeFileSync(join(bin, 'codex'), '#!/bin/sh\nwhile [ "$1" != -- ]; do shift; done\nshift\nexec "$@"\n', {
+    mode: 0o755,
+  });
+  writeFileSync(
+    join(bin, 'pnpm'),
+    [
+      '#!/bin/sh',
+      'set -eu',
+      'test "$*" = "run build:verify"',
+      'test "$OGM_BUILD_OUTPUT_DIR" = "$PWD/dist"',
+      'test ! -e dist',
+      'grep -Eq \'verify-dist-[^"]+" = "deny"\' "$CODEX_HOME/config.toml"',
+      command,
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  const env = { PATH: `${bin}:/usr/bin:/bin`, HOME: root };
+  const verification = buildForkSnapshot(game, env, output, 5000, 'pnpm', ['run', 'build:verify']);
+  if (error) {
+    await expect(verification).rejects.toThrow(error);
+    expect(existsSync(output)).toBe(false);
+  } else {
+    await verification;
+    expect(readFileSync(join(output, 'index.html'), 'utf8')).toBe('fresh');
+  }
+  expect(readFileSync(join(legacyDist, 'index.html'), 'utf8')).toBe('previous');
+  expect(readdirSync(join(game, '.gm')).filter((name) => /^(fork-build|verify-dist)-/u.test(name))).toEqual([]);
+});
+
 it('starts the npm build with an empty output directory after installation', async () => {
   const root = tempDir('fork-npm-install-output-');
   const bin = join(root, 'bin');

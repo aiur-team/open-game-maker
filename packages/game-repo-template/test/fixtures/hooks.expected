@@ -424,8 +424,11 @@ before_remove: |
     local PATH="$safe_path"
     local -a sandbox_args=()
     local -a network_args=(--sandbox-state-disable-network) test_runner=()
-    local -a deadline=()
-    if [ "$build_manager" = npm ]; then deadline=(timeout -k 5s 1800s); fi
+    local -a deadline=() package_env=()
+    if [ "$build_manager" = npm ]; then
+      deadline=(timeout -k 5s 1800s)
+      package_env=(NODE_ENV=production)
+    fi
     trusted_sandbox_tool() {
       node -e '
         const fs=require("node:fs"), path=require("node:path"), root=fs.realpathSync(process.argv[1]), name=process.argv[2];
@@ -448,9 +451,15 @@ before_remove: |
       sandbox_args+=(-c "permissions.gamebuilder.filesystem.${denied}=\"read\"")
     fi
     if [ "$root" = "$workspace_root" ]; then
+      # env -i below provides only the build environment. The daemon's core policy drops those variables.
+      sandbox_args+=(-c 'shell_environment_policy.inherit="all"')
       denied="$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' "$root/.gm")"
       sandbox_args+=(-c "permissions.gamebuilder.filesystem.${denied}=\"deny\"")
-      denied="$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' "$archive_root")"
+      local ogm_config archive_deny="$archive_root"
+      ogm_config="$(/usr/bin/realpath -m -- "$HOME/.config/ogm")" || return 1
+      # Bubblewrap cannot place a second deny mount inside the masked OGM config directory.
+      case "$archive_root/" in "$ogm_config/"*) archive_deny="$ogm_config" ;; esac
+      denied="$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' "$archive_deny")"
       sandbox_args+=(-c "permissions.gamebuilder.filesystem.${denied}=\"deny\"")
       for denied in "${private_asset_stores[@]}"; do
         denied="$(node -e 'process.stdout.write(JSON.stringify(process.argv[1]))' "$denied")"
@@ -492,7 +501,7 @@ before_remove: |
         OGM_ASSETS_ROOT="${asset_stage:-}" OGM_BLOB_ROOT="${asset_stage:-}/blob-store" \
         GM_ASSET_CACHE_DIR="${cache_stage:-}" GM_VERIFY_SOFTWARE_GL="${GM_VERIFY_SOFTWARE_GL:-}" \
         OGM_BUILD_OUTPUT_DIR="$root/dist" npm_config_cache="${npm_cache_stage:-}" npm_config_logs_max=0 \
-        "${deadline[@]}" "$sandbox_launcher" sandbox "${sandbox_args[@]}" -P gamebuilder "${network_args[@]}" -C "$root" -- "${test_runner[@]}" "$build_manager" "$@"
+        "${package_env[@]}" "${deadline[@]}" "$sandbox_launcher" sandbox "${sandbox_args[@]}" -P gamebuilder "${network_args[@]}" -C "$root" -- "${test_runner[@]}" "$build_manager" "$@"
     }
     if [ "$root" = "$workspace_root" ]; then
       (exec {fork_lock_fd}<&-; run_game_sandbox "$@") || result=$?
@@ -793,8 +802,9 @@ before_remove: |
       fi
       if [ "$snapshot_result" = passed ] && [ "$needs_test_build" = 1 ] && [ "$test_config_result" = passed ]; then
         test_mode_result=failed
-        if { { [ "$build_manager" = npm ] && rm -rf dist && game_package run ogm:test-build >&2; } ||
-             { [ "$build_manager" = pnpm ] && game_package exec vite build --mode test --base=./ >&2; }; } && build_output_safe "$root/dist"; then
+        if { [ "$root" != "$workspace_root" ] || rm -rf dist; } &&
+          { { [ "$build_manager" = npm ] && game_package run ogm:test-build >&2; } ||
+            { [ "$build_manager" = pnpm ] && game_package exec vite build --mode test --base=./ >&2; }; } && build_output_safe "$root/dist"; then
           test_archive="$(mktemp)"
           if tar --format=ustar -czf "$test_archive" -C dist . && test_build_hash="$(build_hash dist)"; then
             test_artifact_hash="$(sha256sum "$test_archive" | cut -d ' ' -f 1)"

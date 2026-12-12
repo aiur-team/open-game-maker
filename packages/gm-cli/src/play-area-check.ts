@@ -35,7 +35,11 @@ function restoreBuild(dist: string, backup: string, oldDist: string, hadDist: bo
 }
 
 /** Run a fresh shell capture so a previous passing capture cannot mask a layout regression. */
-export async function checkPlayArea(ctx: GmContext, game: string): Promise<{ ok: boolean; output: string[] }> {
+export async function checkPlayArea(
+  ctx: GmContext,
+  game: string,
+  standalone = false,
+): Promise<{ ok: boolean; output: string[] }> {
   const output: string[] = [];
   let scratch: string | undefined;
   let locked = false;
@@ -62,31 +66,39 @@ export async function checkPlayArea(ctx: GmContext, game: string): Promise<{ ok:
     const script = pkg.scripts?.build;
     if (typeof script !== 'string' || !script || /\bgm\s+build\b/u.test(script))
       throw new Error('play-area check needs a nonrecursive game build script in package.json');
+    const verifyScript = pkg.scripts?.['build:verify'];
+    if (!recipe && verifyScript !== undefined && typeof verifyScript !== 'string')
+      throw new Error('build:verify must be a nonrecursive game build script');
     const legacyDist = join(game, 'dist');
     let dist = legacyDist;
     let cleanupBuild: (() => void) | undefined;
+    const forkEnv = {
+      ...ctx.env,
+      OGM_ASSETS_ROOT: ctx.assetsRoot ?? undefined,
+      OGM_BLOB_ROOT: ctx.blobRoot ?? undefined,
+    };
     try {
-      if (recipe) {
+      if (recipe || standalone) {
         const parent = join(game, '.gm', 'tmp');
         ensureForkDirectory(game, parent);
         const buildDir = mkdtempSync(join(parent, 'play-area-'));
         cleanupBuild = () => rmSync(buildDir, { recursive: true, force: true });
         dist = join(buildDir, 'dist');
-        const history = await buildForkSnapshot(
-          game,
-          { ...ctx.env, OGM_ASSETS_ROOT: ctx.assetsRoot ?? undefined, OGM_BLOB_ROOT: ctx.blobRoot ?? undefined },
-          dist,
-          600_000,
-          recipe.packageManager,
-        );
+        const history = recipe
+          ? await buildForkSnapshot(game, forkEnv, dist, 600_000, recipe.packageManager)
+          : await buildForkSnapshot(
+              game,
+              forkEnv,
+              dist,
+              600_000,
+              'pnpm',
+              verifyBuildArgs(script, typeof verifyScript === 'string' ? verifyScript : undefined),
+            );
         if (history) output.push(`previous generated assets kept at ${history}`);
         assertForkBuildOutput(game, dist);
         assertRegularBuildFiles(dist, 'play-area builds');
       } else {
-        const verifyScript = pkg.scripts?.['build:verify'];
-        if (verifyScript !== undefined && typeof verifyScript !== 'string')
-          throw new Error('build:verify must be a nonrecursive game build script');
-        const buildArgs = verifyBuildArgs(script, verifyScript);
+        const buildArgs = verifyBuildArgs(script, typeof verifyScript === 'string' ? verifyScript : undefined);
         // A no-op or partial build must not reuse any older passing files.
         rejectSymlinkDirectories(join(legacyDist, 'design'));
         const backup = mkdtempSync(join(game, '.gm-play-area-build-'));

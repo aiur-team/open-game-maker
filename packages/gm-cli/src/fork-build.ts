@@ -14,7 +14,9 @@ import {
   readSync,
   readdirSync,
   realpathSync,
+  renameSync,
   rmSync,
+  rmdirSync,
   unlinkSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
@@ -256,6 +258,7 @@ export async function buildForkSnapshot(
   output: string,
   timeout = FORK_BUILD_TIMEOUT_MS,
   manager: 'npm' | 'pnpm' = 'npm',
+  pnpmBuildArgs?: readonly string[],
 ): Promise<string | undefined> {
   const roots = [game];
   if (env.OGM_FORK_ASSET_HISTORY_DIR && existsSync(env.OGM_FORK_ASSET_HISTORY_DIR))
@@ -270,6 +273,10 @@ export async function buildForkSnapshot(
   const profile = join(scratch, 'profile');
   const runtime = join(scratch, 'runtime');
   const cache = join(gm, 'cache', 'npm');
+  const verifyDist = manager === 'pnpm' && pnpmBuildArgs ? join(game, 'dist') : undefined;
+  let distBackupDir: string | undefined;
+  let distBackup: string | undefined;
+  let clearVerifyDist = false;
   let history: string | undefined;
   let historyRoot: string | undefined;
   const configuredHistoryRoot = (): string => {
@@ -321,6 +328,7 @@ export async function buildForkSnapshot(
   const saved: { source: string; backup: string }[] = [];
   const savedTracked: { source: string; backup: string }[] = [];
   const guard = spawn(lock, lockArgs, {
+    detached: true,
     stdio: ['pipe', 'pipe', 'pipe'],
     env: { PATH: hostPath },
   });
@@ -328,18 +336,21 @@ export async function buildForkSnapshot(
     guard.once('close', () => done());
     guard.once('error', () => done());
   });
-  const locked = await new Promise<boolean>((done) => {
-    guard.stdout.once('data', () => done(true));
-    guard.once('close', () => done(false));
-    guard.once('error', () => done(false));
-  });
-  if (!locked) {
-    rmSync(scratch, { recursive: true, force: true });
-    throw new CommandError('another standalone build is already running');
-  }
+  const interrupt = new AbortController();
+  const signal = interrupt.signal;
+  const stop = () => interrupt.abort(new CommandError('standalone build interrupted'));
+  process.on('SIGINT', stop);
+  process.on('SIGTERM', stop);
   let failure: unknown;
   let failed = false;
   try {
+    const locked = await new Promise<boolean>((done) => {
+      guard.stdout.once('data', () => done(true));
+      guard.once('close', () => done(false));
+      guard.once('error', () => done(false));
+    });
+    signal.throwIfAborted();
+    if (!locked) throw new CommandError('another standalone build is already running');
     if (env.OGM_FORK_ASSET_HISTORY_DIR) historyRoot = configuredHistoryRoot();
     if (existsSync(join(game, '.git'))) {
       for (const args of [
@@ -377,7 +388,15 @@ export async function buildForkSnapshot(
     mkdirSync(profile);
     mkdirSync(runtime);
     ensureForkDirectory(game, cache);
-    ensureForkDirectory(game, output);
+    if (verifyDist) {
+      const local = relative(gm, output);
+      if (!local || local === '..' || local.startsWith(`..${sep}`) || isAbsolute(local))
+        throw new CommandError('verification output must be below .gm');
+      ensureForkDirectory(game, dirname(output));
+      if (lstatSync(output, { throwIfNoEntry: false })) throw new CommandError('verification output already exists');
+    } else {
+      ensureForkDirectory(game, output);
+    }
     if (existsSync(publicDir)) {
       if (!lstatSync(publicDir).isDirectory()) throw new CommandError('unsafe public asset directory');
       if (existsSync(join(publicDir, 'a')) || existsSync(join(publicDir, 'assets'))) {
@@ -423,6 +442,17 @@ export async function buildForkSnapshot(
     // All originals are durable before the first workspace mutation or game command.
     for (const { source, backup } of [...savedTracked, ...saved])
       if (!sameFile(source, backup)) throw new CommandError('asset changed while saving it');
+    // Verification scripts may use the legacy root dist. Keep its previous generation out of the sandbox.
+    if (verifyDist) {
+      if (lstatSync(verifyDist, { throwIfNoEntry: false })) {
+        assertForkBuildOutput(game, verifyDist);
+        distBackupDir = mkdtempSync(join(gm, 'verify-dist-'));
+        const previous = join(distBackupDir, 'dist');
+        renameSync(verifyDist, previous);
+        distBackup = previous;
+      }
+      clearVerifyDist = true;
+    }
     for (const { source } of saved) unlinkSync(source);
     // Keep other worker runtime data out of fork code; only its npm cache and output are writable carve-outs.
     const denied = readdirSync(gm)
@@ -456,7 +486,7 @@ export async function buildForkSnapshot(
     } catch (error) {
       throw new CommandError(stagingError(error));
     }
-    writePublishSandbox(profile, home, game, game, denied, [output, cache]);
+    writePublishSandbox(profile, home, game, game, denied, verifyDist ? [cache] : [output, cache]);
     const childEnv = publishSandboxEnv(
       {
         ...env,
@@ -465,7 +495,7 @@ export async function buildForkSnapshot(
         TMPDIR: runtime,
         XDG_RUNTIME_DIR: runtime,
         NODE_ENV: 'production',
-        OGM_BUILD_OUTPUT_DIR: output,
+        OGM_BUILD_OUTPUT_DIR: verifyDist ?? output,
         OGM_ASSETS_ROOT: stagedAssets,
         OGM_BLOB_ROOT: join(stagedAssets, 'blob-store'),
         GM_ASSET_CACHE_DIR: assetCache,
@@ -475,7 +505,7 @@ export async function buildForkSnapshot(
       profile,
     );
     const buildScript =
-      manager === 'pnpm'
+      manager === 'pnpm' && !pnpmBuildArgs
         ? ((JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as { scripts?: { build?: string } }).scripts
             ?.build ?? '')
         : '';
@@ -488,7 +518,7 @@ export async function buildForkSnapshot(
             ['run', 'build'],
           ]
         : [
-            [
+            pnpmBuildArgs ?? [
               'run',
               'build',
               '--outDir',
@@ -498,6 +528,7 @@ export async function buildForkSnapshot(
             ],
           ];
     for (const args of commands) {
+      signal.throwIfAborted();
       const label = args[0] === 'ci' ? 'install' : 'build';
       if (manager === 'npm' && label === 'build') {
         // Install lifecycle scripts can write output too. Only the explicit build should supply the artifact.
@@ -518,31 +549,38 @@ export async function buildForkSnapshot(
         );
         let outputText = '';
         let timedOut = false;
+        let spawnError: Error | undefined;
         const capture = (chunk: Buffer) => {
           outputText = (outputText + chunk.toString()).slice(-65536);
         };
         child.stdout.on('data', capture);
         child.stderr.on('data', capture);
+        const kill = () => {
+          if (!child.pid) return;
+          try {
+            process.kill(-child.pid, 'SIGKILL');
+          } catch {
+            child.kill('SIGKILL');
+          }
+        };
+        signal.addEventListener('abort', kill, { once: true });
         const timer = setTimeout(() => {
           timedOut = true;
-          if (child.pid) {
-            try {
-              process.kill(-child.pid, 'SIGKILL');
-            } catch {
-              child.kill('SIGKILL');
-            }
-          }
+          kill();
         }, timeout);
         child.once('error', (error) => {
-          clearTimeout(timer);
-          rejectPromise(new CommandError(`fork ${label} failed: ${error.message}`));
+          spawnError = error;
         });
         child.once('close', (code) => {
           clearTimeout(timer);
-          if (code === 0 && !timedOut) resolvePromise();
+          signal.removeEventListener('abort', kill);
+          if (signal.aborted) rejectPromise(signal.reason);
+          else if (code === 0 && !timedOut) resolvePromise();
           else
             rejectPromise(
-              new CommandError(`fork ${label} failed: ${timedOut ? 'timed out' : outputText || 'no output'}`),
+              new CommandError(
+                `fork ${label} failed: ${timedOut ? 'timed out' : spawnError?.message || outputText || 'no output'}`,
+              ),
             );
         });
       });
@@ -555,6 +593,14 @@ export async function buildForkSnapshot(
       });
       if (tracked.status === 1) throw new CommandError('build changed tracked asset source');
       if (tracked.status !== 0) throw new CommandError('cannot verify tracked asset source');
+    }
+    if (verifyDist) {
+      assertForkBuildOutput(game, verifyDist);
+      assertRegularBuildFiles(verifyDist, 'fork verification builds');
+      assertForkBuildOutput(game, dirname(output));
+      if (lstatSync(output, { throwIfNoEntry: false })) throw new CommandError('verification output already exists');
+      renameSync(verifyDist, output);
+      clearVerifyDist = false;
     }
   } catch (error) {
     failed = true;
@@ -589,6 +635,25 @@ export async function buildForkSnapshot(
   } catch {
     keepScratch = true;
   }
+  let distRestoreError: CommandError | undefined;
+  if (verifyDist) {
+    try {
+      if (clearVerifyDist) rmSync(verifyDist, { recursive: true, force: true });
+      if (distBackup) {
+        assertForkBuildOutput(game, distBackup);
+        if (lstatSync(verifyDist, { throwIfNoEntry: false })) throw new Error('dist was replaced');
+        renameSync(distBackup, verifyDist);
+        distBackup = undefined;
+      }
+      if (distBackupDir) rmdirSync(distBackupDir);
+    } catch {
+      distRestoreError = new CommandError(
+        distBackup
+          ? `could not restore previous dist; recover it from ${distBackup}`
+          : 'could not clean verification dist',
+      );
+    }
+  }
   try {
     rmSync(scratch, { recursive: true, force: true });
     if (history && !keepScratch && saved.length === 0 && savedTracked.length === 0)
@@ -599,8 +664,14 @@ export async function buildForkSnapshot(
       failure = error;
     }
   }
-  guard.stdin.end();
-  await guardDone;
+  try {
+    guard.stdin.end();
+    await guardDone;
+  } finally {
+    process.off('SIGINT', stop);
+    process.off('SIGTERM', stop);
+  }
+  if (distRestoreError) throw distRestoreError;
   if (keepScratch)
     throw new CommandError(`could not restore previous generated assets; copies are saved under ${history}`);
   if (failed) {
@@ -608,5 +679,6 @@ export async function buildForkSnapshot(
       throw new CommandError(`${failure.message}\nprevious generated assets kept at ${archive}`);
     throw failure;
   }
+  signal.throwIfAborted();
   return archive;
 }
