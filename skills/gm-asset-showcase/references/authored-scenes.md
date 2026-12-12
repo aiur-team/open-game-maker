@@ -28,10 +28,11 @@ puts them. The camera moves through the environment without a walking protagonis
 2. Retain the private [cut lists](../../gm-trailer/references/cut-list.md) and use licensed library music. The
    [trailer assembler](../../gm-trailer/scripts/assemble.py) normalizes the mix and joins input windows at beat
    boundaries. Bake dissolves into those windows before assembly and set crop or framing for each output aspect.
-   Use the [self-check](../../gm-trailer/scripts/selfcheck.py) with targets based on the planned shot lengths and
-   static holds. Set `min_action_share` to zero for environment footage. Verify seamless joins by eye where
-   scene-change detection cannot see them. Tag each pack in the inventory and keep timing identical in the portrait
-   and landscape edits so both use the same stop times.
+   Use the [self-check](../../gm-trailer/scripts/selfcheck.py) with `min_shots`, `max_shot` and `max_frozen` based on
+   the shot list and intentional static holds. Tag the opening shot `kind: hook` and tag every pack in `inventory` on
+   at least one shot. Set `min_action_share` to zero for environment footage and set `min_cuts_seen` for the planned
+   joins (zero for an edit with only seamless joins). Inspect those joins by eye. Keep timing identical in both
+   aspects so both use the same stop times.
 3. Keep outputs in `assets-local/sets/<set>/showcase/out/media/`. Deliver family landscape and portrait MP4s, per-pack
    clips, GIF and poster fallbacks, and a square C2 comparison where the brief calls for it. Keep captions outside the
    frame. Probe expected dimensions and duration, H.264, `yuv420p`, and `moov` before `mdat`. Inspect the 1 fps timeline
@@ -43,21 +44,24 @@ puts them. The camera moves through the environment without a walking protagonis
    NoAI input restrictions throughout the workflow.
 
 Run the edit and timeline checks from the core checkout for each output, with `timeline_dir` set to an existing
-private review directory.
+private review directory. In the atom list, confirm that `moov` appears before `mdat`.
 
 ```sh
 python3 -I skills/gm-trailer/scripts/assemble.py "$cut_list" --out "$trailer"
 python3 -I skills/gm-trailer/scripts/selfcheck.py "$cut_list" "$trailer"
 ffprobe -v error -select_streams v:0 \
   -show_entries stream=codec_name,pix_fmt,width,height:format=duration -of json "$trailer"
+ffprobe -v trace "$trailer" 2>&1 | rg "type:'(moov|mdat)' parent:'root'"
 ffmpeg -v error -i "$trailer" -vf fps=1 "$timeline_dir/frame-%03d.png"
 ```
 
 For private review, use `manifest.json` with the [style-showcase response shape](../../../packages/contracts/src/style-showcase.ts).
 Point `regionVideoUrl` at the family track. Give each pack a stable `id`, `label`, `startSeconds` on the final edit and
-`region` URLs relative to the manifest for its cut, GIF and poster. Write the manifest after verifying the files and
-seek times. The app's deployed catalog discovers SmallScaleInt showcase manifests. Use the existing collection clip
-workflow for authorized catalogue previews, and require creator approval before making a new style selectable.
+`region.gifUrl` and `region.posterUrl` relative to the manifest. Attach standalone per-pack MP4s to the review cards.
+Open the family track directly and verify the listed timestamps before writing the manifest. The deployed catalog
+discovers SmallScaleInt showcase manifests. For authorized catalogue previews, collection cards reference the
+landscape clip, portrait clip and poster as `previews.clip`, `previews.phone` and `previews.thumb`. Require creator
+approval before making a new style selectable.
 
 ## Isometric C2 comparison
 
