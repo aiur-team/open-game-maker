@@ -2,6 +2,7 @@ import { AdminError } from '../AdminError';
 import { useState } from 'react';
 import { Link } from 'react-router';
 
+import { budgetPauseLabel } from '../../../features/build-chat/job-status';
 import { formatUnits } from '../../../features/build-chat/units';
 import { useAdminBuilds, useAdminSettings } from '../api';
 import { Rollups } from './Rollups';
@@ -66,7 +67,7 @@ export function BuildsList() {
                 </td>
                 <td data-label="Member">{member.email ?? 'Unknown'}</td>
                 <td data-label="Kind">{job.kind}</td>
-                <td data-label="State">{job.state}</td>
+                <td data-label="State">{budgetPauseLabel(job) ?? job.state}</td>
                 <td data-label="Cost">
                   {formatUnits(job.usageMicroUsd, settings.data.unitLabel, settings.data.microUsdPerUnit)}
                 </td>

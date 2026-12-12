@@ -6,16 +6,29 @@ import { schema, type Db } from '@ogm/db';
 import { asc, eq, sql } from 'drizzle-orm';
 
 import { HttpError } from '../app/errors.js';
-import { gameSlugFor } from '../games/games.js';
 
 // A daemon is keyed by the game's slug, so a game id resolves to its row through the game's own slug. Two games in
 // one instance repository therefore reach their own daemon and never each other's. A game registered into a
 // repository whose daemon is already registered (`gm games register` shares it) has no row of its own and uses that
 // repository's daemon; never guess when more than one matches.
-export function daemonRowForGame(db: Db, gameId: string): typeof schema.gameDaemons.$inferSelect | undefined {
-  const slug = gameSlugFor(db, gameId);
-  if (slug === null) return undefined;
-  const current = db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, slug)).get();
+export function daemonRowForGame(
+  db: Db,
+  gameId: string,
+  repository?: string,
+): typeof schema.gameDaemons.$inferSelect | undefined {
+  const game = db
+    .select({ slug: schema.games.slug, owner: schema.games.githubOwner, repo: schema.games.githubRepo })
+    .from(schema.games)
+    .where(eq(schema.games.id, gameId))
+    .get();
+  if (!game?.slug) return undefined;
+  const repo =
+    repository?.toLowerCase() ?? (game.owner && game.repo ? `${game.owner}/${game.repo}`.toLowerCase() : undefined);
+  const matching = (slug: string) => {
+    const row = db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, slug)).get();
+    return row && (!repo || row.repo.toLowerCase() === repo) ? row : undefined;
+  };
+  const current = matching(game.slug);
   if (current) return current;
   const previous = db
     .select({ slug: schema.gameSlugs.slug })
@@ -23,16 +36,10 @@ export function daemonRowForGame(db: Db, gameId: string): typeof schema.gameDaem
     .where(eq(schema.gameSlugs.gameId, gameId))
     .all();
   for (const { slug: oldSlug } of previous) {
-    const daemon = db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, oldSlug)).get();
+    const daemon = matching(oldSlug);
     if (daemon) return daemon;
   }
-  const game = db
-    .select({ owner: schema.games.githubOwner, repo: schema.games.githubRepo })
-    .from(schema.games)
-    .where(eq(schema.games.id, gameId))
-    .get();
-  if (!game?.owner || !game.repo) return undefined;
-  const repo = `${game.owner}/${game.repo}`.toLowerCase();
+  if (!repo) return undefined;
   const shared = db
     .select()
     .from(schema.gameDaemons)

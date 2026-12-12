@@ -54,7 +54,7 @@ export class GamepadPoller {
   private readonly frameCallbacks = new Set<FrameCallback>();
   private readonly snapshotCallbacks = new Set<SnapshotCallback>();
   private readonly claims = new Map<number, number>();
-  private readonly blocked = new Map<number, Set<string>>();
+  private readonly blocked = new Map<number, Map<string, Set<ActionKinds[string]>>>();
   private readonly previous = new Map<number, { actions: Record<string, ActionValue>; sentAt: number }>();
   private readonly getGamepads: () => readonly (Gamepad | null)[];
   private readonly raf: (callback: FrameRequestCallback) => number;
@@ -89,12 +89,11 @@ export class GamepadPoller {
   private releasePrevious(): void {
     for (const [playerIndex, previous] of this.previous) {
       const neutral = this.neutralActions(previous.actions);
-      const blocked = this.blocked.get(playerIndex) ?? new Set<string>();
       for (const [action, value] of Object.entries(previous.actions)) {
         const binding = this.mapping[action];
-        if (binding && this.active(value)) blocked.add(binding);
+        const kind = this.actions[action];
+        if (binding && kind && this.active(value)) this.blockBinding(playerIndex, binding, kind);
       }
-      if (blocked.size) this.blocked.set(playerIndex, blocked);
       if (this.mode === 'play') {
         const frame: ActionFrame = {
           playerIndex,
@@ -117,19 +116,18 @@ export class GamepadPoller {
         if (!pad?.connected || this.claims.has(pad.index)) continue;
         const held = Object.entries(this.actions).some(([action, kind]) => {
           const binding = this.mapping[action];
-          return binding && this.active(this.readBinding(pad, binding, kind));
+          return binding && this.bindingActive(pad, binding, kind);
         });
         if (held || this.anyButtonPressed(pad)) this.claim(pad.index);
       }
       for (const [deviceIndex, playerIndex] of this.claims) {
         const pad = pads.find((item) => item?.connected && item.index === deviceIndex);
         if (!pad) continue;
-        const blocked = this.blocked.get(playerIndex) ?? new Set<string>();
+        this.releaseInactiveBindings(pad, playerIndex);
         for (const [action, kind] of Object.entries(this.actions)) {
           const binding = this.mapping[action];
-          if (binding && this.active(this.readBinding(pad, binding, kind))) blocked.add(binding);
+          if (binding && this.bindingActive(pad, binding, kind)) this.blockBinding(playerIndex, binding, kind);
         }
-        if (blocked.size) this.blocked.set(playerIndex, blocked);
       }
     }
     this.mode = mode;
@@ -212,15 +210,8 @@ export class GamepadPoller {
 
   private mapActions(pad: Gamepad, playerIndex: number): Record<string, ActionValue> {
     const values: Record<string, ActionValue> = Object.create(null) as Record<string, ActionValue>;
+    this.releaseInactiveBindings(pad, playerIndex);
     const blocked = this.blocked.get(playerIndex);
-    for (const binding of blocked ?? []) {
-      const kinds = Object.entries(this.actions).flatMap(([action, kind]) =>
-        this.mapping[action] === binding ? [kind] : [],
-      );
-      if (!kinds.length)
-        kinds.push(binding === 'leftStick' || binding === 'rightStick' || binding === 'dpad' ? 'stick' : 'button');
-      if (!kinds.some((kind) => this.active(this.readBinding(pad, binding, kind)))) blocked!.delete(binding);
-    }
     for (const [action, kind] of Object.entries(this.actions)) {
       const binding = this.mapping[action];
       if (!binding) continue;
@@ -230,6 +221,35 @@ export class GamepadPoller {
       } else values[action] = value;
     }
     return values;
+  }
+
+  private releaseInactiveBindings(pad: Gamepad, playerIndex: number): void {
+    const blocked = this.blocked.get(playerIndex);
+    for (const [binding, kinds] of blocked ?? []) {
+      const previousActive = [...kinds].some((kind) => this.bindingActive(pad, binding, kind));
+      const currentActive = Object.entries(this.actions).some(
+        ([action, kind]) => this.mapping[action] === binding && this.bindingActive(pad, binding, kind),
+      );
+      if (!previousActive && !currentActive) blocked!.delete(binding);
+    }
+  }
+
+  private blockBinding(playerIndex: number, binding: string, kind: ActionKinds[string]): void {
+    const blocked = this.blocked.get(playerIndex) ?? new Map<string, Set<ActionKinds[string]>>();
+    const kinds = blocked.get(binding) ?? new Set<ActionKinds[string]>();
+    kinds.add(kind);
+    blocked.set(binding, kinds);
+    this.blocked.set(playerIndex, blocked);
+  }
+
+  private bindingActive(pad: Gamepad, binding: string, kind: ActionKinds[string]): boolean {
+    if (binding === 'dpad') {
+      return [12, 13, 14, 15].some((index) => {
+        const button = pad.buttons[index];
+        return button !== undefined && (button.pressed || button.value !== 0);
+      });
+    }
+    return this.active(this.readBinding(pad, binding, kind));
   }
 
   private active(value: ActionValue): boolean {

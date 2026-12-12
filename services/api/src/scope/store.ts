@@ -41,15 +41,6 @@ export const scopeSessions = {
 
   rowByJob,
 
-  findActive(db: Db, gameId: string): ScopeSession | null {
-    const row = db
-      .select()
-      .from(schema.scopeSessions)
-      .where(and(eq(schema.scopeSessions.gameId, gameId), inArray(schema.scopeSessions.status, ['open', 'revising'])))
-      .get();
-    return row === undefined ? null : toSession(row);
-  },
-
   create(
     db: Db,
     input: { id: string; gameId: string; creatorId: string; jobId: string; choices: ScopeChoices; at: string },
@@ -67,16 +58,6 @@ export const scopeSessions = {
       })
       .run();
     return toSession(rowById(db, input.id)!);
-  },
-
-  abandon(db: Db, id: string, at = new Date().toISOString()): ScopeSession | null {
-    const result = db
-      .update(schema.scopeSessions)
-      .set({ status: 'abandoned', updatedAt: at })
-      .where(and(eq(schema.scopeSessions.id, id), inArray(schema.scopeSessions.status, ['open', 'revising'])))
-      .run();
-    if (result.changes === 0) return null;
-    return toSession(rowById(db, id)!);
   },
 
   agree(db: Db, id: string, scope: AgreedScope, hash: string, at: string): boolean {
@@ -103,24 +84,6 @@ export const scopeSessions = {
       .values({ sessionId: id, revision: scope.revision, scope: JSON.stringify(scope), scopeHash: hash, agreedAt: at })
       .run();
     return true;
-  },
-
-  beginRevision(db: Db, id: string, expectedRevision: number, at = new Date().toISOString()): ScopeSession | null {
-    const changed = db
-      .update(schema.scopeSessions)
-      .set({ status: 'revising', updatedAt: at })
-      .where(
-        and(
-          eq(schema.scopeSessions.id, id),
-          eq(schema.scopeSessions.status, 'agreed'),
-          eq(schema.scopeSessions.revision, expectedRevision),
-        ),
-      )
-      .run().changes;
-    const row = rowById(db, id);
-    const session = row === null ? null : toSession(row);
-    if (changed > 0) return session;
-    return session?.status === 'revising' && session.revision === expectedRevision ? session : null;
   },
 
   revisions(db: Db, id: string) {

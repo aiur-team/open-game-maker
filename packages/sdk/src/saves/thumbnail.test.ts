@@ -5,6 +5,7 @@ import { captureSaveThumbnail, createSaveThumbnailCache, snapshotReportFrame } f
 afterEach(() => {
   document.body.replaceChildren();
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe('save thumbnail', () => {
@@ -49,25 +50,83 @@ describe('save thumbnail', () => {
     expect(outputDraw).toHaveBeenCalledTimes(3);
   });
 
-  it('reads the page once per report snapshot, since that walk stalls phone frames', async () => {
+  it('captures a report frame even when main-thread canvas readback is blocked', async () => {
     const canvas = document.createElement('canvas');
     document.body.append(canvas);
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 200, 100));
+    const readback = vi.fn(() => {
+      throw new Error('Canvas readback is blocked on the game thread');
+    });
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
       drawImage: vi.fn(),
       fillRect: vi.fn(),
-      getImageData: () => ({ data: new Uint8ClampedArray([1, 0, 0, 255]) }),
+      getImageData: readback,
     } as unknown as CanvasRenderingContext2D);
     const nativeStyle = window.getComputedStyle.bind(window);
     vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
       pseudo ? ({ content: 'none' } as CSSStyleDeclaration) : nativeStyle(element),
     );
-    vi.stubGlobal('createImageBitmap', async () => ({ close: vi.fn() }));
+    class Bitmap {
+      close = vi.fn();
+    }
+    const worker = {
+      onmessage: undefined as ((event: MessageEvent) => void) | undefined,
+      postMessage: vi.fn(),
+      terminate: vi.fn(),
+    };
+    const source = new Bitmap();
+    const masked = new Bitmap();
+    const createBitmap = vi.fn().mockResolvedValue(source);
+    const revokeObjectURL = vi.fn();
+    vi.stubGlobal('Worker', function () {
+      return worker;
+    });
+    vi.stubGlobal('OffscreenCanvas', class {});
+    vi.stubGlobal('createImageBitmap', createBitmap);
+    vi.stubGlobal(
+      'URL',
+      Object.assign(class extends URL {}, { createObjectURL: () => 'blob:report', revokeObjectURL }),
+    );
+
     const walk = vi.spyOn(document, 'querySelectorAll');
-    expect(await snapshotReportFrame()).toBeDefined();
+    const received = vi.fn();
+    const pending = snapshotReportFrame().then(received);
+    expect(createBitmap).toHaveBeenCalledExactlyOnceWith(canvas);
+    await vi.waitFor(() => expect(worker.postMessage).toHaveBeenCalledOnce());
+    expect(worker.postMessage.mock.calls[0]?.[1]).toEqual([source]);
+    expect(received).not.toHaveBeenCalled();
+    expect(readback).not.toHaveBeenCalled();
+
+    worker.onmessage?.(new MessageEvent('message', { data: masked }));
+    await pending;
+    expect(received).toHaveBeenCalledExactlyOnceWith(masked);
     expect(walk.mock.calls.filter(([selector]) => selector === 'canvas')).toHaveLength(1);
-    vi.unstubAllGlobals();
-    canvas.remove();
+    expect(masked.close).not.toHaveBeenCalled();
+    expect(worker.terminate).toHaveBeenCalledOnce();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:report');
+  });
+
+  it('keeps masked thumbnail-sized report history without OffscreenCanvas', async () => {
+    const canvas = document.createElement('canvas');
+    document.body.append(canvas);
+    vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 320, 180));
+    const nativeStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((element, pseudo) =>
+      pseudo ? ({ content: 'none' } as CSSStyleDeclaration) : nativeStyle(element),
+    );
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+      fillRect: vi.fn(),
+      getImageData: () => ({ data: new Uint8ClampedArray([255, 0, 0, 255]) }),
+    } as unknown as CanvasRenderingContext2D);
+    const frame = { close: vi.fn() };
+    const createBitmap = vi.fn<(source: HTMLCanvasElement) => Promise<typeof frame>>().mockResolvedValue(frame);
+    vi.stubGlobal('Worker', class {});
+    vi.stubGlobal('OffscreenCanvas', undefined);
+    vi.stubGlobal('createImageBitmap', createBitmap);
+
+    expect(await snapshotReportFrame()).toBe(frame);
+    expect(createBitmap).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ width: 160, height: 90 }));
   });
 
   it('samples after frame callbacks, throttles capture, and stops on disposal', async () => {

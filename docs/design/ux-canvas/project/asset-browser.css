@@ -43,8 +43,8 @@
 /* audio rows: album art and waveform on every row */
 .ab-tracks{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
 .ab.wide .ab-tracks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
-.ab-track{display:flex;align-items:center;gap:12px;min-height:72px;padding:6px 6px 6px 6px;border-radius:18px;background:rgba(40,36,52,.55);box-shadow:inset 0 0 0 1px rgba(242,234,214,.08)}
-.ab-track[aria-current="true"]{background:color-mix(in srgb,var(--acc) 14%,rgba(40,36,52,.55))}
+.ab-track{display:flex;align-items:center;gap:12px;min-height:72px;padding:6px 6px 6px 6px;border-radius:18px;background:var(--card-fill);box-shadow:inset 0 0 0 1px rgba(242,234,214,.08)}
+.ab-track[aria-current="true"]{background:color-mix(in srgb,var(--acc) 14%,var(--card-fill-hi))}
 .ab-track.sel{box-shadow:inset 0 0 0 2px var(--acc)}
 .ab-art{position:relative;width:60px;height:60px;flex:none;border:0;padding:0;border-radius:12px;overflow:hidden;background:#1a1824}
 .ab-art img{width:100%;height:100%;object-fit:cover;display:block}
@@ -74,7 +74,7 @@
 .ab-shead{display:flex;align-items:center;gap:12px}
 .ab-shead .th{position:relative;width:72px;height:72px;flex:none;border-radius:16px;overflow:hidden;background:#1a1824;box-shadow:0 0 0 3px var(--red)}
 .ab-shead .th img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
-.ab-facts{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:rgba(57,54,67,.45)}
+.ab-facts{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--card-fill)}
 .ab-fact{display:flex;gap:10px;align-items:flex-start;font:700 14px/1.35 var(--body)}
 .ab-fact svg{color:var(--muted);margin-top:1px}
 .ab-fact q{font-style:italic;color:var(--ink)}
@@ -90,7 +90,7 @@
 .ab-okic{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#1d1b16;box-shadow:0 2px 6px rgba(0,0,0,.35)}
 /* category cards: 2x2 sprite mosaic when a card holds more than 4 items; a scene thumbnail fills the card */
 .cat.ab .tile .im .ab-mosaic{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;padding:8px}
-.cat.ab .tile .im .ab-mosaic img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;padding:8%;transform:none;border-radius:8px;background:rgba(242,234,214,.05)}
+.cat.ab .tile .im .ab-mosaic img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;padding:8%;transform:none;border-radius:8px;background:var(--card-fill)}
 .cat.ab .tile .im .ab-mosaic img.px{image-rendering:pixelated}
 .cat.ab .tile .im .ab-mosaic img.cover{object-fit:cover;padding:0}
 .cat.ab .tile .im img.cover{padding:0;transform:none;image-rendering:auto}
@@ -184,23 +184,61 @@ button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inhe
 .ab.wide.rail .ab-albums{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
 /* the selection bar sits where the chat composer sits, at its size (chat.css .chat-foot + .cbox: phone ChatA/ABChat,
    landscape EditorLandscape compact, desktop EditorDesktop), so the selection can turn into the chat */
-.ab{container-type:inline-size}
-.ab .ab-bar,.ab.wide .ab-bar,.ab.wide.rail .ab-bar{left:50%;right:auto;translate:-50% 0;width:calc(100% - 20px);height:52px;bottom:12px;gap:6px;padding:0 6px 0 10px;border-radius:26px}
+.ab .ab-bar,.ab.wide .ab-bar,.ab.wide.rail .ab-bar{left:50%;right:auto;translate:-50% 0;width:calc(100% - 20px);height:52px;bottom:calc(12px + var(--ab-foot,0px));gap:6px;padding:0 6px 0 10px;border-radius:26px}
 .ab-bar .ab-act{width:40px;height:40px}
 .ab-bar .ab-send{height:40px;border-radius:20px}
 .ab-bar .ab-act.down{background:var(--gloss),var(--red);color:#1d1b16}
-.ab-toast{bottom:72px}
-@container (min-width:600px){
+.ab-toast{bottom:calc(72px + var(--ab-foot,0px))}
+@media (min-width:600px){
   .ab .ab-bar,.ab.wide .ab-bar,.ab.wide.rail .ab-bar{width:304px;height:44px;bottom:8px;padding:0 4px 0 8px;border-radius:24px}
   .ab-bar .ab-act,.ab-bar .fb.ic{width:36px;height:36px;min-width:36px}
   .ab-bar .ab-send{height:36px;border-radius:18px;padding:0 12px 0 10px}
   .ab-bar .ab-stack{display:none}
   .ab-toast{bottom:60px}
+  .ab-bar.send .ab-cw{display:none}
 }
-@container (min-width:1000px){
+@media (min-width:1000px){
   .ab .ab-bar,.ab.wide .ab-bar,.ab.wide.rail .ab-bar{width:392px;height:52px;bottom:16px;padding:0 6px 0 10px;border-radius:26px}
   .ab-bar .ab-act,.ab-bar .fb.ic{width:40px;height:40px;min-width:40px}
   .ab-bar .ab-send{height:40px;border-radius:20px;padding:0 16px 0 12px}
   .ab-bar .ab-stack{display:flex}
   .ab-toast{bottom:76px}
+  .ab-bar.send .ab-cw{display:inline}
 }
+/* round 5 */
+/* a host footer (New Game Skip and Next) floats over the list: the host sets --ab-foot to its height */
+.ab-body{padding-bottom:calc(96px + var(--ab-foot,0px))}
+/* thumbs carry no colour until chosen; the selection bar keeps its solid red thumbs-down (round 4) */
+.ab-act{background:var(--gloss),rgba(57,54,67,.7);color:var(--ink)}
+.ab-act.primary{background:var(--gloss),var(--k);color:#1d1b16}
+.ab-pop .fb.ic.ab-pdone{background:var(--gloss),var(--blue);color:#0f1a22}
+/* the popover's scrim covers the whole screen, top bar and Skip/Next included */
+.ab-pscrim{position:fixed;background:rgba(15,14,22,.5)}
+/* top-level categories: 4 varied assets */
+.cat.ab .tile .im .ab-mosaic.q2{grid-template-rows:1fr}
+.cat.ab .tile .im .ab-mosaic.q3 img:first-child{grid-row:span 2}
+/* round 5b: selection bar per screen */
+.ab-bar.has-sel .ab-send{display:none}
+.ab-sofar{flex:none;gap:10px;padding-left:4px}
+.ab-sofar>span{font-size:14px}
+.ab:not(.wide) .ab-bar .ab-stack{display:none}
+.ab:not(.wide) .ab-bar .ab-cw{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+.ab:not(.wide) .ab-bar .ab-count{justify-content:center}
+.ab.wide .ab-sofar{display:none}
+.ab-bar .ab-stack img{width:28px;height:28px;border-radius:8px;margin-left:-12px}
+.ab-bar .ab-stack img:first-child{margin-left:0}
+@media (min-width:600px){
+  .ab.wide .ab-bar .ab-stack{display:flex}
+}
+@media (min-width:1000px){
+  .ab-bar.has-sel .ab-send{display:inline-flex}
+  .ab-bar .ab-stack img{width:36px;height:36px;border-radius:10px;margin-left:-10px}
+}
+/* wave 3: on phone the running totals get their own pill (like Skip) and the current group its own bar */
+.ab-cur{display:contents}
+.ab-bar.split{background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;gap:8px}
+.ab-bar.split::before{display:none}
+.ab-bar .ab-sofar.gf{flex:none;align-self:stretch;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:26px}
+.ab-bar .ab-cur.gf{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:4px;padding:0 6px 0 12px;border-radius:26px}
+.ab-bar.split .ab-act{width:38px;height:38px}
+.ab-bar.split .fb.ic{width:34px;min-width:34px}
