@@ -5791,6 +5791,10 @@
                     "data"
                   ],
                   "additionalProperties": {}
+                },
+                "autoSaveReady": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [

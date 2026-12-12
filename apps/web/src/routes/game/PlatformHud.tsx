@@ -463,10 +463,32 @@ export function PlatformHud({
             backRef={backRef}
             bare={page === 'bug'}
             onKeyDown={(event) => {
-              if (event.key !== 'Escape' || event.defaultPrevented) return;
+              if (event.defaultPrevented) return;
+              if (event.key === 'Escape') {
+                event.preventDefault();
+                if (page !== 'pause') back();
+                else if (!resumeAt && !resumeDisabled) onResume();
+                return;
+              }
+              if (page !== 'pause' && page !== 'more') return;
+
+              const { key, target, currentTarget } = event;
+              const selector = 'button:enabled, a[href]';
+              if (!(target instanceof HTMLElement) || !target.matches(selector)) return;
+              if (key === 'Enter') {
+                // These panels use DOM focus. Keep Enter available to the button and gamepad click fallback.
+                event.stopPropagation();
+                return;
+              }
+
+              const previous = key === 'ArrowUp' || key === 'ArrowLeft';
+              if (!previous && key !== 'ArrowDown' && key !== 'ArrowRight') return;
+              const controls = [...currentTarget.querySelectorAll<HTMLElement>(selector)].filter(
+                (control) => !control.closest('[hidden], [inert]'),
+              );
               event.preventDefault();
-              if (page !== 'pause') back();
-              else if (!resumeAt && !resumeDisabled) onResume();
+              event.stopPropagation();
+              controls[controls.indexOf(target) + (previous ? -1 : 1)]?.focus();
             }}
           >
             {page === 'bug' && onFileBug ? (

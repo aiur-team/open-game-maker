@@ -828,7 +828,7 @@ export function GameScreen({
                     },
                   }),
               ...(restoreOnStart
-                ? saveOptions(gameId, roomIdRef, menuOpenRef, away, awayHold, reportRestoreError)
+                ? saveOptions(gameId, roomIdRef, menuOpenRef, away, awayHold, reportRestoreError, playerId)
                 : openSnapshot !== undefined
                   ? snapshotRestoreOptions(
                       gameId,
@@ -1588,7 +1588,7 @@ export function GameScreen({
         frameState.manifest !== undefined &&
         activeSnapshot !== undefined ? (
           <PlatformHud
-            key={`platform-hud-${gameId}`}
+            key={`platform-hud-${gameId}-${playerId}`}
             build={build}
             frame={frameRef.current}
             gameId={gameId}
@@ -1609,7 +1609,7 @@ export function GameScreen({
             pauseName={room.snapshot?.matchPause?.name}
             resumeAt={room.snapshot?.matchPause?.resumeAt}
             serverOffsetMs={room.snapshot?.serverOffsetMs}
-            saveContext={{ branch, buildId: runningBuildId ?? activeSnapshot.buildId }}
+            saveContext={{ branch, buildId: runningBuildId ?? activeSnapshot.buildId, expectedUserId: playerId }}
             saves={!isSlice && !snapshotId && frameState.manifest.saves}
             saveWritesDisabled={frameState.startupSaveError}
             manualLoadDisabled={frameState.startupRecoveryUnavailable}

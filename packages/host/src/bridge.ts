@@ -176,7 +176,12 @@ export class HostBridge {
     const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.capture', payload });
     const reply = await this.transport.request<Envelope<string, unknown>>(request, 2000);
     const result = gameToHostSchema.safeParse(reply);
-    if (result.success && result.data.t === 'save.captured') return result.data.payload.save;
+    if (result.success && result.data.t === 'save.captured') {
+      if (payload.forAutoSave && !result.data.payload.autoSaveReady) {
+        throw new Error('This game build does not support manual Auto saves');
+      }
+      return result.data.payload.save;
+    }
     if (result.success && result.data.t === 'error') throw new Error(result.data.payload.message);
     throw new TypeError('invalid save.captured reply');
   }

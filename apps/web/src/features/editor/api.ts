@@ -310,13 +310,26 @@ export function listJobs(gameId: string): Promise<{ jobs: MemberJob[] }> {
 export function getOptionalSaves(
   gameId: string,
   query?: SaveListQuery,
+  expectedUserId?: string,
 ): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
   const path = query === undefined ? savesPath(gameId) : savesListPath(gameId, query);
-  return saveRequest((signal) => optionalApi(path, { signal }));
+  return saveRequest((signal) =>
+    optionalApi(path, { signal, cache: 'no-store', headers: saveAccountHeaders(expectedUserId) }),
+  );
 }
 
-/** The branch (`main` or a branch id) and build the player is running; the API records both on each save. */
-export type SaveContext = { branch: string; buildId: string; migratedFromRevision?: number };
+export type SaveContext = {
+  /** The branch (`main` or a branch id) and build the player is running. */
+  branch: string;
+  buildId: string;
+  /** The account that started play, which can differ from the current browser session. */
+  expectedUserId?: string;
+  migratedFromRevision?: number;
+};
+
+function saveAccountHeaders(expectedUserId: string | undefined): Record<string, string> {
+  return expectedUserId === undefined ? {} : { 'x-ogm-expected-user-id': expectedUserId };
+}
 
 function saveRequest<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
   return withDeadline(new AbortController().signal, request);
@@ -327,10 +340,15 @@ export async function getSave(
   gameId: string,
   slotId: SaveSlot['slotId'],
   revision?: number,
+  expectedUserId?: string,
 ): Promise<SaveData<unknown>> {
   const path = savesPath(gameId, slotId);
   return saveRequest(async (signal) => {
-    const response = await apiFetch(revision === undefined ? path : `${path}?revision=${revision}`, { signal });
+    const response = await apiFetch(revision === undefined ? path : `${path}?revision=${revision}`, {
+      signal,
+      cache: 'no-store',
+      headers: saveAccountHeaders(expectedUserId),
+    });
     if (!response.ok) throw new ApiError(response.status, undefined);
     return JSON.parse(await response.text()) as SaveData<unknown>;
   });
@@ -345,14 +363,16 @@ export async function putSave(
   context: SaveContext,
 ): Promise<{ revision: number }> {
   const deviceId = saveDeviceId();
+  const headers = saveAccountHeaders(context.expectedUserId);
   await saveRequest((signal) =>
-    api(`${savesPath(gameId)}/lease`, { method: 'POST', json: { deviceId, tabId }, signal }),
+    api(`${savesPath(gameId)}/lease`, { method: 'POST', json: { deviceId, tabId }, signal, headers }),
   );
   return saveRequest(async (signal) =>
     api(savesPath(gameId, slotId), {
       method: 'PUT',
       signal,
       headers: {
+        ...headers,
         'content-type': 'application/octet-stream',
         'content-encoding': 'gzip',
         'if-match': String(headRevision ?? 0),

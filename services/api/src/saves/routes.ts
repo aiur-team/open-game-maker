@@ -55,7 +55,11 @@ function playableGame(c: Parameters<typeof requirePrincipal>[0]): {
   principal: Extract<Principal, { kind: 'user' }>;
   gameId: string;
 } {
+  c.header('Cache-Control', 'private, no-store');
   const principal = requirePrincipal(c, ['user']);
+  const expectedUserId = c.req.header('x-ogm-expected-user-id');
+  if (expectedUserId !== undefined && expectedUserId !== principal.userId)
+    throw new HttpError(409, 'save_account_changed');
   const game = findVisibleGame(c.get('deps').db, routeParam(c, 'gameId'), actorFromPrincipal(principal));
   requireAuthorization(
     authorize(actorFromPrincipal(principal), 'game.play', {

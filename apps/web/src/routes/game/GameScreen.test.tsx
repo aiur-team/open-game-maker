@@ -1892,7 +1892,7 @@ describe('GameScreen', () => {
 
     await waitFor(() => expect(host.controller.onSaveWrite).toHaveBeenCalled());
     await waitFor(() =>
-      expect(editorApi.getOptionalSaves).toHaveBeenCalledWith('game', { schema: 1, migratesFrom: 0 }),
+      expect(editorApi.getOptionalSaves).toHaveBeenCalledWith('game', { schema: 1, migratesFrom: 0 }, session.userId),
     );
     const save = { saveSchemaVersion: 1, data: { room: 'crypt' } };
     host.controller.onSaveWrite.mock.calls.at(-1)![0](save);
@@ -1901,6 +1901,7 @@ describe('GameScreen', () => {
       expect(editorApi.putSave).toHaveBeenCalledWith('game', 'auto', save, undefined, {
         branch: 'main',
         buildId: 'build',
+        expectedUserId: session.userId,
       }),
     );
   });

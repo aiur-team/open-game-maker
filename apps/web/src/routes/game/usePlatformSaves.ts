@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import type { SaveData, SaveListQuery, SaveSlot } from '@ogm/contracts/browser';
 
@@ -43,8 +43,6 @@ type WriteAction = {
 };
 type SaveAction = LoadAction | WriteAction;
 
-const defaultSaveApi: PlatformSaveApi = { list: getOptionalSaves, read: getSave, write: putSave };
-
 /** The list request facts for the running build; without its schema the API compares each slot with its own head. */
 function listQuery(saveSchema: number | undefined, migratesFrom: number | undefined): SaveListQuery | undefined {
   if (saveSchema === undefined) return undefined;
@@ -67,9 +65,19 @@ export function usePlatformSaves({
   saveSchema,
   migratesFrom,
   saveContext,
-  saveApi = defaultSaveApi,
+  saveApi: providedSaveApi,
   toast,
 }: PlatformSavesOptions) {
+  const { expectedUserId } = saveContext;
+  const saveApi = useMemo<PlatformSaveApi>(
+    () =>
+      providedSaveApi ?? {
+        list: (id, query) => getOptionalSaves(id, query, expectedUserId),
+        read: (id, slot, revision) => getSave(id, slot, revision, expectedUserId),
+        write: putSave,
+      },
+    [expectedUserId, providedSaveApi],
+  );
   const [slots, setSlots] = useState<SaveSlot[]>();
   const savesAvailable = slots !== undefined;
   const [saveBusy, setSaveBusy] = useState(false);

@@ -458,7 +458,7 @@ export const gameToHostSchema = z
     /** The host fills identity and slot. */
     envelope('save.write', save),
     envelope('save.restored', z.looseObject({ save: save.optional() })),
-    envelope('save.captured', z.looseObject({ save })),
+    envelope('save.captured', z.looseObject({ save, autoSaveReady: z.literal(true).optional() })),
     envelope('report.captured', z.looseObject({ screenshot: save.shape.thumbnail })),
     envelope(
       'capture.frame',

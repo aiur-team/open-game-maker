@@ -138,4 +138,35 @@ describe('web save client against the API', () => {
     );
     await expect(getOptionalSaves(ids.game, { schema: 2 })).resolves.toEqual(listed('incompatible_after_rollback'));
   });
+
+  it('keeps every web save request bound to the account that started it', async () => {
+    const { app } = await setup();
+    const fetch = vi.fn(browserFetch(app));
+    vi.stubGlobal('fetch', fetch);
+    const context = { branch: 'main', buildId: ids.build, expectedUserId: ids.user };
+    const save = { saveSchemaVersion: 3, data: { room: 'crypt' } };
+
+    await expect(putSave(ids.game, '2', save, undefined, context)).resolves.toEqual({ revision: 1 });
+    expect(fetch.mock.calls.map(([, init]) => init?.method)).toEqual(['POST', 'PUT']);
+    for (const [, init] of fetch.mock.calls) {
+      expect(new Headers(init?.headers).get('x-ogm-expected-user-id')).toBe(ids.user);
+    }
+    await expect(getOptionalSaves(ids.game, { schema: 3 }, ids.user)).resolves.toMatchObject({ available: true });
+    await expect(getSave(ids.game, '2', 1, ids.user)).resolves.toEqual(save);
+
+    const staleUserId = 'u_3baca62e-0d94-4155-9c13-cf74c6e0f1f8';
+    await expect(getOptionalSaves(ids.game, { schema: 3 }, staleUserId)).rejects.toMatchObject({ status: 409 });
+    await expect(getSave(ids.game, '2', 1, staleUserId)).rejects.toMatchObject({ status: 409 });
+    await expect(putSave(ids.game, '2', save, 1, { ...context, expectedUserId: staleUserId })).rejects.toMatchObject({
+      status: 409,
+      body: { error: 'save_account_changed' },
+    });
+
+    const [path, write] = fetch.mock.calls[1]!;
+    const staleHeaders = new Headers(write?.headers);
+    staleHeaders.set('x-ogm-expected-user-id', staleUserId);
+    const response = await fetch(path, { ...write, headers: staleHeaders });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'save_account_changed' });
+  });
 });

@@ -630,23 +630,24 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           }
           const { thumbnail: suppliedThumbnail, ...save } = structuredClone(active.instance.serialize());
           const thumbnail = suppliedThumbnail ?? reportScreenshot?.();
-          let captured = thumbnail ? { ...save, thumbnail } : save;
-          try {
-            send('save.captured', { save: captured }, envelope.id);
-          } catch (error) {
-            // The bridge rejects an oversized envelope before sending it. Retry without the optional image.
-            if (!thumbnail || !(error instanceof BridgeError) || error.code !== 'too_large') throw error;
-            captured = save;
-            send('save.captured', { save: captured }, envelope.id);
-          }
-          if (
+          const autoSaveMachine =
             envelope.payload.forAutoSave &&
             active.mode === 'play' &&
             module.manifest.saves &&
             module.manifest.manualSaveSlots
-          ) {
-            saveMachineState.current?.rememberSafe(captured);
+              ? saveMachineState.current
+              : undefined;
+          const autoReady = autoSaveMachine ? { autoSaveReady: true as const } : {};
+          let captured = thumbnail ? { ...save, thumbnail } : save;
+          try {
+            send('save.captured', { save: captured, ...autoReady }, envelope.id);
+          } catch (error) {
+            // The bridge rejects an oversized envelope before sending it. Retry without the optional image.
+            if (!thumbnail || !(error instanceof BridgeError) || error.code !== 'too_large') throw error;
+            captured = save;
+            send('save.captured', { save: captured, ...autoReady }, envelope.id);
           }
+          autoSaveMachine?.rememberSafe(captured);
           return;
         }
         case 'save.restore': {

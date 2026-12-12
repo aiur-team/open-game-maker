@@ -6,6 +6,7 @@ import type { GameManifest, SaveData, SaveSlot } from '@ogm/contracts/browser';
 import { BridgeError } from '@ogm/iframe-bridge';
 
 import type { GameFrameController } from '../../features/editor/frame';
+import { initFocus, startGamepadPoller } from '../../lib/input';
 import { readAway, useAwayPause } from './away-pause';
 import { PlatformHud } from './PlatformHud';
 
@@ -423,6 +424,72 @@ describe('PlatformHud', () => {
     await waitFor(() => expect(list).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     expect(screen.queryByText('Saves')).not.toBeInTheDocument();
+  });
+
+  it('opens Saves through More using the pause menu keyboard and controller controls', async () => {
+    initFocus();
+    await act(async () => {
+      render(
+        <PlatformHud
+          build="draft"
+          frame={frameHarness().frame}
+          gameId="game"
+          paused
+          saveContext={saveContext}
+          saves
+          manualSaveSlots
+          saveApi={{
+            list: vi.fn().mockResolvedValue({ available: true, value: { slots: [] } }),
+            read: vi.fn(),
+            write: vi.fn(),
+          }}
+          onResume={vi.fn()}
+        />,
+      );
+    });
+
+    const resume = screen.getByRole('button', { name: 'Resume' });
+    const more = screen.getByRole('button', { name: 'More' });
+    more.focus();
+    // A real Enter needs the browser's button activation, which jsdom only exposes as an uncancelled keydown.
+    expect(fireEvent.keyDown(more, { key: 'Enter' })).toBe(true);
+    resume.focus();
+
+    const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+    const originalGamepads = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    Object.defineProperty(navigator, 'getGamepads', {
+      configurable: true,
+      value: () => [{ index: 0, axes: [], buttons }],
+    });
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    const stop = startGamepadPoller();
+    const press = (button: number) => {
+      act(() => {
+        buttons[button] = { pressed: true, value: 1 };
+        vi.advanceTimersToNextFrame();
+        buttons[button] = { pressed: false, value: 0 };
+        vi.advanceTimersToNextFrame();
+      });
+    };
+
+    try {
+      press(13); // D-pad Down to Sound.
+      press(13); // D-pad Down to More.
+      expect(more).toHaveFocus();
+      press(0); // A to open More.
+      expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+      press(13);
+      press(13);
+      press(13);
+      expect(screen.getByRole('button', { name: 'Saves' })).toHaveFocus();
+      press(0);
+      expect(screen.getByRole('dialog', { name: 'Saves' })).toBeVisible();
+    } finally {
+      stop();
+      vi.useRealTimers();
+      if (originalGamepads) Object.defineProperty(navigator, 'getGamepads', originalGamepads);
+      else Reflect.deleteProperty(navigator, 'getGamepads');
+    }
   });
 
   it('keeps manual loads available but prevents writes after startup restore fails', async () => {

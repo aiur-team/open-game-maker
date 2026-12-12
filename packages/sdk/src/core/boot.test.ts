@@ -289,7 +289,10 @@ describe('boot', () => {
       bridge.onMessage!(message('save.capture', forAutoSave ? { forAutoSave: true } : {}));
 
       expect(bridge.send).toHaveBeenCalledWith(
-        expect.objectContaining({ t: 'save.captured', payload: { save: captured } }),
+        expect.objectContaining({
+          t: 'save.captured',
+          payload: forAutoSave ? { save: captured, autoSaveReady: true } : { save: captured },
+        }),
       );
       expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));
       bridge.onMessage!(message('lifecycle.resume', {}));

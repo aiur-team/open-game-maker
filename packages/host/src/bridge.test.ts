@@ -374,7 +374,12 @@ describe('HostBridge', () => {
   it.each([undefined, { forAutoSave: true }])(
     'passes the capture purpose when the host requests it (%j)',
     async (payload) => {
-      const { bridge, inbound, requests } = harness(() => 'player');
+      const { bridge, inbound, requests } = harness(() => 'player', {}, false, {
+        v: 1,
+        id: 'capture-1',
+        t: 'save.captured',
+        payload: { save: { saveSchemaVersion: 2, data: { room: 4 } }, autoSaveReady: true },
+      });
       inbound(ready());
       await bridge.whenReady;
       await expect(bridge.captureSave(payload)).resolves.toEqual({ saveSchemaVersion: 2, data: { room: 4 } });
@@ -383,6 +388,18 @@ describe('HostBridge', () => {
       bridge.close();
     },
   );
+
+  it('keeps legacy snapshot capture available without treating it as a safe Auto save', async () => {
+    const { bridge, inbound } = harness(() => 'player');
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.captureSave()).resolves.toEqual({ saveSchemaVersion: 2, data: { room: 4 } });
+      await expect(bridge.captureSave({ forAutoSave: true })).rejects.toThrow('does not support manual Auto saves');
+    } finally {
+      bridge.close();
+    }
+  });
 
   it("rejects a snapshot with the game's reason when it cannot save now", async () => {
     const { bridge, inbound } = harness(() => 'player', {}, false, {
