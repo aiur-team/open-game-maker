@@ -235,7 +235,7 @@ unpack() {
             mv "$out.tmp" "$out" || return
             status='done'
             code= ;;
-        3) code=checksum ;;
+        2|3) code=checksum ;;
         4) code=space ;;
     esac
     if [ "$status" = error ]; then rm -rf "$out.tmp"; fi

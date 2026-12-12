@@ -504,18 +504,17 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     }
   }
 
-  function removeInterruptedExtractions(
+  function removeUnusedExtractions(
     parent: string,
     versionPattern: RegExp,
-    discardUnmarked: (version: string) => boolean,
+    discard: (version: string, path: string) => boolean,
   ): void {
     // The serialized update queue has no unpack request in flight here.
     for (const name of fs.list(parent)) {
       const path = `${parent}/${name}`;
       const temporary = name.endsWith('.tmp') && versionPattern.test(name.slice(0, -4));
-      const stagingDir = versionPattern.test(name) && discardUnmarked(name);
-      if ((!temporary && !stagingDir) || !fs.stat(path)?.isDir) continue;
-      if (temporary || !fs.stat(`${path}/.ok`)) fs.remove(path, { recursive: true });
+      if ((!temporary && !versionPattern.test(name)) || !fs.stat(path)?.isDir) continue;
+      if (temporary || discard(name, path)) fs.remove(path, { recursive: true });
     }
   }
 
@@ -629,14 +628,25 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     removeBadRuntimePayloads();
     const retainedRuntimes = retainedRuntimeVersions();
     const current = runtimeInUse();
-    removeInterruptedExtractions(
+    const offeredRuntime = items.find((item) => item.kind === 'runtime')?.to;
+    removeUnusedExtractions(
       runtimes,
       runtimeVersion,
-      (version) => !retainedRuntimes.has(version) && compareVersions(version, current) > 0,
+      (version, path) =>
+        !retainedRuntimes.has(version) &&
+        compareVersions(version, current) > 0 &&
+        (!fs.stat(`${path}/.ok`) || (offeredRuntime !== undefined && compareVersions(version, offeredRuntime) < 0)),
     );
+    const offeredBuilds = new Map(parsed.games.map((game) => [game.slug, game.buildId]));
     for (const slug of fs.list(staged)) {
-      if (slugPattern.test(slug) && fs.stat(`${staged}/${slug}`)?.isDir)
-        removeInterruptedExtractions(`${staged}/${slug}`, buildIdPattern, () => true);
+      const parent = `${staged}/${slug}`;
+      if (!slugPattern.test(slug) || !fs.stat(parent)?.isDir) continue;
+      const offeredBuild = offeredBuilds.get(slug);
+      removeUnusedExtractions(
+        parent,
+        buildIdPattern,
+        (build, path) => !fs.stat(`${path}/.ok`) || (offeredBuild !== undefined && build !== offeredBuild),
+      );
     }
     library = parsed;
     nextCheckAt = windowAfter(parsed.checkAfterSec);
@@ -678,6 +688,14 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     change({});
   }
 
+  function reusableDownloadSize(path: string, maximum: number): number | undefined {
+    const info = fs.stat(path);
+    if (!info || info.isDir) return undefined;
+    if (info.size <= maximum) return info.size;
+    fs.remove(path);
+    return undefined;
+  }
+
   async function fetchPak(item: UpdateItem, auth: Credential, file: string): Promise<UpdateErrorCode | undefined> {
     const url = parseHttpUrl(item.url, allowHttp);
     const api = parseHttpUrl(auth.apiBase, allowHttp);
@@ -698,6 +716,7 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
             maxtime: 0,
           });
           if (result.status === 'error') {
+            reusableDownloadSize(`${file}.part`, item.sizeBytes);
             if (authorized && result.code === 'auth') revoke();
             return result.code ?? 'io';
           }
@@ -759,8 +778,9 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
       // The free-space reading already excludes these bytes. An interrupted
       // transfer must be able to resume with the same extraction reserve.
       const file = downloadPath(item);
-      const existing = fs.stat(file) ?? fs.stat(`${file}.part`);
-      const retained = existing && !existing.isDir ? Math.min(existing.size, item.sizeBytes) : 0;
+      const archive = reusableDownloadSize(file, item.sizeBytes);
+      const partial = reusableDownloadSize(`${file}.part`, item.sizeBytes);
+      const retained = archive ?? partial ?? 0;
       need += item.sizeBytes * 2.2 - retained;
       const dir = stagePath(item);
       fs.remove(`${dir}.tmp`, { recursive: true });
@@ -798,18 +818,28 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
     persist();
   }
 
+  async function checkAndDownload(): Promise<void> {
+    if (platform.nowMs() < nextCheckAt) return;
+    await check();
+    if (settings.autoDownload !== false && (state.phase === 'available' || state.phase === 'ready'))
+      await download(false);
+  }
+
   function markHealthy(): void {
     try {
       const version = runtimeInUse();
-      if (pendingVersion() === version && pointer(runtimes, 'current', runtimeVersion) === version) {
-        fs.remove(pendingPath);
-        fs.remove(`${runtimes}/${version}/.ok`);
+      const marker = `${runtimes}/${version}/.ok`;
+      const trial = pendingVersion() === version;
+      if (pointer(runtimes, 'current', runtimeVersion) === version && (trial || fs.stat(marker))) {
+        if (trial) fs.remove(pendingPath);
+        // Keep the verification marker until post-trial cleanup can finish.
         const previous = pointer(runtimes, 'previous', runtimeVersion);
         for (const name of fs.list(runtimes)) {
           if (runtimeVersion.test(name) && name !== version && name !== previous && compareVersions(name, version) < 0)
             fs.remove(`${runtimes}/${name}`, { recursive: true });
         }
         const installed = installGames();
+        fs.remove(marker);
         if (installed.length) {
           const latest = `Updated ${installed.join(' · ')}`;
           change({ phase: 'upToDate', notice: state.notice ? `${state.notice} · ${latest}` : latest });
@@ -841,17 +871,15 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
         backgroundRequested = true;
         return background;
       }
-      background = enqueue(async () => {
-        do {
-          backgroundRequested = false;
-          if (platform.nowMs() < nextCheckAt) return;
-          await check();
-          if (settings.autoDownload !== false && (state.phase === 'available' || state.phase === 'ready'))
-            await download(false);
-        } while (backgroundRequested && sys.net().up);
-      }, undefined).finally(() => {
-        background = undefined;
-      });
+      backgroundRequested = false;
+      background = enqueue(checkAndDownload, undefined)
+        .then(() => {
+          // One reconnect retry joins the queue behind any waiting install.
+          if (backgroundRequested && sys.net().up) return enqueue(checkAndDownload, undefined);
+        })
+        .finally(() => {
+          background = undefined;
+        });
       return background;
     },
     updateAll() {

@@ -177,6 +177,17 @@ printf '200'
     expect(await readFile(join(root, 'cache', 'result'), 'utf8')).toBe('bundled curl');
   });
 
+  it('reports an invalid pak format as a checksum error', async () => {
+    await setup();
+    const bin = join(scratch, 'bin');
+    const input = join(root, 'cache', 'invalid.ogmpak');
+    await mkdir(bin);
+    await writeFile(join(bin, 'ogmrt'), '#!/bin/sh\nexit 2\n', { mode: 0o755 });
+    await writeFile(input, 'invalid pak');
+
+    expect(await request('', { op: 'unpak', in: input })).toMatchObject({ status: 'error', code: 'checksum' });
+  });
+
   it('retries a 500 response and distinguishes 404 and persistent 500', async () => {
     await setup([{ route: 'library', kind: '500', times: 2 }]);
     expect(await request(libraryPath, {}, 9_000)).toMatchObject({ status: 'done', http: '200' });

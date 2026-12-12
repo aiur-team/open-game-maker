@@ -297,6 +297,27 @@ describe('Player updates', () => {
     expect(fs.readText(`${gameDir}/current`)).toBe(`${newBuild}\n`);
   });
 
+  it('finishes runtime cleanup after an interruption clearing the trial', async () => {
+    const { fs, sys, platform, library } = harness();
+    const env = sys.env.getMockImplementation()!;
+    sys.env.mockImplementation((name) => (name === 'OGM_RUNTIME' ? `${runtime}/${newRuntime}` : env(name)));
+    const marker = `${runtime}/${newRuntime}/.ok`;
+    fs.put(`${runtime}/current`, `${newRuntime}\n`);
+    fs.put(`${runtime}/previous`, `${oldRuntime}\n`);
+    fs.put(`${runtime}/${newRuntime}/run.sh`, 'healthy runtime');
+    fs.json(marker, { sha256: library.runtime!.sha256 });
+    fs.put(`${runtime}/0.2.9/run.sh`, 'obsolete runtime');
+    fs.put(`${runtime}/0.3.2/run.sh`, 'newer stage');
+
+    createUpdater(platform).markHealthy();
+
+    expect(fs.stat(`${runtime}/0.2.9`)).toBeNull();
+    expect(fs.stat(marker)).toBeNull();
+    expect(fs.readText(`${runtime}/${oldRuntime}/run.sh`)).toBe('');
+    expect(fs.readText(`${runtime}/${newRuntime}/run.sh`)).toBe('healthy runtime');
+    expect(fs.readText(`${runtime}/0.3.2/run.sh`)).toBe('newer stage');
+  });
+
   it('does not offer a rolled back version or remove an unlisted installed game', async () => {
     const { fs, platform, library, net } = harness();
     fs.put(`${runtime}/bad`, `${newRuntime}\n`);
@@ -556,6 +577,27 @@ describe('Player updates', () => {
     },
   );
 
+  it('installs staged updates before retrying a timed-out background check', async () => {
+    const { fs, platform, library, net } = harness();
+    library.runtime = null;
+    const updater = createUpdater(platform);
+    await updater.backgroundCheck();
+    platform.nowMs.mockReturnValue(time + library.checkAfterSec * 1000);
+    const selectedBuilds: Array<string | null> = [];
+    net.get.mockImplementation(async () => {
+      selectedBuilds.push(fs.readText(`${gameDir}/current`));
+      if (selectedBuilds.length < 3) void updater.backgroundCheck();
+      return { status: 'error', http: 0, curl: 28, code: 'timeout', bytes: 0 };
+    });
+
+    const checking = updater.backgroundCheck();
+    const installing = updater.updateAll();
+    await Promise.all([checking, installing]);
+
+    expect(selectedBuilds).toEqual([`${oldBuild}\n`, `${newBuild}\n`]);
+    expect(fs.readText(`${gameDir}/current`)).toBe(`${newBuild}\n`);
+  });
+
   it('keeps bearer authorization on the paired origin', async () => {
     const { platform, library, net } = harness();
     library.games[0].url = library.games[0].url.replace('ogm.example.test', 'cdn.example.test');
@@ -656,6 +698,43 @@ describe('Player updates', () => {
     expect(fs.readText(`${runtime}/${oldRuntime}/run.sh`)).toBe('');
   });
 
+  it('reclaims superseded verified stages before checking space for replacements', async () => {
+    const { fs, platform, library, net } = harness();
+    const updater = createUpdater(platform, { installOnStart: false });
+    await updater.backgroundCheck();
+    const game = library.games[0];
+    const obsolete = [`${root}/cache/staged/${game.slug}/${game.buildId}`, `${runtime}/${newRuntime}`];
+    for (const dir of obsolete) expect(fs.stat(`${dir}/.ok`)).not.toBeNull();
+    fs.put(`${root}/cache/staged/another-game/${oldBuild}/.ok`, 'unrelated stage');
+    fs.put(`${runtime}/previous`, '0.2.9\n');
+    fs.put(`${runtime}/0.2.9/run.sh`, 'fallback runtime');
+    fs.free = () => (obsolete.some((dir) => fs.stat(dir)) ? 0 : Infinity);
+
+    const nextBuild = 'build_01JF91M3N5P7Q9R1S3T5V7W9X2';
+    game.url = game.url.replace(game.buildId, nextBuild);
+    game.buildId = nextBuild;
+    const nextRuntime = '0.3.2';
+    library.runtime!.url = library.runtime!.url.replace(library.runtime!.version, nextRuntime);
+    library.runtime!.version = nextRuntime;
+    const unpak = net.unpak.getMockImplementation()!;
+    net.unpak.mockImplementation(async (input, out) => {
+      const result = await unpak(input, out);
+      if (out === `${runtime}/${nextRuntime}`) {
+        fs.json(`${out}/runtime.json`, { v: 1, version: nextRuntime, target: 'miyoo-mini' });
+      }
+      return result;
+    });
+    platform.nowMs.mockReturnValue(time + library.checkAfterSec * 1000);
+
+    await updater.backgroundCheck();
+
+    for (const dir of obsolete) expect(fs.stat(dir)).toBeNull();
+    expect(fs.readText(`${root}/cache/staged/another-game/${oldBuild}/.ok`)).toBe('unrelated stage');
+    expect(fs.readText(`${runtime}/${oldRuntime}/run.sh`)).toBe('');
+    expect(fs.readText(`${runtime}/0.2.9/run.sh`)).toBe('fallback runtime');
+    expect(updater.state().items.map((item) => item.status)).toEqual(['staged', 'staged']);
+  });
+
   it('reuses verified paks after a restart between extraction and the staging marker', async () => {
     const { fs, platform, library, net } = harness();
     const [game] = library.games;
@@ -709,6 +788,22 @@ describe('Player updates', () => {
     expect(updater.state().items[0].status).toBe('installed');
     expect(fs.readText(`${gameDir}/current`)).toBe(`${newBuild}\n`);
     expect(net.get).toHaveBeenCalledTimes(2);
+  });
+
+  it('discards an oversized partial before checking space for a fresh transfer', async () => {
+    const { fs, platform, library, net } = harness();
+    library.runtime = null;
+    const [game] = library.games;
+    const archive = `${root}/cache/downloads/${game.sha256}.ogmpak`;
+    fs.put(`${archive}.part`, 'larger than the advertised pak');
+    fs.free = () => (fs.stat(`${archive}.part`) ? 0 : Infinity);
+
+    const updater = createUpdater(platform);
+    await updater.backgroundCheck();
+
+    expect(fs.stat(`${archive}.part`)).toBeNull();
+    expect(net.get).toHaveBeenLastCalledWith(game.url, archive, expect.objectContaining({ resume: true }));
+    expect(updater.state().items[0].status).toBe('staged');
   });
 
   it('replaces incomplete staged payloads with matching verification markers', async () => {
