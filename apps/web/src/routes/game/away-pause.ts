@@ -9,7 +9,8 @@ export const FOCUS_POLL_MS = 500;
 
 export type AwaySnapshot = { buildId: string; save?: SaveData<unknown> };
 
-const storageKey = (gameId: string) => `ogm.away.${gameId}`;
+const storageKey = (gameId: string, playerId?: string) =>
+  playerId === undefined ? `ogm.away.${gameId}` : `ogm.away.player.${JSON.stringify([playerId, gameId])}`;
 
 /** Track a background transition before the asynchronous game frame is mounted. */
 export function useEarlyAwayHold(
@@ -17,7 +18,9 @@ export function useEarlyAwayHold(
   gameId: string,
   hold: { current: boolean },
   openMenu: () => void,
+  playerId?: string,
 ): void {
+  const key = storageKey(gameId, playerId);
   const openRef = useRef(openMenu);
   openRef.current = openMenu;
   useLayoutEffect(() => {
@@ -32,7 +35,7 @@ export function useEarlyAwayHold(
       openRef.current();
       if (!gameId) return;
       try {
-        if (sessionStorage.getItem(storageKey(gameId)) === null) writeAway(gameId, { buildId: '' });
+        if (sessionStorage.getItem(key) === null) writeAway(key, { buildId: '' });
       } catch {
         // Storage is optional; the in-memory hold still applies.
       }
@@ -63,12 +66,12 @@ export function useEarlyAwayHold(
       clearTimeout(blurCheck);
       clearInterval(poll);
     };
-  }, [active, gameId, hold]);
+  }, [active, gameId, hold, key]);
 }
 
-export function readAway(gameId: string, buildId: string): AwaySnapshot | undefined {
+export function readAway(gameId: string, buildId: string, playerId?: string): AwaySnapshot | undefined {
   try {
-    const value: unknown = JSON.parse(sessionStorage.getItem(storageKey(gameId)) ?? 'null');
+    const value: unknown = JSON.parse(sessionStorage.getItem(storageKey(gameId, playerId)) ?? 'null');
     if (typeof value !== 'object' || value === null) return undefined;
     const snapshot = value as Partial<AwaySnapshot>;
     // A save from another build may not restore; the player then starts this build paused instead.
@@ -79,17 +82,17 @@ export function readAway(gameId: string, buildId: string): AwaySnapshot | undefi
   }
 }
 
-function writeAway(gameId: string, snapshot: AwaySnapshot): void {
+function writeAway(key: string, snapshot: AwaySnapshot): void {
   try {
-    sessionStorage.setItem(storageKey(gameId), JSON.stringify(snapshot));
+    sessionStorage.setItem(key, JSON.stringify(snapshot));
   } catch {
     // A full or blocked store still pauses; only the reload restore is lost.
   }
 }
 
-function clearAway(gameId: string): void {
+function clearAway(key: string): void {
   try {
-    sessionStorage.removeItem(storageKey(gameId));
+    sessionStorage.removeItem(key);
   } catch {
     // Nothing was stored.
   }
@@ -99,6 +102,7 @@ type AwayPauseOptions = {
   /** The running play frame; undefined while editing or before the game is ready. */
   frame: GameFrameController | undefined;
   gameId: string;
+  playerId?: string;
   buildId: string | undefined;
   /** Solo play keeps a snapshot for a reload; a room restores from the room instead. */
   solo: boolean;
@@ -117,6 +121,7 @@ type AwayPauseOptions = {
 export function useAwayPause({
   frame,
   gameId,
+  playerId,
   buildId,
   solo,
   menuOpen,
@@ -125,6 +130,7 @@ export function useAwayPause({
   releaseHold,
   captureSaves = true,
 }: AwayPauseOptions) {
+  const key = storageKey(gameId, playerId);
   const away = useRef(false);
   /** The game and build already checked for a snapshot, so a re-render does not restore twice. */
   const restoredFor = useRef<string | undefined>(undefined);
@@ -141,20 +147,20 @@ export function useAwayPause({
   const requestRoomPauseRef = useRef(requestRoomPause);
   requestRoomPauseRef.current = requestRoomPause;
   const active = useRef<
-    { gameId: string; buildId: string | undefined; frame: GameFrameController | undefined } | undefined
+    { key: string; buildId: string | undefined; frame: GameFrameController | undefined } | undefined
   >(undefined);
   useLayoutEffect(() => {
-    active.current = { gameId, buildId, frame };
+    active.current = { key, buildId, frame };
     return () => {
       active.current = undefined;
     };
-  }, [gameId, buildId, frame]);
+  }, [key, buildId, frame]);
 
   useEffect(() => {
-    const key = `${gameId}\n${buildId}`;
-    if (!frame || buildId === undefined || !solo || restoredFor.current === key) return;
-    restoredFor.current = key;
-    const snapshot = readAway(gameId, buildId);
+    const scope = `${key}\n${buildId}`;
+    if (!frame || buildId === undefined || !solo || restoredFor.current === scope) return;
+    restoredFor.current = scope;
+    const snapshot = readAway(gameId, buildId, playerId);
     restoredSave.current = snapshot?.save;
     latestSave.current = snapshot?.save;
     awaitingPersistence.current = Boolean(snapshot?.save);
@@ -162,17 +168,17 @@ export function useAwayPause({
     away.current = true;
     frame.pause();
     openMenuRef.current();
-  }, [buildId, frame, gameId, solo]);
+  }, [buildId, frame, gameId, key, playerId, solo]);
 
   useEffect(() => {
     if (wasOpen.current && !menuOpen) {
       away.current = false;
       releaseHold?.();
       restoredSave.current = undefined;
-      if (!awaitingPersistence.current) clearAway(gameId);
+      if (!awaitingPersistence.current) clearAway(key);
     }
     wasOpen.current = menuOpen;
-  }, [gameId, menuOpen, releaseHold]);
+  }, [key, menuOpen, releaseHold]);
 
   useEffect(() => {
     if (!frame || buildId === undefined || !captureSaves) return;
@@ -180,15 +186,14 @@ export function useAwayPause({
     return observe(({ saveSchemaVersion, data }) => {
       if (restoredSave.current) return;
       latestSave.current = { saveSchemaVersion, data };
-      if ((away.current || awaitingPersistence.current) && solo)
-        writeAway(gameId, { buildId, save: latestSave.current });
+      if ((away.current || awaitingPersistence.current) && solo) writeAway(key, { buildId, save: latestSave.current });
     });
-  }, [buildId, captureSaves, frame, gameId, solo]);
+  }, [buildId, captureSaves, frame, key, solo]);
 
   useEffect(() => {
     if (!frame || buildId === undefined) return;
     const keep = () => {
-      if (solo) writeAway(gameId, { buildId, ...(latestSave.current ? { save: latestSave.current } : {}) });
+      if (solo) writeAway(key, { buildId, ...(latestSave.current ? { save: latestSave.current } : {}) });
     };
     const leave = () => {
       away.current = true;
@@ -229,14 +234,14 @@ export function useAwayPause({
       if (away.current) {
         away.current = false;
         releaseHold?.();
-        if (!awaitingPersistence.current) clearAway(gameId);
+        if (!awaitingPersistence.current) clearAway(key);
       }
     };
-  }, [buildId, frame, gameId, solo]);
+  }, [buildId, frame, key, solo]);
   const isActiveFrame = useCallback(() => {
     const current = active.current;
-    return current?.gameId === gameId && current.buildId === buildId && current.frame === frame;
-  }, [buildId, frame, gameId]);
+    return current?.key === key && current.buildId === buildId && current.frame === frame;
+  }, [buildId, frame, key]);
   const onSaveSnapshot = useCallback(
     (save: SaveData<unknown>) => {
       if (!isActiveFrame() || !solo || buildId === undefined) return;
@@ -245,9 +250,9 @@ export function useAwayPause({
       restoredSave.current = undefined;
       latestSave.current = current;
       awaitingPersistence.current = true;
-      writeAway(gameId, { buildId, save: current });
+      writeAway(key, { buildId, save: current });
     },
-    [buildId, gameId, isActiveFrame, solo],
+    [buildId, isActiveFrame, key, solo],
   );
   const onSavePersisted = useCallback(
     (save: SaveData<unknown>) => {
@@ -255,16 +260,16 @@ export function useAwayPause({
       const current = { saveSchemaVersion: save.saveSchemaVersion, data: save.data };
       if (JSON.stringify(current) !== JSON.stringify(latestSave.current)) return;
       awaitingPersistence.current = false;
-      if (!away.current) clearAway(gameId);
+      if (!away.current) clearAway(key);
     },
-    [gameId, isActiveFrame],
+    [isActiveFrame, key],
   );
   const resetAway = useCallback(() => {
     away.current = false;
     restoredSave.current = undefined;
     latestSave.current = undefined;
     awaitingPersistence.current = false;
-    clearAway(gameId);
-  }, [gameId]);
+    clearAway(key);
+  }, [key]);
   return { onSaveSnapshot, onSavePersisted, resetAway };
 }

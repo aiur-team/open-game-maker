@@ -195,8 +195,8 @@ export const hostToGameSchema = z
       }),
     ),
     envelope('save.restore', save),
-    /** Serialize now for a named snapshot (#2330); the game answers `save.captured`, or an `error` when it cannot. */
-    envelope('save.capture', empty),
+    /** Serialize now. An explicit Auto save also refreshes the game's fallback for unsafe autosaves. */
+    envelope('save.capture', z.looseObject({ forAutoSave: z.boolean().optional() })),
     envelope('report.capture', empty),
     envelope(
       'net.players',

@@ -76,7 +76,7 @@ export interface GameFrame {
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
   captureReport(): Promise<string | undefined>;
-  captureSave(): Promise<HostPayload<'save.restore'>>;
+  captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;
   captureReplay(): Promise<ReplayRecord | undefined>;
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;

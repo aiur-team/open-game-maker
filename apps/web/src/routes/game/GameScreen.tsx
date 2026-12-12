@@ -170,6 +170,7 @@ export function GameScreen({
   const wantsEdit = searchParams.get('mode') === 'edit';
   const gamesOrigin = import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000';
   const { data: session, isPending: sessionPending } = useSession();
+  const playerId = session?.user?.id ?? '';
   const game = useQuery({
     queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
     queryFn: () => getGame(gameId),
@@ -270,13 +271,19 @@ export function GameScreen({
   );
   const awayHold = useRef(false);
   const requestEarlyRoomPause = useRef<() => void>(() => {});
-  useEarlyAwayHold(mode === 'play' && !isSlice, roomId === undefined && !snapshotId ? gameId : '', awayHold, () => {
-    setMenuOpen(true);
-    if (roomId !== undefined) {
-      requestEarlyRoomPause.current();
-      setCloseLocked(true);
-    }
-  });
+  useEarlyAwayHold(
+    mode === 'play' && !isSlice,
+    roomId === undefined && !snapshotId ? gameId : '',
+    awayHold,
+    () => {
+      setMenuOpen(true);
+      if (roomId !== undefined) {
+        requestEarlyRoomPause.current();
+        setCloseLocked(true);
+      }
+    },
+    playerId,
+  );
   const [frameController, setFrameController] = useState<GameFrameController>();
   const entryWasHeld = useRef(holdingList);
   const holdingListRef = useRef(holdingList);
@@ -785,7 +792,7 @@ export function GameScreen({
       mode === 'play' && !isSlice && roomId === undefined && !framePreview && !skipRestore.current
         ? snapshotId
         : undefined;
-    const away = restoreOnStart ? readAway(gameId, snapshot.buildId) : undefined;
+    const away = restoreOnStart ? readAway(gameId, snapshot.buildId, playerId) : undefined;
     if (away) {
       awayHold.current = true;
       setMenuOpen(true);
@@ -871,6 +878,7 @@ export function GameScreen({
     freshStart,
     gameId,
     gamesOrigin,
+    playerId,
     scenario,
     seed,
     snapshotId,
@@ -1389,6 +1397,7 @@ export function GameScreen({
     /* A slice and a snapshot run keep no away save: reopening either starts from its link again. */
     frame: mode === 'play' && !isSlice && !snapshotId ? frameController : undefined,
     gameId: isSlice || snapshotId ? '' : gameId,
+    playerId,
     buildId: isSlice || snapshotId ? undefined : runningBuildId,
     solo: roomId === undefined,
     captureSaves: hudShown && !isSlice && !snapshotId,

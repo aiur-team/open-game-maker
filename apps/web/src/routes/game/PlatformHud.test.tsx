@@ -658,7 +658,7 @@ describe('PlatformHud', () => {
         saveContext,
       ),
     );
-    expect(test.frame.captureSave).toHaveBeenCalledOnce();
+    expect(test.frame.captureSave).toHaveBeenCalledExactlyOnceWith();
   });
 
   it('keeps autosaves in Auto save while browsing a manual slot', async () => {
@@ -836,7 +836,7 @@ describe('PlatformHud', () => {
     );
     await openSettingsSection('Saves');
     fireEvent.click(screen.getByRole('button', { name: 'Save to Auto save' }));
-    await waitFor(() => expect(test.frame.captureSave).toHaveBeenCalledOnce());
+    await waitFor(() => expect(test.frame.captureSave).toHaveBeenCalledExactlyOnceWith({ forAutoSave: true }));
 
     test.saveWrite(previous);
     if (failRefresh) test.saveWrite({ ...previous, data: { checkpoint: 'also previous' } });

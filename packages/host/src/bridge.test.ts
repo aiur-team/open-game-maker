@@ -371,14 +371,18 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
-  it('asks the running game to serialize now for a snapshot', async () => {
-    const { bridge, inbound, requests } = harness(() => 'player');
-    inbound(ready());
-    await bridge.whenReady;
-    await expect(bridge.captureSave()).resolves.toEqual({ saveSchemaVersion: 2, data: { room: 4 } });
-    expect(requests.at(-1)).toMatchObject({ t: 'save.capture', payload: {} });
-    bridge.close();
-  });
+  it.each([undefined, { forAutoSave: true }])(
+    'passes the capture purpose when the host requests it (%j)',
+    async (payload) => {
+      const { bridge, inbound, requests } = harness(() => 'player');
+      inbound(ready());
+      await bridge.whenReady;
+      await expect(bridge.captureSave(payload)).resolves.toEqual({ saveSchemaVersion: 2, data: { room: 4 } });
+      expect(requests.at(-1)).toMatchObject({ t: 'save.capture' });
+      expect(requests.at(-1)?.payload).toEqual(payload ?? {});
+      bridge.close();
+    },
+  );
 
   it("rejects a snapshot with the game's reason when it cannot save now", async () => {
     const { bridge, inbound } = harness(() => 'player', {}, false, {

@@ -218,7 +218,7 @@ export function usePlatformSaves({
     const context = saveContextRef.current;
     const action: WriteAction = { kind: 'write', slotId: id, phase: 'capturing' };
     void runSaveAction(action, async () => {
-      const captured = await capture();
+      const captured = await (id === 'auto' ? capture({ forAutoSave: true }) : capture());
       action.phase = 'captured';
       if (id === 'auto') onSaveSnapshot?.(captured);
       const snapshot = { ...captured, reason: 'manual' };

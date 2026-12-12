@@ -275,17 +275,18 @@ describe('boot', () => {
     runtime.dispose();
   });
 
-  it('uses the manual capture for the next unsafe autosave', async () => {
+  it.each(['auto save', 'named snapshot'] as const)('uses the correct fallback after a %s capture', async (kind) => {
     const { runtime } = await start({ manualSaveSlots: true });
     const previous = runtime.instance.serialize();
     const captured = { ...previous, data: { ...previous.data, counter: 42 } };
+    const forAutoSave = kind === 'auto save';
     try {
       bridge.onMessage!(message('mode.set', { mode: 'play' }));
       bridge.onMessage!(message('lifecycle.pause', {}));
       runtime.instance.serialize = () => captured;
       bridge.send.mockClear();
 
-      bridge.onMessage!(message('save.capture', {}));
+      bridge.onMessage!(message('save.capture', forAutoSave ? { forAutoSave: true } : {}));
 
       expect(bridge.send).toHaveBeenCalledWith(
         expect.objectContaining({ t: 'save.captured', payload: { save: captured } }),
@@ -297,7 +298,10 @@ describe('boot', () => {
       bridge.onMessage!(message('lifecycle.pause', {}));
 
       expect(bridge.send).toHaveBeenCalledWith(
-        expect.objectContaining({ t: 'save.write', payload: { ...captured, reason: 'pause' } }),
+        expect.objectContaining({
+          t: 'save.write',
+          payload: { ...(forAutoSave ? captured : previous), reason: 'pause' },
+        }),
       );
     } finally {
       runtime.dispose();

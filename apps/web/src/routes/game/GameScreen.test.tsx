@@ -349,6 +349,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   sessionStorage.removeItem('ogm.away.game');
+  sessionStorage.removeItem('ogm.away.player.["owner","game"]');
   Reflect.deleteProperty(document, 'visibilityState');
   roomOverride.enabled = false;
   vi.clearAllMocks();
@@ -1382,7 +1383,7 @@ describe('GameScreen', () => {
 
   it('sends menu resume after restoring a game held by an away snapshot', async () => {
     sessionStorage.setItem(
-      'ogm.away.game',
+      'ogm.away.player.["owner","game"]',
       JSON.stringify({ buildId: 'build', save: { saveSchemaVersion: 1, data: { restored: true } } }),
     );
     renderGame();
@@ -1392,7 +1393,17 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
 
     await waitFor(() => expect(host.controller.menuResume).toHaveBeenCalledOnce());
-    sessionStorage.removeItem('ogm.away.game');
+  });
+
+  it('starts play without restoring another player’s away snapshot', async () => {
+    const snapshot = JSON.stringify({ buildId: 'build', save: { saveSchemaVersion: 1, data: { restored: true } } });
+    sessionStorage.setItem('ogm.away.player.["owner","game"]', snapshot);
+    sessionStorage.setItem('ogm.away.game', snapshot);
+    session.userId = 'other';
+    renderGame();
+    await readyPlayFrame();
+
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).not.toBeInTheDocument();
   });
 
   it('pauses play behind the global menu and resumes on close', async () => {

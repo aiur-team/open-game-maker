@@ -1322,7 +1322,11 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "forAutoSave": {
+                  "type": "boolean"
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {

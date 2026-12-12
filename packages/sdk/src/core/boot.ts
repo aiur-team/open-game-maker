@@ -639,7 +639,12 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             captured = save;
             send('save.captured', { save: captured }, envelope.id);
           }
-          if (active.mode === 'play' && module.manifest.saves && module.manifest.manualSaveSlots) {
+          if (
+            envelope.payload.forAutoSave &&
+            active.mode === 'play' &&
+            module.manifest.saves &&
+            module.manifest.manualSaveSlots
+          ) {
             saveMachineState.current?.rememberSafe(captured);
           }
           return;
