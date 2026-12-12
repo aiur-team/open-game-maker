@@ -71,8 +71,18 @@ const AIUR_PROVIDERS = [
 // fal3d.py's default stop (OGM_FAL_STOP_USD), used when the ledger doesn't record its own.
 export const FAL_CAP_USD = 9;
 const TTL_MS = 60_000;
+const MAX_CAPACITY_READING_AGE_MS = 120_000;
 // `/energy` waits at most this long for a provider before treating it as unknown.
 const TIMEOUT_MS = 1_500;
+
+export function providerReadingIsStale(reading: ProviderReading, now: Date): boolean {
+  return (
+    reading.stale ||
+    (reading.capacityFreshness !== undefined &&
+      reading.observedAt !== null &&
+      now.getTime() - Date.parse(reading.observedAt) > MAX_CAPACITY_READING_AGE_MS)
+  );
+}
 
 // Reads every source at most once per TTL; concurrent callers share one refresh.
 export function providerReadings(deps: ProviderReadingsDeps): ProviderReadings {
@@ -267,7 +277,7 @@ function capacityReading(
     ...rest,
     resetsAt,
     observedAt,
-    stale: freshness === 'stale' || (ageMs !== null && ageMs !== undefined && ageMs > 120_000),
+    stale: freshness === 'stale' || (ageMs !== null && ageMs !== undefined && ageMs > MAX_CAPACITY_READING_AGE_MS),
     basis: known || (fields.kind === 'cap' && capMicroUsd !== null) ? 'reported' : 'unknown',
     spentMicroUsd,
     capMicroUsd,

@@ -363,19 +363,22 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-work-card',
         name: 'GlassWorkCard',
         status: 'use',
-        rule: 'A work row with an optional still fading beneath the title. Use the game variant for thumbnail and share.',
+        rule: 'Use a still or pass a ticket ID for a gradient of the same height. Use the game variant for thumbnail and share.',
         importLine: lib('GlassWorkCard'),
         exports: ['GlassWorkCard'],
         material: 'glass',
         demo: () => (
-          <GlassWorkCard
-            title="Goblin Cellar"
-            detail="3 active"
-            variant="game"
-            image="/proto/art/goblin-play.webp"
-            metrics="12%"
-            progress={12}
-          />
+          <>
+            <GlassWorkCard
+              title="Goblin Cellar"
+              detail="3 active"
+              variant="game"
+              image="/proto/art/goblin-play.webp"
+              metrics="12%"
+              progress={12}
+            />
+            <GlassWorkCard title="Light the cellar" detail="Working 8 min" placeholderId="ticket:2539" metrics="4%" />
+          </>
         ),
       },
       {

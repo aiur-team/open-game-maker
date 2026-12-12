@@ -24,6 +24,30 @@
   mask-image: var(--ogm-component-work-card-image-mask);
 }
 
+.ogm-work-card-media[data-work-card-gradient='0'] {
+  background: var(--ogm-component-work-card-gradient-0);
+}
+
+.ogm-work-card-media[data-work-card-gradient='1'] {
+  background: var(--ogm-component-work-card-gradient-1);
+}
+
+.ogm-work-card-media[data-work-card-gradient='2'] {
+  background: var(--ogm-component-work-card-gradient-2);
+}
+
+.ogm-work-card-media[data-work-card-gradient='3'] {
+  background: var(--ogm-component-work-card-gradient-3);
+}
+
+.ogm-work-card-media[data-work-card-gradient='4'] {
+  background: var(--ogm-component-work-card-gradient-4);
+}
+
+.ogm-work-card-media[data-work-card-gradient='5'] {
+  background: var(--ogm-component-work-card-gradient-5);
+}
+
 .ogm-work-card-illustrated::before {
   position: absolute;
   z-index: -1;
@@ -98,7 +122,7 @@
 
 .ogm-work-card.ogm-work-card-selected {
   border-color: color-mix(in srgb, var(--ogm-role-working) 60%, transparent);
-  background: color-mix(in srgb, var(--ogm-role-working) 16%, var(--ogm-component-row-fill));
+  background: color-mix(in srgb, var(--ogm-role-working) 16%, var(--ogm-component-compact-card-fill-hi));
 }
 
 .ogm-work-card.ogm-work-card-selected::after {

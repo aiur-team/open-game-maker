@@ -5,6 +5,8 @@ import { GlassOrb } from '../../components/glass';
 import kit from '../glass-kit.module.css';
 import './settings.css';
 
+const MODAL = '[aria-modal="true"]';
+
 /** The ground every app settings page sits on: back orb, centred title, rows straight on the page. */
 export function SettingsPage({
   title,
@@ -48,7 +50,7 @@ export function SettingsPage({
       const scope = menuPanel ?? page;
       if (target === document.body) {
         // A control can lose focus when its drill-down changes layout or its data refreshes.
-        const otherModal = [...document.querySelectorAll('[aria-modal="true"]')].some(
+        const otherModal = [...document.querySelectorAll(MODAL)].some(
           (modal) => modal !== menuPanel && !modal.closest('[hidden], [inert], [aria-hidden="true"]'),
         );
         if (otherModal) return;
@@ -56,8 +58,8 @@ export function SettingsPage({
         return;
       }
       if (target.closest('input, select, textarea, [contenteditable="true"]')) return;
-      const dialog = target.closest('[role="dialog"]');
-      if (dialog && dialog !== menuPanel) return;
+      const modal = target.closest(MODAL);
+      if (modal && modal !== menuPanel) return;
 
       if (event.key === 'Escape' && !menuOpen) {
         event.preventDefault();

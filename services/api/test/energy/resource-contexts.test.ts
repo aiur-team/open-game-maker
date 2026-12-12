@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { CapacityViewSchema } from '@ogm/aiur-client';
-import { ResourceAdminContexts, ResourceContexts } from '@ogm/contracts';
+import { EnergyAdminView, ResourceAdminContexts, ResourceContexts } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 
@@ -448,5 +448,42 @@ describe('contextual Resources API', () => {
     const admin = ResourceAdminContexts.parse(await response.json());
     expect(admin.codingSources).toContainEqual({ id: 'claude/default', label: 'Claude', ...meter });
     expect(admin.meters.minerals).toEqual(meter);
+  });
+
+  it.each([
+    { timing: 'already aged at fetch', ageMs: 120_001, cachedMs: 0 },
+    { timing: 'aged while cached', ageMs: 90_001, cachedMs: 30_000 },
+  ])('keeps partial readings that $timing stale in Admin Sources', async ({ ageMs, cachedMs }) => {
+    vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
+    const capacity = CapacityViewSchema.parse(
+      JSON.parse(
+        readFileSync(new URL('../../../../packages/aiur-client/test/fixtures/capacity.json', import.meta.url), 'utf8'),
+      ),
+    );
+    const codex = capacity.sources.find(({ backend }) => backend === 'codex')!.accounts[0]!;
+    codex.freshness = 'partial';
+    codex.age_ms = ageMs;
+    codex.observed_at = new Date(Date.now() - ageMs).toISOString();
+    capacity.sources.find(({ backend }) => backend === 'claude')!.accounts[0]!.freshness = 'partial';
+
+    const deps = worked();
+    deps.registry.energyReadings = providerReadings({
+      aiur: { baseUrl: 'http://127.0.0.1:4000', token: 'test' },
+      elevenLabsKey: () => null,
+      falLedger: join(scratch, 'missing.json'),
+      falCapUsd: 9,
+      fetcher: async (url) =>
+        String(url).endsWith('/capacity') ? Response.json(capacity) : new Response(null, { status: 404 }),
+    });
+    const { app } = await makeApp(deps);
+    const headers = asUser(ids.admin);
+    await app.request(`${ROOT}/admin`, { headers });
+    vi.setSystemTime(new Date(Date.now() + cachedMs));
+    const contextual = ResourceAdminContexts.parse(await (await app.request(`${ROOT}/admin`, { headers })).json());
+    expect(contextual.codingSources?.map(({ id }) => id)).toEqual(['claude/default']);
+
+    const supplemental = EnergyAdminView.parse(await (await app.request('/api/v1/energy/admin', { headers })).json());
+    expect(supplemental.resources.find(({ id }) => id === 'codex/default')?.freshness).toBe('stale');
+    expect(supplemental.resources.find(({ id }) => id === 'claude/default')?.freshness).toBe('fresh');
   });
 });

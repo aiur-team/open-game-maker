@@ -1,4 +1,5 @@
-import type { Location } from 'react-router';
+import { useLayoutEffect, useRef } from 'react';
+import { useLocation, useNavigationType, type Location } from 'react-router';
 
 export const SETTINGS_RESOURCES_PATH = '/settings/energy';
 export const GAMES_RESOURCES_PATH = `${SETTINGS_RESOURCES_PATH}?from=games`;
@@ -12,8 +13,23 @@ export function editorResourcesLocation(gameId: string, search: string) {
   return { page: `${editor}/${EDITOR_RESOURCES_SEGMENT}?${params}`, back: `${editor}?${params}` };
 }
 
-export function resourcesOrigin({ pathname, search, hash }: Pick<Location, 'pathname' | 'search' | 'hash'>) {
-  return { resourcesFrom: `${pathname}${search}${hash}` };
+type ResourcesFocus = 'menu' | 'editor-chip' | 'editor-orb';
+
+export function resourcesOrigin({ pathname, search, hash, key }: Location, focus?: ResourcesFocus) {
+  return { resourcesFrom: `${pathname}${search}${hash}`, resourcesFocus: focus ? { key, target: focus } : undefined };
+}
+
+export function useResourcesReturnFocus(restore: (target: ResourcesFocus) => void) {
+  const location = useLocation();
+  const action = useNavigationType();
+  const previous = useRef(location);
+  useLayoutEffect(() => {
+    const from = previous.current;
+    previous.current = location;
+    if (action !== 'POP' || from.key === location.key) return;
+    const state = from.state as ReturnType<typeof resourcesOrigin> | null;
+    if (state?.resourcesFocus?.key === location.key) restore(state.resourcesFocus.target);
+  }, [action, location, restore]);
 }
 
 export function resourcesBack(state: unknown, fallback: string, openerScope?: RegExp): string | -1 {

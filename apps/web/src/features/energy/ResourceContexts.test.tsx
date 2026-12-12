@@ -200,7 +200,9 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
 
 it('keeps the shared meters visible while revealing shipped work for the editor game', async () => {
   const { requests } = renderContext({ kind: 'editor', gameId: game.id });
-  expect(await screen.findByText('Place pine trees')).toBeVisible();
+  const activeTask = (await screen.findByText('Place pine trees')).closest('.ogm-work-card');
+  expect(activeTask).toHaveClass('ogm-work-card-illustrated');
+  expect(activeTask?.querySelector('[data-work-card-gradient]')).toHaveAttribute('data-work-card-gradient', '3');
   expect(screen.getByText('This game, this period').parentElement).toHaveTextContent('4%');
   expect(screen.getByRole('heading', { name: 'Working now 1' })).toBeVisible();
   const minerals = screen.getByRole('region', { name: 'Minerals' });
@@ -210,8 +212,10 @@ it('keeps the shared meters visible while revealing shipped work for the editor 
   const previous = screen.getByRole('button', { name: /^Previous work/ });
   fireEvent.click(previous);
   expect(previous).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByText('Build bridge')).toBeVisible();
-  expect(document.querySelector('img[src="/finished-bridge.webp"]')).toBeVisible();
+  const shippedTask = screen.getByText('Build bridge').closest('.ogm-work-card');
+  expect(shippedTask).toHaveClass('ogm-work-card-illustrated');
+  expect(shippedTask?.querySelector('img[src="/finished-bridge.webp"]')).toBeVisible();
+  expect(shippedTask?.querySelector('[data-work-card-gradient]')).toBeNull();
   expect(requests).toContain(`/api/v1/energy/resources/games/${game.id}`);
   expect(requests).not.toContain('/api/v1/energy/resources');
 });
@@ -232,8 +236,16 @@ it('adds tracker-only work with unknown shares and deduplicates metered tasks', 
   expect(await screen.findByText('Shipped tracker task')).toBeVisible();
   const shippedChild = await screen.findByText('Shipped child of cancelled build');
   expect(within(shippedChild.closest('li')!).getByRole('img', { name: 'Minerals: Unknown' })).toBeVisible();
+  expect(shippedChild.closest('li')?.querySelector('[data-work-card-gradient]')).toHaveAttribute(
+    'data-work-card-gradient',
+    '5',
+  );
   const shippedSibling = screen.getByText('Shipped child of active build');
   expect(within(shippedSibling.closest('li')!).getByRole('img', { name: 'Minerals: Unknown' })).toBeVisible();
+  expect(shippedSibling.closest('li')?.querySelector('[data-work-card-gradient]')).toHaveAttribute(
+    'data-work-card-gradient',
+    '0',
+  );
   expect(screen.getAllByText('Build bridge')).toHaveLength(1);
   expect(screen.queryByText('Earlier tracker task')).not.toBeInTheDocument();
 });

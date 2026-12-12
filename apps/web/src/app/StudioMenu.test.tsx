@@ -896,7 +896,9 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Minerals unknown, Gas unknown' }));
     expect(screen.getByLabelText('Location')).toHaveTextContent('/settings/energy?from=games:/all?spotlight=game-1');
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const opener = screen.getByRole('button', { name: 'Menu' });
+    expect(opener).toHaveFocus();
+    fireEvent.click(opener);
     act(() => void navigateHistory(1));
 
     expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();

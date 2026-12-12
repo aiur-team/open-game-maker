@@ -60,7 +60,12 @@ import { useAdminMe } from '../routes/admin/api';
 import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
 import type { GameSummary } from '../routes/games/types';
-import { EDITOR_RESOURCES_MATCH, GAMES_RESOURCES_PATH, resourcesOrigin } from '../routes/settings/resources-location';
+import {
+  EDITOR_RESOURCES_MATCH,
+  GAMES_RESOURCES_PATH,
+  resourcesOrigin,
+  useResourcesReturnFocus,
+} from '../routes/settings/resources-location';
 import { useGameMenu, type GameMenuAction } from './GameMenu';
 import { VolumeCircle } from './VolumeCircle';
 import { BuildPanel, combinedPercent, missingReviewTargets } from '../features/worker-builds/BuildTracker';
@@ -101,6 +106,9 @@ export function StudioMenu() {
     return host;
   });
   const location = useLocation();
+  useResourcesReturnFocus((target) => {
+    if (target === 'menu') trigger.current?.focus({ preventScroll: true });
+  });
   const isEditorResources = matchPath(EDITOR_RESOURCES_MATCH, location.pathname) !== null;
   const menu = useGameMenu();
   const { setOpen: setGameMenuOpen, setGlobalOpen } = menu;
@@ -789,7 +797,7 @@ export function StudioMenu() {
                 <ResourceChip
                   onToggle={() => {
                     close();
-                    void navigate(GAMES_RESOURCES_PATH, { state: resourcesOrigin(location) });
+                    void navigate(GAMES_RESOURCES_PATH, { state: resourcesOrigin(location, 'menu') });
                   }}
                 />
               ) : null}

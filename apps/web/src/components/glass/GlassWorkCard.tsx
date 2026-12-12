@@ -8,6 +8,7 @@ type Props = {
   title: string;
   detail?: string;
   image?: string | null;
+  placeholderId?: string;
   metrics?: ReactNode;
   variant?: 'game';
   progress?: number | null;
@@ -17,11 +18,20 @@ type Props = {
   disclosure?: { expanded: boolean; controls: string; toggle(): void };
 };
 
+function placeholderGradient(id: string) {
+  let hash = 0;
+  for (let index = 0; index < id.length; index += 1) {
+    hash = (hash * 31 + id.charCodeAt(index)) % 997;
+  }
+  return hash % 6;
+}
+
 /** A readable title and metrics over an optional, decorative cover from the work itself. */
 export function GlassWorkCard({
   title,
   detail,
   image,
+  placeholderId,
   metrics,
   variant,
   progress,
@@ -30,9 +40,10 @@ export function GlassWorkCard({
   onSelect,
   disclosure,
 }: Props) {
+  const gradient = !image && placeholderId !== undefined ? placeholderGradient(placeholderId) : null;
   const className = [
     'ogm-work-card',
-    image && 'ogm-work-card-illustrated',
+    (image || gradient !== null) && 'ogm-work-card-illustrated',
     variant === 'game' && 'ogm-work-card-game',
     selected && 'ogm-work-card-selected',
   ]
@@ -41,6 +52,9 @@ export function GlassWorkCard({
   const contents = (
     <>
       {image && <img className="ogm-work-card-media" src={image} alt="" loading="lazy" />}
+      {gradient !== null && (
+        <span className="ogm-work-card-media" data-work-card-gradient={gradient} aria-hidden="true" />
+      )}
       {leading && (
         <span className="ogm-work-card-leading" aria-hidden="true">
           {leading}

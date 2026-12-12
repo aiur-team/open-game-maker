@@ -165,6 +165,7 @@
   );
   --ogm-component-gas-gradient: linear-gradient(90deg, var(--ogm-resource-gas-1), var(--ogm-resource-gas-3));
   --ogm-component-compact-card-fill: rgba(14, 13, 20, 0.3);
+  --ogm-component-compact-card-fill-hi: rgba(14, 13, 20, 0.42);
   --ogm-component-work-card-gloss: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.1),
@@ -183,6 +184,37 @@
     color-mix(in srgb, var(--ogm-ground-night) 60%, transparent) 42%,
     color-mix(in srgb, var(--ogm-ground-night) 30%, transparent) 70%,
     transparent 90%
+  );
+  --ogm-component-work-card-pink: #eca2b8;
+  --ogm-component-work-card-gradient-0: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-agents) 78%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-role-working) 62%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-1: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-needs-you) 78%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-component-work-card-pink) 62%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-2: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-focus) 74%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-resource-minerals-2) 62%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-3: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-go) 70%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-role-focus) 58%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-4: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-role-create) 74%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-role-needs-you) 62%, var(--ogm-ground-night))
+  );
+  --ogm-component-work-card-gradient-5: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--ogm-component-work-card-pink) 76%, var(--ogm-ground-night)),
+    color-mix(in srgb, var(--ogm-role-agents) 62%, var(--ogm-ground-night))
   );
   --ogm-component-option-fill: rgba(255, 255, 255, 0.03);
   --ogm-component-option-selected-base: rgba(255, 255, 255, 0.02);

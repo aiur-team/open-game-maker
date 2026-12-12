@@ -1,7 +1,7 @@
 import type { ResourceCodingSource, ResourceMeter } from '@ogm/contracts';
 
 import { weekWindow } from '../budget/week.js';
-import type { ProviderReading } from './providers.js';
+import { providerReadingIsStale, type ProviderReading } from './providers.js';
 import { readingResourceId } from './resources.js';
 
 const HOUR = 3_600_000;
@@ -42,7 +42,7 @@ function codingWindows(readings: ProviderReading[], now: Date) {
   const windows = candidates
     .flatMap(({ reading, used, period }) =>
       used !== null &&
-      !reading.stale &&
+      !providerReadingIsStale(reading, now) &&
       reading.basis !== 'unknown' &&
       (reading.resetsAt === null || Date.parse(reading.resetsAt) > now.getTime())
         ? [{ reading, used, period }]

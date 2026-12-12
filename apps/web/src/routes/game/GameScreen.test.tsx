@@ -791,7 +791,9 @@ describe('GameScreen', () => {
     host.controller.pause.mockClear();
     host.controller.resume.mockClear();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Minerals unknown, Gas unknown' }));
+    const resources = await screen.findByRole('button', { name: 'Minerals unknown, Gas unknown' });
+    resources.focus();
+    fireEvent.click(resources);
     expect(await screen.findByRole('heading', { name: 'Resources' })).toBeVisible();
     expect(router.state.location).toMatchObject({ pathname: '/g/game/resources', search: '?mode=edit&v=main' });
     expect(underlay).toHaveAttribute('inert');
@@ -801,6 +803,7 @@ describe('GameScreen', () => {
     expect(router.state.location).toMatchObject({ pathname: '/g/game', search: '?mode=edit&v=main' });
     expect(container.querySelector('[data-game-underlay]')).toBe(underlay);
     expect(underlay).toBeVisible();
+    expect(resources).toHaveFocus();
     expect(host.controller.dispose).not.toHaveBeenCalled();
     expect(host.controller.resume).toHaveBeenCalled();
   });

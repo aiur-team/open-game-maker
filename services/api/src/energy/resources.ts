@@ -8,7 +8,7 @@ import type {
 } from '@ogm/contracts';
 
 import { NETLIFY_CREDITS_PER_DEPLOY } from './netlify.js';
-import type { ProviderReading } from './providers.js';
+import { providerReadingIsStale, type ProviderReading } from './providers.js';
 
 // Caps an admin sets on this dashboard; everything else (aiur's caps, the fal stop) is owned elsewhere.
 export const EDITABLE_CAPS = ['netlify/credits', 'claude/plan', 'codex/plan'] as const;
@@ -74,8 +74,8 @@ export function leftPercent(resource: Pick<EnergyResource, 'left' | 'limit'>, le
   return Math.min(100, Math.max(0, Math.round((left / resource.limit) * 100)));
 }
 
-const freshness = (reading: ProviderReading): EnergyResource['freshness'] =>
-  reading.stale ? 'stale' : reading.basis === 'unknown' ? 'unknown' : 'fresh';
+const freshness = (reading: ProviderReading, now: Date): EnergyResource['freshness'] =>
+  providerReadingIsStale(reading, now) ? 'stale' : reading.basis === 'unknown' ? 'unknown' : 'fresh';
 
 // `claude:seven_day` → `seven_day`, `codex:codex:primary` → `primary`; a provider with no window reads `usage`.
 function windowKey({ id, provider }: ProviderReading): string {
@@ -106,7 +106,7 @@ function fromReading(reading: ProviderReading, now: Date): EnergyResource {
     basis: reading.basis,
     resetsAt: reading.resetsAt,
     observedAt: reading.observedAt,
-    freshness: reading.capacityFreshness === 'partial' ? 'fresh' : freshness(reading),
+    freshness: freshness(reading, now),
   };
   const capacityFields = reading.capacityState
     ? {

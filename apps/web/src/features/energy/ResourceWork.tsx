@@ -91,7 +91,13 @@ function Tasks({ tasks, label }: { tasks: ResourceTask[]; label: string }) {
     <ul className="resource-list" aria-label={label}>
       {tasks.map((task) => (
         <li key={task.id}>
-          <GlassWorkCard title={task.title} detail={task.detail} image={task.imageUrl} metrics={<Share {...task} />} />
+          <GlassWorkCard
+            title={task.title}
+            detail={task.detail}
+            image={task.imageUrl}
+            placeholderId={task.id}
+            metrics={<Share {...task} />}
+          />
         </li>
       ))}
     </ul>

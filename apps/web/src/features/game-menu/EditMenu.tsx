@@ -435,7 +435,7 @@ function EnergySection({ gameId, onClose }: { gameId?: string; onClose(): void }
   return (
     <Link
       to={gameId ? editorResourcesLocation(gameId, location.search).page : SETTINGS_RESOURCES_PATH}
-      state={gameId ? resourcesOrigin(location) : undefined}
+      state={gameId ? resourcesOrigin(location, 'menu') : undefined}
       className={ROW_LINK}
       aria-label={`Minerals ${minerals}, Gas ${gas}`}
       onClick={onClose}

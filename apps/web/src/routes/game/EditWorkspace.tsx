@@ -15,7 +15,7 @@ import { Icon } from '../../components/Icon';
 import { GlassOrb } from '../../components/glass';
 import { ResourceChip } from '../../features/energy/ResourceChip';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
-import { editorResourcesLocation, resourcesOrigin } from '../settings/resources-location';
+import { editorResourcesLocation, resourcesOrigin, useResourcesReturnFocus } from '../settings/resources-location';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
 
@@ -213,12 +213,22 @@ export function GameEditWorkspace({
 function EditorResources({ gameId }: { gameId: string }) {
   const location = useLocation();
   const navigate = useNavigate();
-  const open = () =>
-    void navigate(editorResourcesLocation(gameId, location.search).page, { state: resourcesOrigin(location) });
+  const access = useRef<HTMLDivElement>(null);
+  useResourcesReturnFocus((target) => {
+    if (target === 'menu') return;
+    const controls = access.current?.querySelectorAll('button');
+    const index = target === 'editor-chip' ? 0 : 1;
+    const opener = controls?.[index];
+    opener?.focus({ preventScroll: true });
+    // The compact orb and chip exchange visibility when the viewport crosses the breakpoint.
+    if (document.activeElement !== opener) controls?.[1 - index]?.focus({ preventScroll: true });
+  });
+  const open = (target: 'editor-chip' | 'editor-orb') =>
+    void navigate(editorResourcesLocation(gameId, location.search).page, { state: resourcesOrigin(location, target) });
   return (
-    <div className="editor-resources-access">
-      <ResourceChip onToggle={open} />
-      <GlassOrb size="sm" aria-label="Resources" onClick={open}>
+    <div ref={access} className="editor-resources-access">
+      <ResourceChip onToggle={() => open('editor-chip')} />
+      <GlassOrb size="sm" aria-label="Resources" onClick={() => open('editor-orb')}>
         <Icon name="energy" />
       </GlassOrb>
     </div>
