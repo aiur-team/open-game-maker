@@ -660,6 +660,41 @@
   --ogm-component-progress-shadow: 0 1px 0 rgba(255, 255, 255, 0.55), inset 0 1px 2px rgba(120, 52, 40, 0.2);
 }
 
+/* Wave 2 proposals (core #2489, Kevin 2026-12-11).
+   Bright buttons: glass buttons and orbs in a bright tone (go, create, warn, info, danger, live) keep the coloured
+   action glow in every theme ("i do like the glow of the bright buttons we have in design, lets make that true
+   everywhere"); the shared edge rule no longer replaces it with the soft shadow.
+   Inputs: flat on light ("the white inputs look odd"): a lighter wash, no border, no ring, no shadow (option A,
+   recommended: clean on the bright ground, lighter than a milk-glass pane, AA on every glow). Option B, a darker wash
+   (fails AA for placeholder and role inks over the strongest glows), is
+   [data-field-style='darker'].
+   Progress: the fill edge is a token. Default: the 1px keyline all round. [data-progress-edge='cap']: a 2px cap at
+   the leading edge only, same colour, so fill-to-track contrast is unchanged with a lighter look. */
+[data-ogm-theme] {
+  --ogm-component-field-edge: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
+  --ogm-component-field-shadow: var(--ogm-component-shadow-soft);
+  --ogm-component-progress-fill-edge: inset 0 0 0 1px var(--ogm-component-state-edge);
+}
+[data-ogm-theme='light'],
+[data-ogm-theme='prism'] {
+  --ogm-component-field-fill: rgba(255, 255, 255, 0.5);
+  --ogm-component-field-edge: transparent;
+  --ogm-component-field-shadow: none;
+  --ogm-component-field-ring: transparent;
+}
+[data-ogm-theme='light'] [data-field-style='darker'],
+[data-ogm-theme='prism'] [data-field-style='darker'] {
+  --ogm-component-field-fill: rgba(43, 31, 51, 0.08);
+}
+[data-ogm-theme='light'] :is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live),
+[data-ogm-theme='prism'] :is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-warn, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
+  /* On a bright ground a same-hue glow disappears; deepen it a quarter toward the ink so it still reads as a glow. */
+  --ogm-component-action-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.6), 0 12px 28px -8px color-mix(in oklab, var(--ogm-action-color) 75%, var(--ogm-ink-ink));
+}
+[data-progress-edge='cap'] {
+  --ogm-component-progress-fill-edge: inset -2px 0 0 var(--ogm-component-state-edge), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
 /* App-wide tokens the legacy Pill reads (apps/web/src/tokens.css). */
 [data-ogm-theme] { --aqua-b: #6fd6b4; --body: 'Nunito', system-ui, sans-serif; }
 
@@ -946,8 +981,8 @@
   height: var(--ogm-pill-md);
   padding: 0 16px;
   border: 1px solid var(--ogm-ink-rule);
-  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
-  box-shadow: var(--ogm-component-shadow-soft);
+  border-color: var(--ogm-component-field-edge);
+  box-shadow: var(--ogm-component-field-shadow);
   border-radius: var(--ogm-radius-md);
   color: var(--ogm-ink-ink);
   background: var(--ogm-component-field-fill);
@@ -1000,7 +1035,7 @@ textarea.ogm-glass-input {
   height: 100%;
   border-radius: inherit;
   background: var(--ogm-role-working);
-  box-shadow: inset 0 0 0 1px var(--ogm-component-state-edge);
+  box-shadow: var(--ogm-component-progress-fill-edge);
 }
 .ogm-progress-you>span {
   background: var(--ogm-role-needs-you);
@@ -1174,8 +1209,8 @@ textarea.ogm-glass-input {
   background: transparent;
   font: var(--ogm-component-message-system-font);
 }
-.ogm-glass-button:not(.ogm-embedded),
-.ogm-glass-orb {
+.ogm-glass-button:not(.ogm-embedded):not(:is(.ogm-tone-go,.ogm-tone-create,.ogm-tone-warn,.ogm-tone-info,.ogm-tone-danger,.ogm-tone-live)),
+.ogm-glass-orb:not(:is(.ogm-tone-go,.ogm-tone-create,.ogm-tone-warn,.ogm-tone-info,.ogm-tone-danger,.ogm-tone-live)) {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
   box-shadow: var(--ogm-component-shadow-soft);
@@ -1477,6 +1512,9 @@ textarea.ogm-glass-input {
   -webkit-mask-composite: xor;
   mask: var(--ogm-component-mask-gradient) content-box exclude,var(--ogm-component-mask-gradient);
 }
+.ogm-glass-note-field:before {
+  background: var(--ogm-component-field-ring, var(--ogm-glass-edge));
+}
 .ogm-choice-picture[aria-pressed=true] {
   opacity: 1;
   box-shadow: var(--ogm-component-choice-shadow);
@@ -1570,6 +1608,9 @@ textarea.ogm-glass-input {
   -webkit-mask-composite: xor;
   mask: var(--ogm-component-mask-gradient) content-box exclude,var(--ogm-component-mask-gradient);
 }
+.ogm-glass-select:after {
+  background: var(--ogm-component-field-ring, var(--ogm-component-rim));
+}
 .ogm-glass-pane:before {
   background: var(--ogm-component-rim);
 }
@@ -1583,7 +1624,7 @@ textarea.ogm-glass-input {
   border: 1px solid transparent;
   border-radius: var(--ogm-radius-md);
   background: var(--ogm-component-field-fill);
-  box-shadow: var(--ogm-component-shadow-soft);
+  box-shadow: var(--ogm-component-field-shadow);
 }
 .ogm-glass-select>select {
   flex: 1;
