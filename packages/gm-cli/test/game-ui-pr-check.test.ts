@@ -522,6 +522,36 @@ it('distinguishes SVG CSS resource fragments from hex colours', async () => {
   expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
 });
 
+it.each([
+  ['a multiline opening tag', '<style\n type="text/css">', '#123456'],
+  ['an external URL', '<style>', 'url(//example.test/paints.svg#fade) #123456'],
+])('checks SVG stylesheet paint after %s', async (_case, styleTag, paint) => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(icon, `<svg class="gc-chip">\n${styleTag}\n.gc-chip { fill: ${paint}; }\n</style>\n</svg>\n`);
+  f.commit();
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+});
+
+it('accepts inline SVG token definitions in the declared library and checks other properties', async () => {
+  const f = fixture();
+  const sprite = 'games/cellar/assets/sprite.svg';
+  f.file(
+    'games/cellar/design/ui-library.json',
+    JSON.stringify({ gallery: 'design/ui/gallery.html', sources: ['assets/sprite.svg'] }),
+  );
+  f.file(sprite, '<svg style="--accent: #123456; fill: var(--accent)"/>\n');
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(sprite, '<svg style="--accent: #123456; fill: #abcdef"/>\n');
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${sprite}`);
+});
+
 it('requires critique and approved export evidence for asset-only UI changes', async () => {
   const f = fixture();
   const exportPath = 'games/cellar/design/ui/gallery.html';

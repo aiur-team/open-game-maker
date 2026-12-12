@@ -287,12 +287,24 @@ export function createIntake(deps: IntakeDeps) {
     );
     const issueNumbers: number[] = [];
     const ensuredRoutingLabels = new Set<string>();
+    // `gm context` resolves the label against the repository folder, which can outlive a renamed public slug.
+    const folderSlug = found.game.githubPath?.match(/^games\/([^/]+)$/)?.[1];
+    const gameLabel = `game:${folderSlug ?? gameSlug}`;
+    const canLabelGame = gameLabel.length <= 50;
     const routingLabelsFor = (ticket: JobPlan['tickets'][number], labels: readonly string[] = []) => {
       if (found.job.kind !== 'feature' || planner) return [];
-      const criteria = tickets.length === 1 ? [plan.summary, ...ticket.acceptanceCriteria] : ticket.acceptanceCriteria;
-      const roles = routedRoles(plan.title, criteria, ticket.skills, fleetResult.labelPrefix !== undefined);
-      if (roles.length && !labels.some((label) => label.toLowerCase().startsWith('game:')))
-        return [...roles, `game:${gameSlug}`];
+      const includeGameSkills = canLabelGame && fleetResult.labelPrefix !== undefined;
+      const criteria = ticket.acceptanceCriteria;
+      let roles: string[];
+      if (tickets.length === 1) {
+        roles = routedRoles(plan.title, [plan.summary, ...criteria], ticket.skills, includeGameSkills);
+      } else {
+        // A multi-ticket plan shares its title, but each issue should carry the roles for its own work.
+        roles = routedRoles('', criteria, ticket.skills, includeGameSkills);
+        if (!roles.length) roles = routedRoles(plan.title, [], ticket.skills, includeGameSkills);
+      }
+      if (canLabelGame && roles.length && !labels.some((label) => label.toLowerCase().startsWith('game:')))
+        return [...roles, gameLabel];
       return roles;
     };
     const ensureRoutingLabels = async (labels: string[]) => {

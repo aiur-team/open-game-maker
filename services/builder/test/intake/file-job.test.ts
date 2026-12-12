@@ -310,24 +310,49 @@ describe('fileJob', () => {
     },
   );
 
-  it('routes each ticket by its acceptance criteria when the feature title is generic', async () => {
+  it.each(['Tighten the presentation', 'Polish the pause menu and level background'])(
+    'routes each ticket by its acceptance criteria under the feature title %s',
+    async (title) => {
+      const input = harness(true);
+      try {
+        setFeaturePlan(input, {
+          ...plan(true),
+          title,
+          tickets: [
+            { key: 'T1', skills: [], dependsOn: [], acceptanceCriteria: ['Make the pause menu easier to read'] },
+            { key: 'T2', skills: [], dependsOn: ['T1'], acceptanceCriteria: ['Replace the background palette'] },
+          ],
+        });
+
+        await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1, 2] });
+
+        const labels = vi
+          .mocked(input.issues.create)
+          .mock.calls.map(([, issue]) => issue.labels.filter((label) => label.startsWith('role:')));
+        expect(labels).toEqual([['role:ui'], ['role:visual']]);
+      } finally {
+        close(input);
+      }
+    },
+  );
+
+  it('falls back to the feature title when a ticket has no routable acceptance criteria', async () => {
     const input = harness(true);
     try {
       setFeaturePlan(input, {
         ...plan(true),
-        title: 'Tighten the presentation',
+        title: 'Polish the pause menu',
         tickets: [
-          { key: 'T1', skills: [], dependsOn: [], acceptanceCriteria: ['Make the pause menu easier to read'] },
-          { key: 'T2', skills: [], dependsOn: ['T1'], acceptanceCriteria: ['Replace the background palette'] },
+          { key: 'T1', skills: [], dependsOn: [], acceptanceCriteria: ['Keep the existing look'] },
+          { key: 'T2', skills: [], dependsOn: ['T1'], acceptanceCriteria: ['Adjust attack timing'] },
         ],
       });
 
       await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1, 2] });
-
       const labels = vi
         .mocked(input.issues.create)
         .mock.calls.map(([, issue]) => issue.labels.filter((label) => label.startsWith('role:')));
-      expect(labels).toEqual([['role:ui'], ['role:visual']]);
+      expect(labels).toEqual([['role:ui'], ['role:combat']]);
     } finally {
       close(input);
     }
@@ -610,6 +635,31 @@ describe('fileJob', () => {
     expect(input.calls.filter((call) => call.includes('castle-run:todo'))).toEqual([]);
     expect(input.aiurForGame).toHaveBeenCalledWith('blobs');
     close(input);
+  });
+
+  it.each([
+    { slug: 'renamed-castle', path: 'games/castle-run', gameLabels: ['game:castle-run'] },
+    { slug: 'a'.repeat(46), path: '', gameLabels: [] },
+  ])('keeps feature routing labels valid for a registered game at "$path"', async ({ slug, path, gameLabels }) => {
+    const input = harness();
+    try {
+      input.db.update(schema.games).set({ slug, githubPath: path }).where(eq(schema.games.id, 'g_1')).run();
+      const running = await input.fleet.ensureDaemon();
+      input.fleet.ensureDaemon.mockResolvedValue({ ...running, labelPrefix: 'agent' });
+      vi.mocked(input.issues.ensureLabel).mockImplementation(async (_repo, label) => {
+        if (label.length > 50) throw new Error('GitHub label exceeds 50 characters');
+      });
+      setFeaturePlan(input);
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+
+      const [, issue] = vi.mocked(input.issues.create).mock.calls[0]!;
+      expect(issue.labels).toContain('role:ui');
+      expect(issue.labels.filter((label) => label.startsWith('game:'))).toEqual(gameLabels);
+      expect(input.calls).toContain('label:1:agent:todo');
+    } finally {
+      close(input);
+    }
   });
 
   it('resumes from a durable issue row with cap, todo, and a refresh only', async () => {
