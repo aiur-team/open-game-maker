@@ -20,10 +20,10 @@
    cover is always partly on screen. */
 html,body{margin:0;height:100%;background:#0f0e16}
 .g.gl{position:fixed;inset:0;--bar:64px;--peek:72px;--gap:14px;--pad:14px;
-  /* Card rim: the dark-mode .glass-controls tokens shipped in apps/web/src/tokens.css (#1578): bright top and bottom
-     arcs fading out at the sides, a dark hairline just outside. */
+  /* Card rim: prod's .glass-controls rim in the dark theme, the component rim of core #2422: bright top and bottom,
+     soft at the sides, a dark hairline just outside. */
   --card-outline:rgb(0 0 0/.7);
-  --card-rim:linear-gradient(180deg,rgb(255 255 255/.35),rgb(0 0 0/.65) 34%,rgb(0 0 0/.72) 66%,rgb(255 255 255/.35));
+  --card-rim:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.14) 22%,rgba(0,0,0,.22) 50%,rgba(255,255,255,.14) 78%,rgba(255,255,255,.45));
   --card-shadow:0 10px 24px -6px rgba(0,0,0,.5)}
 
 /* Top bar: the menu's controls, in their own strip so nothing sits on a game's art. */
@@ -47,6 +47,13 @@ html,body{margin:0;height:100%;background:#0f0e16}
 /* On the opened game the logo slot leaves the top-right corner to the X. */
 .gl .hero>img.lg{left:14%;right:14%;width:72%}
 .gl .x{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px}
+/* Prod title row (GameDetail): title, then a plays tag; creator and version on their own lines. New-game FAB. */
+.gl .trow{display:flex;align-items:center;gap:8px;min-width:0}
+.gl .trow h2{flex:1 1 auto;min-width:0}
+.gl .plays{flex:none;gap:4px}
+.gl .info .meta+.meta{margin-top:-6px}
+.gl .fab{position:fixed;z-index:20;right:16px;bottom:24px;width:64px;height:64px}
+.gl.open .fab{display:none}
 
 /* Portrait list */
 .gl .list{position:absolute;inset:0;overflow-y:auto;padding:var(--bar) var(--pad) 24px;display:flex;flex-direction:column;gap:var(--gap);scrollbar-width:none;scroll-padding-top:var(--bar)}
@@ -60,9 +67,8 @@ html,body{margin:0;height:100%;background:#0f0e16}
 .gl .info h2{font:700 24px/1.1 var(--display);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gl .meta{font:700 13px/1.2 var(--body);color:var(--muted);margin-top:-6px;font-variant-numeric:tabular-nums}
 .gl .desc{margin:0;font:600 14px/1.4 var(--body);color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.gl .tags{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px;list-style:none;
-  -webkit-mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 28px),transparent)}
-.gl .tags::-webkit-scrollbar{display:none}
+/* Tags wrap onto more rows instead of scrolling sideways (Kevin 2026-12-11: "allow the tags to take up multiple rows"). */
+.gl .tags{display:flex;gap:6px;flex-wrap:wrap;margin:0;padding:0;list-style:none}
 .gl .tags li{flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 7px;border-radius:14px;font:700 12px/1 var(--body);white-space:nowrap;
   color:var(--ink-2);background:color-mix(in srgb,var(--t) 16%,rgba(57,54,67,.45));border:1px solid color-mix(in srgb,var(--t) 45%,transparent)}
 .gl .tags li svg{color:var(--t)}
@@ -124,58 +130,56 @@ html,body{margin:0;height:100%;background:#0f0e16}
   .gl .panel .info{width:clamp(250px,34vw,300px);justify-content:center;padding:14px 16px calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
   .gl .panel .info h2{font-size:22px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
   .gl .panel .desc{font-size:13px}
-  .gl .panel .tags{margin:0 -16px;padding:0 16px}
   .gl .panel .acts{--h:46px;gap:8px}
   .gl .panel .acts .btn{font-size:18px}
 }
 </style>
 </helmet>
-<div class="g gl open" id="root">
+<div class="g gl rim open" id="root">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="bar">
 <a href="Main.dc.html" aria-label="Home"><img class="logo" src="/_blob/02c9e9afee21ac4f30f96ab1c4887d07" alt="Open Game Maker"></a>
 <div class="sp"></div>
-<a class="orb" href="#" aria-label="Sound on"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 10v4h4l5 4V6L8 10z"></path><path d="M16.5 9.5a3.5 3.5 0 0 1 0 5M19 7a7 7 0 0 1 0 10"></path></svg></a>
-<a class="orb" href="BuildOrder.dc.html" aria-label="Build, 64 jobs"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 4l6 6-3 3-6-6zM12.5 8.5 4 17l3 3 8.5-8.5"></path></svg><span class="dot">64</span></a>
+<a class="orb" href="EditMenu.dc.html" aria-label="Menu"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
 </div>
-<div class="list" id="list"><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
-  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
-  </button></div><section class="unit sel" style="--k:#6fd6b4" aria-label="Blobs VS Blocks"><button class="art hero" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
-  <img class="bg" src="/_blob/a131695640ad1f3d6bef0ab38ad78371" alt=""><img class="lg" src="/_blob/2c8d789a8f4d0c28f418d2ff7c910081" alt="">
+<div class="list" id="list"><section class="unit sel" style="--k:#6fd6b4" aria-label="Blobs VS Blocks"><button class="art hero" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
+  <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt="">
   </button><a class="orb x" href="Games.dc.html" aria-label="Close Blobs VS Blocks"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a><div class="info">
-  <h2>Blobs VS Blocks</h2><div class="meta">v14.2.0 · 42 plays</div>
+  <div class="trow"><h2>Blobs VS Blocks</h2><span class="tag plays"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>42 plays</span></div><div class="meta">Kevin</div><div class="meta">v14.2.0</div>
   <p class="desc">Squish, stack and bounce your blobs past the blocks before they box you in.</p>
   <ul class="tags" aria-label="Tags"><li style="--t:#7fe39a"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v4h4v6h-4v6H9v-6H5V8h4z"></path></svg>Puzzle</li><li style="--t:#b6e36b"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5l14 14"></path></svg>Versus</li><li style="--t:#74c8ed"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg>Online</li></ul>
-  <div class="acts"><a class="btn go" href="PlayView.dc.html" aria-label="Play Blobs VS Blocks">Play</a><a class="btn new" href="Editor.dc.html" aria-label="Edit Blobs VS Blocks">Edit</a><a class="orb" href="AccessEntry.dc.html" aria-label="Blobs VS Blocks settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></a></div>
+  <div class="acts"><a class="btn go lg" href="PlayView.dc.html" aria-label="Play Blobs VS Blocks"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a><a class="btn glassy lg" style="--c:#ffbf32" href="Editor.dc.html" aria-label="Edit Blobs VS Blocks"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></a><a class="orb" href="AccessEntry.dc.html" aria-label="Blobs VS Blocks settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></a></div>
 </div></section><div class="unit"><button class="art" type="button" aria-label="Dusk Helm">
   <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
-  <span class="pill soon">Coming soon</span></button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
+  <span class="pill soon">Coming soon</span></button></div><div class="unit"><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
+  </button></div><div class="unit"><button class="art" type="button" aria-label="Restorebound">
   <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
   </button></div></div>
-<div class="grid" id="grid"><button class="art" type="button" aria-label="Goblin Cellar">
-  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
-  </button><button class="art" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
-  <img class="bg" src="/_blob/a131695640ad1f3d6bef0ab38ad78371" alt=""><img class="lg" src="/_blob/2c8d789a8f4d0c28f418d2ff7c910081" alt="">
+<div class="grid" id="grid"><button class="art" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
+  <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
   </button><button class="art" type="button" aria-label="Dusk Helm">
   <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
-  <span class="pill soon">Coming soon</span></button><button class="art" type="button" aria-label="Restorebound">
+  <span class="pill soon">Coming soon</span></button><button class="art" type="button" aria-label="Goblin Cellar">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
+  </button><button class="art" type="button" aria-label="Restorebound">
   <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
   </button></div>
-<div class="stage" id="stage"><div class="rail" id="rail"><button class="art" type="button" aria-label="Goblin Cellar">
-  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
-  </button><div class="tab" style="--k:#6fd6b4"><button class="art" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
-  <img class="bg" src="/_blob/a131695640ad1f3d6bef0ab38ad78371" alt=""><img class="lg" src="/_blob/2c8d789a8f4d0c28f418d2ff7c910081" alt="">
-  </button></div><button class="art" type="button" aria-label="Dusk Helm">
+<div class="stage" id="stage"><div class="rail" id="rail"><button class="art" type="button" aria-label="Blobs VS Blocks">
+  <img class="bg" src="/_blob/3ddceec1c0729fb1e0dbdbb0475c3be4" alt=""><span class="pill soon">New</span>
+  </button><button class="art" type="button" aria-label="Dusk Helm">
   <img class="bg" src="/_blob/726322b49cbb6779addc964e3cf5fdd9" alt=""><img class="lg" src="/_blob/f0734931cb2adb4027504e46719e4f62" alt="">
-  <span class="pill soon">Coming soon</span></button><button class="art" type="button" aria-label="Restorebound">
+  <span class="pill soon">Coming soon</span></button><div class="tab" style="--k:#e56969"><button class="art" type="button" aria-label="Goblin Cellar" aria-expanded="true">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
+  </button></div><button class="art" type="button" aria-label="Restorebound">
   <img class="bg" src="/_blob/7e9256fefbbe7196b7ddd3b96ddc9f79" alt=""><img class="lg" src="/_blob/6089b09e9246c71019c4611e18b42fff" alt="">
-  </button></div><div class="panel" id="panel" style="--k: #6fd6b4;"><img class="amb" src="/_blob/a131695640ad1f3d6bef0ab38ad78371" alt="" aria-hidden="true"><button class="art hero" type="button" aria-label="Blobs VS Blocks" aria-expanded="true">
-  <img class="bg" src="/_blob/a131695640ad1f3d6bef0ab38ad78371" alt=""><img class="lg" src="/_blob/2c8d789a8f4d0c28f418d2ff7c910081" alt="">
-  </button><a class="orb x" href="Games.dc.html" aria-label="Close Blobs VS Blocks"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a><div class="info">
-  <h2>Blobs VS Blocks</h2><div class="meta">v14.2.0 · 42 plays</div>
-  <p class="desc">Squish, stack and bounce your blobs past the blocks before they box you in.</p>
-  <ul class="tags" aria-label="Tags"><li style="--t:#7fe39a"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4h6v4h4v6h-4v6H9v-6H5V8h4z"></path></svg>Puzzle</li><li style="--t:#b6e36b"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19 19 5M5 5l14 14"></path></svg>Versus</li><li style="--t:#74c8ed"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"></path></svg>Online</li></ul>
-  <div class="acts"><a class="btn go" href="PlayView.dc.html" aria-label="Play Blobs VS Blocks">Play</a><a class="btn new" href="Editor.dc.html" aria-label="Edit Blobs VS Blocks">Edit</a><a class="orb" href="AccessEntry.dc.html" aria-label="Blobs VS Blocks settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></a></div>
+  </button></div><div class="panel" id="panel" style="--k: #e56969;"><img class="amb" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="" aria-hidden="true"><button class="art hero" type="button" aria-label="Goblin Cellar" aria-expanded="true">
+  <img class="bg" src="/_blob/cba57211a7252590dd9c2d98e1da74a3" alt="">
+  </button><a class="orb x" href="Games.dc.html" aria-label="Close Goblin Cellar"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a><div class="info">
+  <div class="trow"><h2>Goblin Cellar</h2><span class="tag plays"><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"></path></svg>1.4k plays</span></div><div class="meta">Player</div><div class="meta">v126.0.0</div>
+  <p class="desc">Build a dungeon and escape.</p>
+  <ul class="tags" aria-label="Tags"><li style="--t:hsl(0 72% 66%)"><svg viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M192,96a64,64,0,1,1-64-64A64,64,0,0,1,192,96Z" opacity="0.2"></path><path d="M230.92,212c-15.23-26.33-38.7-45.21-66.09-54.16a72,72,0,1,0-73.66,0C63.78,166.78,40.31,185.66,25.08,212a8,8,0,1,0,13.85,8c18.84-32.56,52.14-52,89.07-52s70.23,19.44,89.07,52a8,8,0,1,0,13.85-8ZM72,96a56,56,0,1,1,56,56A56.06,56.06,0,0,1,72,96Z"></path></svg>Solo</li><li style="--t:hsl(47 72% 66%)"><svg viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M141.66,201,129,213.66a8,8,0,0,1-11.32,0L92,188,58.35,221.66a8,8,0,0,1-11.32,0L34.34,209a8,8,0,0,1,0-11.31L68,164,42.34,138.36a8,8,0,0,1,0-11.32L55,114.34a8,8,0,0,1,11.32,0l75.3,75.3A8,8,0,0,1,141.66,201Z" opacity="0.2"></path><path d="M216,32H152a8,8,0,0,0-6.34,3.12l-64,83.21L72,108.69a16,16,0,0,0-22.64,0l-12.69,12.7a16,16,0,0,0,0,22.63l20,20-28,28a16,16,0,0,0,0,22.63l12.69,12.68a16,16,0,0,0,22.62,0l28-28,20,20a16,16,0,0,0,22.64,0l12.69-12.7a16,16,0,0,0,0-22.63l-9.64-9.64,83.21-64A8,8,0,0,0,224,104V40A8,8,0,0,0,216,32ZM52.69,216,40,203.32l28-28L80.68,188Zm70.61-8L48,132.71,60.7,120,136,195.31ZM208,100.06l-81.74,62.88L115.32,152l50.34-50.34a8,8,0,0,0-11.32-11.31L104,140.68,93.07,129.74,155.94,48H208Z"></path></svg>RPG</li><li style="--t:hsl(165 72% 66%)"><svg viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M224,112v16a96,96,0,0,1-192,0V88a24,24,0,0,1,48,0V64a24,24,0,0,1,48,0,24,24,0,0,1,48,0V88h24A24,24,0,0,1,224,112Z" opacity="0.2"></path><path d="M200,80H184V64a32,32,0,0,0-56-21.13A32,32,0,0,0,72.21,60.42,32,32,0,0,0,24,88v40a104,104,0,0,0,208,0V112A32,32,0,0,0,200,80ZM152,48a16,16,0,0,1,16,16V80H136V64A16,16,0,0,1,152,48ZM88,64a16,16,0,0,1,32,0v40a16,16,0,0,1-32,0ZM40,88a16,16,0,0,1,32,0v16a16,16,0,0,1-32,0Zm176,40a88,88,0,0,1-175.92,3.75A31.93,31.93,0,0,0,80,125.13a31.93,31.93,0,0,0,44.58,3.35,32.21,32.21,0,0,0,11.8,11.44A47.88,47.88,0,0,0,120,176a8,8,0,0,0,16,0,32,32,0,0,1,32-32,8,8,0,0,0,0-16H152a16,16,0,0,1-16-16V96h64a16,16,0,0,1,16,16Z"></path></svg>Battle</li><li style="--t:hsl(180 72% 66%)"><svg viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M208,88v48a88,88,0,0,1-51.3,80H83.3A88,88,0,0,1,32,136V88Z" opacity="0.2"></path><path d="M80,56V24a8,8,0,0,1,16,0V56a8,8,0,0,1-16,0Zm40,8a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,120,64Zm32,0a8,8,0,0,0,8-8V24a8,8,0,0,0-16,0V56A8,8,0,0,0,152,64Zm96,56v8a40,40,0,0,1-37.51,39.91,96.59,96.59,0,0,1-27,40.09H208a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16H56.54A96.3,96.3,0,0,1,24,136V88a8,8,0,0,1,8-8H208A40,40,0,0,1,248,120ZM200,96H40v40a80.27,80.27,0,0,0,45.12,72h69.76A80.27,80.27,0,0,0,200,136Zm32,24a24,24,0,0,0-16-22.62V136a95.78,95.78,0,0,1-1.2,15A24,24,0,0,0,232,128Z"></path></svg>Cozy</li><li style="--t:hsl(210 72% 66%)"><svg viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M216.71,99.73l-15.6,93.59a8,8,0,0,1-7.89,6.68H62.78a8,8,0,0,1-7.89-6.68L39.29,99.73l.08,0a19.82,19.82,0,0,0,9.22-4.16h0L88,144l32-73.65h0a20,20,0,0,0,15.92,0h0L168,144l39.39-48.48h0a19.82,19.82,0,0,0,9.22,4.16Z" opacity="0.2"></path><path d="M248,80a28,28,0,1,0-51.12,15.77l-26.79,33L146,73.4a28,28,0,1,0-36.06,0L85.91,128.74l-26.79-33a28,28,0,1,0-26.6,12L47,194.63A16,16,0,0,0,62.78,208H193.22A16,16,0,0,0,209,194.63l14.47-86.85A28,28,0,0,0,248,80ZM128,40a12,12,0,1,1-12,12A12,12,0,0,1,128,40ZM24,80A12,12,0,1,1,36,92,12,12,0,0,1,24,80ZM193.22,192H62.78L48.86,108.52,81.79,149A8,8,0,0,0,88,152a7.83,7.83,0,0,0,1.08-.07,8,8,0,0,0,6.26-4.74l29.3-67.4a27,27,0,0,0,6.72,0l29.3,67.4a8,8,0,0,0,6.26,4.74A7.83,7.83,0,0,0,168,152a8,8,0,0,0,6.21-3l32.93-40.52ZM220,92a12,12,0,1,1,12-12A12,12,0,0,1,220,92Z"></path></svg>Epic</li><li style="--t:hsl(198 72% 66%)"><svg viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M128,129.09V232a8,8,0,0,1-3.84-1l-88-48.16a8,8,0,0,1-4.16-7V80.2a8,8,0,0,1,.7-3.27Z" opacity="0.2"></path><path d="M223.68,66.15,135.68,18h0a15.88,15.88,0,0,0-15.36,0l-88,48.17a16,16,0,0,0-8.32,14v95.64a16,16,0,0,0,8.32,14l88,48.17a15.88,15.88,0,0,0,15.36,0l88-48.17a16,16,0,0,0,8.32-14V80.18A16,16,0,0,0,223.68,66.15ZM128,32h0l80.34,44L128,120,47.66,76ZM40,90l80,43.78v85.79L40,175.82Zm96,129.57V133.82L216,90v85.78Z"></path></svg>Toy 3D</li><li style="--t:hsl(0 72% 66%)"><svg viewBox="0 0 256 256" width="15" height="15" fill="currentColor" aria-hidden="true"><path d="M232,98.36C230.73,136.92,198.67,168,160.09,168a71.68,71.68,0,0,1-26.92-5.17h0L120,176H96v24H72v24H40a8,8,0,0,1-8-8V187.31a8,8,0,0,1,2.34-5.65l58.83-58.83h0A71.68,71.68,0,0,1,88,95.91c0-38.58,31.08-70.64,69.64-71.87A72,72,0,0,1,232,98.36Z" opacity="0.2"></path><path d="M216.57,39.43A80,80,0,0,0,83.91,120.78L28.69,176A15.86,15.86,0,0,0,24,187.31V216a16,16,0,0,0,16,16H72a8,8,0,0,0,8-8V208H96a8,8,0,0,0,8-8V184h16a8,8,0,0,0,5.66-2.34l9.56-9.57A79.73,79.73,0,0,0,160,176h.1A80,80,0,0,0,216.57,39.43ZM224,98.1c-1.09,34.09-29.75,61.86-63.89,61.9H160a63.7,63.7,0,0,1-23.65-4.51,8,8,0,0,0-8.84,1.68L116.69,168H96a8,8,0,0,0-8,8v16H72a8,8,0,0,0-8,8v16H40V187.31l58.83-58.82a8,8,0,0,0,1.68-8.84A63.72,63.72,0,0,1,96,95.92c0-34.14,27.81-62.8,61.9-63.89A64,64,0,0,1,224,98.1ZM192,76a12,12,0,1,1-12-12A12,12,0,0,1,192,76Z"></path></svg>Dungeon</li></ul>
+  <div class="acts"><a class="btn go lg" href="PlayView.dc.html" aria-label="Play Goblin Cellar"><svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true"><path d="M8 5.5v13l11-6.5z" fill="currentColor"></path></svg></a><a class="btn glassy lg" style="--c:#ffbf32" href="Editor.dc.html" aria-label="Edit Goblin Cellar"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z"></path><path d="M13.5 6.5l4 4"></path></svg></a><a class="orb" href="AccessEntry.dc.html" aria-label="Goblin Cellar settings"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path></svg></a></div>
 </div></div></div>
 </div>
 </x-dc>

@@ -1,0 +1,244 @@
+/* Asset browser (core #2538): one component for New Game, the catalogue, the editor picks sheet, chat and the game
+   allowlist. Builds on glass.css + catalogue.css (tile, lic, kids, gb, gf, fb, wf) and adds only what they lack. */
+.ab{position:relative;width:100%;height:100%;display:flex;flex-direction:column;background:transparent;overflow:hidden}
+.ab-ctx{display:flex;align-items:center;gap:10px;padding:0 14px 10px}
+.ab-game{display:inline-flex;align-items:center;gap:8px;min-width:0;flex:1;font:600 17px/1.1 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-game img{width:32px;height:32px;border-radius:9px;object-fit:cover;flex:none;box-shadow:0 0 0 1px rgba(242,234,214,.18)}
+.ab-seg{display:flex;padding:3px;gap:2px;border-radius:999px;background:rgba(28,25,38,.72);box-shadow:inset 0 0 0 1px rgba(242,234,214,.12);flex:none}
+.ab-seg button{height:38px;padding:0 14px;border:0;border-radius:999px;background:transparent;color:var(--muted);font:800 13px/1 var(--body);white-space:nowrap}
+.ab-seg button[aria-pressed="true"]{background:var(--acc);color:var(--acc-ink)}
+.ab-crumbs{display:flex;align-items:center;gap:2px;padding:0 10px 0 8px;min-height:44px;overflow-x:auto;scrollbar-width:none;flex:none}
+.ab-crumbs::-webkit-scrollbar{display:none}
+.ab-crumb{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 8px;border:0;border-radius:18px;background:transparent;color:var(--acc);font:800 14px/1 var(--body);white-space:nowrap;flex:none}
+.ab-crumb[aria-current="page"]{color:var(--ink);background:rgba(242,234,214,.10)}
+.ab-crumbs .sep{color:rgba(242,234,214,.4);flex:none}
+.ab-facets{display:flex;align-items:center;gap:8px;padding:4px 14px 10px;overflow-x:auto;scrollbar-width:none;flex:none}
+.ab-facets .gb{height:36px;padding:0 12px;font-size:13px;flex:none}
+.ab-facets .gb[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
+.ab-facets .fic{color:var(--muted);flex:none}
+.ab-body{flex:1;min-height:0;overflow-y:auto;padding:2px 14px 96px;scrollbar-width:none}
+.ab-body::-webkit-scrollbar{display:none}
+.ab-grid{grid-template-columns:repeat(3,minmax(0,1fr));align-content:start}
+.ab.wide .ab-grid{grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:16px}
+.ab-pack{display:flex;align-items:baseline;gap:8px;padding:14px 2px 8px}
+.ab-pack:first-child{padding-top:2px}
+/* category cards: the catalogue tile plus a child count */
+.ab-cat .im img.cover{object-fit:cover}
+.ab-cat .kids{left:auto;right:6px;bottom:6px}
+.ab-cwave{position:absolute;left:0;right:0;bottom:0;height:34%;display:block;background:linear-gradient(to top,rgba(15,14,22,.86),rgba(15,14,22,0));padding:4px 6px}
+.ab-cwave svg{width:100%;height:100%;display:block}
+.ab-wv{fill:none;stroke:var(--acc);stroke-width:1.2;stroke-linecap:round}
+.ab-wv .base{opacity:.5}
+/* asset tiles: select check, ours mark, three allow states */
+.ab-asset .im{transition:box-shadow .15s var(--ease)}
+.ab-check{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:8px;display:grid;place-items:center;background:rgba(15,14,22,.6);box-shadow:inset 0 0 0 2px rgba(242,234,214,.7);color:transparent}
+.ab-asset[aria-pressed="true"] .ab-check{background:var(--blue);box-shadow:none;color:var(--acc-ink)}
+.ab-asset[aria-pressed="true"] .im{box-shadow:0 0 0 3px var(--blue),0 4px 12px rgba(0,0,0,.25);background:color-mix(in srgb,var(--blue) 20%,#1a1824)}
+.ab-ours{position:absolute;left:6px;bottom:6px;display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border-radius:11px;background:rgba(15,14,22,.82);color:var(--ink);font:800 11px/1 var(--body)}
+.ab-asset.no .ab-check{opacity:.5}
+.ab-asset.dis .im{box-shadow:0 0 0 3px var(--red),0 4px 12px rgba(0,0,0,.25)}
+.ab-asset.dis .im img{opacity:.55}
+.ab-asset.dis .ab-check{display:none}
+.ab-disic{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--red);color:#1d1b16}
+/* audio rows: album art and waveform on every row */
+.ab-tracks{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.ab.wide .ab-tracks{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
+.ab-track{display:flex;align-items:center;gap:12px;min-height:72px;padding:6px 6px 6px 6px;border-radius:18px;background:var(--card-fill);box-shadow:inset 0 0 0 1px rgba(242,234,214,.08)}
+.ab-track[aria-current="true"]{background:color-mix(in srgb,var(--acc) 14%,var(--card-fill-hi))}
+.ab-track.sel{box-shadow:inset 0 0 0 2px var(--acc)}
+.ab-art{position:relative;width:60px;height:60px;flex:none;border:0;padding:0;border-radius:12px;overflow:hidden;background:#1a1824}
+.ab-art img{width:100%;height:100%;object-fit:cover;display:block}
+.ab-art .pp{position:absolute;inset:0;display:grid;place-items:center;background:rgba(15,14,22,.35);color:#fff}
+.ab-tmid{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+.ab-tname{font:700 14px/1.2 var(--body);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-tsub{display:flex;align-items:center;gap:8px;font:700 12px/1 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden}
+.ab-tsub span:first-child{overflow:hidden;text-overflow:ellipsis}
+.ab-twave{display:block;width:100%;height:24px}
+.ab-tcheck{position:relative;width:44px;height:44px;flex:none;border:0;background:transparent;display:grid;place-items:center;padding:0}
+.ab-tcheck .ab-check{position:static}
+.ab-tcheck[aria-pressed="true"] .ab-check{background:var(--acc);box-shadow:none;color:var(--acc-ink)}
+/* selection bar */
+.ab-bar{position:absolute;left:10px;right:10px;bottom:10px;display:flex;align-items:center;gap:8px;height:60px;padding:0 8px 0 10px;border-radius:30px}
+.ab.wide .ab-bar{left:auto;right:24px;bottom:20px;width:520px}
+.ab-stack{display:flex;flex:none}
+.ab-stack img{width:36px;height:36px;border-radius:10px;object-fit:contain;background:#1a1824;box-shadow:0 0 0 2px rgba(28,25,38,.95);margin-left:-10px}
+.ab-stack img:first-child{margin-left:0}
+.ab-count{flex:1;min-width:0;font:800 15px/1 var(--body);font-variant-numeric:tabular-nums}
+.ab-toast{position:absolute;left:50%;bottom:22px;translate:-50% 0;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px;border-radius:22px;background:rgba(30,27,40,.94);box-shadow:0 10px 30px rgba(0,0,0,.4),inset 0 0 0 1px rgba(242,234,214,.14);font:800 14px/1 var(--body);white-space:nowrap}
+.ab-toast svg{color:var(--acc)}
+/* disliked pane */
+.ab-scrim{position:absolute;inset:0;background:rgba(15,14,22,.55);border:0;padding:0;width:100%}
+.ab-sheet{position:absolute;left:0;right:0;bottom:0;border-radius:28px 28px 0 0;padding:8px 16px 16px;display:flex;flex-direction:column;gap:12px}
+.ab.wide .ab-sheet{left:auto;right:24px;bottom:24px;width:420px;border-radius:28px}
+.ab-grab{align-self:center;width:44px;height:5px;border-radius:3px;background:rgba(242,234,214,.35)}
+.ab-shead{display:flex;align-items:center;gap:12px}
+.ab-shead .th{position:relative;width:72px;height:72px;flex:none;border-radius:16px;overflow:hidden;background:#1a1824;box-shadow:0 0 0 3px var(--red)}
+.ab-shead .th img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.ab-facts{display:flex;flex-direction:column;gap:8px;padding:12px;border-radius:16px;background:var(--card-fill)}
+.ab-fact{display:flex;gap:10px;align-items:flex-start;font:700 14px/1.35 var(--body)}
+.ab-fact svg{color:var(--muted);margin-top:1px}
+.ab-fact q{font-style:italic;color:var(--ink)}
+.ab-sbtns{display:flex;gap:8px}
+.ab-sbtns .gb{flex:1}
+.ab .tile .im img.px{padding:4%}
+.ab-asset .pk{min-height:14px}
+.ab-crumb[aria-label]:empty{padding:0}
+.ab .ab-bar{position:absolute}
+
+/* Kevin's review 2026-12-11 (core #2538) */
+/* allowed: filled green circle with a thumbs-up, top right (the selected state replaces it with the blue checkbox) */
+.ab-okic{position:absolute;right:6px;top:6px;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--green);color:#1d1b16;box-shadow:0 2px 6px rgba(0,0,0,.35)}
+/* category cards: 2x2 sprite mosaic when a card holds more than 4 items; a scene thumbnail fills the card */
+.cat.ab .tile .im .ab-mosaic{position:absolute;inset:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:4px;padding:8px}
+.cat.ab .tile .im .ab-mosaic img{width:100%;height:100%;min-width:0;min-height:0;object-fit:contain;padding:8%;transform:none;border-radius:8px;background:var(--card-fill)}
+.cat.ab .tile .im .ab-mosaic img.px{image-rendering:pixelated}
+.cat.ab .tile .im .ab-mosaic img.cover{object-fit:cover;padding:0}
+.cat.ab .tile .im img.cover{padding:0;transform:none;image-rendering:auto}
+/* breadcrumbs row keeps the sub-filter and sort controls beside it */
+.ab-navrow{display:flex;align-items:center;gap:6px;padding-right:14px;flex:none}
+.ab-navrow .ab-crumbs{flex:1;min-width:0}
+.ab-tools{display:flex;gap:6px;flex:none}
+.ab-tools .gb{width:38px;height:38px;min-width:38px;padding:0;font-size:13px}
+.ab-tools .gb.txt{width:auto;padding:0 12px}
+.ab-tools .gb[aria-pressed="true"]{background:color-mix(in srgb,var(--blue) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--blue)}
+.ab-dot{position:absolute;right:6px;top:6px;width:8px;height:8px;border-radius:50%;background:var(--blue)}
+/* selection bar: icon-only actions (thumbs up allows, thumbs down dislikes, message attaches to chat) */
+.ab-act{position:relative;width:44px;height:44px;flex:none;border:0;border-radius:50%;display:grid;place-items:center;padding:0;
+  background:var(--gloss),color-mix(in srgb,var(--k) 22%,rgba(40,36,52,.7));color:var(--k);box-shadow:0 4px 12px rgba(0,0,0,.28)}
+.ab-act::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,rgba(242,234,214,.2));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.ab-act.up{--k:var(--green)}.ab-act.down{--k:var(--red)}.ab-act.msg{--k:var(--blue)}
+.ab-act.primary{background:var(--gloss),var(--k);color:#1d1b16}
+.ab-count{display:flex;align-items:baseline;gap:5px;white-space:nowrap;overflow:hidden}
+.ab-count b{font:800 17px/1 var(--body)}
+.ab:not(.wide) .ab-cw{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.ab-asset.no[aria-pressed="true"] .ab-check{opacity:1}
+/* albums (core #2551): an audio level lists one prod glass card per album (glass.css mcard), tracks nested inside;
+   every row keeps album art + waveform; New Game and allowlists show the allow state in the row's right slot */
+.ab-albums{display:flex;flex-direction:column;gap:12px}
+.ab.wide .ab-albums{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;align-items:start}
+.ab .ab-album{display:flex;flex-direction:column}
+.ab-ahead{display:flex;align-items:center;gap:6px;padding:2px 0 8px 2px}
+.ab-aopen{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.ab-ahead .mcv{flex:none;width:56px;height:56px;border-radius:14px;object-fit:cover;box-shadow:0 4px 12px rgba(0,0,0,.3);border:1px solid rgba(255,255,255,.14)}
+.ab-ahead .mt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ab-ahead .h3{font:700 18px/1.15 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-ahead .sub{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-album .ab-track{min-height:64px;gap:10px;padding:6px 2px;border-radius:0;background:transparent;box-shadow:none;border-top:1px solid rgba(242,234,214,.07)}
+.ab-album .ab-track.sel{background:color-mix(in srgb,var(--blue) 14%,transparent);border-radius:12px;border-top-color:transparent;box-shadow:none}
+.ab-album .ab-track[aria-current="true"]{background:color-mix(in srgb,var(--acc) 10%,transparent)}
+.ab-album .ab-art{width:52px;height:52px;border-radius:12px;box-shadow:0 0 0 1px rgba(255,255,255,.14)}
+.ab-album .ab-art[aria-pressed="true"] .pp{background:color-mix(in srgb,var(--acc) 45%,rgba(15,14,22,.35))}
+.ab-album .ab-twave{height:22px}
+.ab-album .ab-tsub span{font-variant-numeric:tabular-nums}
+.ab-album .ab-track.dis .ab-art img{opacity:.5}
+.ab-album .ab-track.dis .ab-tname{color:var(--muted)}
+/* round 3 (core #2538, Kevin 2026-12-11) */
+/* wide: filter + sort rail on the left, fitted to the current level */
+.ab-split{flex:1;min-height:0;display:flex}
+.ab-col{flex:1;min-width:0;display:flex;flex-direction:column}
+.ab-rail{flex:none;width:220px;margin-left:14px;overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:14px;padding:2px 0 96px}
+.ab-rail::-webkit-scrollbar{display:none}
+.ab-sortseg button{flex:1}
+.ab-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ab-chips .gb{height:34px;padding:0 12px;font-size:13px}
+.ab-chips .gb[aria-pressed="true"]{background:color-mix(in srgb,var(--acc) 26%,rgba(40,36,52,.62));color:#fff;box-shadow:var(--soft),inset 0 0 0 2px var(--acc)}
+.ab-checks{display:flex;flex-direction:column}
+.ab-ck{display:flex;align-items:center;gap:10px;width:100%;min-height:44px;padding:0 6px;border:0;border-radius:14px;background:transparent;color:var(--ink);font:700 14px/1.2 var(--body);text-align:left}
+.ab-ck .bx{flex:none;width:24px;height:24px;border-radius:7px;display:grid;place-items:center;border:2px solid rgba(242,234,214,.4);color:transparent}
+.ab-ck[aria-pressed="true"] .bx{background:var(--blue);border-color:var(--blue);color:var(--acc-ink)}
+.ab-ck .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-ck .cnt{flex:none}
+/* review circle on every category, album and asset: ring, green thumbs up, red thumbs down, blue when selected; dot = note */
+.ab-cell{position:relative;min-width:0;display:flex;flex-direction:column}
+.ab-cell>.tile{width:100%}
+.ab-rv{position:relative;width:28px;height:28px;flex:none;border:0;padding:0;border-radius:50%;display:grid;place-items:center;background:rgba(15,14,22,.6);box-shadow:inset 0 0 0 2px rgba(242,234,214,.7);color:transparent}
+.ab-rv::before{content:'';position:absolute;inset:-8px}
+.ab-rv.up{background:var(--green);box-shadow:0 2px 6px rgba(0,0,0,.35);color:#1d1b16}
+.ab-rv.down{background:var(--red);box-shadow:0 2px 6px rgba(0,0,0,.35);color:#1d1b16}
+.ab-rv.sel{background:var(--blue);box-shadow:none;color:var(--acc-ink)}
+.ab-rv.mixed{box-shadow:inset 0 0 0 2px var(--blue);color:var(--blue)}
+.ab-ndot{position:absolute;right:-3px;top:-3px;width:11px;height:11px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 2px rgba(28,25,38,.95)}
+.ab-cell>.ab-rv{position:absolute;right:6px;top:6px}
+.ab-track>.ab-rv,.ab-ahead>.ab-rv{margin:0 8px}
+button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inherit;text-align:left}
+.ab-tmid .ab-tname{display:block}
+/* the selection bar is pinned to the bottom */
+.ab.wide .ab-bar{left:14px;right:14px;width:auto;bottom:10px}
+.ab.wide.rail .ab-bar{left:248px}
+.ab:not(.wide) .ab-bar.send .ab-stack{display:none}
+.ab-sum{flex:1;min-width:0;display:flex;align-items:center;gap:14px;padding-left:6px}
+.ab-sum>span{display:inline-flex;align-items:center;gap:5px;font:800 15px/1 var(--body);font-variant-numeric:tabular-nums}
+.ab-sum .u{color:var(--green)}.ab-sum .d{color:var(--red)}.ab-sum .n{color:var(--blue)}
+.ab-send{flex:none;display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 16px 0 12px;margin-left:auto;border:0;border-radius:22px;background:var(--gloss),var(--blue);color:var(--acc-ink);font:800 15px/1 var(--body)}
+/* review popover: thumbs up, thumbs down, a note (always available); albums add select-all */
+.ab-pscrim{position:absolute;inset:0;z-index:20;width:100%;border:0;padding:0;background:rgba(15,14,22,.35)}
+.ab-pop{position:absolute;z-index:21;width:min(280px,calc(100% - 16px));box-sizing:border-box;padding:12px;border-radius:22px;display:flex;flex-direction:column;gap:10px;box-shadow:0 16px 40px rgba(0,0,0,.5)}
+.ab-pname{font:700 15px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ab-pbtns{display:flex;align-items:center;gap:8px}
+.ab-pdone{margin-left:auto}
+.ab-act.sel{--k:var(--blue)}
+.ab-note{width:100%;min-height:64px;box-sizing:border-box;resize:none;border:0;border-radius:14px;padding:10px 12px;background:rgba(15,14,22,.55);box-shadow:inset 0 0 0 1px rgba(242,234,214,.14);color:var(--ink);font:600 14px/1.35 var(--body);outline:none}
+.ab-note::placeholder{color:rgba(242,234,214,.5)}
+.ab-note:focus{box-shadow:inset 0 0 0 2px var(--blue)}
+.ab.wide.rail .ab-albums{grid-template-columns:repeat(auto-fill,minmax(360px,1fr))}
+/* the selection bar sits where the chat composer sits, at its size (chat.css .chat-foot + .cbox: phone ChatA/ABChat,
+   landscape EditorLandscape compact, desktop EditorDesktop), so the selection can turn into the chat */
+.ab .ab-bar,.ab.wide .ab-bar,.ab.wide.rail .ab-bar{left:50%;right:auto;translate:-50% 0;width:calc(100% - 20px);height:52px;bottom:calc(12px + var(--ab-foot,0px));gap:6px;padding:0 6px 0 10px;border-radius:26px}
+.ab-bar .ab-act{width:40px;height:40px}
+.ab-bar .ab-send{height:40px;border-radius:20px}
+.ab-bar .ab-act.down{background:var(--gloss),var(--red);color:#1d1b16}
+.ab-toast{bottom:calc(72px + var(--ab-foot,0px))}
+@media (min-width:600px){
+  .ab .ab-bar,.ab.wide .ab-bar,.ab.wide.rail .ab-bar{width:304px;height:44px;bottom:8px;padding:0 4px 0 8px;border-radius:24px}
+  .ab-bar .ab-act,.ab-bar .fb.ic{width:36px;height:36px;min-width:36px}
+  .ab-bar .ab-send{height:36px;border-radius:18px;padding:0 12px 0 10px}
+  .ab-bar .ab-stack{display:none}
+  .ab-toast{bottom:60px}
+  .ab-bar.send .ab-cw{display:none}
+}
+@media (min-width:1000px){
+  .ab .ab-bar,.ab.wide .ab-bar,.ab.wide.rail .ab-bar{width:392px;height:52px;bottom:16px;padding:0 6px 0 10px;border-radius:26px}
+  .ab-bar .ab-act,.ab-bar .fb.ic{width:40px;height:40px;min-width:40px}
+  .ab-bar .ab-send{height:40px;border-radius:20px;padding:0 16px 0 12px}
+  .ab-bar .ab-stack{display:flex}
+  .ab-toast{bottom:76px}
+  .ab-bar.send .ab-cw{display:inline}
+}
+/* round 5 */
+/* a host footer (New Game Skip and Next) floats over the list: the host sets --ab-foot to its height */
+.ab-body{padding-bottom:calc(96px + var(--ab-foot,0px))}
+/* thumbs carry no colour until chosen; the selection bar keeps its solid red thumbs-down (round 4) */
+.ab-act{background:var(--gloss),rgba(57,54,67,.7);color:var(--ink)}
+.ab-act.primary{background:var(--gloss),var(--k);color:#1d1b16}
+.ab-pop .fb.ic.ab-pdone{background:var(--gloss),var(--blue);color:#0f1a22}
+/* the popover's scrim covers the whole screen, top bar and Skip/Next included */
+.ab-pscrim{position:fixed;background:rgba(15,14,22,.5)}
+/* top-level categories: 4 varied assets */
+.cat.ab .tile .im .ab-mosaic.q2{grid-template-rows:1fr}
+.cat.ab .tile .im .ab-mosaic.q3 img:first-child{grid-row:span 2}
+/* round 5b: selection bar per screen */
+.ab-bar.has-sel .ab-send{display:none}
+.ab-sofar{flex:none;gap:10px;padding-left:4px}
+.ab-sofar>span{font-size:14px}
+.ab:not(.wide) .ab-bar .ab-stack{display:none}
+.ab:not(.wide) .ab-bar .ab-cw{position:static;width:auto;height:auto;overflow:visible;clip:auto}
+.ab:not(.wide) .ab-bar .ab-count{justify-content:center}
+.ab.wide .ab-sofar{display:none}
+.ab-bar .ab-stack img{width:28px;height:28px;border-radius:8px;margin-left:-12px}
+.ab-bar .ab-stack img:first-child{margin-left:0}
+@media (min-width:600px){
+  .ab.wide .ab-bar .ab-stack{display:flex}
+}
+@media (min-width:1000px){
+  .ab-bar.has-sel .ab-send{display:inline-flex}
+  .ab-bar .ab-stack img{width:36px;height:36px;border-radius:10px;margin-left:-10px}
+}
+/* wave 3: on phone the running totals get their own pill (like Skip) and the current group its own bar */
+.ab-cur{display:contents}
+.ab-bar.split{background:none;border-color:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none;padding:0;gap:8px}
+.ab-bar.split::before{display:none}
+.ab-bar .ab-sofar.gf{flex:none;align-self:stretch;display:flex;align-items:center;gap:10px;padding:0 14px;border-radius:26px}
+.ab-bar .ab-cur.gf{flex:1;min-width:0;align-self:stretch;display:flex;align-items:center;gap:4px;padding:0 6px 0 12px;border-radius:26px}
+.ab-bar.split .ab-act{width:38px;height:38px}
+.ab-bar.split .fb.ic{width:34px;min-width:34px}

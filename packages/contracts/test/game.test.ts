@@ -141,7 +141,7 @@ describe('game contract', () => {
   });
   it('lists playable modes with a tap path each, so the playtest can reach every one', () => {
     const modes = [
-      { id: 'blobs', label: 'Blobs', tap: 'Play>Endless>Blobs>Play' },
+      { id: 'blobs', label: 'Blobs', tap: 'Play>Endless>Play' },
       { id: 'both', label: 'Both', tap: 'Play>Endless>Both>Play' },
     ];
     expect(gameManifestSchema.parse({ ...manifest(), modes }).modes).toEqual(modes);

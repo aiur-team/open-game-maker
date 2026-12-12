@@ -127,12 +127,10 @@ function AppChrome({ children }: { children: ReactNode }) {
     // An invalid URL cannot name a valid route.
   }
   const editingGame = new URLSearchParams(location.search).get('mode') === 'edit';
-  const showcase = matchPath('/g/showcase/:id', path) !== null;
   const creatorPage =
     matchPath('/new', path) !== null ||
     matchPath('/all/activity', path) !== null ||
     (matchPath('/g/:gameId', path) !== null && editingGame) ||
-    showcase ||
     Boolean(
       matchPath('/game/:gameId/review/:commandId', path) ||
       matchPath('/:slug/review/*', path) ||
@@ -145,13 +143,12 @@ function AppChrome({ children }: { children: ReactNode }) {
   if (creatorPage && capability.isPending) return null;
   if (creatorPage && !canCreate) return <Navigate replace to="/all" />;
   const gamePlay = matchPath('/g/:gameId', location.pathname) !== null && !editingGame;
-  const showcasePlay = showcase && !editingGame;
   return (
     <div className={`app-chrome${gamePlay ? ' is-game-playing' : ''}`}>
       <StudioBackdrop />
       {!matchPath('/all/activity', path) && <StudioLogo />}
       <StudioMenu />
-      <Toasts playActions={!gamePlay && !showcasePlay && !matchPath('/play/:ref', path)} />
+      <Toasts playActions={!gamePlay && !matchPath('/play/:ref', path)} />
       <main>{children}</main>
       <div id="chat-dock-slot">{canCreate && <BuildChatDock />}</div>
     </div>

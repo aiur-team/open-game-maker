@@ -72,6 +72,8 @@ export function AiurComposer({
   const microphoneMuted = useRef(false);
   const voiceStarting = useRef(false);
   const cancelDictation = useRef<(() => void) | undefined>(undefined);
+  const activeDictation = useRef<Dictation | undefined>(undefined);
+  const dictationFailed = useRef(false);
   const preparedCapture = useRef<AudioContext | undefined>(undefined);
   const preparedTimer = useRef<number | undefined>(undefined);
   const voiceAvailability = useRef<VoiceAvailability>({ available: false });
@@ -217,9 +219,8 @@ export function AiurComposer({
     `;
     element.after(cardStyle);
     const input = element.shadowRoot?.querySelector('textarea');
-    let dictationFailed = false;
     const edited = () => {
-      dictationFailed = false;
+      dictationFailed.current = false;
     };
     input?.addEventListener('input', edited);
     const fileInput = element.shadowRoot?.querySelector<HTMLInputElement>('input[type="file"]');
@@ -273,7 +274,7 @@ export function AiurComposer({
       if (!isVoiceActive()) return;
       microphoneMuted.current = !microphoneMuted.current;
       if (element.hasAttribute('data-voice-live')) voiceRef.current?.setMuted(microphoneMuted.current);
-      else dictation?.setMuted(microphoneMuted.current);
+      else (activeDictation.current ?? dictation)?.setMuted(microphoneMuted.current);
       if (microphoneMuted.current) drawComposerWave(element, 0);
       syncMicrophone();
     };
@@ -340,7 +341,8 @@ export function AiurComposer({
         ? {
             dictation: {
               start: async ({ onPartial, onLevel }) => {
-                dictationFailed = false;
+                dictationFailed.current = false;
+                activeDictation.current = dictation;
                 let hadDictationText = false;
                 let resolveCancelled: () => void = () => {};
                 let cleanup: () => void = () => {};
@@ -360,7 +362,7 @@ export function AiurComposer({
                     resolve(value.text);
                   });
                   const offError = dictation.on('error', (value) => {
-                    dictationFailed = hadDictationText;
+                    dictationFailed.current = hadDictationText;
                     cleanup();
                     reject(codedError(value.code, value.message));
                   });
@@ -368,6 +370,7 @@ export function AiurComposer({
                     offTranscript();
                     offError();
                     offLevel();
+                    if (activeDictation.current === dictation) activeDictation.current = undefined;
                   };
                 });
                 offLevel = dictation.on('level', (level) => {
@@ -400,7 +403,7 @@ export function AiurComposer({
             voice: {
               start: async ({ onEnd, initialText }) => {
                 if (!voiceTarget) throw codedError('starting', 'The builder is still joining');
-                if (dictationFailed)
+                if (dictationFailed.current)
                   throw codedError('incomplete_transcript', 'Review the dictation before continuing');
                 if (!element.isConnected) throw codedError('cancelled', 'The conversation was closed');
                 if (voiceStarting.current || voiceRef.current)
@@ -499,7 +502,7 @@ export function AiurComposer({
         : {}),
     };
     element.onSend = async (text, attachments) => {
-      if (dictationFailed) throw codedError('incomplete_transcript', 'Review the dictation before sending');
+      if (dictationFailed.current) throw codedError('incomplete_transcript', 'Review the dictation before sending');
       if (!element.isConnected) throw codedError('cancelled', 'The conversation was closed');
       const { startJob, postText, onPosted, onOptimistic, onFailed, uploadAttachment, wasAdmissionReused } =
         callbacks.current;

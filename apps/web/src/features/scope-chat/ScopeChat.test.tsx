@@ -378,6 +378,37 @@ describe('ScopeChat offers', () => {
     expect(send).toHaveBeenCalledWith('A bakery on floating islands', undefined);
   });
 
+  it('keeps an unsent message when the builder joins', async () => {
+    vi.spyOn(customElements, 'get').mockImplementation((name) =>
+      name === AIUR_CONVERSATION_TAG ? undefined : CustomElementRegistry.prototype.get.call(customElements, name),
+    );
+    const send = vi.fn().mockResolvedValue(undefined);
+    const connecting = {
+      sessionId: undefined,
+      jobId: undefined,
+      scope: undefined,
+      turns: [],
+      status: 'connecting',
+      error: '',
+      send,
+      addMessage: vi.fn(),
+    };
+    mocks.scopeSession.mockReturnValue(connecting);
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { container, rerender } = render(chat(queryClient, 'new-draft'));
+    const composer = container.querySelector('aiur-composer') as AiurComposerElement;
+    await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+    composer.value = 'A bakery on floating islands';
+
+    mocks.scopeSession.mockReturnValue({ ...connecting, sessionId: 's_1', jobId: 'j_1', status: 'open' });
+    rerender(chat(queryClient, 'new-draft'));
+    const joinedComposer = container.querySelector('aiur-composer') as AiurComposerElement;
+    await waitFor(() => expect(joinedComposer.onSend).toBeTypeOf('function'));
+    expect(joinedComposer.value).toBe('A bakery on floating islands');
+    await joinedComposer.send();
+    expect(send).toHaveBeenCalledWith('A bakery on floating islands', undefined);
+  });
+
   // Kevin on his iPhone (2026-12-10): "remove the mute button, it just says connecting and there is no mic button".
   // The draft waits on aiur; dictation does not, so the mic is there and dictates before the builder joins.
   it('shows the mic and no read-aloud toggle on New Game before the builder has joined', async () => {

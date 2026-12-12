@@ -3,7 +3,7 @@ import { Hono, type Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { and, eq, sql } from 'drizzle-orm';
 
-import { ReviewSubmission, reviewPath } from '@ogm/contracts';
+import { RepositoryRebindRequestSchema, ReviewSubmission, reviewPath } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 
 import { HttpError } from '../app/errors.js';
@@ -15,6 +15,8 @@ import { reviewNumber } from '../reviews/numbers.js';
 import { parseBody } from '../app/validate.js';
 import { gameResponse } from '../games/games.js';
 import { OperatorRegisterBody, registerOperatorGame } from './register.js';
+import { rebindOperatorGame } from './rebind-game.js';
+import { daemonRowForGame } from '../jobs/daemons.js';
 import { PUBLISH_ACTOR, publishArchive } from './publish.js';
 import { reviewStalls } from '../review-rounds/stalls.js';
 import { reconcileStale } from '../review-rounds/heartbeat.js';
@@ -70,18 +72,7 @@ function releaseOutcome(deps: AppDeps, buildId: string) {
 // What the host script needs to build the game at a SHA and to say what it is replacing: the game's folder in the
 // instance repository, the checkout the daemon row registered and the build the main branch serves now.
 function facts(deps: AppDeps, game: ReturnType<typeof gameFor>) {
-  const ownDaemon = game.slug
-    ? deps.db.select().from(schema.gameDaemons).where(eq(schema.gameDaemons.slug, game.slug)).get()
-    : undefined;
-  const repoDaemons =
-    game.githubOwner && game.githubRepo
-      ? deps.db
-          .select()
-          .from(schema.gameDaemons)
-          .where(eq(schema.gameDaemons.repo, `${game.githubOwner}/${game.githubRepo}`.toLowerCase()))
-          .all()
-      : [];
-  const daemon = ownDaemon ?? (repoDaemons.length === 1 ? repoDaemons[0] : undefined);
+  const daemon = daemonRowForGame(deps.db, game.id);
   const branch = deps.db
     .select({ id: schema.branches.id, latestBuildId: schema.branches.latestBuildId })
     .from(schema.branches)
@@ -305,6 +296,11 @@ const routes = new Hono<ApiBindings>()
       { ...gameResponse(result.game), descriptionCheck: result.descriptionCheck },
       result.created ? 201 : 200,
     );
+  })
+  .post('/games/:slug/rebind', async (c) => {
+    requireOperator(c);
+    const body = await parseBody(c, RepositoryRebindRequestSchema);
+    return c.json(rebindOperatorGame(c.get('deps').db, c.req.param('slug'), body));
   })
   .post(
     '/games/:ref/prototype-reviews/media',

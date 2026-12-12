@@ -14,7 +14,7 @@ function game(manifest: Record<string, unknown>): string {
 }
 
 const MODES = [
-  { id: 'blobs', label: 'Blobs', tap: 'Play>Endless>Blobs>Play' },
+  { id: 'blobs', label: 'Blobs', tap: 'Play>Endless>Play' },
   { id: 'blocks', label: 'Blocks', tap: 'Play>Endless>Blocks>Play' },
   { id: 'both', label: 'Both', tap: 'Play > Endless > Both > Play' },
 ];
@@ -28,7 +28,7 @@ describe('gm qa playtest plan', () => {
   it('plays every listed mode with --all-modes, each along its own tap path', () => {
     const plan = readPlaytestPlan(game({ modes: MODES, controlBindings: { Space: 'hardDrop' } }), { all: true });
     expect(plan.modes).toEqual([
-      { id: 'blobs', taps: ['Play', 'Endless', 'Blobs', 'Play'] },
+      { id: 'blobs', taps: ['Play', 'Endless', 'Play'] },
       { id: 'blocks', taps: ['Play', 'Endless', 'Blocks', 'Play'] },
       { id: 'both', taps: ['Play', 'Endless', 'Both', 'Play'] },
     ]);

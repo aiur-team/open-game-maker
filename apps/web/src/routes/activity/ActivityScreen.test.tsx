@@ -512,33 +512,43 @@ describe('Activity', () => {
   it.each([
     { closedAt: '2026-11-01T14:00:00Z', currentColumn: 'Completed', otherColumn: 'Working' },
     { closedAt: '2026-11-01T10:00:00Z', currentColumn: 'Working', otherColumn: 'Completed' },
-  ])('puts an overlapping ticket only in $currentColumn on the board', ({ closedAt, currentColumn, otherColumn }) => {
-    state.capability = 'creator';
-    state.admin = false;
-    state.completed = true;
-    state.completedTicket = '12';
-    state.completedAt = closedAt;
-    try {
-      render(
-        <MemoryRouter>
-          <ActivityScreen />
-        </MemoryRouter>,
-      );
-      fireEvent.click(screen.getByRole('button', { name: 'Board' }));
-      const board = within(screen.getByRole('region', { name: 'Activity board' }));
-      const current = within(board.getByRole('region', { name: currentColumn }));
-      const other = within(board.getByRole('region', { name: otherColumn }));
-      expect(current.getAllByRole('button')).toHaveLength(1);
-      expect(other.queryByRole('button')).not.toBeInTheDocument();
-      if (currentColumn === 'Completed') {
-        expect(current.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
+  ])(
+    'puts an overlapping ticket only in $currentColumn in List and Board',
+    ({ closedAt, currentColumn, otherColumn }) => {
+      state.capability = 'creator';
+      state.admin = false;
+      state.completed = true;
+      state.completedTicket = '12';
+      state.completedAt = closedAt;
+      try {
+        render(
+          <MemoryRouter>
+            <ActivityScreen />
+          </MemoryRouter>,
+        );
+        if (currentColumn === 'Completed') {
+          expect(screen.queryByText('own ticket')).not.toBeInTheDocument();
+          expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
+        } else {
+          expect(screen.getByText('own ticket')).toBeInTheDocument();
+          expect(screen.queryByText('Finished task')).not.toBeInTheDocument();
+        }
+        fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+        const board = within(screen.getByRole('region', { name: 'Activity board' }));
+        const current = within(board.getByRole('region', { name: currentColumn }));
+        const other = within(board.getByRole('region', { name: otherColumn }));
+        expect(current.getAllByRole('button')).toHaveLength(1);
+        expect(other.queryByRole('button')).not.toBeInTheDocument();
+        if (currentColumn === 'Completed') {
+          expect(current.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
+        }
+      } finally {
+        state.completedAt = '2026-11-01T10:00:00Z';
+        state.completedTicket = '21';
+        state.completed = false;
       }
-    } finally {
-      state.completedAt = '2026-11-01T10:00:00Z';
-      state.completedTicket = '21';
-      state.completed = false;
-    }
-  });
+    },
+  );
   it('falls back to all games for an inaccessible game scope', () => {
     state.capability = 'creator';
     state.admin = false;

@@ -1,5 +1,3 @@
-import { mkdtempSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { FsBlobStore } from '@ogm/blob-store';
@@ -12,6 +10,7 @@ import { createAppEvents } from '../src/app/events.js';
 import { createRegistry } from '../src/app/registry.js';
 import { scanRoutes } from '../src/app/routes-scan.js';
 import type { AppDeps, LogLine } from '../src/app/types.js';
+import { testTempDir } from '../../../scripts/test/temp-directories.js';
 
 export const INTERNAL_TOKEN = 'internal-token-for-tests-0123456789';
 export const JOB_SECRET = 'job-token-secret-for-tests-0123456789';
@@ -53,7 +52,7 @@ export function makeDeps(): AppDeps & { lines: LogLine[] } {
   const { sqlite, db } = openDb(':memory:');
   migrate({ sqlite });
   const lines: LogLine[] = [];
-  const privateDirectory = mkdtempSync(join(tmpdir(), 'ogm-api-private-'));
+  const privateDirectory = testTempDir('ogm-api-private-');
   const log = (line: LogLine) => {
     lines.push(line);
   };
@@ -75,7 +74,7 @@ export function makeDeps(): AppDeps & { lines: LogLine[] } {
       commitServiceToken: 'commit-service-token-for-tests',
       gameTemplateRef: 'game-2d@1',
       instanceRepo: { owner: 'instance', name: 'games' },
-      gamesRoot: mkdtempSync(join(tmpdir(), 'ogm-api-games-')),
+      gamesRoot: testTempDir('ogm-api-games-'),
       vapidKeyFile: join(privateDirectory, 'ogm-api.vapid.json'),
       vapidSubject: 'mailto:operator@example.test',
       designDefaultMs: 300_000,
@@ -88,7 +87,7 @@ export function makeDeps(): AppDeps & { lines: LogLine[] } {
       narrationConcurrency: 2,
     },
     blobStore: new FsBlobStore({
-      root: mkdtempSync(join(tmpdir(), 'ogm-api-blobs-')),
+      root: testTempDir('ogm-api-blobs-'),
       signingKey: BLOB_KEY,
       publicOrigin: 'https://api.example.test:8443',
     }),

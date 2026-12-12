@@ -67,3 +67,5 @@ export * from './published-play-link.js';
 export * from './asset-scope.js';
 export * from './private-catalogue-tile.js';
 export * from './supported-games.js';
+export * from './owned-data.js';
+export * from './repository-binding.js';

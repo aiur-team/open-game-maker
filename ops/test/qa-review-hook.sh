@@ -84,6 +84,9 @@ export OGM_QA_EXECUTOR_NOTIFY=$scratch/notify
 printf '#!/usr/bin/env bash\necho phone-performance >> "$OGM_TEST_PHONE"\nexit "${OGM_TEST_RC_PHONE:-0}"\n' > "$scratch/phone"
 chmod +x "$scratch/phone"
 export OGM_QA_PHONE_PERFORMANCE=$scratch/phone OGM_TEST_PHONE=$scratch/phone-calls
+printf '#!/usr/bin/env bash\nexit 0\n' > "$scratch/app-routes"
+chmod +x "$scratch/app-routes"
+export OGM_QA_APP_ROUTES=$scratch/app-routes
 attention=$scratch/attention
 
 # Bad usage.

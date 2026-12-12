@@ -22,6 +22,19 @@ describe('asset catalogue projection', () => {
     ]);
     expect(searchCatalogPage(catalogue, descending, 3).assets.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
     expect(() => searchCatalogPage(catalogue, descending, 2, first.nextCursor!)).toThrow(/another query/);
+
+    const search = { ...ascending, words: 'Track' };
+    const streamed = searchCatalogPage(
+      { ...catalogue, assets: [] },
+      search,
+      1,
+      undefined,
+      false,
+      catalogue.assets.values(),
+    );
+    expect(streamed).toEqual(searchCatalogPage(catalogue, search, 1, undefined, false));
+    expect(streamed.assets.map(({ id }) => id)).toEqual(['b']);
+    expect(streamed.matches).toEqual({ 'kenney-music-loops': 3 });
   });
 
   it('filters editor candidates before pagination and scopes their cursors', async () => {

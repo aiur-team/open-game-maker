@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { copyFile, mkdir, mkdtemp, rm, truncate, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import type { CatalogAsset, CatalogIndex } from '@ogm/asset-cards';
 import { expect, it, vi } from 'vitest';
@@ -203,8 +203,8 @@ it('returns promptly while a slow waveform is generated and serves the completed
 it('keeps an overloaded decoder retryable rather than caching a flat waveform', async () => {
   const { root, asset, catalog } = await library();
   try {
-    const releases: ((peaks: number[]) => void)[] = [];
-    const cache = waveformCache(root, () => new Promise((resolve) => releases.push(resolve)), 0);
+    const releases = new Map<string, (peaks: number[]) => void>();
+    const cache = waveformCache(root, (path) => new Promise((resolve) => releases.set(basename(path), resolve)), 0);
     const assets: CatalogAsset[] = [];
     for (let index = 0; index < 3; index++) {
       const id = `sound-${index}`;
@@ -216,14 +216,14 @@ it('keeps an overloaded decoder retryable rather than caching a flat waveform', 
     }
     const first = cache.get(assets[0]!, catalog);
     const second = cache.get(assets[1]!, catalog);
-    await vi.waitFor(() => expect(releases).toHaveLength(2));
+    await vi.waitFor(() => expect(releases.size).toBe(2));
     expect(await cache.get(assets[2]!, catalog)).toBeUndefined();
-    releases[0]!(Array(WAVEFORM_BUCKETS).fill(0.2));
+    releases.get('sound-0.wav')!(Array(WAVEFORM_BUCKETS).fill(0.2));
     await first;
     const third = cache.get(assets[2]!, catalog);
-    await vi.waitFor(() => expect(releases).toHaveLength(3));
-    releases[1]!(Array(WAVEFORM_BUCKETS).fill(0.3));
-    releases[2]!(Array(WAVEFORM_BUCKETS).fill(0.4));
+    await vi.waitFor(() => expect(releases.size).toBe(3));
+    releases.get('sound-1.wav')!(Array(WAVEFORM_BUCKETS).fill(0.3));
+    releases.get('sound-2.wav')!(Array(WAVEFORM_BUCKETS).fill(0.4));
     await second;
     expect(await third).toEqual(Array(WAVEFORM_BUCKETS).fill(0.4));
   } finally {

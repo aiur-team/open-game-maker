@@ -4,7 +4,7 @@ import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
 import { REPORT_CAPTURE_MAX_CHARS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
-import { gameManifestSchema, poseSchema, targetRefSchema, wasmRuntimeSchema } from './game.js';
+import { gameManifestSchema, ownedDataSchema, poseSchema, targetRefSchema, wasmRuntimeSchema } from './game.js';
 import {
   actionFrameSchema,
   controlsLayoutSchema,
@@ -311,8 +311,12 @@ const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
 const hostRuntime = z.unknown().transform((runtime) => wasmRuntimeSchema.safeParse(runtime).data);
 // Before wasmRuntime was defined, loose manifests accepted any value on the wire.
 hostRuntime._zod.toJSONSchema = () => ({});
+// Like wasmRuntime, this key was formerly unconstrained on published manifests.
+const hostOwnedData = z.unknown().transform((value) => ownedDataSchema.safeParse(value).data);
+hostOwnedData._zod.toJSONSchema = () => ({});
 const readyManifestSchema = gameManifestSchema.extend({
   wasmRuntime: hostRuntime.optional(),
+  ownedData: hostOwnedData.optional(),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.
   inputs: gameManifestSchema.shape.inputs.extend({
     touch: z.literal('self').optional(),

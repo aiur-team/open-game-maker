@@ -1,4 +1,5 @@
 vi.mock('../routes/games/useGames', () => ({ useGames: () => ({ data: [] }) }));
+vi.mock('../routes/signin/SignInScreen', () => ({ SignInScreen: () => <h1>Sign in</h1> }));
 
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -218,6 +219,29 @@ describe('screen route collection', () => {
     expect(matchRoutes(screenRouteObjects, path)).not.toBeNull();
   });
 
+  it('redirects retired showcase bookmarks through sign-in and preserves game subroutes', async () => {
+    for (const [path, expected] of [
+      ['assets', 'assets'],
+      ['merge', 'merge/:planId?'],
+      ['play', '/g/:gameId/play'],
+      ['releases', 'releases'],
+      ['review-play-test', '/g/:gameId/review-play-test'],
+      ['versions', 'versions'],
+    ]) {
+      expect(matchRoutes(screenRouteObjects, `/g/showcase/${path}`)?.at(-1)?.route.path).toBe(expected);
+    }
+    const router = createMemoryRouter(screenRouteObjects, {
+      initialEntries: ['/G/%73howcase/blobs//?mode=edit'],
+    });
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/signin');
+      expect(router.state.location.search).toBe('?next=%2Fall');
+      expect(router.state.historyAction).toBe('REPLACE');
+    });
+  });
+
   // A game's short link sits at the top of the path (#591). Every screen's first segment must be a slug the API never
   // hands out, or a game made before the screen existed would hold the screen's address.
   it('reserves every screen’s first path segment as a game slug', () => {
@@ -373,19 +397,25 @@ describe('screen route collection', () => {
     await waitFor(() => expect(document.querySelector('.app-chrome')).not.toHaveClass('is-game-playing'));
   });
 
-  it.each(['', '?mode=play'])('suppresses Play toast actions during showcase play (%s)', async (search) => {
-    const routes = collectScreenRoutes({
-      '../routes/showcase/route.tsx': {
-        route: { path: '/g/showcase/:id', element: <h1>Showcase</h1>, chrome: 'app', auth: 'none' },
-      },
-    });
-    const router = createMemoryRouter(routes, { initialEntries: ['/g/showcase/mossy-leap?mode=edit'] });
-    render(<RouterProvider router={router} />);
-    expect(renderToasts.mock.lastCall?.[0].playActions).toBe(true);
+  it.each(['/g/game', '/g/game?mode=play', '/play/game'])(
+    'suppresses Play toast actions during gameplay at %s',
+    async (path) => {
+      const routes = collectScreenRoutes({
+        '../routes/game/route.tsx': {
+          route: { path: '/g/:gameId', element: <h1>Game</h1>, chrome: 'app', auth: 'none' },
+        },
+        '../routes/play/route.tsx': {
+          route: { path: '/play/:ref', element: <h1>Play</h1>, chrome: 'app', auth: 'none' },
+        },
+      });
+      const router = createMemoryRouter(routes, { initialEntries: ['/g/game?mode=edit'] });
+      render(<RouterProvider router={router} />);
+      expect(renderToasts.mock.lastCall?.[0].playActions).toBe(true);
 
-    await router.navigate(`/g/showcase/mossy-leap${search}`);
-    await waitFor(() => expect(renderToasts.mock.lastCall?.[0].playActions).toBe(false));
-  });
+      await router.navigate(path);
+      await waitFor(() => expect(renderToasts.mock.lastCall?.[0].playActions).toBe(false));
+    },
+  );
 
   it('retries a crashed screen', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);

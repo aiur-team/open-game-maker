@@ -201,6 +201,20 @@ export function ActivityScreen() {
         }),
     })),
   ];
+  // The List and Board show the current status, keeping a confirmed completion
+  // until there is evidence that the ticket started again.
+  const currentByKey = new Map(closed.map((entry) => [entry.key, entry]));
+  for (const entry of live) {
+    const completed = currentByKey.get(entry.key);
+    if (
+      !completed ||
+      (entry.startedAt !== undefined && completed.endedAt !== undefined && entry.startedAt > completed.endedAt)
+    ) {
+      currentByKey.set(entry.key, entry);
+    }
+  }
+  const currentLive = live.filter((entry) => currentByKey.get(entry.key) === entry);
+  const currentClosed = closed.filter((entry) => currentByKey.get(entry.key) === entry);
   const gameNames =
     effectiveScope === 'all' && scopedGames.length > 1
       ? new Map(scopedGames.map(({ id, title }) => [id, title]))
@@ -212,11 +226,11 @@ export function ActivityScreen() {
     const ticket = visibleTickets[index]!;
     if (src) ticketImages.set(`${ticket.gameId}:${ticket.ticket}`, src);
   });
-  const entries = [...live, ...closed].map((entry) => ({
+  const withPresentation = (entry: ActivityEntry): ActivityEntry => ({
     ...entry,
     gameTitle: gameNames?.get(entry.gameId),
     image: ticketImages.get(entry.key),
-  }));
+  });
   const scopeGame = games.find((game) => game.id === requestedGame) ?? (games.length === 1 ? games[0] : undefined);
   const moreArtifacts =
     visibleTickets.length < tickets.length ||
@@ -270,17 +284,19 @@ export function ActivityScreen() {
           ))}
           {otherError && <ActivityError text="Some activity is unavailable" onRetry={retry} />}
           {/* An error already explains an empty page; only a clean, empty answer means nothing is running. */}
-          {!loading && !otherError && failedGames.length === 0 && live.length === 0 && (
+          {!loading && !otherError && failedGames.length === 0 && currentLive.length === 0 && (
             <GlassEmptyState message="Nothing running" icon={<Icon name="check" />} />
           )}
-          {view === 'board' && <ActivityBoard entries={entries} />}
-          {view === 'timeline' && entries.length > 0 && <ActivityTimeline entries={entries} />}
+          {view === 'board' && <ActivityBoard entries={[...currentLive, ...currentClosed].map(withPresentation)} />}
+          {view === 'timeline' && live.length + closed.length > 0 && (
+            <ActivityTimeline entries={[...live, ...closed].map(withPresentation)} />
+          )}
           {scopedGames.map((game) => {
-            const rows = live.filter((row) => row.gameId === game.id);
-            if (rows.length === 0) return null;
-            const cover = jobs.games.find((entry) => entry.id === game.id)?.coverUrl;
+            if (!live.some((row) => row.gameId === game.id)) return null;
+            const rows = currentLive.filter((row) => row.gameId === game.id);
             const media = artifactsFor(game.id);
-            if (view !== 'list' && media.length === 0) return null;
+            if (media.length === 0 && (view !== 'list' || rows.length === 0)) return null;
+            const cover = jobs.games.find((entry) => entry.id === game.id)?.coverUrl;
             return (
               <GlassPane className="activity-card" surface="card" key={game.id} role="region" aria-label={game.title}>
                 <header>
@@ -290,7 +306,7 @@ export function ActivityScreen() {
                     <small>{countLine(rows.map((row) => row.bucket))}</small>
                   </span>
                 </header>
-                {view === 'list' && (
+                {view === 'list' && rows.length > 0 && (
                   <div className="activity-rows">
                     {rows.map((row) => (
                       <ActivityListRow entry={row} key={row.key} />
@@ -308,12 +324,12 @@ export function ActivityScreen() {
           {live.length > 0 && moreArtifacts && (
             <GlassButton onClick={() => setArtifactPages((pages) => pages + 1)}>More artifacts</GlassButton>
           )}
-          {view === 'list' && closed.length > 0 && (
+          {view === 'list' && currentClosed.length > 0 && (
             <GlassPane className="activity-card" surface="card">
               <details>
-                <summary>Completed · {closed.length}</summary>
+                <summary>Completed · {currentClosed.length}</summary>
                 <div className="activity-rows">
-                  {closed.map((row) => (
+                  {currentClosed.map((row) => (
                     <ActivityListRow entry={row} key={row.key} />
                   ))}
                 </div>

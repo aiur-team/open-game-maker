@@ -4,6 +4,9 @@ import type { Patch } from './bridge.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
 import { controlSetSchema, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
 import { netManifestSchema } from './net.js';
+import { ownedDataSchema } from './owned-data.js';
+
+export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
 
 /* Manifest strings are rendered as text by consumers (A4 §4 rule 3); caps keep them bounded. */
 const title = z.string().min(1).max(80);
@@ -161,6 +164,8 @@ export const gameManifestSchema = z.looseObject({
   /** Semver range of the SDK the game targets. */
   sdk: z.string().min(1).max(64),
   title,
+  /** A request for player-supplied data; authorization and storage remain under host control. */
+  ownedData: ownedDataSchema.optional(),
   /** Genre names displayed as icons in the games library. */
   genres: z.array(z.string().min(1).max(32)).max(4).optional(),
   /** Historical manifests may contain up to 160 characters; new publications use gameDescriptionSchema. */
@@ -390,6 +395,8 @@ export interface GameInstance<D, S> {
   applyDesign(next: D, patches: Patch[]): 'live' | 'restart-scene';
   /** Also the `renderGameToText` source (A9 §3.1). */
   serialize(): SaveData<S>;
+  /** Called after the SDK sends a freshly serialized save to the host. */
+  onSaveWritten?(save: SaveData<S>): void;
   /** `false` mid-fight or mid-draft: the SDK's automatic save reuses the last safe save instead of `serialize()`. */
   canSaveNow?(): boolean;
   restore(save: SaveData<S>): void;

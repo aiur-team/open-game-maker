@@ -318,6 +318,12 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     out["status"] = status_for(out["describe"])  # derived from the content actually written, locks included
     out["rights"] = {**effective(basis), "processing": processing_for(row, out["status"]), "basis": basis}
     restore_locks()  # a locked status or rights block stays as it was
+    if (row['id'] in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0') and not row.get('confirmed') and same_licence
+            and old.get('id') == f't1:{pid}@{ver}' and old.get('rights') != out['rights']
+            and any(b.get('type') == 'license' and b.get('confirmed_by')
+                    for b in old.get('rights', {}).get('basis', []))):
+        # Generic CC rows can disagree with a pack's confirmed rights or credit.
+        raise ValueError('rebuild would change confirmed rights; card unchanged')
     return old if old and without_at(old) == without_at(out) else out  # equal content keeps the old timestamps
 
 
@@ -459,6 +465,11 @@ def main(argv=None) -> int:
     rep = run(a.root, a.only, a.dry_run, source_backfill=a.source_backfill)
     if a.report:
         print(json.dumps(rep, indent=1))
+    else:
+        for pid, failures in rep['failures'].items():
+            for failure in failures:
+                message = json.dumps(f'{pid}: {failure}', ensure_ascii=True).replace('\x7f', r'\u007f')
+                print(message, file=sys.stderr)
     n = sum(v["written"] for v in rep["vendors"].values())
     print(f"{n} collection cards {'would be ' if a.dry_run else ''}written; {len(rep['failures'])} failed", file=sys.stderr)
     return 1 if rep["failures"] else 0

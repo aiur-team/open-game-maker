@@ -184,23 +184,19 @@ export function ScopeChat({
   return (
     <div className="talk-host">
       <section className="talk-chat" aria-label="Scope conversation">
-        {scopeSession.jobId ? (
-          // New Game creation uses the same conversation component as the job modal; aiur replaces the transcript and
-          // composer once its element is installed, and the admission controls stay Open Game Maker's.
-          <AiurConversation
-            scope={
-              gameId === 'new-draft' && scopeSession.sessionId
-                ? draftJobScope(scopeSession.sessionId, scopeSession.jobId)
-                : jobScope(gameId, scopeSession.jobId, null)
-            }
-            title="New game"
-            onAnswer={answer}
-          >
-            {conversation}
-          </AiurConversation>
-        ) : (
-          conversation
-        )}
+        {/* Keep the fallback mounted while the builder joins so an unfinished message is not lost. */}
+        <AiurConversation
+          enabled={Boolean(scopeSession.jobId)}
+          scope={
+            gameId === 'new-draft' && scopeSession.sessionId
+              ? draftJobScope(scopeSession.sessionId, scopeSession.jobId ?? 'draft:pending')
+              : jobScope(gameId, scopeSession.jobId ?? 'draft:pending', null)
+          }
+          title="New game"
+          onAnswer={answer}
+        >
+          {conversation}
+        </AiurConversation>
         {refusal?.error === 'energy_limit_reached' ? (
           // The agreed scope stays in this draft, so the sheet shows it saved (#2255).
           <LimitReachedSheet

@@ -22,11 +22,13 @@ usage() {
 
 email=
 out=
+explicit_out=0
 while (($#)); do
   case $1 in
     --email | --out)
       [[ $# -ge 2 ]] || usage
       declare "${1#--}=$2"
+      [[ $1 != --out ]] || explicit_out=1
       shift 2
       ;;
     *) usage ;;
@@ -40,6 +42,10 @@ fail() {
 
 env_dir=${OGM_ENV_DIR:-$HOME/.config/ogm/env}
 out=${out:-$env_dir/qa.env}
+# The normal host session also supplies the Playwright state used by signed-in captures.
+# An explicit output is isolated and must not overwrite the host's shared capture account.
+storage_out=
+((explicit_out)) || storage_out=$HOME/.config/ogm/qa/storage.json
 # Read one name out of an env file without sourcing it: the files also hold secrets.
 env_value() {
   grep -E "^$2=" "$1" 2> /dev/null | tail -n 1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//' || true
@@ -66,12 +72,12 @@ exec 9> "${out}.lock" || fail "cannot open session lock" 65
 flock -x 9 || fail "cannot acquire session lock" 65
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd)
 QA_EMAIL=$email QA_TOKEN=$token QA_URL="http://127.0.0.1:$port/internal/qa/session" QA_OUT=$out \
-  QA_SIGNIN=${OGM_QA_SIGNIN_CMD:-$repo/ops/bin/ogm-qa-signin} QA_ORIGIN=$origin node --input-type=module - << 'NODE' || exit 1
-import { chmodSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+  QA_STORAGE_OUT=$storage_out QA_SIGNIN=${OGM_QA_SIGNIN_CMD:-$repo/ops/bin/ogm-qa-signin} QA_ORIGIN=$origin node --input-type=module - << 'NODE' || exit 1
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
-const { QA_EMAIL: email, QA_TOKEN: token, QA_URL: url, QA_OUT: out, QA_SIGNIN: signin, QA_ORIGIN: origin } = process.env;
+const { QA_EMAIL: email, QA_TOKEN: token, QA_URL: url, QA_OUT: out, QA_STORAGE_OUT: storageOut, QA_SIGNIN: signin, QA_ORIGIN: origin } = process.env;
 const response = await fetch(url, {
   method: 'POST',
   headers: { 'content-type': 'application/json', 'x-ogm-internal': token },
@@ -88,7 +94,7 @@ if (!response.ok) {
 }
 // Keep the storage state private and publish the new env file only after successful sign-in.
 const scratch = mkdtempSync(join(dirname(out), '.qa-signin-'));
-let cookie;
+let cookie, storageBytes;
 try {
   const state = join(scratch, 'storage.json');
   const args = ['--email', email, '--out', state];
@@ -102,7 +108,8 @@ try {
     '--property=RuntimeMaxSec=120s', '--property=KillMode=control-group', '--property=KillSignal=SIGKILL', '--', signin, ...args,
   ], { stdio: ['ignore', 'ignore', 'pipe'], encoding: 'utf8', env: signinEnv });
   if (result.status !== 0) throw new Error('magic-link sign-in or user-scope supervision failed');
-  const storage = JSON.parse(readFileSync(state, 'utf8'));
+  storageBytes = readFileSync(state);
+  const storage = JSON.parse(storageBytes.toString('utf8'));
   const cookies = storage.cookies.filter((entry) => entry.name === body.cookieName && entry.value);
   if (cookies.length !== 1) throw new Error('sign-in did not return exactly one session cookie');
   cookie = cookies[0];
@@ -121,9 +128,37 @@ const lines = [
   `OGM_QA_SESSION_EXPIRES=${new Date(cookie.expires * 1000).toISOString()}`,
 ];
 const temp = `${out}.tmp-${process.pid}`;
-writeFileSync(temp, `${lines.join('\n')}\n`, { mode: 0o600 });
-chmodSync(temp, 0o600);
-renameSync(temp, out);
+const rollbackTemp = `${out}.rollback-${process.pid}`;
+let storageTemp, previousEnv, envPublished = false;
+try {
+  if (storageOut && existsSync(out)) previousEnv = readFileSync(out);
+  writeFileSync(temp, `${lines.join('\n')}\n`, { mode: 0o600 });
+  chmodSync(temp, 0o600);
+  if (storageOut) {
+    mkdirSync(dirname(storageOut), { recursive: true, mode: 0o700 });
+    chmodSync(dirname(storageOut), 0o700);
+    storageTemp = `${storageOut}.tmp-${process.pid}`;
+    writeFileSync(storageTemp, storageBytes, { mode: 0o600 });
+    chmodSync(storageTemp, 0o600);
+  }
+  renameSync(temp, out);
+  envPublished = true;
+  if (storageTemp) renameSync(storageTemp, storageOut);
+} catch (error) {
+  if (envPublished && storageOut) {
+    if (previousEnv === undefined) rmSync(out, { force: true });
+    else {
+      writeFileSync(rollbackTemp, previousEnv, { mode: 0o600 });
+      chmodSync(rollbackTemp, 0o600);
+      renameSync(rollbackTemp, out);
+    }
+  }
+  throw error;
+} finally {
+  rmSync(temp, { force: true });
+  rmSync(rollbackTemp, { force: true });
+  if (storageTemp) rmSync(storageTemp, { force: true });
+}
 console.log(`${body.email} signed in; game ${body.gameId}; session until ${new Date(cookie.expires * 1000).toISOString()}`);
 console.log(`wrote ${out}: ${lines.map((line) => line.split('=')[0]).join(' ')}`);
 NODE

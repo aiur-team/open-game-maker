@@ -4,4 +4,11 @@
 
 The conveyor and device illustrations use CC0 assets from Kenney's New Platformer, Tiny Dungeon, and Sketch Town collections, and KayKit's Adventurers, Skeletons, Medieval Hexagon, Dungeon, and Fantasy Weapons collections. The KayKit character and tower thumbnails were locally keyed and resized. The editor still depicts Goblin Cellar, which uses Kenney assets. Geist and Geist Mono are distributed under the included SIL Open Font License.
 
-The editor clip and review-scene images are explicitly marked as pending until their real media is available. Do not replace them with simulated footage.
+The editor clip is marked as pending until its real media is available.
+
+Step 4 uses phone captures from the Goblin Cellar review cards. Mine hall and Pit crossing come from
+[#1777](https://github.com/its-everdred/open-games/issues/1777)'s Kenney set pieces review. Room props comes from
+[#1798](https://github.com/its-everdred/open-games/issues/1798)'s room dressing review. The scenes use CC0 game assets.
+The stills under `public/factory/review/` use the corresponding phone landscape and portrait captures, cropped to
+the card ratios and encoded as WebP. Step 4 opens in Vertical below the Factory page's 900 px breakpoint and in
+Horizontal at wider widths. The orientation control can switch between them.

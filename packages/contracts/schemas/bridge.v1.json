@@ -3657,6 +3657,7 @@
                       "minLength": 1,
                       "maxLength": 80
                     },
+                    "ownedData": {},
                     "genres": {
                       "maxItems": 4,
                       "type": "array",

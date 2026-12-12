@@ -533,14 +533,16 @@ describe('NewGameScreen', () => {
               ],
             }),
           );
-        if (path.includes('/api/catalog/assets?') && path.includes('pack=sidetrax-42'))
+        if (path.includes('/api/catalog/assets?') && path.includes('pack=sidetrax-42')) {
+          const assets = [song('t1:b', 'Wilder', 111), song('t1:a', 'Streamer', 392)];
           return Promise.resolve(
             Response.json({
-              assets: [song('t1:b', 'Wilder', 111), song('t1:a', 'Streamer', 392)],
+              assets: path.includes('audioSort=title-asc') ? assets.reverse() : assets,
               facets: {},
               nextCursor: null,
             }),
           );
+        }
         if (path.includes('/api/catalog/assets?'))
           return Promise.resolve(
             Response.json({
@@ -570,11 +572,13 @@ describe('NewGameScreen', () => {
     expect(rows.map((row) => row.getAttribute('aria-label'))).toEqual(['Play Wilder', 'Play Streamer']);
     fireEvent.click(screen.getByRole('button', { name: 'Sort: pack order' }));
     expect(screen.getByRole('button', { name: 'Sort: A to Z' })).toHaveTextContent('A–Z');
-    expect(
-      within(album)
-        .getAllByRole('button', { name: /^Play / })
-        .map((row) => row.getAttribute('aria-label')),
-    ).toEqual(['Play Streamer', 'Play Wilder']);
+    await waitFor(() =>
+      expect(
+        within(album)
+          .getAllByRole('button', { name: /^Play / })
+          .map((row) => row.getAttribute('aria-label')),
+      ).toEqual(['Play Streamer', 'Play Wilder']),
+    );
     expect(screen.getByText('6:32')).toBeVisible();
     await waitFor(() => {
       const waveforms = Array.from(album.querySelectorAll('.catalogue-waveform-base'), (wave) =>
@@ -584,13 +588,15 @@ describe('NewGameScreen', () => {
       expect(waveforms.every((path) => path !== 'M0 25H100')).toBe(true);
       expect(waveforms[0]).not.toBe(waveforms[1]);
     });
-    expect(requests.filter((path) => path.endsWith('/waveform'))).toEqual(['/api/catalog/assets/t1:b/waveform']);
+    expect(new Set(requests.filter((path) => path.endsWith('/waveform')))).toEqual(
+      new Set(['/api/catalog/assets/t1:b/waveform']),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'Play Wilder' }));
     expect(HTMLMediaElement.prototype.play).toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Pause Wilder' })).toHaveAttribute('aria-pressed', 'true');
     expect(
-      rows.every((row) => row.querySelector('img')?.getAttribute('src') === '/api/catalog/assets/serenity/media/thumb'),
-    ).toBe(true);
+      Array.from(album.querySelectorAll('.ogm-sound-track .ogm-sound-cover img'), (image) => image.getAttribute('src')),
+    ).toEqual(Array(2).fill('/api/catalog/assets/serenity/media/thumb'));
 
     expect(button('Skip')).toBeVisible();
     fireEvent.click(within(album).getByRole('checkbox', { name: 'Select Wilder' }));

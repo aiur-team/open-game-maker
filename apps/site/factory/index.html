@@ -6,292 +6,678 @@
     <title>Open Game Maker</title>
     <meta name="description" content="Game Factory that Supports Humans: bring human art, agents write code." />
     <link rel="stylesheet" href="/factory/factory.css" />
+    <link rel="stylesheet" href="/factory/duo-tokens.css" />
     <link rel="stylesheet" href="/factory/sections.css" />
     <link rel="stylesheet" href="/factory/responsive.css" />
+    <link rel="stylesheet" href="/factory/site-new.css" />
   </head>
-  <body>
+  <body class="site">
     <a class="skip" href="#main">Skip to content</a>
-    <nav aria-label="Main">
-      <a class="brand" href="#top"><img src="/hero/logo.webp" alt="Open Game Maker" /></a>
-      <div class="links">
-        <a href="#create">Create</a><a href="#factory">Factory</a><a href="#editor">Editor</a
-        ><a href="#review">Review</a><a href="#devices">Devices</a><a class="go" href="/signin">Try it</a>
-      </div>
-    </nav>
-
-    <header class="hero" id="top">
-      <div class="plan" aria-hidden="true"></div>
-      <div class="hero-top">
-        <div>
-          <h1>Game Factory that Supports Humans</h1>
-          <p class="sub">bring human art, agents write code.</p>
-          <div class="acts">
-            <a class="btn dark" href="/signin">Start a game<span class="icon" data-icon="play"></span></a>
-          </div>
-          <p class="access-note">Invite only. Request access.</p>
-        </div>
-        <div class="crate">
-          <img src="/hero/logo.webp" alt="Open Game Maker" />
-        </div>
-      </div>
-      <div class="line" aria-label="The development line: idea, mocks, prototype, review, build, publish">
-        <div class="stations" id="stations"></div>
-        <div class="cargo" id="cargo" aria-hidden="true"></div>
-        <div class="belt" aria-hidden="true">
-          <div class="treads"></div>
-          <div class="rollers" id="rollers"></div>
-        </div>
-      </div>
-    </header>
-
+    <section class="ns-splash" id="splash">
+      <div class="ns-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+      <img src="/hero/logo.webp" alt="Open Game Maker" />
+      <h1><span>Make open games.</span> <span>Play open games.</span></h1>
+    </section>
     <main id="main">
-      <section id="create">
-        <div class="wrap">
-          <div class="sh reveal">
-            <span class="step">1</span>
-            <div><h2>Create a game</h2></div>
-            <div><p>Pick a style family, then pour in the assets you own.</p></div>
-          </div>
-          <div class="molds reveal" id="molds"></div>
-          <div class="press reveal">
-            <div>
-              <ul class="bul" style="margin-bottom: 32px">
-                <li>
-                  <span class="icon" data-icon="chest"></span
-                  ><span><b>Human-made assets.</b> From Humble, Unity, Unreal and itch, plus map libraries.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="search"></span
-                  ><span><b>Metadata on every asset.</b> So agents find the right piece first time.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="build"></span
-                  ><span><b>Curated tools.</b> Agents use tools such as Sprite Forge to make and check game art.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="admin"></span
-                  ><span
-                    ><b>Licences kept.</b> Rights tracked per asset from intake. No-AI assets never reach image
-                    generation, private assets never ship, credits stay attached.</span
-                  >
-                </li>
-              </ul>
-              <ol class="feed">
-                <li>Licence<span class="icon" data-icon="admin"></span></li>
-                <li>Unpack<span class="icon" data-icon="layers"></span></li>
-                <li>Catalog<span class="icon" data-icon="games"></span></li>
-                <li>Previews<span class="icon" data-icon="eye"></span></li>
-                <li>Tags<span class="icon" data-icon="pencil"></span></li>
-                <li>Style family<span class="icon" data-icon="brush"></span></li>
-                <li>Pixel finish<span class="icon" data-icon="pixel"></span></li>
-                <li>Search card<span class="icon" data-icon="search"></span></li>
-              </ol>
+      <div class="factory-run">
+        <div class="factory-nav">
+          <nav aria-label="Main">
+            <a class="brand" href="#top"><img src="/hero/logo.webp" alt="Open Game Maker" /></a>
+            <div class="links">
+              <a href="#create">Create</a><a href="#factory">Factory</a><a href="#editor">Editor</a
+              ><a href="#review">Review</a><a href="#devices">Devices</a><a class="go" href="/signin">Try it</a>
             </div>
-            <div class="card">
-              <span class="ok">Licence read</span>
-              <div class="pic">
-                <img src="/factory/assets/kk-sword_a.webp" alt="Sword from KayKit Fantasy Weapons" />
-              </div>
-              <dl class="mono">
-                <dt>source</dt>
-                <dd>KayKit Fantasy Weapons</dd>
-                <dt>licence</dt>
-                <dd>CC0 1.0</dd>
-                <dt>kind</dt>
-                <dd>weapon / sword</dd>
-                <dt>family</dt>
-                <dd>low poly</dd>
-                <dt>views</dt>
-                <dd>4 angles, 1 sheet</dd>
-              </dl>
-              <div class="chips">
-                <span>public site ok</span><span>image gen ok</span><span>one handed</span
-                ><span>pixel finish ready</span>
-              </div>
-            </div>
-          </div>
+          </nav>
         </div>
-      </section>
 
-      <section id="factory" class="floor">
-        <div class="wrap">
-          <div class="sh reveal">
-            <span class="step">2</span>
-            <div><h2>Software factory</h2></div>
+        <header class="hero" id="top">
+          <div class="plan" aria-hidden="true"></div>
+          <div class="hero-top">
             <div>
-              <ul class="bul">
-                <li>
-                  <span class="icon" data-icon="agent"></span
-                  ><span><b>Parallel agents.</b> Tickets run in waves; a merge queue lands them.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="person"></span
-                  ><span><b>Role based.</b> Each station loads its own skills.</span>
-                </li>
-              </ul>
-              <a class="aiur" href="https://aiur.team">Powered by Aiur<span class="icon" data-icon="link"></span></a>
+              <h2>Game Factory that Supports Humans</h2>
+              <p class="sub">bring human art, agents write code.</p>
+              <div class="acts">
+                <a class="btn dark" href="/signin">Start a game<span class="icon" data-icon="play"></span></a>
+              </div>
+              <p class="access-note">Invite only. Request access.</p>
+            </div>
+            <div class="crate">
+              <img src="/hero/logo.webp" alt="Open Game Maker" />
             </div>
           </div>
-          <div class="grid reveal" id="floorgrid" aria-label="Seven role stations and the merge queue"></div>
-          <div class="perks reveal">
-            <div class="perk">
-              <span class="icon" data-icon="hammer"></span>
-              <div>
-                <b>Agent <code>gm</code> CLI</b
-                ><span>Each agent gets exactly the skills, tools, libraries and assets its job needs.</span>
-              </div>
-            </div>
-            <div class="perk">
-              <span class="icon" data-icon="chat"></span>
-              <div>
-                <b>Shared bus</b
-                ><span>Agents emit and subscribe to events, declare blockers and unblock each other's work.</span>
-              </div>
-            </div>
-            <div class="perk">
-              <span class="icon" data-icon="bots"></span>
-              <div>
-                <b>Claude and Codex</b><span>Story points route each ticket to the right model size and skills.</span>
-              </div>
+          <div class="line" aria-label="The development line: idea, mocks, prototype, review, build, publish">
+            <div class="stations" id="stations"></div>
+            <div class="cargo" id="cargo" aria-hidden="true"></div>
+            <div class="belt" aria-hidden="true">
+              <div class="treads"></div>
+              <div class="rollers" id="rollers"></div>
             </div>
           </div>
-        </div>
-      </section>
+        </header>
 
-      <section id="editor" class="edit">
-        <div class="plan" aria-hidden="true"></div>
-        <div class="wrap">
-          <div class="sh reveal">
-            <span class="step">3</span>
-            <div><h2>Get your hands dirty</h2></div>
-            <div>
-              <ul class="bul">
-                <li>
-                  <span class="icon" data-icon="edit"></span
-                  ><span><b>An editor with every game.</b> The agents build it alongside the game.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="map"></span><span><b>Make maps</b> with the agent.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="settings"></span
-                  ><span><b>Adjust difficulty</b> and tweak the settings that matter for that game.</span>
-                </li>
-              </ul>
+        <section id="create">
+          <div class="wrap">
+            <div class="sh reveal">
+              <span class="step">1</span>
+              <div><h2>Create a game</h2></div>
+              <div><p>Pick a style family, then pour in the assets you own.</p></div>
+            </div>
+            <div class="molds reveal" id="molds"></div>
+            <div class="press reveal">
+              <div>
+                <ul class="bul" style="margin-bottom: 32px">
+                  <li>
+                    <span class="icon" data-icon="chest"></span
+                    ><span><b>Human-made assets.</b> From Humble, Unity, Unreal and itch, plus map libraries.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="search"></span
+                    ><span><b>Metadata on every asset.</b> So agents find the right piece first time.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="build"></span
+                    ><span
+                      ><b>Curated tools.</b> Agents use tools such as Sprite Forge to make and check game art.</span
+                    >
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="admin"></span
+                    ><span
+                      ><b>Licences kept.</b> Rights tracked per asset from intake. No-AI assets never reach image
+                      generation, private assets never ship, credits stay attached.</span
+                    >
+                  </li>
+                </ul>
+                <ol class="feed">
+                  <li>Licence<span class="icon" data-icon="admin"></span></li>
+                  <li>Unpack<span class="icon" data-icon="layers"></span></li>
+                  <li>Catalog<span class="icon" data-icon="games"></span></li>
+                  <li>Previews<span class="icon" data-icon="eye"></span></li>
+                  <li>Tags<span class="icon" data-icon="pencil"></span></li>
+                  <li>Style family<span class="icon" data-icon="brush"></span></li>
+                  <li>Pixel finish<span class="icon" data-icon="pixel"></span></li>
+                  <li>Search card<span class="icon" data-icon="search"></span></li>
+                </ol>
+              </div>
+              <div class="card">
+                <span class="ok">Licence read</span>
+                <div class="pic">
+                  <img src="/factory/assets/kk-sword_a.webp" alt="Sword from KayKit Fantasy Weapons" />
+                </div>
+                <dl class="mono">
+                  <dt>source</dt>
+                  <dd>KayKit Fantasy Weapons</dd>
+                  <dt>licence</dt>
+                  <dd>CC0 1.0</dd>
+                  <dt>kind</dt>
+                  <dd>weapon / sword</dd>
+                  <dt>family</dt>
+                  <dd>low poly</dd>
+                  <dt>views</dt>
+                  <dd>4 angles, 1 sheet</dd>
+                </dl>
+                <div class="chips">
+                  <span>public site ok</span><span>image gen ok</span><span>one handed</span
+                  ><span>pixel finish ready</span>
+                </div>
+              </div>
             </div>
           </div>
-          <div class="bench reveal">
-            <span class="tape" aria-hidden="true"></span>
-            <div class="laptop">
-              <div class="scr">
-                <img src="/factory/assets/editor-reference.png" alt="Goblin Cellar editor, still reference" />
+        </section>
+
+        <section id="factory" class="floor">
+          <div class="wrap">
+            <div class="sh reveal">
+              <span class="step">2</span>
+              <div><h2>Software factory</h2></div>
+              <div>
+                <ul class="bul">
+                  <li>
+                    <span class="icon" data-icon="agent"></span
+                    ><span><b>Parallel agents.</b> Tickets run in waves; a merge queue lands them.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="person"></span
+                    ><span><b>Role based.</b> Each station loads its own skills.</span>
+                  </li>
+                </ul>
+                <a class="aiur" href="https://aiur.team">Powered by Aiur<span class="icon" data-icon="link"></span></a>
               </div>
-              <div class="base"></div>
+            </div>
+            <div class="grid reveal" id="floorgrid" aria-label="Seven role stations and the merge queue"></div>
+            <div class="perks reveal">
+              <div class="perk">
+                <span class="icon" data-icon="hammer"></span>
+                <div>
+                  <b>Agent <code>gm</code> CLI</b
+                  ><span>Each agent gets exactly the skills, tools, libraries and assets its job needs.</span>
+                </div>
+              </div>
+              <div class="perk">
+                <span class="icon" data-icon="chat"></span>
+                <div>
+                  <b>Shared bus</b
+                  ><span>Agents emit and subscribe to events, declare blockers and unblock each other's work.</span>
+                </div>
+              </div>
+              <div class="perk">
+                <span class="icon" data-icon="bots"></span>
+                <div>
+                  <b>Claude and Codex</b><span>Story points route each ticket to the right model size and skills.</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="editor" class="edit">
+          <div class="plan" aria-hidden="true"></div>
+          <div class="wrap">
+            <div class="sh reveal">
+              <span class="step">3</span>
+              <div><h2>Get your hands dirty</h2></div>
+              <div>
+                <ul class="bul">
+                  <li>
+                    <span class="icon" data-icon="edit"></span
+                    ><span><b>An editor with every game.</b> The agents build it alongside the game.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="map"></span><span><b>Make maps</b> with the agent.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="settings"></span
+                    ><span><b>Adjust difficulty</b> and tweak the settings that matter for that game.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="bench reveal">
+              <span class="tape" aria-hidden="true"></span>
+              <div class="laptop">
+                <div class="scr">
+                  <img src="/factory/assets/editor-reference.png" alt="Goblin Cellar editor, still reference" />
+                </div>
+                <div class="base"></div>
+              </div>
+              <div
+                class="phone"
+                style="
+                  display: grid;
+                  place-items: center;
+                  color: white;
+                  font-weight: 700;
+                  text-align: center;
+                  padding: 12px;
+                "
+              >
+                Mobile editor loop pending
+              </div>
+            </div>
+            <p class="quote reveal" style="margin-top: 72px">Don't let agents have all the fun.</p>
+          </div>
+        </section>
+
+        <section id="review">
+          <div class="wrap">
+            <div class="sh reveal">
+              <span class="step">4</span>
+              <div><h2>Continuous review</h2></div>
+              <div>
+                <ul class="bul">
+                  <li>
+                    <span class="icon" data-icon="decisions"></span
+                    ><span><b>Pictures on every option.</b> Decide by looking.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="send"></span
+                    ><span><b>Picks go straight to the agents.</b> The next round follows.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="check"></span
+                    ><span><b>Rounds until approved.</b> Then it ships.</span>
+                  </li>
+                </ul>
+              </div>
+            </div>
+            <div class="reveal">
+              <div class="toggle" role="group" aria-label="Orientation">
+                <button type="button" aria-pressed="true" data-set="h">
+                  <span class="ori h" aria-hidden="true"></span>Horizontal
+                </button>
+                <button type="button" aria-pressed="false" data-set="v">
+                  <span class="ori v" aria-hidden="true"></span>Vertical
+                </button>
+              </div>
+              <div class="set h" id="set-h"></div>
+              <div class="set v" id="set-v" hidden></div>
+            </div>
+            <div class="cycle reveal" aria-label="The development line">
+              <span class="k">Idea</span><span>Concept mocks</span><span>Prototype</span><span>Playable review</span
+              ><span>Build</span><span class="k">Publish</span>
+            </div>
+          </div>
+        </section>
+
+        <section id="devices" class="devices">
+          <div class="plan" aria-hidden="true"></div>
+          <div class="wrap">
+            <div class="sh reveal">
+              <span class="step">5</span>
+              <div><h2>Support every device</h2></div>
+              <div>
+                <ul class="bul">
+                  <li>
+                    <span class="icon" data-icon="games"></span
+                    ><span><b>Phone, tablet and desktop.</b> Games receive the live viewport and safe areas.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="layers"></span
+                    ><span><b>Art as aspect sets.</b> Phone portrait first, then landscape, tablet and desktop.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="pointer"></span
+                    ><span><b>Touch controls built in.</b> Sticks and buttons with action icons.</span>
+                  </li>
+                  <li>
+                    <span class="icon" data-icon="cloud"></span
+                    ><span><b>Cloud saves.</b> Saves sync to the server every 30 seconds and on pause.</span>
+                  </li>
+                </ul>
+              </div>
             </div>
             <div
-              class="phone"
-              style="
-                display: grid;
-                place-items: center;
-                color: white;
-                font-weight: 700;
-                text-align: center;
-                padding: 12px;
-              "
-            >
-              Mobile editor loop pending
-            </div>
+              class="desk reveal"
+              id="desk"
+              aria-label="The same scene on a monitor, a laptop, a tablet, and a phone in landscape and portrait"
+            ></div>
           </div>
-          <p class="quote reveal" style="margin-top: 72px">Don't let agents have all the fun.</p>
-        </div>
-      </section>
-
-      <section id="review">
-        <div class="wrap">
-          <div class="sh reveal">
-            <span class="step">4</span>
-            <div><h2>Continuous review</h2></div>
+        </section>
+      </div>
+      <section class="ns ns-lt" id="s10">
+        <div class="ns-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="ns-wrap">
+          <div class="ns-sh">
+            <span class="ns-step">6</span>
+            <div><h2>Edit while you play</h2></div>
             <div>
-              <ul class="bul">
+              <ul class="ns-bul">
                 <li>
-                  <span class="icon" data-icon="decisions"></span
-                  ><span><b>Pictures on every option.</b> Decide by looking.</span>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m48 176-8 40 40-8L200 88l-32-32Z" />
+                      <path d="m144 80 32 32" />
+                    </g></svg
+                  ><span>Jump from play to edit in the same game.</span>
                 </li>
                 <li>
-                  <span class="icon" data-icon="send"></span
-                  ><span><b>Picks go straight to the agents.</b> The next round follows.</span>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M96 48 32 72v136l64-24 64 24 64-24V48l-64 24Z" />
+                      <path d="M96 48v136M160 72v136" />
+                    </g></svg
+                  ><span>Pick tiles and props from the game&#39;s packs.</span>
                 </li>
                 <li>
-                  <span class="icon" data-icon="check"></span><span><b>Rounds until approved.</b> Then it ships.</span>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M44 56h168v112H120l-48 40v-40H44Z" />
+                      <path d="M92 112h.01M128 112h.01M164 112h.01" stroke-width="24" />
+                    </g></svg
+                  ><span>Ask for a change. Agents build it.</span>
                 </li>
               </ul>
             </div>
           </div>
-          <div class="reveal">
-            <div class="toggle" role="group" aria-label="Orientation">
-              <button type="button" aria-pressed="true" data-set="h">
-                <span class="ori h" aria-hidden="true"></span>Horizontal
-              </button>
-              <button type="button" aria-pressed="false" data-set="v">
-                <span class="ori v" aria-hidden="true"></span>Vertical
-              </button>
+          <div class="ns-row">
+            <div class="ns-dev" role="img" aria-label="Editor">
+              <div class="ns-scr" data-screen="paired-phone">
+                <img src="/step6-phone-edit.webp" loading="lazy" alt="" />
+              </div>
             </div>
-            <div class="set h" id="set-h"></div>
-            <div class="set v" id="set-v" hidden></div>
-          </div>
-          <div class="cycle reveal" aria-label="The development line">
-            <span class="k">Idea</span><span>Concept mocks</span><span>Prototype</span><span>Playable review</span
-            ><span>Build</span><span class="k">Publish</span>
+            <div class="ns-dev" role="img" aria-label="Editor picks">
+              <div class="ns-scr" data-screen="paired-phone">
+                <img src="/step6-phone-picks.webp" loading="lazy" alt="" />
+              </div>
+            </div>
+            <div class="ns-lap" role="img" aria-label="Editor, desktop">
+              <div class="ns-scr" data-screen="wide-laptop">
+                <img src="/step6-desktop-edit.webp" loading="lazy" alt="" />
+              </div>
+              <div class="ns-base"></div>
+            </div>
           </div>
         </div>
       </section>
 
-      <section id="devices" class="devices">
-        <div class="plan" aria-hidden="true"></div>
-        <div class="wrap">
-          <div class="sh reveal">
-            <span class="step">5</span>
-            <div><h2>Support every device</h2></div>
+      <section class="ns ns-y" id="s6">
+        <div class="ns-wrap">
+          <div class="ns-sh">
+            <span class="ns-step">7</span>
+            <div><h2>Play together, live</h2></div>
             <div>
-              <ul class="bul">
-                <li>
-                  <span class="icon" data-icon="games"></span
-                  ><span><b>Phone, tablet and desktop.</b> Games receive the live viewport and safe areas.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="layers"></span
-                  ><span><b>Art as aspect sets.</b> Phone portrait first, then landscape, tablet and desktop.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="pointer"></span
-                  ><span><b>Touch controls built in.</b> Sticks and buttons with action icons.</span>
-                </li>
-                <li>
-                  <span class="icon" data-icon="cloud"></span
-                  ><span><b>Cloud saves.</b> Saves sync to the server every 30 seconds and on pause.</span>
-                </li>
+              <ul class="ns-bul">
+                <li><span class="icon" data-icon="person"></span><span>Rooms for up to 4 players.</span></li>
+                <li><span class="icon" data-icon="games"></span><span>Every board in sync.</span></li>
+                <li><span class="icon" data-icon="play"></span><span>Drop out, jump back in.</span></li>
               </ul>
             </div>
           </div>
           <div
-            class="desk reveal"
-            id="desk"
-            aria-label="The same scene on a monitor, a laptop, a tablet, and a phone in landscape and portrait"
-          ></div>
+            class="ns-duo"
+            id="duo"
+            role="img"
+            aria-label="Two Blobs VS Blocks screens. Playback shows Player 1 sending trash in a match against the CPU."
+          >
+            <svg class="ns-pipe" viewBox="0 0 1000 1200" aria-hidden="true">
+              <defs>
+                <filter id="goo-f">
+                  <feGaussianBlur in="SourceGraphic" stdDeviation="9" />
+                  <feColorMatrix values="1 0 0 0 0  0 1 0 0 0  0 0 1 0 0  0 0 0 28 -12" />
+                </filter>
+                <radialGradient id="goo-g" cx="0.35" cy="0.3" r="0.75">
+                  <stop offset="0" stop-color="var(--duo-goo-light)" />
+                  <stop offset="0.45" stop-color="var(--duo-goo-middle)" />
+                  <stop offset="1" stop-color="var(--duo-goo-dark)" />
+                </radialGradient>
+              </defs>
+              <path class="edge" d="M240 290V190a80 80 0 0 1 80-80h360a80 80 0 0 1 80 80v100" />
+              <path class="glass" id="pipe-path" d="M240 290V190a80 80 0 0 1 80-80h360a80 80 0 0 1 80 80v100" />
+              <g class="goo" id="goo">
+                <circle cx="500" cy="110" r="26" />
+                <circle cx="462" cy="110" r="18" />
+                <circle cx="434" cy="110" r="11" />
+              </g>
+              <path class="shine" d="M222 290V190a98 98 0 0 1 98-98h360a98 98 0 0 1 98 98v100" />
+              <g class="joint">
+                <rect x="186" y="262" width="108" height="36" rx="8" />
+                <rect x="706" y="262" width="108" height="36" rx="8" />
+                <rect x="372" y="62" width="32" height="96" rx="8" />
+                <rect x="596" y="62" width="32" height="96" rx="8" />
+              </g>
+              <g class="rivet">
+                <circle cx="206" cy="280" r="6" />
+                <circle cx="274" cy="280" r="6" />
+                <circle cx="726" cy="280" r="6" />
+                <circle cx="794" cy="280" r="6" />
+                <circle cx="388" cy="80" r="6" />
+                <circle cx="388" cy="140" r="6" />
+                <circle cx="612" cy="80" r="6" />
+                <circle cx="612" cy="140" r="6" />
+              </g>
+            </svg>
+            <div class="ns-dev ns-hand p1">
+              <div class="ns-scr">
+                <video muted playsinline preload="metadata" poster="/factory/canvas/blobs-player-one.jpg"></video>
+              </div>
+            </div>
+            <div class="ns-dev ns-hand p2">
+              <div class="ns-scr">
+                <video muted playsinline preload="metadata" poster="/factory/canvas/blobs-player-two.jpg"></video>
+              </div>
+            </div>
+          </div>
         </div>
       </section>
-
-      <section class="end">
-        <img class="mark" src="/hero/logo.webp" alt="Open Game Maker" />
-        <h2>Start the line.</h2>
-        <div class="acts">
-          <a class="btn hz" href="/signin">Try it<span class="icon" data-icon="play"></span></a>
-          <a class="btn ol" href="/setup">Self-host<span class="icon" data-icon="build"></span></a>
+      <section class="ns ns-lt" id="s7">
+        <div class="ns-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="ns-wrap">
+          <div class="ns-sh">
+            <span class="ns-step">8</span>
+            <div><h2>Every screen</h2></div>
+            <div>
+              <ul class="ns-bul">
+                <li>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="40" y="40" width="72" height="72" rx="12" />
+                      <rect x="144" y="40" width="72" height="72" rx="12" />
+                      <rect x="40" y="144" width="72" height="72" rx="12" />
+                      <rect x="144" y="144" width="72" height="72" rx="12" />
+                    </g></svg
+                  ><span>Phone, tablet and desktop.</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="m32 176 96 56 96-56" />
+                      <path d="m32 128 96 56 96-56" />
+                      <path d="m32 80 96 56 96-56-96-56Z" />
+                    </g></svg
+                  ><span>Portrait or landscape.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div class="ns-row">
+            <div class="ns-lapw">
+              <div class="ns-lap" role="img" aria-label="Desktop">
+                <div class="ns-scr" data-screen="laptop">
+                  <img src="/factory/canvas/dusk-helm-desktop.jpg" loading="lazy" alt="" />
+                </div>
+                <div class="ns-base"></div>
+              </div>
+              <img
+                class="ns-pad"
+                src="/factory/canvas/controller.svg"
+                loading="lazy"
+                alt="A game controller in front of the laptop"
+              />
+            </div>
+            <div class="ns-dev ns-tab" role="img" aria-label="Tablet">
+              <div class="ns-scr" data-screen="tablet">
+                <img src="/factory/canvas/dusk-helm-tablet.jpg" loading="lazy" alt="" />
+              </div>
+            </div>
+            <div class="ns-dev ns-portrait" role="img" aria-label="Phone portrait">
+              <div class="ns-scr" data-screen="phone-portrait">
+                <img src="/factory/canvas/dusk-helm-phone-portrait.jpg" loading="lazy" alt="" />
+              </div>
+            </div>
+            <div class="ns-dev" role="img" aria-label="Phone landscape">
+              <div class="ns-scr" data-screen="phone-landscape">
+                <img src="/factory/canvas/dusk-helm-phone-landscape.jpg" loading="lazy" alt="" />
+              </div>
+            </div>
+          </div>
         </div>
-        <div class="crew" id="crew" aria-hidden="true"></div>
-        <div class="foot">
-          <a href="https://aiur.team">Powered by Aiur</a><a href="/setup">Setup guide</a
-          ><a href="/signin">Open the app</a>
+      </section>
+      <section class="ns ns-y" id="s8">
+        <div class="ns-wrap">
+          <div class="ns-sh">
+            <span class="ns-step">9</span>
+            <div><h2>Pick a game</h2></div>
+            <div>
+              <ul class="ns-bul">
+                <li>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <rect x="40" y="40" width="72" height="72" rx="12" />
+                      <rect x="144" y="40" width="72" height="72" rx="12" />
+                      <rect x="40" y="144" width="72" height="72" rx="12" />
+                      <rect x="144" y="144" width="72" height="72" rx="12" />
+                    </g></svg
+                  ><span>Every game you can play or edit.</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z" />
+                      <circle cx="128" cy="128" r="40" />
+                    </g></svg
+                  ><span>Trailer, tags and plays up front.</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M88 56v144l112-72Z" />
+                    </g></svg
+                  ><span>Play or Edit in one tap.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div class="ns-row">
+            <div class="ns-dev" role="img" aria-label="Games">
+              <div class="ns-scr" data-screen="games-portrait">
+                <div class="ns-fit">
+                  <img src="/factory/canvas/games-phone.webp" loading="lazy" alt="" />
+                </div>
+              </div>
+            </div>
+            <div class="ns-dev" role="img" aria-label="Games, landscape">
+              <div class="ns-scr" data-screen="games-landscape">
+                <div class="ns-fit">
+                  <img src="/factory/canvas/games-landscape.webp" loading="lazy" alt="" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ns ns-lt" id="s9">
+        <div class="ns-glow" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="ns-wrap">
+          <div class="ns-sh">
+            <span class="ns-step">10</span>
+            <div><h2>Every asset you own</h2></div>
+            <div>
+              <ul class="ns-bul">
+                <li>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <g transform="scale(10.667)" stroke-width="1.5">
+                        <rect x="3" y="9" width="18" height="11" rx="1" />
+                        <path d="M3 9a9 4 0 0 1 18 0M12 12v3" />
+                      </g>
+                    </g></svg
+                  ><span>Bring your own assets.</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path d="M128 216S28 160 28 92a50 50 0 0 1 100-16 50 50 0 0 1 100 16c0 68-100 124-100 124Z" />
+                    </g></svg
+                  ><span>Support human artists, made easy.</span>
+                </li>
+                <li>
+                  <svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+                    <g
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="16"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <path
+                        d="M128 24 40 56v64c0 56 36 96 88 112 52-16 88-56 88-112V56Zm0 72a24 24 0 1 0 0 48 24 24 0 0 0 0-48Zm-40 80c12-18 27-24 40-24s28 6 40 24"
+                      />
+                    </g></svg
+                  ><span>Asset licenses are guard rails.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+          <div class="ns-row">
+            <div class="ns-lap" role="img" aria-label="Catalogue, desktop">
+              <div class="ns-scr" data-screen="wide-laptop">
+                <div class="ns-fit">
+                  <img src="/factory/canvas/catalogue-desktop.webp" loading="lazy" alt="" />
+                </div>
+              </div>
+              <div class="ns-base"></div>
+            </div>
+            <div class="ns-dev" role="img" aria-label="Audio preview">
+              <div class="ns-scr" data-screen="paired-phone">
+                <div class="ns-fit">
+                  <img src="/factory/canvas/catalogue-audio.webp" loading="lazy" alt="" />
+                </div>
+              </div>
+            </div>
+            <div class="ns-dev" role="img" aria-label="Model preview">
+              <div class="ns-scr" data-screen="paired-phone">
+                <div class="ns-fit">
+                  <img src="/factory/canvas/catalogue-model.webp" loading="lazy" alt="" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section class="ns ns-end" id="end">
+        <img class="ns-mark" src="/hero/logo.webp" alt="Open Game Maker" />
+        <div class="ns-acts">
+          <a class="ns-btn btn hz" href="/signin"
+            >Try it<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M88 56v144l112-72Z" />
+              </g></svg></a
+          ><a class="ns-btn btn ol" href="/setup"
+            >Host it<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true">
+              <g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">
+                <g transform="rotate(35 128 136)"><path d="M68 52h104v48H68ZM120 100v128M172 64h20v24h-20" /></g>
+              </g></svg
+          ></a>
         </div>
       </section>
     </main>

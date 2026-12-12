@@ -7,7 +7,7 @@
   --dark:#1d1b16;
   --green:#94d742;--yellow:#ffbf32;--orange:#ff9133;--red:#f76d67;--red-ink:#ff9b8f;--blue:#74c8ed;--aqua:#6fd6b4;--purple:#d795e4;--pink:#eca2b8;
   --mineral-1:#05cde6;--mineral-2:#168efd;--mineral-3:#4146ff;--gas-1:#b7f171;--gas-2:#46c46a;--gas-3:#1f8a52;
-  --glass-fill:rgba(24,22,32,.55);--glass-fill-strong:rgba(30,27,40,.88);--glass-blur:blur(22px) saturate(1.4);
+  --glass-fill:rgba(24,22,32,.55);--card-fill:rgba(14,13,20,.3);--card-fill-hi:rgba(14,13,20,.42);--card-gloss:linear-gradient(180deg,rgba(255,255,255,.1),rgba(255,255,255,.02) 45%,rgba(255,255,255,0) 80%);--glass-fill-strong:rgba(30,27,40,.88);--glass-blur:blur(22px) saturate(1.4);
   --edge-top:rgba(242,234,214,.05);--edge-bottom:rgba(242,234,214,.42);
   --gloss:linear-gradient(180deg,rgba(255,255,255,.24),rgba(255,255,255,.04) 50%,rgba(255,255,255,0) 51%);
   --r-xs:8px;--r-sm:12px;--r-md:16px;--r-lg:20px;--r-xl:28px;--r-pill:999px;
@@ -50,17 +50,19 @@
 .pane.tint{--k:var(--purple);background:color-mix(in srgb,var(--k) 14%,var(--glass-fill));--edge:linear-gradient(to bottom,color-mix(in srgb,var(--k) 18%,transparent),var(--k))}
 .sheet{position:absolute;left:10px;right:10px;bottom:10px;top:10px;border-radius:var(--r-xl);display:flex;flex-direction:column;overflow:hidden}
 .scrim{position:absolute;inset:0;background:rgba(15,14,22,.5);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px)}
-.well{border-radius:var(--r-md);background:rgba(57,54,67,.45);border:1px solid rgba(242,234,214,.08)}
+.well{border-radius:var(--r-md);background:var(--card-fill);border:1px solid rgba(242,234,214,.08)}
 
 /* orbs: round glossy glass buttons (icon only; words in aria-label) */
 .orb{position:relative;width:48px;height:48px;flex:none;border-radius:50%;display:grid;place-items:center;padding:0;color:var(--ink);
   border:1px solid rgba(255,255,255,.38);background:var(--gloss),rgba(55,51,64,.5);
   box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 22px rgba(0,0,0,.3);-webkit-backdrop-filter:blur(14px) saturate(1.35);backdrop-filter:blur(14px) saturate(1.35)}
 .orb.sm{width:40px;height:40px}.orb.lg{width:60px;height:60px}
-.orb.go{background:var(--gloss),var(--green);color:var(--dark);border-color:rgba(255,255,255,.55)}
-.orb.new{background:var(--gloss),var(--yellow);color:var(--dark);border-color:rgba(255,255,255,.55)}
-.orb.rec{background:var(--gloss),var(--red);color:var(--dark)}
-.orb.live{background:var(--gloss),color-mix(in srgb,var(--purple) 70%,#2a2140);color:var(--dark)}
+.orb.go{--c:var(--green);background:var(--gloss),var(--green);color:var(--dark);border-color:rgba(255,255,255,.55)}
+.orb.new{--c:var(--yellow);background:var(--gloss),var(--yellow);color:var(--dark);border-color:rgba(255,255,255,.55)}
+.orb.rec{--c:var(--red);background:var(--gloss),var(--red);color:var(--dark)}
+/* Bright buttons glow everywhere (Kevin 2026-12-11: "i do like the glow of the bright buttons we have in design, lets make that true everywhere"): the .btn.go glow, on bright orbs and action pills too. */
+.orb.go,.orb.new,.orb.rec,.orb.live,.act.go,.act.danger{box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 12px 30px -10px var(--c)}
+.orb.live{--c:var(--purple);background:var(--gloss),color-mix(in srgb,var(--purple) 70%,#2a2140);color:var(--dark)}
 .dot{position:absolute;top:-3px;right:-3px;min-width:20px;height:20px;padding:0 6px;border-radius:10px;display:grid;place-items:center;font:800 12px/1 var(--body);background:var(--orange);color:var(--dark);box-shadow:0 0 0 2px var(--night-2)}
 .ring{position:absolute;inset:-4px;border-radius:50%;pointer-events:none}
 
@@ -93,7 +95,7 @@
 .bar.thin{height:6px}
 
 /* rows */
-.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-radius:18px;background:rgba(57,54,67,.5);border:1px solid rgba(242,234,214,.08);width:100%;text-align:left;color:var(--ink)}
+.row{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px;border-radius:18px;background:var(--card-fill);border:1px solid rgba(242,234,214,.08);width:100%;text-align:left;color:var(--ink)}
 .row .grow{flex:1;min-width:0}
 .row .t{font:600 17px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .row .s{font:700 13px/1.3 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -128,7 +130,7 @@
 .res img,.res svg{width:22px;height:22px;object-fit:contain}
 .res .sep{width:1px;height:18px;background:var(--rule);margin:0 4px}
 .res.low{border-color:var(--orange)}.res.out{border-color:var(--red)}
-.meter{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:var(--r-md);background:rgba(57,54,67,.42)}
+.meter{display:flex;flex-direction:column;gap:6px;padding:12px 14px;border-radius:var(--r-md);background:var(--card-fill)}
 .meter .hd{display:flex;align-items:center;gap:8px;font:600 16px/1 var(--display)}
 .meter .hd b{margin-left:auto;font:700 17px/1 var(--display)}
 .meter .bar.min>b{background:linear-gradient(90deg,var(--mineral-1),var(--mineral-3))}
@@ -205,6 +207,53 @@
 .spawn img{width:40px;height:40px;object-fit:contain;image-rendering:pixelated}
 .spawn .dot{background:var(--blue)}
 .act{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 14px;border-radius:999px;font:700 14px var(--body);color:var(--ink);border:1px solid rgba(255,255,255,.26);background:var(--gloss),rgba(57,54,67,.6)}
-.act.danger{color:var(--dark);background:var(--gloss),var(--red);border-color:rgba(255,255,255,.5)}
-.act.go{color:var(--dark);background:var(--gloss),var(--green);border-color:rgba(255,255,255,.5)}
+.act.danger{--c:var(--red);color:var(--dark);background:var(--gloss),var(--red);border-color:rgba(255,255,255,.5)}
+.act.go{--c:var(--green);color:var(--dark);background:var(--gloss),var(--green);border-color:rgba(255,255,255,.5)}
 .chg-n{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--yellow);color:var(--dark);font:800 12px/1 var(--body)}
+
+/* Prod glass rim and gloss (Kevin 2026-12-11 picks: "prod glossy glass borders"). Opt-in: class "rim" on an artboard's
+   root. Values from apps/web/src/glass-tokens.css (component.rim, glass.gloss; core #2422): one thin ring brightest at
+   the top and bottom, shading softly at the sides, and a smooth gloss with no hard midline. */
+.rim{--rim-grad:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,.14) 22%,rgba(0,0,0,.22) 50%,rgba(255,255,255,.14) 78%,rgba(255,255,255,.45));
+  --gloss:linear-gradient(180deg,rgba(255,255,255,.2),rgba(255,255,255,.06) 45%,rgba(255,255,255,0) 80%,rgba(255,255,255,.05));
+  --lt:rgba(255,255,255,.55);--dk:rgba(0,0,0,.22)}
+.rim .pane::before,.rim .opt::before,.rim .seg::before{background:var(--rim-grad)}
+.rim .btn:not(.ghost):not(.glassy),.rim .orb,.rim .res,.rim .row,.rim .seg,.rim .input{border-color:transparent}
+.rim .row,.rim .seg,.rim .field{position:relative}
+.rim .btn:not(.ghost):not(.glassy)::after,.rim .orb::after,.rim .res::after,.rim .row::after,.rim .seg::before{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.rim .input{border-color:rgba(255,255,255,.38) rgba(0,0,0,.28);box-shadow:0 2px 8px rgba(0,0,0,.16)}
+.rim .row{background:var(--card-gloss),var(--card-fill)}
+.cat.rim .gb::before,.cat.rim .gf::before,.cat.rim .ngames::before,.cat.rim .qt::before,.cat.rim .fprev::before{background:var(--rim-grad)}
+.cat.rim .gb{background-image:var(--gloss)}.cat.rim .qt{background-image:var(--card-gloss)}
+
+/* Sound cards (New Game sound step, Kevin 2026-12-11): canvas album nesting inside prod's glass row card; every album
+   shows its art and every track its waveform (core #2538, waveforms from intake #2517). */
+.cat .mgrp.mcard{position:relative;gap:0;padding:8px 6px 6px;border-radius:18px;background:var(--card-gloss),var(--card-fill)}
+.cat .mgrp.mcard::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,rgba(242,234,214,.08));
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.cat .mcard .mpk{padding:2px 4px 8px 2px}
+.cat .mcard .mpk .h3{font:700 18px/1.15 var(--display)}
+.cat .mcard .mrow{min-height:60px;padding:6px 4px 6px 2px;border-top:1px solid rgba(242,234,214,.07);border-radius:0}
+.cat .mcard .mrow .t{display:flex;flex-direction:column;gap:4px}
+.cat .mcard .mrow .t>.tl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat .mwv{display:flex;align-items:center;gap:8px;min-width:0}
+.cat .mwv .sub{flex:none;font-size:12px;font-variant-numeric:tabular-nums}
+.cat .wv{flex:0 1 auto;min-width:0;display:flex;align-items:center;gap:1.5px;height:20px;overflow:hidden}
+.cat .wv i{flex:0 1 3px;min-width:1.5px;border-radius:1px;background:rgba(242,234,214,.42)}
+.cat .mrow:has(.mplay[aria-pressed="true"]) .wv i{background:var(--acc)}
+
+/* User list (Kevin 2026-12-12, core #2583): the one component for every list of users (Users, Admin, game Access):
+   one glass card with divided rows, the avatar coloured by role (admin blue, maker purple, player green, owner yellow). */
+.ulist{position:relative;border-radius:var(--r-lg);background:var(--card-gloss),var(--card-fill);border:1px solid rgba(242,234,214,.08);overflow:hidden}
+.ulist .u{display:flex;align-items:center;gap:12px;min-height:60px;padding:10px 10px 10px 14px;width:100%;border:0;background:transparent;color:var(--ink);text-align:left;font:inherit;text-decoration:none}
+.ulist .u+.u{box-shadow:inset 0 1px 0 rgba(242,234,214,.08)}
+.ulist .grow{flex:1;min-width:0}
+.ulist .t{font:600 17px/1.2 var(--display);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ulist .s{display:flex;align-items:center;gap:10px;font:700 13px/1.3 var(--body);color:var(--muted);white-space:nowrap;overflow:hidden}
+.ulist .chev{color:var(--muted)}
+.ua{--k:rgba(242,234,214,.14);width:38px;height:38px;border-radius:50%;display:grid;place-items:center;flex:none;font:700 17px var(--display);color:var(--dark);background:var(--gloss),var(--k)}
+.ua.admin{--k:var(--blue)}.ua.maker{--k:var(--purple)}.ua.player{--k:var(--green)}.ua.owner{--k:var(--yellow)}.ua.invited{color:var(--ink)}
+.rim .ulist{border-color:transparent}
+.rim .ulist::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad);
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}

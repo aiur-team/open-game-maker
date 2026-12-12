@@ -36,11 +36,7 @@
 }
 
 .ogm-glass-menu-item.ogm-glass-card[data-card-emphasis='attention']::before {
-  background: linear-gradient(
-    180deg,
-    var(--ogm-role-needs-you),
-    color-mix(in srgb, var(--ogm-role-needs-you) 45%, transparent)
-  );
+  background: var(--ogm-component-card-attention-rim);
 }
 
 .ogm-glass-card-image {
@@ -52,10 +48,5 @@
   border-radius: inherit;
   object-fit: cover;
   pointer-events: none;
-  mask-image: linear-gradient(
-    180deg,
-    var(--ogm-ground-night) 30%,
-    color-mix(in srgb, var(--ogm-ground-night) 50%, transparent) 62%,
-    transparent 92%
-  );
+  mask-image: var(--ogm-component-card-image-mask);
 }

@@ -2,13 +2,14 @@ import { access, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { schema } from '@ogm/db';
 import { ImageSlots, type SlotId, type ViewportId } from '@ogm/contracts';
-import { buildDir } from '@ogm/games-host/layout';
+import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import type { DisplayImage } from '../builds/display-images.js';
 import { canAccessDraft, issueGrant } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import type { Principal } from '@ogm/contracts';
+import { completeBuildTrailerFile } from './main-trailer.js';
 
 const exists = async (path: string) =>
   access(path).then(
@@ -132,18 +133,10 @@ async function manifestMedia(directory: string): Promise<{
   }
 }
 
-/** Media belongs to the current main build; display variants have their own content address. */
-export async function gameMedia(
-  deps: AppDeps,
-  gameIds: string[],
-  viewer?: {
-    principal: Extract<Principal, { kind: 'user' }>;
-    headers: Headers;
-  },
-  operatorHeaders?: Headers,
-) {
-  if (!gameIds.length) return new Map();
-  const branches = deps.db
+/** Resolve the build used for public card media alongside the current main draft. */
+export function gameMediaBuilds(deps: AppDeps, gameIds: string[]) {
+  if (!gameIds.length) return [];
+  return deps.db
     .select({
       gameId: schema.branches.gameId,
       draftBuildId: schema.branches.latestBuildId,
@@ -164,6 +157,20 @@ export async function gameMedia(
     .leftJoin(schema.releases, eq(schema.releases.id, schema.games.publishedReleaseId))
     .where(and(inArray(schema.branches.gameId, gameIds), eq(schema.branches.name, 'main')))
     .all();
+}
+
+/** Media belongs to the current main build; display variants have their own content address. */
+export async function gameMedia(
+  deps: AppDeps,
+  gameIds: string[],
+  viewer?: {
+    principal: Extract<Principal, { kind: 'user' }>;
+    headers: Headers;
+  },
+  operatorHeaders?: Headers,
+) {
+  if (!gameIds.length) return new Map();
+  const branches = gameMediaBuilds(deps, gameIds);
   const entries: Array<
     readonly [
       string,
@@ -199,10 +206,10 @@ export async function gameMedia(
           } catch {
             return [gameId, {}] as const;
           }
-          if (!(await exists(join(directory, '.complete')))) return [gameId, {}] as const;
+          if (!(await isComplete(directory))) return [gameId, {}] as const;
           const [cover, trailer, manifest] = await Promise.all([
             exists(join(directory, 'media/thumbnail.png')),
-            exists(join(directory, 'media/trailer-landscape.mp4')),
+            completeBuildTrailerFile(directory),
             manifestMedia(directory),
           ]);
           const origin = viewer ? '/api/v1/artifacts/media' : deps.config.gamesOrigin.replace(/\/$/, '');

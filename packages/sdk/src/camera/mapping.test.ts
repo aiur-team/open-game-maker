@@ -3,6 +3,16 @@ import { describe, expect, it } from 'vitest';
 import { defaultInputMapping } from './mapping.js';
 
 describe('defaultInputMapping', () => {
+  it('maps rig actions to positional gamepad bindings', () => {
+    expect(defaultInputMapping('iso').gamepad).toEqual({
+      move: 'leftStick',
+      look: 'rightStick',
+      jump: 'south',
+      attack: 'west',
+      use: 'east',
+    });
+  });
+
   it('reserves pointer lock and two-stick touch for first-person play', () => {
     expect(defaultInputMapping('fps')).toMatchObject({ pointerLock: true, touch: 'two-stick' });
     expect(defaultInputMapping('iso')).toMatchObject({ pointerLock: false, touch: 'stick' });

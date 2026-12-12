@@ -19,6 +19,8 @@ approved scenes, not constants.
 5. **Tall props and trees**: depth-sorted sprites, solid at their origin cell.
 6. **Overlays**: canopy shadow, cloud shadows, light (gm-hd2d).
 
+Playable room props follow the separate [purposeful room dressing](scene-dressing.md) budgets; the natural scatter and boundary densities below do not override them.
+
 ## Natural distribution
 
 - **Spacing plus density.** Natural placement is blue noise (a minimum spacing) modulated by a low-frequency density

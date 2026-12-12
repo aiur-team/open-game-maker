@@ -12,9 +12,11 @@ it('keeps the retired product name out of active text', () => {
     .split('\0')
     .filter(Boolean);
   const historical = /^(?:prototypes\/|docs\/(?:handoff|research|plans\/ogm-v1-build)\/|docs\/spec\/.*-v0\.)/;
+  // The canvas source is kept byte-for-byte. Its boards are design references and are never served by the site.
+  const canvasBoard = /^docs\/design\/site-canvas\/[^/]+\.dc\.html$/;
   const retiredName = new RegExp(`Maker ${'2000'}`, 'i');
   const matches = files.filter((file) => {
-    if (historical.test(file) || !lstatSync(resolve(root, file)).isFile()) return false;
+    if (historical.test(file) || canvasBoard.test(file) || !lstatSync(resolve(root, file)).isFile()) return false;
     const content = readFileSync(resolve(root, file));
     return !content.includes(0) && retiredName.test(content.toString('utf8'));
   });

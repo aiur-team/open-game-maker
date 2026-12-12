@@ -117,23 +117,10 @@ function wideBoardSnapshot() {
 export function ActivityBoard({ entries }: { entries: readonly ActivityEntry[] }) {
   const [pair, setPair] = useState<string>('active');
   const wideBoard = useSyncExternalStore(subscribeWideBoard, wideBoardSnapshot, () => false);
-  // The two feeds can overlap. The board shows one current status, keeping a confirmed
-  // completion until there is evidence that the ticket started again.
-  const currentByKey = new Map(entries.filter(({ bucket }) => bucket === 'closed').map((entry) => [entry.key, entry]));
-  for (const entry of entries) {
-    if (entry.bucket === 'closed') continue;
-    const completed = currentByKey.get(entry.key);
-    if (
-      !completed ||
-      (entry.startedAt !== undefined && completed.endedAt !== undefined && entry.startedAt > completed.endedAt)
-    ) {
-      currentByKey.set(entry.key, entry);
-    }
-  }
   return (
     <section className="activity-board" aria-label="Activity board">
       {BOARD_COLUMNS.map(([bucket, label]) => {
-        const column = entries.filter((entry) => entry.bucket === bucket && currentByKey.get(entry.key) === entry);
+        const column = entries.filter((entry) => entry.bucket === bucket);
         const visibleInPair = pair === (bucket === 'you' || bucket === 'work' ? 'active' : 'later');
         return (
           <GlassPane
