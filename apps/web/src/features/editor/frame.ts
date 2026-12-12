@@ -200,11 +200,12 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   type PlacementRequest = {
     prefab: string;
     pose: Pose;
-    timeoutMs: number;
+    timer: ReturnType<typeof setTimeout>;
+    settled: boolean;
     resolve(result: PlacementResult): void;
   };
   const placementQueue: PlacementRequest[] = [];
-  let activePlacement: (PlacementRequest & { timer: ReturnType<typeof setTimeout>; settled: boolean }) | undefined;
+  let activePlacement: PlacementRequest | undefined;
   let stopPlacement: () => void = () => undefined;
   const saveLoadErrors = new Set<(message: string) => void>();
   let pendingStartupRestore: { resolve(): void; reject(error: Error): void } | undefined;
@@ -468,24 +469,24 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       startupWrites.push(save);
     }
   });
+  const settlePlacement = (request: PlacementRequest, result: PlacementResult) => {
+    if (request.settled) return;
+    request.settled = true;
+    clearTimeout(request.timer);
+    request.resolve(result);
+  };
   const finishPlacement = (result: PlacementResult) => {
     const request = activePlacement;
     if (request === undefined) return;
-    clearTimeout(request.timer);
     activePlacement = undefined;
-    if (!request.settled) request.resolve(result);
+    settlePlacement(request, result);
     sendNextPlacement();
   };
   const sendNextPlacement = () => {
     if (disposed || activePlacement !== undefined) return;
     const request = placementQueue.shift();
     if (request === undefined) return;
-    const timer = setTimeout(() => {
-      if (activePlacement === undefined || activePlacement.resolve !== request.resolve) return;
-      activePlacement.settled = true;
-      request.resolve({ ok: false, reason: 'Placement validation timed out.' });
-    }, request.timeoutMs);
-    activePlacement = { ...request, timer, settled: false };
+    activePlacement = request;
     frame.send('editor.validatePlacement', { prefab: request.prefab, pose: request.pose });
   };
   stopPlacement = frame.on('editor.placement', finishPlacement);
@@ -663,7 +664,18 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     },
     validatePlacement: (prefab, pose, timeoutMs = 3_000) =>
       new Promise((resolve) => {
-        placementQueue.push({ prefab, pose, timeoutMs, resolve });
+        if (disposed) {
+          resolve({ ok: false, reason: 'Game closed.' });
+          return;
+        }
+        const timer = setTimeout(() => {
+          const index = placementQueue.indexOf(request);
+          if (index >= 0) placementQueue.splice(index, 1);
+          // Keep a timed-out request that reached the game in the active slot to absorb its untagged reply.
+          settlePlacement(request, { ok: false, reason: 'Placement validation timed out.' });
+        }, timeoutMs);
+        const request: PlacementRequest = { prefab, pose, timer, settled: false, resolve };
+        placementQueue.push(request);
         sendNextPlacement();
       }),
     back: () => frame.send('navigation.back', {}),
@@ -770,12 +782,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopEditorPanels();
       for (const stop of stopRoomMessages) stop();
       if (activePlacement !== undefined) {
-        clearTimeout(activePlacement.timer);
-        if (!activePlacement.settled) activePlacement.resolve({ ok: false, reason: 'Game closed.' });
+        settlePlacement(activePlacement, { ok: false, reason: 'Game closed.' });
         activePlacement = undefined;
       }
       for (const request of placementQueue.splice(0)) {
-        request.resolve({ ok: false, reason: 'Game closed.' });
+        settlePlacement(request, { ok: false, reason: 'Game closed.' });
       }
       frame.iframe?.removeEventListener('load', onEntryLoad);
       frame.dispose();
