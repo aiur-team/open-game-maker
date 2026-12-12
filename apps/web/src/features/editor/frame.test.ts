@@ -546,6 +546,70 @@ describe('game frame adapter', () => {
     controller.dispose();
   });
 
+  it('ignores late scene snapshots after Play is requested', async () => {
+    let finishPlay!: () => void;
+    const pendingPlay = new Promise<void>((resolve) => {
+      finishPlay = resolve;
+    });
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+      changeLiveMode: vi.fn((mode: 'play' | 'edit') => (mode === 'play' ? pendingPlay : Promise.resolve())),
+      applyScene: vi.fn().mockResolvedValue(undefined),
+    };
+    let options: GameFrameOptions | undefined;
+    const onLiveEditError = vi.fn();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      allowLiveEdit: true,
+      onLiveEditError,
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+    });
+    const scene = {
+      schemaVersion: 1,
+      game: 'game',
+      scene: 'room',
+      packAdapter: 'test',
+      layers: {},
+      objects: {},
+      hd2d: {},
+    } as const;
+    try {
+      options!.onReady!({ ...manifest, capabilities: ['live-edit'] } as GameManifest, [], false);
+      await controller.switchLiveMode!('edit');
+      controller.applyScene!(scene);
+      const switching = controller.switchLiveMode!('play');
+      await vi.waitFor(() => expect(frame.changeLiveMode).toHaveBeenCalledWith('play'));
+      controller.applyScene!({ ...scene, scene: 'late-during-play-request' });
+      finishPlay();
+      await switching;
+      controller.applyScene!({ ...scene, scene: 'late-after-play-ack' });
+
+      await controller.switchLiveMode!('edit');
+      const nextScene = { ...scene, scene: 'next-room' };
+      controller.applyScene!(nextScene);
+      await controller.switchLiveMode!('play');
+
+      expect(frame.applyScene.mock.calls).toEqual([[scene], [nextScene]]);
+      expect(onLiveEditError).not.toHaveBeenCalled();
+    } finally {
+      finishPlay();
+      controller.dispose();
+    }
+  });
+
   it.each([
     ['coalesces updates to the same scene', 'room', [1, 3], false],
     ['preserves updates to different scenes', 'other-room', [1, 2, 3], false],

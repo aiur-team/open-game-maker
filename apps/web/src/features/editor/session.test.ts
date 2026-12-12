@@ -6,7 +6,7 @@ import { canonical, reduce } from '@ogm/design-log/browser';
 import { ApiError } from '../../lib/api/client';
 import type { DesignSnapshot, TransactionBody, TransactionPostResult } from './api';
 import { createEditorSession as createSession, type EditorSessionOptions } from './session';
-import { createIntent } from './transactions';
+import { createIntent, deleteEntityIntent } from './transactions';
 import { assetChoice, buildId, doc, entityId, intent, setup as setupSession, snapshot } from './session-test-fixtures';
 
 const createEditorSession = (options: EditorSessionOptions) => createSession({ ...options, liveEdit: true });
@@ -1121,6 +1121,24 @@ it('does not undo over a later remote change', async () => {
   expect(postTransaction).toHaveBeenCalledOnce();
   expect(store.getState().doc.entities[entityId]!.props['enemy.speed']).toBe(8);
   expect(store.getState()).toMatchObject({ canUndo: false, error: expect.stringContaining('before undoing') });
+});
+
+it('can resume play when a streamed deletion invalidates a redo', async () => {
+  const { store, postTransaction } = setup([
+    { ok: true, rev: 5 },
+    { ok: true, rev: 6 },
+  ]);
+  await store.getState().submit(intent());
+  await store.getState().undo();
+  expect(store.getState().canRedo).toBe(true);
+  const deletion = deleteEntityIntent(store.getState().doc, entityId, 'Removed skeleton');
+  store.getState().receive({ rev: 7, baseRev: 6, patches: deletion.patches, inverse: deletion.inverse } as Transaction);
+
+  await store.getState().redo();
+
+  expect(postTransaction).toHaveBeenCalledTimes(2);
+  expect(store.getState()).toMatchObject({ doc: deletion.doc, headRev: 7, saved: 'saved', canRedo: false });
+  await expect(store.getState().flush()).resolves.toBe(true);
 });
 
 it('does not replay an inverse command after an undo conflict', async () => {

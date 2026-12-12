@@ -792,7 +792,13 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     },
     switchLiveMode,
     applyScene: (doc) => {
-      if (!liveAllowed() || !current.manifest?.capabilities.includes('live-edit') || !frame.applyScene) return;
+      if (
+        requestedLiveMode !== 'edit' ||
+        !liveAllowed() ||
+        !current.manifest?.capabilities.includes('live-edit') ||
+        !frame.applyScene
+      )
+        return;
       // Coalesce updates to this scene and retain the order of the remaining snapshots.
       pendingScenes.delete(doc.scene);
       pendingScenes.set(doc.scene, { doc });

@@ -29,7 +29,8 @@ import { rebaseSceneEdit, SceneAutosave } from './scene-autosave';
 import './map-editor.css';
 
 type Tool = 'select' | 'paint' | 'erase';
-type Draft = { rev: number; saved: SceneDoc; history: History; sprites: Sprites };
+// A map may unmount before its saved document is handed to the running frame.
+type Draft = { rev: number; saved: SceneDoc; history: History; sprites: Sprites; liveChanged?: boolean };
 
 /**
  * Unsaved work per scene, kept while the page lives: Play leaves edit mode and unmounts the editor, and coming back
@@ -104,7 +105,8 @@ export function MapEditor({
   onLiveScene?(doc: SceneDoc): void;
   sessionKey?: string;
   canWrite?(): boolean;
-  registerFlush?(flush: (() => Promise<SceneDoc | undefined>) | undefined): void;
+  /** Return the saved edit, null for an unchanged scene, or undefined when saving failed. */
+  registerFlush?(flush: (() => Promise<SceneDoc | null | undefined>) | undefined): void;
 }) {
   const key = JSON.stringify([sessionKey, gameId, scene]);
   const [draft, setDraftState] = useState<Draft | undefined>(() => drafts.get(key));
@@ -112,15 +114,15 @@ export function MapEditor({
   const sceneAvailable = !!draft && !failed && draft.history.present.scene === scene;
   const setDraft = (next: Draft) => {
     const previous = drafts.get(key);
-    drafts.set(key, next);
-    setDraftState(next);
-    if (
+    const shouldAutosave =
       onLiveScene &&
       previous &&
       next.history.present !== previous.history.present &&
-      next.history.present !== next.saved
-    )
-      void autosaveFor(key, gameId, scene, canWrite).flush();
+      next.history.present !== next.saved;
+    const updated = shouldAutosave || previous?.liveChanged ? { ...next, liveChanged: true } : next;
+    drafts.set(key, updated);
+    setDraftState(updated);
+    if (shouldAutosave) void autosaveFor(key, gameId, scene, canWrite).flush();
   };
 
   useEffect(() => {
@@ -134,8 +136,13 @@ export function MapEditor({
   }, [key]);
 
   useEffect(() => {
-    if (draft && !failed && draft.history.present.scene === scene) onLiveScene?.(draft.history.present);
-  }, [draft?.history.present, failed, scene, onLiveScene]);
+    if (!onLiveScene || !draft || failed || draft.history.present.scene !== scene) return;
+    const current = drafts.get(key);
+    if (!current) return;
+    const dirty = current.history.present !== current.saved;
+    if (dirty && !current.liveChanged) drafts.set(key, { ...current, liveChanged: true });
+    if (dirty || current.liveChanged) onLiveScene(current.history.present);
+  }, [draft?.history.present, failed, key, scene, onLiveScene]);
 
   useEffect(() => {
     if (onLiveScene && draft && draft.history.present !== draft.saved)
@@ -145,9 +152,14 @@ export function MapEditor({
   useEffect(() => {
     if (!registerFlush || !onLiveScene || !sceneAvailable) return;
     registerFlush(async () => {
+      const before = drafts.get(key);
+      if (!before) return undefined;
+      if (!before.liveChanged && before.history.present === before.saved) return null;
       if (!(await autosaveFor(key, gameId, scene, canWrite).flush())) return undefined;
       const current = drafts.get(key);
-      return canWrite() && current?.history.present === current?.saved ? current?.saved : undefined;
+      if (!canWrite() || !current || current.history.present !== current.saved) return undefined;
+      drafts.set(key, { ...current, liveChanged: false });
+      return current.saved;
     });
     return () => registerFlush(undefined);
   }, [registerFlush, onLiveScene, key, gameId, scene, canWrite, sceneAvailable]);

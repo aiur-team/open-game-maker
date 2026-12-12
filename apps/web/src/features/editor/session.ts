@@ -337,16 +337,24 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         if (retained || waiting.length || reviewRequired) return;
         const entry = redoHistory.at(-1);
         if (entry === undefined || get().readOnly) return;
+        let replayed: EditorIntent | undefined;
         try {
           if (entry.strictBuildId !== undefined && get().buildId !== entry.strictBuildId)
             throw new Error('The build changed. Review it before redoing.');
-          await persist(replayChecked(entry, get().doc), { kind: 'redo', entry });
+          replayed = replayChecked(entry, get().doc);
+          await persist(replayed, { kind: 'redo', entry });
         } catch (error) {
           if (selectsCatalogueAsset(entry.commands, entry.patches, entry.beforeDoc, entry.doc)) {
             fenceAsset();
             return;
           }
-          set({ saved: 'not-saved', error: error instanceof Error ? error.message : 'Could not redo.' });
+          const message = error instanceof Error ? error.message : 'Could not redo.';
+          if (options.liveEdit && replayed === undefined) {
+            redoHistory = [];
+            set({ canRedo: false, error: message });
+            return;
+          }
+          set({ saved: 'not-saved', error: message });
         }
       });
     },

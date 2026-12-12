@@ -122,18 +122,22 @@ const host = vi.hoisted(() => {
 });
 
 vi.mock('../../features/editor/api', () => editorApi);
-const useRealMap = vi.hoisted(() => ({ enabled: false, flush: undefined as (() => Promise<SceneDoc>) | undefined }));
+const useRealMap = vi.hoisted(() => ({
+  enabled: false,
+  flush: undefined as ((scene: string) => Promise<SceneDoc | null>) | undefined,
+}));
 // The persistent-route checks use a draft input, while live-edit checks exercise the real save and scene bridge.
 vi.mock('../../features/editor/map/MapEditor', async (importOriginal) => {
   const { useEffect, useState } = await import('react');
   const { MapEditor: RealMapEditor } = await importOriginal<typeof import('../../features/editor/map/MapEditor')>();
-  function DraftMap({ registerFlush }: Parameters<typeof RealMapEditor>[0]) {
+  function DraftMap({ registerFlush, scene }: Parameters<typeof RealMapEditor>[0]) {
     const [draft, setDraft] = useState('original');
     useEffect(() => {
-      if (!useRealMap.flush || !registerFlush) return;
-      registerFlush(useRealMap.flush);
+      const flush = useRealMap.flush;
+      if (!flush || !registerFlush) return;
+      registerFlush(() => flush(scene));
       return () => registerFlush(undefined);
-    }, [registerFlush]);
+    }, [registerFlush, scene]);
     return <input aria-label="Map draft" value={draft} onChange={(event) => setDraft(event.target.value)} />;
   }
   return {
@@ -1197,31 +1201,38 @@ describe('GameScreen', () => {
     expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
     expect(host.controller.dispose).not.toHaveBeenCalled();
   });
-  it('honours Forward to Edit while the Play acknowledgement is pending', async () => {
-    let acknowledgePlay!: () => void;
-    host.controller.switchLiveMode.mockImplementation(async (mode: string) => {
-      if (mode === 'edit') return;
-      return new Promise<void>((resolve) => {
-        acknowledgePlay = resolve;
+  it.each(['history', 'the Mode control'])(
+    'honours Forward to Edit while Play requested by %s awaits acknowledgement',
+    async (source) => {
+      let acknowledgePlay!: () => void;
+      host.controller.switchLiveMode.mockImplementation(async (mode: string) => {
+        if (mode === 'edit') return;
+        return new Promise<void>((resolve) => {
+          acknowledgePlay = resolve;
+        });
       });
-    });
-    const { container, router } = renderGameHistory(['/g/game?mode=play', '/g/game?mode=edit']);
-    await readyPlayFrame(undefined, false, [], false, ['live-edit']);
-    await waitFor(() => expect(editorApi.openTransactionStream).toHaveBeenCalledWith('game', 'main', 4));
+      const { container, router } = renderGameHistory(['/g/game?mode=play', '/g/game?mode=edit']);
+      await readyPlayFrame(undefined, false, [], false, ['live-edit']);
+      await waitFor(() => expect(editorApi.openTransactionStream).toHaveBeenCalledWith('game', 'main', 4));
 
-    await act(async () => router.navigate(-1));
-    await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('play'));
-    await act(async () => router.navigate(1));
-    await act(async () => acknowledgePlay());
+      if (source === 'the Mode control') {
+        fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play' }));
+        await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('play'));
+      }
+      await act(async () => router.navigate(-1));
+      await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('play'));
+      await act(async () => router.navigate(1));
+      await act(async () => acknowledgePlay());
 
-    expect(router.state.location.search).toBe('?mode=edit');
-    await waitFor(() =>
-      expect(host.controller.switchLiveMode.mock.calls.map(([mode]) => mode)).toEqual(['edit', 'play', 'edit']),
-    );
-    expect(container.querySelector('.game-screen.is-editing')).toBeVisible();
-    expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
-    expect(host.controller.dispose).not.toHaveBeenCalled();
-  });
+      expect(router.state.location.search).toBe('?mode=edit');
+      await waitFor(() =>
+        expect(host.controller.switchLiveMode.mock.calls.map(([mode]) => mode)).toEqual(['edit', 'play', 'edit']),
+      );
+      expect(container.querySelector('.game-screen.is-editing')).toBeVisible();
+      expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
+      expect(host.controller.dispose).not.toHaveBeenCalled();
+    },
+  );
   it('handles a refused Play after history interrupts the first Edit acknowledgement', async () => {
     let acknowledgeEdit!: () => void;
     host.controller.switchLiveMode.mockImplementation((mode: string) => {
@@ -1294,10 +1305,44 @@ describe('GameScreen', () => {
       expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
     },
   );
-  it('waits for the edit acknowledgement before opening a linked scene', async () => {
+  it('waits for unmounted scenes to save when browser history changes the open map', async () => {
+    const room: SceneDoc = {
+      schemaVersion: 1,
+      game: 'game',
+      scene: 'room',
+      packAdapter: 'test',
+      layers: {},
+      objects: {},
+      hd2d: {},
+    };
+    let finishSave!: (saved: SceneDoc) => void;
+    const savingRoom = new Promise<SceneDoc>((resolve) => {
+      finishSave = resolve;
+    });
+    const flush = vi.fn((scene: string) => (scene === 'room' ? savingRoom : Promise.resolve(null)));
+    useRealMap.flush = flush;
+    const { router } = renderGameHistory(['/g/game?mode=edit&scene=cave', '/g/game?mode=edit&scene=room']);
+    await readyPlayFrame(undefined, false, [], false, ['live-edit']);
+    await screen.findByRole('textbox', { name: 'Map draft' });
+    await act(async () => router.navigate(-1));
+    expect(new URLSearchParams(router.state.location.search).get('scene')).toBe('cave');
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(flush).toHaveBeenCalledWith('room'));
+    expect(host.controller.switchLiveMode).not.toHaveBeenCalledWith('play');
+
+    await act(async () => finishSave(room));
+    expect(host.controller.applyScene).toHaveBeenCalledWith(room);
+    expect(host.controller.switchLiveMode).toHaveBeenCalledWith('play');
+    expect(host.controller.applyScene.mock.invocationCallOrder[0]).toBeLessThan(
+      host.controller.switchLiveMode.mock.invocationCallOrder.at(-1)!,
+    );
+    expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
+  });
+  it('leaves an unchanged linked map untouched across Edit and Play', async () => {
     useRealMap.enabled = true;
     let finish!: () => void;
-    host.controller.switchLiveMode.mockImplementation(
+    host.controller.switchLiveMode.mockImplementationOnce(
       () =>
         new Promise<void>((resolve) => {
           finish = resolve;
@@ -1314,9 +1359,10 @@ describe('GameScreen', () => {
     await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('edit'));
     expect(host.controller.applyScene).not.toHaveBeenCalled();
     await act(async () => finish());
-    await waitFor(() =>
-      expect(host.controller.applyScene).toHaveBeenCalledWith(expect.objectContaining({ scene: 'room' })),
-    );
+    await waitFor(() => expect(editorApi.getEditorScene).toHaveBeenCalledWith('game', 'room'));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('play'));
+    expect(host.controller.applyScene).not.toHaveBeenCalled();
   });
   it('returns a direct edit link to play if the game refuses the initial hold', async () => {
     host.controller.switchLiveMode.mockRejectedValue(new Error('refused'));

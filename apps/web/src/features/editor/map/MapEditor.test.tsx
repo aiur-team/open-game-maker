@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { SceneDoc } from '@ogm/contracts/browser';
 import type { ReactNode } from 'react';
 import { afterEach, expect, it, vi } from 'vitest';
 
@@ -99,6 +100,10 @@ it('sends and saves a painted scene even if the editor closes while the save is 
     ),
   );
   mounted.unmount();
+  await act(async () => {
+    finish();
+    await pending;
+  });
   let finishOpen!: (value: Awaited<ReturnType<typeof getEditorScene>>) => void;
   vi.mocked(getEditorScene).mockImplementationOnce(
     () =>
@@ -106,11 +111,9 @@ it('sends and saves a painted scene even if the editor closes while the save is 
         finishOpen = resolve;
       }),
   );
-  render(<MapEditor gameId="live-game" scene="room" onLiveScene={apply} />);
-  await act(async () => {
-    finish();
-    await pending;
-  });
+  const registerFlush = vi.fn<(flush: (() => Promise<SceneDoc | null | undefined>) | undefined) => void>();
+  apply.mockClear();
+  render(<MapEditor gameId="live-game" scene="room" onLiveScene={apply} registerFlush={registerFlush} />);
   await screen.findByRole('button', { name: 'Saved' });
   await act(async () =>
     finishOpen({ rev: 1, author: null, doc, sprites: { stone: { facings: { E: '/stone.png' } } } }),
@@ -122,6 +125,7 @@ it('sends and saves a painted scene even if the editor closes while the save is 
       }),
     }),
   );
+  await expect(registerFlush.mock.lastCall?.[0]!()).resolves.toEqual(apply.mock.lastCall?.[0]);
 });
 
 it('preserves a concurrently merged tile through an active stroke and undo', async () => {
@@ -267,6 +271,25 @@ it('does not block play for a scenario without a saved scene document', async ()
   await waitFor(() => expect(getEditorScene).toHaveBeenCalledWith('scenario-game', 'scenario'));
   await waitFor(() => expect(view.container).toBeEmptyDOMElement());
   expect(registerFlush).not.toHaveBeenCalledWith(expect.any(Function));
+});
+
+it('opens a clean scene without applying it to the running game', async () => {
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      observe() {}
+      disconnect() {}
+    },
+  );
+  const onLiveScene = vi.fn();
+  const registerFlush = vi.fn<(flush: (() => Promise<SceneDoc | null | undefined>) | undefined) => void>();
+  render(<MapEditor gameId="clean-scene" scene="cellar" onLiveScene={onLiveScene} registerFlush={registerFlush} />);
+
+  await screen.findByRole('button', { name: 'Saved' });
+  const flush = registerFlush.mock.lastCall?.[0];
+  expect(flush).toBeTypeOf('function');
+  await expect(flush!()).resolves.toBeNull();
+  expect(onLiveScene).not.toHaveBeenCalled();
 });
 
 it('builds the map maker chrome from the UI library', async () => {

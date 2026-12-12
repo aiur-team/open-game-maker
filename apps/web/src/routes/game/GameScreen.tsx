@@ -349,30 +349,48 @@ export function GameScreen({
     () => screenMounted.current && activeSceneSession.current === sceneSession && liveEditAllowed.current,
     [sceneSession],
   );
-  const sceneFlush = useRef<(() => Promise<SceneDoc | undefined>) | undefined>(undefined);
-  const registerSceneFlush = useCallback((flush: (() => Promise<SceneDoc | undefined>) | undefined) => {
-    sceneFlush.current = flush;
+  const sceneFlush = useRef<{
+    frame: GameFrameController;
+    scope: string;
+    scenes: Map<string, () => Promise<SceneDoc | null | undefined>>;
+  }>(undefined);
+  const registerSceneFlush = useCallback(
+    (flush: (() => Promise<SceneDoc | null | undefined>) | undefined) => {
+      if (!flush || !openScene || !frameController || frameRef.current !== frameController) return;
+      if (sceneFlush.current?.frame !== frameController || sceneFlush.current.scope !== runScope)
+        sceneFlush.current = { frame: frameController, scope: runScope, scenes: new Map() };
+      // History can unmount a map before its autosave settles. Keep its flush until this run resumes.
+      sceneFlush.current.scenes.delete(openScene);
+      sceneFlush.current.scenes.set(openScene, flush);
+    },
+    [frameController, openScene, runScope],
+  );
+  const flushLiveScenes = useCallback(async (frame: GameFrameController | undefined) => {
+    const registered = sceneFlush.current;
+    if (!registered || registered.frame !== frame || registered.scope !== latestRunScope.current) return true;
+    for (const flush of [...registered.scenes.values()]) {
+      const saved = await flush().catch(() => undefined);
+      if (saved === undefined || frameRef.current !== frame || registered.scope !== latestRunScope.current)
+        return false;
+      if (saved) frame.applyScene?.(saved);
+    }
+    return true;
   }, []);
   const flushBeforeSceneChange = useCallback(async () => {
-    const flush = sceneFlush.current;
     if (modeChanging.current) return false;
-    if (!flush) return true;
+    if (!sceneFlush.current) return true;
     const frame = frameRef.current;
     modeChanging.current = true;
     setModePending(true);
     try {
-      const saved = await flush().catch(() => undefined);
-      if (saved) {
-        if (frameRef.current === frame) frame?.applyScene?.(saved);
-        return true;
-      }
+      if (await flushLiveScenes(frame)) return true;
       pushToast('Could not save your changes');
       return false;
     } finally {
       modeChanging.current = false;
       if (screenMounted.current) setModePending(false);
     }
-  }, []);
+  }, [flushLiveScenes]);
   const [frameAttempt, setFrameAttempt] = useState(0);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
   const skipRestore = useRef(false);
@@ -959,6 +977,7 @@ export function GameScreen({
       const context = bugContext();
       if (context.gameId === gameId && context.buildHash === reportBuildId) setBugContext({});
       if (frameRef.current === controller) frameRef.current = undefined;
+      if (sceneFlush.current?.frame === controller) sceneFlush.current = undefined;
       setFrameController((current) => (current === controller ? undefined : current));
     };
   }, [
@@ -1177,6 +1196,7 @@ export function GameScreen({
       if (mode === nextMode) return;
       if (modeChanging.current) return;
       if (liveEdit && frameController?.switchLiveMode) {
+        const startingSearch = latestSearchParams.current;
         modeChanging.current = true;
         setModePending(true);
         let switched = false;
@@ -1186,13 +1206,9 @@ export function GameScreen({
             pushToast(sessionStore.getState().error ?? 'Could not save your changes');
             return;
           }
-          if (nextMode === 'play' && sceneFlush.current) {
-            const savedScene = await sceneFlush.current();
-            if (!savedScene) {
-              pushToast('Could not save your changes');
-              return;
-            }
-            frameController.applyScene?.(savedScene);
+          if (nextMode === 'play' && !(await flushLiveScenes(frameController))) {
+            pushToast('Could not save your changes');
+            return;
           }
           await frameController.switchLiveMode(nextMode);
           switched = true;
@@ -1215,7 +1231,8 @@ export function GameScreen({
         }
         if (!screenMounted.current || frameRef.current !== frameController || latestRunScope.current !== runScope)
           return;
-        if (fromHistory) {
+        if (nextMode === 'play') sceneFlush.current = undefined;
+        if (nextMode === 'play' && (fromHistory || latestSearchParams.current !== startingSearch)) {
           // Release the acknowledged hold and let the latest URL decide whether to enter Edit again.
           setLiveFrameMode(undefined);
           return;
@@ -1229,6 +1246,7 @@ export function GameScreen({
     },
     [
       canEdit,
+      flushLiveScenes,
       frameController,
       liveEdit,
       mode,
