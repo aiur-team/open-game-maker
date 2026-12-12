@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play menu: controls</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="glass.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
+/* In-game Controls page (core #2640, HX-06): the same On-screen row as Settings at the top, shown even when the game
+   lists no bindings, then the touch-button side, then the game's bindings with controller icons. Saves sheet. */
+.gc-hd{display:flex;align-items:center;gap:10px;padding:16px 12px 10px 12px}
+.gc-hd .h2{flex:1;min-width:0}
+.grp{display:flex;flex-direction:column;gap:2px;border-radius:20px}
+.grp .row{border-radius:4px}
+.grp .row:first-child{border-radius:18px 18px 4px 4px}.grp .row:last-child{border-radius:4px 4px 18px 18px}
+.lbl{font:600 16px Fredoka;width:84px;flex:none}
+.ulist .u .t{font-size:16px}
+</style>
+</helmet>
+<div class="g rim phone">
+<img src="/_blob/1f72e615416034c1804c3659c388f6d7" alt="" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover">
+<div class="scrim"></div>
+<div class="sheet pane strong" style="top:60px">
+<div class="gc-hd">
+<a class="orb sm" href="ExportMore.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<h1 class="h2">Controls</h1>
+<a class="orb sm" href="PlayView.dc.html" aria-label="Close"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"></path></svg></a>
+</div>
+<div style="padding:4px 14px 16px;display:flex;flex-direction:column;gap:16px">
+<div class="grp">
+<div class="row"><span class="lbl" id="gosc">On-screen</span><div class="seg" role="group" aria-labelledby="gosc" style="flex:1"><button aria-pressed="true">Auto</button><button aria-pressed="false">Show</button><button aria-pressed="false">Hide</button></div></div>
+<div class="row"><span class="lbl">Buttons</span><div class="seg" role="group" aria-label="Touch button side" style="flex:1"><button aria-pressed="false" aria-label="Left"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin:auto"><rect x="3" y="6" width="18" height="12" rx="3"></rect><circle cx="7.5" cy="12" r="2.5" fill="currentColor"></circle></svg></button><button aria-pressed="true" aria-label="Right"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" style="margin:auto"><rect x="3" y="6" width="18" height="12" rx="3"></rect><circle cx="16.5" cy="12" r="2.5" fill="currentColor"></circle></svg></button></div></div>
+</div>
+<div class="ulist">
+<div class="u"><span class="grow t">Move</span><svg viewBox="0 0 24 24" width="26" height="26" aria-label="D-pad" role="img"><path d="M9 2.5h6v6.5h6.5v6H15v6.5H9V15H2.5V9H9z" fill="none" stroke="#f2ead6" stroke-width="1.6" stroke-linejoin="round"></path></svg></div>
+<div class="u"><span class="grow t">Attack</span><svg viewBox="0 0 24 24" width="26" height="26" aria-label="Bottom button" role="img"><circle cx="12" cy="4.6" r="3.4" fill="none" stroke="#f2ead6" stroke-width="1.6"></circle><circle cx="19.4" cy="12" r="3.4" fill="none" stroke="#f2ead6" stroke-width="1.6"></circle><circle cx="12" cy="19.4" r="3.4" fill="#f2ead6" stroke="#f2ead6" stroke-width="1.6"></circle><circle cx="4.6" cy="12" r="3.4" fill="none" stroke="#f2ead6" stroke-width="1.6"></circle></svg></div>
+<div class="u"><span class="grow t">Drink potion</span><svg viewBox="0 0 24 24" width="26" height="26" aria-label="Right button" role="img"><circle cx="12" cy="4.6" r="3.4" fill="none" stroke="#f2ead6" stroke-width="1.6"></circle><circle cx="19.4" cy="12" r="3.4" fill="#f2ead6" stroke="#f2ead6" stroke-width="1.6"></circle><circle cx="12" cy="19.4" r="3.4" fill="none" stroke="#f2ead6" stroke-width="1.6"></circle><circle cx="4.6" cy="12" r="3.4" fill="none" stroke="#f2ead6" stroke-width="1.6"></circle></svg></div>
+</div>
+</div>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {};
+  }
+}
+</script>
+</body>
+</html>
