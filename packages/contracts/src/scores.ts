@@ -44,7 +44,8 @@ const runFields = {
   mode: unicodeText.max(64).optional(),
   seed: z.number().int().optional(),
 };
-const runMetadata = z.union([z.number().int(), unicodeText.max(64)]);
+// Optional metadata can be present as undefined in a bridge message and is omitted on the JSON wire.
+const runMetadata = z.union([z.number().int(), unicodeText.max(64)]).optional();
 const runShape = z.object(runFields).catchall(runMetadata);
 const { properties: runProperties, additionalProperties: runAdditionalProperties } = z.toJSONSchema(runShape);
 // Validate without rebuilding the object so signed metadata retains every own key.
