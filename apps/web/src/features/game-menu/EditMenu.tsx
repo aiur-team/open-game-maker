@@ -33,6 +33,7 @@ export type EditMenuAction = {
 type EditMenuProps = {
   open: boolean;
   openActivity?: boolean;
+  showAllActivity?: boolean;
   onClose(): void;
   cards: readonly ReviewCard[];
   reviewsEntry?: ReactElement;
@@ -79,6 +80,7 @@ type EditMenuProps = {
 export function EditMenu({
   open,
   openActivity,
+  showAllActivity,
   onClose,
   cards,
   reviewsEntry,
@@ -320,6 +322,7 @@ export function EditMenu({
           <GameTool
             tool={view}
             game={toolGame}
+            showAllActivity={showAllActivity}
             onNavigate={onClose}
             settings={
               <div className="mf-rows">

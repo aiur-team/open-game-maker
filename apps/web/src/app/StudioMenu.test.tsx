@@ -589,7 +589,7 @@ describe('StudioMenu', () => {
       state.activityWorkers = activeWorkers;
     } else {
       state.jobs.games = [otherGame];
-      state.workers = activeWorkers;
+      state.workers = activeWorkers.map((worker) => ({ ...worker, ticket: `${game.id}:${worker.ticket}` }));
     }
     const onModeChange = vi.fn();
     const controls: GameMenuControls = {
@@ -631,6 +631,8 @@ describe('StudioMenu', () => {
       expect(screen.getByTestId('editor-location')).toHaveTextContent('/g/game-1?mode=edit');
       const menu = screen.getByRole('dialog', { name: 'Menu' });
       expect(within(menu).getByRole('heading', { name: 'Activity' })).toBeVisible();
+      expect(within(menu).getByRole('button', { name: /Forest backdrop/ })).toBeVisible();
+      expect(within(menu).queryByRole('link', { name: 'All activity' })).not.toBeInTheDocument();
       fireEvent.click(within(menu).getByRole('button', { name: 'Back' }));
       fireEvent.click(within(menu).getByRole('button', { name: 'Close menu' }));
       fireEvent.click(screen.getByRole('button', { name: 'Menu' }));

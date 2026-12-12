@@ -3,7 +3,7 @@ import { GlassButton, GlassOrb } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Outlet, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport } from '@ogm/contracts/browser';
 import type { ReplayRecord } from '@gm/host';
@@ -148,6 +148,7 @@ export function GameScreen({
   const [searchParams, setSearchParams] = useSearchParams();
   const isSlice = searchParams.get('slice') === '1';
   const navigate = useNavigate();
+  const { key: locationKey } = useLocation();
   const { open: menuOpen, globalOpen, setOpen: setMenuOpen, setMoreHost, setCloseLocked } = useGameMenu();
   const branch = searchParams.get('v')?.trim() || 'main';
   const roomId = searchParams.get('room')?.trim() || undefined;
@@ -1071,8 +1072,14 @@ export function GameScreen({
     },
     [canCreate, canEdit, mode, roomPeer, searchParams, setSearchParams],
   );
-  const leavingRoom = useRef(false);
+  const leavingRoom = useRef<symbol | undefined>(undefined);
   const [roomLeaving, setRoomLeaving] = useState(false);
+  useLayoutEffect(() => {
+    setRoomLeaving(false);
+    return () => {
+      leavingRoom.current = undefined;
+    };
+  }, [locationKey]);
   const requestMode = useCallback(
     (nextMode: 'play' | 'edit') => {
       if (leavingRoom.current || room.snapshot?.role === 'peer') return;
@@ -1092,19 +1099,20 @@ export function GameScreen({
         pushToast('Wait for your changes to finish saving.');
         return;
       }
-      leavingRoom.current = true;
+      const exit = Symbol();
+      leavingRoom.current = exit;
       setRoomLeaving(true);
       try {
         await room.session?.leave();
       } catch {
-        pushToast('Could not close room cleanly');
-      } finally {
-        clearRoomGrant();
-        frameRef.current?.dispose();
-        leavingRoom.current = false;
-        setRoomLeaving(false);
-        void navigate(destination);
+        if (leavingRoom.current === exit) pushToast('Could not close room cleanly');
       }
+      if (leavingRoom.current !== exit) return;
+      clearRoomGrant();
+      frameRef.current?.dispose();
+      leavingRoom.current = undefined;
+      setRoomLeaving(false);
+      void navigate(destination);
     },
     [navigate, room.session, sessionStore],
   );
@@ -1753,24 +1761,12 @@ export function GameScreen({
       </div>
     </div>
   );
-  const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
-  const hasEditor =
-    noBuild ||
-    !!frameState.manifest?.palette?.items.length ||
-    !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
-    !!frameState.manifest?.editorPanels?.length;
   const selectTool = (tool: string) => {
     setEditorPlaying(false);
     sessionStore?.getState().setTool(tool);
   };
   const editorChrome =
-    mode === 'edit' &&
-    hasEditor &&
-    editorManifest !== undefined &&
-    sessionView !== undefined &&
-    sessionStore !== undefined ? (
+    mode === 'edit' && editorManifest !== undefined && sessionView !== undefined && sessionStore !== undefined ? (
       <EditorChrome
         gameId={gameId}
         manifest={editorManifest}
@@ -1927,9 +1923,15 @@ export function GameScreen({
   // Direct canvas actions are limited to selection and placement. Terrain is painted through a palette prefab.
   const availableTools = new Set(editorManifest?.tools.filter((tool) => tool === 'select' || tool === 'place'));
   if (editorChrome) {
-    // A palette or inspector declaration can be used before the game implements canvas tools.
+    const declaredControls = (editorManifest as typeof editorManifest & { controls?: unknown[] })?.controls;
+    // Select also opens the tray for editor controls, even without a canvas tool declaration.
     if (editorManifest?.palette?.items.length) availableTools.add('place');
-    if (declaredControls?.length || editorManifest?.palette?.categories.length || editorManifest?.editorPanels?.length)
+    if (
+      declaredControls?.length ||
+      editorManifest?.palette?.categories.length ||
+      editorManifest?.editorPanels?.length ||
+      editorManifest?.tools.some((tool) => tool === 'sculpt' || tool === 'path')
+    )
       availableTools.add('select');
   }
 
@@ -1958,7 +1960,7 @@ export function GameScreen({
             <FocusZone id={EDITOR_FOCUS_ZONES.tools} className="edit-workspace-rail" domNavigation="vertical">
               <EditorToolRail
                 tools={[...availableTools]}
-                active={sessionView?.tool}
+                active={editorPlaying ? undefined : sessionView?.tool}
                 readOnly={sessionView?.readOnly || room.snapshot?.role === 'peer'}
                 allowReadOnlyPlacement={noBuild && requestOnly && room.snapshot?.role !== 'peer'}
                 canUndo={!mapOpen && sessionView?.canUndo}

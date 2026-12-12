@@ -1041,6 +1041,7 @@ export function StudioMenu() {
           key={reviewPrincipal ? reviewViewKey : 'no-review'}
           open={open}
           openActivity={sheet === 'game-activity'}
+          showAllActivity={!collaboratorGame}
           onClose={close}
           reviewsEntry={open && canCreate && !isShowcase ? reviewEntry : undefined}
           cards={isShowcase ? [] : editCards}

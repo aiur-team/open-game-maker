@@ -1,6 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
+import {
+  createMemoryRouter,
+  MemoryRouter,
+  Route,
+  RouterProvider,
+  Routes,
+  useLocation,
+  useNavigate,
+} from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OgmHost } from '../../app/testHook';
@@ -1202,6 +1210,44 @@ describe('GameScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Resources destination' })).toBeVisible();
   });
 
+  it('keeps browser Back navigation when an older editor room exit completes', async () => {
+    let finishLeave!: () => void;
+    const leave = vi.fn(() => new Promise<void>((resolve) => (finishLeave = resolve)));
+    roomOverride.enabled = true;
+    roomOverride.phase = 'editing';
+    Object.assign(roomOverride.session, { leave });
+    const router = createMemoryRouter(
+      [
+        {
+          path: '/g/:gameId',
+          element: (
+            <GameMenuProvider>
+              <GameMenuProbe />
+              <GameScreen />
+            </GameMenuProvider>
+          ),
+        },
+        { path: '/settings/energy', element: <h1>Resources destination</h1> },
+      ],
+      { initialEntries: ['/g/other?mode=edit', '/g/game?mode=edit&room=room-1'] },
+    );
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={client}>
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Resources' }));
+    expect(leave).toHaveBeenCalledOnce();
+    await act(async () => router.navigate(-1));
+    await waitFor(() => expect(document.querySelector('[data-game-underlay]')).toBeInTheDocument());
+    await act(async () => finishLeave());
+
+    expect(router.state.location.pathname).toBe('/g/other');
+    expect(document.querySelector('[data-game-underlay]')).not.toHaveAttribute('inert');
+  });
+
   it('reloads the game at its title when Back has no handler, leaving the online room first', async () => {
     const leave = vi.fn().mockResolvedValue(undefined);
     roomOverride.enabled = true;
@@ -1908,6 +1954,17 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Skeleton' }));
     expect(screen.getByRole('button', { name: 'Skeleton' })).toBeVisible();
   }, 10_000);
+
+  it('opens the tools tray when the game only declares an additional tool', async () => {
+    editorApi.getFallbackPalette.mockRejectedValue(new Error('unavailable'));
+    renderGame('/g/game?mode=edit');
+    await readyPlayFrame(undefined, false, ['sculpt'], false);
+
+    const tools = within(screen.getByRole('toolbar', { name: 'Tools' }));
+    await waitFor(() => expect(tools.getByRole('button', { name: 'Select' })).toBeEnabled());
+    fireEvent.click(tools.getByRole('button', { name: 'Select' }));
+    expect(screen.getByRole('button', { name: 'sculpt' })).toBeVisible();
+  });
 
   // The API files each save under the branch and build that wrote it; the player knows them only here.
   it('saves under the branch and build of the adopted snapshot', async () => {

@@ -146,15 +146,18 @@ export function GameTool({
   tool,
   game,
   settings,
+  showAllActivity,
   onNavigate,
 }: {
   tool: ToolName;
   game: ToolGame;
   /** The Settings tool's rows, which the edit menu owns. */
   settings?: ReactNode;
+  showAllActivity?: boolean;
   onNavigate?(): void;
 }) {
-  if (tool === 'activity') return <ActivityTool gameId={game.id} onNavigate={onNavigate} />;
+  if (tool === 'activity')
+    return <ActivityTool gameId={game.id} showAllActivity={showAllActivity} onNavigate={onNavigate} />;
   if (tool === 'versions') return <VersionsTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'variants') return <VariantsTool gameId={game.id} onNavigate={onNavigate} />;
   if (tool === 'access') return <AccessTool gameId={game.id} ownerId={game.ownerId} />;
