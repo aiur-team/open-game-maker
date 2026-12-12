@@ -33,8 +33,7 @@ test('shows derived versions and disables creation at five active versions', asy
   }
 });
 
-test('publishes edited preview text only from main', async ({ page }, testInfo) => {
-  test.slow(); // this case opens a second game shell to prove the branch-specific publish gate
+test('publishes edited preview text from main', async ({ page }, testInfo) => {
   const api = await installVersioningRoutes(page);
   await installAuthRoutes(page, { signedIn: true });
   await page.goto('/g/game/releases?v=main');
@@ -51,9 +50,18 @@ test('publishes edited preview text only from main', async ({ page }, testInfo) 
     .toEqual([{ buildId: 'build_main', changelog: { summary: 'A sharper release note', items: [] } }]);
 
   await expect(page).toHaveURL(/\/g\/game\?v=main$/);
-  await page.goto('/g/game/releases?v=ae3', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole('button', { name: 'Publish' })).toHaveCount(0);
+});
+
+test('does not offer publishing on a derived version', async ({ page }) => {
+  await installVersioningRoutes(page);
+  await installAuthRoutes(page, { signedIn: true });
+  await page.goto('/g/game/releases?v=ae3');
+
+  await expect(page).toHaveURL(/\/g\/game\/releases\?v=ae3$/);
+  await expect(page.getByRole('heading', { name: 'Releases' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Published release' })).toContainText('2.1.0');
+  await expect(page.getByText('Loading releases…', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Publish', exact: true })).toHaveCount(0);
 });
 
 test('previews affected saves before rollback', async ({ page }) => {
@@ -163,20 +171,37 @@ for (const viewport of [
   { width: 390, height: 844 },
   { width: 844, height: 390 },
 ]) {
-  test(`keeps the game Assets header clear of the logo at ${viewport.width}x${viewport.height}`, async ({ page }) => {
+  test(`keeps the game Assets header clear of navigation and the browser at ${viewport.width}x${viewport.height}`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
     await installVersioningRoutes(page);
     await installAuthRoutes(page, { signedIn: true });
     await page.route('**/api/v1/games/game/assets/allowlist', (route) => route.fulfill({ json: { assets: [] } }));
-    await page.route('**/api/catalog/assets**', (route) =>
-      route.fulfill({ json: { assets: [], nextCursor: null, facets: { license: {} } } }),
+    await page.route('**/api/catalog/style-families', (route) => route.fulfill({ json: [] }));
+    await page.route('**/api/catalog/browser', (route) =>
+      route.fulfill({ json: { trail: [], categories: [], packs: {}, assets: [], nextCursor: null } }),
     );
     await page.goto('/g/game/assets', { waitUntil: 'domcontentloaded' });
     const header = page.locator('.allowlist-head');
-    await expect(header).toBeVisible();
-    const logo = (await page.locator('.studio-logo').boundingBox())!;
-    const heading = (await header.locator('h1').boundingBox())!;
-    expect(heading.y).toBeGreaterThanOrEqual(logo.y + logo.height);
-    expect(await page.locator('.allowlist-screen').evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
+    const back = header.getByRole('button', { name: 'Back' });
+    const heading = header.getByRole('heading', { name: 'Allowed assets' });
+    const scope = header.getByRole('button', { name: 'Asset scope' });
+    const menu = header.getByRole('button', { name: 'Menu' });
+    const assetScope = page.getByRole('group', { name: 'Which assets' });
+    const ordered = [back, heading, scope, menu];
+
+    await expect(page.locator('.studio-logo')).toBeHidden();
+    await expect(page.locator('.studio-menu-control')).toBeHidden();
+    for (const element of [...ordered, assetScope]) await expect(element).toBeVisible();
+
+    const headerBoxes = await Promise.all(ordered.map(async (element) => (await element.boundingBox())!));
+    for (let index = 1; index < headerBoxes.length; index++) {
+      const previous = headerBoxes[index - 1]!;
+      expect(headerBoxes[index]!.x).toBeGreaterThanOrEqual(previous.x + previous.width);
+    }
+    const lowestHeaderEdge = Math.max(...headerBoxes.map((box) => box.y + box.height));
+    expect((await assetScope.boundingBox())!.y).toBeGreaterThanOrEqual(lowestHeaderEdge);
+    expect(await page.locator('.allowlist-screen').boundingBox()).toMatchObject({ x: 0, y: 0, ...viewport });
   });
 }

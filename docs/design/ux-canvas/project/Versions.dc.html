@@ -17,8 +17,8 @@
 .v .acts{display:flex;gap:8px}
 /* Publish lives inside Versions (core #1639, Kevin 2026-11-29): who can play and the home card on top, then each
    version with its own Publish, Unpublish or Roll back. */
-.grp{display:flex;flex-direction:column;gap:2px}
-.grp .row{border-radius:4px}.grp .row:first-child{border-radius:18px 18px 4px 4px}.grp .row:last-child{border-radius:4px 4px 18px 18px}</style>
+.grp{display:flex;flex-direction:column;gap:0}
+.grp .row:not(:last-child){border-bottom-color:transparent}.grp .row+.row{border-top-color:rgba(242,234,214,.08)}.grp .row{border-radius:0}.grp .row:first-child{border-radius:18px 18px 0 0}.grp .row:last-child{border-radius:0 0 18px 18px}</style>
 </helmet>
 <div class="g phone">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
