@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
 import * as client from '../../lib/api/client';
+import { clearViewAs, setViewAs } from '../../lib/api/view-as';
 import { initFocus } from '../../lib/input';
 import { ScoreReviewScreen } from './ScoreReviewScreen';
 
@@ -51,6 +52,7 @@ function renderReview(queryClient = new QueryClient()) {
 
 afterEach(() => {
   cleanup();
+  clearViewAs();
   vi.restoreAllMocks();
 });
 
@@ -100,13 +102,34 @@ it('explains why scores are waiting and removes each one after an acknowledged d
   expect(screen.getByText('Library')).toBeVisible();
 });
 
-it('does not request the private queue without game-level review access', async () => {
-  const api = vi.spyOn(client, 'api').mockResolvedValue({ canReviewScores: false, ownerId: 'someone-else' });
+it('does not request another owner’s queue in View As Creator', async () => {
+  setViewAs('owner', 'creator');
+  const api = vi.spyOn(client, 'api').mockResolvedValue({ canReviewScores: true, ownerId: 'someone-else' });
   renderReview();
 
   expect(await screen.findByRole('alert')).toHaveTextContent('You don’t have access to review these scores.');
   expect(api).toHaveBeenCalledTimes(1);
   expect(api).toHaveBeenCalledWith('/games/g1', expect.objectContaining({ signal: expect.any(AbortSignal) }));
+  expect(screen.queryByRole('list', { name: 'Scores awaiting review' })).not.toBeInTheDocument();
+});
+
+it('lets the review endpoint authorize reviewers who cannot play the game', async () => {
+  const api = vi.spyOn(client, 'api').mockImplementation(async (path) => {
+    if (path === '/games/g1') throw new client.ApiError(403, { error: 'game_hidden' });
+    return { entries: [entries[0]] };
+  });
+  renderReview();
+
+  expect(await screen.findByRole('button', { name: 'Approve score by Sam' })).toBeEnabled();
+  expect(api).toHaveBeenCalledTimes(1);
+  expect(api).toHaveBeenCalledWith(`${basePath}/review`, expect.objectContaining({ signal: expect.any(AbortSignal) }));
+});
+
+it('shows access denied when the review endpoint rejects the viewer', async () => {
+  vi.spyOn(client, 'api').mockRejectedValue(new client.ApiError(403, {}));
+  renderReview();
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('You don’t have access to review these scores.');
   expect(screen.queryByRole('list', { name: 'Scores awaiting review' })).not.toBeInTheDocument();
 });
 
@@ -142,6 +165,55 @@ it('keeps the pending score available when saving a decision fails', async () =>
   expect(await screen.findByRole('alert')).toHaveTextContent('Couldn’t save that decision. Try again.');
   expect(approve).toBeVisible();
   expect(approve).toHaveAttribute('aria-disabled', 'false');
+});
+
+it('keeps Hide available when a score’s leaderboard is no longer published', async () => {
+  vi.spyOn(client, 'api').mockImplementation(async (path) => {
+    if (path === '/games/g1') return { canReviewScores: true, ownerId: 'owner' };
+    return { entries: [{ ...entries[0], boardTitle: undefined }] };
+  });
+  renderReview();
+
+  expect(await screen.findByText('Leaderboard unavailable in the current release')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Approve score by Sam' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Hide score by Sam' })).toBeEnabled();
+});
+
+it('returns focus to Back when the owner loses review access while saving', async () => {
+  vi.spyOn(client, 'api').mockImplementation(async (path, init) => {
+    if (path === '/games/g1') return { canReviewScores: true, ownerId: 'owner' };
+    if (init?.method === 'PATCH') throw new client.ApiError(403, {});
+    return { entries: [entries[0]] };
+  });
+  renderReview();
+
+  const approve = await screen.findByRole('button', { name: 'Approve score by Sam' });
+  approve.focus();
+  fireEvent.click(approve);
+  expect(await screen.findByRole('alert')).toHaveTextContent('You don’t have access');
+  const back = screen.getByRole('button', { name: 'Back' });
+  expect(back).toHaveFocus();
+  fireEvent.keyDown(back, { key: 'Escape' });
+  expect(screen.getByText('Library')).toBeVisible();
+});
+
+it('returns focus to Back when the focused retry button is removed', async () => {
+  let failed = false;
+  vi.spyOn(client, 'api').mockImplementation(async (path) => {
+    if (path === '/games/g1') return { canReviewScores: true, ownerId: 'owner' };
+    if (!failed) {
+      failed = true;
+      throw new client.ApiError(500, {});
+    }
+    return { entries: [] };
+  });
+  renderReview();
+
+  const retry = await screen.findByRole('button', { name: 'Try again' });
+  retry.focus();
+  fireEvent.click(retry);
+  expect(await screen.findByText('No scores need review.')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
 });
 
 it('clears the visible queue if a decision finds that the signed-in account changed', async () => {

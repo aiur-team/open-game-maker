@@ -82,6 +82,11 @@ function reviewableGame(c: Parameters<typeof requirePrincipal>[0]): GameRow {
   return game;
 }
 
+function publishedScoreboards(deps: AppDeps, gameId: string) {
+  const buildId = currentPublishedBuild(deps, gameId);
+  return buildId ? scoreboardsForBuild(deps, gameId, buildId) : [];
+}
+
 // HX-29 replaces this RFC 8785 subset when its shared canonicalizer is available. The web DTO contains
 // only objects, strings and safe integers, and the JSON parser has already excluded undefined values.
 function canonicalize(value: unknown): string {
@@ -183,8 +188,7 @@ const routes = new Hono<ApiBindings>()
     const { principal, game } = playableGame(c);
     const { board, scope = 'mine', limit = 20 } = parseQuery(c, scoreQuery);
     const deps = c.get('deps');
-    const buildId = currentPublishedBuild(deps, game.id);
-    const definition = buildId && scoreboardsForBuild(deps, game.id, buildId).find(({ key }) => key === board);
+    const definition = publishedScoreboards(deps, game.id).find(({ key }) => key === board);
     if (!definition) throw new HttpError(422, 'unknown_board');
     return c.json(listScores(deps.sqlite, game.id, definition, principal.userId, scope, limit));
   })
@@ -192,9 +196,7 @@ const routes = new Hono<ApiBindings>()
     c.header('Cache-Control', 'no-store');
     const game = reviewableGame(c);
     const deps = c.get('deps');
-    const buildId = currentPublishedBuild(deps, game.id);
-    const boards = buildId ? scoreboardsForBuild(deps, game.id, buildId) : [];
-    const titles = new Map(boards.map(({ key, title }) => [key, title]));
+    const titles = new Map(publishedScoreboards(deps, game.id).map(({ key, title }) => [key, title]));
     const entries = scoresForReview(deps.sqlite, game.id).map((score) => ({
       ...score,
       boardTitle: titles.get(score.board),
@@ -208,7 +210,24 @@ const routes = new Hono<ApiBindings>()
     const game = reviewableGame(c);
     const id = c.req.param('id');
     const review = action === 'approve' ? 'approved' : 'hidden';
-    const result = setScoreReview(c.get('deps').sqlite, game.id, id, review);
+    const deps = c.get('deps');
+    const result = deps.sqlite
+      .transaction(() => {
+        if (review === 'approved') {
+          const score = findScore(deps.db, id);
+          // A repeat of an earlier approval still succeeds after the board is removed.
+          if (
+            score?.gameId === game.id &&
+            score.flags &&
+            score.review === 'auto' &&
+            !publishedScoreboards(deps, game.id).some(({ key }) => key === score.boardKey)
+          ) {
+            throw new HttpError(422, 'unknown_board');
+          }
+        }
+        return setScoreReview(deps.sqlite, game.id, id, review);
+      })
+      .immediate();
     if (result === 'not_found') throw new HttpError(404, 'score_not_found');
     if (result === 'already_reviewed') throw new HttpError(409, 'score_already_reviewed');
     return c.json({ id, review });

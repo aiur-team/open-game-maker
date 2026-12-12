@@ -73,6 +73,7 @@ export function ScoreReviewScreen() {
   const key = ['score-review', gameId, userId, sessionId] as const;
   const headers = userId ? { 'x-ogm-score-account': userId } : undefined;
   const viewingAsPlayer = viewAs === 'player';
+  const viewingAsCreator = viewAs === 'creator';
   const game = useQuery({
     queryKey: ['score-review-access', gameId, userId, sessionId],
     queryFn: ({ signal }) =>
@@ -81,21 +82,17 @@ export function ScoreReviewScreen() {
           signal: requestSignal,
         }),
       ),
-    enabled: !!userId && !viewingAsPlayer,
+    enabled: !!userId && viewingAsCreator,
     gcTime: 0,
     staleTime: 0,
     retry: false,
   });
-  const canReview =
-    !viewingAsPlayer &&
-    game.isSuccess &&
-    game.data.canReviewScores === true &&
-    (viewAs !== 'creator' || game.data.ownerId === userId);
+  const canReviewAsCreator = game.isSuccess && game.data.canReviewScores === true && game.data.ownerId === userId;
   const queue = useQuery({
     queryKey: key,
     queryFn: ({ signal }) =>
       withDeadline(signal, (requestSignal) => api<ReviewQueue>(`${path}/review`, { headers, signal: requestSignal })),
-    enabled: canReview,
+    enabled: !!userId && !viewingAsPlayer && (!viewingAsCreator || canReviewAsCreator),
     gcTime: 0,
     staleTime: 0,
     retry: false,
@@ -115,26 +112,26 @@ export function ScoreReviewScreen() {
       if (action === 'approve') void client.invalidateQueries({ queryKey: ['games', userId] });
     },
     onError: (error) => {
-      if (error instanceof ApiError && [404, 409].includes(error.status)) {
+      if (error instanceof ApiError && [404, 409, 422].includes(error.status)) {
         back.ref.current?.focus();
         if (!isAccountChanged(error)) void client.invalidateQueries({ queryKey: key });
       }
     },
   });
 
-  useEffect(() => back.ref.current?.focus(), [back.ref]);
-  const denied = [game.error, queue.error, decide.error].some(
+  const denied = [viewingAsCreator ? game.error : null, queue.error, decide.error].some(
     (error) => error instanceof ApiError && [401, 403].includes(error.status),
   );
   const accountChanged = isAccountChanged(queue.error) || isAccountChanged(decide.error);
-  const unavailable = denied || viewingAsPlayer || (game.isSuccess && !canReview);
-  const requestError = game.isError ? game : queue.isError ? queue : undefined;
-  const tryAgain = () => void requestError?.refetch();
-  const retry = useFocusable({
-    focusable: Boolean(requestError && !unavailable && !accountChanged),
-    onEnterPress: tryAgain,
-  });
-  const waiting = game.isPending || queue.isPending;
+  const unavailable = denied || viewingAsPlayer || (viewingAsCreator && game.isSuccess && !canReviewAsCreator);
+  const requestError = viewingAsCreator && game.isError ? game : queue.isError ? queue : undefined;
+  const waiting = (viewingAsCreator && game.isPending) || queue.isPending;
+  const decisionStatus = decide.error instanceof ApiError ? decide.error.status : undefined;
+
+  useEffect(() => {
+    // Removing a focused row or retry control sends DOM focus to the body.
+    if (document.activeElement === document.body) back.ref.current?.focus();
+  }, [accountChanged, back.ref, queue.data, requestError, unavailable, waiting]);
 
   return (
     <>
@@ -160,10 +157,7 @@ export function ScoreReviewScreen() {
             <p role="alert">You don’t have access to review these scores.</p>
           ) : requestError ? (
             <p role="alert">
-              Couldn’t load the scores.{' '}
-              <GlassButton ref={retry.ref} size="sm" onClick={tryAgain} onFocus={() => retry.focusSelf()}>
-                Try again
-              </GlassButton>
+              Couldn’t load the scores. <RetryButton onRetry={() => void requestError.refetch()} />
             </p>
           ) : waiting ? (
             <p role="status">Loading scores…</p>
@@ -171,17 +165,16 @@ export function ScoreReviewScreen() {
             <>
               {decide.isError && (
                 <p role="alert">
-                  {decide.error instanceof ApiError && [404, 409].includes(decide.error.status)
-                    ? 'This score has already been reviewed.'
-                    : 'Couldn’t save that decision. Try again.'}
+                  {decisionStatus === 422
+                    ? 'This score’s leaderboard is unavailable.'
+                    : decisionStatus === 404 || decisionStatus === 409
+                      ? 'This score has already been reviewed.'
+                      : 'Couldn’t save that decision. Try again.'}
                 </p>
               )}
               {queue.data?.entries.length ? (
                 <>
-                  <p>
-                    Players can see their own scores. Approval adds a score to its shared leaderboard when that board is
-                    available.
-                  </p>
+                  <p>Players can see their own scores. Approval adds a score to its shared leaderboard.</p>
                   <ul className="score-review-list" aria-label="Scores awaiting review">
                     {queue.data.entries.map((score) => (
                       <ScoreReviewRow
@@ -204,6 +197,15 @@ export function ScoreReviewScreen() {
   );
 }
 
+function RetryButton({ onRetry }: { onRetry(): void }) {
+  const retry = useFocusable({ onEnterPress: onRetry });
+  return (
+    <GlassButton ref={retry.ref} size="sm" onClick={onRetry} onFocus={() => retry.focusSelf()}>
+      Try again
+    </GlassButton>
+  );
+}
+
 function ScoreReviewRow({
   score,
   saving,
@@ -213,14 +215,15 @@ function ScoreReviewRow({
   saving: boolean;
   onDecide(action: ReviewAction): void;
 }) {
+  const canApprove = score.boardTitle !== undefined;
   const hideScore = () => {
     if (!saving) onDecide('hide');
   };
   const approveScore = () => {
-    if (!saving) onDecide('approve');
+    if (!saving && canApprove) onDecide('approve');
   };
   const hide = useFocusable({ onEnterPress: hideScore });
-  const approve = useFocusable({ onEnterPress: approveScore });
+  const approve = useFocusable({ focusable: canApprove, onEnterPress: approveScore });
   const description = useId();
   const achieved = new Date(score.at);
   return (
@@ -245,6 +248,7 @@ function ScoreReviewRow({
             {score.flags.map((flag) => flagLabels.get(flag) ?? 'Score needs a check').join(' · ') ||
               'Score needs a check'}
           </span>
+          {!canApprove && <span>Leaderboard unavailable in the current release</span>}
         </div>
         <div className="score-review-actions">
           <GlassOrb
@@ -265,7 +269,8 @@ function ScoreReviewRow({
             tone="go"
             aria-label={`Approve score by ${score.player}`}
             aria-describedby={description}
-            aria-disabled={saving}
+            disabled={!canApprove}
+            aria-disabled={saving || !canApprove}
             data-score-review-id={score.id}
             onClick={approveScore}
             onFocus={() => approve.focusSelf()}

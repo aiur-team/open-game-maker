@@ -18,7 +18,7 @@ const otherGame = 'g_00000000-0000-4000-8000-000000000005';
 const path = `/api/v1/games/${ids.game}/scores`;
 const body = { id: firstId, board: 'high', value: 100, buildId: ids.build };
 
-async function scoreApp() {
+async function scoreApp({ retireHighBoard = false } = {}) {
   const { deps, source } = setup();
   deps.config.artifactReleaseGate = true;
   const users = [
@@ -70,7 +70,9 @@ async function scoreApp() {
         saves: false,
         overrides: { aliases: {}, retired: [] },
         scoreboards: [
-          { key: 'high', title: 'High score', order: 'desc', unit: 'points', max: 9000 },
+          ...(retireHighBoard && buildId === ids.build2
+            ? []
+            : [{ key: 'high', title: 'High score', order: 'desc', unit: 'points', max: 9000 }]),
           { key: 'time', title: 'Fastest time', order: 'asc', unit: 'ms' },
         ],
       }),
@@ -288,6 +290,25 @@ it('withdraws review access when the game owner becomes a Player', async () => {
   demoteToPlayer(deps, 'creator@example.test');
   expect((await reviewQueue()).status).toBe(403);
   expect((await review(firstId, 'approve')).status).toBe(403);
+});
+
+it('keeps approval pending when a new release removes the score’s leaderboard', async () => {
+  const { publish, review, reviewQueue, scores, submit } = await scoreApp({ retireHighBoard: true });
+  expect((await submit({ ...body, value: 9999 })).status).toBe(200);
+  expect((await submit({ ...body, id: secondId, value: 9999 })).status).toBe(200);
+  expect((await review(secondId, 'approve')).status).toBe(200);
+
+  publish(ids.build2, 2);
+  expect((await scores('board=high&scope=household')).status).toBe(422);
+  const approval = await review(firstId, 'approve');
+  expect(approval.status).toBe(422);
+  expect(await approval.json()).toMatchObject({ error: 'unknown_board' });
+  expect((await review(secondId, 'approve')).status).toBe(200);
+  const queue = (await (await reviewQueue()).json()) as { entries: { id: string; boardTitle?: string }[] };
+  expect(queue.entries).toMatchObject([{ id: firstId }]);
+  expect(queue.entries[0]).not.toHaveProperty('boardTitle');
+  expect((await review(firstId, 'hide')).status).toBe(200);
+  expect(await (await reviewQueue()).json()).toEqual({ entries: [] });
 });
 
 it('rejects review requests from a tab whose signed-in account changed', async () => {
