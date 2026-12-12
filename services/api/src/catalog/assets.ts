@@ -171,6 +171,7 @@ export function catalogAssetRoutes(
         if (view !== 'tile')
           return c.json({
             ...page,
+            generation: source.generation,
             assets: await Promise.all(page.assets.map((asset) => withWaveform(asset, source))),
             ...(editorKind ? { editorFilterApplied: true } : {}),
           });

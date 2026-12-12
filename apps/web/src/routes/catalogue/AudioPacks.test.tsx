@@ -38,6 +38,7 @@ it('opens a deep-linked sfx pack expanded and plays a sound', async () => {
       assets: inPack ? (next ? [{ ...assets[1], id: 'second', title: 'Clack' }] : assets) : [],
       facets: { pack: { [pack.id]: 2 } },
       nextCursor: inPack && !next ? 'next' : null,
+      generation: 'stable',
     });
   });
   vi.stubGlobal('fetch', fetch);
@@ -184,6 +185,7 @@ it('keeps all tracks selected when returning to a paginated album', async () => 
             : [],
       facets: { pack: { [pack.id]: 2, [other.id]: 1 } },
       nextCursor: packId === pack.id && !cursor ? 'next' : null,
+      generation: 'stable',
     });
   });
   vi.stubGlobal('fetch', fetch);
@@ -211,6 +213,52 @@ it('keeps all tracks selected when returning to a paginated album', async () => 
   expect(deselect).toBeChecked();
   fireEvent.click(deselect);
   expect(screen.queryByRole('group', { name: 'Selected sounds' })).not.toBeInTheDocument();
+});
+
+it('refreshes cached whole-album membership when an unpaged track changes', async () => {
+  let generation = 'before';
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const fetch = vi.fn(async (input: string) => {
+    const url = new URL(input, 'http://localhost');
+    if (url.pathname.endsWith('/packs')) return Response.json({ packs: [pack] });
+    const inPack = url.searchParams.get('pack') === pack.id;
+    const cursor = url.searchParams.get('cursor');
+    const tail = generation === 'before' ? { id: 'clack', title: 'Clack' } : { id: 'snap', title: 'Snap' };
+    return Response.json({
+      assets: inPack ? (cursor ? [{ ...assets[1], ...tail }] : assets) : [],
+      facets: { pack: { [pack.id]: 2 } },
+      nextCursor: inPack && !cursor ? generation : null,
+      generation,
+    });
+  });
+  const onRate = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  render(
+    <QueryClientProvider client={client}>
+      <AudioPacks query={{ kind: 'sfx' }} breadcrumbs={[]} review={{ choices: {}, onRate }} />
+    </QueryClientProvider>,
+  );
+
+  await screen.findByRole('checkbox', { name: 'Select Thud' });
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Impact Sounds' }));
+  expect(await screen.findByRole('checkbox', { name: 'Deselect Impact Sounds' })).toBeChecked();
+
+  generation = 'after';
+  await act(async () => {
+    await client.refetchQueries({ queryKey: ['sound-album'] });
+  });
+  expect(await screen.findByRole('checkbox', { name: 'Select Impact Sounds' })).toHaveAttribute(
+    'aria-checked',
+    'mixed',
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Clear the selection' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Select Impact Sounds' }));
+  await screen.findByRole('checkbox', { name: 'Deselect Impact Sounds' });
+  fireEvent.click(screen.getByRole('button', { name: 'Thumbs up on the selection' }));
+  expect(onRate).toHaveBeenCalledWith(
+    [expect.objectContaining({ title: 'Thud' }), expect.objectContaining({ title: 'Snap' })],
+    'want',
+  );
 });
 
 it('stops a preview when sorting moves its album out of view', async () => {
@@ -276,6 +324,7 @@ it('sorts tracks across pages and uses the same order when selecting the whole a
       assets: cursor ? ordered.slice(12) : ordered.slice(0, 12),
       facets,
       nextCursor: cursor ? null : (order ?? 'pack'),
+      generation: 'stable',
     });
   });
   vi.stubGlobal('fetch', fetch);
@@ -303,7 +352,9 @@ it('sorts tracks across pages and uses the same order when selecting the whole a
     }),
   ).toBe(true);
 
-  fireEvent.click(screen.getByRole('button', { name: 'More tracks' }));
+  const moreTracks = screen.getByRole('button', { name: 'More tracks' });
+  moreTracks.focus();
+  fireEvent.keyDown(moreTracks, { key: 'Enter' });
   const last = await screen.findByRole('button', { name: 'Play Zulu 11' });
   expect(screen.getAllByRole('button', { name: /^Play / }).at(-1)).toBe(last);
   fireEvent.click(screen.getByRole('button', { name: 'Sort: A to Z' }));

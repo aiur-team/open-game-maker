@@ -51,7 +51,7 @@ export type Asset = {
   };
 };
 export type Facets = Record<string, Record<string, number>>;
-export type Page = { assets: Asset[]; facets: Facets; nextCursor: string | null };
+export type Page = { assets: Asset[]; facets: Facets; nextCursor: string | null; generation?: string };
 export type CatalogueAssetTile = Pick<
   Asset,
   'id' | 'title' | 'kind' | 'cardType' | 'pack' | 'license' | 'rights' | 'usedIn' | 'previews'

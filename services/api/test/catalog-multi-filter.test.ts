@@ -88,8 +88,12 @@ it('reads repeated kind, pack and style parameters as any-of filters', async () 
     const headers = asUser('u_multi');
     const first = await app.request(`${tracks}&audioSort=title-desc&limit=1`, { headers });
     expect(first.status).toBe(200);
-    const page = (await first.json()) as { assets: { title: string }[]; nextCursor: string };
+    const page = (await first.json()) as { assets: { title: string }[]; nextCursor: string; generation: string };
     expect(page.assets.map(({ title }) => title)).toEqual(['Night Patrol']);
+    const identity = await app.request('/api/catalog/identity', { headers });
+    expect(identity.status).toBe(200);
+    expect(page.generation).toEqual(expect.any(String));
+    expect(await identity.json()).toMatchObject({ generation: page.generation });
     const next = await app.request(`${tracks}&audioSort=title-desc&view=tile&cursor=${page.nextCursor}`, { headers });
     expect(next.status).toBe(200);
     expect(await next.json()).toMatchObject({ assets: [{ title: 'Infinite Descent' }], nextCursor: null });

@@ -22,6 +22,7 @@ type Choices = Readonly<Record<string, 'want' | 'avoid'>>;
 type SelectedSound = Pick<Asset, 'id' | 'title' | 'pack'>;
 type TrackPick = { asset: SelectedSound; cover?: string };
 type Picks = ReadonlyMap<string, TrackPick>;
+type AlbumMembership = { generation: string; picks: readonly TrackPick[] };
 type Album = { id: string; title: string; artist?: string; cover?: string; count: number };
 type BrowserCategory = { name: 'Genre' | 'Type'; query: Query; onSelect(value: string): void };
 const TRACKS_PER_PAGE = 12;
@@ -92,7 +93,7 @@ export function AudioPacks({
   const [packFilter, setPackFilter] = useState<string[]>([]);
   const [visible, setVisible] = useState(ALBUMS_PER_PAGE);
   const [selected, setSelected] = useState<Picks>(() => new Map());
-  const [albumPicks, setAlbumPicks] = useState(() => new Map<string, readonly TrackPick[]>());
+  const [albumPicks, setAlbumPicks] = useState(() => new Map<string, AlbumMembership>());
   const selectionGeneration = useRef(0);
   const clearSelection = () => {
     selectionGeneration.current++;
@@ -201,11 +202,11 @@ export function AudioPacks({
                 sort={sort}
                 player={player}
                 selected={selected}
-                completeAlbum={albumPicks.get(key)}
-                setCompleteAlbum={(picks) =>
+                cachedAlbum={albumPicks.get(key)}
+                setCachedAlbum={(membership) =>
                   setAlbumPicks((current) => {
                     const next = new Map(current);
-                    if (picks) next.set(key, picks);
+                    if (membership) next.set(key, membership);
                     else next.delete(key);
                     return next;
                   })
@@ -361,8 +362,8 @@ type AlbumProps = {
   sort: SoundSort;
   player: AudioTilePlayer;
   selected: Picks;
-  completeAlbum?: readonly TrackPick[];
-  setCompleteAlbum(picks: readonly TrackPick[] | undefined): void;
+  cachedAlbum?: AlbumMembership;
+  setCachedAlbum(membership: AlbumMembership | undefined): void;
   selectionGeneration: RefObject<number>;
   choices?: Choices;
   onSelect(picks: readonly TrackPick[], select: boolean): void;
@@ -375,8 +376,8 @@ function AlbumTracks({
   sort,
   player,
   selected,
-  completeAlbum,
-  setCompleteAlbum,
+  cachedAlbum,
+  setCachedAlbum,
   selectionGeneration,
   choices,
   onSelect,
@@ -401,6 +402,8 @@ function AlbumTracks({
   const rows = (tracks.data?.pages.flatMap(({ assets }) => assets) ?? []).filter(
     (asset) => asset.cardType !== 'collection',
   );
+  const catalogueGeneration = tracks.data?.pages[0]?.generation;
+  const completeAlbum = cachedAlbum && cachedAlbum.generation === catalogueGeneration ? cachedAlbum.picks : undefined;
   const cover = album.cover ?? rows.map(previewUrl).find(Boolean);
   const knownIds = completeAlbum?.map(({ asset }) => asset.id) ?? rows.map(({ id }) => id);
   const selectedCount = knownIds.filter((id) => selected.has(id)).length;
@@ -430,12 +433,12 @@ function AlbumTracks({
       }
       if (!stillSelecting()) return;
       const picks = [...byId.values()].map((asset) => ({ asset, cover }));
-      setCompleteAlbum(picks);
+      if (catalogueGeneration !== undefined) setCachedAlbum({ generation: catalogueGeneration, picks });
       onSelect(picks, !all);
     } catch (error) {
       if (!stillSelecting()) return;
       if (error instanceof ApiError && error.status === 409) {
-        setCompleteAlbum(undefined);
+        setCachedAlbum(undefined);
         void client.resetQueries({ queryKey: key, exact: true });
       }
       setSelectError(true);

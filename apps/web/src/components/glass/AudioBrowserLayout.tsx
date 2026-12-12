@@ -37,7 +37,7 @@ export function AudioBrowserLayout({
   children: ReactNode;
 }) {
   return (
-    <section className="ogm-audio-browser" aria-label="Sound browser">
+    <section className="ogm-audio-browser" aria-label="Sound browser" onKeyDown={activateGlassOnEnter}>
       <div className="ogm-audio-browser-nav">
         <nav className="ogm-audio-crumbs" aria-label="Breadcrumbs">
           {breadcrumbs.map(({ label, icon, onClick }, index) => (

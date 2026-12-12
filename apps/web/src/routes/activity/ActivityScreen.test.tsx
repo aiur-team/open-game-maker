@@ -14,6 +14,7 @@ const state = vi.hoisted(() => ({
   cancelled: false,
   completed: false,
   completedTicket: '21',
+  completedAt: '2026-11-01T10:00:00Z',
   adminJobs: false,
   closedJob: false,
   adminQuery: null as null | (() => Promise<unknown>),
@@ -85,7 +86,7 @@ vi.mock('../../features/worker-builds/usePastTickets', () => ({
               ticket: state.completedTicket,
               title: 'Finished task',
               outcome: 'Completed',
-              closedAt: '2026-11-01T10:00:00Z',
+              closedAt: state.completedAt,
             },
           ]
         : [],
@@ -488,7 +489,7 @@ describe('Activity', () => {
     expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
     state.completed = false;
   });
-  it('keeps the completed ticket playable when the worker feed still reports it', () => {
+  it('keeps the completed ticket playable in Timeline when a later run starts', () => {
     state.capability = 'creator';
     state.admin = false;
     state.completed = true;
@@ -504,6 +505,36 @@ describe('Activity', () => {
       expect(timeline.getByRole('button', { name: 'own ticket, Working' })).toBeVisible();
       expect(timeline.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
     } finally {
+      state.completedTicket = '21';
+      state.completed = false;
+    }
+  });
+  it.each([
+    { closedAt: '2026-11-01T14:00:00Z', currentColumn: 'Completed', otherColumn: 'Working' },
+    { closedAt: '2026-11-01T10:00:00Z', currentColumn: 'Working', otherColumn: 'Completed' },
+  ])('puts an overlapping ticket only in $currentColumn on the board', ({ closedAt, currentColumn, otherColumn }) => {
+    state.capability = 'creator';
+    state.admin = false;
+    state.completed = true;
+    state.completedTicket = '12';
+    state.completedAt = closedAt;
+    try {
+      render(
+        <MemoryRouter>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+      const board = within(screen.getByRole('region', { name: 'Activity board' }));
+      const current = within(board.getByRole('region', { name: currentColumn }));
+      const other = within(board.getByRole('region', { name: otherColumn }));
+      expect(current.getAllByRole('button')).toHaveLength(1);
+      expect(other.queryByRole('button')).not.toBeInTheDocument();
+      if (currentColumn === 'Completed') {
+        expect(current.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
+      }
+    } finally {
+      state.completedAt = '2026-11-01T10:00:00Z';
       state.completedTicket = '21';
       state.completed = false;
     }

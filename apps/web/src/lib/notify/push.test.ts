@@ -138,6 +138,29 @@ describe('useNotificationFeed', () => {
     unmount();
   });
 
+  it('does not reopen a playable toast when the same notification is delivered again', () => {
+    const emitPlayable = (id: string) =>
+      FakeEventSource.instances.at(-1)!.dispatchEvent(
+        new MessageEvent('build.done', {
+          data: JSON.stringify({ id, body: 'Forest road', data: { firstPlayableGameId: 'g_first' } }),
+        }),
+      );
+
+    const firstFeed = renderHook(() => notify.useNotificationFeed('owner'));
+    emitPlayable('n_first');
+    expect(notify.notifyState().toasts).toHaveLength(1);
+    notify.dismissToast(notify.notifyState().toasts[0]!.id);
+    firstFeed.unmount();
+
+    const nextFeed = renderHook(() => notify.useNotificationFeed('owner'));
+    emitPlayable('n_first');
+    expect(notify.notifyState().toasts).toEqual([]);
+    expect(notify.notifyState().updates.at(-1)?.gameId).toBe('g_first');
+    emitPlayable('n_second');
+    expect(notify.notifyState().toasts).toHaveLength(1);
+    nextFeed.unmount();
+  });
+
   it('keeps first-playable updates for different games with the same title', () => {
     const { unmount } = renderHook(() => notify.useNotificationFeed('owner'));
     const source = FakeEventSource.instances.at(-1)!;
