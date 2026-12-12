@@ -32,4 +32,19 @@ describe('gm asset showcase workflow', () => {
     expect(docs).toMatch(/MP4.*GIF.*poster/is);
     expect(docs).toMatch(/pre-rendered media only/i);
   });
+
+  it('runs the authored C2 finish in the managed forge environment', () => {
+    const workflow = read('skills/gm-asset-showcase/references/authored-scenes.md');
+
+    expect(workflow).toContain('gm py -- -I skills/gm-sprite-forge/scripts/pixel_finish_c.py');
+  });
+
+  it('stages model-derived sprites where the showcase catalog can resolve them', () => {
+    const workflow = read('skills/gm-asset-showcase/references/authored-scenes.md');
+    const spriteWorkflow = workflow.split('## 3D models in a sprite showcase')[1];
+
+    expect(spriteWorkflow).toContain('packs/<derived-pack>/<version>/extracted/');
+    expect(spriteWorkflow).toContain('`pack.json`');
+    expect(spriteWorkflow).toContain('`--catalog`');
+  });
 });

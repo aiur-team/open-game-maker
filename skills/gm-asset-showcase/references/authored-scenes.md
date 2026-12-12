@@ -68,10 +68,10 @@ approval before making a new style selectable.
 For a requested C2 comparison, use the same demo scenes and focal features through Dusk Helm's orthographic 2:1
 camera (45° yaw, 30° elevation above the ground). Render aligned 4× unfiltered beauty, albedo and 16-bit depth PNGs
 at each frame, with a fixed depth range and matching camera across the passes. Use SmallScaleInt environment
-references for the C2 ramps. Run from the core checkout with the forge Python dependencies installed.
+references for the C2 ramps. Run from the core checkout after provisioning the forge environment with `gm py setup`.
 
 ```sh
-python3 -I skills/gm-sprite-forge/scripts/pixel_finish_c.py \
+gm py -- -I skills/gm-sprite-forge/scripts/pixel_finish_c.py \
   "$beauty" "$albedo" "$depth" "$finished" --variant C2 --ssi "$ssi_reference" --ss 4
 ```
 
@@ -83,6 +83,9 @@ capture passes in the handoff and name the actual preset on each comparison card
 
 Start with a renderable model from an installed card. Use the [forge preview command](../../gm-sprite-forge/references/pipeline-commands.md)
 with the pack's reference height, the showcase facing and the chosen finish. For C2, supply same-kind SSI references.
-Check the resulting model scale beside the SSI character and keep one pixel scale per sheet. Use the individual
-finished PNGs as the sprite source on local cards, with the correct pivots, footprint and facing metadata. Feed those
-cards to the existing [sprite showcase compositor](../SKILL.md#check-render-publish).
+Check the resulting model scale beside the SSI character and keep one pixel scale per sheet. Copy the individual
+finished PNGs to `packs/<derived-pack>/<version>/extracted/` under the private showcase asset-library root. Set
+`current` to `<version>` in the derived pack's `pack.json`. Give the local cards the derived pack ID, preserve the
+source usage rights and use paths relative to `extracted/` in `source.files` or `sprite.facings`. Record the correct
+pivots, footprint and facings. Include those cards in the local catalog passed to the existing
+[sprite showcase compositor](../SKILL.md#check-render-publish) with `--catalog`.
