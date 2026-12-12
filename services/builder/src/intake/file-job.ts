@@ -198,6 +198,7 @@ export function createIntake(deps: IntakeDeps) {
     // A game sharing its repository's registered daemon is worked by that daemon, which reads its own label prefix.
     const daemonSlug = fleetResult.daemon.slug;
     const todo = `${fleetResult.labelPrefix ?? gameSlug}:todo`;
+    const statePrefix = todo.slice(0, -'todo'.length).toLowerCase();
 
     if (found.job.kind === 'new_game') {
       if (!shippedSkills.includes('gm-new-game')) {
@@ -285,9 +286,14 @@ export function createIntake(deps: IntakeDeps) {
         .map((row) => [row.key, row]),
     );
     const issueNumbers: number[] = [];
+    const todoIssueIds: string[] = [];
     const ensuredRoles = new Set<string>();
-    const rolesFor = (ticket: JobPlan['tickets'][number]) =>
-      found.job.kind === 'feature' && !planner ? routedRoles(plan.title, ticket.acceptanceCriteria, ticket.skills) : [];
+    const rolesFor = (ticket: JobPlan['tickets'][number]) => {
+      if (found.job.kind !== 'feature' || planner) return [];
+      const criteria =
+        tickets.length === 1 && !ticket.acceptanceCriteria.length ? [plan.summary] : ticket.acceptanceCriteria;
+      return routedRoles(plan.title, criteria, ticket.skills);
+    };
     const ensureRoles = async (roles: string[]) => {
       for (const label of roles) {
         if (ensuredRoles.has(label)) continue;
@@ -499,18 +505,20 @@ export function createIntake(deps: IntakeDeps) {
       if (currentState !== 'admitted') return { skipped: `state:${currentState ?? 'missing'}` };
       if (cancellationRequested(jobId)) return { skipped: 'cancellation_requested' };
 
-      if (row.todoAt === null) {
-        try {
+      try {
+        const labels = await deps.issues.labels(repo, row.issueNumber);
+        const states = labels.flatMap((label) => {
+          const lower = label.trim().toLowerCase();
+          if (!lower.startsWith(statePrefix)) return [];
+          const suffix = lower.slice(statePrefix.length).trim().replace(/\s+/g, '-');
+          return suffix === 'closed' || STATE_SUFFIXES.includes(suffix) ? [suffix] : [];
+        });
+        if (row.todoAt === null) {
           const stillAdmitted = () =>
             deps.db.select({ state: schema.jobs.state }).from(schema.jobs).where(eq(schema.jobs.id, jobId)).get()
               ?.state === 'admitted' && !cancellationRequested(jobId);
-          const labels = await deps.issues.labels(repo, row.issueNumber);
           if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
-          const statePrefix = todo.slice(0, -'todo'.length);
-          const hasState = labels.some(
-            (label) => label.startsWith(statePrefix) && STATE_SUFFIXES.includes(label.slice(statePrefix.length)),
-          );
-          if (!hasState && !labels.some((label) => label.toLowerCase().startsWith('role:'))) {
+          if (!states.length && !labels.some((label) => label.toLowerCase().startsWith('role:'))) {
             const roles = rolesFor(ticket);
             if (roles.length > 0) {
               await ensureRoles(roles);
@@ -522,11 +530,16 @@ export function createIntake(deps: IntakeDeps) {
             if (!labels.includes(label)) await deps.issues.addLabel(repo, row.issueNumber, label);
           }
           if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
-          if (!hasState) await deps.issues.addLabel(repo, row.issueNumber, todo);
-        } catch (error) {
+          if (!states.length) await deps.issues.addLabel(repo, row.issueNumber, todo);
+        }
+        // Aiur can restore a missing todo label. Keep tickets in other lifecycle states out of the request.
+        if (states.every((state) => state === 'todo')) todoIssueIds.push(String(row.issueNumber));
+      } catch (error) {
+        if (row.todoAt === null) {
           await notify({ code: 'github_failed', jobId, reasons: [message(error)] });
           return { deferred: 'github' };
         }
+        await notify({ code: 'nudge_failed', jobId, reasons: [message(error)] });
       }
       if (row.todoAt === null) {
         const todoAt = now().toISOString();
@@ -542,10 +555,12 @@ export function createIntake(deps: IntakeDeps) {
     }
 
     if (cancellationRequested(jobId)) return { skipped: 'cancellation_requested' };
-    try {
-      await aiur.nudgeTodo(issueNumbers.map(String));
-    } catch (error) {
-      await notify({ code: 'nudge_failed', jobId, reasons: [message(error)] });
+    if (todoIssueIds.length) {
+      try {
+        await aiur.enqueueTodo(todoIssueIds);
+      } catch (error) {
+        await notify({ code: 'nudge_failed', jobId, reasons: [message(error)] });
+      }
     }
 
     const updatedAt = now().toISOString();
@@ -770,7 +785,7 @@ export function createIntake(deps: IntakeDeps) {
       return { deferred: 'github' };
     }
     try {
-      await aiur.nudgeTodo([String(planner.issueNumber)]);
+      await aiur.enqueueTodo([String(planner.issueNumber)]);
     } catch (error) {
       await notify({ code: 'nudge_failed', jobId: job.id, reasons: [message(error)] });
     }

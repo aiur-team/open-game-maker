@@ -423,6 +423,56 @@ it('requires library use and rejects added raw colours in instance SVG assets', 
   expect(await f.check()).toBe(0);
 });
 
+it('accepts an SVG asset that references a declared library sprite', async () => {
+  const f = fixture();
+  const svg = (content: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${content}</svg>\n`;
+  f.file(
+    'games/cellar/design/ui-library.json',
+    JSON.stringify({ gallery: 'design/ui/gallery.html', sources: ['src/ui/sprite.svg'] }),
+  );
+  f.file('games/cellar/src/ui/sprite.svg', svg('<symbol id="abc"><path d="M0 0 h1 v1 z"/></symbol>'));
+  f.commit();
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(icon, svg('<use href="../src/ui/sprite.svg#abc" fill="url(#def)"/>'));
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(icon, svg('<use xlink:href=\n  "../src/ui/sprite.svg#abc"/>'));
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(icon, svg('<!-- <use href="../src/ui/sprite.svg#abc"/> --><use href="../src/ui/unrelated.svg#abc"/>'));
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+
+  f.file(icon, svg('<use href="../src/ui/unrelated.svg#abc" xlink:href="../src/ui/sprite.svg#abc"/>'));
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+});
+
+it('rejects raw SVG colours when the attribute value is on the next line', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(icon, '<svg xmlns="http://www.w3.org/2000/svg" class="gc-chip"><path fill=\n  "#123456"/></svg>\n');
+  f.commit();
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  f.file(
+    icon,
+    '<svg xmlns="http://www.w3.org/2000/svg" class="gc-chip updated"><path fill=\n  "#123456"/></svg>\n<!-- <path fill="#abcdef"/> -->\n',
+  );
+  f.commit();
+  expect(await f.check()).toBe(0);
+});
+
 it('requires critique and approved export evidence for asset-only UI changes', async () => {
   const f = fixture();
   const exportPath = 'games/cellar/design/ui/gallery.html';

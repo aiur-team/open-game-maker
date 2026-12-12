@@ -11,7 +11,11 @@ export type Kind = { kind: string; labels: string[]; match: string[]; why?: stri
 export type Route = { kind: string; labels: string[]; hits: string[] };
 
 export function readCapabilities(skillsRoot = join(WORKSPACE_ROOT, 'skills')): Kind[] {
-  const doc = JSON.parse(readFileSync(join(skillsRoot, CAPABILITIES_PATH), 'utf8')) as { v?: unknown; kinds?: unknown };
+  return parseCapabilities(readFileSync(join(skillsRoot, CAPABILITIES_PATH), 'utf8'));
+}
+
+export function parseCapabilities(content: string): Kind[] {
+  const doc = JSON.parse(content) as { v?: unknown; kinds?: unknown };
   if (doc.v !== 1 || !Array.isArray(doc.kinds))
     throw new Error(`${CAPABILITIES_PATH}: expected { v: 1, kinds: [...] }`);
   return doc.kinds as Kind[];

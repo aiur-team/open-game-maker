@@ -130,12 +130,12 @@ function harness(twoTickets = false, kind: 'feature' | 'scope' = 'feature', prot
     removeLabel: vi.fn(async () => undefined),
     setStateLabel: vi.fn(async () => undefined),
   };
-  const aiur: Pick<AiurClient, 'setSpendCap' | 'nudgeTodo'> = {
+  const aiur: Pick<AiurClient, 'setSpendCap' | 'enqueueTodo'> = {
     setSpendCap: vi.fn(async (id, usd) => {
       calls.push(`cap:${id}:${usd}`);
       return { amount: usd, currency: 'USD' };
     }),
-    nudgeTodo: vi.fn(async (ids) => {
+    enqueueTodo: vi.fn(async (ids) => {
       calls.push(`nudge:${ids.join(',')}`);
     }),
   };
@@ -286,6 +286,26 @@ describe('fileJob', () => {
     }
   });
 
+  it('uses the feature summary when a single ticket leaves its acceptance criteria empty', async () => {
+    const input = harness();
+    try {
+      setFeaturePlan(input, {
+        ...plan(),
+        title: 'Improve the game',
+        summary: 'Add a pause menu',
+        tickets: [{ key: 'T1', skills: [], dependsOn: [], acceptanceCriteria: [] }],
+      });
+
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+      expect(input.issues.create).toHaveBeenCalledWith(
+        'owner/game',
+        expect.objectContaining({ labels: expect.arrayContaining(['role:ui']) }),
+      );
+    } finally {
+      close(input);
+    }
+  });
+
   it('routes each ticket by its acceptance criteria when the feature title is generic', async () => {
     const input = harness(true);
     try {
@@ -311,7 +331,7 @@ describe('fileJob', () => {
 
   it('does not finalize filing if cancellation arrives during the nudge', async () => {
     const input = harness();
-    vi.mocked(input.aiur.nudgeTodo).mockImplementation(async () => {
+    vi.mocked(input.aiur.enqueueTodo).mockImplementation(async () => {
       input.db
         .update(schema.jobTickets)
         .set({ cancelRequestedAt: NOW.toISOString() })
@@ -350,7 +370,7 @@ describe('fileJob', () => {
 
     await input.intake.fileJob('j_1');
     expect(input.db.select().from(schema.jobs).get()?.state).toBe('admitted');
-    expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+    expect(input.aiur.enqueueTodo).not.toHaveBeenCalled();
     close(input);
   });
   it('does not make a ticket runnable if cancellation arrives while reading its labels', async () => {
@@ -611,7 +631,7 @@ describe('fileJob', () => {
 
       await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'github' });
       expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 7, 'castle-run:todo');
-      expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+      expect(input.aiur.enqueueTodo).not.toHaveBeenCalled();
       expect(input.db.select().from(schema.jobTickets).get()?.todoAt).toBeNull();
       addLabels.mockClear();
 
@@ -636,7 +656,7 @@ describe('fileJob', () => {
     const input = harness();
     try {
       const feature = routedFeature();
-      const keys = ['T1', 'T2', 'T3', 'T4'];
+      const keys = ['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'T8'];
       setFeaturePlan(input, { ...feature, tickets: keys.map((key) => ({ ...feature.tickets[0]!, key })) });
       input.db
         .insert(schema.jobTickets)
@@ -645,8 +665,21 @@ describe('fileJob', () => {
       input.labelsByIssue.set(8, ['role:visual']);
       input.labelsByIssue.set(9, ['castle-run:todo', 'slot:creator', 'priority:1']);
       input.labelsByIssue.set(10, ['castle-run:in-progress', 'slot:creator', 'priority:1']);
+      input.labelsByIssue.set(11, ['Castle-Run: CI Wait', 'slot:creator', 'priority:1']);
+      input.labelsByIssue.set(12, ['castle-run:error', 'slot:creator', 'priority:1']);
+      input.labelsByIssue.set(13, ['castle-run:closed', 'slot:creator', 'priority:1']);
+      for (const key of ['T6', 'T8']) {
+        input.db
+          .update(schema.jobTickets)
+          .set({ todoAt: NOW.toISOString() })
+          .where(eq(schema.jobTickets.key, key))
+          .run();
+      }
 
-      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [7, 8, 9, 10] });
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({
+        filed: true,
+        issues: [7, 8, 9, 10, 11, 12, 13, 14],
+      });
 
       const addLabels = vi.mocked(input.issues.addLabels);
       expect(addLabels).toHaveBeenCalledTimes(1);
@@ -654,8 +687,11 @@ describe('fileJob', () => {
       expect(input.labelsByIssue.get(8)?.filter((label) => label.startsWith('role:'))).toEqual(['role:visual']);
       expect(input.labelsByIssue.get(9)).toEqual(['castle-run:todo', 'slot:creator', 'priority:1']);
       expect(input.labelsByIssue.get(10)).toEqual(['castle-run:in-progress', 'slot:creator', 'priority:1']);
+      expect(input.labelsByIssue.get(11)).toEqual(['Castle-Run: CI Wait', 'slot:creator', 'priority:1']);
+      expect(input.labelsByIssue.get(13)).toEqual(['castle-run:closed', 'slot:creator', 'priority:1']);
       expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 9, expect.any(String));
       expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 10, expect.any(String));
+      expect(input.aiur.enqueueTodo).toHaveBeenCalledExactlyOnceWith(['7', '8', '9', '14']);
     } finally {
       close(input);
     }
@@ -789,7 +825,7 @@ describe('fileJob', () => {
 
   it('marks the job filed when the best-effort nudge fails', async () => {
     const input = harness();
-    vi.mocked(input.aiur.nudgeTodo).mockRejectedValueOnce(new Error('offline'));
+    vi.mocked(input.aiur.enqueueTodo).mockRejectedValueOnce(new Error('offline'));
 
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
     expect(input.db.select().from(schema.jobs).get()?.state).toBe('filed');

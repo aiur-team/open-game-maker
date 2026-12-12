@@ -28,7 +28,7 @@ export type IntakeDeps = {
       };
   issues: IssuesClient;
   // Keyed by the daemon the game resolved to: its own, or the registered daemon its repository shares.
-  aiurForGame: (daemonSlug: string) => Promise<Pick<AiurClient, 'setSpendCap' | 'nudgeTodo'>>;
+  aiurForGame: (daemonSlug: string) => Promise<Pick<AiurClient, 'setSpendCap' | 'enqueueTodo'>>;
   skillPack: SkillPack;
   plannerTicketLimit?: number;
   coreRepo?: string;

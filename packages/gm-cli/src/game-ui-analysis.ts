@@ -83,6 +83,30 @@ function addedLineNumbers(diff: string): Set<number> {
   return result;
 }
 
+/** Read SVG tags and the line of each quoted attribute value. */
+function* svgTags(markup: string) {
+  let tagLine = 1;
+  let previousTag = 0;
+  for (const tag of markup.matchAll(/<!\[CDATA\[[\s\S]*?\]\]>|<([\w:.-]+)(?=[\s/>])((?:[^"'<>]|"[^"]*"|'[^']*')*)>/g)) {
+    const name = tag[1];
+    if (!name) continue;
+    tagLine += markup.slice(previousTag, tag.index).split('\n').length - 1;
+    previousTag = tag.index;
+    let line = tagLine;
+    let previousValue = 0;
+    const attributes = tag[2]!;
+    const values: { name: string; value: string; line: number }[] = [];
+    for (const attribute of attributes.matchAll(/\s+([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g)) {
+      const value = attribute[2] ?? attribute[3]!;
+      const start = attribute.index + attribute[0].length - value.length - 1;
+      line += attributes.slice(previousValue, start).split('\n').length - 1;
+      previousValue = start;
+      values.push({ name: attribute[1]!, value, line });
+    }
+    yield { tag: name, attributes: values };
+  }
+}
+
 /** The new/changed lines, without comments, are the evidence of reuse. */
 export function referencesLibrary(
   file: string,
@@ -162,6 +186,18 @@ export function referencesLibrary(
   for (const link of additions.matchAll(/<link\b[^>]*\bhref\s*=\s*["'](\.[^"']+)["'][^>]*>/gi)) {
     if (/\brel\s*=\s*["']stylesheet["']/i.test(link[0]) && declaredSource(link[1]!)) return true;
   }
+  if (/\.svg$/i.test(file)) {
+    for (const { tag, attributes } of svgTags(clean)) {
+      if (tag !== 'use') continue;
+      const href =
+        attributes.find(({ name }) => name === 'href') ?? attributes.find(({ name }) => name === 'xlink:href');
+      if (!href) continue;
+      const source = href.value.trim().split(/[?#]/, 1)[0];
+      if (!source || /^(?:\/|[a-z][\w+.-]*:)/i.test(source)) continue;
+      const sourceLine = href.line + /^\s*/.exec(href.value)![0].split('\n').length - 1;
+      if (added.has(sourceLine) && declaredSource(source)) return true;
+    }
+  }
   // A previously imported binding counts only when the changed lines use it.
   for (const imported of clean.matchAll(/\bimport\s+([^;]*?)\s+from\s*["'](\.[^"']+)["']/g)) {
     if (!declaredSource(imported[2]!) || /^\s*type\b/.test(imported[1]!)) continue;
@@ -192,11 +228,24 @@ export function referencesLibrary(
 /** Scan new colours, preserving CSS declaration context across lines. */
 export function hasAddedRawHex(file: string, text: string, diff: string, librarySource: boolean): boolean {
   const added = addedLineNumbers(diff);
-  const lines = withoutComments(text, file).split('\n');
+  const clean = withoutComments(text, file);
+  const lines = clean.split('\n');
   const css = /\.(?:css|scss)$/i.test(file);
-  const html = /\.(?:html|svg)$/i.test(file);
+  const svg = /\.svg$/i.test(file);
+  const html = svg || /\.html$/i.test(file);
   // Dedicated palette/token modules are the definitions consumed by components.
   if (librarySource && /\/(?:tokens?|palette|colou?rs?)\.[cm]?[jt]sx?$/i.test(file)) return false;
+  if (svg) {
+    for (const { attributes } of svgTags(clean)) {
+      for (const { name, value, line } of attributes) {
+        if (!/^(?:fill|stroke|style|(?:[\w-]+-)?colou?r)$/i.test(name)) continue;
+        const paint = value.replace(/\/\*[\s\S]*?\*\/|\burl\((?:[^)"']|"[^"]*"|'[^']*')*\)/gi, (match) =>
+          match.replace(/[^\n]/g, ' '),
+        );
+        if (paint.split('\n').some((row, offset) => added.has(line + offset) && hashHex.test(row))) return true;
+      }
+    }
+  }
   let property = '';
   let inStyle = false;
   let drawingDepth = 0;
@@ -211,6 +260,7 @@ export function hasAddedRawHex(file: string, text: string, diff: string, library
       inStyle = !closesStyle;
     }
     if (!css && !embeddedCss) {
+      if (svg) continue;
       line = line.replace(/\b(?:href|xlink:href)\s*=\s*(['"])#[a-f\d]{3,8}\1/gi, '');
       line = line.replace(/\b(?:querySelector(?:All)?|getElementById)\s*\(\s*(?:"[^"]*"|'[^']*')/gi, '');
       line = line.replace(/https?:\/\/[^\s'"`<>]*#[a-f\d]{3,8}(?![\w-])/gi, '');

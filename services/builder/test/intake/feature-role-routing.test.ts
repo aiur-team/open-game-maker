@@ -18,6 +18,29 @@ describe('feature role routing', () => {
     ).toEqual(['role:combat']);
   });
 
+  it('routes using the capability and role tables from the supplied skill pack', () => {
+    const supplied = {
+      ...pack,
+      files: pack.files.map((file) => {
+        if (file.path === 'gm-core/references/roles.md') {
+          return { ...file, content: `${file.content}\n| \`role:fixture\` | fixture work | gm-core |\n` };
+        }
+        if (file.path === 'gm-core/references/capabilities.json') {
+          return {
+            ...file,
+            content: JSON.stringify({
+              v: 1,
+              kinds: [{ kind: 'fixture', labels: ['role:fixture'], match: ['inventory screen'] }],
+            }),
+          };
+        }
+        return file;
+      }),
+    };
+
+    expect(createFeatureRoleRouter(supplied)('Add an inventory screen', [], [])).toEqual(['role:fixture']);
+  });
+
   it('retains gameplay and sprite roles when they fit every fidelity phase individually', () => {
     expect(route('Improve movement and update the sprite sheet', [], [])).toEqual(['role:sprite', 'role:gameplay']);
   });

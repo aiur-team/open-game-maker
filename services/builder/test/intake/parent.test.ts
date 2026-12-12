@@ -144,12 +144,12 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
     close: vi.fn(async () => undefined),
     setStateLabel: vi.fn(async () => undefined),
   };
-  const aiur: Pick<AiurClient, 'setSpendCap' | 'nudgeTodo'> = {
+  const aiur: Pick<AiurClient, 'setSpendCap' | 'enqueueTodo'> = {
     setSpendCap: vi.fn(async (id, usd) => {
       calls.push(`cap:${id}:${usd}`);
       return { amount: usd, currency: 'USD' };
     }),
-    nudgeTodo: vi.fn(async (ids) => {
+    enqueueTodo: vi.fn(async (ids) => {
       calls.push(`nudge:${ids.join(',')}`);
     }),
   };
@@ -449,7 +449,7 @@ describe('New Game parent issue', () => {
     });
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ skipped: 'state:cancelled' });
     expect(input.issues.addLabel).not.toHaveBeenCalled();
-    expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+    expect(input.aiur.enqueueTodo).not.toHaveBeenCalled();
     close(input);
   });
 
@@ -458,7 +458,7 @@ describe('New Game parent issue', () => {
     vi.mocked(input.aiur.setSpendCap).mockRejectedValueOnce(new Error('offline'));
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'aiur' });
     expect(input.issues.addLabel).not.toHaveBeenCalled();
-    expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+    expect(input.aiur.enqueueTodo).not.toHaveBeenCalled();
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1, 2] });
     expect(input.issues.create).toHaveBeenCalledTimes(2);
     close(input);
@@ -574,7 +574,8 @@ describe('New Game parent issue', () => {
       .run();
     await input.intake.fileJob('j_1');
     input.db.update(schema.jobs).set({ state: 'admitted' }).where(eq(schema.jobs.id, 'j_1')).run();
-    vi.mocked(input.aiur.nudgeTodo).mockImplementationOnce(async (ids) => {
+    vi.mocked(input.issues.labels).mockResolvedValueOnce(['lantern-bay:todo']);
+    vi.mocked(input.aiur.enqueueTodo).mockImplementationOnce(async (ids) => {
       input.calls.push(`nudge:${ids.join(',')}`);
       input.db.update(schema.jobs).set({ state: 'running' }).where(eq(schema.jobs.id, 'j_1')).run();
     });

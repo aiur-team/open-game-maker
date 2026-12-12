@@ -1,7 +1,9 @@
 import {
+  CAPABILITIES_PATH,
   gameLabelSkills,
-  readCapabilities,
-  readRoles,
+  parseCapabilities,
+  parseRoles,
+  ROLES_PATH,
   routeAsk,
   routeLabels,
   skillsConfig,
@@ -11,8 +13,10 @@ import {
 const UI_ROLES = ['role:ui', 'role:design'];
 
 export function createFeatureRoleRouter(pack: SkillPack) {
-  const capabilities = readCapabilities();
-  const roles = readRoles();
+  const capabilityFile = pack.files.find(({ path }) => path === CAPABILITIES_PATH);
+  const rolesFile = pack.files.find(({ path }) => path === ROLES_PATH);
+  const capabilities = capabilityFile ? parseCapabilities(capabilityFile.content) : [];
+  const roles = rolesFile ? parseRoles(rolesFile.content) : [];
   const config = skillsConfig(roles);
   const skillsByRole = new Map(roles.map(({ label, skills }) => [label, skills]));
   const gameSkills = gameLabelSkills({ slug: 'feature' });
