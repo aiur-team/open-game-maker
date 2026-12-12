@@ -189,6 +189,7 @@ export function createBitmapText(
       const selection = state.selection ?? defaultSelection;
       if (!selection) invalid('fillText()', 'needs a registered bitmap font');
       const { font, scale } = selection;
+      if ('width' in font.atlas && font.atlas.width === 0) invalid('fillText()', 'needs an open bitmap atlas');
       const fallback = font.glyphs.get('?');
       const glyphs = [...text].map((character) => font.glyphs.get(character) ?? fallback);
       const fallbackAdvance = Math.floor(font.size / 2);

@@ -6,6 +6,16 @@ import { describe, expect, it, vi } from 'vitest';
 import { createMiniContext, installMiniRealm } from './shim.js';
 import subset from './subset.json' with { type: 'json' };
 
+class TestBitmap implements ImageBitmap {
+  width = 8;
+  height = 6;
+
+  close() {
+    this.width = 0;
+    this.height = 0;
+  }
+}
+
 function setup() {
   const methods = {
     drawImage: vi.fn(),
@@ -18,13 +28,14 @@ function setup() {
   };
   const raw = {
     ...methods,
+    canvas: { ownerDocument: { defaultView: { ImageBitmap: TestBitmap } } },
     imageSmoothingEnabled: true,
     globalCompositeOperation: 'multiply',
     globalAlpha: 1,
     fillStyle: '#000000',
   };
   const ctx = createMiniContext(raw as unknown as CanvasRenderingContext2D);
-  const image = { width: 8, height: 6 } as ImageBitmap;
+  const image = new TestBitmap();
   return { ctx, image, methods, raw };
 }
 
@@ -54,6 +65,17 @@ describe('Mini Canvas2D', () => {
     expect(() => ctx.drawImage(image, 0, 0, 4, 2.5, 1, 1, 4, 2)).toThrow(/drawImage.*integer/);
     expect(() => Reflect.apply(ctx.drawImage, ctx, [image, 1, 2, undefined])).toThrow(/drawImage.*arguments/);
     expect(methods.drawImage).toHaveBeenCalledTimes(3);
+  });
+
+  it('reports the same closed bitmap error in each sprite overload', () => {
+    const { ctx, image, methods } = setup();
+    image.close();
+    const error = new TypeError('mini subset: drawImage requires an open bitmap');
+    expect(() => ctx.drawImage(image, 0, 0)).toThrow(error);
+    expect(() => ctx.drawImage(image, 0, 0, 8, 6)).toThrow(error);
+    expect(() => ctx.drawImage(image, 0, 0, 8, 6, 0, 0, 8, 6)).toThrow(error);
+    expect(() => Reflect.apply(ctx.drawImage, ctx, [{ width: 8, height: 6 }, 0, 0])).toThrow(error);
+    expect(methods.drawImage).not.toHaveBeenCalled();
   });
 
   it('forwards integer rectangles and transforms and rejects fractions before drawing', () => {

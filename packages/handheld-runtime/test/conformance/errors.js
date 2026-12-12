@@ -129,5 +129,19 @@ function tick() {
 
   ctx.fillStyle = '#fff';
   ctx.fillRect(157, 117, 6, 6);
+  ogm.registerBitmapFont(
+    {
+      family: 'conformance',
+      size: 1,
+      lineHeight: 1,
+      ascent: 1,
+      atlas: 'assets/atlas-256.png',
+      glyphs: { A: [0, 0, 1, 1, 0, 0, 1] },
+    },
+    atlas,
+  );
+  ctx.fillText('A', -10, -10);
   atlas.close();
+  await rejects(() => ctx.drawImage(atlas, 0, 0), TypeError, 'mini subset: drawImage requires an open bitmap');
+  await rejects(() => ctx.fillText('A', -10, -10), TypeError, 'mini subset: fillText() needs an open bitmap atlas');
 })();

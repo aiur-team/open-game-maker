@@ -58,22 +58,32 @@ function wrapContext(
   raw.imageSmoothingEnabled = false;
   raw.globalCompositeOperation = 'source-over';
   const text = createBitmapText(raw, makeCanvas, get2D);
+  const Bitmap = raw.canvas.ownerDocument.defaultView?.ImageBitmap;
+  function requireOpenBitmap(image: ImageBitmap): void {
+    if (!Bitmap || !(image instanceof Bitmap) || image.width === 0) {
+      throw new TypeError('mini subset: drawImage requires an open bitmap');
+    }
+  }
+
   let saveDepth = 0;
   const context: MiniContext = {
     drawImage(image, a, b, c?: number, d?: number, e?: number, f?: number, g?: number, h?: number) {
       if (!isInteger(a) || !isInteger(b)) throw integerError('drawImage');
       switch (arguments.length) {
         case 3:
+          requireOpenBitmap(image);
           raw.drawImage(image, a, b);
           return;
         case 5:
           if (!isInteger(c) || !isInteger(d)) throw integerError('drawImage');
+          requireOpenBitmap(image);
           requireIntegerScale(c, d, image.width, image.height);
           raw.drawImage(image, a, b, c, d);
           return;
         case 9:
           if (!isInteger(c) || !isInteger(d) || !isInteger(e) || !isInteger(f) || !isInteger(g) || !isInteger(h))
             throw integerError('drawImage');
+          requireOpenBitmap(image);
           requireIntegerScale(g, h, c, d);
           raw.drawImage(image, a, b, c, d, e, f, g, h);
           return;
