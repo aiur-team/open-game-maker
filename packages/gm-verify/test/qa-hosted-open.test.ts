@@ -5,31 +5,43 @@ import { expect, it, vi } from 'vitest';
 import type { Browser } from 'playwright';
 import { qaOpen } from '../src/qa/open.js';
 
+function frameElement() {
+  return {
+    boundingBox: async () => ({ x: 0, y: 0, width: 800, height: 600 }),
+    evaluate: async (fn: () => unknown) => (String(fn).includes('getComputedStyle') ? [0, 0, 0, 0] : undefined),
+    getAttribute: async () => null,
+  };
+}
+
 it.each([
   { frameRenderer: 'GPU', verdict: 'pass', failures: [] },
   { frameRenderer: 'no WebGL', verdict: 'fail', failures: ['no WebGL'] },
 ] as const)(
   'measures the hosted iframe renderer $frameRenderer, not the app chrome',
   async ({ frameRenderer, verdict, failures }) => {
-    const screenshot = vi.fn().mockResolvedValue(Buffer.from('frame'));
     const game = {
       url: () => 'https://games.example.test/frame-bootstrap/game/build/index.html',
       evaluate: vi
         .fn()
         .mockImplementation(async (fn: () => unknown) => (String(fn).includes('createElement') ? frameRenderer : true)),
-      frameElement: vi.fn().mockResolvedValue({ screenshot }),
+      frameElement: vi.fn().mockResolvedValue(frameElement()),
+    };
+    const wrongGame = {
+      url: () => 'https://games.example.test/frame-bootstrap/game/other/index.html',
+      evaluate: vi.fn().mockRejectedValue(new Error('must not inspect a different build')),
     };
     const page = {
       goto: vi.fn().mockResolvedValue({ ok: () => true }),
       on: vi.fn(),
-      frames: () => [game],
+      frames: () => [wrongGame, game],
       evaluate: vi
         .fn()
         .mockImplementation((fn: () => unknown) =>
           String(fn).includes('createElement') ? 'GPU' : { stddev: 12, changedFraction: null },
         ),
       waitForTimeout: vi.fn().mockResolvedValue(undefined),
-      screenshot: vi.fn().mockRejectedValue(new Error('must not capture the shell')),
+      screenshot: vi.fn().mockResolvedValue(Buffer.from('frame')),
+      addStyleTag: vi.fn().mockResolvedValue({ evaluate: async () => true }),
     };
     const context = { addCookies: vi.fn(), newPage: vi.fn().mockResolvedValue(page), close: vi.fn() };
     const browser = { newContext: vi.fn().mockResolvedValue(context) } as unknown as Browser;
@@ -48,8 +60,8 @@ it.each([
     expect(result.viewports[0]?.failures).toEqual(failures);
     expect(context.addCookies).toHaveBeenCalledWith([app.cookie]);
     expect(page.goto).toHaveBeenCalledWith(app.url, expect.anything());
-    expect(screenshot).toHaveBeenCalled();
-    expect(page.screenshot).not.toHaveBeenCalled();
+    expect(wrongGame.evaluate).not.toHaveBeenCalled();
+    expect(page.screenshot).toHaveBeenCalledWith(expect.objectContaining({ clip: expect.any(Object) }));
     expect(readFileSync(join(outDir, 'qa-open.json'), 'utf8')).not.toContain('secret');
   },
 );
@@ -62,7 +74,7 @@ it('reports an absent hosted frame then checks the other viewport', async () => 
     const game = {
       url: () => 'https://games.example.test/frame-bootstrap/game/build/index.html',
       evaluate: vi.fn(async (fn: () => unknown) => (String(fn).includes('createElement') ? 'GPU' : true)),
-      frameElement: vi.fn(async () => ({ screenshot: vi.fn(async () => Buffer.from('frame')) })),
+      frameElement: vi.fn(async () => frameElement()),
     };
     const page = {
       goto: vi.fn(async () => ({ ok: () => true })),
@@ -72,7 +84,8 @@ it('reports an absent hosted frame then checks the other viewport', async () => 
       url: () => 'https://app.example.test/g/game?build=build',
       evaluate: vi.fn(async () => ({ stddev: 12, changedFraction: null })),
       waitForTimeout: vi.fn(),
-      screenshot: vi.fn(async () => Buffer.from('app shell')),
+      screenshot: vi.fn(async () => Buffer.from('frame')),
+      addStyleTag: vi.fn().mockResolvedValue({ evaluate: async () => true }),
     };
     const context = { addCookies: vi.fn(), newPage: vi.fn(async () => page), close: vi.fn() };
     const browser = { newContext: vi.fn(async () => context) } as unknown as Browser;
@@ -85,11 +98,62 @@ it('reports an absent hosted frame then checks the other viewport', async () => 
     expect(result.viewports[0]).toMatchObject({ viewport: 'phone', still: '', ttiMs: null });
     expect(result.viewports[0]?.failures).toEqual([expect.stringContaining('storage state is signed out')]);
     expect(result.viewports[1]).toMatchObject({ viewport: 'desktop', still: 'open-desktop.png', failures: [] });
-    expect(page.screenshot).not.toHaveBeenCalled();
+    expect(page.screenshot).toHaveBeenCalledOnce();
+    expect(page.screenshot).toHaveBeenCalledWith(expect.objectContaining({ clip: expect.any(Object) }));
     expect(existsSync(join(outDir, 'open-phone.png'))).toBe(false);
     expect(JSON.parse(readFileSync(join(outDir, 'qa-open.json'), 'utf8'))).toEqual(result);
   } finally {
     rmSync(outDir, { recursive: true, force: true });
     vi.useRealTimers();
+  }
+});
+
+it('does not count a loading cover over a blank hosted frame as game pixels', async () => {
+  const outDir = mkdtempSync(join(tmpdir(), 'ogm-qa-open-'));
+  let isolated = false;
+  const element = { ...frameElement(), screenshot: async () => Buffer.from('cover') };
+  const game = {
+    url: () => 'https://games.example.test/frame-bootstrap/game/build/index.html',
+    evaluate: async (fn: () => unknown) => (String(fn).includes('createElement') ? 'GPU' : false),
+    frameElement: async () => element,
+  };
+  const page = {
+    goto: async () => ({ ok: () => true }),
+    on: vi.fn(),
+    frames: () => [game],
+    evaluate: async (_fn: () => unknown, { now }: { now: string }) => ({
+      stddev: now === Buffer.from('cover').toString('base64') ? 12 : 0,
+      changedFraction: null,
+    }),
+    waitForTimeout: vi.fn(),
+    screenshot: async () => Buffer.from(isolated ? 'blank' : 'cover'),
+    addStyleTag: async () => {
+      isolated = true;
+      return {
+        evaluate: async (fn: () => unknown) => {
+          if (String(fn).includes('.remove()')) isolated = false;
+          return true;
+        },
+      };
+    },
+  };
+  const context = { addCookies: vi.fn(), newPage: async () => page, close: vi.fn() };
+  const browser = { newContext: async () => context } as unknown as Browser;
+  try {
+    const result = await qaOpen(browser, 'https://games.example.test/g/game/build/', {
+      outDir,
+      viewports: ['desktop'],
+      timeoutMs: 0,
+      app: {
+        url: 'https://app.example.test/g/game?build=build',
+        cookie: { name: 'session', value: 'secret', url: 'https://app.example.test' },
+      },
+    });
+    expect(result.verdict).toBe('fail');
+    expect(result.viewports[0]).toMatchObject({ readyHook: false, blank: true, ttiMs: null });
+    expect(result.viewports[0]?.failures).toContain('blank frame');
+    expect(isolated).toBe(false);
+  } finally {
+    rmSync(outDir, { recursive: true, force: true });
   }
 });

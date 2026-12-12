@@ -16,6 +16,7 @@ import {
 import { readEnvFile } from '../publish/index.js';
 
 type ImageProbe = { url: string } | null;
+type MeasuredCacheEntry = BuildCacheEntry & { originalFile?: string };
 type NetworkSample = {
   url: string;
   status: number;
@@ -238,7 +239,7 @@ export const command: GmCommand = {
             new URL(`/g/${encodeURIComponent(builds.gameId)}/${encodeURIComponent(buildId)}/`, gamesUrl).href;
           const readFile = (buildId: string, file: string) =>
             operatorArtifactRead({ apiPort, token: internalToken, game, build: buildId, file });
-          const readPlan = async (buildId: string): Promise<BuildCacheEntry[]> => {
+          const readPlan = async (buildId: string): Promise<MeasuredCacheEntry[]> => {
             const base = buildUrl(buildId);
             const url = new URL('assets/cache-plan.json', base);
             const response = await readFile(buildId, 'assets/cache-plan.json');
@@ -254,7 +255,9 @@ export const command: GmCommand = {
                 (entry.sourcePath !== undefined && typeof entry.sourcePath !== 'string')
               )
                 throw new Error(`cache plan for ${buildId} has an invalid entry`);
-              const resolved = new URL(entry.url, entry.sourcePath && entry.url === entry.sourcePath ? base : url);
+              // Games-host rewrites absolute addresses to ./ paths relative to the game document.
+              const buildRelative = entry.url.startsWith('./') || entry.url === entry.sourcePath;
+              const resolved = new URL(entry.url, buildRelative ? base : url);
               if (
                 resolved.origin !== gamesUrl.origin ||
                 resolved.username ||
@@ -265,6 +268,7 @@ export const command: GmCommand = {
                 throw new Error(`cache plan for ${buildId} has an unsafe URL`);
               return {
                 sourcePath: entry.sourcePath ?? entry.url,
+                originalFile: entry.sourcePath,
                 url: resolved.toString(),
                 bytes: entry.bytes,
                 identity: entry.sha256,
@@ -275,7 +279,7 @@ export const command: GmCommand = {
           const current = await readPlan(afterPublish);
           const prefix = (buildId: string) =>
             `/api/v1/artifacts/bytes/${encodeURIComponent(builds.gameId)}/${encodeURIComponent(buildId)}/`;
-          const assetPaths = (entry: BuildCacheEntry, buildId: string): string[] => {
+          const assetPaths = (entry: MeasuredCacheEntry, buildId: string): string[] => {
             const url = new URL(entry.url);
             const scoped = new URL(buildUrl(buildId)).pathname;
             const address = url.pathname.startsWith(scoped)
@@ -287,8 +291,8 @@ export const command: GmCommand = {
             const paths = new Set([address]);
             // Plans also name the original file; the bootstrap requests index.html
             // and games may request that path rather than its shared hash URL.
-            if (!entry.sourcePath.startsWith('/')) {
-              const source = new URL(entry.sourcePath, buildUrl(buildId));
+            if (entry.originalFile && !entry.originalFile.startsWith('/')) {
+              const source = new URL(entry.originalFile, buildUrl(buildId));
               if (
                 source.origin !== gamesUrl.origin ||
                 !source.pathname.startsWith(scoped) ||

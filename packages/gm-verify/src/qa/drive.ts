@@ -58,7 +58,7 @@ export async function driveJourney(
     viewport?: ViewportName;
     ffmpegBinary?: string;
     app?: { url: string; storageState: string };
-    hostedApp?: { url: string; cookie: { name: string; value: string; url: string } };
+    hostedApp?: { url: string; cookie: { name: string; value: string; url: string }; requireAuthenticated?: boolean };
     readyTimeoutMs?: number;
     /** After the journey passes, reload the app page and diff serialize() (needs `app`). */
     saveRoundTrip?: boolean;
@@ -110,7 +110,9 @@ export async function driveJourney(
     else {
       const game = shellUrl
         ? await gameFrame(page, new URL(shellUrl).origin, options.readyTimeoutMs ?? 30_000, {
-            allowLegacy: !options.app,
+            ...(options.hostedApp
+              ? { expectedBuildUrl: url, allowLegacy: options.hostedApp.requireAuthenticated !== true }
+              : {}),
           })
         : undefined;
       await game?.waitForLoadState('domcontentloaded');

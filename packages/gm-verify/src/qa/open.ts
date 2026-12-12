@@ -7,7 +7,7 @@ import type { Browser, Frame, Page } from 'playwright';
 import { gameFrame, VIEWPORTS, isSoftware, rendererString } from '../browser.js';
 import { ConsoleCollector } from '../console.js';
 import type { ConsoleEntry, ViewportName } from '../report.js';
-import { isBlank, pixelStats } from './pixels.js';
+import { gameFramePixels, isBlank, pixelStats } from './pixels.js';
 
 export const OPEN_TIMEOUT_MS = 30_000;
 const POLL_MS = 250;
@@ -82,7 +82,7 @@ async function openOne(
   viewport: ViewportName,
   outDir: string,
   timeoutMs: number,
-  app?: { url: string; cookie: { name: string; value: string; url: string } },
+  app?: { url: string; cookie: { name: string; value: string; url: string }; requireAuthenticated?: boolean },
 ): Promise<OpenViewport> {
   const still = `open-${viewport}.png`;
   const stillPath = join(outDir, still);
@@ -100,7 +100,10 @@ async function openOne(
     let target: Page | Frame = page;
     if (app && !opened) {
       try {
-        target = await gameFrame(page, new URL(app.url).origin, timeoutMs, { allowLegacy: true });
+        target = await gameFrame(page, new URL(app.url).origin, timeoutMs, {
+          expectedBuildUrl: url,
+          allowLegacy: app.requireAuthenticated !== true,
+        });
       } catch (error) {
         failures.push(errorText(error));
       }
@@ -120,7 +123,7 @@ async function openOne(
     const screenshot = async (path?: string) =>
       target === page
         ? page.screenshot({ ...(path ? { path } : { scale: 'css' as const }) })
-        : (await (target as Frame).frameElement()).screenshot(path ? { path } : {});
+        : gameFramePixels(page, target as Frame, path);
     let ttiMs: number | null = null;
     let readyHook = false;
     /* Checks once more after the deadline, so a slow boot reads as slow (with its time), not as never interactive. */
@@ -168,7 +171,7 @@ export async function qaOpen(
     outDir: string;
     viewports?: ViewportName[];
     timeoutMs?: number;
-    app?: { url: string; cookie: { name: string; value: string; url: string } };
+    app?: { url: string; cookie: { name: string; value: string; url: string }; requireAuthenticated?: boolean };
   },
 ): Promise<QaOpenResult> {
   mkdirSync(options.outDir, { recursive: true });

@@ -129,6 +129,7 @@ export const command: GmCommand = {
         outDir: dir,
         clients,
         ...(resolvedStates ? { storageStates: resolvedStates } : {}),
+        ...(app ? { frameSelection: { expectedBuildUrl: url, allowLegacy: app.requireAuthenticated !== true } } : {}),
       }),
     );
     const shown = `${relative(ctx.cwd, dir) || '.'}/${journey.name}`;

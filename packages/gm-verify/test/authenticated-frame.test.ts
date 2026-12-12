@@ -21,3 +21,20 @@ it('locates a legacy opaque game frame for hosted checks only', async () => {
   await expect(gameFrame(page, 'https://app.example.test', 0)).rejects.toThrow('mounted no game frame');
   await expect(gameFrame(page, 'https://app.example.test', 0, { allowLegacy: true })).resolves.toBe(game);
 });
+
+it('locates only the selected games origin, game and build for hosted QA', async () => {
+  const frames = [
+    'https://other.example.test/frame-bootstrap/game/build/index.html',
+    'https://games.example.test/frame-bootstrap/other/build/index.html',
+    'https://games.example.test/frame-bootstrap/game/current/index.html',
+    `https://games.example.test/d/game/build/${'x'.repeat(43)}/index.html`,
+    'https://games.example.test/frame-bootstrap/game/build/index.html',
+  ].map((url) => ({ url: () => url }));
+  const page = { frames: () => frames } as unknown as Page;
+  const expectedBuildUrl = 'https://games.example.test/g/game/build/?scenario=night';
+
+  await expect(gameFrame(page, 'https://app.example.test', 0, { expectedBuildUrl })).resolves.toBe(frames[4]);
+  await expect(gameFrame(page, 'https://app.example.test', 0, { expectedBuildUrl, allowLegacy: true })).resolves.toBe(
+    frames[3],
+  );
+});

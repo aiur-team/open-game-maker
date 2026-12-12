@@ -39,7 +39,7 @@ describe('hosted QA app transport', () => {
       join(directory, 'qa.env'),
       'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=private-value\nOGM_QA_SESSION_EXPIRES=2000-01-01T00:00:00Z\n',
     );
-    expect(() => hostedBuild(ctx, 'https://games.example.test/g/game/build/')).toThrow('current QA session');
+    expect(() => hostedBuild(ctx, 'https://games.example.test/g/game/build/')).toThrow('run ops/bin/ogm-qa-session');
     expect(hostedBuild(ctx, 'https://games.example.test/g/game/build/', true)?.url).toBe(
       'https://app.example.test/g/game?build=build',
     );

@@ -445,7 +445,9 @@ describe('experimental frame runtime', () => {
   });
 
   it('loads an inline stylesheet import and resolves its images relative to the imported sheet', async () => {
-    mocks.read.mockResolvedValueOnce(encode('<style>@import "css/layout.css";</style>'));
+    mocks.read.mockResolvedValueOnce(
+      encode('<style>@import "css/layout.css" layer(game) supports(display: grid) screen;</style>'),
+    );
     mocks.request.mockImplementation(async (path: string) =>
       path === 'css/layout.css'
         ? {
@@ -467,6 +469,7 @@ describe('experimental frame runtime', () => {
     try {
       expect(mocks.request.mock.calls.map(([path]) => path)).toEqual(['css/layout.css', 'css/scene.png']);
       expect(document.querySelector('style')?.textContent).toContain('blob:layout');
+      expect(document.querySelector('style')?.textContent).toContain('layer(game) supports(display:grid) screen');
       expect(await (create.mock.calls[1]![0] as NodeBlob).text()).toContain('url(blob:scene)');
     } finally {
       runtime.dispose();

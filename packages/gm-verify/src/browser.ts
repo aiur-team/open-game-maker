@@ -218,24 +218,31 @@ export function captureParams({ appOrigin, tier }: { appOrigin: string; tier: Ti
   history.replaceState(history.state, '', here.href);
 }
 
+export type GameFrameSelection = { allowLegacy?: boolean; expectedBuildUrl?: string };
+
 /** The game's frame inside the app shell, once the app has mounted it. */
 export async function gameFrame(
   page: Page,
   appOrigin: string,
   timeoutMs: number,
-  options: { allowLegacy?: boolean } = {},
+  options: GameFrameSelection = {},
 ): Promise<Frame> {
+  const expected = options.expectedBuildUrl ? new URL(options.expectedBuildUrl) : undefined;
+  const [, , gameId, buildId] = expected?.pathname.split('/') ?? [];
   const deadline = Date.now() + timeoutMs;
   for (;;) {
     const frame = page.frames().find((candidate) => {
       try {
         const url = new URL(candidate.url());
-        return (
-          url.origin !== appOrigin &&
-          (GAME_FILE.test(url.pathname) ||
-            AUTHENTICATED_FRAME.test(url.pathname) ||
-            (options.allowLegacy === true && LEGACY_FRAME.test(url.pathname)))
-        );
+        if (url.origin === appOrigin) return false;
+        const authenticated = AUTHENTICATED_FRAME.exec(url.pathname);
+        const legacy = options.allowLegacy ? LEGACY_FRAME.exec(url.pathname) : null;
+        if (!expected) return authenticated !== null || legacy !== null || GAME_FILE.test(url.pathname);
+        if (url.origin !== expected.origin) return false;
+        const match = authenticated ?? legacy;
+        return match
+          ? match[1] === gameId && match[2] === buildId
+          : options.allowLegacy === true && url.pathname === `/g/${gameId}/${buildId}/index.html`;
       } catch {
         return false;
       }
@@ -250,7 +257,7 @@ export async function gameFrame(
       throw new Error(
         signIn
           ? `the app showed Sign in at ${page.url()}: the storage state is signed out; mint a new one with ops/bin/ogm-qa-signin`
-          : `the app at ${page.url()} mounted no game frame within ${timeoutMs} ms`,
+          : `the app at ${page.url()} mounted no ${expected ? `frame for game ${gameId}, build ${buildId}` : 'game frame'} within ${timeoutMs} ms`,
       );
     }
     await page.waitForTimeout(200);

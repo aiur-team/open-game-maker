@@ -138,7 +138,7 @@ function checkInlineCss(
       throw error;
     },
   });
-  walkCss(ast, (node) => {
+  walkCss(ast, function (node, _item, list) {
     if (node.type === 'Raw') throw new Error('unsupported inline CSS');
     if (node.type === 'Url') {
       checkUrl(node.value);
@@ -158,7 +158,12 @@ function checkInlineCss(
     }
     if (node.type === 'Function') {
       const name = ident.decode(node.name).toLowerCase();
-      if (!SAFE_FUNCTIONS.has(name)) throw new Error('unsupported inline CSS function');
+      const importCondition =
+        (name === 'layer' || name === 'supports') &&
+        list === this.atrulePrelude?.children &&
+        this.atrule &&
+        ident.decode(this.atrule.name).toLowerCase() === 'import';
+      if (!importCondition && !SAFE_FUNCTIONS.has(name)) throw new Error('unsupported inline CSS function');
       if (
         name === 'attr' &&
         node.children
