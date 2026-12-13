@@ -374,6 +374,9 @@ export const COLLECTIONS: Collection[] = [
             <Row>
               <GlassButton size="sm">Small</GlassButton>
               <GlassButton size="lg">Large</GlassButton>
+              <GlassButton size="lg" compactLandscape>
+                Compact in landscape
+              </GlassButton>
               <GlassButton size="sheet">Sheet</GlassButton>
               <GlassButton disabled>Disabled</GlassButton>
             </Row>

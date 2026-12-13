@@ -343,6 +343,10 @@
     rgba(11, 10, 7, 0.35) 38%,
     transparent 62%
   );
+  --ogm-component-title-backdrop: linear-gradient(
+    transparent 55%,
+    color-mix(in srgb, var(--ogm-ground-night) 55%, transparent)
+  );
   --ogm-component-cover-name-font: 700 calc(22px * var(--ogm-text-scale, 1))/1.05 var(--ogm-font-display);
   --ogm-component-cover-name-shadow: 0 2px 8px rgba(0, 0, 0, 0.6);
   --ogm-component-choice-ring: 3px;
