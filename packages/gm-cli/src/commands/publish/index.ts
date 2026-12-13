@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   closeSync,
@@ -233,9 +233,9 @@ async function readFacts(api: string, token: string, slug: string): Promise<Fact
       id?: string;
       slug?: string | null;
       repoVisibility?: 'public' | 'private' | null;
-      visibility?: 'listed' | 'private' | null;
       repo?: { path?: string | null; owner?: string | null; name?: string | null };
     };
+    visibility?: 'listed' | 'private';
     daemon?: { checkoutPath?: string | null } | null;
     latestPrototypeReview?: { sha?: string } | null;
     build?: { gitSha?: string } | null;
@@ -256,7 +256,7 @@ async function readFacts(api: string, token: string, slug: string): Promise<Fact
     slug: answer.game?.slug || slug,
     repoPath,
     repoVisibility: answer.game?.repoVisibility === 'private' ? 'private' : 'public',
-    listed: answer.game?.visibility === 'listed',
+    listed: answer.visibility === 'listed',
     checkout: answer.daemon?.checkoutPath ?? '',
     repo: { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' },
     lastReviewedSha: answer.latestPrototypeReview?.sha ?? null,
@@ -979,8 +979,73 @@ export const command: GmCommand = {
         // Main built and the API holds it, released or not: the index follows main's code.
         if (usedIn && assetsRoot) await saveMain(assetsRoot, usedIn, revParse('refs/remotes/origin/main'), ctx.err);
         const buildId = String(answer.buildId ?? '');
+        const coreRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
         const play = `${env.OGM_APP_ORIGIN?.replace(/\/+$/, '') ?? ''}/g/${encodeURIComponent(facts.gameId)}?build=${encodeURIComponent(buildId)}`;
+        if (answer.publishResult === 'pending') {
+          const result = await new Promise<{ publishResult: string; skipReason?: 'private' }>((done) => {
+            const child = spawn(
+              process.execPath,
+              [
+                join(coreRoot, 'ops/bin/ogm-qa-release-check.ts'),
+                '--repo',
+                coreRoot,
+                '--api',
+                api,
+                '--game',
+                facts.gameId,
+                '--build',
+                buildId,
+              ],
+              {
+                cwd: coreRoot,
+                env: { ...childEnv, HOME: home, OGM_INTERNAL_TOKEN: token },
+                stdio: ['ignore', 'pipe', 'pipe'],
+                timeout: 4_000_000,
+              },
+            );
+            let output = '';
+            child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+              output += chunk;
+            });
+            child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+              ctx.err(chunk.trimEnd());
+            });
+            const pending = { publishResult: 'pending' };
+            child.once('error', () => done(pending));
+            child.once('close', (code) => {
+              try {
+                const result = code === 0 ? JSON.parse(output) : null;
+                if (['published', 'skipped', 'failed'].includes(result?.publishResult)) {
+                  done({
+                    publishResult: result.publishResult,
+                    ...(result.skipReason === 'private' ? { skipReason: 'private' } : {}),
+                  });
+                } else done(pending);
+              } catch {
+                done(pending);
+              }
+            });
+          });
+          answer.publishResult = result.publishResult;
+          answer.skipReason = result.skipReason;
+        }
+        if (answer.publishResult === 'failed') {
+          if (ctx.json)
+            printJson(ctx, {
+              state: 'failed',
+              slug: facts.slug,
+              gameId: facts.gameId,
+              sha: commit,
+              buildId,
+              jobId: answer.jobId,
+              publishResult: 'failed',
+            });
+          else ctx.err(`release check failed for ${facts.slug} build ${buildId}`);
+          return EXIT.failed;
+        }
+        const awaitingRelease = answer.publishResult === 'pending';
         if (
+          !awaitingRelease &&
           answer.publishResult !== 'published' &&
           !(answer.publishResult === 'skipped' && answer.skipReason === 'private')
         ) {
@@ -1174,7 +1239,7 @@ export const command: GmCommand = {
               return null;
             }
           };
-          if (gamesOrigin) {
+          if (gamesOrigin && !awaitingRelease) {
             try {
               const access = await request(
                 `${api}/internal/operator/games/${encodeURIComponent(facts.slug)}/builds/${encodeURIComponent(buildId)}/access`,
@@ -1258,8 +1323,9 @@ export const command: GmCommand = {
               ctx.err(`prototype playtest capture failed: ${reason}`);
               publishAttention ||= `Prototype playtest capture failed for ${facts.slug} (${reason.slice(0, 200)}); fallback media will be used.`;
             }
-          } else publishAttention ||= 'The games origin is unavailable; published prototype capture was skipped.';
-          if (media.length === 1 && ctx.env?.OGM_QA_GM !== 'true')
+          } else if (!awaitingRelease)
+            publishAttention ||= 'The games origin is unavailable; published prototype capture was skipped.';
+          if (!awaitingRelease && media.length === 1 && ctx.env?.OGM_QA_GM !== 'true')
             publishAttention ||= `Prototype capture media could not be attached for ${facts.slug}; the playable build is attached without a clip or still.`;
           const bounded = (items: string[], label: string): string[] => {
             const result = [...new Set(items.map((item) => item.slice(0, 240)))].slice(0, 32);
@@ -1324,7 +1390,22 @@ export const command: GmCommand = {
             }
           }
         }
-        const coreRoot = resolve(dirname(fileURLToPath(import.meta.url)), '../../../../..');
+        if (awaitingRelease) {
+          if (publishAttention) ctx.err(`attention: ${publishAttention}`);
+          if (ctx.json)
+            printJson(ctx, {
+              state: 'done',
+              slug: facts.slug,
+              gameId: facts.gameId,
+              sha: commit,
+              buildId,
+              jobId: answer.jobId,
+              publishResult: 'pending',
+              prototypeReview: { state: reviewState },
+            });
+          else ctx.err(`build ${buildId} is staged and awaiting a passing release check`);
+          return EXIT.host;
+        }
         const hook = join(coreRoot, 'ops/bin/ogm-qa-review-hook');
         const hookArgs = ['--game-publish', facts.slug, buildId, '--api', api, '--repo', coreRoot];
         if (noReviewRecorded) hookArgs.push('--skip-review-check');

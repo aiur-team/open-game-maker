@@ -305,6 +305,7 @@ describe('published scene pool', () => {
           snapshotId: `snapshot-${seq}`,
           gitTag: `game/v${seq}`,
           kind,
+          predecessorReleaseId: `release-${seq - 1}`,
           changelogJson: '{}',
           publishedBy: ids.creator,
           publishedAt: now.toISOString(),

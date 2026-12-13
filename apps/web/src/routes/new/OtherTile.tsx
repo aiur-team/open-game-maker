@@ -16,6 +16,8 @@ export function OtherTile({
   title,
   value,
   full,
+  disabled = false,
+  glossy = false,
   limitFeedback = 0,
   onChange,
   onFull,
@@ -24,6 +26,8 @@ export function OtherTile({
   title: string;
   value?: string;
   full: boolean;
+  disabled?: boolean;
+  glossy?: boolean;
   limitFeedback?: number;
   onChange(value?: string): void;
   onFull(): void;
@@ -77,7 +81,7 @@ export function OtherTile({
     );
   }
 
-  if (mode === 'type') {
+  if (mode === 'type' && !disabled) {
     return (
       <GlassPane className="new-option new-other typing" tint="info">
         <form
@@ -108,7 +112,7 @@ export function OtherTile({
     );
   }
 
-  if (mode === 'pick') {
+  if (mode === 'pick' && !disabled) {
     return (
       <GlassPane className="new-option new-other picked">
         <GlassButton className="new-other-choice" tone="ghost" aria-label="Type it" onClick={() => setMode('type')}>
@@ -143,6 +147,8 @@ export function OtherTile({
       selected={false}
       accent="info"
       material="catalogue"
+      glossy={glossy}
+      disabled={disabled}
       onClick={() => {
         if (full) onFull();
         else setMode('pick');

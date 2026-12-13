@@ -89,6 +89,33 @@ describe('boot', () => {
     expect(bridge.close).toHaveBeenCalledOnce();
   });
 
+  it('reports that Mini does not support WebAssembly and closes the bridge before mounting', async () => {
+    const { module } = createCounterGame();
+    module.manifest = { ...module.manifest, wasmRuntime: { family: 'wasm' } };
+    const mount = vi.spyOn(module, 'mount');
+    const webAssembly = Object.getOwnPropertyDescriptor(globalThis, 'WebAssembly')!;
+    Object.defineProperty(globalThis, 'WebAssembly', {
+      configurable: true,
+      get() {
+        throw new TypeError('mini subset: WebAssembly is not available');
+      },
+    });
+    try {
+      const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+      const rejection = expect(pending).rejects.toThrow('Required browser feature is unavailable: WebAssembly');
+      const greeting = hello();
+      bridge.onMessage!({ ...greeting, payload: { ...greeting.payload, tier: 'mini' } });
+      await rejection;
+      expect(mount).not.toHaveBeenCalled();
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'error', payload: expect.objectContaining({ code: 'runtime-unsupported' }) }),
+      );
+      expect(bridge.close).toHaveBeenCalledOnce();
+    } finally {
+      Object.defineProperty(globalThis, 'WebAssembly', webAssembly);
+    }
+  });
+
   it('closes the bridge even if reporting an unsupported runtime fails', async () => {
     const fixture = createCounterGame();
     fixture.module.manifest = { ...fixture.module.manifest, wasmRuntime: { family: 'wasm', threads: true } };
@@ -215,6 +242,41 @@ describe('boot', () => {
     const runtime = await pending;
     expect(create).toHaveBeenCalledTimes(caches);
     runtime.dispose();
+  });
+
+  it.each([false, true])('leaves Mini capture to the host with manual slots %s', async (manualSaveSlots) => {
+    const create = vi.spyOn(thumbnail, 'createSaveThumbnailCache');
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(undefined);
+    const capture = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockImplementation(() => {
+      throw new TypeError('mini subset: document.body is not available');
+    });
+    const { module } = createCounterGame();
+    module.manifest = { ...module.manifest, saves: true, manualSaveSlots };
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    const greeting = hello();
+    bridge.onMessage!({ ...greeting, payload: { ...greeting.payload, tier: 'mini' } });
+    const runtime = await pending;
+    try {
+      const request = message('save.capture', {});
+      bridge.onMessage!(request);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          replyTo: request.id,
+          payload: { save: runtime.instance.serialize() },
+        }),
+      );
+      (runtime as RuntimeImpl<unknown, unknown>).render();
+      await Promise.resolve();
+      expect(create).not.toHaveBeenCalled();
+      expect(capture).not.toHaveBeenCalled();
+      expect(snapshot).not.toHaveBeenCalled();
+      const ready = bridge.send.mock.calls.find(([envelope]) => envelope.t === 'ready')?.[0];
+      expect(ready?.payload.reportCaptureAsync).toBeUndefined();
+    } finally {
+      runtime.dispose();
+    }
   });
 
   it('serializes the running game for a named snapshot', async () => {
