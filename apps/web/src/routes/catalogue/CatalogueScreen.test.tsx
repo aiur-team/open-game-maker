@@ -217,8 +217,8 @@ it('keeps the selected Pixel view when opening a family', async () => {
     }),
   );
   renderAt('/all/catalogue?browse=visual&browse=pixel');
-  const view = await screen.findByRole('group', { name: 'View' });
-  fireEvent.click(within(view).getByRole('button', { name: 'Isometric' }));
+  const [isometric] = await screen.findAllByRole('button', { name: 'Isometric' });
+  fireEvent.click(isometric!);
   fireEvent.click(await screen.findByRole('button', { name: 'Pixel family, 1 assets' }));
   expect(await screen.findByRole('button', { name: 'Isometric tree' })).toBeVisible();
 });
