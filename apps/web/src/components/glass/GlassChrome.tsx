@@ -1,8 +1,10 @@
-import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, MouseEventHandler, ReactNode } from 'react';
 import { Icon } from '../Icon';
-import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
+import { GlassButton, GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
 import './chat-assets.css';
+import './editor-composer.css';
+import './editor-menu.css';
 
 const classes = (...items: (string | undefined)[]) => items.filter(Boolean).join(' ');
 
@@ -18,6 +20,30 @@ export function GlassMenuItem({ className, type = 'button', onClick, ...props }:
       onClick={glassActivation(props['aria-disabled'], onClick)}
       className={classes('ogm-glass-row', 'ogm-glass-menu-item', className)}
     />
+  );
+}
+
+export function GlassReviewRow({
+  title,
+  media,
+  actionLabel = 'Review',
+  className,
+  ...props
+}: Omit<ComponentPropsWithRef<'button'>, 'children' | 'title'> & {
+  title: string;
+  media?: ReactNode;
+  actionLabel?: string;
+}) {
+  return (
+    <GlassMenuItem {...props} className={classes('ogm-edit-menu-review', className)}>
+      {media ? (
+        <span className="ogm-edit-menu-review-media" aria-hidden="true">
+          {media}
+        </span>
+      ) : null}
+      <span className="ogm-edit-menu-review-copy">{title}</span>
+      <span className="ogm-glass-button ogm-tone-warn ogm-size-sm">{actionLabel}</span>
+    </GlassMenuItem>
   );
 }
 
@@ -60,8 +86,10 @@ export function GlassResourceChip({
       <span aria-hidden="true">{mineralIcon}</span>
       <span>{min ?? '–'}</span>
       <span className="ogm-resource-separator" aria-hidden="true" />
-      <span aria-hidden="true">{gasIcon}</span>
-      <span>{remainingGas ?? '–'}</span>
+      <span className="ogm-resource-gas" aria-hidden="true">
+        {gasIcon}
+      </span>
+      <span className="ogm-resource-gas">{remainingGas ?? '–'}</span>
     </button>
   );
 }
@@ -88,32 +116,73 @@ export function GlassActivityBanner({
   );
 }
 
-type ActivityRowProps = HTMLAttributes<HTMLDivElement> & {
+type ActivityRowProps = Omit<HTMLAttributes<HTMLDivElement>, 'onSelect'> & {
   title: string;
-  detail: string;
-  progress: number;
+  detail?: string;
+  compact?: boolean;
+  thumbnail?: string;
+  progress: number | null;
   state: 'work' | 'you' | 'done' | 'fail' | 'wait' | 'soon';
   status: string;
+  onSelect?: MouseEventHandler<HTMLButtonElement>;
 };
-export function GlassActivityRow({ title, detail, progress, state, status, children, ...props }: ActivityRowProps) {
+export function GlassActivityRow({
+  title,
+  detail,
+  compact = false,
+  thumbnail,
+  progress,
+  state,
+  status,
+  children,
+  onSelect,
+  className,
+  ...props
+}: ActivityRowProps) {
   return (
-    <GlassRow {...props}>
+    <GlassRow
+      {...props}
+      data-state={state}
+      className={classes(
+        onSelect ? 'ogm-activity-actionable' : undefined,
+        compact ? 'ogm-activity-compact' : undefined,
+        className,
+      )}
+    >
+      {compact && thumbnail ? <img className="ogm-activity-still" src={thumbnail} alt="" /> : null}
       <div className="ogm-activity-content" data-state={state}>
         <div className="ogm-activity-heading">
           <span>{title}</span>
-          <span>{Math.max(0, Math.min(100, Number.isFinite(progress) ? progress : 0))}%</span>
+          {progress !== null ? (
+            <span className="ogm-activity-percent">
+              {Math.max(0, Math.min(100, Number.isFinite(progress) ? progress : 0))}%
+            </span>
+          ) : null}
         </div>
-        <GlassProgress
-          label={`${title} progress`}
-          value={progress}
-          tone={state === 'you' ? 'you' : state === 'done' ? 'done' : 'work'}
-        />
-        <div className="ogm-activity-detail">
-          <GlassStatus tone={state}>{status}</GlassStatus>
-          <span>{detail}</span>
-        </div>
+        {progress !== null ? (
+          <GlassProgress
+            label={`${title} progress`}
+            value={progress}
+            tone={state === 'you' ? 'you' : state === 'done' ? 'done' : 'work'}
+          />
+        ) : null}
+        {!compact && (
+          <div className="ogm-activity-detail">
+            <GlassStatus tone={state}>{status}</GlassStatus>
+            {detail ? <span>{detail}</span> : null}
+          </div>
+        )}
       </div>
       {children}
+      {onSelect ? (
+        <GlassButton
+          tone="ghost"
+          className="ogm-activity-action"
+          aria-label={`Open ${title}, ${status}`}
+          aria-description={compact ? detail : undefined}
+          onClick={onSelect}
+        />
+      ) : null}
     </GlassRow>
   );
 }
@@ -135,8 +204,17 @@ export function GlassChatMessage({ tone, failed, className, ...props }: MessageP
 }
 
 /** Wraps the existing Aiur composer; it does not implement another composer. */
-export function GlassComposerChrome({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={classes('ogm-glass-composer', className)} />;
+export function GlassComposerChrome({
+  className,
+  variant,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { variant?: 'editor' }) {
+  return (
+    <div
+      {...props}
+      className={classes(variant === 'editor' ? 'ogm-editor-composer' : 'ogm-glass-composer', className)}
+    />
+  );
 }
 
 export function GlassAssetChip({ label, image, onRemove }: { label: string; image?: string; onRemove(): void }) {

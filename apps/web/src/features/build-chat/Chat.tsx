@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
@@ -44,6 +44,7 @@ export function Chat({
   composerReading = 'inline',
   dictationTarget,
   conversationVoiceTarget,
+  editor,
 }: {
   jobId?: string;
   job?: MemberJob;
@@ -57,6 +58,7 @@ export function Chat({
   composerReading?: 'inline' | 'stacked';
   dictationTarget?: VoiceTarget;
   conversationVoiceTarget?: VoiceTarget;
+  editor?: NonNullable<ComponentProps<typeof AiurComposer>['editor']> & { header: ReactNode };
 }) {
   const streamId = jobId ?? job?.id;
   const target: EditDraft = job
@@ -65,7 +67,8 @@ export function Chat({
   const canPost = streamId !== undefined && !(job && job.id === streamId && isTerminal(job.state));
   const assetDraftKey = editorAssetDraftKey(target.gameId, target.branchId);
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
-  const [tab, setTab] = useState<'chat' | 'reviews'>('chat');
+  const [reviewedJobId, setReviewedJobId] = useState<string>();
+  const tab = job?.aiurIssueNumber != null && reviewedJobId === job.id ? 'reviews' : 'chat';
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
   const [refusal, setRefusal] = useState<Refusal>();
   const [waitingForAdmin, setWaitingForAdmin] = useState(false);
@@ -212,23 +215,15 @@ export function Chat({
     setWaitingForAdmin(true);
   };
 
-  return (
-    <section className="build-chat-chat" aria-label={`${job?.plan.title ?? target.title} build chat`}>
-      {heading ? (
-        <header className="build-chat-chat-head">
-          <GlassButton className="build-chat-back" size="sm" onClick={onBack}>
-            Back
-          </GlassButton>
-          <h3>{job?.plan.title ?? target.title}</h3>
-        </header>
-      ) : null}
+  const thread = (
+    <>
       {job?.aiurIssueNumber != null && (
         <div className="build-chat-tabs">
           <GlassSegmented
             label="Conversation"
             value={tab}
             options={CONVERSATION_TABS}
-            onValueChange={(value) => setTab(value as typeof tab)}
+            onValueChange={(value) => setReviewedJobId(value === 'reviews' ? job.id : undefined)}
           />
         </div>
       )}
@@ -240,76 +235,115 @@ export function Chat({
             ticket={String(job.aiurIssueNumber)}
             creatorId={job.creatorId}
             jobId={job.id}
-            visible={tab === 'reviews'}
+            visible={(editor?.open ?? true) && tab === 'reviews'}
           />
         </div>
       )}
       <div style={{ display: tab === 'chat' ? 'contents' : 'none' }}>
-        <MessageList messages={messages} />
-        {limit ? (
-          <LimitReachedSheet
-            resetsAt={limit.resetsAt}
-            request={limit.text}
-            remindUrl={editUrl}
-            onEditByHand={() => {
-              setLimit(undefined);
-              if (`${window.location.pathname}${window.location.search}` !== editUrl) window.location.assign(editUrl);
-            }}
-            onClose={() => setLimit(undefined)}
-          />
-        ) : null}
-        {refusal && !waitingForAdmin ? (
-          <Offers
-            offers={refusal.offers}
-            message={energyRefusalText(refusal.window, refusal.resetsAt, refusal.reason)}
-            disabled={submitting}
-            onChoose={(offer) => void choose(offer)}
-          />
-        ) : null}
-        {refusal && waitingForAdmin ? (
-          <AllowanceStatus
-            budget={budget.data}
-            fallback={refusal}
-            disabled={submitting}
-            slot="edit"
-            onTry={() => void retry('now')}
-          />
-        ) : null}
-        {admissionError ? (
-          <p className="scope-admission-error" role="alert">
-            {admissionError}
-          </p>
-        ) : null}
-        {useAiurComposer ? (
-          <AiurComposer
-            readAloud
-            reading={composerReading}
-            placeholder={draft ? 'Ask for a change' : undefined}
-            initialDraft={savedReady ? savedRequest?.text : undefined}
-            dictationTarget={dictationTarget}
-            jobId={streamId ?? `edit-${target.gameId}-${target.branchId}`}
-            voiceTarget={voiceTarget}
-            assetDraftKey={assetDraftKey}
-            assetGame={target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined}
-            postText={postChatText}
-            startJob={canPost ? undefined : (text, assets) => admit(text, 'now', assets)}
-            wasAdmissionReused={() => admissionReused.current}
-            onOptimistic={addMessage}
-            onPosted={addMessage}
-            onFailed={removeMessage}
-          />
-        ) : (
-          <Composer
-            jobId={streamId ?? `edit-${target.gameId}-${target.branchId}`}
-            voiceTarget={voiceTarget}
-            postText={postChatText}
-            startJob={canPost ? undefined : (text) => admit(text, 'now')}
-            onOptimistic={addMessage}
-            onPosted={addMessage}
-            onFailed={removeMessage}
-          />
-        )}
+        <MessageList messages={messages} editor={editor != null} visible={(editor?.open ?? true) && tab === 'chat'} />
       </div>
+    </>
+  );
+  const feedback = (
+    <>
+      {limit ? (
+        <LimitReachedSheet
+          resetsAt={limit.resetsAt}
+          request={limit.text}
+          remindUrl={editUrl}
+          onEditByHand={() => {
+            setLimit(undefined);
+            if (`${window.location.pathname}${window.location.search}` !== editUrl) window.location.assign(editUrl);
+          }}
+          onClose={() => setLimit(undefined)}
+        />
+      ) : null}
+      {refusal && !waitingForAdmin ? (
+        <Offers
+          offers={refusal.offers}
+          message={energyRefusalText(refusal.window, refusal.resetsAt, refusal.reason)}
+          disabled={submitting}
+          onChoose={(offer) => void choose(offer)}
+        />
+      ) : null}
+      {refusal && waitingForAdmin ? (
+        <AllowanceStatus
+          budget={budget.data}
+          fallback={refusal}
+          disabled={submitting}
+          slot="edit"
+          onTry={() => void retry('now')}
+        />
+      ) : null}
+      {admissionError ? (
+        <p className="scope-admission-error" role="alert">
+          {admissionError}
+        </p>
+      ) : null}
+    </>
+  );
+  const composer =
+    useAiurComposer || editor ? (
+      <AiurComposer
+        readAloud={!editor}
+        reading={composerReading}
+        placeholder={editor || draft ? 'Ask for a change' : undefined}
+        editor={editor}
+        initialDraft={savedReady ? savedRequest?.text : undefined}
+        dictationTarget={dictationTarget}
+        jobId={streamId ?? `edit-${target.gameId}-${target.branchId}`}
+        voiceTarget={voiceTarget}
+        assetDraftKey={assetDraftKey}
+        assetGame={target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined}
+        postText={postChatText}
+        startJob={canPost ? undefined : (text, assets) => admit(text, 'now', assets)}
+        wasAdmissionReused={() => admissionReused.current}
+        onOptimistic={addMessage}
+        onPosted={addMessage}
+        onFailed={removeMessage}
+      />
+    ) : (
+      <Composer
+        jobId={streamId ?? `edit-${target.gameId}-${target.branchId}`}
+        voiceTarget={voiceTarget}
+        postText={postChatText}
+        startJob={canPost ? undefined : (text) => admit(text, 'now')}
+        onOptimistic={addMessage}
+        onPosted={addMessage}
+        onFailed={removeMessage}
+      />
+    );
+
+  return (
+    <section className="build-chat-chat" aria-label={`${job?.plan.title ?? target.title} build chat`}>
+      {heading ? (
+        <header className="build-chat-chat-head">
+          <GlassButton className="build-chat-back" size="sm" onClick={onBack}>
+            Back
+          </GlassButton>
+          <h3>{job?.plan.title ?? target.title}</h3>
+        </header>
+      ) : null}
+      {editor ? (
+        <>
+          {editor.open && editor.header}
+          <div className="build-chat-editor-thread" id={editor.threadId} hidden={!editor.open}>
+            {thread}
+          </div>
+          <div className="build-chat-editor-compose">
+            {feedback}
+            {composer}
+          </div>
+        </>
+      ) : (
+        <>
+          {thread}
+          <div style={{ display: tab === 'chat' ? 'contents' : 'none' }}>
+            {feedback}
+            {composer}
+          </div>
+        </>
+      )}
     </section>
   );
 }

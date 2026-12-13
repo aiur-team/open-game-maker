@@ -24,6 +24,7 @@
         if (value.t === 'hello') {
           send('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true }, value.id);
           send('load.frame', {});
+          send('host.back', { enabled: true, label: 'In-game Back' });
         } else if (value.t === 'mode:edit' || value.t === 'mode:play') {
           const mode = value.t === 'mode:edit' ? 'edit' : 'play';
           modes.push(mode);
@@ -34,7 +35,10 @@
         } else if (value.t === 'scene.apply') {
           send('scene.applied', { ok: true }, value.id);
         } else if (value.t === 'design.apply') {
+          dataset.liveEditDesign = JSON.stringify(value.payload.doc);
           send('design.applied', { rev: value.payload.rev, result: 'live' }, value.id);
+        } else if (value.t === 'editor.validatePlacement') {
+          send('editor.placement', { ok: true }, value.id);
         }
       }
       addEventListener('message', (event) => {

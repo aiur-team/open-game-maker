@@ -20,11 +20,13 @@ export {
   GlassMenuItem,
   GlassResourceChip,
   GlassResourceMeter,
+  GlassReviewRow,
   GlassTag,
   GlassToast,
 } from './GlassChrome';
 export { GlassDialog } from './GlassDialog';
 export { GlassEditorMode } from './GlassEditorMode';
+export { GlassEditorStrip, type GlassEditorStripItem } from './GlassEditorStrip';
 export { GlassCheckbox, GlassField, GlassNoteField, GlassSegmented, GlassSelect, GlassSlider } from './GlassForms';
 export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice } from './GlassMedia';
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
@@ -39,6 +41,8 @@ export { MapPreview } from './catalogue/MapPreview';
 export { ModelPreview } from './catalogue/ModelPreview';
 export { SheetPreview } from './catalogue/SheetPreview';
 export { GlassAssetFlag } from './GlassAssetFlag';
+export { GlassEditorChip, GlassEditorSearch, GlassEditorThumbnail } from './GlassEditorAssets';
+export { GlassEditorTile } from './GlassEditorTile';
 export { GlassChatStep, GlassEmptyState } from './GlassFeedback';
 export {
   GlassAdjustTile,
@@ -59,6 +63,8 @@ export {
   GlassEditorPick,
   GlassEditorPicks,
 } from './GlassDevPanel';
+export { GlassEditorActivityBanner, GlassEditorTopBar } from './GlassEditorChrome';
+export { GlassToolRail } from './GlassToolRail';
 export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
 export type {
   AssetBrowserCategory,

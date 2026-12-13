@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState, type TouchEvent } from 'react';
 import { createPortal } from 'react-dom';
 import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
-import { GlassButton, GlassMenuItem, GlassOrb, GlassStatus, GlassToast } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassToast } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { GlowBackdrop } from '../commands-inbox/GlowBackdrop';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
-import { commandSource, targetSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
+import { commandSource, type ReviewCommand, type ReviewTarget } from '../worker-builds/review-command';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
-import { decisionSub, firstQuestion, reviewCards, type ReviewCard } from './model';
+import { commandImage, decisionSub, firstQuestion, reviewCards, reviewStill, type ReviewCard } from './model';
 import { reviewAge } from './review-age';
+import { cardGame, reviewCardAge, reviewCardLabel } from './review-card';
 import { useReviewDismissal } from './useReviewDismissal';
 import { ReviewThumbnail } from './ReviewThumbnail';
 import { groupReviews } from './groupReviews';
+import { NeedsYouEntry } from './NeedsYouEntry';
 import './game-menu.css';
 
 function WaitAge({ age }: { age: string | undefined }) {
@@ -55,33 +57,6 @@ function DismissIcon() {
   );
 }
 
-function reviewCardAge(card: ReviewCard, now: number): string | undefined {
-  const postedAt =
-    'review' in card
-      ? card.review.kind === 'standalone-preview'
-        ? card.review.preview.createdAt
-        : card.review.round.postedAt
-      : 'command' in card
-        ? card.command.opened_at
-        : undefined;
-  return reviewAge(postedAt, now);
-}
-
-function reviewCardLabel(card: ReviewCard, now: number): string {
-  const ticket =
-    'review' in card
-      ? card.review.kind === 'standalone-preview'
-        ? card.review.preview.ticket
-        : card.review.round.ticket
-      : 'command' in card
-        ? card.command.ticket
-        : card.target.ticket;
-  const age = reviewCardAge(card, now);
-  return [card.title, card.sub, ticket ? `ticket ${ticket}` : undefined, age ? `waiting ${age}` : undefined]
-    .filter(Boolean)
-    .join(', ');
-}
-
 export function NeedsYou({
   workers,
   reviews,
@@ -99,6 +74,7 @@ export function NeedsYou({
   gameCovers = new Map(),
   creatorId,
   executor,
+  inline = false,
   initialOpen = false,
   initialCard,
   onOpenChange,
@@ -119,6 +95,8 @@ export function NeedsYou({
   creatorId?: string;
   /** The instance owner's Executor chat, folded to one bar under the list (core #2197); absent for everyone else. */
   executor?: { last?: string; onOpen(): void };
+  /** Show the editor's review preview above Work. The full Tasks sheet still owns dismissal. */
+  inline?: boolean;
   onDecision(command: CreatorCommand): void;
   onQuestions(session: QuestionSession): void;
   /** A link opened the list (#2275): it starts open, and `initialCard` (a card key or its last part) opens once loaded. */
@@ -179,14 +157,7 @@ export function NeedsYou({
     if (!groups.has(key)) groups.set(key, { cards: [], decisions: [], sessions: [] });
     return groups.get(key)!;
   };
-  for (const card of cards)
-    group(
-      'review' in card
-        ? card.review.gameId
-        : 'command' in card
-          ? commandSource(card.command)
-          : targetSource(card.target),
-    ).cards.push(card);
+  for (const card of cards) group(cardGame(card)).cards.push(card);
   for (const command of visibleDecisions) group(commandSource(command)).decisions.push(command);
   for (const session of visibleSessions) group(session.game_id).sessions.push(session);
   const dismissCommand = (command: ReviewCommand, key: string, title: string) => {
@@ -291,21 +262,26 @@ export function NeedsYou({
       }
     },
   });
+  const thumbnails = inline
+    ? [
+        ...cards.map(
+          (card) => ('review' in card ? reviewStill(card.review) : card.image) ?? gameCovers.get(cardGame(card)),
+        ),
+        ...visibleDecisions.map((command) => commandImage(command) ?? gameCovers.get(commandSource(command))),
+        ...visibleSessions.map((session) => gameCovers.get(session.game_id)),
+      ]
+        .filter((url): url is string => Boolean(url))
+        .slice(0, 3)
+    : [];
   return (
     <section className="game-menu-sec studio-needs-you" aria-label="Tasks">
-      <GlassMenuItem
-        ref={entry}
-        className="studio-reviews-entry"
-        aria-label={`Tasks, ${count} open`}
-        onClick={() => setOpen(true)}
-      >
-        <span className="studio-reviews-entry-icon">
-          <Icon name="reviews" />
-        </span>
-        <strong>Tasks</strong>
-        <GlassStatus tone="you">{count}</GlassStatus>
-        <Icon name="caretRight" />
-      </GlassMenuItem>
+      <NeedsYouEntry
+        entryRef={entry}
+        count={count}
+        inline={inline}
+        thumbnails={thumbnails}
+        onOpen={() => setOpen(true)}
+      />
       {open &&
         createPortal(
           <div
@@ -714,7 +690,8 @@ export function NeedsYou({
                 initialTarget={'target' in selected ? selected.target : undefined}
                 onClose={() => {
                   setSelected(undefined);
-                  (selectedOpener.current?.isConnected ? selectedOpener.current : back.current)?.focus();
+                  const opener = selectedOpener.current;
+                  (opener && page.current?.contains(opener) ? opener : back.current)?.focus();
                 }}
               />
             )}

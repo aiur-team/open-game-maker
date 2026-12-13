@@ -637,59 +637,6 @@
   }
 }
 
-/* Editor preview and palette share the screen without a navigation bar. */
-.editor-play-zone {
-  position: fixed;
-  z-index: 49;
-  top: calc(var(--safe-t) + 12px);
-  right: max(76px, calc(var(--safe-r) + 60px));
-}
-
-.editor-play-zone.is-live {
-  top: calc(var(--safe-t) + 14px);
-  left: calc(var(--safe-l) + 70px);
-  right: auto;
-}
-
-.game-screen:has(.editor-play-zone.is-live) .studio-back-button {
-  top: calc(var(--safe-t) + 14px);
-  left: calc(var(--safe-l) + 14px);
-  width: 48px;
-  height: 48px;
-}
-
-@media (min-width: 900px) and (min-height: 501px) {
-  .editor-play-zone.is-live {
-    top: calc(var(--safe-t) + 16px);
-    left: calc(var(--safe-l) + 78px);
-  }
-
-  .game-screen:has(.editor-play-zone.is-live) .studio-back-button {
-    top: calc(var(--safe-t) + 16px);
-    left: calc(var(--safe-l) + 20px);
-  }
-}
-
-@media (orientation: landscape) and (max-height: 500px) {
-  .editor-play-zone.is-live {
-    top: calc(var(--safe-t) + 10px);
-    left: calc(var(--safe-l) + 58px);
-  }
-
-  .game-screen:has(.editor-play-zone.is-live) .studio-back-button {
-    top: calc(var(--safe-t) + 10px);
-    left: calc(var(--safe-l) + 10px);
-    width: 40px;
-    height: 40px;
-  }
-}
-
-.editor-play-button svg {
-  width: 24px;
-  height: 24px;
-  fill: currentColor;
-}
-
 .game-screen.is-editing,
 .game-screen.is-editing.is-scenery {
   grid-template-columns: 200px minmax(0, 1fr);

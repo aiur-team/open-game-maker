@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 
 import { GlassButton, GlassRow, GlassSlider } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
@@ -13,6 +13,7 @@ export function SoundBlock({
   onMute,
   haptics,
   onHaptics,
+  extraToggle,
 }: {
   open: boolean;
   sliders: readonly SoundSlider[];
@@ -20,6 +21,7 @@ export function SoundBlock({
   onMute(muted: boolean): void;
   haptics?: boolean;
   onHaptics?(on: boolean): void;
+  extraToggle?: ReactNode;
 }) {
   const block = useRef<HTMLDivElement>(null);
   // On a short screen the sliders open below the fold: bring them into view once they have their height.
@@ -70,6 +72,7 @@ export function SoundBlock({
                 Haptics
               </GlassButton>
             ) : null}
+            {extraToggle}
           </div>
         </div>
       ) : null}

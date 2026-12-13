@@ -55,7 +55,9 @@ describe('game frame adapter', () => {
     controller.applyDesign(1, design, patches);
     controller.applyDesign(2, design, []);
 
-    await expect(controller.switchLiveMode!('play')).rejects.toThrow('design refused');
+    await expect(controller.switchLiveMode!('play')).rejects.toMatchObject({
+      message: expect.stringContaining('design refused'),
+    });
     expect(frame.changeLiveMode.mock.calls).toEqual([['edit']]);
     expect(frame.applyLiveDesign).toHaveBeenLastCalledWith({ rev: 2, doc: design, patches });
 
@@ -228,7 +230,7 @@ describe('game frame adapter', () => {
     await vi.waitFor(() => expect(frame.changeLiveMode).toHaveBeenCalledWith('play'));
     emitSave('rejected');
     reject(new Error('Play refused'));
-    await expect(rejectedPlay).rejects.toThrow('Play refused');
+    await expect(rejectedPlay).rejects.toMatchObject({ message: expect.stringContaining('Play refused') });
 
     frame.changeLiveMode.mockClear().mockReturnValueOnce(accepted);
     const switching = controller.switchLiveMode!('play');
@@ -462,7 +464,7 @@ describe('game frame adapter', () => {
     await vi.waitFor(() => expect(frame.changeLiveMode).toHaveBeenCalledTimes(3));
     allowed = false;
     finish();
-    await expect(switching).rejects.toThrow('timeout');
+    await expect(switching).rejects.toMatchObject({ message: expect.stringContaining('timeout') });
     expect(frame.changeLiveMode.mock.calls.map(([mode]) => mode)).toEqual(['edit', 'play', 'edit', 'play']);
     controller.dispose();
   });
@@ -515,7 +517,7 @@ describe('game frame adapter', () => {
     await vi.waitFor(() => expect(frame.changeLiveMode).toHaveBeenCalledTimes(4));
     allowed = true;
     finishPlay();
-    await expect(switching).rejects.toThrow('timeout');
+    await expect(switching).rejects.toMatchObject({ message: expect.stringContaining('timeout') });
     await controller.switchLiveMode!('play');
     expect(frame.changeLiveMode).toHaveBeenCalledTimes(4);
     controller.dispose();
@@ -546,8 +548,54 @@ describe('game frame adapter', () => {
       },
     });
     options!.onReady!({ ...manifest, capabilities: ['live-edit'] } as GameManifest, [], false);
-    await expect(controller.switchLiveMode!('edit')).rejects.toThrow('timeout');
+    await expect(controller.switchLiveMode!('edit')).rejects.toMatchObject({
+      message: expect.stringContaining('timeout'),
+    });
     expect(frame.changeLiveMode.mock.calls.map(([mode]) => mode)).toEqual(['edit', 'play']);
+    controller.dispose();
+  });
+
+  it('keeps the latest requested mode when an older request for the same mode fails', async () => {
+    let rejectFirstEdit!: (error: Error) => void;
+    const firstEdit = new Promise<void>((_resolve, reject) => (rejectFirstEdit = reject));
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+      changeLiveMode: vi.fn().mockReturnValueOnce(firstEdit).mockResolvedValue(undefined),
+    };
+    let options: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      allowLiveEdit: true,
+      design: { rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} } },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+    });
+    options!.onReady!({ ...manifest, capabilities: ['live-edit'] }, [], false);
+    const rejectedEdit = expect(controller.switchLiveMode!('edit')).rejects.toMatchObject({
+      message: expect.stringContaining('timeout'),
+    });
+    await vi.waitFor(() => expect(frame.changeLiveMode).toHaveBeenCalledExactlyOnceWith('edit'));
+    const queuedPlay = controller.switchLiveMode!('play');
+    const queuedEdit = controller.switchLiveMode!('edit');
+    rejectFirstEdit(new Error('timeout'));
+    await Promise.all([rejectedEdit, queuedPlay, queuedEdit]);
+
+    expect(frame.changeLiveMode.mock.calls).toEqual([['edit'], ['play'], ['play'], ['edit']]);
+    expect(frame.setMode).not.toHaveBeenCalled();
+    frame.changeLiveMode.mockClear();
+    await controller.switchLiveMode!('play');
+    expect(frame.changeLiveMode).toHaveBeenCalledExactlyOnceWith('play');
     controller.dispose();
   });
 
@@ -583,7 +631,9 @@ describe('game frame adapter', () => {
     options!.onReady!({ ...manifest, capabilities: ['live-edit'] } as GameManifest, [], false);
     await controller.switchLiveMode!('edit');
     allowed = false;
-    await expect(controller.switchLiveMode!('play')).rejects.toThrow('timeout');
+    await expect(controller.switchLiveMode!('play')).rejects.toMatchObject({
+      message: expect.stringContaining('timeout'),
+    });
     expect(frame.changeLiveMode.mock.calls.map(([mode]) => mode)).toEqual(['edit', 'play', 'play']);
     controller.dispose();
   });
@@ -615,7 +665,9 @@ describe('game frame adapter', () => {
       },
     });
     options!.onReady!({ ...manifest, capabilities: ['live-edit'] } as GameManifest, [], false);
-    await expect(controller.switchLiveMode!('edit')).rejects.toThrow('timeout');
+    await expect(controller.switchLiveMode!('edit')).rejects.toMatchObject({
+      message: expect.stringContaining('timeout'),
+    });
     expect(recover).toHaveBeenCalledOnce();
     controller.dispose();
   });
@@ -940,13 +992,17 @@ describe('game frame adapter', () => {
     recorder.keyframe(0, { score: 0 });
     const replay = recorder.capture();
 
-    await expect(controller.seekReplay!(replay, 1)).rejects.toThrow('live edit');
-    await expect(controller.verifyReplay!(replay)).rejects.toThrow('live edit');
+    await expect(controller.seekReplay!(replay, 1)).rejects.toMatchObject({
+      message: expect.stringContaining('live edit'),
+    });
+    await expect(controller.verifyReplay!(replay)).rejects.toMatchObject({
+      message: expect.stringContaining('live edit'),
+    });
     expect(frame.request).not.toHaveBeenCalled();
     controller.dispose();
   });
 
-  it('publishes runtime editor panel state for declared controls only', () => {
+  it('publishes runtime editor panel state for declared controls and Arena action counts', () => {
     const listeners = new Map<string, (payload: never) => void>();
     const states: { editorPanels?: Record<string, { visible: boolean; values?: Record<string, unknown> }> }[] = [];
     const frame = {
@@ -975,17 +1031,38 @@ describe('game frame adapter', () => {
       onState: (state) => states.push(state),
     });
     frameOptions!.onReady!(
-      { ...manifest, editorPanels: [{ id: 'tuning', controls: ['hero.speed'] }] } as GameManifest,
+      {
+        ...manifest,
+        editorPanels: [
+          { id: 'tuning', controls: ['hero.speed'] },
+          {
+            id: 'arena',
+            controls: ['enemy.count'],
+            actions: [
+              { id: 'enemy.spawn.goblin', label: 'Spawn Goblin' },
+              { id: 'enemy.clear', label: 'Clear' },
+            ],
+          },
+        ],
+      },
       [],
       false,
     );
     listeners.get('editor.panels.set')!({
       panels: [
         { id: 'tuning', visible: false, values: { 'hero.speed': 7, 'hero.unknown': 9 } },
+        {
+          id: 'arena',
+          visible: true,
+          values: { 'enemy.count': 4, 'enemy.spawn.goblin': 2, 'enemy.clear': 3, 'enemy.spawn.unknown': 9 },
+        },
         { id: 'audio', visible: true },
       ],
     } as never);
-    expect(states.at(-1)?.editorPanels).toEqual({ tuning: { visible: false, values: { 'hero.speed': 7 } } });
+    expect(states.at(-1)?.editorPanels).toEqual({
+      tuning: { visible: false, values: { 'hero.speed': 7 } },
+      arena: { visible: true, values: { 'enemy.count': 4, 'enemy.spawn.goblin': 2, 'enemy.clear': 3 } },
+    });
     controller.dispose();
   });
 
@@ -2151,7 +2228,7 @@ describe('game frame adapter', () => {
     expect(controller.state().bridgeState).toBe('connecting');
   });
 
-  it('does not misattribute a late placement reply after timeout', async () => {
+  it('expires queued placements without misattributing a late reply', async () => {
     vi.useFakeTimers();
     const listeners = new Map<string, (payload: never) => void>();
     const frame = {
@@ -2176,21 +2253,34 @@ describe('game frame adapter', () => {
     });
 
     const first = controller.validatePlacement('skeleton', { position: [1, 0, 1] }, 10);
-    const second = controller.validatePlacement('bat', { position: [2, 0, 2] }, 10);
+    const onQueuedResult = vi.fn();
+    void controller.validatePlacement('bat', { position: [2, 0, 2] }, 10).then(onQueuedResult);
+    const successor = controller.validatePlacement('tree', { position: [3, 0, 3] }, 20);
     await vi.advanceTimersByTimeAsync(10);
     await expect(first).resolves.toEqual({ ok: false, reason: 'Placement validation timed out.' });
-    expect(frame.send).not.toHaveBeenCalledWith('editor.validatePlacement', {
-      prefab: 'bat',
-      pose: { position: [2, 0, 2] },
-    });
+    expect(onQueuedResult).toHaveBeenCalledWith({ ok: false, reason: 'Placement validation timed out.' });
+    const onLaterResult = vi.fn();
+    void controller.validatePlacement('rock', { position: [4, 0, 4] }, 5).then(onLaterResult);
+    await vi.advanceTimersByTimeAsync(5);
+    expect(onLaterResult).toHaveBeenCalledWith({ ok: false, reason: 'Placement validation timed out.' });
+    expect(frame.send).not.toHaveBeenCalledWith(
+      'editor.validatePlacement',
+      expect.objectContaining({ prefab: 'tree' }),
+    );
 
     listeners.get('editor.placement')?.({ ok: true } as never);
+    expect(frame.send).not.toHaveBeenCalledWith('editor.validatePlacement', expect.objectContaining({ prefab: 'bat' }));
     expect(frame.send).toHaveBeenCalledWith('editor.validatePlacement', {
-      prefab: 'bat',
-      pose: { position: [2, 0, 2] },
+      prefab: 'tree',
+      pose: { position: [3, 0, 3] },
     });
     listeners.get('editor.placement')?.({ ok: false, reason: 'blocked' } as never);
-    await expect(second).resolves.toEqual({ ok: false, reason: 'blocked' });
+    await expect(successor).resolves.toEqual({ ok: false, reason: 'blocked' });
+    expect(frame.send).not.toHaveBeenCalledWith(
+      'editor.validatePlacement',
+      expect.objectContaining({ prefab: 'rock' }),
+    );
+    controller.dispose();
   });
 
   it('allows Play to drain placement validations behind a lost reply', async () => {

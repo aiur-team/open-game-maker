@@ -1,161 +1,214 @@
 import {
   useCallback,
   useEffect,
+  useId,
   useRef,
   useState,
   type ComponentProps,
-  type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from 'react';
-import { FocusZone } from '../../lib/input';
+import { FocusContext } from '@noriginmedia/norigin-spatial-navigation';
+import { FocusZone, useFocusable } from '../../lib/input';
 import { useArenaButtonFocus } from '../../features/editor/arena';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
-import { Icon } from '../../components/Icon';
-import { GlassButton, GlassEditorMode, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassPane } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
-import { EditConversation } from './EditConversation';
+import { EditConversation, type ConversationView } from './EditConversation';
 import './edit-workspace.css';
 
 type EditWorkspaceProps = {
   game: ReactNode;
-  chat: ReactNode;
+  chat(view: ConversationView): ReactNode;
+  toolRail?: ReactNode;
   editor?: ReactNode;
+  strip?(visible: boolean): ReactNode;
+  editorOpen?: boolean;
+  panelMapOpen?: boolean;
   editing?: boolean;
-  panelChat?: boolean;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
-  /** When the agent last replied (epoch ms); a newer reply while the chat is closed marks the bubble unread. */
+  /** When the agent last replied (epoch ms); a newer reply while chat is closed marks the orb unread. */
   lastReply?: number;
 };
 
-/** A drag down this far on the sheet's handle closes the chat. */
+const DOCKED_CHAT = '(min-width: 760px) and (orientation: landscape)';
+const WIDE_DOCKED_CHAT = '(min-width: 1024px) and (orientation: landscape)';
 const SWIPE_CLOSE = 48;
-/**
- * How far the host's touch controls rise from the bottom of the game in the bubble's column, so the bubble sits above
- * them. The host lays them out at fixed sizes (packages/host overlay.ts) and hides their layer on non-touch screens.
- * Editor panels over the game (the map maker's library) mark themselves `data-bubble-clear` and count the same way.
- */
-function useTouchControlsRise(editing: boolean) {
-  const gameRef = useRef<HTMLDivElement>(null);
-  const bubbleRef = useRef<HTMLButtonElement>(null);
-  const [rise, setRise] = useState(0);
+
+function useDockedChat() {
+  const [layout, setLayout] = useState(() => ({
+    docked: window.matchMedia?.(DOCKED_CHAT).matches ?? false,
+    wide: window.matchMedia?.(WIDE_DOCKED_CHAT).matches ?? false,
+  }));
   useEffect(() => {
-    const game = gameRef.current;
-    if (!game) return;
-    const measure = () => {
-      const box = game.getBoundingClientRect();
-      /* The bubble's own column, so a notch inset that moves it inward moves the column too. */
-      const bubble = bubbleRef.current?.getBoundingClientRect();
-      let top = box.bottom;
-      for (const control of bubble ? game.querySelectorAll('[data-action], [data-stick], [data-bubble-clear]') : []) {
-        const rect = control.getBoundingClientRect();
-        if (rect.height > 0 && rect.right > bubble!.left && rect.left < bubble!.right) top = Math.min(top, rect.top);
-      }
-      setRise(Math.max(0, Math.round(box.bottom - top)));
-    };
-    measure();
-    /* Controls appear when the game loads, change with its inputs and hide after keyboard or pad input. */
-    /* A panel's own contents (the library's scrolling grid) never move it; only its open/closed attribute does. */
-    const mutations = new MutationObserver((records) => {
-      const inside = (record: MutationRecord) =>
-        record.target instanceof Element &&
-        record.target.closest('[data-bubble-clear]') !== null &&
-        record.attributeName !== 'data-bubble-clear';
-      if (!records.every(inside)) measure();
-    });
-    mutations.observe(game, {
-      subtree: true,
-      childList: true,
-      attributes: true,
-      attributeFilter: ['hidden', 'data-bubble-clear'],
-    });
-    const resize = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
-    resize?.observe(game);
+    const docked = window.matchMedia?.(DOCKED_CHAT);
+    const wide = window.matchMedia?.(WIDE_DOCKED_CHAT);
+    const update = () => setLayout({ docked: docked?.matches ?? false, wide: wide?.matches ?? false });
+    docked?.addEventListener('change', update);
+    wide?.addEventListener('change', update);
     return () => {
-      mutations.disconnect();
-      resize?.disconnect();
+      docked?.removeEventListener('change', update);
+      wide?.removeEventListener('change', update);
     };
-  }, [editing]);
-  return { gameRef, bubbleRef, rise };
+  }, []);
+  return layout;
 }
 
-/** The game fills the page; the chat waits behind a bubble and opens as a sheet over the bottom. */
 export function EditWorkspace({
   game,
   chat,
+  toolRail,
   editor,
+  strip,
+  editorOpen = false,
+  panelMapOpen = false,
   editing = true,
-  panelChat = false,
   onPanelMap,
   onPanelMapClose,
   lastReply = 0,
 }: EditWorkspaceProps) {
-  const [open, setOpen] = useState(false);
+  const { docked, wide } = useDockedChat();
+  const [override, setOverride] = useState<boolean>();
+  const open = override ?? docked;
+  const stripVisible = !open || wide;
+  const [bottomControlsHeight, setBottomControlsHeight] = useState(0);
   const [seen, setSeen] = useState(lastReply);
-  const { gameRef, bubbleRef, rise } = useTouchControlsRise(editing);
+  const threadId = useId();
+  const workspaceRef = useRef<HTMLDivElement>(null);
+  const controlsRef = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
+  const chatZone = useFocusable({
+    focusKey: `editor-composer-${threadId}`,
+    focusable: editing,
+    trackChildren: true,
+  });
+  const chatRef: RefObject<HTMLElement | null> = chatZone.ref;
   const swipeFrom = useRef<number | undefined>(undefined);
+  const restoreFocus = useRef(false);
   useEffect(() => {
-    if (open) setSeen(lastReply);
-  }, [open, lastReply]);
-  const unread = !open && lastReply > seen;
+    if (open && editing) setSeen(lastReply);
+  }, [open, editing, lastReply]);
+  useEffect(() => {
+    if (!restoreFocus.current) return;
+    chatRef.current?.querySelector<HTMLButtonElement>('[data-edit-chat-toggle]')?.focus();
+    restoreFocus.current = false;
+  }, [open]);
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    const controls = open ? stripRef.current : controlsRef.current;
+    if (!workspace || !controls || !editing || !stripVisible) return;
+    const property = open ? '--edit-measured-strip-height' : '--edit-bottom-controls';
+    const measure = () => {
+      const height = Math.ceil(controls.getBoundingClientRect().height);
+      workspace.style.setProperty(property, `${height}px`);
+      if (!open) setBottomControlsHeight(height);
+    };
+    measure();
+    const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
+    observer?.observe(controls);
+    return () => {
+      observer?.disconnect();
+      workspace.style.removeProperty(property);
+    };
+  }, [editing, open, strip != null, stripVisible]);
+
+  const onOpen = () => {
+    restoreFocus.current = true;
+    setOverride(true);
+  };
+  const onClose = () => {
+    restoreFocus.current = chatRef.current?.contains(document.activeElement) ?? false;
+    setOverride(false);
+  };
+
   return (
     <PanelNavigationContext.Provider
       value={{
-        chat: () => setOpen((was) => !was),
-        openChat: () => setOpen(true),
-        closeChat: () => setOpen(false),
+        openChat: () => {
+          if (!open) onOpen();
+        },
+        closeChat: () => {
+          if (open) onClose();
+        },
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
+        mapOpen: panelMapOpen,
+        chatOpen: open,
+        bottomControlsHeight: editing && !open ? bottomControlsHeight : 0,
       }}
     >
       <div
+        ref={workspaceRef}
         className={editing ? 'edit-workspace' : 'edit-workspace is-playing'}
-        style={{ '--edit-chat-rise': `${rise}px` } as CSSProperties}
+        data-chat-docked={editing && docked && open ? '' : undefined}
       >
-        <div className="edit-workspace-game" ref={gameRef}>
-          {game}
-        </div>
+        <div className="edit-workspace-game">{game}</div>
         {editing && (
-          <div className="edit-workspace-chat" id="edit-chat" hidden={!open}>
-            <div
-              className="edit-workspace-chat-handle"
-              aria-hidden="true"
-              onPointerDown={(event) => {
-                swipeFrom.current = event.clientY;
-                /* Keep the release when the finger or mouse leaves the thin handle. */
-                event.currentTarget.setPointerCapture?.(event.pointerId);
-              }}
-              onPointerUp={(event) => {
-                if (swipeFrom.current !== undefined && event.clientY - swipeFrom.current >= SWIPE_CLOSE) setOpen(false);
-                swipeFrom.current = undefined;
-              }}
-              onPointerCancel={() => {
-                swipeFrom.current = undefined;
-              }}
-            />
-            {chat}
+          <div ref={controlsRef} className="edit-workspace-actions" data-chat-open={open ? '' : undefined}>
+            {strip != null && (
+              <div ref={stripRef} className="edit-workspace-strip">
+                {strip(stripVisible)}
+              </div>
+            )}
+            <FocusContext.Provider value={chatZone.focusKey}>
+              <aside
+                className={open ? 'edit-workspace-chat is-open' : 'edit-workspace-chat'}
+                ref={chatRef}
+                data-focus-zone={chatZone.focusKey}
+                onKeyDown={(event) => {
+                  if (open && event.key === 'Escape' && !event.defaultPrevented) {
+                    event.stopPropagation();
+                    const composer = event.currentTarget.querySelector('aiur-composer');
+                    // Give voice the same Escape action when focus is elsewhere in the conversation.
+                    if (
+                      composer?.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', cancelable: true })) ===
+                      false
+                    ) {
+                      event.preventDefault();
+                      return;
+                    }
+                    onClose();
+                  }
+                }}
+              >
+                {open && (
+                  <GlassPane
+                    strong
+                    className="edit-workspace-chat-surface ogm-editor-chat-surface"
+                    data-docked={docked ? '' : undefined}
+                    aria-hidden
+                  />
+                )}
+                {open && !docked && (
+                  <div
+                    className="edit-workspace-chat-handle ogm-editor-chat-handle"
+                    aria-hidden="true"
+                    onPointerDown={(event) => {
+                      swipeFrom.current = event.clientY;
+                      event.currentTarget.setPointerCapture?.(event.pointerId);
+                    }}
+                    onPointerUp={(event) => {
+                      if (swipeFrom.current !== undefined && event.clientY - swipeFrom.current >= SWIPE_CLOSE)
+                        onClose();
+                      swipeFrom.current = undefined;
+                    }}
+                    onPointerCancel={() => {
+                      swipeFrom.current = undefined;
+                    }}
+                  />
+                )}
+                {chat({ open, docked, unread: !open && lastReply > seen, threadId, onOpen, onClose })}
+              </aside>
+            </FocusContext.Provider>
           </div>
         )}
-        {editing && !panelChat && (
-          <GlassOrb
-            ref={bubbleRef}
-            tone="go"
-            className="edit-workspace-chat-bubble"
-            aria-label={unread ? 'Chat, new reply' : 'Chat'}
-            aria-expanded={open}
-            aria-controls="edit-chat"
-            badge={unread ? '' : undefined}
-            onClick={() => setOpen((was) => !was)}
-          >
-            <Icon name={open ? 'close' : 'chat'} />
-          </GlassOrb>
-        )}
+        {editing && toolRail}
         {editing && editor != null && (
-          <details className="edit-workspace-editor">
-            <summary aria-label="Game editor">✎</summary>
-            <div className="edit-workspace-editor-content">{editor}</div>
-          </details>
+          <div id="edit-tool-panel" className="edit-workspace-editor" hidden={!editorOpen}>
+            {editor}
+          </div>
         )}
       </div>
     </PanelNavigationContext.Provider>
@@ -164,25 +217,28 @@ export function EditWorkspace({
 
 export function GameEditWorkspace({
   game,
+  toolRail,
   editor,
+  strip,
   conversation,
   editing,
-  panelChat,
+  editorOpen,
+  panelMapOpen,
   onPanelMap,
   onPanelMapClose,
 }: {
   game: ReactNode;
+  toolRail?: ReactNode;
   editor?: ReactNode;
-  panelChat?: boolean;
+  strip?(visible: boolean): ReactNode;
+  editorOpen?: boolean;
+  panelMapOpen?: boolean;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
-  conversation: ComponentProps<typeof EditConversation>;
+  conversation: Omit<ComponentProps<typeof EditConversation>, 'view' | 'onMessages'>;
   editing: boolean;
 }) {
-  /*
-   * Only replies after the page opened count: the stream replays the job's earlier messages. The time only moves
-   * forward, so the replay after a return from play mode doesn't mark read replies as new.
-   */
+  /* Only replies after opening the page count; the stream replays the job's previous messages. */
   const [openedAt] = useState(() => Date.now());
   const [lastReply, setLastReply] = useState(0);
   const noteReplies = useCallback(
@@ -198,54 +254,34 @@ export function GameEditWorkspace({
   return (
     <EditWorkspace
       game={game}
+      toolRail={toolRail}
       editor={editor}
+      strip={strip}
       editing={editing}
-      panelChat={panelChat}
+      editorOpen={editorOpen}
+      panelMapOpen={panelMapOpen}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
-      chat={<EditConversation {...conversation} onMessages={noteReplies} />}
+      chat={(view) => <EditConversation {...conversation} onMessages={noteReplies} view={view} />}
     />
   );
 }
 
-export function EditPlayBar({
-  disabled,
-  onPlay,
-  onEdit,
-  mode = 'edit',
-  onRetryArenaClose,
+export function EditorSaveStatus({
   saved,
+  arenaRetry,
 }: {
-  disabled: boolean;
-  onPlay(): void;
-  onEdit?(): void;
-  mode?: 'play' | 'edit';
-  onRetryArenaClose?(): void;
   saved: string;
+  arenaRetry?: { disabled: boolean; retry(): void };
 }) {
   return (
     <>
-      <FocusZone
-        id={EDITOR_FOCUS_ZONES.bar}
-        className={onEdit && !onRetryArenaClose ? 'editor-play-zone is-live' : 'editor-play-zone'}
-      >
-        {onRetryArenaClose ? (
-          <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
-        ) : onEdit ? (
-          <GlassEditorMode
-            mode={mode}
-            disabled={disabled}
-            onModeChange={(value) => (value === 'play' ? onPlay() : onEdit())}
-          />
-        ) : (
-          <GlassOrb tone="go" className="editor-play-button" aria-label="Play" disabled={disabled} onClick={onPlay}>
-            <svg viewBox="0 0 24 24" aria-hidden="true">
-              <path d="M7 3v18l14-9z" />
-            </svg>
-          </GlassOrb>
-        )}
-      </FocusZone>
+      {arenaRetry && (
+        <FocusZone id={`${EDITOR_FOCUS_ZONES.bar}-arena-recovery`} className="editor-play-zone">
+          <ArenaCloseRetry disabled={arenaRetry.disabled} onRetry={arenaRetry.retry} />
+        </FocusZone>
+      )}
       <output className="sr" aria-live="polite">
         {saved}
       </output>

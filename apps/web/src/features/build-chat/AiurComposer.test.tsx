@@ -92,6 +92,343 @@ const voiceTarget = {
   session_id: '29000000-0000-4000-8000-000000000001',
 };
 
+it('uses one editor composer for the chat orb, typed input and dictation', async () => {
+  const onOpen = vi.fn();
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const { container, getByRole, queryByRole, rerender } = render(
+    <AiurComposer jobId="job-1" voiceTarget={voiceTarget} postText={postText} editor={{ open: false, onOpen }} />,
+  );
+  const composer = container.querySelector('aiur-composer')!;
+  await waitFor(() => expect(composer.adapters.dictation).toBeDefined());
+  const orb = getByRole('button', { name: 'Chat' });
+  expect(composer.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="editor-chat"]')?.assignedElements()).toEqual([
+    orb,
+  ]);
+  orb.click();
+  expect(onOpen).toHaveBeenCalledOnce();
+
+  composer.value = 'Make the torches warmer';
+  rerender(
+    <AiurComposer jobId="job-1" voiceTarget={voiceTarget} postText={postText} editor={{ open: true, onOpen }} />,
+  );
+  expect(container.querySelector('aiur-composer')).toBe(composer);
+  expect(queryByRole('button', { name: 'Chat' })).toBeNull();
+  expect(composer.value).toBe('Make the torches warmer');
+  await act(async () => {
+    expect(await composer.send()).toBe(true);
+  });
+  expect(postText).toHaveBeenLastCalledWith('job-1', 'Make the torches warmer', undefined);
+
+  composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!.click();
+  await waitFor(() => expect(composer.hasAttribute('data-recording')).toBe(true));
+  await act(async () => {
+    const sending = composer.send();
+    fake.listeners.get('transcript')!({ kind: 'final', text: 'Make it rain' });
+    expect(await sending).toBe(true);
+  });
+  expect(postText).toHaveBeenLastCalledWith('job-1', 'Make it rain', undefined);
+});
+
+it('reveals live voice during editor dictation and closes it from the same composer', async () => {
+  fake.start.mockClear();
+  fake.end.mockClear();
+  fake.voiceMuted.mockClear();
+  const { container, getByRole, rerender } = render(
+    <AiurComposer jobId="job-1" voiceTarget={voiceTarget} postText={vi.fn()} editor={{ open: false, onOpen() {} }} />,
+  );
+  const composer = container.querySelector('aiur-composer')!;
+  const voice = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="voice"]')!;
+  const mic = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+  const closeVoice = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="cancel"]')!;
+  expect(mic).toHaveAttribute('aria-label', 'Voice');
+  expect(voice.hidden).toBe(true);
+  expect(closeVoice.hidden).toBe(true);
+  await act(async () => mic.click());
+  expect(composer).toHaveAttribute('data-recording');
+  expect(voice).toHaveAttribute('aria-label', 'Talk live');
+  expect(voice.hidden).toBe(false);
+  expect(closeVoice).toHaveAttribute('aria-label', 'Close voice');
+  await act(async () => {
+    voice.click();
+    fake.listeners.get('transcript')!({ kind: 'final', text: 'Make it rain' });
+  });
+  expect(fake.start).toHaveBeenCalledOnce();
+  expect(composer).toHaveAttribute('data-voice-live');
+  expect(voice).toHaveAttribute('aria-label', 'End voice conversation');
+  expect(closeVoice.hidden).toBe(false);
+
+  rerender(
+    <AiurComposer jobId="job-1" voiceTarget={voiceTarget} postText={vi.fn()} editor={{ open: true, onOpen() {} }} />,
+  );
+  const transcript = getByRole('log', { name: 'Live voice conversation' });
+  expect(
+    composer.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="editor-transcript"]')?.assignedElements(),
+  ).toEqual([transcript]);
+  Object.defineProperty(transcript, 'scrollHeight', { value: 160 });
+  act(() =>
+    fake.listeners.get('voice:agent_text')!({
+      type: 'agent_text',
+      turn_id: 'turn-1',
+      text: 'I’ll update the lighting.',
+      final: true,
+    }),
+  );
+  expect(transcript).toHaveTextContent('I’ll update the lighting.');
+  expect(transcript.scrollTop).toBe(160);
+  mic.click();
+  expect(fake.voiceMuted).toHaveBeenCalledWith(true);
+  await act(async () => closeVoice.click());
+  expect(fake.end).toHaveBeenCalledOnce();
+  expect(mic).toHaveAttribute('aria-label', 'Voice');
+  expect(voice.hidden).toBe(true);
+  expect(closeVoice.hidden).toBe(true);
+});
+
+it.each([
+  { label: 'without a voice target', target: undefined },
+  { label: 'with a voice target', target: voiceTarget },
+])('starts and stops live voice with local composer adapters $label', async ({ target }) => {
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const stopLive = vi.fn().mockResolvedValue(undefined);
+  const { container } = render(
+    <AiurComposer jobId="editor" voiceTarget={target} postText={postText} editor={{ open: true, onOpen() {} }} />,
+  );
+  const composer = container.querySelector('aiur-composer')!;
+  const mic = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+  const live = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="voice"]')!;
+  const closeVoice = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="cancel"]')!;
+  await act(async () => {
+    composer.adapters = {
+      ...composer.adapters,
+      dictation: { start: async () => ({ stop: async () => '' }) },
+      voice: { start: async () => ({ stop: stopLive }) },
+    };
+  });
+  expect(mic).toHaveAttribute('aria-label', 'Voice');
+  expect(mic.hidden).toBe(false);
+
+  await act(async () => mic.click());
+  expect(live).toHaveAttribute('aria-label', 'Talk live');
+  await act(async () => live.click());
+  expect(composer).toHaveAttribute('data-voice-live');
+  expect(closeVoice.hidden).toBe(false);
+
+  await act(async () => closeVoice.click());
+  expect(stopLive).toHaveBeenCalledOnce();
+  expect(composer).not.toHaveAttribute('data-voice-live');
+  expect(closeVoice.hidden).toBe(true);
+  composer.value = 'Keep the torches warm';
+  await act(async () => {
+    expect(await composer.send()).toBe(true);
+  });
+  expect(postText).toHaveBeenCalledWith('editor', 'Keep the torches warm', undefined);
+});
+
+it('blocks dictation and sending while the editor switches to live voice', async () => {
+  let deny: (error: Error) => void = () => {};
+  fake.start.mockImplementationOnce(
+    () =>
+      new Promise<void>((_, reject) => {
+        deny = reject;
+      }),
+  );
+  const postText = vi.fn();
+  const { container, findByRole } = render(
+    <AiurComposer jobId="job-1" voiceTarget={voiceTarget} postText={postText} editor={{ open: false, onOpen() {} }} />,
+  );
+  const composer = container.querySelector('aiur-composer')!;
+  const voice = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="voice"]')!;
+  const mic = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+  const input = composer.shadowRoot!.querySelector('textarea')!;
+  await act(async () => mic.click());
+  await act(async () => {
+    voice.click();
+    fake.listeners.get('transcript')!({ kind: 'final', text: 'Keep this request' });
+  });
+  expect(input).toBeDisabled();
+  mic.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true, button: 0 }));
+  expect(composer).not.toHaveAttribute('data-recording');
+  expect(await composer.send()).toBe(false);
+  expect(postText).not.toHaveBeenCalled();
+  await act(async () => deny(new DOMException('Permission denied', 'NotAllowedError')));
+  expect(await findByRole('alert')).toBeVisible();
+  expect(input).toBeEnabled();
+  expect(voice.hidden).toBe(true);
+  expect(composer.value).toBe('Keep this request');
+});
+
+it('can cancel Talk live while dictation is still finalizing', async () => {
+  fake.start.mockClear();
+  const { container, queryByRole } = render(
+    <AiurComposer jobId="job-1" voiceTarget={voiceTarget} postText={vi.fn()} editor={{ open: true, onOpen() {} }} />,
+  );
+  const composer = container.querySelector('aiur-composer')!;
+  const voice = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="voice"]')!;
+  const mic = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+  const closeVoice = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="cancel"]')!;
+  await act(async () => mic.click());
+  await act(async () => {
+    fake.listeners.get('transcript')!({ kind: 'partial', text: 'Keep these words' });
+    voice.click();
+  });
+  expect(fake.start).not.toHaveBeenCalled();
+  expect(closeVoice.hidden).toBe(false);
+  expect(composer.shadowRoot!.activeElement).toBe(closeVoice);
+
+  await act(async () => closeVoice.click());
+
+  expect(fake.start).not.toHaveBeenCalled();
+  expect(closeVoice.hidden).toBe(true);
+  expect(composer.value).toBe('Keep these words');
+  expect(queryByRole('alert')).toBeNull();
+});
+
+it('keeps tagged assets in the editor draft while Talk live finalizes dictation', async () => {
+  const draftKey = 'editor-voice-tags';
+  stageChatAssets(draftKey, [{ id: 't1:ssi/pine@1.0', name: 'Pine' }]);
+  const postText = vi.fn().mockResolvedValue(undefined);
+  try {
+    const { container, getByRole } = render(
+      <AiurComposer
+        jobId="job-1"
+        assetDraftKey={draftKey}
+        voiceTarget={voiceTarget}
+        postText={postText}
+        editor={{ open: true, onOpen() {} }}
+      />,
+    );
+    const composer = container.querySelector('aiur-composer')!;
+    const shadow = composer.shadowRoot!;
+    const sendTags = getByRole('button', { name: 'Send tagged assets' });
+    await act(async () => shadow.querySelector<HTMLButtonElement>('[part="mic"]')!.click());
+    await act(async () => shadow.querySelector<HTMLButtonElement>('[part="voice"]')!.click());
+    expect(composer).not.toHaveAttribute('data-recording');
+    expect(composer).toHaveAttribute('data-voice-starting');
+
+    await act(async () => sendTags.click());
+    fireEvent.keyDown(shadow.querySelector('textarea')!, { key: 'Enter', composed: true });
+    expect(postText).not.toHaveBeenCalled();
+    expect(getByRole('button', { name: 'Remove Pine' })).toBeInTheDocument();
+
+    await act(async () => shadow.querySelector<HTMLButtonElement>('[part="cancel"]')!.click());
+    await act(async () => sendTags.click());
+    expect(postText).toHaveBeenCalledWith('job-1', 'Asset IDs: ["t1:ssi/pine@1.0"]', undefined);
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('sends tags with the final dictation when Stop and send is pending', async () => {
+  const draftKey = 'editor-dictation-tags';
+  stageChatAssets(draftKey, [{ id: 't1:ssi/pine@1.0', name: 'Pine' }]);
+  const postText = vi.fn().mockResolvedValue(undefined);
+  try {
+    const { container, getByRole } = render(
+      <AiurComposer
+        jobId="job-1"
+        assetDraftKey={draftKey}
+        voiceTarget={voiceTarget}
+        postText={postText}
+        editor={{ open: true, onOpen() {} }}
+      />,
+    );
+    const shadow = container.querySelector('aiur-composer')!.shadowRoot!;
+    const sendTags = getByRole('button', { name: 'Send tagged assets' });
+    await act(async () => shadow.querySelector<HTMLButtonElement>('[part="mic"]')!.click());
+    await act(async () => shadow.querySelector<HTMLButtonElement>('[part="send"]')!.click());
+
+    await act(async () => sendTags.click());
+    fireEvent.keyDown(shadow.querySelector('textarea')!, { key: 'Enter', composed: true });
+    expect(postText).not.toHaveBeenCalled();
+
+    await act(async () => fake.listeners.get('transcript')!({ kind: 'final', text: 'Place the pine by the gate' }));
+    expect(postText).toHaveBeenCalledExactlyOnceWith(
+      'job-1',
+      'Asset IDs: ["t1:ssi/pine@1.0"]\n\nPlace the pine by the gate',
+      undefined,
+    );
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it.each(['Close voice', 'Escape'])('cancels a pending editor voice connection with %s', async (action) => {
+  let finishStartup = () => {};
+  fake.start.mockClear().mockImplementationOnce(
+    () =>
+      new Promise<void>((resolve) => {
+        finishStartup = resolve;
+      }),
+  );
+  fake.end.mockClear();
+  const onKeyDown = vi.fn();
+  const { container, queryByRole } = render(
+    <div onKeyDown={onKeyDown}>
+      <AiurComposer jobId="job-1" voiceTarget={voiceTarget} postText={vi.fn()} editor={{ open: true, onOpen() {} }} />
+    </div>,
+  );
+  const composer = container.querySelector('aiur-composer')!;
+  const voice = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="voice"]')!;
+  const mic = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+  const closeVoice = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="cancel"]')!;
+  const input = composer.shadowRoot!.querySelector('textarea')!;
+  composer.value = 'Keep the cellar';
+  input.setSelectionRange(input.value.length, input.value.length);
+  await act(async () => mic.click());
+  await act(async () => {
+    voice.click();
+    fake.listeners.get('transcript')!({ kind: 'final', text: 'and make it brighter' });
+  });
+  expect(fake.start).toHaveBeenCalledOnce();
+  expect(closeVoice.hidden).toBe(false);
+  expect(composer.shadowRoot!.activeElement).toBe(closeVoice);
+  expect(input).toBeDisabled();
+
+  await act(async () => {
+    if (action === 'Close voice') closeVoice.click();
+    else closeVoice.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true }));
+  });
+  expect(onKeyDown).not.toHaveBeenCalled();
+  expect(fake.end).toHaveBeenCalledOnce();
+  expect(input).toBeEnabled();
+  expect(composer.value).toBe('Keep the cellar and make it brighter');
+  expect(queryByRole('alert')).toBeNull();
+
+  await act(async () => finishStartup());
+  expect(composer).not.toHaveAttribute('data-voice-live');
+  expect(closeVoice.hidden).toBe(true);
+  expect(queryByRole('alert')).toBeNull();
+});
+
+it('keeps editor voice styling isolated and consumes Escape before the surrounding sheet', async () => {
+  const onKeyDown = vi.fn();
+  const { container } = render(
+    <div onKeyDown={onKeyDown}>
+      <AiurComposer jobId="job-1" voiceTarget={voiceTarget} postText={vi.fn()} editor={{ open: true, onOpen() {} }} />
+      <AiurComposer jobId="job-2" postText={vi.fn()} />
+    </div>,
+  );
+  const [editorComposer, ordinaryComposer] = container.querySelectorAll('aiur-composer');
+  expect(ordinaryComposer).toHaveClass('build-chat-aiur-composer');
+  expect(editorComposer).not.toHaveClass('build-chat-aiur-composer');
+  const mic = editorComposer!.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+  editorComposer!.value = 'Preserve the draft';
+  await act(async () => mic.click());
+  expect(editorComposer).toHaveAttribute('data-recording');
+
+  const input = editorComposer!.shadowRoot!.querySelector('textarea')!;
+  const escape = () =>
+    input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', composed: true, bubbles: true }));
+  await act(async () => {
+    escape();
+  });
+  expect(editorComposer).not.toHaveAttribute('data-recording');
+  expect(editorComposer!.value).toBe('Preserve the draft');
+  expect(onKeyDown).not.toHaveBeenCalled();
+  escape();
+  expect(onKeyDown).toHaveBeenCalledOnce();
+});
+
 it('keeps a short microphone tap recording when event delivery is delayed', async () => {
   fake.dictationEnd.mockClear();
   const { container } = render(<AiurComposer jobId="draft" voiceTarget={voiceTarget} postText={vi.fn()} />);
@@ -282,7 +619,7 @@ it('preserves the oversized tagged opening when switching from dictation to live
   }
 });
 
-it('opens the game drawer from the composer and can send checked assets without typed text', async () => {
+it.each([false, true])('opens the drawer and sends asset-only drafts (editor: %s)', async (editor) => {
   const postText = vi.fn().mockResolvedValue(undefined);
   const { container } = render(
     <AiurComposer
@@ -290,9 +627,11 @@ it('opens the game drawer from the composer and can send checked assets without 
       assetGame={{ id: 'forest', name: 'Forest' }}
       attachmentsEnabled={false}
       postText={postText}
+      editor={editor ? { open: true, onOpen() {} } : undefined}
     />,
   );
   const composer = container.querySelector('aiur-composer') as ComposerElement;
+  if (editor) expect(composer).toHaveAttribute('data-editor-sheet');
   fireEvent.click(composer.shadowRoot!.querySelector('[aria-label="Add assets"]')!);
   expect(screen.getByRole('dialog', { name: 'Add assets' })).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Attach files' })).toBeNull();

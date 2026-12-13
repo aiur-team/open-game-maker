@@ -1,12 +1,19 @@
-/* The game fills the page under the top bar; the chat opens over its bottom from a bubble. */
+/* The developer panel controls use the same anchors from their body portal. */
+:root {
+  --edit-rail-left: calc(var(--safe-l) + 10px);
+  --edit-rail-top: calc(var(--safe-t) + 150px);
+  --edit-rail-clear: calc(var(--edit-rail-left) + 64px);
+}
+
+/* Editor, EditorLandscape and EditorDesktop from the approved wave 3 canvas. */
 .edit-workspace {
   --edit-bar: calc(var(--safe-t) + 70px);
-  /* Space the fixed play and menu buttons take from the right edge. */
   --edit-fixed-controls: calc(max(76px, var(--safe-r) + 60px) + 58px);
-  --edit-bubble-gap: 16px;
-  /* The highest the bubble may sit: its bottom edge, from the page bottom, with the bubble still under the top bar. */
-  --edit-bubble-ceiling: calc(100cqh - var(--edit-bar) - 58px);
-  --edit-chat-sheet: min(70cqh, var(--edit-bubble-ceiling) - 12px, 560px);
+  --edit-dock-width: 320px;
+  --edit-active-dock-width: 0px;
+  --edit-bottom-controls: 0px;
+  --edit-game-back-top: calc(var(--safe-t) + 128px);
+  --edit-panel-left: var(--edit-rail-clear);
   position: relative;
   display: grid;
   grid-template: 'game' minmax(0, 1fr) / minmax(0, 1fr);
@@ -16,11 +23,17 @@
   height: 100%;
 }
 
+.edit-workspace[data-chat-docked] {
+  --edit-active-dock-width: var(--edit-dock-width);
+  grid-template-columns: minmax(0, 1fr) var(--edit-active-dock-width);
+}
+
 .edit-workspace-game {
   grid-area: game;
   position: relative;
   min-width: 0;
   min-height: 0;
+  isolation: isolate;
 }
 
 .edit-workspace.is-playing,
@@ -28,97 +41,310 @@
   display: contents;
 }
 
-.edit-workspace-chat {
+.edit-workspace-actions {
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   right: 0;
   bottom: 0;
+  left: 0;
   display: flex;
   flex-direction: column;
-  width: min(100%, 480px);
-  height: var(--edit-chat-sheet);
-  min-width: 0;
-  min-height: 0;
-  overflow: hidden;
-  border-radius: 20px 20px 0 0;
-  background: var(--surface-card);
-  box-shadow: var(--pop-sm);
+  gap: 10px;
+  padding: 0 calc(12px + var(--safe-r)) calc(14px + var(--safe-b)) calc(12px + var(--safe-l));
 }
 
-.edit-workspace-chat[hidden] {
+.edit-workspace-actions[data-chat-open] {
+  top: max(var(--edit-bar), calc(100% * 250 / 844));
+  padding: 0;
+}
+
+.edit-workspace-actions[data-chat-open] .edit-workspace-strip {
   display: none;
 }
 
+.edit-workspace-chat {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.edit-workspace-chat > .edit-workspace-chat-surface {
+  position: absolute;
+  inset: 0;
+}
+
 .edit-workspace-chat-handle {
+  position: relative;
   flex: none;
-  height: 22px;
+  height: 13px;
   touch-action: none;
   cursor: grab;
 }
 
-.edit-workspace-chat-handle::before {
-  content: '';
-  display: block;
-  width: 40px;
-  height: 4px;
-  margin: 9px auto 0;
-  border-radius: 2px;
-  background: var(--border);
+.edit-workspace-chat .build-chat-chat {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
 }
 
-/* Lifted above the host's touch controls in its column (EditWorkspace measures them), or above the open sheet. */
-.edit-workspace .edit-workspace-chat-bubble {
-  position: absolute;
-  z-index: 5;
-  right: calc(var(--safe-r) + var(--edit-bubble-gap));
-  bottom: min(var(--safe-b) + var(--edit-bubble-gap) + var(--edit-chat-rise, 0px), var(--edit-bubble-ceiling));
+.edit-workspace-chat .edit-chat-header {
+  display: flex;
+  flex: none;
+  gap: 10px;
+  align-items: center;
+  padding: 8px max(12px, var(--safe-r)) 8px max(18px, var(--safe-l));
 }
 
-.edit-workspace .edit-workspace-chat-bubble[aria-expanded='true'] {
-  bottom: calc(var(--edit-chat-sheet) + 12px);
+.edit-chat-header {
+  --ogm-orb-icon: 18px;
 }
 
-.edit-workspace-chat-bubble .icon,
-.edit-workspace-chat-bubble svg {
-  display: block;
-  width: 24px;
-  height: 24px;
+.edit-chat-header .edit-chat-activity {
+  color: var(--ogm-role-agents);
 }
 
-/* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
-.edit-workspace-editor {
-  grid-area: game;
-  z-index: 2;
-  justify-self: end;
-  align-self: start;
-  margin-top: calc(var(--safe-t) + 15px);
-  margin-right: var(--edit-fixed-controls);
-  max-width: 100%;
-  max-height: 100%;
+.edit-chat-heading {
+  flex: 1;
+  min-width: 0;
 }
 
-.edit-workspace-editor > summary {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface-card);
-  color: var(--text);
-  cursor: pointer;
-  list-style: none;
+.edit-chat-heading h3 {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  margin: 0;
+  font: 600 18px/1.2 var(--display);
 }
 
-.edit-workspace-editor > summary::-webkit-details-marker {
+.edit-chat-job {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.edit-workspace-chat .build-chat-editor-thread {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: auto;
+}
+
+.edit-workspace-chat .build-chat-editor-thread[hidden] {
   display: none;
 }
 
-.edit-workspace-editor-content {
-  max-height: min(70vh, 100%);
+.edit-workspace-chat .build-chat-editor-thread .build-chat-messages {
+  flex: 1;
+  min-height: 0;
+  max-height: none;
+  padding: 4px 14px 10px;
+}
+
+.edit-workspace-chat .build-chat-editor-thread .build-chat-messages::before {
+  content: '';
+  margin-top: auto;
+}
+
+.edit-workspace-chat .build-chat-tabs {
+  margin-inline: 14px;
+}
+
+.edit-workspace-chat.is-open .build-chat-editor-compose {
+  padding: 0 max(10px, var(--safe-r)) max(12px, var(--safe-b)) max(10px, var(--safe-l));
+}
+
+@media (min-width: 760px) and (orientation: landscape) {
+  .game-screen:has(.edit-workspace[data-chat-docked]) .editor-play-zone {
+    left: calc(max(12px, var(--safe-l)) + 58px);
+    right: auto;
+  }
+
+  .edit-workspace[data-chat-docked] .edit-workspace-actions {
+    inset: 0;
+    display: grid;
+    grid-template: 'strip chat' minmax(0, 1fr) / minmax(0, 1fr) var(--edit-dock-width);
+    gap: 0;
+    pointer-events: none;
+  }
+
+  .edit-workspace[data-chat-docked] .edit-workspace-chat {
+    grid-area: chat;
+    pointer-events: auto;
+  }
+
+  .edit-workspace[data-chat-docked] .edit-chat-header {
+    gap: 8px;
+    padding: max(12px, var(--safe-t)) calc(max(16px, var(--safe-r)) + 58px) 6px 14px;
+  }
+
+  .edit-workspace[data-chat-docked] .edit-chat-header > [data-edit-chat-toggle] {
+    order: -1;
+    flex: none;
+  }
+
+  .edit-workspace[data-chat-docked] .edit-chat-game-title {
+    display: none;
+  }
+
+  .edit-workspace[data-chat-docked] .build-chat-editor-compose {
+    padding: 0 max(8px, var(--safe-r)) max(8px, var(--safe-b)) 8px;
+  }
+}
+
+@media (min-width: 760px) and (max-height: 500px) and (orientation: landscape) {
+  .edit-workspace[data-chat-docked] .edit-chat-heading h3 {
+    font-size: 16px;
+  }
+
+  .edit-workspace[data-chat-docked] .edit-chat-job {
+    display: none;
+  }
+
+  .edit-workspace[data-chat-docked] .build-chat-editor-thread .build-chat-messages {
+    padding: 2px 12px 8px;
+  }
+}
+
+@media (min-width: 1024px) and (orientation: landscape) {
+  .edit-workspace {
+    --edit-dock-width: 420px;
+  }
+
+  .edit-workspace[data-chat-docked]:has(.edit-workspace-strip) {
+    --edit-bottom-controls: calc(var(--edit-measured-strip-height, 0px) + 20px + var(--safe-b));
+  }
+
+  .edit-workspace[data-chat-docked] .edit-workspace-strip {
+    display: block;
+    grid-area: strip;
+    align-self: end;
+    min-width: 0;
+    margin: 0 20px calc(20px + var(--safe-b)) calc(100px + var(--safe-l));
+    pointer-events: auto;
+  }
+
+  .edit-workspace[data-chat-docked] .edit-chat-header {
+    padding: max(16px, var(--safe-t)) calc(max(16px, var(--safe-r)) + 58px) 10px 20px;
+  }
+
+  .edit-workspace[data-chat-docked] .build-chat-editor-compose {
+    padding: 0 max(14px, var(--safe-r)) max(16px, var(--safe-b)) 14px;
+  }
+
+  .edit-workspace[data-chat-docked] .build-chat-editor-thread .build-chat-messages {
+    padding: 4px 16px 10px;
+  }
+}
+
+.edit-workspace-rail {
+  position: absolute;
+  z-index: 4;
+  top: var(--edit-rail-top);
+  left: var(--edit-rail-left);
+  max-height: calc(100% - var(--edit-rail-top) - var(--safe-b));
+  overflow-y: auto;
+}
+
+/* Dock the legacy tray below the canvas work area even when its inspector has more to scroll. */
+.edit-workspace-editor {
+  --edit-tool-tray-bottom: max(calc(var(--safe-b) + 12px), calc(var(--edit-bottom-controls) + 8px));
+  position: absolute;
+  z-index: 3;
+  bottom: var(--edit-tool-tray-bottom);
+  left: var(--edit-panel-left);
+  width: min(480px, calc(100% - var(--edit-active-dock-width) - var(--edit-panel-left) - var(--safe-r) - 74px));
+  max-height: min(180px, 25dvh, calc(100% - var(--edit-rail-top) - var(--edit-tool-tray-bottom)));
   overflow: auto;
-  background: var(--surface-card);
-  color: var(--text);
+  pointer-events: none;
+}
+
+.edit-workspace .scene-strip-layer > .scene-strip {
+  top: calc(var(--edit-rail-top) + 54px);
+  left: var(--edit-panel-left);
+  right: calc(var(--safe-r) + 12px);
+  max-width: calc(100% - var(--edit-panel-left) - var(--safe-r) - 12px);
+}
+
+body:has(> :not([hidden]) > .dev-panel-host) .edit-workspace {
+  --edit-panel-left: calc(var(--edit-rail-clear) + 66px);
+}
+
+body:has(.edit-workspace:not(.is-playing)) > :not([hidden]) > .dev-panel-host .dev-panel-picks {
+  top: calc(var(--edit-rail-top) + 54px);
+  left: var(--edit-rail-clear);
+  max-height: calc(100% - var(--edit-rail-top) - 54px - var(--safe-b));
+  overflow-y: auto;
+}
+
+.edit-workspace .hd2d-layer > .hd2d-toggle {
+  left: var(--edit-rail-clear);
+  top: calc(var(--safe-t) + 128px);
+}
+
+.edit-workspace .hd2d-layer > .hd2d-panel {
+  left: var(--edit-panel-left);
+  max-width: calc(100% - var(--edit-panel-left) - var(--safe-r) - 8px);
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .editor-panel-portal .ogm-glass-pane.ogm-dev-panel-visuals[data-expanded='true'] {
+    bottom: var(--edit-bottom-controls, 0px);
+    max-height: min(51.42%, calc(100% - var(--edit-bottom-controls, 0px) - var(--safe-t)));
+  }
+}
+
+.edit-workspace .edit-game-back {
+  top: var(--edit-game-back-top);
+  left: auto;
+  right: calc(var(--safe-r) + 12px);
+}
+
+@media (orientation: landscape) {
+  .edit-workspace .map-editor > .map-tray {
+    left: var(--edit-rail-clear);
+  }
+}
+
+@media (min-width: 1100px) and (min-height: 501px) {
+  :root {
+    --edit-rail-left: calc(var(--safe-l) + 20px);
+    --edit-rail-top: calc(var(--safe-t) + 110px);
+    --edit-rail-clear: calc(var(--edit-rail-left) + 68px);
+  }
+
+  .edit-workspace .hd2d-layer > .hd2d-toggle {
+    top: calc(var(--edit-rail-top) - 44px);
+  }
+
+  .edit-workspace {
+    --edit-game-back-top: calc(var(--edit-rail-top) - 44px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --edit-rail-top: calc(var(--safe-t) + 64px);
+    --edit-rail-clear: calc(var(--edit-rail-left) + 58px);
+  }
+
+  .edit-workspace .hd2d-layer > .hd2d-toggle {
+    top: var(--edit-rail-top);
+  }
+
+  .edit-workspace .edit-game-back {
+    top: calc(var(--safe-t) + 10px);
+    right: auto;
+    left: calc(var(--safe-l) + 172px);
+  }
 }
 
 .game-screen.is-editing:has(.edit-workspace) {
@@ -132,47 +358,54 @@
   height: 100%;
 }
 
-.edit-workspace-chat .build-chat-chat {
-  display: flex;
-  flex: 1;
-  flex-direction: column;
-  width: 100%;
-  min-height: 0;
-  background: var(--surface-card);
-  color: var(--text);
-  --aiur-composer-bg: var(--surface-page);
-  --aiur-composer-fg: var(--text);
-  --aiur-composer-muted: var(--text-muted);
-  --aiur-composer-line: var(--border);
-  --aiur-composer-button-bg: var(--border);
-  --aiur-composer-accent: var(--action-primary);
-  --aiur-composer-on-accent: var(--action-primary-text);
-  --aiur-composer-focus: var(--focus-ring);
+@media (pointer: coarse) {
+  /* The host draws touch controls within the frame. Leave the editor's bottom controls outside that viewport. */
+  .edit-workspace:not(.is-playing) :is(.game-frame, .editor-canvas-overlay) {
+    height: max(1px, calc(100% - var(--edit-bottom-controls)));
+  }
 }
 
-.edit-workspace-chat aiur-composer::part(send):disabled {
-  opacity: 0.75;
-  background: var(--blue-b);
-  color: var(--surface-deep);
-}
-
-.edit-workspace-chat .build-chat-messages {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-}
-
+/* The tray owns the positioning for its children, which need to contribute to its scroll area. */
 .edit-workspace-editor .editor-chrome {
+  position: static;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
-  max-width: min(70vw, 480px);
 }
 
-.edit-workspace-editor .editor-rail,
-.edit-workspace-editor .editor-palette,
-.edit-workspace-editor .editor-inspector-stack {
+.game-screen.is-editing .edit-workspace-editor :is(.editor-rail, .editor-palette, .editor-inspector-stack) {
+  position: static;
+  width: auto;
+  min-width: 0;
   max-width: 100%;
-  max-height: 35vh;
+}
+
+.game-screen.is-editing .edit-workspace-editor .editor-chrome > .editor-rail {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  padding: 6px;
+  overflow-x: auto;
+}
+
+.game-screen.is-editing .edit-workspace-editor .editor-chrome > .editor-rail > button {
+  min-height: 44px;
+  height: auto;
+  flex: none;
+  flex-direction: row;
+  min-width: max-content;
+}
+
+.game-screen.is-editing .edit-workspace-editor .editor-rail :is(img, .scenery-thumbnail) {
+  width: 24px;
+  height: 24px;
+}
+
+.game-screen.is-editing .edit-workspace-editor .editor-palette {
+  max-height: 110px;
   overflow: auto;
+}
+
+.edit-workspace-editor :is(.editor-inspector, .editor-tools, .editor-hint) {
+  position: static;
 }

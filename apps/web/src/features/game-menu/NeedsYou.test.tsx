@@ -234,6 +234,51 @@ it('opens grouped reviews from the counted menu entry', () => {
   expect(within(list).getByRole('button', { name: /Quick voice chat.*questions/ })).toBeDisabled();
 });
 
+it('summarizes all editor reviews with up to three thumbnails and opens the Tasks list', () => {
+  render(
+    <NeedsYou
+      inline
+      workers={[]}
+      reviews={['one', 'two', 'three', 'four'].map((id) => ({
+        kind: 'round',
+        gameId: 'g1',
+        round: { id, ticket: id, question: null, media: [{ kind: 'still', url: `/${id}.webp` }] },
+      }))}
+      commands={[]}
+      targets={[
+        { source: 'core', ticket: '42', title: 'Edit menu parity' },
+        { source: 'core', ticket: '43', title: 'Second task' },
+      ]}
+      decisions={[]}
+      directCommands={[]}
+      sessions={[]}
+      gameTitles={new Map([['g1', 'Dusk Helm']])}
+      readOnlyReviewGames={[]}
+      error={false}
+      incomplete={false}
+      onDecision={vi.fn()}
+      onQuestions={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('heading', { name: 'Needs you 6' })).toBeVisible();
+  const entry = screen.getByRole('button', { name: '6 need review, open Tasks' });
+  expect(entry).toHaveTextContent('6 need review');
+  expect([...entry.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
+    '/one.webp',
+    '/two.webp',
+    '/three.webp',
+  ]);
+  fireEvent.click(entry);
+  const list = within(screen.getByRole('dialog', { name: 'Tasks' }));
+  expect(list.getByRole('button', { name: 'Back to menu' })).toHaveFocus();
+  const firstReview = list.getByRole('button', { name: /^Edit menu parity/ });
+  fireEvent.click(firstReview);
+  expect(screen.getByText('Opened Edit menu parity')).toBeVisible();
+  fireEvent.click(list.getByRole('button', { name: 'Close detail' }));
+  expect(firstReview).toHaveFocus();
+  expect(list.getByRole('button', { name: /^Second task/ })).toBeVisible();
+});
+
 it('returns focus to Back if the selected review disappears', () => {
   const props = {
     workers: [],

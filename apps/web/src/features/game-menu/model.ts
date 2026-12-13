@@ -40,7 +40,14 @@ function reviewMedia(review: WorkerReview): string | undefined {
   return media?.id ? blobUrl(media.id) : media?.url;
 }
 
-function commandImage(command: ReviewCommand): string | undefined {
+/** A thumbnail for a compact row, where loading a full video would be unnecessary. */
+export function reviewStill(review: WorkerReview): string | undefined {
+  if (review.kind === 'standalone-preview') return undefined;
+  const still = review.round.media.find((item) => item.kind === 'still' && item.role !== 'target');
+  return still?.id ? blobUrl(still.id) : still?.url;
+}
+
+export function commandImage(command: ReviewCommand): string | undefined {
   for (const option of command.options) {
     const media = option.media;
     if (!media) continue;

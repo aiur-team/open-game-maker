@@ -323,13 +323,14 @@ test('asking for a change with no build running starts an edit job and streams i
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Ask for a change' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
+  const dock = page.locator('#chat-dock-slot');
+  await expect(dock.getByRole('heading', { name: 'Goblin Cellar' })).toBeVisible();
 
   // The clock jump triggers a poll; finish it before admission, then keep polling frozen.
   const pendingPoll = page.waitForResponse((response) => response.url().includes('/api/v1/jobs?gameId='));
   await page.clock.pauseAt(Date.now() + 60_000);
   await pendingPoll;
-  const composer = page.locator('#chat-dock-slot aiur-composer');
+  const composer = dock.locator('aiur-composer');
   await composer.locator('textarea').fill('Make the door glow');
   await composer.getByRole('button', { name: 'Send' }).click({ force: true });
 
@@ -338,7 +339,7 @@ test('asking for a change with no build running starts an edit job and streams i
   await expect.poll(() => streamed).toContain(`/api/v1/jobs/${editJob.id}/chat`);
   await expect.poll(() => postAdmissionJobRequests).toBeGreaterThan(0);
   await page.clock.resume();
-  await expect(page.getByRole('heading', { name: 'Make the door glow' })).toBeVisible();
+  await expect(dock.getByRole('heading', { name: 'Make the door glow' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).click();
   // The editor's Activity tool lists the job (#1326).
   await page

@@ -1,5 +1,6 @@
 import sharp from 'sharp';
 
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
@@ -23,14 +24,33 @@ for (const viewport of viewports) {
     test.skip(testInfo.project.name !== 'desktop', 'One browser covers both phone viewports');
     await page.setViewportSize(viewport);
     await openEditPage(page);
-    await page.getByRole('button', { name: 'Chat' }).click();
+    if (viewport.name === 'portrait') await page.getByRole('button', { name: /^Chat/ }).click();
     const composer = page.locator('.edit-workspace-chat aiur-composer');
-    await expect(composer).toBeVisible();
-    await revealAllButtons(composer);
+    const voice = composer.getByRole('button', { name: 'Voice', exact: true });
+    await expect(voice).toBeVisible();
+    await composer.evaluate((element) => {
+      // Exercise the composer states without needing a microphone or transcription provider.
+      const editorComposer = element as ComposerElement;
+      editorComposer.adapters = {
+        ...editorComposer.adapters,
+        dictation: { start: async () => ({ stop: async () => '' }) },
+        voice: { start: async () => ({ stop: async () => {} }) },
+      };
+    });
 
     const idle = await page.screenshot();
     await testInfo.attach(`edit-composer-${viewport.name}.png`, { body: idle, contentType: 'image/png' });
-    const report = await measure(composer, idle, ['attach', 'mic', 'voice', 'send']);
+    const report = await measure(composer, idle, ['attach', 'mic']);
+
+    await voice.click();
+    const talkLive = composer.getByRole('button', { name: 'Talk live', exact: true });
+    await expect(talkLive).toBeVisible();
+    report.push(...(await measure(composer, await page.screenshot(), ['mic', 'voice'], ' (dictating)')));
+    await talkLive.click();
+    await expect(composer.getByRole('button', { name: 'End voice conversation' })).toBeVisible();
+    report.push(...(await measure(composer, await page.screenshot(), ['voice'], ' (live)')));
+    await composer.getByRole('button', { name: 'Close voice', exact: true }).click();
+
     await composer.locator('textarea').fill('Make the goblins faster');
     report.push(...(await measure(composer, await page.screenshot(), ['send'], ' (enabled)')));
 
@@ -65,14 +85,6 @@ async function openEditPage(page: Page): Promise<void> {
   });
 }
 
-/* Mic, two-way voice and attach show only when this browser's voice and upload probes pass; colour doesn't depend on that. */
-async function revealAllButtons(composer: Locator): Promise<void> {
-  await composer.evaluate((element) => {
-    for (const button of element.shadowRoot!.querySelectorAll<HTMLButtonElement>('button[part]')) button.hidden = false;
-    element.setAttribute('data-recording', '');
-  });
-}
-
 /* One screenshot per state, cropped per button: a screenshot per button times out on a loaded runner. */
 async function measure(composer: Locator, shot: Buffer, parts: string[], state = ''): Promise<string[]> {
   const boxes = await composer.evaluate((element, names) => {
@@ -85,7 +97,12 @@ async function measure(composer: Locator, shot: Buffer, parts: string[], state =
       card: box(root.querySelector('.card')!),
       buttons: names.map((name) => {
         const button = root.querySelector<HTMLButtonElement>(`button[part="${name}"]`)!;
-        return { name, disabled: button.disabled, ...box(button) };
+        return {
+          name,
+          disabled: button.disabled,
+          pressed: button.getAttribute('aria-pressed') === 'true',
+          ...box(button),
+        };
       }),
     };
   }, parts);
@@ -96,7 +113,11 @@ async function measure(composer: Locator, shot: Buffer, parts: string[], state =
     const face = mode(disc);
     const icon = disc.reduce((best, pixel) => (contrast(pixel, face) > contrast(best, face) ? pixel : best), face);
     const label = `${button.name}${state || (button.disabled ? ' (disabled)' : '')}`;
-    return [line(`${label} icon on button`, icon, face), line(`${label} button on card`, face, card)];
+    const result = [line(`${label} icon on button`, icon, face)];
+    if (button.name === 'send' || (button.name === 'voice' && button.pressed)) {
+      result.push(line(`${label} button on card`, face, card));
+    }
+    return result;
   });
 }
 

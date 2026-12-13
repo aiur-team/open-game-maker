@@ -40,11 +40,11 @@ test('opens a no-build diorama and requests a locked item', async ({ page }, tes
     return route.fallback();
   });
   await page.goto('/g/game?mode=edit&test');
-  await page.getByLabel('Game editor').click();
+  await page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: 'Place', exact: true }).click();
   await expect(page.locator('.game-frame canvas')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Trees', exact: true }).locator('.scenery-thumbnail img')).toBeVisible({
-    timeout: 30_000,
-  });
+  const trees = page.getByRole('button', { name: 'Trees', exact: true });
+  await trees.click();
+  await expect(trees.locator('.scenery-thumbnail img')).toBeVisible({ timeout: 30_000 });
   await expect(page.getByRole('button', { name: 'tree', exact: true }).locator('.scenery-thumbnail img')).toBeVisible({
     timeout: 30_000,
   });
@@ -119,11 +119,13 @@ test('keeps models and painted sprites together in a no-build scene', async ({ p
     return route.fallback();
   });
   await page.goto('/g/game?mode=edit&test&v=draft');
-  await page.getByLabel('Game editor').click();
+  await page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: 'Place', exact: true }).click();
   await expect(page.locator('.game-frame canvas')).toHaveAttribute('data-scenery-items', '0', { timeout: 30_000 });
   await expect(page.getByLabel('Scene items')).toContainText('tree');
   await page.getByRole('button', { name: 'Backdrops', exact: true }).click();
-  await page.getByRole('button', { name: 'forest', exact: true }).click();
+  await page.locator('.editor-palette').getByRole('button', { name: 'forest', exact: true }).click();
+  await editor.click();
+
   const canvas = page.getByLabel('Editor canvas');
   const bounds = (await canvas.boundingBox())!;
   const scale = Math.min(bounds.width / 640, bounds.height / 480);
@@ -131,8 +133,10 @@ test('keeps models and painted sprites together in a no-build scene', async ({ p
     position: { x: (bounds.width - 640 * scale) / 2 + 200 * scale, y: (bounds.height - 480 * scale) / 2 + 250 * scale },
   });
   await expect(page.getByRole('button', { name: 'Move scenery:tree', exact: true })).toBeVisible();
+  await editor.click();
   await page.getByRole('button', { name: 'Rocks', exact: true }).click();
   await page.getByRole('button', { name: 'rock', exact: true }).click();
+  await editor.click();
   await canvas.click({ position: { x: bounds.width * 0.75, y: bounds.height * 0.7 } });
   await expect(page.locator('.game-frame canvas')).toHaveAttribute('data-scenery-items', '1', { timeout: 30_000 });
   await expect(page.locator('.screen-error')).toHaveCount(0);
@@ -173,7 +177,7 @@ test('shows a reviewed concept and sends scope placement to the builder', async 
     }),
   );
   await page.goto('/g/game?mode=edit&test');
-  await page.getByLabel('Game editor').click();
+  await page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: 'Place', exact: true }).click();
   await expect(page.locator('.game-frame img')).toBeVisible();
   await expect
     .poll(() => page.locator('.game-frame img').evaluate((image) => (image as HTMLImageElement).naturalWidth))

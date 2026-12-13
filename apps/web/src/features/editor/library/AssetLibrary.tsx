@@ -1,23 +1,23 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
-
-import type { EditorLibrary, EditorLibraryItem } from '@ogm/contracts/browser';
+import type { EditorLibrary, EditorLibraryItem, GameManifest } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassButton, GlassInput, GlassPane, GlassSegmented } from '../../../components/glass';
-import { api } from '../../../lib/api/client';
 import {
   chooseBrowse,
   chooseGroup,
   choosePack,
   filterLibrary,
   finerChips,
+  LIBRARY_BROWSE_OPTIONS,
   tagChips,
   toggleChip,
   toggleTag,
   type BrowseBy,
   type LibraryFilter,
+  type SearchableLibraryItem,
 } from './library-filter';
+import { EMPTY_LIBRARY, libraryThumbUrl, useEditorLibrary } from './use-editor-library';
 import './asset-library.css';
 
 /** Where a piece was dropped or tapped, in page coordinates over the game; the map maker turns it into a cell. */
@@ -34,11 +34,6 @@ const GROUP_ICONS: Record<string, string> = {
   characters: 'person',
   effects: 'sparkle',
 };
-const BROWSE: { value: BrowseBy; label: string }[] = [
-  { value: 'type', label: 'Type' },
-  { value: 'set', label: 'Set' },
-  { value: 'tags', label: 'Tags' },
-];
 /** A press that moves this far is a drag, not a tap. */
 const DRAG_PX = 6;
 const GAP = 8;
@@ -49,20 +44,6 @@ const SETTLE_MS = 120;
 /** Pictures already shown once appear at once when scrolled back to. */
 const shownPictures = new Set<string>();
 
-const EMPTY: EditorLibrary = { groups: [], packs: [], items: [] };
-
-/** The sheet sits on the edit page: an answer it cannot read hides the sheet instead of breaking the page. */
-function libraryOrEmpty(value: unknown): EditorLibrary {
-  const library = value as Partial<EditorLibrary> | null;
-  return library && [library.groups, library.packs, library.items].every(Array.isArray)
-    ? (library as EditorLibrary)
-    : EMPTY;
-}
-
-export function libraryThumbUrl(gameId: string, card: string): string {
-  return `/api/v1/games/${encodeURIComponent(gameId)}/editor/library/thumb?card=${encodeURIComponent(card)}`;
-}
-
 /**
  * The map maker's asset library (Kevin's approved browse sheet, #1191 direction A): search, kind chips, finer chips and
  * labelled thumbnails. Drag a piece onto the game with a mouse; on a phone, tap a piece to arm it, then tap the game.
@@ -71,28 +52,73 @@ export function libraryThumbUrl(gameId: string, card: string): string {
 export function AssetLibrary({
   gameId,
   onPlace,
+  picks,
 }: {
   gameId: string;
   onPlace?(asset: string, point: PlacePoint): void;
+  /** Search is already open and hosted by the editor's picks sheet. */
+  picks?: { query: string; palette?: GameManifest['palette']; onPickPrefab?(prefab: string): void };
 }) {
-  const library = useQuery({
-    queryKey: ['editor', 'library', gameId],
-    queryFn: () => api<unknown>(`/games/${encodeURIComponent(gameId)}/editor/library`).then(libraryOrEmpty),
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-  const [open, setOpen] = useState(false);
-  const [filter, setFilter] = useState<LibraryFilter>({ query: '' });
+  const library = useEditorLibrary(gameId);
+  const [expanded, setOpen] = useState(false);
+  const open = picks !== undefined || expanded;
+  const [filter, setFilter] = useState<LibraryFilter>({ query: picks?.query ?? '' });
   const [armed, setArmed] = useState<string>();
   const [drag, setDrag] = useState<{ id: string; x: number; y: number }>();
   const sheet = useRef<HTMLDivElement>(null);
   const targetPressed = useRef(false);
-  const data = library.data;
+  const catalogue = library.data;
+  const pickPrefab = picks?.onPickPrefab;
+  const palette = pickPrefab || (!library.isPending && !catalogue?.items.length) ? picks?.palette : undefined;
+  const native = useMemo(() => {
+    if (!palette?.items.length) return undefined;
+    const groups = new Map(catalogue?.groups.map((group) => [group.id, group]));
+    for (const { id, label, kind } of palette.categories) {
+      if (kind === 'items' && !groups.has(id)) groups.set(id, { id, label });
+    }
+    const byAssetId = new Map(catalogue?.items.map((item) => [item.id, item]));
+    const linked = new Set<string>();
+    const prefabs = new Map<string, { prefab: string; thumbnail?: string }>();
+    const nativeItems = palette.items.map(
+      ({ prefab, label, category, tag, thumbnail, assetId }): SearchableLibraryItem => {
+        const id = `prefab:${prefab}`;
+        const card = typeof assetId === 'string' ? byAssetId.get(assetId) : undefined;
+        if (card) linked.add(card.id);
+        prefabs.set(id, { prefab, thumbnail: thumbnail ?? (card && libraryThumbUrl(gameId, card.id)) });
+        return {
+          ...card,
+          id,
+          label,
+          searchLabel: card?.label,
+          group: card?.group ?? category,
+          pack: card?.pack ?? '',
+          tag: card?.tag ?? tag ?? label,
+          tags: tag ? [...(card?.tags ?? []), tag] : card?.tags,
+        };
+      },
+    );
+    const items = [...nativeItems, ...(catalogue?.items.filter((item) => !linked.has(item.id)) ?? [])];
+    const usedGroups = new Set(items.map((item) => item.group));
+    const data: EditorLibrary = {
+      ...catalogue,
+      groups: [...groups.values()].filter((group) => usedGroups.has(group.id)),
+      packs: catalogue?.packs ?? [],
+      items,
+    };
+    return { data, prefabs };
+  }, [catalogue, gameId, palette]);
+  const data = native?.data ?? catalogue;
   const shown = useMemo(() => (data ? filterLibrary(data, filter) : []), [data, filter]);
   const browse = filter.browse ?? 'type';
   const chips = useMemo(() => (data ? finerChips(data, filter) : []), [data, filter]);
   const tags = useMemo(() => (data && browse === 'tags' ? tagChips(data, filter) : []), [data, browse, filter]);
   const armedItem = armed ? data?.items.find((item) => item.id === armed) : undefined;
+
+  useEffect(() => {
+    if (!filter.group || !data || data.groups.some(({ id }) => id === filter.group)) return;
+    // Catalogue data can move the last native item in a selected kind into the catalogue's kind.
+    setFilter({ browse: filter.browse, query: filter.query, pack: browse === 'set' ? filter.pack : undefined });
+  }, [browse, data, filter]);
 
   useEffect(() => {
     if (!armed) return;
@@ -101,7 +127,9 @@ export function AssetLibrary({
     return () => window.removeEventListener('keydown', disarm);
   }, [armed]);
 
-  if (!data || data.items.length === 0) return null;
+  if (!picks && (!data || data.items.length === 0)) return null;
+
+  const libraryData = data ?? EMPTY_LIBRARY;
 
   /** A drop counts only over the game, never over the sheet itself. */
   const overGame = (x: number, y: number) => {
@@ -112,12 +140,136 @@ export function AssetLibrary({
     return !own || x < own.left || x > own.right || y < own.top || y > own.bottom;
   };
 
+  const content = (
+    <>
+      <label className="asset-library-search">
+        <Icon name="search" />
+        <GlassInput
+          type="search"
+          aria-label="Search"
+          placeholder={picks ? 'Search' : undefined}
+          value={filter.query}
+          onFocus={() => setOpen(true)}
+          onChange={(event) => setFilter({ ...filter, query: event.target.value })}
+        />
+        <span className="asset-library-count">{shown.length.toLocaleString('en')}</span>
+      </label>
+      {picks && !native && (library.isPending || library.isError) && (
+        <p role={library.isError ? 'alert' : 'status'}>
+          {library.isError ? 'Could not load assets.' : 'Loading assets…'}
+        </p>
+      )}
+      {open ? (
+        <GlassSegmented
+          label="Browse by"
+          value={browse}
+          options={LIBRARY_BROWSE_OPTIONS}
+          onValueChange={(value) => setFilter(chooseBrowse(filter, value as BrowseBy))}
+        />
+      ) : null}
+      {browse === 'type' ? (
+        <div className="asset-library-chips" role="group" aria-label="Kinds">
+          {libraryData.groups.map((group) => (
+            <GlassButton
+              key={group.id}
+              size="sm"
+              className="asset-library-chip"
+              pressed={filter.group === group.id}
+              onClick={() => {
+                setFilter(chooseGroup(filter, group.id));
+                setOpen(true);
+              }}
+            >
+              <Icon name={GROUP_ICONS[group.id] ?? 'chest'} />
+              {group.label}
+            </GlassButton>
+          ))}
+        </div>
+      ) : null}
+      {browse === 'set' ? (
+        <div className="asset-library-chips" role="group" aria-label="Sets">
+          {libraryData.packs.map((pack) => (
+            <GlassButton
+              key={pack.id}
+              size="sm"
+              className="asset-library-chip"
+              pressed={filter.pack === pack.id}
+              onClick={() => {
+                setFilter(choosePack(filter, pack.id));
+                setOpen(true);
+              }}
+            >
+              {pack.label}
+            </GlassButton>
+          ))}
+        </div>
+      ) : null}
+      {browse === 'tags' && tags.length > 0 ? (
+        <div className="asset-library-chips" role="group" aria-label="Tags">
+          {tags.map((tag) => (
+            <GlassButton
+              key={tag.value}
+              size="sm"
+              className="asset-library-chip"
+              pressed={filter.tags?.includes(tag.value) ?? false}
+              onClick={() => setFilter(toggleTag(filter, tag.value))}
+            >
+              {tag.label}
+            </GlassButton>
+          ))}
+        </div>
+      ) : null}
+      {open && chips.length > 0 ? (
+        <div className="asset-library-chips is-finer" role="group" aria-label="Filters">
+          {chips.map((chip) => (
+            <GlassButton
+              key={`${chip.step}:${chip.value}`}
+              size="sm"
+              className={`asset-library-chip is-${chip.step}`}
+              pressed={filter[chip.step] === chip.value}
+              onClick={() => setFilter(toggleChip(filter, chip))}
+            >
+              {chip.label}
+            </GlassButton>
+          ))}
+        </div>
+      ) : null}
+      {open ? (
+        <LibraryGrid
+          items={shown}
+          armed={armed}
+          getThumbnail={(id) => {
+            const item = native?.prefabs.get(id);
+            return item ? item.thumbnail : libraryThumbUrl(gameId, id);
+          }}
+          getSelection={(id) => {
+            const item = native?.prefabs.get(id);
+            return item && pickPrefab ? () => pickPrefab(item.prefab) : undefined;
+          }}
+          onArm={(id, touch) => {
+            setArmed((current) => (current === id ? undefined : id));
+            targetPressed.current = false;
+            /* On a phone the sheet covers the game: get it out of the way so the next tap can place. */
+            if (touch && onPlace) setOpen(false);
+          }}
+          onDrag={setDrag}
+          onDrop={(id, x, y) => {
+            setDrag(undefined);
+            if (overGame(x, y)) onPlace?.(id, { clientX: x, clientY: y });
+          }}
+        />
+      ) : null}
+    </>
+  );
+
+  if (picks) return <div className="editor-picks-content">{content}</div>;
+
   return (
     <div className="asset-library-layer">
       {armedItem && onPlace ? (
-        <button
+        <GlassButton
           className="asset-library-target"
-          type="button"
+          embedded
           aria-label={`Place ${armedItem.label}`}
           /* Only a press that starts here places: the tap that armed the piece must not land as a place. */
           onPointerDown={() => (targetPressed.current = true)}
@@ -134,120 +286,15 @@ export function AssetLibrary({
         ref={sheet}
         className={open ? 'asset-library is-open' : 'asset-library'}
         aria-label="Library"
-        /* The chat bubble rises above the sheet; the value changes with its height so the edit page measures again. */
-        data-bubble-clear={open ? 'open' : 'closed'}
       >
-        <button
+        <GlassButton
           className="asset-library-handle"
-          type="button"
+          embedded
           aria-label="Library"
           aria-expanded={open}
           onClick={() => setOpen((value) => !value)}
         />
-        <label className="asset-library-search">
-          <Icon name="search" />
-          <GlassInput
-            type="search"
-            aria-label="Search"
-            value={filter.query}
-            onFocus={() => setOpen(true)}
-            onChange={(event) => setFilter({ ...filter, query: event.target.value })}
-          />
-          <span className="asset-library-count">{shown.length.toLocaleString('en')}</span>
-        </label>
-        {open ? (
-          <GlassSegmented
-            label="Browse by"
-            value={browse}
-            options={BROWSE}
-            onValueChange={(value) => setFilter(chooseBrowse(filter, value as BrowseBy))}
-          />
-        ) : null}
-        {browse === 'type' ? (
-          <div className="asset-library-chips" role="group" aria-label="Kinds">
-            {data.groups.map((group) => (
-              <GlassButton
-                key={group.id}
-                size="sm"
-                className="asset-library-chip"
-                pressed={filter.group === group.id}
-                onClick={() => {
-                  setFilter(chooseGroup(filter, group.id));
-                  setOpen(true);
-                }}
-              >
-                <Icon name={GROUP_ICONS[group.id] ?? 'chest'} />
-                {group.label}
-              </GlassButton>
-            ))}
-          </div>
-        ) : null}
-        {browse === 'set' ? (
-          <div className="asset-library-chips" role="group" aria-label="Sets">
-            {data.packs.map((pack) => (
-              <GlassButton
-                key={pack.id}
-                size="sm"
-                className="asset-library-chip"
-                pressed={filter.pack === pack.id}
-                onClick={() => {
-                  setFilter(choosePack(filter, pack.id));
-                  setOpen(true);
-                }}
-              >
-                {pack.label}
-              </GlassButton>
-            ))}
-          </div>
-        ) : null}
-        {browse === 'tags' && tags.length > 0 ? (
-          <div className="asset-library-chips" role="group" aria-label="Tags">
-            {tags.map((tag) => (
-              <GlassButton
-                key={tag.value}
-                size="sm"
-                className="asset-library-chip"
-                pressed={filter.tags?.includes(tag.value) ?? false}
-                onClick={() => setFilter(toggleTag(filter, tag.value))}
-              >
-                {tag.label}
-              </GlassButton>
-            ))}
-          </div>
-        ) : null}
-        {open && chips.length > 0 ? (
-          <div className="asset-library-chips is-finer" role="group" aria-label="Filters">
-            {chips.map((chip) => (
-              <GlassButton
-                key={`${chip.step}:${chip.value}`}
-                size="sm"
-                className={`asset-library-chip is-${chip.step}`}
-                pressed={filter[chip.step] === chip.value}
-                onClick={() => setFilter(toggleChip(filter, chip))}
-              >
-                {chip.label}
-              </GlassButton>
-            ))}
-          </div>
-        ) : null}
-        {open ? (
-          <LibraryGrid
-            gameId={gameId}
-            items={shown}
-            armed={armed}
-            onArm={(id, touch) => {
-              setArmed((current) => (current === id ? undefined : id));
-              targetPressed.current = false;
-              /* On a phone the sheet covers the game: get it out of the way so the next tap can place. */
-              if (touch && onPlace) setOpen(false);
-            }}
-            onDrag={setDrag}
-            onDrop={(id, x, y) => {
-              setDrag(undefined);
-              if (overGame(x, y)) onPlace?.(id, { clientX: x, clientY: y });
-            }}
-          />
-        ) : null}
+        {content}
       </GlassPane>
       {drag ? (
         <img
@@ -265,16 +312,18 @@ type Press = { id: string; pointerId: number; x: number; y: number; dragging: bo
 
 /** A windowed grid: only the rows in view (and a few either side) are in the page, so thousands of pieces scroll. */
 function LibraryGrid({
-  gameId,
   items,
   armed,
+  getThumbnail,
+  getSelection,
   onArm,
   onDrag,
   onDrop,
 }: {
-  gameId: string;
   items: readonly EditorLibraryItem[];
   armed?: string;
+  getThumbnail(id: string): string | undefined;
+  getSelection(id: string): (() => void) | undefined;
   onArm(id: string, touch: boolean): void;
   onDrag(drag: { id: string; x: number; y: number } | undefined): void;
   onDrop(id: string, x: number, y: number): void;
@@ -362,7 +411,8 @@ function LibraryGrid({
       <div style={{ height: rows * rowHeight, position: 'relative' }}>
         {visible.map((item, offset) => {
           const index = first * columns + offset;
-          const pictureUrl = libraryThumbUrl(gameId, item.id);
+          const pictureUrl = getThumbnail(item.id);
+          const select = getSelection(item.id);
           return (
             <button
               key={item.id}
@@ -375,27 +425,33 @@ function LibraryGrid({
                 top: Math.floor(index / columns) * rowHeight,
                 width: tile,
               }}
-              onPointerDown={(event) => down(event, item.id)}
+              onPointerDown={(event) => {
+                if (!select) down(event, item.id);
+              }}
               onPointerMove={move}
               onPointerUp={up}
               onPointerCancel={cancel}
               onLostPointerCapture={cancel}
               onClick={(event) => {
                 /* Keyboard and assistive taps arrive as clicks with no pointer press. */
-                if (event.detail === 0) onArm(item.id, false);
+                if (select) select();
+                else if (event.detail === 0) onArm(item.id, false);
               }}
             >
               <span className="asset-library-picture" style={{ height: picture }}>
-                <img
-                  src={settled || shownPictures.has(pictureUrl) ? pictureUrl : undefined}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  draggable={false}
-                  /* A piece whose picture is missing keeps its label on an empty tile, not a broken image. */
-                  onError={(event) => (event.currentTarget.hidden = true)}
-                  onLoad={() => shownPictures.add(pictureUrl)}
-                />
+                {pictureUrl && (
+                  <img
+                    key={pictureUrl}
+                    src={settled || shownPictures.has(pictureUrl) ? pictureUrl : undefined}
+                    alt=""
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                    /* A piece whose picture is missing keeps its label on an empty tile, not a broken image. */
+                    onError={(event) => (event.currentTarget.hidden = true)}
+                    onLoad={() => shownPictures.add(pictureUrl)}
+                  />
+                )}
               </span>
               <span className="asset-library-label">{item.label}</span>
             </button>

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { createRef, useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createStore } from 'zustand/vanilla';
 
@@ -218,6 +218,7 @@ describe('GizmoOverlay', () => {
 
   it('retains consecutive strokes when their projections finish out of order', async () => {
     const test = harness();
+    const pendingEdit = createRef<() => boolean>();
     const state = test.session.getState();
     state.doc = { ...doc, globals: { 'scenery.terrain': [] } };
     const finishes: Array<(value: [number, number, number]) => void> = [];
@@ -232,19 +233,26 @@ describe('GizmoOverlay', () => {
         manifest={{ ...manifest, dimension: '3d', capabilities: ['editor.project'] }}
         session={test.session}
         snap={{ version: 1, enabled: false, grid: 1 }}
+        pendingEditRef={pendingEdit}
       />,
     );
     const canvas = screen.getByLabelText('Editor canvas');
+    expect(pendingEdit.current?.()).toBe(false);
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 10, clientY: 10 });
+    expect(pendingEdit.current?.()).toBe(true);
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 40, clientY: 30 });
     fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 10, clientY: 10 });
     fireEvent.pointerUp(canvas, { pointerId: 2, clientX: 40, clientY: 30 });
     await act(async () => {
       finishes[2]?.([5, 0, 1]);
       finishes[3]?.([6, 0, 1]);
+    });
+    expect(pendingEdit.current?.()).toBe(true);
+    await act(async () => {
       finishes[0]?.([1, 0, 1]);
       finishes[1]?.([2, 0, 1]);
     });
+    expect(pendingEdit.current?.()).toBe(false);
     expect(test.submit).toHaveBeenCalledTimes(2);
     expect(state.doc.globals['scenery.terrain']).toHaveLength(2);
   });
@@ -296,6 +304,7 @@ describe('GizmoOverlay', () => {
     const test = harness();
     test.session.getState().readOnly = true;
     const request = vi.fn();
+    const pendingEdit = createRef<() => boolean>();
     render(
       <GizmoOverlay
         activePrefab="scenery-band:path"
@@ -304,14 +313,18 @@ describe('GizmoOverlay', () => {
         session={test.session}
         snap={{ version: 1, enabled: false, grid: 1 }}
         onRequestPlacement={request}
+        pendingEditRef={pendingEdit}
         allowReadOnlyRequests
       />,
     );
     const canvas = screen.getByLabelText('Editor canvas');
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
+    expect(pendingEdit.current?.()).toBe(false);
     fireEvent.pointerDown(canvas, { pointerId: 1, clientX: 10, clientY: 20 });
     fireEvent.pointerMove(canvas, { pointerId: 1, clientX: 40, clientY: 50 });
+    expect(pendingEdit.current?.()).toBe(true);
     fireEvent.pointerUp(canvas, { pointerId: 1, clientX: 80, clientY: 90 });
+    expect(pendingEdit.current?.()).toBe(false);
     expect(request).toHaveBeenCalledWith('scenery-band:path', { x: 0.8, y: 0.9 }, [
       { x: 0.1, y: 0.2 },
       { x: 0.4, y: 0.5 },
@@ -700,8 +713,9 @@ describe('GizmoOverlay', () => {
     expect(test.frame.validatePlacement).not.toHaveBeenCalled();
     expect(test.submit).not.toHaveBeenCalled();
   });
-  it('echoes a picked target as the session selection and editor.select acknowledgement', () => {
-    const test = harness();
+  it.each([false, true])('echoes a picked target as the session selection with readOnly=%s', (readOnly) => {
+    const test = harness([entityId]);
+    test.session.setState({ readOnly });
     render(
       <GizmoOverlay
         frame={test.frame}
@@ -719,6 +733,8 @@ describe('GizmoOverlay', () => {
     expect(test.frame.pick).toHaveBeenCalledWith(0.5, 0.5);
     expect(test.setSelection).toHaveBeenCalledWith([entityId]);
     expect(test.frame.select).toHaveBeenCalledWith([entityId]);
+    expect(test.submit).not.toHaveBeenCalled();
+    expect(screen.queryAllByRole('button', { name: 'Move skeleton forward' })).toHaveLength(readOnly ? 0 : 1);
   });
 
   it('does not place an invalid ghost and submits exactly once after valid revalidation', async () => {

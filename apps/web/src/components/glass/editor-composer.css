@@ -1,0 +1,80 @@
+/* AgentChat uses the strong GlassPane as a bottom sheet or as a square-edged dock. */
+.ogm-glass-pane.ogm-editor-chat-surface {
+  border-radius: 28px 28px 0 0;
+}
+
+.ogm-glass-pane.ogm-editor-chat-surface[data-docked] {
+  border-radius: 0;
+}
+
+.ogm-editor-chat-handle::before {
+  content: '';
+  display: block;
+  width: 44px;
+  height: 5px;
+  margin: 8px auto 0;
+  border-radius: 3px;
+  background: var(--ogm-component-editor-chat-grab);
+}
+
+.ogm-editor-chat-thread .ogm-message-agent {
+  background: var(--card-gloss, var(--ogm-card-gloss)), var(--card-fill, var(--ogm-card-fill));
+}
+
+.ogm-editor-composer {
+  --ogm-editor-composer-padding: 6px;
+  --ogm-editor-composer-radius: 26px;
+  --ogm-editor-composer-input-font: var(--ogm-component-composer-font);
+  --ogm-editor-transcript-height: 66px;
+  --ogm-orb-icon: 18px;
+  min-width: 0;
+}
+
+.ogm-editor-composer aiur-composer {
+  --aiur-composer-button-size: 40px;
+}
+
+.ogm-editor-composer
+  aiur-composer:is([data-recording], [data-voice-live], [data-voice-starting])
+  > [slot='editor-chat'] {
+  display: none;
+}
+
+.ogm-editor-composer .ogm-glass-orb {
+  box-shadow: var(--ogm-component-orb-shadow);
+}
+
+.ogm-editor-composer .ogm-glass-orb::after {
+  background: var(--ogm-component-orb-edge);
+}
+
+.ogm-editor-composer .ogm-glass-badge {
+  min-width: 8px;
+  height: 8px;
+  padding: 0;
+}
+
+.ogm-editor-composer .build-chat-voice {
+  min-height: var(--ogm-editor-transcript-height);
+  max-height: 110px;
+  padding: 8px 10px 2px;
+  font: var(--ogm-editor-composer-input-font);
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  .ogm-editor-composer {
+    --ogm-editor-composer-padding: 4px;
+    --ogm-editor-composer-radius: 24px;
+    --ogm-editor-composer-input-font: 600 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+    --ogm-editor-transcript-height: 44px;
+  }
+
+  .ogm-editor-composer aiur-composer {
+    --aiur-composer-button-size: 36px;
+  }
+
+  .ogm-editor-composer .ogm-glass-orb.ogm-size-sm {
+    width: 36px;
+    height: 36px;
+  }
+}

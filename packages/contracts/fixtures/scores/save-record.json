@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "type": "save",
+  "id": "dev_01JF0000000000000000000000:1043",
+  "device": "dev_01JF0000000000000000000000",
+  "seq": 1043,
+  "game": "g-rr",
+  "release": "rel_01J00000000000000000000000",
+  "build": "bld_01J00000000000000000000000",
+  "profile": "prf_01JF0000000000000000000000",
+  "slot": "auto",
+  "reason": "pause",
+  "baseRevision": 7,
+  "saveSchemaVersion": 3,
+  "data": {
+    "stage": 4,
+    "ship": {
+      "fuel": 2,
+      "shield": true
+    }
+  },
+  "at": "2026-12-11T14:05:00Z",
+  "clock": "untrusted"
+}

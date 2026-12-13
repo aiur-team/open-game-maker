@@ -8,22 +8,22 @@ pair: assets
 ---
 ## Set a visibility preference
 
-After connecting in **Settings → GitHub**, use **New games** to set visibility for asset checks. The default is **Private**. The operator controls access to the shared GitHub repository.
+After connecting in **Settings → GitHub**, choose visibility for new-game asset checks. The default is **Private**; the operator manages repository access.
 
 ## Say what you want
 
-Start a new game and describe it out loud or in writing. Talk through your idea, choose a style and sound, and agree the scope with your agents.
+Describe your game in speech or writing. Choose its style and sound, and agree the scope with your agents.
 
 ## Pick a style
 
-Choose a style family: pixel, low poly, isometric and more. One style per game keeps everything looking like it belongs together.
+Choose one style family, such as pixel, low poly or isometric, so your game looks cohesive.
 
 ## Bring your own assets
 
-Use art and sound made by people: from asset stores, artists you know, or your own work. Each asset keeps its licence, so private assets never ship and credits stay attached.
+Bring art and sound from stores, artists or yourself. Each asset keeps its licence: private assets never ship and credits stay attached.
 
 ## Make changes
 
-Tune your game in the editor. In supported scenes, use the map maker to place, move, or undo changes.
+Use the tool rail and map maker to change scenes. The banner opens agent progress.
 
-In live-edit solo games, choose **Edit** to pause and **Play** to save and resume the same run.
+In live-edit solo games, **Edit** pauses gameplay while the scene stays visible. **Play** saves and resumes the same run. Other games offer Edit in the game menu.

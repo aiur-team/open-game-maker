@@ -1,13 +1,16 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { MemoryRouter } from 'react-router';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
-import type { EditorLibrary } from '@ogm/contracts/browser';
+import type { EditorLibrary, GameManifest } from '@ogm/contracts/browser';
 
 const api = vi.hoisted(() => vi.fn());
 vi.mock('../../../lib/api/client', () => ({ api }));
 
 import { AssetLibrary, type PlacePoint } from './AssetLibrary';
+import { EditorAssetStrip } from './EditorAssetStrip';
 
 const fences = Array.from({ length: 400 }, (_, n) => ({
   id: `t1:rural/tiles/fence-${n}@1`,
@@ -75,6 +78,34 @@ async function renderLibrary(onPlace: Mock<(asset: string, point: PlacePoint) =>
 
 const item = (name: string) => screen.getByRole('button', { name });
 
+function renderAssetPicks(palette: GameManifest['palette']) {
+  const pickPrefab = vi.fn();
+  function Strip() {
+    const [query, setQuery] = useState<string | null>(null);
+    return (
+      <EditorAssetStrip
+        gameId="dusk-helm"
+        scenesVisible={false}
+        assetsReady
+        palette={palette}
+        onPickPrefab={pickPrefab}
+        picksQuery={query}
+        onOpenPicks={setQuery}
+        onClosePicks={() => setQuery(null)}
+      />
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <Strip />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Search assets' }));
+  return { pickPrefab, dialog: within(screen.getByRole('dialog', { name: 'Map' })) };
+}
+
 /* jsdom renders of the windowed grid take seconds when the whole web suite shares the CPU. */
 describe('asset library', { timeout: 15_000 }, () => {
   it("reads the game's library and stays out of the page when it has nothing to offer", async () => {
@@ -89,6 +120,89 @@ describe('asset library', { timeout: 15_000 }, () => {
     await renderLibrary(vi.fn(), false);
     expect(screen.queryByRole('region', { name: 'Library' })).toBeNull();
     expect(document.querySelector('.game-frame')).toBeTruthy();
+  });
+
+  it('finds and arms native assets from Search when the catalogue is unavailable', async () => {
+    api.mockRejectedValue(new Error('editor_library_unavailable'));
+    const { pickPrefab, dialog } = renderAssetPicks({
+      categories: [{ id: 'props', label: 'Props', kind: 'items' }],
+      items: [
+        { prefab: 'torch', label: 'Torch', category: 'props', thumbnail: '/torch.png' },
+        { prefab: 'bench', label: 'Bench', category: 'props' },
+      ],
+    });
+    const torch = await dialog.findByRole('button', { name: 'Torch' });
+    await waitFor(() => expect(torch.querySelector('img')).toHaveAttribute('src', '/torch.png'));
+    expect(dialog.getByRole('button', { name: 'Bench' })).toBeInTheDocument();
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'tor' } });
+    expect(dialog.queryByRole('button', { name: 'Bench' })).not.toBeInTheDocument();
+
+    fireEvent.click(torch, { detail: 1 });
+    expect(pickPrefab).toHaveBeenCalledExactlyOnceWith('torch');
+    expect(screen.queryByRole('dialog', { name: 'Map' })).not.toBeInTheDocument();
+  });
+
+  it('searches and arms native prefabs alongside a populated catalogue', async () => {
+    const fence = fences[0]!;
+    api.mockResolvedValue({ ...library, items: [fence, library.items.at(-1)!] });
+    const { pickPrefab, dialog } = renderAssetPicks({
+      categories: [{ id: 'props', label: 'Props', kind: 'items' }],
+      items: [
+        { prefab: 'fence', label: 'Wattle barrier', category: 'props', assetId: fence.id },
+        { prefab: 'bench', label: 'Bench', category: 'props' },
+      ],
+    });
+
+    const pine = await dialog.findByRole('button', { name: 'Pine A1' });
+    fireEvent.click(pine);
+    expect(pine).toHaveAttribute('aria-pressed', 'true');
+    expect(pickPrefab).not.toHaveBeenCalled();
+
+    expect(dialog.queryByRole('button', { name: fence.label })).not.toBeInTheDocument();
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'fen 0' } });
+    const linked = dialog.getByRole('button', { name: 'Wattle barrier' });
+    expect(linked.querySelector('img')).toHaveAttribute(
+      'src',
+      `/api/v1/games/dusk-helm/editor/library/thumb?card=${encodeURIComponent(fence.id)}`,
+    );
+    fireEvent.click(linked);
+    expect(pickPrefab).toHaveBeenNthCalledWith(1, 'fence');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search assets' }));
+    const reopened = within(screen.getByRole('dialog', { name: 'Map' }));
+    fireEvent.change(reopened.getByRole('searchbox'), { target: { value: 'ben' } });
+    expect(reopened.queryByRole('button', { name: 'Pine A1' })).not.toBeInTheDocument();
+    fireEvent.click(reopened.getByRole('button', { name: 'Bench' }));
+    expect(pickPrefab).toHaveBeenNthCalledWith(2, 'bench');
+  });
+
+  it('clears a selected kind when the catalogue moves its last native result', async () => {
+    let resolveCatalogue!: (value: EditorLibrary) => void;
+    api.mockReturnValue(
+      new Promise<EditorLibrary>((resolve) => {
+        resolveCatalogue = resolve;
+      }),
+    );
+    const fence = fences[0]!;
+    const { dialog, pickPrefab } = renderAssetPicks({
+      categories: [{ id: 'props', label: 'Props', kind: 'items' }],
+      items: [{ prefab: 'fence', label: 'Wattle barrier', category: 'props', assetId: fence.id }],
+    });
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'Wattle' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Props' }));
+    expect(dialog.getByRole('button', { name: 'Props', pressed: true })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveCatalogue({ groups: [{ id: 'fences', label: 'Fences' }], packs: library.packs, items: [fence] });
+    });
+
+    const fencesKind = await dialog.findByRole('button', { name: 'Fences' });
+    expect(dialog.queryByRole('button', { name: 'Props' })).not.toBeInTheDocument();
+    expect(dialog.getByRole('searchbox')).toHaveValue('Wattle');
+    expect(dialog.getByRole('button', { name: 'Wattle barrier' })).toBeInTheDocument();
+    fireEvent.click(fencesKind);
+    fireEvent.click(dialog.getByRole('button', { name: 'Wattle barrier' }));
+    expect(pickPrefab).toHaveBeenCalledExactlyOnceWith('fence');
   });
 
   it('narrows to fences with one tap on the closed sheet, and shows only the rows in view', async () => {

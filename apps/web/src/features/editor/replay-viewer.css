@@ -1,21 +1,39 @@
 .replay-viewer-toggle {
   position: absolute;
   z-index: 44;
-  top: max(18px, env(safe-area-inset-top));
+  /* The trigger is inside the stage, which starts below the editor bar. */
+  top: max(18px, env(safe-area-inset-top), calc(var(--edit-replay-top, 0px) - var(--edit-bar, 0px)));
   right: max(18px, env(safe-area-inset-right));
 }
 
 .replay-viewer.ogm-glass-pane {
   position: fixed;
   z-index: 45;
-  top: max(72px, env(safe-area-inset-top));
-  right: max(12px, env(safe-area-inset-right));
+  top: max(72px, env(safe-area-inset-top), var(--edit-replay-top, 0px));
+  right: calc(max(12px, env(safe-area-inset-right)) + var(--edit-active-dock-width, 0px));
   display: grid;
   gap: 10px;
-  width: min(320px, calc(100vw - 24px));
+  width: min(320px, calc(100vw - 24px - var(--edit-active-dock-width, 0px)));
   max-height: min(55vh, 420px);
   overflow: auto;
   padding: 14px;
+}
+
+@media (width < 1100px) and (height > 500px), (orientation: portrait) and (height <= 500px) {
+  body:has(.studio-editor-activity) .game-stage {
+    --edit-replay-top: calc(var(--safe-t) + 128px);
+  }
+
+  body:has(.studio-editor-activity) .game-stage:has(> .map-editor) {
+    --edit-replay-top: calc(2 * var(--edit-bar) + 76px);
+  }
+}
+
+@media (height > 500px), (orientation: portrait) {
+  /* Outside short landscape, the game's Back orb shares Replay's right edge. */
+  .edit-workspace .game-stage:has(> .edit-game-back) {
+    --edit-replay-top: calc(var(--edit-game-back-top) + 58px);
+  }
 }
 
 .replay-viewer-header,

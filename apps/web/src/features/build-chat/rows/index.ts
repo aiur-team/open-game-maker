@@ -6,7 +6,7 @@ import { MediaRow } from './MediaRow';
 import { ProgressRow } from './ProgressRow';
 import { TextRow } from './TextRow';
 
-export type RowProps = { message: StreamedChatMessage; messages: StreamedChatMessage[] };
+export type RowProps = { message: StreamedChatMessage; messages: StreamedChatMessage[]; editor?: boolean };
 
 export function rowFor(kind: string): ComponentType<RowProps> {
   switch (kind) {

@@ -73,7 +73,10 @@ export interface GameFrame {
   viewport: ViewportTracker;
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
-  captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
+  captureStill(
+    offsetMs: 0 | 5_000 | 10_000,
+    fresh?: boolean,
+  ): Promise<{ image: string; fallback?: boolean; capturedAt?: number } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
   captureReport(): Promise<string | undefined>;
   captureSave(): Promise<HostPayload<'save.restore'>>;

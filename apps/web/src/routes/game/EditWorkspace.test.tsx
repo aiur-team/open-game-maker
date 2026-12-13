@@ -1,192 +1,240 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
-import type { ComponentProps } from 'react';
+import { createElement, type ComponentProps } from 'react';
+import { GlassOrb } from '../../components/glass';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
+import { EditorAssetStrip } from '../../features/editor/library/EditorAssetStrip';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
-import { EditPlayBar, EditWorkspace, GameEditWorkspace } from './EditWorkspace';
+import type { ConversationView } from './EditConversation';
+import { EditorSaveStatus, EditWorkspace, GameEditWorkspace } from './EditWorkspace';
+
+function renderChat({ open, unread, onOpen, onClose, threadId }: ConversationView) {
+  return (
+    <>
+      {open ? (
+        <GlassOrb
+          aria-label="Minimise"
+          aria-controls={threadId}
+          data-edit-chat-toggle=""
+          aria-expanded
+          onClick={onClose}
+        />
+      ) : (
+        <GlassOrb
+          aria-label={unread ? 'Chat, new reply' : 'Chat'}
+          aria-controls={threadId}
+          data-edit-chat-toggle=""
+          aria-expanded={false}
+          badge={unread ? '' : undefined}
+          onClick={onOpen}
+        />
+      )}
+      <div id={threadId} hidden={!open}>
+        Conversation
+      </div>
+      <textarea aria-label="Ask for a change" />
+    </>
+  );
+}
+
+const renderStrip = (visible: boolean) => (visible ? <div>Assets</div> : null);
 
 /* The real conversation streams from the API; the test plays its messages in directly. */
 let emitMessages: ((messages: StreamedChatMessage[]) => void) | undefined;
 vi.mock('./EditConversation', () => ({
-  EditConversation: ({ onMessages }: { onMessages?(jobId: string, messages: StreamedChatMessage[]): void }) => {
+  EditConversation: ({
+    onMessages,
+    view,
+  }: {
+    onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
+    view: ConversationView;
+  }) => {
     emitMessages = (messages) => onMessages?.('job', messages);
-    return null;
+    return renderChat(view);
   },
 }));
 
-afterEach(() => vi.restoreAllMocks());
-
-it('keeps the game visible while optional editor tools open', () => {
-  const { rerender } = render(<EditWorkspace game={<div>Game</div>} chat={<div>Chat</div>} />);
-  expect(screen.getByText('Game')).toBeVisible();
-  expect(screen.queryByLabelText('Game editor')).toBeNull();
-
-  rerender(<EditWorkspace game={<div>Game</div>} chat={<div>Chat</div>} editor={<button>Paint</button>} />);
-  const editor = screen.getByLabelText('Game editor');
-  expect(screen.getByText('Paint')).not.toBeVisible();
-  fireEvent.click(editor);
-  expect(screen.getByText('Paint')).toBeVisible();
-  expect(screen.getByText('Game')).toBeVisible();
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
-// Kevin (#1295): the chat hides behind a bottom-right bubble, closed by default, so the game gets the whole page.
-it('starts with the chat closed behind its bubble and toggles it with the same button', () => {
-  render(<EditWorkspace game={<div>Game</div>} chat={<div>Chat</div>} />);
-  const bubble = screen.getByRole('button', { name: 'Chat' });
-  expect(bubble).toHaveAttribute('aria-expanded', 'false');
-  expect(bubble).not.toHaveTextContent(/\w/);
-  expect(screen.getByText('Chat', { selector: 'div' })).not.toBeVisible();
+it('keeps the rail visible with or without an optional open editor panel', () => {
+  const props = {
+    game: <div>Game</div>,
+    chat: renderChat,
+    toolRail: <div role="toolbar" aria-label="Tools" />,
+  };
+  const { rerender } = render(<EditWorkspace {...props} />);
+  const tools = screen.getByRole('toolbar', { name: 'Tools' });
+  expect(screen.getByText('Game')).toBeVisible();
+  expect(tools).toBeVisible();
 
-  fireEvent.click(bubble);
-  expect(bubble).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByText('Chat', { selector: 'div' })).toBeVisible();
+  rerender(<EditWorkspace {...props} editor={<button>Paint</button>} />);
+  expect(screen.getByText('Paint')).not.toBeVisible();
+  rerender(<EditWorkspace {...props} editor={<button>Paint</button>} editorOpen />);
+  expect(screen.getByText('Paint')).toBeVisible();
+  expect(screen.getByRole('toolbar')).toBe(tools);
+  expect(screen.getByText('Game')).toBeVisible();
+  rerender(<EditWorkspace {...props} editing={false} />);
+  expect(screen.queryByRole('toolbar')).toBeNull();
+});
 
-  fireEvent.click(bubble);
-  expect(screen.getByText('Chat', { selector: 'div' })).not.toBeVisible();
+it('keeps the composer visible and preserves the same draft across opening and minimising chat', () => {
+  render(<EditWorkspace game={<div>Game</div>} chat={renderChat} />);
+  const composer = screen.getByRole('textbox', { name: 'Ask for a change' });
+  expect(composer).toBeVisible();
+  expect(screen.getByText('Conversation')).not.toBeVisible();
+
+  fireEvent.change(composer, { target: { value: 'Make the goblins faster' } });
+  const orb = screen.getByRole('button', { name: 'Chat' });
+  expect(orb).toHaveAttribute('aria-expanded', 'false');
+  expect(orb).toHaveAttribute('aria-controls', screen.getByText('Conversation').id);
+  fireEvent.click(orb);
+  expect(screen.getByText('Conversation')).toBeVisible();
+  const minimise = screen.getByRole('button', { name: 'Minimise' });
+  expect(minimise).toHaveFocus();
+  expect(minimise).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('textbox')).toBe(composer);
+
+  fireEvent.keyDown(minimise, { key: 'Escape' });
+  expect(screen.getByText('Conversation')).not.toBeVisible();
+  expect(screen.getByRole('button', { name: 'Chat' })).toHaveFocus();
+  expect(screen.getByRole('textbox')).toBe(composer);
+  expect(composer).toHaveValue('Make the goblins faster');
+});
+
+it('lets active voice handle Escape from the conversation header before minimising', () => {
+  const { container } = render(
+    <EditWorkspace
+      game={<div />}
+      chat={(view) => (
+        <>
+          {renderChat(view)}
+          {createElement('aiur-composer')}
+        </>
+      )}
+    />,
+  );
+  const composer = container.querySelector('aiur-composer')!;
+  const closeVoice = vi.fn((event: KeyboardEvent) => event.preventDefault());
+  composer.addEventListener('keydown', closeVoice, { once: true });
+
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  const minimise = screen.getByRole('button', { name: 'Minimise' });
+  expect(minimise).toHaveFocus();
+  expect(fireEvent.keyDown(minimise, { key: 'Escape' })).toBe(false);
+  expect(closeVoice).toHaveBeenCalledWith(expect.objectContaining({ key: 'Escape' }));
+  expect(screen.getByText('Conversation')).toBeVisible();
+
+  fireEvent.keyDown(minimise, { key: 'Escape' });
+  expect(screen.getByText('Conversation')).not.toBeVisible();
 });
 
 it('closes the chat on a swipe down its handle, not on a short drag', () => {
-  const { container } = render(<EditWorkspace game={<div />} chat={<div>Chat</div>} />);
+  const { container } = render(<EditWorkspace game={<div />} chat={renderChat} />);
   fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
   const handle = container.querySelector('.edit-workspace-chat-handle')!;
   fireEvent.pointerDown(handle, { clientY: 300 });
   fireEvent.pointerUp(handle, { clientY: 320 });
-  expect(screen.getByText('Chat')).toBeVisible();
+  expect(screen.getByText('Conversation')).toBeVisible();
   fireEvent.pointerDown(handle, { clientY: 300 });
   fireEvent.pointerUp(handle, { clientY: 380 });
-  expect(screen.getByText('Chat')).not.toBeVisible();
+  expect(screen.getByText('Conversation')).not.toBeVisible();
 });
 
-it('keeps the conversation mounted while closed, so a draft survives', () => {
-  render(<EditWorkspace game={<div />} chat={<textarea aria-label="Message" />} />);
-  const bubble = screen.getByRole('button', { name: 'Chat' });
-  fireEvent.click(bubble);
-  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Make the goblins faster' } });
-  fireEvent.click(bubble);
-  fireEvent.click(bubble);
-  expect(screen.getByLabelText('Message')).toHaveValue('Make the goblins faster');
-});
-
-it('marks the bubble unread when the agent replies while the chat is closed, and clears it on open', () => {
-  const { rerender } = render(<EditWorkspace game={<div />} chat={<div />} lastReply={0} />);
-  rerender(<EditWorkspace game={<div />} chat={<div />} lastReply={1000} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Chat, new reply' }));
-  /* A reply while the creator reads it is already seen. */
-  rerender(<EditWorkspace game={<div />} chat={<div />} lastReply={2000} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+it('marks the orb unread when the agent replies while chat is minimised and clears it on open', () => {
+  const { rerender } = render(<EditWorkspace game={<div />} chat={renderChat} lastReply={0} />);
+  rerender(<EditWorkspace game={<div />} chat={renderChat} lastReply={1000} />);
+  const unread = screen.getByRole('button', { name: 'Chat, new reply' });
+  expect(unread).toHaveClass('ogm-glass-orb');
+  expect(unread.querySelector('.ogm-glass-badge')).toBeInTheDocument();
+  fireEvent.click(unread);
+  rerender(<EditWorkspace game={<div />} chat={renderChat} lastReply={2000} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Minimise' }));
   expect(screen.getByRole('button', { name: 'Chat' })).toBeInTheDocument();
-  rerender(<EditWorkspace game={<div />} chat={<div />} lastReply={3000} />);
+  rerender(<EditWorkspace game={<div />} chat={renderChat} lastReply={3000} />);
   expect(screen.getByRole('button', { name: 'Chat, new reply' })).toBeInTheDocument();
 });
 
-it('shows no chat bubble while playing', () => {
-  render(<EditWorkspace game={<div />} chat={<div />} editing={false} />);
+it('keeps both editing controls out of play mode', () => {
+  render(<EditWorkspace game={<div>Game</div>} chat={renderChat} strip={renderStrip} editing={false} />);
+  expect(screen.getByText('Game')).toBeVisible();
   expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
+  expect(screen.queryByText('Assets')).toBeNull();
 });
 
-// The host draws touch buttons over the bottom-right of the game; the bubble must not cover them.
-const rect = (top: number, right: number, height: number, width = 50) =>
-  ({ top, bottom: top + height, right, left: right - width, width, height, x: right - width, y: top }) as DOMRect;
-
-it('lifts the bubble above the touch controls in its column', async () => {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.classList.contains('edit-workspace-game')) return rect(0, 390, 844, 390);
-    if (this.classList.contains('edit-workspace-chat-bubble')) return rect(844 - 66, 390 - 16, 50);
-    if (this.dataset.action === 'jump') return rect(844 - 24 - 64, 390 - 24, 64, 64);
-    if (this.dataset.action === 'use') return rect(844 - 24 - 76 - 54, 390 - 34, 44, 44);
-    if (this.dataset.stick === 'move') return rect(400, 124, 100, 100);
-    return rect(0, 0, 0, 0);
-  });
-  const { container, rerender } = render(<EditWorkspace game={<div />} chat={<div />} />);
-  const workspace = container.querySelector<HTMLElement>('.edit-workspace')!;
-  expect(workspace.style.getPropertyValue('--edit-chat-rise')).toBe('0px');
-
-  rerender(
-    <EditWorkspace
-      game={
-        <div>
-          <div data-stick="move" />
-          <button data-action="jump" />
-          <button data-action="use" />
-        </div>
-      }
-      chat={<div />}
-    />,
+it.each([844, 1440])('keeps only the visible strip registered with a %spx chat dock', (width) => {
+  vi.stubGlobal(
+    'matchMedia',
+    vi.fn((query: string) => ({
+      matches: query.includes('min-width: 760px') || (width >= 1024 && query.includes('min-width: 1024px')),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    })),
   );
-  await act(async () => {});
-  /* The highest button in the bubble's column ends 154px up; the stick on the left doesn't count. */
-  expect(workspace.style.getPropertyValue('--edit-chat-rise')).toBe('154px');
-});
-
-it('measures the column where the bubble really sits, so a notch inset that moves it inward still clears controls', () => {
-  vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.classList.contains('edit-workspace-game')) return rect(0, 844, 390, 844);
-    /* A 60px right inset moves the bubble inward, over the second column of buttons. */
-    if (this.classList.contains('edit-workspace-chat-bubble')) return rect(390 - 66, 844 - 76, 50);
-    /* First column, bottom row; second column, second row (overlay.ts pitch 76, small-button inset 10). */
-    if (this.dataset.action === 'jump') return rect(390 - 24 - 64, 844 - 24, 64, 64);
-    if (this.dataset.action === 'use') return rect(390 - 110 - 44, 844 - 110, 44, 44);
-    return rect(0, 0, 0, 0);
-  });
   const { container } = render(
-    <EditWorkspace
-      game={
-        <div>
-          <button data-action="jump" />
-          <button data-action="use" />
-        </div>
-      }
-      chat={<div />}
-    />,
+    <QueryClientProvider client={new QueryClient()}>
+      <MemoryRouter>
+        <EditWorkspace
+          game={<div>Game</div>}
+          chat={renderChat}
+          strip={(visible) => (
+            <EditorAssetStrip
+              gameId="game"
+              visible={visible}
+              scenesVisible={false}
+              assetsReady={false}
+              picksQuery={null}
+              onOpenPicks={vi.fn()}
+              onClosePicks={vi.fn()}
+            />
+          )}
+        />
+      </MemoryRouter>
+    </QueryClientProvider>,
   );
-  /* The second-column button 154px up is under the inset bubble, so the bubble clears it, not just the 88px corner. */
-  expect(container.querySelector<HTMLElement>('.edit-workspace')!.style.getPropertyValue('--edit-chat-rise')).toBe(
-    '154px',
-  );
+  const workspace = container.querySelector('.edit-workspace');
+  const composer = screen.getByRole('textbox');
+  const stripZone = () => workspace?.querySelector('.edit-workspace-strip [data-focus-zone]');
+  expect(workspace).toHaveAttribute('data-chat-docked');
+  expect(screen.getByText('Conversation')).toBeVisible();
+  expect(screen.getByText('Game')).toBeVisible();
+  if (width < 1024) expect(stripZone()).toBeNull();
+  else expect(stripZone()).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Minimise' }));
+  expect(workspace).not.toHaveAttribute('data-chat-docked');
+  expect(stripZone()).toBeInTheDocument();
+  expect(screen.getByRole('textbox')).toBe(composer);
 });
 
-it('rises above the map maker library sheet too, and again when the sheet opens taller', async () => {
-  let sheetHeight = 170;
+it('reports how much space the inline strip and a growing composer need', () => {
+  let resize: () => void;
+  let height = 136;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(callback: () => void) {
+        resize = callback;
+      }
+      observe() {}
+      disconnect() {}
+    },
+  );
   vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
-    if (this.classList.contains('edit-workspace-game')) return rect(0, 844, 390, 844);
-    if (this.classList.contains('edit-workspace-chat-bubble')) return rect(390 - 66, 844 - 16, 50);
-    if (this.dataset.bubbleClear) return rect(390 - sheetHeight, 844, sheetHeight, 844);
-    return rect(0, 0, 0, 0);
+    return { height: this.classList.contains('edit-workspace-actions') ? height : 0 } as DOMRect;
   });
-  const { container, rerender } = render(
-    <EditWorkspace game={<section data-bubble-clear="closed" />} chat={<div />} />,
-  );
+  const { container } = render(<EditWorkspace game={<div />} chat={renderChat} strip={renderStrip} />);
   const workspace = container.querySelector<HTMLElement>('.edit-workspace')!;
-  expect(workspace.style.getPropertyValue('--edit-chat-rise')).toBe('170px');
-
-  /* Opening the sheet changes only its attribute; the bubble must follow it up. */
-  sheetHeight = 300;
-  rerender(<EditWorkspace game={<section data-bubble-clear="open" />} chat={<div />} />);
-  await act(async () => {});
-  expect(workspace.style.getPropertyValue('--edit-chat-rise')).toBe('300px');
-});
-
-it("ignores changes inside the library sheet, so scrolling its grid never forces the page's layout", async () => {
-  const spy = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(() => rect(0, 0, 0, 0));
-  const { container } = render(
-    <EditWorkspace
-      game={
-        <section data-bubble-clear="open">
-          <div className="grid" />
-        </section>
-      }
-      chat={<div />}
-    />,
-  );
-  await act(async () => {});
-  spy.mockClear();
-  container.querySelector('.grid')!.append(document.createElement('button'));
-  await act(async () => {});
-  expect(spy).not.toHaveBeenCalled();
-
-  container.querySelector('section')!.setAttribute('data-bubble-clear', 'closed');
-  await act(async () => {});
-  expect(spy).toHaveBeenCalled();
+  expect(workspace.style.getPropertyValue('--edit-bottom-controls')).toBe('136px');
+  height = 180;
+  act(() => resize());
+  expect(workspace.style.getPropertyValue('--edit-bottom-controls')).toBe('180px');
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  expect(workspace.style.getPropertyValue('--edit-bottom-controls')).toBe('');
 });
 
 // Kevin (#1295): the badge means a new agent reply, so the job's replayed history and the creator's own lines never set it.
@@ -203,9 +251,8 @@ it('counts only agent replies from after the page opened, and not a replay after
   const reply = message('c', 'agent', now + 2_000);
   act(() => emitMessages!([older, reply]));
   fireEvent.click(screen.getByRole('button', { name: 'Chat, new reply' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Minimise' }));
 
-  /* Play mode unmounts the conversation; back in edit it replays from empty. */
   rerender(<GameEditWorkspace game={<div />} conversation={conversation} editing={false} />);
   rerender(<GameEditWorkspace game={<div />} conversation={conversation} editing />);
   act(() => emitMessages!([]));
@@ -213,46 +260,47 @@ it('counts only agent replies from after the page opened, and not a replay after
   expect(screen.getByRole('button', { name: 'Chat' })).toBeInTheDocument();
 });
 
-it('opens chat and the map chooser from the panel navigation', () => {
+it('closes chat when the panel navigation opens the map chooser', () => {
   const map = vi.fn();
   function Rail() {
     const navigation = usePanelNavigation();
     return (
-      <>
-        <button onClick={navigation.chat}>Panel chat</button>
-        <button onClick={navigation.map}>Panel map</button>
-      </>
+      <button
+        onClick={() => {
+          navigation.closeChat();
+          navigation.map();
+        }}
+      >
+        Panel map
+      </button>
     );
   }
-  render(
-    <EditWorkspace
-      game={<div>Game</div>}
-      chat={<div>Conversation</div>}
-      editor={<Rail />}
-      panelChat
-      onPanelMap={map}
-    />,
-  );
-  fireEvent.click(screen.getByLabelText('Game editor'));
-  fireEvent.click(screen.getByText('Panel chat'));
+  render(<EditWorkspace game={<div>Game</div>} chat={renderChat} editor={<Rail />} editorOpen onPanelMap={map} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
   expect(screen.getByText('Conversation')).toBeVisible();
   fireEvent.click(screen.getByText('Panel map'));
   expect(map).toHaveBeenCalledOnce();
+  expect(screen.getByText('Conversation')).not.toBeVisible();
 });
 
-// Core #2423: the chat bubble and the editor's Play button are library orbs; unread shows as the orb's badge.
-it('draws the chat bubble and the Play button as library orbs', () => {
-  const { rerender } = render(<EditWorkspace game={<div />} chat={<div />} lastReply={0} />);
-  const bubble = screen.getByRole('button', { name: 'Chat' });
-  expect(bubble).toHaveClass('ogm-glass-orb', 'edit-workspace-chat-bubble');
-  expect(bubble.querySelector('.ogm-glass-badge')).toBeNull();
-  rerender(<EditWorkspace game={<div />} chat={<div />} lastReply={1000} />);
-  expect(screen.getByRole('button', { name: 'Chat, new reply' }).querySelector('.ogm-glass-badge')).not.toBeNull();
+it('opens the existing composer from editor panel navigation', () => {
+  function AttachAssets() {
+    const { openChat } = usePanelNavigation();
+    return <button onClick={openChat}>Attach assets</button>;
+  }
+  render(<EditWorkspace game={<div />} chat={renderChat} editor={<AttachAssets />} editorOpen />);
+  const composer = screen.getByRole('textbox', { name: 'Ask for a change' });
+  expect(screen.getByText('Conversation')).not.toBeVisible();
 
-  const play = vi.fn();
-  render(<EditPlayBar disabled={false} onPlay={play} saved="Saved" />);
-  const button = screen.getByRole('button', { name: 'Play' });
-  expect(button).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
-  fireEvent.click(button);
-  expect(play).toHaveBeenCalledOnce();
+  fireEvent.click(screen.getByRole('button', { name: 'Attach assets' }));
+  expect(screen.getByText('Conversation')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Ask for a change' })).toBe(composer);
+  expect(screen.getByRole('button', { name: 'Minimise' })).toHaveFocus();
+});
+
+it('announces the editor save status after the play control moves to the top bar', () => {
+  const { rerender } = render(<EditorSaveStatus saved="Saving" />);
+  expect(screen.getByRole('status')).toHaveTextContent('Saving');
+  rerender(<EditorSaveStatus saved="Saved" />);
+  expect(screen.getByRole('status')).toHaveTextContent('Saved');
 });

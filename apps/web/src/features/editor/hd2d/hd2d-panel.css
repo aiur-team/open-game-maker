@@ -7,6 +7,38 @@
   display: contents;
 }
 
+.hd2d-details.ogm-glass-sheet {
+  width: min(500px, calc(100% - 20px));
+  height: fit-content;
+  max-height: calc(100% - 20px);
+  margin: auto;
+}
+
+.hd2d-details > h2 {
+  padding-inline-end: 60px;
+}
+
+.hd2d-details > .hd2d-details-close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+}
+
+.hd2d-fields {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.hd2d-error {
+  margin: 0;
+  padding: 8px 14px;
+}
+
 .hd2d-layer > .hd2d-toggle {
   position: absolute;
   z-index: 3;
@@ -22,9 +54,8 @@
   position: absolute;
   z-index: 4;
   left: 8px;
-  /* Clear of the chat bubble's column at the bottom right. */
-  right: calc(var(--safe-r, 0px) + var(--edit-bubble-gap, 16px) + 50px + 8px);
-  bottom: 8px;
+  right: max(8px, var(--safe-r));
+  bottom: calc(8px + var(--edit-bottom-controls, 0px));
   display: flex;
   flex-direction: column;
   max-height: 46%;
@@ -41,8 +72,8 @@
     top: calc(var(--safe-t) + 12px + 2 * 46px + 20px);
     right: auto;
     bottom: auto;
-    width: 320px;
-    max-height: calc(100% - var(--safe-t) - 2 * 46px - 40px);
+    width: min(320px, calc(100% - 16px));
+    max-height: calc(100% - var(--safe-t) - 2 * 46px - 40px - var(--edit-bottom-controls, 0px));
   }
 }
 

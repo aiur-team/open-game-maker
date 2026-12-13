@@ -3,7 +3,19 @@ import { useSearchParams } from 'react-router';
 
 import { Icon } from '../../../components/Icon';
 import { GlassOrb, GlassPane } from '../../../components/glass';
-import { canCreateScene, isAgent, loadScenes, newScene, scenarioCards, type SceneCard } from './scene-source';
+import { FocusZone } from '../../../lib/input';
+import { EDITOR_FOCUS_ZONES } from '../focus';
+import {
+  canCreateScene,
+  isAgent,
+  loadScenes,
+  newScene,
+  scenarioCards,
+  sceneChipLabel,
+  sceneSearchParams,
+  sceneSelection,
+  type SceneCard,
+} from './scene-source';
 import './scene-strip.css';
 
 /**
@@ -16,8 +28,13 @@ export function SceneStrip({
   scenarios,
   panelOpen,
   hideToggle = false,
+  compactToggle = false,
+  onOpenChange,
+  onAvailabilityChange,
   preserveRun = false,
   beforeOpen,
+  revision,
+  onSceneOpen,
 }: {
   gameId: string;
   /** The running build; its scenarios are only offered while it runs. */
@@ -25,10 +42,16 @@ export function SceneStrip({
   scenarios?: readonly string[];
   panelOpen?: boolean;
   hideToggle?: boolean;
+  /** Keep the standalone trigger on short landscape screens, where the tool rail omits Scenes. */
+  compactToggle?: boolean;
+  onOpenChange?(open: boolean): void;
+  onAvailabilityChange?(available: boolean): void;
   /** Opening a saved scene in a live session must not restart its running scenario. */
   preserveRun?: boolean;
   /** Finish saving the current scene before selecting another chip. */
   beforeOpen?(): Promise<boolean>;
+  revision?: number;
+  onSceneOpen?(): void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const currentSearch = useRef(searchParams);
@@ -46,54 +69,55 @@ export function SceneStrip({
     if (scenarios?.length) setDeclared({ build, names: scenarios });
   }, [build, scenarios]);
   const scenes = [...loaded, ...scenarioCards(declared.build === build ? declared.names : [], loaded)];
+  const available = scenes.length > 0 || canCreateScene();
+  useEffect(() => onAvailabilityChange?.(available), [available, onAvailabilityChange]);
   /** The chips start hidden behind the map button (Kevin, #1191). */
-  const [shown, setShown] = useState(false);
-  useEffect(() => {
-    if (panelOpen !== undefined) setShown(panelOpen);
-  }, [panelOpen]);
-  const layer = useRef<HTMLDivElement>(null);
+  const [localOpen, setLocalOpen] = useState(false);
+  const shown = panelOpen ?? localOpen;
+  const strip = useRef<HTMLDivElement>(null);
   useEffect(() => {
     let current = true;
     void loadScenes(gameId, source).then((loaded) => current && setScenes(loaded));
     return () => {
       current = false;
     };
-  }, [gameId, source]);
-  const open = scenes.find((card) =>
-    scene !== null ? card.id === scene : scenario !== null && card.scenario === scenario,
-  );
+  }, [gameId, source, revision]);
+  const open = sceneSelection(loaded, scenes, scene, scenario);
   useEffect(() => {
-    layer.current
+    strip.current
       ?.querySelector('.scene-chip[aria-pressed="true"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }, [open?.id]);
-
+  }, [open?.id, open?.runtimeOnly]);
   const onOpen = async (card: SceneCard, add = false) => {
-    const next = new URLSearchParams(searchParams);
-    next.set('scene', card.id);
-    if (card.scenario === undefined) {
-      if (!preserveRun) next.delete('scenario');
-    } else next.set('scenario', card.scenario);
-    if (next.toString() === searchParams.toString()) return;
-    if (beforeOpen && (!(await beforeOpen()) || !layer.current || currentSearch.current !== searchParams)) return;
+    const next = sceneSearchParams(searchParams, card, preserveRun);
+    if (next.toString() === searchParams.toString()) {
+      onSceneOpen?.();
+      onOpenChange?.(false);
+      return;
+    }
+    if (beforeOpen && (!(await beforeOpen()) || !strip.current || currentSearch.current !== searchParams)) return;
     if (add) setScenes((previous) => [...previous, card]);
     setSearchParams(next, { replace: true });
+    onSceneOpen?.();
+    onOpenChange?.(false);
   };
 
-  if (scenes.length === 0 && !panelOpen) return null;
+  if (!available && !panelOpen) return null;
   return (
-    <div className="scene-strip-layer" ref={layer}>
-      {!hideToggle && (
+    <FocusZone id={EDITOR_FOCUS_ZONES.scenes} className="scene-strip-layer" domNavigation="horizontal">
+      {!hideToggle && (!compactToggle || scenes.length > 0) && (
         <GlassOrb
-          className="scene-strip-toggle"
+          className={compactToggle ? 'scene-strip-toggle is-compact' : 'scene-strip-toggle'}
+          size={compactToggle ? 'sm' : undefined}
           aria-label="Scenes"
           pressed={shown}
-          onClick={() => setShown((value) => !value)}
+          onClick={() => (onOpenChange ?? setLocalOpen)(!shown)}
         >
           <Icon name="map" />
         </GlassOrb>
       )}
       <GlassPane
+        ref={strip}
         strong
         className={shown ? 'scene-strip' : 'scene-strip is-hidden'}
         inert={!shown}
@@ -112,11 +136,11 @@ export function SceneStrip({
           const agent = isAgent(card.author);
           return (
             <button
-              key={card.id}
+              key={`${card.runtimeOnly ? 'scenario' : 'scene'}:${card.id}`}
               className="scene-chip"
               type="button"
               aria-pressed={card === open}
-              aria-label={chipLabel(card, agent)}
+              aria-label={sceneChipLabel(card)}
               onClick={() => void onOpen(card)}
             >
               <span className="scene-chip-picture">
@@ -134,14 +158,6 @@ export function SceneStrip({
           );
         })}
       </GlassPane>
-    </div>
+    </FocusZone>
   );
-}
-
-/** Who changed the scene, its revision and the ticket that started it. */
-function chipLabel(card: SceneCard, agent: boolean): string {
-  const who = card.live ? 'an agent is changing it' : agent ? 'changed by an agent' : 'changed by you';
-  return [card.title, who, card.rev > 0 && `revision ${card.rev}`, card.ticket && `from ticket ${card.ticket}`]
-    .filter(Boolean)
-    .join(', ');
 }

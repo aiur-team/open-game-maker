@@ -7,6 +7,8 @@ import { installGameApi } from './support/mock-game-api';
 // LimitReached.html) with the real reset time and the request kept, at phone portrait and phone landscape.
 const RESETS_AT = '2026-12-10T17:00:00.000Z';
 
+test.use({ serviceWorkers: 'block' });
+
 test('an edit-chat request refused at zero Minerals shows the Limit reached sheet and keeps the request', async ({
   page,
 }, testInfo) => {
@@ -15,9 +17,9 @@ test('an edit-chat request refused at zero Minerals shows the Limit reached shee
   await page.setViewportSize({ width: 390, height: 844 });
   const reminders: unknown[] = [];
   await openEditChat(page, reminders);
-  const composer = page.locator('.edit-workspace-chat aiur-composer');
-  await composer.locator('textarea').fill('Make the torches warmer');
-  await composer.locator('textarea').press('Enter');
+  const input = page.locator('.edit-workspace aiur-composer').getByRole('textbox');
+  await input.fill('Make the torches warmer');
+  await input.press('Enter');
 
   const sheet = page.getByRole('dialog', { name: 'Out of Minerals' });
   await expect(sheet).toBeVisible();
@@ -44,8 +46,9 @@ test('an edit-chat request refused at zero Minerals shows the Limit reached shee
     ),
   );
   await page.reload({ waitUntil: 'domcontentloaded' });
-  await page.getByRole('button', { name: 'Chat' }).click();
-  await expect(page.locator('.edit-workspace-chat aiur-composer textarea')).toHaveValue('Make the torches warmer');
+  // Reloading restarts session and edit-access checks before the shared composer mounts.
+  await expect(input).toBeVisible({ timeout: 30_000 });
+  await expect(input).toHaveValue('Make the torches warmer');
   await expect(page.getByRole('dialog', { name: 'Out of Minerals' })).toHaveCount(0);
 });
 
@@ -92,9 +95,6 @@ async function openEditChat(page: Page, reminders: unknown[]): Promise<void> {
       : route.fallback(),
   );
   await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
-  await expect(page.locator('.edit-workspace')).toBeVisible();
-  await page.getByRole('button', { name: 'Chat' }).click();
-  await expect(page.locator('.edit-workspace-chat aiur-composer')).toBeVisible();
 }
 
 async function json(route: Route, body: unknown, status = 200) {

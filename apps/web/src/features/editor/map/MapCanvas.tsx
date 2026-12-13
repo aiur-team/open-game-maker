@@ -109,7 +109,7 @@ export function MapCanvas({
   ghost?: { asset: string; facing: string; cell: Cell };
   hover?: Cell;
   /** Screen space the editor's own bars cover, kept clear when the map is fitted. */
-  inset: { top: number; bottom: number };
+  inset: { top: number; bottom: number; right?: number };
   onPress(pointer: MapPointer): PressResult;
   onDrag(pointer: MapPointer): void;
   onRelease(pointer: MapPointer): void;
@@ -141,15 +141,19 @@ export function MapCanvas({
   }, []);
 
   /* Fit the whole map between the bars when it opens and whenever the space changes shape. */
-  const fitKey = `${doc.game}/${doc.scene}:${size.width}x${size.height}:${inset.top}:${inset.bottom}`;
+  const right = inset.right ?? 0;
+  const fitKey = `${doc.game}/${doc.scene}:${size.width}x${size.height}:${inset.top}:${inset.bottom}:${right}`;
   useLayoutEffect(() => {
     if (size.width === 0 || size.height === 0) return;
     const extent = pack.extent(doc);
-    const room = { width: size.width - 24, height: Math.max(80, size.height - inset.top - inset.bottom - 24) };
+    const room = {
+      width: Math.max(80, size.width - right - 24),
+      height: Math.max(80, size.height - inset.top - inset.bottom - 24),
+    };
     const scale = Math.min(room.width / extent.width, room.height / extent.height, 1.5);
     setView({
       scale,
-      x: (size.width - extent.width * scale) / 2 - extent.left * scale,
+      x: 12 + (room.width - extent.width * scale) / 2 - extent.left * scale,
       y: inset.top + 12 + (room.height - extent.height * scale) / 2 - extent.top * scale,
     });
     /* refit only when the scene or the space changes */

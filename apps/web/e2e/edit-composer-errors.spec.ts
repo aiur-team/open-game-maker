@@ -3,6 +3,8 @@ import { expect, test, type Page, type Route } from '@playwright/test';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installGameApi } from './support/mock-game-api';
 
+test.use({ serviceWorkers: 'block' });
+
 // #1223: on Kevin's iPhone every edit-page composer failure read "Message or voice could not be started." and never
 // reached the API. Each forced failure must name its cause on screen and post it to the client-error report.
 
@@ -15,9 +17,9 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
   await page.addInitScript(() => {
     navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException('denied', 'NotAllowedError'));
   });
-  let dictationConnected = false;
+  let dictationConnections = 0;
   await page.routeWebSocket('wss://dictation.example.test/**', (socket) => {
-    dictationConnected = true;
+    dictationConnections += 1;
     socket.onMessage((message) => {
       if ((JSON.parse(String(message)) as { type: string }).type === 'commit') {
         socket.send(JSON.stringify({ v: 1, type: 'transcript', kind: 'final', text: '' }));
@@ -28,8 +30,15 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
   const reports = await openEditChat(page);
   const composer = page.locator('.edit-workspace-chat aiur-composer');
   const alert = page.locator('.edit-workspace-chat [role="alert"]');
+  const voice = composer.getByRole('button', { name: 'Voice', exact: true });
+  const talkLive = composer.getByRole('button', { name: 'Talk live', exact: true });
+  const chat = composer.getByRole('button', { name: 'Chat', exact: true });
 
-  await composer.getByRole('button', { name: 'Dictate' }).click();
+  await expect(voice).toBeVisible();
+  await expect(talkLive).toBeHidden();
+  await expect(chat).toBeVisible();
+  await voice.click();
+  await expect(chat).toBeHidden();
   await composer.getByRole('button', { name: 'Stop and send' }).click();
   await expect(alert).toHaveText(/^Microphone blocked\..*Safari.*\(dictation: mic_denied\)$/);
   await page.screenshot({ path: testInfo.outputPath('edit-mic-denied.png') });
@@ -51,14 +60,26 @@ test('the edit page names a blocked microphone, a refused voice token and a fail
   await page.route('**/api/v1/voice/dictation-token', (route) =>
     json(route, { token: 'dictation-token', url: 'wss://dictation.example.test/session' }),
   );
-  await composer.getByRole('button', { name: 'Dictate' }).click();
-  await expect.poll(() => dictationConnected).toBe(true);
-  await composer.getByRole('button', { name: 'Switch to voice conversation' }).click();
+  await voice.click();
+  await expect.poll(() => dictationConnections).toBe(1);
+  await talkLive.click();
   await expect(alert).toHaveText('Voice unavailable. (voice: api_403)');
   await page.screenshot({ path: testInfo.outputPath('edit-token-403.png') });
   await expect
     .poll(() => reports)
     .toContainEqual(expect.objectContaining({ action: 'voice', code: 'api_403', target_kind: 'edit' }));
+
+  await voice.click();
+  await expect.poll(() => dictationConnections).toBe(2);
+  await composer.getByRole('button', { name: 'Mute microphone', exact: true }).click();
+  await expect(composer.getByRole('button', { name: 'Unmute microphone', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await composer.getByRole('button', { name: 'Close voice', exact: true }).click();
+  await expect(voice).toBeVisible();
+  await expect(talkLive).toBeHidden();
+  await expect(chat).toBeVisible();
 
   await composer.locator('textarea').fill('Make the goblins faster');
   await composer.locator('textarea').press('Enter');
@@ -99,7 +120,6 @@ async function openEditChat(page: Page): Promise<unknown[]> {
   });
   await page.goto('/g/game?mode=edit&test', { waitUntil: 'domcontentloaded' });
   await expect(page.locator('.edit-workspace')).toBeVisible();
-  await page.getByRole('button', { name: 'Chat' }).click();
   await expect(page.locator('.edit-workspace-chat aiur-composer')).toBeVisible();
   return reports;
 }

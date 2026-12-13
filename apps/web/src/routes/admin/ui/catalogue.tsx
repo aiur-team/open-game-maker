@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import { Icon } from '../../../components/Icon';
 import { Pill } from '../../../components/Pill';
@@ -17,6 +18,9 @@ import {
   GlassChoice,
   GlassCover,
   GlassDialog,
+  GlassEditorActivityBanner,
+  GlassEditorTopBar,
+  GlassEditorStrip,
   GlassField,
   GlassInput,
   GlassMenu,
@@ -38,10 +42,12 @@ import {
   GlassTag,
   GlassTextarea,
   GlassToast,
+  GlassToolRail,
   LicenceBadge,
   UsedInBadge,
   type AssetBrowserItem,
 } from '../../../components/glass';
+import { AiurComposer } from '../../../features/build-chat/AiurComposer';
 import {
   CHAT_STEP_ENTRY,
   EDITOR_COLLECTION,
@@ -174,6 +180,69 @@ function SwitchDemo() {
   );
 }
 
+function EditorStripDemo() {
+  const [selected, setSelected] = useState('Dungeon');
+  const [search, setSearch] = useState(false);
+  const previews = [
+    { label: 'Dungeon', file: 'dungeon.png' },
+    { label: 'Cellar entrance', file: 'goblin-play.webp' },
+    { label: 'Cellar layout', file: 'goblin-placed.webp' },
+    { label: 'Cellar fight', file: 'goblin-fight.webp' },
+  ];
+  return (
+    <>
+      <GlassEditorStrip
+        items={previews.map(({ label, file }) => ({
+          id: label,
+          label,
+          thumbnail: `/proto/art/${file}`,
+          pressed: selected === label,
+          onSelect: () => setSelected(label),
+        }))}
+        onSearch={() => setSearch(!search)}
+        searchExpanded={search}
+      />
+      {search && <GlassInput aria-label="Search assets" placeholder="Search assets" />}
+    </>
+  );
+}
+
+function EditorComposerDemo() {
+  const [conversation, setConversation] = useState(false);
+  const [message, setMessage] = useState('');
+  const draftRef = useRef<ComposerElement>(null);
+  useEffect(() => {
+    const composer = draftRef.current;
+    if (!composer) return;
+    composer.adapters = {
+      ...composer.adapters,
+      dictation: { start: async () => ({ stop: async () => 'Make the torches warmer' }) },
+      voice: { start: async () => ({ stop: async () => {} }) },
+    };
+  }, []);
+  return (
+    <div className="ui-demo-chat">
+      {conversation && (
+        <GlassPane strong className="ogm-editor-chat-surface ogm-editor-chat-thread">
+          <div className="ogm-editor-chat-handle" aria-hidden />
+          <GlassOrb size="sm" aria-label="Minimise" onClick={() => setConversation(false)}>
+            <Icon name="minus" />
+          </GlassOrb>
+          <GlassChatMessage tone="agent">Spikes now guard the doors.</GlassChatMessage>
+        </GlassPane>
+      )}
+      {message && <GlassChatMessage tone="self">{message}</GlassChatMessage>}
+      <AiurComposer
+        editor={{ open: conversation, onOpen: () => setConversation(true) }}
+        jobId="preview"
+        attachmentsEnabled={false}
+        postText={async (_jobId, text) => setMessage(text)}
+        draftRef={draftRef}
+      />
+    </div>
+  );
+}
+
 function ScopeTileDemo() {
   const [state, setState] = useState<'included' | 'excluded'>();
   return (
@@ -203,6 +272,51 @@ function SegmentedDemo({ label }: { label: string }) {
         { value: 'c', label: 'Activity' },
       ]}
     />
+  );
+}
+
+function EditorBarDemo() {
+  const [mode, setMode] = useState<'play' | 'edit'>('edit');
+  const [menuOpen, setMenuOpen] = useState(false);
+  return (
+    <GlassEditorTopBar
+      title="Dusk Helm"
+      mode={mode}
+      onModeChange={setMode}
+      onBack={() => setMode('edit')}
+      resources={<GlassResourceChip minerals={62} gas={40} mineralIcon={mineral} gasIcon={gas} />}
+      attentionCount={1}
+      menuOpen={menuOpen}
+      onMenu={() => setMenuOpen(!menuOpen)}
+    />
+  );
+}
+
+function ToolRailDemo() {
+  const [active, setActive] = useState('pointer');
+  return (
+    <Row>
+      <GlassToolRail
+        label="Tools"
+        tools={[
+          {
+            id: 'pointer',
+            label: 'Select',
+            icon: <Icon name="pointer" />,
+            pressed: active === 'pointer',
+            onClick: () => setActive('pointer'),
+          },
+          {
+            id: 'brush',
+            label: 'Paint terrain',
+            icon: <Icon name="brush" />,
+            pressed: active === 'brush',
+            onClick: () => setActive('brush'),
+          },
+          { id: 'undo', label: 'Undo', icon: <Icon name="undo" /> },
+        ]}
+      />
+    </Row>
   );
 }
 
@@ -472,6 +586,16 @@ export const COLLECTIONS: Collection[] = [
         demo: () => (
           <GlassActivityBanner endIcon={<Icon name="caretRight" />}>Building Goblin Cellar</GlassActivityBanner>
         ),
+      },
+      {
+        id: 'glass-editor-activity-banner',
+        name: 'GlassEditorActivityBanner',
+        status: 'use',
+        rule: 'Show the current game’s active agent count and open its Activity view.',
+        importLine: lib('GlassEditorActivityBanner'),
+        exports: ['GlassEditorActivityBanner'],
+        material: 'glass',
+        demo: () => <GlassEditorActivityBanner count={2} onOpen={() => undefined} />,
       },
     ],
   },
@@ -781,6 +905,26 @@ export const COLLECTIONS: Collection[] = [
           </div>
         ),
       },
+      {
+        id: 'glass-editor-top-bar',
+        name: 'GlassEditorTopBar',
+        status: 'use',
+        rule: 'The editor’s Back, Play/Edit, Resources and Menu controls.',
+        importLine: lib('GlassEditorTopBar'),
+        exports: ['GlassEditorTopBar'],
+        material: 'glass',
+        demo: () => <EditorBarDemo />,
+      },
+      {
+        id: 'glass-tool-rail',
+        name: 'GlassToolRail',
+        status: 'use',
+        rule: 'A vertical editor toolbar. Show the selected tool and keep unavailable tools disabled.',
+        importLine: lib('GlassToolRail'),
+        exports: ['GlassToolRail'],
+        material: 'glass',
+        demo: () => <ToolRailDemo />,
+      },
     ],
   },
   {
@@ -816,6 +960,16 @@ export const COLLECTIONS: Collection[] = [
         importLine: lib('GlassComposerChrome'),
         exports: ['GlassComposerChrome'],
         material: 'glass',
+      },
+      {
+        id: 'editor-composer',
+        name: 'GlassComposerChrome editor variant',
+        status: 'use',
+        rule: 'Keep Ask for a change in the editor. Voice starts dictation and reveals Talk live in the same AiurComposer.',
+        importLine: lib('GlassComposerChrome'),
+        exports: [],
+        material: 'glass',
+        demo: EditorComposerDemo,
       },
       {
         id: 'glass-asset-chip',
@@ -862,6 +1016,16 @@ export const COLLECTIONS: Collection[] = [
             </div>
           </Row>
         ),
+      },
+      {
+        id: 'editor-asset-strip',
+        name: 'GlassEditorStrip',
+        status: 'use',
+        rule: 'One scrolling strip for the editor’s scene and asset thumbnails. Search opens the editor picker.',
+        importLine: lib('GlassEditorStrip'),
+        exports: ['GlassEditorStrip'],
+        material: 'glass',
+        demo: EditorStripDemo,
       },
       {
         id: 'catalogue-scope-tile',

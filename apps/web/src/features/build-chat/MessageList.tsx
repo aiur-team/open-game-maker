@@ -3,19 +3,27 @@ import { useEffect, useRef } from 'react';
 import { rowFor } from './rows';
 import type { StreamedChatMessage } from './stream';
 
-export function MessageList({ messages }: { messages: StreamedChatMessage[] }) {
+export function MessageList({
+  messages,
+  visible = true,
+  editor = false,
+}: {
+  messages: StreamedChatMessage[];
+  visible?: boolean;
+  editor?: boolean;
+}) {
   const listRef = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
 
   useEffect(() => {
     const list = listRef.current;
-    if (list && pinned.current) list.scrollTop = list.scrollHeight;
-  }, [messages]);
+    if (visible && list && pinned.current) list.scrollTop = list.scrollHeight;
+  }, [messages, visible]);
 
   return (
     <div
       ref={listRef}
-      className="build-chat-messages"
+      className={editor ? 'build-chat-messages ogm-editor-chat-thread' : 'build-chat-messages'}
       role="log"
       aria-live="polite"
       aria-relevant="additions text"
@@ -26,7 +34,7 @@ export function MessageList({ messages }: { messages: StreamedChatMessage[] }) {
     >
       {messages.map((message) => {
         const Row = rowFor(message.kind);
-        return <Row key={message.id} message={message} messages={messages} />;
+        return <Row key={message.id} message={message} messages={messages} editor={editor} />;
       })}
     </div>
   );

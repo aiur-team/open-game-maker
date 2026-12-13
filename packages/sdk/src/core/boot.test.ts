@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 
 import { boot } from './boot.js';
 import { RuntimeImpl } from './runtime.js';
+import { linkHd2d } from './hd2d-link.js';
 import { createShimHostV1 } from '../shim-core/host.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 import * as thumbnail from '../saves/thumbnail.js';
@@ -54,6 +55,7 @@ async function start(options: { helloBuild?: 'draft' | 'test' | 'published'; mig
 describe('boot', () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    vi.useRealTimers();
     window.history.replaceState({}, '', '/');
     document.body.replaceChildren();
   });
@@ -137,6 +139,193 @@ describe('boot', () => {
     runtime.dispose();
   });
 
+  it('does not sample a capture overlay that appears after a report frame is scheduled', async () => {
+    let now = 0;
+    vi.spyOn(performance, 'now').mockImplementation(() => now);
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(undefined);
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      drawImage: vi.fn(),
+    } as unknown as CanvasRenderingContext2D);
+    const { runtime } = await start();
+    const game = runtime as RuntimeImpl<unknown, unknown>;
+    let release: (() => void) | undefined;
+    try {
+      game.render();
+      const bitmap = { width: 320, height: 180 } as ImageBitmap;
+      release = reportEncoding.createReportViewHold(bitmap)();
+      await Promise.resolve();
+      expect(snapshot).not.toHaveBeenCalled();
+
+      release();
+      release = undefined;
+      await new Promise<void>((resolve) => setImmediate(resolve));
+      now = 5_000;
+      game.render();
+      await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+    } finally {
+      release?.();
+      runtime.dispose();
+    }
+  });
+
+  it('captures the next draw after a lighting change instead of the old report frame', async () => {
+    vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    const oldFrame = { close: vi.fn() } as unknown as ImageBitmap;
+    const freshFrame = { close: vi.fn() } as unknown as ImageBitmap;
+    const snapshot = vi
+      .spyOn(thumbnail, 'snapshotReportFrame')
+      .mockResolvedValueOnce(oldFrame)
+      .mockResolvedValueOnce(freshFrame);
+    const encode = vi
+      .spyOn(reportEncoding, 'encodeReportFrame')
+      .mockResolvedValue({ image: 'data:image/webp;base64,bmV3', fallback: false });
+    const apply = vi.fn();
+    let drawn: (() => void) | undefined;
+    const lighting = linkHd2d({
+      state: () => ({ doc: {} }),
+      apply,
+      onRendered: (callback) => {
+        drawn = callback;
+        return () => {
+          drawn = undefined;
+        };
+      },
+    });
+    const { runtime } = await start();
+    const game = runtime as RuntimeImpl<unknown, unknown>;
+    try {
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ reportCaptureFresh: true }) }),
+      );
+      game.render();
+      await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+      await Promise.resolve();
+      bridge.onMessage!(message('hd2d.apply', { doc: { lighting: 'saved' } }));
+      const request = message('capture.still', { offsetMs: 0, fresh: true });
+      bridge.onMessage!(request);
+      expect(apply).toHaveBeenCalledOnce();
+      expect(snapshot).toHaveBeenCalledOnce();
+
+      game.render();
+      expect(snapshot).toHaveBeenCalledOnce();
+      drawn!();
+      expect(snapshot).toHaveBeenCalledTimes(2);
+      expect(snapshot.mock.invocationCallOrder[1]).toBeGreaterThan(apply.mock.invocationCallOrder[0]!);
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'capture.frame',
+            replyTo: request.id,
+            payload: { image: 'data:image/webp;base64,bmV3', fallback: false, capturedAt: 1_000 },
+          }),
+        ),
+      );
+      expect(encode).toHaveBeenCalledWith(freshFrame, expect.any(Function));
+      expect(freshFrame.close).toHaveBeenCalledOnce();
+      expect(oldFrame.close).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+      lighting.unlink();
+    }
+  });
+
+  it('returns an empty fresh capture when no frame is drawn', async () => {
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame');
+    const lighting = linkHd2d({ state: () => ({ doc: {} }), apply() {}, onRendered: () => () => {} });
+    const { runtime } = await start();
+    vi.useFakeTimers();
+    try {
+      const request = message('capture.still', { offsetMs: 0, fresh: true });
+      bridge.onMessage!(request);
+      await vi.advanceTimersByTimeAsync(12_000);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'capture.frame', replyTo: request.id, payload: {} }),
+      );
+      expect(snapshot).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+      lighting.unlink();
+    }
+  });
+
+  it('does not claim freshness when a custom game has no target draw observer', async () => {
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame');
+    const lighting = linkHd2d({ state: () => ({ doc: {} }), apply() {} });
+    const { runtime } = await start();
+    try {
+      const request = message('capture.still', { offsetMs: 0, fresh: true });
+      bridge.onMessage!(request);
+      await Promise.resolve();
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'capture.frame', replyTo: request.id, payload: {} }),
+      );
+      expect(snapshot).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+      lighting.unlink();
+    }
+  });
+
+  it('cancels a fresh capture and closes a late bitmap on disposal', async () => {
+    let complete!: (bitmap: ImageBitmap) => void;
+    const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    let drawn: (() => void) | undefined;
+    const lighting = linkHd2d({
+      state: () => ({ doc: {} }),
+      apply() {},
+      onRendered: (callback) => {
+        drawn = callback;
+        return () => {
+          drawn = undefined;
+        };
+      },
+    });
+    const { runtime } = await start();
+    const request = message('capture.still', { offsetMs: 0, fresh: true });
+    bridge.onMessage!(request);
+    drawn!();
+    expect(snapshot).toHaveBeenCalled();
+    runtime.dispose();
+    const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
+    complete(bitmap);
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(bitmap.close).toHaveBeenCalledOnce();
+    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'capture.frame', replyTo: request.id }));
+    lighting.unlink();
+  });
+
+  it('cancels a fresh capture when a different scene becomes active', async () => {
+    let drawn: (() => void) | undefined;
+    const lighting = linkHd2d({
+      state: () => ({ doc: {} }),
+      apply() {},
+      onRendered: (callback) => {
+        drawn = callback;
+        return () => {
+          drawn = undefined;
+        };
+      },
+    });
+    const { runtime } = await start();
+    const request = message('capture.still', { offsetMs: 0, fresh: true });
+    bridge.onMessage!(request);
+    const next = linkHd2d({ state: () => ({ doc: {} }), apply() {} });
+    await Promise.resolve();
+    expect(drawn).toBeUndefined();
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({ t: 'capture.frame', replyTo: request.id, payload: {} }),
+    );
+    runtime.dispose();
+    lighting.unlink();
+    next.unlink();
+  });
+
   it('gates local touch and gamepad during fallback without stopping simulation', async () => {
     window.history.replaceState({}, '', '/?replay=1');
     const bitmap = { close: vi.fn() } as unknown as ImageBitmap;
@@ -147,7 +336,8 @@ describe('boot', () => {
     });
     let finish!: () => void;
     vi.spyOn(reportEncoding, 'encodeReportFrame').mockImplementation((_image, hold) => {
-      const release = hold();
+      expect(hold).toBeTypeOf('function');
+      const release = hold!();
       return new Promise((resolve) => {
         finish = () => {
           release();

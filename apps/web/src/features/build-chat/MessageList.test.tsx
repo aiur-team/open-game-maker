@@ -89,6 +89,15 @@ describe('MessageList', () => {
     expect(screen.getByRole('button', { name: 'Wooden' })).toBeInTheDocument();
   });
 
+  it('shows editor progress events without assigning a work status', () => {
+    render(
+      <MessageList editor messages={[{ ...base, id: 'm_progress', kind: 'progress', text: 'Rendered two looks' }]} />,
+    );
+
+    expect(screen.getByText('Rendered two looks')).toBeVisible();
+    expect(screen.queryByRole('img', { name: 'In progress' })).not.toBeInTheDocument();
+  });
+
   it('loads the command budget and posts the selected option through the row', async () => {
     const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockResolvedValue(undefined);
     const fetchMock = vi.fn(async (input: string | URL | Request) => {

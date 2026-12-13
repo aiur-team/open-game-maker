@@ -159,6 +159,17 @@ describe('Hd2dPanel', () => {
     expect(screen.getByRole('button', { name: 'Save lighting' })).toHaveProperty('disabled', false);
   });
 
+  it('disables detailed lighting controls until a pending save finishes', async () => {
+    let finish!: (saved: boolean) => void;
+    const onSave = () => new Promise<boolean>((resolve) => (finish = resolve));
+    render(<Hd2dPanel report={{ doc: scene() }} apply={vi.fn()} onSave={onSave} details={{ onClose: vi.fn() }} />);
+    fireEvent.change(slider('Beams'), { target: { value: '9' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save lighting' }));
+    expect(slider('Beams')).toBeDisabled();
+    await act(async () => finish(true));
+    expect(slider('Beams')).toBeEnabled();
+  });
+
   // After a save the agent rebuilds and the frame remounts: the new game reports the saved look, which the panel sent.
   it('comes back after the game remounts with a document it sent before', () => {
     const apply = vi.fn();

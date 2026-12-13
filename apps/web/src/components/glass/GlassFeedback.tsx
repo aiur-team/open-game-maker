@@ -2,7 +2,7 @@ import type { ComponentPropsWithRef, ReactNode } from 'react';
 import { GlassPane } from './Glass';
 import './glass-feedback.css';
 
-type ChatStepProps = ComponentPropsWithRef<'div'> & { state: 'done' | 'working' };
+type ChatStepProps = ComponentPropsWithRef<'div'> & { state: 'done' | 'working' | 'reported' };
 
 export function GlassChatStep({ state, children, className, ...props }: ChatStepProps) {
   return (
@@ -24,7 +24,12 @@ export function GlassChatStep({ state, children, className, ...props }: ChatStep
           <path d="M5 12.5l4.5 4.5L19 7.5" />
         </svg>
       ) : (
-        <span className="ogm-glass-chat-step-dot" role="img" aria-label="In progress" />
+        <span
+          className="ogm-glass-chat-step-dot"
+          role={state === 'working' ? 'img' : undefined}
+          aria-label={state === 'working' ? 'In progress' : undefined}
+          aria-hidden={state === 'reported' || undefined}
+        />
       )}
       {children}
     </div>

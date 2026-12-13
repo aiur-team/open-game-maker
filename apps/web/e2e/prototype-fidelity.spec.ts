@@ -176,8 +176,7 @@ test('keeps the editor preview usable on a landscape phone', async ({ browser, p
   try {
     await prepareEditor(page, reference);
     const stage = await page.locator('.game-stage').boundingBox();
-    /* The turned phone previews the wide game across the whole page under the top bar (#1295). */
-    expect(stage!.width).toBeGreaterThanOrEqual(843);
+    expect(stage!.width).toBeCloseTo(524, 0);
     expect(stage!.y + stage!.height).toBeGreaterThanOrEqual(389);
   } finally {
     await reference.context().close();
@@ -391,12 +390,16 @@ async function prepareEditor(app: Page, reference: Page): Promise<Masks> {
   }
   await expect(app.locator('.edit-workspace')).toBeVisible();
   await expect(reference.locator('#editor')).toBeVisible();
-  /* The chat waits behind its bubble (#1295), so the preview fills the page. */
-  await expect(app.locator('.edit-workspace-chat')).toBeHidden();
-  await expect(app.getByRole('button', { name: 'Chat' })).toBeVisible();
+  await expect(app.locator('.edit-workspace-chat aiur-composer')).toBeVisible();
   const frame = await app.locator('.game-stage').boundingBox();
   const viewport = app.viewportSize()!;
-  expect(frame!.width).toBeGreaterThanOrEqual(viewport.width - 1);
+  const dock = app.locator('.edit-workspace[data-chat-docked] .edit-workspace-chat');
+  if ((await dock.count()) > 0) {
+    const chat = await dock.boundingBox();
+    expect(Math.abs(frame!.x + frame!.width - chat!.x)).toBeLessThan(2);
+  } else {
+    expect(frame!.width).toBeGreaterThanOrEqual(viewport.width - 1);
+  }
   expect(frame!.y + frame!.height).toBeGreaterThanOrEqual(viewport.height - 1);
   return { app: [app.locator('.game-stage')], reference: [reference.locator('#stage')] };
 }

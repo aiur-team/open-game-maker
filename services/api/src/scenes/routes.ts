@@ -1,7 +1,9 @@
+import { and, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import { z } from 'zod';
 
 import { SceneDocSchema, SceneIdSchema, type AssetsLock, type SceneDoc } from '@ogm/contracts';
+import { schema, type Db } from '@ogm/db';
 import { InvalidSceneError, SceneBaseUnavailableError } from '@ogm/design-log';
 
 import { HttpError } from '../app/errors.js';
@@ -11,7 +13,15 @@ import { authorizedGame } from '../games/authorize.js';
 import type { GameRow } from '../games/games.js';
 import { daemonRowForGame } from '../jobs/daemons.js';
 import { readGameLock, readSceneFiles } from '../scenery/source.js';
-import { creatorAuthor, readScene, seedRefusal, seedScene, writeScene, type SceneStore } from './store.js';
+import {
+  creatorAuthor,
+  readScene,
+  SceneAlreadyExistsError,
+  seedRefusal,
+  seedScene,
+  writeScene,
+  type SceneStore,
+} from './store.js';
 
 export const prefix = '/api/v1';
 
@@ -20,6 +30,18 @@ function checkoutOf(c: { get(key: 'deps'): ApiBindings['Variables']['deps'] }, g
   if (!game.slug || game.githubPath == null) return undefined;
   const daemon = daemonRowForGame(c.get('deps').db, game.id);
   return daemon ? { checkout: daemon.checkoutPath, path: game.githubPath } : undefined;
+}
+
+/** A scene can still carry a game's previous slug after a rename. */
+function matchesGameSlug(db: Db, game: GameRow, slug: string): boolean {
+  return (
+    slug === game.slug ||
+    db
+      .select({ slug: schema.gameSlugs.slug })
+      .from(schema.gameSlugs)
+      .where(and(eq(schema.gameSlugs.slug, slug), eq(schema.gameSlugs.gameId, game.id)))
+      .get() !== undefined
+  );
 }
 
 /** The shared store for a scene, started from the repository's copy the first time anyone opens it. */
@@ -34,7 +56,8 @@ export async function sharedScene(
   const target = checkoutOf(c, game);
   const files = target ? await readSceneFiles(target.checkout, target.path, scene).catch(() => undefined) : undefined;
   /* A scene file copied from another game must not become this game's shared scene. */
-  if (!files || !game.slug || seedRefusal(files, { game: game.slug, scene })) return undefined;
+  if (!files || !matchesGameSlug(db, game, files.head.doc.game)) return undefined;
+  if (seedRefusal(files, { game: files.head.doc.game, scene })) return undefined;
   return seedScene(db, game.id, files, new Date());
 }
 
@@ -77,6 +100,7 @@ const SaveSchema = z.strictObject({
   baseRev: z.number().int().nonnegative(),
   doc: SceneDocSchema,
   label: z.string().max(200).optional(),
+  createOnly: z.literal(true).optional(),
 });
 
 export default new Hono<ApiBindings>()
@@ -101,7 +125,13 @@ export default new Hono<ApiBindings>()
     }
     const last = store.log.at(-1);
     c.header('Cache-Control', 'private, no-store');
-    return c.json({ rev: store.head.rev, doc: store.head.doc, author: last?.author ?? null, sprites });
+    return c.json({
+      rev: store.head.rev,
+      doc: store.head.doc,
+      name: store.name,
+      author: last?.author ?? null,
+      sprites,
+    });
   })
   .post('/games/:gameId/editor/scenes/:scene/revisions', async (c) => {
     const game = authorizedGame(c, 'game.edit');
@@ -109,28 +139,43 @@ export default new Hono<ApiBindings>()
     const scene = SceneIdSchema.safeParse(c.req.param('scene'));
     const body = SaveSchema.safeParse(await c.req.json().catch(() => undefined));
     if (!scene.success || !body.success) throw new HttpError(400, 'invalid_request');
-    const { doc, baseRev, label } = body.data;
+    const { doc: submitted, baseRev, label, createOnly } = body.data;
     const existing = await sharedScene(c, game, scene.data);
-    if (!existing) throw new HttpError(404, 'scene_not_found');
-    if (doc.scene !== scene.data || doc.game !== existing.head.doc.game) throw new HttpError(400, 'invalid_request');
+    if (!existing && !createOnly) throw new HttpError(404, 'scene_not_found');
+    if (submitted.scene !== scene.data || (createOnly && baseRev !== 0)) throw new HttpError(400, 'invalid_request');
+    const db = c.get('deps').db;
+    let doc = submitted;
+    if (createOnly) {
+      if (!game.slug || !matchesGameSlug(db, game, submitted.game)) throw new HttpError(400, 'invalid_request');
+      if (existing) throw new HttpError(409, 'scene_conflict');
+      if (submitted.game !== game.slug) doc = { ...submitted, game: game.slug };
+    } else if (submitted.game !== existing?.head.doc.game) {
+      throw new HttpError(400, 'invalid_request');
+    }
     let result;
     try {
-      result = writeScene(c.get('deps').db, game.id, {
+      result = writeScene(db, game.id, {
         doc,
         baseRev,
         author: creatorAuthor(principal.displayName),
         source: 'editor',
         label: label ?? '',
         now: new Date(),
+        createOnly,
       });
     } catch (error) {
-      if (error instanceof InvalidSceneError || error instanceof SceneBaseUnavailableError) {
+      if (
+        error instanceof InvalidSceneError ||
+        error instanceof SceneBaseUnavailableError ||
+        error instanceof SceneAlreadyExistsError
+      ) {
         throw new HttpError(409, 'scene_conflict');
       }
       throw error;
     }
     /* A creator's write is never refused (#1207: Kevin's edit wins); a failed result here is a store bug. */
     if (!result.ok) throw new HttpError(409, 'scene_conflict');
+    if (createOnly && !result.revision) throw new HttpError(400, 'invalid_request');
     c.header('Cache-Control', 'private, no-store');
     return c.json({ rev: result.head.rev, doc: result.head.doc, saved: result.revision !== null });
   });

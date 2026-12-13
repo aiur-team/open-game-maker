@@ -150,6 +150,12 @@ function renderGame(entry = '/g/game', client = new QueryClient({ defaultOptions
   );
 }
 
+async function openEditorTool(name: 'Place' | 'Select') {
+  const tool = within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name });
+  await waitFor(() => expect(tool).toBeEnabled());
+  fireEvent.click(tool);
+}
+
 beforeEach(() => {
   branchList.value = undefined;
   preview.mountSceneryPreview.mockReturnValue(host.controller);
@@ -338,6 +344,7 @@ describe('GameScreen previews', () => {
     vi.spyOn(image, 'getBoundingClientRect').mockReturnValue({ width: 100, height: 100 } as DOMRect);
     fireEvent.load(image);
     await waitFor(() => expect(editorApi.getFallbackPalette).toHaveBeenCalled());
+    await openEditorTool('Place');
     fireEvent.pointerDown(await screen.findByRole('button', { name: 'Forest trees' }, { timeout: 5_000 }), {
       pointerId: 1,
     });
@@ -402,9 +409,10 @@ describe('GameScreen previews', () => {
       }),
     );
     await waitFor(() => expect(editorApi.getScenerySource).toHaveBeenCalledWith('game', 'main', 'preview-1'));
-    const item = await screen.findByRole('button', { name: 'Skeleton' });
+    const strip = within(await screen.findByRole('group', { name: 'Scenes and assets' }));
+    const item = await strip.findByRole('button', { name: 'Skeleton' });
     expect(item.querySelector('img')).toHaveAttribute('src', 'http://127.0.0.1:10000/p/game/pv-1/art/skeleton.png');
-    fireEvent.pointerDown(item, { pointerId: 1 });
+    fireEvent.click(item);
     const canvas = screen.getByLabelText('Editor canvas');
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
     fireEvent.pointerDown(canvas, { clientX: 25, clientY: 50, pointerId: 2 });
@@ -465,6 +473,7 @@ describe('GameScreen previews', () => {
         },
       }),
     );
+    await openEditorTool('Place');
     fireEvent.pointerDown(await screen.findByRole('button', { name: 'Skeleton' }), { pointerId: 1 });
     const canvas = screen.getByLabelText('Editor canvas');
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
@@ -519,7 +528,9 @@ describe('GameScreen previews', () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByLabelText('Game editor'));
+    await openEditorTool('Place');
+    const place = within(screen.getByRole('toolbar', { name: 'Tools' })).getByRole('button', { name: 'Place' });
+    expect(place).toHaveAttribute('aria-pressed', 'true');
     const grass = await screen.findByRole('button', { name: 'Grass' });
     expect(screen.getByRole('button', { name: 'Light' })).toBeVisible();
     fireEvent.pointerDown(grass, { pointerId: 1 });
@@ -532,11 +543,13 @@ describe('GameScreen previews', () => {
     expect(fallbackAdmission.admitJob.mock.calls[0]?.[0].plan.summary).toContain('scenery-band:grass');
     fireEvent.pointerDown(grass, { pointerId: 3 });
     expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Menu' })).getByRole('button', { name: 'Play' }));
     await waitFor(() => expect(host.controller.setMode).toHaveBeenLastCalledWith('play'));
     expect(screen.queryByLabelText('Editor canvas')).toBeNull();
+    expect(place).toHaveAttribute('aria-pressed', 'false');
   });
-  it('shows the editor rail, chat, scenes and library without manifest editor declarations', async () => {
+  it('shows the editor rail, chat, scene and asset strip, and picker without manifest editor declarations', async () => {
     editorApi.getFallbackPalette.mockResolvedValue({
       mode: 'request',
       palette: {
@@ -570,11 +583,19 @@ describe('GameScreen previews', () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByLabelText('Game editor'));
-    expect(await screen.findByRole('button', { name: 'Tree' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Chat' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Scenes' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Library' })).toBeVisible();
+    const tools = within(screen.getByRole('toolbar', { name: 'Tools' }));
+    expect(tools.getByRole('button', { name: 'Scenes' })).toBeEnabled();
+    for (const name of ['Paint terrain', 'Erase', 'Undo']) {
+      expect(tools.getByRole('button', { name })).toBeDisabled();
+    }
+    const strip = within(screen.getByRole('group', { name: 'Scenes and assets' }));
+    expect(strip.getByRole('button', { name: /^Cellar entry/ })).toBeVisible();
+    expect(strip.getByRole('button', { name: 'Tree' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Search assets' }));
+    expect(
+      within(screen.getByRole('dialog', { name: 'Map' })).getByRole('searchbox', { name: 'Search' }),
+    ).toBeVisible();
   });
   it('loads matching scenery thumbnail sources without restarting a running build', async () => {
     let finish!: (value: unknown) => void;
@@ -717,14 +738,15 @@ describe('GameScreen previews', () => {
         },
       }),
     );
-    fireEvent.click(await screen.findByRole('button', { name: /^Play$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(within(screen.getByRole('group', { name: 'Menu' })).getByRole('button', { name: 'Play' }));
     fireEvent.click(screen.getByRole('button', { name: /^Menu$/ }));
     const pause = await screen.findByRole('dialog', { name: 'Paused' });
     fireEvent.click(within(pause).getByRole('button', { name: 'More' }));
     expect(await screen.findByRole('button', { name: 'Accessibility' })).toBeVisible();
   });
 
-  it('requests a scenery placement before a playable build', async () => {
+  it('requests a scenery placement from Editor Picks before a playable build', async () => {
     editorApi.getDesignSnapshot.mockResolvedValue({
       rev: 0,
       buildId: editorApi.NO_BUILD_ID,
@@ -740,7 +762,13 @@ describe('GameScreen previews', () => {
       },
       assets: [],
     });
-    renderGame('/g/game?mode=edit');
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData<EditorLibrary>(['editor', 'library', 'game'], {
+      groups: [{ id: 'props', label: 'Props' }],
+      packs: [{ id: 'pack', label: 'Pack' }],
+      items: [{ id: 'chest', label: 'Chest', pack: 'pack', group: 'props', tag: 'Chest' }],
+    });
+    renderGame('/g/game?mode=edit', client);
     await waitFor(() => expect(preview.mountSceneryPreview).toHaveBeenCalled());
     act(() =>
       preview.mountSceneryPreview.mock.calls.at(-1)?.[3]({
@@ -760,7 +788,9 @@ describe('GameScreen previews', () => {
         },
       }),
     );
-    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Tree' }), { pointerId: 1 });
+    fireEvent.click(await screen.findByRole('button', { name: 'Search assets' }));
+    const picks = within(screen.getByRole('dialog', { name: 'Map' }));
+    fireEvent.click(await picks.findByRole('button', { name: 'Tree' }));
     const canvas = await screen.findByLabelText('Editor canvas');
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
     fireEvent.pointerDown(canvas, { pointerId: 2, clientX: 50, clientY: 50 });
@@ -804,6 +834,7 @@ describe('GameScreen previews', () => {
         },
       }),
     );
+    await openEditorTool('Place');
     fireEvent.pointerDown(await screen.findByRole('button', { name: 'Path' }), { pointerId: 1 });
     const canvas = await screen.findByLabelText('Editor canvas');
     vi.spyOn(canvas, 'getBoundingClientRect').mockReturnValue({ left: 0, top: 0, width: 100, height: 100 } as DOMRect);
@@ -850,6 +881,8 @@ describe('GameScreen previews', () => {
         },
       }),
     );
+    await openEditorTool('Select');
+    fireEvent.click(await screen.findByRole('button', { name: 'Light' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Cave' }));
     await waitFor(() => expect(fallbackAdmission.admitJob).toHaveBeenCalledOnce());
     expect(fallbackAdmission.admitJob.mock.calls[0]?.[0].plan.summary).toContain('lighting to cave');

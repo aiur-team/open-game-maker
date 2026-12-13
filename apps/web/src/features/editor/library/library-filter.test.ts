@@ -69,6 +69,13 @@ describe('library filter', () => {
     expect(finerChips(library, { group: 'fences', query: '' })).toEqual([]);
   });
 
+  it('offers a named pack filter when a kind also includes a prefab without a pack', () => {
+    const mixed = { ...library, items: [...library.items, item('Prefab fence', 'fences', 'Fence', '')] };
+    const filter = { group: 'fences', query: '' };
+    expect(finerChips(mixed, filter)).toEqual([{ step: 'pack', value: 'rural', label: 'Zombie Rural', count: 2 }]);
+    expect(filterLibrary(mixed, filter).map(({ id }) => id)).toContain('Prefab fence');
+  });
+
   it('combines finer chips across steps and toggles a chip off with a second tap', () => {
     const trees = toggleChip({ group: 'nature', query: '' }, { step: 'tag', value: 'Tree' });
     const ruralTrees = toggleChip(trees, { step: 'pack', value: 'rural' });

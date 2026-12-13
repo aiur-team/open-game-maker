@@ -1,5 +1,8 @@
 export const EDITOR_FOCUS_ZONES = {
   bar: 'editor-bar',
+  tools: 'editor-tools',
+  scenes: 'editor-scenes',
+  panels: 'editor-panels',
   rail: 'editor-rail',
   palette: 'editor-palette',
   canvas: 'editor-canvas',

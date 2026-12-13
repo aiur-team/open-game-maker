@@ -1,0 +1,97 @@
+.ogm-glass-pane.ogm-editor-strip {
+  --ogm-editor-tile-size: 64px;
+  --ogm-editor-strip-gap: 8px;
+  --ogm-editor-strip-radius: 22px;
+  --ogm-editor-tile-ring-room: calc(var(--ogm-component-focus-width) + var(--ogm-component-focus-offset));
+  display: flex;
+  min-inline-size: 0;
+  align-items: center;
+  gap: var(--ogm-editor-strip-gap);
+  overflow: hidden;
+  padding: var(--ogm-editor-strip-gap);
+  border-radius: var(--ogm-editor-strip-radius);
+}
+
+.ogm-glass-pane.ogm-editor-strip::before {
+  background: var(--ogm-glass-edge);
+}
+
+.ogm-editor-strip-thumbnails {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: calc(
+    4 * var(--ogm-editor-tile-size) + 3 * var(--ogm-editor-strip-gap) + 2 * var(--ogm-editor-tile-ring-room)
+  );
+  gap: var(--ogm-editor-strip-gap);
+  overflow-x: auto;
+  scrollbar-width: none;
+  /* Keep the selection and keyboard focus rings inside the scrolling area. */
+  margin: calc(-1 * var(--ogm-editor-tile-ring-room));
+  padding: var(--ogm-editor-tile-ring-room);
+  scroll-padding-inline: var(--ogm-editor-tile-ring-room);
+}
+
+.ogm-glass-button.ogm-editor-strip-tile {
+  display: grid;
+  flex: none;
+  inline-size: var(--ogm-editor-tile-size);
+  block-size: var(--ogm-editor-tile-size);
+  place-items: center;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--ogm-ink-ink) 16%, transparent);
+  border-radius: var(--ogm-component-tag-radius);
+  background: var(--ogm-ground-night-2);
+  font: 700 28px var(--ogm-font-display);
+}
+
+.ogm-glass-button.ogm-editor-strip-tile[aria-pressed='true'] {
+  box-shadow: 0 0 0 3px var(--ogm-role-create);
+}
+
+.ogm-editor-strip-tile img {
+  display: block;
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+}
+
+.ogm-editor-strip-tile > img[hidden],
+.ogm-editor-strip-tile > img:not([hidden]) + .ogm-editor-strip-fallback {
+  display: none;
+}
+
+.ogm-editor-strip-fallback {
+  display: grid;
+  inline-size: 100%;
+  block-size: 100%;
+  place-items: center;
+}
+
+.ogm-editor-strip-fallback > * {
+  max-inline-size: 100%;
+  max-block-size: 100%;
+}
+
+.ogm-editor-strip-fallback[data-text] {
+  box-sizing: border-box;
+  padding-inline: 4px;
+  font: var(--ogm-component-option-font);
+  text-align: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ogm-glass-button.ogm-editor-strip-search {
+  /* Four 64px thumbnails and Search use 2px of the trailing padding in the 390px artboard. */
+  margin-inline-end: -2px;
+  background: var(--ogm-component-button-fill);
+}
+
+@media (min-width: 1024px) {
+  .ogm-glass-pane.ogm-editor-strip {
+    --ogm-editor-tile-size: 76px;
+    --ogm-editor-strip-gap: 10px;
+    --ogm-editor-strip-radius: 24px;
+  }
+}

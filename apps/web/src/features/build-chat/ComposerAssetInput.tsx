@@ -1,4 +1,4 @@
-import { createElement, useLayoutEffect, useState, type KeyboardEvent, type RefObject } from 'react';
+import { createElement, useLayoutEffect, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 import { defineComposer, type AiurComposer as ComposerElement, type ComposerErrorDetail } from '@aiur/conversation';
 
 import { GlassAssetChip, GlassOrb } from '../../components/glass';
@@ -9,8 +9,8 @@ import { ComposerAssetDrawer, type ComposerAssetGame } from './ComposerAssetDraw
 const slotStyles = `
   slot[name='asset-tags'] { display:contents; }
   slot[name='asset-send'] { display:none; }
-  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-live])) .send:disabled { display:none; }
-  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-live])) .send:disabled + slot[name='asset-send'] { display:contents; }
+  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-starting], [data-voice-live])) .send:disabled { display:none; }
+  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-starting], [data-voice-live])) textarea:not([readonly]) ~ .send:disabled + slot[name='asset-send'] { display:contents; }
   ::slotted([slot='asset-send']) { order:5; }
 `;
 
@@ -22,6 +22,8 @@ export function ComposerAssetInput({
   attachmentsEnabled,
   draftKey,
   game,
+  editorSheet,
+  children,
 }: {
   composer: RefObject<ComposerElement | null>;
   sending: RefObject<boolean>;
@@ -30,6 +32,8 @@ export function ComposerAssetInput({
   attachmentsEnabled: boolean;
   draftKey: string;
   game?: ComposerAssetGame;
+  editorSheet?: boolean;
+  children?: ReactNode;
 }) {
   const assets = useChatAssets(draftKey);
   const [open, setOpen] = useState(false);
@@ -112,8 +116,10 @@ export function ComposerAssetInput({
           ref: composer,
           placeholder,
           'data-asset-tags': showTags ? '' : undefined,
+          'data-editor-sheet': editorSheet ? '' : undefined,
           onKeyDownCapture: sendTagsOnEnter,
         },
+        children,
         showTags && (
           <div className="composer-asset-tags" slot="asset-tags" aria-label="Tagged assets">
             {assets.map((asset) => (
@@ -166,7 +172,9 @@ function canSendOnlyTags(element: ComposerElement): boolean {
     !element.disabled &&
     !element.value.trim() &&
     !element.attachments.length &&
+    !element.shadowRoot?.querySelector('textarea')?.readOnly &&
     !element.hasAttribute('data-recording') &&
+    !element.hasAttribute('data-voice-starting') &&
     !element.hasAttribute('data-voice-live')
   );
 }

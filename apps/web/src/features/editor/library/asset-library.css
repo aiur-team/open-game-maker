@@ -3,6 +3,28 @@
   display: contents;
 }
 
+.ogm-dialog.editor-picks-dialog {
+  width: min(880px, 100%);
+  height: min(66%, 640px);
+  margin-inline: auto;
+  padding-bottom: var(--safe-b);
+}
+
+.editor-picks-content {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  padding: 0 max(12px, var(--safe-r)) 12px max(12px, var(--safe-l));
+}
+
+.editor-picks-close {
+  position: absolute;
+  top: 8px;
+  right: max(12px, var(--safe-r));
+}
+
 .asset-library-layer > .asset-library {
   /* Dark glass, as in the approved mock; the edit page's light theme remaps --ink and --paper-2. */
   --ink: var(--cream);
@@ -28,7 +50,7 @@
   height: min(60%, 640px);
 }
 
-.asset-library-handle {
+.ogm-glass-button.asset-library-handle {
   flex: none;
   width: 64px;
   height: 18px;
@@ -167,7 +189,7 @@
 }
 
 /* While a piece is armed, the next tap on the game places it. */
-.asset-library-target {
+.ogm-glass-button.asset-library-target {
   position: absolute;
   z-index: 3;
   inset: 0;

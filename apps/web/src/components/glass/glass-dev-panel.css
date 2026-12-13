@@ -3,6 +3,61 @@
   flex-direction: column;
   overflow: hidden;
 }
+
+.ogm-glass-pane.ogm-dev-panel[data-layout] {
+  --ogm-dev-panel-layout: bottom;
+  position: absolute;
+  right: max(0px, var(--safe-r, 0px));
+  bottom: 0;
+  width: min(420px, 100%);
+  max-height: 100%;
+  border-radius: 26px 26px 0 0;
+  pointer-events: auto;
+  --ogm-dev-panel-footer-bottom: max(12px, var(--safe-b, 0px));
+}
+
+@media (min-width: 960px) {
+  .ogm-glass-pane.ogm-dev-panel.ogm-dev-panel-map {
+    --ogm-dev-panel-layout: side;
+  }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .ogm-glass-pane.ogm-dev-panel[data-layout] {
+    inset-inline: 0;
+    width: auto;
+    max-height: 51.42%;
+  }
+  .ogm-glass-pane.ogm-dev-panel:is(
+      .ogm-dev-panel-map,
+      .ogm-dev-panel-arena,
+      .ogm-dev-panel-visuals
+    )[data-expanded='true'] {
+    height: 51.42%;
+  }
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .ogm-glass-pane.ogm-dev-panel[data-layout] {
+    --ogm-dev-panel-layout: side;
+    width: min(340px, 100%);
+    border-radius: 26px 0 0 26px;
+  }
+  .ogm-glass-pane.ogm-dev-panel:is(
+      .ogm-dev-panel-map,
+      .ogm-dev-panel-arena,
+      .ogm-dev-panel-visuals
+    )[data-expanded='true'] {
+    height: 100%;
+    border-radius: 0;
+  }
+  .ogm-dev-panel .ogm-dev-panel-header {
+    padding-block: 8px 4px;
+  }
+  .ogm-dev-panel .ogm-dev-panel-actions {
+    padding: 6px 10px max(8px, var(--safe-b, 0px));
+  }
+}
 .ogm-dev-panel-header {
   display: flex;
   align-items: center;
@@ -53,6 +108,13 @@
   min-height: 0;
   overflow-y: auto;
   padding: 0 12px 10px;
+  touch-action: pan-y;
+}
+.ogm-dev-panel-map .ogm-dev-panel-body {
+  gap: 10px;
+}
+.ogm-dev-panel-arena .ogm-dev-panel-body {
+  gap: 12px;
 }
 .ogm-dev-panel-actions {
   display: flex;
@@ -173,8 +235,32 @@
 }
 .ogm-glass-button.ogm-size-sm.ogm-dev-action {
   gap: 8px;
+  min-height: 44px;
   padding: 0 14px;
   font: 700 calc(14px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+}
+.ogm-glass-button.ogm-dev-action.ogm-tone-glass {
+  background: var(--ogm-glass-gloss), var(--ogm-component-dev-action-fill);
+  border-color: var(--ogm-component-dev-action-edge);
+  box-shadow: none;
+}
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .ogm-dev-panel-arena .ogm-dev-control {
+    min-height: 38px;
+    padding-block: 2px;
+  }
+  .ogm-dev-panel-arena .ogm-dev-control-group {
+    gap: 6px;
+  }
+  .ogm-dev-panel-arena .ogm-dev-control-label {
+    flex-basis: 84px;
+    font-size: calc(13px * var(--ogm-text-scale, 1));
+  }
+  .ogm-dev-panel-arena .ogm-glass-slider {
+    --ogm-component-slider-height: 20px;
+    --ogm-component-slider-knob-offset: -6px;
+  }
 }
 
 .ogm-editor-picks {
@@ -205,4 +291,61 @@
 }
 .ogm-glass-orb.ogm-editor-pick[aria-pressed='true'] {
   box-shadow: 0 8px 20px -8px color-mix(in srgb, var(--ogm-ink-ink) 60%, transparent);
+}
+@media (orientation: portrait) {
+  .ogm-editor-picks:has([data-editor-pick='arena'][aria-pressed='true']) .ogm-editor-pick > svg {
+    width: 22px;
+    height: 22px;
+  }
+}
+
+.ogm-editor-compare {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  overflow: hidden;
+  pointer-events: none;
+}
+.ogm-editor-compare-before {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ogm-editor-compare-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+  box-shadow: var(--ogm-component-dev-compare-line-shadow);
+}
+.ogm-editor-compare .ogm-editor-compare-handle {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+  touch-action: none;
+  pointer-events: auto;
+}
+.ogm-editor-compare-tag {
+  position: absolute;
+  top: calc(var(--safe-t, 0px) + 66px);
+}
+.ogm-editor-compare-tag.is-saved {
+  left: 120px;
+}
+.ogm-editor-compare-tag.is-now {
+  right: 12px;
+}
+
+.ogm-editor-compare-tag.ogm-glass-tag {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--ogm-component-dev-compare-label-fill);
+  color: var(--ogm-ink-ink);
+  font: 800 calc(11px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  letter-spacing: 0.08em;
 }

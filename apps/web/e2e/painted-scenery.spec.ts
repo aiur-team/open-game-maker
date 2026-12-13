@@ -66,19 +66,21 @@ test('edits a painted backdrop and its cut-out items', async ({ page }, testInfo
     return route.fallback();
   });
   await page.goto('/g/game?mode=edit&test&v=draft');
-  await page.getByLabel('Game editor').click();
+  await page.getByRole('toolbar', { name: 'Tools' }).getByRole('button', { name: 'Place', exact: true }).click();
   await expect(page.getByLabel('Scene items')).toContainText('forest', { timeout: 30_000 });
   await expect(page.locator('.game-frame canvas')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('painted-before.png') });
-  await page.getByRole('button', { name: 'clearing', exact: true }).click();
+  await page.locator('.editor-palette').getByRole('button', { name: 'clearing', exact: true }).click();
   await expect(page.getByLabel('Scene items')).toContainText('clearing');
   await page.screenshot({ path: testInfo.outputPath('painted-after.png') });
+  await editor.click();
+
   const canvas = page.getByLabel('Editor canvas');
   const bounds = (await canvas.boundingBox())!;
   const scale = Math.min(bounds.width / 640, bounds.height / 480);
-  const x = bounds.x + (bounds.width - 640 * scale) / 2 + 200 * scale;
-  const y = bounds.y + (bounds.height - 480 * scale) / 2 + 250 * scale;
-  await page.mouse.click(x, y);
+  await canvas.click({
+    position: { x: (bounds.width - 640 * scale) / 2 + 200 * scale, y: (bounds.height - 480 * scale) / 2 + 250 * scale },
+  });
   const handle = page.getByRole('button', { name: 'Move scenery:tree', exact: true });
   await expect(handle).toBeVisible();
   const handleBox = (await handle.boundingBox())!;

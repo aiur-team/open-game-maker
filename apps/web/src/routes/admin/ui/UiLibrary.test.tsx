@@ -10,6 +10,8 @@ import * as catalogueApi from '../../catalogue/api';
 import { COLLECTIONS } from './catalogue';
 import { UiLibrary } from './UiLibrary';
 
+vi.mock('../../../components/asset-browser/AssetBrowser', () => ({ AssetBrowser: () => null }));
+
 vi.mock('../../../components/glass/catalogue/animation-stage', () => ({
   AnimationStage: class {
     load = vi.fn().mockResolvedValue(undefined);
@@ -71,6 +73,21 @@ describe('UI library catalogue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
     const specimens = [...document.querySelectorAll('.ui-specimen')];
     expect(specimens.every((s) => s.classList.contains('is-light') && s.classList.contains('is-phone'))).toBe(true);
+  });
+
+  it('keeps file uploads out of the editor composer specimen', () => {
+    render(
+      <MemoryRouter>
+        <UiLibrary />
+      </MemoryRouter>,
+    );
+    const specimen = screen.getByTestId('specimen-editor-composer');
+    fireEvent.click(within(specimen).getByRole('button', { name: 'Chat' }));
+    const composer = specimen.querySelector('aiur-composer')!;
+    fireEvent.click(composer.shadowRoot!.querySelector('[part="attach"]')!);
+
+    const drawer = screen.getByRole('dialog', { name: 'Add assets' });
+    expect(within(drawer).queryByRole('button', { name: 'Attach files' })).toBeNull();
   });
 
   it('opens the picker stories on demand and preserves swaps and undo during catalogue failures', async () => {

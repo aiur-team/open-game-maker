@@ -117,11 +117,11 @@ describe('UI library gate', () => {
     const root = repo({ 'apps/web/src/routes/Screen.tsx': 'export const S = () => null;\n' });
     writeFileSync(
       join(root, 'apps/web/src/routes/Screen.tsx'),
-      'export const S = () => (\n  <GlassPane>\n    <GlassButton>Go</GlassButton>\n    <div style={{ color: "#f00" }} />\n  </GlassPane>\n);\n',
+      'export const S = () => (\n  <GlassPane>\n    <GlassEditorStrip />\n    <GlassButton>Go</GlassButton>\n    <div style={{ color: "#f00" }} />\n  </GlassPane>\n);\n',
     );
     expect(card(root, 'HEAD')).toEqual({
-      components: ['GlassButton', 'GlassPane'],
-      outside_library: [{ file: 'apps/web/src/routes/Screen.tsx', line: 4, rule: 'raw-colour' }],
+      components: ['GlassButton', 'GlassEditorStrip', 'GlassPane'],
+      outside_library: [{ file: 'apps/web/src/routes/Screen.tsx', line: 5, rule: 'raw-colour' }],
     });
   });
 });

@@ -26,7 +26,7 @@ export function Rail({
   onChange(id: string): void;
 }) {
   return (
-    <FocusZone id={EDITOR_FOCUS_ZONES.rail} className="editor-rail">
+    <FocusZone id={EDITOR_FOCUS_ZONES.rail} className="editor-rail" domNavigation="horizontal">
       {categories.map((category) => {
         const item = items.find(
           (candidate) =>

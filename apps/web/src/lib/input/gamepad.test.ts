@@ -72,6 +72,26 @@ describe('gamepad poller', () => {
     expect(click).toHaveBeenCalledOnce();
   });
 
+  it('activates a focused composer shadow button and lets Back reach the sheet', () => {
+    const composer = document.createElement('aiur-composer');
+    const button = document.createElement('button');
+    const click = vi.fn();
+    composer.id = 'composer';
+    composer.attachShadow({ mode: 'open' }).append(button);
+    document.body.append(composer);
+    button.addEventListener('click', click);
+    button.focus();
+    expect(document.activeElement).toBe(composer);
+
+    setButton(0, true);
+    frame(0);
+    setButton(1, true);
+    frame(16);
+
+    expect(click).toHaveBeenCalledOnce();
+    expect(keys).toEqual(['composer:Enter', 'composer:Escape']);
+  });
+
   it('sends nothing to the menus in play mode but still hands frames to the game', () => {
     const frames: number[] = [];
     input.onFrame((f) => frames.push(f.t));

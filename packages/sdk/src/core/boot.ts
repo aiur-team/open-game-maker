@@ -7,6 +7,7 @@ import { openGameBridge } from '@ogm/iframe-bridge';
 import { createArenaSession } from './arena-session.js';
 import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
+import { createFreshStillCapture } from './fresh-still.js';
 import { linkedHd2d, watchHd2d } from './hd2d-link.js';
 import { SdkHostApi, type SendEnvelope } from './host-api.js';
 import { RuntimeImpl, type BuildKind, type Runtime } from './runtime.js';
@@ -22,7 +23,7 @@ import {
   thumbnailFromFrame,
 } from '../saves/thumbnail.js';
 import { createReportFrameRing } from '../saves/report-frame-ring.js';
-import { createReportViewHold, encodeReportFrame } from '../saves/report-frame-encoding.js';
+import { createReportViewHold, encodeReportFrame, reportViewHeld } from '../saves/report-frame-encoding.js';
 import { onThreeRender } from '../three/render-events.js';
 import { installQa } from './qa.js';
 import { declaredScenarios, startScenario } from './scenarios.js';
@@ -109,9 +110,31 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const saveMachineState: { current?: SaveMachine<S> } = {};
   let captureCache: { pause(): void; resume(): void } | undefined;
   let reportCache: ReturnType<typeof createReportFrameRing> | undefined;
+  let freshStillCapture: ReturnType<typeof createFreshStillCapture> | undefined;
   let reportCapturesPending = 0;
   let reportViewHold: (() => () => void) | undefined;
   let reportInputHeld = false;
+  let reportInputHolds = 0;
+  const holdReportInput = () => {
+    const active = runtimeState.current;
+    if (!active) return;
+    if (reportInputHolds === 0) {
+      reportInputHeld = true;
+      try {
+        syncLocalInputHold(active);
+      } catch (error) {
+        reportInputHeld = false;
+        throw error;
+      }
+    }
+    reportInputHolds += 1;
+  };
+  const releaseReportInput = () => {
+    if (reportInputHolds === 0 || --reportInputHolds > 0) return;
+    reportInputHeld = false;
+    const active = runtimeState.current;
+    if (active) syncLocalInputHold(active);
+  };
   let roomAttached = false;
   let roomDisconnecting = false;
   const deferredRoomMessages: HostToGame[] = [];
@@ -347,6 +370,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         stopRenderer();
       };
     };
+    const fresh = createFreshStillCapture({ holdInput: holdReportInput, releaseInput: releaseReportInput });
+    freshStillCapture = fresh;
+    runtime.addCleanup(() => fresh.dispose());
     // Only manual save slots show a thumbnail; other games must not pay for one every second.
     const thumbnails =
       !scenario && module.manifest.saves && module.manifest.manualSaveSlots
@@ -358,7 +384,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           if (!arena.active) awaitingArenaRestoreFrame = false;
           callback();
         }),
-      snapshot: snapshotReportFrame,
+      snapshot: () => (reportViewHeld() ? Promise.resolve(undefined) : snapshotReportFrame()),
     });
     reportCache = reports;
     captureCache = {
@@ -437,6 +463,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       marks,
       firstFrameSignal: true,
       reportCaptureAsync: true,
+      reportCaptureFresh: true,
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -529,28 +556,29 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         case 'hello':
           return;
         case 'capture.still': {
+          if (envelope.payload.fresh) {
+            const capture = freshStillCapture;
+            if (!capture || envelope.payload.offsetMs !== 0) {
+              send('capture.frame', {}, envelope.id);
+              return;
+            }
+            void capture
+              .capture()
+              .then((result) => {
+                if (!capture.disposed) send('capture.frame', result ?? {}, envelope.id);
+              })
+              .catch(() => {
+                /* A closed bridge cannot receive a late capture. */
+              });
+            return;
+          }
           reportCache?.pause();
           reportCapturesPending += 1;
           void (async () => {
             await reportCache?.settled();
             const current = reportCache?.atOffset(0)?.image;
             if (!reportViewHold && current)
-              reportViewHold = createReportViewHold(
-                current,
-                () => {
-                  reportInputHeld = true;
-                  try {
-                    syncLocalInputHold(active);
-                  } catch (error) {
-                    reportInputHeld = false;
-                    throw error;
-                  }
-                },
-                () => {
-                  reportInputHeld = false;
-                  syncLocalInputHold(active);
-                },
-              );
+              reportViewHold = createReportViewHold(current, holdReportInput, releaseReportInput);
             const capture = reportCache?.atOffset(envelope.payload.offsetMs);
             const result = capture
               ? await encodeReportFrame(capture.image, () => {

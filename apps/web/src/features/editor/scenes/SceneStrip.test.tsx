@@ -2,6 +2,9 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, useLocation } from 'react-router';
 
+import { initFocus, startGamepadPoller } from '../../../lib/input';
+import { ZONE_EVENT } from '../../../lib/input/gamepad';
+
 const getEditorScenes = vi.hoisted(() => vi.fn());
 vi.mock('../api', () => ({ getEditorScenes }));
 
@@ -115,8 +118,24 @@ describe('SceneStrip', () => {
     fireEvent.click(other);
     await act(async () => finishSave(true));
     expect(other).toHaveAttribute('aria-pressed', 'true');
-    expect(new URLSearchParams(search).get('scene')).toBe('other');
+    expect(new URLSearchParams(search).get('scene')).toBeNull();
     expect(new URLSearchParams(search).get('scenario')).toBe('other');
+  });
+
+  it('reopens the same saved scene without changing its URL', async () => {
+    getEditorScenes.mockResolvedValue({
+      scenes: [{ id: 'cave', rev: 1, author: 'kevin', updatedAt: '2026-11-20T00:00:00.000Z', agents: {} }],
+    });
+    const onSceneOpen = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/g/dusk-helm?mode=edit&scene=cave&scenario=current']}>
+        <SceneStrip gameId="dusk-helm" panelOpen preserveRun onSceneOpen={onSceneOpen} />
+        <Probe />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Cave, changed by you, revision 1' }));
+    expect(onSceneOpen).toHaveBeenCalledOnce();
+    expect(search).toBe('?mode=edit&scene=cave&scenario=current');
   });
 
   it('opens a saved scene without restarting the current live-edit scenario', async () => {
@@ -255,6 +274,38 @@ describe('declared scenarios', () => {
     rerender(strip('b2'));
     expect(screen.queryByRole('button', { name: 'Goo chain, changed by an agent' })).toBeNull();
   });
+
+  it('keeps a named map and a runtime scenario with the same ID separately selectable', async () => {
+    getEditorScenes.mockResolvedValue({
+      scenes: [
+        { id: 'goo-chain', name: 'Goo Chain!', rev: 2, author: 'kevin', updatedAt: '2026-11-21T00:00:00Z', agents: {} },
+      ],
+    });
+    render(
+      <MemoryRouter initialEntries={['/g/blobs?mode=edit&scene=goo-chain&rev=1']}>
+        <SceneStrip gameId="blobs" scenarios={['goo-chain']} panelOpen />
+        <Probe />
+      </MemoryRouter>,
+    );
+    const map = await screen.findByRole('button', { name: 'Goo Chain!, changed by you, revision 2' });
+    const scenario = screen.getByRole('button', { name: 'Goo chain, changed by an agent' });
+    expect(map).toHaveAttribute('aria-pressed', 'true');
+    expect(scenario).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(scenario);
+    expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ mode: 'edit', scenario: 'goo-chain' });
+    expect(scenario).toHaveAttribute('aria-pressed', 'true');
+    expect(map).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(map);
+    expect(Object.fromEntries(new URLSearchParams(search))).toEqual({
+      mode: 'edit',
+      scenario: 'goo-chain',
+      scene: 'goo-chain',
+    });
+    expect(map).toHaveAttribute('aria-pressed', 'true');
+    expect(scenario).toHaveAttribute('aria-pressed', 'false');
+  });
 });
 
 it('opens and closes the scene chooser from the editor panel rail', async () => {
@@ -281,4 +332,95 @@ it('opens and closes the scene chooser from the editor panel rail', async () => 
     </MemoryRouter>,
   );
   expect(screen.getByRole('group', { name: 'Scenes', hidden: true })).toHaveAttribute('inert');
+});
+
+it('routes the compact trigger through the same open state as the rail', async () => {
+  getEditorScenes.mockResolvedValue({
+    scenes: [{ id: 'crypt', rev: 1, author: 'owner', updatedAt: '2026-11-21T00:00:00Z', agents: {} }],
+  });
+  const onOpenChange = vi.fn();
+  const strip = (panelOpen: boolean) => (
+    <MemoryRouter>
+      <SceneStrip gameId="game" panelOpen={panelOpen} compactToggle onOpenChange={onOpenChange} />
+    </MemoryRouter>
+  );
+  const view = render(strip(false));
+  const trigger = await screen.findByRole('button', { name: 'Scenes', pressed: false });
+  expect(trigger).toHaveClass('is-compact');
+  fireEvent.click(trigger);
+  expect(onOpenChange).toHaveBeenLastCalledWith(true);
+  expect(screen.getByRole('group', { name: 'Scenes', hidden: true })).toHaveAttribute('inert');
+
+  view.rerender(strip(true));
+  expect(trigger).toHaveAttribute('aria-pressed', 'true');
+  expect(screen.getByRole('group', { name: 'Scenes' })).not.toHaveAttribute('inert');
+  fireEvent.click(trigger);
+  expect(onOpenChange).toHaveBeenLastCalledWith(false);
+});
+
+it('opens a scene through the compact trigger with a controller', async () => {
+  initFocus();
+  render(
+    <MemoryRouter initialEntries={['/g/dusk-helm?mode=edit&scenes=fixture']}>
+      <SceneStrip gameId="dusk-helm" compactToggle />
+      <Probe />
+    </MemoryRouter>,
+  );
+  const trigger = await screen.findByRole('button', { name: 'Scenes', pressed: false });
+  const first = screen.getByRole('button', { name: /^Graveyard landmark/, hidden: true });
+  const second = screen.getByRole('button', { name: /^Lush fields/, hidden: true });
+  for (const control of [trigger, first, second]) {
+    vi.spyOn(control, 'getClientRects').mockReturnValue([new DOMRect(0, 0, 40, 40)] as unknown as DOMRectList);
+  }
+
+  window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: 'next' }));
+  expect(trigger).toHaveFocus();
+
+  let tick: FrameRequestCallback | undefined;
+  let pressed = false;
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    tick = callback;
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  vi.stubGlobal('navigator', {
+    getGamepads: () => [{ index: 0, axes: [], buttons: [{ pressed, value: Number(pressed) }] }],
+  });
+  const stop = startGamepadPoller();
+  try {
+    pressed = true;
+    act(() => tick?.(16));
+    expect(trigger).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(trigger, { key: 'ArrowRight' });
+    expect(first).toHaveFocus();
+    fireEvent.keyDown(first, { key: 'ArrowRight' });
+    expect(second).toHaveFocus();
+
+    pressed = false;
+    act(() => tick?.(32));
+    pressed = true;
+    act(() => tick?.(48));
+    expect(new URLSearchParams(search).get('scene')).toBe('lush-fields');
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+  }
+});
+
+it('closes the controlled chooser after selecting a scene', async () => {
+  getEditorScenes.mockResolvedValue({
+    scenes: [{ id: 'crypt', rev: 1, author: 'owner', updatedAt: '2026-11-21T00:00:00Z', agents: {} }],
+  });
+  const onOpenChange = vi.fn();
+  render(
+    <MemoryRouter initialEntries={['/g/game?mode=edit']}>
+      <SceneStrip gameId="game" panelOpen onOpenChange={onOpenChange} />
+      <Probe />
+    </MemoryRouter>,
+  );
+
+  fireEvent.click(await screen.findByRole('button', { name: /Crypt/ }));
+
+  expect(new URLSearchParams(search).get('scene')).toBe('crypt');
+  expect(onOpenChange).toHaveBeenCalledExactlyOnceWith(false);
 });

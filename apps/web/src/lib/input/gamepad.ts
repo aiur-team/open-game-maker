@@ -101,8 +101,10 @@ function directions(snapshot: GamepadSnapshot, pressed: boolean[], state: PadSta
 }
 
 function press(key: string): void {
-  const target = document.activeElement ?? document.body;
-  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+  let target = document.activeElement ?? document.body;
+  // The composer’s buttons live in a shadow tree. The document reports the host as focused.
+  while (target.shadowRoot?.activeElement) target = target.shadowRoot.activeElement;
+  const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, composed: true });
   target.dispatchEvent(event);
   // a synthetic Enter has no default action: activate the focused control the way a real one would
   if (

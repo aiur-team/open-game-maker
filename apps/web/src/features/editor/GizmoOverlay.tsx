@@ -57,6 +57,7 @@ type GizmoOverlayProps = {
   manifest: GameManifest;
   session: StoreApi<EditorSessionState>;
   snap: SnapPrefs;
+  pendingEditRef?: Ref<() => boolean>;
   onRequestPlacement?(prefab: string, point: { x: number; y: number }, path?: Array<{ x: number; y: number }>): void;
   onRequestDelete?(entity: Entity): void;
   onRequestTransform?(
@@ -76,6 +77,7 @@ export function GizmoOverlay({
   manifest,
   session,
   snap,
+  pendingEditRef,
   onRequestPlacement,
   onRequestDelete,
   onRequestTransform,
@@ -116,6 +118,7 @@ export function GizmoOverlay({
   const validationTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const pendingValidationRef = useRef<Ghost | undefined>(undefined);
   const dropCompleteRef = useRef<(() => void) | undefined>(undefined);
+  const ignoredPointersRef = useRef(new Set<number>());
   const finishDrop = useCallback(() => {
     dropCompleteRef.current?.();
     dropCompleteRef.current = undefined;
@@ -128,9 +131,20 @@ export function GizmoOverlay({
   const projectingRef = useRef(false);
   const [ghost, setGhost] = useState<Ghost>();
   const [anchor, setAnchor] = useState<{ id: string; x: number; y: number }>();
-  const selectedId = session.getState().selection[0];
-  const selected = selectedId === undefined ? undefined : session.getState().doc.entities[selectedId];
-  const gizmos = selected === undefined ? [] : (manifest.gizmos[selected.prefab] ?? []);
+  const { doc, readOnly, selection } = session.getState();
+  const selected = selection[0] === undefined ? undefined : doc.entities[selection[0]];
+  const canTransform = !readOnly || (allowReadOnlyRequests && onRequestTransform !== undefined);
+  const gizmos = selected && canTransform ? (manifest.gizmos[selected.prefab] ?? []) : [];
+
+  useImperativeHandle(
+    pendingEditRef,
+    () => () =>
+      dropCompleteRef.current !== undefined ||
+      requestPointerRef.current !== undefined ||
+      dragRef.current !== undefined ||
+      pinchRef.current !== undefined ||
+      terrain.hasPendingEdit(),
+  );
 
   useEffect(() => {
     const stopPicked = frame.onPicked((targets) => {
@@ -303,7 +317,19 @@ export function GizmoOverlay({
   };
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    if (session.getState().readOnly && !(allowReadOnlyRequests && onRequestPlacement)) return;
+    if (dropCompleteRef.current !== undefined) {
+      ignoredPointersRef.current.add(event.pointerId);
+      return;
+    }
+    ignoredPointersRef.current.delete(event.pointerId);
+    const state = session.getState();
+    if (state.readOnly && !(allowReadOnlyRequests && onRequestPlacement)) {
+      if (state.tool === 'select') {
+        const point = normalizeFramePoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
+        frame.pick(point.x, point.y);
+      }
+      return;
+    }
     if (onRequestPlacement && activePrefab !== undefined) {
       if (requestPointerRef.current !== undefined) {
         requestInterruptedRef.current = true;
@@ -352,7 +378,7 @@ export function GizmoOverlay({
       updateGhost(event.clientX, event.clientY);
       return;
     }
-    if (session.getState().tool === 'select') {
+    if (state.tool === 'select') {
       const point = normalizeFramePoint(event.clientX, event.clientY, event.currentTarget.getBoundingClientRect());
       if (event.pointerType === 'touch') {
         if (holdRef.current) clearTimeout(holdRef.current.timer);
@@ -394,6 +420,7 @@ export function GizmoOverlay({
   };
 
   const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (ignoredPointersRef.current.has(event.pointerId)) return;
     if (requestPointerRef.current !== undefined) {
       if (requestPointerRef.current === event.pointerId && activePrefab?.startsWith('scenery-band:')) {
         if (requestPathRef.current.length >= 255)
@@ -555,6 +582,10 @@ export function GizmoOverlay({
   };
 
   const onPointerUp = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (ignoredPointersRef.current.delete(event.pointerId) || dropCompleteRef.current !== undefined) {
+      touchesRef.current.delete(event.pointerId);
+      return;
+    }
     if (requestPointerRef.current !== undefined) {
       if (requestPointerRef.current !== event.pointerId) return;
       requestPointerRef.current = undefined;
@@ -626,6 +657,10 @@ export function GizmoOverlay({
   };
 
   const onPointerCancel = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (ignoredPointersRef.current.delete(event.pointerId) || dropCompleteRef.current !== undefined) {
+      touchesRef.current.delete(event.pointerId);
+      return;
+    }
     if (requestPointerRef.current === event.pointerId) {
       requestPointerRef.current = undefined;
       requestTransformRef.current = undefined;
@@ -711,7 +746,7 @@ export function GizmoOverlay({
   };
 
   return (
-    <FocusZone id={EDITOR_FOCUS_ZONES.canvas} className="editor-canvas-overlay">
+    <FocusZone id={EDITOR_FOCUS_ZONES.canvas} className="editor-canvas-overlay" domNavigation="horizontal">
       <div
         ref={surfaceRef}
         className="editor-canvas-surface"

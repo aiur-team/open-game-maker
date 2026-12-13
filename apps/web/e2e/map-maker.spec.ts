@@ -227,6 +227,11 @@ async function drag(page: Page, cells: readonly (readonly [number, number])[]) {
   await page.mouse.up();
 }
 
+async function saveMap(page: Page) {
+  await page.getByRole('button', { name: 'Save map' }).click();
+  await page.getByRole('dialog', { name: 'Save map' }).getByRole('button', { name: 'Save', exact: true }).click();
+}
+
 async function still(
   page: Page,
   name: string,
@@ -269,15 +274,24 @@ for (const viewport of [
     await openEditor(page);
     const saves = await installScene(page, store);
     await page.goto('/g/game?mode=edit&scene=goblin-cave&test', { waitUntil: 'domcontentloaded' });
+    const map = page.locator('.map-editor');
     /* The app shell boots first; a loaded runner can take a while. */
-    await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
+    await expect(page.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'true', {
+      timeout: 30_000,
+    });
+    const panel = await page.getByRole('region', { name: 'Map', exact: true }).boundingBox();
+    const chat = await page.getByRole('button', { name: 'Chat', exact: true }).boundingBox();
+    expect(panel!.x + panel!.width).toBeLessThan(chat!.x);
     await still(page, `${viewport.name}-1-open`, testInfo);
 
     // Place: pick the chest from the tray and tap a cell.
-    await page.getByRole('tab', { name: 'Decor' }).click();
-    await page.getByRole('option', { name: real ? /^Chest a1, smallscaleint fantasy/i : /^Chest a1$/i }).click();
+    await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Decor' }).click();
+    await page
+      .getByRole('group', { name: 'Pieces' })
+      .getByRole('button', { name: real ? /^Chest a1, smallscaleint fantasy/i : /^Chest a1$/i })
+      .click();
     await tap(page, ...(at.place as [number, number]));
-    await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'false');
 
     // Move: drag it two cells over with the select tool.
     await page.getByRole('button', { name: 'Select and move' }).click();
@@ -293,21 +307,22 @@ for (const viewport of [
     await expect(page.getByRole('toolbar', { name: 'Selected piece' })).toHaveCount(0);
 
     // Paint terrain in one stroke, undo it, and redo it.
-    await page.getByRole('tab', { name: 'Floor' }).click();
+    await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Floor' }).click();
     await page
-      .getByRole('option', {
+      .getByRole('group', { name: 'Pieces' })
+      .getByRole('button', {
         name: new RegExp(`^${pieces.ground.split('/').at(-1)!.replace(/@.*$/, '').replace('-', ' ')}$`, 'i'),
       })
       .click();
     await drag(page, at.strip as [number, number][]);
     await still(page, `${viewport.name}-3-painted`, testInfo);
-    await page.getByRole('button', { name: 'Undo' }).click();
+    await map.getByRole('button', { name: 'Undo' }).click();
     await still(page, `${viewport.name}-4-undone`, testInfo);
-    await page.getByRole('button', { name: 'Redo' }).click();
+    await map.getByRole('button', { name: 'Redo' }).click();
 
     // Save.
-    await page.getByRole('button', { name: 'Save' }).click();
-    await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
+    await saveMap(page);
+    await expect(page.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'true');
     expect(saves).toHaveLength(1);
     expect(saves[0]!.baseRev).toBe(1);
     const decor = store.head.doc.layers.decor!.tiles!;
@@ -324,8 +339,10 @@ for (const viewport of [
 
     // Reload: the saved head opens, with the chest where Kevin left it.
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
-    await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'true', {
+      timeout: 30_000,
+    });
+    await expect(map.getByRole('button', { name: 'Undo' })).toBeDisabled();
     await tap(page, ...(at.to as [number, number]));
     await expect(page.getByRole('toolbar', { name: 'Selected piece' })).toBeVisible();
     await still(page, `${viewport.name}-5-reloaded`, testInfo);
@@ -361,6 +378,20 @@ for (const viewport of [
   });
 }
 
+test('the editor rail leaves the Map Maker kind filters clickable in phone landscape', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop' || real, 'one synthetic run covers the landscape layout');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openEditor(page);
+  await installScene(page, agentScene());
+  await page.goto('/g/game?mode=edit&scene=goblin-cave', { waitUntil: 'domcontentloaded' });
+
+  const kinds = page.getByRole('group', { name: 'Kinds' });
+  await kinds.getByRole('button', { name: 'Decor' }).click();
+  const floor = kinds.getByRole('button', { name: 'Floor' });
+  await floor.click();
+  await expect(floor).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('edits made while a save is on its way are kept for the next save', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop' || real, 'one synthetic run covers the race');
   await page.setViewportSize({ width: 1280, height: 800 });
@@ -379,20 +410,28 @@ test('edits made while a save is on its way are kept for the next save', async (
     await route.fallback();
   });
   await page.goto('/g/game?mode=edit&scene=goblin-cave&test', { waitUntil: 'domcontentloaded' });
-  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled({ timeout: 30_000 });
-  await page.getByRole('tab', { name: 'Decor' }).click();
-  await page.getByRole('option', { name: /^Chest a1$/i }).click();
+  await expect(page.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'true', {
+    timeout: 30_000,
+  });
+  await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Decor' }).click();
+  await page
+    .getByRole('group', { name: 'Pieces' })
+    .getByRole('button', { name: /^Chest a1$/i })
+    .click();
   await tap(page, ...(at.place as [number, number]));
-  await page.getByRole('button', { name: 'Save' }).click();
-  await page.getByRole('tab', { name: 'Floor' }).click();
-  await page.getByRole('option', { name: /^Ground b1$/i }).click();
+  await saveMap(page);
+  await page.getByRole('group', { name: 'Kinds' }).getByRole('button', { name: 'Floor' }).click();
+  await page
+    .getByRole('group', { name: 'Pieces' })
+    .getByRole('button', { name: /^Ground b1$/i })
+    .click();
   await tap(page, 6, 6);
   release();
   await expect.poll(() => saves.length).toBe(1);
   // The answer to the first save must not wipe the cell painted after it was sent.
-  await expect(page.getByRole('button', { name: 'Save' })).toBeEnabled();
-  await page.getByRole('button', { name: 'Save' }).click();
-  await expect(page.getByRole('button', { name: 'Saved' })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'false');
+  await saveMap(page);
+  await expect(page.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'true');
   expect(saves).toHaveLength(2);
   expect(saves[1]!.baseRev).toBe(2);
   expect(store.head.doc.layers.floor!.tiles!['6,6']).toMatchObject({ asset: pieces.ground });
