@@ -1,4 +1,5 @@
 import { mkdir, readFile, realpath } from 'node:fs/promises';
+import { homedir } from 'node:os';
 import { join } from 'node:path';
 
 import {
@@ -47,13 +48,16 @@ async function registryDiagnosis(dir: string, integrity: ReadonlyMap<string, str
 async function buildOptions(dir: string, workRoot: string, gitEnv: CommandOptions['env']): Promise<CommandOptions> {
   const home = join(workRoot, '.standalone-install-home');
   await mkdir(home, { recursive: true, mode: 0o700 });
+  const cacheHome = gitEnv.XDG_CACHE_HOME ?? join(gitEnv.HOME ?? homedir(), '.cache');
   const env: Record<string, string> = {
     HOME: home,
     GIT_TERMINAL_PROMPT: '0',
     COREPACK_ENABLE_AUTO_PIN: '0',
     COREPACK_ENABLE_NETWORK: '0',
+    // Keep the prepared pnpm available after replacing HOME.
+    COREPACK_HOME: gitEnv.COREPACK_HOME ?? join(cacheHome, 'node', 'corepack'),
   };
-  for (const key of ['PATH', 'TMPDIR', 'STACK', 'COREPACK_HOME', 'PNPM_HOME']) {
+  for (const key of ['PATH', 'TMPDIR', 'STACK', 'PNPM_HOME']) {
     const value = gitEnv[key];
     if (value !== undefined) env[key] = value;
   }

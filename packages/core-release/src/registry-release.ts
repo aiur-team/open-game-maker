@@ -93,6 +93,10 @@ export async function latestRegistryRelease(input: {
   if (!current || [...packages].some(([source, item]) => current.versions.get(source) !== item.version)) {
     throw new ReleaseError('the recorded core commit has no complete verified registry release');
   }
+  const currentSha = await input.resolveCommit(current.shortSha);
+  if (currentSha?.toLowerCase() !== set.sha.toLowerCase()) {
+    throw new ReleaseError('the published version suffix does not resolve to the recorded core commit');
+  }
   const candidates = [...(catalogues[0]?.versions.keys() ?? [])]
     .flatMap((sha) => {
       const candidate = complete(sha);

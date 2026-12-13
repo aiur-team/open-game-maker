@@ -1,4 +1,5 @@
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import {
@@ -7,7 +8,6 @@ import {
   integrityOf,
   MANAGED_END,
   MANAGED_START,
-  readCoreReleaseSet,
   registryProfile,
   releasedSpecifier,
 } from '@ogm/core-release';
@@ -164,9 +164,15 @@ async function pass(fixtureRun: ReturnType<typeof fixture>, current = false) {
 }
 
 it('uses a verified standalone release instead of core HEAD and writes one matching PR', async () => {
+  const cacheHome = join(tmpdir(), 'core-bump-fixture-cache');
+  vi.stubEnv('COREPACK_HOME', undefined);
+  vi.stubEnv('XDG_CACHE_HOME', cacheHome);
   const f = fixture();
-  const outcome = await pass(f);
+  const outcome = await pass(f).finally(() => vi.unstubAllEnvs());
   expect(outcome[0]).toMatchObject({ action: 'opened', pin: NEW, branch: `core-bump/${NEW.slice(0, 12)}` });
+  expect(f.calls.find(({ file }) => file === 'pnpm')?.options.env.COREPACK_HOME).toBe(
+    join(cacheHome, 'node', 'corepack'),
+  );
   expect(f.createPull).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       repo,
