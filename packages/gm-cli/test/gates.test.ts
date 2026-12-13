@@ -252,6 +252,17 @@ describe('gm check', () => {
     expect(state.l0Options).toBeUndefined();
   }, 60_000);
 
+  it('runs static checks under an empty Git metadata placeholder', async () => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const root = tempDir();
+    mkdirSync(join(root, '.git'));
+    const source = join(root, 'source');
+    mkdirSync(source);
+
+    expect(await gm(['check', 'static'], { cwd: source })).toEqual({ code: 0, out: [], err: [] });
+    expect(state.l0Root).toBe(source);
+  });
+
   it('includes changed look failures and inherited gaps in game reports', async () => {
     state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
     const root = tempDir();

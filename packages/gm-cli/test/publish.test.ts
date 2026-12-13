@@ -526,15 +526,35 @@ describe('gm publish', () => {
     mkdirSync(sharedCache, { recursive: true });
     writeFileSync(join(seedCache, 'sentinel'), 'private seed');
     writeFileSync(join(sharedCache, 'sentinel'), 'shared');
+    const unavailablePnpm = join(root, 'unavailable-pnpm');
+    mkdirSync(unavailablePnpm);
+    writeFileSync(join(unavailablePnpm, 'pnpm'), '#!/bin/sh\nprintf "pnpm is unavailable\\n" >&2\nexit 1\n', {
+      mode: 0o755,
+    });
     writeFileSync(
       join(bin, 'npm'),
-      `#!/usr/bin/env bash\nset -eu\nprintf "%s %s\\n" "\${SANDBOX_PROFILE:-host}" "$*" >> "$PNPM_LOG"\nif [[ $1 == ci ]]; then test "$(cat "$npm_config_cache/sentinel")" = 'private seed'; printf changed > "$npm_config_cache/sentinel"; fi\nexec ${JSON.stringify(npm)} "$@"\n`,
+      [
+        '#!/usr/bin/env bash',
+        'set -eu',
+        'test -z "${npm_config_store_dir+x}"',
+        'if grep -Fq "$HOME/.local/share/pnpm/store" "$CODEX_HOME/config.toml"; then exit 1; fi',
+        'printf "%s %s\\n" "${SANDBOX_PROFILE:-host}" "$*" >> "$PNPM_LOG"',
+        'if [[ $1 == ci ]]; then test "$(cat "$npm_config_cache/sentinel")" = "private seed"; printf changed > "$npm_config_cache/sentinel"; fi',
+        `exec ${JSON.stringify(npm)} "$@"`,
+        '',
+      ].join('\n'),
       { mode: 0o755 },
     );
     uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_publish","buildId":"build_publish"}' };
     gameRepoPath = '';
     try {
-      const run = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', sha], { home });
+      const run = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', sha], {
+        home,
+        env: {
+          PATH: `${unavailablePnpm}:${bin}:${process.env.PATH ?? ''}`,
+          npm_config_store_dir: join(home, '.local/share/pnpm/store/v10'),
+        },
+      });
       expect(run.err).toEqual([]);
       expect(run.code).toBe(0);
       expect(run.pnpm).toContain('npminstall ci --offline --include=dev --no-audit --no-fund');

@@ -115,10 +115,21 @@ if (operation === 'remove') {
           },
         });
         if (existsSync(target)) renameSync(target, previous);
-        renameSync(staged, target);
+        try {
+          renameSync(staged, target);
+        } catch (error) {
+          if (existsSync(previous) && !existsSync(target)) {
+            try {
+              renameSync(previous, target);
+            } catch (restoreError) {
+              throw new AggregateError([error, restoreError], 'could not promote or restore the offline npm cache');
+            }
+          }
+          throw error;
+        }
+        rmSync(previous, { recursive: true, force: true });
       } finally {
         rmSync(staged, { recursive: true, force: true });
-        rmSync(previous, { recursive: true, force: true });
       }
     }
   }

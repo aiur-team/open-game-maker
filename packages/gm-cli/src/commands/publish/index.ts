@@ -440,7 +440,6 @@ export const command: GmCommand = {
     }
     say(`building ${facts.repoPath || '.'} at ${commit}`);
 
-    const storeCommand = hostCommand('pnpm', { HOME: home });
     const workRoot = join(home, '.local', 'state', 'ogm', 'publish');
     mkdirSync(workRoot, { recursive: true });
     // git refuses a worktree path that already exists, so the scratch directory names a child git creates.
@@ -454,23 +453,6 @@ export const command: GmCommand = {
       .filter((root): root is string => !!root)
       .flatMap((root) => (existsSync(root) ? [root, realpathSync(root)] : [root]));
     const stagedAssets = join(scratch, 'assets');
-    // pnpm links every project into its store's registry and adds each local tarball to the store: the install may write
-    // the store, builds and tests only its registry. The host's store is resolved outside the worktree, so a game's
-    // .npmrc cannot choose what becomes writable.
-    const store = spawnSync(storeCommand.executable, ['store', 'path'], {
-      cwd: workRoot,
-      env: storeCommand.env,
-      encoding: 'utf8',
-      timeout: 60_000,
-    });
-    const storePath = store.status === 0 ? store.stdout.trim() : '';
-    if (!isAbsolute(storePath)) {
-      rmSync(scratch, { recursive: true, force: true });
-      throw new CommandError(
-        `cannot find the pnpm store: ${tail(`${store.stdout ?? ''}\n${store.stderr ?? ''}${store.error?.message ?? ''}`, 3) || '(no output)'}\nexit status ${store.status ?? 'none'}, signal ${store.signal ?? 'none'}`,
-      );
-    }
-    mkdirSync(join(storePath, 'projects'), { recursive: true });
     const npmCache = join(scratch, 'npm-cache');
     mkdirSync(npmCache, { recursive: true });
     let publishIndexCache: string | null = join(home, '.cache', 'ogm', 'assets', 'publish-index');
@@ -480,7 +462,6 @@ export const command: GmCommand = {
     } catch {
       publishIndexCache = null;
     }
-    childEnv.npm_config_store_dir = storePath;
     const archive = join(workRoot, `${facts.slug}-${commit}.tgz`);
     let stage: string | null = null;
     let testArtifactSha256: string | undefined;
@@ -495,6 +476,40 @@ export const command: GmCommand = {
       const added = git(['worktree', 'add', '--quiet', '--detach', ...(sparse ? ['--no-checkout'] : []), work, commit]);
       if (!added.ok) throw new CommandError(`cannot check ${commit} out of ${checkout}: ${tail(added.err, 3)}`);
       sandbox.workspace = work;
+      if (sparse) {
+        const configured = exec('git', ['-C', work, 'sparse-checkout', 'set', '--cone', '--', ...sparse], work);
+        if (!configured.ok) throw new CommandError(`cannot configure sparse checkout: ${tail(configured.err, 3)}`);
+        const populated = exec('git', ['-C', work, 'reset', '--hard', commit], work);
+        if (!populated.ok) throw new CommandError(`cannot populate sparse checkout: ${tail(populated.err, 3)}`);
+      }
+      const game = join(work, facts.repoPath);
+      if (!existsSync(join(game, 'package.json'))) {
+        throw new CommandError(`${facts.repoPath || '.'} has no package.json in ${checkout} at ${commit}`);
+      }
+      const recipe = forkBuildRecipe(work, game);
+      const manager = recipe?.packageManager ?? 'pnpm';
+      let storePath: string | undefined;
+      if (manager === 'pnpm') {
+        // pnpm installs need its store; builds and tests need only its project registry.
+        // Resolve the host store outside the worktree so the game's .npmrc cannot choose a writable path.
+        const storeCommand = hostCommand('pnpm', { HOME: home });
+        const store = spawnSync(storeCommand.executable, ['store', 'path'], {
+          cwd: workRoot,
+          env: storeCommand.env,
+          encoding: 'utf8',
+          timeout: 60_000,
+        });
+        storePath = store.status === 0 ? store.stdout.trim() : '';
+        if (!isAbsolute(storePath)) {
+          throw new CommandError(
+            `cannot find the pnpm store: ${tail(`${store.stdout ?? ''}\n${store.stderr ?? ''}${store.error?.message ?? ''}`, 3) || '(no output)'}\nexit status ${store.status ?? 'none'}, signal ${store.signal ?? 'none'}`,
+          );
+        }
+        mkdirSync(join(storePath, 'projects'), { recursive: true });
+        childEnv.npm_config_store_dir = storePath;
+      } else {
+        delete childEnv.npm_config_store_dir;
+      }
       // The worktree's .git file exists only after checkout; protect it in every sandbox profile.
       writePublishSandbox(
         sandbox.profile,
@@ -506,16 +521,6 @@ export const command: GmCommand = {
         storePath,
         npmCache,
       );
-      if (sparse) {
-        const configured = exec('git', ['-C', work, 'sparse-checkout', 'set', '--cone', '--', ...sparse], work);
-        if (!configured.ok) throw new CommandError(`cannot configure sparse checkout: ${tail(configured.err, 3)}`);
-        const populated = exec('git', ['-C', work, 'reset', '--hard', commit], work);
-        if (!populated.ok) throw new CommandError(`cannot populate sparse checkout: ${tail(populated.err, 3)}`);
-      }
-      const game = join(work, facts.repoPath);
-      if (!existsSync(join(game, 'package.json'))) {
-        throw new CommandError(`${facts.repoPath || '.'} has no package.json in ${checkout} at ${commit}`);
-      }
       // Main's games, scanned before the build runs their code; saved as the catalogue's used-in index once built.
       // The repository names the games' source in the index; credentials in its URL never do.
       const repoSource =
@@ -593,8 +598,6 @@ export const command: GmCommand = {
       checks.push({ name: 'asset references', result: 'passed' });
 
       const pkg = readGamePackage(game, standalone);
-      const recipe = forkBuildRecipe(work, game);
-      const manager = recipe?.packageManager ?? 'pnpm';
       if (recipe) {
         const { owner, name } = facts.repo;
         if (

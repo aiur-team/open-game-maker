@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   chmodSync,
@@ -969,7 +969,7 @@ describe('preview builds', () => {
       });
       writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\nprintf '%s\\n' ${JSON.stringify(store)}\n`, { mode: 0o755 });
       const hook = fileURLToPath(new URL('../../../../scripts/preview/repository-hook.ts', import.meta.url));
-      execFileSync(process.execPath, [hook, 'create'], {
+      const options = {
         cwd: workspace,
         env: {
           HOME: home,
@@ -977,10 +977,36 @@ describe('preview builds', () => {
           AIUR_HOOK_TICKET_IDENTIFIER: '12',
           THIS_REPOSITORY_URL: `${origin}github.com/${REPO.toUpperCase()}.git`,
         },
-      });
+      };
+      execFileSync(process.execPath, [hook, 'create'], options);
       expect(readFileSync(join(workspace, '.gm/cache/npm/package'), 'utf8')).toBe('own-cache');
       expect(existsSync(join(workspace, '.gm/cache/npm/link'))).toBe(false);
       expect(existsSync(join(workspace, '.gm/cache/npm/private'))).toBe(false);
+
+      const simulateRenameFailure = join(home, 'rename-error.mjs');
+      writeFileSync(
+        simulateRenameFailure,
+        `import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { basename } from 'node:path';
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  if (basename(to) === 'npm' && !basename(from).startsWith('.npm-old-')) {
+    throw new Error('simulated cache promotion failure');
+  }
+  rename(from, to);
+};
+syncBuiltinESMExports();
+`,
+      );
+      writeFileSync(join(ownCache, 'package'), 'updated-cache');
+      const failedRefresh = spawnSync(process.execPath, ['--import', simulateRenameFailure, hook, 'create'], {
+        ...options,
+        encoding: 'utf8',
+      });
+      expect(failedRefresh.status).toBe(1);
+      expect(failedRefresh.stderr).toContain('simulated cache promotion failure');
+      expect(readFileSync(join(workspace, '.gm/cache/npm/package'), 'utf8')).toBe('own-cache');
     } finally {
       rmSync(home, { recursive: true, force: true });
     }

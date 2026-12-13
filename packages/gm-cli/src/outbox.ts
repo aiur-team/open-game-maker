@@ -34,6 +34,7 @@ export function workspaceRoot(cwd: string, env?: NodeJS.ProcessEnv): string {
       cwd,
       encoding: 'utf8',
       env: { PATH: '/usr/bin:/bin' },
+      stdio: ['ignore', 'pipe', 'pipe'],
     }).trim();
   } catch {
     throw new UsageError('not inside a git workspace', 'run gm from a game workspace');

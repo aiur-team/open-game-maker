@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, lstatSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import type { GateResult, RunL0Options } from '@ogm/gm-verify';
@@ -250,12 +250,14 @@ export function checkGameLocation(cwd: string): { checkDir: string; game: string
     // Static checks also work outside a git workspace, but a broken worktree must not bypass game selection.
     let dir = resolve(cwd);
     while (true) {
-      let hasGit = false;
+      let hasGit: boolean;
       try {
-        lstatSync(join(dir, '.git'));
-        hasGit = true;
+        const dotGit = join(dir, '.git');
+        // A sandbox can mount an empty .git placeholder above a directory with no repository.
+        hasGit = !lstatSync(dotGit).isDirectory() || readdirSync(dotGit).length > 0;
       } catch (inspection) {
         if ((inspection as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+        hasGit = false;
       }
       if (hasGit) throw error;
       const parent = dirname(dir);
