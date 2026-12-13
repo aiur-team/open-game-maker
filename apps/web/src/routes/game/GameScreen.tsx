@@ -303,6 +303,16 @@ export function GameScreen({
   const holdingListRef = useRef(holdingList);
   holdingListRef.current = holdingList;
   const [frameState, setFrameState] = useState(initialFrameState);
+  const externalGame = frameState.manifest?.capabilities.includes('external-game') === true;
+  const snapshotsUnavailable = frameState.manifest?.capabilities.includes('no-snapshot') === true;
+  const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
+  const hasDeclaredEditor =
+    !!frameState.manifest?.palette?.items.length ||
+    !!frameState.manifest?.palette?.categories.length ||
+    !!frameState.manifest?.tools?.length ||
+    !!declaredControls?.length ||
+    !!frameState.manifest?.editorPanels?.length;
+  const externalEmptyEditor = externalGame && !hasDeclaredEditor;
   const [frameAttempt, setFrameAttempt] = useState(0);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
   const skipRestore = useRef(false);
@@ -315,6 +325,8 @@ export function GameScreen({
   const suppressMenuStart = useRef(false);
   const roomIdRef = useRef(roomId);
   const [editorPlaying, setEditorPlaying] = useState(true);
+  // A new external preview can replace an editable build while a tool is still selected.
+  const previewPlaying = editorPlaying || externalEmptyEditor;
   const arena = useArena(frameController, gameId, setEditorPlaying, editMenuOpen || !isGameRoute, roomId === undefined);
   const arenaRef = useRef(arena);
   arenaRef.current = arena;
@@ -322,10 +334,10 @@ export function GameScreen({
   menuOpenRef.current = menuOpen;
   useEffect(() => {
     if (!previousMenuOpen.current && menuOpen)
-      menuNeedsStart.current = mode === 'play' || (mode === 'edit' && editorPlaying);
+      menuNeedsStart.current = mode === 'play' || (mode === 'edit' && previewPlaying);
     if (previousMenuOpen.current && !menuOpen) {
       if (
-        (mode === 'play' || (mode === 'edit' && editorPlaying)) &&
+        (mode === 'play' || (mode === 'edit' && previewPlaying)) &&
         frameState.bridgeState === 'ready' &&
         menuNeedsStart.current &&
         !suppressMenuStart.current
@@ -336,7 +348,7 @@ export function GameScreen({
       suppressMenuStart.current = false;
     }
     previousMenuOpen.current = menuOpen;
-  }, [editorPlaying, frameState.bridgeState, menuOpen, mode]);
+  }, [previewPlaying, frameState.bridgeState, menuOpen, mode]);
   roomIdRef.current = roomId;
   const [canvasOptions, setCanvasOptions] = useState<{ prefab?: string; snap: SnapPrefs }>();
   const [panelMapOpen, setPanelMapOpen] = useState(false);
@@ -553,16 +565,6 @@ export function GameScreen({
   if (draftGrant.data?.grant) mountedGrant.current.token = draftGrant.data.grant;
   const frameGrant = mountedGrant.current.token;
   const grantError = draftGrant.isError && !frameRef.current;
-  const externalGame = frameState.manifest?.capabilities.includes('external-game') === true;
-  const snapshotsUnavailable = frameState.manifest?.capabilities.includes('no-snapshot') === true;
-  const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
-  const hasDeclaredEditor =
-    !!frameState.manifest?.palette?.items.length ||
-    !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
-    !!frameState.manifest?.editorPanels?.length;
-  const externalEmptyEditor = externalGame && !hasDeclaredEditor;
   const nativePalette = frameState.manifest?.palette;
   const nativePaletteEmpty = nativePalette !== undefined && nativePalette.items.length === 0;
   const fallback = useQuery({
@@ -1069,8 +1071,8 @@ export function GameScreen({
   }, [frameController, mode]);
   const arenaMenuHeld = arena.playing && editMenuOpen && roomId === undefined;
   useEffect(() => {
-    frameController?.setMode(mode === 'edit' && editorPlaying && isGameRoute && !arenaMenuHeld ? 'play' : mode);
-  }, [frameController, mode, editorPlaying, isGameRoute, arenaMenuHeld]);
+    frameController?.setMode(mode === 'edit' && previewPlaying && isGameRoute && !arenaMenuHeld ? 'play' : mode);
+  }, [frameController, mode, previewPlaying, isGameRoute, arenaMenuHeld]);
 
   const resumeEditorFrame = useCallback((frame: GameFrameController) => {
     frame.resume();
@@ -1389,7 +1391,7 @@ export function GameScreen({
                         const currentArena = arenaRef.current;
                         if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
                         if (currentArena.active && !currentArena.playing) currentArena.play();
-                        else if (editorPlaying) void requestMode('play');
+                        else if (previewPlaying) void requestMode('play');
                         else setEditorPlaying(true);
                       },
                     },
@@ -1451,7 +1453,7 @@ export function GameScreen({
                   const currentArena = arenaRef.current;
                   if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
                   if (currentArena.active && !currentArena.playing) currentArena.play();
-                  else if (editorPlaying) void requestMode('play');
+                  else if (previewPlaying) void requestMode('play');
                   else setEditorPlaying(true);
                 },
               },
@@ -1488,7 +1490,7 @@ export function GameScreen({
       captureBugStills,
       captureBugReplay,
       extraProps,
-      editorPlaying,
+      previewPlaying,
       gameId,
       frameState.bridgeState,
       frameState.hostPauseVisible,
@@ -1682,11 +1684,11 @@ export function GameScreen({
             firstFrame={frameState.firstFrame}
           />
         ) : null}
-        {mode === 'edit' && !editorPlaying && !sessionView?.readOnly && arena.selected && !arena.playing ? (
+        {mode === 'edit' && !previewPlaying && !sessionView?.readOnly && arena.selected && !arena.playing ? (
           <ArenaSurface arena={arena} />
         ) : null}
         {mode === 'edit' &&
-        !editorPlaying &&
+        !previewPlaying &&
         !arena.selected &&
         frameRef.current !== undefined &&
         editorManifest !== undefined &&
@@ -1899,7 +1901,7 @@ export function GameScreen({
         onPanelAction={(id) => {
           frameRef.current?.setMode('edit');
           frameRef.current?.editorAction?.(id);
-          if (editorPlaying) frameRef.current?.setMode('play');
+          if (previewPlaying) frameRef.current?.setMode('play');
         }}
         panelState={frameState.editorPanels}
         captureLook={captureLook}
@@ -2033,7 +2035,7 @@ export function GameScreen({
             onPlay={() =>
               arena.active && !arena.playing
                 ? arena.play()
-                : editorPlaying
+                : previewPlaying
                   ? requestMode('play')
                   : setEditorPlaying(true)
             }

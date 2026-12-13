@@ -1,7 +1,7 @@
 import type { Tier } from '@ogm/contracts/assets';
 import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameManifest } from '@ogm/contracts/game';
-import type { ActionFrame, HostButton, RigInputMapping } from '@ogm/contracts/input';
+import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
@@ -9,8 +9,9 @@ import { HapticsController } from './haptics.js';
 import {
   DEFAULT_GAMEPAD_BUTTONS,
   GamepadPoller,
-  isExternalStickAxis,
-  type FrameGamepadMapping,
+  externalPadBinding,
+  externalPadOverride,
+  type ExternalGamepadMapping,
   type GamepadMapping,
 } from './gamepad.js';
 import { TouchOverlay } from './overlay.js';
@@ -23,30 +24,6 @@ type GameType = GameToHost['t'];
 type HostPayload<T extends HostType> = Extract<HostToGame, { t: T }>['payload'];
 type GamePayload<T extends GameType> = Extract<GameToHost, { t: T }>['payload'];
 type AudioRelayPayload = Extract<GameToHost, { t: 'audio.relay' }>['payload'];
-
-const EXTERNAL_GAMEPAD_BUTTONS: Readonly<Partial<Record<string, HostButton>>> = {
-  a: 'south',
-  b: 'east',
-  x: 'west',
-  y: 'north',
-  lb: 'l1',
-  rb: 'r1',
-  lt: 'l2',
-  rt: 'r2',
-  select: 'select',
-  start: 'start',
-};
-
-function externalGamepadBinding(
-  binding: string,
-  kind: GameManifest['inputs']['actions'][string],
-): FrameGamepadMapping[string] | undefined {
-  if (kind === 'stick') {
-    return binding === 'leftStick' || binding === 'rightStick' || binding === 'dpad' ? binding : undefined;
-  }
-  if (kind === 'axis' && isExternalStickAxis(binding)) return binding;
-  return Object.hasOwn(EXTERNAL_GAMEPAD_BUTTONS, binding) ? EXTERNAL_GAMEPAD_BUTTONS[binding] : undefined;
-}
 
 export type GameLoadEvent =
   | Pick<Extract<GameToHost, { t: 'load.progress' }>, 't' | 'payload'>
@@ -342,24 +319,28 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     if (externalMappings && typeof externalMappings === 'object' && !Array.isArray(externalMappings)) {
       const layout = (externalMappings as Record<string, unknown>)[controlLayout];
       const actions: GameManifest['inputs']['actions'] = Object.create(null) as GameManifest['inputs']['actions'];
-      const mapping = Object.create(null) as FrameGamepadMapping;
+      const mapping = Object.create(null) as ExternalGamepadMapping;
+      const overrides = options.inputMapping?.gamepad;
       if (layout && typeof layout === 'object' && !Array.isArray(layout)) {
-        for (const [action, binding] of Object.entries(layout)) {
+        for (const [action, alias] of Object.entries(layout)) {
+          if (!Object.hasOwn(controlInputs.actions, action)) continue;
           const kind = controlInputs.actions[action];
-          if (typeof binding !== 'string' || !kind || !Object.hasOwn(controlInputs.actions, action)) continue;
-          const declared = externalGamepadBinding(binding, kind);
-          if (!declared || (pauseAction && action !== pauseAction && declared === 'start')) continue;
+          if (!kind) continue;
+          const binding = externalPadBinding(kind, alias);
+          if (!binding) continue;
+          if (pauseAction && action !== pauseAction && binding === 'start') continue;
           actions[action] = kind;
-          const override = options.inputMapping?.gamepad?.[action];
+          const override =
+            overrides && Object.hasOwn(overrides, action) ? externalPadOverride(kind, overrides[action]) : undefined;
           mapping[action] =
-            pauseAction && action !== pauseAction && override === 'start' ? declared : (override ?? declared);
+            pauseAction && action !== pauseAction && override === 'start' ? binding : (override ?? binding);
         }
       }
       if (pauseAction) {
         actions[pauseAction] = 'button';
         mapping[pauseAction] = 'start';
       }
-      gamepads.setMapping(mapping, actions, contextChanged);
+      gamepads.setExternalMapping(mapping, actions, contextChanged);
       return;
     }
     const gamepadMapping = pauseAction ? { ...options.inputMapping?.gamepad } : options.inputMapping?.gamepad;

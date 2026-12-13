@@ -14,6 +14,7 @@ export {
 } from '@ogm/contracts/input';
 
 export type GamepadMapping = Record<string, HostBinding>;
+export type ExternalGamepadMapping = Record<string, PollBinding>;
 export type ActionKinds = GameManifest['inputs']['actions'];
 export type PadSnapshot = {
   playerIndex: number;
@@ -45,33 +46,82 @@ const DPAD_BUTTONS = {
 type DpadDirection = keyof typeof DPAD_BUTTONS;
 const DPAD_DIRECTIONS = Object.keys(DPAD_BUTTONS) as DpadDirection[];
 
-// Track each physical axis so a horizontal-only binding can recover independently.
-const STICK_AXES = { leftStick: 0, leftStickY: 1, rightStick: 2, rightStickY: 3 } as const;
-type StickAxis = keyof typeof STICK_AXES;
-type PhysicalBinding = Exclude<HostBinding, 'dpad'> | StickAxis;
-const PHYSICAL_BINDINGS: PhysicalBinding[] = [...(Object.keys(STICK_AXES) as StickAxis[]), ...HOST_BUTTONS];
-const EXTERNAL_STICK_AXES = {
-  leftStickX: 'leftStick',
-  leftStickY: 'leftStickY',
-  rightStickX: 'rightStick',
-  rightStickY: 'rightStickY',
-} as const satisfies Record<string, StickAxis>;
-type ExternalStickAxis = keyof typeof EXTERNAL_STICK_AXES;
-type FrameGamepadBinding = HostBinding | ExternalStickAxis;
-export type FrameGamepadMapping = Record<string, FrameGamepadBinding>;
+const STICKS = ['leftStick', 'rightStick'] as const;
+type Stick = (typeof STICKS)[number];
 
-export function isExternalStickAxis(binding: string): binding is ExternalStickAxis {
-  return Object.hasOwn(EXTERNAL_STICK_AXES, binding);
+const EXTERNAL_AXES = {
+  leftStickX: { index: 0, stick: 'leftStick' },
+  leftStickY: { index: 1, stick: 'leftStick' },
+  rightStickX: { index: 2, stick: 'rightStick' },
+  rightStickY: { index: 3, stick: 'rightStick' },
+} as const;
+type ExternalAxis = keyof typeof EXTERNAL_AXES;
+type PollBinding = HostBinding | ExternalAxis;
+type PhysicalBinding = Exclude<PollBinding, 'dpad'>;
+// The regular player handoff tracks each physical axis independently.
+const PHYSICAL_BINDINGS: PhysicalBinding[] = [...(Object.keys(EXTERNAL_AXES) as ExternalAxis[]), ...HOST_BUTTONS];
+
+const EXTERNAL_BUTTONS = {
+  a: 'south',
+  b: 'east',
+  x: 'west',
+  y: 'north',
+  lb: 'l1',
+  rb: 'r1',
+  lt: 'l2',
+  rt: 'r2',
+  select: 'select',
+  start: 'start',
+} as const;
+
+function isExternalAxis(binding: string): binding is ExternalAxis {
+  return Object.hasOwn(EXTERNAL_AXES, binding);
+}
+
+/** External integrations use historical button aliases on their capability-scoped manifest field. */
+export function externalPadBinding(kind: ActionKinds[string], alias: unknown): PollBinding | undefined {
+  if (typeof alias !== 'string') return undefined;
+  if (kind === 'stick') return alias === 'leftStick' || alias === 'rightStick' || alias === 'dpad' ? alias : undefined;
+  if (kind === 'axis' && isExternalAxis(alias)) return alias;
+  if (Object.hasOwn(EXTERNAL_BUTTONS, alias)) return EXTERNAL_BUTTONS[alias as keyof typeof EXTERNAL_BUTTONS];
+  return undefined;
+}
+
+/** Rig overrides use positional bindings, and may bind a scalar axis to a stick's horizontal component. */
+export function externalPadOverride(kind: ActionKinds[string], binding?: HostBinding): HostBinding | undefined {
+  if (binding === 'leftStick' || binding === 'rightStick') return kind === 'button' ? undefined : binding;
+  if (binding === 'dpad') return kind === 'stick' ? binding : undefined;
+  return kind === 'stick' ? undefined : binding;
+}
+
+/** Left/right stick bindings are also used as whole-stick guards during an external remap. */
+function stickForBinding(binding: PollBinding): Stick | undefined {
+  if (isExternalAxis(binding)) return EXTERNAL_AXES[binding].stick;
+  if (binding === 'leftStick' || binding === 'rightStick') return binding;
+  return undefined;
+}
+
+function stickActionKinds(
+  stick: Stick,
+  mapping: ExternalGamepadMapping,
+  actions: ActionKinds,
+): Set<ActionKinds[string]> {
+  const kinds = new Set<ActionKinds[string]>();
+  for (const [action, kind] of Object.entries(actions)) {
+    const binding = mapping[action];
+    if ((kind === 'stick' && binding === stick) || (kind === 'axis' && binding && stickForBinding(binding) === stick))
+      kinds.add(kind);
+  }
+  return kinds;
 }
 
 export function defaultGamepadMapping(actions: ActionKinds): GamepadMapping {
   const mapping: GamepadMapping = Object.create(null) as GamepadMapping;
-  const sticks = ['leftStick', 'rightStick'] as const;
   const buttons = DEFAULT_GAMEPAD_BUTTONS;
   let stick = 0;
   let button = 0;
   for (const [action, kind] of Object.entries(actions)) {
-    if (kind === 'stick') mapping[action] = sticks[Math.min(stick++, sticks.length - 1)]!;
+    if (kind === 'stick') mapping[action] = STICKS[Math.min(stick++, STICKS.length - 1)]!;
     else if (kind === 'button') mapping[action] = buttons[Math.min(button++, buttons.length - 1)]!;
   }
   return mapping;
@@ -89,7 +139,8 @@ export class GamepadPoller {
   private readonly raf: (callback: FrameRequestCallback) => number;
   private readonly cancelRaf: (handle: number) => void;
   private readonly now: () => number;
-  private mapping: FrameGamepadMapping = {};
+  private mapping: ExternalGamepadMapping = {};
+  private externalMapping = false;
   private actions: ActionKinds = {};
   private mode: 'play' | 'edit' = 'play';
   private rafHandle: number | undefined;
@@ -101,27 +152,67 @@ export class GamepadPoller {
     this.now = options.now ?? (() => performance.now());
   }
 
-  setMapping(mapping: FrameGamepadMapping | undefined, actions: ActionKinds, contextChanged = false): void {
+  setMapping(mapping: GamepadMapping | undefined, actions: ActionKinds, contextChanged = false): void {
+    this.applyMapping(mapping, actions, contextChanged);
+  }
+
+  /** The external adapter can bind a scalar action to one component of a physical stick. */
+  setExternalMapping(mapping: ExternalGamepadMapping, actions: ActionKinds, contextChanged = false): void {
+    this.applyMapping(mapping, actions, contextChanged, true);
+  }
+
+  private applyMapping(
+    mapping: ExternalGamepadMapping | undefined,
+    actions: ActionKinds,
+    contextChanged: boolean,
+    external = false,
+  ): void {
     const nextMapping = { ...defaultGamepadMapping(actions), ...mapping };
     if (
       !contextChanged &&
       JSON.stringify(this.actions) === JSON.stringify(actions) &&
       JSON.stringify(this.mapping) === JSON.stringify(nextMapping)
-    )
+    ) {
+      this.externalMapping = external;
       return;
-    if (contextChanged || this.claims.size > 0) {
-      // A layout can change between polls. Sample each direction at the transition.
-      for (const pad of this.getGamepads()) {
-        if (pad?.connected && (contextChanged || this.claims.has(pad.index))) this.updateDpadBlocks(pad);
+    }
+    const remappedSticks: Stick[] = [];
+    if (this.externalMapping || external) {
+      for (const stick of STICKS) {
+        const oldKinds = stickActionKinds(stick, this.mapping, this.actions);
+        const newKinds = stickActionKinds(stick, nextMapping, actions);
+        const changedKind =
+          (oldKinds.has('axis') && newKinds.has('stick')) || (oldKinds.has('stick') && newKinds.has('axis'));
+        const becameActive = contextChanged && this.externalMapping && oldKinds.size === 0 && newKinds.size > 0;
+        if (changedKind || becameActive) remappedSticks.push(stick);
       }
     }
-    this.releasePrevious();
+    if (contextChanged || this.claims.size > 0 || remappedSticks.length > 0) {
+      // Layout messages can arrive between polls. Sample the physical controls held at the transition.
+      for (const pad of this.getGamepads()) {
+        if (!pad?.connected) continue;
+        const blocked = this.blocked.get(pad.index) ?? new Set<PhysicalBinding>();
+        if (contextChanged || this.claims.has(pad.index)) this.updateDpadBlocks(pad, blocked);
+        for (const stick of remappedSticks) {
+          if (this.bindingActive(pad, stick)) blocked.add(stick);
+          else {
+            blocked.delete(stick);
+            blocked.delete(`${stick}X`);
+            blocked.delete(`${stick}Y`);
+          }
+        }
+        if (blocked.size) this.blocked.set(pad.index, blocked);
+        else this.blocked.delete(pad.index);
+      }
+    }
+    this.releasePrevious(remappedSticks);
     this.actions = actions;
     this.mapping = nextMapping;
+    this.externalMapping = external;
   }
 
   /** Release the previous context before a physical button can acquire a new meaning. */
-  private releasePrevious(): void {
+  private releasePrevious(sampledSticks: readonly Stick[] = []): void {
     for (const [deviceIndex, playerIndex] of this.claims) {
       const previous = this.previous.get(playerIndex);
       if (!previous) continue;
@@ -130,11 +221,16 @@ export class GamepadPoller {
       for (const [action, value] of Object.entries(previous.actions)) {
         const binding = this.mapping[action];
         if (!binding || binding === 'dpad' || Object.hasOwn(DPAD_BUTTONS, binding)) continue;
-        if ((binding === 'leftStick' || binding === 'rightStick') && typeof value === 'object') {
-          if (value.x !== 0) blocked.add(binding);
+        const stick = stickForBinding(binding);
+        if (stick && sampledSticks.includes(stick)) continue;
+        if (stick && this.externalMapping && (typeof value === 'object' || isExternalAxis(binding))) {
+          if (this.active(value)) blocked.add(stick);
+        } else if ((binding === 'leftStick' || binding === 'rightStick') && typeof value === 'object') {
+          if (value.x !== 0) blocked.add(`${binding}X`);
           if (value.y !== 0) blocked.add(`${binding}Y`);
-        } else if (this.active(value))
-          blocked.add(isExternalStickAxis(binding) ? EXTERNAL_STICK_AXES[binding] : binding);
+        } else if (this.active(value)) {
+          blocked.add(binding === 'leftStick' || binding === 'rightStick' ? `${binding}X` : binding);
+        }
       }
       if (blocked.size) this.blocked.set(deviceIndex, blocked);
       if (this.mode === 'play') {
@@ -275,10 +371,12 @@ export class GamepadPoller {
       const binding = this.mapping[action];
       if (!binding) continue;
       const value = this.readBinding(pad, binding, kind, blocked);
-      const blockedVertical =
-        (binding === 'leftStick' || binding === 'rightStick') && kind !== 'axis' && blocked?.has(`${binding}Y`);
-      const physical = isExternalStickAxis(binding) ? EXTERNAL_STICK_AXES[binding] : binding;
-      if (blockedVertical || (physical !== 'dpad' && blocked?.has(physical))) {
+      const stick = stickForBinding(binding);
+      const blockedAxis =
+        binding === 'leftStick' || binding === 'rightStick'
+          ? blocked?.has(`${binding}X`) || (kind !== 'axis' && blocked?.has(`${binding}Y`))
+          : binding !== 'dpad' && blocked?.has(binding);
+      if (blockedAxis || (stick && blocked?.has(stick))) {
         values[action] = this.neutralActions({ [action]: value })[action]!;
       } else values[action] = value;
     }
@@ -294,28 +392,24 @@ export class GamepadPoller {
     if (!blocked.size) this.blocked.delete(pad.index);
   }
 
-  private updateDpadBlocks(pad: StandardPad): void {
-    const blocked = this.blocked.get(pad.index) ?? new Set<PhysicalBinding>();
+  private updateDpadBlocks(pad: StandardPad, blocked: Set<PhysicalBinding>): void {
     for (const direction of DPAD_DIRECTIONS) {
       if (this.bindingActive(pad, direction)) blocked.add(direction);
       else blocked.delete(direction);
     }
-    if (blocked.size) this.blocked.set(pad.index, blocked);
-    else this.blocked.delete(pad.index);
   }
 
-  private mappedBindingActive(pad: StandardPad, binding: FrameGamepadBinding, kind: ActionKinds[string]): boolean {
+  private mappedBindingActive(pad: StandardPad, binding: PollBinding, kind: ActionKinds[string]): boolean {
     if (binding === 'dpad') return DPAD_DIRECTIONS.some((direction) => this.bindingActive(pad, direction));
-    if (Object.hasOwn(DPAD_BUTTONS, binding)) return this.bindingActive(pad, binding as DpadDirection);
+    if (Object.hasOwn(DPAD_BUTTONS, binding)) return this.bindingActive(pad, binding);
     return this.active(this.readBinding(pad, binding, kind));
   }
 
   private bindingActive(pad: StandardPad, binding: PhysicalBinding): boolean {
-    if (Object.hasOwn(STICK_AXES, binding)) {
-      const axis = STICK_AXES[binding as StickAxis];
-      return this.deadZone(pad.axes[axis] ?? 0) !== 0;
-    }
-    const button = pad.buttons[HOST_BUTTONS.indexOf(binding as (typeof HOST_BUTTONS)[number])];
+    if (isExternalAxis(binding)) return this.readAxis(pad, binding) !== 0;
+    if (binding === 'leftStick' || binding === 'rightStick')
+      return this.readAxis(pad, `${binding}X`) !== 0 || this.readAxis(pad, `${binding}Y`) !== 0;
+    const button = pad.buttons[HOST_BUTTONS.indexOf(binding)];
     return button !== undefined && (button.pressed || button.value !== 0);
   }
 
@@ -329,17 +423,14 @@ export class GamepadPoller {
 
   private readBinding(
     pad: StandardPad,
-    binding: FrameGamepadBinding,
+    binding: PollBinding,
     kind: ActionKinds[string],
     blocked?: ReadonlySet<PhysicalBinding>,
   ): ActionValue {
-    if (isExternalStickAxis(binding)) {
-      return this.deadZone(pad.axes[STICK_AXES[EXTERNAL_STICK_AXES[binding]]] ?? 0);
-    }
+    if (isExternalAxis(binding)) return this.readAxis(pad, binding);
     if (binding === 'leftStick' || binding === 'rightStick') {
-      const offset = STICK_AXES[binding];
-      const x = this.deadZone(pad.axes[offset] ?? 0);
-      const y = this.deadZone(pad.axes[offset + 1] ?? 0);
+      const x = this.readAxis(pad, `${binding}X`);
+      const y = this.readAxis(pad, `${binding}Y`);
       return kind === 'axis' ? x : { x, y };
     }
     if (binding === 'dpad') {
@@ -352,6 +443,10 @@ export class GamepadPoller {
     }
     const button = pad.buttons[HOST_BUTTONS.indexOf(binding)];
     return kind === 'axis' ? (button?.value ?? 0) : (button?.pressed ?? false);
+  }
+
+  private readAxis(pad: StandardPad, binding: ExternalAxis): number {
+    return this.deadZone(pad.axes[EXTERNAL_AXES[binding].index] ?? 0);
   }
 
   private snapshot(pad: StandardPad, playerIndex: number): PadSnapshot {

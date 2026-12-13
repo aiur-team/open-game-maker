@@ -136,40 +136,95 @@ describe('GamepadPoller', () => {
 
   it.each([
     {
-      from: 'leftStickY',
+      from: 'leftStickY' as const,
       fromKind: 'axis' as const,
-      to: 'leftStick',
+      to: 'leftStick' as const,
       toKind: 'stick' as const,
       neutral: { x: 0, y: 0 },
       active: { x: 0, y: -0.7 },
     },
     {
-      from: 'leftStick',
+      from: 'leftStickX' as const,
+      fromKind: 'axis' as const,
+      to: 'leftStick' as const,
+      toKind: 'stick' as const,
+      neutral: { x: 0, y: 0 },
+      active: { x: 0, y: -0.7 },
+    },
+    {
+      from: 'leftStick' as const,
+      fromKind: 'axis' as const,
+      to: 'leftStick' as const,
+      toKind: 'stick' as const,
+      neutral: { x: 0, y: 0 },
+      active: { x: 0, y: -0.7 },
+    },
+    {
+      from: 'leftStick' as const,
       fromKind: 'stick' as const,
-      to: 'leftStickY',
+      to: 'leftStickY' as const,
       toKind: 'axis' as const,
       neutral: 0,
       active: -0.7,
     },
-  ] as const)(
-    'waits for the physical stick to return to neutral when changing from $from to $to',
+  ])(
+    'waits for a device stick to return to neutral when player zero changes from $from ($fromKind) to $to ($toKind)',
     ({ from, fromKind, to, toKind, neutral, active }) => {
       const frames = vi.fn();
-      let current = pad(0, [1], [0, -0.7, 0, 0]);
+      let current = pad(3, [1], [0, -0.7, 0, 0]);
       const poller = new GamepadPoller({ getGamepads: () => [current] });
-      poller.setMapping({ before: from }, { before: fromKind });
+      poller.setExternalMapping({ before: from }, { before: fromKind });
       poller.onFrame(frames);
       poller.poll(10);
-      poller.setMapping({ after: to }, { after: toKind }, true);
+      poller.setExternalMapping({ after: to }, { after: toKind }, true);
       poller.poll(20);
-      expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { after: neutral } }));
-      current = pad(0, [1]);
+      expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ playerIndex: 0, actions: { after: neutral } }));
+      current = pad(3, [1]);
       poller.poll(30);
-      current = pad(0, [1], [0, -0.7, 0, 0]);
+      current = pad(3, [1], [0, -0.7, 0, 0]);
       poller.poll(40);
       expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { after: active } }));
     },
   );
+
+  it.each([
+    { lastY: 0, transitionY: -0.7, expectedY: 0 },
+    { lastY: -0.7, transitionY: 0, expectedY: -0.4 },
+  ])('reads the physical stick at remap after last polling Y=$lastY', ({ lastY, transitionY, expectedY }) => {
+    const frames = vi.fn();
+    let current = pad(3, [1], [0, lastY, 0, 0]);
+    const poller = new GamepadPoller({ getGamepads: () => [current] });
+    poller.setExternalMapping({ before: 'leftStickY' }, { before: 'axis' });
+    poller.onFrame(frames);
+    poller.poll(10);
+
+    current = pad(3, [1], [0, transitionY, 0, 0]);
+    poller.setExternalMapping({ after: 'leftStick' }, { after: 'stick' }, true);
+    current = pad(3, [1], [0, -0.4, 0, 0]);
+    poller.poll(20);
+
+    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { after: { x: 0, y: expectedY } } }));
+  });
+
+  it('keeps an external remap blocked while the same stick moves between axes without reaching neutral', () => {
+    const frames = vi.fn();
+    let current = pad(3, [1], [0.6, 0, 0, 0]);
+    const poller = new GamepadPoller({ getGamepads: () => [current] });
+    poller.setExternalMapping({ throttle: 'leftStick' }, { throttle: 'axis' });
+    poller.onFrame(frames);
+    poller.poll(10);
+    poller.setExternalMapping({ aim: 'leftStick' }, { aim: 'stick' }, true);
+
+    current = pad(3, [1], [0, 0.7, 0, 0]);
+    poller.poll(20);
+    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { aim: { x: 0, y: 0 } } }));
+
+    current = pad(3, [1]);
+    poller.poll(30);
+    current = pad(3, [1], [0, 0.7, 0, 0]);
+    poller.poll(40);
+    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { aim: { x: 0, y: 0.7 } } }));
+  });
 
   it.each([0, 1])('blocks an old D-pad hold from activating a direction binding (down = %i)', (down) => {
     let current = padWithDpad(1);

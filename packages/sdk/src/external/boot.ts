@@ -312,12 +312,22 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
     for (const frame of frames) input.accept(frame);
   });
   let escapeHeld = false;
+  const heldPauseKeys = new Set<string>();
   const onKey = (event: KeyboardEvent) => {
     const bindings = lastSettings?.keyboardBindings ?? manifest.controlBindings ?? {};
-    if (event.code !== 'Escape' && adapter.input.pauseAction && bindings[event.code] === adapter.input.pauseAction) {
-      if (event.type === 'keyup') input.observeKeyboard(false, false);
-      else if (event.target === attachedCanvas && !event.ctrlKey && !event.altKey && !event.metaKey)
-        input.observeKeyboard(true, event.repeat);
+    if (event.type === 'keyup') {
+      if (heldPauseKeys.delete(event.code)) input.observeKeyboard(heldPauseKeys.size > 0, false);
+    } else if (
+      event.code !== 'Escape' &&
+      adapter.input.pauseAction &&
+      bindings[event.code] === adapter.input.pauseAction &&
+      event.target === attachedCanvas &&
+      !event.ctrlKey &&
+      !event.altKey &&
+      !event.metaKey
+    ) {
+      heldPauseKeys.add(event.code);
+      input.observeKeyboard(true, event.repeat);
     }
     if (!canPause || event.code !== 'Escape') return;
     event.preventDefault();
@@ -329,6 +339,7 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
   };
   const onBlur = () => {
     escapeHeld = false;
+    heldPauseKeys.clear();
     input.observeKeyboard(false, false);
   };
   let menuResumePending = false;

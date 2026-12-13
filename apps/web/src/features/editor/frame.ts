@@ -470,7 +470,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       onEvent: options.onEvent,
       onFault: options.onFault,
       onError: (failure) => {
-        /* The game declined an optional command (a camera mode, selection) or an HD-2D edit, and keeps running. */
+        /* The game declined an optional command and keeps running. */
         if (failure.code === 'unsupported' || failure.code === 'hd2d_rejected') return;
         const arenaFailure = /^editor_arena_(edit|play|reset|close)_failed$/u.exec(failure.code);
         if (arenaFailure) {

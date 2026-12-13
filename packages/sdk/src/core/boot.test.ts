@@ -279,6 +279,32 @@ describe('boot', () => {
     }
   });
 
+  it.each([
+    { name: 'save-enabled play', saves: true, scenario: false, writes: 1 },
+    { name: 'a save-disabled game', saves: false, scenario: false, writes: 0 },
+    { name: 'a scenario', saves: true, scenario: true, writes: 0 },
+  ])('acknowledges only checkpoint saves sent in $name', async ({ saves, scenario, writes }) => {
+    const { module } = createCounterGame();
+    module.manifest = { ...module.manifest, saves };
+    if (scenario) {
+      module.scenarios = { debug: () => ({ saveSchemaVersion: 1, data: { counter: 0, entities: {}, players: [] } }) };
+      window.history.replaceState({}, '', '/?scenario=debug');
+    }
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(hello());
+    const runtime = await pending;
+    try {
+      const acknowledge = vi.fn();
+      runtime.instance.onSaveWritten = acknowledge;
+      runtime.host.events.emit('checkpoint', { reason: 'test' });
+      expect(bridge.send.mock.calls.filter(([envelope]) => envelope.t === 'save.write')).toHaveLength(writes);
+      expect(acknowledge).toHaveBeenCalledTimes(writes);
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('serializes the running game for a named snapshot', async () => {
     const { runtime } = await start();
     const request = message('save.capture', {});

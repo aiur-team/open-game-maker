@@ -62,6 +62,7 @@ const host = vi.hoisted(() => {
     }),
     onScreen: vi.fn(() => vi.fn()),
     pick: vi.fn(),
+    menuResume: vi.fn(),
     pause: vi.fn(),
     resume: vi.fn(),
     select: vi.fn(),
@@ -619,6 +620,76 @@ describe('GameScreen previews', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.queryByRole('button', { name: 'Share this moment' })).toBeNull();
     expect(editorApi.getFallbackPalette).not.toHaveBeenCalled();
+  });
+  it('keeps external preview input active after replacing a preview with an editor tool selected', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const firstPreview = {
+      ticket: '12',
+      branchId: 'main',
+      buildId: 'preview-1',
+      accessId: 'pv-1',
+      createdAt: '2026-11-13T00:00:00Z',
+    };
+    editorApi.getDesignSnapshot.mockResolvedValue({
+      rev: 0,
+      buildId: editorApi.NO_BUILD_ID,
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
+    editorApi.getEditorPreviews.mockResolvedValue({ previews: [firstPreview] });
+    renderGame('/g/game?mode=edit', client);
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'pv-1' })));
+    const manifest = {
+      id: 'game',
+      gizmos: {},
+      presentation: { minLogical: { w: 100, h: 100 } },
+      dimension: '2d',
+      view: 'main',
+      saves: false,
+    };
+    act(() =>
+      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
+        bridgeState: 'ready',
+        dropped: 0,
+        manifest: {
+          ...manifest,
+          capabilities: [],
+          palette: {
+            categories: [{ id: 'actors', label: 'Actors', kind: 'items' }],
+            items: [{ prefab: 'skeleton', label: 'Skeleton', category: 'actors' }],
+          },
+          tools: ['place'],
+        },
+      }),
+    );
+    fireEvent.pointerDown(await screen.findByRole('button', { name: 'Skeleton' }), { pointerId: 1 });
+    expect(screen.getByLabelText('Editor canvas')).toBeInTheDocument();
+    expect(host.controller.setMode).toHaveBeenLastCalledWith('edit');
+
+    act(() => {
+      client.setQueryData(['editor-previews', 'game'], {
+        previews: [{ ...firstPreview, buildId: 'preview-2', accessId: 'pv-2' }],
+      });
+    });
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledWith(expect.objectContaining({ buildId: 'pv-2' })));
+    act(() =>
+      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
+        bridgeState: 'ready',
+        dropped: 0,
+        manifest: {
+          ...manifest,
+          capabilities: ['external-game', 'no-snapshot'],
+          palette: { categories: [], items: [] },
+          tools: [],
+        },
+      }),
+    );
+
+    expect(screen.queryByLabelText('Editor canvas')).toBeNull();
+    expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    fireEvent.click(menu);
+    fireEvent.click(menu);
+    expect(host.controller.menuResume).toHaveBeenCalledOnce();
   });
   it('loads matching scenery thumbnail sources without restarting a running build', async () => {
     let finish!: (value: unknown) => void;
