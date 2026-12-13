@@ -544,8 +544,15 @@
     {
       "idx": 77,
       "version": "6",
-      "when": 1797127743020,
-      "tag": "20261213020903_new_game_logos",
+      "when": 1797127697735,
+      "tag": "20261213020817_snapshot_playable_build",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
+      "when": 1797175274102,
+      "tag": "20261213152114_new_game_logos",
       "breakpoints": true
     }
   ]

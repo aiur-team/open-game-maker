@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "abb70421-9fa2-49b1-a2d6-46b45640a17e",
+  "id": "d3d078e6-0836-45d4-a04f-8ceb11b9e269",
   "prevId": "100ceee0-0266-4aec-a189-cd37cbf97dec",
   "tables": {
     "app_meta": {
@@ -339,13 +339,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "new_game_logo": {
-          "name": "new_game_logo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "creator_name": {
           "name": "creator_name",
           "type": "text",
@@ -662,78 +655,6 @@
           "value": "(\"invitations\".\"kind\" = 'play' AND \"invitations\".\"room_id\" IS NULL) OR (\"invitations\".\"kind\" = 'room' AND \"invitations\".\"room_id\" IS NOT NULL)"
         }
       }
-    },
-    "new_game_logo_requests": {
-      "name": "new_game_logo_requests",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "look_id": {
-          "name": "look_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "vibe": {
-          "name": "vibe",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "generated": {
-          "name": "generated",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "new_game_logo_requests_owner_created": {
-          "name": "new_game_logo_requests_owner_created",
-          "columns": ["owner_id", "created_at"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "game_daemons": {
       "name": "game_daemons",
@@ -8649,6 +8570,28 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "playable_design": {
+          "name": "playable_design",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "playable_release_id": {
+          "name": "playable_release_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "playable_public": {
+          "name": "playable_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {
