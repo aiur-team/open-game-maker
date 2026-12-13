@@ -374,7 +374,12 @@ export function useArena(
     if (!playing || menuOpen) return;
     const armed = new Set<number>();
     const heldSince = new Map<number, number>();
-    return onFrame(({ index, buttons, t }) => {
+    return onFrame(({ index, buttons, t, captured }) => {
+      if (captured) {
+        armed.delete(index);
+        heldSince.delete(index);
+        return;
+      }
       if (!buttons[8]?.pressed || !buttons[9]?.pressed) {
         armed.add(index);
         heldSince.delete(index);

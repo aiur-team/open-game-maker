@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
+import { GAME_BUILD_MAX_ARCHIVE_ENTRIES } from '@ogm/contracts/game';
 
 export class BadArchive extends Error {
   constructor(reason: string) {
@@ -9,7 +10,11 @@ export class BadArchive extends Error {
   }
 }
 
-export const ARCHIVE_LIMITS = { compressedBytes: 256 * 1024 * 1024, unpackedBytes: 512 * 1024 * 1024, entries: 20_000 };
+export const ARCHIVE_LIMITS = {
+  compressedBytes: 256 * 1024 * 1024,
+  unpackedBytes: 512 * 1024 * 1024,
+  entries: GAME_BUILD_MAX_ARCHIVE_ENTRIES,
+};
 
 const SAFE_SEGMENT = /^(?!\.{1,2}$)[^\\\0]+$/u;
 

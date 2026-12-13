@@ -65,3 +65,59 @@ it('asks the host for the root screen when nothing handles Back, and never durin
   host.dispatchBack();
   expect(send).toHaveBeenCalledWith('host.root', {});
 });
+
+it('retries text entry with the same request ID and stops after the reply', async () => {
+  vi.useFakeTimers();
+  const { send, host } = setup();
+  send.mockReturnValue('entry');
+  host.setCapabilities(['host.textEntry']);
+  const options = { kind: 'initials', maxLength: 3 } as const;
+  try {
+    const result = host.textEntry!.open(options);
+    vi.advanceTimersByTime(2_000);
+    expect(send.mock.calls).toEqual([
+      ['host.textEntry.open', options],
+      ['host.textEntry.open', options, undefined, 'entry'],
+    ]);
+    host.closeTextEntry('entry', 'KEV');
+    await expect(result).resolves.toBe('KEV');
+    vi.advanceTimersByTime(2_000);
+    expect(send).toHaveBeenCalledTimes(2);
+    expect(host.textEntryActive).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it('releases existing and pending game pointer locks only while text entry is open', async () => {
+  const { send, host } = setup();
+  send.mockReturnValue('entry');
+  host.setCapabilities(['host.textEntry']);
+  const gameDocument = document.implementation.createHTMLDocument();
+  const canvas = gameDocument.createElement('canvas');
+  let target: Element | null = canvas;
+  const exitPointerLock = vi.fn(() => {
+    target = null;
+  });
+  Object.defineProperties(gameDocument, {
+    pointerLockElement: { get: () => target },
+    exitPointerLock: { value: exitPointerLock },
+  });
+  vi.stubGlobal('document', gameDocument);
+  try {
+    const result = host.textEntry!.open({ kind: 'initials', maxLength: 3 });
+    expect(exitPointerLock).toHaveBeenCalledOnce();
+
+    target = canvas;
+    gameDocument.dispatchEvent(new Event('pointerlockchange'));
+    expect(exitPointerLock).toHaveBeenCalledTimes(2);
+
+    host.closeTextEntry('entry', null);
+    await expect(result).resolves.toBeNull();
+    target = canvas;
+    gameDocument.dispatchEvent(new Event('pointerlockchange'));
+    expect(exitPointerLock).toHaveBeenCalledTimes(2);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

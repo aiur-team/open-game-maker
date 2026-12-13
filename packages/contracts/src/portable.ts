@@ -5,7 +5,11 @@ export {
   portablePadButtonSchema,
   portableInputSetSchema,
   resolveHostButton,
+  MAX_TEXT_ENTRY_LENGTH,
   textEntryKindSchema,
+  textEntryOptionsSchema,
+  textEntryValueSchema,
+  type TextEntryOptions,
 } from './portable-input.js';
 export {
   portableManifestSchema,
