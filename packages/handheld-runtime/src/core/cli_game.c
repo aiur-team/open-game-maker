@@ -61,8 +61,8 @@ static bool dimension(JSContext *ctx, JSValueConst value, int *size) {
 }
 
 static bool parse_manifest(ogm_cli_game_t *game, const char *source,
-                           size_t size, const char *path, bool explicit_size,
-                           char **entry) {
+                           size_t size, const char *path, bool portable,
+                           bool explicit_size, char **entry) {
   JSRuntime *rt = JS_NewRuntime();
   if (!rt)
     return false;
@@ -92,15 +92,26 @@ static bool parse_manifest(ogm_cli_game_t *game, const char *source,
     JS_FreeValue(ctx, item);
   }
   if (ok && !explicit_size) {
-    JSValue logical = JS_GetPropertyStr(ctx, manifest, "logical");
-    if (!JS_IsUndefined(logical)) {
+    JSValue logical = JS_UNDEFINED;
+    if (portable) {
+      JSValue render = JS_GetPropertyStr(ctx, manifest, "render");
+      if (JS_IsObject(render))
+        logical = JS_GetPropertyStr(ctx, render, "logical");
+      else if (JS_IsException(render))
+        logical = JS_EXCEPTION;
+      JS_FreeValue(ctx, render);
+    }
+    if (JS_IsUndefined(logical))
+      logical = JS_GetPropertyStr(ctx, manifest, "logical");
+    if (JS_IsObject(logical)) {
       JSValue w = JS_GetPropertyStr(ctx, logical, "w");
       JSValue h = JS_GetPropertyStr(ctx, logical, "h");
       ok = dimension(ctx, w, &game->w) && dimension(ctx, h, &game->h) &&
            ogm_fb_valid_size(game->w, game->h);
       JS_FreeValue(ctx, w);
       JS_FreeValue(ctx, h);
-    }
+    } else
+      ok = JS_IsUndefined(logical);
     JS_FreeValue(ctx, logical);
   }
   JS_FreeValue(ctx, manifest);
@@ -110,7 +121,7 @@ static bool parse_manifest(ogm_cli_game_t *game, const char *source,
 }
 
 static bool load_manifest(ogm_cli_game_t *game, const char *path,
-                          bool explicit_size, char **entry) {
+                          bool portable, bool explicit_size, char **entry) {
   FILE *file = fopen(path, "rb");
   if (!file)
     return false;
@@ -124,7 +135,8 @@ static bool load_manifest(ogm_cli_game_t *game, const char *path,
     if (source && fread(source, 1, size, file) == size && fgetc(file) == EOF &&
         !ferror(file)) {
       source[size] = '\0';
-      ok = parse_manifest(game, source, size, path, explicit_size, entry);
+      ok = parse_manifest(game, source, size, path, portable, explicit_size,
+                          entry);
     } else {
       ok = false;
     }
@@ -154,9 +166,10 @@ static int resolve_directory(ogm_cli_game_t *game, const char *dir,
       continue;
     }
     char *resolved = realpath(path, NULL);
+    portable = i == 1;
     bool ok = resolved && contains_entry(game->dir, resolved) &&
               stat(resolved, &info) == 0 && S_ISREG(info.st_mode) &&
-              load_manifest(game, resolved, explicit_size, &entry);
+              load_manifest(game, resolved, portable, explicit_size, &entry);
     free(resolved);
     if (!ok)
       fprintf(stderr, "ogmrt: invalid game manifest: %s\n", path);
@@ -165,7 +178,6 @@ static int resolve_directory(ogm_cli_game_t *game, const char *dir,
       free(entry);
       return 1;
     }
-    portable = i == 1;
     break;
   }
   char *candidate = join_path(game->dir, entry ? entry : "game.js");

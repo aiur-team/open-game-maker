@@ -1,10 +1,9 @@
-import { hasDeclaredUiLibrary, verifyUiLibraryContents } from './ui-library.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema, gameManifestSchema } from '@ogm/contracts';
+import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete, precompressBuild } from '@ogm/games-host/layout';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -25,6 +24,7 @@ import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
 import { BadArchive, untarGz } from './untar.js';
 import { makeDisplayImages, type DisplayImage } from './display-images.js';
+import { hasDeclaredUiLibrary, verifyUiLibraryContents } from './ui-library.js';
 
 // Jobs whose merged PR must become a playable build before the job is done; a scope job ships no build.
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
@@ -149,7 +149,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   try {
     const staged = stagedDir(deps, jobId);
     const files = join(staged, 'build');
-    const manifest = gameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
+    const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
     if (!manifest.success || !(await hasDeclaredUiLibrary(files, manifest.data.uiLibrary)))
       throw new PublishFailure('manifest_invalid');
     if (manifest.data.description !== undefined && !gameDescriptionSchema.safeParse(manifest.data.description).success)

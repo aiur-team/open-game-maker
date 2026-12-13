@@ -3,16 +3,19 @@ import { createHash } from 'node:crypto';
 import {
   appendFileSync,
   chmodSync,
+  cpSync,
   mkdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
   existsSync,
   readdirSync,
+  realpathSync,
+  symlinkSync,
 } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -51,6 +54,7 @@ let unlistedSha: string;
 let familyOnlySha: string;
 let hostMediaSha: string;
 let gameVisibility: 'listed' | 'private' = 'private';
+let gameRepoPath = 'games/blobs';
 let slowSha: string;
 let failingTestSha: string;
 let hostTimeoutSha: string;
@@ -108,6 +112,13 @@ function writeGame(repo: string, marker: string): void {
   writeFileSync(join(game, 'manifest.json'), '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/stale.html"}\n');
   writeFileSync(join(game, 'design', 'design.json'), '{"schemaVersion":1,"globals":{},"entities":{}}\n');
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\ndist/\n');
+}
+
+function writeStandaloneGame(repo: string): void {
+  git(repo, 'init', '-q', '-b', 'main');
+  writeGame(repo, 'fork');
+  cpSync(join(repo, 'games', 'blobs'), repo, { recursive: true });
+  rmSync(join(repo, 'games'), { recursive: true });
 }
 
 beforeAll(async () => {
@@ -315,6 +326,7 @@ beforeAll(async () => {
       'printf "%s %s\\n" "${SANDBOX_PROFILE:-host}" "$*" >> "$PNPM_LOG"',
       'if [[ ${1:-} == install ]] && [[ -f .fail-install ]]; then echo "ERR_PNPM_EROFS cannot link the project" >&2; exit 9; fi',
       'if [[ ${1:-} == install ]] && [[ -f .slow-install ]]; then sleep 3; fi',
+      'if [[ ${1:-} == install ]] && [[ -f .install-output ]]; then sh build.sh; exit 0; fi',
       '[[ ${1:-} == install ]] && exit 0',
       'if [[ ${1:-} == exec ]]; then touch dist/.test-mode; exit 0; fi',
       '[[ ${1:-} == run ]] && shift',
@@ -386,7 +398,7 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
               slug: 'blobs',
               title: 'Blobs',
               visibility: gameVisibility,
-              repo: { owner: 'o', name: 'games', path: 'games/blobs' },
+              repo: { owner: 'O', name: 'Games', path: gameRepoPath },
             },
             daemon: { port: 4011, checkoutPath: checkout, unit: 'ogm-aiur@blobs.service', status: 'running' },
             branch: { id: 'b_main', name: 'main', latestBuildId: null },
@@ -488,6 +500,298 @@ async function publish(argv: string[], options: { home?: string; cwd?: string; e
 }
 
 describe('gm publish', () => {
+  it('builds a standalone npm fork in the same offline sandbox and records the matching checks', async () => {
+    const upstream = join(root, 'npm-fork');
+    const copy = join(root, 'npm-checkout');
+    mkdirSync(upstream);
+    writeStandaloneGame(upstream);
+    writeFileSync(join(upstream, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+    writeFileSync(join(upstream, 'manifest.json'), '{"upstream":"web manifest"}');
+    writeFileSync(join(upstream, 'design/design.json'), '{"upstream":true}');
+    const npm = join(dirname(realpathSync(process.execPath)), 'npm');
+    execFileSync(npm, ['install', '--package-lock-only', '--ignore-scripts', '--offline', '--no-audit', '--no-fund'], {
+      cwd: upstream,
+      env: { PATH: `${dirname(npm)}:${process.env.PATH ?? ''}`, HOME: root },
+    });
+    appendFileSync(join(upstream, 'build.sh'), '\ntest "$OGM_BUILD_OUTPUT_DIR" = "$PWD/dist"\n');
+    git(upstream, 'add', '-A');
+    git(upstream, 'commit', '-qm', 'standalone fork');
+    execFileSync('git', ['clone', '-q', upstream, copy]);
+    const sha = git(upstream, 'rev-parse', 'HEAD');
+    const home = hostHome();
+    const repoHash = createHash('sha256').update('o/games').digest('hex');
+    const seedCache = join(home, '.config', 'ogm', 'npm-cache', repoHash, 'blobs');
+    const sharedCache = join(home, '.local/share/pnpm/store/v10/npm-cache', repoHash, 'blobs');
+    mkdirSync(seedCache, { recursive: true });
+    mkdirSync(sharedCache, { recursive: true });
+    writeFileSync(join(seedCache, 'sentinel'), 'private seed');
+    writeFileSync(join(sharedCache, 'sentinel'), 'shared');
+    const unavailablePnpm = join(root, 'unavailable-pnpm');
+    mkdirSync(unavailablePnpm);
+    writeFileSync(join(unavailablePnpm, 'pnpm'), '#!/bin/sh\nprintf "pnpm is unavailable\\n" >&2\nexit 1\n', {
+      mode: 0o755,
+    });
+    writeFileSync(
+      join(bin, 'npm'),
+      [
+        '#!/usr/bin/env bash',
+        'set -eu',
+        'test -z "${npm_config_store_dir+x}"',
+        'if grep -Fq "$HOME/.local/share/pnpm/store" "$CODEX_HOME/config.toml"; then exit 1; fi',
+        'printf "%s %s\\n" "${SANDBOX_PROFILE:-host}" "$*" >> "$PNPM_LOG"',
+        'if [[ $1 == ci ]]; then test "$(cat "$npm_config_cache/sentinel")" = "private seed"; printf changed > "$npm_config_cache/sentinel"; fi',
+        `exec ${JSON.stringify(npm)} "$@"`,
+        '',
+      ].join('\n'),
+      { mode: 0o755 },
+    );
+    uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_publish","buildId":"build_publish"}' };
+    gameRepoPath = '';
+    try {
+      const run = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', sha], {
+        home,
+        env: {
+          PATH: `${unavailablePnpm}:${bin}:${process.env.PATH ?? ''}`,
+          npm_config_store_dir: join(home, '.local/share/pnpm/store/v10'),
+        },
+      });
+      expect(run.err).toEqual([]);
+      expect(run.code).toBe(0);
+      expect(run.pnpm).toContain('npminstall ci --offline --include=dev --no-audit --no-fund');
+      expect(run.pnpm).toContain('gamebuilder run build');
+      expect(run.pnpm).toContain('gametest run test');
+      expect(checkRecords).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            gitSha: sha,
+            checks: expect.arrayContaining([
+              { name: 'npm run build', result: 'passed' },
+              { name: 'npm run test', result: 'passed' },
+            ]),
+          }),
+        ]),
+      );
+      expect(git(upstream, 'rev-parse', 'HEAD')).toBe(sha);
+      expect(readFileSync(join(seedCache, 'sentinel'), 'utf8')).toBe('private seed');
+      expect(readFileSync(join(sharedCache, 'sentinel'), 'utf8')).toBe('shared');
+      const upload = requests.find(({ url }) => url.endsWith('/builds'))!;
+      const archive = join(root, 'npm-publish.tgz');
+      writeFileSync(archive, upload.body);
+      expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './manifest.json'], { encoding: 'utf8' }))).toEqual({
+        id: 'blobs',
+        sdk: '1.0.0',
+      });
+      expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './design/design.json'], { encoding: 'utf8' }))).toEqual(
+        {
+          schemaVersion: 1,
+          globals: {},
+          entities: {},
+        },
+      );
+
+      const pkg = JSON.parse(readFileSync(join(upstream, 'package.json'), 'utf8'));
+      pkg.scripts.test = 'gm test --out shots/requested';
+      pkg.scripts['ogm:test-build'] = 'node test-build.cjs';
+      writeFileSync(join(upstream, 'package.json'), JSON.stringify(pkg));
+      writeFileSync(
+        join(upstream, 'test-build.cjs'),
+        [
+          "const fs = require('node:fs');",
+          'const output = process.env.OGM_BUILD_OUTPUT_DIR;',
+          "if (fs.existsSync(output + '/index.html')) throw new Error('test build inherited production output');",
+          'fs.mkdirSync(output, { recursive: true });',
+          "fs.writeFileSync(output + '/test-only', 'test');",
+          '',
+        ].join('\n'),
+      );
+      writeFileSync(
+        join(bin, 'gm'),
+        '#!/bin/sh\nset -eu\ntest "$1" = test\ntest -f "$OGM_BUILD_OUTPUT_DIR/test-only"\nshift\nwhile [ "$#" -gt 0 ]; do test "$1" = --out; out="$2"; shift 2; done\nmkdir -p "$out"\nprintf report > "$out/report.txt"\n',
+        { mode: 0o755 },
+      );
+      git(upstream, 'add', '-A');
+      git(upstream, 'commit', '-qm', 'add test build');
+      const testSha = git(upstream, 'rev-parse', 'HEAD');
+      const tested = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', testSha], { home });
+      expect(tested.code, tested.err.join('\n')).toBe(0);
+      expect(tested.pnpm).toContain('gamebuilder run ogm:test-build');
+      expect(tested.pnpm).toMatch(/gametest run test -- --out .*\/test-reports/);
+
+      appendFileSync(
+        join(upstream, 'test-build.cjs'),
+        "require('node:fs').symlinkSync('test-only', process.env.OGM_BUILD_OUTPUT_DIR + '/test-link');\n",
+      );
+      git(upstream, 'commit', '-qam', 'include a link in test output');
+      const linkedSha = git(upstream, 'rev-parse', 'HEAD');
+      const linked = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', linkedSha], { home });
+      expect(linked.code).toBe(1);
+      expect(linked.err.join('\n')).toContain('fork publish builds cannot contain symbolic links');
+      expect(requests.some(({ url }) => url.endsWith('/builds'))).toBe(false);
+
+      pkg.scripts = { prepare: pkg.scripts.build, build: 'node -e ""', test: 'node -e ""' };
+      writeFileSync(join(upstream, 'package.json'), JSON.stringify(pkg));
+      git(upstream, 'commit', '-qam', 'move the output step into dependency installation');
+      const installOnlySha = git(upstream, 'rev-parse', 'HEAD');
+      const installOnly = await publish(['blobs', '--api', api, '--checkout', copy, '--sha', installOnlySha], { home });
+      expect(installOnly.pnpm).toContain('gamebuilder run build');
+      expect(installOnly.code, installOnly.err.join('\n')).toBe(1);
+      expect(installOnly.err.join('\n')).toContain('cannot snapshot the production build');
+      expect(requests.some(({ url }) => url.endsWith('/builds'))).toBe(false);
+    } finally {
+      gameRepoPath = 'games/blobs';
+    }
+  });
+
+  it.each([
+    {
+      name: 'an ignored file created outside the standalone output paths',
+      prepare: (repo: string) => {
+        appendFileSync(join(repo, '.gitignore'), '\n/local-input.txt\n');
+        appendFileSync(join(repo, 'build.sh'), '\nprintf local > local-input.txt\n');
+      },
+      check: 'source integrity',
+      detail: 'the game checks left ignored files outside dependency, asset, and build output paths',
+    },
+    {
+      name: 'linked build output',
+      prepare: (repo: string) => appendFileSync(join(repo, 'build.sh'), '\nln -s index.html dist/index-copy.html\n'),
+      check: 'production snapshot',
+      detail: 'fork publish builds cannot contain symbolic links',
+    },
+    {
+      name: 'linked repository metadata',
+      prepare: (repo: string) => symlinkSync('manifest.json', join(repo, 'achievements.json')),
+      check: 'production snapshot',
+      detail: 'fork publish metadata must be a regular file inside its workspace: achievements.json',
+    },
+    {
+      name: 'production output left behind by installation',
+      prepare: (repo: string) => {
+        writeFileSync(join(repo, '.install-output'), '');
+        writeFileSync(join(repo, 'package.json'), JSON.stringify({ scripts: { build: 'true', test: 'true' } }));
+      },
+      check: 'production snapshot',
+      detail: 'cannot snapshot the production build',
+    },
+    {
+      name: 'production output left behind for a test build',
+      prepare: (repo: string) => {
+        writeFileSync(
+          join(repo, 'package.json'),
+          JSON.stringify({ scripts: { build: 'sh build.sh', test: 'gm test' } }),
+        );
+      },
+      check: 'test-mode build',
+      detail: "the game's test-mode build failed",
+    },
+    {
+      name: 'a blob with only the fork lockfile as authorization',
+      prepare: (repo: string) =>
+        writeFileSync(
+          join(repo, 'assets.lock.json'),
+          JSON.stringify({
+            version: 1,
+            family: 'chunky-low-poly',
+            pov: 'iso',
+            assets: [
+              {
+                id: 't3:demo/portrait',
+                sha256: 'a'.repeat(64),
+                path: 'source-assets/portrait.png',
+                source: 'blob',
+                license: 'LicenseRef-made-by-agent',
+                rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+                added: '2026-12-04',
+              },
+            ],
+          }),
+        ),
+      check: 'asset rights and files',
+      detail: 'blob t3:demo/portrait has no trusted per-game authorization',
+    },
+  ])('refuses $name in a standalone pnpm publish', async ({ prepare, check, detail }) => {
+    const upstream = tempDir('gm-publish-standalone-');
+    writeStandaloneGame(upstream);
+    prepare(upstream);
+    git(upstream, 'add', '-A');
+    git(upstream, 'commit', '-qm', 'standalone publish fixture');
+    const sha = git(upstream, 'rev-parse', 'HEAD');
+    gameRepoPath = '';
+    try {
+      const result = await publish(['blobs', '--api', api, '--checkout', upstream, '--sha', sha], {
+        env: { OGM_ASSETS_ROOT: preparedLibrary() },
+      });
+      expect(result.code).toBe(1);
+      expect(result.err.join('\n')).toContain(detail);
+      expect(checkRecords).toContainEqual(
+        expect.objectContaining({ checks: expect.arrayContaining([{ name: check, result: 'failed' }]) }),
+      );
+      expect(requests.some(({ url }) => url.endsWith('/builds'))).toBe(false);
+    } finally {
+      gameRepoPath = 'games/blobs';
+    }
+  });
+
+  it('refuses a linked standalone package manifest before invoking the build', async () => {
+    const upstream = tempDir('gm-publish-linked-package-');
+    writeStandaloneGame(upstream);
+    const pkg = join(upstream, 'package.json');
+    cpSync(pkg, join(upstream, 'package-metadata.json'));
+    rmSync(pkg);
+    symlinkSync('package-metadata.json', pkg);
+    git(upstream, 'add', '-A');
+    git(upstream, 'commit', '-qm', 'linked package manifest');
+    const sha = git(upstream, 'rev-parse', 'HEAD');
+    gameRepoPath = '';
+    try {
+      const result = await publish(['blobs', '--api', api, '--checkout', upstream, '--sha', sha]);
+      expect(result.code).toBe(1);
+      expect(result.err.join('\n')).toContain('standalone package.json must be a regular JSON file');
+      expect(result.pnpm).not.toContain('run build');
+      expect(requests.some(({ url }) => url.endsWith('/builds'))).toBe(false);
+    } finally {
+      gameRepoPath = 'games/blobs';
+    }
+  });
+
+  it('uses external host tools with a filtered PATH for standalone publishing', async () => {
+    const upstream = tempDir('gm-publish-host-tools-');
+    writeStandaloneGame(upstream);
+    git(upstream, 'add', '-A');
+    git(upstream, 'commit', '-qm', 'standalone publish fixture');
+    const sha = git(upstream, 'rev-parse', 'HEAD');
+    const localBin = join(upstream, 'bin');
+    mkdirSync(localBin);
+    const hostBin = tempDir('gm-publish-external-bin-');
+    const log = join(hostBin, 'tools.log');
+    for (const [tool, executable] of Object.entries({
+      git: '/usr/bin/git',
+      tar: '/usr/bin/tar',
+      pnpm: join(bin, 'pnpm'),
+    })) {
+      const report = `printf '%s %s\\n' '${tool}' "$PATH" >> "$HOST_TOOLS_LOG"`;
+      writeFileSync(
+        join(hostBin, tool),
+        `#!/bin/sh\n${tool === 'pnpm' ? `if [ "$*" = 'store path' ]; then ${report}; fi` : report}\nexec ${JSON.stringify(executable)} "$@"\n`,
+        { mode: 0o755 },
+      );
+    }
+    gameRepoPath = '';
+    uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_publish","buildId":"build_publish"}' };
+    try {
+      const result = await publish(['blobs', '--api', api, '--checkout', upstream, '--sha', sha], {
+        env: { PATH: `${localBin}:${hostBin}:${bin}:${process.env.PATH ?? ''}`, HOST_TOOLS_LOG: log },
+      });
+      expect(result.code, result.err.join('\n')).toBe(0);
+      expect(result.pnpm.split('\n')).toContain('gamebuilder run build --base=./ --mode=published');
+      const commands = readFileSync(log, 'utf8').trim().split('\n');
+      expect(new Set(commands.map((entry) => entry.split(' ')[0]))).toEqual(new Set(['git', 'pnpm', 'tar']));
+      expect(commands.every((entry) => !entry.includes(localBin))).toBe(true);
+    } finally {
+      gameRepoPath = 'games/blobs';
+    }
+  });
+
   it("builds the repository's remote main, not the checkout's stale origin/main, and prints the build and play link", async () => {
     uploadAnswer = { status: 201, body: '{"state":"done","jobId":"j_publish","buildId":"build_publish"}' };
     expect(git(checkout, 'rev-parse', 'origin/main')).toBe(staleSha);

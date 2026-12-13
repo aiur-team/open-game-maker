@@ -180,6 +180,26 @@ describe('handheld contract', () => {
     expect(handheldLibrarySchema.safeParse({ ...library, games }).success).toBe(true);
   });
 
+  it('accepts exactly the approved Mini pak dimension pairs in both schemas', () => {
+    const fixture = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
+    const emitted = loadJson<object>('schemas/handheld.pak-manifest.v1.json');
+    const validate = new Ajv2020.default({ strictRequired: false }).compile(emitted);
+    const approved = [
+      { w: 320, h: 240 },
+      { w: 640, h: 480 },
+      { w: 752, h: 560 },
+    ];
+
+    for (const { w } of approved) {
+      for (const { h } of approved) {
+        const expected = approved.some((size) => size.w === w && size.h === h);
+        const manifest = { ...fixture, logical: { w, h } };
+        expect(ogmPakManifestSchema.safeParse(manifest).success, `${w}×${h} in Zod`).toBe(expected);
+        expect(validate(manifest), `${w}×${h} in JSON Schema`).toBe(expected);
+      }
+    }
+  });
+
   it.each(['ogmpak.json', 'Game.JSON', 'game.json/nested.txt'])('reserves installed metadata path %s', (path) => {
     const fixture = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
     const files = { ...fixture.files, [path]: fixture.files['rights.json'] };
