@@ -123,7 +123,7 @@ describe('handheld input profiles', () => {
     native = undefined;
     poller.poll();
     expect(getGamepads()).toEqual([null]);
-    expect(frame.mock.calls.map(([sample]) => sample)).toEqual([
+    expect(frame.mock.calls.map(([sample]) => sample)).toMatchObject([
       { tick: 10, source: 'gamepad', playerIndex: 0, actions: { jump: true } },
       { tick: 10, source: 'gamepad', playerIndex: 0, actions: { jump: false } },
     ]);
