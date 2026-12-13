@@ -109,7 +109,6 @@ import {
 import { usePlayTelemetry } from './play-telemetry';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
-import { getRunningReleaseId } from './published-release';
 import { UpdateIndicator } from './UpdateIndicator';
 import { gameExtras, type GameExtraProps } from './extras';
 import './game.css';
