@@ -25,7 +25,13 @@ import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.
 import { checkOptions, readLedger } from '../../ledger/index.js';
 import { provenancePairs, strings } from '../../ledger/provenance.js';
 import { readLock } from '../../lock.js';
-import { appendOutboxLine, gameDir, knownChatMessageIds, optionalJobContext } from '../../outbox.js';
+import {
+  appendOutboxLine,
+  gameDir,
+  knownChatMessageIds,
+  optionalJobContext,
+  rethrowAmbiguousGame,
+} from '../../outbox.js';
 import { reviewAudioType, validateReviewAudio } from '../../review-audio.js';
 import { stageCommandMedia, validateCommandMedia } from '../../command-media.js';
 
@@ -109,7 +115,8 @@ async function generatedProvenance(
       unresolvedAssets.delete(entry.id);
       if (entry.meta.generation.method === 'ai') generatedAssets.add(entry.id);
     }
-  } catch {
+  } catch (error) {
+    rethrowAmbiguousGame(error);
     // A lineup may be raised before its game has a valid asset lock; catalog metadata remains authoritative below.
   }
 

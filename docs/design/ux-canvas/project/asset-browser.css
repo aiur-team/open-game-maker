@@ -209,7 +209,7 @@ button.ab-tmid{border:0;padding:0;background:transparent;color:inherit;font:inhe
 /* a host footer (New Game Skip and Next) floats over the list: the host sets --ab-foot to its height */
 .ab-body{padding-bottom:calc(96px + var(--ab-foot,0px))}
 /* thumbs carry no colour until chosen; the selection bar keeps its solid red thumbs-down (round 4) */
-.ab-act{background:var(--gloss),rgba(57,54,67,.7);color:var(--ink)}
+.ab-act{background:var(--gloss),var(--card-fill-strong);color:var(--ink)}
 .ab-act.primary{background:var(--gloss),var(--k);color:#1d1b16}
 .ab-pop .fb.ic.ab-pdone{background:var(--gloss),var(--blue);color:#0f1a22}
 /* the popover's scrim covers the whole screen, top bar and Skip/Next included */

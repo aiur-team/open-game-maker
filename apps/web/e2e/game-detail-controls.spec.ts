@@ -194,8 +194,8 @@ for (const size of [
       };
     });
     expect(geometry).toEqual({ titleLines: 1, titleOverlapsClose: false, clippedStats: false });
-    for (const name of ['Play RestoreBound', 'Edit RestoreBound']) {
-      const button = page.getByRole('button', { name });
+    const actions = [detail.locator('.games-play'), detail.getByRole('button', { name: 'Edit', exact: true })];
+    for (const button of actions) {
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport({ ratio: 0.99 });
       expect(

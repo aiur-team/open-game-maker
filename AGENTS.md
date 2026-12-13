@@ -73,7 +73,7 @@ For `packages/pack-adapters/*`, check: themeless exports, required tunables, no 
 ## Never commit
 
 Never commit `assets-local/`, keys, download links, licence serials, or `prototypes/ui-v0/tools/_pf.mjs`. Prototypes are
-frozen. Deploys are manual because Netlify credits are limited.
+frozen. Agents leave Netlify publishing to the release host. See the [nightly public app runbook](docs/ops/web-deploy.md).
 
 Creator preferences are recorded in `preferences/`; use `gm prefs list` for applicable active entries and `gm prefs check` to find conflicts.
 

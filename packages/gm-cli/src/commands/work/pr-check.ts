@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
-import { gameUiPrCheck } from '../../game-ui-pr-check.js';
+import { gameUiPrCheck, isGameUiPath } from '../../game-ui-pr-check.js';
 import { isStandaloneGame, isUiDocumentPath } from '../../game-workspace.js';
 import { workspaceRoot } from '../../outbox.js';
 import {
@@ -21,15 +21,6 @@ const refs = (body: string) =>
   [...body.matchAll(/\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?|refs?)\s+#\d+(?:\s*(?:,|and)\s*#\d+)*/gi)].flatMap(
     (match) => [...match[0].matchAll(/#(\d+)\b/g)].map((id) => Number(id[1])),
   );
-
-function mightBeGameUi(file: string, standalone: boolean): boolean {
-  if (/(?:^|\/)(?:tests?|__tests__|fixtures?)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i.test(file)) return false;
-  const prefix = /^games\/[^/]+\//.exec(file)?.[0];
-  if (!prefix && !standalone) return false;
-  const local = prefix ? file.slice(prefix.length) : file;
-  if (prefix) return /^(?:src\/|public\/|design\/|index\.html$)/.test(local) || isUiDocumentPath(local);
-  return !file.startsWith('games/');
-}
 
 /** CI-side check uses GitHub's feature label projection; no aiur daemon is required on the runner. */
 export const command: GmCommand = {
@@ -88,7 +79,7 @@ export const command: GmCommand = {
             ),
           );
         } catch (error) {
-          if (changed.some((file) => mightBeGameUi(file, standalone)))
+          if (changed.some((file) => isGameUiPath(file, standalone)))
             problems.push('Could not read linked ticket labels to check game UI work');
           throw error;
         }
