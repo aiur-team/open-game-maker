@@ -55,20 +55,27 @@ export const logoRequestBody = z
     ...look,
   })
   .strict();
-export const logoChoice = z.union([
-  z
-    .object({ requestId, index: optionIndex.optional(), fallbackRequestId: requestId.optional() })
-    .strict()
-    .refine(({ index, fallbackRequestId }) => index === undefined || fallbackRequestId === undefined),
-  z.object({ requestKey, fallbackRequestId: requestId.optional() }).strict(),
-]);
+const maxQueuedPerHour = 6;
+const fallbackChoices = {
+  fallbackRequestId: requestId.optional(),
+  fallbackRequestIds: z.array(requestId).max(maxQueuedPerHour).optional(),
+};
+export const logoChoice = z
+  .union([
+    z.object({ requestId, index: optionIndex.optional(), ...fallbackChoices }).strict(),
+    z.object({ requestKey, ...fallbackChoices }).strict(),
+  ])
+  .refine((choice) => {
+    const { fallbackRequestId, fallbackRequestIds } = choice;
+    if (fallbackRequestId && fallbackRequestIds) return false;
+    return !('index' in choice && choice.index !== undefined && (fallbackRequestId || fallbackRequestIds));
+  });
 type LogoInput = z.infer<typeof logoRequestBody>;
 
 const hourMs = 60 * 60 * 1000;
 const generationTimeoutMs = 20 * 60 * 1000;
 const receiptGraceMs = 5000;
 const reservationGraceMs = 5000;
-const maxQueuedPerHour = 6;
 const ingestions = new WeakMap<AppDeps, Map<string, Promise<LogoRequest>>>();
 const submissions = new WeakMap<AppDeps, Set<string>>();
 
@@ -213,16 +220,17 @@ export function chooseGameLogo(
   title: string,
   choice: z.infer<typeof logoChoice>,
 ): LogoSelection {
-  const fallback = choice.fallbackRequestId && findRequest(deps, choice.fallbackRequestId);
   const awaiting = { title, expiresAt: Date.now() + reservationGraceMs };
-  let fallbackSelection: Pick<LogoSelection, 'fallbackRequestId' | 'awaitingFallback'> = {};
-  if (choice.fallbackRequestId) {
-    if (!fallback) {
-      fallbackSelection = { fallbackRequestId: choice.fallbackRequestId, awaitingFallback: awaiting };
-    } else if (fallback.ownerId === ownerId && fallback.title === title) {
-      fallbackSelection = { fallbackRequestId: fallback.id };
-    }
+  const primaryId = 'requestId' in choice ? choice.requestId : choice.requestKey;
+  const fallbackIds = choice.fallbackRequestIds ?? (choice.fallbackRequestId ? [choice.fallbackRequestId] : []);
+  const fallbacks: NonNullable<LogoSelection['fallbacks']> = [];
+  for (const requestId of new Set(fallbackIds)) {
+    if (requestId === primaryId) continue;
+    const fallback = findRequest(deps, requestId);
+    if (!fallback) fallbacks.push({ requestId, awaiting });
+    else if (fallback.ownerId === ownerId && fallback.title === title) fallbacks.push({ requestId });
   }
+  const fallbackSelection = fallbacks.length ? { fallbacks } : {};
   if ('requestId' in choice) {
     const logo = ownedLogoRequest(deps, ownerId, choice.requestId);
     if (logo.title !== title) throw new HttpError(409, 'logo_title_changed');
@@ -302,12 +310,19 @@ export async function logoBytes(deps: AppDeps, request: LogoRequest, index: numb
 
 const gameLogoFile = (id: string, index: number) => `${id}-${index}.png`;
 
+function logoFallbacks(choice: LogoSelection): NonNullable<LogoSelection['fallbacks']> {
+  return (
+    choice.fallbacks ??
+    (choice.fallbackRequestId ? [{ requestId: choice.fallbackRequestId, awaiting: choice.awaitingFallback }] : [])
+  );
+}
+
 export function gameLogoRequests(deps: AppDeps, games: GameRow[]): Map<string, LogoRequest> {
   const ids = [
     ...new Set(
-      games
-        .flatMap(({ newGameLogo }) => [newGameLogo?.requestId, newGameLogo?.fallbackRequestId])
-        .filter((id) => id !== undefined),
+      games.flatMap(({ newGameLogo }) =>
+        newGameLogo ? [newGameLogo.requestId, ...logoFallbacks(newGameLogo).map(({ requestId }) => requestId)] : [],
+      ),
     ),
   ];
   if (!ids.length) return new Map();
@@ -344,9 +359,12 @@ export async function gameLogoSelection(deps: AppDeps, game: GameRow, requests?:
   }
   const primary = await resolve(choice.requestId, choice.index, choice.awaitingRequest);
   if (primary) return primary;
-  if (choice.index === null && choice.fallbackRequestId && choice.fallbackRequestId !== choice.requestId) {
-    const fallback = await resolve(choice.fallbackRequestId, null, choice.awaitingFallback);
-    if (fallback) return fallback;
+  if (choice.index === null) {
+    for (const { requestId, awaiting } of logoFallbacks(choice)) {
+      if (requestId === choice.requestId) continue;
+      const fallback = await resolve(requestId, null, awaiting);
+      if (fallback) return fallback;
+    }
   }
   return { status: 'failed' as const };
 }

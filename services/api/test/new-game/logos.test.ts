@@ -350,6 +350,41 @@ describe('New Game logos', () => {
     expect(prepare.mock.calls.filter(([sql]) => /from\s+"new_game_logo_requests"/iu.test(String(sql)))).toHaveLength(1);
   });
 
+  it('uses the next earlier round when Skip’s primary and first fallback fail', async () => {
+    const { deps, get, post } = await setup();
+    const workspace = (deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue'));
+    const title = 'Lantern Bay';
+    const oldest = randomUUID();
+    const middle = randomUUID();
+    const requestId = randomUUID();
+    for (const requestKey of [oldest, middle, requestId]) {
+      expect((await post(wizard, { title, requestKey })).status).toBe(202);
+    }
+
+    const response = await post(games, {
+      title,
+      repoVisibility: 'private',
+      logo: { requestId, fallbackRequestIds: [oldest, middle] },
+    });
+    expect(response.status).toBe(201);
+    const { id } = await response.json();
+    const detail = () => get(`${games}/${id}`).then((result) => result.json());
+    expect(await detail()).toMatchObject({ logoStatus: 'pending' });
+
+    await finishGeneration(workspace, middle);
+    await finishGeneration(workspace, requestId, 'empty');
+    expect(await detail()).toMatchObject({ logoStatus: 'pending' });
+    await finishGeneration(workspace, oldest, 'empty');
+
+    const logoUrl = `${games}/${id}/new-game-logo/${middle}-0.png`;
+    expect(await detail()).toMatchObject({ logoUrl, logoMeta: generated });
+    const prepare = vi.spyOn(deps.sqlite, 'prepare');
+    const list = await (await get(games)).json();
+    expect(list.games).toEqual([expect.objectContaining({ id, logoUrl, logoMeta: generated })]);
+    expect(prepare.mock.calls.filter(([sql]) => /from\s+"new_game_logo_requests"/iu.test(String(sql)))).toHaveLength(1);
+    expect((await get(logoUrl)).status).toBe(200);
+  });
+
   it.each(['already pending', 'matching', 'wrong owner', 'wrong title', 'late'] as const)(
     'resolves only a matching fallback reservation after a failed refinement (%s)',
     async (scenario) => {

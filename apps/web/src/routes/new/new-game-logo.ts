@@ -5,9 +5,11 @@ import { api, ApiError } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 
 export type LogoLook = { lookId?: string; vibe?: string };
-export type LogoSelection = ({ requestId: string; index?: number } | { requestKey: string }) & {
+type LogoFallback = {
   fallbackRequestId?: string;
+  fallbackRequestIds?: string[];
 };
+export type LogoSelection = ({ requestId: string; index?: number } | { requestKey: string }) & LogoFallback;
 export type LogoFontFeedback = { like?: { id: string; label: string }; dislike?: { id: string; label: string } };
 type LogoOption = { index: number; url: string; meta: { aiGenerated: boolean; source: string } };
 type LogoBatch = { id: string; status: 'pending' | 'ready' | 'failed'; options: LogoOption[] };
@@ -25,10 +27,17 @@ type Thread = {
   requests: Request[];
   fonts: LogoFontFeedback;
   pick?: Pick;
-  confirmed?: { turnId: number; index?: number; fallbackRequestId?: string };
+  confirmed?: { turnId: number; index?: number; fallbackRequestIds: string[] };
 };
 
 export const LOGO_MESSAGE_LIMIT = 500;
+const LOGO_FALLBACK_LIMIT = 6;
+
+function logoFallback(requestIds: string[]): LogoFallback {
+  if (requestIds.length > 1) return { fallbackRequestIds: requestIds };
+  const [requestId] = requestIds;
+  return requestId === undefined ? {} : { fallbackRequestId: requestId };
+}
 
 function postLogoRequest(title: string, look: LogoLook, request: Request, signal: AbortSignal) {
   const fonts = request.fonts && { like: request.fonts.like?.id, dislike: request.fonts.dislike?.id };
@@ -50,10 +59,9 @@ async function queueLogoForFinish(
   title: string,
   look: LogoLook,
   request: Request,
-  fallbackRequestId?: string,
+  fallback: LogoFallback = {},
   onFailed?: () => void,
 ): Promise<LogoSelection> {
-  const fallback = fallbackRequestId ? { fallbackRequestId } : {};
   try {
     const { id, status } = await withDeadline(AbortSignal.timeout(2500), (signal) =>
       postLogoRequest(title, look, request, signal),
@@ -117,12 +125,12 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       initialData: batch,
     })),
   });
-  const turns = thread.requests.map(({ id, text, fonts }, position) => {
+  const turns = thread.requests.map(({ id, text, fonts, requestKey }, position) => {
     const batch = progress.at(position)?.data ?? post.at(position)?.data;
     const error = post.at(position)?.error ?? progress.at(position)?.error;
     const status = error ? 'failed' : (batch?.status ?? 'sending');
     const fetching = post.at(position)?.isFetching || progress.at(position)?.isFetching;
-    return { id, text, fonts, batch, status, fetching, signInRequired: needsFreshSignIn(error) } as const;
+    return { id, text, fonts, requestKey, batch, status, fetching, signInRequired: needsFreshSignIn(error) } as const;
   });
   const ready = [...turns].reverse().find(({ batch }) => batch?.status === 'ready');
   const latest = turns.at(-1)!;
@@ -136,8 +144,8 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
   const confirmedPosition = thread.requests.findIndex(({ id }) => id === (thread.confirmed?.turnId ?? 0));
   const confirmedRequest = thread.requests[confirmedPosition];
   const confirmedBatch = turns[confirmedPosition]?.batch;
-  const fallbackRequestId = thread.confirmed?.fallbackRequestId;
-  const fallback = fallbackRequestId && confirmedBatch?.status !== 'ready' ? { fallbackRequestId } : {};
+  const fallbackRequestIds = thread.confirmed?.fallbackRequestIds ?? [];
+  const fallback = confirmedBatch?.status === 'ready' ? {} : logoFallback(fallbackRequestIds);
   const confirmed = thread.confirmed &&
     confirmedRequest && {
       title,
@@ -195,30 +203,34 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
       setThread((current) => ({ ...current, pick: { requestId, index, explicit: true } })),
     confirm: (action: 'skip' | 'next') => {
       const explicit = action === 'next' && thread.pick?.explicit === true;
-      const chosen = explicit ? selected : latestPending ? undefined : defaultPick;
+      const chosen = action === 'next' ? selected : latestPending ? undefined : defaultPick;
       const pending = [...turns]
         .reverse()
         .find((turn) => turn.batch?.status === 'pending' || turn.status === 'sending');
       const turn = chosen ? byRequest(chosen.requestId)! : (pending ?? latest);
-      const earlier = turns.findIndex(
+      const earlier = turns.filter(
         (candidate) =>
           candidate.id < turn.id && (candidate.batch?.status === 'pending' || candidate.status === 'sending'),
       );
+      const fallbackRequestIds = [
+        defaultPick?.requestId,
+        ...earlier.map(({ batch, requestKey }) => batch?.id ?? requestKey),
+      ]
+        .filter((requestId) => requestId !== undefined)
+        .slice(0, LOGO_FALLBACK_LIMIT);
       setThread((current) => ({
         ...current,
         pick: chosen && { requestId: chosen.requestId, index: chosen.index, explicit },
         confirmed: {
           turnId: turn.id,
           index: chosen?.index,
-          fallbackRequestId: chosen
-            ? undefined
-            : (defaultPick?.requestId ?? turns[earlier]?.batch?.id ?? thread.requests[earlier]?.requestKey),
+          fallbackRequestIds: chosen ? [] : fallbackRequestIds,
         },
       }));
     },
     finishSelection: (agreedTitle: string): Promise<LogoSelection> => {
       if (agreedTitle === title) {
-        if (confirmedBatch && (confirmedBatch.status !== 'failed' || fallbackRequestId)) {
+        if (confirmedBatch && (confirmedBatch.status !== 'failed' || fallbackRequestIds.length > 0)) {
           return Promise.resolve({
             requestId: confirmedBatch.id,
             ...(thread.confirmed?.index !== undefined ? { index: thread.confirmed.index } : {}),
@@ -226,7 +238,7 @@ export function useNewGameLogo(enabled: boolean, title: string, look: LogoLook) 
           });
         }
         if (confirmedRequest && !confirmedBatch) {
-          return queueLogoForFinish(title, look, confirmedRequest, fallbackRequestId);
+          return queueLogoForFinish(title, look, confirmedRequest, fallback);
         }
       }
       // Regenerate the lettering for a title agreed in Talk, keeping the confirmed art direction.

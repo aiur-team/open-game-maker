@@ -135,7 +135,7 @@ it('keeps Skip non-blocking and carries the pending generation once its receipt 
   await waitFor(() => expect(result.current.confirmed?.selection).toEqual({ requestId: 'pending' }));
 });
 
-it('ships the new chat request on Skip while the initial logo remains visible', async () => {
+it('confirms the visible logo on Next and keeps a pending refinement on Skip', async () => {
   const { result } = mount((path, body) =>
     body?.messages || path.endsWith('/pending') ? batch('pending', 'pending') : batch('baseline'),
   );
@@ -145,8 +145,9 @@ it('ships the new chat request on Skip while the initial logo remains visible', 
   await act(() => result.current.send('Use brighter colors.'));
   await waitFor(() => expect(result.current.turns[1]?.batch?.status).toBe('pending'));
 
+  expect(result.current.selected?.url).toBe('/logos/baseline/0.png');
   act(() => result.current.confirm('next'));
-  expect(result.current.confirmed?.selection).toEqual({ requestId: 'pending', fallbackRequestId: 'baseline' });
+  expect(result.current.confirmed?.selection).toEqual({ requestId: 'baseline', index: 0 });
 
   act(() => result.current.select('baseline', 1));
   act(() => result.current.confirm('next'));
@@ -200,6 +201,25 @@ it('keeps an unacknowledged baseline when the skipped refinement fails before Fi
     requestId: 'refinement',
     fallbackRequestId,
   });
+});
+
+it('keeps each earlier request as a fallback when Skip leaves multiple batches pending', async () => {
+  const waiting = new Promise<Response>(() => {});
+  const { result, requests } = mount((_path, body) => {
+    if (!body?.messages) return waiting;
+    return batch((body.messages as string[]).length === 1 ? 'earlier' : 'latest', 'pending');
+  });
+  await act(() => result.current.send('Use brighter colors.'));
+  await waitFor(() => expect(result.current.turns[1]?.batch?.id).toBe('earlier'));
+  await act(() => result.current.send('Add a gold outline.'));
+  await waitFor(() => expect(result.current.turns[2]?.batch?.id).toBe('latest'));
+  const baselineKey = requests.find(({ body }) => body && !body.messages)?.body?.requestKey;
+  expect(baselineKey).toEqual(expect.any(String));
+
+  act(() => result.current.confirm('skip'));
+  const selection = { requestId: 'latest', fallbackRequestIds: [baselineKey, 'earlier'] };
+  expect(result.current.confirmed?.selection).toEqual(selection);
+  await expect(result.current.finishSelection('Lantern Bay')).resolves.toEqual(selection);
 });
 
 it('makes another logo request when Finish retries a retitled batch that reported failure', async () => {

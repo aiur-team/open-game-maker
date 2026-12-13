@@ -18,6 +18,15 @@ const fixture = new URL(
   import.meta.url,
 );
 
+it('allows text-only generation when the configured library has no packs directory', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'ogm-logo-refs-'));
+  try {
+    expect(await logoLookReferences(root, 'kenney-colormap')).toEqual({ paths: [], cards: [] });
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 it('excludes quarantined or rejected assets and assets from rejected collections', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ogm-logo-refs-'));
   try {
@@ -74,10 +83,13 @@ it('excludes quarantined or rejected assets and assets from rejected collections
   }
 });
 
-it('uses later packs in the selected look when the initial packs have no usable artwork', async () => {
+it('uses later packs in the selected look when an earlier pack cannot be read', async () => {
   const root = await mkdtemp(join(tmpdir(), 'ogm-logo-refs-'));
   try {
     const collection = await readFile(new URL('collection.card.json', fixture), 'utf8');
+    const unavailablePack = join(root, 'packs', 'kenney-mini-dungeon');
+    await mkdir(unavailablePack, { recursive: true });
+    await symlink('missing.card.json', join(unavailablePack, 'collection.card.json'));
     const laterPacks = ['kenney-fantasy-town-kit', 'kenney-graveyard-kit'];
     for (const pack of laterPacks) {
       const directory = join(root, 'packs', pack);

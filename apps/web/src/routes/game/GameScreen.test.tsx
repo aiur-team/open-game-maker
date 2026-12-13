@@ -1290,7 +1290,7 @@ describe('GameScreen', () => {
     try {
       await act(async () => vi.advanceTimersByTimeAsync(10));
       expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeVisible();
-      await act(async () => vi.advanceTimersByTimeAsync(5000));
+      await act(async () => vi.advanceTimersByTimeAsync(5500));
       expect(editorApi.getGame).toHaveBeenCalledTimes(2);
 
       expect(host.mountGameFrame).toHaveBeenCalled();
@@ -1305,6 +1305,31 @@ describe('GameScreen', () => {
 
       await act(async () => vi.advanceTimersByTimeAsync(5000));
       expect(editorApi.getGame).toHaveBeenCalledTimes(2);
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the draft frame loading when a logo refresh fails', async () => {
+    editorApi.getGame
+      .mockResolvedValueOnce({ id: 'game', title: 'Goblin Cellar', canEdit: true, logoStatus: 'pending' })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ id: 'game', title: 'Goblin Cellar', canEdit: true, logoUrl: '/generated-logo.png' });
+    vi.useFakeTimers();
+    const view = renderGame();
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(10));
+      expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
+      const publishedReads = editorApi.getOptionalPublished.mock.calls.length;
+
+      await act(async () => vi.advanceTimersByTimeAsync(5500));
+      expect(editorApi.getGame).toHaveBeenCalledTimes(2);
+      expect(editorApi.getOptionalPublished).toHaveBeenCalledTimes(publishedReads);
+      expect(host.controller.dispose).not.toHaveBeenCalled();
+
+      await act(async () => vi.advanceTimersByTimeAsync(5500));
+      expect(view.container.querySelector('.game-loading-logo')).toHaveAttribute('src', '/generated-logo.png');
     } finally {
       view.unmount();
       vi.useRealTimers();

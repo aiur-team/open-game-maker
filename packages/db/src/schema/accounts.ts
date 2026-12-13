@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import { check, index, integer, primaryKey, sqliteTable, text, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 const createdAt = () => text('created_at').notNull();
+type LogoReservation = { title: string; expiresAt: number };
 
 export const games = sqliteTable(
   'games',
@@ -13,8 +14,9 @@ export const games = sqliteTable(
       requestId: string;
       index: number | null;
       fallbackRequestId?: string;
-      awaitingRequest?: { title: string; expiresAt: number };
-      awaitingFallback?: { title: string; expiresAt: number };
+      awaitingRequest?: LogoReservation;
+      awaitingFallback?: LogoReservation;
+      fallbacks?: { requestId: string; awaiting?: LogoReservation }[];
     }>(),
     creatorName: text('creator_name'),
     // The shareable URL segment. Unique per instance, nullable only for rows written before slugs existed.
