@@ -191,6 +191,7 @@ export function ScopeChat({
           voiceTarget={scopeSession.jobId ? voiceTarget : undefined}
           voicePending={!failed && !scopeSession.jobId}
           dictationTarget={dictationTarget}
+          publishedChat={scopeSession.messages}
           placeholder="Type or talk"
           attachmentsEnabled={Boolean(scopeSession.jobId)}
           assetDraftKey={newGameAssetDraftKey}

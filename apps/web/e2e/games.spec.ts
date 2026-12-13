@@ -429,6 +429,65 @@ test('opens the cog tools in place and keeps the game close', async ({ page }, t
   await expect(closeGame).toBeFocused();
 });
 
+test('wraps landscape tags without replacing the game actions', async ({ page }) => {
+  const fixture = JSON.parse(readFileSync(new URL('./fixtures/games.json', import.meta.url), 'utf8')) as {
+    games: Array<Record<string, unknown>>;
+  };
+  const game = fixture.games.find(({ id }) => id === 'g_2')!;
+  game.canManageAccess = true;
+  game.tags = [
+    'Solo',
+    'Puzzle',
+    'Versus',
+    'Online',
+    'Pixel art',
+    'Turn based',
+    'AnUninterruptedCreatorSuppliedTagThatMustRemainInsideTheGameDetailColumn',
+  ];
+  await page.route('**/api/v1/games', (route) => route.fulfill({ json: { games: fixture.games } }));
+  await page.route('**/api/v1/games/*/access', (route) =>
+    route.fulfill({
+      json: { users: [{ email: 'kim@example.com', name: 'Kim', userId: 'u1', role: 'maker', access: 'edit' }] },
+    }),
+  );
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/all?test&spotlight=g_2');
+  const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
+  await expect(play.locator('svg')).toBeVisible();
+  await expect(edit.locator('svg')).toBeVisible();
+  await expect(play.getByText('Play', { exact: true })).toHaveCount(0);
+  await expect(edit.getByText('Edit', { exact: true })).toHaveCount(0);
+  await expect(play).toHaveCSS('box-shadow', /0px 12px 30px -10px/);
+  await expect(edit).toHaveCSS('box-shadow', /0px 10px 30px -10px/);
+
+  await page.setViewportSize({ width: 844, height: 390 });
+  const tags = page.getByRole('list', { name: 'Tags' });
+  await expect
+    .poll(() =>
+      tags.evaluate((element) => ({
+        multipleRows:
+          new Set(Array.from(element.children, (tag) => Math.round(tag.getBoundingClientRect().top))).size > 1,
+        overflow: element.scrollWidth - element.clientWidth,
+      })),
+    )
+    .toEqual({ multipleRows: true, overflow: 0 });
+  await expect(play.locator('svg')).toBeVisible();
+  await expect(edit.locator('svg')).toBeVisible();
+
+  await page.getByRole('button', { name: 'Goblin Cellar settings' }).click();
+  await page
+    .locator('.mf-tool')
+    .getByRole('button', { name: /^Access/ })
+    .click();
+  await expect(page.getByRole('heading', { name: 'Access', exact: true })).toBeVisible();
+  await expect(page.getByText('Owner', { exact: true })).toBeVisible();
+  await page.locator('.mf-tool').getByRole('button', { name: 'Back' }).click();
+  await play.click();
+  await expect(page).toHaveURL(/\/g\/g_2\?(?:v=main&)?mode=play$/);
+});
+
 for (const viewport of [
   { width: 390, height: 844 },
   { width: 844, height: 390 },

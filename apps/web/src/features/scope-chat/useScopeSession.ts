@@ -274,6 +274,7 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     jobId,
     scope,
     turns: [...transcript, ...queued],
+    messages,
     status,
     error,
     send,
