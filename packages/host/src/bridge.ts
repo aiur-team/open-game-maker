@@ -282,13 +282,18 @@ export class HostBridge {
     }
   }
 
-  /** Serialize the running game now, for a named snapshot (#2330). Games built before it time out. */
-  async captureSave(): Promise<HostPayload<'save.restore'>> {
+  /** Serialize the running game now. Games built before capture support time out. */
+  async captureSave(payload: HostPayload<'save.capture'> = {}): Promise<HostPayload<'save.restore'>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
-    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.capture', payload: {} });
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.capture', payload });
     const reply = await this.transport.request<Envelope<string, unknown>>(request, 2000);
     const result = gameToHostSchema.safeParse(reply);
-    if (result.success && result.data.t === 'save.captured') return this.saveForHost(result.data.payload.save);
+    if (result.success && result.data.t === 'save.captured') {
+      if (payload.forAutoSave && !result.data.payload.autoSaveReady) {
+        throw new Error('This game build does not support manual Auto saves');
+      }
+      return this.saveForHost(result.data.payload.save);
+    }
     if (result.success && result.data.t === 'error') throw new Error(this.failureForHost(result.data.payload).message);
     throw new TypeError('invalid save.captured reply');
   }

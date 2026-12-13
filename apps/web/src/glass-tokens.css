@@ -117,6 +117,22 @@
   );
   --ogm-component-row-fill: var(--ogm-glass-card-fill);
   --ogm-component-row-edge: rgba(242, 234, 214, 0.08);
+  --ogm-component-save-row-gloss: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ogm-component-white) 10%, transparent),
+    color-mix(in srgb, var(--ogm-component-white) 2%, transparent) 45%,
+    transparent 80%
+  );
+  --ogm-component-save-shot-mask: linear-gradient(90deg, #000 0 34%, rgba(0, 0, 0, 0.5) 66%, transparent);
+  --ogm-component-save-shot-top-mask: linear-gradient(180deg, #000 50%, transparent);
+  --ogm-component-save-shot-fade: linear-gradient(
+    90deg,
+    transparent 8%,
+    rgba(15, 14, 22, 0.7) 30%,
+    rgba(15, 14, 22, 0.44) 58%,
+    transparent 86%
+  );
+  --ogm-component-save-shot-label-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 12px rgba(15, 14, 22, 0.85);
   --ogm-component-field-fill: rgba(15, 14, 22, 0.45);
   --ogm-component-placeholder: rgba(242, 234, 214, 0.45);
   --ogm-component-switch-fill: rgba(57, 54, 67, 0.8);
