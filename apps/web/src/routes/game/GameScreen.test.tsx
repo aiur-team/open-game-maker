@@ -2368,8 +2368,20 @@ describe('GameScreen', () => {
     expect(screen.getByLabelText('Game editor').closest('details')).toHaveAttribute('open');
   }, 10_000);
 
-  // The API files each save under the branch and build that wrote it; the player knows them only here.
-  it('saves under the branch and build of the adopted snapshot', async () => {
+  it.each([
+    { path: '/g/game', branch: 'main', buildId: 'build' },
+    { path: '/g/game?build=build_reviewed', branch: 'b_side', buildId: 'build_reviewed' },
+  ])('saves under the branch and build of the frame at $path', async ({ path, branch, buildId }) => {
+    branchList.value = [
+      { id: 'b_main', name: 'main' },
+      { id: 'b_side', name: 'side' },
+    ];
+    editorApi.getBuildDesign.mockResolvedValue({
+      rev: 0,
+      buildId,
+      branchId: branch,
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
     editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
     editorApi.putSave.mockResolvedValue({ revision: 1 });
     host.mountGameFrame.mockImplementationOnce((options) => {
@@ -2397,7 +2409,7 @@ describe('GameScreen', () => {
       );
       return host.controller;
     });
-    renderGame();
+    renderGame(path);
 
     await waitFor(() => expect(host.controller.onSaveWrite).toHaveBeenCalled());
     await waitFor(() =>
@@ -2408,8 +2420,8 @@ describe('GameScreen', () => {
 
     await waitFor(() =>
       expect(editorApi.putSave).toHaveBeenCalledWith('game', 'auto', save, undefined, {
-        branch: 'main',
-        buildId: 'build',
+        branch,
+        buildId,
       }),
     );
   });

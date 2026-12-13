@@ -273,19 +273,6 @@ export function GameScreen({
       !me.isError,
   });
   const branches = useBranches(gameId === '' || !verified ? null : gameId);
-  const {
-    branch: saveBranch,
-    unavailable: saveUnavailable,
-    freeze: freezeSaveScope,
-    reset: resetSaveScope,
-  } = useSaveBranchScope({
-    gameId,
-    userId: session?.user?.id,
-    branch,
-    canInspect,
-    branches: branches.data,
-    isError: branches.isError,
-  });
   // Games open with the branch id in `v`; job admission only takes the canonical name of the main branch.
   const jobBranch = jobBranchName(branch, branches.data);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -390,7 +377,20 @@ export function GameScreen({
     retry: false,
   });
   const linkedSnapshot = otherBuild ? linkedDesign.data : undefined;
-  /* The build the frame runs: saves, away state, extras and thumbnails belong to it, not to the branch head. */
+  /* Linked builds use their server-reported branch for saves, even when the URL names a different branch. */
+  const {
+    branch: saveBranch,
+    unavailable: saveUnavailable,
+    freeze: freezeSaveScope,
+    reset: resetSaveScope,
+  } = useSaveBranchScope({
+    gameId,
+    userId: session?.user?.id,
+    branch: otherBuild ? linkedSnapshot?.branchId : branch,
+    canInspect,
+    branches: branches.data,
+    isError: branches.isError,
+  });
   const runningBuildId = linkedSnapshot?.buildId ?? activeSnapshot?.buildId;
   const playerSaves = usePlayerSaves({
     userId: session?.user?.id,
@@ -879,9 +879,10 @@ export function GameScreen({
       mode === 'play' && !isSlice && roomId === undefined && !framePreview && !skipRestore.current
         ? snapshotId
         : undefined;
-    const away = restoreOnStart
-      ? readAway(gameId, snapshot.buildId, { userId: session?.user?.id ?? '', branch: frameScope.branch ?? branch })
-      : undefined;
+    const away =
+      restoreOnStart && !frameScope.unavailable
+        ? readAway(gameId, snapshot.buildId, { userId: session?.user?.id ?? '', branch: frameScope.branch ?? branch })
+        : undefined;
     if (away) {
       awayHold.current = true;
       setMenuOpen(true);
@@ -1512,10 +1513,10 @@ export function GameScreen({
   const { onSavePersisted: onAwaySavePersisted, resetAway } = useAwayPause({
     /* Isolated links start from their own payload each time. */
     frame: mode === 'play' && !isSlice && !snapshotId ? frameController : undefined,
-    gameId: awaySaveIsolated ? '' : gameId,
+    gameId: awaySaveIsolated || saveUnavailable ? '' : gameId,
     buildId: isSlice || snapshotId ? undefined : runningBuildId,
     solo: roomId === undefined,
-    captureSaves: hudShown && !awaySaveIsolated,
+    captureSaves: hudShown && !awaySaveIsolated && !saveUnavailable,
     scope: { userId: session?.user?.id ?? '', branch: saveBranch ?? branch },
     menuOpen,
     requestRoomPause: () => requestRoomPause(true),
