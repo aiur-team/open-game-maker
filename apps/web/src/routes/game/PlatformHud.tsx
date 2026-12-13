@@ -72,6 +72,7 @@ type PlatformHudProps = {
   /** The global game menu pauses solo play while it is open; room play remains live. */
   paused: boolean;
   resumeDisabled?: boolean;
+  checkpointing?: boolean;
   pauseName?: string;
   resumeAt?: number;
   serverOffsetMs?: number;
@@ -109,6 +110,7 @@ type PlatformHudProps = {
 
 const defaultSaveApi: PlatformSaveApi = { list: getOptionalSaves, read: getSave, write: putSave };
 const defaultCreditsApi = (gameId: string, buildId: string) => getCredits(gameId, buildId);
+const pausedHudOwners = new WeakMap<GameFrameController, symbol>();
 
 function loadGameOptions(gameId: string, options: NonNullable<GameManifest['gameOptions']>) {
   let stored: unknown;
@@ -156,6 +158,7 @@ export function PlatformHud({
   open,
   paused,
   resumeDisabled,
+  checkpointing = false,
   pauseName,
   resumeAt,
   serverOffsetMs = 0,
@@ -228,7 +231,7 @@ export function PlatformHud({
   const selectedSlotRef = useRef(selectedSlot);
   const saveContextRef = useRef(saveContext);
   const saveQueueRef = useRef(Promise.resolve());
-  const loadTransactionRef = useRef<Promise<void> | undefined>(undefined);
+  const deferSaveWriteRef = useRef<((persist: () => Promise<void>) => Promise<void>) | undefined>(undefined);
   const saveRefreshRef = useRef(0);
   slotsRef.current = slots;
   selectedSlotRef.current = selectedSlot;
@@ -289,20 +292,13 @@ export function PlatformHud({
                 (selected === 'auto' ? (['auto'] as const) : (['auto', selected] as const)).map((slot) =>
                   storeSaveWrite(gameId, slot, payload, slotsRef.current ?? [], saveApi.write, context),
                 ),
-              );
-            const work = (
-              loadingSaveRef.current && loadTransactionRef.current
-                ? loadTransactionRef.current.then(persist)
-                : persist()
-            )
-              .then(() => onSavePersisted?.(payload))
-              .catch((error: unknown) =>
-                toast(
-                  error instanceof Error && error.message === 'save quota' ? 'Save storage is full' : 'Save failed',
-                ),
-              );
+              ).then(() => onSavePersisted?.(payload));
+            const work = (deferSaveWriteRef.current?.(persist) ?? persist()).catch((error: unknown) =>
+              toast(error instanceof Error && error.message === 'save quota' ? 'Save storage is full' : 'Save failed'),
+            );
             saveQueueRef.current = Promise.all([saveQueueRef.current, work]).then(() => undefined);
             void work.then(() => {
+              if (!active) return;
               const request = ++saveRefreshRef.current;
               void saveApi
                 .list(gameId, listQuery(saveSchema, migratesFrom))
@@ -335,6 +331,7 @@ export function PlatformHud({
     onSavePersisted,
     saveApi,
     saveSchema,
+    saves,
     savesAvailable,
     saveWritesDisabled,
     toast,
@@ -382,8 +379,17 @@ export function PlatformHud({
 
   useEffect(() => {
     if (!paused) return;
+    const owner = Symbol();
+    pausedHudOwners.set(frame, owner);
     frame.pause();
-    return () => frame.resume();
+    return () => {
+      // A remount can claim the same paused frame before the outgoing HUD releases it.
+      queueMicrotask(() => {
+        if (pausedHudOwners.get(frame) !== owner) return;
+        pausedHudOwners.delete(frame);
+        frame.resume();
+      });
+    };
   }, [frame, paused]);
 
   useEffect(() => {
@@ -408,20 +414,26 @@ export function PlatformHud({
   }, [credits, creditsApi, page, gameId, saveContext.buildId]);
 
   const load = async () => {
-    if (loadingSaveRef.current) return;
+    if (loadingSaveRef.current || checkpointing) return;
     const slot = slots?.find((candidate) => candidate.slotId === selectedSlot);
     if (!saveSlotLoadable(slot)) return;
     loadingSaveRef.current = true;
     setCloseLocked?.(true);
     setLoadingSave(true);
+    let restoreAttempted = false;
+    let restoreCompleted = false;
     const transaction = saveQueueRef.current.then(async () => {
-      const restored = await frame.restoreSave(await saveApi.read(gameId, selectedSlot));
+      const save = await saveApi.read(gameId, selectedSlot);
+      restoreAttempted = true;
+      const restored = await frame.restoreSave(save);
+      restoreCompleted = true;
       await saveApi.confirmRead?.(selectedSlot);
       const latest = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom));
       if (!latest.available) throw new Error('saves unavailable');
-      const restoredWrite = slot?.status === 'needs_migration' ? { ...restored, reason: 'migration' } : restored;
+      const migrated = restored.saveSchemaVersion !== save.saveSchemaVersion || slot?.status === 'needs_migration';
+      const restoredWrite = migrated ? { ...restored, reason: 'migration' } : restored;
       await storeSaveWrite(gameId, 'auto', restoredWrite, latest.value.slots, saveApi.write, saveContextRef.current);
-      if (slot?.status === 'needs_migration' && selectedSlot !== 'auto')
+      if (migrated && selectedSlot !== 'auto')
         await storeSaveWrite(
           gameId,
           selectedSlot,
@@ -438,17 +450,24 @@ export function PlatformHud({
       }
       frame.confirmSaveRecovery();
     });
-    loadTransactionRef.current = transaction;
+    deferSaveWriteRef.current = (persist) => {
+      // The restore supersedes any checkpoints received before the frame confirms it.
+      const afterRestore = restoreCompleted;
+      return transaction.then(
+        () => (afterRestore ? persist() : undefined),
+        () => (restoreAttempted ? undefined : persist()),
+      );
+    };
     saveQueueRef.current = transaction.catch(() => undefined);
     try {
       await transaction;
       setCloseLocked?.(false);
       onResume();
     } catch {
-      frame.disableSaving?.();
-      toast('Load failed; saving is off');
+      if (restoreAttempted) frame.disableSaving?.();
+      toast(restoreAttempted ? 'Load failed; saving is off' : 'Load failed');
     } finally {
-      if (loadTransactionRef.current === transaction) loadTransactionRef.current = undefined;
+      deferSaveWriteRef.current = undefined;
       loadingSaveRef.current = false;
       setCloseLocked?.(false);
       setLoadingSave(false);
@@ -547,7 +566,7 @@ export function PlatformHud({
               className="mf-row mf-slot"
               type="button"
               key={id}
-              disabled={loadingSave}
+              disabled={loadingSave || checkpointing}
               aria-pressed={selectedSlot === id}
               onClick={() => setSelectedSlot(id)}
             >
@@ -567,7 +586,10 @@ export function PlatformHud({
           className="mf-btn mf-glass"
           type="button"
           disabled={
-            loadingSave || manualLoadDisabled || !saveSlotLoadable(slots.find((slot) => slot.slotId === selectedSlot))
+            loadingSave ||
+            checkpointing ||
+            manualLoadDisabled ||
+            !saveSlotLoadable(slots.find((slot) => slot.slotId === selectedSlot))
           }
           onClick={() => void load()}
         >

@@ -6,7 +6,14 @@ import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
-import { GamepadPoller } from './gamepad.js';
+import {
+  DEFAULT_GAMEPAD_BUTTONS,
+  GamepadPoller,
+  externalPadBinding,
+  externalPadOverride,
+  type ExternalGamepadMapping,
+  type GamepadMapping,
+} from './gamepad.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { ViewportTracker } from './viewport.js';
@@ -74,7 +81,7 @@ export interface GameFrame {
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
-  restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
+  restoreSave?: HostBridge['restoreSave'];
   captureReport(): Promise<string | undefined>;
   captureSave(): Promise<HostPayload<'save.restore'>>;
   captureReplay(): Promise<ReplayRecord | undefined>;
@@ -228,6 +235,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         options.replay.maxEntries,
       )
     : undefined;
+  const sendBridgeMessage = bridge.send.bind(bridge) as (type: HostType, payload: HostToGame['payload']) => boolean;
+  let arenaChanged = false;
   let pendingReplayInputs = 0;
   const replayInputWaiters = new Set<() => void>();
   const sendInputFrame = (frame: ActionFrame) => {
@@ -310,25 +319,19 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     if (externalMappings && typeof externalMappings === 'object' && !Array.isArray(externalMappings)) {
       const layout = (externalMappings as Record<string, unknown>)[controlLayout];
       const actions: GameManifest['inputs']['actions'] = Object.create(null) as GameManifest['inputs']['actions'];
-      const mapping: Record<string, string> = Object.create(null) as Record<string, string>;
+      const mapping = Object.create(null) as ExternalGamepadMapping;
+      const overrides = options.inputMapping?.gamepad;
       if (layout && typeof layout === 'object' && !Array.isArray(layout)) {
-        for (const [action, binding] of Object.entries(layout)) {
+        for (const [action, alias] of Object.entries(layout)) {
+          if (!Object.hasOwn(controlInputs.actions, action)) continue;
           const kind = controlInputs.actions[action];
-          const buttons = ['a', 'b', 'x', 'y', 'lb', 'rb', 'lt', 'rt', 'select', 'start'];
-          const sticks = ['leftStick', 'rightStick', 'dpad'];
-          const axes = ['leftStickX', 'leftStickY', 'rightStickX', 'rightStickY'];
-          if (typeof binding !== 'string' || !Object.hasOwn(controlInputs.actions, action)) continue;
-          if (
-            !(kind === 'button'
-              ? buttons.includes(binding)
-              : kind === 'stick'
-                ? sticks.includes(binding)
-                : kind === 'axis' && (buttons.includes(binding) || axes.includes(binding)))
-          )
-            continue;
+          if (!kind) continue;
+          const binding = externalPadBinding(kind, alias);
+          if (!binding) continue;
           if (pauseAction && action !== pauseAction && binding === 'start') continue;
           actions[action] = kind;
-          const override = options.inputMapping?.gamepad?.[action];
+          const override =
+            overrides && Object.hasOwn(overrides, action) ? externalPadOverride(kind, overrides[action]) : undefined;
           mapping[action] =
             pauseAction && action !== pauseAction && override === 'start' ? binding : (override ?? binding);
         }
@@ -337,7 +340,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         actions[pauseAction] = 'button';
         mapping[pauseAction] = 'start';
       }
-      gamepads.setMapping(mapping, actions, contextChanged);
+      gamepads.setExternalMapping(mapping, actions, contextChanged);
       return;
     }
     const gamepadMapping = pauseAction ? { ...options.inputMapping?.gamepad } : options.inputMapping?.gamepad;
@@ -366,10 +369,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     }
     if (pauseAction) actions[pauseAction] = 'button';
     const explicit = gamepadMapping ?? {};
-    const bindings: Record<string, string> = Object.create(null) as Record<string, string>;
+    const bindings = Object.create(null) as GamepadMapping;
     const used = new Set(buttons.flatMap(({ action }) => (Object.hasOwn(explicit, action) ? [explicit[action]!] : [])));
     for (const { action, icon } of buttons) {
-      const preferred = icon === 'confirm' ? 'a' : icon === 'back' ? 'b' : undefined;
+      const preferred = icon === 'confirm' ? 'south' : icon === 'back' ? 'east' : undefined;
       if (!Object.hasOwn(explicit, action) && preferred && !used.has(preferred)) {
         bindings[action] = preferred;
         used.add(preferred);
@@ -377,7 +380,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     }
     for (const { action } of buttons) {
       if (Object.hasOwn(explicit, action) || Object.hasOwn(bindings, action)) continue;
-      const available = ['a', 'x', 'b', 'y', 'lb', 'rb'].find((button) => !used.has(button));
+      const available = DEFAULT_GAMEPAD_BUTTONS.find((button) => !used.has(button));
       if (available) {
         bindings[action] = available;
         used.add(available);
@@ -397,7 +400,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
   bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold }) => {
-    if (manifest.deterministic) recorder?.declareDeterministic();
+    if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
     void recordKeyframe();
     if (recorder && !keyframeTimer) keyframeTimer = setInterval(() => void recordKeyframe(), 10_000);
     sdkSignalsFrame = firstFrameSignal === true;
@@ -413,8 +416,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateGamepad();
     const sticks = Object.values(inputs.actions).filter((kind) => kind === 'stick').length;
     const touch = options.inputMapping?.touch ?? (sticks > 1 ? 'two-stick' : 'stick');
-    /* A reloaded game starts with no counts until it sends its own (#2395). */
-    overlay.setBadges();
+    /* The SDK can send controls during mount. A reload creates a fresh frame and overlay. */
     overlay.setInputs(inputs, touch);
     overlay.setEnabled(frameMode === 'play' && !legacySelfControls);
     viewport.sendNow();
@@ -433,11 +435,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.setLoading(false);
     options.onLoad?.({ t: 'load.frame', payload });
   });
-  bridge.on('host.controls', ({ layout, badges }) => {
+  bridge.on('host.controls', ({ layout, badges, disabled }) => {
     const contextChanged = layout !== controlLayout;
     controlLayout = layout;
     overlay.setLayout(layout);
-    overlay.setBadges(badges);
+    overlay.setButtonState({ badges, disabled });
     updateGamepad(contextChanged);
   });
   bridge.on('load.done', (payload) => options.onLoad?.({ t: 'load.done', payload }));
@@ -456,7 +458,12 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     gamepads,
     overlay,
     viewport,
-    send: bridge.send.bind(bridge) as GameFrame['send'],
+    send<T extends HostType>(type: T, payload: HostPayload<T>) {
+      if (sendBridgeMessage(type, payload) && type === 'editor.arena') {
+        arenaChanged = true;
+        recorder?.markNonReplayable();
+      }
+    },
     request: bridge.request.bind(bridge) as GameFrame['request'],
     captureStill: bridge.captureStill.bind(bridge),
     restoreSave: bridge.restoreSave.bind(bridge),
@@ -481,8 +488,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;
-      frameMode = mode;
       gamepads.setMode(mode);
+      frameMode = mode;
       overlay.setEnabled(mode === 'play' && !legacySelfControls);
     },
     setSettings: (value) => {

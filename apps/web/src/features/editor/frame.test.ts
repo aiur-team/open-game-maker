@@ -372,7 +372,7 @@ describe('game frame adapter', () => {
     expect(controller.state().bridgeState).toBe('connecting');
     await vi.waitFor(() => expect(resolveSave).toBeTypeOf('function'));
     resolveSave(save);
-    await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(save));
+    await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(save, { allowLegacyAck: true }));
     expect(controller.state().bridgeState).toBe('connecting');
     startupWrite(save);
     restored();
@@ -548,7 +548,7 @@ describe('game frame adapter', () => {
     });
     options?.onReady?.({ ...manifest, asyncSaves: true }, [], true);
     await vi.advanceTimersByTimeAsync(0);
-    expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything());
+    expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything(), { allowLegacyAck: false });
     await vi.advanceTimersByTimeAsync(55_000);
     expect(controller.state()).toMatchObject({ bridgeState: 'error', startupSaveError: true });
     expect(frame.dispose).toHaveBeenCalled();
@@ -703,7 +703,7 @@ describe('game frame adapter', () => {
       onStartupRestoreError: error,
     });
     options?.onReady?.(manifest, [], true);
-    await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything()));
+    await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything(), { allowLegacyAck: true }));
     rejectRestore(new Error('unsupported'));
     await vi.waitFor(() => expect(controller.state()).toMatchObject({ bridgeState: 'ready', startupSaveError: true }));
     expect(error).toHaveBeenCalledOnce();
@@ -880,6 +880,38 @@ describe('game frame adapter', () => {
     );
   });
 
+  it('advertises achievement events and forwards them before the game is ready', () => {
+    let frameOptions: GameFrameOptions | undefined;
+    const onEvent = vi.fn();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 0, doc: {} as DesignDoc },
+      onEvent,
+      create: (options) => {
+        frameOptions = options;
+        return {
+          bridge: { dropped: 0 },
+          on: vi.fn(() => vi.fn()),
+          setMode: vi.fn(),
+          setSettings: vi.fn(),
+          send: vi.fn(),
+          dispose: vi.fn(),
+        };
+      },
+    });
+
+    const award = { op: 'award', key: 'open-crypt' };
+    expect(controller.state().bridgeState).toBe('connecting');
+    expect(frameOptions?.capabilities).toEqual(['events.achievement']);
+    frameOptions?.onEvent?.('achievement', award);
+    expect(onEvent).toHaveBeenCalledWith('achievement', award);
+    controller.dispose();
+  });
+
   /* The game holds its run until the sheet answers: only a surface that shows the sheet may advertise it. */
   it('shows a run-start request in state and answers it once', () => {
     const listeners = new Map<string, (payload: never) => void>();
@@ -959,6 +991,89 @@ describe('game frame adapter', () => {
       bridgeState: 'error',
       error: 'game did not become ready in time',
     });
+  });
+
+  it('correlates arena hook failures without treating other action errors as arena failures', () => {
+    let frameOptions: GameFrameOptions | undefined;
+    const send = vi.fn();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'edit',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: (options) => {
+        frameOptions = options;
+        return {
+          bridge: { dropped: 0 },
+          on: vi.fn(() => vi.fn()),
+          setMode: vi.fn(),
+          setSettings: vi.fn(),
+          send,
+          dispose: vi.fn(),
+        };
+      },
+    });
+    frameOptions?.onReady?.(manifest, []);
+    const before = controller.state();
+    const failures = vi.fn();
+    const stop = controller.onArenaError?.(failures);
+    const operationId = controller.editorArena?.({ phase: 'play', layout: [] });
+    expect(operationId).toMatch(/^arena-[0-9]+$/);
+    expect(send).toHaveBeenLastCalledWith('editor.arena', { phase: 'play', layout: [], operationId });
+    const arenaFailure = { code: 'editor_arena_play_failed', message: 'hook failed', operationId };
+    frameOptions?.onError?.(arenaFailure);
+    expect(controller.state()).toEqual(before);
+    expect(failures).toHaveBeenCalledWith({ phase: 'play', operationId, message: 'hook failed' });
+    for (const invalid of ['', 'x'.repeat(65), 42]) {
+      const badFailure = { code: 'editor_arena_play_failed', message: 'bad ID', operationId: invalid };
+      frameOptions?.onError?.(badFailure);
+      expect(failures).toHaveBeenCalledTimes(1);
+    }
+    stop?.();
+    frameOptions?.onError?.(arenaFailure);
+    expect(failures).toHaveBeenCalledTimes(1);
+
+    frameOptions?.onError?.({ code: 'editor_action_failed', message: 'different action failed' });
+    expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'editor_action_failed' });
+    controller.dispose();
+  });
+
+  it('forwards arena acknowledgements and room interruptions to the editor', () => {
+    const listeners = new Map<string, (payload: never) => void>();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'edit',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: () => ({
+        bridge: { dropped: 0 },
+        on: vi.fn((type: string, callback: (payload: never) => void) => {
+          listeners.set(type, callback);
+          return () => listeners.delete(type);
+        }),
+        setMode: vi.fn(),
+        setSettings: vi.fn(),
+        send: vi.fn(),
+        dispose: vi.fn(),
+      }),
+    });
+    const applied = vi.fn();
+    const interrupted = vi.fn();
+    const stopApplied = controller.onArenaApplied?.(applied);
+    const stopInterrupted = controller.onArenaInterrupted?.(interrupted);
+    listeners.get('editor.arenaApplied')!({ phase: 'close', operationId: 'close-1' } as never);
+    listeners.get('editor.arenaInterrupted')!({ recovered: false } as never);
+    expect(applied).toHaveBeenCalledWith({ phase: 'close', operationId: 'close-1' });
+    expect(interrupted).toHaveBeenCalledWith({ recovered: false });
+    stopApplied?.();
+    stopInterrupted?.();
+    expect(listeners.has('editor.arenaApplied')).toBe(false);
+    expect(listeners.has('editor.arenaInterrupted')).toBe(false);
+    controller.dispose();
   });
 
   // The SDK answers a `save.restore` it cannot read with `save_unsupported`; that is a failed Load in the pause
@@ -1060,6 +1175,44 @@ describe('game frame adapter', () => {
     expect(controller.state()).toMatchObject({ bridgeState: 'error', startupSaveError: true });
     expect(frame.dispose).toHaveBeenCalledOnce();
     controller.dispose();
+  });
+
+  it('does not publish a rejected native restore after the frame is disposed', async () => {
+    let options: GameFrameOptions | undefined;
+    let rejectRestore!: (error: Error) => void;
+    const onState = vi.fn();
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      restoreSave: vi.fn(() => new Promise<SaveData<unknown>>((_, reject) => (rejectRestore = reject))),
+      dispose: vi.fn(() => rejectRestore(new Error('closed'))),
+    };
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+      onState,
+    });
+    options?.onReady?.({ ...manifest, asyncSaves: true }, []);
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ bridgeState: 'ready' }));
+    onState.mockClear();
+
+    const recovery = controller.restoreSave({ saveSchemaVersion: 1, data: {} });
+    controller.dispose();
+    await expect(recovery).rejects.toThrow('closed');
+    controller.disableSaving?.();
+
+    expect(onState).not.toHaveBeenCalled();
   });
 
   it('blocks save writes immediately after a manual restore fails', async () => {

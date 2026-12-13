@@ -72,6 +72,14 @@ class Reader(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
+    def test_topdown_pack_generates_its_view_without_a_legacy_style(self):
+        image = self.ext / "sprite.png"
+        write(image, png(16, 16))
+        pack = "smallscaleint-2d-zombie-pack-2-top-down"
+        card = ssi.measured_card(collection(pack), self.ext, "sprite", "Sprite", "character", [image], {})
+        self.assertEqual(card["sprite"]["drawn_view"], "topdown")
+        self.assertNotIn("style_family", card["describe"])
+
     def test_collection_previews_reference_local_outputs_and_verified_store_fallback(self):
         store = self.pack / "store"
         store.mkdir(parents=True)

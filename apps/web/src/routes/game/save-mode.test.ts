@@ -4,6 +4,8 @@ import { expect, it, vi } from 'vitest';
 import { useSaveAwareMode } from './save-mode';
 import { playSaveScope } from './save-branch';
 
+const noArena = { active: false, pending: 0, recoveryRequired: false, close: vi.fn() };
+
 it('does not enter edit mode until the final checkpoint has succeeded', async () => {
   let finish!: (saved: boolean) => void;
   const checkpoint = vi.fn(() => new Promise<boolean>((resolve) => (finish = resolve)));
@@ -16,7 +18,9 @@ it('does not enter edit mode until the final checkpoint has succeeded', async ()
       canEdit: true,
       roomPeer: false,
       role: undefined,
+      phase: undefined,
       session: undefined,
+      arena: noArena,
       checkpoint,
       searchParams: new URLSearchParams(),
       setSearchParams,
@@ -48,7 +52,9 @@ it('waits to enter play until the save branch lookup settles', async () => {
     canEdit: true,
     roomPeer: false,
     role: undefined,
+    phase: undefined,
     session: undefined,
+    arena: noArena,
     checkpoint: async () => true,
     searchParams: new URLSearchParams(),
     setSearchParams,
@@ -81,7 +87,9 @@ it('lets a game without saves enter play while its branch lookup is still pendin
       canEdit: true,
       roomPeer: false,
       role: undefined,
+      phase: undefined,
       session: undefined,
+      arena: noArena,
       checkpoint: async () => true,
       searchParams: new URLSearchParams(),
       setSearchParams,

@@ -1,0 +1,16 @@
+{
+  "id": "keyboard-never-covers",
+  "date": "2026-12-04",
+  "quote": "text is covered due to nightlight position, we may need to highlight a lowered invisible text to avoid browser scroll up and cover",
+  "source": "https://github.com/its-everdred/open-games/issues/1404#issuecomment-7416496966",
+  "scope": "all",
+  "topic": "text-entry.keyboard-visibility",
+  "value": "while the phone keyboard is open, the prompt and the typed text stay visible above it: the hidden input sits low in the viewport so the browser does not scroll, the game draws the text with a highlight above the keyboard (visualViewport), and autofill is off (autocomplete=off)",
+  "owner_ticket": 1404,
+  "check": {
+    "kind": "review-only",
+    "reason": "Review on iPhone Safari with the native keyboard and accessory bars open to confirm the prompt and typed text stay visible."
+  },
+  "status": "active",
+  "compatible_with": ["single-text-field"]
+}

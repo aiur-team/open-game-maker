@@ -231,6 +231,9 @@ saves.put('/:slotId', async (c) => {
       } catch {
         throw new HttpError(422, 'invalid_save');
       }
+    } else if (isImportedGzip(payload)) {
+      // The stored marker is server-owned and must always identify a validated bundle.
+      throw new HttpError(422, 'invalid_save');
     }
     const reason = reasonSchema.safeParse(requiredHeader(c, 'x-save-reason'));
     if (!reason.success) throw new HttpError(422, 'invalid_save', undefined, { header: 'x-save-reason' });

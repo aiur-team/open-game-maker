@@ -46,6 +46,14 @@
   font: 700 17px var(--display);
 }
 
+.build-chat-native-conversation {
+  min-width: 0;
+}
+
+.build-chat-native-actions {
+  justify-content: flex-end;
+}
+
 .build-chat-dock[data-state='chat'] .build-chat-chat-head {
   padding-right: 124px;
 }

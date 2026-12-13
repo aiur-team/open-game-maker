@@ -123,3 +123,33 @@ it('does not start an upload if suspension happens while reading its pending ent
   client.dispose();
   await Outbox.deleteDatabase(name);
 });
+
+it('queues a direct write that reaches storage while suspended', async () => {
+  const name = `save-suspend-put-${crypto.randomUUID()}`;
+  const outbox = await Outbox.open(name);
+  const fetch = vi.fn(async () => Response.json({ revision: 1 }));
+  const client = new SaveClient({
+    baseUrl: '/api/v1',
+    userId: 'user',
+    gameId: 'game',
+    deviceId: 'device',
+    tabId: 'tab',
+    branchId: 'main',
+    buildId: 'build',
+    outbox,
+    fetch,
+    onlineTarget: new EventTarget(),
+  });
+  const writing = client.put('auto', { saveSchemaVersion: 1, data: { n: 1 }, reason: 'checkpoint' });
+  client.suspend();
+  await expect(writing).resolves.toEqual({ state: 'queued' });
+  expect(fetch).not.toHaveBeenCalled();
+  expect(await outbox.pending()).toHaveLength(1);
+
+  client.resume();
+  await client.drain(true);
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(await outbox.pending()).toEqual([]);
+  client.dispose();
+  await Outbox.deleteDatabase(name);
+});

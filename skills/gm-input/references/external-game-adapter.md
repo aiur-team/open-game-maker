@@ -7,7 +7,7 @@ Call `bootExternalGame({ manifest, adapter, build, canvas? })` from the game's e
 OGM action names, touch control sets, keyboard bindings and presentation in the normal SDK format. Put the manifest in
 `gm.manifest.json` and include `external-game` in its capabilities so the conformance runner can inspect it without
 importing or restructuring upstream source. The runner's builds currently require Vite. `canvas`, when
-supplied, lets the SDK read its keyboard mapping. The game supplies an `ExternalGameAdapter` with these hooks:
+supplied, lets the SDK read its keyboard mapping.
 
 The Vite configuration must define the build kind at compile time so published bundles omit test hooks. Match the
 templates: in `defineConfig(({ mode }) => ...)`, set `define.__GM_BUILD__` to
@@ -15,6 +15,13 @@ templates: in `defineConfig(({ mode }) => ...)`, set `define.__GM_BUILD__` to
 `__GM_BUILD__` as `'draft' | 'test' | 'published'` in the entry point and pass it as `build` to `bootExternalGame`.
 Run `gm-sdk check <gameDir>` on a host allowed to run the game; the conformance runner builds test and published
 variants using those Vite modes.
+
+Use `gmBuildArtifacts` from `@gm/sdk/vite` or stage equivalent artifacts for OGM preview and publication. The build
+output needs `index.html`, `manifest.json`, `design/design.json`, and `credits.json`. For an empty editor, the design
+document can have `schemaVersion: 1` and empty `globals` and `entities` objects. Keep asset paths relative to the build.
+The plugin reads the design directory and `assets.lock.json` to generate the design and credits artifacts.
+
+Supply these hooks through `ExternalGameAdapter`.
 
 - `start({ host, firstFrame, renderedFrame, progress, attachCanvas, isPaused, signal })` mounts the game. Call `firstFrame()` only after a visible game frame
   is drawn, and call `renderedFrame()` immediately after each real draw so screenshots sample an actual frame. If the game creates its canvas during startup, call `attachCanvas(canvas)` to install the SDK keyboard

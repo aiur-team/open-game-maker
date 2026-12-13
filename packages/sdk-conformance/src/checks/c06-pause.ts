@@ -15,9 +15,20 @@ export const c06Pause: Check = {
   async run(ctx) {
     return withSession(ctx, {}, async (session) => {
       const external = session.manifest.capabilities.includes('external-game');
+      if (!external && ctx.game.manifest.capabilities.includes('external-game'))
+        return fail('runtime manifest must declare the external-game capability from the source descriptor');
       if (external && !session.manifest.capabilities.includes('external-state-probe'))
         return fail('external game must provide a simulation state probe for the pause check');
-      await session.advanceTime(100);
+      if (external) {
+        const initialTick = simulationTick((await session.text()).state);
+        await session.advanceTime(100);
+        await session.idle(200);
+        const playingTick = simulationTick((await session.text()).state);
+        if (initialTick === undefined || playingTick === undefined)
+          return fail('external simulation probe must expose a finite numeric tick');
+        if (playingTick <= initialTick)
+          return fail('external pause check is inconclusive: simulation tick did not advance before pause');
+      } else await session.advanceTime(100);
       await session.pause();
       const paused = await session.text();
       const pausedSimulationTick = external ? simulationTick(paused.state) : undefined;

@@ -5,6 +5,7 @@ import { useSaveName } from '../../features/account/NameForm';
 import { useCapability, useRealAccount } from '../../lib/api/capability';
 import { useSession } from '../../lib/api/session';
 import { APP_ROLES, type AppRole, realRole, setViewAs, useViewAs } from '../../lib/api/view-as';
+import { SettingsGitHub } from './SettingsGitHub';
 
 const ROLE_LABELS: Record<AppRole, string> = { player: 'Player', creator: 'Game maker', admin: 'Admin' };
 
@@ -13,6 +14,7 @@ export function SettingsAccount() {
   const capability = useCapability();
   if (!session?.user) return null;
   const name = capability.data?.name || session.user.name || session.user.email;
+  const canConnectGitHub = capability.data?.capability === 'creator' && capability.data.platformRole !== 'qa';
   return (
     <>
       <GlassRow className="settings-row settings-account">
@@ -24,6 +26,7 @@ export function SettingsAccount() {
           <small>{session.user.email}</small>
         </span>
       </GlassRow>
+      {canConnectGitHub && <SettingsGitHub key={session.user.id} />}
       <AccountRole userId={session.user.id} />
     </>
   );

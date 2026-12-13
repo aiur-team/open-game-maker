@@ -1,8 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { basename, join } from 'node:path';
+import { join } from 'node:path';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { gameDir, workspaceRoot } from '../../outbox.js';
+import { previewGame } from '../../preview-game.js';
 
 export const command: GmCommand = {
   name: 'review changed',
@@ -28,6 +29,7 @@ export const command: GmCommand = {
     const credential = existsSync(context) ? (JSON.parse(readFileSync(context, 'utf8')) as { token?: unknown }) : null;
     if (typeof credential?.token !== 'string' || !credential.token)
       throw new CommandError('ticket-scoped preview credential is missing');
+    const game = gameDir(ctx.cwd, root);
     const directory = join(root, '.gm', 'preview');
     mkdirSync(directory, { recursive: true, mode: 0o700 });
     const id = randomUUID();
@@ -41,7 +43,7 @@ export const command: GmCommand = {
           kind: 'review-changed',
           token: credential.token,
           ticket,
-          slug: basename(gameDir(ctx.cwd, root)),
+          slug: previewGame(root, game, credential.token),
           sha,
           branch: 'main',
           submission: { id: roundId, prNumber: Number(prNumber) },

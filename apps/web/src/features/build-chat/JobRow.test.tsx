@@ -30,4 +30,22 @@ describe('JobRow', () => {
     expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Cancel' })).not.toBeInTheDocument();
   });
+
+  it.each([
+    ['budget_exhausted', 'Paused: budget used up'],
+    ['over_reservation', 'Paused: over reservation'],
+  ] as const)('shows %s instead of the previous stage', (pausedReason, label) => {
+    render(
+      <JobRow
+        job={buildChatJob({ state: 'paused_budget', pausedReason })}
+        unitLabel="coin"
+        onOpen={vi.fn()}
+        onEdit={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(label)).toBeVisible();
+    expect(screen.queryByText('Building')).not.toBeInTheDocument();
+  });
 });

@@ -6,7 +6,10 @@ import { expect, it } from 'vitest';
 it('keeps room sends on the reviewed literal-message allowlist', () => {
   const webRoot = process.cwd();
   const roomRoot = resolve(webRoot, 'src/features/room');
-  const files = productionFiles(roomRoot).concat(resolve(webRoot, 'src/routes/game/GameScreen.tsx'));
+  const files = productionFiles(roomRoot).concat(
+    resolve(webRoot, 'src/routes/game/GameScreen.tsx'),
+    resolve(webRoot, 'src/routes/game/save-mode.ts'),
+  );
   const calls = files.flatMap((file) =>
     readFileSync(file, 'utf8')
       .split('\n')
@@ -24,9 +27,9 @@ it('keeps room sends on the reviewed literal-message allowlist', () => {
     "src/features/room/useMenuRoomPause.ts: room.session?.send({ t: 'match.resume.request' });",
     "src/features/room/useRoomRuntime.ts: play: () => session.send({ t: 'phase', to: 'playing' }),",
     "src/features/room/useRoomRuntime.ts: edit: () => session.send({ t: 'phase', to: 'editing' }),",
-    "src/routes/game/GameScreen.tsx: room.session?.send({ t: 'phase', to: nextMode === 'play' ? 'playing' : 'editing' });",
     "src/routes/game/GameScreen.tsx: if (roomId !== undefined && awayHold.current) room.session?.send({ t: 'match.resume.request' });",
     "src/routes/game/GameScreen.tsx: room.session?.send({ t: 'match.resume.request' });",
+    "src/routes/game/save-mode.ts: if (role === 'host') session?.send({ t: 'phase', to: next === 'play' ? 'playing' : 'editing' });",
   ]);
 });
 

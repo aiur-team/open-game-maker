@@ -1,3 +1,5 @@
+import { Buffer } from 'node:buffer';
+
 import { describe, expect, it } from 'vitest';
 
 import { IMPORTED_SAVE_MAX_BYTES, packImportedSave, unpackImportedSave } from '../src/imported-saves.js';
@@ -31,6 +33,16 @@ describe('imported save bundles', () => {
     };
     const encoded = await packImportedSave(input);
     expect(await unpackImportedSave(encoded)).toEqual(input);
+  });
+
+  it('keeps validated file bytes independent of a Node Buffer input', async () => {
+    const bytes = new Uint8Array([0, 128, 255]);
+    const encoded = Buffer.from(
+      await packImportedSave({ saveSchemaVersion: 1, compatibility, files: [{ path: 'world', bytes }] }),
+    );
+    const decoded = await unpackImportedSave(encoded);
+    encoded.fill(0);
+    expect(Array.from(decoded.files[0]?.bytes ?? [])).toEqual(Array.from(bytes));
   });
 
   it('rejects unsafe paths, duplicate names and corrupted data', async () => {
@@ -96,5 +108,28 @@ describe('imported save bundles', () => {
         files: [{ path: 'world', bytes: new Uint8Array(IMPORTED_SAVE_MAX_BYTES) }],
       }),
     ).rejects.toThrow('large');
+  });
+
+  it('rejects file paths that conflict with a containing directory', async () => {
+    await expect(
+      packImportedSave({
+        saveSchemaVersion: 1,
+        compatibility,
+        files: [
+          { path: 'World', bytes: new Uint8Array() },
+          { path: 'world/region/chunk.bin', bytes: new Uint8Array() },
+        ],
+      }),
+    ).rejects.toThrow('save file path is also a directory');
+  });
+
+  it.each(['<', '>', '"', '|', '?', '*'])('rejects the nonportable filename character %s', async (character) => {
+    await expect(
+      packImportedSave({
+        saveSchemaVersion: 1,
+        compatibility,
+        files: [{ path: `save${character}.bin`, bytes: new Uint8Array() }],
+      }),
+    ).rejects.toThrow();
   });
 });

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parse } from 'yaml';
+import { githubCheckoutRepository } from '@ogm/contracts';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
@@ -44,17 +45,8 @@ export const command: GmCommand = {
     );
     let port: unknown;
     try {
-      const origin = execFileSync('git', ['-C', checkout, 'remote', 'get-url', 'origin'], { encoding: 'utf8' })
-        .trim()
-        .replace(/\.git$/i, '');
-      const remote = /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([^/]+)\/([^/]+)$/i.exec(
-        origin,
-      );
-      if (
-        !remote ||
-        remote[1]!.toLowerCase() !== repo[1]!.toLowerCase() ||
-        remote[2]!.toLowerCase() !== repo[2]!.toLowerCase()
-      )
+      const origin = execFileSync('git', ['-C', checkout, 'remote', 'get-url', 'origin'], { encoding: 'utf8' });
+      if (githubCheckoutRepository(origin) !== `${repo[1]}/${repo[2]}`.toLowerCase())
         throw new Error('origin does not match --repo');
       const config = parse(readFileSync(join(checkout, '.aiur', 'config'), 'utf8')) as { server?: { port?: unknown } };
       port = config.server?.port;

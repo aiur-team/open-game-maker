@@ -198,6 +198,7 @@ describe('qa play-check verdict', () => {
     expect(judgePlay(played({ input: 'swipe', expectsStick: false, idleChange: 0, inputChange: 0 }))).toEqual({
       failures: [],
       unchecked: ['no host stick or move key to try, and a swipe changed nothing (idle 0%, input 0%)'],
+      unverifiedInput: 'no host stick or move key to try, and a swipe changed nothing (idle 0%, input 0%)',
     });
     expect(judgePlay(played({ input: 'stick', idleChange: 0, inputChange: 0.004 })).failures).toEqual([
       'one stick did not change the frame (idle 0%, input 0%)',

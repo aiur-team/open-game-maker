@@ -55,8 +55,9 @@ are enforced by the Zod manifest validator used by the SDK and host.
 Games with `saves: true` write an automatic save. Set `manualSaveSlots: true` in the game manifest to also offer
 player-selected slots in Settings. While a manual slot is selected, save events update that slot and the automatic save.
 For games declaring manual slots, the SDK captures a small image of the largest game canvas when the browser permits
-it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Older game builds
-with an existing automatic save must be rebuilt with the current SDK before that save can be restored or updated safely.
+it. Saves remain usable when no canvas image is available, such as a tainted or discarded WebGL buffer. Automatic
+restore requires a build that can hold startup. For older synchronous builds that support the hold, startup accepts a
+restore acknowledgement without a save payload. Loading a slot during play requires an acknowledgement containing the save.
 
 Imported games can keep native save files in an OGM bundle using `packImportedSave` and `unpackImportedSave` from
 `@ogm/contracts/browser`. The adapter supplies only its declared save/config files, with relative paths, and declares

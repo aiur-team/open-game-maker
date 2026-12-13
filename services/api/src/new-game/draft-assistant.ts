@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-import { AiurHttpError, AiurUnavailableError, type AiurClient } from '@ogm/aiur-client';
+import { AiurHttpError, AiurUnavailableError, hasCompleteTicketUsage, type AiurClient } from '@ogm/aiur-client';
 import { readDaemonLabelPrefix } from '@ogm/builder';
 import type { ScopeChoices } from '@ogm/contracts';
 import type { Db } from '@ogm/db';
@@ -215,8 +215,7 @@ export function createDraftScopeAssistant(input: {
       try {
         const state = await aiur.state(AbortSignal.timeout(5_000));
         if (!state.running.some((entry) => entry.issue_identifier === ticket)) return true;
-        const usage = await aiur.usage(ticket);
-        return usage.state === 'available' && usage.totals.api_equivalent.coverage.status === 'complete';
+        return hasCompleteTicketUsage(await aiur.usage(ticket));
       } catch {
         return false;
       }

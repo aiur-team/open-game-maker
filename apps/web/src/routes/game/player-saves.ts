@@ -41,7 +41,9 @@ export async function assertImportedSaveCompatible(
     throw new Error('imported save incompatible');
 }
 
-async function boundedRead<T>(work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+type SaveManifest = Pick<GameManifest, 'importedSave' | 'importedSaveMigratesFrom' | 'migratesFrom' | 'saveSchema'>;
+
+async function boundedRead<T>(work: (signal: AbortSignal) => Promise<T>, timeoutMs = 5_000): Promise<T> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -51,7 +53,7 @@ async function boundedRead<T>(work: (signal: AbortSignal) => Promise<T>): Promis
         timer = setTimeout(() => {
           controller.abort();
           reject(new Error('save request timed out'));
-        }, 5_000);
+        }, timeoutMs);
       }),
     ]);
   } finally {
@@ -68,7 +70,7 @@ export class PlayerSaves {
   private activation = 0;
   private pendingWrites = 0;
   private notifiedOffline = false;
-  private manifest?: GameManifest;
+  private manifest?: SaveManifest;
   private readonly cloudHeads = new Map<SaveSlotId, number>();
   private readonly prepared = new Map<SaveSlotId, { save: SaveData<unknown>; revision?: number; local: boolean }>();
 
@@ -161,7 +163,7 @@ export class PlayerSaves {
     this.prepared.delete(slotId);
   }
 
-  forManifest(manifest: GameManifest): this {
+  forManifest(manifest: SaveManifest): this {
     this.manifest = manifest;
     return this;
   }
@@ -224,8 +226,10 @@ export class PlayerSaves {
     if (local && local.state !== 'cached') save = local.save;
     else {
       try {
-        const result = await boundedRead((signal) =>
-          getSaveWithRevision(this.scope.gameId, slotId, this.scope.userId, this.scope.branch, signal),
+        const result = await boundedRead(
+          (signal) => getSaveWithRevision(this.scope.gameId, slotId, this.scope.userId, this.scope.branch, signal),
+          // Imported save bodies can be much larger than JSON saves and slot metadata.
+          this.manifest?.importedSave ? 30_000 : undefined,
         );
         save = result.save;
         revision = result.revision;

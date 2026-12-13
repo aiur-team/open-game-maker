@@ -13,10 +13,11 @@ export function parityExceptions(
   root: string,
   slug: string,
   screen: string,
+  rootGame?: boolean,
 ): { exceptions: AppliedException[]; errors: string[] } {
   const exceptions: AppliedException[] = [];
   const errors: string[] = [];
-  for (const { entry, path } of inventoryRecords(root, slug)) {
+  for (const { entry, path } of inventoryRecords(root, slug, rootGame)) {
     if (typeof entry !== 'object' || entry === null || !('parity_exception' in entry)) continue;
     const parsed = CreatorDecision.safeParse(entry);
     const id = 'id' in entry && typeof entry.id === 'string' ? entry.id : '(no id)';
