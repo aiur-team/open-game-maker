@@ -23,7 +23,7 @@ example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
 
 ## Rules (the catalogue repeats them per collection)
 
-- Words on a button: `GlassButton`. An icon alone: `GlassOrb` (needs `aria-label`). One filled (tone) button per view.
+- Pill: `GlassButton`. Circle: `GlassOrb`. Icon-only controls need `aria-label`. Use one primary role colour per view and the light pill for the passkey option.
 - A surface that groups content: `GlassPane`; a picture card: `GlassCover`.
 - A blocking question: `GlassDialog`; a panel over the screen: `GlassSheet`; a list of actions: `GlassMenu` +
   `GlassMenuItem`.

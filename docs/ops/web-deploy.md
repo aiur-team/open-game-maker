@@ -16,10 +16,9 @@ continues to run on stack releases.
 
 1. Pull merged core `main` into the production checkout and render the units with `ops/bin/ogm-host-setup.sh`.
    Turn off any public app deploy branch in the Executor's updater and retire manual wrappers that write the
-   old receipt or acquire the publish lock. Keep the updater's service and preview steps active. For previews
-   staged from the production checkout, set `OGM_WEB_DEPLOY_LOCK` in the preview build's environment to the
-   absolute path `$OGM_EXECUTOR_DIR/.web-deploy.lock`. This keeps preview staging and public builds from writing
-   to the same checkout at the same time. The nightly run waits up to 15 minutes for the shared lock.
+   old receipt or acquire the publish lock. Keep the updater's service and preview steps active. The nightly run
+   waits up to 15 minutes for the shared publish lock. A separate lock in each checkout serializes builds that
+   share its generated files. Automatic preview builds use their own checkout.
 2. Seed `executor/.last-web-deploy` from the previous app deploy before enabling the timer. Write the actual
    deployment time in Unix seconds, the full commit SHA of that deploy, and `passed`, `failed` or `pending` on
    three separate lines. Check the Netlify deploy history and QA log for the time and result. Use `pending`

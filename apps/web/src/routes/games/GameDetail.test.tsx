@@ -23,7 +23,7 @@ afterEach(() => {
 const curatedFixtures = () =>
   mergeShowcase(
     records.map((record) => ({
-      id: `fixture:${record.id}`,
+      id: `showcase:${record.id}`,
       slug: record.id,
       title: record.title,
       ownerId: 'o',
@@ -46,7 +46,6 @@ const blobs: GameSummary = {
   choices: { genre: ['puzzle'] },
   stats: { plays: 31_400, version: '2.1.0' },
 };
-// Goblin Cellar is a real stored game whose detail data comes from the curated record.
 const goblin: GameSummary = {
   ...mergeShowcase([
     {
@@ -54,9 +53,10 @@ const goblin: GameSummary = {
       id: 'g-goblin',
       slug: 'goblin-cellar',
       title: 'Goblin Cellar',
-      tags: undefined,
-      tagline: undefined,
-      stats: { plays: 31_400, version: '1.12.5' },
+      tags: ['Dungeon'],
+      choices: { genre: ['rpg'] },
+      tagline: 'Build a dungeon full of goblins.',
+      stats: { plays: 2_400, version: '2.0.0' },
     },
   ])[0]!,
   logoUrl: '/goblin-logo.png',
@@ -140,7 +140,7 @@ describe('game detail', () => {
     expect(views[1]!.html).toContain('Build a dungeon');
   });
 
-  it('prefers published details over stale showcase data for matched games', () => {
+  it('shows published details for a game with a matching showcase slug', () => {
     detail({
       ...goblin,
       tagline: 'Fresh description',
@@ -185,7 +185,13 @@ describe('game detail', () => {
     expect(container.querySelector('.game-logo')).toBeNull();
   });
 
-  it('shows a published game its description, tags, stats, and actions with the shared Edit pencil', () => {
+  it('uses the painted-in logo without overlaying the separate logo in the spotlight', () => {
+    const { container } = detail({ ...blobs, trailerUrl: undefined, coverUrl: '/painted-cover.png', logoInArt: true });
+    expect(container.querySelector('.games-spotlight-media img[src="/painted-cover.png"]')).toBeInTheDocument();
+    expect(container.querySelector('.games-spotlight-media .game-logo')).toBeNull();
+  });
+
+  it('shows a published game’s description, tags, stats and named icon actions', () => {
     detail(blobs);
     expect(screen.getByText('Match colour blobs and drop blocks in a forest duel.')).toBeVisible();
     const tags = screen.getByRole('list', { name: 'Tags' });
@@ -197,9 +203,12 @@ describe('game detail', () => {
     expect(plays.closest('.games-title-row')).toContainElement(screen.getByRole('heading', { name: 'Blobs' }));
     expect(plays.querySelector('svg')).not.toBeNull();
     expect(plays).toHaveClass('ogm-glass-tag');
-    expect(screen.getByRole('button', { name: 'Play Blobs' })).toHaveTextContent('Play');
-    const edit = screen.getByRole('button', { name: 'Edit' });
-    expect(edit).toHaveTextContent(/^$/);
+    const play = screen.getByRole('button', { name: 'Play Blobs' });
+    const edit = screen.getByRole('button', { name: /^Edit$/ });
+    for (const action of [play, edit]) {
+      expect(action).toHaveTextContent(/^$/);
+      expect(action.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+    }
     const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
     expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
   });
@@ -294,21 +303,21 @@ describe('game detail', () => {
     expect(screen.getByText('Puzzle')).toBeVisible();
   });
 
-  it('shows curated tags and real stats and opens the selected action', () => {
+  it('shows published tags and stats and opens the selected action', () => {
     const play = vi.fn();
     detail(goblin, { onPlay: play });
     expect(screen.getByText('Dungeon')).toBeVisible();
     expect(screen.queryByText('5h 25m')).toBeNull();
-    expect(screen.getByText('v1.12.5')).toBeVisible();
-    expect(screen.getByText('31.4k plays')).toBeVisible();
+    expect(screen.getByText('v2.0.0')).toBeVisible();
+    expect(screen.getByText('2.4k plays')).toBeVisible();
     expect(screen.queryByLabelText('4.8 out of 5')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Play Goblin Cellar' }));
     expect(play).toHaveBeenCalledOnce();
   });
 
-  it('shows published media for a real showcase game', () => {
+  it('shows published media for a game with a matching showcase slug', () => {
     const { container } = detail({
-      ...curatedFixtures()[0]!,
+      ...goblin,
       coverUrl: '/thumbnail.png',
       trailerUrl: '/landscape.mp4',
     });

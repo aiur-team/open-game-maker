@@ -1,13 +1,13 @@
 # `@ogm/core-bump`
 
-Keeps every instance repository on the latest Game Maker core. One timer tick reads the core repository's branch head,
-compares it with the commit each instance repository pins in its own `vendor/core.json`, and — when they differ — runs
-that repository's `scripts/bump-core.sh` in a scratch clone and opens a pull request with the result.
+Keeps instance repositories and standalone games on a pinned Game Maker core. The timer compares each vendored pin
+with the core branch head. Registry-backed standalone games advance to the latest complete verified registry release.
+It prepares each bump in a scratch clone and opens a pull request.
 
 The job only opens the pull request. The instance repository's own checks gate the merge, and the job never merges,
 approves or force-pushes anything.
 
-## What a tick does
+## Instance repository bumps
 
 For each `owner/repository` in `OGM_CORE_BUMP_REPOS`:
 
@@ -28,6 +28,24 @@ For each `owner/repository` in `OGM_CORE_BUMP_REPOS`:
 ```json
 { "core": { "sha": "<40-character commit id>", "ref": "main" } }
 ```
+
+## Standalone game bumps
+
+A standalone game has a root `gm.manifest.json`. It uses one of these pin files:
+
+- `vendor/core.json` for a vendored game. Its `scripts/bump-core.sh <sha>` updates the full pin, its matching inventory
+  in `vendor/core/<sha12>/core.json`, the exact `file:` dependencies and `pnpm-lock.yaml`. The job checks the root
+  importer and compares the archive bytes with their lockfile integrity before and after the bump. Keep the SDK and
+  contracts in the pinned closure. A standalone game's scripts run without the GitHub App installation token.
+- `vendor/core-packages.json` for a registry game. The Executor must verify the existing public npm trusted-publisher
+  workflow before switching a game to this mode. The job checks the configured scope, repository, exact package versions
+  and published integrities across the recorded release set, and resolves the version suffix to the full core commit.
+  It updates aliases and refreshes the lockfile with package scripts disabled, then compares the lock with the verified
+  release. The host continues to supply the pinned `gm` CLI separately.
+
+Both modes require the existing and proposed pins to agree with their manifests and committed lockfiles. If a standalone
+bump branch already exists, the job fetches and compares its full tree with the verified update before reusing it.
+Seed registry packages for offline builders with `scripts/sandbox/seed-store.sh --core <standalone-repo>`.
 
 ## Configuration
 
@@ -51,8 +69,3 @@ systemctl --user start ogm-core-bump        # one tick now
 
 A tick the App cannot use, or one where a script fails, exits 1 and names the repository on stdout; the next tick
 retries. Clones live under the work directory and are removed and recreated per tick.
-
-## Not in scope
-
-The vendor tarballs in `vendor/` are interim. When the versioned core packages land (#490) this job is replaced by
-version bumps of those packages, and the clone-and-script path goes away.

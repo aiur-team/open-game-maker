@@ -127,7 +127,10 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
-games are automatically released after a passing build; private games remain private.
+games are eligible for automatic release, and private games keep their existing access. On a host with the release
+gate enabled, the command stages the build and runs the production shell check before it advances the live pointer.
+A confirmed game failure returns 1 and keeps the previous release live. An incomplete check returns 75 with the
+candidate held for the host's retry timer. A staged candidate has no public Play link until it passes.
 For `gm test`, the publisher retains the production artifact while building a separate test-mode smoke build; the test
 script must use the default `dist` directory. Release numbers can skip after a failed or interrupted publication so an orphaned
 tag cannot block the next release.
@@ -589,6 +592,12 @@ of work it read as, with its labels and the words that matched. A filer adds tho
 without anyone remembering them. It matches whole words only, and exits 1 when no kind matches; then pick roles from
 `roles.md` by hand. `--json` prints `{ labels, routes }`.
 
+The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
+supplied and otherwise reads the title and the individual ticket's acceptance text. It includes the plan summary
+when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
+preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
+limit.
+
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.
 
@@ -831,12 +840,19 @@ fails or writes an empty file is retried once, with its stderr in the build log,
 ## Find a map or a tileset
 
 ```text
+gm maps import <layout.json> [--json]
 gm maps index [--json]
 gm maps search [<words...>] [--rooms 3-5] [--loops N] [--secret] [--levels N] [--size <class>]
                [--type <map type|set>] [--biome <env>] [--feature <name>] [--scale <class>]
                [--grid <type>] [--flow <flow>] [--tilesets|--maps]
 gm maps info <map-card-id> [--json]
 ```
+
+`gm maps import` adds one reviewed C3 layout graph to the private library. The JSON must identify the source map
+card and its content hash. The command verifies the current primary file and the card's effective `derive-layout`
+right, computes room areas and graph counts, then writes the graph and links its card. Repeating the same import
+is safe. A different graph for an already linked card requires an operator to review the existing link.
+Run `gm maps index` after importing to make the graph searchable.
 
 `gm maps index` writes `assets-local/index/maps.index.json`: one row per inspiration map and tileset card an agent may
 use, with the layout as columns (biome, features, scale, grid, rooms, loops, secrets, levels, size, flow). A map

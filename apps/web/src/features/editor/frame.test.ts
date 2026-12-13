@@ -794,6 +794,38 @@ describe('game frame adapter', () => {
     );
   });
 
+  it('advertises achievement events and forwards them before the game is ready', () => {
+    let frameOptions: GameFrameOptions | undefined;
+    const onEvent = vi.fn();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 0, doc: {} as DesignDoc },
+      onEvent,
+      create: (options) => {
+        frameOptions = options;
+        return {
+          bridge: { dropped: 0 },
+          on: vi.fn(() => vi.fn()),
+          setMode: vi.fn(),
+          setSettings: vi.fn(),
+          send: vi.fn(),
+          dispose: vi.fn(),
+        };
+      },
+    });
+
+    const award = { op: 'award', key: 'open-crypt' };
+    expect(controller.state().bridgeState).toBe('connecting');
+    expect(frameOptions?.capabilities).toEqual(['events.achievement']);
+    frameOptions?.onEvent?.('achievement', award);
+    expect(onEvent).toHaveBeenCalledWith('achievement', award);
+    controller.dispose();
+  });
+
   /* The game holds its run until the sheet answers: only a surface that shows the sheet may advertise it. */
   it('shows a run-start request in state and answers it once', () => {
     const listeners = new Map<string, (payload: never) => void>();
