@@ -38,7 +38,7 @@ type Draft = { rev: number; name?: string; saved: SceneDoc; history: History; sp
  */
 const drafts = new Map<string, Draft>();
 const draftListeners = new Map<string, Set<() => void>>();
-const pendingSaves = new Set<string>();
+const pendingSaves = new Map<string, EditorScene | undefined>();
 
 function notifyDraftListeners(key: string) {
   for (const listener of draftListeners.get(key) ?? []) listener();
@@ -89,8 +89,11 @@ function MapEditorScene({ gameId, scene, catalogue, suspendDialogs, onOpen, onSa
       .then((opened: EditorScene) => {
         if (!current) return;
         const held = drafts.get(key);
+        if (held && pendingSaves.has(key) && opened.rev > Math.max(held.rev, pendingSaves.get(key)?.rev ?? 0)) {
+          pendingSaves.set(key, opened);
+        }
         // Keep history during a save or when this read brings no newer revision.
-        if (held && (pendingSaves.has(key) || held.rev >= opened.rev || held.history.present !== held.saved)) {
+        if (held && (pendingSaves.has(key) || held.rev >= opened.rev)) {
           setDraft({ ...held, name: opened.name ?? held.name, sprites: opened.sprites });
           return;
         }
@@ -98,7 +101,7 @@ function MapEditorScene({ gameId, scene, catalogue, suspendDialogs, onOpen, onSa
           rev: opened.rev,
           name: opened.name,
           saved: opened.doc,
-          history: historyOf(opened.doc),
+          history: held ? rebaseMapHistory(held.history, held.saved, opened.doc) : historyOf(opened.doc),
           sprites: opened.sprites,
         });
       })
@@ -303,29 +306,36 @@ function MapEditorReady({
   async function save(id: string, name: string) {
     const key = `${gameId}/${scene}`;
     if (pendingSaves.has(key)) return;
-    pendingSaves.add(key);
+    pendingSaves.set(key, undefined);
     notifyDraftListeners(key);
+    let result: Awaited<ReturnType<typeof saveEditorScene>> | undefined;
     try {
       editorSfx('confirm');
       if (id !== scene) {
         await saveEditorScene(gameId, id, { baseRev: 0, doc: { ...doc, scene: id }, label: name, createOnly: true });
       } else {
-        const result = await saveEditorScene(gameId, scene, { baseRev: draft.rev, doc, label: 'Map maker' });
-        const latest = drafts.get(key) ?? draft;
-        if (latest.rev > result.rev) return;
-        const next = {
-          ...latest,
-          rev: result.rev,
-          saved: result.doc,
-          history: rebaseMapHistory(latest.history, doc, result.doc),
-        };
-        setDraft(next);
+        result = await saveEditorScene(gameId, scene, { baseRev: draft.rev, doc, label: 'Map maker' });
       }
-      onSaved?.(id, mounted.current);
     } finally {
+      const latest = drafts.get(key) ?? draft;
+      const opened = pendingSaves.get(key);
       pendingSaves.delete(key);
-      notifyDraftListeners(key);
+      // A reopened editor can read an agent's newer revision before the earlier save response arrives.
+      const newerRead = opened && opened.rev > (result?.rev ?? latest.rev) ? opened : undefined;
+      const head = newerRead ?? result;
+      if (head && head.rev >= latest.rev) {
+        setDraft({
+          ...latest,
+          ...(newerRead && { name: newerRead.name, sprites: newerRead.sprites }),
+          rev: head.rev,
+          saved: head.doc,
+          history: rebaseMapHistory(latest.history, result ? doc : latest.saved, head.doc),
+        });
+      } else {
+        notifyDraftListeners(key);
+      }
     }
+    onSaved?.(id, mounted.current);
   }
 
   const tools: { id: Tool | 'layers'; label: string; icon: string }[] = [

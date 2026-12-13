@@ -21,16 +21,15 @@ export function TicketScenes({ gameId, ticket }: { gameId: string; ticket: strin
   if (pushed.length === 0) return null;
   return (
     <nav className="ticket-scenes" aria-label="Scenes">
-      {pushed.map((scene) => (
-        <a
-          key={scene.id}
-          href={sceneEditorPath(gameId, scene.id, scene.agents[ticket])}
-          aria-label={`Edit ${sceneTitle(scene.id)}`}
-        >
-          <Icon name="map" />
-          <span>{sceneTitle(scene.id)}</span>
-        </a>
-      ))}
+      {pushed.map((scene) => {
+        const title = scene.name ?? sceneTitle(scene.id);
+        return (
+          <a key={scene.id} href={sceneEditorPath(gameId, scene.id, scene.agents[ticket])} aria-label={`Edit ${title}`}>
+            <Icon name="map" />
+            <span>{title}</span>
+          </a>
+        );
+      })}
     </nav>
   );
 }

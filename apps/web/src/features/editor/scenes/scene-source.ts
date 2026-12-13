@@ -10,6 +10,8 @@ export type SceneCard = {
   /** The scene document id (`SceneDoc.scene`). */
   id: string;
   title: string;
+  /** The creator saved this map under a name independently of the game's scenarios. */
+  namedMap?: boolean;
   /** The head revision (`SceneHead.rev`); 0 for a scene nobody has saved yet. */
   rev: number;
   /** Who wrote the head revision (`SceneRevision.author`): a creator slug such as `kevin`, or `agent:<ticket>`. */
@@ -21,6 +23,7 @@ export type SceneCard = {
   live?: boolean;
   /** Until the game loads scene documents, the game scenario that shows this scene. */
   scenario?: string;
+  runtimeOnly?: boolean;
 };
 
 const FIXTURES: Record<string, readonly Omit<SceneCard, 'title'>[]> = {
@@ -40,6 +43,7 @@ export async function loadScenes(gameId: string, source: string | null): Promise
     return scenes.map(({ id, name, rev, author, ticket }) => ({
       id,
       title: name ?? sceneTitle(id),
+      ...(name !== undefined ? { namedMap: true } : {}),
       rev,
       author,
       ticket,
@@ -55,10 +59,17 @@ export async function loadScenes(gameId: string, source: string | null): Promise
  * add a scenario for each slice they build.
  */
 export function scenarioCards(scenarios: readonly string[], scenes: readonly SceneCard[]): SceneCard[] {
-  const shown = new Set(scenes.flatMap((scene) => [scene.id, scene.scenario]));
+  const shown = new Set(scenes.flatMap(({ id, namedMap, scenario }) => (namedMap ? [scenario] : [id, scenario])));
   return scenarios
     .filter((name) => !shown.has(name))
-    .map((name) => ({ id: name, title: sceneTitle(name.replace('/', ' ')), rev: 0, author: 'agent:', scenario: name }));
+    .map((name) => ({
+      id: name,
+      title: sceneTitle(name.replace('/', ' ')),
+      rev: 0,
+      author: 'agent:',
+      scenario: name,
+      runtimeOnly: true,
+    }));
 }
 
 /**

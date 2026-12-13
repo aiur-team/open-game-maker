@@ -208,6 +208,38 @@ describe('declared scenarios', () => {
     rerender(strip('b2'));
     expect(screen.queryByRole('button', { name: 'Goo chain, changed by an agent' })).toBeNull();
   });
+
+  it('keeps a named map and a runtime scenario with the same ID separately selectable', async () => {
+    getEditorScenes.mockResolvedValue({
+      scenes: [
+        { id: 'goo-chain', name: 'Goo Chain!', rev: 2, author: 'kevin', updatedAt: '2026-11-21T00:00:00Z', agents: {} },
+      ],
+    });
+    render(
+      <MemoryRouter initialEntries={['/g/blobs?mode=edit&scene=goo-chain&rev=1']}>
+        <SceneStrip gameId="blobs" scenarios={['goo-chain']} panelOpen />
+        <Probe />
+      </MemoryRouter>,
+    );
+    const map = await screen.findByRole('button', { name: 'Goo Chain!, changed by you, revision 2' });
+    const scenario = screen.getByRole('button', { name: 'Goo chain, changed by an agent' });
+    expect(map).toHaveAttribute('aria-pressed', 'true');
+    expect(scenario).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(scenario);
+    expect(Object.fromEntries(new URLSearchParams(search))).toEqual({ mode: 'edit', scenario: 'goo-chain' });
+    expect(scenario).toHaveAttribute('aria-pressed', 'true');
+    expect(map).toHaveAttribute('aria-pressed', 'false');
+
+    fireEvent.click(map);
+    expect(Object.fromEntries(new URLSearchParams(search))).toEqual({
+      mode: 'edit',
+      scenario: 'goo-chain',
+      scene: 'goo-chain',
+    });
+    expect(map).toHaveAttribute('aria-pressed', 'true');
+    expect(scenario).toHaveAttribute('aria-pressed', 'false');
+  });
 });
 
 it('opens and closes the scene chooser from the editor panel rail', async () => {
