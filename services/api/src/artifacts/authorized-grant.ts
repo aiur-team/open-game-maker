@@ -8,7 +8,10 @@ import { actorFromPrincipal } from '../accounts/actor.js';
 import { getGameAccess, hasGameGrant } from '../games/games.js';
 import { canAccessDraft } from './grants.js';
 import { authContextFor } from '../auth/routes.js';
+import { isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { currentPublishedBuild, publishedBuilds, recentlySupersededBuild } from './published.js';
+
+type GrantOptions = { existingFrame?: boolean; snapshotId?: string | undefined };
 
 export async function authorizedGrant(
   deps: AppDeps,
@@ -16,7 +19,7 @@ export async function authorizedGrant(
   gameId: string,
   buildId: string,
   headers: Headers,
-  options: { existingFrame?: boolean } = {},
+  options: GrantOptions = {},
 ): Promise<boolean> {
   return (await authorizedGrantRole(deps, principal, gameId, buildId, headers, options)) !== null;
 }
@@ -27,7 +30,7 @@ export async function authorizedGrantRole(
   gameId: string,
   buildId: string,
   headers: Headers,
-  options: { existingFrame?: boolean } = {},
+  options: GrantOptions = {},
 ): Promise<'owner' | 'player' | null> {
   if (principal.kind !== 'user') return null;
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
@@ -57,9 +60,11 @@ export async function authorizedGrantRole(
       return null;
     if (canAccessDraft(deps, latest, principal)) return 'owner';
     const released =
-      currentPublishedBuild(deps, latest.id) === buildId ||
-      publishedBuilds(deps).some((item) => item.game_id === latest.id && item.build_id === buildId) ||
-      (options.existingFrame === true && recentlySupersededBuild(deps, latest.id, buildId));
+      options.snapshotId !== undefined
+        ? isPlayableSnapshotBuild(deps, latest.id, buildId, options.snapshotId)
+        : currentPublishedBuild(deps, latest.id) === buildId ||
+          publishedBuilds(deps).some((item) => item.game_id === latest.id && item.build_id === buildId) ||
+          (options.existingFrame === true && recentlySupersededBuild(deps, latest.id, buildId));
     const canPlay =
       released &&
       authorize(actorFromPrincipal(principal), 'game.play', {

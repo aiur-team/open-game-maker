@@ -6,7 +6,7 @@ import { authorizedGrant } from '../src/artifacts/authorized-grant.js';
 import { artifactBytes } from '../src/artifacts/artifact-bytes.js';
 
 vi.mock('../src/artifacts/authorized-grant.js', () => ({ authorizedGrant: vi.fn() }));
-vi.mock('../src/artifacts/frame-bindings.js', () => ({ validFrameBinding: () => true }));
+vi.mock('../src/artifacts/frame-bindings.js', () => ({ matchingFrameBinding: () => ({}) }));
 const app = new Hono<ApiBindings>();
 app.use('*', async (c, next) => {
   c.set('deps', {

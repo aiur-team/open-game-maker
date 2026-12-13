@@ -11,6 +11,7 @@ export function navigateAssetFrame(
     onProgress?: () => void;
     previewTicket?: string;
     liveTicket?: string;
+    snapshotId?: string;
   },
 ): { connected: Promise<boolean>; dispose(): void } {
   const origin = new URL(options.gamesOrigin);
@@ -33,6 +34,7 @@ export function navigateAssetFrame(
     ...(options.onProgress ? { onProgress: options.onProgress } : {}),
     ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
     ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
+    ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
   });
   const name = Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) =>
     byte.toString(16).padStart(2, '0'),

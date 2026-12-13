@@ -27,17 +27,28 @@ export const REPORT_TEXT_MAX = 2000;
 export async function fileBug(
   deps: { admit: Admit; report: Report },
   target: { gameId: string; branchId: string; owner: boolean },
-  bug: { text: string; log: string; attempt: string; captures?: BugCapture[]; replay?: BugReplay },
+  bug: {
+    text: string;
+    log: string;
+    attempt: string;
+    captures?: BugCapture[];
+    replay?: BugReplay;
+    snapshotLink?: string;
+  },
 ): Promise<{ jobId?: string }> {
+  const snapshot = bug.snapshotLink ? `Snapshot: ${bug.snapshotLink}` : '';
+  if (snapshot.length > REPORT_TEXT_MAX - 2) throw new Error('snapshot_link_too_long');
+  const description = snapshot ? bug.text.slice(0, REPORT_TEXT_MAX - snapshot.length - 2) : bug.text;
+  const log = snapshot ? `${snapshot}\n${bug.log}` : bug.log;
   const report = await deps.report({
-    text: `${bug.text}\n\n${bug.log}`.slice(0, REPORT_TEXT_MAX),
+    text: `${description}\n\n${log}`.slice(0, REPORT_TEXT_MAX),
     skipRepair: true,
     requestKey: `bug-${bug.attempt}`,
     ...(bug.captures?.length ? { captures: bug.captures.slice(0, 3) } : {}),
   });
   await attachReportReplay(report, bug.replay);
   if (target.owner) {
-    const request = editJobRequest(target, `Bug: ${bug.text}\n\nLog:\n${bug.log}`, 'now', `edit:bug-${bug.attempt}`);
+    const request = editJobRequest(target, `Bug: ${bug.text}\n\nLog:\n${log}`, 'now', `edit:bug-${bug.attempt}`);
     const line = `Bug: ${bug.text.replace(/\s+/g, ' ').trim()}`;
     const result = await deps.admit({
       ...request,

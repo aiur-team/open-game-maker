@@ -96,6 +96,7 @@ export function serveAssetPort(
     onProgress?: () => void;
     previewTicket?: string;
     liveTicket?: string;
+    snapshotId?: string;
     frameBinding?: boolean;
   } = {},
 ): () => void {
@@ -112,6 +113,8 @@ export function serveAssetPort(
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u.test(buildId))
   )
     throw new TypeError('invalid live preview');
+  if (limits.snapshotId !== undefined && (!limits.frameBinding || limits.previewTicket || limits.liveTicket))
+    throw new TypeError('unexpected snapshot');
   const maxAssetBytes = limits.maxAssetBytes ?? MAX_BYTES;
   const maxBufferedBytes = limits.maxBufferedBytes ?? MAX_BUFFERED_BYTES;
   const idleTimeoutMs = limits.idleTimeoutMs ?? IDLE_TIMEOUT_MS;
@@ -164,6 +167,7 @@ export function serveAssetPort(
       game: gameId,
       build: buildId,
       ...(limits.liveTicket || limits.previewTicket ? { ticket: limits.liveTicket ?? limits.previewTicket } : {}),
+      ...(limits.snapshotId !== undefined ? { snapshotId: limits.snapshotId } : {}),
     });
     for (let attempt = 0; attempt < 2; attempt += 1) {
       if (bindingController.signal.aborted) return null;

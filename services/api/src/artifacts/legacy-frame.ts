@@ -11,6 +11,7 @@ export async function issueLegacyFrameGrant(
   c: Context<ApiBindings>,
   gameId: string,
   buildId: string,
+  snapshotId?: string,
 ): Promise<string | null> {
   const deps = c.get('deps');
   const principal = c.get('principal');
@@ -24,7 +25,7 @@ export async function issueLegacyFrameGrant(
     return null;
   const userEpoch = artifactEpoch(deps.db, 'user', principal.userId);
   const gameEpoch = artifactEpoch(deps.db, 'game', gameId);
-  const role = await authorizedGrantRole(deps, principal, gameId, buildId, c.req.raw.headers);
+  const role = await authorizedGrantRole(deps, principal, gameId, buildId, c.req.raw.headers, { snapshotId });
   if (!role) return null;
   const token = await issueGrant(
     deps,
@@ -33,6 +34,7 @@ export async function issueLegacyFrameGrant(
     principal.userId,
     c.req.raw.headers,
     role === 'player' ? role : undefined,
+    role === 'player' ? snapshotId : undefined,
   );
   return currentArtifactSession(c) &&
     userEpoch === artifactEpoch(deps.db, 'user', principal.userId) &&

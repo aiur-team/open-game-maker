@@ -3,7 +3,7 @@ import type { ApiBindings } from '../app/types.js';
 import { authorizedGrant } from './authorized-grant.js';
 import { authorizedPreview } from './authorized-preview.js';
 import { authorizedLive } from './authorized-live.js';
-import { validFrameBinding } from './frame-bindings.js';
+import { matchingFrameBinding } from './frame-bindings.js';
 import { allowedAppOrigin } from './app-origin.js';
 import { currentArtifactSession } from './current-session.js';
 import { createArtifactProof } from '@ogm/games-host/artifact-proof';
@@ -44,7 +44,8 @@ async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'prev
   const ticket = kind !== 'build' ? match[2]! : '';
   const buildId = match[kind !== 'build' ? 3 : 2]!;
   const rawFile = match[kind !== 'build' ? 4 : 3]!;
-  if (!validFrameBinding(c, kind, gameId, buildId, ticket)) return c.notFound();
+  const binding = matchingFrameBinding(c, kind, gameId, buildId, ticket);
+  if (!binding) return c.notFound();
   let file: string;
   try {
     const parts = rawFile.split('/').map(decodeURIComponent);
@@ -61,9 +62,10 @@ async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'prev
         ? authorizedLive(c.get('deps'), c.get('principal'), gameId, ticket, buildId)
         : authorizedGrant(c.get('deps'), c.get('principal'), gameId, buildId, c.req.raw.headers, {
             existingFrame: true,
+            snapshotId: binding.snapshotId,
           });
   let allowed = await authorize();
-  if (!allowed || !currentArtifactSession(c) || !validFrameBinding(c, kind, gameId, buildId, ticket))
+  if (!allowed || !currentArtifactSession(c) || !matchingFrameBinding(c, kind, gameId, buildId, ticket))
     return c.notFound();
   const secret = c.get('deps').config.artifactProofSecret;
   if (!secret) return c.text('Asset unavailable', 503, { 'Cache-Control': 'no-store' });
@@ -106,7 +108,7 @@ async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'prev
         : c.notFound();
     }
     const stillAllowed = await authorize();
-    const valid = stillAllowed && currentArtifactSession(c) && validFrameBinding(c, kind, gameId, buildId, ticket);
+    const valid = stillAllowed && currentArtifactSession(c) && matchingFrameBinding(c, kind, gameId, buildId, ticket);
     if (usable && valid && stillAllowed === allowed) break;
     void response.body?.cancel().catch(() => undefined);
     if (missing && valid && stillAllowed === allowed)

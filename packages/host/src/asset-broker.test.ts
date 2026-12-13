@@ -37,34 +37,44 @@ it('fetches only a selected build and transfers bytes through the port', async (
   stop();
 });
 
-it('binds the parent session before serving a frame and sends its ID only in a header', async () => {
-  let finish!: (value: Response) => void;
-  const fetch = vi
-    .fn()
-    .mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)))
-    .mockResolvedValueOnce(new Response('asset'));
-  vi.stubGlobal('fetch', fetch);
-  const port = new Port();
-  const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'build', { frameBinding: true });
-  port.receive({ id: 'one', path: 'game.js' });
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
-  const [bindingUrl, bindingRequest] = fetch.mock.calls[0]!;
-  expect(bindingUrl).toBe('/api/v1/artifacts/frame-bindings');
-  const identity = JSON.parse(bindingRequest.body) as { id: string };
-  expect(identity.id).toMatch(/^[0-9a-f]{32}$/u);
-  const payload = btoa(JSON.stringify({ id: identity.id, expires: Date.now() + 60 * 60_000 }))
-    .replaceAll('+', '-')
-    .replaceAll('/', '_')
-    .replace(/=+$/u, '');
-  const token = `${payload}.${'a'.repeat(43)}`;
-  finish(Response.json({ binding: token, renewInMs: 3_600_000 }));
-  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
-  const [assetUrl, assetRequest] = fetch.mock.calls[1]!;
-  expect(assetUrl).toBe('/api/v1/artifacts/bytes/game/build/game.js');
-  expect(assetUrl).not.toContain(identity.id);
-  expect(new Headers(assetRequest.headers).get('x-ogm-frame-binding')).toBe(token);
-  stop();
-});
+it.each([undefined, 'snap_aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee'])(
+  'binds the parent session and optional snapshot (%s) before serving a frame',
+  async (snapshotId) => {
+    let finish!: (value: Response) => void;
+    const fetch = vi
+      .fn()
+      .mockImplementationOnce(() => new Promise<Response>((resolve) => (finish = resolve)))
+      .mockResolvedValueOnce(new Response('asset'));
+    vi.stubGlobal('fetch', fetch);
+    const port = new Port();
+    const stop = serveAssetPort(port as unknown as MessagePort, 'game', 'build', { frameBinding: true, snapshotId });
+    port.receive({ id: 'one', path: 'game.js' });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledOnce());
+    const [bindingUrl, bindingRequest] = fetch.mock.calls[0]!;
+    expect(bindingUrl).toBe('/api/v1/artifacts/frame-bindings');
+    const identity = JSON.parse(bindingRequest.body) as { id: string };
+    expect(identity.id).toMatch(/^[0-9a-f]{32}$/u);
+    expect(identity).toStrictEqual({
+      id: identity.id,
+      kind: 'build',
+      game: 'game',
+      build: 'build',
+      ...(snapshotId !== undefined ? { snapshotId } : {}),
+    });
+    const payload = btoa(JSON.stringify({ id: identity.id, expires: Date.now() + 60 * 60_000 }))
+      .replaceAll('+', '-')
+      .replaceAll('/', '_')
+      .replace(/=+$/u, '');
+    const token = `${payload}.${'a'.repeat(43)}`;
+    finish(Response.json({ binding: token, renewInMs: 3_600_000 }));
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    const [assetUrl, assetRequest] = fetch.mock.calls[1]!;
+    expect(assetUrl).toBe('/api/v1/artifacts/bytes/game/build/game.js');
+    expect(assetUrl).not.toContain(identity.id);
+    expect(new Headers(assetRequest.headers).get('x-ogm-frame-binding')).toBe(token);
+    stop();
+  },
+);
 
 it('coalesces binding renewal before serving concurrent asset requests', async () => {
   const oldToken = `old.${'a'.repeat(43)}`;

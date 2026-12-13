@@ -17,7 +17,7 @@ import {
   rmSync,
 } from 'node:fs';
 import { availableParallelism, homedir, loadavg } from 'node:os';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { ConfigError, loadEnv } from '@ogm/config';
@@ -50,6 +50,7 @@ import {
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
+import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import {
   assertForkBuildOutput,
   assertRegularBuildFiles,
@@ -843,43 +844,49 @@ export const command: GmCommand = {
         await failCheck('production build integrity');
         throw new CommandError('the game checks changed the production build');
       }
-      const currentHead = exec('git', ['rev-parse', 'HEAD'], work);
-      const sourceDiff = exec('git', ['diff', '--quiet', 'HEAD', '--'], work);
-      const sourcePaths = [
-        '--',
-        '.',
-        `:(exclude)${basename(buildEnv.GM_ASSET_CACHE_DIR)}`,
-        ...(standalone ? [':(exclude)node_modules/**', ':(exclude)dist/**'] : []),
-      ];
-      const ignoredSource = standalone
-        ? exec(
-            'git',
-            [
-              'ls-files',
-              '--others',
-              '--ignored',
-              '--exclude-standard',
-              ...sourcePaths,
-              ':(exclude)public/a/**',
-              ':(exclude)public/assets/**',
-            ],
-            work,
-          )
-        : undefined;
-      const sourceStatus = exec('git', ['status', '--porcelain', '--untracked-files=all', ...sourcePaths], work);
-      if (ignoredSource && (!ignoredSource.ok || ignoredSource.out)) {
+      const sourceIntegrityProblem = (extraOutput?: string): string | undefined => {
+        const currentHead = exec('git', ['rev-parse', 'HEAD'], work);
+        const sourceDiff = exec('git', ['diff', '--quiet', 'HEAD', '--'], work);
+        const sourcePaths = [
+          '--',
+          '.',
+          `:(exclude)${basename(buildEnv.GM_ASSET_CACHE_DIR)}`,
+          ...(standalone ? [':(exclude)node_modules/**', ':(exclude)dist/**'] : []),
+          ...(extraOutput ? [`:(top,exclude,literal)${extraOutput}`] : []),
+        ];
+        const ignoredSource = standalone
+          ? exec(
+              'git',
+              [
+                'ls-files',
+                '--others',
+                '--ignored',
+                '--exclude-standard',
+                ...sourcePaths,
+                ':(exclude)public/a/**',
+                ':(exclude)public/assets/**',
+              ],
+              work,
+            )
+          : undefined;
+        const sourceStatus = exec('git', ['status', '--porcelain', '--untracked-files=all', ...sourcePaths], work);
+        if (ignoredSource && (!ignoredSource.ok || ignoredSource.out)) {
+          return 'the game checks left ignored files outside dependency, asset, and build output paths';
+        }
+        if (
+          !currentHead.ok ||
+          currentHead.out.trim() !== commit ||
+          !sourceDiff.ok ||
+          !sourceStatus.ok ||
+          sourceStatus.out
+        ) {
+          return 'the game checks changed the source commit or tracked files';
+        }
+      };
+      const sourceProblem = sourceIntegrityProblem();
+      if (sourceProblem) {
         await failCheck('source integrity');
-        throw new CommandError('the game checks left ignored files outside dependency, asset, and build output paths');
-      }
-      if (
-        !currentHead.ok ||
-        currentHead.out.trim() !== commit ||
-        !sourceDiff.ok ||
-        !sourceStatus.ok ||
-        sourceStatus.out
-      ) {
-        await failCheck('source integrity');
-        throw new CommandError('the game checks changed the source commit or tracked files');
+        throw new CommandError(sourceProblem);
       }
       checks.push({ name: 'source integrity', result: 'passed' });
       const problems = checkPublishDist(productionSnapshot);
@@ -889,6 +896,42 @@ export const command: GmCommand = {
         await record(checks);
         throw new CommandError(problems[0]!);
       }
+
+      await stageMiniForPublish({
+        snapshot: productionSnapshot,
+        scratch,
+        checkout: work,
+        slug: facts.slug,
+        ogmrt:
+          ctx.env?.OGMRT_BIN ||
+          resolve(dirname(fileURLToPath(import.meta.url)), '../../../../../packages/handheld-runtime/build/x86/ogmrt'),
+        passCheck: (name) => checks.push({ name, result: 'passed' }),
+        failCheck,
+        warn: ctx.err,
+        exportBundle: (out) => {
+          const gm = [join(game, 'node_modules', '.bin', 'gm'), join(work, 'node_modules', '.bin', 'gm')].find(
+            existsSync,
+          );
+          if (!gm)
+            throw new CommandError(
+              'The game has no installed gm CLI. Install a pinned core that supports Mini export.',
+            );
+          const result = exec(
+            'pnpm',
+            ['exec', gm, 'export', '--profile', 'mini', '--out', out],
+            game,
+            buildEnv,
+            buildTimeout,
+          );
+          if (!result.ok) throw new CommandError(result.failure);
+          if (
+            sourceIntegrityProblem(relative(work, dirname(out))) ||
+            publishBuildHash(dist) !== (needsTestBuild ? testBuildHash : productionHash)
+          ) {
+            throw new CommandError('the Mini export changed the tested source or build');
+          }
+        },
+      });
 
       stage = mkdtempSync(join(workRoot, `${facts.slug}-stage.`));
       cpSync(productionSnapshot, stage, { recursive: true, verbatimSymlinks: true });

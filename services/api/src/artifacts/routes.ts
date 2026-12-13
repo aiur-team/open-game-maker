@@ -11,6 +11,8 @@ import { issueLegacyFrameGrant } from './legacy-frame.js';
 
 export const prefix = '/api/v1/artifacts';
 
+type ArtifactAccessRequest = { gameId?: unknown; buildId?: unknown; snapshotId?: unknown };
+
 async function allows(deps: AppDeps, body: unknown): Promise<{ allowed: boolean; cacheable?: boolean }> {
   if (!body || typeof body !== 'object') return { allowed: false };
   const request = body as { gameId?: unknown; buildId?: unknown; blob?: unknown; grant?: unknown; preview?: unknown };
@@ -19,7 +21,7 @@ async function allows(deps: AppDeps, body: unknown): Promise<{ allowed: boolean;
     const grant = await inspectGrant(deps, request.grant, request.gameId, request.buildId);
     const allowed =
       grant.allowed && (await isComplete(buildDir(deps.config.gamesRoot, request.gameId, request.buildId)));
-    return { allowed, ...(allowed && grant.sessionBound ? { cacheable: true } : {}) };
+    return { allowed, ...(allowed && grant.cacheable ? { cacheable: true } : {}) };
   }
   const builds = publishedBuilds(deps).filter((build) => build.visibility === 'listed');
   if (typeof request.gameId === 'string' && typeof request.buildId === 'string' && request.blob === undefined) {
@@ -50,18 +52,30 @@ export default new Hono<ApiBindings>()
   .on(['GET', 'HEAD'], '/live-bytes/*', liveBytes)
   .post('/access', async (c) => {
     const principal = c.get('principal');
-    const body = (await c.req.json().catch(() => null)) as { gameId?: unknown; buildId?: unknown } | null;
-    if (principal.kind !== 'user' || typeof body?.gameId !== 'string' || typeof body.buildId !== 'string')
+    const body = (await c.req.json().catch(() => null)) as ArtifactAccessRequest | null;
+    if (
+      principal.kind !== 'user' ||
+      typeof body?.gameId !== 'string' ||
+      typeof body.buildId !== 'string' ||
+      (body.snapshotId !== undefined && typeof body.snapshotId !== 'string')
+    )
       return c.notFound();
-    const allowed = await authorizedGrant(c.get('deps'), principal, body.gameId, body.buildId, c.req.raw.headers);
+    const allowed = await authorizedGrant(c.get('deps'), principal, body.gameId, body.buildId, c.req.raw.headers, {
+      snapshotId: body.snapshotId,
+    });
     return allowed ? c.json({ allowed: true }, 200, { 'Cache-Control': 'no-store' }) : c.notFound();
   })
   .post('/grant', async (c) => {
     const deps = c.get('deps');
     if (deps.config.allowLegacyFrameAssets !== true) return c.notFound();
-    const body = (await c.req.json().catch(() => null)) as { gameId?: unknown; buildId?: unknown } | null;
-    if (typeof body?.gameId !== 'string' || typeof body.buildId !== 'string') return c.notFound();
-    const grant = await issueLegacyFrameGrant(c, body.gameId, body.buildId);
+    const body = (await c.req.json().catch(() => null)) as ArtifactAccessRequest | null;
+    if (
+      typeof body?.gameId !== 'string' ||
+      typeof body.buildId !== 'string' ||
+      (body.snapshotId !== undefined && typeof body.snapshotId !== 'string')
+    )
+      return c.notFound();
+    const grant = await issueLegacyFrameGrant(c, body.gameId, body.buildId, body.snapshotId);
     if (!grant) return c.notFound();
     const url = new URL(
       `/d/${encodeURIComponent(body.gameId)}/${encodeURIComponent(body.buildId)}/${grant}/`,

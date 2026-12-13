@@ -25,6 +25,7 @@ export function bindAssetFrame(
     onProgress?: () => void;
     previewTicket?: string;
     liveTicket?: string;
+    snapshotId?: string;
     frameBinding?: boolean;
   } = {},
 ): { proof: string; ready: Promise<boolean>; connected: Promise<boolean>; arm(): void; dispose(): void } {
@@ -79,6 +80,7 @@ export function bindAssetFrame(
             ...(options.onProgress ? { onProgress: options.onProgress } : {}),
             ...(options.previewTicket ? { previewTicket: options.previewTicket } : {}),
             ...(options.liveTicket ? { liveTicket: options.liveTicket } : {}),
+            ...(options.snapshotId !== undefined ? { snapshotId: options.snapshotId } : {}),
             ...(options.frameBinding ? { frameBinding: true } : {}),
           };
           stopBroker = Object.keys(limits).length

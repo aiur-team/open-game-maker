@@ -1,5 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Context } from 'hono';
+import { PlaySnapshotIdSchema } from '@ogm/contracts';
 import type { ApiBindings } from '../app/types.js';
 import { artifactEpoch } from './session-grants.js';
 import { authorizedGrant } from './authorized-grant.js';
@@ -16,6 +17,7 @@ type Binding = {
   game: string;
   build: string;
   ticket: string;
+  snapshotId?: string;
   kind: Kind;
   userEpoch: string;
   gameEpoch: string;
@@ -80,9 +82,10 @@ export async function createFrameBinding(c: Context<ApiBindings>): Promise<Respo
     return c.notFound();
   const body = await bindingBody(c.req.raw);
   if (!body || typeof body !== 'object' || Array.isArray(body)) return c.notFound();
-  const { id, kind, game, build, ticket } = body as Record<string, unknown>;
+  const { id, kind, game, build, ticket, snapshotId } = body as Record<string, unknown>;
+  const snapshot = PlaySnapshotIdSchema.optional().safeParse(snapshotId);
   if (
-    Object.keys(body).some((key) => !['id', 'kind', 'game', 'build', 'ticket'].includes(key)) ||
+    Object.keys(body).some((key) => !['id', 'kind', 'game', 'build', 'ticket', 'snapshotId'].includes(key)) ||
     typeof id !== 'string' ||
     !idPattern.test(id) ||
     typeof kind !== 'string' ||
@@ -90,6 +93,8 @@ export async function createFrameBinding(c: Context<ApiBindings>): Promise<Respo
     typeof game !== 'string' ||
     typeof build !== 'string' ||
     (ticket !== undefined && typeof ticket !== 'string') ||
+    !snapshot.success ||
+    (snapshot.data !== undefined && kind !== 'build') ||
     (kind !== 'build' && !ticket) ||
     (kind === 'build' && ticket !== undefined)
   )
@@ -98,7 +103,7 @@ export async function createFrameBinding(c: Context<ApiBindings>): Promise<Respo
   const gameEpoch = artifactEpoch(deps.db, 'game', game);
   const allowed =
     kind === 'build'
-      ? await authorizedGrant(deps, principal, game, build, c.req.raw.headers)
+      ? await authorizedGrant(deps, principal, game, build, c.req.raw.headers, { snapshotId: snapshot.data })
       : kind === 'preview'
         ? await authorizedPreview(deps, principal, game, ticket as string, build)
         : await authorizedLive(deps, principal, game, ticket as string, build);
@@ -117,6 +122,7 @@ export async function createFrameBinding(c: Context<ApiBindings>): Promise<Respo
     game,
     build,
     ticket: (ticket as string | undefined) ?? '',
+    ...(snapshot.data !== undefined ? { snapshotId: snapshot.data } : {}),
     kind: kind as Kind,
     userEpoch,
     gameEpoch,
@@ -167,6 +173,7 @@ function readFrameBinding(c: Context<ApiBindings>, grace = 0): Binding | null {
     typeof entry.game === 'string' &&
     typeof entry.build === 'string' &&
     typeof entry.ticket === 'string' &&
+    (entry.snapshotId === undefined || (entry.kind === 'build' && typeof entry.snapshotId === 'string')) &&
     entry.userEpoch === artifactEpoch(deps.db, 'user', entry.user) &&
     entry.gameEpoch === artifactEpoch(deps.db, 'game', entry.game)
   );
@@ -174,15 +181,17 @@ function readFrameBinding(c: Context<ApiBindings>, grace = 0): Binding | null {
 }
 
 /** Verify the signed frame scope against the live app session and revocation epochs. */
-export function validFrameBinding(
+export function matchingFrameBinding(
   c: Context<ApiBindings>,
   kind: Kind,
   game: string,
   build: string,
   ticket: string,
-): boolean {
+): Binding | null {
   const entry = readFrameBinding(c);
-  return !!entry && entry.kind === kind && entry.game === game && entry.build === build && entry.ticket === ticket;
+  return entry && entry.kind === kind && entry.game === game && entry.build === build && entry.ticket === ticket
+    ? entry
+    : null;
 }
 
 /** Renew only an unchanged frame, never a grant invalidated by a session or epoch change. */
@@ -204,7 +213,10 @@ export async function renewFrameBinding(c: Context<ApiBindings>): Promise<Respon
   if (!entry) return c.notFound();
   const allowed =
     entry.kind === 'build'
-      ? await authorizedGrant(deps, principal, entry.game, entry.build, c.req.raw.headers, { existingFrame: true })
+      ? await authorizedGrant(deps, principal, entry.game, entry.build, c.req.raw.headers, {
+          existingFrame: true,
+          snapshotId: entry.snapshotId,
+        })
       : entry.kind === 'preview'
         ? await authorizedPreview(deps, principal, entry.game, entry.ticket, entry.build)
         : await authorizedLive(deps, principal, entry.game, entry.ticket, entry.build);
