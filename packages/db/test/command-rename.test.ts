@@ -86,6 +86,7 @@ describe('command rename migration', () => {
       '20261211004418_play_snapshots.sql',
       '20261212122110_devices.sql',
       '20261212134756_handheld_scores.sql',
+      '20261212170133_scene_names.sql',
     ]);
 
     expect(sqlite.prepare('SELECT decision_id, version, status FROM commands').all()).toEqual([
