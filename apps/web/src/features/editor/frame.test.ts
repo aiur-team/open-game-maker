@@ -1546,6 +1546,53 @@ describe('game frame adapter', () => {
     controller.dispose();
   });
 
+  it.each([
+    { phase: 'connecting', timeout: 20_000, code: 'load-stalled' },
+    { phase: 'ready', timeout: 60_000, code: 'first-frame-stalled' },
+  ])('pauses the startup timer while text entry is open during $phase', async ({ phase, timeout, code }) => {
+    vi.useFakeTimers();
+    let opts: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: (options) => {
+        opts = options;
+        return {
+          bridge: { dropped: 0 },
+          on: vi.fn(() => vi.fn()),
+          setMode: vi.fn(),
+          setSettings: vi.fn(),
+          send: vi.fn(),
+          dispose: vi.fn(),
+        };
+      },
+    });
+    const progress = (loaded: number) =>
+      opts?.onLoad?.({ t: 'load.progress', payload: { phase: 'ready', loaded, total: 4, cachedBytes: 0 } });
+    if (phase === 'ready') opts?.onReady?.(manifest, []);
+    else progress(1);
+    opts?.onTextEntryChange?.(true);
+    if (phase === 'ready')
+      opts?.onLoad?.({
+        t: 'load.done',
+        payload: { ms: 1, fetchedBytes: 4, cachedBytes: 0, fetchedFiles: 1, cachedFiles: 0, persisted: false },
+      });
+    else progress(2);
+
+    await vi.advanceTimersByTimeAsync(61_000);
+    expect(controller.state().bridgeState).toBe(phase);
+    opts?.onTextEntryChange?.(false);
+    await vi.advanceTimersByTimeAsync(timeout - 1);
+    expect(controller.state().bridgeState).toBe(phase);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: code });
+    controller.dispose();
+  });
+
   it('allows a delayed frame when assets complete before the ready message', async () => {
     vi.useFakeTimers();
     let opts: GameFrameOptions | undefined;

@@ -42,6 +42,7 @@ OGMR v1 replays hold standard-gamepad button masks until the next record. Each t
 - `--game <dir>` resolves the entry and logical size from `portable.json` or `ogmpak.json`, with `game.js` as the default entry. With `--host <host.js> --game <dir>`, the host loads the game from the bundle-relative `ogm.entry`. With a positional bundle path, the runtime evaluates the host first and then the bundle.
 - `--ticks <N>` defaults to 600. Use `--ticks 0` to run until the bundle calls `ogm.exit(code)`.
 - `--dump <tick>:<path>` can be repeated. Use `.png` or `.ppm` and zero-based tick indices.
+- `--audio-dump <file.wav>` records the tick-aligned 22,050 Hz stereo mix as 16-bit PCM. `--rss` adds Linux resident memory in KiB to each performance line.
 - `--state-json` prints the final state and its fingerprint. `--trace <file>` writes one fingerprint per tick, including its calculation in the tick's work units. `--stats-json <file>` writes the run summary. `--quiet` suppresses per-window performance lines.
 - `--seed <u32>` defaults to 1. `OGM_EPOCH_MS` overrides the virtual Date epoch. `--real-time` uses the host clock and QuickJS's default random generator.
 - `--worker-sync` runs each worker message inline in a separate JavaScript runtime. The worker's clock follows the simulation tick, and its random sequence uses the run seed. Use this mode for replay and parity checks.
@@ -56,3 +57,9 @@ Call `worker.start('cpu-worker.mjs')` with a self-contained JavaScript module re
 Each direction replaces its pending value when a newer one arrives. Messages copy the value at send time using structured clone. The handheld runtime supports plain objects, arrays, Map, Set, Date, ArrayBuffer, typed arrays, and shared references and cycles within those values. Functions throw `DataCloneError`. Use message callbacks and Promise microtasks for portable worker logic.
 
 In ordinary handheld play the worker runs on a separate pthread and uses the second CPU when available. In `--worker-sync` mode the worker handles each send before control returns to the game, so the result is available on the same tick.
+
+## Audio
+
+The runtime exposes `ogm.audio`. Games that use the SDK's `createAudio()` select it automatically. Mini bundles use
+MP3 assets, with mono 22.05 kHz recommended for export. Decoded sound effects share a 4 MiB PCM budget across
+eight simultaneous voices. Music decodes as it plays, with a second stream during crossfades.
