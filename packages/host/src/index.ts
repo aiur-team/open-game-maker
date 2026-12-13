@@ -26,6 +26,7 @@ export {
   type HostButton,
   type ClaimedPad,
   type GamepadSystemButton,
+  type GamepadSystemInput,
   type PadSnapshot,
   type StandardPad,
 } from './gamepad.js';

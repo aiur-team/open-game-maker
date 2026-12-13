@@ -60,6 +60,20 @@ describe('published build fetch', () => {
     expect(result.error).toContain(`HTTP ${status}`);
   });
 
+  it.each([
+    { evidence: 'missing', failure: 'artifact' },
+    { evidence: null, failure: 'host' },
+  ])('requires proof of a missing scoped manifest ($evidence)', async ({ evidence, failure }) => {
+    const url = new URL(`https://games.example/d/game/build/${'a'.repeat(43)}/manifest.json`);
+    const headers = evidence ? { 'x-ogm-artifact-status': evidence } : undefined;
+    const fetcher = vi.fn<typeof fetch>().mockResolvedValue(new Response(null, { status: 404, headers }));
+
+    const result = await fetchBuildJson(url, { fetcher, sleep: async () => {}, scopedRelease: true });
+
+    expect(result).toMatchObject({ failure, error: expect.stringContaining('HTTP 404') });
+    expect(fetcher).toHaveBeenCalledWith(url, expect.objectContaining({ redirect: 'error' }));
+  });
+
   it('classifies transport errors as host failures and invalid JSON as an artifact failure', async () => {
     const url = new URL('https://games.example/manifest.json');
     const network = await fetchBuildJson(url, {

@@ -6,13 +6,16 @@ import type { DesignDoc, GameManifest } from '@ogm/contracts/browser';
 import { startGamepadPoller } from '../../lib/input/gamepad';
 import { hidesHostPause, mountGameFrame, type GameFrameState, type MountGameFrameOptions } from './frame';
 
+const systemStart = { deviceIndex: 0, button: 'start' } as const;
+const systemBack = { deviceIndex: 0, button: 'select' } as const;
+
 afterEach(() => document.body.replaceChildren());
 
 function mount(
   onPauseRequest: (() => void) | null = vi.fn(),
   onRootRequest = vi.fn(),
   container = document.createElement('div'),
-  menu: Pick<MountGameFrameOptions, 'isHostMenuOpen' | 'canHandleGamepadStart' | 'hostBack'> = {},
+  menu: Pick<MountGameFrameOptions, 'isHostMenuOpen' | 'canHandleGamepadStart' | 'hostBack' | 'allowGamepadBack'> = {},
 ) {
   const listeners = new Map<string, (payload: never) => void>();
   const stops = new Map<string, () => void>();
@@ -86,10 +89,10 @@ it('relays pause requests only while the frame is mounted', () => {
 
 it('relays the controller system pause through the mounted frame pause handler', () => {
   const { controller, onPauseRequest, options } = mount();
-  options!.onSystemButton!('pause');
+  options!.onSystemButton!('pause', systemStart);
   expect(onPauseRequest).toHaveBeenCalledOnce();
   controller.dispose();
-  options!.onSystemButton!('pause');
+  options!.onSystemButton!('pause', systemStart);
   expect(onPauseRequest).toHaveBeenCalledOnce();
 });
 
@@ -117,7 +120,7 @@ it.each(['failure', 'disposal', 'editor preview'])('gives Start back to the app 
   try {
     pollStart(true, 0);
     expect(dismiss).not.toHaveBeenCalled();
-    options!.onSystemButton!('pause');
+    options!.onSystemButton!('pause', systemStart);
     expect(dismiss).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: 'Escape', code: 'Escape' }));
     expect(onPauseRequest).not.toHaveBeenCalled();
 
@@ -141,7 +144,7 @@ it.each(['failure', 'disposal', 'editor preview'])('gives Start back to the app 
     pollStart(false, 112);
     pollStart(true, 128);
     expect(dismiss).toHaveBeenCalledTimes(3);
-    options!.onSystemButton!('pause');
+    options!.onSystemButton!('pause', systemStart);
     expect(dismiss).toHaveBeenCalledTimes(3);
   } finally {
     stop();
@@ -151,17 +154,60 @@ it.each(['failure', 'disposal', 'editor preview'])('gives Start back to the app 
   }
 });
 
-it('sends a controller system Back only while the game has enabled host Back', () => {
-  const { controller, frame, options, tellBack } = mount();
-  options!.onSystemButton!('back');
+it('does not open pause again if the app already handled the same Start press as Escape', () => {
+  let canHandleGamepadStart = false;
+  const { controller, onPauseRequest, options } = mount(vi.fn(), vi.fn(), undefined, {
+    canHandleGamepadStart: () => canHandleGamepadStart,
+  });
+  const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 9, value: Number(i === 9) }));
+  const callbacks: FrameRequestCallback[] = [];
+  const focused = document.createElement('button');
+  document.body.append(focused);
+  focused.focus();
+  const escape = vi.fn((event: KeyboardEvent) => event.preventDefault());
+  focused.addEventListener('keydown', escape, { once: true });
+  vi.stubGlobal('navigator', { getGamepads: () => [{ index: 0, buttons, axes: [] }] });
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => callbacks.push(callback));
+  const stop = startGamepadPoller();
+  try {
+    callbacks.shift()!(0);
+    expect(escape.mock.calls[0]?.[0].key).toBe('Escape');
+    canHandleGamepadStart = true;
+    options!.onSystemButton!('pause', systemStart);
+    expect(onPauseRequest).not.toHaveBeenCalled();
+
+    buttons[9] = { pressed: false, value: 0 };
+    callbacks.shift()!(16);
+    buttons[9] = { pressed: true, value: 1 };
+    callbacks.shift()!(32);
+    options!.onSystemButton!('pause', systemStart);
+    expect(onPauseRequest).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+    controller.dispose();
+  }
+});
+
+it('sends a controller system Back only while both the game and embedding surface allow it', () => {
+  let menuOpen = false;
+  const { controller, frame, options, tellBack } = mount(vi.fn(), vi.fn(), undefined, {
+    allowGamepadBack: () => !menuOpen,
+  });
+  const pressBack = () => options!.onSystemButton!('back', systemBack);
+  pressBack();
   expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
   tellBack(true);
-  options!.onSystemButton!('back');
+  menuOpen = true;
+  pressBack();
+  expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
+  menuOpen = false;
+  pressBack();
   expect(frame.send.mock.calls.filter(([type]) => type === 'navigation.back')).toEqual([['navigation.back', {}]]);
   tellBack(false);
-  options!.onSystemButton!('back');
+  pressBack();
   controller.dispose();
-  options!.onSystemButton!('back');
+  pressBack();
   expect(frame.send.mock.calls.filter(([type]) => type === 'navigation.back')).toHaveLength(1);
 });
 
@@ -169,7 +215,7 @@ it('keeps controller Back out of frames that do not offer host Back', () => {
   const { controller, frame, options, tellBack } = mount(null, vi.fn(), undefined, { hostBack: false });
   try {
     tellBack(true);
-    options!.onSystemButton!('back');
+    options!.onSystemButton!('back', systemBack);
     expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
   } finally {
     controller.dispose();
@@ -194,7 +240,7 @@ it('gives Start to the app when a nested route makes the game frame inert', () =
     buttons[9] = { pressed: true, value: 1 };
     requestFrame.mock.lastCall![0](0);
     expect(appKeydown).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ key: 'Escape' }));
-    options!.onSystemButton!('pause');
+    options!.onSystemButton!('pause', systemStart);
     expect(appKeydown).toHaveBeenCalledOnce();
     expect(pause).not.toHaveBeenCalled();
   } finally {
@@ -214,10 +260,10 @@ it('keeps controller Back out of the game while its host HUD is open', () => {
   document.body.append(hud);
   try {
     tellBack(true);
-    options!.onSystemButton!('back');
+    options!.onSystemButton!('back', systemBack);
     expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
     hud.remove();
-    options!.onSystemButton!('back');
+    options!.onSystemButton!('back', systemBack);
     expect(frame.send).toHaveBeenCalledWith('navigation.back', {});
   } finally {
     controller.dispose();
@@ -236,11 +282,11 @@ it('keeps simultaneous Start and Back out of the game before the pause dialog re
   );
   try {
     tellBack(true);
-    options!.onSystemButton!('pause');
-    options!.onSystemButton!('back');
+    options!.onSystemButton!('pause', systemStart);
+    options!.onSystemButton!('back', systemBack);
     expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
     hostMenuOpen = false;
-    options!.onSystemButton!('back');
+    options!.onSystemButton!('back', systemBack);
     expect(frame.send).toHaveBeenCalledWith('navigation.back', {});
   } finally {
     controller.dispose();

@@ -4,6 +4,27 @@ import { createAudio } from './index.js';
 import { FakeAudioContext, FakeWindow, asWindow, contextConstructor } from './test/fake-audio.js';
 
 describe('ZzFX playback', () => {
+  it('plays a synthesized sound in a Mini frame with browser fetch guarded', () => {
+    const context = new FakeAudioContext();
+    context.state = 'running';
+    const win = new FakeWindow();
+    Object.defineProperty(win, 'fetch', {
+      get() {
+        throw new TypeError('mini subset: fetch is not available');
+      },
+    });
+    const audio = createAudio({
+      rng: () => 0.5,
+      win: asWindow(win),
+      AudioContextCtor: contextConstructor(context),
+    });
+
+    audio.zzfx([1, 0, 440]);
+
+    expect(context.sources).toHaveLength(1);
+    audio.dispose();
+  });
+
   it('generates a cached buffer once for identical parameters', () => {
     const context = new FakeAudioContext();
     context.state = 'running';
