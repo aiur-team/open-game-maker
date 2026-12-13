@@ -513,7 +513,9 @@
         "PGS-08"
       ],
       "serializes_with": [],
-      "suggested_after": [],
+      "suggested_after": [
+        "HX-18"
+      ],
       "gates": [
         "arch-packaging-contract"
       ],

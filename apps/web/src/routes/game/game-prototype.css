@@ -780,6 +780,10 @@
   inset: auto 0 calc(var(--safe-b) + 48px);
   display: grid;
   justify-items: center;
+}
+
+.game-stage > .agent-edit-hint,
+.game-stage > .agent-edit-hint > .editor-hint {
   pointer-events: none;
 }
 
