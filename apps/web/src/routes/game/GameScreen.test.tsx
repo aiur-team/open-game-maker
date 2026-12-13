@@ -1264,9 +1264,7 @@ describe('GameScreen', () => {
       await client.invalidateQueries({ queryKey: ['design', 'game'] });
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    expect(client.getQueryState(['design', 'game', 'main', 'owner', undefined, true, false, 'public-play'])?.status).toBe(
-      'error',
-    );
+    expect(client.getQueryState(['design', 'game', 'main', 'owner', undefined, true, false])?.status).toBe('error');
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(host.controller.dispose).not.toHaveBeenCalled();
   });

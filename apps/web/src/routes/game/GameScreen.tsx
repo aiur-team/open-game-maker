@@ -171,6 +171,7 @@ export function GameScreen({
   isGameRouteRef.current = isGameRoute;
   const isScopeRoute = useMatch('/g/:gameId/assets/scope') !== null;
   const wantsEdit = searchParams.get('mode') === 'edit';
+  const enteredForPlay = useRef(searchParams.get('mode') === 'play');
   const gamesOrigin = import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000';
   const { data: session, isPending: sessionPending } = useSession();
   const game = useQuery({
@@ -224,7 +225,7 @@ export function GameScreen({
   const loadedGameId = game.data?.id;
   /* Switching phases in an attached room must keep using the same design query and running iframe. */
   const publicPlay =
-    (roomGrant?.initialPhase ? roomGrant.initialPhase === 'playing' : !wantsEdit) &&
+    (roomGrant?.initialPhase ? roomGrant.initialPhase === 'playing' : enteredForPlay.current && !wantsEdit) &&
     branch === 'main' &&
     requestedBuild === undefined &&
     !isSlice;

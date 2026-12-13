@@ -145,6 +145,12 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
     }
 
     fakeRef.current = undefined;
+    if (frame === undefined) {
+      setSession(undefined);
+      setSnapshot(joiningSnapshot);
+      return;
+    }
+
     const grant = roomGrantState();
     if (grant === null || grant.roomId !== roomId) {
       setSession(undefined);
@@ -164,7 +170,7 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
       };
     }
 
-    if (frame === undefined || (options.buildId !== undefined && options.buildId !== grant.pin.buildId)) {
+    if (options.buildId !== undefined && options.buildId !== grant.pin.buildId) {
       setSession(undefined);
       setSnapshot(joiningSnapshot);
       return;
