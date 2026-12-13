@@ -2,9 +2,10 @@ import { z } from 'zod';
 
 import type { Patch } from './bridge.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
-import { controlSetSchema, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
+import { controlSetSchema, MAX_PLAYERS, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
 import { netManifestSchema } from './net.js';
 import { ownedDataSchema } from './owned-data.js';
+import { portableManifestSchema } from './portable.js';
 
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
 
@@ -149,9 +150,36 @@ export const editorActionSchema = z.looseObject({
 });
 export type EditorAction = z.infer<typeof editorActionSchema>;
 
+/** A transient arena layout. `data` belongs to the game and is never interpreted by the host. */
+export const arenaEnemySchema = z.looseObject({
+  id: z.string().min(1).max(64),
+  label,
+  data: z.unknown().optional(),
+});
+export const arenaPlacementSchema = z.looseObject({
+  id: z.string().min(1).max(64),
+  enemy: z.string().min(1).max(64),
+  position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
+  data: z.unknown().optional(),
+});
+export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;
+export type ArenaUpdate = { phase: 'edit' | 'play' | 'reset' | 'close'; layout: ArenaPlacement[] };
+
 export const editorPanelSchema = z.looseObject({
   id: z.enum(['map', 'arena', 'visuals', 'characters', 'tuning', 'audio']),
   controls: z.array(z.string().regex(CONTROL_ID_PATTERN)).max(100),
+  arena: z
+    .object({
+      enemies: z
+        .array(arenaEnemySchema)
+        .min(1)
+        .max(100)
+        .refine(
+          (enemies) => new Set(enemies.map((enemy) => enemy.id)).size === enemies.length,
+          'Enemy IDs must be unique',
+        ),
+    })
+    .optional(),
   actions: z.array(editorActionSchema).max(100).optional(),
 });
 
@@ -357,6 +385,25 @@ export const gameManifestSchema = z.looseObject({
   migratesFrom: z.number().int().nonnegative().optional(),
   /** Netcode v2 (`net.ts`). Absent means host authority, which is every build written before v2. */
   net: netManifestSchema.optional(),
+  /** Maximum player count declared by the game. */
+  maxPlayers: z.number().int().min(1).max(MAX_PLAYERS).optional(),
+  assetBudgets: z
+    .looseObject({
+      /** Per-group download budgets in bytes, as read by the asset builder. */
+      lazy: z
+        .record(
+          z.string(),
+          z
+            .looseObject({
+              mobile: z.number().nonnegative().nullish(),
+              desktop: z.number().nonnegative().nullish(),
+            })
+            .nullable(),
+        )
+        .nullish(),
+    })
+    .nullish(),
+  portable: portableManifestSchema.optional(),
   overrides: z.looseObject({
     aliases: z.record(z.string(), z.string()),
     retired: z.array(z.string()),
@@ -364,6 +411,20 @@ export const gameManifestSchema = z.looseObject({
   }),
 });
 export type GameManifest = z.infer<typeof gameManifestSchema>;
+
+/** Ignore unsupported values for fields that were previously loose in pinned builds. */
+export function compatibleManifestField<T extends z.ZodType>(schema: T) {
+  const field = z.unknown().transform((value) => schema.safeParse(value).data);
+  field._zod.toJSONSchema = () => ({});
+  return field.optional();
+}
+
+/** Compiled manifests may have been emitted before these source fields were typed. */
+export const builtGameManifestSchema = gameManifestSchema.extend({
+  maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
+  assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
+  portable: compatibleManifestField(gameManifestSchema.shape.portable),
+});
 
 export type SaveData<S> = { saveSchemaVersion: number; data: S; thumbnail?: string };
 /** What a scenario starts from: its name and the run's seed (`?seed=`, else one derived from the name). */
@@ -391,6 +452,8 @@ export interface GameInstance<D, S> {
   dispose(): void;
   /** Run a declared transient editor action in edit mode. */
   editorAction?(id: string): void;
+  /** Synchronously apply an authored arena layout or begin/reset a transient combat test. */
+  editorArena?(update: ArenaUpdate): void;
   /** Deterministic given `next` (E04-15). */
   applyDesign(next: D, patches: Patch[]): 'live' | 'restart-scene';
   /** Also the `renderGameToText` source (A9 §3.1). */
@@ -502,6 +565,8 @@ export type Viewport = {
   dpr: number;
   orientation: 'landscape' | 'portrait';
   safe: Insets;
+  /** Space covered by the host's visible on-screen controls, when the host reports it. */
+  controlsInset?: Insets;
 };
 export type PlayerSettings = {
   mute: boolean;
@@ -564,10 +629,15 @@ export interface HostApi {
   back?: { set(options: { enabled: boolean; label?: string }): void; on(callback: () => void): () => void };
   /**
    * Choose the host touch controls for the current screen; `gameplay` until set, and again after a reload. `badges`
-   * shows a count on each named button action until the next call; at 0 the button greys and ignores presses.
+   * shows a count on each named touch button. At 0 or when `disabled[action]` is true, the button greys and
+   * ignores touch presses. Each call replaces both maps.
    */
   controls?: {
-    set(options: { layout: ControlsLayout; badges?: Readonly<Record<string, number>> }): void;
+    set(options: {
+      layout: ControlsLayout;
+      badges?: Readonly<Record<string, number>>;
+      disabled?: Readonly<Record<string, boolean>>;
+    }): void;
     /** The icon the host shows for an action, for in-game prompts: draw it instead of a key or button letter. */
     glyph(action: string): { icon: TouchIcon; svg: string };
   };

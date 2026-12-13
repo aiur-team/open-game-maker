@@ -162,6 +162,39 @@ it('keeps thumbnails available without writing through a symlinked cache directo
   }
 }, 30_000);
 
+it('serves the intact model render when the preferred thumbnail is missing', async () => {
+  const f = await fixture(true, false, true);
+  try {
+    const sheet = join(f.root, f.card.previews!.sheet!);
+    mkdirSync(dirname(sheet), { recursive: true });
+    cpSync(f.image, sheet);
+    rmSync(f.image);
+
+    const page = await f.app.request('/api/catalog/browser', {
+      method: 'POST',
+      headers: { ...f.headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ path: [], kinds: ['model'], results: true }),
+    });
+    expect(page.status).toBe(200);
+    const { assets } = (await page.json()) as { assets: { id: string; previews: { thumb: string } }[] };
+    const url = assets.find(({ id }) => id === f.card.id)!.previews.thumb;
+    expect((await f.app.request(url)).status).toBe(401);
+    const image = await f.app.request(url, { headers: f.headers });
+    expect(image.status).toBe(200);
+    expect(await sharp(Buffer.from(await image.arrayBuffer())).metadata()).toMatchObject({
+      format: 'webp',
+      width: 256,
+    });
+
+    f.setCapability(false);
+    const fallback = await f.app.request(url, { headers: f.headers });
+    expect(fallback.status).toBe(302);
+    expect(fallback.headers.get('location')).toBe(url.replace(/\/tile$/, '/sheet'));
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+}, 30_000);
+
 it('prewarms available previews and reuses them on subsequent runs', async () => {
   const f = await fixture();
   try {
@@ -466,3 +499,79 @@ it('requests pixel-safe tiles for UI art as well as sprites', async () => {
     rmSync(f.root, { recursive: true, force: true });
   }
 }, 30_000);
+
+it('authenticates browser samples and scopes counts and tiles to the requested game selection', async () => {
+  const f = await fixture();
+  try {
+    const post = (body: unknown, headers: Record<string, string> = f.headers) =>
+      f.app.request('/api/catalog/browser', {
+        method: 'POST',
+        headers: { ...headers, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    expect((await post({ path: [] }, {})).status).toBe(401);
+    const allowed = { ids: [f.card.id], packs: [], excluded: [] };
+    const top = await post({ path: [], allowed });
+    expect(top.status).toBe(200);
+    const first = await top.json();
+    expect(first.categories).toEqual([
+      expect.objectContaining({
+        id: 'visual',
+        count: 1,
+        samples: [expect.objectContaining({ id: f.card.id })],
+      }),
+    ]);
+    const sample = first.categories[0].samples[0];
+    expect(sample.previews.thumb).toMatch(/^\/api\/catalog\/assets\/.+\/media\/tile$/);
+    expect(sample).not.toHaveProperty('sourceResources');
+    expect((await f.app.request(sample.previews.thumb)).status).toBe(401);
+    const leaf = await post({ path: ['visual'], allowed, results: true });
+    expect((await leaf.json()).assets.map((asset: { id: string }) => asset.id)).toEqual([f.card.id]);
+    const excluded = await post({ path: [], allowed: { ...allowed, excluded: [f.card.id] } });
+    expect((await excluded.json()).categories).toEqual([]);
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});
+
+it('keeps editor rig filtering and preview metadata when browsing the shared picker', async () => {
+  const f = await fixture();
+  try {
+    const asset = f.catalogue.assets.find(({ id }) => id === f.card.id)!;
+    const makeCandidate = (id: string, targetRigId: string) => ({
+      ...asset,
+      id,
+      kind: 'animation' as const,
+      style: 'any',
+      targetRigId,
+      previews: { source: '/api/catalog/media/swing' },
+      clips: [{ name: 'Swing', duration_s: 1 }],
+    });
+    f.catalogue.assets = [makeCandidate('other', 'rig:other'), makeCandidate('matching', 'rig:hero')];
+    const response = await f.app.request('/api/catalog/browser', {
+      method: 'POST',
+      headers: { ...f.headers, 'content-type': 'application/json' },
+      body: JSON.stringify({
+        path: [],
+        editorKind: 'animation',
+        editorRig: 'rig:hero',
+        editorStyle: 'chunky-low-poly',
+        results: true,
+      }),
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      editorFilterApplied: true,
+      assets: [
+        {
+          id: 'matching',
+          targetRigId: 'rig:hero',
+          previews: { source: '/api/catalog/media/swing' },
+          clips: [{ name: 'Swing' }],
+        },
+      ],
+    });
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+});

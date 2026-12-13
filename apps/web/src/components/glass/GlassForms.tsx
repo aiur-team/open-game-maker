@@ -28,7 +28,7 @@ export function GlassSegmented({
   disabled?: boolean;
   tone?: 'info';
   block?: boolean;
-  variant?: 'flat';
+  variant?: 'flat' | 'catalogue';
 }) {
   return (
     <div
@@ -38,6 +38,7 @@ export function GlassSegmented({
       role="group"
       aria-label={label}
       data-tone={tone}
+      data-variant={variant}
     >
       {options.map((option) => (
         <button

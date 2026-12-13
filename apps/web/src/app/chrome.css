@@ -9,14 +9,14 @@
   background: var(--surface-page);
 }
 
-/* Keep the document scroll view away from iOS's Home Screen scroll-edge effect during play. */
+/* Keep iOS Home Screen scroll-edge chrome out of both the app and bare live players. */
 @supports (-webkit-touch-callout: none) {
   @media (display-mode: standalone) {
-    html:has(.app-chrome.is-game-playing) {
+    html:has(.is-game-playing) {
       overflow: hidden;
     }
 
-    body:has(.app-chrome.is-game-playing) {
+    body:has(.is-game-playing) {
       position: fixed;
       inset: 0;
       overflow-y: auto;

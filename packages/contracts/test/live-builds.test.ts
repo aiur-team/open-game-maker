@@ -3,7 +3,7 @@ import { readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
 import { SDK_PROTOCOL, gameHelloSchema, gameToHostSchema } from '../src/bridge.js';
-import { gameDescriptionSchema, gameManifestSchema } from '../src/game.js';
+import { builtGameManifestSchema, gameDescriptionSchema } from '../src/game.js';
 import { loadJson } from './helpers.js';
 
 /*
@@ -41,13 +41,13 @@ describe('live game builds', () => {
 
   /* The publish check in services/api/src/builds/publish.ts. */
   it.each(manifests)('publish accepts $file', ({ doc }) => {
-    const parsed = gameManifestSchema.safeParse(doc);
+    const parsed = builtGameManifestSchema.safeParse(doc);
     expect(issues(parsed)).toEqual([]);
     const description = parsed.data?.description;
     if (description !== undefined) expect(issues(gameDescriptionSchema.safeParse(description))).toEqual([]);
   });
 
-  /* A published build inlines its manifest in `ready`; the host bridge parses it with the same schema. */
+  /* A published build inlines its manifest in `ready`; the host bridge uses the built manifest schema as its base. */
   it.each(manifests)('the bridge accepts the ready of $file', ({ doc }) => {
     const ready = { v: 1, id: 'g-2', t: 'ready', payload: { protocol: SDK_PROTOCOL, manifest: doc, marks: [] } };
     expect(issues(gameToHostSchema.safeParse(ready))).toEqual([]);

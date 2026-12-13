@@ -13,6 +13,8 @@ export function GlassDialog({
   returnFocus,
   className,
   backdropClassName,
+  closeOnBackdrop,
+  placement,
   role,
   children,
 }: {
@@ -21,6 +23,8 @@ export function GlassDialog({
   returnFocus?(invoker: HTMLElement | null): void;
   className?: string;
   backdropClassName?: string;
+  closeOnBackdrop?: boolean;
+  placement?: 'bottom';
   role?: 'dialog' | 'alertdialog';
   children?: ReactNode;
 }) {
@@ -29,8 +33,15 @@ export function GlassDialog({
       title={title}
       onClose={onClose}
       returnFocus={returnFocus}
-      className={['ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog', className].filter(Boolean).join(' ')}
+      className={[
+        'ogm-glass-pane ogm-strong ogm-glass-sheet ogm-dialog',
+        placement === 'bottom' && 'ogm-bottom',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
       backdropClassName={['ogm-glass-scrim', backdropClassName].filter(Boolean).join(' ')}
+      closeOnBackdrop={closeOnBackdrop}
       role={role}
     >
       {children}

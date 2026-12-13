@@ -103,8 +103,11 @@ export async function rollbackRelease(gameId: string, releaseId: string): Promis
 }
 
 export async function refreshReleaseData(gameId: string): Promise<void> {
+  const staffGames = { queryKey: adminKeys.games() };
+  // An initial fetch with no cached data is reused by invalidation unless cancelled first.
+  await queryClient.cancelQueries(staffGames);
   await Promise.all([
-    queryClient.invalidateQueries({ queryKey: adminKeys.games() }),
+    queryClient.invalidateQueries(staffGames),
     queryClient.invalidateQueries({ queryKey: releaseKeys.releases(gameId) }),
     queryClient.invalidateQueries({ queryKey: releaseKeys.published(gameId) }),
     queryClient.invalidateQueries({ queryKey: versionKeys.branches(gameId) }),

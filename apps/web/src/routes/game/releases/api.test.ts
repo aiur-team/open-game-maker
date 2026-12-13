@@ -62,6 +62,36 @@ describe('release requests', () => {
       queryClient.removeQueries({ queryKey });
     }
   });
+
+  it('restarts a pending first staff directory read after publishing', async () => {
+    const queryKey = [...adminKeys.games(), 'moderation-directory', 'admin', 'session'];
+    const oldGames = [{ publishedVersion: '1.0.0' }];
+    const publishedGames = [{ publishedVersion: '2.0.0' }];
+    let resolveFirstRead!: (games: typeof oldGames) => void;
+    const firstRead = new Promise<typeof oldGames>((resolve) => {
+      resolveFirstRead = resolve;
+    });
+    const readDirectory = vi
+      .fn<() => Promise<typeof oldGames>>()
+      .mockReturnValueOnce(firstRead)
+      .mockResolvedValue(publishedGames);
+    vi.stubGlobal('fetch', async () => json({ version: '2.0.0' }));
+    const directory = new QueryObserver(queryClient, { queryKey, queryFn: readDirectory });
+    const unsubscribe = directory.subscribe(() => {});
+    const publish = publishRelease('game', 'build', { summary: 'Boss room', items: [] });
+
+    try {
+      await vi.waitFor(() => expect(readDirectory).toHaveBeenCalledTimes(2));
+      resolveFirstRead(oldGames);
+      await publish;
+      expect(directory.getCurrentResult().data).toEqual(publishedGames);
+    } finally {
+      resolveFirstRead(oldGames);
+      await publish;
+      unsubscribe();
+      queryClient.removeQueries({ queryKey });
+    }
+  });
 });
 
 function json(body: unknown): Response {

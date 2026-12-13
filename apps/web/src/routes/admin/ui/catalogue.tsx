@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState, type ComponentProps, type ReactNode } from 'react';
 
 import { Icon } from '../../../components/Icon';
 import { Pill } from '../../../components/Pill';
@@ -6,8 +6,11 @@ import {
   AssetTile,
   AudioAssetTile,
   CatalogueChip,
+  CatalogueScopeTile,
   GlassActivityBanner,
   GlassActivityRow,
+  GlassAssetBrowser,
+  GlassAssetChip,
   GlassButton,
   GlassChatMessage,
   GlassCheckbox,
@@ -35,10 +38,9 @@ import {
   GlassTag,
   GlassTextarea,
   GlassToast,
-  GlassUserList,
-  GlassUserRow,
   LicenceBadge,
   UsedInBadge,
+  type AssetBrowserItem,
 } from '../../../components/glass';
 import {
   CHAT_STEP_ENTRY,
@@ -46,6 +48,7 @@ import {
   EMPTY_STATE_ENTRY,
   NEW_GAME_COLLECTION,
   SLIDER_ENTRY,
+  USER_LIST_ENTRY,
 } from './canvas-catalogue';
 import { EditorPickerDemo } from './EditorPickerDemo';
 
@@ -78,6 +81,88 @@ function Row({ children }: { children: ReactNode }) {
   return <div className="ui-demo-row">{children}</div>;
 }
 
+function AssetBrowserDemo() {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<readonly AssetBrowserItem[]>([]);
+  const [review, setReview] = useState<Pick<AssetBrowserItem, 'review' | 'note'>>({});
+  return (
+    <div className="ui-demo-asset-browser">
+      <GlassAssetBrowser
+        breadcrumbs={[
+          { id: 'assets', label: 'Assets', onClick: () => setOpen(false) },
+          ...(open ? [{ id: 'visual', label: 'Visual', onClick: () => setOpen(true) }] : []),
+        ]}
+        categories={
+          open
+            ? undefined
+            : [
+                {
+                  id: 'visual',
+                  label: 'Visual',
+                  subtitle: 'Kenney Mini Dungeon',
+                  count: 1,
+                  thumb: { src: '/proto/art/dungeon.png' },
+                  onClick: () => setOpen(true),
+                },
+              ]
+        }
+        groups={
+          open
+            ? [
+                {
+                  id: 'dungeon',
+                  label: 'Kenney Mini Dungeon',
+                  items: [{ id: 'dungeon', name: 'Dungeon', image: '/proto/art/dungeon.png', license: 'CC0' }],
+                },
+              ]
+            : undefined
+        }
+        selected={selected}
+        itemReview={(item) => ({
+          title: item.name,
+          vote: review.review ?? undefined,
+          note: review.note,
+          canAllow: true,
+          onApply: (vote, note) =>
+            setReview((prior) => ({
+              review: vote === undefined ? prior.review : vote,
+              note: note === undefined ? prior.note : note,
+            })),
+        })}
+        reviewTotals={{ up: Number(review.review === 'want'), down: Number(review.review === 'avoid') }}
+        onToggle={(item) => setSelected((current) => (current.length ? [] : [item]))}
+        onClear={() => setSelected([])}
+        onAttach={() => setSelected([])}
+      />
+      <AudioBrowserDemo />
+    </div>
+  );
+}
+
+const demoTrack: AssetBrowserItem = {
+  id: 'overworld',
+  name: 'Overworld',
+  kind: 'music',
+  audio: { duration: 98, waveform: [0.3, 0.8, 0.5, 0.6, 0.9, 0.4, 0.7, 0.5, 0.8, 0.3] },
+};
+
+function AudioBrowserDemo() {
+  const [selected, setSelected] = useState(false);
+  const toggle = () => setSelected((current) => !current);
+  return (
+    <GlassAssetBrowser
+      surface="newgame"
+      audioLayout
+      breadcrumbs={[{ id: 'music', label: 'Music', onClick: () => undefined }]}
+      tracks={[demoTrack]}
+      albums={[{ id: 'pixel', title: 'Pixel Soundtrack', count: 1, tracks: [demoTrack], selected, onToggle: toggle }]}
+      selected={selected ? [demoTrack] : []}
+      onToggle={toggle}
+      onClear={() => setSelected(false)}
+    />
+  );
+}
+
 function SwitchDemo() {
   const [on, setOn] = useState(true);
   const [off, setOff] = useState(false);
@@ -90,17 +175,28 @@ function SwitchDemo() {
   );
 }
 
+function ScopeTileDemo() {
+  const [state, setState] = useState<'included' | 'excluded'>();
+  return (
+    <div className="ui-demo-tile">
+      <CatalogueScopeTile
+        title="Kenney"
+        subtitle="1 pack"
+        description="1 pack"
+        images={[{ src: '/proto/art/dungeon.png' }]}
+        state={state}
+        onClick={() => setState(state === undefined ? 'included' : state === 'included' ? 'excluded' : undefined)}
+      />
+    </div>
+  );
+}
+
 function SegmentedDemo({
   label,
   tone,
   block,
   variant,
-}: {
-  label: string;
-  tone?: 'info';
-  block?: boolean;
-  variant?: 'flat';
-}) {
+}: Pick<ComponentProps<typeof GlassSegmented>, 'label' | 'tone' | 'block' | 'variant'>) {
   const [value, setValue] = useState('a');
   return (
     <GlassSegmented
@@ -535,7 +631,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-segmented',
         name: 'GlassSegmented',
         status: 'preferred',
-        rule: 'Two to four fixed choices, all visible. Use the flat track and blue selection for User Type.',
+        rule: 'Two to four visible choices. Use the flat blue track for User Type and the catalogue variant for the Asset Browser.',
         importLine: lib('GlassSegmented'),
         exports: ['GlassSegmented'],
         material: 'glass',
@@ -543,6 +639,7 @@ export const COLLECTIONS: Collection[] = [
           <div className="ui-demo-stack">
             <SegmentedDemo label="Speed" />
             <SegmentedDemo label="Flat blue selection" tone="info" variant="flat" block />
+            <SegmentedDemo label="Catalogue selection" variant="catalogue" />
           </div>
         ),
       },
@@ -703,24 +800,7 @@ export const COLLECTIONS: Collection[] = [
           </div>
         ),
       },
-      {
-        id: 'glass-user-list',
-        name: 'GlassUserList, GlassUserRow',
-        status: 'preferred',
-        rule: 'Users, members and invitations use divided glass lists with role-coloured avatars.',
-        importLine: lib('GlassUserList', 'GlassUserRow'),
-        exports: ['GlassUserList', 'GlassUserRow'],
-        material: 'glass',
-        demo: () => (
-          <GlassUserList label="Example user list">
-            <GlassUserRow name="Alexis" role="owner" detail="Owner" />
-            <GlassUserRow name="Kevin" role="admin" detail="Admin" />
-            <GlassUserRow name="Kim" role="maker" detail="Maker" />
-            <GlassUserRow name="Remy" role="player" detail="Player" />
-            <GlassUserRow name="new@example.test" role="invited" detail="Invited · Maker" />
-          </GlassUserList>
-        ),
-      },
+      USER_LIST_ENTRY,
       {
         id: 'glass-tabs',
         name: 'GlassSegmented as tabs',
@@ -786,13 +866,33 @@ export const COLLECTIONS: Collection[] = [
         exports: ['GlassComposerChrome'],
         material: 'glass',
       },
+      {
+        id: 'glass-asset-chip',
+        name: 'GlassAssetChip',
+        status: 'use',
+        rule: 'A removable asset tag in a chat draft. The thumbnail stays local to the composer.',
+        importLine: lib('GlassAssetChip'),
+        exports: ['GlassAssetChip'],
+        material: 'glass',
+        demo: () => <GlassAssetChip label="Pine tree" onRemove={() => undefined} />,
+      },
     ],
   },
   {
     id: 'assets',
     title: 'Asset catalogue',
-    rule: 'Asset browsing screens only (catalogue, editor picker). Shown live on /catalogue.',
+    rule: 'Use the shared asset browser for catalogue, New Game, editor and chat. Shown live on /catalogue.',
     entries: [
+      {
+        id: 'asset-browser',
+        name: 'GlassAssetBrowser',
+        status: 'use',
+        rule: 'Breadcrumbs, filters, visual cards, audio rows and selection actions. New Game also supports whole-album selection.',
+        importLine: lib('GlassAssetBrowser'),
+        exports: ['GlassAssetBrowser'],
+        material: 'glass',
+        demo: () => <AssetBrowserDemo />,
+      },
       {
         id: 'asset-tile',
         name: 'AssetTile, CatalogueChip, LicenceBadge, UsedInBadge',
@@ -811,6 +911,16 @@ export const COLLECTIONS: Collection[] = [
             </div>
           </Row>
         ),
+      },
+      {
+        id: 'catalogue-scope-tile',
+        name: 'CatalogueScopeTile',
+        status: 'use',
+        rule: 'Choose an artist or style with an artwork card. The check includes it, the minus excludes it, and the empty square clears the choice.',
+        importLine: lib('CatalogueScopeTile'),
+        exports: ['CatalogueScopeTile'],
+        material: 'flat',
+        demo: () => <ScopeTileDemo />,
       },
       {
         id: 'audio-asset-tile',

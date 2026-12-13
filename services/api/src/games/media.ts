@@ -292,6 +292,7 @@ export async function gameMedia(
                   slotId,
                   Object.fromEntries(
                     Object.entries(entry.variants ?? {}).flatMap(([viewport, path]) => {
+                      if (viewport === 'handheld-4x3') return [];
                       const display = image(path);
                       return display ? [[viewport, display]] : [];
                     }),

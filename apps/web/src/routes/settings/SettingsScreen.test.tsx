@@ -17,6 +17,7 @@ vi.mock('../../lib/api/capability', () => ({
 }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
 vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
+vi.mock('./SettingsDevices', () => ({ SettingsDevicesRow: () => null }));
 
 const fetcher = vi.fn();
 beforeEach(() => {

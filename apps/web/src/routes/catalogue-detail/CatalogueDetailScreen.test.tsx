@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { CatalogueDetailScreen } from './CatalogueDetailScreen';
 
@@ -25,10 +25,25 @@ vi.mock('../../components/glass', async (importOriginal) => {
         </button>
       </div>
     ),
-    ModelPreview: ({ source, idle }: { source: string; idle?: { name: string } }) => (
+    ModelPreview: ({
+      source,
+      idle,
+      related,
+      onSelect,
+    }: {
+      source: string;
+      idle?: { name: string };
+      related: { id: string; title: string; selected: boolean }[];
+      onSelect(id: string): void;
+    }) => (
       <div>
         Model source: {source}
         {idle && <span>Idle: {idle.name}</span>}
+        {related.map(({ id, title, selected }) => (
+          <button key={id} type="button" disabled={selected} onClick={() => onSelect(id)}>
+            Preview {title}
+          </button>
+        ))}
       </div>
     ),
     AudioPreview: ({
@@ -79,14 +94,32 @@ const item = (id: string, kind: string) => ({
   previews: { source: `/api/catalog/assets/${id}/media/source` },
   clips: [],
 });
-function mount(id: string) {
+function CatalogueHome() {
+  const { search, state } = useLocation();
+  return (
+    <>
+      <p>Catalogue home</p>
+      <p>{search}</p>
+      <p>{(state as { from?: string } | null)?.from}</p>
+    </>
+  );
+}
+
+function mount(id: string, catalogue?: { search: string; from: string }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const detail = `/all/catalogue/asset/${id}`;
+  const entries = catalogue
+    ? [
+        { pathname: '/all/catalogue', search: catalogue.search, state: { from: catalogue.from } },
+        { pathname: detail, state: { from: catalogue.from, catalogue: true } },
+      ]
+    : [detail];
   return render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[`/all/catalogue/asset/${id}`]}>
+      <MemoryRouter initialEntries={entries}>
         <Routes>
           <Route path="/all/catalogue/asset/:assetId" element={<CatalogueDetailScreen />} />
-          <Route path="/all/catalogue" element={<p>Catalogue home</p>} />
+          <Route path="/all/catalogue" element={<CatalogueHome />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -104,6 +137,40 @@ it('loads an authenticated model detail and returns to the catalogue', async () 
   );
   fireEvent.click(screen.getByRole('button', { name: 'Back' }));
   expect(screen.getByText('Catalogue home')).toBeInTheDocument();
+});
+
+function mockRelatedModels() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string) => {
+      if (url.endsWith('/ship')) return Response.json(item('ship', 'model'));
+      if (url.endsWith('/boat')) return Response.json(item('boat', 'model'));
+      return Response.json({ assets: [item('ship', 'model'), item('boat', 'model')], facets: {}, nextCursor: null });
+    }),
+  );
+}
+
+it('returns from a related model to the same game-scoped catalogue and facets', async () => {
+  mockRelatedModels();
+  const search = '?game=sample&browse=3d&browse=lowpoly&fpack=pack';
+  const from = '/g/sample?mode=edit&v=preview';
+  mount('ship', { search, from });
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview boat' }));
+  await screen.findByText('Model source: /api/catalog/assets/boat/media/source');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByText('Catalogue home')).toBeInTheDocument();
+  expect(screen.getByText(search)).toBeInTheDocument();
+  expect(screen.getByText(from)).toBeInTheDocument();
+});
+
+it('returns from a related model opened from a direct detail link to the catalogue', async () => {
+  mockRelatedModels();
+  mount('ship?rig=hero');
+  fireEvent.click(await screen.findByRole('button', { name: 'Preview boat' }));
+  await screen.findByText('Model source: /api/catalog/assets/boat/media/source');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.getByText('Catalogue home')).toBeInTheDocument();
+  expect(screen.getByText('?rig=hero')).toBeInTheDocument();
 });
 
 it('preserves a catalogue id containing slashes when requesting its detail', async () => {

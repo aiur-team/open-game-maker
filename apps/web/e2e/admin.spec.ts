@@ -392,6 +392,10 @@ test('walks Settings, Admin and Users across portrait and landscape', async ({ p
   await expect(maker).toHaveAttribute('aria-pressed', 'true');
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expectAlignedHeader(page, 'Invite');
+  await expect(email).toBeVisible();
+  await expect(maker).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
   await expect(email).toBeHidden();
   await expect(page.getByRole('button', { name: 'Invite user' })).toBeVisible();
   await member.click();

@@ -20,6 +20,8 @@ import {
   GlassStepDots,
   GlassSummaryRow,
   GlassSwitch,
+  GlassUserList,
+  GlassUserRow,
   GlassWantButtons,
 } from '../../../components/glass';
 import type { Collection, Entry } from './catalogue';
@@ -63,6 +65,23 @@ function entry(
     demo,
   };
 }
+
+export const USER_LIST_ENTRY = entry(
+  'glass-user-list',
+  ['GlassUserList', 'GlassUserRow'],
+  'Users, members and invitations use divided glass lists with role-coloured avatars.',
+  'glass',
+  () => (
+    <GlassUserList label="Example user list">
+      <GlassUserRow name="Alexis" role="owner" detail="Owner" />
+      <GlassUserRow name="Kevin" role="admin" detail="Admin" />
+      <GlassUserRow name="Kim" role="maker" detail="Maker" />
+      <GlassUserRow name="Remy" role="player" detail="Player" />
+      <GlassUserRow name="new@example.test" role="invited" detail="Invited · Maker" />
+    </GlassUserList>
+  ),
+  'preferred',
+);
 
 function WantDemo() {
   const [neutral, setNeutral] = useState<'want' | 'avoid'>();
