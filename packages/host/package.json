@@ -17,6 +17,14 @@
     "./sw": {
       "types": "./dist/sw/register.d.ts",
       "default": "./dist/sw/register.js"
+    },
+    "./offline-export": {
+      "types": "./dist/offline-export.d.ts",
+      "default": "./dist/offline-export.js"
+    },
+    "./offline-frame": {
+      "types": "./dist/offline-frame.d.ts",
+      "default": "./dist/offline-frame.js"
     }
   },
   "scripts": {
@@ -27,7 +35,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "pnpm --filter @ogm/contracts build && pnpm --filter @ogm/iframe-bridge build",
     "test": "vitest run",
-    "test:browser": "pnpm run build && pnpm run build:fixtures && playwright test",
+    "test:browser": "pnpm run build && pnpm run build:fixtures && playwright test && pnpm run test:offline-export",
+    "test:offline-export": "pnpm --filter @ogm/gm-cli build && playwright test --config playwright.offline-export.config.ts",
     "lint": "eslint src test"
   },
   "dependencies": {

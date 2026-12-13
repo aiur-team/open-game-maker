@@ -26,6 +26,7 @@ export type RoomSessionSnapshot = Pick<
   | 'maxPlayers'
   | 'ended'
   | 'rttMs'
+  | 'matchLobby'
   | 'matchPause'
   | 'serverOffsetMs'
 >;
@@ -66,6 +67,7 @@ export function roomSnapshot(store: RoomStore): RoomSessionSnapshot {
     maxPlayers,
     ended,
     rttMs,
+    matchLobby,
     matchPause,
     serverOffsetMs,
   } = store;
@@ -86,6 +88,7 @@ export function roomSnapshot(store: RoomStore): RoomSessionSnapshot {
     maxPlayers,
     ended,
     rttMs,
+    matchLobby,
     matchPause,
     serverOffsetMs,
   };

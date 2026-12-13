@@ -378,6 +378,7 @@ export const COLLECTIONS: Collection[] = [
             <Row>
               <GlassButton size="sm">Small</GlassButton>
               <GlassButton size="lg">Large</GlassButton>
+              <GlassButton size="sheet">Sheet</GlassButton>
               <GlassButton disabled>Disabled</GlassButton>
             </Row>
             <Row>
@@ -458,11 +459,26 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-option',
         name: 'GlassOption',
         status: 'use',
-        rule: 'A pick among a few named options with an icon (New Game style, genre).',
+        rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices.',
         importLine: lib('GlassOption'),
         exports: ['GlassOption'],
         material: 'glass',
-        demo: () => <OptionDemo />,
+        demo: () => (
+          <div className="ui-demo-stack">
+            <OptionDemo />
+            <Row>
+              <GlassOption label="Steam Deck" icon={<Icon name="versus" />} accent="go" material="device" />
+              <GlassOption
+                label="Other handhelds"
+                icon={<Icon name="versus" />}
+                accent="go"
+                material="device"
+                aria-disabled="true"
+                badge={<GlassStatus tone="wait">Soon</GlassStatus>}
+              />
+            </Row>
+          </div>
+        ),
       },
       {
         id: 'glass-choice',
@@ -601,7 +617,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-sheet',
         name: 'GlassSheet',
         status: 'preferred',
-        rule: 'Non-blocking panel; placement="bottom" for phone trays.',
+        rule: 'Inset panel or phone tray (placement="bottom"). Supply modalTitleId when the sheet manages its own modal keyboard navigation.',
         importLine: lib('GlassSheet'),
         exports: ['GlassSheet'],
         material: 'glass',
@@ -904,7 +920,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-row',
         name: 'GlassRow',
         status: 'preferred',
-        rule: 'A row in a list (settings, users, versions).',
+        rule: 'A row in a list (settings, users, versions). Use the card material for a rimmed guide or file row.',
         importLine: lib('GlassRow'),
         exports: ['GlassRow'],
         material: 'glass',
@@ -917,6 +933,10 @@ export const COLLECTIONS: Collection[] = [
             <GlassRow>
               <span>Effects</span>
               <GlassTag>Off</GlassTag>
+            </GlassRow>
+            <GlassRow material="card">
+              <Icon name="download" />
+              <span>ogm-deck-install.desktop</span>
             </GlassRow>
           </div>
         ),

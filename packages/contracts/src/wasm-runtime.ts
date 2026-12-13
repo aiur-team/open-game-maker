@@ -1,4 +1,4 @@
-import type { GameManifest } from '@ogm/contracts/game';
+import type { GameManifest } from './game.js';
 
 type Requirements = NonNullable<GameManifest['wasmRuntime']>;
 type Scope = {
@@ -31,8 +31,12 @@ const THREADS = new Uint8Array([
   26, 11,
 ]);
 
-/** Check in the actual frame: its isolation can differ from the app's. */
-export function missingWasmRequirement(requirements: Requirements, scope: Scope = globalThis): string | undefined {
+/** Check again in the frame, where feature and isolation permissions can differ from the app's. */
+export function missingWasmRequirement(
+  requirements: Requirements,
+  scope: Scope = globalThis,
+  { checkIsolation = true } = {},
+): string | undefined {
   if (typeof scope.WebAssembly?.validate !== 'function') return 'WebAssembly';
   for (const feature of requirements.features ?? []) {
     try {
@@ -44,8 +48,7 @@ export function missingWasmRequirement(requirements: Requirements, scope: Scope 
   if (requirements.threads) {
     try {
       if (
-        !scope.crossOriginIsolated ||
-        typeof scope.SharedArrayBuffer !== 'function' ||
+        (checkIsolation && (!scope.crossOriginIsolated || typeof scope.SharedArrayBuffer !== 'function')) ||
         !scope.WebAssembly.validate(THREADS)
       )
         return 'threads';

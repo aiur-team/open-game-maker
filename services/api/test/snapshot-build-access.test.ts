@@ -1,6 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import type { GameManifest } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { emptyScene, sha256Canonical } from '@ogm/design-log';
 import { eq } from 'drizzle-orm';
@@ -13,7 +14,7 @@ import { collectBuildArtifact } from '../src/releases/gc.js';
 import { recordFailedRelease, recordReleaseCheck } from '../src/releases/release-check-store.js';
 import { signIn } from './auth-helpers.js';
 import { asUser, INTERNAL_TOKEN, makeApp } from './helpers.js';
-import { ids, insertBuild, publish, setup } from './release-fixtures.js';
+import { designDoc, ids, insertBuild, publish, setup } from './release-fixtures.js';
 
 const save = { saveSchemaVersion: 1, data: { room: 'boss-door', hp: 2 } };
 
@@ -66,6 +67,9 @@ describe('snapshot build access', () => {
     deps.config.artifactReleaseGate = true;
     insertBuild(deps, source, { id: ids.build });
     insertBuild(deps, source, { id: ids.build2 });
+    const wasmRuntime = { family: 'emscripten', threads: true } as const;
+    source.set(ids.game, ids.build, designDoc(), { wasmRuntime } as GameManifest);
+    source.set(ids.game, ids.build2, designDoc(), { wasmRuntime: { ...wasmRuntime, threads: false } } as GameManifest);
     deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
     deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
     const { app } = await makeApp(deps);
@@ -115,6 +119,19 @@ describe('snapshot build access', () => {
     expect(
       (await app.request(`/api/v1/games/${ids.game}/snapshots/${privateId}`, { headers: asUser(ids.user) })).status,
     ).toBe(404);
+
+    const designPath = `/api/v1/games/${ids.game}/builds/${ids.build}/design?snapshot=`;
+    const publicDesign = await app.request(`${designPath}${publicId}`, { headers: asUser(ids.user) });
+    expect(publicDesign.status).toBe(200);
+    expect(await publicDesign.json()).toMatchObject({ ...editorDesign, snapshotPublic: true, wasmRuntime });
+    const privateDesign = await app.request(`${designPath}${privateId}`, { headers });
+    expect(privateDesign.status).toBe(200);
+    expect(await privateDesign.json()).toMatchObject({
+      buildId: ids.build,
+      doc: { globals: { 'world.gravity': 77 } },
+      wasmRuntime,
+    });
+    expect((await app.request(`${designPath}${privateId}`, { headers: asUser(ids.user) })).status).toBe(404);
   });
 
   it('keeps a build when cleanup races a snapshot capture', async () => {
