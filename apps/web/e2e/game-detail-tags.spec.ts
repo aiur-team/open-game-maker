@@ -107,8 +107,8 @@ for (const size of [
         expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
         if (game.id === 'g_restorebound') expect(rows).toBeGreaterThan(1);
       }
-      for (const action of ['Play', 'Edit']) {
-        const button = page.getByRole('button', { name: `${action} ${game.title}` });
+      for (const name of [`Play ${game.title}`, 'Edit']) {
+        const button = page.getByRole('button', { name, exact: true });
         await expect(button.locator('svg')).toBeVisible();
         await expect(button).toHaveText('');
       }
@@ -132,7 +132,7 @@ test('RestoreBound leads with its genres and keeps the other games in list order
   await page.setViewportSize({ width: 390, height: 844 });
   await openDetail(page, 'g_restorebound');
   expect((await shownTags(page)).map(({ label }) => label).slice(0, 3)).toEqual(['Single player', 'RPG', 'Adventure']);
-  await expect(page.getByRole('button', { name: 'Edit RestoreBound' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   const cells = page.locator('.games-grid [role="gridcell"]');
   await expect(cells).toHaveCount(3);
   const positions = await cells.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));

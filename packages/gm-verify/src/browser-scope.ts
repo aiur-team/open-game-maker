@@ -46,13 +46,13 @@ export function scopedBrowserCommand(
   cgroupPath = '/proc/self/cgroup',
 ): string {
   return `#!/bin/sh
-slice=
-quota=
-if grep -Fq '/ogm-agents-capture.slice/' ${quote(cgroupPath)} 2>/dev/null; then
-  slice=--slice=ogm-agents-capture.slice
-  quota=--property=CPUQuota=300%
-fi
-systemd-run --user --scope --quiet \${slice:+"$slice"} \${quota:+"$quota"} -p MemoryMax=4G -p MemorySwapMax=0 -- /bin/sh -c ${quote(monitor(eventsPath))} -- ${quote(marker)} ${quote(executable)} "$@"
+capture_slice=
+cgroup=$(sed -n 's/^0:://p' ${quote(cgroupPath)} 2>/dev/null)
+case "$cgroup/" in
+  */ogm-agents.slice/ogm-agents-capture.slice/*) capture_slice=ogm-agents-capture.slice ;;
+  */ogm-games.slice/ogm-games-capture.slice/*) capture_slice=ogm-games-capture.slice ;;
+esac
+systemd-run --user --scope --quiet \${capture_slice:+--slice="$capture_slice"} \${capture_slice:+--property=CPUQuota=300%} -p MemoryMax=4G -p MemorySwapMax=0 -- /bin/sh -c ${quote(monitor(eventsPath))} -- ${quote(marker)} ${quote(executable)} "$@"
 status=$?
 if [ "$status" -ne 0 ] && [ ! -e ${quote(`${marker}.started`)} ]; then
   echo 'warning: browser memory scope unavailable; running without a scope' >&2

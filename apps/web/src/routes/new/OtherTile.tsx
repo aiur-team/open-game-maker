@@ -71,7 +71,7 @@ export function OtherTile({
               setMode('type');
             }}
           >
-            <Icon name="pencil" />
+            <Icon name="edit" />
           </GlassOrb>
           <GlassOrb className="new-mini tap-secondary" size="sm" aria-label="Remove" onClick={() => onChange()}>
             <Icon name="close" />
@@ -116,7 +116,7 @@ export function OtherTile({
     return (
       <GlassPane className="new-option new-other picked">
         <GlassButton className="new-other-choice" tone="ghost" aria-label="Type it" onClick={() => setMode('type')}>
-          <Icon name="pencil" />
+          <Icon name="edit" />
           <span>Type</span>
         </GlassButton>
         <GlassButton
