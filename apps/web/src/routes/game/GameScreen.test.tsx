@@ -14,6 +14,7 @@ import { BugComposer } from '../../features/game-menu/BugComposer';
 import { ApiError } from '../../lib/api/client';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
+import { recordPlay } from './recordPlay';
 import { route as gameRoute } from './route';
 
 type MockFrameState = {
@@ -223,6 +224,7 @@ const preview = vi.hoisted(() => ({ mountSceneryPreview: vi.fn() }));
 vi.mock('../../features/editor/scenery-preview', () => preview);
 const fallbackAdmission = vi.hoisted(() => ({ admitJob: vi.fn() }));
 vi.mock('../../features/scope-chat/admit', () => fallbackAdmission);
+vi.mock('./recordPlay', () => ({ recordPlay: vi.fn().mockResolvedValue(undefined) }));
 
 import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
@@ -466,16 +468,13 @@ describe('GameScreen', () => {
     expect(bugContext()).toEqual({});
   });
   it('lets QA load the owner draft while keeping edit mode unavailable', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}', { headers: { 'content-type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchSpy);
     session.userId = 'qa';
     session.platformRole = 'qa';
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'owner', canEdit: false });
     const { container } = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(editorApi.getDesignSnapshot).toHaveBeenCalledWith('game', 'main'));
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/v1/games/game/play', expect.anything()));
+    await waitFor(() => expect(recordPlay).toHaveBeenCalledWith('game', expect.any(AbortSignal)));
     expect(container.querySelector('.edit-workspace-chat')).toBeNull();
-    vi.unstubAllGlobals();
   });
   it('lets QA open the versions screen without edit access', async () => {
     session.userId = 'qa';
@@ -543,13 +542,10 @@ describe('GameScreen', () => {
     expect(screen.queryByRole('button', { name: 'Ask for a change' })).toBeNull();
   });
   it('does not record play when opening a nested screen', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}', { headers: { 'content-type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchSpy);
     renderGame('/g/game/versions');
     await screen.findByText('Versions');
     await waitFor(() => expect(editorApi.getGame).toHaveBeenCalled());
-    expect(fetchSpy).not.toHaveBeenCalledWith('/api/v1/games/game/play', expect.anything());
-    vi.unstubAllGlobals();
+    expect(recordPlay).not.toHaveBeenCalled();
   });
 
   it('keeps play-only users out of edit mode and disables edit actions', async () => {
