@@ -116,6 +116,7 @@ export async function miniIncompatibility(build: PublishedExport): Promise<strin
   const parsed = gameManifestSchema.safeParse(await readJson(join(build.root, 'manifest.json')));
   if (!parsed.success || !parsed.data.portable) return 'No published Mini package';
   const portable = parsed.data.portable;
+  if (portable.kind === 'rom') return 'No published Mini package';
   const unsupported = portable.requires.find((capability) => !PROFILES.mini.capabilities.includes(capability));
   return unsupported ? `Requires ${unsupported}` : 'No published Mini package';
 }
