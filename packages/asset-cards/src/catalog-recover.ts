@@ -7,7 +7,7 @@ import { z } from 'zod';
 import { catalogKind } from './catalog-kind.js';
 import { clipMedia } from './catalog-clip-media.js';
 import { sourceMedia } from './catalog-source-media.js';
-import { catalogMediaRefs, type CatalogMediaRole } from './catalog-media.js';
+import { catalogMediaRefs, isPreviewKey, type CatalogMediaRole } from './catalog-media.js';
 import { rememberRecoveredTaxonomy } from './catalog-taxonomy.js';
 import { taxonomyCardContext, taxonomyCardView } from './taxonomy-card.js';
 import { addCatalogCounts, registerRecoveredSearch, type CatalogAsset, type CatalogIndex } from './catalog.js';
@@ -19,17 +19,29 @@ const path = z
   .string()
   .min(1)
   .refine((value) => !value.startsWith('/') && !value.includes('\\') && !value.split('/').includes('..'));
-const preview = z
+const previewFields = z.object({
+  thumb: path.optional(),
+  sheet: path.optional(),
+  waveform: path.optional(),
+  clip: path.optional(),
+  specimen: path.optional(),
+  diorama: path.optional(),
+  loop: path.optional(),
+});
+const preview = previewFields.optional();
+const toolPreviewKey = z.custom<string>(isPreviewKey).optional().catch(undefined);
+const toolPreview = z
   .object({
-    thumb: path.optional(),
-    sheet: path.optional(),
-    waveform: path.optional(),
-    clip: path.optional(),
-    specimen: path.optional(),
-    diorama: path.optional(),
-    loop: path.optional(),
+    thumb: toolPreviewKey,
+    sheet: toolPreviewKey,
+    waveform: toolPreviewKey,
+    clip: toolPreviewKey,
+    specimen: toolPreviewKey,
+    diorama: toolPreviewKey,
+    loop: toolPreviewKey,
   })
-  .optional();
+  .optional()
+  .catch(undefined);
 const status = z.enum(['draft', 'measured', 'tagged', 'reviewed', 'quarantined', 'rejected']);
 const tags = z
   .array(z.string().regex(/^[a-z][a-z0-9-]{0,39}$/u))
@@ -94,7 +106,7 @@ const cardSchema = z.object({
     .catch(undefined),
   rights: z.unknown().optional(),
   license: z.string().optional(),
-  previews: preview,
+  previews: z.unknown().optional(),
   source: z
     .object({
       files: z.array(
@@ -111,6 +123,22 @@ const cardSchema = z.object({
     })
     .optional(),
   generation: z.object({ method: z.literal('ai') }).optional(),
+  tool: z
+    .object({
+      capabilities: z.array(z.string()).optional().catch(undefined),
+      // Absent styles are allowed. Malformed styles leave compatibility unknown.
+      styles: z
+        .array(z.enum([...STYLE_FAMILY_IDS, 'any']))
+        .nullable()
+        .default([])
+        .catch(null),
+      runtime: z.array(z.string()).optional().catch(undefined),
+      packs: z.array(z.string()).optional().catch(undefined),
+      integration: z.object({ npm: z.string().optional() }).optional().catch(undefined),
+      note: z.string().optional().catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
   rig: z.object({ rig_id: z.string().optional() }).optional().catch(undefined),
   audio: z.object({ duration_s: z.number().nonnegative() }).optional().catch(undefined),
   image: z.object({ pixel_art: z.boolean().optional() }).optional().catch(undefined),
@@ -242,7 +270,17 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
         readInside(root, error.path),
         readInside(root, join('packs', pack.id, 'collection.card.json')),
       ]);
-      const parsed = cardSchema.safeParse(JSON.parse(input));
+      const raw: unknown = JSON.parse(input);
+      if (
+        raw &&
+        typeof raw === 'object' &&
+        'kind' in raw &&
+        typeof raw.kind === 'string' &&
+        catalogKind(raw.kind) === 'tool'
+      ) {
+        catalogue.toolRecoveryInputs.push(error.path);
+      }
+      const parsed = cardSchema.safeParse(raw);
       const parent = collectionSchema.safeParse(JSON.parse(parentInput));
       if (!parsed.success || !parent.success) continue;
       const card = parsed.data;
@@ -267,7 +305,9 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
       if (!kind || !version || version === '.' || version === '..') continue;
       const primary = card.source?.files.find((file) => file.role === 'primary');
       const sourcePath = primary ? join('packs', pack.id, version, 'extracted', primary.path) : undefined;
-      const previews = card.previews ?? {};
+      const parsedPreviews = (kind === 'tool' ? toolPreview : preview).safeParse(card.previews);
+      if (!parsedPreviews.success) continue;
+      const previews = parsedPreviews.data ?? {};
       const clipPreviews = clipMedia(card.id, pack.id, card.anim?.clips ?? [], rights.uses, sourcePath);
       const sourceResources = sourceMedia(card.id, sourcePath, card.source?.files ?? [], rights.uses);
       const asset: CatalogAsset = {
@@ -287,6 +327,7 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
           parent.data.describe?.set === 'smallscaleint'
             ? 'isometric-2d'
             : null),
+        ...(kind === 'tool' && card.tool?.styles?.length ? { toolStyles: [...card.tool.styles] } : {}),
         tags: [
           ...new Set([
             ...(card.describe?.objects ?? []),
@@ -348,7 +389,14 @@ export async function recoverCatalogCards(root: string, cards: CardIndex, catalo
           ...(card.font?.categories ?? []),
           ...(card.source?.files ?? []).map((file) => file.path),
           ...(card.anim?.clips ?? []).map((clip) => clip.name),
+          ...(card.tool?.capabilities ?? []),
+          ...(card.tool?.styles ?? []),
+          ...(card.tool?.runtime ?? []),
+          ...(card.tool?.packs ?? []),
+          card.tool?.integration?.npm,
+          card.tool?.note,
         ].join(' '),
+        kind === 'tool' ? (card.tool?.styles ?? null) : undefined,
       );
       catalogue.assets.push(asset);
       catalogue.recovered.set(card.id, {
