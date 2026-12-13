@@ -86,6 +86,33 @@ describe('UI library gate', () => {
     expect(result.out).toContain('the baseline may only shrink');
   });
 
+  it('preserves a baseline shrink across superseded main runs', () => {
+    const file = 'apps/web/src/routes/Screen.css';
+    const root = repo({ [file]: '.x { color: #fff; }\n' }, { [file]: { 'raw-colour': 1 } });
+    const git = (...args: string[]) => {
+      const result = spawnSync('git', ['-c', 'user.email=t@example.test', '-c', 'user.name=t', ...args], {
+        cwd: root,
+        encoding: 'utf8',
+      });
+      expect(result.status, result.stderr).toBe(0);
+    };
+
+    writeFileSync(join(root, file), '.x { color: var(--text); }\n');
+    writeFileSync(join(root, BASELINE), '{}\n');
+    git('commit', '-qam', 'shrink baseline');
+    git('revert', '--no-edit', 'HEAD');
+    git('commit', '-qm', 'unrelated push', '--allow-empty');
+
+    for (const since of ['HEAD~3', '']) {
+      const result = lint(root, '--base', 'HEAD^', '--baseline-since', since);
+      expect(result.code).toBe(1);
+      expect(result.out).toContain('the baseline may only shrink');
+    }
+
+    git('revert', '--no-edit', 'HEAD^');
+    expect(lint(root, '--base', 'HEAD^', '--baseline-since', 'HEAD~4').code).toBe(0);
+  });
+
   it('summarises a change for its review card: components used and styles added outside the library', () => {
     const root = repo({ 'apps/web/src/routes/Screen.tsx': 'export const S = () => null;\n' });
     writeFileSync(

@@ -276,6 +276,22 @@ it('closes chat when the panel navigation opens the map chooser', () => {
   expect(screen.getByText('Conversation')).not.toBeVisible();
 });
 
+it('opens the existing composer from editor panel navigation', () => {
+  function AttachAssets() {
+    const { openChat } = usePanelNavigation();
+    return <button onClick={openChat}>Attach assets</button>;
+  }
+  render(<EditWorkspace game={<div />} chat={renderChat} editor={<AttachAssets />} />);
+  const composer = screen.getByRole('textbox', { name: 'Ask for a change' });
+  expect(screen.getByText('Conversation')).not.toBeVisible();
+
+  fireEvent.click(screen.getByLabelText('Game editor'));
+  fireEvent.click(screen.getByRole('button', { name: 'Attach assets' }));
+  expect(screen.getByText('Conversation')).toBeVisible();
+  expect(screen.getByRole('textbox', { name: 'Ask for a change' })).toBe(composer);
+  expect(screen.getByRole('button', { name: 'Minimise' })).toHaveFocus();
+});
+
 it('draws the Play button as a library orb', () => {
   const play = vi.fn();
   render(<EditPlayBar disabled={false} onPlay={play} saved="Saved" />);

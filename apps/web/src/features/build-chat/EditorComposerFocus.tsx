@@ -23,13 +23,20 @@ export function EditorComposerFocus({
       const shadow = composer?.shadowRoot;
       if (!mounted || !shadow) return;
       const shadowButtons = [...shadow.querySelectorAll<HTMLButtonElement>(COMPOSER_BUTTONS)];
-      const chat = composer.querySelector<HTMLButtonElement>('button[slot="editor-chat"]');
-      const controls: ComposerControl[] = chat ? [chat, ...shadowButtons] : shadowButtons;
       const input = shadow.querySelector('textarea');
-      if (input) controls.push(input);
       const update = () => {
+        const slotted = composer.querySelectorAll<HTMLButtonElement>(
+          'button:is([slot="editor-chat"], [slot="asset-send"])',
+        );
+        for (const button of slotted) observer.observe(button, { attributes: true, attributeFilter: ['disabled'] });
+        const controls: ComposerControl[] = [...slotted, ...shadowButtons];
+        if (input) controls.push(input);
         const visible = controls.filter(
-          (control) => !control.hidden && !control.disabled && getComputedStyle(control).display !== 'none',
+          (control) =>
+            !control.hidden &&
+            !control.disabled &&
+            getComputedStyle(control).display !== 'none' &&
+            (!control.assignedSlot || getComputedStyle(control.assignedSlot).display !== 'none'),
         );
         setFocusableControls((previous) =>
           previous.length === visible.length && previous.every((control, index) => control === visible[index])
@@ -40,6 +47,7 @@ export function EditorComposerFocus({
       const observer = new MutationObserver(update);
       observer.observe(shadow, { subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled'] });
       observer.observe(composer, {
+        childList: true,
         attributes: true,
         attributeFilter: ['data-recording', 'data-voice-live', 'data-voice-starting'],
       });
@@ -56,7 +64,7 @@ export function EditorComposerFocus({
   }, [composerRef, open]);
 
   return focusableControls.map((control) => (
-    <SpatialControl key={control.getAttribute('part') ?? 'chat'} control={control} />
+    <SpatialControl key={control.getAttribute('part') ?? control.slot} control={control} />
   ));
 }
 

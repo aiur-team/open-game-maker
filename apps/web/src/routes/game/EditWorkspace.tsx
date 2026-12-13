@@ -115,6 +115,9 @@ export function EditWorkspace({
   return (
     <PanelNavigationContext.Provider
       value={{
+        openChat: () => {
+          if (!open) onOpen();
+        },
         closeChat: () => {
           if (open) onClose();
         },

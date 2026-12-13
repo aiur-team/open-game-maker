@@ -1,6 +1,8 @@
 import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
-import { GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
+import { Icon } from '../Icon';
+import { GlassOrb, GlassPane, GlassProgress, GlassRow, GlassStatus } from './Glass';
 import { glassActivation } from './activation';
+import './chat-assets.css';
 import './editor-composer.css';
 
 const classes = (...items: (string | undefined)[]) => items.filter(Boolean).join(' ');
@@ -144,6 +146,18 @@ export function GlassComposerChrome({
       {...props}
       className={classes(variant === 'editor' ? 'ogm-editor-composer' : 'ogm-glass-composer', className)}
     />
+  );
+}
+
+export function GlassAssetChip({ label, image, onRemove }: { label: string; image?: string; onRemove(): void }) {
+  return (
+    <GlassPane className="ogm-glass-asset-chip">
+      {image && <img src={image} alt="" width={24} height={24} />}
+      <span>{label}</span>
+      <GlassOrb size="sm" aria-label={`Remove ${label}`} onClick={onRemove}>
+        <Icon name="close" />
+      </GlassOrb>
+    </GlassPane>
   );
 }
 

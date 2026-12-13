@@ -17,7 +17,7 @@ test('an edit-chat request refused at zero Minerals shows the Limit reached shee
   await page.setViewportSize({ width: 390, height: 844 });
   const reminders: unknown[] = [];
   await openEditChat(page, reminders);
-  const input = page.locator('.edit-workspace').getByPlaceholder('Ask for a change', { exact: true });
+  const input = page.locator('.edit-workspace aiur-composer').getByRole('textbox');
   await input.fill('Make the torches warmer');
   await input.press('Enter');
 

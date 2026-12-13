@@ -200,7 +200,8 @@ test('attaches files with the button and by pasting an image, then sends them wi
 
   const chooser = page.waitForEvent('filechooser');
   const aiurComposer = page.locator('#chat-dock-slot aiur-composer');
-  await aiurComposer.getByRole('button', { name: 'Attach files' }).click();
+  await aiurComposer.getByRole('button', { name: 'Add assets' }).click();
+  await page.getByRole('dialog', { name: 'Add assets' }).getByRole('button', { name: 'Attach files' }).click();
   await (
     await chooser
   ).setFiles([
