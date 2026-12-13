@@ -62,7 +62,8 @@ export function useScrollParallax(ref: RefObject<HTMLElement | null>, enabled: b
     const finishResume = (event: AnimationEvent) => {
       if (event.animationName.startsWith('ogm-parallax-resume-')) delete card.dataset.parallaxResuming;
     };
-    if (wasDisabled.current && !motion?.matches) {
+    // A hidden card has no animation to clear the marker before the layout shows it again.
+    if (wasDisabled.current && !motion?.matches && card.getClientRects().length > 0) {
       card.dataset.parallaxResuming = '';
       card.addEventListener('animationend', finishResume);
       card.addEventListener('animationcancel', finishResume);

@@ -136,11 +136,25 @@ it('clears the resume animation after the returning card settles', () => {
   const tile = <div data-parallax-card />;
   const { container, rerender } = render(<GlassScrollParallax enabled={false}>{tile}</GlassScrollParallax>);
   const card = container.firstElementChild!;
+  vi.spyOn(card, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList);
   rerender(<GlassScrollParallax>{tile}</GlassScrollParallax>);
   expect(card).toHaveAttribute('data-parallax-resuming');
 
   const end = new Event('animationend', { bubbles: true });
   Object.defineProperty(end, 'animationName', { value: 'ogm-parallax-resume-tilt' });
   card.firstElementChild!.dispatchEvent(end);
+  expect(card).not.toHaveAttribute('data-parallax-resuming');
+});
+
+it('does not queue a return animation for a card hidden by the layout', () => {
+  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  const tile = <div data-parallax-card />;
+  const { container, rerender } = render(<GlassScrollParallax enabled={false}>{tile}</GlassScrollParallax>);
+  const card = container.firstElementChild!;
+  expect(card.getClientRects()).toHaveLength(0);
+
+  rerender(<GlassScrollParallax>{tile}</GlassScrollParallax>);
+
+  expect(card).toHaveAttribute('data-scroll-parallax');
   expect(card).not.toHaveAttribute('data-parallax-resuming');
 });
