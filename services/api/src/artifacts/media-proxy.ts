@@ -1,6 +1,8 @@
 import type { Context } from 'hono';
 import type { ApiBindings } from '../app/types.js';
+import { streamMedia } from '../catalog/byte-range.js';
 import { authorizedGrant } from './authorized-grant.js';
+import { authorizedCardTrailer } from './card-trailer.js';
 import { loadingFallback } from './loading-fallback.js';
 
 // Only media is exposed on the app origin. Game HTML and scripts must remain on the isolated games origin.
@@ -23,7 +25,28 @@ export async function mediaProxy(c: Context<ApiBindings>): Promise<Response> {
   const loadingPreview = c.req.query('loadingPreview') === '1';
   if (loadingPreview && !file!.endsWith('.png')) return c.notFound();
   const token = await authorizedGrant(c.get('deps'), c.get('principal'), gameId!, buildId!, c.req.raw.headers);
-  if (!token) return c.notFound();
+  if (!token) {
+    if (file !== 'media/trailer-landscape.mp4') return c.notFound();
+    const trailer = await authorizedCardTrailer(c.get('deps'), c.get('principal'), gameId!, buildId!);
+    if (!trailer) return c.notFound();
+    const result =
+      c.req.method === 'HEAD'
+        ? new Response(null, {
+            headers: {
+              'Accept-Ranges': 'bytes',
+              'Content-Length': String(trailer.bytes),
+              'Content-Type': trailer.mime,
+            },
+          })
+        : streamMedia(trailer, c.req.header('range'));
+    result.headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+    result.headers.set('X-Content-Type-Options', 'nosniff');
+    result.headers.set('Cache-Control', 'no-store');
+    result.headers.set('Access-Control-Allow-Origin', '*');
+    result.headers.set('Cross-Origin-Resource-Policy', 'cross-origin');
+    result.headers.set('Referrer-Policy', 'no-referrer');
+    return result;
+  }
   const origin = new URL(c.get('deps').config.gamesOrigin).origin;
   const target = new URL(`/d/${gameId}/${buildId}/${token}/${file}`, origin);
   if (target.origin !== origin) return c.notFound();

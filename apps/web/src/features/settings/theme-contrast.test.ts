@@ -280,7 +280,8 @@ it('uses a theme-aware fill for catalogue preview controls', () => {
 
 it('keeps interactive asset pack labels at full contrast', () => {
   const css = readFileSync(join(process.cwd(), 'src/routes/game/asset-scope/asset-scope.css'), 'utf8');
-  expect(css.match(/\.scope-pack\s*\{([^}]+)\}/)?.[1]).not.toContain('opacity:');
+  expect(css).not.toMatch(/\.scope-(?:card|pack)\s*\{[^}]*opacity:/);
+  expect(css).toMatch(/\.scope-pack:not\(\.is-in\) \.scope-pack-row > img\s*\{[^}]*opacity:/);
   expect(css.match(/\.scope-pack-row \.scope-count\s*\{([^}]+)\}/)?.[1]).toContain(
     'color: var(--ogm-component-card-muted)',
   );
@@ -330,10 +331,14 @@ it('keeps live voice icons legible against the orange fill', () => {
   }
 });
 
-it('uses contrast-safe ink for selected Sound controls', () => {
-  const css = readFileSync(join(process.cwd(), 'src/routes/new/sound-step.css'), 'utf8');
-  expect(css).toContain('--sound-acc-ink: var(--ogm-ink-dark)');
-  expect(css).toContain('color: var(--ogm-component-catalogue-chip-selected-ink)');
+it('uses contrast-safe ink for selected Asset Browser controls', () => {
+  const css = readFileSync(join(process.cwd(), 'src/components/glass/asset-browser/asset-browser.css'), 'utf8');
+  const mode = css.match(/\.asset-browser-context \.ogm-glass-segmented > button\[aria-pressed='true'\]\s*\{([^}]+)\}/);
+  const facet = css.match(/\.asset-browser-facets \.ogm-glass-button\[aria-pressed='true'\]\s*\{([^}]+)\}/);
+  const sort = css.match(/\.asset-browser-tools \.asset-browser-sort-order\s*\{[^}]+\}/g)?.at(-1);
+  expect(mode?.[1]).toContain('color: var(--ogm-ink-dark)');
+  expect(facet?.[1]).toContain('color: var(--ogm-component-catalogue-chip-selected-ink)');
+  expect(sort).toContain('color: var(--ogm-component-catalogue-chip-selected-ink)');
   expect(
     contrast(colour(tokens.color.ink.dark.$value), colour(tokens.color.role.working.$value)),
   ).toBeGreaterThanOrEqual(4.5);

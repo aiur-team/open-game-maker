@@ -1,0 +1,151 @@
+/* Styles of the app screens the site imports (SiteGames, SiteGamesLandscape, SiteEditor, SiteEditorPicks, SiteEditorDesktop),
+   in a linked stylesheet so they also apply where Main and Phone import these screens. */
+.a-Games{margin:0;height:100%;background:#0f0e16}
+.a-Games .g.gl{position:fixed;inset:0;--bar:64px;--peek:72px;--gap:14px;--pad:14px;
+  
+  --card-outline:rgb(0 0 0/.7);
+  --card-rim:linear-gradient(180deg,rgb(255 255 255/.35),rgb(0 0 0/.65) 34%,rgb(0 0 0/.72) 66%,rgb(255 255 255/.35));
+  --card-shadow:0 10px 24px -6px rgba(0,0,0,.5)}
+.a-Games .gl .bar{position:absolute;left:0;right:0;top:0;height:var(--bar);padding:10px var(--pad) 0;display:flex;align-items:center;gap:10px;z-index:5;
+  background:linear-gradient(to bottom,rgba(15,14,22,.92) 60%,rgba(15,14,22,0));}
+.a-Games .gl .bar .logo{height:40px;width:auto;filter:drop-shadow(0 4px 12px rgba(0,0,0,.35))}
+.a-Games .gl .bar .sp{flex:1}
+.a-Games .gl .bar .orb{width:44px;height:44px}
+.a-Games .gl .art{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:var(--r-lg);overflow:hidden;background:#000;padding:0;border:0;
+  box-shadow:0 0 0 .5px var(--card-outline),var(--card-shadow)}
+.a-Games .gl .art::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:.5px;background:var(--card-rim);pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.a-Games .gl .art>img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.a-Games .gl .art>img.lg{position:absolute;left:10%;right:10%;top:9%;bottom:9%;width:80%;height:82%;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+.a-Games .gl .art>.tx{position:absolute;inset:0;display:grid;place-items:center;font:700 30px/1 var(--display);text-shadow:0 3px 14px rgba(0,0,0,.8);color:var(--ink)}
+.a-Games .gl .art>.pill{position:absolute;top:10px;left:10px}
+.a-Games .gl .hero>img.lg{left:14%;right:14%;width:72%}
+.a-Games .gl .x{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px}
+.a-Games .gl .list{position:absolute;inset:0;overflow-y:auto;padding:var(--bar) var(--pad) 24px;display:flex;flex-direction:column;gap:var(--gap);scrollbar-width:none;scroll-padding-top:var(--bar)}
+.a-Games .gl .list::-webkit-scrollbar{display:none}
+.a-Games .gl .unit{position:relative;flex:none;border-radius:var(--r-lg)}
+.a-Games .gl .unit.sel{--details:232px;background:color-mix(in srgb,var(--k) 12%,var(--glass-fill-strong));box-shadow:0 0 0 2px var(--k),0 18px 44px rgba(0,0,0,.4)}
+.a-Games .gl .unit.sel .art{border-radius:var(--r-lg) var(--r-lg) 0 0;
+  max-height:calc(100svh - var(--bar) - var(--gap) - var(--details) - var(--peek));aspect-ratio:auto;height:calc((100vw - 2 * var(--pad)) * 9 / 16)}
+.a-Games .gl .info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.a-Games .gl .info h2{font:700 24px/1.1 var(--display);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-Games .gl .meta{font:700 13px/1.2 var(--body);color:var(--muted);margin-top:-6px;font-variant-numeric:tabular-nums}
+.a-Games .gl .desc{margin:0;font:600 14px/1.4 var(--body);color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.a-Games .gl .tags{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px;list-style:none;
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 28px),transparent)}
+.a-Games .gl .tags::-webkit-scrollbar{display:none}
+.a-Games .gl .tags li{flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 7px;border-radius:14px;font:700 12px/1 var(--body);white-space:nowrap;
+  color:var(--ink-2);background:color-mix(in srgb,var(--t) 16%,rgba(57,54,67,.45));border:1px solid color-mix(in srgb,var(--t) 45%,transparent)}
+.a-Games .gl .tags li svg{color:var(--t)}
+.a-Games .gl .acts{--h:50px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) var(--h);gap:10px}
+.a-Games .gl .acts.guest{grid-template-columns:1fr}
+.a-Games .gl .acts .btn{min-height:var(--h);font-size:20px;padding:0 10px}
+.a-Games .gl .acts .orb{width:var(--h);height:var(--h)}
+.a-Games .gl .stage,.a-Games .gl .grid{display:none}
+.a-GamesLandscape{margin:0;height:100%;background:#0f0e16}
+.a-GamesLandscape .g.gl{position:fixed;inset:0;--bar:64px;--peek:72px;--gap:14px;--pad:14px;
+  
+  --card-outline:rgb(0 0 0/.7);
+  --card-rim:linear-gradient(180deg,rgb(255 255 255/.35),rgb(0 0 0/.65) 34%,rgb(0 0 0/.72) 66%,rgb(255 255 255/.35));
+  --card-shadow:0 10px 24px -6px rgba(0,0,0,.5)}
+.a-GamesLandscape .gl .bar{position:absolute;left:0;right:0;top:0;height:var(--bar);padding:10px var(--pad) 0;display:flex;align-items:center;gap:10px;z-index:5;
+  background:linear-gradient(to bottom,rgba(15,14,22,.92) 60%,rgba(15,14,22,0));}
+.a-GamesLandscape .gl .bar .logo{height:40px;width:auto;filter:drop-shadow(0 4px 12px rgba(0,0,0,.35))}
+.a-GamesLandscape .gl .bar .sp{flex:1}
+.a-GamesLandscape .gl .bar .orb{width:44px;height:44px}
+.a-GamesLandscape .gl .art{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:var(--r-lg);overflow:hidden;background:#000;padding:0;border:0;
+  box-shadow:0 0 0 .5px var(--card-outline),var(--card-shadow)}
+.a-GamesLandscape .gl .art::after{content:'';position:absolute;inset:0;border-radius:inherit;padding:.5px;background:var(--card-rim);pointer-events:none;
+  -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;
+  mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
+.a-GamesLandscape .gl .art>img.bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.a-GamesLandscape .gl .art>img.lg{position:absolute;left:10%;right:10%;top:9%;bottom:9%;width:80%;height:82%;object-fit:contain;filter:drop-shadow(0 6px 14px rgba(0,0,0,.5))}
+.a-GamesLandscape .gl .art>.tx{position:absolute;inset:0;display:grid;place-items:center;font:700 30px/1 var(--display);text-shadow:0 3px 14px rgba(0,0,0,.8);color:var(--ink)}
+.a-GamesLandscape .gl .art>.pill{position:absolute;top:10px;left:10px}
+.a-GamesLandscape .gl .hero>img.lg{left:14%;right:14%;width:72%}
+.a-GamesLandscape .gl .x{position:absolute;top:10px;right:10px;z-index:2;width:40px;height:40px}
+.a-GamesLandscape .gl .list{position:absolute;inset:0;overflow-y:auto;padding:var(--bar) var(--pad) 24px;display:flex;flex-direction:column;gap:var(--gap);scrollbar-width:none;scroll-padding-top:var(--bar)}
+.a-GamesLandscape .gl .list::-webkit-scrollbar{display:none}
+.a-GamesLandscape .gl .unit{position:relative;flex:none;border-radius:var(--r-lg)}
+.a-GamesLandscape .gl .unit.sel{--details:232px;background:color-mix(in srgb,var(--k) 12%,var(--glass-fill-strong));box-shadow:0 0 0 2px var(--k),0 18px 44px rgba(0,0,0,.4)}
+.a-GamesLandscape .gl .unit.sel .art{border-radius:var(--r-lg) var(--r-lg) 0 0;
+  max-height:calc(100svh - var(--bar) - var(--gap) - var(--details) - var(--peek));aspect-ratio:auto;height:calc((100vw - 2 * var(--pad)) * 9 / 16)}
+.a-GamesLandscape .gl .info{padding:12px 14px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.a-GamesLandscape .gl .info h2{font:700 24px/1.1 var(--display);margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.a-GamesLandscape .gl .meta{font:700 13px/1.2 var(--body);color:var(--muted);margin-top:-6px;font-variant-numeric:tabular-nums}
+.a-GamesLandscape .gl .desc{margin:0;font:600 14px/1.4 var(--body);color:var(--ink-2);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.a-GamesLandscape .gl .tags{display:flex;gap:6px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -14px;padding:0 14px;list-style:none;
+  -webkit-mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 28px),transparent);mask-image:linear-gradient(to right,transparent,#000 14px,#000 calc(100% - 28px),transparent)}
+.a-GamesLandscape .gl .tags::-webkit-scrollbar{display:none}
+.a-GamesLandscape .gl .tags li{flex:none;display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 7px;border-radius:14px;font:700 12px/1 var(--body);white-space:nowrap;
+  color:var(--ink-2);background:color-mix(in srgb,var(--t) 16%,rgba(57,54,67,.45));border:1px solid color-mix(in srgb,var(--t) 45%,transparent)}
+.a-GamesLandscape .gl .tags li svg{color:var(--t)}
+.a-GamesLandscape .gl .acts{--h:50px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr) var(--h);gap:10px}
+.a-GamesLandscape .gl .acts.guest{grid-template-columns:1fr}
+.a-GamesLandscape .gl .acts .btn{min-height:var(--h);font-size:20px;padding:0 10px}
+.a-GamesLandscape .gl .acts .orb{width:var(--h);height:var(--h)}
+.a-GamesLandscape .gl .stage,.a-GamesLandscape .gl .grid{display:none}
+.a-GamesLandscape .g.gl{--bar:56px;--pad:14px;--rail:clamp(220px,31vw,380px);--rowpeek:.4}
+.a-GamesLandscape .gl .bar{height:var(--bar);padding-top:8px}
+.a-GamesLandscape .gl .bar .logo{height:34px}
+.a-GamesLandscape .gl .list{display:none}
+.a-GamesLandscape .gl .grid{display:grid;position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding:var(--bar) var(--pad) var(--pad);
+    --cols:2;--cg:12px;grid-template-columns:repeat(var(--cols),minmax(0,1fr));gap:var(--cg);align-content:start;
+    grid-auto-rows:calc((100vw - 2 * var(--pad) - (var(--cols) - 1) * var(--cg)) / var(--cols) * 9 / 16)}
+.a-GamesLandscape .gl .grid::-webkit-scrollbar{display:none}
+.a-GamesLandscape .gl .grid .art{height:100%;aspect-ratio:auto}
+.a-GamesLandscape .gl.open .grid{display:none}
+.a-GamesLandscape .gl.open .stage{display:grid;position:absolute;left:var(--pad);right:var(--pad);top:var(--bar);bottom:var(--pad);grid-template-columns:var(--rail) minmax(0,1fr)}
+.a-GamesLandscape .gl .rail{overflow-y:auto;scrollbar-width:none;display:flex;flex-direction:column;gap:10px;padding:6px 0 6px 2px;
+    
+    --tile:calc((100svh - var(--bar) - var(--pad) - 12px - 2 * 10px) / (2 + var(--rowpeek)))}
+.a-GamesLandscape .gl .rail::-webkit-scrollbar{display:none}
+.a-GamesLandscape .gl .rail .art{flex:none;height:auto;aspect-ratio:16/9;max-height:var(--tile);width:calc(100% - 12px);margin-right:12px}
+.a-GamesLandscape .gl .rail .tab{flex:none;padding:6px 0 6px 6px;margin:-6px 0 -6px -2px;border-radius:calc(var(--r-lg) + 6px) 0 0 calc(var(--r-lg) + 6px);
+    background:color-mix(in srgb,var(--k) 12%,var(--glass-fill-strong));box-shadow:-2px 0 0 0 var(--k),0 -2px 0 0 var(--k),0 2px 0 0 var(--k)}
+.a-GamesLandscape .gl .rail .tab .art{width:calc(100% - 6px);margin-right:6px}
+.a-GamesLandscape .gl .panel{position:relative;display:flex;flex-direction:column;min-height:0;border-radius:0 var(--r-lg) var(--r-lg) var(--r-lg);overflow:hidden;
+    background:color-mix(in srgb,var(--k) 12%,var(--glass-fill-strong));box-shadow:0 0 0 2px var(--k),0 18px 44px rgba(0,0,0,.4)}
+.a-GamesLandscape .gl .panel.first{border-top-left-radius:0}
+.a-GamesLandscape .gl .panel>.amb{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.22;filter:blur(18px) saturate(1.3);transform:scale(1.15)}
+.a-GamesLandscape .gl .panel .hero{flex:1 1 auto;min-height:0;aspect-ratio:auto;border-radius:0;box-shadow:none}
+.a-GamesLandscape .gl .panel .hero::after{display:none}
+.a-GamesLandscape .gl .panel .info{position:relative;flex:none;padding:18px 22px 22px;gap:12px}
+.a-GamesLandscape .gl.open .bar{display:none}
+.a-GamesLandscape .gl.open .stage{inset:0;grid-template-columns:minmax(0,1fr)}
+.a-GamesLandscape .gl.open .rail{display:none}
+.a-GamesLandscape .gl .panel{flex-direction:row-reverse;border-radius:0;box-shadow:none}
+.a-GamesLandscape .gl .panel .hero{flex:1 1 auto;height:100%}
+.a-GamesLandscape .gl .panel .info{width:clamp(250px,34vw,300px);justify-content:center;padding:14px 16px calc(14px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+.a-GamesLandscape .gl .panel .info h2{font-size:22px;white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.a-GamesLandscape .gl .panel .desc{font-size:13px}
+.a-GamesLandscape .gl .panel .tags{margin:0 -16px;padding:0 16px}
+.a-GamesLandscape .gl .panel .acts{--h:46px;gap:8px}
+.a-GamesLandscape .gl .panel .acts .btn{font-size:18px}
+.a-Editor{margin:0;background:#0f0e16}
+.a-Editor a{color:#74c8ed}
+.a-Editor a:hover{color:#f2ead6}
+.a-Editor .tool{width:44px;height:44px;border-radius:14px;border:0;background:transparent;display:grid;place-items:center;color:#f2ead6}
+.a-Editor .tool[aria-pressed="true"]{background:var(--gloss),#ffbf32;color:#1d1b16}
+.a-Editor .asset{width:64px;height:64px;flex:none;border-radius:14px;overflow:hidden;border:1px solid rgba(242,234,214,.16);background:#1a1824;padding:0}
+.a-Editor .asset img{width:100%;height:100%;object-fit:cover;display:block}
+.a-Editor .asset[aria-pressed="true"]{box-shadow:0 0 0 3px #ffbf32}
+.a-EditorPicks{margin:0;background:#0f0e16}
+.a-EditorPicks a{color:#74c8ed}
+.a-EditorPicks a:hover{color:#f2ead6}
+.a-EditorPicks .ba{position:absolute;left:0;top:0;width:100%;height:430px;overflow:hidden}
+.a-EditorPicks .ba img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:52% 60%}
+.a-EditorPicks .ba .before{clip-path:inset(0 50% 0 0);filter:saturate(.75) brightness(.92) contrast(.95)}
+.a-EditorPicks .ba .after{filter:saturate(1.2) contrast(1.06) sepia(.12)}
+.a-EditorPicks .ba .line{position:absolute;top:0;bottom:0;left:50%;width:2px;margin-left:-1px;background:#f2ead6;box-shadow:0 0 12px rgba(0,0,0,.5)}
+.a-EditorPicks .ba .handle{position:absolute;left:50%;top:50%;translate:-50% -50%}
+.a-EditorPicks .tagb{position:absolute;top:66px;font:800 11px Nunito;letter-spacing:.08em;padding:4px 8px;border-radius:8px;background:rgba(15,14,22,.7);color:#f2ead6}
+.a-EditorDesktop{margin:0;background:#0f0e16}
+.a-EditorDesktop a{color:#74c8ed}
+.a-EditorDesktop a:hover{color:#f2ead6}
+.a-EditorDesktop .tool{width:48px;height:48px;border-radius:14px;border:0;background:transparent;display:grid;place-items:center;color:#f2ead6}
+.a-EditorDesktop .tool[aria-pressed="true"]{background:var(--gloss),#ffbf32;color:#1d1b16}
+.a-EditorDesktop .asset{width:76px;height:76px;flex:none;border-radius:14px;overflow:hidden;border:1px solid rgba(242,234,214,.16);background:#1a1824;padding:0}
+.a-EditorDesktop .asset img{width:100%;height:100%;object-fit:cover;display:block}
+.a-EditorDesktop .asset[aria-pressed="true"]{box-shadow:0 0 0 3px #ffbf32}

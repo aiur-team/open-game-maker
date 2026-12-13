@@ -12,6 +12,24 @@ echo "$E/attention.log" > "$E/.attention-file"
 printf '#!/bin/bash\nexit 0\n' > "$E/prune-stale-dist.sh"
 printf '#!/bin/bash\nexit 0\n' > "$E/qa-hook-once.sh"
 printf '#!/bin/bash\nexit 0\n' > "$scratch/bin/pnpm"
+# Model the user manager's socket state and failures without changing host services.
+cat > "$scratch/bin/systemctl" <<'SCRIPT'
+#!/bin/bash
+printf 'systemctl %s\n' "$*" >> "$E/events"
+case "$2" in
+  show-environment) [[ ${FAIL_MANAGER:-0} != 1 ]] ;;
+  is-active) [[ -f $E/$4.active ]] ;;
+  is-enabled) [[ -f $E/$4.enabled ]] ;;
+  show)
+    [[ ${FAIL_MANAGER:-0} != 1 && ${FAIL_QUERY_SOCKET:-} != "$3" ]] || exit 1
+    if [[ -f $E/$3.active || -f $E/$3.enabled || -f $E/$3.loaded ]]; then echo loaded; else echo not-found; fi ;;
+  disable)
+    [[ ${FAIL_SOCKET:-} != "$4" ]] || exit 1
+    rm -f "$E/$4.active" "$E/$4.enabled" ;;
+  *) exit 1 ;;
+esac
+SCRIPT
+chmod +x "$scratch/bin/systemctl"
 # Fake stack check: each run takes the next result from checks (0 green, 1 red).
 cat > "$STACK/ops/bin/ogm-stack-check" <<'SCRIPT'
 #!/bin/bash
@@ -24,7 +42,7 @@ export PATH="$scratch/bin:$PATH" CHECKS=$scratch/checks
   echo '#!/usr/bin/env bash'
   echo 'log() { echo "$*" >> "$LOG"; }'
   echo 'restart_services() { echo restart >> "$E/events"; }'
-  echo 'git() { echo "git $*" >> "$E/events"; }'
+  echo 'git() { echo "git $*" >> "$E/events"; if [[ $* == *checkout* ]]; then if [[ ${TARGET_ACTIVATED:-0} == 1 ]]; then touch "$STACK/ops/api-socket-activation-v1"; else rm -f "$STACK/ops/api-socket-activation-v1"; fi; fi; }'
   for ((line = 5; line <= 99; line++)); do echo "# fixture line $line"; done
   echo 'update_ogm(){'
   echo '  local want=$WANT have=$HAVE'
@@ -38,6 +56,10 @@ LINE
   echo 'update_ogm'
 } > "$scratch/auto-update.sh"
 patch --batch --fuzz=0 -d "$scratch" -p0 < "$root/ops/patches/ogm-auto-update-stack-rollback.patch" > /dev/null
+# The incremental patch applies to a host with the existing rollback patch installed.
+if [[ -f $root/ops/patches/ogm-auto-update-api-socket-rollback.patch ]]; then
+  patch --batch --fuzz=0 -d "$scratch" -p0 < "$root/ops/patches/ogm-auto-update-api-socket-rollback.patch"
+fi
 bash -n "$scratch/auto-update.sh"
 export HAVE=old WANT=new
 run() { rm -f "$E/events"; bash "$scratch/auto-update.sh"; }
@@ -73,4 +95,64 @@ grep -q build "$E/events"
 export WANT=bad HAVE=newer; printf '1\n1\n' > "$CHECKS"; : > "$E/attention.log"
 run || true
 grep -q 'stack: P0 bad failed its post-deploy check and the rollback to newer failed too' "$E/attention.log"
+
+# A legacy rollback releases both sockets before starting the old API, allowing it to bind its own ports.
+export WANT=socket-bad HAVE=legacy
+: > "$E/attention.log"
+touch "$E/ogm-api.socket.active" "$E/ogm-api-public.socket.active"
+printf '1\n0\n' > "$CHECKS"
+run
+[[ ! -e $E/ogm-api.socket.active && ! -e $E/ogm-api-public.socket.active ]] || { echo 'legacy rollback left a socket active' >&2; exit 1; }
+python3 - "$E/events" <<'PYTEST'
+import sys
+lines = open(sys.argv[1]).read().splitlines()
+restart = [i for i, line in enumerate(lines) if line == 'restart']
+assert len(restart) == 2
+for socket in ('ogm-api.socket', 'ogm-api-public.socket'):
+    assert restart[0] < lines.index('systemctl --user disable --now ' + socket) < restart[1]
+PYTEST
+
+# A socket enabled for boot but inactive now must also be disabled.
+export WANT=enabled-bad HAVE=legacy TARGET_ACTIVATED=0
+touch "$E/ogm-api.socket.enabled" "$E/ogm-api-public.socket.enabled"
+printf '1\n0\n' > "$CHECKS"
+run
+[[ ! -e $E/ogm-api.socket.enabled && ! -e $E/ogm-api-public.socket.enabled ]]
+
+# A compatible release keeps the sockets open and retains the gap-free behavior.
+export WANT=compatible-bad HAVE=compatible TARGET_ACTIVATED=1
+: > "$E/attention.log"
+touch "$E/ogm-api.socket.active" "$E/ogm-api-public.socket.active"
+printf '1\n0\n' > "$CHECKS"
+run
+[[ -e $E/ogm-api.socket.active && -e $E/ogm-api-public.socket.active ]]
+if grep -q 'systemctl --user disable' "$E/events"; then exit 1; fi
+
+# If a socket cannot be released, do not start a legacy process that cannot bind.
+export WANT=disable-bad HAVE=legacy TARGET_ACTIVATED=0 FAIL_SOCKET=ogm-api.socket
+: > "$E/attention.log"
+printf '1\n0\n' > "$CHECKS"
+run || true
+[[ $(grep -c '^restart$' "$E/events") == 1 ]]
+grep -q 'stack: P0' "$E/attention.log"
+unset FAIL_SOCKET
+
+# An unavailable user manager is also a failed rollback, not a silent bind conflict.
+export WANT=manager-bad FAIL_MANAGER=1
+: > "$E/attention.log"
+printf '1\n0\n' > "$CHECKS"
+run || true
+[[ $(grep -c '^restart$' "$E/events") == 1 ]]
+grep -q 'stack: P0' "$E/attention.log"
+unset FAIL_MANAGER
+
+# A failed individual socket query must also prevent the legacy restart.
+export WANT=query-bad FAIL_QUERY_SOCKET=ogm-api.socket
+: > "$E/attention.log"
+printf '1\n0\n' > "$CHECKS"
+run || true
+[[ $(grep -c '^restart$' "$E/events") == 1 ]]
+grep -q 'stack: P0' "$E/attention.log"
+unset FAIL_QUERY_SOCKET
+
 echo 'auto-update-stack-rollback: ok'

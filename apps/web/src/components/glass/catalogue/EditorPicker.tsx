@@ -26,9 +26,11 @@ export function EditorPicker({
   assets,
   current,
   onAdd,
+  addDisabled = false,
   onUndo,
   onSwap,
   rigSource,
+  rigResources,
   mannequin,
 }: {
   title: string;
@@ -36,9 +38,11 @@ export function EditorPicker({
   assets: readonly EditorPickerAsset[];
   current: EditorAssetSelection;
   onAdd(): void;
+  addDisabled?: boolean;
   onUndo(): void;
   onSwap(selection: EditorAssetSelection): void;
   rigSource?: string;
+  rigResources?: readonly { path: string; url: string }[];
   mannequin?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<EditorAssetSelection>(current);
@@ -79,7 +83,7 @@ export function EditorPicker({
             <PreviewIcon name="compare" />
           </GlassButton>
         )}
-        <GlassButton embedded aria-label="Add from the catalogue" onClick={onAdd}>
+        <GlassButton embedded aria-label="Add from the catalogue" disabled={addDisabled} onClick={onAdd}>
           <PreviewIcon name="add" />
         </GlassButton>
       </header>
@@ -88,6 +92,7 @@ export function EditorPicker({
           key={`${current.id}:${current.clip ?? ''}`}
           source={clips[0]!.source}
           defaultRigSource={rigSource}
+          rigResources={rigResources}
           mannequin={mannequin}
           compact={!compare}
           compare={compare}

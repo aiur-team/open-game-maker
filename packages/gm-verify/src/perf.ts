@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Tier } from '@ogm/contracts';
+import { webTierSchema, type WebTier } from '@ogm/contracts';
 import { devices, type Browser, type Response } from 'playwright';
 
 import { gameUrl, READY_TIMEOUT_MS } from './browser.js';
@@ -9,7 +9,13 @@ import type { PerfResult } from './report.js';
 
 export const DEVICE_ALIASES: Record<string, string> = { iphone13: 'iPhone 13' };
 
-export type PerfOptions = { device?: string; cpu?: number; tier?: Tier; recordDir?: string; readyTimeoutMs?: number };
+export type PerfOptions = {
+  device?: string;
+  cpu?: number;
+  tier?: WebTier;
+  recordDir?: string;
+  readyTimeoutMs?: number;
+};
 
 /** weight.mjs grouping, by URL path and extension. */
 export function resourceType(url: string): string {
@@ -28,6 +34,7 @@ export function resourceType(url: string): string {
  * load video and a timestamped `load.log` (loadrec.mjs).
  */
 export async function measureLoad(browser: Browser, url: string, options: PerfOptions = {}): Promise<PerfResult> {
+  const target = gameUrl(url, webTierSchema.parse(options.tier ?? 'mobile'));
   const deviceName = DEVICE_ALIASES[options.device ?? 'iphone13'] ?? options.device ?? 'iPhone 13';
   const device = devices[deviceName];
   if (!device) throw new Error(`unknown device "${options.device}"`);
@@ -53,7 +60,6 @@ export async function measureLoad(browser: Browser, url: string, options: PerfOp
   });
   try {
     await (await context.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: cpu });
-    const target = gameUrl(url, options.tier ?? 'mobile');
     const timed: Record<'first' | 'cached', { ms: number; net: number; sw: number }> = {
       first: { ms: 0, net: 0, sw: 0 },
       cached: { ms: 0, net: 0, sw: 0 },

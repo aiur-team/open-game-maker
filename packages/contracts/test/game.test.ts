@@ -23,6 +23,15 @@ const control = {
 };
 
 describe('game contract', () => {
+  it.each([null, { lazy: null }, { lazy: { music: null, ambience: { mobile: null, desktop: 1024 } } }])(
+    'preserves explicit defaults in existing asset budgets (%j)',
+    (assetBudgets) => {
+      const doc = { ...manifest(), assetBudgets };
+      expect(gameManifestSchema.parse(doc).assetBudgets).toEqual(assetBudgets);
+      expect(gameJson(doc)).toBe(true);
+    },
+  );
+
   it('validates declared WebAssembly requirements in both manifest validators', () => {
     const valid = { family: 'emscripten', features: ['simd', 'bulk-memory'], threads: false, webgl2: false };
     const hostedRuntime = { apiMajor: 1, minimum: '1.2.0', capabilities: ['core'] };
@@ -141,7 +150,7 @@ describe('game contract', () => {
   });
   it('lists playable modes with a tap path each, so the playtest can reach every one', () => {
     const modes = [
-      { id: 'blobs', label: 'Blobs', tap: 'Play>Endless>Blobs>Play' },
+      { id: 'blobs', label: 'Blobs', tap: 'Play>Endless>Play' },
       { id: 'both', label: 'Both', tap: 'Play>Endless>Both>Play' },
     ];
     expect(gameManifestSchema.parse({ ...manifest(), modes }).modes).toEqual(modes);

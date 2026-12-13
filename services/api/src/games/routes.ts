@@ -29,6 +29,7 @@ import {
   provisionGame,
 } from './games.js';
 import { gameMedia } from './media.js';
+import { mainTrailer, mainTrailers } from './main-trailer.js';
 import { authorizedGameById } from './authorize.js';
 import { gameStats } from './stats.js';
 import { assertGameListable } from './listing.js';
@@ -38,7 +39,13 @@ import { readQaState } from '../qa/state.js';
 import { budgetDefaults } from '../budget/accounts.js';
 import { getBudgetSettings } from '../budget/settings.js';
 import { newGameDailyUsage } from '../jobs/new-game-daily-limit.js';
-import { publicCardMedia, readPublicCardImage } from './public-card.js';
+import {
+  cardTrailerUrl,
+  publicCardMedia,
+  readPublicCardImage,
+  testedTrailerBuilds,
+  viewerTrailerUrl,
+} from './public-card.js';
 import { gameAccesses, playGrants } from './access-batch.js';
 
 export const prefix = '/api/v1';
@@ -259,41 +266,67 @@ const routes = new Hono<ApiBindings>()
             .all()
             .map((row) => row.gameId),
     );
-    return c.json({
-      games: games.map((game) => {
-        const canPlay = authorize(actorFromPrincipal(principal), 'game.play', {
+    const canPlayByGame = new Map(
+      games.map((game) => [
+        game.id,
+        authorize(actorFromPrincipal(principal), 'game.play', {
           ownerId: game.ownerId,
           visibility: game.visibility,
           releaseState: game.releaseState,
           granted: granted.has(game.id),
           gameAccess: access.get(game.id),
-        }).ok;
-        return {
-          ...gameResponse(game),
-          creatorName: creatorNames.get(game.id),
-          ...(canPlay ? {} : { repo: null, ownerId: '' }),
-          canManageAccess: principal.capability === 'creator' && game.ownerId === principal.userId,
-          canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
-            ownerId: game.ownerId,
-            gameAccess: access.get(game.id),
-          }).ok,
-          canManageRelease:
-            principal.capability === 'creator' &&
-            ((game.releaseState === 'coming_soon' &&
-              (principal.platformRole === 'admin' || principal.platformRole === 'maintainer')) ||
-              authorize(actorFromPrincipal(principal), 'game.delist', {
-                ownerId: game.ownerId,
-              }).ok),
-          canPlay,
-          ...(game.releaseState === 'coming_soon'
-            ? publicCardMedia(game.id, cardMedia.get(game.id))
-            : media.get(game.id)),
-          stats: stats.get(game.id),
-          lastPlayedAt: playedAt.get(game.id) ?? null,
-          live: live.has(game.id),
-        };
-      }),
+        }).ok,
+      ]),
+    );
+    const trailerGames = games.filter((game) => game.releaseState === 'coming_soon' && canPlayByGame.get(game.id));
+    const tested = testedTrailerBuilds(
+      c.get('deps'),
+      trailerGames.flatMap((game) => [cardMedia.get(game.id), media.get(game.id)]),
+    );
+    const trailers = new Map<string, string>();
+    const missing: string[] = [];
+    for (const game of trailerGames) {
+      const trailerUrl =
+        cardTrailerUrl(c.get('deps'), game.id, cardMedia.get(game.id), tested) ??
+        viewerTrailerUrl(c.get('deps'), game.id, media.get(game.id), tested);
+      if (trailerUrl) trailers.set(game.id, trailerUrl);
+      else missing.push(game.id);
+    }
+    for (const [gameId, trailer] of await mainTrailers(c.get('deps'), missing)) trailers.set(gameId, trailer.url);
+    const responseGames = games.map((game) => {
+      const canPlay = canPlayByGame.get(game.id) === true;
+      const viewerMedia = media.get(game.id);
+      const card = cardMedia.get(game.id);
+      const trailerUrl = trailers.get(game.id);
+      return {
+        ...gameResponse(game),
+        creatorName: creatorNames.get(game.id),
+        ...(canPlay ? {} : { repo: null, ownerId: '' }),
+        canManageAccess: principal.capability === 'creator' && game.ownerId === principal.userId,
+        canEdit: authorize(actorFromPrincipal(principal), 'game.edit', {
+          ownerId: game.ownerId,
+          gameAccess: access.get(game.id),
+        }).ok,
+        canManageRelease:
+          principal.capability === 'creator' &&
+          ((game.releaseState === 'coming_soon' &&
+            (principal.platformRole === 'admin' || principal.platformRole === 'maintainer')) ||
+            authorize(actorFromPrincipal(principal), 'game.delist', {
+              ownerId: game.ownerId,
+            }).ok),
+        canPlay,
+        ...(game.releaseState === 'coming_soon'
+          ? {
+              ...publicCardMedia(game.id, card),
+              ...(trailerUrl ? { trailerUrl } : {}),
+            }
+          : viewerMedia),
+        stats: stats.get(game.id),
+        lastPlayedAt: playedAt.get(game.id) ?? null,
+        live: live.has(game.id),
+      };
     });
+    return c.json({ games: responseGames });
   })
   .get('/games/:id', async (c) => {
     c.header('Cache-Control', 'no-store');
@@ -309,10 +342,25 @@ const routes = new Hono<ApiBindings>()
         gameAccess,
       }),
     );
+    const [viewerMediaByGame, cardMediaByGame] = await Promise.all([
+      gameMedia(c.get('deps'), [game.id], { principal, headers: c.req.raw.headers }),
+      game.releaseState === 'coming_soon' ? gameMedia(c.get('deps'), [game.id]) : undefined,
+    ]);
+    const viewerMedia = viewerMediaByGame.get(game.id);
+    const card = cardMediaByGame?.get(game.id);
+    const trailerUrl =
+      game.releaseState === 'coming_soon'
+        ? (cardTrailerUrl(c.get('deps'), game.id, card) ??
+          viewerTrailerUrl(c.get('deps'), game.id, viewerMedia) ??
+          (await mainTrailer(c.get('deps'), game.id))?.url)
+        : undefined;
     const media =
       game.releaseState === 'coming_soon'
-        ? publicCardMedia(game.id, (await gameMedia(c.get('deps'), [game.id])).get(game.id))
-        : (await gameMedia(c.get('deps'), [game.id], { principal, headers: c.req.raw.headers })).get(game.id);
+        ? {
+            ...publicCardMedia(game.id, card),
+            ...(trailerUrl ? { trailerUrl } : {}),
+          }
+        : viewerMedia;
     const stats = gameStats(c.get('deps').db, [game]);
     return c.json({
       ...gameResponse(game),

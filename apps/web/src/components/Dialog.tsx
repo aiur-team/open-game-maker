@@ -14,6 +14,7 @@ export function Dialog({
   backdropTheme,
   onClose,
   children,
+  closeOnBackdrop = false,
   role = 'dialog',
 }: {
   title: ReactNode;
@@ -22,6 +23,7 @@ export function Dialog({
   backdropTheme?: string;
   onClose(): void;
   children?: ReactNode;
+  closeOnBackdrop?: boolean;
   /** `alertdialog` for a question that interrupts (a destructive confirm). */
   role?: 'dialog' | 'alertdialog';
 }) {
@@ -44,6 +46,7 @@ export function Dialog({
       return;
     }
     if (event.key !== 'Tab') return;
+    event.stopPropagation();
     const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     if (focusable.length === 0) {
       event.preventDefault();
@@ -72,7 +75,17 @@ export function Dialog({
   };
 
   return createPortal(
-    <div className={backdropClassName} data-ogm-theme={backdropTheme}>
+    <div
+      className={backdropClassName}
+      data-ogm-theme={backdropTheme}
+      onClick={
+        closeOnBackdrop
+          ? (event) => {
+              if (event.target === event.currentTarget) onClose();
+            }
+          : undefined
+      }
+    >
       <section
         ref={dialogRef}
         aria-labelledby={titleId}

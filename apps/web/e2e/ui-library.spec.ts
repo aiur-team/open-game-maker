@@ -163,6 +163,7 @@ test('uses the shared rim on tinted cards as well as ordinary cards', async ({ p
   await installAuthRoutes(page, { signedIn: true });
   await installMe(page, 'admin');
   await page.goto('/admin/ui#cards');
+  await expect(page.getByRole('heading', { name: 'UI library' })).toBeVisible({ timeout: 60_000 });
 
   const cards = page.getByTestId('specimen-glass-pane-dark');
   const plain = cards.locator('.ogm-glass-pane').first();

@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { StoreApi } from 'zustand/vanilla';
+import { createStore } from 'zustand/vanilla';
 
 import type { DesignDoc, GameManifest, PlacementResult, TargetRef } from '@ogm/contracts/browser';
 
@@ -47,7 +47,7 @@ function harness(selection: string[] = []) {
     commitStroke,
     setSelection,
   } as unknown as EditorSessionState;
-  const session = { getState: () => state } as StoreApi<EditorSessionState>;
+  const session = createStore<EditorSessionState>(() => state);
   const frame = {
     applyDesign: vi.fn(),
     pick: vi.fn(),

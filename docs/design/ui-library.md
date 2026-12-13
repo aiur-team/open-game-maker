@@ -20,6 +20,9 @@ Settings. The app starts in dark mode and remembers the theme and last light pal
 exports in `apps/web/src/routes/admin/ui/catalogue.tsx` or its `canvas-catalogue.tsx` collections. The catalogue tests
 check export coverage.
 
+Try a swap and undo with catalogue media in the animation example at `/admin/ui#editor-picker-animation` or the music
+example at `/admin/ui#editor-picker-music`. Changes apply to the example only.
+
 ## Rules (the catalogue repeats them per collection)
 
 - Words on a button: `GlassButton`. An icon alone: `GlassOrb` (needs `aria-label`). One filled (tone) button per view.

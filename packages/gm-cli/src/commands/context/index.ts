@@ -288,8 +288,15 @@ async function collect(
   });
 
   const library = target.labels.some((label) => UI_ROLES.includes(label)) ? readUiLibrary(ctx, gameRoot, root) : null;
+  const uiReview = target.labels.includes('role:ui')
+    ? [
+        '## UI review',
+        '',
+        'In the PR, add `## UI review` with an `Impeccable:` critique line. For an approved design, also add `Design:` with its committed export path. `gm work pr-check` checks this evidence and the game UI library.',
+      ]
+    : [];
   const related = renderRelated(target.number, items);
-  const ui = library ? renderUiLibrary(library) : [];
+  const ui = [...(library ? renderUiLibrary(library) : []), ...(library && uiReview.length ? [''] : []), ...uiReview];
   if (skill !== null) {
     write([...related, ...(related.length > 0 && ui.length > 0 ? [''] : []), ...ui]);
     ctx.out(`gm context: ${items.length} related item(s) for #${ticket} written to ${relative(ctx.cwd, skill)}`);
@@ -298,6 +305,7 @@ async function collect(
   if (ctx.json) {
     for (const item of items) printJson(ctx, item);
     if (library) printJson(ctx, { kind: 'ui-library', ...library });
+    if (uiReview.length) printJson(ctx, { kind: 'ui-review', instructions: uiReview[2] });
     return EXIT.ok;
   }
   if (related.length === 0) ctx.out(`no approved work in game:${slug} relates to #${ticket}`);

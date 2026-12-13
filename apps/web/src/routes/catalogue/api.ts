@@ -18,6 +18,7 @@ export type Asset = {
   title: string;
   kind: string | null;
   cardType?: 'collection';
+  unindexed?: boolean;
   tags?: string[];
   /** Music genres (`describe.genre`), on audio assets. */
   genres?: string[];
@@ -26,7 +27,7 @@ export type Asset = {
   license: string;
   rights: { uses: string[]; attribution: string | null };
   aiGenerated: boolean;
-  usedIn: { game: string }[];
+  usedIn: { game: string; file?: string; line?: number }[];
   previews: {
     thumb?: string;
     specimen?: string;

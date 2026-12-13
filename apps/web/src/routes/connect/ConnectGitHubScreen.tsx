@@ -4,20 +4,24 @@ import { useNavigate, useSearchParams } from 'react-router';
 import {
   connectGitHubInstallation,
   getGitHubStatus,
-  getRepoVisibilityDefault,
   gitHubInstallUrl,
   readGitHubInstallState,
   safeNext,
-  setRepoVisibilityDefault,
-  type RepoVisibility,
+  useSession,
 } from '../../lib/api/auth';
 import { GlassButton, GlassPane } from '../../components/glass/Glass';
 import { GlassOption } from '../../components/glass/GlassMedia';
+import { useRepoVisibilityPreference } from '../../features/settings/useRepoVisibilityPreference';
 import './connect.css';
 
 type Status = { kind: 'loading' | 'disconnected' | 'error' } | { kind: 'connected'; login?: string };
 
 export function ConnectGitHubScreen() {
+  const userId = useSession().data?.user.id;
+  return userId ? <GitHubConnection key={userId} userId={userId} /> : null;
+}
+
+function GitHubConnection({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const next = safeNext(params.get('next'), '/all');
@@ -29,7 +33,7 @@ export function ConnectGitHubScreen() {
     state: params.get('state'),
   }));
   const [status, setStatus] = useState<Status>({ kind: 'loading' });
-  const [visibility, setVisibility] = useState<RepoVisibility>(getRepoVisibilityDefault);
+  const { visibility, chooseVisibility, visibilityError } = useRepoVisibilityPreference();
   const [linking, setLinking] = useState(false);
   const [error, setError] = useState('');
   const mounted = useRef(true);
@@ -46,7 +50,7 @@ export function ConnectGitHubScreen() {
     }
   }, []);
 
-  const finishInstall = useCallback(async (id: string, code: string | null) => {
+  const finishInstall = useCallback(async (id: string, code: string | null, userId: string) => {
     setStatus({ kind: 'loading' });
     // A callback without a code means the App did not request user authorization, so ownership cannot be proven.
     if (code === null) {
@@ -55,7 +59,7 @@ export function ConnectGitHubScreen() {
       return;
     }
     try {
-      const account = await connectGitHubInstallation(id, code);
+      const account = await connectGitHubInstallation(id, code, userId);
       if (mounted.current) setStatus({ kind: 'connected', login: account.login });
     } catch {
       if (!mounted.current) return;
@@ -73,10 +77,10 @@ export function ConnectGitHubScreen() {
       if (callback.state !== null) {
         // GitHub came back (an org install awaiting approval brings no installation_id). Drop the one-shot
         // callback parameters so a reload never replays them.
-        const returnedNext = readGitHubInstallState(callback.state);
+        const returnedNext = readGitHubInstallState(callback.state, userId);
         navigate(`/connect/github?next=${encodeURIComponent(safeNext(returnedNext, '/all'))}`, { replace: true });
         void (callback.installationId && returnedNext !== null
-          ? finishInstall(callback.installationId, callback.code)
+          ? finishInstall(callback.installationId, callback.code, userId)
           : loadStatus());
       } else {
         void loadStatus();
@@ -85,7 +89,7 @@ export function ConnectGitHubScreen() {
     return () => {
       mounted.current = false;
     };
-  }, [callback, finishInstall, loadStatus, navigate]);
+  }, [callback, finishInstall, loadStatus, navigate, userId]);
 
   // Back from GitHub restores this page from the back/forward cache with the button still disabled.
   useEffect(() => {
@@ -98,7 +102,7 @@ export function ConnectGitHubScreen() {
 
   function connect() {
     setError('');
-    const url = gitHubInstallUrl(next);
+    const url = gitHubInstallUrl(next, userId);
     if (!url) {
       setError('Could not connect GitHub.');
       return;
@@ -107,13 +111,14 @@ export function ConnectGitHubScreen() {
     window.location.assign(url);
   }
 
-  function choose(value: RepoVisibility) {
-    setVisibility(value);
-    setRepoVisibilityDefault(value);
-  }
-
   return (
-    <main className="auth-screen connect-screen">
+    <main
+      className="auth-screen connect-screen"
+      onKeyDown={(event) => {
+        // Preserve native Enter activation before spatial navigation handles the key.
+        if (event.key === 'Enter') event.stopPropagation();
+      }}
+    >
       <GlassPane strong className="auth-card connect-card">
         <h1>Connect GitHub</h1>
 
@@ -145,16 +150,21 @@ export function ConnectGitHubScreen() {
                 icon={null}
                 accent="info"
                 selected={visibility === 'public'}
-                onClick={() => choose('public')}
+                onClick={() => chooseVisibility('public')}
               />
               <GlassOption
                 label="Private"
                 icon={null}
                 accent="info"
                 selected={visibility === 'private'}
-                onClick={() => choose('private')}
+                onClick={() => chooseVisibility('private')}
               />
             </fieldset>
+            {visibilityError && (
+              <p className="auth-error" role="alert">
+                {visibilityError}
+              </p>
+            )}
             <GlassButton tone="go" size="lg" block onClick={() => navigate(next, { replace: true })}>
               Continue
             </GlassButton>

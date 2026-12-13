@@ -1,14 +1,71 @@
-.scope-body {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--allowlist-offset) + 76px);
-  bottom: 0;
-  overflow: auto;
-  padding: 0 14px calc(var(--safe-b) + 24px);
+.scope-screen {
   display: flex;
   flex-direction: column;
-  gap: 18px;
+}
+.scope-toolbar {
+  --ogm-orb-md: 44px;
+  display: grid;
+  grid-template-areas: 'back title save' 'tabs tabs tabs';
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  flex: none;
+  padding: calc(var(--safe-t) + 14px) max(14px, var(--safe-r)) 0 max(14px, var(--safe-l));
+}
+.scope-toolbar h1 {
+  grid-area: title;
+  min-width: 0;
+  overflow: hidden;
+  margin: 0;
+  font: 700 26px/1.1 var(--display);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.scope-back {
+  grid-area: back;
+}
+.scope-save {
+  grid-area: save;
+}
+.scope-tabs {
+  grid-area: tabs;
+}
+.scope-body {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 14px max(14px, var(--safe-r)) calc(var(--safe-b) + 96px) max(14px, var(--safe-l));
+  scrollbar-width: none;
+}
+.scope-choice-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-content: start;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.scope-choice-grid > li {
+  min-width: 0;
+}
+@media (min-width: 760px) {
+  .scope-toolbar {
+    grid-template-areas: 'back title tabs save';
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
+    padding-top: calc(var(--safe-t) + 10px);
+  }
+  .scope-tabs {
+    min-width: 230px;
+  }
+  .scope-body {
+    padding-top: 10px;
+  }
+  .scope-choice-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+  }
 }
 .scope-body h2 {
   display: flex;
@@ -44,7 +101,7 @@
   grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
   gap: 10px;
 }
-.scope-pack {
+.scope-card {
   padding: 8px;
   display: flex;
   flex-direction: column;

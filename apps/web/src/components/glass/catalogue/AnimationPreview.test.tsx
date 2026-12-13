@@ -46,6 +46,26 @@ it('uses the supplied compatible stand-in as the default animation model', () =>
   view.unmount();
 });
 
+it('passes the default rig companions separately from animation companions', () => {
+  const clipResources = [{ path: 'clip.bin', url: '/api/catalog/clip-file' }];
+  const rigResources = [{ path: 'hero.bin', url: '/api/catalog/hero-file' }];
+  render(
+    <AnimationPreview
+      source="/clip/model.gltf"
+      defaultRigSource="/hero/model.gltf"
+      rigResources={rigResources}
+      clips={[{ name: 'Walk', duration_s: 1, resources: clipResources }]}
+    />,
+  );
+  expect(stages.instances[0]!.load).toHaveBeenCalledWith(
+    '/clip/model.gltf',
+    'Walk',
+    '/hero/model.gltf',
+    clipResources,
+    rigResources,
+  );
+});
+
 it('loads the resources belonging to each selected animation source', () => {
   const clips = [
     { name: 'Idle', duration_s: 1, source: '/one.gltf', resources: [{ path: 'one.bin', url: '/one.bin' }] },
