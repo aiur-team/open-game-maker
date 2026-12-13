@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { AgentConversationSchema, type AgentConversation, type AgentConversationStart } from './agent-conversation.js';
+import { ConfiguredModelRoutesSchema, type ConfiguredModelRoutes } from './configured-models.js';
 import { AiurConfigError, AiurHttpError, AiurUnavailableError } from './errors.js';
 import {
   CancelResultSchema,
@@ -96,6 +97,7 @@ export type DecisionMediaFile = { mime: string; body: ReadableStream<Uint8Array>
 export interface AiurClient {
   readonly baseUrl: string;
   startAgentConversation(request: AgentConversationStart, signal?: AbortSignal): Promise<AgentConversation>;
+  configuredModelRoutes(signal?: AbortSignal): Promise<ConfiguredModelRoutes>;
   state(signal?: AbortSignal): Promise<AiurState>;
   issue(id: string): Promise<IssueEntry>;
   usage(id: string): Promise<TicketUsage>;
@@ -267,6 +269,10 @@ export function createAiurClient(
         signal,
       });
       return parseContract(AgentConversationSchema, body);
+    },
+    async configuredModelRoutes(signal) {
+      const { body } = await fetchResponse('GET', '/api/v1/models', { signal: signal ?? AbortSignal.timeout(15_000) });
+      return parseContract(ConfiguredModelRoutesSchema, body);
     },
     async buildOrderFeatures(signal) {
       const { body } = await fetchResponse('POST', '/api/v1/control', {

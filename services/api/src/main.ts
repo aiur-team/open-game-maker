@@ -134,6 +134,7 @@ const deps: AppDeps = {
     newGameLogoWorkspace: env.OGM_NEW_GAME_LOGO_WORKSPACE,
     assetsRoot: env.OGM_ASSETS_ROOT,
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
+    gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,
     vapidKeyFile: env.OGM_VAPID_KEY_FILE,
     assetWatchToken: env.OGM_ASSET_WATCH_TOKEN,

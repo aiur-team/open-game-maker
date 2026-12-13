@@ -13,48 +13,39 @@ type NewGameTestApi = {
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-test('phone multi-pick announces capacity and shows the prototype limit', async ({ page, isMobile }, testInfo) => {
+test('phone genre picker fills its capacity dots and locks unpicked tiles', async ({ page, isMobile }, testInfo) => {
   testInfo.setTimeout(90_000);
   test.skip(!isMobile, 'phone screenshot acceptance path');
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
   const adventure = await openReadyNewGame(page);
-  const capacity = page.locator('.new-pick-capacity');
+  const capacity = page.locator('footer .ogm-selection-dots');
 
-  await expect(capacity).toBeAttached();
+  await expect(capacity).toBeVisible();
   await expect(capacity).toHaveAccessibleName('0 of 3 picked');
-  await expect(page.getByText('Pick up to 3')).toBeVisible();
+  await expect(page.locator('footer').getByText('Pick up to 3')).toBeVisible();
+  await expect(capacity.locator('span')).toHaveCount(3);
   await attachScreenshot(page, testInfo, 'pick-capacity-0');
 
   await selectOption(page, adventure, 'genre', 'adventure');
   await selectOption(page, page.getByRole('button', { name: 'RPG' }), 'genre', 'rpg');
   await expect(capacity).toHaveAccessibleName('2 of 3 picked');
+  await expect(capacity.locator('.filled')).toHaveCount(2);
   await attachScreenshot(page, testInfo, 'pick-capacity-2');
 
   await selectOption(page, page.getByRole('button', { name: 'Puzzle' }), 'genre', 'puzzle');
   await expect(capacity).toHaveAccessibleName('3 of 3 picked');
+  await expect(capacity.locator('.filled')).toHaveCount(3);
   await attachScreenshot(page, testInfo, 'pick-capacity-3');
 
   const sports = page.getByRole('button', { name: 'Sports' });
-  const overflowFeedback = await sports.evaluate(async (button) => {
-    button.click();
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    const selected = Array.from(document.querySelectorAll<HTMLButtonElement>('.new-glass-option[aria-pressed="true"]'));
-
-    return {
-      rejectedPressed: button.getAttribute('aria-pressed'),
-      selectedCount: selected.length,
-      selectedShakeCount: selected.filter((tile) => tile.classList.contains('new-limit-shake')).length,
-      animationName: selected[0] ? getComputedStyle(selected[0]).animationName : '',
-    };
-  });
-
-  expect(overflowFeedback).toEqual({
-    rejectedPressed: 'false',
-    selectedCount: 3,
-    selectedShakeCount: 3,
-    animationName: 'new-limit-pulse-a',
-  });
+  await expect(sports).toBeDisabled();
+  await expect(sports).toHaveCSS('opacity', '0.45');
+  await expect(adventure).toBeEnabled();
+  await adventure.click();
+  await expect(sports).toBeEnabled();
+  await expect(sports).toHaveCSS('opacity', '1');
+  await selectOption(page, sports, 'genre', 'sports');
 });
 
 test('phone creation flow reaches scope admission and queues at reset', async ({ page, isMobile }) => {
@@ -454,9 +445,9 @@ const aiStyleCatalog = [
   },
 ];
 
-// Kevin approved the form on 2026-12-03 asking that its titles be centered: the title sits on the screen's centre line,
-// not in the space left beside Back, and a long title must not run into Back.
-test('form step titles and questions are centered on the screen', async ({ page }, testInfo) => {
+// Kevin's centered headings put the title on the screen's centre line. The approved compact Sound layout puts
+// its heading alongside Back on the left and leaves room for the search field on the right.
+test('form step titles and questions follow the approved alignment', async ({ page }, testInfo) => {
   test.setTimeout(600_000);
   test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport');
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
@@ -468,18 +459,20 @@ test('form step titles and questions are centered on the screen', async ({ page 
     'genre',
     'vibe',
     'family',
-    'sound',
-    'view',
     'world',
     'players',
     'adjust',
     'summary',
     'fonts',
+    'sound',
     'logo',
     'talk',
   ]) {
     await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.__ogmHost?.get('new') !== undefined);
+    await page.waitForFunction(
+      (key) => (window.__ogmHost?.get('new') as NewGameTestApi | undefined)?.step === key,
+      step,
+    );
     for (const viewport of [
       { width: 390, height: 844 },
       { width: 844, height: 390 },
@@ -495,18 +488,42 @@ test('form step titles and questions are centered on the screen', async ({ page 
         return range.getBoundingClientRect().left;
       });
 
-      expect(Math.abs(titleBox!.x + titleBox!.width / 2 - viewport.width / 2), step).toBeLessThanOrEqual(1);
+      const compactSound = step === 'sound' && viewport.height <= 480;
+      if (compactSound) {
+        const search = await page.locator('.new-sound-browser > .catalogue-search').boundingBox();
+        expect(titleBox!.x + titleBox!.width, step).toBeLessThanOrEqual(search!.x);
+        await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeHidden();
+        const next = await page.getByRole('button', { name: 'Next', exact: true }).boundingBox();
+        expect(next!.x).toBeGreaterThan(search!.x + search!.width);
+        expect(Math.abs(next!.y - backBox!.y)).toBeLessThanOrEqual(8);
+      } else {
+        expect(Math.abs(titleBox!.x + titleBox!.width / 2 - viewport.width / 2), step).toBeLessThanOrEqual(1);
+      }
+      if (step === 'sound' && !compactSound) {
+        const footer = page.locator('.new-game-foot');
+        const results = page.locator('.new-sound-browser .asset-browser-body');
+        const [skip, next, list] = await Promise.all([
+          footer.getByRole('button', { name: 'Skip', exact: true }).boundingBox(),
+          footer.getByRole('button', { name: 'Next', exact: true }).boundingBox(),
+          results.boundingBox(),
+        ]);
+        expect(skip!.y).toBe(next!.y);
+        expect(viewport.height - next!.y - next!.height).toBeCloseTo(26, 0);
+        expect(list!.y + list!.height).toBeGreaterThan(next!.y + next!.height);
+        await expect(footer).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+        await expect(footer).toHaveCSS('background-image', 'none');
+      }
       expect(textLeft, step).toBeGreaterThanOrEqual(backBox!.x + backBox!.width);
       const question = page.locator('.new-ask:visible');
-      // The talk step asks nothing above its chat (Kevin 2026-12-10: one chat screen, no helper text);
-      // the Sound step's artboard (NgSoundA) has no question line either (core #1693).
-      if (['genre', 'vibe', 'family', 'view', 'world', 'players'].includes(step)) {
+      if (['vibe', 'family', 'world', 'players'].includes(step)) {
         await expect(question).toHaveCount(1);
         const box = await question.boundingBox();
         expect(Math.abs(box!.x + box!.width / 2 - viewport.width / 2), step).toBeLessThanOrEqual(1);
         await expect(question).toHaveCSS('text-align', 'center');
+      } else if (['genre', 'sound', 'talk'].includes(step)) {
+        await expect(question).toHaveCount(0);
       }
-      if (viewport.width === 844) {
+      if (viewport.width === 844 && !compactSound) {
         await page.evaluate(() => {
           document.documentElement.style.setProperty('--safe-l', '48px');
           document.documentElement.style.setProperty('--safe-r', '16px');
@@ -523,7 +540,7 @@ test('form step titles and questions are centered on the screen', async ({ page 
           document.documentElement.style.removeProperty('--safe-r');
         });
       }
-      if (viewport.width === 390 && (step === 'view' || step === 'world')) {
+      if (viewport.width === 390 && step === 'world') {
         const controls = page.locator('.new-back, .new-dots, .new-option-grid, .new-game-foot');
         const afterBoxes = await controls.evaluateAll((elements) =>
           elements.map((element) => element.getBoundingClientRect().toJSON()),

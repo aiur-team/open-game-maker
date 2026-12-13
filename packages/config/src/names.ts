@@ -379,6 +379,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'api + games-host serve game artifacts only for released builds (default false until #1505)',
   },
   {
+    name: 'OGM_GAME_RELEASE_CHECK',
+    unit: 'api',
+    kind: 'bool',
+    doc: 'hold game releases for the real-path check (default false, requires the artifact release gate)',
+  },
+  {
     name: 'OGM_REQUIRE_GAME_GRANTS',
     unit: 'shared',
     kind: 'bool',

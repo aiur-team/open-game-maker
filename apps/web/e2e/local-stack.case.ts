@@ -203,7 +203,7 @@ for (const viewport of [
               new URL(response.url()).pathname === '/api/v1/new-game/logos' && response.request().method() === 'POST',
           );
         const defaultLogo = nextLogoRequest();
-        await tap('Skip');
+        await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
         await expect(page.getByRole('heading', { name: 'Logo' })).toBeVisible();
         let logoRequest = await defaultLogo;
         expect(logoRequest.status()).toBe(202);

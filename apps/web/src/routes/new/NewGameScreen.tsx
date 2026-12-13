@@ -5,8 +5,19 @@ import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
 import { GENRE_SUGGESTED_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
 
 import { registerTestApi } from '../../app/testHook';
-import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
-import { CatalogueIcon, GlassButton, GlassOrb, GlassStepDots, type AssetBrowserItem } from '../../components/glass';
+import { AssetBrowser, type SoundRatings } from '../../components/asset-browser/AssetBrowser';
+import { Icon } from '../../components/Icon';
+import {
+  CatalogueIcon,
+  CatalogueSearch,
+  GlassButton,
+  GlassOrb,
+  GlassSelectionDots,
+  GlassStepDots,
+  type AssetBrowserItem,
+} from '../../components/glass';
+import { activateGlassOnEnter } from '../../components/glass/activation';
+import type { AssetBrowserVote } from '../../components/glass/asset-browser/types';
 import { newGameAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
 import { ScopeChat } from '../../features/scope-chat';
 import { CatalogueDetailScreen } from '../catalogue-detail/CatalogueDetailScreen';
@@ -21,6 +32,7 @@ import { useNewGameLogo } from './new-game-logo';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
 import { StyleStep } from './StyleStep';
+import { GenreFooter } from './GenreFooter';
 import {
   STEP_ORDER,
   STATIC_STEPS,
@@ -64,14 +76,19 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
   const [fonts, setFonts] = useState<NonNullable<ScopeChoices['fonts']>>({});
   const [assetPicks, setAssetPicks] = useState<readonly AssetBrowserItem[]>([]);
   const [soundPicks, setSoundPicks] = useState<readonly AssetBrowserItem[]>([]);
+  const [soundRatings, setSoundRatings] = useState<SoundRatings>({});
+  const [soundSearch, setSoundSearch] = useState('');
+  const [soundQuery, setSoundQuery] = useState('');
   const [assetPath, setAssetPath] = useState<readonly string[]>();
   const [soundPath, setSoundPath] = useState<readonly string[]>(['audio']);
   const browser = useRef<HTMLDivElement>(null);
   const adjust = useMemo(() => {
     const result = emptyAdjustSelection();
     for (const { id } of [...assetPicks, ...soundPicks]) result.asset[id] = 'want';
+    for (const { id, kind } of Object.values(soundRatings)) if (kind) result.asset[id] = kind;
     return result;
-  }, [assetPicks, soundPicks]);
+  }, [assetPicks, soundPicks, soundRatings]);
+  const soundPacks = useRef(new Map<string, string>());
   const [previewId, setPreviewId] = useState<string>();
   const [summaryReady, setSummaryReady] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -84,7 +101,8 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
   const adjustStyles = useMemo(() => adjustStyleChoices(catalog.data ?? []), [catalog.data]);
   const step = validStep(search.get('step'));
   const stepIndex = STEP_ORDER.indexOf(step);
-  const assetStep = step === 'adjust' || step === 'sound';
+  const soundStep = step === 'sound';
+  const assetStep = step === 'adjust' || soundStep;
   const picks = step === 'sound' ? soundPicks : assetPicks;
   const setPicks = step === 'sound' ? setSoundPicks : setAssetPicks;
   const selectedFamily = families.find(({ id }) => id === choices.family?.picks[0]);
@@ -147,7 +165,7 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
     const logoSelection = await logo.finishSelection(title);
     try {
       gameId = await ensureGame(choices, { title, logo: logoSelection });
-      const inventory = await loadAdjustInventory(adjust, adjustStyles, true);
+      const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks.current });
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
     } catch (error) {
       const refusal = admissionRefusal(error);
@@ -186,6 +204,11 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
     const timeout = window.setTimeout(() => setLimitFeedback(0), 300);
     return () => window.clearTimeout(timeout);
   }, [limitFeedback]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setSoundQuery(soundSearch), 250);
+    return () => window.clearTimeout(timeout);
+  }, [soundSearch]);
 
   const go = (next: StepKey) => {
     if (next === 'summary') setSummaryReady(false);
@@ -247,18 +270,43 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
       : stepDefinition(step, families, availableSettings, worldImage);
   const selected = current ? (choices[current.key] ?? { picks: [] }) : undefined;
   const count = selected ? selected.picks.length + (selected.other ? 1 : 0) : 0;
+  const genre = step === 'genre' ? STATIC_STEPS.genre : undefined;
+  const genreFull = genre !== undefined && count >= genre.max;
+  const canvasHeader = genre !== undefined || soundStep;
   const next = () => go(STEP_ORDER[stepIndex + 1] ?? 'talk');
-  const dots = <GlassStepDots appearance="new-game" step={stepIndex + 1} total={STEP_ORDER.length} />;
+  const soundNotes = soundReviewNotes(soundRatings);
+  const rateSound = (items: readonly AssetBrowserItem[], vote?: AssetBrowserVote | null, note?: string) => {
+    const updated = { ...soundRatings };
+    const at = new Date().toISOString();
+    for (const { id, name, image } of items) {
+      const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
+      const text = note === undefined ? updated[id]?.note : note;
+      if (kind || text) updated[id] = { id, name, image, kind, note: text, at, pending: false };
+      else delete updated[id];
+    }
+    if ([scopeChoicesFrom(choices).other, ...soundReviewNotes(updated)].filter(Boolean).join('\n').length > 2000)
+      return false;
+    for (const { id, packId } of items) if (packId) soundPacks.current.set(id, packId);
+    setSoundRatings(updated);
+    return true;
+  };
+  const dots = (
+    <GlassStepDots appearance={canvasHeader ? 'canvas' : 'new-game'} step={stepIndex + 1} total={STEP_ORDER.length} />
+  );
 
   return (
-    <section className={`new-game-screen${assetStep ? ' new-game-asset-step' : ''}`}>
-      {assetStep ? (
+    <section
+      className={`new-game-screen${assetStep ? ' new-game-asset-step' : ''}`}
+      data-step={step}
+      onKeyDown={canvasHeader ? activateGlassOnEnter : undefined}
+    >
+      {step === 'adjust' ? (
         <header className="new-asset-head">
           <GlassOrb aria-label="Back" onClick={back}>
             <CatalogueIcon name="back" size={20} />
           </GlassOrb>
           <div>
-            <h1>{step === 'sound' ? 'Sound' : 'Assets'}</h1>
+            <h1>Assets</h1>
             {dots}
           </div>
           <GlassOrb aria-label={picks.length ? 'Next' : 'Skip'} tone="info" onClick={next} disabled={!!previewId}>
@@ -266,20 +314,28 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
           </GlassOrb>
         </header>
       ) : (
-        <header className="new-game-head">
+        <header className={canvasHeader ? 'new-game-head new-canvas-head' : 'new-game-head'}>
           <div className="new-head-back">
-            <GlassButton className="new-back" size="sm" onClick={back} disabled={finishing}>
-              Back
-            </GlassButton>
+            {canvasHeader ? (
+              <GlassOrb size="md" aria-label="Back" onClick={back} disabled={finishing}>
+                <Icon name="caretLeft" />
+              </GlassOrb>
+            ) : (
+              <GlassButton className="new-back" size="sm" onClick={back} disabled={finishing}>
+                Back
+              </GlassButton>
+            )}
           </div>
           <h1>
             {step === 'talk'
               ? 'Talk it through'
               : step === 'fonts'
                 ? 'Fonts'
-                : step === 'summary'
-                  ? 'Start with'
-                  : current?.title}
+                : soundStep
+                  ? 'Sound'
+                  : step === 'summary'
+                    ? 'Start with'
+                    : current?.title}
           </h1>
           {dots}
         </header>
@@ -287,7 +343,6 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
 
       <div
         className="new-game-body"
-        data-step={step}
         style={{ '--new-color': STEP_COLORS[step as ChoiceKey] } as CSSProperties & { '--new-color'?: string }}
       >
         {step === 'talk' ? (
@@ -296,6 +351,7 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
             fonts={fonts}
             camera={camera}
             title={logo.confirmed?.title}
+            soundNotes={soundNotes}
             onFinish={finish}
             onSession={(sessionId) => {
               testState.sessionId = sessionId;
@@ -303,14 +359,29 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
           />
         ) : assetStep ? (
           <>
-            <div className="new-asset-browser" ref={browser} hidden={!!previewId}>
+            <div
+              className={soundStep ? 'new-asset-browser new-sound-browser' : 'new-asset-browser'}
+              ref={browser}
+              hidden={!!previewId}
+            >
+              {soundStep && (
+                <CatalogueSearch
+                  searchLabel="Search music and sound effects"
+                  value={soundSearch}
+                  onChange={setSoundSearch}
+                />
+              )}
               <AssetBrowser
                 key={step}
                 surface="newgame"
                 use="in-game"
-                initialPath={step === 'sound' ? soundPath : (assetPath ?? initialVisualPath(selectedFamily?.familyId))}
-                onPathChange={step === 'sound' ? setSoundPath : setAssetPath}
-                kinds={step === 'sound' ? SOUND_KINDS : undefined}
+                initialPath={soundStep ? soundPath : (assetPath ?? initialVisualPath(selectedFamily?.familyId))}
+                onPathChange={soundStep ? setSoundPath : setAssetPath}
+                query={soundStep ? soundQuery : undefined}
+                kinds={soundStep ? SOUND_KINDS : undefined}
+                audioLayout={soundStep || undefined}
+                soundRatings={soundStep ? soundRatings : undefined}
+                onSoundRate={soundStep ? rateSound : undefined}
                 initialSelection={picks}
                 onSelectionChange={setPicks}
                 onOpenAsset={(asset) => {
@@ -335,6 +406,7 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
           <AdjustSummary
             styles={adjustStyles}
             selection={adjust}
+            assetPacks={soundPacks.current}
             allowAiGenerated={true}
             onEdit={() => go('adjust')}
             onReady={setSummaryReady}
@@ -353,8 +425,8 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
           />
         ) : (
           <>
-            <p className="new-ask">{current?.ask}</p>
-            {current?.hint ? <p className="new-hint">{current.hint}</p> : null}
+            {!genre && <p className="new-ask">{current?.ask}</p>}
+            {!genre && current?.hint && <p className="new-hint">{current.hint}</p>}
             {step === 'family' && catalog.isError ? (
               <p className="new-retry" role="alert">
                 Style choices are unavailable. <GlassButton onClick={() => void catalog.refetch()}>Retry</GlassButton>
@@ -392,20 +464,27 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
                 aria-label={current?.ask}
                 data-layout={step === 'world' ? 'tiles' : undefined}
               >
-                {current?.options.map((item) => (
-                  <OptionTile
-                    key={item.id}
-                    {...item}
-                    pressed={selected?.picks.includes(item.id) ?? false}
-                    limitFeedback={limitFeedback}
-                    onToggle={() => toggle(current.key, item.id, current.max)}
-                  />
-                ))}
+                {current?.options.map((item) => {
+                  const pressed = selected?.picks.includes(item.id) ?? false;
+                  return (
+                    <OptionTile
+                      key={item.id}
+                      {...item}
+                      pressed={pressed}
+                      glossy={Boolean(genre)}
+                      disabled={item.disabled || (genreFull && !pressed)}
+                      limitFeedback={limitFeedback}
+                      onToggle={() => toggle(current.key, item.id, current.max)}
+                    />
+                  );
+                })}
                 {current && current.key !== 'world' ? (
                   <OtherTile
                     title={current.title}
                     value={selected?.other}
                     full={count >= current.max}
+                    glossy={Boolean(genre)}
+                    disabled={genreFull && !selected?.other}
                     limitFeedback={limitFeedback}
                     onFull={rejectLimit}
                     onChange={(other) =>
@@ -415,14 +494,37 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
                 ) : null}
               </div>
             )}
-            {current && current.max > 1 && current.key !== 'world' ? (
-              <PickCapacity count={count} max={current.max} />
-            ) : null}
+            {current?.key === 'vibe' && <GlassSelectionDots count={count} max={current.max} className="sr" />}
           </>
         )}
       </div>
 
-      {step !== 'talk' && !assetStep ? (
+      {genre ? (
+        <GenreFooter
+          count={count}
+          onSkip={() => {
+            if (count) setChoice('genre', { picks: [] });
+            next();
+          }}
+          onNext={next}
+        />
+      ) : soundStep && !previewId ? (
+        <footer className="new-game-foot">
+          <GlassButton className="new-sound-skip" size="lg" onClick={next}>
+            Skip
+          </GlassButton>
+          <GlassButton
+            className="new-sound-next"
+            tone="info"
+            size="lg"
+            shape="compact-orb"
+            aria-label="Next"
+            onClick={next}
+          >
+            <Icon name="arrowRight" />
+          </GlassButton>
+        </footer>
+      ) : step !== 'talk' && !assetStep ? (
         <footer className="new-game-foot">
           <GlassButton
             className="new-next"
@@ -443,14 +545,15 @@ export function NewGameScreen({ visible = true }: { visible?: boolean }) {
   );
 }
 
-function PickCapacity({ count, max }: { count: number; max: number }) {
-  return (
-    <div className="new-pick-capacity" role="img" aria-label={`${count} of ${max} picked`}>
-      {Array.from({ length: max }, (_, index) => (
-        <i className={index < count ? 'filled' : ''} aria-hidden="true" key={index} />
-      ))}
-    </div>
-  );
+function soundReviewNotes(ratings: SoundRatings): string[] {
+  const tracksByNote = new Map<string, string[]>();
+  for (const { id, name, note } of Object.values(ratings)) {
+    if (!note) continue;
+    const names = tracksByNote.get(note) ?? [];
+    names.push(`${name} [${id}]`);
+    tracksByNote.set(note, names);
+  }
+  return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
 }
 
 function thumbnail(packs: CatalogPack[], matches: (pack: CatalogPack) => boolean): string | null {
@@ -505,6 +608,7 @@ function TalkStep({
   fonts,
   camera,
   title,
+  soundNotes,
   onFinish,
   onSession,
 }: {
@@ -512,6 +616,7 @@ function TalkStep({
   fonts: NonNullable<ScopeChoices['fonts']>;
   camera?: string;
   title?: string;
+  soundNotes: readonly string[];
   onFinish(input: {
     gameId: string;
     sessionId: string;
@@ -528,6 +633,11 @@ function TalkStep({
     if (choice?.other) labels.push(`“${choice.other}”`);
     return labels.length > 0 ? [{ key, labels }] : [];
   });
+  const scopeChoices = scopeChoicesFrom(choices, camera, Object.keys(fonts).length ? fonts : undefined, title);
+  const context = [scopeChoices.other, ...soundNotes].filter(Boolean).join('\n');
+  if (context.length > 2000) {
+    return <p role="alert">Go back and shorten your custom answers to fit everything in the brief.</p>;
+  }
   return (
     <>
       {rows.length > 0 ? (
@@ -543,7 +653,7 @@ function TalkStep({
       ) : null}
       <ScopeChat
         gameId="new-draft"
-        choices={scopeChoicesFrom(choices, camera, Object.keys(fonts).length ? fonts : undefined, title)}
+        choices={{ ...scopeChoices, ...(context && { other: context }) }}
         onFinish={onFinish}
         onSession={onSession}
       />

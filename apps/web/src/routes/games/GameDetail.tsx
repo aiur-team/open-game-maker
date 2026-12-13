@@ -184,7 +184,7 @@ export function GameDetail({
             {tags.map((tag, index) => (
               <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
                 <Icon name={tagArtwork(tag.key)} />
-                {tag.label}
+                <span>{tag.label}</span>
               </li>
             ))}
           </ul>
@@ -198,7 +198,9 @@ export function GameDetail({
             onClick={onPlay}
             disabled={editLoading || game.canPlay === false}
           >
-            Play
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+            </svg>
           </GlassButton>
           {edit && (
             <GlassButton

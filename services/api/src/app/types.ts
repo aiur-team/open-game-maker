@@ -47,6 +47,7 @@ export interface AppDeps {
     assetsRoot?: string;
     // Off until #1505 ships private releases and their backfill: the game's tested main build is its playable build.
     artifactReleaseGate?: boolean;
+    gameReleaseCheck?: boolean;
     requireGameGrants?: boolean;
     vapidKeyFile: string;
     assetWatchToken?: string;
