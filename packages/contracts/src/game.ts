@@ -6,9 +6,10 @@ import { controlSetSchema, MAX_PLAYERS, touchIconSchema, vec3Schema, viewIdSchem
 import { netManifestSchema } from './net.js';
 import type { SceneHead, SceneRef } from './scene.js';
 import { ownedDataSchema } from './owned-data.js';
-import { portableManifestSchema } from './portable.js';
+import { portableManifestSchema, type TextEntryOptions } from './portable.js';
 
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
+export type { TextEntryOptions } from './portable.js';
 
 /* Manifest strings are rendered as text by consumers (A4 §4 rule 3); caps keep them bounded. */
 const title = z.string().min(1).max(80);
@@ -689,6 +690,8 @@ export interface HostApi {
    * has no sheet (`capabilities.has('host.runOptions')` is false).
    */
   runOptions?(options: { title: string; options: readonly string[] }): Promise<boolean>;
+  /** Open the host's text grid. Resolves with the accepted text, or null on cancellation. */
+  textEntry?: { open(options: TextEntryOptions): Promise<string | null> };
   /**
    * The host Back button. An open `createMenu` menu shows it without being asked, unless it is the `rootScreen`;
    * enable it for any other screen. Back runs these handlers while enabled, else the menu's `onBack`, else the game

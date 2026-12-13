@@ -34,7 +34,8 @@ import {
   netStartSchema,
   netStatePayloadSchema,
 } from './net.js';
-import { textEntryKindSchema } from './portable.js';
+import { textEntryOptionsSchema, textEntryValueSchema } from './portable.js';
+export { textEntryOptionsSchema } from './portable.js';
 
 /** Wire-protocol major; separate from the npm version. */
 export const SDK_PROTOCOL = 1;
@@ -88,7 +89,6 @@ export const phaseSchema = z.enum(['editing', 'migrating', 'playing', 'pausedFor
 export type Phase = z.infer<typeof phaseSchema>;
 
 const empty = z.looseObject({});
-const textEntryLength = 256;
 const webpData = z
   .string()
   .max(32_768)
@@ -134,7 +134,7 @@ export const hostToGameSchema = z
     envelope('lifecycle.resume', empty),
     envelope('lifecycle.suspend', empty),
     envelope('host.quit', empty),
-    envelope('host.textEntry.result', z.looseObject({ value: z.string().max(textEntryLength).nullable() })).extend({
+    envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
     }),
     envelope(
@@ -369,15 +369,7 @@ const readyManifestSchema = builtGameManifestSchema.extend({
 export const gameToHostSchema = z
   .discriminatedUnion('t', [
     envelope('lifecycle.suspend.ack', empty).extend({ replyTo: messageId }),
-    envelope(
-      'host.textEntry.open',
-      z.looseObject({
-        kind: textEntryKindSchema,
-        maxLength: z.number().int().min(1).max(textEntryLength),
-        charset: z.string().min(1).max(textEntryLength).optional(),
-        initial: z.string().max(textEntryLength).optional(),
-      }),
-    ),
+    envelope('host.textEntry.open', textEntryOptionsSchema),
     envelope(
       'scenes.request',
       z.union([
