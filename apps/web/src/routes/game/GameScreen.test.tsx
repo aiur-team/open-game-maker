@@ -595,6 +595,27 @@ describe('GameScreen', () => {
     expect(editorApi.requestDraftGrant).not.toHaveBeenCalled();
   });
 
+  it('opens the same published build for the creator as for their room guests', async () => {
+    editorApi.getOptionalPublished.mockResolvedValue({
+      available: true,
+      modified: true,
+      value: { buildId: 'release' },
+    });
+    editorApi.getBuildDesign.mockResolvedValue({
+      rev: 0,
+      buildId: 'release',
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
+    renderGame('/g/game?mode=play');
+
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenCalledWith(
+        expect.objectContaining({ buildId: 'release', build: 'published', mode: 'play' }),
+      ),
+    );
+    expect(editorApi.getDesignSnapshot).not.toHaveBeenCalled();
+  });
+
   it('does not duplicate the published lookup while stale design refreshes on a revisit', async () => {
     session.capability = 'player';
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'other', visibility: 'listed' });

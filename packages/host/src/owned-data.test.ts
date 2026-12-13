@@ -16,7 +16,10 @@ const assetBase = `${gamesOrigin}/d/game/build/${grant}/`;
 const fakeFile = () => new NodeFile(['synthetic marker'], 'private filename') as Blob;
 const frames: GameFrame[] = [];
 
-function launch(overrides: Partial<GameFrameOptions> = {}) {
+function launch(
+  overrides: Partial<Omit<GameFrameOptions, 'gamesOrigin' | 'offlineDocument'>> = {},
+  offlineDocument?: GameFrameOptions['offlineDocument'],
+) {
   const container = document.createElement('div');
   document.body.append(container);
   const getFiles = vi.fn<OwnedDataFrameLaunch['getFiles']>(async () => [{ path: 'Data/ch.dat', blob: fakeFile() }]);
@@ -24,7 +27,7 @@ function launch(overrides: Partial<GameFrameOptions> = {}) {
   const options: GameFrameOptions = {
     container,
     appOrigin,
-    gamesOrigin,
+    ...(offlineDocument ? { offlineDocument } : { gamesOrigin }),
     gameId: 'game',
     buildId: 'build',
     draftGrant: grant,
@@ -143,6 +146,12 @@ describe('approved owned-data frames', () => {
       { draftGrant: undefined },
     ])
       expect(() => launch(overrides)).toThrow(expect.objectContaining({ code: 'owned-data-build' }));
+  });
+
+  it('rejects a private data grant for an offline document before rendering it', () => {
+    const offlineDocument = vi.fn(() => '<html></html>');
+    expect(() => launch({}, offlineDocument)).toThrow(expect.objectContaining({ code: 'owned-data-build' }));
+    expect(offlineDocument).not.toHaveBeenCalled();
   });
 
   it('does not expose unstructured events, game faults, or room messages to the play surface', () => {

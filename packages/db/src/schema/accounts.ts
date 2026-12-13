@@ -100,6 +100,7 @@ export const invitations = sqliteTable(
     kind: text('kind', { enum: ['play', 'room'] }).notNull(),
     email: text('email').notNull(),
     tokenHash: text('token_hash').notNull(),
+    roomCode: text('room_code'),
     gameId: text('game_id')
       .notNull()
       .references(() => games.id, { onDelete: 'cascade' }),
@@ -113,6 +114,7 @@ export const invitations = sqliteTable(
   },
   (table) => [
     uniqueIndex('invitations_token_hash_unique').on(table.tokenHash),
+    uniqueIndex('invitations_room_code_unique').on(table.roomCode),
     index('invitations_email_index').on(table.email),
     index('invitations_inviter_created_index').on(table.inviterId, table.createdAt),
     check('invitations_kind_check', sql`${table.kind} IN ('play', 'room')`),

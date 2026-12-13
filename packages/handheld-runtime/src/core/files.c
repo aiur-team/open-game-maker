@@ -122,51 +122,66 @@ static void *resize_asset(JSRuntime *rt, void *opaque, void *ptr, size_t size) {
   return js_realloc_rt(rt, ptr, size);
 }
 
-JSValue ogm_read_asset(JSContext *ctx, JSValueConst this_val, int argc,
-                       JSValueConst *argv) {
-  (void)this_val;
+// On failure, missing/unreadable paths can return -1 without a JS exception.
+int ogm_open_bundle_asset(JSContext *ctx, JSValueConst value,
+                          const char *operation, size_t *length_out) {
   ogm_rt_t *rt = JS_GetContextOpaque(ctx);
   size_t length;
-  const char *path =
-      JS_ToCStringLen(ctx, &length, argc ? argv[0] : JS_UNDEFINED);
+  const char *path = JS_ToCStringLen(ctx, &length, value);
   if (!path)
-    return JS_EXCEPTION;
+    return -1;
   if (path[0] == '/' || strstr(path, "..") || strchr(path, ':') ||
       strchr(path, '\\') || strlen(path) != length) {
-    JSValue result = JS_ThrowTypeError(
-        ctx, "ogmrt: fetch only reads bundle files (%s)", path);
+    JS_ThrowTypeError(ctx, "ogmrt: %s only reads bundle files (%s)",
+                      operation, path);
     JS_FreeCString(ctx, path);
-    return result;
+    return -1;
   }
   char *relative = strdup(path);
   JS_FreeCString(ctx, path);
-  if (!relative)
-    return JS_ThrowOutOfMemory(ctx);
+  if (!relative) {
+    JS_ThrowOutOfMemory(ctx);
+    return -1;
+  }
   int fd = rt->bundle_fd < 0 ? -1 : open_asset(rt->bundle_fd, relative);
   int open_error = errno;
   free(relative);
 
   if (rt->bundle_fd < 0)
-    return JS_NULL;
+    return -1;
   if (fd < 0) {
-    if (open_error == ENOENT || open_error == ENOTDIR || open_error == ELOOP)
-      return JS_NULL;
-    return JS_ThrowTypeError(ctx, "ogmrt: could not open bundle file: %s",
-                             strerror(open_error));
+    if (open_error != ENOENT && open_error != ENOTDIR && open_error != ELOOP)
+      JS_ThrowTypeError(ctx, "ogmrt: could not open bundle file: %s",
+                        strerror(open_error));
+    return -1;
   }
   off_t size;
   if (!regular_file_size(fd, &size)) {
     int stat_error = errno;
     close(fd);
-    if (stat_error == EINVAL)
-      return JS_NULL;
-    return JS_ThrowTypeError(ctx, "ogmrt: could not stat bundle file: %s",
-                             strerror(stat_error));
+    if (stat_error != EINVAL)
+      JS_ThrowTypeError(ctx, "ogmrt: could not stat bundle file: %s",
+                        strerror(stat_error));
+    return -1;
   }
-  if ((uintmax_t)size > INT32_MAX) {
+  if (length_out && (uintmax_t)size > INT32_MAX) {
     close(fd);
-    return JS_ThrowOutOfMemory(ctx);
+    JS_ThrowOutOfMemory(ctx);
+    return -1;
   }
+  if (length_out)
+    *length_out = (size_t)size;
+  return fd;
+}
+
+JSValue ogm_read_asset(JSContext *ctx, JSValueConst this_val, int argc,
+                       JSValueConst *argv) {
+  (void)this_val;
+  size_t size;
+  int fd = ogm_open_bundle_asset(ctx, argc ? argv[0] : JS_UNDEFINED,
+                                 "fetch", &size);
+  if (fd < 0)
+    return JS_HasException(ctx) ? JS_EXCEPTION : JS_NULL;
   uint8_t *bytes = js_malloc(ctx, size ? (size_t)size : 1);
   if (!bytes) {
     close(fd);
