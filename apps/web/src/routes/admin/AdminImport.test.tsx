@@ -5,6 +5,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { AdminImport } from './AdminImport';
 import { adminKeys } from './api';
+import type { AdminImportGameResult } from './types';
 
 vi.mock('../../lib/api/session', () => ({
   useSession: () => ({
@@ -72,8 +73,14 @@ function imported() {
       ownerId: 'u_artist',
       title: 'Registered Game',
       slug: 'registered-game',
+      visibility: 'private',
+      repoVisibility: 'public',
+      createdAt: '2026-12-12T00:00:00.000Z',
+      delistedAt: null,
+      repo: { owner: 'example', name: 'source', url: 'https://github.com/example/source' },
+      descriptionCheck: 'unchecked',
       daemon: { slug: 'registered-game', port: 4031, repo: 'example/source', checkoutPath: '/srv/games' },
-    },
+    } satisfies AdminImportGameResult,
     { status: 201 },
   );
 }

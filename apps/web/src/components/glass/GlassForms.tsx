@@ -18,6 +18,7 @@ export function GlassSegmented({
   onValueChange,
   disabled = false,
   rim = 'line',
+  variant,
 }: {
   label: string;
   value: string;
@@ -25,10 +26,12 @@ export function GlassSegmented({
   onValueChange(value: string): void;
   disabled?: boolean;
   rim?: 'line' | 'glass';
+  variant?: 'catalogue';
 }) {
   return (
     <div
       className={`ogm-glass-segmented${rim === 'glass' ? ' ogm-segment-glass-rim' : ''}`}
+      data-variant={variant}
       role="group"
       aria-label={label}
     >

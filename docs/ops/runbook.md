@@ -242,6 +242,10 @@ One-time host settings (`check-env` lists whichever are still missing):
 
 Auto-update wiring, in the Executor's `auto-update.sh` (`$STACK` is the stack checkout):
 
+- For gap-free API restarts, install the rollback guard and socket units in the order described in
+  [API socket activation](../../ops/patches/ogm-api-socket-activation.md). The guard must be running before setup
+  enables the sockets, so rollback to an older API can reclaim both ports.
+
 - In `update_ogm`, after the `pnpm -r ... build` succeeds:
   `(cd "$STACK" && ops/bin/ogm-voice-host build > "$HOME/ogm-stack.voice-build.log" 2>&1) || log "ogm: voice host build FAILED (~/ogm-stack.voice-build.log)"`
 - At the end of `restart_services` (#2285: `deploy`, not `restart`, so a deploy does not cut a creator's call):

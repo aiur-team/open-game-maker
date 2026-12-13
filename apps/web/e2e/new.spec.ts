@@ -121,8 +121,10 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await activate(page, 'Next');
   await selectOption(page, page.getByRole('button', { name: 'Solo' }), 'players', 'single');
   await activate(page, 'Next');
-  await expect(page.getByRole('heading', { name: 'Adjust' })).toBeVisible();
-  await activate(page, /^Want SmallScaleInt$/);
+  await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
+  await activate(page, /^SSI \(SmallScaleInt\),/);
+  await activate(page, /^Characters,/);
+  await activate(page, /^Knight$/);
   await activate(page, 'Next');
   await expect(page.getByRole('heading', { name: 'Start with' })).toBeVisible();
   await expect(page.getByLabel('Sprites: 1')).toBeVisible();
@@ -439,6 +441,9 @@ test('form step titles and questions are centered on the screen', async ({ page 
   test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport');
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
+  const header = page.locator('.new-game-screen > header');
+  const title = header.getByRole('heading', { level: 1 });
+  const back = header.getByRole('button', { name: 'Back', exact: true });
   for (const step of [
     'genre',
     'vibe',
@@ -461,9 +466,8 @@ test('form step titles and questions are centered on the screen', async ({ page 
       { width: 1180, height: 820 },
     ]) {
       await page.setViewportSize(viewport);
-      const title = page.locator('.new-game-head > h1');
-      await expect(title).not.toBeEmpty();
-      const [titleBox, backBox] = await Promise.all([title.boundingBox(), page.locator('.new-back').boundingBox()]);
+      await expect(title, step).not.toBeEmpty();
+      const [titleBox, backBox] = await Promise.all([title.boundingBox(), back.boundingBox()]);
       const textLeft = await title.evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
