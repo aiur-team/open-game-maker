@@ -781,7 +781,13 @@ describe('before_remove hook to a playable build', () => {
   it('uploads the merged workspace build and keeps it private until release', async () => {
     const { deps, app } = hookWorld();
     const api = await serveApi(app);
-    const { dir, sha } = workspace();
+    const { dir, sha } = workspace(`${COPY_WEB}
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+const source = JSON.parse(readFileSync('manifest.json', 'utf8'));
+writeFileSync('dist/manifest.json', JSON.stringify({ ...source, uiLibrary: 'ui-library/index.html' }));
+mkdirSync('dist/ui-library');
+writeFileSync('dist/ui-library/index.html', '<title>Gallery</title>');
+`);
     try {
       const hook = await runHook(dir, api.base);
       expect(hook.stderr).not.toMatch(/curl|tar|error/i);
@@ -803,6 +809,11 @@ describe('before_remove hook to a playable build', () => {
         .prepare('SELECT result, publish_result, build_id FROM publish_checks WHERE git_sha = ?')
         .get(sha);
       expect(record).toEqual({ result: 'passed', publish_result: 'skipped_private', build_id: buildId });
+      const folder = join(deps.config.gamesRoot, ids.game, buildId);
+      expect(JSON.parse(readFileSync(join(folder, 'manifest.json'), 'utf8'))).toHaveProperty(
+        'uiLibrary',
+        'ui-library/index.html',
+      );
 
       const host = await gamesHost(deps.config.gamesRoot);
       try {
