@@ -1,0 +1,7 @@
+{
+  "deviceToken": "ogd1.dev_01JF0000000000000000000000.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "deviceId": "dev_01JF0000000000000000000000",
+  "userId": "test-player",
+  "displayName": "Test player",
+  "apiBase": "https://ogm.example/api/v1"
+}

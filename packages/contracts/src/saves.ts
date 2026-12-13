@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { IsoTimeSchema, RevisionSchema, Sha256Schema, StableIdSchema } from './design-log.js';
+import { DesignDocSchema, IsoTimeSchema, RevisionSchema, Sha256Schema, StableIdSchema } from './design-log.js';
 
 export const SaveSlotSchema = z.looseObject({
   userId: StableIdSchema,
@@ -146,10 +146,19 @@ export type PlaySnapshot = z.infer<typeof PlaySnapshotSchema>;
 export const PlaySnapshotWithSaveSchema = PlaySnapshotSchema.extend({ save: PlaySnapshotSaveSchema });
 export type PlaySnapshotWithSave = z.infer<typeof PlaySnapshotWithSaveSchema>;
 
+const CapturedDesignSchema = z.strictObject({
+  rev: z.number().int().nonnegative(),
+  buildId: StableIdSchema,
+  doc: DesignDocSchema,
+});
 export const CreatePlaySnapshotSchema = z.strictObject({
   buildId: StableIdSchema,
   name: z.string().trim().min(1).max(80),
   save: PlaySnapshotSaveSchema,
+  sourceSnapshotId: PlaySnapshotIdSchema.optional(),
+  editorDesign: CapturedDesignSchema.optional(),
+  playingDesign: CapturedDesignSchema.optional(),
+  snapshotPermit: z.string().min(1).max(2048).optional(),
 });
 export type CreatePlaySnapshot = z.infer<typeof CreatePlaySnapshotSchema>;
 

@@ -8,6 +8,6 @@
       "pixelfx/*": ["../../third_party/pixelfx/src/*"]
     }
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/mini/subset.json"],
   "references": [{ "path": "../contracts" }, { "path": "../iframe-bridge" }]
 }

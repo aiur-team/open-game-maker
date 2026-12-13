@@ -1,3 +1,11 @@
+import type { GameManifest } from '@ogm/contracts/game';
+
+/** Manifest fields for the pinned port. Initial heap size excludes other browser and worker memory. */
+export const luantiManifestFields = {
+  wasmRuntime: { family: 'emscripten', threads: true, webgl2: true } satisfies NonNullable<GameManifest['wasmRuntime']>,
+  luantiRuntime: { jspi: true, offscreenCanvas: true, initialMemoryBytes: 2_013_265_920 },
+} as const;
+
 /** Browser features required by the pinned threaded Luanti build. */
 export interface LuantiFeatures {
   crossOriginIsolated: boolean;

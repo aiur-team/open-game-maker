@@ -25,6 +25,14 @@ export {
   type SkillsConfig,
 } from './roles.js';
 export { skillPack, skillPackVersion, type SkillPack } from './skills.js';
+export {
+  CAPABILITIES_PATH,
+  checkCapabilities,
+  parseCapabilities,
+  readCapabilities,
+  routeAsk,
+  routeLabels,
+} from './skill-routing.js';
 
 // OGM-035's `TemplateSource` for `game-<engine>@1` refs.
 export class GameRepoTemplateSource {

@@ -79,6 +79,7 @@ const ROUTES: Row[] = [
   { method: 'PATCH', path: '/gameplay', body: { paidApisDuringGameplay: false }, expect: ok(200) },
   { method: 'GET', path: '/intake', expect: ok(200) },
   { method: 'GET', path: '/mail?unopened=1', expect: ok(200) },
+  { method: 'GET', path: `/mail/${X.mail}`, expect: ok(200) },
   { method: 'POST', path: `/mail/${X.mail}/opened`, expect: ok(204, 204) },
   { method: 'GET', path: '/users', expect: ok(200) },
   {
@@ -141,6 +142,9 @@ describe('admin policy table', () => {
     seed?.(deps);
     const response = await call(ACTORS[actor], method, path, body);
     expect(response.status).toBe(status);
+    if (method === 'GET' && path === `/mail/${X.mail}`) {
+      expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    }
     // A 404 must come from an admin route refusing X's id, not from a missing route.
     if (status === 404)
       expect(((await response.clone().json()) as { error: string }).error).toMatch(/^[a-z]+_not_found$/);

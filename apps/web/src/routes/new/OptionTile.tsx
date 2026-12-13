@@ -3,6 +3,7 @@ import { GlassOption } from '../../components/glass';
 import { ICONS } from '../../icons';
 
 const ICON_ALIASES: Record<string, string> = {
+  rpg: 'edit',
   space: 'spaceW',
   single: 'solo',
   multi: 'party',
@@ -24,6 +25,7 @@ export function OptionTile({
   id,
   label,
   disabled = false,
+  glossy = false,
   image,
   pressed,
   limitFeedback = 0,
@@ -32,6 +34,7 @@ export function OptionTile({
   id: string;
   label: string;
   disabled?: boolean;
+  glossy?: boolean;
   image?: string | null;
   pressed: boolean;
   limitFeedback?: number;
@@ -46,6 +49,7 @@ export function OptionTile({
       selected={pressed}
       accent="info"
       material="catalogue"
+      glossy={glossy}
       disabled={disabled}
       data-limit-feedback={pressed && limitFeedback ? limitFeedback % 2 : undefined}
       onClick={onToggle}
