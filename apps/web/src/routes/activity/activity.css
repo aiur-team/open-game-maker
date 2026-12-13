@@ -153,9 +153,14 @@
   gap: 8px;
   padding: 4px 4px 2px;
 }
-.activity-board-cards {
+.activity-board-cards,
+.activity-board-item {
   display: grid;
   gap: 8px;
+}
+.activity-board-item > a,
+.activity-timeline-playable > a {
+  justify-self: end;
 }
 .activity-board > .ogm-glass-segmented {
   grid-column: 1 / -1;
@@ -427,6 +432,10 @@
   align-items: center;
   padding: 0;
   text-align: start;
+}
+.activity-timeline-playable {
+  display: grid;
+  gap: 4px;
 }
 .activity-timeline-now {
   position: absolute;

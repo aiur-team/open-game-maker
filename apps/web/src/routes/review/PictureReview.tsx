@@ -203,7 +203,6 @@ export function PictureReview({
           </GlassButton>
           <GlassButton
             tone="warn"
-            glow
             textStyle="body"
             disabled={!chosen || editingDisabled || dictation.phase !== 'idle'}
             onClick={() => {

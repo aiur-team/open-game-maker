@@ -14,9 +14,11 @@ or licences are valid. Review those independently before adding an entry.
 Each game has an id, title, description and attributed, real screenshots or clips. Each supported release records:
 
 - An exact upstream repository and 40-character commit, upstream version, and licence names and scopes for that pin.
-- An integration repository and exact commit, a repository-relative recipe path, and any repository-relative patch
-  paths. That versioned recipe is where the build configuration and verification checks belong. It must support a
-  separate editable fork per instance and must not overwrite instance-local changes without an explicit conflict.
+  For recipes using `gm games import`, record the repository as `https://github.com/<owner>/<repo>`.
+- An integration repository and exact commit, the recipe's repository-relative path and SHA-256 of its raw Git blob,
+  and any repository-relative patch paths. That versioned recipe is where the build configuration and verification
+  checks belong. It must support a separate editable fork per instance and must report conflicts before overwriting
+  instance-local changes.
 - The core package, import entry, exact released version and full core commit for each packaged shim. The release
   version must contain the same core-commit prefix used by core releases. The existing mGBA adapter is
   `@gm/sdk/shim-mgba`; its staging entry is `@gm/sdk/shim-mgba/stage`. See [its contract](shim-mgba.md).
@@ -26,7 +28,32 @@ Each game has an id, title, description and attributed, real screenshots or clip
   which may map `@gm/sdk` to a published package with an `npm:` alias.
 - Tested devices and controls, editor and save behavior, known limitations, a verification date and an evidence link.
 
-Media and evidence links must not contain credentials or private data. Treat the recipe and patch paths as references
-to reviewed source, not as commands to execute from catalog data. An installer must review and reconcile upstream and
-shim updates with the destination fork; this catalog does not implement that installer. The import recipe (#1379),
-first verified integration (#1383 / #1855), discovery UI and second-instance proof remain outstanding.
+Media and evidence links must be safe to share without credentials or private data. Review the recipe, its patch
+references and the resolved shim versions together before curating a release. To extract and hash the committed
+recipe from a checkout of the integration repository, choose a new output path and run:
+
+```sh
+(
+  set -C
+  git --no-replace-objects cat-file blob '<recipe-commit>:<recipe-path>' > '<recipe.json>'
+) && sha256sum '<recipe.json>'
+```
+
+## Find and import a release
+
+While signed in to a trusted OGM instance, save the JSON response from `/api/v1/supported-games` to a local file.
+Use that export to list game IDs or inspect one entry and its releases:
+
+```sh
+gm games supported --catalog <catalog.json>
+gm games supported <game-id> --catalog <catalog.json>
+```
+
+The text listing shows ten titles by default. Use `--limit <n>` to change that count. The JSON listing contains the
+complete catalog.
+
+Select a supported release and review its recipe from the listed integration commit. The catalog-aware fork command
+checks the selected release's recipe digest and upstream repository and commit before contacting GitHub. See
+[import and build steps](external-game-import.md#fork-build-and-inspect). Keep the catalog export with your import
+evidence so the exact release, patches and shim pins can be inspected later. Use the
+[second-host proof](../ops/external-game-second-host-proof.md) for independent installation and update verification.

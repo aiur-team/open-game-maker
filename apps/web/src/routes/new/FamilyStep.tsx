@@ -9,7 +9,7 @@ const FAMILY_ICONS: Record<string, string> = {
   'pixel-art': 'bit16',
   'flat-cartoon': 'cartoon',
   'isometric-2d': 'iso',
-  sketch: 'sketch',
+  sketch: 'edit',
 };
 
 export function FamilyStep({

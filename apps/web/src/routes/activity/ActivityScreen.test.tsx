@@ -1,8 +1,10 @@
+import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, Route, Routes } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ActivityScreen } from './ActivityScreen';
 import { openConversation } from '../../features/build-chat/conversation';
+import { startGamepadPoller } from '../../lib/input/gamepad';
 
 const state = vi.hoisted(() => ({
   capability: 'creator',
@@ -11,6 +13,8 @@ const state = vi.hoisted(() => ({
   workerMedia: false,
   cancelled: false,
   completed: false,
+  completedTicket: '21',
+  completedAt: '2026-11-01T10:00:00Z',
   adminJobs: false,
   adminJobTicket: 13,
   closedJob: false,
@@ -53,7 +57,14 @@ vi.mock('../../features/worker-builds/useWorkers', () => ({
       ? games.flatMap((game) =>
           Array.from({ length: state.workCount }, (_, index) => ({
             gameId: game.id,
-            worker: { ticket: String(12 + index), title: `${game.id} ticket`, percent: 50, state: state.workerState },
+            worker: {
+              ticket: String(12 + index),
+              title: `${game.id} ticket`,
+              percent: 50,
+              state: state.workerState,
+              startedAt: '2026-11-01T12:00:00Z',
+              elapsedSeconds: 3600,
+            },
           })),
         )
       : [],
@@ -65,7 +76,15 @@ vi.mock('../../features/worker-builds/usePastTickets', () => ({
     tickets: state.cancelled
       ? [{ gameId: 'own', ticket: '20', title: 'Cancelled task', outcome: 'Cancelled' }]
       : state.completed
-        ? [{ gameId: 'own', ticket: '21', title: 'Finished task', outcome: 'Completed' }]
+        ? [
+            {
+              gameId: 'own',
+              ticket: state.completedTicket,
+              title: 'Finished task',
+              outcome: 'Completed',
+              closedAt: state.completedAt,
+            },
+          ]
         : [],
   }),
 }));
@@ -144,6 +163,23 @@ vi.mock('@tanstack/react-query', () => ({
 }));
 
 describe('Activity', () => {
+  it.each([
+    { from: 'games', destination: 'Games' },
+    { from: undefined, destination: 'Settings' },
+  ])('keeps Back pointed to $destination after changing views', ({ from, destination }) => {
+    render(
+      <MemoryRouter initialEntries={[{ pathname: '/all/activity', state: { activityBack: from } }]}>
+        <Routes>
+          <Route path="/all/activity" element={<ActivityScreen />} />
+          <Route path="/all" element={<h1>Games</h1>} />
+          <Route path="/settings" element={<h1>Settings</h1>} />
+        </Routes>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('heading', { name: destination })).toBeInTheDocument();
+  });
   it('keeps a view change when the game is also changed before the router rerenders', () => {
     render(
       <MemoryRouter initialEntries={['/all/activity?game=own&view=kanban']}>
@@ -250,6 +286,7 @@ describe('Activity', () => {
             <ActivityScreen />
           </MemoryRouter>,
         );
+        if (workerState === 'error') fireEvent.click(screen.getByRole('button', { name: 'Backlog and Todo' }));
         const card = screen.getByRole('button', { name: /own ticket/i });
         expect(card).toHaveTextContent('50%');
         expect(card.textContent?.includes(label)).toBe(showStatus);
@@ -258,6 +295,105 @@ describe('Activity', () => {
       }
     },
   );
+  it('uses a controller to open tickets and reach Play in Board and Timeline', () => {
+    const positions: Record<string, [number, number]> = {
+      List: [20, 0],
+      Board: [60, 0],
+      Timeline: [100, 0],
+      'own ticket, Working, 50%': [60, 65],
+      'Timeline ticket': [100, 45],
+      'Finished task, Done': [60, 34],
+      'Play Finished task': [100, 90],
+      'Backlog and Todo': [20, 128],
+      'In progress and In review': [60, 128],
+      Done: [100, 128],
+    };
+    const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const label = this.getAttribute('aria-label') ?? '';
+      const name =
+        this.classList.contains('activity-timeline-row') && label.startsWith('own ticket') ? 'Timeline ticket' : label;
+      const [x, y] = positions[name] ?? [0, 0];
+      return new DOMRect(x, y, 32, 32);
+    });
+    const pad = {
+      index: 0,
+      axes: [0, 0],
+      buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })),
+    };
+    const getGamepads = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+    let nextFrame: FrameRequestCallback;
+    let time = 0;
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+      nextFrame = callback;
+      return 1;
+    });
+    vi.stubGlobal('cancelAnimationFrame', () => {});
+    init({ shouldFocusDOMNode: true, useGetBoundingClientRect: true });
+    const stop = startGamepadPoller();
+    const press = (button: number) => {
+      act(() => {
+        pad.buttons[button] = { pressed: true, value: 1 };
+        nextFrame((time += 16));
+        pad.buttons[button] = { pressed: false, value: 0 };
+        nextFrame((time += 16));
+      });
+    };
+
+    state.completed = true;
+    try {
+      render(
+        <MemoryRouter>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+      expect(document.body).toHaveFocus();
+      press(15); // D-pad right enters the view switch.
+      expect(screen.getByRole('button', { name: 'List' })).toHaveFocus();
+      press(15);
+      expect(screen.getByRole('button', { name: 'Board' })).toHaveFocus();
+      press(0); // A.
+      expect(screen.getByRole('region', { name: 'Activity board' })).toBeInTheDocument();
+
+      press(13); // The visible card is reachable before the pager. The nearer completed card is hidden.
+      expect(screen.getByRole('button', { name: 'own ticket, Working, 50%' })).toHaveFocus();
+      press(0);
+      expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveTextContent('own:12');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      press(13);
+      expect(screen.getByRole('button', { name: 'In progress and In review' })).toHaveFocus();
+      press(15);
+      const later = screen.getByRole('button', { name: 'Done' });
+      expect(later).toHaveFocus();
+      press(0);
+      expect(later).toHaveAttribute('aria-pressed', 'true');
+      press(12); // D-pad up reaches Play after its column becomes visible.
+      expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveFocus();
+
+      press(12);
+      expect(screen.getByRole('button', { name: 'Timeline' })).toHaveFocus();
+      press(0);
+      press(13);
+      expect(screen.getByRole('button', { name: /^own ticket, Working/ })).toHaveFocus();
+      press(0);
+      expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveTextContent('own:12');
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+      press(13);
+      expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveFocus();
+    } finally {
+      state.completed = false;
+      stop();
+      destroy();
+      bounds.mockRestore();
+      vi.unstubAllGlobals();
+      if (getGamepads) Object.defineProperty(navigator, 'getGamepads', getGamepads);
+      else Reflect.deleteProperty(navigator, 'getGamepads');
+    }
+  });
+
   it('loads administrator job history using each visible game', async () => {
     state.admin = true;
     state.reviewGames = true;
@@ -325,6 +461,18 @@ describe('Activity', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+  it('preserves the fragment of a linked Conversation when the view changes', () => {
+    render(
+      <MemoryRouter initialEntries={['/all/activity?ticket=own#12']}>
+        <ActivityScreen />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+    expect(screen.getByRole('dialog', { name: 'own ticket' })).toHaveTextContent('own:12');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Board' })).toHaveAttribute('aria-pressed', 'true');
   });
   it('ignores a link to a game the creator cannot see', () => {
     state.capability = 'creator';
@@ -518,6 +666,56 @@ describe('Activity', () => {
     );
     expect(screen.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
     state.completed = false;
+  });
+
+  it('keeps the completed ticket playable in Timeline when a later run starts', () => {
+    state.completed = true;
+    state.completedTicket = '12';
+    try {
+      render(
+        <MemoryRouter initialEntries={['/all/activity?view=gantt']}>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+      const timeline = within(screen.getByRole('region', { name: 'Activity timeline' }));
+      expect(timeline.getByRole('button', { name: /^own ticket, Working/ })).toBeVisible();
+      expect(timeline.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
+    } finally {
+      state.completedTicket = '21';
+      state.completed = false;
+    }
+  });
+
+  it.each([
+    { closedAt: '2026-11-01T14:00:00Z', title: 'Finished task', otherTitle: 'own ticket', column: 'Done' },
+    { closedAt: '2026-11-01T10:00:00Z', title: 'own ticket', otherTitle: 'Finished task', column: 'In progress' },
+  ])('puts an overlapping ticket only in $column in List and Board', ({ closedAt, title, otherTitle, column }) => {
+    state.completed = true;
+    state.completedTicket = '12';
+    state.completedAt = closedAt;
+    try {
+      render(
+        <MemoryRouter>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+      expect(screen.getByText(title)).toBeInTheDocument();
+      expect(screen.queryByText(otherTitle)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Board' }));
+      if (column === 'Done') fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+      const board = within(screen.getByRole('region', { name: 'Activity board' }));
+      const current = within(board.getByRole('region', { name: column }));
+      expect(current.getAllByRole('button')).toHaveLength(1);
+      expect(current.getByText(title)).toBeInTheDocument();
+      expect(board.queryByText(otherTitle)).not.toBeInTheDocument();
+      if (column === 'Done') {
+        expect(current.getByRole('link', { name: 'Play Finished task' })).toHaveAttribute('href', '/g/own');
+      }
+    } finally {
+      state.completedAt = '2026-11-01T10:00:00Z';
+      state.completedTicket = '21';
+      state.completed = false;
+    }
   });
   it('falls back to all games for an inaccessible game scope', () => {
     state.capability = 'creator';

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand, VoiceTarget } from '@ogm/contracts';
+import { Dictation } from '@ogm/voice-client';
 
 import { answerCommand } from '../../features/commands-inbox/commands';
 import { markSent, resetReviewDrafts } from '../../features/commands-inbox/drafts';
@@ -198,6 +199,39 @@ describe('the decision screen with voice', () => {
         ],
       ]),
     );
+  });
+
+  it('can send a picture review when dictation never finishes', async () => {
+    const supported = vi.spyOn(Dictation, 'isSupported').mockReturnValue(true);
+    const start = vi.spyOn(Dictation.prototype, 'pressStart').mockImplementation(() => {});
+    const stop = vi.spyOn(Dictation.prototype, 'pressEnd').mockImplementation(() => {});
+    const cancel = vi.spyOn(Dictation.prototype, 'cancel').mockImplementation(() => {});
+    try {
+      state.commands = [{ ...command, pick: 'one' }];
+      renderScreen();
+      const choice = screen.getByRole('button', { name: 'B, Theme' });
+      await waitFor(() => expect(choice).toBeEnabled());
+      fireEvent.click(choice);
+
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole('button', { name: 'Dictate' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Stop dictation' }));
+      expect(stop).toHaveBeenCalledOnce();
+      expect(screen.getByRole('button', { name: 'Send B' })).toBeDisabled();
+
+      await act(async () => vi.advanceTimersByTimeAsync(10_000));
+
+      expect(cancel).toHaveBeenCalledOnce();
+      expect(screen.getByRole('alert')).toHaveTextContent('Dictation did not finish.');
+      expect(screen.getByRole('button', { name: 'Dictate' })).toBeEnabled();
+      expect(screen.getByRole('button', { name: 'Send B' })).toBeEnabled();
+    } finally {
+      vi.useRealTimers();
+      supported.mockRestore();
+      start.mockRestore();
+      stop.mockRestore();
+      cancel.mockRestore();
+    }
   });
 
   it('can close a picture review while sending is pending', async () => {

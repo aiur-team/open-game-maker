@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { Icon } from '../Icon';
+import { useFocusable } from '../../lib/input/focus';
 import { GlassProgress, GlassRow } from './Glass';
 import { GlassMenuItem } from './GlassChrome';
 import './glass-work-card.css';
@@ -29,6 +30,8 @@ type Props = {
   critical?: boolean;
   status?: ReactNode;
   className?: string;
+  'aria-label'?: string;
+  spatialFocus?: boolean;
   onSelect?(): void;
   disclosure?: { expanded: boolean; controls: string; toggle(): void };
 };
@@ -50,6 +53,8 @@ export function GlassWorkCard({
   critical,
   status,
   className,
+  'aria-label': ariaLabel,
+  spatialFocus,
   onSelect,
   disclosure,
 }: Props) {
@@ -150,9 +155,11 @@ export function GlassWorkCard({
   );
 
   const interact = disclosure?.toggle ?? onSelect;
+  const Button = spatialFocus ? SpatialWorkCardButton : GlassMenuItem;
   return interact ? (
-    <GlassMenuItem
+    <Button
       className={cardClass}
+      aria-label={ariaLabel}
       aria-expanded={disclosure?.expanded}
       aria-controls={disclosure?.controls}
       aria-pressed={disclosure ? undefined : selected}
@@ -160,8 +167,13 @@ export function GlassWorkCard({
       onClick={interact}
     >
       {contents}
-    </GlassMenuItem>
+    </Button>
   ) : (
     <GlassRow className={cardClass}>{contents}</GlassRow>
   );
+}
+
+function SpatialWorkCardButton(props: ComponentProps<typeof GlassMenuItem>) {
+  const { ref, focusSelf } = useFocusable();
+  return <GlassMenuItem {...props} ref={ref} onFocus={() => focusSelf()} />;
 }

@@ -10,8 +10,9 @@ import type {
 
 import { glassActivation } from './activation';
 import './glass.css';
+import './glass-card.css';
 
-type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy';
+type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
 const classes = (...items: (string | undefined | false)[]) => items.filter(Boolean).join(' ');
 
@@ -20,12 +21,10 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   size?: Size;
   block?: boolean;
   embedded?: boolean;
-  /** Give a standalone primary action the glow for its role colour. */
-  glow?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
   textStyle?: 'body';
-  /** card: a pressable card (radius lg, content laid out by the screen) instead of a pill. */
-  shape?: 'pill' | 'card';
+  /** A pressable card, or an icon pill that becomes round in short landscape viewports. */
+  shape?: 'pill' | 'card' | 'compact-orb';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -34,7 +33,6 @@ export function GlassButton({
   size = 'md',
   block,
   embedded,
-  glow,
   accent,
   textStyle,
   shape = 'pill',
@@ -56,8 +54,7 @@ export function GlassButton({
         `ogm-size-${size}`,
         block && 'ogm-block',
         embedded && 'ogm-embedded',
-        glow && 'ogm-action-glow',
-        shape === 'card' && 'ogm-shape-card',
+        shape !== 'pill' && `ogm-shape-${shape}`,
         tone === 'glassy' && accent && `ogm-accent-${accent}`,
         pressed !== undefined && 'ogm-toggle',
         textStyle === 'body' && 'ogm-button-body-text',
@@ -115,16 +112,16 @@ export function GlassOrb({
 type PaneProps = ComponentPropsWithRef<'div'> & {
   strong?: boolean;
   tint?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
-  appearance?: 'card';
+  surface?: 'card' | 'well';
 };
-export function GlassPane({ strong, tint, appearance, className, ...props }: PaneProps) {
+export function GlassPane({ strong, tint, surface, className, ...props }: PaneProps) {
   return (
     <div
       {...props}
       className={classes(
         'ogm-glass-pane',
-        appearance === 'card' && 'ogm-card-surface',
         strong && 'ogm-strong',
+        surface !== undefined && `ogm-glass-${surface}`,
         tint && 'ogm-tint',
         tint && `ogm-tone-${tint}`,
         className,
@@ -150,9 +147,15 @@ export function GlassSheet({
 type StatusProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   children: ReactNode;
   tone: 'work' | 'you' | 'done' | 'fail' | 'wait' | 'soon';
+  size?: 'sm';
 };
-export function GlassStatus({ tone, className, ...props }: StatusProps) {
-  return <span {...props} className={classes('ogm-glass-status', `ogm-status-${tone}`, className)} />;
+export function GlassStatus({ tone, size, className, ...props }: StatusProps) {
+  return (
+    <span
+      {...props}
+      className={classes('ogm-glass-status', `ogm-status-${tone}`, size === 'sm' && 'ogm-size-sm', className)}
+    />
+  );
 }
 
 export function GlassRow({ className, size, ...props }: HTMLAttributes<HTMLDivElement> & { size?: 'sm' }) {
@@ -190,8 +193,8 @@ export function GlassTextarea({ className, ...props }: TextareaHTMLAttributes<HT
 type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   value: number;
   label: string;
-  tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
   as?: 'div' | 'span';
+  tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
   size?: 'md' | 'lg';
 };
 export function GlassProgress({

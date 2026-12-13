@@ -2,7 +2,7 @@
 
 The New Game flow has no camera question; the selected style card’s source pack supplies the camera.
 
-Use `GlassButton glow` for the signed coloured bottom glow on standalone primary actions. See the button examples at `/admin/ui#buttons`.
+Standalone solid role actions have a coloured bottom glow. See the examples at `/admin/ui#buttons`.
 
 Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that artboard. Status: **existing** (restyle of a shipped screen), **Monday** (new for the 2026-11-30 launch), **future** (designed now, built later). Audit: routes in `apps/web/src/routes/*/route.tsx` at core main ed58582f2, captured at 390×844 and 1280×800 with the mocked API.
 
@@ -10,16 +10,16 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 |---|---|---|---|---|
 | Tokens, components | [Main](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Main), [Components](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Components) | Monday | `tokens.css`, `review-glass.css` | #1449 |
 | Title + Start | [Title](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Title) | existing | `/` TitleScreen, TitleTown | #1419 |
-| Sign in | [SignIn](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-SignIn) | existing | `/signin`, `/login` | #1407 |
+| Sign in | [SignIn](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-SignIn) | existing | `/signin`, `/login`; light passkey pill | #1407, #2551 |
 | Invite / join | [Join](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Join) | Monday | `/join/:inviteToken` | #1407 |
 | Account + view-as | [Account](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Account) | Monday | none (passkey offer only) | #1448 |
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
 | Home, card tilts toward the thumb | [HomeTilt](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeTilt) | existing | `/all` Tile, `tilt.ts` | #2160, #2161 |
-| Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail | #1419 |
+| Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail uses the shared Edit pencil alongside Play | #1419, #2843 |
 | New Game steps | [NewGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGame) | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537 |
 | New Game interview | [NewGameChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGameChat) | Monday | scope-chat | #1424, #1412, #1413 |
-| Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud | #1420, #1394 |
-| Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`) | #1542 |
+| Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud, mid-edge buttons with count and availability | #1420, #1394, #2395 |
+| Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`), held rings and nubs clear of mid-edge buttons | #1542, #2395 |
 | Pause menu (play) | [PauseMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseMenu) | existing | PlatformHud, game-menu/family | #1420, #2155 |
 | Game credits (pause menu; app Settings has no Credits row) | [PauseCredits](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseCredits) | existing | PlatformHud credits page, CreditsList | #2160 |
 | Editor | [Editor](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Editor) | existing | `/g/:id?mode=edit` EditWorkspace, features/editor | #1420 (chrome), #1449 |
@@ -32,7 +32,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Two-way voice | [VoiceLive](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-VoiceLive) | Monday | build-chat/voice | #1413, #1425 |
 | Report a bug | [BugReport](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-BugReport) | Monday | BugComposer, bug-report | #1334, #1450, #1408 |
 | Review question | [Review](../ux-canvas/project/Review.dc.html) | existing | `/:slug/review/:number`, shared picture choices and note field, commands-inbox for rich reviews | #2584 |
-| Activity list, board, timeline and Build order | [Activity](../ux-canvas/project/Activity.dc.html), [Board](../ux-canvas/project/ActivityBoard.dc.html), [Timeline](../ux-canvas/project/BuildOrder.dc.html), [Build order](../ux-canvas/project/ActivityBuildOrder.dc.html) | existing | `/all/activity`, `GlassWorkCard` and `GlassTimelineSpan`. The board shows five status columns on desktop and pages through them on phones. Build Order uses Aiur's published waves and dependency lines. | #2584 |
+| Activity List, Board, Timeline and Build Order | [Activity](../ux-canvas/project/Activity.dc.html), [Board](../ux-canvas/project/ActivityBoard.dc.html), [Timeline](../ux-canvas/project/BuildOrder.dc.html), [Build Order](../ux-canvas/project/ActivityBuildOrder.dc.html) | existing | `/all/activity` puts the scope picker beside the icon-only view switch. Board shows five status columns on desktop and pages through up to two columns at a time on narrow screens. Timeline plots scoped work with `GlassTimelineSpan`. Build Order uses Aiur's published waves and dependency lines. | #2584 |
 | Ticket conversation | [TicketChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-TicketChat) | Monday | TicketConversation, `GlassChatStep` | #1451, #1417, #2537 |
 | Workflow progress: one request's stages, review gates and parallel lanes (pass 2, awaiting review) | [WorkflowProgress](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-WorkflowProgress) | future | none (aiur workflow state; worker-builds BuildTracker shows one bar) | #1663; with #2159 |
 | Visual updates with capture time (pass 2, awaiting review) | [VisualUpdates](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-VisualUpdates) | future | none | #1663 |
@@ -120,3 +120,11 @@ replaces that row of stills with real artboards on their page.
 The catalogue, New Game assets step, editor asset sheet, game allowlist and chat drawer use `GlassAssetBrowser` (core #2538). Start with asset type, then drill down with breadcrumbs. Visual assets group by look, style family and category. Pack filters and sorting stay available below the top level. Game-context browsers start on Allowed and can switch to All assets. Audio results show album art and the file's cached waveform and playback progress (core #2517). The Wave 3 approved artboards are pinned in PR #2603 at canvas `1797062506-120d`. Game-scoped cards use protected taxonomy thumbnails at 1x or 2x when available. The existing art and varied samples remain the fallback. Review controls open above the current screen, and phone selection separates running vote totals from the selected group.
 
 Chat's plus orb opens the shared asset browser in a bottom drawer (`ABChat`, core #2538). Select assets and press the message orb to add removable tags to the draft. The file attachment action remains in the drawer.
+
+### Approved canvas picks (#2551)
+
+The wave 3 export at `b87c84ed` supplies the icons and flat, hairline-edged Studio menu rows. The playable build toast has a glossy rim and a green Play orb that opens the game’s play view.
+
+In New Game, Genre shows “Pick up to 3” and three selection dots above Next. At the limit, the remaining genre tiles dim and disable. Sound and Catalogue share album browsing, including breadcrumbs, album art and real waveforms. New Game can allow or dislike tracks for the new game. Skip and Next float at the bottom of Sound, with Next beside Search in short landscape.
+
+Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.

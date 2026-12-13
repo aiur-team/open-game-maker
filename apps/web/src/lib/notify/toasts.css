@@ -1,3 +1,12 @@
+.notify-announcements {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
+
 /* Where the toasts stack; each one is a GlassToast. */
 .notify-stack {
   position: fixed;
@@ -12,4 +21,12 @@
 
 .notify-stack > .ogm-glass-toast {
   max-width: calc(100vw - 32px);
+}
+
+.notify-stack:has(.notify-playable) {
+  top: calc(max(12px, var(--safe-t)) + var(--ogm-orb-md) + 8px);
+}
+
+.notify-playable {
+  pointer-events: auto;
 }

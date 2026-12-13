@@ -93,11 +93,11 @@ export function TicketConversation({
     typeof errorBody === 'object' &&
     'error' in errorBody &&
     errorBody.error === 'ticket_conversation_unavailable';
-  const canReviewWithoutChat = tab === 'reviews' && chatUnavailable;
-  const showConversationError = conversation.isError && !canReviewWithoutChat;
+  const canReviewWithoutChat = conversation.isFetchedAfterMount && tab === 'reviews' && chatUnavailable;
+  const showConversationError = conversation.isFetchedAfterMount && conversation.isError && !canReviewWithoutChat;
   // A previous visit's cached content must wait for the current ticket scope check.
-  const canReadReviews =
-    !('source' in ticket) && conversation.isFetchedAfterMount && (conversation.isSuccess || canReviewWithoutChat);
+  const chat = conversation.isFetchedAfterMount && conversation.isSuccess ? conversation.data : undefined;
+  const canReadReviews = !('source' in ticket) && (chat !== undefined || canReviewWithoutChat);
   const artifacts = useQuery({
     queryKey: ['activity-ticket-detail', creatorId, gameId, ticket.ticket],
     enabled: showArtifacts && tab === 'reviews' && canReadReviews && Boolean(creatorId),
@@ -207,7 +207,7 @@ export function TicketConversation({
           onValueChange={(value) => setTab(value === 'reviews' ? 'reviews' : 'chat')}
         />
       )}
-      {conversation.data?.workerState === 'running' && (
+      {chat?.workerState === 'running' && (
         <GlassChatStep state="working" role="status">
           Working
         </GlassChatStep>
@@ -221,8 +221,7 @@ export function TicketConversation({
         }}
       >
         {tab === 'chat' &&
-          !conversation.isError &&
-          conversation.data?.messages.map((message, index) => (
+          chat?.messages.map((message, index) => (
             <p
               key={index}
               className={message.actor === 'creator' ? 'build-chat-row text creator' : undefined}
@@ -249,14 +248,10 @@ export function TicketConversation({
               )}
             </p>
           ))}
-        {(tab === 'chat' ? conversation.isLoading : !conversation.isFetchedAfterMount) && (
-          <p role="status">Loading conversation…</p>
-        )}
+        {!conversation.isFetchedAfterMount && <p role="status">Loading conversation…</p>}
         {showConversationError && <p role="alert">Could not load this conversation.</p>}
-        {tab === 'chat' && !conversation.isError && conversation.data?.workerUnavailable && (
-          <p role="alert">Worker updates are unavailable.</p>
-        )}
-        {tab === 'chat' && !conversation.isError && conversation.data?.messages.length === 0 && <p>No messages yet.</p>}
+        {tab === 'chat' && chat?.workerUnavailable && <p role="alert">Worker updates are unavailable.</p>}
+        {tab === 'chat' && chat?.messages.length === 0 && <p>No messages yet.</p>}
         {canReadReviews && (
           <ConversationReviews
             gameId={ticket.gameId}

@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
 import { expect, it, vi } from 'vitest';
 import { parseBuildOrder } from '../../../vendor/aiur-build-order/src/index.js';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
@@ -70,6 +71,38 @@ it('uses the scheduled task alias for the timeline row, dependencies and convers
   expect(details.getByRole('region', { name: 'After' })).toHaveTextContent('#41 Lay foundation');
   fireEvent.click(details.getByRole('button', { name: 'Open chat' }));
   expect(openTicket).toHaveBeenCalledWith('game', '42', 'Pave road');
+});
+
+it('shows the current run in its planned phase and preserves Play for a previous completion', () => {
+  showOrder(activityOrder());
+  const current: ActivityEntry = {
+    key: 'game:42',
+    gameId: 'game',
+    ticket: '42',
+    title: 'Pave road',
+    bucket: 'work',
+    status: 'Working',
+    open: vi.fn(),
+  };
+  render(
+    <MemoryRouter>
+      <ActivityTimeline
+        games={[{ id: 'game', title: 'Game' }]}
+        creatorId="owner"
+        entries={[current, { ...current, key: 'game:42:completed', bucket: 'closed', status: 'Done', canPlay: true }]}
+        media={new Map()}
+        openTicket={vi.fn()}
+        desktop={false}
+        selection={undefined}
+        onSelection={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  const scheduled = within(screen.getByRole('region', { name: 'Phase 1' }));
+  expect(scheduled.getByRole('button', { name: /^Pave road, Working/ })).toBeVisible();
+  const history = within(screen.getByRole('region', { name: 'Unscheduled' }));
+  expect(history.getByRole('button', { name: /^Pave road, Done/ })).toBeVisible();
+  expect(history.getByRole('link', { name: 'Play Pave road' })).toHaveAttribute('href', '/g/game');
 });
 
 it.each(['List', 'Timeline'])('falls back to live rows when the %s working count is invalid', (view) => {

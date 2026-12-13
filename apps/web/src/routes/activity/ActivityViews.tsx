@@ -11,6 +11,7 @@ import {
   GlassWorkCard,
 } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
 import type { Bucket } from './useActivityGames';
 import { activityWorkingCount, relatedEntries } from './activity-order';
@@ -59,13 +60,16 @@ function ActivityStatus({ entry }: { entry: ActivityEntry }) {
   return <GlassStatus tone={statusTone(entry)}>{entry.bucket === 'you' ? 'Waiting on you' : entry.status}</GlassStatus>;
 }
 
-function ActivityPlay({ entry }: { entry: ActivityEntry }) {
+export function ActivityPlay({ entry, spatialFocus = false }: { entry: ActivityEntry; spatialFocus?: boolean }) {
+  const { ref, focusSelf } = useFocusable({ focusable: spatialFocus && Boolean(entry.canPlay) });
   if (!entry.canPlay) return null;
   return (
     <Link
+      ref={ref}
       className="ogm-glass-button ogm-tone-go ogm-size-sm"
       to={`/g/${encodeURIComponent(entry.gameId)}`}
-      aria-label={`Play ${entry.title}`}
+      aria-label={`Play ${entry.title}${entry.gameTitle ? ` in ${entry.gameTitle}` : ''}`}
+      onFocus={spatialFocus ? () => focusSelf() : undefined}
     >
       Play
     </Link>
@@ -143,37 +147,40 @@ export function ActivityWorkViews({
         {visibleColumns.map(([column, label]) => {
           const rows = entries.filter((entry) => columnFor(entry) === column);
           return (
-            <GlassPane
-              className="activity-board-column"
-              appearance="card"
-              role="region"
-              aria-label={label}
-              key={column}
-            >
+            <GlassPane className="activity-board-column" surface="card" role="region" aria-label={label} key={column}>
               <h2 className="activity-caption">
                 {label} <GlassTag size="sm">{rows.length}</GlassTag>
               </h2>
               <div className="activity-board-cards">
                 {rows.map((entry) => {
                   const active = entry.bucket === 'work' || entry.bucket === 'you';
-                  const showState =
-                    !active ||
-                    entry.percent == null ||
-                    entry.status === 'Waiting for checks' ||
-                    entry.status === 'Stopped';
+                  const progress = active || entry.status === 'Stopped' ? entry.percent : undefined;
+                  const showState = !active || progress == null || entry.status === 'Waiting for checks';
+                  const status = entry.bucket === 'you' ? 'Waiting on you' : entry.status;
                   return (
-                    <GlassWorkCard
-                      key={entry.key}
-                      title={entry.title}
-                      image={entry.image}
-                      fallbackKey={entry.ticket ?? entry.key}
-                      variant="board"
-                      progress={active ? entry.percent : undefined}
-                      progressTone={entry.bucket === 'you' ? 'you' : 'work'}
-                      status={showState ? <ActivityStatus entry={entry} /> : undefined}
-                      blocked={entry.ticket != null && blocked.has(entry.ticket)}
-                      onSelect={entry.review ?? entry.open}
-                    />
+                    <div className="activity-board-item" key={entry.key}>
+                      <GlassWorkCard
+                        title={entry.title}
+                        image={entry.image}
+                        fallbackKey={entry.ticket ?? entry.key}
+                        variant="board"
+                        progress={progress}
+                        progressTone={entry.bucket === 'you' ? 'you' : 'work'}
+                        status={showState ? <ActivityStatus entry={entry} /> : undefined}
+                        blocked={entry.ticket != null && blocked.has(entry.ticket)}
+                        onSelect={entry.review ?? entry.open}
+                        aria-label={[
+                          entry.title,
+                          status,
+                          progress == null ? undefined : `${Math.round(progress)}%`,
+                          entry.gameTitle,
+                        ]
+                          .filter(Boolean)
+                          .join(', ')}
+                        spatialFocus
+                      />
+                      {entry.canPlay && <ActivityPlay entry={entry} spatialFocus />}
+                    </div>
                   );
                 })}
               </div>
@@ -184,6 +191,7 @@ export function ActivityWorkViews({
           <GlassSegmented
             appearance="dots"
             label="Board columns"
+            spatialFocus="enabled"
             value={String(page)}
             options={boardPages}
             onValueChange={(value) => setPageChoice({ selection, page: Number(value) })}
@@ -202,7 +210,7 @@ export function ActivityWorkViews({
   const percent = Math.round(progress?.percent ?? (total > 0 ? (done / total) * 100 : 0));
   return (
     <section className="activity-list" aria-label={title}>
-      <GlassPane className="activity-summary" appearance="card">
+      <GlassPane className="activity-summary" surface="card">
         <div className="activity-summary-heading">
           <h2>{order?.root?.title ?? order?.title ?? title}</h2>
           <span className="activity-number" data-tone="work">
@@ -369,6 +377,8 @@ export function ActivityDetail({
   order?: BuildOrderDocument;
 }) {
   const issueUrl = entry.issueUrl && /^https?:\/\//i.test(entry.issueUrl) ? entry.issueUrl : undefined;
+  const { ref: chatRef, focusSelf: focusChat } = useFocusable();
+  const { ref: issueRef, focusSelf: focusIssue } = useFocusable({ focusable: Boolean(issueUrl) });
   const related = (label: string, items: ActivityEntry[]): ReactNode =>
     items.length > 0 && (
       <section className="activity-group" aria-label={label}>
@@ -413,11 +423,17 @@ export function ActivityDetail({
         {related('After', relatedEntries(order, entry, entries, 'after'))}
         {related('Unblocks', relatedEntries(order, entry, entries, 'unblocks'))}
         <div className="activity-detail-actions">
-          <GlassButton tone="info" onClick={entry.review ?? entry.open}>
+          <GlassButton ref={chatRef} tone="info" onFocus={() => focusChat()} onClick={entry.review ?? entry.open}>
             {entry.review ? 'Open review' : 'Open chat'}
           </GlassButton>
           {issueUrl && (
-            <a className="ogm-glass-button" href={issueUrl} aria-label="Open the issue">
+            <a
+              ref={issueRef}
+              className="ogm-glass-button"
+              href={issueUrl}
+              aria-label="Open the issue"
+              onFocus={() => focusIssue()}
+            >
               <Icon name="activityExternal" />
             </a>
           )}

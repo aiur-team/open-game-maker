@@ -118,7 +118,8 @@ test('switches Activity views and opens a scheduled ticket’s conversation', as
     });
   }
   await installAuthRoutes(page, { signedIn: true });
-  await installApi(page);
+  // Exercise the ticket conversation. The filed-job chat is covered by the voice-check journey.
+  await installApi(page, { hasFiledJob: false });
   await page.goto(`/all/activity?game=${gameId}`);
 
   const view = page.getByRole('group', { name: 'View' });
@@ -259,7 +260,7 @@ async function fits(page: Page) {
   expect(await body.evaluate((element) => element.scrollWidth - element.clientWidth)).toBeLessThanOrEqual(0);
 }
 
-async function installApi(page: Page) {
+async function installApi(page: Page, { hasFiledJob = true } = {}) {
   await page.route('**/api/v1/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v1/notifications/stream')
@@ -339,17 +340,19 @@ async function installApi(page: Page) {
       return json(route, { commands: [], previews: [], rounds: [] });
     if (path === '/api/v1/jobs')
       return json(route, {
-        jobs: [
-          {
-            id: 'j_12',
-            gameId,
-            creatorId: 'u1',
-            aiurIssueNumber: 12,
-            state: 'filed',
-            plan: { title: 'Forest backdrop', summary: '', scope: { included: [], excluded: [] }, tickets: [] },
-            updatedAt: '2026-11-17T12:00:00Z',
-          },
-        ],
+        jobs: hasFiledJob
+          ? [
+              {
+                id: 'j_12',
+                gameId,
+                creatorId: 'u1',
+                aiurIssueNumber: 12,
+                state: 'filed',
+                plan: { title: 'Forest backdrop', summary: '', scope: { included: [], excluded: [] }, tickets: [] },
+                updatedAt: '2026-11-17T12:00:00Z',
+              },
+            ]
+          : [],
       });
     if (path.startsWith('/api/v1/jobs')) return json(route, { messages: [] });
     return json(route, { error: 'not_mocked', path }, 404);

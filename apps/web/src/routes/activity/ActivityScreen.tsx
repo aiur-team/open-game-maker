@@ -27,7 +27,7 @@ import './activity.css';
 export function ActivityScreen() {
   const { session, creatorId, admin, allGames, jobs, games } = useActivityGames();
   const queryClient = useQueryClient();
-  const [params, setParams] = useSearchParams();
+  const [params] = useSearchParams();
   const location = useLocation();
   const navigate = useNavigate();
   const requestedGame = params.get('game');
@@ -44,7 +44,10 @@ export function ActivityScreen() {
     const next = new URLSearchParams(pendingParams.current);
     change(next);
     pendingParams.current = next;
-    setParams(next, { replace: true });
+    navigate(
+      { search: next.toString(), hash: next.has('ticket') ? location.hash : '' },
+      { replace: true, state: location.state },
+    );
   };
   const changeParam = (key: 'game' | 'view', value: string) => {
     updateParams((next) => {
@@ -238,32 +241,38 @@ export function ActivityScreen() {
     }),
     ...jobRows.map((job) => jobEntry(job, false)),
   ];
-  const liveKeys = new Set(live.map((entry) => entry.key));
   const closed: ActivityEntry[] = [
     ...closedJobs.map((job) => jobEntry(job, true)),
-    ...past.tickets
-      .map((ticket): ActivityEntry => {
-        const key = `${ticket.gameId}:${ticket.ticket}`;
-        const card = cardMedia.get(key);
-        return {
-          gameId: ticket.gameId,
-          key,
-          ticket: ticket.ticket,
-          title: ticket.title,
-          bucket: 'closed',
-          status: ticket.outcome === 'Completed' ? 'Done' : ticket.outcome,
-          percent: ticket.outcome === 'Completed' ? 100 : undefined,
-          image: card?.image,
-          issueUrl: card?.issueUrl ?? ticket.url,
-          end: activityTime(ticket.closedAt),
-          canPlay: ticket.outcome === 'Completed' && jobs.games.some((game) => game.id === ticket.gameId && game.live),
-          open: () => openTicket(ticket.gameId, ticket.ticket, ticket.title),
-        };
-      })
-      .filter((entry) => !liveKeys.has(entry.key)),
+    ...past.tickets.map((ticket): ActivityEntry => {
+      const key = `${ticket.gameId}:${ticket.ticket}`;
+      const card = cardMedia.get(key);
+      return {
+        gameId: ticket.gameId,
+        key,
+        ticket: ticket.ticket,
+        title: ticket.title,
+        bucket: 'closed',
+        status: ticket.outcome === 'Completed' ? 'Done' : ticket.outcome,
+        percent: ticket.outcome === 'Completed' ? 100 : undefined,
+        image: card?.image,
+        issueUrl: card?.issueUrl ?? ticket.url,
+        end: activityTime(ticket.closedAt),
+        canPlay: ticket.outcome === 'Completed' && jobs.games.some((game) => game.id === ticket.gameId && game.live),
+        open: () => openTicket(ticket.gameId, ticket.ticket, ticket.title),
+      };
+    }),
   ];
   const gameNames = new Map(scopedGames.map(({ id, title }) => [id, title]));
-  const work = [...live, ...closed];
+  // The feeds refresh independently. Keep a confirmed completion until a later run starts.
+  const workByKey = new Map(closed.map((entry) => [entry.key, entry]));
+  for (const entry of live) {
+    const completed = workByKey.get(entry.key);
+    if (!completed || (entry.start != null && completed.end != null && entry.start > completed.end)) {
+      workByKey.set(entry.key, entry);
+    }
+  }
+  const allWork = [...live, ...closed];
+  const work = allWork.filter((entry) => workByKey.get(entry.key) === entry);
   if (view === 'build') {
     for (const { gameId, worker } of workers.activity) {
       const key = `${gameId}:${worker.ticket}`;
@@ -272,11 +281,20 @@ export function ActivityScreen() {
   }
   const order = build.document;
   const orderedWork = order && scopedGameId ? activityWithPlan(work, order, scopedGameId, openTicket) : work;
-  const entries = orderedWork.map((entry) => ({
+  const presentEntry = (entry: ActivityEntry) => ({
     ...entry,
     image: entry.image ?? cardMedia.get(entry.key)?.image,
     gameTitle: scopedGames.length > 1 ? gameNames.get(entry.gameId) : undefined,
-  }));
+  });
+  const entries = orderedWork.map(presentEntry);
+  const timelineHistory =
+    view === 'gantt'
+      ? allWork
+          .filter((entry) => workByKey.get(entry.key) !== entry)
+          .map((entry) =>
+            presentEntry({ ...entry, key: `${entry.key}:${entry.bucket === 'closed' ? 'completed' : 'previous-run'}` }),
+          )
+      : [];
   const scopedGame = games.find((game) => game.id === requestedGame);
   const loading = jobs.isLoading || workers.loading || past.loading || (admin && allGames.isLoading) || build.loading;
   const failedGames = scopedGames.filter((game) => workers.failed?.includes(game.id));
@@ -298,7 +316,10 @@ export function ActivityScreen() {
     <div className="activity-screen" data-view={view} onKeyDown={activateGlassOnEnter}>
       <GlowBackdrop presentation="canvas" />
       <header className="activity-header">
-        <GlassOrb aria-label="Back" onClick={() => navigate('/all')}>
+        <GlassOrb
+          aria-label="Back"
+          onClick={() => navigate(location.state?.activityBack === 'games' ? '/all' : '/settings')}
+        >
           <Icon name="caretLeft" />
         </GlassOrb>
         <h1>Activity</h1>
@@ -323,6 +344,7 @@ export function ActivityScreen() {
             <GlassSegmented
               appearance="icons"
               label="View"
+              spatialFocus="initial"
               value={view}
               onValueChange={(value) => changeParam('view', value)}
               options={ACTIVITY_VIEWS}
@@ -345,7 +367,7 @@ export function ActivityScreen() {
               key={effectiveScope}
               games={scopedGames}
               creatorId={creatorId}
-              entries={entries}
+              entries={[...entries, ...timelineHistory]}
               media={cardMedia}
               openTicket={openTicket}
               desktop={desktop}

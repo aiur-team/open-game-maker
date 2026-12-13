@@ -150,7 +150,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
     </div>
   );
   const pathPane = (
-    <GlassPane key="critical-path" className="activity-build-path" appearance="card">
+    <GlassPane key="critical-path" className="activity-build-path" surface="card">
       <h3 className="activity-caption">
         <span className="activity-build-path-phone">Path</span>
         <span className="activity-build-path-desktop">Critical path</span>
@@ -182,7 +182,7 @@ export function ActivityBuildOrder({ order, gameId, media, desktop, onOpen }: Pr
       {order.status !== 'known' && (
         <p role="status">{order.statusReason ?? 'Build order information may be incomplete.'}</p>
       )}
-      <GlassPane className="activity-build-metrics" appearance="card">
+      <GlassPane className="activity-build-metrics" surface="card">
         <dl>
           {metrics.map(([label, value, tone]) => (
             <div key={label} data-desktop={label === 'Done' || label === 'Total' ? '' : undefined}>

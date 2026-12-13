@@ -2,6 +2,9 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Dictation } from '@ogm/voice-client';
 import { connectDictation } from '../../features/build-chat/voice';
 
+const TRANSCRIPTION_TIMEOUT_MS = 10_000;
+const TRANSCRIPTION_ERROR = 'Dictation did not finish. Check your microphone or type your note.';
+
 export function useReviewDictation(
   gameId: string,
   creatorId: string | undefined,
@@ -32,7 +35,7 @@ export function useReviewDictation(
       setPhase('idle');
     });
     const offError = dictation.on('error', () => {
-      setError('Dictation did not finish. Check your microphone or type your note.');
+      setError(TRANSCRIPTION_ERROR);
       setPhase('idle');
     });
     const resetWhenHidden = () => {
@@ -46,6 +49,16 @@ export function useReviewDictation(
       document.removeEventListener('visibilitychange', resetWhenHidden);
     };
   }, [dictation]);
+
+  useEffect(() => {
+    if (phase !== 'transcribing' || !dictation) return;
+    const timeout = window.setTimeout(() => {
+      dictation.cancel();
+      setError(TRANSCRIPTION_ERROR);
+      setPhase('idle');
+    }, TRANSCRIPTION_TIMEOUT_MS);
+    return () => window.clearTimeout(timeout);
+  }, [dictation, phase]);
 
   return {
     available: dictation !== undefined,

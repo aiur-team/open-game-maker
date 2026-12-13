@@ -587,7 +587,8 @@ export function createSaveThumbnailCache(options: {
     });
   });
   return {
-    current: () => current,
+    current: (after?: number) =>
+      after === undefined || (history.at(-1)?.at ?? -Infinity) > after ? current : undefined,
     atOffset: (offsetMs: 0 | 5_000 | 10_000) => {
       if (history.length === 0) return undefined;
       const target = (frozenAt ?? now()) - offsetMs;

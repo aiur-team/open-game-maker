@@ -309,6 +309,7 @@ it.each([
   client.setQueryData(['ticket-conversation', 'owner', 'game', '12'], {
     messages: [{ text: 'Private worker message' }],
     workerUnavailable: false,
+    workerState: 'running',
   });
   client.setQueryData(['conversation-commands', 'owner', 'game'], {
     commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }],
@@ -329,6 +330,10 @@ it.each([
   );
   expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
   expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
+  expect(screen.queryByText('Working')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
 
   finishConversation(Response.json({ error }, { status }));
   await screen.findByText('Could not load this conversation.', {}, { timeout: 30000 });

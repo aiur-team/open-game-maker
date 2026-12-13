@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { GlassButton, GlassPane, GlassProgress, GlassSelect, GlassWorkCard } from '../../components/glass';
 import { GlassTimelineSpan } from '../../components/glass/GlassTimelineSpan';
 import { useBuildOrder } from '../../features/worker-builds/useBuildOrder';
+import { useFocusable } from '../../lib/input/focus';
 import type { BuildOrderDocument } from '../../../vendor/aiur-build-order/src/index.js';
-import { ActivityDetail, statusTone, type ActivityEntry } from './ActivityViews';
+import { ActivityDetail, ActivityPlay, statusTone, type ActivityEntry } from './ActivityViews';
 import { activityPlanTickets, activityTime, activityWorkingCount, ticketEntry } from './activity-order';
 
 const HOUR = 3_600_000;
@@ -20,7 +21,10 @@ function buildRows(
   openTicket: (gameId: string, ticket: string, title: string) => void,
   now: number,
 ): PhaseRow[] {
-  const activityByTicket = new Map(activity.map((entry) => [entry.ticket, entry]));
+  const activityByTicket = new Map<string, ActivityEntry>();
+  for (const entry of activity) {
+    if (entry.ticket && !activityByTicket.has(entry.ticket)) activityByTicket.set(entry.ticket, entry);
+  }
   const planned = new Set<string>();
   const canonicalIds = new Set(activityPlanTickets(order).map(({ ticket }) => ticket.id));
   const result = order.tickets
@@ -32,7 +36,7 @@ function buildRows(
         ticket.number == null ? undefined : activityByTicket.get(String(ticket.number)),
         openTicket,
       );
-      if (entry.ticket) planned.add(entry.ticket);
+      planned.add(entry.key);
       const wave = order.waves.find((item) => item.tickets.includes(ticket.id));
       const estimate = ticket.estimate_hours;
       const start = entry.start ?? activityTime(wave?.starts_at);
@@ -55,7 +59,7 @@ function buildRows(
   return [
     ...result,
     ...activity
-      .filter((entry) => !entry.ticket || !planned.has(entry.ticket))
+      .filter((entry) => !planned.has(entry.key))
       .map((entry) => ({
         entry,
         phase: null,
@@ -235,6 +239,7 @@ export function ActivityTimeline({
                         : undefined;
                     const label = [
                       entry.title,
+                      entry.gameTitle,
                       entry.status,
                       entry.percent != null ? `${Math.round(entry.percent)}%` : null,
                       waits.length ? `waits on ${waits.join(', ')}` : null,
@@ -263,17 +268,15 @@ export function ActivityTimeline({
                       </>
                     );
                     return entry.ticket || interactiveKeys.has(entry.key) ? (
-                      <GlassButton
-                        embedded
-                        tone="ghost"
-                        className="activity-timeline-row"
+                      <ActivityTimelineTicket
                         key={entry.key}
-                        onClick={() => currentSelection(entry)}
-                        aria-label={label}
-                        aria-pressed={desktop ? selected?.entry.key === entry.key : undefined}
+                        entry={entry}
+                        label={label}
+                        selected={desktop ? selected?.entry.key === entry.key : undefined}
+                        onSelect={() => currentSelection(entry)}
                       >
                         {contents}
-                      </GlassButton>
+                      </ActivityTimelineTicket>
                     ) : (
                       <div className="activity-timeline-row" key={entry.key} aria-label={label}>
                         {contents}
@@ -299,5 +302,44 @@ export function ActivityTimeline({
         </>
       )}
     </section>
+  );
+}
+
+function ActivityTimelineTicket({
+  entry,
+  label,
+  selected,
+  onSelect,
+  children,
+}: {
+  entry: ActivityEntry;
+  label: string;
+  selected?: boolean;
+  onSelect(): void;
+  children: ReactNode;
+}) {
+  const { ref, focusSelf } = useFocusable();
+  const ticket = (
+    <GlassButton
+      ref={ref}
+      embedded
+      tone="ghost"
+      className="activity-timeline-row"
+      onClick={onSelect}
+      onFocus={() => focusSelf()}
+      aria-label={label}
+      aria-pressed={selected}
+      title={label}
+    >
+      {children}
+    </GlassButton>
+  );
+  return entry.canPlay ? (
+    <div className="activity-timeline-playable">
+      {ticket}
+      <ActivityPlay entry={entry} spatialFocus />
+    </div>
+  ) : (
+    ticket
   );
 }

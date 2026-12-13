@@ -24,7 +24,7 @@ function hasStringEndpoints(connection: Connection): connection is StringConnect
   return typeof connection.from === 'string' && typeof connection.to === 'string';
 }
 
-function polygonArea(polygon: Array<[number, number]>): number {
+export function polygonArea(polygon: Array<[number, number]>): number {
   return (
     Math.abs(
       polygon.reduce((sum, [x, y], index) => {
