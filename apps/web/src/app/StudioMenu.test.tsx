@@ -750,10 +750,11 @@ describe('StudioMenu', () => {
 
     openMore();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveClass('ogm-glass-row', 'ogm-studio-menu-item');
     expect(screen.getByRole('link', { name: 'Catalogue' })).toHaveAttribute('href', '/all/catalogue');
     // Credits belong to each game (its pause menu), not to the studio.
     expect(screen.queryByRole('link', { name: 'Credits' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-studio-menu-item', 'ogm-menu-danger');
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
     expect(screen.queryByRole('link', { name: 'Versions' })).not.toBeInTheDocument();
 
@@ -1537,6 +1538,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('button', { name: /Tasks, 3 open/ })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
     expect(screen.getByRole('list', { name: 'Build progress' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open activity views' })).toHaveAttribute('href', '/all/activity');
     const moon = screen.getByRole('group', { name: 'Moon Vault builds' });
     expect(moon).toHaveTextContent('Choose the moon gatePausedWaiting for your answer');
     expect(moon).toHaveTextContent('Paint the observatoryParked');

@@ -107,6 +107,7 @@ export function EditWorkspace({
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
+        chatOpen: open && editing,
       }}
     >
       <div
@@ -169,6 +170,7 @@ export function GameEditWorkspace({
   editor,
   conversation,
   editing,
+  suspendEditorPortals,
   panelChat,
   onPanelMap,
   onPanelMapClose,
@@ -180,6 +182,7 @@ export function GameEditWorkspace({
   onPanelMapClose?(): void;
   conversation: ComponentProps<typeof EditConversation>;
   editing: boolean;
+  suspendEditorPortals?: boolean;
 }) {
   /*
    * Only replies after the page opened count: the stream replays the job's earlier messages. The time only moves
@@ -206,7 +209,7 @@ export function GameEditWorkspace({
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
-      chat={<EditConversation {...conversation} onMessages={noteReplies} />}
+      chat={<EditConversation {...conversation} onMessages={noteReplies} suspendEditorPortals={suspendEditorPortals} />}
     />
   );
 }

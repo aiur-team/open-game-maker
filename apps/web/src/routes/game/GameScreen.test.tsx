@@ -220,6 +220,7 @@ vi.mock('../../features/scope-chat/admit', () => fallbackAdmission);
 
 import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
+import * as playRecording from './recordPlay';
 
 function GameMenuProbe() {
   const { controls, open, setOpen, globalOpen, setGlobalOpen } = useGameMenu();
@@ -515,13 +516,11 @@ describe('GameScreen', () => {
     expect(screen.queryByRole('button', { name: 'Ask for a change' })).toBeNull();
   });
   it('does not record play when opening a nested screen', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}', { headers: { 'content-type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchSpy);
+    const recordPlay = vi.spyOn(playRecording, 'recordPlay');
     renderGame('/g/game/versions');
     await screen.findByText('Versions');
     await waitFor(() => expect(editorApi.getGame).toHaveBeenCalled());
-    expect(fetchSpy).not.toHaveBeenCalledWith('/api/v1/games/game/play', expect.anything());
-    vi.unstubAllGlobals();
+    expect(recordPlay).not.toHaveBeenCalled();
   });
 
   it('keeps play-only users out of edit mode and disables edit actions', async () => {

@@ -130,9 +130,9 @@ export function SignInScreen() {
 
   const passkeyButton = passkeyAvailable && (
     <GlassButton
+      tone="light"
       size="lg"
       block
-
       disabled={pending !== null}
       onClick={() =>
         void run('passkey', async () => {
