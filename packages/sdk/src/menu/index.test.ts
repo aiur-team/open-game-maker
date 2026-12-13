@@ -126,6 +126,23 @@ describe('createMenu', () => {
     expect(clicks).toEqual(['settings']);
   });
 
+  it('navigates to a control revealed when focus is repaired', () => {
+    const { root } = title();
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    const menu = open({ root });
+    const settings = root.querySelector<HTMLButtonElement>('#settings')!;
+    const play = root.querySelector<HTMLButtonElement>('#play')!;
+    const quit = root.querySelector<HTMLButtonElement>('#quit')!;
+    play.hidden = true;
+    quit.hidden = true;
+    settings.addEventListener('focus', () => {
+      quit.hidden = false;
+    });
+
+    key('ArrowDown');
+    expect(menu.focused).toBe(quit);
+  });
+
   it('keeps the existing touch confirm when the physical controller confirms from the right', () => {
     const { root, clicks } = title();
     setHostInput({
@@ -168,16 +185,27 @@ describe('createMenu', () => {
     expect(key('Escape').defaultPrevented).toBe(false);
   });
 
-  it('acts on the host pad frames while the game has focus', () => {
+  it("reads a connected gamepad directly while the game has focus, ignoring the host's copy", () => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     vi.mocked(document.hasFocus).mockReturnValue(true);
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 }));
+    const pad = { index: 0, connected: true, buttons, axes: [0, 0, 0, 0] } as unknown as Gamepad;
     const { root, clicks } = title();
-    const menu = open({ root });
-    deliverMenuFrame(frame('gamepad', {}, 5));
-    deliverMenuFrame(frame('gamepad', { move: { x: 0, y: 1 } }, 5));
+    const menu = open({ root, getGamepads: () => [pad] });
+
+    deliverMenuFrame(frame('gamepad', { attack: true }));
+    expect(clicks).toEqual([]);
+
+    buttons[13]!.pressed = true;
+    vi.advanceTimersByTime(20);
     expect(menu.focused?.id).toBe('quit');
-    deliverMenuFrame(frame('gamepad', { move: { x: 0, y: -1 } }, 5));
-    deliverMenuFrame(frame('gamepad', { attack: true }, 5));
-    deliverMenuFrame(frame('gamepad', { attack: true }, 5));
+    buttons[13]!.pressed = false;
+    buttons[12]!.pressed = true;
+    vi.advanceTimersByTime(20);
+    buttons[12]!.pressed = false;
+    buttons[0]!.pressed = true;
+    vi.advanceTimersByTime(20);
+    vi.advanceTimersByTime(20);
     expect(clicks).toEqual(['play']);
   });
 
@@ -292,14 +320,16 @@ describe('createMenu', () => {
     expect(titleBack).not.toHaveBeenCalled();
   });
 
-  it('schedules no animation frame when a host pad press closes the last menu', () => {
+  it('stops reading pads when a pad press closes the last menu', () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    vi.mocked(document.hasFocus).mockReturnValue(true);
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false, touched: false, value: 0 }));
+    const pad = { index: 1, connected: true, buttons, axes: [0, 0, 0, 0] } as unknown as Gamepad;
     const { root, clicks } = title();
-    const menu = open({ root });
-    expect(vi.getTimerCount()).toBe(0);
+    const menu = open({ root, getGamepads: () => [pad] });
     root.querySelector('#play')!.addEventListener('click', () => menu.dispose());
-    deliverMenuFrame(frame('gamepad', {}, 7));
-    deliverMenuFrame(frame('gamepad', { attack: true }, 7));
+    buttons[0]!.pressed = true;
+    vi.advanceTimersByTime(20);
     expect(clicks).toEqual(['play']);
     expect(vi.getTimerCount()).toBe(0);
   });

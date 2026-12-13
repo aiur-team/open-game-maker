@@ -63,6 +63,7 @@ export function EditConversation({
           key={`${gameId}:${branchId}`}
           draft={{ gameId, branchId, title }}
           job={job}
+          awaitingAdmittedJob={Boolean(admittedJobId && !job)}
           heading={false}
           headerActions={settingsButton}
           suspendLimitSheet={settingsOpen || suspendEditorPortals}
