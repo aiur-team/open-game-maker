@@ -28,8 +28,10 @@ export function netCharges(rows: readonly { jobId: string; kind: keyof Charge; a
   );
 }
 
-export function allowanceRemaining(input: { db: Db; userId: string; now: Date; defaults: BudgetDefaults }) {
-  const settings = getBudgetSettings(input.db, input.defaults);
+export function allowanceRemaining(
+  input: { db: Db; userId: string; now: Date; defaults: BudgetDefaults },
+  settings = getBudgetSettings(input.db, input.defaults),
+) {
   const dailyMicroUsd = dailyAllowance(input.db, input.userId, input.defaults);
   return {
     dailyMicroUsd,
@@ -41,6 +43,10 @@ export function allowanceRemaining(input: { db: Db; userId: string; now: Date; d
     ),
     resetsAt: nextReset(input.now, settings.resetZone).toISOString(),
   };
+}
+
+export function remainingAllowancePercent({ dailyMicroUsd, remainingMicroUsd }: ReturnType<typeof allowanceRemaining>) {
+  return dailyMicroUsd > 0 ? Math.min(100, Math.round((remainingMicroUsd / dailyMicroUsd) * 100)) : 0;
 }
 
 export function platformDayTotal(db: Db, now: Date, defaults: BudgetDefaults): number {

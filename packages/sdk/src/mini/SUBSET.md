@@ -18,7 +18,7 @@ Use the SDK for input, saves and audio. The table below covers the rendering and
 | Sampling | `imageSmoothingEnabled` | Fixed at `false`. |
 | Text | `fillText(text, x, y)`, `font`, `textAlign`, `textBaseline` | See bitmap font rules below. |
 | Frame timing | `requestAnimationFrame(callback)`, `cancelAnimationFrame(id)`, `performance.now()` | Use the host frame clock in milliseconds. |
-| SDK images | `loadImage(path)` | Reads a bundle-relative PNG into a bitmap. The Mini asset tier caps each edge at 512 px. |
+| SDK images | `loadImage(path)` | Reads a bundle-relative PNG into a bitmap without applying PNG color profiles or EXIF orientation. Pass a FAT-safe file path with `/` separators and literal file names. The Mini asset tier caps each edge at 512 px. |
 | Bitmap | `width`, `height`, `close()` | Use the dimensions for sprite rectangles. Close a bitmap when its pixels are no longer needed. |
 | SDK fonts | `registerBitmapFont(definition, atlas)` | Registers a bitmap font for this canvas. |
 
@@ -46,8 +46,12 @@ Keep the registered atlas open while the font is in use.
 
 The browser host calls `installMiniRealm(hostCanvas, { bundleUrl })` from [`@gm/sdk/mini`](shim.ts) in a fresh game frame before loading the Mini entry. It passes the returned `canvas`, `loadImage` and `registerBitmapFont` to the game. `bundleUrl` is the same-origin bundle directory with a trailing slash and defaults to the directory containing the page. Give the host a fresh canvas with its size already set.
 
+For a sandboxed frame with an opaque origin, the shim checks `bundleUrl` against the origin of the document URL. Serve bundle PNGs with CORS enabled for the frame. The shim reads those PNGs without credentials and blocks redirects.
+
 Drawing APIs outside the table throw a `TypeError` that names the API, including `ctx.filter`, shadows, paths, gradients, readback and arbitrary transforms. The game frame also rejects DOM operations such as `document.createElement`, CSS, WebGL, WebAssembly and direct network APIs. The browser shim diagnoses compatibility for game bundles during verification. The browser frame policy controls isolation.
 
 ### SDK bridge
 
-The host bridge uses window events, timers, messaging, `location`, and the lifecycle reads `document.referrer`, `document.hidden`, `document.visibilityState`, `document.addEventListener`, `document.removeEventListener` and `performance.timeOrigin`. The Mini prelude exposes `document.pointerLockElement` as `null` and `matchMedia('(prefers-reduced-motion: reduce)').matches` as `false`. See [HX-11's realm prelude](../../../../docs/plans/2026-12-11-handheld-export/tickets/HX-11.md#realm-prelude-jshostrealmts) for the bridge contract. Capture of browser DOM and manual-save thumbnails belongs to the host.
+The host bridge uses window events, timers, messaging, `location`, and the lifecycle reads `document.referrer`, `document.hidden`, `document.visibilityState`, `document.addEventListener`, `document.removeEventListener` and `performance.timeOrigin`. The Mini prelude exposes `document.pointerLockElement` as `null` and `matchMedia('(prefers-reduced-motion: reduce)').matches` as `false`. It returns an empty list from `navigator.getGamepads()`. The host reads controller input and sends it through the SDK. See [HX-11's realm prelude](../../../../docs/plans/2026-12-11-handheld-export/tickets/HX-11.md#realm-prelude-jshostrealmts) for the bridge contract.
+
+Set `tier: 'mini'` in the host's SDK greeting. Capture of browser DOM and manual-save thumbnails belongs to the host.

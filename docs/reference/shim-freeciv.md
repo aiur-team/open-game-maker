@@ -1,21 +1,76 @@
-# Freeciv local-worker bridge (experimental)
+# Freeciv client and local-worker bridge (experimental)
 
-`@gm/sdk/shim-freeciv` prepares the local worker transport for the Freeciv WASM port investigated in
-[#1387](../research/2026-12-10-civ-viability-1387.md). It does not include or install a game, and Freeciv is not yet a
-supported OGM game. Kevin's play impressions and the first-game choice are not recorded. The supported-games catalog
-must remain empty until an integration has the required evidence.
+`@gm/sdk/shim-freeciv` mounts the pinned Freeciv WASM client and connects it to its local server worker. Freeciv is an
+integration candidate based on the source build, solo play and save restoration recorded in the
+[#1387 viability research](../research/2026-12-10-civ-viability-1387.md). The standalone game and supported catalog entry
+require the verification below.
 
-## Pinned port and host responsibilities
+## Pinned port and build inputs
 
-The bridge targets the `wasmgame/freeciv.diff` in `wasmga-me/freeciv-wasm` at
+The shim targets the `wasmgame/freeciv.diff` in `wasmga-me/freeciv-wasm` at
 `a71651063b3df0e9df0faaa3c6c1b28e3c1a6b46`, against Freeciv `R3_2_6` at
-`2c4304c742aa81f1d73a5d604ed83237d57804a1`. It does not fetch, build or stage that source or its assets. A game fork
-must pin and build the port, supply and verify its own data and corresponding source, retain all required notices,
-and resolve the menu music's provenance before distributing it (or omit it). Review GPL compatibility for the actual
-combined distribution. Do not ship a public build based on this helper alone.
+`2c4304c742aa81f1d73a5d604ed83237d57804a1`. The standalone fork pins and builds the port and stages the classic
+`freeciv-sdl2.js` loader, its WASM, `server-worker.js`, the server loader and WASM, and reviewed game data at relative
+paths within the game artifact. Verify the corresponding source and licence notices for the exact distribution,
+including the data, fonts and audio. Confirm the menu music's provenance before distributing it or omit the track.
+
+## Mount the client in a disposable frame
+
+Run this code inside the game frame after preparing its canvas, build-controlled data, optional prior save and host
+callbacks. Attach the canvas to the game document before mounting. The launcher sets its ID to `canvas` for SDL sizing
+and input. Keep that ID reserved for the game canvas. Use one classic Emscripten client per frame and serve the loader
+from the game's build. The direct worker constructor below is for a published frame or an equivalent same-origin local
+frame.
+
+```ts
+import { mountFreecivClient } from '@gm/sdk/shim-freeciv';
+
+const session = mountFreecivClient({
+  canvas,
+  clientScriptUrl: './freeciv-sdl2.js',
+  files,
+  restore,
+  createWorker: () => new Worker(new URL('./server-worker.js', location.href)),
+  maxFilesBytes,
+  maxSaveBytes,
+  onSave,
+  onError,
+});
+
+await session.started;
+session.resize(width, height);
+```
+
+Draft, preview and live-build frames have an opaque origin. Their `createWorker` callback needs a build-controlled
+blob-worker entry. Patch or wrap the pinned worker to resolve its server files against the staged asset base because
+its default URL resolution uses the worker's own location. Verify the bootstrap and its server JS and WASM loads
+under the actual host CSP.
+See the [worker runtime research](../research/2026-12-10-external-games-wasm-runtime-family.md#4-workers-in-ogms-frames).
+
+Supply `files` as trusted decompressed bytes keyed by absolute virtual paths under `/data/` or `/wg/`. Reserve
+`/wg/resume.sav.gz` for `restore`, which accepts opaque save bytes. The shim copies those bytes into both the client
+and server file systems and uses the fixed path in the client's `--file` argument. The file budget covers hydrated
+bytes. Archive verification and expansion belong to the standalone build or its data loader.
+
+`started` resolves after the initial `callMain` succeeds. When restoring, it also waits for the first socket handoff to
+the local server worker. It rejects on startup failure or timeout. Verify the first rendered frame and the restored
+game state separately. The port can fall back to a new game when a save cannot be loaded. `resize` supplies the port's passive
+`wgSize` hook. `onError` also receives worker errors. A hidden viewport with a zero dimension leaves the previous size
+in place. `onSave` supplies a stream of bounded save bytes, including autosaves. After the first server socket handoff,
+`session.requestSnapshot()` can ask the active worker to capture state. It returns `false` before that handoff or when
+the worker has stopped. The protocol has no signal that correlates a save with that request.
+
+Call `session.dispose()` and remove the iframe when leaving the game or after a startup failure. The optional
+`onExit` callback is best effort. Use `session.serverExited()` to detect when the port has stopped a previously
+started server during its own disconnect handling. Create a new frame for a clean restart or for loading a different
+save. Frame removal releases the client loop, while session disposal stops the local server and releases the bridge.
+Host pause, audio, controls and durable save persistence require further integration. The port's `Module.wgHeld`
+holds the client loop while an active server AI turn can continue.
+
+## Use the worker bridge directly
 
 The game frame creates a build-controlled `server-worker.js` in the context required by the real OGM CSP. Before
-loading the client script, it installs `bridge.hooks` on the client Emscripten `Module`. `files()` supplies fresh,
+loading the client script, install `bridge.hooks` on the client Emscripten `Module`. `files()` supplies fresh,
 trusted, unpacked files for each worker start; the bridge copies and transfers them within `maxFilesBytes`, so a worker
 cannot detach the caller's buffers. The caller owns client-side hydration and the port's `--file` restore wiring. Do
 not expose this as an arbitrary archive upload or treat the byte limit as an archive-expansion limit.
@@ -52,20 +107,23 @@ client socket glue without launching a game, provide that revision's unmodified 
 pnpm --filter @gm/sdk exec tsx scripts/verify-freeciv-port.mts <path-to-freeciv.diff>
 ```
 
-The probe verifies the patch hash before evaluating its worker glue with a fake engine. It does not run WASM or prove
-that the actual game works in a browser.
-
-The port's `Module.wgHeld` holds the client frame loop; it does **not** stop an AI turn already running in the server
-worker. This bridge does not implement host pause, audio, controls, resizing, game lifecycle, save persistence, or
-first-frame detection. An overlay or client hold is not a true pause. Do not declare those capabilities until they
-are implemented and verified against the running game.
+The probe verifies the patch hash before evaluating the upstream worker glue with a fake engine. Real WASM and browser
+behavior are covered by the host checks below.
 
 ## Verification before support
 
-On an approved game host, build the exact source and data with reviewed licences, launch a standalone editable fork in
-the actual OGM frame and CSP, and record the real first frame. Play meaningful turns and test input, audio, resize,
-background/resume, worker termination, saves, restore and a second clean start. Verify that host pause also stops an
-active AI turn and audio. Exercise corrupt and oversized saves, interrupted snapshots and account isolation. Test
-desktop and the advertised device/control combinations. Run the import, edit, preview, publish and rollback flow, and
-retain the evidence before adding a supported catalog entry. These are outstanding host checks, not results of the
-synthetic unit tests.
+These checks require an approved game host and an editable standalone fork.
+
+- Build from the pinned source in a clean checkout, stage the reviewed data and verify the corresponding source and
+  licence notices for the exact artifact. Verify the menu music's provenance or its exclusion. Run the standalone
+  import, source edit, draft preview, publish and rollback flow, then reuse the recipe on a second clean instance.
+- Start a solo session in the actual OGM draft and published frames under their real CSP. Record the first rendered
+  frame, play meaningful turns, resize the viewport in both orientations on advertised devices, and verify the game
+  stays visible and usable. Leave the game, confirm the worker and audio stop, and start again in a new frame.
+- Capture a save after playing turns, close the frame, restore the saved bytes into a new frame, and verify the same
+  civilization, map and turn before playing on. Exercise corrupt and oversized saves, an interrupted snapshot and
+  account isolation.
+- Verify keyboard and pointer input, the advertised controller and device combinations, audio unlock and mute,
+  background and resume, and that host pause stops game audio and an active AI turn.
+
+Retain the real-game evidence before adding a supported catalog entry.

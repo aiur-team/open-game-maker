@@ -51,6 +51,9 @@ export async function runFixture(realm: ReturnType<typeof installMiniRealm>) {
   document.addEventListener('visibilitychange', listener);
   document.removeEventListener('visibilitychange', listener);
 
+  const closedImage = await realm.loadImage('sprite.png');
+  closedImage.close();
+
   return {
     image,
     clockWorks: Number.isFinite(timestamp) && Number.isFinite(performance.now()),
@@ -73,6 +76,7 @@ export async function runFixture(realm: ReturnType<typeof installMiniRealm>) {
       beacon: refusal(() => Reflect.get(navigator, 'sendBeacon')),
       translate: refusal(() => context.translate(0.5, 0)),
       scale: refusal(() => context.scale(1, 0.5)),
+      closedSprite: refusal(() => context.drawImage(closedImage, 0, 0)),
       invalidPng: await imageRefusal(realm, 'not-a-png.png'),
       oversizedPng: await imageRefusal(realm, 'oversized.png'),
       parentPath: await imageRefusal(realm, '../sprite.png'),

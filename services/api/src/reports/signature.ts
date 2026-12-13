@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
 
-import type { ReportError, ReportFrame } from '@ogm/contracts';
+import { PlaySnapshotIdSchema, type ReportError, type ReportFrame } from '@ogm/contracts';
 
 export type SignatureScope = 'game' | 'platform';
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');
+const snapshotLinkLine = /^Snapshot: https?:\/\/[^/\s]+\/g\/[^/?#\s]+\?build=[^&#\s]+&snapshot=([^&#\s]+)$/gmu;
 
 export function normaliseMessage(message: string): string {
   return message
@@ -46,5 +47,9 @@ export function signature(input: { error: ReportError; gameId: string; scope: Si
 
 // Reports without an error group by (game, release, normalised text) and never merge across games.
 export function textSignature(input: { gameId: string; releaseId?: string; text?: string }): string {
-  return sha256(['text', input.gameId, input.releaseId ?? '', normaliseMessage(input.text ?? '')].join('|'));
+  // The game menu adds a new snapshot link to each report. Keep it in the report without splitting its signature.
+  const text = (input.text ?? '').replace(snapshotLinkLine, (line, snapshotId: string) =>
+    PlaySnapshotIdSchema.safeParse(snapshotId).success ? '' : line,
+  );
+  return sha256(['text', input.gameId, input.releaseId ?? '', normaliseMessage(text)].join('|'));
 }

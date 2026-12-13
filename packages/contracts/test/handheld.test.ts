@@ -14,6 +14,7 @@ import {
   handheldLibrarySchema,
   handheldSchemas,
   MINI_BUNDLE_MAX_BYTES,
+  MINI_PAK_HARD_MAX_BYTES,
   ogmPakManifestSchema,
   type HandheldGameStamp,
   type HandheldLibrary,
@@ -178,6 +179,34 @@ describe('handheld contract', () => {
     const library = loadJson<HandheldLibrary>('fixtures/handheld/library.json');
     const games = [{ ...library.games[0], sizeBytes: archiveSize }];
     expect(handheldLibrarySchema.safeParse({ ...library, games }).success).toBe(true);
+  });
+
+  it('accepts a Mini pak payload in the S7 warning band', () => {
+    const fixture = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
+    const entry = fixture.files['game.js']!;
+    entry.size += MINI_PAK_HARD_MAX_BYTES - fixture.sizeBytes;
+    fixture.sizeBytes = MINI_PAK_HARD_MAX_BYTES;
+    expect(ogmPakManifestSchema.parse(fixture)).toEqual(fixture);
+  });
+
+  it('accepts exactly the approved Mini pak dimension pairs in both schemas', () => {
+    const fixture = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
+    const emitted = loadJson<object>('schemas/handheld.pak-manifest.v1.json');
+    const validate = new Ajv2020.default({ strictRequired: false }).compile(emitted);
+    const approved = [
+      { w: 320, h: 240 },
+      { w: 640, h: 480 },
+      { w: 752, h: 560 },
+    ];
+
+    for (const { w } of approved) {
+      for (const { h } of approved) {
+        const expected = approved.some((size) => size.w === w && size.h === h);
+        const manifest = { ...fixture, logical: { w, h } };
+        expect(ogmPakManifestSchema.safeParse(manifest).success, `${w}×${h} in Zod`).toBe(expected);
+        expect(validate(manifest), `${w}×${h} in JSON Schema`).toBe(expected);
+      }
+    }
   });
 
   it.each(['ogmpak.json', 'Game.JSON', 'game.json/nested.txt'])('reserves installed metadata path %s', (path) => {
