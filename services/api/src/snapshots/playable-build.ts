@@ -71,9 +71,3 @@ export function isPlayableSnapshotBuild(deps: AppDeps, gameId: string, buildId: 
     .get(gameId, row.created_at);
   return !rollback;
 }
-
-export function playableSnapshotDesign(deps: AppDeps, gameId: string, buildId: string, snapshotId: string) {
-  if (!isPlayableSnapshotBuild(deps, gameId, buildId, snapshotId)) return undefined;
-  const design = capturedSnapshotDesign(deps, gameId, buildId, snapshotId)?.design;
-  return design && { rev: design.rev, buildId: design.buildId, doc: design.doc };
-}

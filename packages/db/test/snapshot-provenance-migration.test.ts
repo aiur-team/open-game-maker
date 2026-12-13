@@ -7,7 +7,7 @@ import { MIGRATIONS_DIR, migrate } from '../src/migrate.js';
 import { openDb } from '../src/open.js';
 
 it('preserves old snapshot saves without inventing design provenance during migration', () => {
-  const migration = '20261212031025_snapshot_playable_build.sql';
+  const migration = '20261213020817_snapshot_playable_build.sql';
   const dir = mkdtempSync(join(tmpdir(), 'ogm-snapshot-migration-'));
   const { sqlite } = openDb(':memory:');
   try {

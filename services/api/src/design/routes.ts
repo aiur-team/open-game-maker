@@ -55,7 +55,7 @@ import {
 import { snapshotAt } from './snapshot.js';
 import { inverseCommandsForControls } from './inverse-commands.js';
 import { publishedSnapshotWithRelease } from './published-snapshot.js';
-import { capturedSnapshotDesign, playableSnapshotDesign } from '../snapshots/playable-build.js';
+import { capturedSnapshotDesign, isPlayableSnapshotBuild } from '../snapshots/playable-build.js';
 import { issueSnapshotPermit } from '../snapshots/permit.js';
 import {
   appendTransaction,
@@ -718,12 +718,14 @@ const routes = new Hono<ApiBindings>()
     const principal = requirePrincipal(c, ['user']);
     if (snapshotId) {
       const deps = c.get('deps');
-      const record = capturedSnapshotDesign(deps, game.id, buildId, snapshotId);
-      if (!record?.design) throw new HttpError(404, 'build_not_found');
-      const captured = playableSnapshotDesign(deps, game.id, buildId, snapshotId);
-      if (captured) return c.json({ ...captured, snapshotPublic: true });
+      const captured = capturedSnapshotDesign(deps, game.id, buildId, snapshotId)?.design;
+      if (!captured) throw new HttpError(404, 'build_not_found');
+      const design = { rev: captured.rev, buildId, doc: captured.doc };
+      if (isPlayableSnapshotBuild(deps, game.id, buildId, snapshotId)) {
+        return c.json({ ...design, snapshotPublic: true });
+      }
       if (!canAccessDraft(deps, game, principal)) throw new HttpError(404, 'build_not_found');
-      return c.json({ rev: record.design.rev, buildId, doc: record.design.doc });
+      return c.json(design);
     }
     if (principal.capability === 'player') {
       if (currentPublishedBuild(c.get('deps'), game.id) !== buildId) throw new HttpError(404, 'build_not_found');
