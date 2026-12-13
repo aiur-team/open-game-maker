@@ -102,6 +102,14 @@
   border-radius: var(--ogm-radius-lg);
   text-align: start;
 }
+@media (orientation: landscape) and (max-height: 480px) {
+  .ogm-glass-button.ogm-shape-compact-orb {
+    width: var(--ogm-pill-sm);
+    min-height: var(--ogm-pill-sm);
+    padding-inline: 0;
+    border-radius: 50%;
+  }
+}
 .ogm-glass-button.ogm-block {
   display: flex;
   width: 100%;
@@ -138,7 +146,6 @@
   color: var(--ogm-ink-dark);
   background: var(--ogm-glass-gloss), var(--ogm-action-color);
   border-color: var(--ogm-component-action-edge);
-  box-shadow: var(--ogm-component-action-shadow);
 }
 .ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
   color: var(--ogm-ink-dark);
@@ -227,7 +234,8 @@
   width: var(--ogm-orb-lg);
   height: var(--ogm-orb-lg);
 }
-/* A glass toggle (the pressed prop) that is on is the active control: solid, like the active segment (core 2423). */
+/* The light pill and active glass toggles use the same ink fill as the active segment. */
+.ogm-glass-button.ogm-tone-light,
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
@@ -256,7 +264,8 @@
   -webkit-backdrop-filter: var(--ogm-glass-blur);
   backdrop-filter: var(--ogm-glass-blur);
 }
-.ogm-glass-pane::before {
+.ogm-glass-pane::before,
+.ogm-glass-menu-item.ogm-menu-glossy::before {
   position: absolute;
   inset: 0;
   content: '';
@@ -437,6 +446,32 @@ textarea.ogm-glass-input {
 .ogm-glass-menu-item {
   cursor: pointer;
   font: var(--ogm-component-menu-font);
+}
+.ogm-glass-menu-item.ogm-menu-glossy {
+  position: relative;
+  min-height: 52px;
+  border-color: transparent;
+  background: var(--ogm-glass-card-gloss), var(--ogm-component-row-fill);
+  text-decoration: none;
+}
+.ogm-studio-menu-item .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.ogm-studio-menu-item .ogm-menu-activity-icon {
+  color: var(--ogm-role-agents);
+}
+.ogm-studio-menu-item .ogm-menu-count {
+  margin-inline-start: auto;
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 4px;
+  place-items: center;
+}
+.ogm-studio-menu-item.ogm-menu-danger {
+  color: var(--ogm-role-danger-ink);
 }
 .ogm-glass-resources,
 .ogm-glass-banner {
@@ -669,6 +704,16 @@ textarea.ogm-glass-input {
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
   box-shadow: var(--ogm-component-shadow-soft);
 }
+.ogm-glass-button:not(.ogm-embedded):is(
+    .ogm-tone-go,
+    .ogm-tone-create,
+    .ogm-tone-warn,
+    .ogm-tone-info,
+    .ogm-tone-danger
+  ),
+.ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
+  box-shadow: var(--ogm-component-action-shadow);
+}
 .ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
   content: none;
 }
@@ -711,7 +756,7 @@ textarea.ogm-glass-input {
   border-radius: var(--ogm-radius-pill);
   background: var(--ogm-component-segment-fill);
 }
-.ogm-glass-segmented.ogm-segment-glass-rim {
+.ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons) {
   position: relative;
   border-color: transparent;
 }
@@ -737,6 +782,28 @@ textarea.ogm-glass-input {
 .ogm-glass-slider:focus-visible {
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
+}
+.ogm-glass-segmented.ogm-segment-glossy > button {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 0 7px;
+  font: var(--ogm-component-segment-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ogm-glass-segmented.ogm-segment-icons > button {
+  display: grid;
+  width: var(--ogm-orb-sm);
+  flex: none;
+  place-items: center;
+  padding: 0;
+}
+.ogm-segment-icons > button .icon,
+.ogm-segment-icons > button svg {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 .ogm-glass-slider {
   appearance: none;
@@ -884,6 +951,24 @@ textarea.ogm-glass-input {
   padding: 10px 12px;
   border-radius: var(--ogm-radius-pill);
 }
+.ogm-glass-toast.ogm-toast-actionable {
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  border-radius: 24px;
+}
+.ogm-toast-icon {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--ogm-role-go);
+}
+.ogm-toast-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 15px/1.3 var(--ogm-font-body);
+}
 
 .ogm-glass-option {
   position: relative;
@@ -962,6 +1047,13 @@ textarea.ogm-glass-input {
 .ogm-option-catalogue:not([aria-pressed='true']) .ogm-option-icon {
   color: var(--ogm-ink-ink);
 }
+.ogm-glass-option.ogm-option-glossy,
+.ogm-glass-option.ogm-option-glossy[aria-pressed='true'] {
+  background-image: var(--ogm-glass-gloss);
+}
+.ogm-glass-option.ogm-option-glossy::before {
+  background: var(--ogm-component-rim);
+}
 .ogm-glass-cover {
   position: relative;
   overflow: hidden;
@@ -979,6 +1071,14 @@ textarea.ogm-glass-input {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.ogm-glass-cover > .ogm-cover-logo {
+  position: absolute;
+  inset: 9% 10%;
+  width: 80%;
+  height: 82%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px var(--shadow-color-strong));
 }
 .ogm-cover-shade {
   position: absolute;
@@ -1180,8 +1280,8 @@ div.ogm-choice-picture {
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost)::after,
 .ogm-glass-orb::after,
-.ogm-glass-select::after,
-.ogm-segment-glass-rim::before {
+.ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
+.ogm-glass-select::after {
   position: absolute;
   inset: calc(-1 * var(--ogm-component-rim-width));
   content: '';

@@ -12,6 +12,19 @@ type UiLibrary = { gallery: string; sources: string[]; components: string[] };
 
 const code = /\.(?:[cm]?[jt]sx?|css|scss|html|svg)$/i;
 const testFile = /(?:^|\/)(?:tests?|__tests__|fixtures?)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/i;
+const gameDirectory = /^games\/[^/]+\//;
+const gameSource = /^(?:(?:src|public|assets)\/|index\.html$)/;
+
+export function isGameUiPath(file: string, standalone: boolean): boolean {
+  if (testFile.test(file)) return false;
+  const prefix = gameDirectory.exec(file)?.[0];
+  if (prefix) {
+    const local = file.slice(prefix.length);
+    return gameSource.test(local) || isUiDocumentPath(local);
+  }
+  return standalone && !file.startsWith('games/');
+}
+
 /** Only relative paths within the game may identify its library. */
 function libraryPath(value: unknown): string | null {
   if (typeof value !== 'string' || !value || value.includes('\\') || value.includes('\0') || value.startsWith('/'))
@@ -57,24 +70,18 @@ export async function gameUiPrCheck(
   const uiIssues = issues.filter((issue) => issue.labels.some((label) => label.name.toLowerCase() === 'role:ui'));
   if (!uiIssues.length) return { problems, warnings };
   const standalone = isStandaloneGame(ctx.cwd);
-  const relevant = changed.filter(
-    (file) =>
-      !testFile.test(file) &&
-      (/^games\/[^/]+\/(?:(?:src|public|design)\/|index\.html$)/.test(file) ||
-        (/^games\/[^/]+\//.test(file) && isUiDocumentPath(file.replace(/^games\/[^/]+\//, ''))) ||
-        (standalone && !file.startsWith('games/'))),
-  );
-  const prefixes = [...new Set(relevant.map((file) => /^games\/([^/]+)\//.exec(file)?.[0] ?? ''))];
+  const relevant = changed.filter((file) => isGameUiPath(file, standalone));
+  const prefixes = [...new Set(relevant.map((file) => gameDirectory.exec(file)?.[0] ?? ''))];
   for (const prefix of prefixes) {
     const game = prefix ? prefix.split('/')[1]! : 'game';
     const pointer = `${prefix}design/ui-library.json`;
-    const gameFiles = relevant.filter((file) => {
-      if (!file.startsWith(prefix)) return false;
-      const local = file.slice(prefix.length);
-      return (
-        (prefix ? /^(?:(?:src|public)\/|index\.html$)/.test(local) : !local.startsWith('design/')) && code.test(file)
-      );
-    });
+    const gameFiles = new Set(
+      relevant.filter((file) => {
+        if (!file.startsWith(prefix)) return false;
+        const local = file.slice(prefix.length);
+        return (prefix ? gameSource.test(local) : !local.startsWith('design/')) && code.test(file);
+      }),
+    );
     const show = async (revision: string, file: string) => {
       const entries = await workRead(ctx, 'git', ['-C', ctx.cwd, 'ls-tree', '--name-only', '-z', revision, '--', file]);
       if (!entries.split('\0').includes(file)) return null;
@@ -111,9 +118,11 @@ export async function gameUiPrCheck(
           (source) => file === source || file.startsWith(`${source}/`),
         ),
     );
-    for (const file of [...new Set([...gameFiles, ...designSources])]) {
+    let changedGameSource = false;
+    for (const file of new Set([...gameFiles, ...designSources])) {
       const content = await show('HEAD', file);
       if (content === null) continue; // A deletion cannot introduce a new colour or use a component.
+      if (gameFiles.has(file)) changedGameSource = true;
       const diff = await workRead(ctx, 'git', [
         '-C',
         ctx.cwd,
@@ -129,7 +138,7 @@ export async function gameUiPrCheck(
       if (hasAddedRawHex(file, content, diff, withinLibrary(file)))
         problems.push(`${game}: raw hex colour added outside UI token definitions in ${file}`);
     }
-    if (gameFiles.length && !used) problems.push(`${game}: UI change must touch or use its declared UI library`);
+    if (changedGameSource && !used) problems.push(`${game}: UI change must touch or use its declared UI library`);
   }
   if (prefixes.length) {
     const review = markdownSection(body, 'UI review') ?? '';
