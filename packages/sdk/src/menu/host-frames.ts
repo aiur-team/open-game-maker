@@ -12,6 +12,24 @@ let inputs: GameManifest['inputs'] | undefined;
 let bindings: MenuBindings | undefined;
 let layoutName: ControlsLayout = 'gameplay';
 const listeners = new Set<Listener>();
+const inputHolds = new Set<symbol>();
+const inputHoldListeners = new Set<() => void>();
+
+export function holdMenuInput(): () => void {
+  const hold = Symbol();
+  inputHolds.add(hold);
+  for (const listener of inputHoldListeners) listener();
+  return () => inputHolds.delete(hold);
+}
+
+export function menuInputHeld(): boolean {
+  return inputHolds.size > 0;
+}
+
+export function onMenuInputHold(listener: () => void): () => void {
+  inputHoldListeners.add(listener);
+  return () => inputHoldListeners.delete(listener);
+}
 
 export function setMenuActionKinds(next: ActionKinds): void {
   kinds = { ...next };

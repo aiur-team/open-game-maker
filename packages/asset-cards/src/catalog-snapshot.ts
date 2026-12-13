@@ -4,7 +4,6 @@ import {
   accessSync,
   constants,
   existsSync,
-  mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -12,7 +11,7 @@ import {
   unlinkSync,
   writeFileSync,
 } from 'node:fs';
-import { join } from 'node:path';
+import { join, sep } from 'node:path';
 import process from 'node:process';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -20,12 +19,15 @@ import { fileURLToPath } from 'node:url';
 import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { CATALOG_SEARCH_BUSY_EXIT, CatalogSearchBusyError, withFullCatalogSearchLock } from './catalog-search-lock.js';
 import { INDEX_PATH } from './index-constants.js';
+import { ensureIndexDirectory } from './index-lock.js';
 import { legacyInputsUnchanged } from './catalog-inputs.js';
-import { cardsUnchanged, indexStampsCurrent } from './id-index.js';
+import { cardsUnchanged, indexedCardSources, indexStampsCurrent } from './id-index.js';
 import { catalogSearchState as state, searchCatalog, searchCatalogPage, searchTokens } from './catalog.js';
 import type { CatalogAsset, CatalogIndex, CatalogQuery } from './catalog.js';
 import type { CatalogKind } from './catalog-kind.js';
+import { isPreviewKey } from './catalog-media.js';
 import type { PreparedSearchRank } from './search.js';
+import { TOOLS_PACK, TOOLS_PACK_MANIFEST } from './tools-pack.js';
 import type { CardIndex, ResolvedCard } from './types.js';
 import { USED_IN_PATH } from './used-in.js';
 import { tagsOfPack } from './pack-tags.js';
@@ -37,6 +39,8 @@ const REBUILD_LOCK = '.catalog-search.lock';
 /** The last detached rebuild's error, removed when one succeeds. */
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
 const SNAPSHOT_VERSION = '7'; // 7: catalogue entries identify assets missing from the validated card index.
+const TOOL_PROJECTION_VERSION = '4';
+const TOOL_CARD_DIRECTORY = `${join('packs', TOOLS_PACK, 'cards')}${sep}`;
 
 type Dep = [path: string, mtimeMs: number, size: number];
 type RowState = {
@@ -44,11 +48,19 @@ type RowState = {
   kinds?: CatalogKind[];
   allowedKinds?: CatalogKind[];
   set?: string;
+  toolStyles?: readonly string[] | null;
   // Field tokens never hold spaces; one joined string per field parses far faster than a token array.
   rank?: Omit<PreparedSearchRank, 'names' | 'fields'> & { names: string[]; fields: [number, string][] };
 };
 type Row = { asset: CatalogAsset; state: RowState };
-export type CatalogHit = { asset: CatalogAsset; card?: ResolvedCard };
+type FullRow = [keys: string[], rest: Record<string, unknown>, recoveredToolPreview?: string];
+export type CatalogHit = { asset: CatalogAsset; card?: ResolvedCard; recoveredToolPreview?: string };
+
+function recoveredToolPreview(catalogue: CatalogIndex, asset: CatalogAsset): string | undefined {
+  if (asset.kind !== 'tool' || !asset.rights.uses.length) return;
+  const previews = catalogue.recovered.get(asset.id)?.previews;
+  return previews?.sheet ?? previews?.thumb;
+}
 
 const LEAN_REDUCED = ['tags', 'previews', 'usedIn', 'clips', 'pack'];
 /** Only what filtering and ranking read; media, clips and the card load for the final page alone. */
@@ -101,14 +113,20 @@ function stamp(root: string, path: string): Dep {
 }
 
 /** Inputs whose change invalidates the snapshot; uncarded extracted trees are versioned, so their roots suffice. */
-function dependencies(root: string, catalogue: CatalogIndex): string[] {
-  return [
+function dependencies(root: string, catalogue: CatalogIndex, index: CardIndex): Set<string> {
+  // Compatibility or status changes can make a previously filtered tool discoverable.
+  const tools = index.cards.filter((card) => card.card_type === 'asset' && card.kind === 'tool');
+  return new Set([
     'catalog.json',
     INDEX_PATH,
     USED_IN_PATH,
+    TOOLS_PACK_MANIFEST,
     ...catalogue.packs.map((pack) => join('packs', pack.id, 'pack.json')),
     ...catalogue.uncardedRoots,
-  ];
+    ...indexedCardSources(root, tools),
+    ...(index.inputs ?? []).filter((path) => path.startsWith(TOOL_CARD_DIRECTORY)),
+    ...catalogue.toolRecoveryInputs,
+  ]);
 }
 
 /**
@@ -120,11 +138,10 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
   // The card index is derived and rewritten by this same build; card files themselves are checked against `built`.
   // `built` is whole milliseconds (Date.now()) while mtimes carry fractions, so an input written in the same millisecond
   // the build started in, just before it, would read as newer; compare at the clock's resolution instead (#2378).
-  const deps = dependencies(root, catalogue).map((path) => stamp(root, path));
+  const deps = [...dependencies(root, catalogue, index)].map((path) => stamp(root, path));
   const changed = deps.find(([path, mtimeMs]) => path !== INDEX_PATH && Math.floor(mtimeMs) > built);
   if (changed) throw new Error(`${changed[0]} changed while the catalogue snapshot was being built`);
-  const directory = join(root, 'index');
-  mkdirSync(directory, { recursive: true });
+  const directory = ensureIndexDirectory(root);
   const target = join(root, CATALOG_SNAPSHOT_PATH);
   const temporary = join(directory, `.catalog-search.${process.pid}.${randomUUID()}.tmp`);
   const db = new DatabaseSync(temporary);
@@ -154,6 +171,8 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
         kinds: kinds && [...kinds],
         allowedKinds: allowedKinds && [...allowedKinds],
         set: state.generatedSets.get(asset),
+        toolStyles:
+          asset.kind === 'tool' && asset.cardType !== 'collection' ? (state.toolStyles.get(asset) ?? null) : undefined,
         rank: rank && {
           ...rank,
           names: [...rank.names],
@@ -173,7 +192,10 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
         asset.cardType === 'collection' ? '*' : (asset.kind ?? ''),
         JSON.stringify({ asset: lean, state: saved } satisfies Row),
       );
-      full.run(position, JSON.stringify([Object.keys(asset), rest]));
+      const fullRow: FullRow = [Object.keys(asset), rest];
+      const preview = recoveredToolPreview(catalogue, asset);
+      if (preview) fullRow.push(preview);
+      full.run(position, JSON.stringify(fullRow));
       word.run(position, text);
     });
     db.exec(`CREATE INDEX rows_unranked ON rows (collection, status DESC, position);
@@ -181,6 +203,7 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
     const atlas = index.collections[ATLAS_COLLECTION_ID];
     const meta = {
       version: SNAPSHOT_VERSION,
+      toolProjection: TOOL_PROJECTION_VERSION,
       built: String(built),
       generation: catalogue.generation,
       catalogPackCount: String(catalogue.catalogPackCount),
@@ -225,13 +248,16 @@ async function openSnapshot(
       ),
     );
     if (meta.version === SNAPSHOT_VERSION) {
+      const built = Number(meta.built);
+      // Older projections may have omitted recoverable tools entirely. Refresh them without blocking search.
+      const toolsCurrent = meta.toolProjection === TOOL_PROJECTION_VERSION;
       const inputsUnchanged = (JSON.parse(meta.deps!) as Dep[]).every((dep) => {
         const now = stamp(root, dep[0]);
         return now[1] === dep[1] && now[2] === dep[2];
       });
       // Listing and stat'ing every card file took about a minute on the 244k-card library (#1896).
       const stamped = inputsUnchanged ? await indexStampsCurrent(root) : false;
-      const fresh = stamped ?? legacyInputsUnchanged(root, db, Number(meta.built));
+      const fresh = toolsCurrent && (stamped ?? legacyInputsUnchanged(root, db, built));
       return { db, meta, fresh, verify: stamped === true };
     }
   } catch {
@@ -249,6 +275,7 @@ function restore(row: Row, text: string): CatalogAsset {
   if (saved.kinds) state.collectionKinds.set(asset, new Set(saved.kinds));
   if (saved.allowedKinds) state.collectionAllowedKinds.set(asset, new Set(saved.allowedKinds));
   if (saved.set) state.generatedSets.set(asset, saved.set);
+  if (saved.toolStyles !== undefined) state.toolStyles.set(asset, saved.toolStyles);
   if (saved.rank)
     state.rankDocuments.set(asset, {
       ...saved.rank,
@@ -289,9 +316,23 @@ function searchSnapshot(
     return [];
   const tokenText = ` ${tokens.join(' ')} `;
   const positions = new WeakMap<CatalogAsset, number>();
+  const fullCard = db.prepare('SELECT data FROM cards WHERE id = ?');
   const parse = (row: unknown) => {
     const { position, lean } = row as { position: number; lean: string };
     const asset = restore(JSON.parse(lean) as Row, tokenText);
+    // Older snapshots do not carry tool styles in their lean rows. Read only matching tool cards so they remain
+    // usable without rebuilding a large library snapshot after an upgrade.
+    if (
+      (query.gameFamily || query.style || query.styles?.length) &&
+      asset.kind === 'tool' &&
+      asset.cardType !== 'collection' &&
+      !state.toolStyles.has(asset)
+    ) {
+      const saved = fullCard.get(asset.id) as { data: string } | undefined;
+      const card = saved ? (JSON.parse(saved.data) as ResolvedCard) : undefined;
+      // Old snapshots can contain recovered tools without a card row. Do not guess their compatibility.
+      state.toolStyles.set(asset, card ? (card.tool?.styles ?? []) : null);
+    }
     positions.set(asset, position);
     return asset;
   };
@@ -313,6 +354,7 @@ function searchSnapshot(
     packs,
     catalogPackCount: Number(meta.catalogPackCount),
     recovered: new Map(),
+    toolRecoveryInputs: [],
     collectionStyles: new Map(),
     uncardedRoots: [],
     atlas: { root, cards: shell },
@@ -353,21 +395,22 @@ function searchSnapshot(
     page = searchCatalogPage(catalogue(assets), query, limit, undefined, false);
   }
   const fullAsset = db.prepare('SELECT rest FROM assets WHERE position = ?');
-  const fullCard = db.prepare('SELECT data FROM cards WHERE id = ?');
   if (matches) Object.assign(matches, page.matches);
   return page.assets.map((hit) => {
     const position = positions.get(hit);
     let asset = hit;
+    let preview: string | undefined;
     if (position !== undefined) {
-      const [keys, rest] = JSON.parse((fullAsset.get(position) as { rest: string }).rest) as [
-        string[],
-        Record<string, unknown>,
-      ];
+      const [keys, rest, recoveredPreview] = JSON.parse((fullAsset.get(position) as { rest: string }).rest) as FullRow;
       const lean = hit as Record<string, unknown>;
       asset = Object.fromEntries(keys.map((key) => [key, key in rest ? rest[key] : lean[key]])) as CatalogAsset;
+      if (isPreviewKey(recoveredPreview)) preview = recoveredPreview;
     }
     const card = fullCard.get(asset.id) as { data: string } | undefined;
-    return { asset, card: card ? (JSON.parse(card.data) as ResolvedCard) : cardById(root, shell, asset.id) };
+    const resolved = card ? (JSON.parse(card.data) as ResolvedCard) : cardById(root, shell, asset.id);
+    const styles = state.toolStyles.get(hit) ?? resolved?.tool?.styles;
+    if (asset.kind === 'tool' && styles?.length && !asset.toolStyles) asset = { ...asset, toolStyles: [...styles] };
+    return { asset, card: resolved, ...(preview ? { recoveredToolPreview: preview } : {}) };
   });
 }
 
@@ -515,6 +558,13 @@ export async function searchCatalogue(
       for (const key of Object.keys(matches)) delete matches[key];
       Object.assign(matches, page.matches);
     }
-    return page.assets.map((asset) => ({ asset, card: byId.get(asset.id) ?? cardById(root, index, asset.id) }));
+    return page.assets.map((asset) => {
+      const preview = recoveredToolPreview(catalogue, asset);
+      return {
+        asset,
+        card: byId.get(asset.id) ?? cardById(root, index, asset.id),
+        ...(preview ? { recoveredToolPreview: preview } : {}),
+      };
+    });
   });
 }
