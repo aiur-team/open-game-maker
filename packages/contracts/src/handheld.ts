@@ -285,6 +285,7 @@ export const exportRequestSchema = z.strictObject({
   target: exportTargetSchema,
   mode: exportModeSchema,
   firmware: handheldFirmwareSchema,
+  expectedBuildId: StableIdSchema.optional(),
 });
 export type ExportRequest = z.infer<typeof exportRequestSchema>;
 

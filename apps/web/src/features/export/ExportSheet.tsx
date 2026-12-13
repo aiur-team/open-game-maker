@@ -83,18 +83,6 @@ function startDownload(result: ExportResponse) {
   }
 }
 
-function useDownloadAvailable(result?: ExportResponse) {
-  const expiresAt = result ? Date.parse(result.expiresAt) : 0;
-  const [expiredAt, setExpiredAt] = useState(0);
-  useEffect(() => {
-    const remaining = expiresAt - Date.now();
-    if (remaining <= 0) return;
-    const timer = window.setTimeout(() => setExpiredAt(expiresAt), remaining);
-    return () => window.clearTimeout(timer);
-  }, [expiresAt]);
-  return expiresAt !== expiredAt && expiresAt > Date.now();
-}
-
 export function ExportSheet({
   gameId,
   buildId,
@@ -120,18 +108,32 @@ export function ExportSheet({
 }) {
   const [stage, setStage] = useState<Stage>({ step: 'device' });
   const [firmwareOpen, setFirmwareOpen] = useState(false);
+  const [expiredAt, setExpiredAt] = useState(0);
   const pending = useRef<AbortController | null>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const downloadRef = useRef<HTMLButtonElement>(null);
+  const downloadAgainRef = useRef<HTMLAnchorElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
   const firmwareRef = useRef<HTMLButtonElement>(null);
-  const downloadAvailable = useDownloadAvailable(stage.step === 'done' ? stage.result : undefined);
+  const expiresAt = stage.step === 'done' ? Date.parse(stage.result.expiresAt) : 0;
+  const downloadAvailable = expiresAt > 0 && expiresAt !== expiredAt;
 
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
     if (stage.step === 'device') return; // DevicePicker restores focus to the Mini Flip.
     (downloadRef.current ?? primaryRef.current ?? backRef.current)?.focus();
   }, [stage.step]);
+  useEffect(() => {
+    if (!downloadAvailable) return;
+    const timer = window.setTimeout(
+      () => {
+        if (document.activeElement === downloadAgainRef.current) primaryRef.current?.focus({ preventScroll: true });
+        setExpiredAt(expiresAt);
+      },
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [downloadAvailable, expiresAt]);
 
   function back() {
     if (stage.step === 'device') return onBack();
@@ -176,7 +178,7 @@ export function ExportSheet({
     try {
       const result = await createExport(
         gameId,
-        { target, mode: 'personal', firmware: choice.firmware },
+        { target, mode: 'personal', firmware: choice.firmware, expectedBuildId: buildId },
         request.signal,
       );
       if (request.signal.aborted) return;
@@ -193,6 +195,7 @@ export function ExportSheet({
       setStage({ step: 'done', result, choice });
     } catch (error) {
       if (request.signal.aborted) return;
+      if (error instanceof ExportError && error.code === 'export_build_changed') return changedBuild();
       if (error instanceof ExportError && error.status === 409 && error.blockers.length > 0) {
         setStage({
           step: 'check',
@@ -373,7 +376,12 @@ export function ExportSheet({
               Done
             </GlassButton>
             {downloadAvailable ? (
-              <a className="handheld-export-again" href={downloadPath(stage.result)} download={stage.result.fileName}>
+              <a
+                ref={downloadAgainRef}
+                className="handheld-export-again"
+                href={downloadPath(stage.result)}
+                download={stage.result.fileName}
+              >
                 Download again
               </a>
             ) : null}

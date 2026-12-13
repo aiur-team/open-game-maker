@@ -393,6 +393,22 @@ it('keeps a pending export through temporary refresh failures and restores focus
   expect(screen.queryByRole('dialog', { name: 'Play on a handheld' })).not.toBeInTheDocument();
 });
 
+it('refreshes export eligibility when a player immediately reselects the game', async () => {
+  session.capability = 'player';
+  exportBuildId = 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 60_000 } } });
+  renderGames(['/all', '/all?spotlight=g_2'], client);
+  expect(await screen.findByRole('button', { name: 'Goblin Cellar settings' })).toBeVisible();
+
+  fireEvent.click(screen.getByTestId('history-back'));
+  expect(screen.getByTestId('location')).toHaveTextContent(/^\/all$/u);
+  exportBuildId = undefined;
+  fireEvent.click(screen.getByTestId('history-forward'));
+
+  expect(await screen.findByRole('button', { name: 'Play Goblin Cellar' })).toBeVisible();
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Goblin Cellar settings' })).toBeNull());
+});
+
 it('refreshes handheld export when a game is published with the spotlight open', async () => {
   queryClient.clear();
   gamesResponse = games.map((game) => ({ ...game, canManageAccess: game.id === 'g_2' }));

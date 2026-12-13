@@ -282,9 +282,12 @@ export async function assemble(
   run: RightsRunner = runGm,
   now = new Date(),
 ): Promise<ExportResponse> {
-  const { target, firmware, mode } = request;
+  const { target, firmware, mode, expectedBuildId } = request;
   requireMini(target);
   const build = publishedExport(deps, game);
+  if (expectedBuildId !== undefined && build.buildId !== expectedBuildId) {
+    throw new HttpError(409, 'export_build_changed');
+  }
   const bundle = await miniBundle(build.root, game.slug);
   if (!bundle) throw new HttpError(422, 'not_portable', 'No verified Mini package', { reason: 'no_mini_pak' });
   const blockers = await checkExportRights(build, mode, run);

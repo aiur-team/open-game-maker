@@ -169,6 +169,7 @@ export function GamesScreen({
   const { data: gameDetails } = useQuery({
     queryKey: [...releaseKeys.published(exportTargetId), 'handheld-export', userId, sessionId],
     enabled: canLoadExport,
+    staleTime: 0,
     queryFn: ({ signal }) =>
       getGame(exportTargetId, signal).catch((error: unknown) => {
         // Store a confirmed denial so a later temporary failure cannot revive stale eligibility.

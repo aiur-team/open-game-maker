@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { CreateReport } from '@ogm/contracts';
 import { exportResponseSchema } from '@ogm/contracts/handheld';
 import type { ExportCompat } from '@ogm/contracts/handheld';
@@ -30,6 +30,7 @@ const restrictedAsset = { kind: 'rights', pack: 'Retro Battle Music', reason: 'N
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -211,8 +212,25 @@ it.each([true, false])('shows personal-use restrictions before downloading (owne
   fireEvent.click(screen.getByRole('button', { name: 'Download' }));
   expect(await screen.findByRole('list', { name: 'Installation steps' })).toBeVisible();
   expect(fetch.mock.calls[1]?.[1]?.body).toBe(
-    JSON.stringify({ target: 'miyoo-mini', mode: 'personal', firmware: 'spruce' }),
+    JSON.stringify({ target: 'miyoo-mini', mode: 'personal', firmware: 'spruce', expectedBuildId: buildId }),
   );
+});
+
+it('asks the player to reselect the game when the checked build is replaced', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValueOnce(Response.json(compat))
+    .mockResolvedValueOnce(Response.json({ error: 'export_build_changed' }, { status: 409 }));
+  vi.stubGlobal('fetch', fetch);
+  const clickDownload = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  render(<ExportSheet gameId="game" buildId={buildId} isOwner requires3d={false} isGbaRom={false} onBack={vi.fn()} />);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Download' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('The published game changed. Select the game again.');
+  expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  expect(clickDownload).not.toHaveBeenCalled();
 });
 
 it('shows updated personal blockers without offering another download', async () => {
@@ -281,6 +299,36 @@ it('keeps the licence status and firmware when going back after a download', asy
   expect(screen.getByRole('button', { name: 'Download' })).toHaveFocus();
 });
 
+it('moves focus to Done when the focused download link expires', async () => {
+  vi.useFakeTimers();
+  vi.setSystemTime(new Date(exportResponse.createdAt));
+  const result = { ...exportResponse, buildId, expiresAt: new Date(Date.now() + 1_000).toISOString() };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn().mockResolvedValueOnce(Response.json(compat)).mockResolvedValueOnce(Response.json(result)),
+  );
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  render(
+    <ExportSheet
+      gameId={result.gameId}
+      buildId={buildId}
+      isOwner
+      requires3d={false}
+      isGbaRom={false}
+      onBack={vi.fn()}
+    />,
+  );
+
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Miyoo Mini Flip' })));
+  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Download' })));
+  screen.getByRole('link', { name: 'Download again' }).focus();
+
+  act(() => vi.advanceTimersByTime(1_000));
+
+  expect(screen.queryByRole('link', { name: 'Download again' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus();
+});
+
 it('tells native GBA players to keep their saves and identifies a private pairing file', () => {
   const result = exportResponseSchema.parse(exportResponse);
   const { rerender } = render(<InstallGuide result={result} isGbaRom />);
@@ -314,7 +362,7 @@ it('retries a rate-limited personal export with the selected card system', async
 
   const archiveRequest = expect.objectContaining({
     method: 'POST',
-    body: JSON.stringify({ target: 'miyoo-mini', mode: 'personal', firmware: 'minui' }),
+    body: JSON.stringify({ target: 'miyoo-mini', mode: 'personal', firmware: 'minui', expectedBuildId: buildId }),
   });
   expect(fetch).toHaveBeenCalledTimes(3);
   expect(fetch).toHaveBeenNthCalledWith(2, '/api/v1/games/game/exports', archiveRequest);

@@ -58,19 +58,21 @@ function compatibility({
   };
 }
 
-function exported(request: ExportRequest): ExportResponse {
+function exported({ target, mode, firmware }: ExportRequest): ExportResponse {
   const time = Date.now();
   return {
-    ...request,
+    target,
+    mode,
+    firmware,
     gameId,
     exportId,
     buildId,
     playerVersion: '1.0.0',
     url: downloadPath,
-    fileName: `dot-chase-1.4.0-${request.firmware}-${request.mode}.zip`,
+    fileName: `dot-chase-1.4.0-${firmware}-${mode}.zip`,
     sha256: '1'.repeat(64),
     sizeBytes: bytes,
-    includesPairing: request.mode === 'personal',
+    includesPairing: mode === 'personal',
     reused: false,
     createdAt: new Date(time).toISOString(),
     expiresAt: new Date(time + 60_000).toISOString(),
@@ -232,7 +234,9 @@ for (const { name, width, height, project } of captureViewports) {
     await downloadButton(page).click();
     expect((await received).suggestedFilename()).toBe('dot-chase-1.4.0-spruce-personal.zip');
     await expect(page).toHaveURL(new RegExp(`/all\\?spotlight=${gameId}$`));
-    expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'personal', firmware: 'spruce' }]);
+    expect(requests).toEqual([
+      { target: 'miyoo-mini', mode: 'personal', firmware: 'spruce', expectedBuildId: buildId },
+    ]);
     expect(checks).toEqual(['miyoo-mini']);
     for (const step of ['Unzip to the card', 'Card into the Flip', 'Open Apps → OGM']) {
       await expect(sheet.getByText(step, { exact: true })).toBeVisible();
@@ -299,7 +303,7 @@ test('lists restricted packs for the owner and keeps personal downloads availabl
   await downloadButton(page).click();
   expect((await received).suggestedFilename()).toBe('dot-chase-1.4.0-spruce-personal.zip');
   expect(checks).toEqual(['miyoo-mini']);
-  expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'personal', firmware: 'spruce' }]);
+  expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'personal', firmware: 'spruce', expectedBuildId: buildId }]);
 });
 
 test('keeps the archive unavailable when both modes are blocked', async ({ page }) => {
@@ -346,8 +350,8 @@ test('retries a failed export or opens the existing report composer', async ({ p
   await sheet.getByRole('button', { name: 'Try again' }).click();
   await expect(sheet.getByRole('button', { name: 'Report a problem' })).toBeVisible();
   expect(requests).toEqual([
-    { target: 'miyoo-mini', mode: 'personal', firmware: 'spruce' },
-    { target: 'miyoo-mini', mode: 'personal', firmware: 'spruce' },
+    { target: 'miyoo-mini', mode: 'personal', firmware: 'spruce', expectedBuildId: buildId },
+    { target: 'miyoo-mini', mode: 'personal', firmware: 'spruce', expectedBuildId: buildId },
   ]);
   await sheet.getByRole('button', { name: 'Report a problem' }).click();
   await expect(
@@ -363,7 +367,7 @@ test('downloads a personal ZIP for the selected card system', async ({ page }) =
   const received = page.waitForEvent('download');
   await downloadButton(page).click();
   expect((await received).suggestedFilename()).toBe('dot-chase-1.4.0-minui-personal.zip');
-  expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'personal', firmware: 'minui' }]);
+  expect(requests).toEqual([{ target: 'miyoo-mini', mode: 'personal', firmware: 'minui', expectedBuildId: buildId }]);
   await expect(sheet.getByText('Open Tools → OGM', { exact: true })).toBeVisible();
   await expect(sheet.getByText('Pairs to you')).toBeVisible();
 });
