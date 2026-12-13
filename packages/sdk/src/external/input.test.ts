@@ -48,6 +48,25 @@ it('only dispatches action values supplied by the frame itself', () => {
   ]);
 });
 
+it('releases engine input even when ending a menu resume press fails', () => {
+  const start = vi.fn<ExternalInput['bindings'][string]>((held) => {
+    if (held === false) throw new Error('Start release failed');
+  });
+  const manifest = { ...createCounterGame().module.manifest, inputs: { actions: { start: 'button' as const } } };
+  const adapter = { ...adapterInput({ start }), pauseAction: 'start' };
+  const input = createExternalInput(manifest, adapter, vi.fn(), () => 0);
+
+  input.menuResume();
+
+  expect(() => input.release()).toThrow('Start release failed');
+  expect(adapter.release).toHaveBeenCalledOnce();
+  expect(() => input.release()).not.toThrow();
+  expect(start.mock.calls).toEqual([
+    [true, 0],
+    [false, 0],
+  ]);
+});
+
 it('requires explicit action declarations and matching bindings', () => {
   const manifest = { ...createCounterGame().module.manifest, inputs: { actions: { toString: 'button' as const } } };
   const empty = { ...manifest, inputs: { actions: {} } };

@@ -88,8 +88,9 @@ export function createExternalInput(
   let pulseTicks = 0;
   let pulsePlayer = 0;
   const endPulse = () => {
-    if (pulseTicks && input.pauseAction) input.bindings[input.pauseAction]?.(false, pulsePlayer);
+    const wasPulsing = pulseTicks > 0;
     pulseTicks = 0;
+    if (wasPulsing && input.pauseAction) input.bindings[input.pauseAction]?.(false, pulsePlayer);
   };
   const observePause = (source: ActionFrame['source'], held: boolean, repeat = false) => {
     const wasHeld = pauseHeld.get(source) === true;
@@ -140,9 +141,12 @@ export function createExternalInput(
       pulseTicks = 6;
     },
     release(): void {
-      endPulse();
-      values.clear();
-      input.release();
+      try {
+        endPulse();
+      } finally {
+        values.clear();
+        input.release();
+      }
     },
   };
 }
