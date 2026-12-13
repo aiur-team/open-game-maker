@@ -326,7 +326,7 @@ describe('game frame adapter', () => {
     expect(persist).toHaveBeenCalledWith(migrated);
     controller.dispose();
   });
-  it('restores a save before releasing an acknowledged startup hold', async () => {
+  it.each([false, true])('restores before resuming a startup hold, with an ongoing pause of %s', async (keepPaused) => {
     let options: GameFrameOptions | undefined;
     let resolveSave!: (save: { saveSchemaVersion: number; data: unknown }) => void;
     let restored!: () => void;
@@ -368,17 +368,30 @@ describe('game frame adapter', () => {
       onStartupRestoreSuccess: confirmed,
     });
     expect(options?.startupHold).toBe(true);
+    controller.resume();
+    expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
     options?.onReady?.(manifest, [], true);
     expect(controller.state().bridgeState).toBe('connecting');
     await vi.waitFor(() => expect(resolveSave).toBeTypeOf('function'));
     resolveSave(save);
     await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(save, { allowLegacyAck: true }));
     expect(controller.state().bridgeState).toBe('connecting');
+    controller.pause();
+    if (!keepPaused) controller.resume();
+    expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
     startupWrite(save);
     restored();
     await vi.waitFor(() => expect(controller.state().bridgeState).toBe('ready'));
     expect(confirmed).toHaveBeenCalledOnce();
-    expect(frame.send.mock.calls.map(([type]) => type)).toEqual(['design.apply', 'lifecycle.resume']);
+    if (keepPaused) {
+      expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
+      controller.resume();
+    }
+    expect(frame.send.mock.calls.map(([type]) => type)).toEqual([
+      'design.apply',
+      'lifecycle.pause',
+      'lifecycle.resume',
+    ]);
     const onSaveWrite = vi.fn();
     controller.onSaveWrite(onSaveWrite);
     expect(onSaveWrite).toHaveBeenCalledWith(save);
@@ -447,10 +460,13 @@ describe('game frame adapter', () => {
       },
       startupRestore: restore,
     });
+    controller.resume();
+    expect(frame.send).not.toHaveBeenCalledWith('lifecycle.resume', {});
     options?.onReady?.({ ...manifest, saves: true }, []);
     await vi.waitFor(() => expect(controller.state().bridgeState).toBe('ready'));
     expect(restore).toHaveBeenCalledOnce();
     expect(controller.state().startupSaveError).toBeUndefined();
+    expect(frame.send).toHaveBeenCalledWith('lifecycle.resume', {});
     controller.dispose();
   });
   it('disables legacy manual recovery when the startup lookup fails', async () => {

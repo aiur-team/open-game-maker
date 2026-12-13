@@ -55,6 +55,10 @@ export function encodeStoredValue(value: unknown, limit: number): StoredValue {
       return ['date', input.toISOString()];
     }
     if (input instanceof Uint8Array || input instanceof ArrayBuffer) {
+      // A partial view also carries its offset and backing buffer through structured clone.
+      if (input instanceof Uint8Array && (input.byteOffset !== 0 || input.byteLength !== input.buffer.byteLength)) {
+        return invalid();
+      }
       charge(Math.ceil(input.byteLength / 3) * 4);
       const bytes = input instanceof Uint8Array ? input : new Uint8Array(input);
       let raw = '';

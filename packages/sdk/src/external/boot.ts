@@ -88,7 +88,12 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
   const manifest: GameManifest = {
     ...options.manifest,
     ...(storageConfig && compatibility
-      ? { saves: true, saveSchema: storageConfig.saveSchemaVersion, importedSave: compatibility }
+      ? {
+          saves: true,
+          manualSaveSlots: false,
+          saveSchema: storageConfig.saveSchemaVersion,
+          importedSave: compatibility,
+        }
       : {}),
     inputs: {
       ...options.manifest.inputs,

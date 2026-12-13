@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { packImportedSave, unpackImportedSave } from '@ogm/contracts/browser';
-import { afterEach, describe, expect, it } from 'vitest';
+import { IDBObjectStore } from 'fake-indexeddb';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createExternalStorage, EXTERNAL_STORAGE_DEFAULT_BYTES, type ExternalStorageConfig } from './storage.js';
 import { makeMemfs, storageConfig } from './storage/test-fixture.js';
@@ -109,6 +110,9 @@ describe('frame-local imported storage', () => {
     store.put(7, 'hero');
     expect(() => store.put(9, 'unknown')).toThrow(/undeclared/i);
     expect(() => store.put(new Map([['level', 7]]), 'hero')).toThrow(/unsupported/i);
+    expect(() => store.put(Uint8Array.of(1, 2, 3).subarray(1), 'hero')).toThrow(
+      'Unsupported imported IndexedDB record value',
+    );
     expect(() => store.put('あ'.repeat(100), 'hero')).toThrow(/quota/i);
     expect(() => store.openKeyCursor()).toThrow(/readonly/i);
     expect(await committed).toBe('committed');
@@ -181,8 +185,51 @@ describe('frame-local imported storage', () => {
     expect((await storage.capture()).data).toEqual(snapshot.data);
   });
 
+  it('rolls back attached MEMFS if IndexedDB aborts while applying the restore', async () => {
+    const storage = create();
+    const fs = makeMemfs();
+    storage.attachMemfs(fs);
+    const file = '/home/player/profile.dat';
+    async function snapshot(value: number) {
+      const data = await packImportedSave({
+        ...base,
+        files: [
+          { path: 'local-storage.json', bytes: text.encode(JSON.stringify([['save', String(value)]])) },
+          { path: 'indexeddb.json', bytes: text.encode(JSON.stringify([['players', 'hero', value]])) },
+          { path: 'memfs/profile.dat', bytes: Uint8Array.of(value) },
+        ],
+      });
+      return { saveSchemaVersion: 1, data };
+    }
+    await storage.restore(await snapshot(7));
+    const previous = await storage.capture();
+    const next = await snapshot(9);
+    const put = IDBObjectStore.prototype.put;
+    const abortWrite = vi.spyOn(IDBObjectStore.prototype, 'put').mockImplementationOnce(function (
+      this: IDBObjectStore,
+      ...args: Parameters<typeof put>
+    ) {
+      const result = put.apply(this, args);
+      result.addEventListener('success', () => this.transaction.abort(), { once: true });
+      return result;
+    });
+    try {
+      await expect(storage.restore(next)).rejects.toMatchObject({ name: 'AbortError' });
+    } finally {
+      abortWrite.mockRestore();
+    }
+    const db = await request(storage.indexedDB!.open('progress'));
+    expect(await request(db.transaction('players').objectStore('players').get('hero'))).toBe(7);
+    expect(storage.localStorage!.getItem('save')).toBe('7');
+    expect(fs.readFile(file)).toEqual(Uint8Array.of(7));
+    expect((await storage.capture()).data).toEqual(previous.data);
+  });
+
   it('rejects unsafe MEMFS paths and exact-limit overflow while preserving a prior capture', async () => {
     expect(() => create({ ...base, memfs: { root: '/save', files: ['../other'] } })).toThrow(/path/i);
+    expect(() => create({ ...base, memfs: { root: '/save', files: ['bad?.dat'] } })).toThrow(
+      'Invalid imported MEMFS path',
+    );
     expect(() => create({ ...base, memfs: { root: '/save', files: ['Name', 'name'] } })).toThrow(/duplicate/i);
     expect(() =>
       create({ ...base, localStorage: Array.from({ length: 257 }, (_value, index) => `entry-${index}`) }),

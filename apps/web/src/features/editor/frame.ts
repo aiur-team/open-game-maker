@@ -221,6 +221,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const saveLoadErrors = new Set<(message: string) => void>();
   const arenaErrors = new Set<(failure: ArenaFailure) => void>();
   let arenaOperation = 0;
+  let startupPlayback: 'waiting' | 'paused' | 'resume-requested' | 'complete' = options.startupRestore
+    ? 'waiting'
+    : 'complete';
   let startupRestoreInFlight = false;
   const startupWrites: SaveData<unknown>[] = [];
   let saveWriteSubscribers = 0;
@@ -385,7 +388,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         frame.send('design.apply', { rev: options.design.rev, doc: options.design.doc, patches: [] });
         const finish = () => {
           if (disposed) return;
-          if (startupHold && (options.resumeAfterStartup?.() ?? true)) frame.send('lifecycle.resume', {});
+          const shouldResume = startupPlayback !== 'paused' && (startupHold || startupPlayback === 'resume-requested');
+          startupPlayback = 'complete';
+          if (shouldResume && (options.resumeAfterStartup?.() ?? true)) frame.send('lifecycle.resume', {});
           current = {
             ...current,
             bridgeState: 'ready',
@@ -754,9 +759,15 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     onPicked: (callback) => frame.on('editor.picked', ({ targets }) => callback(targets)),
     onScreen: (callback) => frame.on('editor.screen', callback),
     pause: () => {
+      if (startupPlayback !== 'complete') startupPlayback = 'paused';
       frame.send('lifecycle.pause', {});
     },
     resume: () => {
+      // Menus can request resume before the host has dispatched the startup restore.
+      if (startupPlayback !== 'complete') {
+        startupPlayback = 'resume-requested';
+        return;
+      }
       frame.send('lifecycle.resume', {});
     },
     restoreSave: async (save) => {
