@@ -123,7 +123,7 @@ globalThis.tick = () => Object.keys(assets.files).length;`,
       requires: [],
       render: { api: 'canvas2d-subset', logical: { w: 240, h: 160 }, fit: 'integer' },
     });
-    expect(await readFile(join(out, 'game/fixture-cart.gba'))).toEqual(fixture.cart);
+    expect((await readFile(join(out, 'game/fixture-cart.gba'))).equals(fixture.cart)).toBe(true);
     expect(await readFile(join(out, 'game/fixture-cart.srm'))).toEqual(fixture.save);
   });
 });

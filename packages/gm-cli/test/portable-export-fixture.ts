@@ -96,7 +96,7 @@ export async function portableFixture(options: { privateAsset?: boolean; rom?: b
         ],
   });
 
-  const cart = Buffer.from('synthetic cart fixture');
+  const cart = Buffer.alloc(options.rom ? 8 * 1024 * 1024 : 0, 0x21);
   const save = Buffer.alloc(32_768, 0x7b);
   if (options.rom) {
     await write(rom.file, cart);

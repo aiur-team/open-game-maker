@@ -241,14 +241,14 @@ export async function exportPortable(
       ),
     };
     const bundleBytes = [...files.values()].reduce((bytes, file) => bytes + file.length, 0);
-    const bootBytes = files.get(entry)!.length + (assetsBudget?.bootBytes ?? 0);
+    const bootBytes = script ? files.get(entry)!.length + (assetsBudget?.bootBytes ?? 0) : null;
     const exceeded = (
       [
         ['bundle', bundleBytes, limits.bundle],
         ['boot', bootBytes, limits.boot],
       ] as const
     ).flatMap(([metric, bytes, limit]) =>
-      limit !== undefined && bytes >= limit
+      bytes !== null && limit !== undefined && bytes >= limit
         ? [{ metric, bytes, limit, status: bytes >= limit * 1.25 ? 'fail' : 'warn' }]
         : [],
     );
