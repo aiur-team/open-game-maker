@@ -2,7 +2,7 @@ import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport } from '@ogm/contracts/browser';
@@ -35,6 +35,8 @@ import { EditorChrome } from '../../features/editor/EditorChrome';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayViewer } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
+import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
+import { persistAchievement } from '../../features/editor/hud/achievements-api';
 import { loadSettings } from '../../features/editor/hud/settings';
 import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
 import { Hd2dPanel } from '../../features/editor/hd2d/Hd2dPanel';
@@ -107,6 +109,7 @@ import {
 import { usePlayTelemetry } from './play-telemetry';
 import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
+import { getRunningReleaseId } from './published-release';
 import { UpdateIndicator } from './UpdateIndicator';
 import { gameExtras, type GameExtraProps } from './extras';
 import './game.css';
@@ -472,6 +475,13 @@ export function GameScreen({
     (publishedRelease?.buildId !== undefined && publishedRelease.buildId === runningBuildId)
       ? 'published'
       : 'draft';
+  const recordAchievement = useEffectEvent((buildId: string, kind: GameEventKind, payload: unknown) => {
+    if (kind !== 'achievement' || mode !== 'play' || !verified || isSlice || snapshotId) return;
+    const releaseId = getRunningReleaseId(gameId, buildId, design.data?.release, publishedRelease);
+    if (!releaseId) return;
+    const update = parseAchievementUpdate(payload);
+    if (update) void persistAchievement(gameId, releaseId, update).catch(() => undefined);
+  });
   const needsGrant =
     build === 'draft' || game.data?.visibility === 'private' || account.data?.requireGameGrants !== false;
   const draftGrant = useQuery({
@@ -849,6 +859,9 @@ export function GameScreen({
               build,
               onState: setFrameState,
               onSaveWrite: () => setLastSaveAt(new Date().toISOString()),
+              onEvent: (kind, payload) => {
+                if (build === 'published' && !framePreview) recordAchievement(snapshot.buildId, kind, payload);
+              },
               onFault: reportFault,
               onPauseRequest: () => setMenuOpen(true),
               onRootRequest: () => void returnToRootRef.current(),
