@@ -42,6 +42,7 @@ const state = vi.hoisted(() => ({
   bootStalls: false,
   bootAborted: false,
   bootDeadline: undefined as number | undefined,
+  l0Root: undefined as string | undefined,
   l0Options: undefined as unknown,
   l1Options: undefined as unknown,
 }));
@@ -77,7 +78,8 @@ vi.mock('../src/play-area-check.js', async (original) => ({
 
 vi.mock('@ogm/gm-verify', async (original) => ({
   ...(await original()),
-  runL0: (_root: string, options: unknown) => {
+  runL0: (root: string, options: unknown) => {
+    state.l0Root = root;
     state.l0Options = options;
     return state.l0;
   },
@@ -93,6 +95,7 @@ beforeEach(() => {
   state.bootStalls = false;
   state.bootAborted = false;
   state.bootDeadline = undefined;
+  state.l0Root = undefined;
   state.l0Options = undefined;
   state.l1Options = undefined;
   state.l0 = {
@@ -125,6 +128,58 @@ beforeEach(() => {
 });
 
 describe('gm check', () => {
+  it.each([
+    { mode: 'static', args: ['static'] },
+    { mode: 'aggregate', args: [] },
+  ])('runs the $mode checks against the standalone fork from a nested example', async ({ args }) => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const root = tempDir();
+    const example = join(root, 'examples', 'demo');
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    mkdirSync(example, { recursive: true });
+    writeFileSync(join(root, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+    writeFileSync(join(root, 'package.json'), '{"dependencies":{"@gm/sdk":"*"}}');
+    writeFileSync(join(root, 'index.html'), '');
+    writeFileSync(join(example, 'gm.manifest.json'), '{}');
+    if (args.length) {
+      const result = await gm(['check', ...args], { cwd: example });
+      expect(result.code).toBe(0);
+      expect(state.l0Root).toBe(root);
+      return;
+    }
+
+    mkdirSync(join(root, 'assets'));
+    writeFileSync(join(root, 'assets', 'unchecked.png'), 'fixture asset');
+    const capture = vi.spyOn(playAreaCheck, 'checkPlayArea');
+    try {
+      const result = await gm(['check'], { cwd: example });
+      expect(state.l0Root).toBe(root);
+      expect(capture).toHaveBeenCalledWith(expect.anything(), root, true);
+      expect(result.code).toBe(1);
+      expect(result.err.join('\n')).toContain('assets/unchecked.png');
+    } finally {
+      capture.mockRestore();
+    }
+  });
+
+  it('reports the root controls failure when a standalone fork contains an example with valid controls', async () => {
+    const root = tempDir();
+    const example = join(root, 'examples', 'demo');
+    execFileSync('git', ['-C', root, 'init', '-q']);
+    mkdirSync(example, { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+    writeFileSync(join(root, 'gm.manifest.json'), JSON.stringify({ inputs: { actions: {} } }));
+    writeFileSync(
+      join(example, 'gm.manifest.json'),
+      JSON.stringify({ inputs: { actions: {}, controls: { gameplay: { layout: 'tap', buttons: [] } } } }),
+    );
+
+    const result = await gm(['check', 'controls'], { cwd: example });
+    expect(result.code).toBe(1);
+    expect(result.err).toContain('gm.manifest.json: inputs.controls must declare a gameplay set');
+  });
+
   it('reports an unchecked control profile for an approved target', async () => {
     state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
     const root = tempDir();
@@ -196,6 +251,17 @@ describe('gm check', () => {
     expect(await gm(['check'], { cwd: root })).toEqual({ code: 0, out: [], err: [] });
     expect(state.l0Options).toBeUndefined();
   }, 60_000);
+
+  it('runs static checks under an empty Git metadata placeholder', async () => {
+    state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };
+    const root = tempDir();
+    mkdirSync(join(root, '.git'));
+    const source = join(root, 'source');
+    mkdirSync(source);
+
+    expect(await gm(['check', 'static'], { cwd: source })).toEqual({ code: 0, out: [], err: [] });
+    expect(state.l0Root).toBe(source);
+  });
 
   it('includes changed look failures and inherited gaps in game reports', async () => {
     state.l0 = { gate: 'L0', ok: true, durationMs: 1, checks: [] };

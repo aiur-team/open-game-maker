@@ -8,11 +8,15 @@ body {
   margin: 0;
   color: var(--ogm-ink-ink);
   font-family: var(--ogm-font-body);
-  background: var(--ui-specimen-dark);
 }
 
-html[data-backdrop='light'] body {
-  background: var(--ui-specimen-light);
+html[data-ogm-theme] body {
+  background-color: var(--ui-specimen-dark, var(--ogm-ground-night));
+  background-image: var(--ogm-component-backdrop-palette-a, none);
+}
+
+html[data-ogm-theme='light'] body {
+  background-color: var(--ui-specimen-light, var(--ogm-ground-night));
 }
 
 #root {

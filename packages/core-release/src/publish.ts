@@ -104,18 +104,25 @@ export type PublishOutcome = {
   readonly detail: string;
 };
 
-type PackumentVersion = { readonly dist?: { readonly integrity?: string } };
-type Packument = { readonly versions?: Readonly<Record<string, PackumentVersion>> };
+type PackumentVersion = {
+  readonly dist?: { readonly integrity?: string };
+  readonly repository?: { readonly url?: string };
+};
+type Packument = {
+  readonly versions?: Readonly<Record<string, PackumentVersion>>;
+  readonly time?: Readonly<Record<string, string>>;
+};
 
-/** Reads the published versions of a package. A 404 means nothing is published under that name yet. */
-export async function readPublished(args: {
+type PackumentInput = {
   profile: RegistryProfile;
   name: string;
   /** Omitted for a public package: the registry answers an anonymous read. */
   token?: string;
   fetchImpl?: typeof fetch;
   timeoutMs?: number;
-}): Promise<Readonly<Record<string, PackumentVersion>>> {
+};
+
+export async function readPackument(args: PackumentInput): Promise<Packument> {
   const headers: Record<string, string> = { accept: 'application/json' };
   if (args.token !== undefined && args.token !== '') headers.authorization = `Bearer ${args.token}`;
   const response = await (args.fetchImpl ?? fetch)(packumentUrl(args.profile, args.name), {
@@ -126,8 +133,12 @@ export async function readPublished(args: {
   if (!response.ok) {
     throw new ReleaseError(`reading ${args.name} from ${args.profile.registry} failed (HTTP ${response.status})`);
   }
-  const parsed = (await response.json()) as Packument;
-  return parsed.versions ?? {};
+  return (await response.json()) as Packument;
+}
+
+/** Reads the published versions of a package. A 404 means nothing is published under that name yet. */
+export async function readPublished(args: PackumentInput): Promise<Readonly<Record<string, PackumentVersion>>> {
+  return (await readPackument(args)).versions ?? {};
 }
 
 /**

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Deploy reconciler (core #1594): publish every Open-Games game whose live build is behind main.
 
-Desired state is open-games main; actual state is the game's last exit=0 line in the publish ledger
-(publishes.ndjson, written by og-publish.sh, core #1593). A game is behind when the affected-games selector
+Desired state is open-games main. With the release check enabled, read actual state from the API
+release pointer and leave pending or rejected builds at the same source revision alone. Otherwise use the
+game's last exit=0 line in the publish ledger (publishes.ndjson, written by og-publish.sh, core #1593). A game is behind when the affected-games selector
 (the same one og-batch uses: the game's folder, its lockfile importer, or a shared change) picks it between the
 published sha and main. One publish per game at a time (og-publish.sh's per-game lock); a game whose publish failed
 RECONCILE_MAX_FAILS times at this main is left alone and reported once as RECONCILE-STUCK.
@@ -29,6 +30,7 @@ INBOX = os.environ.get('OGM_RECONCILE_INBOX', '')
 STATE = os.environ.get('OGM_RECONCILE_STATE') or f'{HOME}/.local/state/ogm/reconcile-stuck.json'
 GRACE = int(os.environ.get('RECONCILE_GRACE_S', '600'))
 MAX_FAILS = int(os.environ.get('RECONCILE_MAX_FAILS', '3'))
+CORE = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 MAIN_REF = 'refs/remotes/reconcile/main'   # own ref: og-local-ci fetches PR heads into this checkout (#1590)
 
 
@@ -78,6 +80,33 @@ def affected(base, head):
     return _affected[base]
 
 
+def release_inventory():
+    env_dir = os.environ.get('OGM_ENV_DIR') or f'{HOME}/.config/ogm/env'
+    enabled = os.environ.get('OGM_GAME_RELEASE_CHECK')
+    if enabled is None:
+        try:
+            with open(os.path.join(env_dir, 'api.env')) as f:
+                for line in f:
+                    name, sep, value = line.partition('=')
+                    if sep and name.strip() == 'OGM_GAME_RELEASE_CHECK':
+                        enabled = value.strip()
+                        if len(enabled) >= 2 and enabled[0] in ('"', "'") and enabled[-1] == enabled[0]:
+                            enabled = enabled[1:-1]
+        except FileNotFoundError:
+            pass
+    if enabled not in ('true', '1'):
+        return None
+    try:
+        result = subprocess.run(['node', os.path.join(CORE, 'ops/bin/ogm-qa-release-check.ts'),
+                                 '--repo', CORE, '--inventory'], capture_output=True, text=True, timeout=40)
+        inventory = json.loads(result.stdout)
+        if result.returncode == 0 and inventory['enabled'] and inventory['artifactReleaseGate']:
+            return inventory
+    except (OSError, ValueError, KeyError, subprocess.TimeoutExpired):
+        pass
+    sys.exit('RECONCILE-ERROR release check inventory is unavailable; publishes deferred')
+
+
 def main():
     dry = '--dry-run' in sys.argv[1:]
     try:
@@ -96,6 +125,9 @@ def main():
         sys.exit('RECONCILE-ERROR no games on open-games main')
     main_age = time.time() - int(git('log', '-1', '--format=%ct', MAIN_REF).stdout.strip() or 0)
     entries = ledger()
+    inventory = release_inventory()
+    live = {row['slug']: row['gitSha'] for row in inventory['live']} if inventory else {}
+    held = inventory['candidates'] + inventory['rejected'] + inventory.get('skipped', []) if inventory else []
     try:
         stuck = json.load(open(STATE))
     except (OSError, ValueError):
@@ -104,7 +136,13 @@ def main():
     for g in games:
         mine = [e for e in entries if e[1] == g]
         good = [i for i, e in enumerate(mine) if e[2] == 0 and e[3]]
-        have = mine[good[-1]][3] if good else ''
+        have = live.get(g, '') if inventory else (mine[good[-1]][3] if good else '')
+        if any(row['slug'] == g and (row['gitSha'] == main_sha or (
+            git('cat-file', '-e', f"{row['gitSha']}^{{commit}}").returncode == 0
+            and (picked := affected(row['gitSha'], main_sha)) is not None and g not in picked
+        )) for row in held):
+            print(f'RECONCILE skip {g} release is staged, rejected or intentionally skipped at this game revision')
+            continue
         if have and git('cat-file', '-e', f'{have}^{{commit}}').returncode == 0:
             picked = affected(have, main_sha)
             if picked is None:

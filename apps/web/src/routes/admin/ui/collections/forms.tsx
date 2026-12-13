@@ -6,11 +6,12 @@ import {
   GlassInput,
   GlassNoteField,
   GlassSelect,
+  GlassSelectionDots,
   GlassSwitch,
   GlassTextarea,
 } from '../../../../components/glass';
 import { SLIDER_ENTRY } from '../canvas-catalogue';
-import { lib, Row, SegmentedDemo, type Collection } from './shared';
+import { ActivityColumnsDemo, ActivityViewsDemo, lib, Row, SegmentedDemo, type Collection } from './shared';
 
 function SwitchDemo() {
   const [on, setOn] = useState(true);
@@ -77,27 +78,41 @@ export const FORMS_COLLECTION: Collection = {
       id: 'glass-select',
       name: 'GlassSelect',
       status: 'preferred',
-      rule: 'More than four fixed choices.',
+      rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error.',
       importLine: lib('GlassSelect'),
       exports: ['GlassSelect'],
       material: 'glass',
       demo: () => (
-        <GlassSelect aria-label="Role" defaultValue="maker">
-          <option value="player">Player</option>
-          <option value="maker">Maker</option>
-          <option value="admin">Admin</option>
-        </GlassSelect>
+        <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
+          <GlassSelect
+            id="ui-demo-owner"
+            defaultValue="player"
+            avatar={{ initial: 'P', tone: 'go' }}
+            aria-invalid="true"
+            aria-describedby="ui-demo-owner-error"
+          >
+            <option value="player">Player</option>
+            <option value="maker">Maker</option>
+            <option value="admin">Admin</option>
+          </GlassSelect>
+        </GlassField>
       ),
     },
     {
       id: 'glass-segmented',
       name: 'GlassSegmented',
       status: 'preferred',
-      rule: 'Two to four visible choices. The catalogue variant uses the blue track selection.',
+      rule: 'Two to four visible choices. rim="glass" uses the shared glass edge. The catalogue variant uses the blue track selection.',
       importLine: lib('GlassSegmented'),
       exports: ['GlassSegmented'],
       material: 'glass',
-      demo: () => <SegmentedDemo label="Speed" />,
+      demo: () => (
+        <div className="ui-demo-stack">
+          <SegmentedDemo label="Sections" rim="glass" />
+          <ActivityViewsDemo />
+          <ActivityColumnsDemo />
+        </div>
+      ),
     },
     {
       id: 'glass-switch',
@@ -123,6 +138,16 @@ export const FORMS_COLLECTION: Collection = {
           <GlassCheckbox label="Effects" />
         </Row>
       ),
+    },
+    {
+      id: 'glass-selection-dots',
+      name: 'GlassSelectionDots',
+      status: 'use',
+      rule: 'Show how many choices are selected out of a fixed limit.',
+      importLine: lib('GlassSelectionDots'),
+      exports: ['GlassSelectionDots'],
+      material: 'glass',
+      demo: () => <GlassSelectionDots count={2} max={3} />,
     },
     SLIDER_ENTRY,
   ],

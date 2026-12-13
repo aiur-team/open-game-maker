@@ -30,13 +30,13 @@ const gas = <img src="/resources/gas.svg" alt="" width={16} height={16} />;
 const BUTTONS_COLLECTION: Collection = {
   id: 'buttons',
   title: 'Buttons',
-  rule: 'Words go on a GlassButton, an icon alone goes in a GlassOrb. One filled (tone) button per view; the rest stay glass.',
+  rule: 'Use GlassButton for pills and GlassOrb for circles. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
   entries: [
     {
       id: 'glass-button',
       name: 'GlassButton',
       status: 'preferred',
-      rule: 'Every button with words. tone="glass" by default; a tone (go, create, danger) only for the one main action. A toggle takes pressed (on is solid).',
+      rule: 'A pill can show words or an icon with an accessible label. Use role colour on the main action, light for the passkey option, and glass otherwise. Use rim="tone" for the tone’s border and elevation, or labelStyle="body" for a body-text label. The compact-orb shape turns an icon pill round in short landscape. A toggle takes pressed (on is solid).',
       importLine: lib('GlassButton'),
       exports: ['GlassButton'],
       material: 'glass',
@@ -44,7 +44,10 @@ const BUTTONS_COLLECTION: Collection = {
         <>
           <Row>
             <GlassButton>Edit</GlassButton>
-            <GlassButton tone="go">Play</GlassButton>
+            <GlassButton labelStyle="body">Mark opened</GlassButton>
+            <GlassButton tone="go" rim="tone">
+              Play
+            </GlassButton>
             <GlassButton tone="create">Create</GlassButton>
             <GlassButton tone="danger">Delete</GlassButton>
           </Row>
@@ -57,8 +60,14 @@ const BUTTONS_COLLECTION: Collection = {
             <GlassButton tone="glassy" accent="info">
               Glassy
             </GlassButton>
-            <GlassButton tone="ghost">Ghost</GlassButton>
+            <GlassButton tone="ghost" rim="tone">
+              Ghost
+            </GlassButton>
+            <GlassButton tone="light">Use a passkey</GlassButton>
             <GlassButton shape="card">Card</GlassButton>
+            <GlassButton tone="info" shape="compact-orb" aria-label="Next">
+              <Icon name="arrowRight" />
+            </GlassButton>
           </Row>
           <Row>
             <GlassButton size="sm" pressed>
@@ -101,6 +110,22 @@ const BUTTONS_COLLECTION: Collection = {
           </GlassOrb>
           <GlassOrb aria-label="Lighting" pressed>
             <Icon name="sun" />
+          </GlassOrb>
+        </Row>
+      ),
+    },
+    {
+      id: 'edit-icon',
+      name: 'Edit pencil',
+      status: 'preferred',
+      rule: 'Use <Icon name="edit" /> for the pencil. Label icon-only Edit actions with aria-label="Edit".',
+      importLine: "import { Icon } from '../components/Icon';",
+      exports: [],
+      material: 'glass',
+      demo: () => (
+        <Row>
+          <GlassOrb aria-label="Edit">
+            <Icon name="edit" />
           </GlassOrb>
         </Row>
       ),
@@ -181,7 +206,7 @@ const PROGRESS_COLLECTION: Collection = {
       id: 'glass-status',
       name: 'GlassStatus',
       status: 'preferred',
-      rule: 'One state word on a row (working, needs you, done, failed).',
+      rule: 'One state word on a row, or an emblem next to a completion heading.',
       importLine: lib('GlassStatus'),
       exports: ['GlassStatus'],
       material: 'glass',
@@ -192,6 +217,9 @@ const PROGRESS_COLLECTION: Collection = {
           <GlassStatus tone="done">Done</GlassStatus>
           <GlassStatus tone="fail">Failed</GlassStatus>
           <GlassStatus tone="wait">Waiting</GlassStatus>
+          <GlassStatus tone="done" emblem aria-label="Completed">
+            <Icon name="check" />
+          </GlassStatus>
         </Row>
       ),
     },
@@ -226,11 +254,24 @@ const PROGRESS_COLLECTION: Collection = {
       id: 'glass-toast',
       name: 'GlassToast',
       status: 'preferred',
-      rule: 'A passing notice. Failures say what happened and the next step.',
+      rule: 'A passing notice. A playable build includes a green Play orb.',
       importLine: lib('GlassToast'),
       exports: ['GlassToast'],
       material: 'glass',
-      demo: () => <GlassToast className="ui-demo-toast">Saved</GlassToast>,
+      demo: () => (
+        <Row>
+          <GlassToast
+            icon={<Icon name="toastReady" />}
+            action={
+              <GlassOrb tone="go" aria-label="Play Forest road">
+                <Icon name="toastPlay" />
+              </GlassOrb>
+            }
+          >
+            Forest road is ready to try
+          </GlassToast>
+        </Row>
+      ),
     },
     {
       id: 'glass-resources',

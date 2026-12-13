@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
 import { Icon } from '../../../../components/Icon';
-import { GlassButton, GlassDialog, GlassMenu, GlassMenuItem, GlassSheet } from '../../../../components/glass';
+import { GlassButton, GlassDialog, GlassMenu, GlassMenuItem, GlassSheet, GlassTag } from '../../../../components/glass';
 import { lib, Row, type Collection } from './shared';
 
 function DialogDemo() {
@@ -60,22 +60,34 @@ export const MODALS_COLLECTION: Collection = {
       id: 'glass-menu',
       name: 'GlassMenu + GlassMenuItem',
       status: 'preferred',
-      rule: 'Menus of actions (game menu, studio menu). Each item is a row button.',
+      rule: 'Each action is a row button. Studio menus use the flat Glass row with a hairline edge. Use layout="list" to group divided rows inside a single list card.',
       importLine: lib('GlassMenu', 'GlassMenuItem'),
       exports: ['GlassMenu', 'GlassMenuItem'],
       material: 'glass',
       demo: () => (
-        <GlassMenu label="Game" className="ui-demo-menu">
-          <GlassMenuItem>
-            <Icon name="settings" /> Settings
-          </GlassMenuItem>
-          <GlassMenuItem>
-            <Icon name="versions" /> Versions
-          </GlassMenuItem>
-          <GlassMenuItem>
-            <Icon name="signOut" /> Leave game
-          </GlassMenuItem>
-        </GlassMenu>
+        <div className="ui-demo-stack">
+          <GlassMenu label="Game" className="ui-demo-menu">
+            <GlassMenuItem className="ogm-studio-menu-item">
+              <Icon name="menuActivity" className="ogm-menu-activity-icon" /> Activity
+              <GlassTag className="ogm-menu-count" aria-hidden="true">
+                3
+              </GlassTag>
+            </GlassMenuItem>
+            <GlassMenuItem className="ogm-studio-menu-item">
+              <Icon name="menuSettings" /> Settings
+            </GlassMenuItem>
+            <GlassMenuItem className="ogm-studio-menu-item">
+              <Icon name="menuAdmin" /> Admin
+            </GlassMenuItem>
+            <GlassMenuItem className="ogm-studio-menu-item ogm-menu-danger">
+              <Icon name="menuSignOut" /> Sign out
+            </GlassMenuItem>
+          </GlassMenu>
+          <GlassMenu label="Users" layout="list">
+            <GlassMenuItem>Alexis</GlassMenuItem>
+            <GlassMenuItem>Kim</GlassMenuItem>
+          </GlassMenu>
+        </div>
       ),
     },
   ],

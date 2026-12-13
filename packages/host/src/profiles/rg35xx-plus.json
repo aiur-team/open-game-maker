@@ -1,0 +1,67 @@
+{
+  "v": 1,
+  "id": "rg35xx-plus",
+  "name": "Anbernic RG35XX Plus",
+  "match": {
+    "exportTarget": "linux-handheld"
+  },
+  "source": {
+    "kind": "sdl-joystick",
+    "buttons": {
+      "0": "east",
+      "1": "south",
+      "2": "west",
+      "3": "north",
+      "4": "l1",
+      "5": "r1",
+      "6": "select",
+      "7": "start",
+      "8": "menu",
+      "9": "l2",
+      "10": "r2",
+      "13": "up",
+      "16": "down",
+      "14": "left",
+      "15": "right"
+    }
+  },
+  "controls": {
+    "physical": true,
+    "touch": false,
+    "sticks": 0,
+    "analogTriggers": false,
+    "buttons": [
+      "south",
+      "east",
+      "west",
+      "north",
+      "l1",
+      "r1",
+      "l2",
+      "r2",
+      "select",
+      "start",
+      "up",
+      "down",
+      "left",
+      "right",
+      "menu"
+    ]
+  },
+  "faceLabels": {
+    "south": "B",
+    "east": "A",
+    "west": "Y",
+    "north": "X"
+  },
+  "confirm": "east",
+  "system": {
+    "pause": "start",
+    "home": "menu",
+    "back": "select"
+  },
+  "screen": {
+    "w": 640,
+    "h": 480
+  }
+}

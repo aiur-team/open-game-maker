@@ -74,7 +74,7 @@ export function ReviewMatrix({ rows, votes, onVote, disabled = false }: ReviewMa
         <Icon name="thumbsDown" />
       </GlassOrb>
       <GlassOrb size="sm" aria-label={`Add note for ${cell.label}`} disabled={disabled} onClick={() => zoom(cell)}>
-        <Icon name="pencil" />
+        <Icon name="edit" />
       </GlassOrb>
     </div>
   );

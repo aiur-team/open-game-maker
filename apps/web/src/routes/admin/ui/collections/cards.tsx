@@ -1,5 +1,12 @@
 import { Icon } from '../../../../components/Icon';
-import { GlassActivityBanner, GlassCover, GlassPane, GlassTag } from '../../../../components/glass';
+import {
+  GlassActivityBanner,
+  GlassCover,
+  GlassMenuItem,
+  GlassPane,
+  GlassStatus,
+  GlassTag,
+} from '../../../../components/glass';
 import { EMPTY_STATE_ENTRY } from '../canvas-catalogue';
 import { lib, Row, type Collection } from './shared';
 
@@ -12,13 +19,22 @@ export const CARDS_COLLECTION: Collection = {
       id: 'glass-pane',
       name: 'GlassPane',
       status: 'preferred',
-      rule: 'Cards, groups and floating panels. strong for text-heavy panels; tint only for a state.',
+      rule: 'Cards, groups and floating panels. Use the card surface for content, strong for floating panels, and tint for a state.',
       importLine: lib('GlassPane'),
       exports: ['GlassPane'],
       material: 'glass',
       demo: () => (
         <Row>
           <GlassPane className="ui-demo-card">Pane</GlassPane>
+          <GlassPane surface="card" className="ui-demo-card">
+            Card
+          </GlassPane>
+          <GlassPane surface="well" className="ui-demo-card">
+            Well{' '}
+            <GlassStatus size="sm" tone="wait">
+              3
+            </GlassStatus>
+          </GlassPane>
           <GlassPane strong className="ui-demo-card">
             Strong
           </GlassPane>
@@ -29,16 +45,31 @@ export const CARDS_COLLECTION: Collection = {
       ),
     },
     {
+      id: 'glass-menu-card',
+      name: 'GlassMenuItem as card',
+      status: 'use',
+      rule: 'A card that opens a ticket. Pass a still when available, and use the attention rim for work that needs you.',
+      importLine: lib('GlassMenuItem'),
+      exports: [],
+      material: 'glass',
+      demo: () => <GlassMenuItem card={{ emphasis: 'attention' }}>Dusk and torch</GlassMenuItem>,
+    },
+    {
       id: 'glass-cover',
       name: 'GlassCover',
       status: 'preferred',
-      rule: 'A game or asset shown by its picture, wide or phone aspect.',
+      rule: 'A game or asset shown by its picture, wide or phone aspect. Pass logo or logoInArt to show its title as artwork.',
       importLine: lib('GlassCover'),
       exports: ['GlassCover'],
       material: 'flat',
       demo: () => (
         <div className="ui-demo-cover">
-          <GlassCover title="Goblin Cellar" image="/proto/art/goblin-play.webp" badges={<GlassTag>New</GlassTag>} />
+          <GlassCover
+            title="Open Game Maker"
+            image="/proto/art/goblin-play.webp"
+            logo="/brand/logo.webp"
+            badges={<GlassTag>New</GlassTag>}
+          />
         </div>
       ),
     },

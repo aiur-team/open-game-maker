@@ -12,7 +12,7 @@ export function OptionDemo() {
         <GlassOption
           key={name}
           label={name === 'rpg' ? 'RPG' : name[0]!.toUpperCase() + name.slice(1)}
-          icon={<Icon name={`ng-${name}`} />}
+          icon={<Icon name={name === 'rpg' ? 'edit' : `ng-${name}`} />}
           selected={picked === name}
           accent="create"
           onClick={() => setPicked(name)}

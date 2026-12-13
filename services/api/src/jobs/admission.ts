@@ -25,7 +25,7 @@ import {
 } from '../budget/settings.js';
 import { HttpError } from '../app/errors.js';
 import { insertChatRow } from '../build-chat/store.js';
-import { getGameAccess, requireGameVisibility } from '../games/games.js';
+import { findGame, getGameAccess, requireGameVisibility } from '../games/games.js';
 import { energySource } from '../energy/source.js';
 import { energyBlock } from '../energy/view.js';
 import type { AppEvents } from '../app/events.js';
@@ -103,10 +103,8 @@ function refusal(
   });
 }
 
-export async function admit(deps: AdmissionDeps, request: CreateJobRequest, actor: Actor): Promise<CreateJobAccepted> {
-  const now = (deps.now ?? (() => new Date()))();
-  const game = deps.db.select().from(schema.games).where(eq(schema.games.id, request.gameId)).get();
-  if (!game) throw new HttpError(404, 'game_not_found');
+export function requireJobAdmissionGame(db: Db, request: Pick<CreateJobRequest, 'gameId' | 'kind'>, actor: Actor) {
+  const game = findGame(db, request.gameId);
   requireGameVisibility(game, actor);
   const ownJob = authorize(actor, 'job.create', { gameId: game.id, ownerId: game.ownerId });
   if (!ownJob.ok) {
@@ -115,10 +113,16 @@ export async function admit(deps: AdmissionDeps, request: CreateJobRequest, acto
       authorize(actor, 'game.edit', {
         gameId: game.id,
         ownerId: game.ownerId,
-        gameAccess: getGameAccess(deps.db, game.id, actor.userId),
+        gameAccess: getGameAccess(db, game.id, actor.userId),
       }),
     );
   }
+  return game;
+}
+
+export async function admit(deps: AdmissionDeps, request: CreateJobRequest, actor: Actor): Promise<CreateJobAccepted> {
+  const now = (deps.now ?? (() => new Date()))();
+  const game = requireJobAdmissionGame(deps.db, request, actor);
   if (request.branchId !== 'main') throw new HttpError(409, 'branch_not_main');
 
   const outcome = deps.sqlite
