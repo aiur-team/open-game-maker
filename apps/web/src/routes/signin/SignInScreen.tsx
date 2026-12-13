@@ -16,6 +16,7 @@ export function SignInScreen() {
   const fromInvite = next.startsWith('/join/') || next.startsWith('/welcome');
   const magicCompleted = params.get('magic') === '1' && !params.has('error');
   const reauth = params.get('reauth') === '1';
+  const switchAccount = params.get('switch-account') === '1';
   // An expired invite link also returns here with `error`, but with `magic=1`.
   const googleFailed = params.has('error') && params.get('magic') !== '1';
   const { data: session, isPending: sessionPending } = useSession();
@@ -155,6 +156,7 @@ export function SignInScreen() {
   if (googleAvailable && !fromInvite && !reauth) {
     const errorCallback = new URL('/signin', window.location.origin);
     errorCallback.searchParams.set('next', next);
+    if (switchAccount) errorCallback.searchParams.set('switch-account', '1');
     return (
       <main className="auth-screen signin-screen">
         <GlassPane strong className="auth-card">
@@ -173,6 +175,7 @@ export function SignInScreen() {
                     provider: 'google',
                     callbackURL: next,
                     errorCallbackURL: `${errorCallback.pathname}${errorCallback.search}`,
+                    ...(switchAccount ? { additionalParams: { prompt: 'select_account' } } : {}),
                   }),
                 )
               }

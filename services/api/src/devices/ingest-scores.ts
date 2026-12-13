@@ -11,6 +11,7 @@ type ScoreContext = {
   accountUserId: string;
   publicKey: string | null;
   source: IngestSource;
+  fromSeq: number;
   now: Date;
   recordJson: string;
   digest: string;
@@ -18,20 +19,24 @@ type ScoreContext = {
 };
 
 export function ingestScore(deps: AppDeps, record: ScoreRecord, context: ScoreContext): RecordOutcome {
-  const { accountUserId, publicKey, source, now, recordJson, digest, burst } = context;
+  const { accountUserId, publicKey, source, fromSeq, now, recordJson, digest, burst } = context;
   const { db, sqlite } = deps;
   const board = scoreboardsForBuild(deps, record.game, record.build).find(({ key }) => key === record.board);
   const previousBest = board && bestFor(sqlite, record.game, board, accountUserId)?.value;
   const earlier = sqlite
-    .prepare<[string, string, number], { record_json: string; client_seq: number }>(
-      `SELECT record_json, client_seq FROM game_scores
+    .prepare<[string, string, number], { record_json: string; client_seq: number; source: string }>(
+      `SELECT record_json, client_seq, source FROM game_scores
      WHERE device_id = ? AND game_id = ? AND client_seq < ? AND record_json IS NOT NULL
      ORDER BY client_seq DESC LIMIT 1`,
     )
     .get(record.device, record.game, record.seq);
-  // A QR may skip unsynced scores. A device sequence gap makes the immediate predecessor unknown.
+  // A sparse QR can establish the predecessor through adjacency or an ordered sync covering the gap.
   const predecessor =
-    earlier && (source !== 'qr' || earlier.client_seq === record.seq - 1) ? earlier.record_json : null;
+    earlier &&
+    (earlier.client_seq === record.seq - 1 ||
+      (source !== 'qr' && (earlier.source !== 'qr' || earlier.client_seq >= fromSeq)))
+      ? earlier.record_json
+      : null;
   // An ordered sync can establish a genesis. A QR can arrive ahead of the rest of the chain.
   const hasEarlier =
     earlier !== undefined ||

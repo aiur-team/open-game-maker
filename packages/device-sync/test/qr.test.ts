@@ -96,6 +96,8 @@ describe('score claim QR', () => {
       `${appOrigin}/api/v1`,
       `${appOrigin}?redirect=/`,
       'https://user@ogm.example',
+      'https://K.example',
+      'https://ſ.example',
     ]) {
       expect(() => scoreClaimUrl(origin, score)).toThrow();
     }

@@ -125,6 +125,20 @@ describe('SignInScreen', { timeout: 10_000 }, () => {
     expect(screen.getByRole('button', { name: 'Continue with Google' })).toBeEnabled();
   });
 
+  it('asks Google to choose an account when switching accounts for a score claim', async () => {
+    const next = '/s?pending=c4d0176e-b613-4373-aede-8c50c5e6119a';
+    const params = new URLSearchParams({ next, 'switch-account': '1' });
+    renderSignIn(`/signin?${params}`);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Continue with Google' }));
+    expect(auth.authClient.signIn.social).toHaveBeenCalledWith({
+      provider: 'google',
+      callbackURL: next,
+      errorCallbackURL: `/signin?${params}`,
+      additionalParams: { prompt: 'select_account' },
+    });
+  });
+
   it('sends a magic link and shows the check-email state', async () => {
     withoutGoogle();
     renderSignIn('/signin?next=%2Fgames');

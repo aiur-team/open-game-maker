@@ -48,9 +48,9 @@ export function consumePendingClaim(nonce: string) {
   }
 }
 
-export function signInForClaim(nonce: string | null, reauth = false): string {
+export function signInForClaim(nonce: string | null, mode?: 'reauth' | 'switch-account'): string {
   const next = `/s?${new URLSearchParams({ pending: nonce ?? '' })}`;
   const params = new URLSearchParams({ next });
-  if (reauth) params.set('reauth', '1');
+  if (mode) params.set(mode, '1');
   return `/signin?${params}`;
 }
