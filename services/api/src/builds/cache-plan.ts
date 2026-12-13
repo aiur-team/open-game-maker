@@ -75,6 +75,7 @@ export async function completeBuildCache(input: {
   previousBuildId: string | null;
   sdkVersion: string;
   privateAssets?: boolean;
+  uiLibrary?: string;
 }): Promise<void> {
   const assetDirectory = join(input.files, 'a');
   const assetFiles = await fileNames(assetDirectory);
@@ -94,6 +95,7 @@ export async function completeBuildCache(input: {
     input.privateAssets === true,
     input.gameId,
     input.buildId,
+    input.uiLibrary !== undefined,
   );
   const entries = [
     ...plan.entries.filter(({ kind, sourcePath }) => kind !== 'code' && sourcePath === undefined),
@@ -232,9 +234,10 @@ async function codeFiles(
   privateAssets: boolean,
   gameId: string,
   buildId: string,
+  hasUiLibrary: boolean,
 ): Promise<CachePlanEntry[]> {
   // The export API reads the handheld package and receipt directly from the build.
-  const relativePaths = (await walk(root))
+  const relativePaths = (await walk(root, hasUiLibrary))
     .map((path) => relative(root, path).split(sep).join('/'))
     .filter((name) => name !== 'assets/cache-plan.json' && !name.startsWith('a/') && !name.startsWith('handheld/'));
   const addresses = new Map<string, CachePlanEntry>();
@@ -358,10 +361,12 @@ function fileKind(extension: string): CachePlanEntry['kind'] {
   return 'data';
 }
 
-async function walk(directory: string): Promise<string[]> {
+async function walk(directory: string, skipGallery = false): Promise<string[]> {
   const entries = await readdir(directory, { withFileTypes: true });
   const paths: string[] = [];
   for (const entry of entries) {
+    // A declared editor gallery is served on demand and is not part of the game startup cache.
+    if (skipGallery && entry.name === 'ui-library') continue;
     const path = join(directory, entry.name);
     if (entry.isDirectory()) paths.push(...(await walk(path)));
     else if (entry.isFile()) paths.push(path);

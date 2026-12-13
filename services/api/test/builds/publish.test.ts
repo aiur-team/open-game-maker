@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { gunzipSync, gzipSync } from 'node:zlib';
 
 import { schema } from '@ogm/db';
+import { AssetsLockSchema, creditsFromLock, UI_LIBRARY_LOCK_FILE, uiLibraryLockEvidence } from '@ogm/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 
@@ -247,10 +248,103 @@ describe('publishing a merged build', () => {
     expect(await response.json()).toEqual({ state: 'failed', reason: 'manifest_invalid' });
   });
 
+  it.each(['image.png', 'README.md'])('rejects uploaded gallery files without matching rights: %s', async (name) => {
+    const { app, deps } = world();
+    completeRun(deps);
+    const dir = builtFiles();
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/index.html' }));
+    mkdirSync(join(dir, 'ui-library'));
+    writeFileSync(join(dir, 'ui-library/index.html'), '<img src="image.png">');
+    writeFileSync(join(dir, 'ui-library', name), Buffer.from([1, 2, 3]));
+    const response = await upload(app, archiveOf(dir));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ state: 'failed', reason: 'manifest_invalid' });
+  });
+
+  it('rejects a generated gallery without a matching manifest declaration', async () => {
+    const { app, deps } = world();
+    completeRun(deps);
+    const dir = builtFiles();
+    mkdirSync(join(dir, 'ui-library'));
+    writeFileSync(join(dir, 'ui-library/index.html'), 'gallery');
+    writeFileSync(join(dir, UI_LIBRARY_LOCK_FILE), '{"version":1,"family":"any","pov":"side","assets":[]}');
+
+    const response = await upload(app, archiveOf(dir));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ state: 'failed', reason: 'manifest_invalid' });
+  });
+
+  it('accepts locked, credited gallery media and rejects changed bytes or missing credits', async () => {
+    for (const mode of ['valid', 'tampered', 'uncredited', 'forged'] as const) {
+      const { app, deps } = world();
+      completeRun(deps);
+      const dir = builtFiles();
+      const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+      writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/index.html' }));
+      mkdirSync(join(dir, 'ui-library'));
+      writeFileSync(join(dir, 'ui-library/index.html'), '<img src="image.png">');
+      const image = Buffer.from([1, 2, 3]);
+      const hash = (data: Uint8Array) => createHash('sha256').update(data).digest('hex');
+      const lock = AssetsLockSchema.parse({
+        version: 1,
+        family: 'any',
+        pov: 'side',
+        assets: [
+          {
+            id: 't3:ui/chip',
+            sha256: hash(image),
+            path: 'design/ui/image.png',
+            license: 'CC0',
+            rights: { uses: ['in-game'], audience: 'public', redistribution: 'free', attribution: null },
+            credit: {
+              pack: 'fixture',
+              title: 'Fixture',
+              licenseSource: 'LICENSE',
+              attribution: 'Creator',
+              source: { label: 'Fixture' },
+            },
+            added: '2026-11-01',
+          },
+        ],
+      });
+      const proofLock =
+        mode === 'forged'
+          ? AssetsLockSchema.parse({
+              ...lock,
+              assets: [{ ...lock.assets[0], credit: { ...lock.assets[0]!.credit, attribution: 'Other' } }],
+            })
+          : lock;
+      const proof = uiLibraryLockEvidence([{ fileName: 'ui-library/image.png', source: image }], proofLock, hash);
+      writeFileSync(join(dir, 'assets.lock.json'), JSON.stringify(lock));
+      writeFileSync(join(dir, UI_LIBRARY_LOCK_FILE), JSON.stringify(proof));
+      writeFileSync(
+        join(dir, 'credits.json'),
+        JSON.stringify(mode === 'uncredited' ? { version: 1, packs: [] } : creditsFromLock(proofLock)),
+      );
+      writeFileSync(join(dir, 'ui-library/image.png'), mode === 'tampered' ? Buffer.from([9]) : image);
+      const response = await upload(app, archiveOf(dir));
+      expect(response.status).toBe(mode === 'valid' ? 201 : 422);
+    }
+  });
+
+  it('rejects a declared gallery missing from an uploaded build', async () => {
+    const { app, deps } = world();
+    completeRun(deps);
+    const dir = builtFiles();
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/missing.html' }));
+    const response = await upload(app, archiveOf(dir));
+    expect(response.status).toBe(422);
+    expect(await response.json()).toEqual({ state: 'failed', reason: 'manifest_invalid' });
+  });
+
   it('publishes display metadata from a large valid manifest', async () => {
     const { deps, app } = world();
     completeRun(deps);
     const dir = builtFiles();
+    mkdirSync(join(dir, 'ui-library'));
+    writeFileSync(join(dir, 'ui-library/States.dc.html'), 'gallery');
     const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
     writeFileSync(
       join(dir, 'manifest.json'),
@@ -262,6 +356,7 @@ describe('publishing a merged build', () => {
         description: 'Match blobs and blocks.',
         tags: ['Versus', 'Cozy'],
         loading: { portrait: 'media/p.png', landscape: 'media/l.png' },
+        uiLibrary: 'ui-library/States.dc.html',
         padding: 'x'.repeat(1024 * 1024),
       }),
     );
@@ -277,6 +372,7 @@ describe('publishing a merged build', () => {
       description: 'Match blobs and blocks.',
       tags: ['Versus', 'Cozy'],
       loading: { portrait: 'media/p.png', landscape: 'media/l.png' },
+      uiLibrary: 'ui-library/States.dc.html',
     });
   });
 
@@ -284,6 +380,8 @@ describe('publishing a merged build', () => {
     const { deps, app } = world();
     completeRun(deps);
     const dir = builtFiles();
+    mkdirSync(join(dir, 'ui-library'));
+    writeFileSync(join(dir, 'ui-library/States.dc.html'), 'gallery');
     mkdirSync(join(dir, 'media'), { recursive: true });
     await sharp({ create: { width: 640, height: 360, channels: 3, background: '#f00' } })
       .png()
@@ -297,6 +395,7 @@ describe('publishing a merged build', () => {
       join(dir, 'manifest.json'),
       JSON.stringify({
         ...manifest,
+        uiLibrary: 'ui-library/States.dc.html',
         description: 'A forest duel.',
         logoInArt: true,
         tags: ['Versus'],
@@ -318,7 +417,12 @@ describe('publishing a merged build', () => {
       { timeout: 30_000 },
     );
     // The rewrite that adds variants must keep the detail view's text.
-    expect(display).toMatchObject({ description: 'A forest duel.', logoInArt: true, tags: ['Versus'] });
+    expect(display).toMatchObject({
+      description: 'A forest duel.',
+      logoInArt: true,
+      tags: ['Versus'],
+      uiLibrary: 'ui-library/States.dc.html',
+    });
     const image = display.images['media/thumbnail.png'];
     expect(image.sources.avif.map((item: { width: number }) => item.width)).toEqual([320, 640]);
     expect(display.images['media/p.png'].sources.webp[0].width).toBe(320);

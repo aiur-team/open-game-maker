@@ -147,6 +147,32 @@ describe('handheld export files', () => {
 });
 
 describe('draft cache plans', () => {
+  it('does not preload the editor gallery when a player starts the game', async () => {
+    const { deps } = world();
+    completeRun(deps);
+    const dir = cachedBuild([]);
+    const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
+    writeFileSync(join(dir, 'manifest.json'), JSON.stringify({ ...manifest, uiLibrary: 'ui-library/index.html' }));
+    mkdirSync(join(dir, 'ui-library/assets'), { recursive: true });
+    writeFileSync(join(dir, 'ui-library/index.html'), '<link href="gallery.css">');
+    writeFileSync(join(dir, 'ui-library/gallery.css'), '.chip { color: red }');
+    writeFileSync(join(dir, 'ui-library/assets/chip.css'), '.chip { color: red }');
+    const buildId = await publishFixture(deps, ids.job, dir, SHA);
+    expect(existsSync(join(deps.config.gamesRoot, ids.game, buildId, 'ui-library/index.html'))).toBe(true);
+    expect(plan(deps, ids.game, buildId).entries.some((entry) => entry.sourcePath?.startsWith('ui-library/'))).toBe(
+      false,
+    );
+    const other = world();
+    completeRun(other.deps);
+    const unrelated = cachedBuild([]);
+    mkdirSync(join(unrelated, 'ui-library'));
+    writeFileSync(join(unrelated, 'ui-library/game.js'), 'game code');
+    const otherId = await publishFixture(other.deps, ids.job, unrelated, SHA);
+    expect(plan(other.deps, ids.game, otherId).entries.some((entry) => entry.sourcePath === 'ui-library/game.js')).toBe(
+      true,
+    );
+  });
+
   it('counts each asset once for a repeated Mini tier', async () => {
     const { deps } = world();
     const root = deps.config.gamesRoot;
