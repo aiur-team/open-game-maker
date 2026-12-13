@@ -12,6 +12,10 @@ function integerError(api: string): TypeError {
   return new TypeError(`mini subset: ${api} requires integer coordinates or scales`);
 }
 
+function closedBitmapError(): TypeError {
+  return new TypeError('mini subset: drawImage requires an open bitmap');
+}
+
 function requireIntegerScale(dw: number, dh: number, sw: number, sh: number): void {
   if (dw === 0 || dh === 0 || !isInteger(dw / sw) || !isInteger(dh / sh)) {
     throw new TypeError(
@@ -63,13 +67,21 @@ function wrapContext(
   const context: MiniContext = {
     drawImage(image, a, b, c?: number, d?: number, e?: number, f?: number, g?: number, h?: number) {
       if (!bitmaps.has(image)) throw new TypeError('mini subset: drawImage needs a bitmap from loadImage()');
-      const width = image.width;
-      if (width === 0) throw new TypeError('mini subset: drawImage requires an open bitmap');
-      if (!isInteger(a) || !isInteger(b)) throw integerError('drawImage');
-      switch (arguments.length) {
-        case 3:
+      const integerPosition = isInteger(a) && isInteger(b);
+      if (arguments.length === 3 && integerPosition) {
+        // Canvas2D rejects detached bitmaps. Read the native width only when a draw fails.
+        try {
           raw.drawImage(image, a, b);
-          return;
+        } catch (error) {
+          if (image.width === 0) throw closedBitmapError();
+          throw error;
+        }
+        return;
+      }
+      const width = image.width;
+      if (width === 0) throw closedBitmapError();
+      if (!integerPosition) throw integerError('drawImage');
+      switch (arguments.length) {
         case 5:
           if (!isInteger(c) || !isInteger(d)) throw integerError('drawImage');
           requireIntegerScale(c, d, width, image.height);

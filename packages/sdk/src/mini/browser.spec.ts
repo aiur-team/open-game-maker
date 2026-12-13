@@ -38,6 +38,7 @@ test('guards the game realm before evaluating the module', async ({ page }) => {
   expect(refused.secondInstall).toContain('only one canvas');
   expect(refused.translate).toMatch(/translate.*integer/);
   expect(refused.scale).toMatch(/scale.*integer/);
+  expect(refused.closedSprite).toBe('TypeError: mini subset: drawImage requires an open bitmap');
   expect(await page.evaluate(() => document.createElement('div').tagName)).toBe('DIV');
 });
 

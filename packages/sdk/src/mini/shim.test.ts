@@ -78,11 +78,31 @@ describe('Mini Canvas2D', () => {
   it('rejects a closed bitmap consistently in all three sprite overloads', () => {
     const { ctx, image, methods } = setup();
     Object.assign(image, { width: 0, height: 0 });
+    methods.drawImage.mockImplementationOnce(() => {
+      throw new DOMException('The image source is detached', 'InvalidStateError');
+    });
     const error = new TypeError('mini subset: drawImage requires an open bitmap');
     expect(() => ctx.drawImage(image, 0, 0)).toThrow(error);
     expect(() => ctx.drawImage(image, 0, 0, 8, 6)).toThrow(error);
     expect(() => ctx.drawImage(image, 0, 0, 8, 6, 0, 0, 8, 6)).toThrow(error);
-    expect(methods.drawImage).not.toHaveBeenCalled();
+    expect(() => ctx.drawImage(image, 0.5, 0)).toThrow(error);
+    expect(() => Reflect.apply(ctx.drawImage, ctx, [image, 0, 0, undefined])).toThrow(error);
+    expect(methods.drawImage).toHaveBeenCalledExactlyOnceWith(image, 0, 0);
+  });
+
+  it('only reads bitmap dimensions on the three-argument path if native drawing fails', () => {
+    const { ctx, image, methods } = setup();
+    const width = vi.fn(() => 8);
+    Object.defineProperty(image, 'width', { get: width });
+    ctx.drawImage(image, 0, 0);
+    expect(width).not.toHaveBeenCalled();
+
+    const error = new DOMException('Other draw error', 'InvalidStateError');
+    methods.drawImage.mockImplementationOnce(() => {
+      throw error;
+    });
+    expect(() => ctx.drawImage(image, 0, 0)).toThrow(error);
+    expect(width).toHaveBeenCalledOnce();
   });
 
   it('rejects the 33rd save without changing either stack and reuses space after restoring', () => {
@@ -153,6 +173,16 @@ function setupRealm(origin = 'https://game.test', bundleUrl?: string) {
   } as unknown as HTMLCanvasElement;
   return { realm: installMiniRealm(canvas, { bundleUrl }), bitmap, drawImage, fetch, decode, navigator, view };
 }
+
+it('rejects bitmaps loaded in another Mini realm', async () => {
+  const local = setupRealm();
+  const foreign = setupRealm();
+  const bitmap = await foreign.realm.loadImage('sprite.png');
+  expect(() => local.realm.canvas.getContext('2d').drawImage(bitmap, 0, 0)).toThrow(
+    new TypeError('mini subset: drawImage needs a bitmap from loadImage()'),
+  );
+  expect(local.drawImage).not.toHaveBeenCalled();
+});
 
 it('requires SDK bitmaps for drawing and before registering a font family', async () => {
   const { realm, bitmap, drawImage } = setupRealm();
