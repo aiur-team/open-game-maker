@@ -1,37 +1,23 @@
-/**
- * The pinned core commit an instance repository vendors. `vendor/core.json` is written by the instance's
- * `scripts/bump-core.sh`; this module only reads the `core.sha` field out of it.
- */
+import { readCorePin, readCoreReleaseSet, type CorePin, type CoreReleaseSet } from '@ogm/core-release';
 
-export type CorePin = { readonly sha: string };
+export { readCorePin };
 
-export type PinRead = { readonly ok: true; readonly pin: CorePin } | { readonly ok: false; readonly reason: string };
+export const VENDOR_PIN_PATH = 'vendor/core.json';
 
-const COMMIT = /^[0-9a-f]{40}$/i;
+export type StandalonePin =
+  { readonly mode: 'vendor'; readonly sha: string } | { readonly mode: 'registry'; readonly set: CoreReleaseSet };
 
-export function readCorePin(text: string): PinRead {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch {
-    return { ok: false, reason: 'vendor/core.json is not JSON' };
+export function readStandalonePin(vendor: string | null, registry: string | null): StandalonePin {
+  if (vendor !== null && registry !== null) throw new Error('a standalone game has two core pins');
+  if (registry !== null) {
+    const read = readCoreReleaseSet(registry);
+    if (!read.ok) throw new Error(read.reason);
+    return { mode: 'registry', set: read.set };
   }
-
-  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
-    return { ok: false, reason: 'vendor/core.json is not an object' };
-  }
-
-  const core = (parsed as { core?: unknown }).core;
-  if (typeof core !== 'object' || core === null || Array.isArray(core)) {
-    return { ok: false, reason: 'vendor/core.json has no core object' };
-  }
-
-  const sha = (core as { sha?: unknown }).sha;
-  if (typeof sha !== 'string' || !COMMIT.test(sha)) {
-    return { ok: false, reason: 'core.sha is not a 40-character commit id' };
-  }
-
-  return { ok: true, pin: { sha: sha.toLowerCase() } };
+  if (vendor === null) throw new Error('the standalone game has no core pin');
+  const read = readCorePin(vendor);
+  if (!read.ok) throw new Error(read.reason);
+  return { mode: 'vendor', sha: read.pin.sha };
 }
 
 export function isCurrent(pin: CorePin, targetSha: string): boolean {
@@ -39,7 +25,7 @@ export function isCurrent(pin: CorePin, targetSha: string): boolean {
 }
 
 export function branchFor(targetSha: string): string {
-  return `core-bump/${targetSha.slice(0, 12).toLowerCase()}`;
+  return `core-bump/${shortSha(targetSha)}`;
 }
 
 export function shortSha(sha: string): string {

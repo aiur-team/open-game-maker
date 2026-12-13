@@ -2,22 +2,20 @@ import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router';
 import type { PlayerSettings } from '@ogm/contracts/browser';
 
-import { Icon } from '../../components/Icon';
-import { GlassMenuItem, GlassRow, GlassSegmented } from '../../components/glass';
+import { GlassRow, GlassSegmented } from '../../components/glass';
 import { loadSettings, saveSettings } from '../../features/editor/hud/settings';
 import { TextSizeSlider } from '../../features/settings/TextSizeSlider';
-import { signOut } from '../../lib/api/auth';
 
 import { SettingsResources } from './SettingsResources';
 import { SettingsAccount } from './SettingsAccount';
 import { SettingsActivity } from './SettingsActivity';
+import { SettingsDeviceActions } from './SettingsDeviceActions';
 import { SettingsDevicesRow } from './SettingsDevices';
 import { SettingsPage } from './SettingsPage';
 
 export function SettingsScreen() {
   const location = useLocation();
   const [settings, setSettings] = useState(loadSettings);
-  const [signOutFailed, setSignOutFailed] = useState(false);
   const update = (patch: Partial<PlayerSettings>) => {
     let latest = settings;
     try {
@@ -64,22 +62,7 @@ export function SettingsScreen() {
           <SettingsDevicesRow />
           <SettingsActivity />
         </div>
-        <GlassMenuItem
-          className="settings-row"
-          onClick={() => {
-            setSignOutFailed(false);
-            signOut().then(
-              () => window.location.assign('/'),
-              () => setSignOutFailed(true),
-            );
-          }}
-        >
-          <span className="settings-icon settings-icon-signout">
-            <Icon name="signOut" />
-          </span>
-          <span className="settings-grow">Sign out</span>
-        </GlassMenuItem>
-        {signOutFailed && <p role="alert">Could not sign out</p>}
+        <SettingsDeviceActions />
       </div>
     </SettingsPage>
   );

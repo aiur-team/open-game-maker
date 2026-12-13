@@ -3,8 +3,10 @@ import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import type { Readable } from 'node:stream';
+import { crc32 } from 'node:zlib';
 import { z } from 'zod';
 
+import { PairJsonSchema } from '@ogm/contracts/devices';
 import {
   handheldFirmwareSchema,
   handheldGameStampSchema,
@@ -15,11 +17,11 @@ import {
 } from '@ogm/contracts/handheld';
 
 import { ZipReader } from '../assets-export/zip-read.js';
-import { FIRMWARE_LAYOUTS, GBA_SRAM_BYTES, SD_MANIFEST, isFatPath, listLayoutFiles } from './layout.js';
+import { FIRMWARE_LAYOUTS, GBA_SRAM_BYTES, PAIR_FILE, SD_MANIFEST, isFatPath, listLayoutFiles } from './layout.js';
 
 export type LayoutProblem = { code: string; path: string; detail: string };
 
-type FileInfo = { size: number; mode?: number; stream: () => Promise<Readable> | Readable };
+type FileInfo = { size: number; mode?: number; crc?: number; stream: () => Promise<Readable> | Readable };
 
 const FAT_BYTES = 0xffffffff;
 const METADATA_BYTES = 8 * 1024 * 1024;
@@ -50,7 +52,9 @@ async function metadata(file: FileInfo | undefined, limit = METADATA_BYTES): Pro
     chunks.push(chunk);
   }
   if (size !== file.size) throw new Error('metadata size differs from the archive entry');
-  return Buffer.concat(chunks);
+  const bytes = Buffer.concat(chunks);
+  if (file.crc !== undefined && crc32(bytes) !== file.crc) throw new Error('ZIP entry checksum differs');
+  return bytes;
 }
 
 async function json(file: FileInfo | undefined): Promise<unknown> {
@@ -61,14 +65,31 @@ async function inspectFile(file: FileInfo): Promise<{ sha256: string; header: Bu
   const hash = createHash('sha256');
   const header = Buffer.alloc(Math.min(file.size, 24));
   let size = 0;
+  let crc = 0;
   for await (const chunk of (await file.stream()) as AsyncIterable<Buffer>) {
     if (size < header.length) chunk.copy(header, size, 0, header.length - size);
     size += chunk.length;
     if (size > file.size) throw new Error('entry expands beyond its stated size');
     hash.update(chunk);
+    if (file.crc !== undefined) crc = crc32(chunk, crc);
   }
   if (size !== file.size) throw new Error('entry is shorter than its stated size');
+  if (file.crc !== undefined && crc !== file.crc) throw new Error('ZIP entry checksum differs');
   return { sha256: hash.digest('hex'), header };
+}
+
+function recordFatPath(path: string, claimed: Map<string, string>): boolean {
+  if (!isFatPath(path)) return false;
+  const parts = path.split('/');
+  for (let length = 1; length <= parts.length; length++) {
+    const prefix = parts.slice(0, length).join('/');
+    const name = length < parts.length ? `${prefix}/` : prefix;
+    const key = prefix.toLowerCase();
+    const previous = claimed.get(key);
+    if (previous !== undefined && previous !== name) return false;
+    claimed.set(key, name);
+  }
+  return true;
 }
 
 /** Validate either an extracted SD tree or the same tree in its distributed ZIP. */
@@ -92,26 +113,35 @@ export async function validateLayout(rootOrZip: string, fw: HandheldFirmware): P
         if (files.has(entry.name)) problem('fat-name', entry.name, 'duplicate archive entry');
         const type = (entry.mode ?? 0) & 0o170000;
         if (type !== 0 && type !== 0o100000) problem('entry-type', entry.name, 'only regular files are supported');
-        files.set(entry.name, { size: entry.size, mode: entry.mode, stream: () => reader.stream(entry) });
+        files.set(entry.name, {
+          size: entry.size,
+          mode: entry.mode,
+          crc: entry.crc,
+          stream: () => reader.stream(entry),
+        });
       }
     }
 
-    const folded = new Set<string>();
+    const claimed = new Map<string, string>();
     let total = 0;
-    const inspected = new Map<string, Awaited<ReturnType<typeof inspectFile>>>();
     for (const [path, file] of files) {
-      const lower = path.toLowerCase();
-      if (!isFatPath(path) || folded.has(lower)) problem('fat-name', path, 'invalid or case-colliding FAT name');
-      folded.add(lower);
+      if (!recordFatPath(path, claimed)) problem('fat-name', path, 'invalid or case-colliding FAT name');
       total += file.size;
       if (file.size > FAT_BYTES) problem('fat-size', path, 'file exceeds the FAT limit');
-      else if (path !== SD_MANIFEST) inspected.set(path, await inspectFile(file));
+    }
+    if (total > FAT_BYTES) {
+      problem('budget', '.', 'total SD layout exceeds 4 GiB');
+      return found;
+    }
+
+    const inspected = new Map<string, Awaited<ReturnType<typeof inspectFile>>>();
+    for (const [path, file] of files) {
+      if (path !== SD_MANIFEST) inspected.set(path, await inspectFile(file));
       if (path.endsWith('.sh') || path.endsWith('/config.json')) {
         const text = (await metadata(file)).toString('utf8');
         if (text.includes('\r\n')) problem('crlf', path, 'expected LF line endings');
       }
     }
-    if (total > FAT_BYTES) problem('budget', '.', 'total SD layout exceeds 4 GiB');
 
     const launcher = `${layout.launcherDir}/launch.sh`;
     const hasPlayer = [...files.keys()].some(
@@ -169,8 +199,9 @@ export async function validateLayout(rootOrZip: string, fw: HandheldFirmware): P
           const config = z
             .looseObject({ label: z.string().min(1), launch: z.string().min(1) })
             .parse(await json(files.get(settings)));
-          if (!isFatPath(config.launch) || !files.has(`${layout.launcherDir}/${config.launch}`))
-            throw new Error('launcher target is missing');
+          if (config.launch !== 'launch.sh' || !files.has(launcher)) {
+            throw new Error('launcher must target the installed launch.sh');
+          }
         } catch (error) {
           problem('config', settings, (error as Error).message);
         }
@@ -179,6 +210,8 @@ export async function validateLayout(rootOrZip: string, fw: HandheldFirmware): P
           problem('icon', icon, `expected a ${layout.iconPx}×${layout.iconPx} PNG`);
         }
       }
+    } else if (![...files.keys()].some((path) => path.endsWith('.gba') && posix.dirname(path) === layout.romDir)) {
+      problem('content', '.', 'expected a Player installation or a ROM in the firmware GBA folder');
     }
 
     for (const slug of gameSlugs) {
@@ -193,11 +226,15 @@ export async function validateLayout(rootOrZip: string, fw: HandheldFirmware): P
       if (pak) {
         const dir = posix.dirname(path);
         const [, slug, build] = pak;
-        const size = [...files].reduce((sum, [name, file]) => sum + (name.startsWith(`${dir}/`) ? file.size : 0), 0);
-        if (size > MINI_PAK_HARD_MAX_BYTES) problem('budget', dir, 'build exceeds the 30 MiB installed size limit');
+        const stampPath = `${dir}/game.json`;
+        let size = 0;
+        for (const [name, file] of files) {
+          if (name.startsWith(`${dir}/`) && name !== path && name !== stampPath) size += file.size;
+        }
+        if (size > MINI_PAK_HARD_MAX_BYTES) problem('budget', dir, 'build exceeds the 30 MiB payload limit');
         try {
           const manifest = ogmPakManifestSchema.parse(await json(files.get(path)));
-          const stamp = handheldGameStampSchema.parse(await json(files.get(`${dir}/game.json`)));
+          const stamp = handheldGameStampSchema.parse(await json(files.get(stampPath)));
           if (
             manifest.kind !== 'ogm' ||
             stamp.kind !== 'ogm' ||
@@ -229,6 +266,13 @@ export async function validateLayout(rootOrZip: string, fw: HandheldFirmware): P
       }
     }
 
+    if (files.has(PAIR_FILE)) {
+      try {
+        PairJsonSchema.parse(await json(files.get(PAIR_FILE)));
+      } catch {
+        problem('pair', PAIR_FILE, 'expected a valid Player pairing document');
+      }
+    }
     try {
       const manifest = sdManifestSchema.parse(await json(files.get(SD_MANIFEST)));
       if (manifest.fw !== fw) problem('manifest', SD_MANIFEST, 'wrong firmware');

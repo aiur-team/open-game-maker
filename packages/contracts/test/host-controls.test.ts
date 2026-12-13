@@ -20,3 +20,11 @@ it('carries a count for named buttons, which the host greys at zero (#2395)', ()
     expect(gameToHostSchema.safeParse(message({ layout: 'gameplay', badges })).success).toBe(false);
   }
 });
+
+it('carries boolean button availability separately from counts', () => {
+  const payload = { layout: 'gameplay', badges: { healthPotion: 2 }, disabled: { healthPotion: true } };
+  expect(gameToHostSchema.parse(message(payload))).toMatchObject({ payload });
+  for (const disabled of [{ healthPotion: 'true' }, { healthPotion: 1 }, { '': true }]) {
+    expect(gameToHostSchema.safeParse(message({ ...payload, disabled })).success).toBe(false);
+  }
+});

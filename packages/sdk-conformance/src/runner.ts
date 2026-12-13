@@ -42,7 +42,7 @@ const HOST_BUNDLE = fileURLToPath(new URL('./host-page/main.js', import.meta.url
 
 type Closer = () => Promise<void>;
 
-/** Builds, serves and mounts a game, runs C1–C12 and writes `<out>/conformance.json`. */
+/** Builds, serves and mounts a game, runs the registered checks and writes `<out>/conformance.json`. */
 export async function runConformance(options: RunOptions): Promise<ConformanceReport & { outDir: string }> {
   const startedAt = new Date();
   const gameDir = resolve(options.gameDir);

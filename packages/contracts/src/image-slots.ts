@@ -98,7 +98,7 @@ const mediaPath = z.string().regex(/^media\/[a-zA-Z0-9_/-]+\.(png|jpe?g|webp)$/)
 const anchor = z
   .object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), width: z.number().positive().max(1) })
   .strict();
-const viewportAnchors = z.partialRecord(z.enum(variantViewports), anchor);
+const viewportAnchors = z.partialRecord(z.enum(VIEWPORT_IDS), anchor);
 
 export const ImageSlotEntry = z.discriminatedUnion('mode', [
   z
@@ -126,7 +126,7 @@ export const ImageSlotEntry = z.discriminatedUnion('mode', [
       mode: z.literal('layered'),
       plate: mediaPath.optional(),
       layers: z.array(z.object({ src: mediaPath, anchors: viewportAnchors }).strict()),
-      variants: z.partialRecord(z.enum(variantViewports), mediaPath).optional(),
+      variants: z.partialRecord(z.enum(VIEWPORT_IDS), mediaPath).optional(),
     })
     .strict(),
 ]);

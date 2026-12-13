@@ -1,0 +1,5 @@
+[Unit]
+Description=OGM game worker captures (CPU capped)
+
+[Slice]
+CPUQuota=300%

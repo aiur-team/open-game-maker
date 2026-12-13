@@ -1,4 +1,4 @@
-import type { Tier, ViewId } from '@ogm/contracts';
+import { gameHeaders, webTierSchema, type Profile, type Tier, type ViewId, type WebTier } from '@ogm/contracts';
 import {
   chromium,
   webkit,
@@ -9,8 +9,6 @@ import {
   type Page,
   type Request,
 } from 'playwright';
-
-import { gameHeaders } from '@ogm/contracts';
 
 import { launchScoped } from './browser-scope.js';
 import { ConsoleCollector } from './console.js';
@@ -30,6 +28,23 @@ export const VIEWPORTS: Record<ViewportName, BrowserContextOptions> = {
   tablet: { viewport: { width: 820, height: 1180 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
   'tablet-landscape': { viewport: { width: 1180, height: 820 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true },
 };
+
+/** Portable standard §7, with the Mini Flip panel dimensions from HX-03. */
+export const PROFILE_VIEWPORTS = {
+  mini: [
+    { width: 752, height: 560 },
+    { width: 640, height: 480 },
+  ],
+  'handheld-linux': [
+    { width: 640, height: 480 },
+    { width: 1280, height: 720 },
+  ],
+  'handheld-android': [
+    { width: 640, height: 480 },
+    { width: 1920, height: 1080 },
+  ],
+  deck: [{ width: 1280, height: 800 }],
+} as const satisfies Record<Exclude<Profile, 'web'>, readonly { width: number; height: number }[]>;
 
 const PAST_PAUSE = 'Cannot fast-forward to the past';
 
@@ -89,7 +104,7 @@ export async function rendererString(page: Page): Promise<string> {
 }
 
 /** `?build=test&capture=1&tier=` on top of the caller's query. */
-export function gameUrl(url: string, tier: Tier): string {
+export function gameUrl(url: string, tier: WebTier): string {
   const target = new URL(url);
   target.searchParams.set('build', 'test');
   target.searchParams.set('capture', '1');
@@ -113,7 +128,7 @@ export type AppFrame = {
   localUrl?: string;
 };
 
-/** The host frame page for a local build served at `gamesUrl`; the shell passes that URL's query on to the game. */
+/** The capture shell forwards query parameters to the frame of a local web or portable build. */
 export function hostFrameUrl(shellUrl: string, gamesUrl: string, tier: Tier, title: string): string {
   const url = new URL('host-shell.html', shellUrl);
   url.searchParams.set('games', gamesUrl);
@@ -162,7 +177,7 @@ export async function routeGameToLocal(context: BrowserContext, app: AppFrame & 
  * Before the game's scripts run, its frame's address gains the capture parameters (`gameUrl`), so the SDK installs the
  * test hooks inside the app shell too. The app frame itself is left alone.
  */
-function captureParams({ appOrigin, tier }: { appOrigin: string; tier: Tier }): void {
+function captureParams({ appOrigin, tier }: { appOrigin: string; tier: WebTier }): void {
   const here = new URL(location.href);
   if (here.origin === appOrigin || !/^\/g\/[^/]+\/[^/]+\//.test(here.pathname)) return;
   here.searchParams.set('build', 'test');
@@ -202,7 +217,7 @@ export async function gameFrame(page: Page, appOrigin: string, timeoutMs: number
 
 export type OpenGameOptions = {
   viewport: ViewportName;
-  tier: Tier;
+  tier: WebTier;
   rig?: ViewId;
   /** Shared across viewports so one report counts each message once per occurrence. */
   console?: ConsoleCollector;
@@ -234,6 +249,7 @@ export type OpenedGame = {
  * before ready rejects at once with its text instead of waiting out the timeout (the capture.mjs rule).
  */
 export async function openGame(browser: Browser, url: string, options: OpenGameOptions): Promise<OpenedGame> {
+  webTierSchema.parse(options.tier);
   const app = options.app;
   const context = await browser.newContext({
     ...VIEWPORTS[options.viewport],

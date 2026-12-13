@@ -76,7 +76,7 @@ def audio_files(packs: Path, only="*"):
         pid = pj.parent.name
         if pj.parent.is_symlink():
             raise ValueError("collection directory symlinks are not allowed")
-        if not matches_any(pid, only):
+        if not matches_any(pid, only) or name_tags.is_metadata_only(pid):
             continue
         manifest = json.loads(pj.read_text())
         cur = manifest["current"]

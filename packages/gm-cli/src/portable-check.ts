@@ -2,7 +2,7 @@ import { readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
 import { z } from 'zod';
 
-import { defaultGamepadMapping } from '@gm/host';
+import { bindControlSet, defaultGamepadMapping } from '@gm/host';
 import {
   HOST_BUTTONS,
   PAD_INPUT_SETS,
@@ -40,6 +40,7 @@ type InputSet = { name: string; actions: Inputs['actions']; buttons?: ControlBut
 type ProfileFinding = (code: string, message: string, profile?: Profile) => void;
 
 const MANIFEST = 'gm.manifest.json';
+const DPAD_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 const DEFAULT_POSITIONAL_BUTTONS = [
   ...new Set(
     Object.values(defaultGamepadMapping(Object.fromEntries(HOST_BUTTONS.map((name) => [name, 'button'] as const)))),
@@ -108,7 +109,9 @@ function checkPad(
       add('unreachable-stick', `The ${profileInput} input set cannot reach stick "${action}" in ${set.name}.`, profile);
 
     const buttons = Object.keys(set.actions).filter((action) => set.actions[action] === 'button');
-    const defaults = defaultGamepadMapping(set.actions);
+    const defaults = set.buttons
+      ? defaultGamepadMapping(set.actions)
+      : bindControlSet({ set: undefined, actions: set.actions, portablePad: overrides }).mapping;
     const used = new Set<HostButton>(buttons.flatMap((action) => (overrides?.[action] ? [overrides[action]] : [])));
     const preferred = new Map<string, HostButton>();
     for (const { action, icon } of set.buttons ?? []) {
@@ -120,8 +123,10 @@ function checkPad(
       }
     }
     const assigned = new Map<HostButton, string[]>();
+    const dpadStick = device.sticks.length === 0 ? sticks[0] : undefined;
+    if (dpadStick) for (const direction of DPAD_DIRECTIONS) assigned.set(direction, [dpadStick]);
     for (const action of buttons) {
-      // The host fills remaining positions in a named set; its full-vocabulary fallback keeps the legacy mapping.
+      // Named sets fill their remaining positions after overrides and icon preferences.
       const automatic = set.buttons ? DEFAULT_POSITIONAL_BUTTONS.find((position) => !used.has(position)) : undefined;
       const button = overrides?.[action] ?? preferred.get(action) ?? automatic ?? resolveHostButton(defaults[action]!);
       if (!button || !available.has(button) || RESERVED_HOST_BUTTONS.includes(button)) {

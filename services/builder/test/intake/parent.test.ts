@@ -1,6 +1,6 @@
 import { AiurHttpError, type AiurClient } from '@ogm/aiur-client';
 import { migrate, openDb, schema, type Db } from '@ogm/db';
-import { isDaemonLabel } from '@ogm/game-repo-template';
+import { isDaemonLabel, skillPack } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import { parse } from 'yaml';
@@ -12,6 +12,7 @@ import { renderAiurConfig } from '../../src/policy/render.js';
 
 const NOW = new Date('2026-11-04T18:00:00.000Z');
 const SESSION_ID = 's_88000000-0000-4000-8000-000000000042';
+const shippedPack = skillPack();
 
 const CHOICES = {
   genre: 'platformer',
@@ -132,6 +133,7 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
     addLabel: vi.fn(async (_repo, number, label) => {
       calls.push(`label:${number}:${label}`);
     }),
+    addLabels: vi.fn(async () => undefined),
     removeLabel: vi.fn(async () => undefined),
     blockBy: vi.fn(async (_repo, number, parent) => {
       calls.push(`block:${number}:${parent}`);
@@ -142,13 +144,13 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
     close: vi.fn(async () => undefined),
     setStateLabel: vi.fn(async () => undefined),
   };
-  const aiur: Pick<AiurClient, 'setSpendCap' | 'nudgeTodo'> = {
+  const aiur: Pick<AiurClient, 'setSpendCap' | 'refresh'> = {
     setSpendCap: vi.fn(async (id, usd) => {
       calls.push(`cap:${id}:${usd}`);
       return { amount: usd, currency: 'USD' };
     }),
-    nudgeTodo: vi.fn(async (ids) => {
-      calls.push(`nudge:${ids.join(',')}`);
+    refresh: vi.fn(async () => {
+      calls.push('refresh');
     }),
   };
   const alerts: unknown[] = [];
@@ -178,7 +180,10 @@ function harness(kind: 'new_game' | 'feature' = 'new_game', plannerShipped = tru
     fleet,
     issues,
     aiurForGame: async () => aiur,
-    shippedSkills: ['gm-core', 'gm-verify', 'gm-design-loop', ...(plannerShipped ? ['gm-new-game'] : [])],
+    skillPack: {
+      ...shippedPack,
+      discovery: shippedPack.discovery.filter(({ name }) => plannerShipped || name !== 'gm-new-game'),
+    },
     coreRepo: 'example/core',
     failJob,
     now: () => NOW,
@@ -326,7 +331,7 @@ describe('New Game parent issue', () => {
     ).toBe(1);
     expect(input.calls).toContain('cap:2:9.000001');
     expect(input.calls).toContain('label:2:lantern-bay:todo');
-    expect(input.calls).toContain('nudge:2');
+    expect(input.calls).toContain('refresh');
     expect(input.db.select().from(schema.jobTickets).where(eq(schema.jobTickets.key, 'new-game')).get()).toMatchObject({
       jobId: 'j_1',
       key: 'new-game',
@@ -444,7 +449,7 @@ describe('New Game parent issue', () => {
     });
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ skipped: 'state:cancelled' });
     expect(input.issues.addLabel).not.toHaveBeenCalled();
-    expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+    expect(input.aiur.refresh).not.toHaveBeenCalled();
     close(input);
   });
 
@@ -453,7 +458,7 @@ describe('New Game parent issue', () => {
     vi.mocked(input.aiur.setSpendCap).mockRejectedValueOnce(new Error('offline'));
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ deferred: 'aiur' });
     expect(input.issues.addLabel).not.toHaveBeenCalled();
-    expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+    expect(input.aiur.refresh).not.toHaveBeenCalled();
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1, 2] });
     expect(input.issues.create).toHaveBeenCalledTimes(2);
     close(input);
@@ -479,7 +484,7 @@ describe('New Game parent issue', () => {
       'label:1:slot:creator',
       'label:1:priority:1',
       'label:1:lantern-bay:todo',
-      'nudge:1',
+      'refresh',
     ]);
     close(input);
   });
@@ -520,7 +525,7 @@ describe('New Game parent issue', () => {
     expect(input.calls).toContain('label:1:lantern-bay:todo');
     expect(input.calls.indexOf('cap:1:9.000001')).toBeLessThan(input.calls.indexOf('block:1:42'));
     expect(input.calls.indexOf('block:1:42')).toBeLessThan(input.calls.indexOf('label:1:lantern-bay:todo'));
-    expect(input.calls).not.toContain('nudge:1');
+    expect(input.calls).not.toContain('refresh');
     input.db.update(schema.games).set({ githubRepo: 'new-game' }).where(eq(schema.games.id, 'g_1')).run();
     // A cancellation projection can survive a restart before the parent job row is updated.
     input.db
@@ -569,8 +574,9 @@ describe('New Game parent issue', () => {
       .run();
     await input.intake.fileJob('j_1');
     input.db.update(schema.jobs).set({ state: 'admitted' }).where(eq(schema.jobs.id, 'j_1')).run();
-    vi.mocked(input.aiur.nudgeTodo).mockImplementationOnce(async (ids) => {
-      input.calls.push(`nudge:${ids.join(',')}`);
+    vi.mocked(input.issues.labels).mockResolvedValueOnce(['lantern-bay:todo']);
+    vi.mocked(input.aiur.refresh).mockImplementationOnce(async () => {
+      input.calls.push('refresh');
       input.db.update(schema.jobs).set({ state: 'running' }).where(eq(schema.jobs.id, 'j_1')).run();
     });
     await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
@@ -736,7 +742,7 @@ describe('New Game parent issue', () => {
     await input.intake.fileJob('j_1');
     await promoted;
     expect(input.calls).toContain('label:1:lantern-bay:todo');
-    expect(input.calls).toContain('nudge:1');
+    expect(input.calls).toContain('refresh');
     expect(input.created).toHaveLength(1);
     close(input);
   });
