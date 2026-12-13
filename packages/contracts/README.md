@@ -22,6 +22,13 @@ pnpm --filter @ogm/contracts test
 `check` rejects stale generated types, stale emitted schemas, and fixtures that
 do not validate against their matching schema.
 
+## Browser entry points
+
+Use `@ogm/contracts/browser/<domain>` in browser code. The domains are `assets`,
+`creation`, `editor`, `game`, `multiplayer`, and `platform`. Add new browser-safe
+exports to the corresponding module under `src/browser/`. The compatibility
+entry point `@ogm/contracts/browser` re-exports all six domains.
+
 ## Compatibility with live builds
 
 Game-facing contracts (the game manifest and the bridge) are additive. Each game

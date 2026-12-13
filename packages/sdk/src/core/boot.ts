@@ -99,6 +99,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const events = new EventRing();
   const runtimeState: { current?: RuntimeImpl<D, S> } = {};
   const saveMachineState: { current?: SaveMachine<S> } = {};
+  let flushSuspend: SaveMachine<S>['suspend'] | undefined;
+  let awaitingStartupSave = false;
   let captureCache: { pause(): void; resume(): void } | undefined;
   let reportCache: ReturnType<typeof createReportFrameRing> | undefined;
   let reportCapturesPending = 0;
@@ -152,8 +154,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       resolveHello(envelope);
       return;
     }
-    if (!runtimeState.current) queued.push(envelope);
-    else dispatchRuntime(envelope);
+    if (runtimeState.current) dispatchRuntime(envelope);
+    // Mounting may outlast the suspend deadline. Preserve the stored slot until a runtime can save.
+    else if (envelope.t === 'lifecycle.suspend') send('lifecycle.suspend.ack', {}, envelope.id);
+    else queued.push(envelope);
   };
 
   const bridge = openGameBridge({
@@ -365,15 +369,18 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       isSuspended: () => arena.active,
     });
     saveMachineState.current = saveMachine;
+    if (!scenario && module.manifest.saves) flushSuspend = saveMachine.suspend;
     runtime.addCleanup(() => saveMachine.dispose());
     runtime.onStep(() => saveMachine.markDirty());
     host.setSaveHandler(() => {
+      if (awaitingStartupSave) return;
       saveMachine.markDirty();
       saveMachine.checkpoint();
     });
 
     // Hold before announcing readiness, so no simulation step can race an initial restore.
     if (hello.payload.startupHold) {
+      awaitingStartupSave = true;
       lifecyclePaused = true;
       announcePause(true);
       captureCache?.pause();
@@ -571,7 +578,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           active.instance.pause();
           events.push(++eventCursor, 'pause');
           return;
+        case 'lifecycle.suspend': {
+          const acknowledge = () => send('lifecycle.suspend.ack', {}, envelope.id);
+          // The host may still be loading the slot. Leave it intact until startup restores or resumes.
+          if (awaitingStartupSave || !flushSuspend) acknowledge();
+          else flushSuspend(acknowledge);
+          return;
+        }
         case 'lifecycle.resume':
+          awaitingStartupSave = false;
           if (lifecyclePaused && !arena.needsRecovery) announcePause(false);
           lifecyclePaused = false;
           if (networkPaused || arena.needsRecovery) return;
@@ -751,20 +766,25 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           }
           let save = envelope.payload as SaveData<unknown>;
           const currentVersion = active.instance.serialize().saveSchemaVersion;
-          if (save.saveSchemaVersion !== currentVersion) {
+          const requiresMigration = save.saveSchemaVersion !== currentVersion;
+          if (requiresMigration) {
             if (save.saveSchemaVersion !== currentVersion - 1 || !active.instance.migrate) {
               send('error', { code: 'save_unsupported', message: 'save version is not supported' }, envelope.id);
               return;
             }
             save = active.instance.migrate(save);
+            if (save.saveSchemaVersion !== currentVersion) {
+              throw new Error(`Save migration returned schema ${save.saveSchemaVersion}, expected ${currentVersion}`);
+            }
             if (!save.thumbnail && envelope.payload.thumbnail)
               save = { ...save, thumbnail: envelope.payload.thumbnail };
           }
           active.instance.restore(save as SaveData<S>);
           saveMachineState.current?.restored(save as SaveData<S>);
-          if (envelope.payload.saveSchemaVersion !== currentVersion) {
+          if (requiresMigration) {
             saveMachineState.current?.migrated(save as SaveData<S>);
           }
+          awaitingStartupSave = false;
           send('save.restored', { save: saveForHost(save) }, envelope.id);
           return;
         }

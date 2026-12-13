@@ -568,16 +568,44 @@ describe('player-owned data store', () => {
     },
   );
 
-  it('serializes simultaneous replacements and never combines their files', async () => {
-    const f = fixture();
-    const first = pack('one');
-    const second = pack('two');
-    second.files[1] = { path: 'Data/extra.dat', blob: new Blob(['two extra']) };
-    await Promise.all([f.store.importPack(first), f.store.importPack(second)]);
-    const result = (await f.store.getPack('example'))!;
-    expect(await result.files[0]!.blob.text()).toBe('two');
-    expect(await result.files[1]!.blob.text()).toBe('two extra');
-  });
+  it.each([
+    { order: [0, 1] as const, firstToLock: 'one', expectedFiles: ['two', 'two extra'] },
+    { order: [1, 0] as const, firstToLock: 'two', expectedFiles: ['one', 'synthetic extra'] },
+  ])(
+    'serializes simultaneous replacements when pack $firstToLock reaches the lock first',
+    async ({ order, expectedFiles }) => {
+      const f = fixture();
+      const first = pack('one');
+      const second = pack('two');
+      second.files[1] = { path: 'Data/extra.dat', blob: new Blob(['two extra']) };
+
+      // Both imports hash the account before requesting the lock.
+      const accountHash = await webcrypto.subtle.digest('SHA-256', new TextEncoder().encode('alice'));
+      const pendingDigest = () => {
+        let complete!: () => void;
+        const promise = new Promise<ArrayBuffer>((resolve) => {
+          complete = () => resolve(accountHash);
+        });
+        return { promise, complete };
+      };
+      const digests = [pendingDigest(), pendingDigest()] as const;
+      const digest = vi
+        .spyOn(webcrypto.subtle, 'digest')
+        .mockReturnValueOnce(digests[0].promise)
+        .mockReturnValueOnce(digests[1].promise);
+      try {
+        const replacements = Promise.all([f.store.importPack(first), f.store.importPack(second)]);
+        digests[order[0]].complete();
+        digests[order[1]].complete();
+        await replacements;
+      } finally {
+        digest.mockRestore();
+      }
+
+      const result = (await f.store.getPack('example'))!;
+      expect(await Promise.all(result.files.map(({ blob }) => blob.text()))).toEqual(expectedFiles);
+    },
+  );
 
   it('copies the validated file list before asynchronous storage begins', async () => {
     const f = fixture();
