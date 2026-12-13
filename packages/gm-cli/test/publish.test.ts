@@ -96,10 +96,11 @@ function writeGame(repo: string, marker: string): void {
       'mkdir -p "$GM_ASSET_CACHE_DIR/entry" && printf built > "$GM_ASSET_CACHE_DIR/entry/result.json"',
       'ln -sf /etc/hostname "$GM_ASSET_CACHE_DIR/link"',
       'printf "token=%s github=%s mode=%s assets=%s\\n" "${OGM_INTERNAL_TOKEN:-}" "${GITHUB_TOKEN:-}" "$NODE_ENV" "${OGM_ASSETS_ROOT:-}" > "$BUILD_ENV_LOG"',
-      'mkdir -p dist/design dist/assets',
+      'mkdir -p dist/design dist/assets dist/ui-library',
       `printf '<!doctype html><script type="module" src="./assets/main.js"></script><!-- ${marker} -->\\n' > dist/index.html`,
       'printf "console.log(1)\\n" > dist/assets/main.js',
-      `printf '{"id":"blobs","sdk":"1.0.0"}\\n' > dist/manifest.json`,
+      `printf '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/index.html"}\\n' > dist/manifest.json`,
+      `printf '<!doctype html><title>Game UI gallery</title>\\n' > dist/ui-library/index.html`,
       `printf '{"schemaVersion":1,"globals":{},"entities":{}}\\n' > dist/design/design.json`,
       `printf '{"version":1,"packs":[]}\\n' > dist/credits.json`,
       '',
@@ -110,7 +111,7 @@ function writeGame(repo: string, marker: string): void {
     '{"name":"blobs","private":true,"scripts":{"build":"sh build.sh","test":"test -f dist/index.html"}}\n',
   );
   writeFileSync(join(game, 'gm.manifest.json'), '{"id":"blobs","capabilities":[]}\n');
-  writeFileSync(join(game, 'manifest.json'), '{"id":"blobs","sdk":"1.0.0"}\n');
+  writeFileSync(join(game, 'manifest.json'), '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/stale.html"}\n');
   writeFileSync(join(game, 'design', 'design.json'), '{"schemaVersion":1,"globals":{},"entities":{}}\n');
   writeFileSync(join(repo, '.gitignore'), 'node_modules/\ndist/\n');
 }
@@ -597,7 +598,11 @@ describe('gm publish', () => {
       expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './manifest.json'], { encoding: 'utf8' }))).toEqual({
         id: 'blobs',
         sdk: '1.0.0',
+        uiLibrary: 'ui-library/index.html',
       });
+      expect(execFileSync('tar', ['-xzOf', archive, './ui-library/index.html'], { encoding: 'utf8' })).toContain(
+        '<title>Game UI gallery</title>',
+      );
       expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './design/design.json'], { encoding: 'utf8' }))).toEqual(
         {
           schemaVersion: 1,
@@ -880,6 +885,9 @@ describe('gm publish', () => {
       expect(listing).toContain(entry);
     }
     expect(execFileSync('tar', ['-xzOf', archive, './index.html'], { encoding: 'utf8' })).toContain('<!-- new -->');
+    expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './manifest.json'], { encoding: 'utf8' }))).toMatchObject({
+      uiLibrary: 'ui-library/index.html',
+    });
     expect(run.out.join('\n')).not.toContain(TOKEN);
     // The scratch worktree and the archive are gone.
     expect(readdirSync(join(run.home, '.local', 'state', 'ogm', 'publish'))).toEqual([]);

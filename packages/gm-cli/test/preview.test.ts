@@ -4,14 +4,21 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 
+import { UI_LIBRARY_PREVIEW_LOCK_FILE } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { gm, tempDir } from './helpers.js';
 
 describe('gm preview', () => {
-  it.each(['scoped', 'daemon'] as const)(
-    'uploads the current workspace with %s credentials',
-    async (credential) => {
+  const cases = [
+    ['scoped', true, true],
+    ['daemon', true, true],
+    ['daemon', false, false],
+    ['daemon', false, true],
+  ] as const;
+  it.each(cases)(
+    'uploads with %s credentials (gallery: %s, proof: %s)',
+    async (credential, gallery, proof) => {
       const root = tempDir('gm-preview-');
       const game = join(root, 'games', 'blobs');
       const bin = join(root, 'bin');
@@ -23,8 +30,12 @@ describe('gm preview', () => {
         }).trim();
       git('init', '-q', '-b', 'aiur/42-preview');
       writeFileSync(join(game, 'package.json'), JSON.stringify({ scripts: { build: 'custom' } }));
-      writeFileSync(join(game, 'manifest.json'), '{}');
       writeFileSync(join(root, 'package.json'), '{}');
+      writeFileSync(join(game, 'manifest.json'), '{"sourceOnly":true,"uiLibrary":"ui-library/stale.html"}');
+      writeFileSync(
+        join(game, 'assets.lock.json'),
+        JSON.stringify({ version: 1, family: 'any', pov: 'side', assets: [] }),
+      );
       writeFileSync(join(game, 'design', 'design.json'), '{"base":true}');
       git('add', 'games');
       git('commit', '-qm', 'fixture');
@@ -33,7 +44,9 @@ describe('gm preview', () => {
       mkdirSync(join(root, '.gm', 'context'), { recursive: true });
       writeFileSync(
         join(bin, 'pnpm'),
-        `#!/bin/sh\nset -eu\ntest -z "\${OGM_HOOK_SECRET_FILE:-}"\nmkdir -p dist/design\ncp current.txt dist/index.html\necho '{}' > dist/manifest.json\necho '{"folded":true}' > dist/design/design.json\necho '{}' > dist/credits.json\n`,
+        `#!/bin/sh\nset -eu\ntest -z "\${OGM_HOOK_SECRET_FILE:-}"\nmkdir -p dist/design\ncp current.txt dist/index.html\necho '${gallery ? '{"uiLibrary":"ui-library/index.html"}' : '{}'}' > dist/manifest.json\necho '{"folded":true}' > dist/design/design.json\necho '{}' > dist/credits.json\n${gallery ? `echo '{"runtime":true}' > dist/assets.lock.json\n` : ''}${
+          proof ? 'mkdir -p dist/ui-library\ncp assets.lock.json dist/ui-library/.ogm-assets.lock.json\n' : ''
+        }`,
       );
       chmodSync(join(bin, 'pnpm'), 0o755);
       const received: { path?: string; auth?: string; sha?: string; branch?: string; body?: Buffer } = {};
@@ -96,7 +109,7 @@ describe('gm preview', () => {
             ...(credential === 'daemon' ? { OGM_INTERNAL_URL: url, OGM_HOOK_SECRET_FILE: secretFile } : {}),
           },
         });
-        expect(result.code).toBe(0);
+        expect(result.code, result.err.join('\n')).toBe(0);
         expect(JSON.stringify(result)).not.toContain('pv-secret');
         expect(received).toMatchObject({
           path: '/internal/games/blobs/previews/42',
@@ -109,6 +122,25 @@ describe('gm preview', () => {
         expect(execFileSync('tar', ['-xOzf', archive, './index.html'], { encoding: 'utf8' })).toBe(
           'uncommitted workspace',
         );
+        const entries = execFileSync('tar', ['-tzf', archive], { encoding: 'utf8' }).trim().split('\n');
+        expect(entries.includes('./assets.lock.json')).toBe(gallery);
+        expect(entries.includes(`./${UI_LIBRARY_PREVIEW_LOCK_FILE}`)).toBe(gallery);
+        if (gallery) {
+          expect(
+            JSON.parse(execFileSync('tar', ['-xOzf', archive, './assets.lock.json'], { encoding: 'utf8' })),
+          ).toEqual({
+            runtime: true,
+          });
+          expect(
+            JSON.parse(
+              execFileSync('tar', ['-xOzf', archive, `./${UI_LIBRARY_PREVIEW_LOCK_FILE}`], { encoding: 'utf8' }),
+            ),
+          ).toEqual({ version: 1, family: 'any', pov: 'side', assets: [] });
+        }
+        expect(JSON.parse(execFileSync('tar', ['-xOzf', archive, './manifest.json'], { encoding: 'utf8' }))).toEqual({
+          sourceOnly: true,
+          ...(gallery ? { uiLibrary: 'ui-library/index.html' } : {}),
+        });
         expect(
           JSON.parse(execFileSync('tar', ['-xOzf', archive, './design/design.json'], { encoding: 'utf8' })),
         ).toEqual({ folded: true });

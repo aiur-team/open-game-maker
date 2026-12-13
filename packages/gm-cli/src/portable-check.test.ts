@@ -72,7 +72,7 @@ describe('profile selection and inputs', () => {
     expect(result.findings.some(({ message }) => message.includes('"dom"'))).toBe(false);
   });
 
-  it('names the legacy RB collision and accepts an explicit deck remap', () => {
+  it('gives seven fallback actions distinct buttons on Deck', () => {
     const actions = {
       attack: 'button',
       block: 'button',
@@ -82,14 +82,18 @@ describe('profile selection and inputs', () => {
       map: 'button',
       inventory: 'button',
     };
-    manifest({ inputs: { actions }, portable: undefined });
-    const legacy = checkPortable(game, 'deck');
-    expect(legacy.ok).toBe(false);
-    expect(legacy.findings).toContainEqual(
-      expect.objectContaining({ code: 'pad-collision', message: expect.stringMatching(/RB.*map.*inventory/u) }),
-    );
+    manifest({ inputs: { actions } });
+    expect(checkPortable(game, 'deck').ok).toBe(true);
     manifest({ inputs: { actions }, portable: portable({ pad: { inventory: 'r2' } }) });
     expect(checkPortable(game, 'deck').ok).toBe(true);
+  });
+
+  it('reserves declared pad positions before filling fallback actions', () => {
+    manifest({
+      inputs: { actions: { jump: 'button', attack: 'button' } },
+      portable: portable({ pad: { attack: 'south' } }),
+    });
+    expect(checkPortable(game, 'mini').ok).toBe(true);
   });
 
   it('keeps a named set reachable when a later action takes an early default position', () => {
