@@ -1,4 +1,5 @@
 import { createGameFrame, type GameFrame } from '@gm/host';
+import { profileById } from '@gm/host/input-profile';
 import type { GameManifest } from '@ogm/contracts/game';
 
 interface BrowserHost {
@@ -7,6 +8,7 @@ interface BrowserHost {
   relays: unknown[];
   errors: unknown[];
   loads: string[];
+  system: string[];
   forge(): void;
 }
 
@@ -20,7 +22,9 @@ const ready: GameManifest[] = [];
 const relays: unknown[] = [];
 const errors: unknown[] = [];
 const loads: string[] = [];
-const template = new URLSearchParams(location.search).get('template');
+const system: string[] = [];
+const query = new URLSearchParams(location.search);
+const template = query.get('template');
 const game =
   template === 'game-2d' || template === 'game-3d'
     ? {
@@ -37,7 +41,6 @@ const game =
       };
 /** Fixture options passed through to the menu game. */
 function menuParams(): Record<string, string> {
-  const query = new URLSearchParams(location.search);
   return Object.fromEntries(
     ['controls', 'hold', 'textEntry'].flatMap((key) => (query.has(key) ? [[key, query.get(key)!]] : [])),
   );
@@ -54,6 +57,8 @@ const frame = createGameFrame({
   build: game.build,
   mode: game.mode,
   playerIndex: 0,
+  inputProfile: profileById(query.get('profile') ?? ''),
+  onSystemButton: (button) => system.push(button),
   capabilities: [],
   ...(params ? { params } : {}),
   ...(textEntry ? { tier: 'mini' as const } : {}),
@@ -76,6 +81,7 @@ window.__host = {
   relays,
   errors,
   loads,
+  system,
   forge: () => {
     const iframe = document.createElement('iframe');
     iframe.hidden = true;

@@ -24,6 +24,9 @@ export {
   type GamepadPollerOptions,
   type HostBinding,
   type HostButton,
+  type ClaimedPad,
+  type GamepadSystemButton,
+  type GamepadSystemInput,
   type PadSnapshot,
   type StandardPad,
 } from './gamepad.js';
@@ -47,3 +50,4 @@ export { createTextEntry, type TextEntryButton, type TextEntryEffect, type TextE
 export { mountTextEntry, TEXT_ENTRY_CLOSED_EVENT, type TextEntryViewOptions } from './text-entry-view.js';
 export { SettingsController, type Settings } from './settings.js';
 export { ViewportTracker, type ViewportTrackerOptions } from './viewport.js';
+export { bindControlSet, type BoundControls } from './binding.js';

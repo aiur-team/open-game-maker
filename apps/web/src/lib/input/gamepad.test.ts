@@ -69,6 +69,21 @@ describe('gamepad poller', () => {
     expect(keys).toEqual(['start:Enter']);
   });
 
+  it('maps a fresh Start press to Escape only while menus own navigation', () => {
+    input.setPlayMode(true);
+    setButton(9, true);
+    frame(0);
+    input.setPlayMode(false);
+    frame(16);
+    expect(keys).toEqual([]);
+    setButton(9, false);
+    frame(32);
+    setButton(9, true);
+    frame(48);
+    frame(64);
+    expect(keys).toEqual(['start:Escape']);
+  });
+
   it('clicks the focused button so A activates it like a real Enter', () => {
     const click = vi.fn();
     document.querySelector('#start')!.addEventListener('click', click);
@@ -172,6 +187,43 @@ describe('gamepad poller', () => {
     setButton(0, true);
     frame(1_064);
     expect(keys).toEqual(['start:Enter', 'start:ArrowLeft', 'start:Enter']);
+  });
+
+  it('accepts text with Start and requires a fresh Start press for the app menu', () => {
+    frame(0);
+    document.querySelector('#start')!.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+    setButton(9, true);
+    frame(8);
+    expect(input.menuHandledStart(0)).toBe(true);
+    keys.length = 0;
+
+    // The controller can release between app polls and reopen text entry via another input source.
+    setButton(9, false);
+    const gamepads = new GamepadPoller();
+    const result = vi.fn();
+    const dialog = mountTextEntry(document.body, { kind: 'initials', maxLength: 3, initial: 'KEV' }, result, {
+      gamepads,
+    });
+    try {
+      setButton(9, true);
+      gamepads.poll(16);
+      frame(16);
+
+      expect(result).toHaveBeenCalledExactlyOnceWith('KEV');
+      expect(keys).toEqual([]);
+      expect(input.menuHandledStart(0)).toBe(false);
+
+      document.querySelector('#start')!.addEventListener('keydown', (event) => event.preventDefault(), { once: true });
+      setButton(9, false);
+      frame(32);
+      setButton(9, true);
+      frame(48);
+
+      expect(keys).toEqual(['start:Escape']);
+      expect(input.menuHandledStart(0)).toBe(true);
+    } finally {
+      dialog?.dispose();
+    }
   });
 
   it('moves left once on a stick push, then repeats after 400 ms', () => {
