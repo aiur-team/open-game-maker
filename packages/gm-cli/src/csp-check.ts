@@ -3,6 +3,8 @@ import { join, relative } from 'node:path';
 
 import { cspProblemsInCss, cspProblemsInHtml } from '@ogm/contracts';
 
+export { cspProblemsInHtml, htmlAttributes } from '@ogm/contracts';
+
 function distFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
     const path = join(dir, entry.name);
