@@ -162,6 +162,19 @@ function harness(
 afterEach(() => vi.useRealTimers());
 
 describe('HostBridge', () => {
+  it('correlates design acknowledgments with the sent update', async () => {
+    const test = harness(() => 'owner');
+    const applied = vi.fn();
+    test.bridge.on('design.applied', applied);
+    test.inbound(ready());
+    await test.bridge.whenReady;
+    const id = test.bridge.sendTracked('design.apply', { rev: 3, doc: {}, patches: [] });
+    expect(id).toBe(test.sent[0]?.id);
+    test.inbound({ v: 1, id: 'reply', replyTo: id, t: 'design.applied', payload: { rev: 3, result: 'live' } });
+    expect(applied).toHaveBeenCalledWith({ rev: 3, result: 'live' }, id);
+    test.bridge.close();
+  });
+
   it('allows mutations only for owner and editor roles', () => {
     expect(canApply('owner')).toBe(true);
     expect(canApply('editor')).toBe(true);
@@ -414,6 +427,7 @@ describe('HostBridge', () => {
     await expect(bridge.captureReport()).resolves.toBeUndefined();
     await expect(bridge.captureStill(0)).resolves.toBeUndefined();
     await expect(bridge.request('test.renderGameToText', {})).rejects.toThrow();
+    expect(bridge.sendTracked('report.capture', {})).toBeUndefined();
     expect(bridge.send('report.capture', {})).toBe(false);
     expect(bridge.send('capture.still', { offsetMs: 0 })).toBe(false);
     expect(bridge.send('mode.set', { mode: 'edit' })).toBe(false);
@@ -449,11 +463,15 @@ describe('HostBridge', () => {
     inbound(ready());
     await bridge.whenReady;
     const onSave = vi.fn();
+    const onCapture = vi.fn();
     bridge.on('save.write', onSave);
+    bridge.on('save.captured', onCapture);
     inbound({ v: 1, id: 'write', t: 'save.write', payload: { ...save, reason: 'checkpoint' } });
+    inbound({ v: 1, id: 'captured', replyTo: 'capture-request', t: 'save.captured', payload: { save } });
 
     const expected = ownedData ? { saveSchemaVersion: 2, data: { room: 4 } } : save;
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...expected, reason: 'checkpoint' });
+    expect(onCapture).toHaveBeenCalledExactlyOnceWith({ save: expected }, 'capture-request');
     await expect(bridge.captureSave()).resolves.toEqual(expected);
     bridge.close();
   });

@@ -68,6 +68,19 @@ describe('sendReport', () => {
     });
   });
 
+  it('uses the error recorded with the report even if the screen has encountered another error', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => created());
+    vi.stubGlobal('fetch', fetchMock);
+    bug.captureError(new Error('original failure'));
+    const error = bug.lastReportError();
+    bug.captureError(new Error('later failure'));
+
+    await bug.sendReport({ text: 'the door is stuck' }, { context: { gameId: 'g1', buildHash: 'b1' }, error });
+
+    const body = JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body));
+    expect(body.error).toMatchObject({ message: 'original failure' });
+  });
+
   it('keeps the report when the network is down', async () => {
     vi.stubGlobal(
       'fetch',
