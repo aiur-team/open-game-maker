@@ -11,6 +11,7 @@ import {
   readGitHubInstallState,
   safeNext,
   setRepoVisibilityDefault,
+  signOut,
 } from './auth';
 
 beforeEach(() => {
@@ -25,6 +26,18 @@ afterEach(() => {
 });
 
 describe('auth client helpers', () => {
+  it('sends the expected session ID with a Settings sign-out', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>(
+      async () => new Response(JSON.stringify({ success: true }), { headers: { 'content-type': 'application/json' } }),
+    );
+    vi.stubGlobal('fetch', fetch);
+
+    await signOut('initial-session');
+    const [url, request] = fetch.mock.calls[0]!;
+    expect(new URL(String(url), window.location.origin).pathname).toBe('/auth/sign-out');
+    expect(new Headers(request?.headers).get('x-ogm-expected-session-id')).toBe('initial-session');
+  });
+
   it('reads the configured sign-in methods from the same-origin auth route', async () => {
     const fetch = vi.fn(
       async () =>
