@@ -51,6 +51,7 @@ it('drops families and family_members and keeps every game, grant, access row, a
       '20261211004418_play_snapshots.sql',
       '20261212122110_devices.sql',
       '20261212134756_handheld_scores.sql',
+      '20261212170133_scene_names.sql',
     ]);
 
     expect(rows()).toEqual(before);
