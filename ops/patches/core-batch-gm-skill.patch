@@ -1,0 +1,18 @@
+diff --git a/.claude/skills/gm/SKILL.md b/.claude/skills/gm/SKILL.md
+--- a/.claude/skills/gm/SKILL.md
++++ b/.claude/skills/gm/SKILL.md
+@@ -88,4 +88,4 @@
+ - **Parity card gate (enforced, 12-05), mocked screens only** (Kevin: "only prototypes that have mocks already"): the review builder holds a games `role:design` Command card with no `parity-*.png` (mock | design | live) and reworks its worker once via decide.sh (`parity-held-now.txt`, HS_ATTENTION parity-gate); the sheet shows first. UI tickets with no mock get `Design: none` + design:approved from file-ticket.sh and pass every gate untouched; core #2064 adds the dispatch and og-local-ci steps under the same scope.
+-- **Core auto-merge sweep** (`executor/automerge.sh`, every 3 min) merges green aiur/* core PRs, except pc:* tickets (the PC merges those) and PRs labelled `hold-for-look`. Label any visual PR before Kevin's card (11-27: it merged the churchyard before his look).
+-- **No Executor review** (Kevin 2026-12-01: "just have them ship after tests pass"): games PRs merge when og-batch tests pass (the host-steps stills/look gates are off unless `HS_VISUAL_GATE=1`); core PRs merge when `required` passes, via the `ogm-ship-on-green.timer` (`executor/ship-on-green.sh`, 5 min) until aiur #8394 merges on green itself. Kevin judges looks on the live build through his review cards.
++- **Core merge batches.** The `ogm-ship-on-green.timer` runs `executor/core-batch.sh` from the trusted main checkout. It tests ready core PRs in queue order in a scratch checkout, bisects failures, and fast-forwards protected main to the batch PR head when `required` passes. Respect `hold-for-look`. Include `pc:*` work only on an explicit PC request with `--include-pc`. Use `--dry-run` to check the queue and read `journalctl --user -u ogm-ship-on-green.service` for `exit=<n> core-batch <id>`.
++- **Game merge batches.** Games PRs merge when og-batch tests pass. The host-steps stills and look gates run when `HS_VISUAL_GATE=1`. Kevin judges looks on the live build through his review cards.
+ - **Experiments and long jobs** (game-autoresearch, MIT, docs/research/2026-12-03-game-autoresearch): one written hypothesis per experiment; keep a change that improves the metric or deletes complexity at a neutral metric, revert regressions; read a long job's log at minute 5–15 (publish, render, CI, bump) and cancel a broken run then, not at the end.
+diff --git a/scripts/meta/host-pipeline-health.sh b/scripts/meta/host-pipeline-health.sh
+--- a/scripts/meta/host-pipeline-health.sh
++++ b/scripts/meta/host-pipeline-health.sh
+@@ -25,3 +25,3 @@
+ # 3. Loops whose log went quiet (a dead loop stops everything downstream).
+-systemctl --user is-active -q ogm-automerge.service || echo "LOOP-DEAD ogm-automerge.service not active (systemctl --user start ogm-automerge)"
++systemctl --user is-active -q ogm-ship-on-green.timer || echo "LOOP-DEAD ogm-ship-on-green.timer inactive (systemctl --user enable --now ogm-ship-on-green.timer)"
+ # Core main CI red blocks every core PR (12-04: red 18:35Z, found 21:15Z through a STUCK PR).

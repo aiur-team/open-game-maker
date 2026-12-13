@@ -1,4 +1,4 @@
-export { bootMgba, MGBA_PAGE_CSS, RESTORE_WAIT_MS, type MgbaBootOptions } from './boot.js';
+export { bootMgba, MGBA_PAGE_CSS, RESTORE_WAIT_MS, type MgbaBootOptions, type MgbaPlaybackControls } from './boot.js';
 export { createKeypad } from './keypad.js';
 export {
   GBA_ACTIONS,
