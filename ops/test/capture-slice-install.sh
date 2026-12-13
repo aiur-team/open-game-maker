@@ -8,7 +8,7 @@ mkdir -p "$scratch/bin" "$scratch/config/systemd/user" "$scratch/wrong-dir"
 
 # Exercise the actual copy-and-paste runbook block, with a fake user manager.
 awk '
-  /To install just this unit after updating the checkout:/ { section = 1 }
+  /^### Install a worker capture slice$/ { section = 1 }
   section && /^```sh$/ { code = 1; next }
   code && /^```$/ { exit }
   code { print }
@@ -20,19 +20,33 @@ printf '%s\n' "$*" >> "$OGM_TEST_CALLS"
 STUB
 chmod +x "$scratch/bin/systemctl"
 export XDG_CONFIG_HOME="$scratch/config" PATH="$scratch/bin:$PATH" OGM_TEST_CALLS="$scratch/systemctl.log"
-unit="$XDG_CONFIG_HOME/systemd/user/ogm-agents-capture.slice"
-printf 'existing unit\n' > "$unit"
+unit_dir="$XDG_CONFIG_HOME/systemd/user"
 
-if (cd "$scratch/wrong-dir" && bash "$scratch/install.sh" > /dev/null 2>&1); then
-  echo 'installation succeeded without a source unit' >&2
+if (cd "$repo" && capture_parent=ogm-heavy.slice bash "$scratch/install.sh" > /dev/null 2>&1); then
+  echo 'installation accepted an unsupported capture parent' >&2
   exit 1
 fi
-[[ $(cat "$unit") == 'existing unit' ]] || { echo 'failed installation replaced the unit' >&2; exit 1; }
-[[ ! -e $OGM_TEST_CALLS ]] || { echo 'failed installation reached systemctl' >&2; exit 1; }
+[[ ! -e $OGM_TEST_CALLS ]] || { echo 'unsupported parent reached systemctl' >&2; exit 1; }
+[[ -z $(find "$unit_dir" -type f -print -quit) ]] || { echo 'unsupported parent installed a unit' >&2; exit 1; }
 
-(cd "$repo" && bash "$scratch/install.sh")
-cmp "$repo/ops/patches/ogm-agents-capture.slice" "$unit"
-grep -Fxq -- '--user daemon-reload' "$OGM_TEST_CALLS"
-grep -Fxq -- '--user show ogm-agents-capture.slice -p FragmentPath -p CPUQuotaPerSecUSec' "$OGM_TEST_CALLS"
-[[ -z $(find "$XDG_CONFIG_HOME/systemd/user" -name '.ogm-agents-capture.slice.*' -print -quit) ]]
+for parent in ogm-agents.slice ogm-games.slice; do
+  unit_name="${parent%.slice}-capture.slice"
+  unit="$unit_dir/$unit_name"
+  printf 'existing unit\n' > "$unit"
+  rm -f -- "$OGM_TEST_CALLS"
+
+  if (cd "$scratch/wrong-dir" && capture_parent="$parent" bash "$scratch/install.sh" > /dev/null 2>&1); then
+    echo "installation succeeded without a source unit for $parent" >&2
+    exit 1
+  fi
+  [[ $(cat "$unit") == 'existing unit' ]] || { echo 'failed installation replaced the unit' >&2; exit 1; }
+  [[ ! -e $OGM_TEST_CALLS ]] || { echo 'failed installation reached systemctl' >&2; exit 1; }
+
+  (cd "$repo" && capture_parent="$parent" bash "$scratch/install.sh")
+  cmp "$repo/ops/patches/$unit_name" "$unit"
+  grep -Fxq 'CPUQuota=300%' "$unit" || { echo "missing three-core CPU quota in $unit_name" >&2; exit 1; }
+  printf '%s\n' '--user daemon-reload' "--user show $unit_name -p FragmentPath -p CPUQuotaPerSecUSec" > "$scratch/expected.log"
+  diff -u "$scratch/expected.log" "$OGM_TEST_CALLS"
+  [[ -z $(find "$unit_dir" -name ".$unit_name.*" -print -quit) ]]
+done
 echo 'capture slice installation tests passed'

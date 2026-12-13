@@ -32,6 +32,7 @@ const browserRequest = z.strictObject({
   q: z.string().max(200).optional(),
   packs: z.array(browserId).max(50).optional(),
   results: z.boolean().optional(),
+  includeWaveforms: z.literal(false).optional(),
   facetsOnly: z.boolean().optional(),
   kinds: z.array(z.enum(CATALOG_KINDS)).max(CATALOG_KINDS.length).optional(),
   types: z.array(browserId).max(50).optional(),
@@ -121,9 +122,9 @@ export function catalogAssetRoutes(
     return assets.get(id);
   };
   const packArt = new WeakMap<CatalogIndex, Map<string, string>>();
-  const browserTile = async (asset: CatalogAsset, catalog: CatalogSource) => {
+  const browserTile = async (asset: CatalogAsset, catalog: CatalogSource, includeWaveforms = true) => {
     const audio = audioRole(asset);
-    const ready = await withWaveform(asset, catalog);
+    const waveform = includeWaveforms ? (await withWaveform(asset, catalog)).waveform : undefined;
     const tile = tileAsset(asset);
     let image = tile.previews.thumb;
     if (!image && audio) {
@@ -154,9 +155,9 @@ export function catalogAssetRoutes(
       targetRigId: asset.targetRigId,
       previews: {
         ...(image ? { thumb: image } : {}),
-        ...(ready.waveform?.source ? { source: ready.waveform.source } : {}),
+        ...(waveform?.source ? { source: waveform.source } : {}),
       },
-      ...(ready.waveform ? { waveform: ready.waveform } : {}),
+      ...(waveform ? { waveform } : {}),
     };
   };
   return new Hono<ApiBindings>()
@@ -220,12 +221,13 @@ export function catalogAssetRoutes(
                 ? []
                 : await Promise.all(
                     assets.map(async (asset) => {
-                      const tile = await browserTile(asset, source);
+                      const tile = await browserTile(asset, source, body.includeWaveforms !== false);
                       if (!body.editorKind) return tile;
                       const editorTile = editorTileAsset(asset);
                       return { ...editorTile, ...tile, previews: { ...editorTile.previews, ...tile.previews } };
                     }),
                   ),
+            generation: source.generation,
             nextCursor: body.facetsOnly || (categories.length && !body.results) ? null : nextCursor,
             ...(body.editorKind ? { editorFilterApplied: true } : {}),
           });
