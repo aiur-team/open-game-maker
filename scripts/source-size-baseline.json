@@ -101,6 +101,12 @@
       "function test('plays a preview, sends a verdict and shows a newer push')": 133
     }
   },
+  "apps/web/e2e/preview-server.test.ts": {
+    "lines": 169,
+    "spans": {
+      "function describe('internal app preview server')": 145
+    }
+  },
   "apps/web/e2e/render-gltf.test.ts": {
     "lines": 218,
     "spans": {
@@ -837,7 +843,7 @@
     }
   },
   "apps/web/src/routes/games/GamesScreen.test.tsx": {
-    "lines": 1082,
+    "lines": 1083,
     "spans": {
       "function describe('GamesScreen')": 768
     }
@@ -926,9 +932,9 @@
     }
   },
   "apps/web/src/routes/signin/SignInScreen.test.tsx": {
-    "lines": 305,
+    "lines": 335,
     "spans": {
-      "function describe('SignInScreen') callback 3": 246
+      "function describe('SignInScreen') callback 3": 275
     }
   },
   "apps/web/src/routes/title/TitleTown.test.tsx": {
@@ -957,6 +963,12 @@
     "lines": 810,
     "spans": {
       "function kaiju": 723
+    }
+  },
+  "apps/web/tools/preview-server.mjs": {
+    "lines": 239,
+    "spans": {
+      "function createPreviewServer": 127
     }
   },
   "apps/web/tools/thumbnail-scene-3d.mjs": {
@@ -999,15 +1011,15 @@
     "spans": {}
   },
   "packages/aiur-client/src/client.ts": {
-    "lines": 643,
+    "lines": 647,
     "spans": {
-      "function createAiurClient": 434
+      "function createAiurClient": 437
     }
   },
   "packages/aiur-client/test/client.test.ts": {
-    "lines": 643,
+    "lines": 656,
     "spans": {
-      "function describe('createAiurClient')": 609
+      "function describe('createAiurClient')": 622
     }
   },
   "packages/aiur-client/test/events.test.ts": {
@@ -1604,7 +1616,7 @@
     }
   },
   "packages/gm-cli/src/commands/work/pr-check.ts": {
-    "lines": 175,
+    "lines": 166,
     "spans": {
       "function run": 130
     }
@@ -1635,15 +1647,15 @@
     }
   },
   "packages/gm-cli/src/game-ui-analysis.ts": {
-    "lines": 250,
+    "lines": 335,
     "spans": {
-      "function referencesLibrary": 104
+      "function referencesLibrary": 116
     }
   },
   "packages/gm-cli/src/game-ui-pr-check.ts": {
-    "lines": 167,
+    "lines": 176,
     "spans": {
-      "function gameUiPrCheck": 120
+      "function gameUiPrCheck": 116
     }
   },
   "packages/gm-cli/src/image-slots-check.ts": {
@@ -2111,7 +2123,7 @@
     }
   },
   "packages/gm-cli/test/game-ui-pr-check.test.ts": {
-    "lines": 577,
+    "lines": 756,
     "spans": {}
   },
   "packages/gm-cli/test/gates.test.ts": {
@@ -3651,9 +3663,9 @@
     }
   },
   "services/api/src/qa/aiur.ts": {
-    "lines": 174,
+    "lines": 175,
     "spans": {
-      "function createQaAiurClient": 147
+      "function createQaAiurClient": 148
     }
   },
   "services/api/src/qa/daemon.ts": {
@@ -4557,9 +4569,9 @@
     }
   },
   "services/api/test/web-shell.test.ts": {
-    "lines": 217,
+    "lines": 242,
     "spans": {
-      "function describe('web shell authorization')": 198
+      "function describe('web shell authorization')": 223
     }
   },
   "services/api/test/worker-progress/routes.test.ts": {
@@ -4582,17 +4594,17 @@
     }
   },
   "services/builder/src/github/issues.ts": {
-    "lines": 372,
+    "lines": 377,
     "spans": {
-      "function createIssuesClient": 241
+      "function createIssuesClient": 245
     }
   },
   "services/builder/src/intake/file-job.ts": {
-    "lines": 942,
+    "lines": 988,
     "spans": {
-      "function createIntake": 857,
+      "function createIntake": 902,
       "function createIntake > fileParent": 173,
-      "function createIntake > performFileJob": 547
+      "function createIntake > performFileJob": 590
     }
   },
   "services/builder/test/events/consumer.test.ts": {
@@ -4614,21 +4626,21 @@
     }
   },
   "services/builder/test/github/issues.test.ts": {
-    "lines": 188,
+    "lines": 202,
     "spans": {
-      "function describe('GitHub issues writer')": 176
+      "function describe('GitHub issues writer')": 190
     }
   },
   "services/builder/test/intake/file-job.test.ts": {
-    "lines": 671,
+    "lines": 1000,
     "spans": {
-      "function describe('fileJob')": 497
+      "function describe('fileJob')": 796
     }
   },
   "services/builder/test/intake/parent.test.ts": {
-    "lines": 743,
+    "lines": 749,
     "spans": {
-      "function describe('New Game parent issue')": 548
+      "function describe('New Game parent issue')": 549
     }
   },
   "services/commit/src/auth/app.ts": {
@@ -4926,6 +4938,12 @@
       "function describe('per-seat authority hooks')": 104
     }
   },
+  "tools/review-page/src/app-preview.test.ts": {
+    "lines": 126,
+    "spans": {
+      "function it('opens the configured app preview from core UI cards and preserves other review links')": 119
+    }
+  },
   "tools/review-page/src/cards.test.ts": {
     "lines": 307,
     "spans": {
@@ -4933,7 +4951,7 @@
     }
   },
   "tools/review-page/src/cards.ts": {
-    "lines": 189,
+    "lines": 190,
     "spans": {
       "function commandCard": 119
     }
@@ -4945,16 +4963,16 @@
     }
   },
   "tools/review-page/src/cli.ts": {
-    "lines": 493,
+    "lines": 503,
     "spans": {
-      "function build": 200,
+      "function build": 209,
       "function relay": 164
     }
   },
   "tools/review-page/src/sources.ts": {
-    "lines": 283,
+    "lines": 294,
     "spans": {
-      "function collectReviewTickets": 101
+      "function collectReviewTickets": 104
     }
   },
   "tools/skills/eval.test.ts": {
