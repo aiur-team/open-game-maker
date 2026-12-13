@@ -52,8 +52,8 @@ import {
   NEW_GAME_COLLECTION,
   SLIDER_ENTRY,
 } from './canvas-catalogue';
-import { EditorPickerDemo } from './EditorPickerDemo';
 import { DEVICE_OPTION_ENTRY, OPTION_ENTRY, PICTURE_STEPS_ENTRY, ROW_LIST_ENTRY } from './handheld-catalogue';
+import { EditorPickerDemo } from './EditorPickerDemo';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
@@ -400,6 +400,8 @@ export const COLLECTIONS: Collection[] = [
           </Row>
         ),
       },
+      OPTION_ENTRY,
+      DEVICE_OPTION_ENTRY,
       {
         id: 'edit-icon',
         name: 'Edit pencil',
@@ -416,8 +418,6 @@ export const COLLECTIONS: Collection[] = [
           </Row>
         ),
       },
-      OPTION_ENTRY,
-      DEVICE_OPTION_ENTRY,
       {
         id: 'glass-choice',
         name: 'GlassChoice',

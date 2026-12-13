@@ -236,11 +236,10 @@ async function codeFiles(
   buildId: string,
   hasUiLibrary: boolean,
 ): Promise<CachePlanEntry[]> {
-  const paths = (await walk(root, hasUiLibrary)).filter((path) => {
-    const name = relative(root, path).split(sep).join('/');
-    return name !== 'assets/cache-plan.json' && !name.startsWith('a/');
-  });
-  const relativePaths = paths.map((path) => relative(root, path).split(sep).join('/'));
+  // The export API reads the handheld package and receipt directly from the build.
+  const relativePaths = (await walk(root, hasUiLibrary))
+    .map((path) => relative(root, path).split(sep).join('/'))
+    .filter((name) => name !== 'assets/cache-plan.json' && !name.startsWith('a/') && !name.startsWith('handheld/'));
   const addresses = new Map<string, CachePlanEntry>();
   const visiting = new Set<string>();
   /*

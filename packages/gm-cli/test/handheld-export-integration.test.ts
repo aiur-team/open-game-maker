@@ -26,8 +26,8 @@ it.skipIf(!ogmrt)('packages a real Mini export through the publish step and runs
     checkout: fixture.cwd,
     slug: fixture.manifest.id,
     ogmrt: ogmrt!,
-    async exportBundle(out) {
-      const result = await gm(['export', '--profile', 'mini', '--out', out, '--json'], { cwd: fixture.cwd });
+    async exportBundle(out, args) {
+      const result = await gm([...args, '--json'], { cwd: fixture.cwd });
       expect(result.code, [...result.out, ...result.err].join('\n')).toBe(0);
       expect(JSON.parse(result.out[0]!)).toMatchObject({ ok: true, outputDir: out });
       const filesRoot = join(out, 'game', 'files');

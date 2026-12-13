@@ -1,14 +1,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { PROFILES, type PortableCapability } from '@ogm/contracts/browser';
-import type {
-  ExportBlocker,
-  ExportCompat,
-  ExportMode,
-  ExportResponse,
-  HandheldFirmware,
-} from '@ogm/contracts/handheld';
+import type { ExportBlocker, ExportCompat, ExportResponse, HandheldFirmware } from '@ogm/contracts/handheld';
 
-import { GlassButton, GlassProgress, GlassRowButton, GlassRowList, GlassSegmented } from '../../components/glass';
+import { GlassButton, GlassProgress, GlassRowButton, GlassRowList } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { MenuPanel } from '../game-menu/family/MenuPanel';
 import { moveMenuFocus } from '../game-menu/family/menu-focus';
@@ -33,9 +27,8 @@ const firmwareNames: Record<HandheldFirmware, string> = {
 
 interface Choice {
   compat: ExportCompat;
-  mode: ExportMode;
   firmware: HandheldFirmware | undefined;
-  postBlockers: Partial<Record<ExportMode, readonly ExportBlocker[]>>;
+  personalBlockers?: readonly ExportBlocker[];
 }
 
 type Failure = { message: string; retry: 'check' | 'download' | undefined; askAgent?: boolean };
@@ -93,18 +86,6 @@ function startDownload(result: ExportResponse) {
   }
 }
 
-function useDownloadAvailable(result?: ExportResponse) {
-  const expiresAt = result ? Date.parse(result.expiresAt) : 0;
-  const [expiredAt, setExpiredAt] = useState(0);
-  useEffect(() => {
-    const remaining = expiresAt - Date.now();
-    if (remaining <= 0) return;
-    const timer = window.setTimeout(() => setExpiredAt(expiresAt), remaining);
-    return () => window.clearTimeout(timer);
-  }, [expiresAt]);
-  return expiresAt !== expiredAt && expiresAt > Date.now();
-}
-
 export function ExportSheet({
   gameId,
   buildId,
@@ -130,19 +111,21 @@ export function ExportSheet({
 }) {
   const [stage, setStage] = useState<Stage>({ step: 'device' });
   const [firmwareOpen, setFirmwareOpen] = useState(false);
+  const [expiredAt, setExpiredAt] = useState(0);
   const pending = useRef<AbortController | null>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const downloadRef = useRef<HTMLButtonElement>(null);
   const writeRef = useRef<HTMLButtonElement>(null);
+  const downloadAgainRef = useRef<HTMLAnchorElement>(null);
   const primaryRef = useRef<HTMLButtonElement>(null);
   const firmwareRef = useRef<HTMLButtonElement>(null);
-  const modeChoices = useRef<HTMLDivElement>(null);
-  const downloadAvailable = useDownloadAvailable(stage.step === 'done' ? stage.result : undefined);
+  const expiresAt = stage.step === 'done' ? Date.parse(stage.result.expiresAt) : 0;
+  const downloadAvailable = expiresAt > 0 && expiresAt !== expiredAt;
   const card = useSdCardExport(
     async (firmware, signal) => {
       if (stage.step !== 'done') return;
       const choice = { ...stage.choice, firmware };
-      const result = await prepareExport(choice.mode, firmware, signal);
+      const result = await prepareExport(firmware, signal);
       if (signal.aborted) return;
       if (result.buildId !== buildId) {
         changedBuild();
@@ -159,9 +142,20 @@ export function ExportSheet({
 
   useEffect(() => () => pending.current?.abort(), []);
   useEffect(() => {
-    if (stage.step === 'device' || sd.step === 'picking') return;
+    if (stage.step === 'device' || sd.step === 'picking') return; // DevicePicker restores focus to the Mini Flip.
     (downloadRef.current ?? writeRef.current ?? primaryRef.current ?? backRef.current)?.focus();
   }, [stage.step, sd.step]);
+  useEffect(() => {
+    if (!downloadAvailable) return;
+    const timer = window.setTimeout(
+      () => {
+        if (document.activeElement === downloadAgainRef.current) primaryRef.current?.focus({ preventScroll: true });
+        setExpiredAt(expiresAt);
+      },
+      Math.max(0, expiresAt - Date.now()),
+    );
+    return () => window.clearTimeout(timer);
+  }, [downloadAvailable, expiresAt]);
 
   function back() {
     if (stage.step === 'device') return onBack();
@@ -179,9 +173,14 @@ export function ExportSheet({
       failure: { message: 'The published game changed. Select the game again.', retry: undefined },
     });
 
-  async function prepareExport(mode: ExportMode, firmware: HandheldFirmware, signal: AbortSignal) {
-    const result = await createExport(gameId, { target, mode, firmware }, signal);
-    if (result.gameId !== gameId || result.mode !== mode || result.firmware !== firmware || result.target !== target) {
+  async function prepareExport(firmware: HandheldFirmware, signal: AbortSignal) {
+    const result = await createExport(gameId, { target, mode: 'personal', firmware, expectedBuildId: buildId }, signal);
+    if (
+      result.gameId !== gameId ||
+      result.mode !== 'personal' ||
+      result.firmware !== firmware ||
+      result.target !== target
+    ) {
       throw new Error('Unexpected export response');
     }
     return result;
@@ -198,7 +197,7 @@ export function ExportSheet({
       if (compat.buildId !== buildId || compat.target !== target) return changedBuild();
       setStage({
         step: 'check',
-        choice: { compat, mode: 'personal', firmware: originalFirmware(compat), postBlockers: {} },
+        choice: { compat, firmware: originalFirmware(compat) },
       });
     } catch (error) {
       if (!request.signal.aborted) setStage({ step: 'error', failure: failureFor(error) });
@@ -213,17 +212,18 @@ export function ExportSheet({
     pending.current = request;
     setStage({ step: 'preparing', choice });
     try {
-      const result = await prepareExport(choice.mode, choice.firmware, request.signal);
+      const result = await prepareExport(choice.firmware, request.signal);
       if (request.signal.aborted) return;
       if (result.buildId !== buildId) return changedBuild();
       startDownload(result);
       setStage({ step: 'done', result, choice });
     } catch (error) {
       if (request.signal.aborted) return;
+      if (error instanceof ExportError && error.code === 'export_build_changed') return changedBuild();
       if (error instanceof ExportError && error.status === 409 && error.blockers.length > 0) {
         setStage({
           step: 'check',
-          choice: { ...choice, postBlockers: { ...choice.postBlockers, [choice.mode]: error.blockers } },
+          choice: { ...choice, personalBlockers: error.blockers },
         });
       } else {
         setStage({ step: 'error', failure: failureFor(error, choice), choice });
@@ -244,7 +244,7 @@ export function ExportSheet({
   }
 
   const choices = (choice: Choice) => {
-    const { compat, mode, firmware, postBlockers } = choice;
+    const { compat, firmware, personalBlockers } = choice;
     const kind = compat.checks.find((item) => item.key === 'kind');
     const requiredCapability = /^requires (\S+)$/iu.exec(kind?.reason ?? '')?.[1]?.toLowerCase();
     const deckSupportsRequirements = deckRequirements
@@ -254,52 +254,24 @@ export function ExportSheet({
       kind?.ok === false && (requires3d || requiredCapability !== undefined) && deckSupportsRequirements;
     const rights = compat.checks.find((item) => item.key === 'rights');
     const size = compat.checks.find((item) => item.key === 'size');
-    const blockers = postBlockers[mode] ?? rights?.modes[mode].blockers;
-    const personalAllowed = rights?.modes.personal.allowed === true && !postBlockers.personal;
-    const shareableAllowed = compat.canShare && rights?.modes.shareable.allowed === true && !postBlockers.shareable;
-    // HX-20's canShare combines ownership with rights and size. Owners can inspect failed shareable rights.
-    const canInspectShareable =
-      shareableAllowed || (isOwner && !!(postBlockers.shareable ?? rights?.modes.shareable.blockers)?.length);
     const canDownload =
-      compat.compatible &&
-      kind?.ok &&
-      size?.ok &&
-      firmware &&
-      (mode === 'personal' ? personalAllowed : shareableAllowed);
-    const setMode = (value: string) => {
-      if (value === 'personal' || (value === 'shareable' && canInspectShareable)) {
-        setStage({ step: 'check', choice: { ...choice, mode: value } });
-      }
-    };
+      compat.compatible && kind?.ok && size?.ok && firmware && rights?.modes.personal.allowed && !personalBlockers;
     const firmwareLabel = firmware ? firmwareNames[firmware] : undefined;
 
     return (
       <div
         className={`handheld-export-body handheld-export-check${kind?.ok === false ? ' handheld-export-incompatible' : ''}`}
       >
-        <CompatCheck compat={compat} mode={mode} blockers={blockers} requires3d={requires3d} isGbaRom={isGbaRom} />
+        <CompatCheck
+          compat={compat}
+          personalBlockers={personalBlockers}
+          isOwner={isOwner}
+          requires3d={requires3d}
+          isGbaRom={isGbaRom}
+        />
         {suggestDeck ? <SteamDeckSuggestion /> : null}
         {kind?.ok ? (
           <div className="handheld-export-choices">
-            <div className="handheld-export-segment" ref={modeChoices}>
-              <div className="handheld-export-caption" aria-hidden="true">
-                Who it's for
-              </div>
-              <GlassSegmented
-                label="Who it's for"
-                value={mode}
-                options={[
-                  { value: 'personal', label: 'For my devices' },
-                  {
-                    value: 'shareable',
-                    label: 'Shareable',
-                    disabled: !canInspectShareable,
-                    ariaLabel: !isOwner && !compat.canShare ? 'Shareable needs owner' : undefined,
-                  },
-                ]}
-                onValueChange={setMode}
-              />
-            </div>
             {firmwareLabel ? (
               <GlassRowList>
                 <GlassRowButton
@@ -344,17 +316,6 @@ export function ExportSheet({
             <GlassButton ref={downloadRef} tone="go" size="lg" block onClick={() => void download(choice)}>
               <Icon name="download" />
               Download
-            </GlassButton>
-          ) : mode === 'shareable' && blockers?.length && personalAllowed ? (
-            <GlassButton
-              ref={primaryRef}
-              block
-              onClick={() => {
-                setMode('personal');
-                modeChoices.current?.querySelector('button')?.focus();
-              }}
-            >
-              Use For my devices
             </GlassButton>
           ) : kind?.ok === false ? (
             <>
@@ -450,7 +411,12 @@ export function ExportSheet({
               Done
             </GlassButton>
             {downloadAvailable ? (
-              <a className="handheld-export-again" href={downloadPath(stage.result)} download={stage.result.fileName}>
+              <a
+                ref={downloadAgainRef}
+                className="handheld-export-again"
+                href={downloadPath(stage.result)}
+                download={stage.result.fileName}
+              >
                 Download again
               </a>
             ) : null}

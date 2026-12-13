@@ -118,11 +118,16 @@ async function fixture() {
     ])
     .run();
   const { app } = await makeApp(deps);
-  const post = (userId: string | undefined, mode: 'personal' | 'shareable', target = 'miyoo-mini') =>
+  const post = (
+    userId: string | undefined,
+    mode: 'personal' | 'shareable',
+    target = 'miyoo-mini',
+    expectedBuildId?: string,
+  ) =>
     app.request(api, {
       method: 'POST',
       headers: { ...(userId ? asUser(userId) : {}), 'content-type': 'application/json' },
-      body: JSON.stringify({ target, mode, firmware: 'spruce' }),
+      body: JSON.stringify({ target, mode, firmware: 'spruce', expectedBuildId }),
     });
   const compat = (userId: string, target = 'miyoo-mini') =>
     app.request(`${api}/compat?target=${target}`, { headers: asUser(userId) });
@@ -310,6 +315,18 @@ describe('handheld export API', () => {
 
     await expectError(await post(owner.userId, 'shareable'), 403, 'forbidden');
     await expectError(await post(owner.userId, 'personal'), 404, 'no_playable_build');
+  });
+
+  it('rejects a stale checked build before inspecting the current Mini package', async () => {
+    const { deps, post } = await fixture();
+    seedRelease(deps);
+
+    await expectError(
+      await post(player.userId, 'personal', 'miyoo-mini', 'b_01JF0000000000000000000001'),
+      409,
+      'export_build_changed',
+    );
+    await expectError(await post(player.userId, 'personal', 'miyoo-mini', buildId), 422, 'not_portable');
   });
 
   it('reports a released game without a Mini package and refuses invalid Player uploads', async () => {

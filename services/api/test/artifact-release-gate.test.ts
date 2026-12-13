@@ -97,6 +97,30 @@ describe('artifact release gate', () => {
       buildId: ids.build,
       checks: [{ key: 'kind', ok: false, reason: 'Requires keyboard' }],
     });
+
+    writeFileSync(
+      join(deps.config.gamesRoot, ids.game, ids.build, 'manifest.json'),
+      JSON.stringify(
+        gameManifestSchema.parse({
+          ...manifest,
+          dimension: '2d',
+          portable: {
+            ...manifest.portable,
+            requires: [],
+            entries: undefined,
+            render: {
+              default: { api: 'canvas2d-subset', fit: 'fixed' },
+              mini: { api: 'webgl2', fit: 'fixed' },
+            },
+          },
+        }),
+      ),
+    );
+    const rendererCheck = await app.request(`/api/v1/games/${ids.game}/exports/compat?target=miyoo-mini`, init);
+    expect(await rendererCheck.json()).toMatchObject({
+      buildId: ids.build,
+      checks: [{ key: 'kind', ok: false, reason: 'Requires webgl2' }],
+    });
   });
 
   it('leaves export unavailable to a read-only QA player', async () => {

@@ -26,6 +26,10 @@
         "minui",
         "allium"
       ]
+    },
+    "expectedBuildId": {
+      "type": "string",
+      "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
     }
   },
   "required": [

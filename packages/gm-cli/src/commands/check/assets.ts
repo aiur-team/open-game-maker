@@ -179,10 +179,11 @@ function invalidLockRefusals(error: unknown, checkingExport: boolean): CheckRefu
       hasOtherIssues = true;
       continue;
     }
+    const detail = issue.code === 'custom' ? issue.message : 'Asset has missing or invalid rights';
     const exportInfo = {
       pack: exportPack(entry.data),
       license: entry.data.license,
-      reason: issue.code === 'custom' ? issue.message : 'Asset has missing or invalid rights',
+      reason: detail,
     };
     refusals.set(index, {
       code: 'rights',
