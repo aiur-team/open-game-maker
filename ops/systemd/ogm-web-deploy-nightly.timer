@@ -1,0 +1,10 @@
+[Unit]
+Description=Schedule the OGM public app deployment at 05:00 Pacific
+
+[Timer]
+OnCalendar=*-*-* 05:00:00 America/Los_Angeles
+AccuracySec=1s
+Persistent=false
+
+[Install]
+WantedBy=timers.target

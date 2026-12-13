@@ -1,0 +1,30 @@
+.ogm-glass-segmented.ogm-segment-dots {
+  justify-content: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.ogm-glass-segmented.ogm-segment-dots > button {
+  display: grid;
+  flex: none;
+  width: 32px;
+  height: 32px;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+}
+
+.ogm-segment-dots > button::after {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--ogm-radius-pill);
+  background: color-mix(in srgb, var(--ogm-ink-ink) 30%, transparent);
+  content: '';
+}
+
+.ogm-segment-dots > button[aria-pressed='true']::after {
+  width: 22px;
+  background: var(--ogm-ink-ink);
+}

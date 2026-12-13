@@ -10,6 +10,7 @@ export type AssetBrowserItem = {
   id: string;
   name: string;
   pack?: string;
+  packId?: string;
   subtitle?: string;
   image?: string;
   imageMode?: AssetBrowserImage['mode'];
@@ -64,7 +65,7 @@ export type AssetBrowserReview = {
   canAllow: boolean;
   readOnly?: boolean;
   selection?: { label: string; pressed: boolean | 'mixed'; onToggle(): void | Promise<boolean> };
-  onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | Promise<boolean>;
+  onApply(vote: AssetBrowserVote | null | undefined, note?: string): void | boolean | Promise<boolean>;
   onDoneUnchanged?(): void;
   onDetails?(): void;
 };
@@ -108,6 +109,7 @@ export type GlassAssetBrowserProps = {
   reviewQueue?: AssetBrowserReviewQueue;
   reviewTotals?: AssetBrowserReviewTotals;
   onSelectionNote?: (items: readonly AssetBrowserItem[]) => AssetBrowserReview;
+  onReviewOpen?: () => void;
   packs?: AssetBrowserFacet;
   facet?: AssetBrowserFacet;
   sort?: { value: AssetBrowserSort; onCycle(): void; onChange?(value: AssetBrowserSort): void };

@@ -3,6 +3,7 @@ import { CatalogueIcon } from '../CatalogueIcon';
 import { GlassButton, GlassOrb, GlassPane } from '../Glass';
 import { GlassToast } from '../GlassChrome';
 import { GlassCheckbox, GlassSegmented } from '../GlassForms';
+import { activateGlassOnEnter } from '../activation';
 import {
   BrowserAssetCard,
   BrowserCategoryCard,
@@ -56,6 +57,7 @@ export function GlassAssetBrowser({
   reviewQueue,
   reviewTotals,
   onSelectionNote,
+  onReviewOpen,
   packs,
   facet,
   sort,
@@ -75,7 +77,10 @@ export function GlassAssetBrowser({
   const [showPacks, setShowPacks] = useState(false);
   const [disliked, setDisliked] = useState<AssetBrowserItem>();
   const [review, setReview] = useState<{ details: AssetBrowserReview; anchor: HTMLElement }>();
-  const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => setReview({ details, anchor });
+  const openReview = (details: AssetBrowserReview, anchor: HTMLElement) => {
+    onReviewOpen?.();
+    setReview({ details, anchor });
+  };
   const selectedIds = useMemo(() => new Set(selected.map((item) => item.id)), [selected]);
   const crumbRef = useRef<HTMLElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -100,7 +105,12 @@ export function GlassAssetBrowser({
   };
 
   return (
-    <div className="glass-asset-browser" data-surface={surface} data-audio-layout={audioLayout || undefined}>
+    <div
+      className="glass-asset-browser"
+      data-surface={surface}
+      data-audio-layout={audioLayout || undefined}
+      onKeyDown={activateGlassOnEnter}
+    >
       {game && (
         <div className="asset-browser-context">
           <span className="asset-browser-game">

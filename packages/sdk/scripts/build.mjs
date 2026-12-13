@@ -23,6 +23,7 @@ await build({
     'hd2d/index': 'src/hd2d/index.ts',
     'hd2d/schemas': 'src/hd2d/schemas.ts',
     'input/index': 'src/input/index.ts',
+    'mini/index': 'src/mini/index.ts',
     'menu/index': 'src/menu/index.ts',
     'nav/index': 'src/nav/index.ts',
     'owned-data/index': 'src/owned-data/index.ts',

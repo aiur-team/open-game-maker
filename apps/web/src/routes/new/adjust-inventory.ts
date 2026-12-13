@@ -1,14 +1,30 @@
-import { catalogueAsset } from '../catalogue/api';
+import { catalogueAsset, type CatalogueAssetTile } from '../catalogue/api';
 import { ApiError } from '../../lib/api/client';
 import { ATLAS_PACK, atlasGroupChoice, isAtlasAsset } from './adjust-atlas';
 import type { StyleChoice } from './catalog';
-import { iterateAdjustAssets, type AdjustAsset, type AdjustCatalogFilters } from './adjust-catalog';
+import {
+  iterateAdjustAssets,
+  iterateAdjustPackTiles,
+  type AdjustAsset,
+  type AdjustCatalogFilters,
+} from './adjust-catalog';
 import type { AdjustInventoryAsset } from './adjust-resolve';
 import type { AdjustSelection } from './adjust-selection';
 
 type Sources = {
   iterate(filters: AdjustCatalogFilters, signal?: AbortSignal): AsyncIterable<AdjustAsset>;
+  iteratePackTiles?(pack: string, allowAiGenerated: boolean, signal?: AbortSignal): AsyncIterable<CatalogueAssetTile>;
   asset(id: string, signal?: AbortSignal): Promise<AdjustAsset>;
+};
+const catalogueSources: Sources = {
+  iterate: iterateAdjustAssets,
+  iteratePackTiles: iterateAdjustPackTiles,
+  asset: catalogueAsset,
+};
+type InventoryOptions = {
+  signal?: AbortSignal;
+  sources?: Sources;
+  assetPacks?: ReadonlyMap<string, string>;
 };
 
 /** Expand selected groups using the complete rights-filtered catalogue before making any writes. */
@@ -16,8 +32,7 @@ export async function loadAdjustInventory(
   selection: AdjustSelection,
   styles: readonly StyleChoice[],
   allowAiGenerated: boolean,
-  signal?: AbortSignal,
-  sources: Sources = { iterate: iterateAdjustAssets, asset: catalogueAsset },
+  { signal, sources = catalogueSources, assetPacks }: InventoryOptions = {},
 ): Promise<AdjustInventoryAsset[]> {
   const setById = new Map(styles.map((style) => [style.id, style]));
   const setIdsByPack = new Map<string, Set<string>>();
@@ -37,7 +52,7 @@ export async function loadAdjustInventory(
   for (const id of packs) if (!setIdsByPack.has(id)) throw new Error('Selected asset pack is unavailable');
   packs.delete(ATLAS_PACK);
   const inventory = new Map<string, AdjustInventoryAsset>();
-  const add = (asset: AdjustAsset) => {
+  const add = (asset: CatalogueAssetTile & { aiGenerated?: boolean }) => {
     if (asset.cardType === 'collection') return;
     if (!asset.rights.uses.includes('in-game') || (!allowAiGenerated && asset.aiGenerated))
       throw new Error('Selected asset cannot be used in this game');
@@ -52,6 +67,23 @@ export async function loadAdjustInventory(
   };
   for (const pack of packs) {
     for await (const asset of sources.iterate({ pack, allowAiGenerated }, signal)) add(asset);
+  }
+  const targetsByPack = new Map<string, Set<string>>();
+  for (const [id, pack] of assetPacks ?? []) {
+    if (selection.asset[id] !== 'want' || inventory.has(id)) continue;
+    const targets = targetsByPack.get(pack) ?? new Set<string>();
+    targets.add(id);
+    targetsByPack.set(pack, targets);
+  }
+  // Album ratings can include thousands of tracks. Look them up in catalogue pages, then validate any misses by ID.
+  for (const [pack, targets] of targetsByPack) {
+    if (targets.size < 100) continue;
+    // The tile endpoint applies the same rights and AI filters before projecting the response.
+    const tiles = sources.iteratePackTiles?.(pack, allowAiGenerated, signal);
+    for await (const asset of tiles ?? sources.iterate({ pack, allowAiGenerated }, signal)) {
+      if (targets.delete(asset.id)) add(asset);
+      if (targets.size === 0) break;
+    }
   }
   for (const id of Object.keys(selection.asset)) {
     // Removal must still work if the selected asset was deleted or its rights changed.
