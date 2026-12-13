@@ -2,7 +2,7 @@
 /*
  * UI library gate (core #2424). Fails when the app, site or game host overlay gains a style the UI library should own:
  * a raw colour, a box-shadow or backdrop-filter recipe, or a raw button/input/select/dialog/progress/tab/toast element
- * (the markup patterns of ui-audit.mjs). Only the library itself (apps/web/src/components/glass and the token files) is
+ * (the markup patterns of ui-audit.mjs). Only the shared Glass components and the token files are
  * exempt. Violations that predate the gate are counted per file in ui-lint-baseline.json; a file may not exceed its
  * count, and the baseline may only shrink.
  *
@@ -21,7 +21,7 @@ import { dirname, join, relative } from 'node:path';
 import process from 'node:process';
 import { fileURLToPath } from 'node:url';
 
-import { LIBRARY, OWN } from './ui-audit.mjs';
+import { LIBRARY, LIBRARY_DIRECTORIES, OWN } from './ui-audit.mjs';
 
 export const BASELINE = 'apps/web/tools/ui-lint-baseline.json';
 
@@ -32,7 +32,7 @@ export const SURFACES = [
 ];
 
 /* The library and the token files are the only places these styles may live. */
-export const ALLOWED = ['apps/web/src/components/glass/', 'apps/web/src/glass-tokens.css', 'apps/web/src/tokens.css'];
+export const ALLOWED = [...LIBRARY_DIRECTORIES, 'apps/web/src/glass-tokens.css', 'apps/web/src/tokens.css'];
 
 const RULES = [
   ['raw-colour', /#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?|oklch|oklab|lab|lch)\(\s*[\d.]/g],

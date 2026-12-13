@@ -14,6 +14,7 @@ import { DatabaseSync } from 'node:sqlite';
 
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { refreshCatalogSnapshot } from '../src/catalog-snapshot.js';
 import {
   CATALOG_SNAPSHOT_PATH,
   loadCatalog,
@@ -284,5 +285,17 @@ describe('persisted catalogue search snapshot', () => {
     expect(statSync(snapshot).mtimeMs).toBe(before);
     expect(await searchFresh(root, { words: 'zanzibar' }, 10)).toHaveLength(0);
     expect(statSync(snapshot).mtimeMs).toBeGreaterThan(before);
+  });
+
+  it('leaves a removed library absent when a queued refresh starts', async () => {
+    const root = libraryCopy();
+    vi.spyOn(process, 'emitWarning').mockImplementation(() => undefined);
+    try {
+      rmSync(root, { recursive: true, force: true });
+      await expect(refreshCatalogSnapshot(root, Date.now())).rejects.toMatchObject({ code: 'ENOENT' });
+      expect(existsSync(root)).toBe(false);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 });
