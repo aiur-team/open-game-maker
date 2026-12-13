@@ -12,6 +12,13 @@ describe('play snapshots schema', () => {
       INSERT INTO play_snapshots (id, game_id, build_id, save_schema_version, payload, name, author_id, created_at)
         VALUES ('snap_1', 'g1', 'build_1', 2, '{"room":4}', 'Boss door', 'u1', 't');
     `);
+    expect(
+      sqlite.prepare('SELECT playable_design, playable_release_id, playable_public FROM play_snapshots').get(),
+    ).toEqual({
+      playable_design: null,
+      playable_release_id: null,
+      playable_public: 0,
+    });
     expect(sqlite.prepare('SELECT count(*) AS n FROM save_slots').get()).toEqual({ n: 0 });
     expect(() =>
       sqlite.exec(`INSERT INTO play_snapshots (id, game_id, build_id, save_schema_version, payload, name, author_id, created_at)

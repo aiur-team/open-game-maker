@@ -31,7 +31,7 @@ while (($#)); do
 done
 [[ $email == qa@app.example.test ]] || exit 1
 [[ ${OGM_TEST_SIGNIN_FAIL:-0} == 0 ]] || exit 1
-printf '%s\n' '{"cookies":[{"name":"__Secure-better-auth.session_token","value":"FRESH-COOKIE","expires":2000000000}]}' > "$out"
+printf '{"cookies":[{"name":"__Secure-better-auth.session_token","value":"%s","expires":2000000000}]}\n' "${OGM_TEST_COOKIE:-FRESH-COOKIE}" > "$out"
 SIGNIN
 chmod +x "$scratch/signin"
 # The host supervisor is faked here; the real user-scope behavior is a post-deploy host check.
@@ -128,6 +128,11 @@ assert_grep 'POST /internal/qa/session internal-secret {"email":"qa@app.example.
 assert_eq 600 "$(stat -c %a "$OGM_ENV_DIR/qa.env")" 'qa.env is 600'
 assert_grep 'OGM_QA_SESSION_COOKIE=FRESH-COOKIE' "$OGM_ENV_DIR/qa.env"
 assert_grep 'OGM_QA_GAME_ID=g_qa' "$OGM_ENV_DIR/qa.env"
+# Browser captures use the shared Playwright state, so it must receive the same fresh session.
+storage=$HOME/.config/ogm/qa/storage.json
+[[ -f $storage ]] || fail 'a successful QA session did not refresh browser storage'
+assert_eq 600 "$(stat -c %a "$storage")" 'browser storage is 600'
+assert_grep 'FRESH-COOKIE' "$storage"
 assert_grep '--property=RuntimeMaxSec=120s' "$scratch/scope-args"
 assert_grep '--property=KillMode=control-group' "$scratch/scope-args"
 assert_grep '--property=KillSignal=SIGKILL' "$scratch/scope-args"
@@ -135,10 +140,39 @@ assert_grep 'OGM_QA_SESSION_COOKIE ' "$scratch/out"
 assert_not_grep 'SECRET-COOKIE-VALUE' "$scratch/out"
 assert_not_grep 'SECRET-COOKIE-VALUE' "$scratch/err"
 assert_not_grep 'FRESH-COOKIE' "$scratch/out"
+# Failure to publish qa.env must not replace the browser capture state.
+cp "$storage" "$scratch/before-publication"
+mv "$OGM_ENV_DIR/qa.env" "$scratch/saved-qa.env"
+mkdir "$OGM_ENV_DIR/qa.env"
+if OGM_TEST_COOKIE=OTHER-COOKIE "$session" > "$scratch/out" 2> "$scratch/err"; then fail 'bad env destination was accepted'; fi
+cmp "$scratch/before-publication" "$storage"
+rmdir "$OGM_ENV_DIR/qa.env"
+mv "$scratch/saved-qa.env" "$OGM_ENV_DIR/qa.env"
+# If browser-state publication fails after qa.env was written, restore the earlier env session.
+cp "$OGM_ENV_DIR/qa.env" "$scratch/before-storage-failure"
+mv "$storage" "$scratch/saved-storage"
+mkdir "$storage"
+if OGM_TEST_COOKIE=OTHER-COOKIE "$session" > "$scratch/out" 2> "$scratch/err"; then fail 'bad storage destination was accepted'; fi
+cmp "$scratch/before-storage-failure" "$OGM_ENV_DIR/qa.env"
+rmdir "$storage"
+mv "$scratch/saved-storage" "$storage"
+# A configured host env directory still refreshes the standard browser state when --out is not supplied.
+alt_env=$scratch/alternate-env
+mkdir -p "$alt_env"
+cp "$OGM_ENV_DIR/api.env" "$alt_env/api.env"
+OGM_ENV_DIR=$alt_env OGM_TEST_COOKIE=ALTERNATE-COOKIE "$session" > /dev/null
+assert_grep 'ALTERNATE-COOKIE' "$storage"
+"$session" > /dev/null
+# A custom session file must not replace the shared capture account.
+cp "$storage" "$scratch/shared-storage"
+"$session" --out "$scratch/custom-qa.env" > /dev/null
+cmp "$scratch/shared-storage" "$storage"
 # A failed sign-in cannot publish the internally minted session.
 cp "$OGM_ENV_DIR/qa.env" "$scratch/previous"
+cp "$storage" "$scratch/previous-storage"
 if OGM_TEST_SIGNIN_FAIL=1 "$session" > "$scratch/out" 2> "$scratch/err"; then fail 'failed sign-in accepted'; fi
 cmp "$scratch/previous" "$OGM_ENV_DIR/qa.env"
+cmp "$scratch/previous-storage" "$storage"
 # A missing user scope fails closed rather than signing in without containment.
 if OGM_TEST_SCOPE_FAIL=1 "$session" > "$scratch/out" 2> "$scratch/err"; then fail 'scope failure was accepted'; fi
 cmp "$scratch/previous" "$OGM_ENV_DIR/qa.env"

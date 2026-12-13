@@ -1,4 +1,5 @@
 import { schema } from '@ogm/db';
+import { JobBundle } from '@ogm/contracts';
 import { eq } from 'drizzle-orm';
 import { expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
@@ -10,6 +11,7 @@ import { bundleRoutes, managedTicketAccess } from '../../src/internal/bundle.js'
 import { mintPreviewToken } from '../../src/builds/preview-token.js';
 import { createApp } from '../../src/app/app.js';
 import { insertChatRow } from '../../src/build-chat/store.js';
+import { providerReadings } from '../../src/energy/providers.js';
 import { ids, insertJob, worked } from '../budget/fixture.js';
 
 it('resolves a filed child only in its game repository', async () => {
@@ -67,6 +69,30 @@ it('requires the ticket and workspace grant before serving private job data', as
   const dir = join(home, '.config/ogm/daemons/castle');
   mkdirSync(join(dir, 'preview-grants'), { recursive: true });
   writeFileSync(join(dir, 'hook-secret'), secret);
+  const ledger = join(home, 'fal-ledger.json');
+  writeFileSync(ledger, JSON.stringify({ stop_usd: 10, calls: [{ usd: 1 }] }));
+  deps.registry.energyReadings = providerReadings({
+    aiur: null,
+    capacityFetcher: async (now) => ({
+      contract: 'aiur.capacity',
+      contract_version: 1,
+      observed_at: now.toISOString(),
+      energy: {
+        state: 'available',
+        level: 0.8,
+        binding_source: null,
+        unknown_sources: [],
+        observed_at: now.toISOString(),
+        age_ms: 0,
+        freshness: 'fresh',
+      },
+      sources: [],
+      limits: [],
+    }),
+    elevenLabsKey: () => null,
+    falLedger: ledger,
+    falCapUsd: 10,
+  });
   writeFileSync(
     join(dir, 'preview-grants', `${hash}.json`),
     JSON.stringify({ ticket: '42', game: 'castle', grant, expires: Date.now() + 600_000 }),
@@ -80,8 +106,8 @@ it('requires the ticket and workspace grant before serving private job data', as
       skills: () => ({ version: 'test', tgz: Buffer.from('') }),
     }),
   );
-  const get = (ticket: string, token?: string, workspace = hash) =>
-    app.request(`http://localhost/internal/jobs/by-ticket/${ticket}/bundle`, {
+  const get = (ticket: string, token?: string, workspace = hash, query = '') =>
+    app.request(`http://localhost/internal/jobs/by-ticket/${ticket}/bundle${query}`, {
       headers: { authorization: `Bearer ${secret}`, 'x-ogm-preview-token': token ?? '', 'x-ogm-workspace': workspace },
     });
   const token = mintPreviewToken(secret, '42', grant, 'castle');
@@ -89,6 +115,11 @@ it('requires the ticket and workspace grant before serving private job data', as
   expect((await get('42', token, 'b'.repeat(64))).status).toBe(404);
   expect((await get('43', token)).status).toBe(404);
   expect((await get('42', token)).status).toBe(200);
+  writeFileSync(ledger, JSON.stringify({ stop_usd: 10, calls: [{ usd: 9 }] }));
+  expect((await get('42', undefined, hash, '?fresh=1')).status).toBe(404);
+  expect((await get('42', token, 'b'.repeat(64), '?fresh=1')).status).toBe(404);
+  const refreshed = JobBundle.parse(await (await get('42', token, hash, '?fresh=1')).json());
+  expect(refreshed.energy?.services.find(({ service }) => service === 'images')?.usedPercent).toBe(90);
   writeFileSync(
     join(dir, 'preview-grants', `${hash}.json`),
     JSON.stringify({ ticket: '42', game: 'castle', grant, expires: Date.now() - 1 }),

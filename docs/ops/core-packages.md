@@ -213,7 +213,10 @@ node packages/core-release/dist/bin.js switch --dir <standalone-game> --core-sha
 
 The switch reads the root `package.json` as well as one level under `games/` and `packages/`, so the same command
 migrates both layouts. The standalone repository gets the same `vendor/core-packages.json`, which is then its only
-record of the core commit.
+record of the core commit. For a repository with a root `gm.manifest.json`, the switch removes the replaced vendored pin.
+Regenerate and commit `pnpm-lock.yaml` together with the first switch. Once the registry-backed standalone repo is enrolled
+in the core-bump service, the service advances the exact aliases and lockfile together and verifies their integrity
+before opening a pull request. [Core-bump](../../services/core-bump/README.md#standalone-game-bumps)
 
 ### Seeding the builder's offline store
 

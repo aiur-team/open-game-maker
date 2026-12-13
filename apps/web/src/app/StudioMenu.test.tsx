@@ -5,7 +5,9 @@ import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
-import type { EnergyView } from '@ogm/contracts/browser';
+import type { EnergyView, GameManifest } from '@ogm/contracts/browser';
+import { EditorChrome } from '../features/editor/EditorChrome';
+import type { EditorSessionState } from '../features/editor/session';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
 
@@ -238,7 +240,7 @@ type TestJob = {
   id: string;
   gameId: string;
   branchId: string;
-  state: 'queued' | 'running' | 'done';
+  state: 'queued' | 'running' | 'paused_budget' | 'done';
   stage?: 'queued_ogm' | 'building' | 'paused' | 'parked' | 'done';
   stageText?: string;
   progressPercent?: number;
@@ -374,6 +376,48 @@ describe('StudioMenu', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  });
+
+  it.each(['/g/game-1', '/g/game-1/'])('keeps the %s inspector open after a picker catalogue visit', (editorPath) => {
+    const edit = `${editorPath}?mode=edit`;
+    const returnTo = '/g/game-1?mode=edit&assetPicker=scene.music';
+    const catalogue = `/g/game-1/assets?${new URLSearchParams({ add: '1', mode: 'edit', returnTo })}`;
+    function Destinations() {
+      const navigate = useNavigate();
+      return (
+        <>
+          <button onClick={() => navigate(catalogue)}>Open catalogue</button>
+          <button onClick={() => navigate(returnTo)}>Return to picker</button>
+          <button onClick={() => navigate('/g/game-2?mode=edit')}>Open another game</button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={[edit]}>
+        <TestStudioMenu />
+        <Destinations />
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    openMore();
+    const back = within(screen.getByRole('dialog', { name: 'Menu' })).getByRole('button', { name: 'Back' });
+    const tools = document.getElementById('studio-editor-tools');
+    expect(back).toBeVisible();
+    expect(tools).toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open catalogue' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(tools).not.toBeVisible();
+
+    const returnButton = screen.getByRole('button', { name: 'Return to picker' });
+    returnButton.focus();
+    fireEvent.click(returnButton);
+    expect(back).toBeVisible();
+    expect(tools).toBeVisible();
+    expect(returnButton).toHaveFocus();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open another game' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
   });
 
   it.each([
@@ -737,10 +781,11 @@ describe('StudioMenu', () => {
 
     openMore();
     expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveClass('ogm-glass-row', 'ogm-studio-menu-item');
     expect(screen.getByRole('link', { name: 'Catalogue' })).toHaveAttribute('href', '/all/catalogue');
     // Credits belong to each game (its pause menu), not to the studio.
     expect(screen.queryByRole('link', { name: 'Credits' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sign out' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Sign out' })).toHaveClass('ogm-studio-menu-item', 'ogm-menu-danger');
     expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
     expect(screen.queryByRole('link', { name: 'Versions' })).not.toBeInTheDocument();
 
@@ -776,6 +821,100 @@ describe('StudioMenu', () => {
     expect(onEdit).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('keeps the game iframe focused when an editor menu action starts arena play', async () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    function ArenaControls() {
+      const controls = useMemo(
+        () => ({
+          actions: [
+            {
+              id: 'play',
+              label: 'Play',
+              icon: 'play',
+              onSelect: () => screen.getByTitle('Game frame').focus(),
+            },
+          ],
+          extras: [],
+          editorGameId: 'game-1',
+        }),
+        [],
+      );
+      useGameMenuControls(controls);
+      return <iframe title="Game frame" />;
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <ArenaControls />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Menu' });
+    await waitFor(() => expect(trigger).toHaveAttribute('data-game-play', 'true'));
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(screen.getByTitle('Game frame')).toHaveFocus();
+  });
+
+  it('opens and closes the editor menu when the game requests a pause', async () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    function GamePauseRequest() {
+      const { setOpen } = useGameMenu();
+      const controls = useMemo(() => ({ actions: [], extras: [], editorGameId: 'game-1' }), []);
+      useGameMenuControls(controls);
+      return <button onClick={() => setOpen(true)}>Request pause</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <GamePauseRequest />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Request pause' }));
+    expect(await screen.findByRole('dialog', { name: 'Menu' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument());
+  });
+
+  it('keeps the game iframe focused when a pause action closes its panel', () => {
+    function PausePanel() {
+      const { setPausePanelVisible } = useGameMenu();
+      return (
+        <>
+          <iframe title="Game frame" />
+          <button onClick={() => setPausePanelVisible(true)}>Open pause</button>
+          <button
+            onClick={() => {
+              setPausePanelVisible(false);
+              screen.getByTitle('Game frame').focus();
+            }}
+          >
+            Play
+          </button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <GameMenuProvider>
+          <StudioMenu />
+          <PausePanel />
+        </GameMenuProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open pause' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.getByTitle('Game frame')).toHaveFocus();
   });
 
   it('keeps an in-flight game extra mounted while the menu is folded', async () => {
@@ -821,6 +960,129 @@ describe('StudioMenu', () => {
 
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+  });
+
+  it('leaves the invoking menu open when an editor picker handles Escape from outside both panels', () => {
+    render(
+      <MemoryRouter>
+        <GameMenuProvider>
+          <StudioMenu />
+          <div data-studio-menu-boundary="editor-asset-picker" />
+        </GameMenuProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+  });
+
+  function openEditorPickerFromMenu() {
+    state.session = { data: { user: { id: 'user-1' } } };
+    state.jobs.games = [{ id: 'game-1', title: 'Game', ownerId: 'user-1' }];
+    const manifest = {
+      palette: { categories: [], items: [] },
+      tools: [],
+      controls: [
+        {
+          id: 'scene.music',
+          label: 'Music',
+          scope: 'global',
+          path: '/globals/scene.music',
+          widget: { kind: 'asset', assetKind: 'music' },
+          default: { id: 't3:game/default' },
+        },
+      ],
+    } as unknown as GameManifest;
+    const session = {
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+      selection: [],
+      readOnly: false,
+      saved: 'saved',
+      tool: 'select',
+    } as unknown as EditorSessionState;
+    const onCommand = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <TestStudioMenu />
+        <button type="button">Outside control</button>
+        <QueryClientProvider client={queryClient}>
+          <EditorChrome
+            gameId="game-1"
+            manifest={manifest}
+            session={session}
+            onCommand={onCommand}
+            onUndo={vi.fn()}
+            onRedo={vi.fn()}
+            onTool={vi.fn()}
+            onDelete={vi.fn()}
+            onDuplicate={vi.fn()}
+            onInstanceCount={vi.fn()}
+          />
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    fireEvent.click(menu);
+    openMore();
+    const slot = screen.getByRole('button', { name: 'Music' });
+    fireEvent.click(slot);
+    const pickerBack = screen.getByRole('button', { name: 'Back to the editor' });
+    expect(pickerBack).toHaveFocus();
+    return { menu, slot, pickerBack, onCommand };
+  }
+
+  it.each(['outside control', 'menu shade'])('dismisses the picker with its inspector on %s press', async (target) => {
+    const { menu, slot, pickerBack, onCommand } = openEditorPickerFromMenu();
+    const restoreSlot = vi.spyOn(slot, 'focus');
+
+    const outside =
+      target === 'menu shade'
+        ? slot.closest('.game-menu-shade')!
+        : screen.getByRole('button', { name: 'Outside control' });
+    fireEvent.pointerDown(outside);
+
+    await waitFor(() => expect(pickerBack).not.toBeInTheDocument());
+    expect(slot).not.toBeVisible();
+    expect(restoreSlot).not.toHaveBeenCalled();
+    expect(menu).toHaveFocus();
+    expect(onCommand).not.toHaveBeenCalled();
+
+    fireEvent.click(menu);
+    openMore();
+    expect(slot).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Back to the editor' })).not.toBeInTheDocument();
+  });
+
+  it('keeps picker and inline catalogue focus inside the invoking Studio dialog', () => {
+    queryClient.setQueryData(['editor-picker-allowlist', 'game-1', 'user-1'], { assets: [] });
+    try {
+      const { slot, pickerBack, onCommand } = openEditorPickerFromMenu();
+      const dialog = screen.getByRole('dialog', { name: 'Menu' });
+      expect(dialog).toHaveAttribute('aria-modal', 'true');
+      expect(dialog).toContainElement(pickerBack);
+      const picker = within(dialog).getByRole('group', { name: 'Music' });
+      const undo = within(picker).getByRole('button', { name: 'Undo' });
+      const visible = { length: 1 } as DOMRectList;
+      vi.spyOn(pickerBack, 'getClientRects').mockReturnValue(visible);
+      vi.spyOn(undo, 'getClientRects').mockReturnValue(visible);
+      expect(fireEvent.keyDown(pickerBack, { key: 'Tab', shiftKey: true })).toBe(false);
+      expect(undo).toHaveFocus();
+      expect(fireEvent.keyDown(undo, { key: 'Tab' })).toBe(false);
+      expect(pickerBack).toHaveFocus();
+
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add from the catalogue' }));
+      const browserBack = within(dialog).getByRole('button', { name: 'Back to the editor' });
+      fireEvent.pointerDown(browserBack);
+      fireEvent.click(browserBack);
+
+      const returnedBack = within(dialog).getByRole('button', { name: 'Back to the editor' });
+      expect(returnedBack).toHaveFocus();
+      fireEvent.click(returnedBack);
+      expect(slot).toHaveFocus();
+      expect(onCommand).not.toHaveBeenCalled();
+    } finally {
+      queryClient.removeQueries({ queryKey: ['editor-picker-allowlist', 'game-1', 'user-1'] });
+    }
   });
 
   it.each([
@@ -1430,6 +1692,7 @@ describe('StudioMenu', () => {
     expect(screen.getByRole('button', { name: /Tasks, 3 open/ })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
     expect(screen.getByRole('list', { name: 'Build progress' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Open activity views' })).toHaveAttribute('href', '/all/activity');
     const moon = screen.getByRole('group', { name: 'Moon Vault builds' });
     expect(moon).toHaveTextContent('Choose the moon gatePausedWaiting for your answer');
     expect(moon).toHaveTextContent('Paint the observatoryParked');
@@ -1466,14 +1729,23 @@ describe('StudioMenu', () => {
       id: 'job-budget',
       aiurRepo: 'acme/games',
       aiurIssueNumber: 213,
+      state: 'paused_budget',
       pausedReason: 'budget_exhausted',
       plan: { title: 'Light the beacon' },
+    });
+    const reservation = runningJob({
+      id: 'job-reservation',
+      aiurRepo: 'acme/games',
+      aiurIssueNumber: 214,
+      state: 'paused_budget',
+      pausedReason: 'over_reservation',
+      plan: { title: 'Open the dam' },
     });
     const unfiled = runningJob({ id: 'job-unfiled', aiurIssueNumber: null, plan: { title: 'Dig the moat' } });
     state.session = { data: { user: { id: 'user-1' } } };
     state.jobs = {
-      jobs: [building, held, budget, unfiled],
-      active: [building, held, budget, unfiled],
+      jobs: [building, held, budget, reservation, unfiled],
+      active: [building, held, budget, reservation, unfiled],
       games: [{ id: 'game-1', title: 'Moon Vault' }],
     };
     jobControls.setJobPaused.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('daemon down'));
@@ -1481,6 +1753,14 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
 
+    expect(screen.getByRole('button', { name: /Light the beacon.*Paused: budget used up/ })).toHaveAttribute(
+      'data-status',
+      'paused',
+    );
+    expect(screen.getByRole('button', { name: /Open the dam.*Paused: over reservation/ })).toHaveAttribute(
+      'data-status',
+      'paused',
+    );
     expect(screen.queryByRole('button', { name: 'Pause Light the beacon' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Resume Light the beacon' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pause Dig the moat' })).not.toBeInTheDocument();
@@ -1626,7 +1906,7 @@ describe('StudioMenu', () => {
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(fireEvent.keyDown(document, { key: 'Escape', cancelable: true })).toBe(false);
 
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();

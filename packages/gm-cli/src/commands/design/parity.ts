@@ -19,8 +19,8 @@ import sharp from 'sharp';
 import { SCENARIO_NAME } from '@ogm/contracts';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { workspaceRoot } from '../../outbox.js';
-import { inventoryFile } from '../../decision-inventory.js';
-import { reviewScreens, SCREEN } from '../../look/screens.js';
+import { inventoryFile, inventoryGameSlug, namedGameIsRoot } from '../../decision-inventory.js';
+import { DECISIONS, reviewScreens, SCREEN } from '../../look/screens.js';
 import { captureDesign, designFile, designUrl, designWidth, serveDesign } from '../../look/parity-design.js';
 import { captureLive } from '../../look/parity-live.js';
 import { scoreParityFrame, type ParityReport } from '../../look/parity-parts.js';
@@ -31,12 +31,14 @@ import { exceptionRects, maskImage, parityExceptions } from '../../look/parity-e
 import { buildFingerprint, verifyLocalBuild } from '../../look/parity-build.js';
 import { readEnvFile } from '../publish/index.js';
 import { rejectSymlinkDirectories } from '../capture/shell.js';
+import { appParity } from '../../look/parity-app.js';
 
 export const command: GmCommand = {
   name: 'design parity',
-  summary: 'compare an approved screen design with a live game',
-  usage: '--game <slug> --screen <id> [--build <id> | --dist <dir>] [--sizes 390x844,844x390] [--out <dir>]',
+  summary: 'compare an approved screen design with a live game or app route',
+  usage: '(--game <slug> | --app) --screen <id> [--build <id> | --dist <dir>] [--sizes 390x844,844x390] [--out <dir>]',
   flags: {
+    app: { type: 'boolean', help: 'capture a registered app screen' },
     game: { type: 'string', help: 'game slug' },
     screen: { type: 'string', help: 'screen id' },
     build: { type: 'string', help: 'published build id' },
@@ -49,13 +51,17 @@ export const command: GmCommand = {
       screen = flags.screen;
     if (
       args.length ||
-      typeof slug !== 'string' ||
-      !SCREEN.test(slug) ||
       typeof screen !== 'string' ||
       !SCREEN.test(screen) ||
+      (flags.app
+        ? typeof slug === 'string' || typeof flags.build === 'string'
+        : typeof slug !== 'string' || !SCREEN.test(slug)) ||
       (typeof flags.build === 'string' && typeof flags.dist === 'string')
     )
-      throw new UsageError('provide game and screen; build and dist cannot be combined', 'gm help design parity');
+      throw new UsageError(
+        'provide app or game and a screen; build and dist cannot be combined',
+        'gm help design parity',
+      );
     if (typeof flags.build === 'string' && !/^[A-Za-z0-9_-]+$/.test(flags.build))
       throw new UsageError('invalid build id', 'gm help design parity');
     const sizes = String(flags.sizes ?? '390x844,844x390')
@@ -74,20 +80,30 @@ export const command: GmCommand = {
       });
     if (sizes.length > 10 || new Set(sizes.map(({ width, height }) => `${width}x${height}`)).size !== sizes.length)
       throw new UsageError('viewport sizes must be unique and at most ten', 'gm help design parity');
-    const root = workspaceRoot(ctx.cwd),
-      game = resolve(root, 'games', slug);
+    const root = workspaceRoot(ctx.cwd);
+    if (flags.app) return appParity(ctx, root, screen, sizes, flags);
+    if (typeof slug !== 'string') throw new UsageError('provide a game', 'gm help design parity');
+    const standalone = existsSync(join(root, 'package.json')) && namedGameIsRoot(root, slug);
+    const game = standalone ? root : resolve(root, 'games', slug);
+    if (standalone) {
+      if (typeof flags.build !== 'string')
+        throw new UsageError('standalone game parity needs a published build', 'pass --build <id>');
+      if (existsSync(join(root, '.gm', 'context', 'preview.json')) && inventoryGameSlug(root, game) !== slug)
+        throw new UsageError(
+          'requested game does not match the scoped preview game',
+          'pass the registered --game slug',
+        );
+    }
+    const decisions = relative(root, join(game, DECISIONS));
     const entry = reviewScreens(game).find((item) => item.name === screen);
     if (!entry?.source || !entry.target)
-      throw new UsageError(
-        'screen needs an approved target and design source',
-        `record both in games/${slug}/review/decisions.json`,
-      );
+      throw new UsageError('screen needs an approved target and design source', `record both in ${decisions}`);
     if (entry.scenario && !SCENARIO_NAME.test(entry.scenario))
-      throw new UsageError('invalid scenario', `fix games/${slug}/review/decisions.json`);
+      throw new UsageError('invalid scenario', `fix ${decisions}`);
     const target = resolve(game, entry.target),
       source = resolve(game, entry.source);
     if (!existsSync(target) || !existsSync(source))
-      throw new UsageError('target or design source is missing', `fix games/${slug}/review/decisions.json`);
+      throw new UsageError('target or design source is missing', `fix ${decisions}`);
     const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
     const sourceHash = hash(source),
       targetHash = hash(target);
@@ -139,7 +155,7 @@ export const command: GmCommand = {
         designServer = await serveDesign(root);
         const design = designUrl(designServer.url, root, source);
         const errors = new Set<string>();
-        const recorded = parityExceptions(root, slug, screen);
+        const recorded = parityExceptions(root, slug, screen, standalone);
         for (const error of recorded.errors) errors.add(error);
         for (const { id, quote } of recorded.exceptions) ctx.out(`parity exception ${id}: "${quote}"`);
         let live = '',
@@ -320,7 +336,7 @@ export const command: GmCommand = {
         );
         if (offDesign.length)
           ctx.out(
-            `a difference the creator approved needs parity_exception for "${screen}" on an answered decision in ${relative(root, inventoryFile(root, slug))}, or on the entry that already records the approval`,
+            `a difference the creator approved needs parity_exception for "${screen}" on an answered decision in ${relative(root, inventoryFile(root, slug, standalone))}, or on the entry that already records the approval`,
           );
         return report.pass ? EXIT.ok : EXIT.failed;
       } finally {

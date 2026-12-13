@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# The release host's updater owns the stack checkout. Publish only when it is already on core main.
+set -euo pipefail
+root=$(realpath "$(dirname "${BASH_SOURCE[0]}")/../..")
+stack_marker=${OGM_EXECUTOR_DIR:+$OGM_EXECUTOR_DIR/.stack-deployed}
+git -C "$root" fetch --no-tags origin refs/heads/main:refs/remotes/origin/main
+# The updater can move HEAD before it finishes building and restarting the services.
+for attempt in {0..30}; do
+  sha=$(git -C "$root" rev-parse --verify refs/remotes/origin/main)
+  if [[ $(git -C "$root" rev-parse HEAD) == "$sha" &&
+        ( ! -e "$stack_marker" || $(<"$stack_marker") == "$sha" ) ]]; then
+    exec "$root/apps/web/tools/deploy.sh" --nightly "$sha"
+  fi
+  if ((attempt < 30)); then sleep 10; fi
+done
+printf 'nightly app deploy: stack checkout or deployed services did not reach core main (%s) within five minutes\n' "$sha" >&2
+exit 1

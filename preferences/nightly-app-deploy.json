@@ -1,0 +1,15 @@
+{
+  "id": "nightly-app-deploy",
+  "date": "2026-12-12",
+  "quote": "lets automate nightly deploy once per day max for others players",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2887",
+  "scope": "lane:ops",
+  "topic": "public-app-deploy-cadence",
+  "value": "schedule public app deploys at 05:00 Pacific, at most once per Pacific calendar day",
+  "owner_ticket": 2887,
+  "check": {
+    "kind": "review-only",
+    "reason": "Ops tests exercise the shared deploy cap and calendar. Review the production timer and manual deploy entry point on the release host."
+  },
+  "status": "active"
+}

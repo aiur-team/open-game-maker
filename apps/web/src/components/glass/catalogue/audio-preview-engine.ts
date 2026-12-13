@@ -12,13 +12,14 @@ export function waveform(buffer: AudioBuffer, bars = 56): number[] {
   return peaks;
 }
 
-/** Two preloaded sources run on the same audio clock; gain changes select the audible source. */
+/** Preview sources run on the same audio clock; gain changes select the audible source. */
 export class AudioPreviewEngine {
+  private readonly buffers: (AudioBuffer | undefined)[];
   private sources: AudioBufferSourceNode[] = [];
   private gains: GainNode[] = [];
   private startedAt = 0;
   private offset = 0;
-  private selected = 0;
+  private selected: number;
   private playing = false;
   private desiredPlaying = false;
   private looping = true;
@@ -27,9 +28,11 @@ export class AudioPreviewEngine {
 
   constructor(
     private readonly context: AudioContext,
-    readonly buffers: readonly AudioBuffer[],
+    buffers: readonly (AudioBuffer | undefined)[],
   ) {
-    if (buffers.length < 1 || buffers.length > 2) throw new RangeError('Expected one or two tracks');
+    if (buffers.length > 2 || (!buffers[0] && !buffers[1])) throw new RangeError('Expected one or two tracks');
+    this.buffers = [...buffers];
+    this.selected = buffers[0] ? 0 : 1;
   }
 
   get position(): number {
@@ -52,18 +55,7 @@ export class AudioPreviewEngine {
     this.startedAt = this.context.currentTime;
     try {
       this.buffers.forEach((buffer, index) => {
-        const source = this.context.createBufferSource();
-        this.sources.push(source);
-        const gain = this.context.createGain();
-        this.gains.push(gain);
-        source.buffer = buffer;
-        source.loop = this.looping;
-        gain.gain.value = index === this.selected ? 1 : 0;
-        source.connect(gain).connect(this.context.destination);
-        source.start(
-          this.startedAt,
-          Math.min(this.looping ? this.offset % buffer.duration : this.offset, buffer.duration),
-        );
+        if (buffer) this.startSource(index, buffer, this.startedAt, this.offset);
       });
     } catch (error) {
       this.desiredPlaying = false;
@@ -71,6 +63,16 @@ export class AudioPreviewEngine {
       throw error;
     }
     this.playing = true;
+  }
+
+  addTrack(index: number, buffer: AudioBuffer): void {
+    if (this.disposed) return;
+    if ((index !== 0 && index !== 1) || this.buffers[index]) throw new RangeError('Invalid track');
+    if (this.playing) {
+      const now = this.context.currentTime;
+      this.startSource(index, buffer, now, this.offset + (now - this.startedAt));
+    }
+    this.buffers[index] = buffer;
   }
 
   pause(): void {
@@ -89,7 +91,7 @@ export class AudioPreviewEngine {
   }
 
   select(index: number): void {
-    if (!Number.isInteger(index) || index < 0 || index >= this.buffers.length) throw new RangeError('Invalid track');
+    if (!Number.isInteger(index) || !this.buffers[index]) throw new RangeError('Invalid track');
     this.selected = index;
     const now = this.context.currentTime;
     this.gains.forEach((gain, i) => gain.gain.setValueAtTime(i === index ? 1 : 0, now));
@@ -113,17 +115,37 @@ export class AudioPreviewEngine {
     void this.context.close().catch(() => {});
   }
 
+  private startSource(index: number, buffer: AudioBuffer, when: number, offset: number): void {
+    const source = this.context.createBufferSource();
+    let gain: GainNode | undefined;
+    try {
+      gain = this.context.createGain();
+      source.buffer = buffer;
+      source.loop = this.looping;
+      gain.gain.value = index === this.selected ? 1 : 0;
+      source.connect(gain).connect(this.context.destination);
+      source.start(when, Math.min(this.looping ? offset % buffer.duration : offset, buffer.duration));
+    } catch (error) {
+      this.releaseSource(source, gain);
+      throw error;
+    }
+    this.sources[index] = source;
+    this.gains[index] = gain;
+  }
+
+  private releaseSource(source: AudioBufferSourceNode, gain?: GainNode): void {
+    try {
+      source.stop();
+    } catch {
+      // A source that failed before starting still needs disconnecting.
+    }
+    source.disconnect();
+    gain?.disconnect();
+  }
+
   private stopSources(): void {
     this.generation++;
-    this.sources.forEach((source) => {
-      try {
-        source.stop();
-      } catch {
-        // A source that failed before starting still needs disconnecting.
-      }
-      source.disconnect();
-    });
-    this.gains.forEach((gain) => gain.disconnect());
+    this.sources.forEach((source, index) => this.releaseSource(source, this.gains[index]));
     this.sources = [];
     this.gains = [];
     this.playing = false;

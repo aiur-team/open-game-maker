@@ -56,10 +56,12 @@ export function resourceResolver(
   source: string,
   rigSource: string | undefined,
   resources: readonly { path: string; url: string }[],
+  rigResources: readonly { path: string; url: string }[] = [],
 ) {
   const sourceUrl = new URL(source, window.location.href);
   const rigUrl = rigSource ? new URL(rigSource, window.location.href).href : undefined;
   const allowed = new Map(resources.map((resource) => [new URL(resource.path, sourceUrl).href, resource.url]));
+  if (rigUrl) for (const resource of rigResources) allowed.set(new URL(resource.path, rigUrl).href, resource.url);
   return (requested: string) => {
     if (requested.startsWith('data:') || requested.startsWith('blob:')) return requested;
     const absolute = new URL(requested, window.location.href).href;
@@ -125,11 +127,12 @@ export class AnimationStage {
     clipName?: string,
     rigSource?: string,
     resources: readonly { path: string; url: string }[] = [],
+    rigResources: readonly { path: string; url: string }[] = [],
   ): Promise<void> {
     if (this.disposed) return;
     const generation = ++this.generation;
     const manager = new THREE.LoadingManager();
-    manager.setURLModifier(resourceResolver(url, rigSource, resources));
+    manager.setURLModifier(resourceResolver(url, rigSource, resources, rigResources));
     const loader = new GLTFLoader(manager);
     const gltf = await loader.loadAsync(url);
     let target = gltf.scene;

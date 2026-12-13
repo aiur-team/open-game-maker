@@ -22,6 +22,43 @@ is known), then the diagnosis, done-when and rules (Kevin, 2026-11-19). Reconcil
 device and quests vs. game state in the plan before anything is coded (spec v0.4). Never name the creator's private
 references (games they mentioned in the private context) in public issues: describe the quality instead.
 
+## Energy when cutting tickets
+
+Read `gm energy --json` in the planner job workspace before cutting tickets and apply the same rule as `gm-core`; it
+reads the job-start snapshot. The host Executor outside that workspace reads `/internal/jobs/by-ticket/<ticket>/bundle?fresh=1`
+using that game's existing hook bearer, `X-OGM-Preview-Token` from the job workspace's `.gm/context/preview.json`,
+and `X-OGM-Workspace` as the SHA-256 of that workspace's canonical path. Never log credentials. Save the secret-free
+bundle in private scratch, and decode it with `gm energy --json --bundle <file>`; if unavailable use Unknown. Use
+`binding` and service badges to explain the reason and reset.
+Treat a missing binding or badge as unknown, not proof of a cap. If the command fails or has no reading, use the
+Unknown rule. Set effort and model hints accordingly without choosing a provider or account.
+
+| Ring | Save | Balanced | Best |
+|---|---|---|---|
+| Healthy | Lower effort; cheaper model hint; paid generation asks the Executor first | Default effort and default model; paid generation within caps | Strongest model, high effort; paid generation within caps |
+| Limited | Lower effort; cheaper model hint; defer optional work; paid generation asks the Executor first; scope cuts via `gm decide` | Lower effort one step; keep the default model; paid generation asks the Executor first; propose scope cuts through `gm decide` | Keep model and high effort; paid generation asks the Executor first |
+| Critical | Wait for the reset before new builds | Wait for the reset before new builds | Wait for the reset before new builds |
+| Unknown | Use Balanced model choice and default effort; paid generation requires a known cap | Use Balanced model choice and default effort; paid generation requires a known cap | Use Balanced model choice and default effort; paid generation requires a known cap |
+
+At Save, paid generation always asks the Executor first, including when Energy is Unknown. At Limited every preference
+asks the Executor first for fal or ElevenLabs generation. Workers hand paid steps to the Executor in the workpad;
+before any paid call, the Executor obtains a fresh Energy reading from an authenticated job bundle for that creator
+and ticket and verifies the service cap. If the reading is unavailable, use Unknown. If aiur capacity is unavailable
+or stale, wait for a current reading before paid generation. Verify the API and every fal runner use the same resolved ledger; otherwise wait. Serialize fal submissions sharing
+that ledger with an exclusive `flock` on `<ledger>.energy.lock` (the configured `OGM_FAL_LEDGER` path, or fal3d's
+default, plus that suffix). If `<ledger>.energy-hold` exists, wait; otherwise create this hold marker before the fresh
+reading. Hold the lock for the entire fal3d run, including its final ledger write. Clear the hold marker only if it is confirmed that no paid
+submission started or after a successful run and verified booking; otherwise leave it until the Executor reconciles
+the uncertain submission. With a missing preference, ask
+the Executor for approval before paid generation even if a cap is known. At Save or Limited, wait for
+explicit approval before the paid call; a provisional choice is not approval. At Critical, wait for the reset before
+any new build or paid generation; a Critical service also waits for its reset before use. If no reset is known, wait
+with the reason. Unknown never starts paid generation without a known cap, even with approval. Use `gm decide` for player-facing scope choices with media; never ask the
+creator about providers, spending, budgets or tooling. Propose scope cuts only through `gm decide`; never cut scope
+silently. Never lower a quality gate or route around an aiur hold; wait with its reason. aiur alone chooses the provider
+and account: Codex first, Claude reserved for the Executor, OpenRouter last resort. OGM provides effort and model hints,
+not a provider choice.
+
 ## Automated tester planning
 
 When a dispatched planning ticket names this mode (the builder files it as "automated tester planning mode"), follow

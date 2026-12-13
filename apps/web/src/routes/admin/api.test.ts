@@ -1,19 +1,56 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { queryClient } from '../../app/query';
-import { adminRequest, fetchAdminBuilds } from './api';
+import { adminRequest, fetchAdminBuilds, importAdminGame, markAdminMailOpened } from './api';
 
 describe('admin requests', () => {
   afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
-  it('invalidates the role query when an admin request is rejected', async () => {
+  it('reports a rejected admin request while the role query refreshes', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('{}', { status: 403 })));
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    let finishRefresh!: () => void;
+    const refresh = new Promise<void>((resolve) => (finishRefresh = resolve));
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(refresh);
+    const onError = vi.fn();
+    const request = adminRequest('/admin/mail').catch(onError);
 
-    await expect(adminRequest('/admin/users')).rejects.toMatchObject({ status: 403 });
-    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'me'] });
+    try {
+      await vi.waitFor(() => expect(onError).toHaveBeenCalledWith(expect.objectContaining({ status: 403 })));
+      expect(invalidate).toHaveBeenCalledWith({ queryKey: ['admin', 'me'] });
+    } finally {
+      finishRefresh();
+      await request;
+    }
+  });
+
+  it('times out a stuck import or mark-opened request', async () => {
+    vi.useFakeTimers();
+    const fetch = vi.fn(() => new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetch);
+    const importGame = importAdminGame(
+      {
+        title: 'Example',
+        repo: { owner: 'example', name: 'games', path: 'games/example' },
+        daemon: { port: 4031, checkoutPath: '/srv/games' },
+        visibility: 'listed',
+        repoVisibility: 'private',
+      },
+      'u1',
+    );
+    const markOpened = markAdminMailOpened('message', 'u1');
+    const settled = Promise.allSettled([importGame, markOpened]);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+
+    expect(await settled).toEqual([
+      { status: 'rejected', reason: new Error('Request timed out') },
+      { status: 'rejected', reason: new Error('Request timed out') },
+    ]);
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 
   it('joins the build list with every game and account, not only those with builds', async () => {

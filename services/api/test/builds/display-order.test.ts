@@ -9,12 +9,13 @@ import { sweepBuilds } from '../../src/builds/publish.js';
 import { allowArchive, builtFiles, CHECK_ID, completeRun, ids, SECRET, SHA, TICKET, world } from './fixtures.js';
 
 // The second encoder pass (loading screens) waits on `gate`, standing in for the minutes it takes on a busy host.
-const encoder = vi.hoisted(() => ({ gate: null as Promise<void> | null }));
+const encoder = vi.hoisted(() => ({ gate: null as Promise<void> | null, failBeforeCards: false }));
 vi.mock('../../src/builds/display-images.js', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../src/builds/display-images.js')>();
   return {
     ...actual,
     makeDisplayImages: async (...args: Parameters<typeof actual.makeDisplayImages>) => {
+      if (encoder.failBeforeCards && !args[2]) throw new Error('encoder failed before card art');
       if ((args[2]?.length ?? 0) > 0 && encoder.gate) await encoder.gate;
       return actual.makeDisplayImages(...args);
     },
@@ -23,7 +24,13 @@ vi.mock('../../src/builds/display-images.js', async (importOriginal) => {
 
 const archiveOf = (dir: string) => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', dir, '.']);
 
-async function publishWithLoadingScreens() {
+const handheldSlots = {
+  title: { mode: 'per-ratio', variants: { 'handheld-4x3': 'media/handheld-title.png' } },
+  loading: { mode: 'per-ratio', variants: { 'handheld-4x3': 'media/shared-loading.png' } },
+  logo: { mode: 'per-ratio', variants: { desktop: 'media/shared-loading.png' } },
+};
+
+async function publishWithLoadingScreens(withHandheldSlots = false) {
   const { deps, app } = world();
   completeRun(deps);
   const dir = builtFiles();
@@ -32,6 +39,16 @@ async function publishWithLoadingScreens() {
     await sharp({ create: { width: 400, height: 200, channels: 3, background: '#0a0' } })
       .png()
       .toFile(join(dir, 'media', name));
+  if (withHandheldSlots) {
+    for (const [name, background] of [
+      ['handheld-title.png', '#a00'],
+      ['shared-loading.png', '#00a'],
+    ] as const) {
+      await sharp({ create: { width: 320, height: 240, channels: 3, background } })
+        .png()
+        .toFile(join(dir, 'media', name));
+    }
+  }
   const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8')) as Record<string, unknown>;
   writeFileSync(
     join(dir, 'manifest.json'),
@@ -39,6 +56,7 @@ async function publishWithLoadingScreens() {
       ...manifest,
       logo: 'media/logo.png',
       loading: { portrait: 'media/p.png', landscape: 'media/l.png' },
+      ...(withHandheldSlots ? { images: handheldSlots } : {}),
     }),
   );
   const archive = archiveOf(dir);
@@ -56,7 +74,13 @@ async function publishWithLoadingScreens() {
   expect(response.status).toBe(201);
   const { buildId } = (await response.json()) as { buildId: string };
   const sidecar = join(deps.config.gamesRoot, ids.game, buildId, '.ogm-display.json');
-  const read = () => JSON.parse(readFileSync(sidecar, 'utf8')) as { partial?: true; images?: Record<string, unknown> };
+  const read = () =>
+    JSON.parse(readFileSync(sidecar, 'utf8')) as {
+      pending?: true;
+      partial?: true;
+      images?: Record<string, unknown>;
+      slotImages?: unknown;
+    };
   return { deps, buildId, read };
 }
 
@@ -120,5 +144,32 @@ describe('display variants for a new build', () => {
     );
     expect(Object.keys(done.images ?? {})).toContain('media/p.png');
     await vi.waitFor(() => expect(existsSync(marker)).toBe(false));
+  });
+
+  it('preserves handheld slots through a pending retry and only encodes web variants', async () => {
+    encoder.failBeforeCards = true;
+    const { deps, read } = await publishWithLoadingScreens(true);
+    try {
+      await vi.waitFor(() =>
+        expect(deps.lines).toContainEqual(expect.objectContaining({ event: 'build_display_images_failed' })),
+      );
+      expect(read().pending).toBe(true);
+    } finally {
+      encoder.failBeforeCards = false;
+    }
+    await sweepBuilds(deps, 60_000);
+
+    const done = await vi.waitFor(
+      () => {
+        const metadata = read();
+        expect(metadata.pending).toBeUndefined();
+        expect(metadata.partial).toBeUndefined();
+        return metadata;
+      },
+      { timeout: 30_000 },
+    );
+    expect(done.slotImages).toEqual(handheldSlots);
+    expect(Object.keys(done.images ?? {})).not.toContain('media/handheld-title.png');
+    expect(Object.keys(done.images ?? {})).toContain('media/shared-loading.png');
   });
 });

@@ -3,7 +3,7 @@ import { existsSync } from 'node:fs';
 import { access, mkdir, readdir, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema, gameManifestSchema } from '@ogm/contracts';
+import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema, gameDescriptionSchema } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete, precompressBuild } from '@ogm/games-host/layout';
 import { and, eq, inArray } from 'drizzle-orm';
@@ -20,6 +20,12 @@ import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
 import { publish, registerBuild, ReleaseError, updateBuild } from '../releases/service.js';
+import {
+  recordReleaseCheck,
+  releaseCheckActor,
+  releaseCheckEnabled,
+  skipSupersededCandidates,
+} from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
 import { BadArchive, untarGz } from './untar.js';
@@ -29,7 +35,6 @@ import { makeDisplayImages, type DisplayImage } from './display-images.js';
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
 
 const SYSTEM_ACTOR = 'system:builder';
-const SYSTEM_PUBLISH_ACTOR = 'u_00000000000000000000000000';
 const SWITCH_ATTEMPTS = 3;
 
 // `.staging` never matches the games-host id pattern, so nothing under it is ever served.
@@ -146,9 +151,11 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   let switched = false;
   const checkId = await readFile(join(stagedDir(deps, jobId), 'check-id'), 'utf8').catch(() => '');
   try {
+    if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
+      throw new PublishFailure('artifact_release_gate_required');
     const staged = stagedDir(deps, jobId);
     const files = join(staged, 'build');
-    const manifest = gameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
+    const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
     if (!manifest.success) throw new PublishFailure('manifest_invalid');
     if (manifest.data.description !== undefined && !gameDescriptionSchema.safeParse(manifest.data.description).success)
       throw new PublishFailure('manifest_invalid');
@@ -197,6 +204,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
           logo: manifest.data.logo,
           logoInArt: manifest.data.logoInArt,
           loading: manifest.data.loading,
+          images: manifest.data.images,
           genres: manifest.data.genres,
           description: manifest.data.description,
           tags: manifest.data.tags,
@@ -235,7 +243,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       .from(schema.branches)
       .where(eq(schema.branches.id, published.branchId))
       .get();
-    let publishResult: 'published' | 'skipped' | 'skipped_private' | 'failed' =
+    let publishResult: 'pending' | 'published' | 'skipped' | 'skipped_private' | 'failed' =
       checkId &&
       game?.visibility === 'private' &&
       game.releaseState === 'released' &&
@@ -253,12 +261,15 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         reason: 'legacy_hook',
       });
     }
-    if (checkId && game?.visibility === 'listed' && branch?.name === 'main') {
+    if (checkId && branch?.name === 'main' && releaseCheckEnabled(deps)) {
+      recordReleaseCheck(deps, published.buildId, 'pending');
+      publishResult = 'pending';
+    } else if (checkId && game?.visibility === 'listed' && branch?.name === 'main') {
       try {
         await publish(deps, release, {
           gameId: job.gameId,
           buildId: published.buildId,
-          actor: SYSTEM_PUBLISH_ACTOR,
+          actor: releaseCheckActor,
           requireListed: true,
           activeJobId: jobId,
         });
@@ -283,6 +294,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     }
     if (checkId)
       deps.db.update(schema.publishChecks).set({ publishResult }).where(eq(schema.publishChecks.id, checkId)).run();
+    if (publishResult === 'pending') skipSupersededCandidates(deps, published.branchId);
 
     if (publishResult === 'failed') {
       settle(deps, jobId, 'failed', errors);
@@ -405,7 +417,9 @@ async function writeDisplayImages(target: string, manifest: DisplayManifest): Pr
     manifest.loading
       ? [...(manifest.loading.portrait ? [manifest.loading.portrait] : []), manifest.loading.landscape]
       : [],
-    Object.values(manifest.images ?? {}).flatMap((slot) => Object.values(slot.variants ?? {})),
+    Object.values(manifest.images ?? {}).flatMap((slot) =>
+      Object.entries(slot.variants ?? {}).flatMap(([viewport, path]) => (viewport === 'handheld-4x3' ? [] : [path])),
+    ),
     Object.keys(cards),
   );
   await publishDisplayImages(target, manifest, cards, rest, false);

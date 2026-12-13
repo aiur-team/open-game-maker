@@ -251,7 +251,7 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   await page.goto('/all?test&spotlight=g_2');
 
   const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
-  const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
   const create = page.getByRole('button', { name: 'New game' });
   const close = page.getByRole('button', { name: 'Close game' });
   await expect(play).toBeEnabled({ timeout: 30_000 });
@@ -262,6 +262,10 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
     const box = (await target.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(50);
   }
+  const playBox = (await play.boundingBox())!;
+  const editBox = (await edit.boundingBox())!;
+  expect(editBox.width).toBeCloseTo(playBox.width, 0);
+  expect(editBox.height).toBeCloseTo(playBox.height, 0);
   expect((await close.boundingBox())!.height).toBeGreaterThanOrEqual(40);
 
   await close.click();
@@ -450,7 +454,7 @@ test('wraps landscape tags without replacing the game actions', async ({ page })
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/all?test&spotlight=g_2');
   const play = page.getByRole('button', { name: 'Play Goblin Cellar' });
-  const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
   await expect(play.locator('svg')).toBeVisible();
   await expect(edit.locator('svg')).toBeVisible();
   await expect(play.getByText('Play', { exact: true })).toHaveCount(0);

@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createServer } from 'node:http';
+import { createHash } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { command } from '../src/commands/qa/health-check.js';
@@ -23,6 +24,17 @@ import {
   recordCaptureInterval,
   redactHealthText,
 } from '../src/qa-health-check.js';
+
+const { launchWebkit } = vi.hoisted(() => ({ launchWebkit: vi.fn() }));
+vi.mock('@ogm/gm-verify', () => ({
+  acquireSlot: async () => ({ release() {} }),
+  launchWebkit,
+  pageExceededMemory: async () => false,
+}));
+vi.mock('../src/qa-frame-control.js', () => ({
+  measureBlankFrameRate: async () => 60,
+  measureRenderedFrameRate: async () => 60,
+}));
 
 describe('health check diagnostics', () => {
   it('compares a valid frame path without returning its untrusted segments', () => {
@@ -240,6 +252,122 @@ describe('health check diagnostics', () => {
         ['missing owner session'],
       ]);
     } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+  it.each([
+    { base: '/d/g1/b1/grant/', file: 'assets/cache-plan.json', required: false },
+    { base: '/g/g1/b1/', file: 'assets/cache-plan.json', required: false },
+    { base: '/d/g1/b1/grant/', file: 'assets/startup.js', required: true },
+    { base: '/d/g1/b1/grant/', file: 'assets/cache-plan.json', required: false, startupError: true },
+  ])('records evidence from $base for $file', async ({ base, file, required, startupError }) => {
+    const root = mkdtempSync(join(tmpdir(), 'health-release-'));
+    const app = 'https://app.example.test';
+    const games = 'https://games.example.test';
+    const entry = `${games}${base}index.html`;
+    const trace = startupError ? [] : [{ ms: 100, dir: 'in', t: 'error', n: 1 }];
+    const startupMessage = 'startup failed for fixture-session';
+    try {
+      writeFileSync(join(root, 'api.env'), `OGM_APP_ORIGIN=${app}\nOGM_GAMES_ORIGIN=${games}\n`);
+      writeFileSync(
+        join(root, 'qa-health-player.env'),
+        'OGM_QA_SESSION_COOKIE_NAME=session\nOGM_QA_SESSION_COOKIE=fixture-session\n',
+        { mode: 0o600 },
+      );
+      const listeners = new Map<string, (event: unknown) => void>();
+      let reportError: ((source: unknown, message: unknown) => void) | undefined;
+      const respond = (url: string, status: number, navigation = false) =>
+        listeners.get('response')!({
+          url: () => url,
+          status: () => status,
+          ok: () => status === 200,
+          request: () => ({ method: () => 'GET', isNavigationRequest: () => navigation }),
+          headers: () => (status === 404 ? { 'x-ogm-artifact-status': 'missing' } : {}),
+          json: async () => ({ buildId: 'b1', releaseId: 'r1' }),
+        });
+      const tile = {
+        filter: () => tile,
+        and: () => tile,
+        locator: () => tile,
+        first: () => tile,
+        tap: async () => {},
+      };
+      const mainFrame = { parentFrame: () => null, url: () => `${app}/g/g1` };
+      const gameFrame = { parentFrame: () => mainFrame, url: () => entry };
+      const page = {
+        on: (event: string, listener: (payload: unknown) => void) => listeners.set(event, listener),
+        goto: async () => {},
+        locator: () => tile,
+        waitForURL: async () => {
+          respond(`${app}/api/v1/games/g1/published`, 200);
+          respond(entry, 200, true);
+          respond(`${games}${base}${file}`, 404);
+          listeners.get('console')!({
+            type: () => 'error',
+            text: () => 'Failed to load resource: the server responded with a status of 404',
+          });
+          if (startupError && reportError) {
+            reportError({ page, frame: mainFrame }, 'unrelated shell error');
+            reportError(
+              { page, frame: { ...gameFrame, url: () => `${games}/g/g1/other/index.html` } },
+              'other build error',
+            );
+            reportError({ page, frame: gameFrame }, startupMessage);
+          }
+        },
+        getByRole: () => ({ isVisible: async () => true }),
+        evaluate: vi
+          .fn()
+          .mockResolvedValueOnce({
+            me: { user: { id: 'player' }, capability: 'player', platformRole: 'none' },
+            game: { ownerId: 'owner' },
+          })
+          .mockResolvedValueOnce({ bridge: 'error', trace }),
+        mainFrame: () => mainFrame,
+        frames: () => (startupError ? [mainFrame] : [mainFrame, gameFrame]),
+        screenshot: async () => {},
+      };
+      launchWebkit.mockResolvedValue({
+        newContext: async () => ({
+          addCookies: async () => {},
+          addInitScript: async () => {},
+          exposeBinding: async (_name: string, binding: typeof reportError) => {
+            reportError = binding;
+          },
+          route: async () => {},
+          newPage: async () => page,
+          close: async () => {},
+        }),
+        close: async () => {},
+      });
+      const ctx = {
+        cwd: root,
+        env: { OGM_ENV_DIR: root },
+        config: { runtimeDir: root },
+        out() {},
+      } as GmContext;
+      expect(
+        await command.run(ctx, ['g1', 'b1'], { role: 'player', device: 'iphone', out: 'out', 'expect-build': true }),
+      ).toBe(1);
+      expect(JSON.parse(readFileSync(join(root, 'out/health-check.json'), 'utf8'))).toMatchObject({
+        trace,
+        observedReleaseIds: ['r1'],
+        observedBuild: 'b1',
+        buildDocumentLoaded: true,
+        releaseTransportFailed: false,
+        missingBuildFiles: required ? [file] : [],
+        gameFrameFaults: startupError
+          ? [createHash('sha256').update('startup failed for <redacted>').digest('hex')]
+          : [],
+        failures: [
+          ...(startupError ? ['the game frame reported an uncaught JavaScript error'] : []),
+          'the shell shows Try again',
+          ...(required ? [expect.stringContaining('game asset HTTP 404:')] : []),
+        ],
+        httpErrors: [expect.stringContaining(file)],
+      });
+    } finally {
+      launchWebkit.mockReset();
       rmSync(root, { recursive: true, force: true });
     }
   });

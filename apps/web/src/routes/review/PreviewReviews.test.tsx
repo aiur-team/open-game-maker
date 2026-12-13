@@ -1,12 +1,12 @@
 import { QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { queryClient } from '../../app/query';
 import { api } from '../../lib/api/client';
 import { PreviewCard } from './PreviewReviews';
 import { rawControls } from '../../test/library-controls';
 
-const gate = vi.hoisted(() => ({ checked: true }));
+const gate = vi.hoisted(() => ({ checked: true, pending: false, failed: false }));
 vi.mock('../../features/commands-inbox/review-play-gate', () => ({ useReviewPlayGate: () => gate }));
 
 const frame = vi.hoisted(() => ({ mount: vi.fn(), dispose: vi.fn() }));
@@ -16,6 +16,8 @@ vi.mock('../../lib/api/client', () => ({ api: vi.fn(async () => ({ rev: 0, doc: 
 afterEach(() => {
   cleanup();
   gate.checked = true;
+  gate.pending = false;
+  gate.failed = false;
   queryClient.clear();
   vi.clearAllMocks();
 });
@@ -40,10 +42,14 @@ it('sends checked re-review with a standalone approval without a note', async ()
 });
 
 it('remounts the playable preview when a pending delivery changes the controls', async () => {
-  frame.mount.mockImplementation(({ container }: { container: HTMLElement }) => {
-    container.append(document.createElement('iframe'));
-    return { dispose: frame.dispose };
-  });
+  let onState!: (state: { bridgeState: 'ready'; firstFrame: boolean; dropped: number }) => void;
+  frame.mount.mockImplementation(
+    ({ container, onState: update }: { container: HTMLElement; onState: typeof onState }) => {
+      onState = update;
+      container.append(document.createElement('iframe'));
+      return { dispose: frame.dispose };
+    },
+  );
   const buildId = 'preview-00000000-0000-0000-0000-000000000000';
   const preview = { ticket: '12', buildId, accessId: 'access', createdAt: '2026-01-01' };
   const view = render(
@@ -52,6 +58,8 @@ it('remounts the playable preview when a pending delivery changes the controls',
     </QueryClientProvider>,
   );
   await waitFor(() => expect(frame.mount).toHaveBeenCalledTimes(1));
+  act(() => onState({ bridgeState: 'ready', firstFrame: true, dropped: 0 }));
+  expect(document.querySelector('.review-deck-playable')).toHaveAttribute('data-qa-preview-state', 'ready');
   view.rerender(
     <QueryClientProvider client={queryClient}>
       <PreviewCard
@@ -62,6 +70,7 @@ it('remounts the playable preview when a pending delivery changes the controls',
     </QueryClientProvider>,
   );
   await waitFor(() => expect(frame.mount).toHaveBeenCalledTimes(2));
+  expect(document.querySelector('.review-deck-playable')).toHaveAttribute('data-qa-preview-state', 'loading');
   expect(frame.dispose).toHaveBeenCalledTimes(1);
   expect(document.querySelector('.review-deck-playable-frame iframe')).not.toBeNull();
   expect(screen.getByDisplayValue('Fix it')).toHaveAttribute('readonly');
@@ -108,6 +117,46 @@ it('does not mount an unchecked preview', async () => {
   );
   expect(await screen.findByText('Not checked on iPhone')).toBeVisible();
   expect(frame.mount).not.toHaveBeenCalled();
+  expect(document.querySelector('.review-deck-playable')).toHaveAttribute('data-qa-preview-state', 'unchecked');
+});
+
+it('reports a pending play check as loading', async () => {
+  gate.checked = false;
+  gate.pending = true;
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PreviewCard
+        gameId="g"
+        preview={{ ticket: '12', buildId: 'preview-1', accessId: 'access', createdAt: '2026-01-01' }}
+      />
+    </QueryClientProvider>,
+  );
+  await screen.findByText('Not checked on iPhone');
+  expect(document.querySelector('.review-deck-playable')).toHaveAttribute('data-qa-preview-state', 'loading');
+});
+
+it('reports preview loading, first frame and failure to the QA check', async () => {
+  let onState!: (state: { bridgeState: 'ready' | 'error'; firstFrame?: boolean; dropped: number }) => void;
+  frame.mount.mockImplementation((options: { onState: typeof onState }) => {
+    onState = options.onState;
+    return { dispose: frame.dispose };
+  });
+  render(
+    <QueryClientProvider client={queryClient}>
+      <PreviewCard
+        gameId="g"
+        preview={{ ticket: '12', buildId: 'preview-1', accessId: 'access', createdAt: '2026-01-01' }}
+      />
+    </QueryClientProvider>,
+  );
+  await waitFor(() => expect(frame.mount).toHaveBeenCalled());
+  const playable = document.querySelector('.review-deck-playable');
+  expect(playable).toHaveAttribute('data-qa-preview-state', 'loading');
+  act(() => onState({ bridgeState: 'ready', firstFrame: true, dropped: 0 }));
+  expect(playable).toHaveAttribute('data-qa-preview-state', 'ready');
+  act(() => onState({ bridgeState: 'error', dropped: 0 }));
+  expect(playable).toHaveAttribute('data-qa-preview-state', 'error');
+  expect(screen.getByText('The game did not load.')).toBeVisible();
 });
 
 it('builds the note, Re-review and verdicts from the UI library', () => {

@@ -24,6 +24,10 @@
       "types": "./dist/net/index.d.ts",
       "import": "./dist/net/index.js"
     },
+    "./owned-data": {
+      "types": "./dist/owned-data/index.d.ts",
+      "import": "./dist/owned-data/index.js"
+    },
     "./assets": {
       "types": "./dist/assets/index.d.ts",
       "import": "./dist/assets/index.js"
@@ -55,6 +59,10 @@
     "./input": {
       "types": "./dist/input/index.d.ts",
       "import": "./dist/input/index.js"
+    },
+    "./mini": {
+      "types": "./dist/mini/index.d.ts",
+      "import": "./dist/mini/index.js"
     },
     "./menu": {
       "types": "./dist/menu/index.d.ts",
@@ -104,6 +112,18 @@
       "types": "./dist/scenery/index.d.ts",
       "import": "./dist/scenery/index.js"
     },
+    "./shim-core": {
+      "types": "./dist/shim-core/index.d.ts",
+      "import": "./dist/shim-core/index.js"
+    },
+    "./shim-core/stage": {
+      "types": "./dist/shim-core/stage.d.ts",
+      "import": "./dist/shim-core/stage.js"
+    },
+    "./shim-freeciv": {
+      "types": "./dist/shim-freeciv/index.d.ts",
+      "import": "./dist/shim-freeciv/index.js"
+    },
     "./shim-luanti": {
       "types": "./dist/shim-luanti/index.d.ts",
       "import": "./dist/shim-luanti/index.js"
@@ -129,7 +149,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "node scripts/list-pixelfx.mjs --check && tsc -b",
     "test": "vitest run",
-    "test:browser": "tsx src/audio/fixture/build.ts && tsx src/camera/fixture/build.ts && tsx src/hd2d/fixture/build.ts && tsx src/vfx/fixture/build.ts && tsx src/three/pixel-character/fixture/build.ts && playwright test --config playwright.config.ts",
+    "test:browser": "tsx src/audio/fixture/build.ts && tsx src/camera/fixture/build.ts && tsx src/hd2d/fixture/build.ts && tsx src/vfx/fixture/build.ts && tsx src/three/pixel-character/fixture/build.ts && tsx src/mini/fixture/build.ts && playwright test --config playwright.config.ts",
     "lint": "eslint src"
   },
   "dependencies": {

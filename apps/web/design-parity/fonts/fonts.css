@@ -1,0 +1,13 @@
+@font-face {
+  font-family: Fredoka;
+  src: url('./Fredoka.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 500 700;
+}
+
+@font-face {
+  font-family: Nunito;
+  src: url('./Nunito.ttf') format('truetype');
+  font-style: normal;
+  font-weight: 600 800;
+}

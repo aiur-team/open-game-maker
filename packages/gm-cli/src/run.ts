@@ -26,6 +26,7 @@ export type RunOptions = {
 
 const ENV = {
   OGM_ASSETS_ROOT: { kind: 'path', required: false },
+  OGM_FORK_ASSET_HISTORY_DIR: { kind: 'path', required: false },
   GM_SKILLS_DIR: { kind: 'path', required: false },
   GM_EVENTS_FILE: { kind: 'path', required: false },
   GM_JOB: { kind: 'string', required: false },
@@ -127,7 +128,7 @@ export async function run(argv: string[], options: RunOptions = {}): Promise<num
           : null,
       blocklistFile: env.OGM_BLOCKLIST_FILE ? resolve(cwd, env.OGM_BLOCKLIST_FILE) : null,
       // eslint-disable-next-line no-restricted-properties -- a command's children (git, pnpm) inherit the caller's whole environment
-      env: options.env ?? process.env,
+      env: { ...(options.env ?? process.env), OGM_FORK_ASSET_HISTORY_DIR: env.OGM_FORK_ASSET_HISTORY_DIR },
       home: options.home ?? homedir(),
     };
     return await command.run(ctx, args, flags);

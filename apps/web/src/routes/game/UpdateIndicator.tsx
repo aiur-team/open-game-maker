@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { GlassButton } from '../../components/glass';
-import type { PublishedCapability } from '../../features/editor/api';
+import type { PublishedCapability, PublishedRelease } from '../../features/editor/api';
 import { getOptionalPublished } from '../../features/editor/api';
 
 export type PublishedApi = (gameId: string, etag?: string) => Promise<PublishedCapability>;
@@ -12,7 +12,7 @@ export function UpdateIndicator({
   gameId,
   initialResult,
   onError,
-  onPublishedBuild,
+  onPublishedRelease,
   onUpdate,
 }: {
   api?: PublishedApi;
@@ -20,7 +20,7 @@ export function UpdateIndicator({
   gameId: string;
   initialResult?: PublishedCapability;
   onError?(error: unknown): void;
-  onPublishedBuild?(buildId: string | undefined): void;
+  onPublishedRelease?(release: PublishedRelease | undefined): void;
   onUpdate(): void;
 }) {
   const etagRef = useRef<string | undefined>(undefined);
@@ -35,20 +35,21 @@ export function UpdateIndicator({
         initializedRef.current = false;
         baselineBuildRef.current = undefined;
         setUpdateBuildId(undefined);
-        onPublishedBuild?.(undefined);
+        onPublishedRelease?.(undefined);
         return;
       }
       if (result.etag !== undefined) etagRef.current = result.etag;
       if (result.modified) {
-        if (initializedRef.current && baselineBuildRef.current !== result.value.buildId) {
-          setUpdateBuildId(result.value.buildId);
+        const { buildId } = result.value;
+        if (initializedRef.current && baselineBuildRef.current !== buildId) {
+          setUpdateBuildId(buildId);
         }
-        baselineBuildRef.current = result.value.buildId;
+        baselineBuildRef.current = buildId;
         initializedRef.current = true;
-        onPublishedBuild?.(result.value.buildId);
+        onPublishedRelease?.(result.value);
       }
     },
-    [onPublishedBuild],
+    [onPublishedRelease],
   );
   const poll = useCallback(async () => {
     apply(await api(gameId, etagRef.current));

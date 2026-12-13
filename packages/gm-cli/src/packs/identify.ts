@@ -45,7 +45,20 @@ const EXECUTABLE = new Set([
   'vbs',
 ]);
 const ENGINE_ONLY = new Set(['meta', 'uasset', 'cs', 'asmdef']);
-const MODEL = new Set(['glb', 'gltf', 'fbx', 'obj', 'blend', 'dae', '3ds', 'stl', 'ply', 'usd', 'usdz', 'vox']);
+export const MODEL_EXTENSIONS: ReadonlySet<string> = new Set([
+  'glb',
+  'gltf',
+  'fbx',
+  'obj',
+  'blend',
+  'dae',
+  '3ds',
+  'stl',
+  'ply',
+  'usd',
+  'usdz',
+  'vox',
+]);
 const IMAGE = new Set([
   'png',
   'jpg',
@@ -84,7 +97,7 @@ async function filesUnder(root: string): Promise<string[]> {
 
 function classify(path: string): Pick<Item, 'kind' | 'subkind'> | null {
   const extension = extname(path).slice(1).toLowerCase();
-  if (MODEL.has(extension)) {
+  if (MODEL_EXTENSIONS.has(extension)) {
     if (/(^|\/)(characters?|heroes?)(\/|$)/i.test(path)) return { kind: 'model', subkind: 'character' };
     if (/(^|\/)(creatures?|monsters?)(\/|$)/i.test(path)) return { kind: 'model', subkind: 'creature' };
     if (/(^|\/)(vehicles?)(\/|$)/i.test(path)) return { kind: 'model', subkind: 'vehicle' };

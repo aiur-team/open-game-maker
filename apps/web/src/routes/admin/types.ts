@@ -71,7 +71,7 @@ export type AdminBudget = {
   accounts: AdminBudgetAccount[];
 };
 
-export type AdminGame = {
+type AdminGameSummary = {
   id: string;
   ownerId: string;
   title: string;
@@ -80,6 +80,36 @@ export type AdminGame = {
   repoVisibility: 'public' | 'private';
   createdAt: string;
   delistedAt: string | null;
+};
+
+export type AdminGame = AdminGameSummary & {
+  publishedReleaseId: string | null;
+  publishedVersion: string | null;
+};
+
+export type AdminImportGameInput = {
+  title: string;
+  ownerId?: string;
+  repo: { owner: string; name: string; path: string };
+  daemon: { port: number; checkoutPath: string };
+  visibility: AdminGame['visibility'];
+  repoVisibility: AdminGame['repoVisibility'];
+};
+
+export type AdminImportGameResult = AdminGameSummary & {
+  slug: string;
+  repo: { owner: string; name: string; url: string } | null;
+  descriptionCheck: 'declared' | 'unchecked';
+  daemon: { slug: string; port: number; repo: string; checkoutPath: string };
+};
+
+export type AdminMailMessage = {
+  id: string;
+  to: string;
+  subject: string;
+  text: string;
+  createdAt: string;
+  openedAt: string | null;
 };
 
 export type IntakeDrop = {
@@ -97,7 +127,18 @@ export type IntakeDrop = {
 export type IntakeStatus = { drops: IntakeDrop[]; parseErrors: number };
 
 export type AdminBuild = {
-  job: Pick<Job, 'id' | 'kind' | 'state' | 'usageMicroUsd' | 'createdAt' | 'updatedAt' | 'terminalAt'>;
+  job: Pick<
+    Job,
+    | 'id'
+    | 'kind'
+    | 'state'
+    | 'pausedReason'
+    | 'hardCapMicroUsd'
+    | 'usageMicroUsd'
+    | 'createdAt'
+    | 'updatedAt'
+    | 'terminalAt'
+  >;
   game: Pick<AdminGame, 'id' | 'title' | 'ownerId' | 'visibility' | 'delistedAt'>;
   member: { userId: string; email: string | null };
   retries: number;

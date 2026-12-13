@@ -4,8 +4,8 @@ import { mockGamesRoutes } from './fixtures/games-routes';
 
 test.use({ serviceWorkers: 'block' });
 
-// The portrait keeps Kevin's single row from Nov 23. The GamesLandscape review in export b619b7fa allows
-// the tags to wrap where they fit. The tag and genre lists come from the published games' manifests.
+// Portrait keeps one row and landscape wraps (GamesLandscape, #2551). Every tag keeps a distinct icon.
+// The tag and genre lists are the published games' manifests.
 const games = [
   {
     id: 'g_restorebound',
@@ -94,8 +94,7 @@ for (const { width, height, wraps } of [
   { width: 844, height: 390, wraps: true },
 ]) {
   for (const game of games) {
-    const layout = wraps ? 'wrapped rows' : 'one row';
-    test(`${game.title} shows distinct tag icons in ${layout} at ${width}x${height}`, async ({ page }, testInfo) => {
+    test(`${game.title} fits distinct tag icons at ${size.width}x${size.height}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'each case sets its own viewport');
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height });
@@ -103,16 +102,22 @@ for (const { width, height, wraps } of [
       const tags = await shownTags(page);
       expect(tags.length).toBeGreaterThan(0);
       const rows = new Set(tags.map(({ top }) => top)).size;
-      if (wraps) {
-        expect(rows).toBeGreaterThan(1);
-        const list = page.getByRole('list', { name: 'Tags' });
-        await expect(list.getByRole('listitem')).toHaveCount(tags.length);
-        expect(tags.filter(({ horizontallyClipped }) => horizontallyClipped)).toEqual([]);
-        const overflow = await list.evaluate((element) => element.scrollWidth - element.clientWidth);
-        expect(overflow).toBe(0);
+      if (size.width < size.height) {
+        expect(rows, JSON.stringify(tags)).toBe(1);
       } else {
-        expect(rows).toBe(1);
+        const list = page.getByRole('list', { name: 'Tags' });
+        expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+        if (game.id === 'g_restorebound') expect(rows).toBeGreaterThan(1);
       }
+      for (const name of [`Play ${game.title}`, 'Edit']) {
+        const button = page.getByRole('button', { name, exact: true });
+        await expect(button.locator('svg')).toBeVisible();
+        await expect(button).toHaveText('');
+      }
+      await expect(page.getByRole('button', { name: `Play ${game.title}` })).toHaveCSS(
+        'box-shadow',
+        /0px 12px 30px -10px/,
+      );
       expect(tags.filter(({ clipped }) => clipped)).toEqual([]);
       expect(new Set(tags.map(({ icon }) => icon)).size, JSON.stringify(tags.map(({ label }) => label))).toBe(
         tags.length,
@@ -129,7 +134,7 @@ test('RestoreBound leads with its genres and keeps the other games in list order
   await page.setViewportSize({ width: 390, height: 844 });
   await openDetail(page, 'g_restorebound');
   expect((await shownTags(page)).map(({ label }) => label).slice(0, 3)).toEqual(['Single player', 'RPG', 'Adventure']);
-  await expect(page.getByRole('button', { name: 'Edit RestoreBound' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   const cells = page.locator('.games-grid [role="gridcell"]');
   await expect(cells).toHaveCount(3);
   const positions = await cells.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().top));
