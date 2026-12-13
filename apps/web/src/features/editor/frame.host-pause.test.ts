@@ -16,6 +16,7 @@ function mount(
   onRootRequest = vi.fn(),
   container = document.createElement('div'),
   menu: Pick<MountGameFrameOptions, 'isHostMenuOpen' | 'canHandleGamepadStart' | 'hostBack' | 'allowGamepadBack'> = {},
+  { manualAutoSave }: { manualAutoSave?: boolean } = {},
 ) {
   const listeners = new Map<string, (payload: never) => void>();
   const stops = new Map<string, () => void>();
@@ -54,7 +55,12 @@ function mount(
   expect(options?.capabilities.includes('host.back')).toBe(menu.hostBack !== false);
   expect(options?.capabilities.includes('host.pause')).toBe(onPauseRequest !== null);
   expect(options?.capabilities.includes('host.menuResume')).toBe(onPauseRequest !== null);
-  options?.onReady?.({ id: 'blobs', title: 'Blobs', inputs: { actions: {} } } as GameManifest, []);
+  options?.onReady?.(
+    { id: 'blobs', title: 'Blobs', inputs: { actions: {} } } as GameManifest,
+    [],
+    false,
+    manualAutoSave,
+  );
   const tell = (visible: boolean) => listeners.get('host.pause.visible')?.({ visible } as never);
   const tellBack = (enabled: boolean, label?: string) => listeners.get('host.back')?.({ enabled, label } as never);
   const requestPause = () => listeners.get('host.pause')?.({} as never);
@@ -87,8 +93,9 @@ it('relays pause requests only while the frame is mounted', () => {
   expect(onPauseRequest).toHaveBeenCalledOnce();
 });
 
-it('relays the controller system pause through the mounted frame pause handler', () => {
-  const { controller, onPauseRequest, options } = mount();
+it('publishes manual Auto save support and relays controller pause on the same frame', () => {
+  const { controller, onPauseRequest, options } = mount(vi.fn(), vi.fn(), undefined, {}, { manualAutoSave: true });
+  expect(controller.state().manualAutoSave).toBe(true);
   options!.onSystemButton!('pause', systemStart);
   expect(onPauseRequest).toHaveBeenCalledOnce();
   controller.dispose();

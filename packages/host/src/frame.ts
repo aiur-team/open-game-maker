@@ -62,7 +62,12 @@ export type GameFrameOptions = GameFrameSource & {
   inputProfile?: InputProfile;
   onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
   role: () => Role;
-  onReady?: (manifest: GameManifest, marks: [string, number][], startupHold?: boolean) => void;
+  onReady?: (
+    manifest: GameManifest,
+    marks: [string, number][],
+    startupHold?: boolean,
+    manualAutoSave?: boolean,
+  ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
   onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
@@ -99,7 +104,7 @@ export interface GameFrame {
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
   captureReport(): Promise<string | undefined>;
-  captureSave(): Promise<HostPayload<'save.restore'>>;
+  captureSave(payload?: HostPayload<'save.capture'>): Promise<HostPayload<'save.restore'>>;
   captureReplay(): Promise<ReplayRecord | undefined>;
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
@@ -451,7 +456,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
-  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold }) => {
+  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave }) => {
     if (!textEntryUsed) {
       if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
       void recordKeyframe();
@@ -476,7 +481,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     updateOverlayEnabled();
     viewport.sendNow();
     settings.resend();
-    options.onReady?.(normalizedManifest, marks, startupHold === true);
+    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true);
   });
   bridge.on('haptics.pulse', ({ pattern }) => haptics.pulse(pattern));
   bridge.on('save.write', (payload) => options.onSaveWrite?.(payload));

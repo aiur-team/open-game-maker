@@ -30,10 +30,10 @@ export function storeSaveWrite(
 }
 
 export function saveSlotLabel(slotId: SaveSlotId): string {
-  return slotId === 'auto' ? 'Auto save' : `Save slot ${slotId}`;
+  return slotId === 'auto' ? 'Auto save' : `Slot ${slotId}`;
 }
 
 /** A slot the running build can read: written by this build, or the one version older that its `migrate` upgrades. */
-export function saveSlotLoadable(slot: SaveSlot | undefined): boolean {
+export function saveSlotLoadable(slot: Pick<SaveSlot, 'status'> | undefined): boolean {
   return slot !== undefined && (slot.status === 'ok' || slot.status === 'needs_migration');
 }

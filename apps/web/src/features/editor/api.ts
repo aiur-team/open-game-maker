@@ -27,6 +27,7 @@ import {
 import { PatchTooLargeError, validatePatches } from '@ogm/design-log/browser';
 
 import { api, ApiError, apiFetch, sse } from '../../lib/api/client';
+import { withDeadline } from '../../lib/api/deadline';
 import { createStableId } from './transactions';
 
 export function requestDraftGrant(gameId: string, buildId: string, snapshotId?: string): Promise<{ grant: string }> {
@@ -357,18 +358,49 @@ export function listJobs(gameId: string): Promise<{ jobs: MemberJob[] }> {
 export function getOptionalSaves(
   gameId: string,
   query?: SaveListQuery,
+  expectedUserId?: string,
 ): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
-  return optionalApi(query === undefined ? savesPath(gameId) : savesListPath(gameId, query));
+  const path = query === undefined ? savesPath(gameId) : savesListPath(gameId, query);
+  return saveRequest((signal) =>
+    optionalApi(path, { signal, cache: 'no-store', headers: saveAccountHeaders(expectedUserId) }),
+  );
 }
 
-/** The branch (`main` or a branch id) and build the player is running; the API records both on each save. */
-export type SaveContext = { branch: string; buildId: string };
+export type SaveContext = {
+  /** The branch (`main` or a branch id) and build the player is running. */
+  branch: string;
+  buildId: string;
+  releaseId?: string;
+  /** The account that started play, which can differ from the current browser session. */
+  expectedUserId?: string;
+  migratedFromRevision?: number;
+};
+
+function saveAccountHeaders(expectedUserId: string | undefined): Record<string, string> {
+  return expectedUserId === undefined ? {} : { 'x-ogm-expected-user-id': expectedUserId };
+}
+
+function saveRequest<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  return withDeadline(new AbortController().signal, request);
+}
 
 /** The browser has already gunzipped the body: the API serves the bytes with `content-encoding: gzip`. */
-export async function getSave(gameId: string, slotId: SaveSlot['slotId']): Promise<SaveData<unknown>> {
-  const response = await apiFetch(savesPath(gameId, slotId));
-  if (!response.ok) throw new ApiError(response.status, undefined);
-  return JSON.parse(await response.text()) as SaveData<unknown>;
+export async function getSave(
+  gameId: string,
+  slotId: SaveSlot['slotId'],
+  revision?: number,
+  expectedUserId?: string,
+): Promise<SaveData<unknown>> {
+  const path = savesPath(gameId, slotId);
+  return saveRequest(async (signal) => {
+    const response = await apiFetch(revision === undefined ? path : `${path}?revision=${revision}`, {
+      signal,
+      cache: 'no-store',
+      headers: saveAccountHeaders(expectedUserId),
+    });
+    if (!response.ok) throw new ApiError(response.status, undefined);
+    return JSON.parse(await response.text()) as SaveData<unknown>;
+  });
 }
 
 /** Takes this device's play lease, then writes one gzipped revision; `headRevision` 0 creates the slot. */
@@ -380,25 +412,36 @@ export async function putSave(
   context: SaveContext,
 ): Promise<{ revision: number }> {
   const deviceId = saveDeviceId();
-  await api(`${savesPath(gameId)}/lease`, { method: 'POST', json: { deviceId, tabId } });
-  return api(savesPath(gameId, slotId), {
-    method: 'PUT',
-    headers: {
-      'content-type': 'application/octet-stream',
-      'content-encoding': 'gzip',
-      'if-match': String(headRevision ?? 0),
-      'idempotency-key': `${deviceId}:${randomSequence()}`,
-      'x-save-schema': String(payload.saveSchemaVersion),
-      'x-save-branch': context.branch,
-      'x-save-build': context.buildId,
-      'x-save-reason': saveReason(payload),
-    },
-    body: await gzipJson({
-      saveSchemaVersion: payload.saveSchemaVersion,
-      data: payload.data,
-      thumbnail: payload.thumbnail,
+  const headers = saveAccountHeaders(context.expectedUserId);
+  await saveRequest((signal) =>
+    api(`${savesPath(gameId)}/lease`, { method: 'POST', json: { deviceId, tabId }, signal, headers }),
+  );
+  return saveRequest(async (signal) =>
+    api(savesPath(gameId, slotId), {
+      method: 'PUT',
+      signal,
+      headers: {
+        ...headers,
+        'content-type': 'application/octet-stream',
+        'content-encoding': 'gzip',
+        'if-match': String(headRevision ?? 0),
+        'idempotency-key': `${deviceId}:${randomSequence()}`,
+        'x-save-schema': String(payload.saveSchemaVersion),
+        'x-save-branch': context.branch,
+        'x-save-build': context.buildId,
+        ...(context.releaseId === undefined ? {} : { 'x-save-release': context.releaseId }),
+        'x-save-reason': saveReason(payload),
+        ...(context.migratedFromRevision === undefined
+          ? {}
+          : { 'x-save-migrated-from': String(context.migratedFromRevision) }),
+      },
+      body: await gzipJson({
+        saveSchemaVersion: payload.saveSchemaVersion,
+        data: payload.data,
+        thumbnail: payload.thumbnail,
+      }),
     }),
-  });
+  );
 }
 
 /** Keeps one named moment of play (#2330); never a save slot. */

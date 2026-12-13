@@ -63,6 +63,8 @@ export type GameFrameState = {
   bridgeState: 'connecting' | 'ready' | 'error';
   dropped: number;
   manifest?: GameManifest;
+  /** The SDK can update its fallback checkpoint when capturing a manual Auto save. */
+  manualAutoSave?: boolean;
   error?: string;
   errorCode?: string;
   /** Do not write over an existing save after startup restore failed. */
@@ -146,8 +148,8 @@ export type GameFrameController = {
   netInfo(timeoutMs?: number): Promise<unknown>;
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
   captureReport?(): Promise<string | undefined>;
-  /** The running game serialized now, for a named snapshot (#2330); rejects when the build cannot answer. */
-  captureSave?(): Promise<SaveData<unknown>>;
+  /** The running game serialized now. Rejects when the build cannot answer. */
+  captureSave?: GameFrame['captureSave'];
   /** The design most recently sent to this game frame. */
   captureDesign?(): { rev: number; buildId: string; doc: DesignDoc };
   /** Changes whenever a design update is sent, including an update to the same revision. */
@@ -494,7 +496,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           frame.send('navigation.back', {});
         }
       },
-      onReady: (manifest, marks, startupHold) => {
+      onReady: (manifest, marks, startupHold, manualAutoSave) => {
         if (current.bridgeState === 'error') return;
         /* A game built on a newer core than this app: it plays with today's controls; the note rides with any crash. */
         const ignored = unknownControlKeys(manifest.inputs.controls);
@@ -513,6 +515,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             ...current,
             bridgeState: 'ready',
             manifest,
+            manualAutoSave,
             load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
           };
           armFirstFrameTimer(loadObserved && current.load?.done ? 60_000 : 20_000);
@@ -878,7 +881,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       stopEntryVolume = onChange(() => sendEntryLevel('ogm.entry-audio.level.v1'));
     },
     captureReport: () => frame.captureReport?.() ?? Promise.resolve(undefined),
-    captureSave: () => frame.captureSave?.() ?? Promise.reject(new Error('Snapshot capture unavailable')),
+    captureSave: (payload) => frame.captureSave?.(payload) ?? Promise.reject(new Error('Snapshot capture unavailable')),
     captureDesign: () => {
       if (!appliedDesign || pendingDesign) throw new Error('Design update is not confirmed');
       return structuredClone({ ...appliedDesign, buildId: options.buildId });

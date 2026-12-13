@@ -202,6 +202,7 @@ export function GameScreen({
   const enteredForPlay = useRef(searchParams.get('mode') === 'play');
   const gamesOrigin = import.meta.env.VITE_GAMES_ORIGIN ?? 'http://127.0.0.1:10000';
   const { data: session, isPending: sessionPending } = useSession();
+  const playerId = session?.user?.id ?? '';
   const game = useQuery({
     queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
     queryFn: () => getGame(gameId),
@@ -305,6 +306,7 @@ export function GameScreen({
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const frameRef = useRef<GameFrameController | undefined>(undefined);
+  const frameReleaseId = useRef<string | undefined>(undefined);
   const frameBuildId = useRef<string | undefined>(undefined);
   const framePermit = useRef<{ frame: GameFrameController; permit?: string } | undefined>(undefined);
   useEffect(
@@ -313,13 +315,19 @@ export function GameScreen({
   );
   const awayHold = useRef(false);
   const requestEarlyRoomPause = useRef<() => void>(() => {});
-  useEarlyAwayHold(mode === 'play' && !isSlice, roomId === undefined && !snapshotId ? gameId : '', awayHold, () => {
-    setMenuOpen(true);
-    if (roomId !== undefined) {
-      requestEarlyRoomPause.current();
-      setCloseLocked(true);
-    }
-  });
+  useEarlyAwayHold(
+    mode === 'play' && !isSlice,
+    roomId === undefined && !snapshotId ? gameId : '',
+    awayHold,
+    () => {
+      setMenuOpen(true);
+      if (roomId !== undefined) {
+        requestEarlyRoomPause.current();
+        setCloseLocked(true);
+      }
+    },
+    playerId,
+  );
   const [mountedFrame, setMountedFrame] = useState<{ controller: GameFrameController; recordsPlayEvents: boolean }>();
   const frameController = mountedFrame?.controller;
   const entryWasHeld = useRef(holdingList);
@@ -378,6 +386,9 @@ export function GameScreen({
   const [adopted, setAdopted] = useState<{ gameId: string; branch: string; snapshot: DesignSnapshot }>();
   const [pendingBuild, setPendingBuild] = useState<{ snapshot: DesignSnapshot; report: ReapplyReport }>();
   const [publishedRelease, setPublishedRelease] = useState<PublishedRelease>();
+  const releaseIdAtLaunch = useEffectEvent((buildId: string) =>
+    getRunningReleaseId(gameId, buildId, design.data?.release, publishedRelease),
+  );
   const [lastSaveAt, setLastSaveAt] = useState<string>();
   /* Outlives the watcher overlay (unmounted while playing); a new frame starts its game on the default follow camera. */
   const [watcherCamera, setWatcherCamera] = useState<'follow' | 'free'>('follow');
@@ -1028,7 +1039,7 @@ export function GameScreen({
     /* After Restart, grant renewal may restore progress from the fresh run on the same isolated build. */
     const openSnapshot =
       isolatedSnapshot && !framePreview && (!snapshotRun.current.restarted || continuation) ? snapshotId : undefined;
-    const away = restoreOnStart ? readAway(gameId, snapshot.buildId) : undefined;
+    const away = restoreOnStart ? readAway(gameId, snapshot.buildId, playerId) : undefined;
     if (away) {
       awayHold.current = true;
       setMenuOpen(true);
@@ -1068,7 +1079,7 @@ export function GameScreen({
                   }),
               ...(isolatedSnapshot ? { canResume: () => resumeOrDeferSnapshot(generation) } : {}),
               ...(restoreOnStart
-                ? saveOptions(gameId, roomIdRef, menuOpenRef, away, awayHold, reportRestoreError)
+                ? saveOptions(gameId, roomIdRef, menuOpenRef, away, awayHold, reportRestoreError, playerId)
                 : openSnapshot !== undefined
                   ? snapshotRestoreOptions(
                       gameId,
@@ -1123,6 +1134,7 @@ export function GameScreen({
     }
     if (mode === 'edit') controller.setEditorMusicMuted?.(true, loadSettings());
     frameRef.current = controller;
+    frameReleaseId.current = framePreview || linkedSnapshot ? undefined : releaseIdAtLaunch(snapshot.buildId);
     frameBuildId.current = snapshot.buildId;
     framePermit.current = {
       frame: controller,
@@ -1162,6 +1174,7 @@ export function GameScreen({
     freshStart,
     gameId,
     gamesOrigin,
+    playerId,
     isolated,
     requestIsolation,
     wasmRuntime,
@@ -1936,10 +1949,11 @@ export function GameScreen({
     frameState.startupSaveError,
     snapshotLoaded,
   ]);
-  const { onSavePersisted: onAwaySavePersisted, resetAway } = useAwayPause({
+  const { onSaveSnapshot, onSavePersisted, resetAway } = useAwayPause({
     /* A slice and a snapshot run keep no away save: reopening either starts from its link again. */
     frame: mode === 'play' && !isSlice && !snapshotId ? frameController : undefined,
     gameId: isSlice || snapshotId ? '' : gameId,
+    playerId,
     buildId: isSlice || snapshotId ? undefined : runningBuildId,
     solo: roomId === undefined,
     captureSaves: hudShown && !isSlice && !snapshotId,
@@ -2135,7 +2149,7 @@ export function GameScreen({
         frameState.manifest !== undefined &&
         frameSnapshot !== undefined ? (
           <PlatformHud
-            key={`platform-hud-${gameId}`}
+            key={`platform-hud-${gameId}-${playerId}`}
             build={build}
             frame={frameRef.current}
             gameId={gameId}
@@ -2156,14 +2170,21 @@ export function GameScreen({
             pauseName={room.snapshot?.matchPause?.name}
             resumeAt={room.snapshot?.matchPause?.resumeAt}
             serverOffsetMs={room.snapshot?.serverOffsetMs}
-            saveContext={{ branch, buildId: runningBuildId ?? frameSnapshot.buildId }}
+            saveContext={{
+              branch,
+              buildId: runningBuildId ?? frameSnapshot.buildId,
+              ...(frameReleaseId.current === undefined ? {} : { releaseId: frameReleaseId.current }),
+              expectedUserId: playerId,
+            }}
             hideDownload={isSlice || !!snapshotId || !!activePreview}
             saves={!isSlice && !snapshotId && frameState.manifest.saves}
             saveWritesDisabled={frameState.startupSaveError}
             manualLoadDisabled={frameState.startupRecoveryUnavailable}
             setCloseLocked={setCloseLocked}
-            onSavePersisted={onAwaySavePersisted}
+            onSaveSnapshot={onSaveSnapshot}
+            onSavePersisted={onSavePersisted}
             manualSaveSlots={frameState.manifest.manualSaveSlots}
+            manualAutoSave={frameState.manualAutoSave}
             saveSchema={frameState.manifest.saveSchema}
             migratesFrom={frameState.manifest.migratesFrom}
             onLeave={() => void leaveRoom()}
