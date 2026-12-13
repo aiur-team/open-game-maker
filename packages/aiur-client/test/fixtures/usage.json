@@ -4,25 +4,25 @@
   "schema_version": 1,
   "ticket": { "owner": "its-everdred", "repository": "game", "identifier": "142" },
   "currency": "USD",
-  "state": "available",
+  "state": "ok",
   "authority": { "schema_version": 1, "aggregate_generation": 7 },
   "freshness": { "status": "fresh", "projected_position": 23, "ledger_position": 23 },
   "totals": {
-    "tokens": 184210,
+    "tokens": { "input": 184180, "output": 30 },
     "provider_reported": { "USD": "0.000000" },
     "api_equivalent": {
-      "amount": { "USD": "0.734512" },
-      "coverage": { "status": "complete", "known": 3, "unknown": 0, "reasons": [] }
+      "amount": { "USD": "0.7345123" },
+      "coverage": { "status": "known", "known": 3, "unknown": 0, "reasons": [] }
     }
   },
   "by_model": [
     {
       "model": "fake-1",
-      "tokens": 184210,
+      "tokens": { "input": 184180, "output": 30 },
       "provider_reported": { "USD": "0.000000" },
       "api_equivalent": {
-        "amount": { "USD": "0.734512" },
-        "coverage": { "status": "complete", "known": 3, "unknown": 0, "reasons": [] }
+        "amount": { "USD": "0.7345123" },
+        "coverage": { "status": "known", "known": 3, "unknown": 0, "reasons": [] }
       }
     }
   ],
@@ -30,22 +30,22 @@
     {
       "provider": "fake",
       "upstream_provider": "fake",
-      "tokens": 184210,
+      "tokens": { "input": 184180, "output": 30 },
       "provider_reported": { "USD": "0.000000" },
       "api_equivalent": {
-        "amount": { "USD": "0.734512" },
-        "coverage": { "status": "complete", "known": 3, "unknown": 0, "reasons": [] }
+        "amount": { "USD": "0.7345123" },
+        "coverage": { "status": "known", "known": 3, "unknown": 0, "reasons": [] }
       }
     }
   ],
   "sessions": [
     {
       "run_id": "r_8f3c",
-      "tokens": 184210,
+      "tokens": { "input": 184180, "output": 30 },
       "provider_reported": { "USD": "0.000000" },
       "api_equivalent": {
-        "amount": { "USD": "0.734512" },
-        "coverage": { "status": "complete", "known": 3, "unknown": 0, "reasons": [] }
+        "amount": { "USD": "0.7345123" },
+        "coverage": { "status": "known", "known": 3, "unknown": 0, "reasons": [] }
       },
       "by_model": [],
       "by_provider": []

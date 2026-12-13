@@ -192,11 +192,12 @@ export function assembleManifest(
     mobile: emptyPhaseTotals(),
     low: emptyPhaseTotals(),
   };
-  for (const entry of entries) {
-    for (const tier of tiers) {
+  for (const tier of tiers) {
+    const tierTotals = (totals[tier] ??= emptyPhaseTotals());
+    for (const entry of entries) {
       if (!entry.tiers.includes('*') && !entry.tiers.includes(tier)) continue;
-      totals[tier][entry.phase].bytes += entry.bytes;
-      totals[tier][entry.phase].files += 1;
+      tierTotals[entry.phase].bytes += entry.bytes;
+      tierTotals[entry.phase].files += 1;
     }
   }
   const cachePlan = cachePlanSchema.parse({

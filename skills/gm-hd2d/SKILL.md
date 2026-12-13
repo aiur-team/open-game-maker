@@ -21,13 +21,19 @@ import { createHd2d, HD2D_FOREST_DEFAULTS, pickQuality } from '@gm/sdk/hd2d';
 
 hero.setName('hero');
 const hd2d = createHd2d(
-  { phaser: { scene: this, scale: 64 } }, // 64 screen pixels per particle unit
+  { phaser: { scene: this, scale: 64 } }, // 64 world units per particle unit
   { ...HD2D_FOREST_DEFAULTS, focus: { ...HD2D_FOREST_DEFAULTS.focus, hero: 'hero' } },
   { quality: pickQuality({ dpr: devicePixelRatio, isMobile: matchMedia('(pointer: coarse)').matches, webgl: true }) },
 );
-this.events.on('update', (time: number) => hd2d.update(time));
-this.events.once('shutdown', () => hd2d.dispose());
+const updateHd2d = (time: number) => hd2d.update(time);
+this.events.on('update', updateHd2d);
+this.events.once('shutdown', () => {
+  this.events.off('update', updateHd2d);
+  hd2d.dispose();
+});
 ```
+
+Phaser keeps scene event listeners across restarts. Remove the update callback on shutdown so the next scene run updates its own HD-2D instance.
 
 ```ts
 // three.js: sprites are Mesh planes with MeshBasicMaterial; the group's scale sets the particle units

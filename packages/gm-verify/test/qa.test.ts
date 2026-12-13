@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 import type { DriveResult } from '../src/qa/drive.js';
-import { fill, journeySchema, roomJourneySchema } from '../src/qa/journey.js';
+import { fill, journeySchema, roomJourneySchema, soloJourneySchema } from '../src/qa/journey.js';
 import { groupRequests, MAX_LOOK_IMAGES, writeLookRequests, writeQaReport, type LookQuestion } from '../src/qa/look.js';
 import { clipStart, gifArgs, mp4Args, recordSize, sideBySideArgs } from '../src/qa/media.js';
 import { countdownSpread, viewportFor, type QaRoomResult } from '../src/qa/room.js';
@@ -22,10 +22,20 @@ describe('journey schema', () => {
     for (const step of [
       { do: 'pad' },
       { do: 'pad', buttons: [17] },
+      { do: 'pad', buttons: ['A'] },
       { do: 'pad', buttons: [0], holdMs: 49 },
       { do: 'pad', buttons: [0], axes: [1.1] },
     ])
       expect(() => journeySchema.parse({ name: 'x', steps: [step] })).toThrow();
+  });
+
+  it('reads a solo hardware profile and resolves named controls as part of the step', () => {
+    const journey = { name: 'handheld', profile: 'miyoo-mini-flip', steps: [{ do: 'pad', buttons: ['east', 12] }] };
+    expect(soloJourneySchema.parse(journey)).toMatchObject({
+      profile: 'miyoo-mini-flip',
+      steps: [{ buttons: ['east', 12], axes: [], holdMs: 100 }],
+    });
+    expect(() => soloJourneySchema.parse({ ...journey, profile: 'MIYOO' })).toThrow();
   });
 
   it('refuses an expect that checks nothing, so a journey cannot pass without asserting', () => {
@@ -47,6 +57,7 @@ describe('journey schema', () => {
     });
     expect(journey.kind).toBe('room');
     expect(roomJourneySchema.parse(journey)).toMatchObject({ countdownSpreadMs: 500, dropMs: 3_000, start: [] });
+    expect(() => roomJourneySchema.parse({ ...journey, profile: 'miyoo-mini-flip' })).toThrow();
   });
 
   it('fills variables and refuses an unknown one instead of typing "{code}" into the game', () => {
@@ -166,9 +177,19 @@ describe('qa report', () => {
     const report = writeQaReport(dir, rules);
     expect(report.verdict).toBe('unchecked');
     const md = readFileSync(report.path, 'utf8');
+    expect(md).toContain('## Journey solo-cpu (desktop)');
     expect(md).toContain('| click "Solo" | pass |');
     expect(md).toContain('| look: Is the board drawn? | unchecked |');
     expect(md).toContain('Unchecked: solo-cpu: clip (ffmpeg not found on PATH)');
+  });
+
+  it('names the input profile in the heading when it overrides the viewport', () => {
+    const dir = runDir();
+    const path = join(dir, 'solo-cpu', 'journey-result.json');
+    const result = JSON.parse(readFileSync(path, 'utf8')) as DriveResult;
+    writeFileSync(path, JSON.stringify({ ...result, profile: 'miyoo-mini-flip' }));
+    const report = writeQaReport(dir, []);
+    expect(readFileSync(report.path, 'utf8')).toContain('## Journey solo-cpu (miyoo-mini-flip)');
   });
 
   it('passes only when every step passed and every look was answered yes, and fails on one no', () => {
@@ -219,7 +240,7 @@ describe('qa report', () => {
     const dir = runDir([]);
     const path = join(dir, 'solo-cpu', 'journey-result.json');
     const result = JSON.parse(readFileSync(path, 'utf8')) as DriveResult;
-    result.console = [{ level: 'error', text: 'TypeError: board is undefined' }];
+    result.console = [{ level: 'error', text: 'TypeError: board is undefined', count: 1 }];
     writeFileSync(path, JSON.stringify(result));
     const report = writeQaReport(dir, []);
     expect(report.verdict).toBe('fail');

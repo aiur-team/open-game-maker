@@ -18,6 +18,7 @@ it('requires review media or a playable link for creator-facing cards', () => {
   expect(isReviewable(card('text-only'))).toBe(false);
   expect(isReviewable({ ...card('play'), play: 'https://example.test/g/demo' })).toBe(true);
   expect(isReviewable({ ...card('image'), shared: [{ kind: 'img', src: 'm/image.jpg' }] })).toBe(true);
+  expect(isReviewable({ ...card('preview'), appPreview: 'https://preview.example.test:8444/all' })).toBe(true);
 });
 
 it('keeps recent closed answers and removes old answers during the next build', () => {
@@ -55,4 +56,15 @@ it('shows a changed Command re-raised after an old pick', () => {
   const baseline = { dec_a: { at, card: old } };
   expect(selectCards([changed], [old], { dec_a: at }, at + 700_000, baseline)[0]?.ignoreSavedBefore).toBe(at);
   expect(selectCards([{ ...old, at: changed.at }], [old], { dec_a: at }, at + 700_000, baseline)).toEqual([]);
+});
+
+it('reopens an answered round when its preview URL changes', () => {
+  const at = Date.parse('2026-11-26T00:00:00Z');
+  const appPreview = 'https://preview.example.test:8444/all';
+  const old = { ...card('round'), link: appPreview, at: '2026-11-25T00:00:00Z' };
+  const changedAt = '2026-11-26T00:01:00Z';
+  const baseline = { round: { at, card: old } };
+  const select = (value: Card) => selectCards([value], [old], { round: at }, at + 700_000, baseline);
+  expect(select({ ...old, at: changedAt, appPreview })).toEqual([]);
+  expect(select({ ...old, at: changedAt, appPreview: `${appPreview}?view=review` })[0]?.ignoreSavedBefore).toBe(at);
 });

@@ -1,6 +1,6 @@
 ---
 name: gm-editor-tuning
-description: Load when gameplay values must be exposed to the editor or tuned by feel.
+description: Load for gameplay tunables, editor panels, or arena placement and playtests.
 ---
 
 # Editor tuning
@@ -27,6 +27,12 @@ and declare transient test actions with stable IDs and labels in that panel's `a
 `GameInstance.editorAction` hook; actions must not write to the design document. Expose only picks the game supports,
 including camera controls only when the game actually supports them. Retire stale controls and actions as features
 change; do not keep adding obsolete knobs. Test declared actions and live controls in the game.
+
+For positional combat testing, declare `arena.enemies` on the `arena` panel: each enemy has a stable `id`, label, and optional JSON-compatible game-owned `data`.
+Implement `GameInstance.screenToWorld` to project a normalized frame point (or return `null`), and `GameInstance.editorArena` to receive the complete layout of IDs, enemies, world positions, and opaque data; validate that data in the game.
+Show the layout on `edit`, start combat from it on `play`, restore it on `reset`, and clean up on `close`. The host retains the authored layout and restores the pre-arena serialized game state on close; when present, `canSaveNow` must allow a safe snapshot before entry. The hook is synchronous: preload assets and finish each update before returning.
+Test the hook, projection, reset, and input handoff. Holding Back/Select and Start/Menu together for one second resets a playtest; individual gamepad actions continue to reach the game.
+Arena playtests run outside multiplayer rooms; attaching a room closes the arena before the room state is applied.
 
 What to expose (Kevin 2026-11-04, spec v0.4):
 - Each system decides what it exposes, so the panel stays one cohesive, game-specific surface: thoughtfully

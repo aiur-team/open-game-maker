@@ -158,19 +158,17 @@ it('does not treat a component mentioned in a comment as library use', async () 
   expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
 });
 
-it('fails closed when linked ticket labels cannot be read for changed game code', async () => {
-  const f = fixture();
-  f.file('games/cellar/src/ui/panel.ts', 'export const text = "panel";\n');
-  f.commit();
-  f.file('bin/gh', '#!/bin/sh\necho unavailable >&2\nexit 1\n');
-  expect(await f.check()).toBe(1);
-  expect(f.errors.join('\n')).toContain('Could not read linked ticket labels');
-  f.git('rm', 'games/cellar/src/ui/panel.ts');
-  f.file('games/cellar/src/engine.ts', 'export const speed = 2;\n');
-  f.commit();
-  expect(await f.check()).toBe(1);
-  expect(f.errors.join('\n')).toContain('Could not read linked ticket labels');
-});
+it.each(['src/ui/panel.ts', 'src/engine.ts', 'assets/pause.png'])(
+  'fails closed when linked ticket labels cannot be read for a change to %s',
+  async (path) => {
+    const f = fixture();
+    f.file(`games/cellar/${path}`, 'updated file\n');
+    f.commit();
+    f.file('bin/gh', '#!/bin/sh\necho unavailable >&2\nexit 1\n');
+    expect(await f.check()).toBe(1);
+    expect(f.errors.join('\n')).toContain('Could not read linked ticket labels');
+  },
+);
 
 it('checks critique and approved exports even if the game has no library', async () => {
   const f = fixture(false);
@@ -400,7 +398,7 @@ it('checks raw colours added to declared design library sources', async () => {
   expect(f.errors.join('\n')).toContain('raw hex colour');
 });
 
-it('requires review evidence for asset-only UI changes and checks SVG colours', async () => {
+it('requires review evidence for changed UI source SVGs and checks their colours', async () => {
   const f = fixture();
   f.file('games/cellar/src/ui/icon.svg', '<svg class="gc-chip" fill="#123456"></svg>\n');
   f.commit();
@@ -408,6 +406,187 @@ it('requires review evidence for asset-only UI changes and checks SVG colours', 
   expect(await f.check()).toBe(1);
   expect(f.errors.join('\n')).toContain('Impeccable');
   expect(f.errors.join('\n')).toContain('raw hex colour');
+});
+
+it('requires library use and rejects added raw colours in instance SVG assets', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(icon, '<svg fill="#123456"></svg>\n');
+  f.commit();
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+
+  f.file(icon, '<svg class="gc-chip" fill="currentColor"></svg>\n');
+  f.commit();
+  expect(await f.check()).toBe(0);
+});
+
+it('accepts an SVG asset that references a declared library sprite', async () => {
+  const f = fixture();
+  const svg = (content: string) =>
+    `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">${content}</svg>\n`;
+  f.file(
+    'games/cellar/design/ui-library.json',
+    JSON.stringify({ gallery: 'design/ui/gallery.html', sources: ['src/ui/sprite.svg'] }),
+  );
+  f.file('games/cellar/src/ui/sprite.svg', svg('<symbol id="abc"><path d="M0 0 h1 v1 z"/></symbol>'));
+  f.commit();
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(icon, svg('<use href="../src/ui/sprite.svg#abc" fill="url(#def)"/>'));
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(icon, svg('<use xlink:href=\n  "../src/ui/sprite.svg#abc"/>'));
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(icon, '<s:svg xmlns:s="http://www.w3.org/2000/svg"><s:use href="../src/ui/sprite.svg#abc"/></s:svg>\n');
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(icon, svg('<!-- <use href="../src/ui/sprite.svg#abc"/> --><use href="../src/ui/unrelated.svg#abc"/>'));
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+
+  f.file(icon, svg('<use href="../src/ui/unrelated.svg#abc" xlink:href="../src/ui/sprite.svg#abc"/>'));
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+
+  const sprite = (width: number) => `<use\n  href="../src/ui/sprite.svg#abc"\n  width="${width}"\n/>`;
+  f.file(icon, svg(`${sprite(16)}\n<path d="M0 0 h1 v1 z"/>`));
+  f.commit();
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+
+  f.file(icon, svg(`${sprite(24)}\n<path d="M0 0 h1 v1 z"/>`));
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(icon, svg(`${sprite(16)}\n<path d="M0 0 h2 v2 z"/>`));
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('touch or use its declared UI library');
+});
+
+it('requires UI review evidence when removing an obsolete SVG asset', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/obsolete.svg';
+  f.file(icon, '<svg xmlns="http://www.w3.org/2000/svg"/>\n');
+  f.commit();
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  f.git('rm', icon);
+  f.git('commit', '-qm', 'remove obsolete SVG');
+
+  expect(await f.check()).toBe(0);
+
+  f.file('pr.md', f.body.replace(/\n## UI review[\s\S]*/, ''));
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('Impeccable');
+});
+
+it('rejects raw SVG colours when the attribute value is on the next line', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(icon, '<svg xmlns="http://www.w3.org/2000/svg" class="gc-chip"><path fill=\n  "#123456"/></svg>\n');
+  f.commit();
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  f.file(
+    icon,
+    '<svg xmlns="http://www.w3.org/2000/svg" class="gc-chip updated"><path fill=\n  "#123456"/></svg>\n<!-- <path fill="#abcdef"/> -->\n',
+  );
+  f.commit();
+  expect(await f.check()).toBe(0);
+});
+
+it('distinguishes SVG CSS resource fragments from hex colours', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file('games/cellar/src/ui/sprite.svg', '<svg><mask id="fade"><rect width="1" height="1"/></mask></svg>\n');
+  f.commit();
+  f.git('update-ref', 'refs/remotes/origin/main', 'HEAD');
+  f.file(icon, '<svg class="gc-chip">\n<style>.gc-chip { mask: url(../src/ui/sprite.svg#fade); }</style>\n</svg>\n');
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(
+    icon,
+    '<svg class="gc-chip">\n<text>url(</text>\n<style>.gc-chip { fill: url(#paint) #aabbcc; }</style>\n</svg>\n',
+  );
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+});
+
+it.each([
+  ['a multiline opening tag', '<style\n type="text/css">', '#123456'],
+  ['an external URL', '<style>', 'url(//example.test/paints.svg#fade) #123456'],
+])('checks SVG stylesheet paint after %s', async (_case, styleTag, paint) => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(icon, `<svg class="gc-chip">\n${styleTag}\n.gc-chip { fill: ${paint}; }\n</style>\n</svg>\n`);
+  f.commit();
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+});
+
+it('checks paint in a namespace-qualified SVG stylesheet', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(
+    icon,
+    '<s:svg xmlns:s="http://www.w3.org/2000/svg" class="gc-chip">\n<s:style>.gc-chip { fill: #123456; }</s:style>\n</s:svg>\n',
+  );
+  f.commit();
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+});
+
+it('accepts inline SVG token definitions in the declared library and checks other properties', async () => {
+  const f = fixture();
+  const sprite = 'games/cellar/assets/sprite.svg';
+  f.file(
+    'games/cellar/design/ui-library.json',
+    JSON.stringify({ gallery: 'design/ui/gallery.html', sources: ['assets/sprite.svg'] }),
+  );
+  f.file(sprite, '<svg style="--accent: #123456; fill: var(--accent)"/>\n');
+  f.commit();
+  expect(await f.check()).toBe(0);
+
+  f.file(sprite, '<svg style="--accent: #123456; fill: #abcdef"/>\n');
+  f.commit();
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${sprite}`);
+});
+
+it('requires critique and approved export evidence for asset-only UI changes', async () => {
+  const f = fixture();
+  const exportPath = 'games/cellar/design/ui/gallery.html';
+  f.file('games/cellar/assets/pause.png', 'updated image\n');
+  f.commit();
+  f.issue(['role:ui', 'design:approved'], `Design: ${exportPath}`);
+  f.file('pr.md', f.body.replace(/\n## UI review[\s\S]*/, ''));
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain('Impeccable');
+  expect(f.errors.join('\n')).toContain('UI review needs Design:');
+
+  f.file('pr.md', `${f.body}Design: ${exportPath}\n`);
+  expect(await f.check()).toBe(0);
+
+  f.issue(['role:visual']);
+  f.file('pr.md', f.body.replace(/\n## UI review[\s\S]*/, ''));
+  expect(await f.check()).toBe(0);
 });
 
 it('does not confuse compound CSS selectors for colours', async () => {
