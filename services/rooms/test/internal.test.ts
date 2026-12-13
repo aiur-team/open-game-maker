@@ -2,7 +2,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { LIMITS } from '@ogm/contracts';
 
-import { INTERNAL_SECRET, connect, type Harness, startHarness } from './helpers.js';
+import { INTERNAL_SECRET, connect, type Harness, startHarness, waitFor } from './helpers.js';
 
 describe('rooms internal API', () => {
   let harness: Harness;
@@ -59,6 +59,7 @@ describe('rooms internal API', () => {
     const room = harness.testServer.getRoomById(roomId);
     expect(room.state.pin.toJSON()).toEqual({ gameId: 'g_01J', branchId: 'main', buildId: 'sha256:ab12' });
     expect(room.state.maxPlayers).toBe(LIMITS.maxPlayersCeiling);
+    expect(room.state.phase).toBe('editing');
   });
 
   it('returns room options only to the internal caller', async () => {
@@ -70,8 +71,10 @@ describe('rooms internal API', () => {
       maxPlayers: 2,
       protocol: 2,
       mode: 'per-seat',
+      initialPhase: 'playing',
     });
     const { roomId } = (await created.json()) as { roomId: string };
+    expect(harness.testServer.getRoomById(roomId).state.phase).toBe('playing');
     const unauthorized = await harness.app.request(`/internal/rooms/${roomId}/options`);
     expect(unauthorized.status).toBe(401);
     const response = await harness.app.request(`/internal/rooms/${roomId}/options`, {
@@ -94,6 +97,31 @@ describe('rooms internal API', () => {
 
     expect(await health.json()).toMatchObject({ ok: true, service: 'rooms', version: 'test-version', rooms: 0 });
     expect(revoke.status).toBe(404);
+  });
+
+  it('tells the API to stop reusing a room for its departed host while its guest is still connected', async () => {
+    const created = await createRoom({
+      gameId: 'g_test',
+      branchId: 'main',
+      buildId: 'build',
+      ownerId: 'owner',
+      maxPlayers: 2,
+      protocol: 2,
+      initialPhase: 'playing',
+    });
+    const { roomId } = (await created.json()) as { roomId: string };
+    const room = harness.testServer.getRoomById(roomId);
+    const owner = await connect(harness.testServer, room, 'owner', 'owner');
+    await connect(harness.testServer, room, 'player', 'player');
+    await owner.leave();
+    await waitFor(() => room.state.seats[0]?.forfeited === true, 'owner forfeited');
+
+    const response = await harness.app.request(`/internal/rooms/${roomId}/options`, {
+      headers: { authorization: `Bearer ${INTERNAL_SECRET}` },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({ ownerCanRejoin: false });
+    expect(room.state.seats[1]?.connected).toBe(true);
   });
 
   it('revokes a connected room member through the internal route', async () => {
