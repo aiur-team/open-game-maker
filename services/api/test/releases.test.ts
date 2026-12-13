@@ -98,7 +98,11 @@ describe('release routes', () => {
       headers: asUser('u-player'),
     });
     expect(design.status).toBe(200);
-    expect(await design.json()).toMatchObject({ buildId: ids.build, doc: { globals: { 'world.gravity': 3 } } });
+    expect(await design.json()).toMatchObject({
+      buildId: ids.build,
+      branchId: ids.main,
+      doc: { globals: { 'world.gravity': 3 } },
+    });
     const legacy = await app.request(`/api/v1/games/${ids.game}/branches/main/design`, { headers: asUser('u-player') });
     expect(legacy.status).toBe(200);
     expect(await legacy.json()).toMatchObject({ rev: 1, buildId: ids.build, doc: { globals: { 'world.gravity': 3 } } });

@@ -6,14 +6,15 @@
   "scripts": {
     "build": "tsc -b",
     "start": "node dist/main.js",
-    "pretypecheck": "pnpm --filter @ogm/config build",
+    "pretypecheck": "pnpm --filter @ogm/config --filter @ogm/core-release build",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "pretest": "pnpm --filter @ogm/config build",
+    "pretest": "pnpm --filter @ogm/config --filter @ogm/core-release build",
     "test": "vitest run",
     "lint": "eslint src"
   },
   "dependencies": {
     "@octokit/auth-app": "8.3.1",
-    "@ogm/config": "workspace:*"
+    "@ogm/config": "workspace:*",
+    "@ogm/core-release": "workspace:*"
   }
 }

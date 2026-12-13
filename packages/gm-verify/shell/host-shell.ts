@@ -7,6 +7,8 @@
 import { createGameFrame } from '@gm/host';
 import type { ActionFrame, GmTestHooks } from '@ogm/contracts';
 
+import { shimConformanceShell } from './shim-conformance.js';
+
 import '../../../apps/web/src/tokens.css';
 import '../../../apps/web/src/glass-tokens.css';
 import '../../../apps/web/src/components/glass/glass.css';
@@ -19,6 +21,7 @@ const query = new URLSearchParams(location.search);
 const games = new URL(query.get('games')!);
 const build = query.get('published') === '1' ? 'published' : 'test';
 const replayEnabled = games.searchParams.get('replay') === '1';
+const conformance = query.get('shimConformance') === '1' ? shimConformanceShell() : undefined;
 
 type ReplayFrameBridge = {
   advanceTime(ms: number): Promise<unknown>;
@@ -44,9 +47,11 @@ const frame = createGameFrame({
   params: { ...Object.fromEntries(games.searchParams), capture: '1', tier: query.get('tier') ?? 'mobile' },
   mode: 'play',
   playerIndex: 0,
-  capabilities: ['host.back'],
+  capabilities: ['host.back', ...(conformance ? ['host.pause', 'host.menuResume'] : [])],
+  ...(conformance ? { startupHold: true, inputMapping: { gamepad: { a: 'south', start: 'start' } } } : {}),
   role: () => 'owner',
-  onReady: () => {
+  onReady: (_manifest, _marks, startupHold) => {
+    conformance?.ready(startupHold === true);
     Reflect.set(window, '__gmBootReady', true);
     if (!replayEnabled) return;
     const request = frame.request.bind(frame);
@@ -61,6 +66,7 @@ const frame = createGameFrame({
     Reflect.set(window, '__ogmReplayFrame', replay);
   },
   onLoad: (event) => {
+    conformance?.load(event);
     if (event.t === 'load.frame') {
       firstFrame = true;
       updateBack();
@@ -71,6 +77,8 @@ const frame = createGameFrame({
     updateBack();
   },
 });
+
+conformance?.attach(frame);
 
 frame.on('host.back', (state) => {
   backEnabled = state.enabled;

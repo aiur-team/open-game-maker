@@ -16,7 +16,7 @@ async function allows(deps: AppDeps, body: unknown): Promise<{ allowed: boolean;
     const grant = await inspectGrant(deps, request.grant, request.gameId, request.buildId);
     const allowed =
       grant.allowed && (await isComplete(buildDir(deps.config.gamesRoot, request.gameId, request.buildId)));
-    return { allowed, ...(allowed && grant.sessionBound ? { cacheable: true } : {}) };
+    return { allowed, ...(allowed && grant.cacheable ? { cacheable: true } : {}) };
   }
   const builds = publishedBuilds(deps).filter((build) => build.visibility === 'listed');
   if (typeof request.gameId === 'string' && typeof request.buildId === 'string' && request.blob === undefined) {
@@ -50,11 +50,22 @@ export default new Hono<ApiBindings>()
   })
   .post('/grant', async (c) => {
     const principal = c.get('principal');
-    const body = (await c.req.json().catch(() => null)) as { gameId?: unknown; buildId?: unknown } | null;
+    const body = (await c.req.json().catch(() => null)) as {
+      gameId?: unknown;
+      buildId?: unknown;
+      snapshotId?: unknown;
+    } | null;
     if (principal.kind !== 'user' || typeof body?.gameId !== 'string' || typeof body.buildId !== 'string')
       return c.notFound();
     const deps = c.get('deps');
-    const token = await authorizedGrant(deps, principal, body.gameId, body.buildId, c.req.raw.headers);
+    const token = await authorizedGrant(
+      deps,
+      principal,
+      body.gameId,
+      body.buildId,
+      c.req.raw.headers,
+      typeof body.snapshotId === 'string' ? body.snapshotId : undefined,
+    );
     if (!token) return c.notFound();
     return c.json(
       {

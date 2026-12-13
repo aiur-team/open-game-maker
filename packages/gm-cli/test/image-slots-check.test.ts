@@ -62,6 +62,22 @@ describe('creator-visible image slots', () => {
     expect((await checkImageSlots(root)).some((error) => error.includes('is 1920:1200'))).toBe(true);
   });
 
+  it('accepts optional 4:3 handheld title art and validates its aspect ratio', async () => {
+    const root = tempDir();
+    const variants = await viewportVariants(root);
+    const handheld = 'media/title-handheld.png';
+    await image(root, handheld, 320, 240);
+    manifest(root, {
+      images: { title: { mode: 'per-ratio', variants: { ...variants, 'handheld-4x3': handheld } } },
+    });
+    expect(await checkImageSlots(root)).toEqual([]);
+
+    await image(root, handheld, 320, 180);
+    expect(await checkImageSlots(root)).toContain(
+      'media/title-handheld.png: title handheld-4x3 is 320:180, needs the 320:240 display box',
+    );
+  });
+
   it('allows varying logo aspect ratios', async () => {
     const root = tempDir();
     await image(root, 'media/logo.png', 101, 100);

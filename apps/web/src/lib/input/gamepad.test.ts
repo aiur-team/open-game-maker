@@ -63,6 +63,21 @@ describe('gamepad poller', () => {
     expect(keys).toEqual(['start:Enter']);
   });
 
+  it('maps a fresh Start press to Escape only while menus own navigation', () => {
+    input.setPlayMode(true);
+    setButton(9, true);
+    frame(0);
+    input.setPlayMode(false);
+    frame(16);
+    expect(keys).toEqual([]);
+    setButton(9, false);
+    frame(32);
+    setButton(9, true);
+    frame(48);
+    frame(64);
+    expect(keys).toEqual(['start:Escape']);
+  });
+
   it('clicks the focused button so A activates it like a real Enter', () => {
     const click = vi.fn();
     document.querySelector('#start')!.addEventListener('click', click);
@@ -70,6 +85,29 @@ describe('gamepad poller', () => {
     frame(0);
 
     expect(click).toHaveBeenCalledOnce();
+  });
+
+  it('gives controller Escape a keyboard code without making navigation bindable', () => {
+    const keydown = vi.fn();
+    document.querySelector('#start')!.addEventListener('keydown', keydown);
+    setButton(9, true);
+    setButton(13, true);
+    frame(0);
+
+    expect(keydown).toHaveBeenNthCalledWith(1, expect.objectContaining({ key: 'Escape', code: 'Escape' }));
+    expect(keydown).toHaveBeenNthCalledWith(2, expect.objectContaining({ key: 'ArrowDown', code: '' }));
+  });
+
+  it('routes gamepad Escape past an inert HUD to the active HUD', () => {
+    document.body.insertAdjacentHTML(
+      'beforeend',
+      '<div inert><div data-gamepad-escape-target><div id="hidden" role="dialog"></div></div></div>' +
+        '<div data-gamepad-escape-target><div id="shown" role="dialog"></div></div>',
+    );
+
+    input.dispatchGamepadEscape();
+
+    expect(keys).toEqual(['shown:Escape']);
   });
 
   it('sends nothing to the menus in play mode but still hands frames to the game', () => {

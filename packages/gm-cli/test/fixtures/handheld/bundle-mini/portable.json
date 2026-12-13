@@ -1,0 +1,19 @@
+{
+  "id": "g_6a149e98-f303-46cc-b855-299a8869f330",
+  "buildId": "build_01KBYQH5YKDBPJQQHP3MZ72VQW",
+  "slug": "portable-pak-fixture",
+  "title": "Portable Pak Fixture",
+  "sdk": "0.0.0-core.531e049a4b80",
+  "profile": "mini",
+  "standard": 1,
+  "kind": "ogm",
+  "entry": "game/game.js",
+  "requires": ["canvas2d-subset"],
+  "render": { "api": "canvas2d-subset", "logical": { "w": 320, "h": 240 }, "fit": "fixed" },
+  "pad": {},
+  "budgets": {},
+  "scoreboards": [],
+  "saves": { "enabled": false, "saveSchema": 0, "maxBytes": 65536, "manualSlots": false },
+  "text": [],
+  "offlineModes": []
+}

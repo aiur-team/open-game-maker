@@ -678,22 +678,13 @@
               $('p', { class: 'playurl', text: c.play }),
             );
           if (c.playUnchecked) card.append($('p', { class: 'take', text: 'Not checked on iPhone' }));
-          if (c.link)
-            card.append(
-              c.big
-                ? $('a', {
-                    class: 'play',
-                    href: c.link,
-                    target: '_blank',
-                    rel: 'noopener',
-                    text: new URL(c.link).hostname,
-                  })
-                : $(
-                    'p',
-                    { class: 'take' },
-                    $('a', { href: c.link, target: '_blank', rel: 'noopener', text: new URL(c.link).hostname }),
-                  ),
-            );
+          for (const href of new Set([c.appPreview, c.link].filter(Boolean))) {
+            const preview = href === c.appPreview;
+            const text = preview ? 'Open app preview' : new URL(href).hostname;
+            const link = $('a', { href, target: '_blank', rel: 'noopener', text });
+            if (preview || c.big) link.className = 'play';
+            card.append(preview || c.big ? link : $('p', { class: 'take' }, link));
+          }
           const s = (ui[c.key] = { btns: [], pick: null });
           if (c.mode === 'matrix') {
             if (c.take) card.append($('p', { class: 'take', text: c.take }));

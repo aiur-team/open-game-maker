@@ -1,7 +1,7 @@
 import { resolve } from 'node:path';
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
-import { requireAssetsRoot } from '../../context.js';
-import { printSafeJson, terminalText } from '../../packs/discovery.js';
+import { printSafeJson, requireAssetsRoot } from '../../context.js';
+import { terminalText } from '../../packs/discovery.js';
 
 export const command: GmCommand = {
   name: 'packs assemble',

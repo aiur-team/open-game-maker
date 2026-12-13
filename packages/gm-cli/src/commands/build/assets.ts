@@ -10,7 +10,7 @@ import { readLock } from '../../lock.js';
 import { entrySource } from '../../resolve.js';
 import { command as checkAssetsCommand } from '../check/assets.js';
 import { buildAudio } from './assets/audio.js';
-import { budgetReport } from './assets/budget.js';
+import { budgetReport, profileBudgetReports, type ProfileBudgetReport } from './assets/budget.js';
 import {
   assetCacheDir,
   assetCacheMaxBytes,
@@ -29,9 +29,6 @@ import { buildModel } from './assets/model.js';
 import { planBuild } from './assets/plan.js';
 import type { AssetBudgetReport, BuildFailure, BuildJob, CompletedJob, FreshJobResult } from './assets/types.js';
 
-// PGS-08 supplies the Mini encoding recipes. Until then this command builds the existing tiers.
-const buildTierSchema = tierSchema.exclude(['mini']);
-
 function parseTiers(value: unknown): Tier[] {
   if (typeof value !== 'string') throw new UsageError('--tier needs a comma-separated list', 'gm build assets');
   const tiers = [
@@ -42,16 +39,20 @@ function parseTiers(value: unknown): Tier[] {
         .filter(Boolean),
     ),
   ];
-  if (tiers.length === 0 || tiers.some((tier) => !buildTierSchema.safeParse(tier).success)) {
-    throw new UsageError('--tier must contain desktop, mobile, or low', 'gm build assets --tier desktop,mobile,low');
+  if (tiers.length === 0 || tiers.some((tier) => !tierSchema.safeParse(tier).success)) {
+    throw new UsageError('--tier must contain desktop, mobile, low, or mini', 'gm build assets --tier mini');
+  }
+  if (tiers.includes('mini') && tiers.length > 1) {
+    throw new UsageError('build the mini tier separately for its sprite sheet format', 'gm build assets --tier mini');
   }
   return tiers as Tier[];
 }
 
 function parseBudget(value: unknown, tiers: Tier[]): Tier {
-  const parsed = buildTierSchema.safeParse(value);
+  if (value === undefined) return tiers.includes('mobile') ? 'mobile' : tiers[0]!;
+  const parsed = tierSchema.safeParse(value);
   if (!parsed.success)
-    throw new UsageError('--budget must be desktop, mobile, or low', 'gm build assets --budget mobile');
+    throw new UsageError('--budget must be desktop, mobile, low, or mini', 'gm build assets --budget mobile');
   if (!tiers.includes(parsed.data)) {
     throw new UsageError(`--budget ${parsed.data} is not in --tier`, `gm build assets --tier ${parsed.data}`);
   }
@@ -66,16 +67,38 @@ async function buildFresh(job: BuildJob, log: (line: string) => void): Promise<F
   return buildFont(job);
 }
 
-function printReports(ctx: Parameters<GmCommand['run']>[0], reports: AssetBudgetReport[], budgetTier: Tier): void {
-  ctx.out('tier  bytes  files  tris  gpuTexMB  maxTexture');
+function legacyViolations(report: AssetBudgetReport) {
+  return report.exceeded.filter((item) => report.phase !== 'boot' || item.metric !== 'bytes');
+}
+
+function printReports(
+  ctx: Parameters<GmCommand['run']>[0],
+  reports: AssetBudgetReport[],
+  profiles: ProfileBudgetReport[],
+  budgetTier: Tier,
+): void {
+  if (reports.length > 0) ctx.out('tier  bytes  files  tris  gpuTexMB  maxTexture');
   for (const report of reports) {
     ctx.out(
       `${report.tier} ${report.phase ?? 'boot'}  ${report.bytes}  ${report.files}  ${report.tris}  ${report.gpuTexMB.toFixed(2)}  ${report.maxTexture}`,
     );
-    for (const item of report.tier === budgetTier ? report.exceeded : []) {
+    for (const item of report.tier === budgetTier ? legacyViolations(report) : []) {
       const setting = report.setting ? ` (set ${report.setting})` : '';
       ctx.err(
         `${report.tier} budget exceeded: ${report.phase ?? 'boot'} ${item.metric} ${item.value} > ${item.limit}${setting}`,
+      );
+    }
+  }
+  ctx.out('profile  tier  bundleBytes  bootBytes');
+  for (const report of profiles) {
+    ctx.out(`${report.profile}  ${report.tier}  ${report.bundleBytes}  ${report.bootBytes}`);
+    if (report.tier !== budgetTier) continue;
+    for (const item of report.exceeded) {
+      const largest = item.largestFiles
+        .map((file) => `${file.path}${file.ids?.length ? ` [${file.ids.join(', ')}]` : ''} (${file.bytes} bytes)`)
+        .join(', ');
+      ctx.err(
+        `${report.tier} budget exceeded: ${report.profile} ${item.metric} ${item.value} bytes (budget ${item.limit}, ${item.status}). Largest files: ${largest}`,
       );
     }
   }
@@ -114,11 +137,14 @@ function reportBuildFailures(
 export const command: GmCommand = {
   name: 'build assets',
   summary: 'build tiered, content-hashed game assets and enforce budgets',
-  usage: '[--tier desktop,mobile,low] [--budget mobile] [--out public/a] [--lod] [--ktx2] [--no-cache] [--strict]',
+  usage: '[--tier desktop,mobile,low|mini] [--budget <tier>] [--out public/a] [--lod] [--ktx2] [--no-cache] [--strict]',
   example: 'build assets --tier desktop,mobile,low --budget mobile --json',
   flags: {
     tier: { type: 'string', default: 'desktop,mobile,low', help: 'comma-separated output tiers' },
-    budget: { type: 'string', default: 'mobile', help: 'tier whose limits determine the exit code' },
+    budget: {
+      type: 'string',
+      help: 'tier whose limits determine the exit code (mobile or first built tier by default)',
+    },
     out: { type: 'string', default: 'public/a', help: 'generated asset file directory inside the game repo' },
     lod: {
       type: 'boolean',
@@ -228,7 +254,7 @@ export const command: GmCommand = {
     const { manifest, cachePlan, details } = assembleManifest(
       tiers,
       results,
-      lock.assets.map((entry) => entry.id),
+      planned.jobs.flatMap((job) => job.items.map((item) => item.entry.id)),
     );
     let lazyBudgets: Record<string, { mobile?: number; desktop?: number }> = {};
     try {
@@ -247,34 +273,42 @@ export const command: GmCommand = {
           .filter((phase) => phase !== 'boot'),
       ),
     ];
-    const reports = tiers.flatMap((tier) =>
-      phases.map((phase) => {
-        const group = phase.slice('lazy:'.length);
-        const groupKey = lazyBudgets[group] ? group : group.split('-')[0]!;
-        const configured = lazyBudgets[groupKey];
-        const groupEntries = cachePlan.entries.filter((entry) =>
-          entry.ids?.some((id) => manifest.assets[id]?.phase === phase),
-        );
-        const streamOnly =
-          groupEntries.some((entry) => entry.phase === 'stream') &&
-          !groupEntries.some((entry) => entry.phase === 'ready');
-        const ceiling = streamOnly ? (tier === 'desktop' ? 64 : 32) : tier === 'desktop' ? 4 : 1.5;
-        const defaultLimit = tier === 'desktop' ? 4 : 1.5;
-        const limit =
-          phase === 'boot'
-            ? undefined
-            : (configured?.[tier === 'desktop' ? 'desktop' : 'mobile'] ?? defaultLimit * 1024 * 1024);
-        if (limit !== undefined && (!Number.isFinite(limit) || limit < 0 || limit > ceiling * 1024 * 1024))
-          throw new Error(
-            `Invalid gm.manifest.json assetBudgets.lazy.${group} ${tier} budget (maximum ${ceiling} MiB)`,
+    const reports = tiers
+      .filter((tier) => tier !== 'mini')
+      .flatMap((tier) =>
+        phases.map((phase) => {
+          const group = phase.slice('lazy:'.length);
+          const groupKey = lazyBudgets[group] ? group : group.split('-')[0]!;
+          const configured = lazyBudgets[groupKey];
+          const groupEntries = cachePlan.entries.filter((entry) =>
+            entry.ids?.some((id) => manifest.assets[id]?.phase === phase),
           );
-        const report = budgetReport(manifest, details, tier, phase, limit, cachePlan);
-        if (phase === 'boot') return report;
-        const settingTier = tier === 'desktop' ? 'desktop' : 'mobile';
-        return { ...report, setting: `gm.manifest.json assetBudgets.lazy.${groupKey}.${settingTier}` };
-      }),
-    );
+          const streamOnly =
+            groupEntries.some((entry) => entry.phase === 'stream') &&
+            !groupEntries.some((entry) => entry.phase === 'ready');
+          const ceiling = streamOnly ? (tier === 'desktop' ? 64 : 32) : tier === 'desktop' ? 4 : 1.5;
+          const defaultLimit = tier === 'desktop' ? 4 : 1.5;
+          const limit =
+            phase === 'boot'
+              ? undefined
+              : (configured?.[tier === 'desktop' ? 'desktop' : 'mobile'] ?? defaultLimit * 1024 * 1024);
+          if (limit !== undefined && (!Number.isFinite(limit) || limit < 0 || limit > ceiling * 1024 * 1024))
+            throw new Error(
+              `Invalid gm.manifest.json assetBudgets.lazy.${group} ${tier} budget (maximum ${ceiling} MiB)`,
+            );
+          const report = budgetReport(manifest, details, tier, phase, limit, cachePlan);
+          if (phase === 'boot') return report;
+          const settingTier = tier === 'desktop' ? 'desktop' : 'mobile';
+          return { ...report, setting: `gm.manifest.json assetBudgets.lazy.${groupKey}.${settingTier}` };
+        }),
+      );
+    const profileReports = profileBudgetReports(cachePlan);
     await writeIfChanged(join(manifestDir, 'budget.json'), `${JSON.stringify(reports, null, 2)}\n`, ctx.cwd);
+    await writeIfChanged(
+      join(manifestDir, 'budget-report.json'),
+      `${JSON.stringify(profileReports, null, 2)}\n`,
+      ctx.cwd,
+    );
     await writeManifest(ctx.cwd, manifestDir, manifest, cachePlan);
     const selected = reports.filter((report) => report.tier === budgetTier);
     const payload = {
@@ -282,12 +316,17 @@ export const command: GmCommand = {
       files: Object.keys(manifest.files).length,
       assets: Object.keys(manifest.assets).length,
       reports,
+      profileReports,
       cacheHits,
       cacheMisses,
     };
     ctx.emit('assets.build', payload);
-    if (ctx.json) ctx.out(JSON.stringify({ manifest, reports, cache: { hits: cacheHits, misses: cacheMisses } }));
-    else printReports(ctx, reports, budgetTier);
-    return selected.some((report) => report.exceeded.length > 0) ? EXIT.failed : EXIT.ok;
+    if (ctx.json)
+      ctx.out(JSON.stringify({ manifest, reports, profileReports, cache: { hits: cacheHits, misses: cacheMisses } }));
+    else printReports(ctx, reports, profileReports, budgetTier);
+    const profileFailed = profileReports.some(
+      (report) => report.tier === budgetTier && report.exceeded.some((item) => item.status === 'fail'),
+    );
+    return profileFailed || selected.some((report) => legacyViolations(report).length > 0) ? EXIT.failed : EXIT.ok;
   },
 };

@@ -15,6 +15,7 @@ import {
   handheldLibrarySchema,
   handheldSchemas,
   MINI_BUNDLE_MAX_BYTES,
+  MINI_PAK_HARD_MAX_BYTES,
   ogmPakManifestSchema,
   type HandheldGameStamp,
   type HandheldLibrary,
@@ -193,6 +194,14 @@ describe('handheld contract', () => {
     const library = loadJson<HandheldLibrary>('fixtures/handheld/library.json');
     const games = [{ ...library.games[0], sizeBytes: archiveSize }];
     expect(handheldLibrarySchema.safeParse({ ...library, games }).success).toBe(true);
+  });
+
+  it('accepts a Mini pak payload in the S7 warning band', () => {
+    const fixture = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
+    const entry = fixture.files['game.js']!;
+    entry.size += MINI_PAK_HARD_MAX_BYTES - fixture.sizeBytes;
+    fixture.sizeBytes = MINI_PAK_HARD_MAX_BYTES;
+    expect(ogmPakManifestSchema.parse(fixture)).toEqual(fixture);
   });
 
   it('accepts exactly the approved Mini pak dimension pairs in both schemas', () => {
