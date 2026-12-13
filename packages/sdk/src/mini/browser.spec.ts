@@ -61,10 +61,9 @@ test('rejects invalid, oversized and out-of-bundle images', async ({ page }) => 
 });
 
 test('500-sprite benchmark stays below 5% median overhead', async ({ page }, testInfo) => {
-  await openFixture(page);
-  const benchmark = await page.evaluate(() =>
-    document.querySelector('iframe')!.contentWindow!.__miniFixture.benchmark(),
-  );
+  await page.goto('/mini/host.html?benchmark');
+  await page.waitForFunction(() => document.querySelector('iframe')?.contentWindow?.__miniBenchmark !== undefined);
+  const benchmark = await page.evaluate(() => document.querySelector('iframe')!.contentWindow!.__miniBenchmark());
   await testInfo.attach('500-sprite timing', {
     body: JSON.stringify(benchmark, null, 2),
     contentType: 'application/json',
