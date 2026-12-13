@@ -586,7 +586,7 @@ export function PlatformHud({
   return (
     <div className="platform-hud">
       {runSheet ? (
-        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed>
+        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed data-gamepad-escape-target>
           <MenuPanel
             className="platform-pause-dialog"
             label={runOptions.title}
@@ -631,6 +631,7 @@ export function PlatformHud({
         <div
           className="platform-pause-shade mf mf-shade"
           data-gm-overlay-allowed
+          data-gamepad-escape-target
           onPointerDown={(event) => {
             if (event.target === event.currentTarget && page === 'pause' && !resumeAt && !resumeDisabled) onResume();
           }}
