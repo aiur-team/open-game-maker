@@ -171,6 +171,8 @@ export const CommitOp = z.discriminatedUnion('kind', [
         .regex(/^[A-Za-z0-9_-]{1,100}$/)
         .optional(),
       reconcile: z.boolean().optional(),
+      // An automated repair issue keeps one idempotency key across repeated failures of a game.
+      updateExisting: z.boolean().optional(),
     })
     .strict(),
   z

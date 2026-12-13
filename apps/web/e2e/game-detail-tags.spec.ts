@@ -4,8 +4,8 @@ import { mockGamesRoutes } from './fixtures/games-routes';
 
 test.use({ serviceWorkers: 'block' });
 
-// Kevin, 2026-11-23, on RestoreBound's detail page: "never more than 1 row of icons. make icons unique. there should
-// always be room for other thumbnails below". The tag and genre lists are the published games' manifests.
+// Portrait keeps one row and landscape wraps (GamesLandscape, #2551). Every tag keeps a distinct icon.
+// The tag and genre lists are the published games' manifests.
 const games = [
   {
     id: 'g_restorebound',
@@ -92,16 +92,30 @@ for (const size of [
   { width: 844, height: 390 },
 ]) {
   for (const game of games) {
-    test(`${game.title} shows one row of distinct tag icons at ${size.width}x${size.height}`, async ({
-      page,
-    }, testInfo) => {
+    test(`${game.title} fits distinct tag icons at ${size.width}x${size.height}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'each case sets its own viewport');
       test.setTimeout(120_000);
       await page.setViewportSize(size);
       await openDetail(page, game.id);
       const tags = await shownTags(page);
       expect(tags.length).toBeGreaterThan(0);
-      expect(new Set(tags.map(({ top }) => top)).size, JSON.stringify(tags)).toBe(1);
+      const rows = new Set(tags.map(({ top }) => top)).size;
+      if (size.width < size.height) {
+        expect(rows, JSON.stringify(tags)).toBe(1);
+      } else {
+        const list = page.getByRole('list', { name: 'Tags' });
+        expect(await list.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+        if (game.id === 'g_restorebound') expect(rows).toBeGreaterThan(1);
+      }
+      for (const name of [`Play ${game.title}`, 'Edit']) {
+        const button = page.getByRole('button', { name, exact: true });
+        await expect(button.locator('svg')).toBeVisible();
+        await expect(button).toHaveText('');
+      }
+      await expect(page.getByRole('button', { name: `Play ${game.title}` })).toHaveCSS(
+        'box-shadow',
+        /0px 12px 30px -10px/,
+      );
       expect(tags.filter(({ clipped }) => clipped)).toEqual([]);
       expect(new Set(tags.map(({ icon }) => icon)).size, JSON.stringify(tags.map(({ label }) => label))).toBe(
         tags.length,
