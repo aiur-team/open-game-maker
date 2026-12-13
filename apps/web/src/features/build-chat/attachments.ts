@@ -55,6 +55,10 @@ export function isLargeTextPaste(text: string): boolean {
   return text.length > LARGE_PASTE_CHARACTERS || text.split(/\r\n|\r|\n/).length > LARGE_PASTE_LINES;
 }
 
+export async function inlineTextAttachment(file: File): Promise<string> {
+  return `${file.name}:\n${await file.text()}`;
+}
+
 export function addPastedText(current: PendingAttachment[], text: string): PendingAttachment[] {
   const file = new File([text], 'pasted-text.txt', { type: 'text/plain' });
   const next = addAttachments(current, [file]);

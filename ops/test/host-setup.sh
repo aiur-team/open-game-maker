@@ -19,6 +19,15 @@ cat > "$fake_bin/systemctl" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$OGM_SYSTEMCTL_LOG"
+if [[ ${OGM_FAKE_FAIL_DISABLE:-0} == 1 && $* == '--user disable --now '* ]]; then exit 1; fi
+if [[ ${OGM_FAKE_FAIL_ENABLE_ONCE:-0} == 1 && $* == '--user enable --now ogm-api.socket '* && ! -e $OGM_SYSTEMCTL_LOG.failed ]]; then
+  touch "$OGM_SYSTEMCTL_LOG.failed"
+  exit 1
+fi
+if [[ $* == '--user is-active --quiet ogm-api.service' ]]; then [[ ${OGM_FAKE_API_ACTIVE:-0} == 1 ]]; exit; fi
+if [[ $* == '--user show ogm-api.service -p MainPID --value' ]]; then printf '%s\n' "${OGM_FAKE_API_PID:-0}"; exit; fi
+if [[ ${OGM_FAKE_ALL_INACTIVE:-0} == 1 && $* == '--user is-active --quiet '* ]]; then exit 1; fi
+[[ $* != "--user is-active --quiet ${OGM_FAKE_INACTIVE:-}" ]]
 EOF
 cat > "$fake_bin/sudo" <<'EOF'
 #!/usr/bin/env bash
@@ -46,6 +55,10 @@ unit_dir=$config_home/systemd/user
 [[ -x $repo/ops/bin/ogm-run ]] || fail "ogm-run should be executable"
 unit_count=$(find "$unit_dir" -maxdepth 1 -type f | wc -l)
 assert_eq "42" "$unit_count" "installer should render all forty-two unit files"
+
+# No API ports in api.env yet: no sockets, and the API keeps binding its ports itself (#2377).
+[[ ! -e $unit_dir/ogm-api.socket && ! -e $unit_dir/ogm-api-public.socket ]] || fail 'sockets need the API ports'
+assert_grep 'Skipped ogm-api.socket' "$scratch/first.out"
 
 if grep -R -Fq -- '@REPO@' "$unit_dir"; then
   fail "rendered unit files still contain @REPO@"
@@ -231,5 +244,119 @@ HOME=$home \
 expected_stop='--user disable --now ogm-api ogm-review-watchdog ogm-rooms ogm-games ogm-commit ogm-voice-host ogm-intake ogm-drive-sync ogm-mock-broker ogm-backup.timer ogm-asset-watch.timer ogm-pack-watch.timer ogm-core-bump.timer ogm-qa-new-game.timer ogm-qa-publish-review.timer ogm-qa-game-health.timer ogm-qa-game-health-retry.timer ogm-qa-catalogue-retry.timer ogm-qa-release-health.timer ogm-milestone-unblock.timer ogm-telemetry-listen'
 actual_stop=$(cat "$stop_log")
 assert_eq "$expected_stop" "$actual_stop" "stop mode should disable every enabled unit"
+
+# Socket activation (#2377): with the API ports in api.env, setup renders both sockets, stops the API once so the
+# sockets can take its ports, and enables the sockets ahead of the API.
+socket_log=$scratch/socket-systemctl.log
+socket_setup() {
+  HOME=$home \
+    XDG_CONFIG_HOME=$config_home \
+    OGM_SYSTEMCTL=$fake_bin/systemctl \
+    OGM_SYSTEMCTL_LOG=$socket_log \
+    PATH=$fake_bin:$PATH \
+    "$repo/ops/bin/ogm-host-setup.sh" "$@"
+}
+printf 'OGM_API_PORT=8787\nOGM_PUBLIC_API_PORT="8788"\n' > "$home/.config/ogm/env/api.env"
+# Ports alone are not enough: an older API must remain able to bind on rollback.
+socket_setup > "$scratch/socket-unsafe.out"
+[[ ! -e $unit_dir/ogm-api.socket ]] || fail 'sockets must not activate before the updater is guarded'
+assert_grep 'Skipped ogm-api.socket: install the API socket rollback guard' "$scratch/socket-unsafe.out"
+assert_not_grep '--user stop' "$socket_log"
+
+# A marker alone is not proof that the updater contains the guard in the rollback path.
+printf '#!/usr/bin/env bash\n# OGM_API_SOCKET_ROLLBACK_V1\n' > "$scratch/auto-update.sh"
+export OGM_AUTO_UPDATE_SCRIPT=$scratch/auto-update.sh
+socket_setup > "$scratch/socket-marker-only.out"
+[[ ! -e $unit_dir/ogm-api.socket ]] || fail 'a marker without the rollback guard must not activate sockets'
+assert_not_grep '--user stop' "$socket_log"
+
+cp "$repo/ops/test/fixtures/api-socket-updater.sh" "$scratch/auto-update.sh"
+patch --batch --fuzz=0 "$scratch/auto-update.sh" < "$repo/ops/patches/ogm-auto-update-api-socket-rollback.patch" > /dev/null
+: > "$socket_log"
+# First installation must not stop a running API whose environment still has different ports.
+mkfifo "$scratch/api-ready"
+OGM_API_PORT=8791 OGM_PUBLIC_API_PORT=8788 node -e 'console.log("ready"); setInterval(() => {}, 30000)' > "$scratch/api-ready" &
+fake_api_pid=$!
+trap 'kill "$fake_api_pid" 2>/dev/null || true; rm -rf -- "$scratch"' EXIT
+read -r _ < "$scratch/api-ready"
+if OGM_FAKE_API_ACTIVE=1 OGM_FAKE_API_PID=$fake_api_pid socket_setup > "$scratch/socket-running-port.out" 2>&1; then
+  fail 'setup stopped a running API with different ports'
+fi
+kill "$fake_api_pid" 2>/dev/null || true
+wait "$fake_api_pid" 2>/dev/null || true
+trap 'rm -rf -- "$scratch"' EXIT
+assert_not_grep '--user stop' "$socket_log"
+: > "$socket_log"
+OGM_API_PORT=8787 OGM_PUBLIC_API_PORT=8788 node -e 'console.log("ready"); setInterval(() => {}, 30000)' > "$scratch/api-ready" &
+fake_api_pid=$!
+trap 'kill "$fake_api_pid" 2>/dev/null || true; rm -rf -- "$scratch"' EXIT
+read -r _ < "$scratch/api-ready"
+OGM_FAKE_API_ACTIVE=1 OGM_FAKE_API_PID=$fake_api_pid socket_setup > "$scratch/socket.out"
+kill "$fake_api_pid" 2>/dev/null || true
+wait "$fake_api_pid" 2>/dev/null || true
+trap 'rm -rf -- "$scratch"' EXIT
+assert_grep 'ListenStream=127.0.0.1:8787' "$unit_dir/ogm-api.socket"
+assert_grep 'FileDescriptorName=internal' "$unit_dir/ogm-api.socket"
+assert_grep 'Service=ogm-api.service' "$unit_dir/ogm-api.socket"
+assert_grep 'ListenStream=127.0.0.1:8788' "$unit_dir/ogm-api-public.socket"
+assert_grep 'FileDescriptorName=public' "$unit_dir/ogm-api-public.socket"
+assert_not_grep 'Environment="PATH=' "$unit_dir/ogm-api.socket"
+assert_grep '--user stop ogm-api.service ogm-api.socket ogm-api-public.socket' "$socket_log"
+assert_grep '--user enable --now ogm-api.socket ogm-api-public.socket ogm-api ogm-review-watchdog ' "$socket_log"
+: > "$socket_log"
+socket_setup > "$scratch/socket-again.out"
+assert_not_grep '--user stop' "$socket_log"
+assert_grep '--user enable --now ogm-api.socket ogm-api-public.socket ogm-api ' "$socket_log"
+unset OGM_AUTO_UPDATE_SCRIPT
+: > "$socket_log"
+socket_setup > "$scratch/socket-saved-updater.out"
+assert_not_grep '--user disable --now' "$socket_log"
+assert_grep '--user enable --now ogm-api.socket ogm-api-public.socket ogm-api ' "$socket_log"
+: > "$socket_log"
+# A socket left inactive (an earlier run failed to bind it) stops the API again so the socket can bind.
+: > "$socket_log"
+OGM_FAKE_INACTIVE=ogm-api.socket socket_setup > "$scratch/socket-inactive.out"
+assert_grep '--user stop ogm-api.service ogm-api.socket ogm-api-public.socket' "$socket_log"
+: > "$socket_log"
+# If socket activation fails after a stop, release partial sockets and restart the API with direct binds.
+if OGM_FAKE_INACTIVE=ogm-api.socket OGM_FAKE_FAIL_ENABLE_ONCE=1 socket_setup > "$scratch/socket-enable-failed.out" 2>&1; then
+  fail 'setup should report failed socket activation'
+fi
+assert_grep '--user disable --now ogm-api.socket ogm-api-public.socket' "$socket_log"
+assert_grep '--user restart ogm-api.service' "$socket_log"
+: > "$socket_log"
+# Invalid final values must never stop a healthy API or overwrite its socket units.
+cp "$unit_dir/ogm-api.socket" "$scratch/socket-before-invalid"
+for invalid in 0 65536 8788 bad '" 8787 "'; do
+  printf 'OGM_API_PORT=8787\nOGM_API_PORT=%s\nOGM_PUBLIC_API_PORT=8788\n' "$invalid" > "$home/.config/ogm/env/api.env"
+  if socket_setup > "$scratch/socket-invalid.out" 2>&1; then fail "accepted invalid API port: $invalid"; fi
+  cmp "$unit_dir/ogm-api.socket" "$scratch/socket-before-invalid"
+  assert_not_grep '--user stop' "$socket_log"
+  assert_not_grep '--user disable --now' "$socket_log"
+done
+
+# A port change while sockets are live must be rejected before touching them.
+printf 'OGM_API_PORT=8787\nOGM_API_PORT=8790   \nOGM_PUBLIC_API_PORT="8788"\n' > "$home/.config/ogm/env/api.env"
+if socket_setup > "$scratch/socket-live-port.out" 2>&1; then fail 'changed a live socket port'; fi
+cmp "$unit_dir/ogm-api.socket" "$scratch/socket-before-invalid"
+assert_not_grep '--user stop' "$socket_log"
+: > "$socket_log"
+# After a controlled stop the last assignment is rendered, including its trailing whitespace.
+OGM_FAKE_ALL_INACTIVE=1 socket_setup > "$scratch/socket-port.out"
+assert_grep 'ListenStream=127.0.0.1:8790' "$unit_dir/ogm-api.socket"
+assert_grep '--user stop ogm-api.service ogm-api.socket ogm-api-public.socket' "$socket_log"
+: > "$socket_log"
+# Losing proof of a compatible updater must also disable previously installed sockets.
+printf '#!/usr/bin/env bash\n# OGM_API_SOCKET_ROLLBACK_V1\n' > "$scratch/auto-update.sh"
+if OGM_FAKE_FAIL_DISABLE=1 socket_setup > "$scratch/socket-disable-failed.out"; then
+  fail 'setup must fail if it cannot release unsafe sockets'
+fi
+assert_not_grep '--user enable --now' "$socket_log"
+: > "$socket_log"
+socket_setup > "$scratch/socket-unguarded.out"
+assert_grep '--user disable --now ogm-api.socket ogm-api-public.socket' "$socket_log"
+: > "$socket_log"
+socket_setup --stop
+assert_grep '--user disable --now ogm-api-public.socket ogm-api.socket ogm-api ogm-review-watchdog ' "$socket_log"
 
 printf 'host setup tests passed\n'

@@ -23,6 +23,10 @@
     },
     "./app-capture": "./dist/app-capture/runner.js",
     "./app-capture/playtest": "./dist/app-capture/playtest.js",
+    "./handheld/fake-api": {
+      "types": "./dist/handheld/fake-api.d.ts",
+      "default": "./dist/handheld/fake-api.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "scripts": {

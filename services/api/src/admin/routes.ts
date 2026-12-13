@@ -149,12 +149,26 @@ const routes = new Hono<ApiBindings>()
     const query = parseQuery(c, z.object({ includeDelisted: flag }));
     const games = c
       .get('deps')
-      .db.select()
+      .db.select({
+        game: schema.games,
+        publishedReleaseId: schema.releases.id,
+        publishedVersion: schema.releases.version,
+      })
       .from(schema.games)
+      .leftJoin(
+        schema.releases,
+        and(eq(schema.releases.id, schema.games.publishedReleaseId), eq(schema.releases.gameId, schema.games.id)),
+      )
       .where(query.includeDelisted === '1' ? undefined : isNull(schema.games.delistedAt))
       .orderBy(desc(schema.games.createdAt))
       .all();
-    return c.json({ games: games.map(gameResponse) });
+    return c.json({
+      games: games.map(({ game, publishedReleaseId, publishedVersion }) => ({
+        ...gameResponse(game),
+        publishedReleaseId,
+        publishedVersion,
+      })),
+    });
   })
   .get('/games/:id/early-access', (c) => {
     admin(c, 'admin.members.manage');

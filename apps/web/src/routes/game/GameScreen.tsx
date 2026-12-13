@@ -11,6 +11,7 @@ import type { ReplayRecord } from '@gm/host';
 import type { OgmHost } from '../../app/testHook';
 import { useGameMenu, useGameMenuControls } from '../../app/GameMenu';
 import { useDock } from '../../features/build-chat/dock';
+import { editorAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
 import { editJobRequest } from '../../features/build-chat/edit';
 import { gameJobsQueryKey, myJobsQueryKey } from '../../features/build-chat/jobs';
 import {
@@ -81,7 +82,7 @@ import { DiagnosticsOverlay } from '../../net/diagnostics/DiagnosticsOverlay';
 import { RoomLayer } from '../../features/room/RoomLayer';
 import { useRoomRuntime } from '../../features/room/useRoomRuntime';
 import { useMenuRoomPause } from '../../features/room/useMenuRoomPause';
-import { useBranches } from '../games/useBranches';
+import { jobBranchName, useBranches } from '../games/useBranches';
 import type { GameSummary } from '../games/types';
 import { clearRoomGrant, storeRoomGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
@@ -177,6 +178,8 @@ export function GameScreen({
     queryKey: ['game', gameId, session?.user?.id, session?.session?.id],
     queryFn: () => getGame(gameId),
     enabled: gameId !== '',
+    // Entry waits for fresh access data even when the last visit left a fresh cache entry.
+    refetchOnMount: 'always',
   });
   const me = useAdminMe(Boolean(session));
   const canCreate = creatorCapability && me.data?.capability === 'creator';
@@ -312,7 +315,7 @@ export function GameScreen({
   });
   const branches = useBranches(gameId === '' || !canEdit ? null : gameId);
   // Games open with the branch id in `v`; job admission only takes the canonical name of the main branch.
-  const jobBranch = branches.data?.find(({ id }) => id === branch)?.name === 'main' ? 'main' : branch;
+  const jobBranch = jobBranchName(branch, branches.data);
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const frameRef = useRef<GameFrameController | undefined>(undefined);
@@ -1918,22 +1921,13 @@ export function GameScreen({
       </div>
     </div>
   );
-  const declaredControls = (frameState.manifest as typeof frameState.manifest & { controls?: unknown[] })?.controls;
-  const hasEditor =
-    noBuild ||
-    !!frameState.manifest?.palette?.items.length ||
-    !!frameState.manifest?.palette?.categories.length ||
-    !!frameState.manifest?.tools?.length ||
-    !!declaredControls?.length ||
-    !!frameState.manifest?.editorPanels?.length;
   const editorChrome =
-    mode === 'edit' &&
-    hasEditor &&
-    editorManifest !== undefined &&
-    sessionView !== undefined &&
-    sessionStore !== undefined ? (
+    mode === 'edit' && editorManifest !== undefined && sessionView !== undefined && sessionStore !== undefined ? (
       <EditorChrome
         gameId={gameId}
+        gameName={game.data?.title}
+        gameImage={game.data?.coverUrl}
+        onAttachAssets={(items) => stageChatAssets(editorAssetDraftKey(gameId, jobBranch), items)}
         manifest={editorManifest}
         editorSearch={searchParams.toString()}
         onCatalogueNavigate={(path) => navigate(path)}
@@ -2174,7 +2168,14 @@ export function GameScreen({
       ) : null}
       {(!isScopeRoute || (!me.isError && !account.isError)) &&
       (canEdit || (verified && (me.data?.platformRole === 'qa' || (isScopeRoute && !accessPending)))) ? (
-        <Outlet context={{ readOnly: !canEdit, accessUnavailable: game.isError, retryAccess: () => game.refetch() }} />
+        <Outlet
+          context={{
+            readOnly: !canEdit,
+            accessUnavailable: game.isError,
+            retryAccess: () => game.refetch(),
+            jobBranch,
+          }}
+        />
       ) : null}
     </section>
   );

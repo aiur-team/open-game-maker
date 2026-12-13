@@ -6,6 +6,10 @@ order: 1
 kicker: Get started
 pair: assets
 ---
+## Set a visibility preference
+
+After connecting in **Settings → GitHub**, use **New games** to set visibility for asset checks. The default is **Private**. The operator controls access to the shared GitHub repository.
+
 ## Say what you want
 
 Start a new game and describe it out loud or in writing. Talk through your idea, choose a style and sound, and agree the scope with your agents.
@@ -20,7 +24,6 @@ Use art and sound made by people: from asset stores, artists you know, or your o
 
 ## Make changes
 
-Use editor panels to tune your game. In supported scenes, place, move, and undo changes in the map maker.
+Tune your game in the editor. In supported scenes, use the map maker to place, move, or undo changes.
 
-In live-edit solo games, choose **Edit** to hold gameplay while the scene stays visible. Place or remove objects or
-paint tiles, then choose **Play** to save and continue the same run.
+In live-edit solo games, choose **Edit** to pause and **Play** to save and resume the same run.

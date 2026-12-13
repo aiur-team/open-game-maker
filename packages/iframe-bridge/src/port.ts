@@ -97,7 +97,7 @@ export class PortBridge implements Bridge {
     if (this.closed) return;
     if (typeof data !== 'string') return this.drop('invalid');
     const large = data.length > BRIDGE_MAX_BYTES;
-    const couldBeCapture = data.length <= REPORT_CAPTURE_MAX_CHARS + 1024 && Array.from(this.pending.values()).some((pending) => pending.type === 'capture.still');
+    const couldBeCapture = large && data.length <= REPORT_CAPTURE_MAX_CHARS + 1024 && Array.from(this.pending.values()).some((pending) => pending.type === 'capture.still');
     const couldBeScene = this.opts.allowLargeScene && data.length <= LARGE_SCENE_MAX_CHARS;
     if (large && !couldBeCapture && !couldBeScene) return this.drop('tooLarge');
     if (large && !this.captureBucket.take(this.now())) return this.drop('rateLimited');

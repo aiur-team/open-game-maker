@@ -16,11 +16,40 @@ import {
 } from '@ogm/asset-cards';
 import { PACK_USE_TAGS, useSchema } from '@ogm/contracts';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
+import { z } from 'zod';
 
 import { requirePrincipal } from '../app/principal.js';
+import { parseBody } from '../app/validate.js';
 import type { ApiBindings } from '../app/types.js';
 import { catalogueUsageCount } from './usage.js';
 import { audioRole, type waveformCache } from './waveforms.js';
+
+const browserId = z.string().min(1).max(500);
+const browserRequest = z.strictObject({
+  path: z.array(z.string().regex(/^[a-z0-9][a-z0-9_-]{0,99}$/)).max(4),
+  q: z.string().max(200).optional(),
+  packs: z.array(browserId).max(50).optional(),
+  results: z.boolean().optional(),
+  facetsOnly: z.boolean().optional(),
+  kinds: z.array(z.enum(CATALOG_KINDS)).max(CATALOG_KINDS.length).optional(),
+  types: z.array(browserId).max(50).optional(),
+  tag: z.enum(PACK_USE_TAGS.map(({ id }) => id)).optional(),
+  use: z.literal('in-game').optional(),
+  view: z.enum(['iso', 'topdown', 'side']).optional(),
+  sort: z.enum(['az', 'za']).optional(),
+  editorKind: z.enum(['animation', 'music', 'sfx']).optional(),
+  editorRig: z.string().max(200).optional(),
+  editorStyle: z.string().max(100).optional(),
+  cursor: z.string().max(256).optional(),
+  allowed: z
+    .strictObject({
+      ids: z.array(browserId).max(20_000),
+      packs: z.array(browserId).max(100),
+      excluded: z.array(browserId).max(20_000),
+    })
+    .optional(),
+});
 
 /** The in-game grid needs neither detailed previews nor animation and source metadata. */
 function tileAsset(asset: CatalogAsset) {
@@ -58,7 +87,10 @@ export function catalogAssetRoutes(
   index: () => Promise<CatalogIndex | undefined>,
   waveforms?: ReturnType<typeof waveformCache>,
 ): Hono<ApiBindings> {
-  const withWaveform = async (asset: CatalogIndex['assets'][number], catalog: CatalogIndex) => {
+  const withWaveform = async (
+    asset: CatalogAsset,
+    catalog: CatalogIndex,
+  ): Promise<CatalogAsset & { waveform?: { url: string; source?: string; peaks?: number[] } }> => {
     const role = audioRole(asset);
     if (!waveforms || !role) return asset;
     const cached = await waveforms.describe(asset, catalog);
@@ -82,7 +114,119 @@ export function catalogAssetRoutes(
     }
     return assets.get(id);
   };
+  const packArt = new WeakMap<CatalogIndex, Map<string, string>>();
+  const browserTile = async (asset: CatalogAsset, catalog: CatalogIndex) => {
+    const audio = audioRole(asset);
+    const ready = await withWaveform(asset, catalog);
+    const tile = tileAsset(asset);
+    let image = tile.previews.thumb;
+    if (!image && audio) {
+      let artwork = packArt.get(catalog);
+      if (!artwork) {
+        artwork = new Map();
+        for (const candidate of catalog.assets) {
+          if (candidate.cardType !== 'collection' && (!audioRole(candidate) || artwork.has(candidate.pack.id)))
+            continue;
+          const cover = tileAsset(candidate).previews.thumb;
+          if (cover) artwork.set(candidate.pack.id, cover);
+        }
+        packArt.set(catalog, artwork);
+      }
+      image = artwork.get(asset.pack.id);
+    }
+    return {
+      ...tile,
+      style: asset.style,
+      type: asset.type,
+      durationSeconds: asset.durationSeconds,
+      rigId: asset.rigId,
+      targetRigId: asset.targetRigId,
+      previews: {
+        ...(image ? { thumb: image } : {}),
+        ...(ready.waveform?.source ? { source: ready.waveform.source } : {}),
+      },
+      ...(ready.waveform ? { waveform: ready.waveform } : {}),
+    };
+  };
   return new Hono<ApiBindings>()
+    .post(
+      '/browser',
+      async (c, next) => {
+        requirePrincipal(c, ['user']);
+        return next();
+      },
+      bodyLimit({ maxSize: 4 * 1024 * 1024 }),
+      async (c) => {
+        const body = await parseBody(c, browserRequest);
+        if (body.cursor && !decodeCatalogCursor(body.cursor)) return c.json({ error: 'invalid_cursor' }, 400);
+        if ((body.editorRig || body.editorStyle) && !body.editorKind)
+          return c.json({ error: 'invalid_editor_query' }, 400);
+        const source = await index();
+        if (!source) return c.json({ error: 'catalog_unavailable' }, 503);
+        try {
+          // The client may narrow this signed-in catalogue by IDs. All game edits still use the authorized allowlist API.
+          const page = searchCatalogPage(
+            source,
+            {
+              browse: {
+                path: body.path,
+                view: body.view,
+                sort: body.sort,
+                mode: body.facetsOnly ? 'facets' : body.results ? 'results' : 'categories',
+              },
+              words: body.q,
+              packs: body.packs,
+              kinds: body.kinds,
+              types: body.types,
+              editorKind: body.editorKind,
+              editorRig: body.editorRig || undefined,
+              styles: body.editorStyle ? [body.editorStyle, 'any'] : undefined,
+              tag: body.tag,
+              use: body.use,
+              allowedIds: body.allowed?.ids,
+              allowedPacks: body.allowed?.packs,
+              excludedIds: body.allowed?.excluded,
+            },
+            48,
+            body.cursor,
+            !body.cursor,
+          );
+          const { assets, nextCursor, facets, browser } = page;
+          const categories =
+            body.results || body.facetsOnly
+              ? []
+              : await Promise.all(
+                  (browser?.categories ?? []).map(async ({ samples, ...category }) => ({
+                    ...category,
+                    samples: await Promise.all(samples.map((asset) => browserTile(asset, source))),
+                  })),
+                );
+          return c.json({
+            trail: browser?.trail ?? [],
+            views: browser?.views ?? [],
+            packs: facets.pack,
+            tags: facets.tag,
+            categories,
+            assets:
+              body.facetsOnly || (categories.length && !body.results)
+                ? []
+                : await Promise.all(
+                    assets.map(async (asset) => {
+                      const tile = await browserTile(asset, source);
+                      if (!body.editorKind) return tile;
+                      const editorTile = editorTileAsset(asset);
+                      return { ...editorTile, ...tile, previews: { ...editorTile.previews, ...tile.previews } };
+                    }),
+                  ),
+            nextCursor: body.facetsOnly || (categories.length && !body.results) ? null : nextCursor,
+            ...(body.editorKind ? { editorFilterApplied: true } : {}),
+          });
+        } catch (error) {
+          if (error instanceof CatalogCursorExpired) return c.json({ error: 'cursor_expired', restart: true }, 409);
+          throw error;
+        }
+      },
+    )
     .get('/identity', async (c) => {
       requirePrincipal(c, ['user']);
       const source = await index();

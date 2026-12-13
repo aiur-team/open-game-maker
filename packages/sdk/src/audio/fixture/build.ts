@@ -9,8 +9,7 @@ const outdir = `${packageRoot}/dist/audio-fixture`;
 await mkdir(outdir, { recursive: true });
 await build({
   absWorkingDir: packageRoot,
-  entryPoints: ['src/audio/fixture/index.ts'],
-  entryNames: 'main',
+  entryPoints: { main: 'src/audio/fixture/index.ts', imported: 'src/audio/fixture/imported.ts' },
   chunkNames: 'chunks/[name]-[hash]',
   outdir,
   bundle: true,
@@ -21,7 +20,7 @@ await build({
   logLevel: 'info',
 });
 await Promise.all(
-  ['index.html', 'sine.mp3', 'song.example.json', 'hello.opus', 'hello.alignment.json'].map((name) =>
+  ['index.html', 'imported.html', 'sine.mp3', 'song.example.json', 'hello.opus', 'hello.alignment.json'].map((name) =>
     copyFile(`${fixtureRoot}/${name}`, `${outdir}/${name}`),
   ),
 );

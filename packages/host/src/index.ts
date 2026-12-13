@@ -15,10 +15,15 @@ export {
   type ReplayRunnerResult,
 } from './replay-runner.js';
 export {
+  HOST_BUTTONS,
   GamepadPoller,
   defaultGamepadMapping,
+  hostBindingSchema,
+  hostButtonSchema,
   type GamepadMapping,
   type GamepadPollerOptions,
+  type HostBinding,
+  type HostButton,
   type PadSnapshot,
 } from './gamepad.js';
 export { TouchOverlay, type TouchOverlayOptions } from './overlay.js';
