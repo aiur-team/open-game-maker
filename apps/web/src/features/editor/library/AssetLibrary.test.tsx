@@ -176,6 +176,35 @@ describe('asset library', { timeout: 15_000 }, () => {
     expect(pickPrefab).toHaveBeenNthCalledWith(2, 'bench');
   });
 
+  it('clears a selected kind when the catalogue moves its last native result', async () => {
+    let resolveCatalogue!: (value: EditorLibrary) => void;
+    api.mockReturnValue(
+      new Promise<EditorLibrary>((resolve) => {
+        resolveCatalogue = resolve;
+      }),
+    );
+    const fence = fences[0]!;
+    const { dialog, pickPrefab } = renderAssetPicks({
+      categories: [{ id: 'props', label: 'Props', kind: 'items' }],
+      items: [{ prefab: 'fence', label: 'Wattle barrier', category: 'props', assetId: fence.id }],
+    });
+    fireEvent.change(dialog.getByRole('searchbox'), { target: { value: 'Wattle' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Props' }));
+    expect(dialog.getByRole('button', { name: 'Props', pressed: true })).toBeInTheDocument();
+
+    await act(async () => {
+      resolveCatalogue({ groups: [{ id: 'fences', label: 'Fences' }], packs: library.packs, items: [fence] });
+    });
+
+    const fencesKind = await dialog.findByRole('button', { name: 'Fences' });
+    expect(dialog.queryByRole('button', { name: 'Props' })).not.toBeInTheDocument();
+    expect(dialog.getByRole('searchbox')).toHaveValue('Wattle');
+    expect(dialog.getByRole('button', { name: 'Wattle barrier' })).toBeInTheDocument();
+    fireEvent.click(fencesKind);
+    fireEvent.click(dialog.getByRole('button', { name: 'Wattle barrier' }));
+    expect(pickPrefab).toHaveBeenCalledExactlyOnceWith('fence');
+  });
+
   it('narrows to fences with one tap on the closed sheet, and shows only the rows in view', async () => {
     await renderLibrary();
     expect(screen.getByText('402')).toBeTruthy();

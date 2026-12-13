@@ -109,27 +109,31 @@ export function AssetLibrary({
     const byAssetId = new Map(catalogue?.items.map((item) => [item.id, item]));
     const linked = new Set<string>();
     const prefabs = new Map<string, { prefab: string; thumbnail?: string }>();
-    const items = palette.items.map(({ prefab, label, category, tag, thumbnail, assetId }): SearchableLibraryItem => {
-      const id = `prefab:${prefab}`;
-      const card = typeof assetId === 'string' ? byAssetId.get(assetId) : undefined;
-      if (card) linked.add(card.id);
-      prefabs.set(id, { prefab, thumbnail: thumbnail ?? (card && libraryThumbUrl(gameId, card.id)) });
-      return {
-        ...card,
-        id,
-        label,
-        searchLabel: card?.label,
-        group: card?.group ?? category,
-        pack: card?.pack ?? '',
-        tag: card?.tag ?? tag ?? label,
-        tags: tag ? [...(card?.tags ?? []), tag] : card?.tags,
-      };
-    });
+    const nativeItems = palette.items.map(
+      ({ prefab, label, category, tag, thumbnail, assetId }): SearchableLibraryItem => {
+        const id = `prefab:${prefab}`;
+        const card = typeof assetId === 'string' ? byAssetId.get(assetId) : undefined;
+        if (card) linked.add(card.id);
+        prefabs.set(id, { prefab, thumbnail: thumbnail ?? (card && libraryThumbUrl(gameId, card.id)) });
+        return {
+          ...card,
+          id,
+          label,
+          searchLabel: card?.label,
+          group: card?.group ?? category,
+          pack: card?.pack ?? '',
+          tag: card?.tag ?? tag ?? label,
+          tags: tag ? [...(card?.tags ?? []), tag] : card?.tags,
+        };
+      },
+    );
+    const items = [...nativeItems, ...(catalogue?.items.filter((item) => !linked.has(item.id)) ?? [])];
+    const usedGroups = new Set(items.map((item) => item.group));
     const data: EditorLibrary = {
       ...catalogue,
-      groups: [...groups.values()],
+      groups: [...groups.values()].filter((group) => usedGroups.has(group.id)),
       packs: catalogue?.packs ?? [],
-      items: [...items, ...(catalogue?.items.filter((item) => !linked.has(item.id)) ?? [])],
+      items,
     };
     return { data, prefabs };
   }, [catalogue, gameId, palette]);
@@ -139,6 +143,12 @@ export function AssetLibrary({
   const chips = useMemo(() => (data ? finerChips(data, filter) : []), [data, filter]);
   const tags = useMemo(() => (data && browse === 'tags' ? tagChips(data, filter) : []), [data, browse, filter]);
   const armedItem = armed ? data?.items.find((item) => item.id === armed) : undefined;
+
+  useEffect(() => {
+    if (!filter.group || !data || data.groups.some(({ id }) => id === filter.group)) return;
+    // Catalogue data can move the last native item in a selected kind into the catalogue's kind.
+    setFilter({ browse: filter.browse, query: filter.query, pack: browse === 'set' ? filter.pack : undefined });
+  }, [browse, data, filter]);
 
   useEffect(() => {
     if (!armed) return;

@@ -318,6 +318,40 @@ it('keeps tagged assets in the editor draft while Talk live finalizes dictation'
   }
 });
 
+it('sends tags with the final dictation when Stop and send is pending', async () => {
+  const draftKey = 'editor-dictation-tags';
+  stageChatAssets(draftKey, [{ id: 't1:ssi/pine@1.0', name: 'Pine' }]);
+  const postText = vi.fn().mockResolvedValue(undefined);
+  try {
+    const { container, getByRole } = render(
+      <AiurComposer
+        jobId="job-1"
+        assetDraftKey={draftKey}
+        voiceTarget={voiceTarget}
+        postText={postText}
+        editor={{ open: true, onOpen() {} }}
+      />,
+    );
+    const shadow = container.querySelector('aiur-composer')!.shadowRoot!;
+    const sendTags = getByRole('button', { name: 'Send tagged assets' });
+    await act(async () => shadow.querySelector<HTMLButtonElement>('[part="mic"]')!.click());
+    await act(async () => shadow.querySelector<HTMLButtonElement>('[part="send"]')!.click());
+
+    await act(async () => sendTags.click());
+    fireEvent.keyDown(shadow.querySelector('textarea')!, { key: 'Enter', composed: true });
+    expect(postText).not.toHaveBeenCalled();
+
+    await act(async () => fake.listeners.get('transcript')!({ kind: 'final', text: 'Place the pine by the gate' }));
+    expect(postText).toHaveBeenCalledExactlyOnceWith(
+      'job-1',
+      'Asset IDs: ["t1:ssi/pine@1.0"]\n\nPlace the pine by the gate',
+      undefined,
+    );
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
 it.each(['Close voice', 'Escape'])('cancels a pending editor voice connection with %s', async (action) => {
   let finishStartup = () => {};
   fake.start.mockClear().mockImplementationOnce(

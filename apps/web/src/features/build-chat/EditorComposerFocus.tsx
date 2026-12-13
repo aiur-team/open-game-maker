@@ -45,7 +45,11 @@ export function EditorComposerFocus({
         );
       };
       const observer = new MutationObserver(update);
-      observer.observe(shadow, { subtree: true, attributes: true, attributeFilter: ['hidden', 'disabled'] });
+      observer.observe(shadow, {
+        subtree: true,
+        attributes: true,
+        attributeFilter: ['hidden', 'disabled', 'readonly'],
+      });
       observer.observe(composer, {
         childList: true,
         attributes: true,

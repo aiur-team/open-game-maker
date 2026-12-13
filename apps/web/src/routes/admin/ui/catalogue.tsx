@@ -232,6 +232,7 @@ function EditorComposerDemo() {
       <AiurComposer
         editor={{ open: conversation, onOpen: () => setConversation(true) }}
         jobId="preview"
+        attachmentsEnabled={false}
         postText={async (_jobId, text) => setMessage(text)}
         draftRef={draftRef}
       />

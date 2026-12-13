@@ -10,7 +10,7 @@ const slotStyles = `
   slot[name='asset-tags'] { display:contents; }
   slot[name='asset-send'] { display:none; }
   :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-starting], [data-voice-live])) .send:disabled { display:none; }
-  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-starting], [data-voice-live])) .send:disabled + slot[name='asset-send'] { display:contents; }
+  :host([data-asset-tags]:not([disabled], [data-recording], [data-voice-starting], [data-voice-live])) textarea:not([readonly]) ~ .send:disabled + slot[name='asset-send'] { display:contents; }
   ::slotted([slot='asset-send']) { order:5; }
 `;
 
@@ -172,6 +172,7 @@ function canSendOnlyTags(element: ComposerElement): boolean {
     !element.disabled &&
     !element.value.trim() &&
     !element.attachments.length &&
+    !element.shadowRoot?.querySelector('textarea')?.readOnly &&
     !element.hasAttribute('data-recording') &&
     !element.hasAttribute('data-voice-starting') &&
     !element.hasAttribute('data-voice-live')
