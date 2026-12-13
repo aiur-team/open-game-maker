@@ -48,6 +48,7 @@ it('indexes uncarded pack files using the manifest rights without following syml
     const castle = page.assets.find((asset) => asset.title === 'castle theme')!;
     expect(castle).toMatchObject({
       title: 'castle theme',
+      unindexed: true,
       rights: { uses: ['in-game', 'style-reference'], attribution: 'Composer' },
     });
     expect(page.assets[0]!.pack).toBe(page.assets[1]!.pack);

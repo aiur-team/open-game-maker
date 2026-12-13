@@ -339,13 +339,21 @@ describe('gm context', () => {
     const skill = join(root, '.claude', 'skills', 'gm-core', 'SKILL.md');
     mkdirSync(join(skill, '..'), { recursive: true });
     writeFileSync(skill, '# Game Maker core\n');
-    const ui = { ...issues[60], number: 81, title: 'Settings sheet', body: 'A quiet settings sheet.' };
+    const ui = {
+      ...issues[60],
+      number: 81,
+      title: 'Settings sheet',
+      body: 'A quiet settings sheet.',
+      labels: labels('game:dusk', 'role:ui', 'feature:dusk'),
+    };
     writeFileSync(
       join(root, 'gh.json'),
       JSON.stringify({ issues: { ...issues, 81: ui }, comments: { ...comments, 81: [] }, pulls, repo: REPO }),
     );
     expect((await gm(['context', '81', '--inject', '.claude/skills'], { cwd: root, env })).code).toBe(0);
     expect(readFileSync(skill, 'utf8')).toContain('- Gallery: games/dusk/design/ui/States.dc.html');
+    expect(readFileSync(skill, 'utf8')).toContain('## UI review');
+    expect(readFileSync(skill, 'utf8')).toContain('Impeccable:');
 
     const audio = await gm(['context', '80'], { cwd: root, env });
     expect(audio.code).toBe(0);

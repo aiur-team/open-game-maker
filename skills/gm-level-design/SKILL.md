@@ -51,7 +51,7 @@ path: can you see where to go from every room entrance? Fix the layout before dr
 
 ## 3. Dress
 
-Follow [references/dressing.md](references/dressing.md): terrain through the set's autotiler, then decals, scatter,
+For playable rooms, follow [purposeful room dressing](references/scene-dressing.md): purpose, budgets, grouped props and complete set pieces, then run its scripted audit and compare a phone still to the reference. For natural environments, follow [references/dressing.md](references/dressing.md): terrain through the set's autotiler, then decals, scatter,
 props, trees, overlays; natural clusters from noise plus spacing; wooded boundaries in bands; a dressed off-map; paths
 with lush edges; one story vignette per area. Assets come from packs first (`gm-assets`), variants by cloning
 (`gm-asset-variants`); weather, seasons and procedural layouts: search tools first (`gm assets search snow --kind tool
@@ -89,7 +89,7 @@ one still, and the workpad record below.
 
 - Never ask the creator to pick a map source, pack or tileset; ask only about player-facing consequences.
 - Never ship a level that only renders: it must be walked start to goal in `gm run`.
-- Never place trees in straight lines, stones in grids, or leave bare ground or empty canvas in view.
+- Never place trees in straight lines or stones in grids; keep wooded off-map boundaries dressed while leaving playable room floors open.
 - Never hand-place structural pieces or hand-pick terrain edge tiles; a missing kind is an adapter gap to raise.
 
 ## Other skills and tools

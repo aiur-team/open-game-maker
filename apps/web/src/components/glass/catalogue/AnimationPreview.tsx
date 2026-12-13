@@ -21,6 +21,7 @@ type Props = {
   license?: string;
   rigSource?: string;
   defaultRigSource?: string;
+  rigResources?: readonly { path: string; url: string }[];
   mannequin?: boolean;
   onCompareChange?(compare: boolean): void;
   onClipSelect?(index: number): void;
@@ -42,6 +43,7 @@ export function AnimationPreview({
   license,
   rigSource,
   defaultRigSource,
+  rigResources,
   mannequin,
   onCompareChange,
   onClipSelect,
@@ -107,11 +109,13 @@ export function AnimationPreview({
         const name = (index === 0 ? activeName : secondaryName)!;
         const clipResources =
           (index === 0 ? active?.resources : secondary?.resources) ?? (clipSource === source ? resources : undefined);
-        return clipResources?.length
-          ? stage.load(clipSource, name, activeRig, clipResources)
-          : activeRig
-            ? stage.load(clipSource, name, activeRig)
-            : stage.load(clipSource, name);
+        return !useHero && activeRig && rigResources?.length
+          ? stage.load(clipSource, name, activeRig, clipResources ?? [], rigResources)
+          : clipResources?.length
+            ? stage.load(clipSource, name, activeRig, clipResources)
+            : activeRig
+              ? stage.load(clipSource, name, activeRig)
+              : stage.load(clipSource, name);
       }),
     ).catch(() => {
       if (live) setError(true);
@@ -148,6 +152,8 @@ export function AnimationPreview({
     secondary?.resources,
     compare,
     activeRig,
+    rigResources,
+    useHero,
     resources,
     source,
     mannequin,

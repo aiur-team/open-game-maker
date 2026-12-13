@@ -43,6 +43,7 @@ NOW = datetime.now().astimezone().isoformat(timespec="seconds")
 TODAY = date.today().isoformat()
 TOOL = "build_collection_cards@0.2"
 STRICT_DEFAULT = {"uses": ["vision-input"], "audience": "private", "redistribution": "none"}
+CC_LICENSES_WITH_CREDIT = ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0')
 ORDER = {"audience": ["private", "public"], "redistribution": ["none", "in-build", "free"]}
 KIND_BY_EXT = {"glb": "model", "gltf": "model", "fbx": "model", "obj": "model", "blend": "model", "dae": "model",
                "png": "sprite", "svg": "sprite", "jpg": "sprite", "tga": "texture", "psd": "texture",
@@ -137,6 +138,11 @@ def effective(basis: list) -> dict:
     return {"uses": uses, "audience": audience, "redistribution": redistribution, "attribution": attribution}
 
 
+def same_uses(recorded: object, expected: list[str]) -> bool:
+    """Match a list of distinct expected uses by membership, as rightsAgree does."""
+    return isinstance(recorded, list) and len(recorded) == len(expected) and all(use in recorded for use in expected)
+
+
 def processing_for(row: dict, status: str) -> str:
     """The row's processing; quarantined cards are always local-only (defaultProcessing in packages/contracts/src/rights.ts)."""
     return "local-only" if status == "quarantined" else row["processing"]
@@ -220,20 +226,42 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     ref = m.get("license_source") or row["ref"]
     # Decisions only narrow, so they always survive; an interpretation belongs to the licence it was made for.
     same_licence = old is not None and table.get(str(old.get("license", "")).lower(), {}).get("id") == row["id"]
-    kept = [b for b in (old or {}).get("rights", {}).get("basis", [])
+    old_rights = (old or {}).get("rights", {})
+    old_basis = old_rights.get("basis", [])
+    kept = [b for b in old_basis
             if b["type"] == "decision" or (b["type"] == "interpretation" and same_licence)]
     basis = basis_from_row(row, ref, day)
+    intake_credit_confirmed = False
     # A pack-level confirmation remains valid only for the same evidence and
     # unchanged licence ceiling; stale confirmations must never widen rights.
     if same_licence and old.get('id') == f't1:{pid}@{ver}' and not row.get('confirmed') and row['id'] != 'NOASSERTION':
         expected = basis[0]
-        fields = ('license', 'ref', 'uses', 'forbids', 'audience', 'redistribution', 'attribution')
-        confirmed = next((b for b in old.get('rights', {}).get('basis', [])
+        fields = ('license', 'ref', 'audience', 'redistribution', 'attribution')
+        intake = m.get('usage_rights')
+        credit = old_rights.get('attribution')
+        uses = old_rights.get('uses')
+        intake_credit = (row['id'] in CC_LICENSES_WITH_CREDIT and isinstance(credit, str) and bool(credit.strip())
+                         and credit != expected['attribution'] and isinstance(intake, dict)
+                         and old_rights == {k: intake.get(k) for k in ('uses', 'audience', 'redistribution', 'attribution', 'processing', 'basis')}
+                         and isinstance(uses, list) and all(use in expected['uses'] for use in uses))
+        if intake_credit:
+            # Black Friday intake copied this rights block to the card, including the creator's specific credit.
+            expected = {**expected, 'attribution': credit, 'confirmed_by': 'kevin'}
+            fields += ('confirmed_by',)
+        else:
+            fields += ('uses', 'forbids')
+        confirmed = next((b for b in old_basis
                           if b.get('type') == 'license' and b.get('confirmed_by')
+                          and (not intake_credit or (same_uses(b.get('uses'), expected['uses'])
+                               and same_uses(b.get('forbids', []), expected.get('forbids', []))))
                           and all(b.get(k) == expected.get(k) for k in fields)), None)
         if confirmed:
             basis = [copy.deepcopy(confirmed)]
+            intake_credit_confirmed = intake_credit
     basis += kept
+    if intake_credit_confirmed and len(basis) == len(old_basis):
+        # The matching licence and retained entries account for the entire intake record.
+        basis = copy.deepcopy(old_basis)
     t = tags.get(pid)
     # An importer's card (Sidetrax) keeps its describe and collection info; a tags row or this tool's own card is rebuilt.
     keep_old = old is not None and t is None and not old["provenance"]["*"].get("tool", "").startswith("build_collection_cards")
@@ -244,16 +272,22 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                        "input": f"licence table {row['id']}" + confirmation_note}}
     if keep_old:
         describe = copy.deepcopy(old.get("describe", {}))
-        info = old["collection_info"]
+        info = copy.deepcopy(old["collection_info"])
         prov = {**old.get("provenance", {}), "rights": prov["rights"]}
     else:
         if t:
-            describe = {"description": t["d"], "objects": t["o"], "environments": t["e"], "settings": t["s"], "roles": t["r"],
-                        "style_family": t["sf"]}
+            describe = {"description": t["d"], "objects": t["o"], "environments": t["e"], "settings": t["s"], "roles": t["r"]}
+            if t.get("sf"):
+                describe["style_family"] = t["sf"]
             if t["pov"]:
                 describe["pov_fit"] = t["pov"]
             prov["describe"] = {"by": "model", "model": "claude-opus-5-5", "tool": "gm-tag-collection@0.1", "at": NOW, "confidence": 0.7,
                                 "input": "pack title, top folders and filename words; no images seen"}
+        elif intake_credit_confirmed:
+            # Intake's tags may only exist on the prior card. Keep them while updating file counts.
+            describe = copy.deepcopy(old.get("describe", {}))
+            prov.update({key: entry for key, entry in old["provenance"].items()
+                         if key == "describe" or key.startswith("describe.")})
         else:
             describe = {"description": f"{m['title']} ({vendor.capitalize()})"}
             prov["describe"] = {"by": "filename", "tool": TOOL, "at": NOW, "input": "pack title"}
@@ -265,6 +299,8 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
                 "creation_choice": False, "pack_manifest": f"assets-local/packs/{pid}/pack.json", "files_total": v.get("extracted_files", 0)}
         if t:
             info["family_coverage"] = {name: letter in t.get("fc", "") for letter, name in FAMILY_COVERAGE.items()}
+        elif intake_credit_confirmed and "family_coverage" in old["collection_info"]:
+            info["family_coverage"] = old["collection_info"]["family_coverage"]
     if compatibility := STYLE_COMPATIBILITY_BY_PACK.get(pid):
         describe["style_family"] = compatibility["family"]
         describe["set"] = compatibility["set"]
@@ -275,11 +311,14 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
     else:
         describe.pop("set", None)
         prov.pop("describe.set", None)
-    old_counts = (old or {}).get("collection_info", {}).get("counts", {})
+    old_info = (old or {}).get("collection_info", {})
+    old_counts = old_info.get("counts", {})
     if any(k.startswith("audio/") for k in old_counts):  # build_audio_cards.py owns the audio counts
         info["counts"] = {**{k: n for k, n in info["counts"].items() if not k.startswith("audio")},
                           **{k: n for k, n in old_counts.items() if k.startswith("audio")}}
-    if (ref_height := (old or {}).get("collection_info", {}).get("ref_height")) is not None:
+    if intake_credit_confirmed and "search_summary" in old_info:
+        info["search_summary"] = old_info["search_summary"]  # generated from item cards by build_audio_cards.py
+    if (ref_height := old_info.get("ref_height")) is not None:
         info["ref_height"] = ref_height  # measured at intake (gm-asset-intake 7b+); the pack scale of every render
     out = {"schema": "ogm.asset-card/1.0", "vocab": VOCAB, "id": f"t1:{pid}@{ver}", "card_type": "collection", "status": None,
            "title": (old or {}).get("title") if keep_old else f"{m['title']} ({vendor.capitalize()})", "license": row["id"],
@@ -302,11 +341,36 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
         for k in ("previews", "flags"):
             if k in old:
                 out[k] = old[k]
-    elif (pj.parent / "icon.png").exists():
-        out["previews"] = {"thumb": f"packs/{pid}/icon.png"}
     else:
-        out["flags"] = ["missing-preview"]
+        previews = {}
+        if intake_credit_confirmed:
+            previews = copy.deepcopy(old.get("previews", {}))
+            prov.update({key: entry for key, entry in old["provenance"].items()
+                         if key == "previews" or key.startswith("previews.")})
+        if (pj.parent / "icon.png").exists():
+            previews.setdefault("thumb", f"packs/{pid}/icon.png")
+        if previews:
+            out["previews"] = previews
+        else:
+            out["flags"] = ["missing-preview"]
+    legacy_iso = out["describe"].get("style_family") == "isometric-2d"
     smallscaleint.decorate_collection(out, pid, pj.parent)
+    views = out["describe"].get("pov_fit", [])
+    drawn_view = (t or {}).get("view")
+    if not drawn_view and legacy_iso and all(view == "iso" for view in views) and "top-down" not in pid and "topdown" not in pid:
+        drawn_view = "iso"
+    if drawn_view:
+        out["collection_info"]["drawn_view"] = drawn_view
+        out["provenance"]["collection_info.drawn_view"] = {
+            "by": "code", "tool": TOOL, "at": NOW, "input": "unambiguous legacy drawn view",
+        }
+    elif t is None and intake_credit_confirmed and "drawn_view" in old_info:
+        out["collection_info"]["drawn_view"] = old_info["drawn_view"]
+        if "collection_info.drawn_view" in old["provenance"]:
+            out["provenance"]["collection_info.drawn_view"] = old["provenance"]["collection_info.drawn_view"]
+    if out["describe"].get("style_family") == "isometric-2d":
+        out["describe"].pop("style_family")
+        out["provenance"].pop("describe.style_family", None)
     locks = {path: entry for path, entry in (old or {}).get("provenance", {}).items() if entry.get("locked") and path != "*"}
 
     def restore_locks():  # locked fields are never overwritten
@@ -315,9 +379,22 @@ def card(pj: Path, tags: dict, table: dict, old: dict | None) -> dict:
             out["provenance"][path] = entry
 
     restore_locks()
-    out["status"] = status_for(out["describe"])  # derived from the content actually written, locks included
+    out["status"] = status_for(out["describe"])
+    if intake_credit_confirmed:
+        prior_status = old.get("status")
+        # Keep excluded cards out of search and retain human review for unchanged tags.
+        if (prior_status in ("quarantined", "rejected")
+                or (prior_status == "reviewed" and out["describe"] == old.get("describe"))):
+            out["status"] = prior_status
     out["rights"] = {**effective(basis), "processing": processing_for(row, out["status"]), "basis": basis}
+    if intake_credit_confirmed and same_uses(old_rights["uses"], out["rights"]["uses"]):
+        out["rights"]["uses"] = old_rights["uses"]
     restore_locks()  # a locked status or rights block stays as it was
+    if (row['id'] in CC_LICENSES_WITH_CREDIT and not row.get('confirmed') and same_licence
+            and old.get('id') == f't1:{pid}@{ver}' and old_rights != out['rights']
+            and any(b.get('type') == 'license' and b.get('confirmed_by') for b in old_basis)):
+        # Generic CC rows can disagree with a pack's confirmed rights or credit.
+        raise ValueError('rebuild would change confirmed rights; card unchanged')
     return old if old and without_at(old) == without_at(out) else out  # equal content keeps the old timestamps
 
 
@@ -368,15 +445,18 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
                 raise ValueError('source-card backfill requires an existing collection card')
             built[pid] = (json.loads(cc.read_text()) if source_backfill
                           else card(pj, tags, table, json.loads(cc.read_text()) if cc.exists() else None))
+            if source_backfill:
+                version = json.loads(pj.read_text())['current']
+                if (not isinstance(version, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]*', version)
+                        or version in ('.', '..') or built[pid].get('collection_info', {}).get('version') != version
+                        or built[pid].get('id') != f't1:{pid}@{version}'):
+                    raise ValueError('collection card does not match current pack version')
+            if built[pid]["status"] == "rejected":
+                continue
             if pid in smallscaleint.PACKS:
                 items[pid] = smallscaleint.build_cards(pj.parent, built[pid])
             elif builder and (not is_source or source_backfill):
-                if builder is limezu_source_cards.build_cards:
-                    version = json.loads(pj.read_text())['current']
-                    if (not isinstance(version, str) or not re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._-]*', version)
-                            or version in ('.', '..') or built[pid].get('collection_info', {}).get('version') != version
-                            or built[pid].get('id') != f't1:{pid}@{version}'):
-                        raise ValueError('collection card does not match current pack version')
+                if is_source:
                     if (pj.parent / version).is_symlink() or (pj.parent / version / 'extracted').is_symlink():
                         raise ValueError('source version and extracted directory must not be symlinks')
                     if (pj.parent / 'cards').is_symlink():
@@ -391,7 +471,6 @@ def run(root: Path, only: str = "*", dry_run: bool = False, table: dict | None =
                         old = json.loads(existing.read_text())
                         if old.get('provenance', {}).get('*', {}).get('tool') != limezu_source_cards.TOOL:
                             raise ValueError(f'refusing to replace curated item card: {existing.relative_to(pj.parent)}')
-                if is_source:
                     cards = builder(pj.parent / version / 'extracted', built[pid], STYLE_COMPATIBILITY_BY_PACK.get(pid))
                 else:
                     cards = builder(pj.parent / built[pid]["collection_info"]["version"] / "extracted", built[pid])
@@ -459,6 +538,11 @@ def main(argv=None) -> int:
     rep = run(a.root, a.only, a.dry_run, source_backfill=a.source_backfill)
     if a.report:
         print(json.dumps(rep, indent=1))
+    else:
+        for pid, failures in rep['failures'].items():
+            for failure in failures:
+                message = json.dumps(f'{pid}: {failure}', ensure_ascii=True).replace('\x7f', r'\u007f')
+                print(message, file=sys.stderr)
     n = sum(v["written"] for v in rep["vendors"].values())
     print(f"{n} collection cards {'would be ' if a.dry_run else ''}written; {len(rep['failures'])} failed", file=sys.stderr)
     return 1 if rep["failures"] else 0

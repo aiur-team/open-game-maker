@@ -1,7 +1,12 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRef } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import { GlassComposerCost } from '../../components/glass';
+import * as apiClient from '../../lib/api/client';
 import { AiurComposer } from './AiurComposer';
+import { resetChatAssetDrafts, stageChatAssets } from './asset-draft';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 
 const fake = vi.hoisted(() => ({
   listeners: new Map<string, (value: unknown) => void>(),
@@ -10,6 +15,7 @@ const fake = vi.hoisted(() => ({
   start: vi.fn().mockResolvedValue(undefined),
   dictationMuted: vi.fn(),
   dictationEnd: vi.fn(),
+  dictations: [] as Array<{ setMuted: ReturnType<typeof vi.fn> }>,
   voiceMuted: vi.fn(),
   voiceLevel: undefined as ((level: number) => void) | undefined,
   captureContext: undefined as AudioContext | undefined,
@@ -24,6 +30,9 @@ vi.mock('@ogm/voice-client', async (importOriginal) => {
   return {
     ...original,
     Dictation: class {
+      constructor() {
+        fake.dictations.push(this);
+      }
       static isSupported() {
         return true;
       }
@@ -33,7 +42,7 @@ vi.mock('@ogm/voice-client', async (importOriginal) => {
       }
       pressStart() {}
       pressEnd = fake.dictationEnd;
-      setMuted = fake.dictationMuted;
+      setMuted = vi.fn((muted: boolean) => fake.dictationMuted(muted));
       cancel() {}
     },
     VoiceClient: class {
@@ -56,6 +65,28 @@ vi.mock('./voice', () => ({
   connectDictation: vi.fn(),
   voiceProbeFailure: (error: unknown) => ({ available: false, code: String(error) }),
   probeVoice: vi.fn().mockResolvedValue({ available: true, url: 'wss://example.test', token: 'token' }),
+}));
+vi.mock('../../components/asset-browser/AssetBrowser', () => ({
+  AssetBrowser: ({
+    game,
+    surface,
+    onAttach,
+  }: {
+    game?: { id: string };
+    surface: string;
+    onAttach(items: { id: string; name: string }[]): void;
+  }) => (
+    <button
+      onClick={() =>
+        onAttach([
+          { id: 't1:ssi/pine@1.0', name: 'Pine' },
+          { id: 't1:ssi/birch@1.0', name: 'Birch' },
+        ])
+      }
+    >
+      {`Tag assets in ${surface} for ${game?.id}`}
+    </button>
+  ),
 }));
 
 const voiceTarget = {
@@ -122,6 +153,162 @@ it('sends a draft through the host job adapter', async () => {
   expect(onOptimistic.mock.calls[0][0].job_id).toMatch(/^pending:/);
   expect(onOptimistic.mock.calls.at(-1)![0]).toMatchObject({ job_id: 'job-1', awaitingAdmission: true });
   expect(onOptimistic.mock.calls[0][0].id).toBe(onOptimistic.mock.calls.at(-1)![0].id);
+});
+
+it('preserves failed asset tags and sends only their IDs to the agent', async () => {
+  const assetDraftKey = 'asset-test';
+  const postText = vi.fn().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce(undefined);
+  const uploadAttachment = vi.fn();
+  const pine = { id: 't1:ssi/pine@1.0', name: 'Pine', image: '/thumbnail/pine' };
+  const birch = { id: 't1:ssi/birch@1.0', name: 'Birch', image: '/thumbnail/birch' };
+  stageChatAssets(assetDraftKey, [pine, birch, birch]);
+  try {
+    const { container } = render(
+      <AiurComposer
+        jobId="draft"
+        assetDraftKey={assetDraftKey}
+        postText={postText}
+        uploadAttachment={uploadAttachment}
+      />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    expect(screen.getAllByRole('button', { name: 'Remove Birch' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Pine' }));
+    composer.value = 'Add this beside the house';
+    await act(async () => expect(await composer.send()).toBe(false));
+    expect(screen.getByRole('button', { name: 'Remove Birch' })).toBeInTheDocument();
+    await act(async () => expect(await composer.send()).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Remove Birch' })).toBeNull();
+    expect(postText).toHaveBeenLastCalledWith(
+      'draft',
+      'Asset IDs: ["t1:ssi/birch@1.0"]\n\nAdd this beside the house',
+      undefined,
+    );
+    expect(uploadAttachment).not.toHaveBeenCalled();
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('keeps an oversized tagged edit in the composer before admitting a job', async () => {
+  const assetDraftKey = 'long-edit';
+  const asset = { id: 't1:ssi/pine@1.0', name: 'Pine' };
+  const startJob = vi.fn().mockResolvedValue('job-1');
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const onOptimistic = vi.fn();
+  stageChatAssets(assetDraftKey, [asset]);
+  try {
+    const { container } = render(
+      <AiurComposer
+        jobId="draft"
+        assetDraftKey={assetDraftKey}
+        startJob={startJob}
+        postText={postText}
+        onOptimistic={onOptimistic}
+      />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    const references = `\n\nAsset IDs: ${JSON.stringify([asset.id])}`;
+    const fitting = 'a'.repeat(8_000 - references.length);
+    const oversized = `${fitting}a`;
+    composer.value = oversized;
+
+    await act(async () => expect(await composer.send()).toBe(false));
+    expect(screen.getByRole('alert')).toHaveTextContent('Shorten the message, remove tags');
+    expect(screen.getByRole('button', { name: 'Remove Pine' })).toBeVisible();
+    expect(composer.value).toBe(oversized);
+    expect(startJob).not.toHaveBeenCalled();
+    expect(postText).not.toHaveBeenCalled();
+    expect(onOptimistic).not.toHaveBeenCalled();
+
+    composer.value = fitting;
+    await act(async () => expect(await composer.send()).toBe(true));
+    expect(startJob).toHaveBeenCalledWith(fitting + references, [expect.objectContaining(asset)]);
+    expect(screen.queryByRole('button', { name: 'Remove Pine' })).toBeNull();
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('counts inline text attachments before uploading or sending a tagged ticket message', async () => {
+  const assetDraftKey = 'long-ticket';
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const uploadAttachment = vi.fn();
+  const lines = 'a'.repeat(10_000);
+  const file = Object.assign(new File([lines], 'note.txt', { type: 'text/plain' }), { text: async () => lines });
+  stageChatAssets(assetDraftKey, [{ id: 't1:ssi/pine@1.0', name: 'Pine' }]);
+  try {
+    const { container } = render(
+      <AiurComposer
+        jobId="ticket"
+        assetDraftKey={assetDraftKey}
+        taggedMessageLimit={10_000}
+        inlineTextAttachments
+        postText={postText}
+        uploadAttachment={uploadAttachment}
+      />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    await expect(composer.onSend!('Keep this draft', [{ name: file.name, file }])).rejects.toMatchObject({
+      code: 'tagged_message_too_long',
+    });
+    expect(uploadAttachment).not.toHaveBeenCalled();
+    expect(postText).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Remove Pine' })).toBeVisible();
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('preserves the oversized tagged opening when switching from dictation to live voice', async () => {
+  fake.start.mockClear();
+  fake.sendText.mockClear();
+  const assetDraftKey = 'long-voice';
+  const words = 'a'.repeat(8_000);
+  stageChatAssets(assetDraftKey, [{ id: 't1:ssi/pine@1.0', name: 'Pine' }]);
+  try {
+    const { container } = render(
+      <AiurComposer jobId="draft" assetDraftKey={assetDraftKey} voiceTarget={voiceTarget} postText={vi.fn()} />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!.click();
+    await waitFor(() => expect(fake.listeners.has('transcript')).toBe(true));
+    composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="voice"]')!.click();
+    fake.listeners.get('transcript')!({ kind: 'final', text: words });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Message too long with tagged assets');
+    expect(composer.value).toBe(words);
+    expect(screen.getByRole('button', { name: 'Remove Pine' })).toBeVisible();
+    expect(fake.start).not.toHaveBeenCalled();
+    expect(fake.sendText).not.toHaveBeenCalled();
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('opens the game drawer from the composer and can send checked assets without typed text', async () => {
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const { container } = render(
+    <AiurComposer
+      jobId="draft"
+      assetGame={{ id: 'forest', name: 'Forest' }}
+      attachmentsEnabled={false}
+      postText={postText}
+    />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  fireEvent.click(composer.shadowRoot!.querySelector('[aria-label="Add assets"]')!);
+  expect(screen.getByRole('dialog', { name: 'Add assets' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Attach files' })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Tag assets in drawer for forest' }));
+  expect(screen.queryByRole('dialog', { name: 'Add assets' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Remove Pine' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove Birch' })).toBeInTheDocument();
+  fireEvent.keyDown(composer.shadowRoot!.querySelector('textarea')!, { key: 'Enter', composed: true });
+  await waitFor(() =>
+    expect(postText).toHaveBeenCalledWith('draft', 'Asset IDs: ["t1:ssi/pine@1.0","t1:ssi/birch@1.0"]', undefined),
+  );
+  expect(screen.queryByRole('button', { name: 'Remove Pine' })).toBeNull();
 });
 
 it('shows the first draft message while admission is pending and removes it on failure', async () => {
@@ -276,6 +463,43 @@ it('keeps an unconfirmed dictation from being sent or passed to voice until edit
   composer.shadowRoot!.querySelector('textarea')!.dispatchEvent(new Event('input', { bubbles: true }));
   await composer.onSend!('corrected words', []);
   expect(postText).toHaveBeenCalledWith('job-1', 'corrected words', undefined);
+});
+
+it('keeps an unconfirmed dictation blocked when the job connects', async () => {
+  const postText = vi.fn();
+  const { container, rerender } = render(
+    <AiurComposer jobId="draft:pending" dictationTarget={voiceTarget} voicePending postText={postText} />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.dictation).toBeDefined());
+  const session = await composer.adapters.dictation!.start({ onPartial: vi.fn(), onLevel: vi.fn() });
+  fake.listeners.get('transcript')!({ kind: 'partial', text: 'partial words' });
+  fake.listeners.get('error')!({ code: 'incomplete_transcript', message: 'Final words missing' });
+  await expect(session.stop()).rejects.toThrow('Final words missing');
+
+  rerender(<AiurComposer jobId="job-1" dictationTarget={voiceTarget} voiceTarget={voiceTarget} postText={postText} />);
+  await expect(composer.onSend!('partial words', [])).rejects.toThrow('Review the dictation');
+  expect(postText).not.toHaveBeenCalled();
+});
+
+it('mutes the active dictation when the job connects during recording', async () => {
+  fake.dictations.length = 0;
+  const postText = vi.fn();
+  const { container, rerender } = render(
+    <AiurComposer jobId="draft:pending" dictationTarget={voiceTarget} voicePending postText={postText} />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  await waitFor(() => expect(composer.adapters.dictation).toBeDefined());
+  const mic = composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!;
+  mic.click();
+  await waitFor(() => expect(composer.hasAttribute('data-recording')).toBe(true));
+  const active = fake.dictations.at(-1)!;
+
+  rerender(<AiurComposer jobId="job-1" dictationTarget={voiceTarget} voiceTarget={voiceTarget} postText={postText} />);
+  expect(fake.dictations.at(-1)).not.toBe(active);
+  mic.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, composed: true, button: 0 }));
+  expect(active.setMuted).toHaveBeenCalledWith(true);
+  expect(fake.dictations.at(-1)!.setMuted).not.toHaveBeenCalled();
 });
 
 it('allows a voice attempt after microphone denial without a transcript', async () => {
@@ -479,6 +703,67 @@ it('keeps the microphone as a mute control and shows both live voice transcripts
   const lines = Array.from(transcript.querySelectorAll('.build-chat-row'));
   expect(lines.map((line) => line.classList.contains('creator'))).toEqual([true, false]);
   expect(lines.map((line) => line.classList.contains('agent'))).toEqual([false, true]);
+});
+
+it.each(['dictation', 'live voice'])('quotes an edit before sending during %s', async (mode) => {
+  const estimateApi = vi.spyOn(apiClient, 'api').mockResolvedValue({
+    sizeClass: 'medium',
+    confidence: 'low',
+    fits: false,
+    rangeUnits: [15, 40],
+    allowance: { rangePercent: [8, 12], remainingPercent: 8, overBalance: true },
+  });
+  const startJob = vi.fn().mockResolvedValue('job-1');
+  function Draft() {
+    const draftRef = useRef<ComposerElement>(null);
+    const estimate = useEditComposerEstimate(draftRef, 'game');
+    return (
+      <>
+        <GlassComposerCost {...estimate} />
+        <AiurComposer
+          jobId="draft"
+          draftRef={draftRef}
+          voiceTarget={voiceTarget}
+          startJob={startJob}
+          postText={vi.fn()}
+        />
+      </>
+    );
+  }
+  try {
+    const { container } = render(<Draft />);
+    const composer = container.querySelector<ComposerElement>('aiur-composer')!;
+    const shadow = composer.shadowRoot!;
+    const mic = shadow.querySelector<HTMLButtonElement>('[part="mic"]')!;
+    const send = shadow.querySelector<HTMLButtonElement>('[part="send"]')!;
+    const text = 'Make the sky purple';
+    fireEvent.click(mic);
+    await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
+    expect(estimateApi).not.toHaveBeenCalled();
+
+    if (mode === 'live voice') {
+      fireEvent.click(shadow.querySelector('[part="voice"]')!);
+      act(() => fake.listeners.get('transcript')!({ kind: 'final', text: '' }));
+      await waitFor(() => expect(composer).toHaveAttribute('data-voice-live'));
+      fireEvent.input(shadow.querySelector('textarea')!, { target: { value: text } });
+    } else {
+      act(() => fake.listeners.get('transcript')!({ kind: 'partial', text }));
+    }
+
+    await waitFor(() => {
+      expect(estimateApi).toHaveBeenCalledWith('/budget/estimate', expect.anything());
+      expect(container.querySelector('.glass-composer-cost-pills')).toHaveTextContent('8% left~12%');
+      expect(container.querySelector('.glass-composer-cost-status')).toHaveTextContent('Estimated 12%, 8% left');
+    });
+    expect(startJob).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(send);
+      if (mode === 'dictation') fake.listeners.get('transcript')!({ kind: 'final', text });
+    });
+    expect(startJob).toHaveBeenCalledWith(text);
+  } finally {
+    estimateApi.mockRestore();
+  }
 });
 
 it.each(['Enter', 'Space'])('starts dictation on idle microphone %s and mutes on the next activation', async (code) => {

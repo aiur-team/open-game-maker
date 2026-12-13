@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { GlassButton, GlassPane } from '../Glass';
 import { AnimationPreview } from './AnimationPreview';
 import { AudioPreview } from './AudioPreview';
@@ -26,9 +26,11 @@ export function EditorPicker({
   assets,
   current,
   onAdd,
+  addDisabled = false,
   onUndo,
   onSwap,
   rigSource,
+  rigResources,
   mannequin,
 }: {
   title: string;
@@ -36,16 +38,20 @@ export function EditorPicker({
   assets: readonly EditorPickerAsset[];
   current: EditorAssetSelection;
   onAdd(): void;
+  addDisabled?: boolean;
   onUndo(): void;
   onSwap(selection: EditorAssetSelection): void;
   rigSource?: string;
+  rigResources?: readonly { path: string; url: string }[];
   mannequin?: boolean;
 }) {
   const [selectedId, setSelectedId] = useState<EditorAssetSelection>(current);
   const [compare, setCompare] = useState(false);
+  const paneRef = useRef<HTMLDivElement>(null);
   useEffect(() => setSelectedId({ id: current.id, clip: current.clip }), [current.id, current.clip]);
   const currentAsset = assets.find((asset) => sameSelection(asset, current));
   const selected = assets.find((asset) => sameSelection(asset, selectedId)) ?? currentAsset;
+  const canSwap = selected !== undefined && !sameSelection(selected, current);
   const clips = assets
     .filter((asset) => asset.clip)
     .sort((a, b) => Number(sameSelection(b, current)) - Number(sameSelection(a, current)));
@@ -58,7 +64,7 @@ export function EditorPicker({
     ...(note ? { note } : {}),
   });
   const tracks: [] | [ReturnType<typeof track>] | [ReturnType<typeof track>, ReturnType<typeof track>] = currentAsset
-    ? selected && !sameSelection(selected, current)
+    ? canSwap
       ? [track(currentAsset, 'now'), track(selected)]
       : [track(currentAsset, 'now')]
     : selected
@@ -66,7 +72,7 @@ export function EditorPicker({
       : [];
 
   return (
-    <GlassPane strong className="ogm-editor-picker" aria-label={title}>
+    <GlassPane ref={paneRef} strong className="ogm-editor-picker" role="group" aria-label={title} tabIndex={-1}>
       <header className="ogm-editor-picker-header">
         <h2>{title}</h2>
         {kind === 'animation' && clips.length > 1 && (
@@ -79,7 +85,7 @@ export function EditorPicker({
             <PreviewIcon name="compare" />
           </GlassButton>
         )}
-        <GlassButton embedded aria-label="Add from the catalogue" onClick={onAdd}>
+        <GlassButton embedded aria-label="Add from the catalogue" disabled={addDisabled} onClick={onAdd}>
           <PreviewIcon name="add" />
         </GlassButton>
       </header>
@@ -88,6 +94,7 @@ export function EditorPicker({
           key={`${current.id}:${current.clip ?? ''}`}
           source={clips[0]!.source}
           defaultRigSource={rigSource}
+          rigResources={rigResources}
           mannequin={mannequin}
           compact={!compare}
           compare={compare}
@@ -106,10 +113,14 @@ export function EditorPicker({
         <AudioPreview
           compact
           tracks={tracks}
+          autoPlay={canSwap && (currentAsset ? true : 'first')}
           candidates={assets.map((asset) => track(asset))}
-          onChoose={(candidate) => {
+          onChoose={(candidate, trigger) => {
             const asset = assets.find((item) => item.source === candidate.url);
-            if (asset) setSelectedId({ id: asset.id, clip: asset.clip });
+            if (!asset) return;
+            // The candidate's Play button disappears when its track joins the preview.
+            if (trigger === document.activeElement) paneRef.current?.focus({ preventScroll: true });
+            setSelectedId({ id: asset.id, clip: asset.clip });
           }}
         />
       ) : null}
@@ -120,7 +131,7 @@ export function EditorPicker({
         <GlassButton
           tone="info"
           aria-label={selected ? `Swap to ${selected.title}` : 'Swap'}
-          disabled={!selected || sameSelection(selected, current)}
+          disabled={!canSwap}
           onClick={() => selected && onSwap({ id: selected.id, ...(selected.clip ? { clip: selected.clip } : {}) })}
         >
           <PreviewIcon name="check" />

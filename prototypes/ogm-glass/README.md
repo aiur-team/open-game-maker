@@ -1,12 +1,12 @@
 # OGM Glass prototype
 
-The approved OGM app design as plain HTML: all 60 artboards of the Claude Design canvas
-<https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM>, exported 2026-11-27 so workers can open them without the Claude
-Design runtime. Unlike the archived prototypes beside it, this one is the live UI reference.
+This export of the OGM app artboards is the live UI reference. It first came from Claude Design on 2026-11-27 and
+opens as plain HTML. [OGM Glass canvas](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM)
 
-- **Status:** approved. Kevin approved all 11 design cards on 2026-11-26/27, plus the developer-console cards (canvas
-  page "Developer console"). Each artboard's canvas title (shown in `index.html`) says whether it restyles a shipped screen (`existing`), is new for the Monday
-  launch (`Monday`) or is designed for later (`future`).
+- **Status:** Kevin approved the 11 first-pass design cards on 2026-11-26/27 and the developer-console cards (canvas
+  page "Developer console"). Later rounds record their review status below. Each artboard's canvas title (shown in
+  `index.html`) says whether it restyles a shipped screen (`existing`), is new for the Monday launch (`Monday`) or is
+  designed for later (`future`).
 - **Spec:** tokens, components, screen-to-route map and tickets are in [`docs/design/ogm-glass/`](../../docs/design/ogm-glass/).
 - **Catalogue page (core #1504, 2026-11-28, awaiting review):** 13 `Cat*` artboards for the asset catalogue: home
   (phone, landscape, desktop), animation preview and compare-2, audio A/B, model turntable, map zoom, the "useful for a
@@ -53,8 +53,8 @@ Design runtime. Unlike the archived prototypes beside it, this one is the live U
   tablet. Every opened game has an X at the top right that closes it back to the list. Play and Edit take half each of
   the row; the cog is a fixed circle at its right and opens the game's settings sheet (`AccessEntry`: Versions,
   Activity, Access). Game cards carry a soft drop shadow and the iOS glass rim shipped in `apps/web/src/tokens.css`
-  (`.glass-controls` dark tokens, #1578). The menu's GM mark, sound and build controls sit in their own top strip. The
-  logo slot keeps #1633's rule (uniform scale, centred, 8-14% margins, clear of the X).
+  (`.glass-controls` dark tokens, #1578). The top strip has the GM mark and one hamburger menu orb with a progress ring
+  and review count. The logo slot keeps #1633's rule (uniform scale, centred, 8-14% margins, clear of the X).
 - **Game settings behind a cog (core #1639, Kevin 2026-11-29, awaiting review):** `GameSheet` swaps its Publish /
   Versions / Activity tiles for the cog beside Play / Edit. `AccessEntry` is now the settings sheet the cog opens.
   `Versions` holds what `Publish` held: who can play, the "Coming soon" home card (the owner's release toggle that used
@@ -138,9 +138,9 @@ python3 -m http.server 8000 --bind 127.0.0.1   # from the repo root
 `index.html` shows every artboard (phone portrait by canvas page, phone landscape, desktop, system) as a scaled live
 frame; click one to open it at full size (390×844, 844×390 or 1440 wide). Artboards link to each other as on the canvas.
 
-Match it exactly: layout, spacing, sizes, colours, type, radii and glass effects. Port `glass.css` classes into shared
-components in `apps/web/src/components/` and check each screen with `gm design parity` (core #1449, once it lands) against the artboard
-of the same name. Icon buttons keep their words in `aria-label` only.
+Match each approved artboard exactly, down to layout, spacing, sizes, colours, type, radii and glass effects. Port
+`glass.css` classes into shared components in `apps/web/src/components/` and check each screen with `gm design parity`
+(core #1449, once it lands) against the artboard of the same name. Icon buttons keep their words in `aria-label` only.
 
 ## Images
 

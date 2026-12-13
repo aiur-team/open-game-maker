@@ -1,5 +1,5 @@
 import {
-  gameManifestSchema,
+  builtGameManifestSchema,
   ReapplyReportSchema,
   type Branch,
   type DesignDoc,
@@ -61,7 +61,7 @@ export type ReapplyLease = { actor: string; sessionId?: string; token: number };
 
 function parseManifest(buildId: string, value: unknown): GameManifest {
   try {
-    return gameManifestSchema.parse(value);
+    return builtGameManifestSchema.parse(value);
   } catch (error) {
     throw new ManifestInvalid(buildId, error);
   }

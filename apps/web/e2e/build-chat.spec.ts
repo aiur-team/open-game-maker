@@ -30,6 +30,7 @@ const job = {
   reservation: { sizeClass: 'medium', confidence: 'low' },
   reservationUnits: 4,
   usageUnits: 1.5,
+  reservationUsedPercent: 38,
   aiurRepo: null,
   aiurIssueNumber: 57,
   idempotencyKey: null,
@@ -137,6 +138,97 @@ test('phone build dock opens the streamed chat and posts text once', async ({ pa
   await expect(page.locator('.build-chat-panel')).toHaveCSS('height', '390px');
 });
 
+test('model settings reads daemon routes without losing the phone chat', async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installAuthRoutes(page, { signedIn: true });
+  await installBuildRoutes(page);
+  const requests: string[] = [];
+  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, async (route) => {
+    requests.push(route.request().method());
+    await json(route, {
+      configuredRoutes: [
+        { position: 1, backend: 'codex', model: 'gpt-5.4', effort: 'medium' },
+        { position: 2, backend: 'claude', model: 'sonnet', effort: null },
+      ],
+    });
+  });
+  await page.goto('/all?test');
+  await openBuildChat(page);
+
+  const draft = page.locator('aiur-composer textarea');
+  await draft.fill('Keep my draft.');
+  expect(requests).toEqual([]);
+  const trigger = page.getByRole('button', { name: 'Model and effort settings' });
+  await trigger.click();
+  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
+  await expect(settings.getByText('gpt-5.4', { exact: true })).toBeVisible();
+  await expect(settings.getByText('Unavailable', { exact: true })).toHaveCount(2);
+  await expect(settings.getByRole('progressbar', { name: 'Job reservation used' })).toHaveAttribute(
+    'aria-valuenow',
+    '38',
+  );
+  expect(requests).toEqual(['GET']);
+  await page.screenshot({ path: testInfo.outputPath('model-settings-phone.png') });
+
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(draft).toHaveValue('Keep my draft.');
+});
+
+test('model settings remains available beside the native conversation with a legacy daemon', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.addInitScript(() => {
+    customElements.define('aiur-conversation', class extends HTMLElement {});
+  });
+  await installAuthRoutes(page, { signedIn: true });
+  await installBuildRoutes(page);
+  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, (route) => json(route, { configuredRoutes: null }));
+  await page.goto('/all?test');
+  await openBuildChat(page);
+
+  const native = page.locator('aiur-conversation');
+  await expect(native).toHaveAttribute('data-tickets', '57');
+  const original = await native.elementHandle();
+  const trigger = page.getByRole('button', { name: 'Model and effort settings' });
+  await trigger.click();
+  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
+  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
+  await expect(settings.getByText('Unavailable', { exact: true })).toHaveCount(2);
+  await page.screenshot({ path: testInfo.outputPath('model-settings-native-landscape.png') });
+
+  await settings.getByRole('button', { name: 'Close model settings' }).click();
+  await expect(settings).toBeHidden();
+  await expect(trigger).toBeFocused();
+  expect(await original?.evaluate((node) => node.isConnected)).toBe(true);
+});
+
+test('model settings follows the editor conversation and keeps its draft', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await installAuthRoutes(page, { signedIn: true });
+  await installGameApi(page);
+  await page.route('**/api/v1/jobs?gameId=game', (route) => json(route, { jobs: [{ ...job, gameId: 'game' }] }));
+  await page.route(`**/api/v1/jobs/${jobId}/model-settings`, (route) => json(route, { configuredRoutes: null }));
+  await page.goto('/g/game?mode=edit&test');
+
+  const chatToggle = page.getByRole('button', { name: 'Chat', exact: true });
+  await expect(chatToggle).toHaveAttribute('aria-controls', 'edit-chat');
+  await chatToggle.click();
+  const chat = page.locator('#edit-chat');
+  const draft = chat.locator('aiur-composer textarea');
+  await draft.fill('Keep this editor draft.');
+  const trigger = chat.getByRole('button', { name: 'Model and effort settings' });
+  await trigger.click();
+  const settings = page.getByRole('dialog', { name: 'Add the moonlit door model and effort' });
+  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(trigger).toBeFocused();
+  await expect(draft).toHaveValue('Keep this editor draft.');
+});
+
 test('large pasted text becomes a compact attachment on phone and desktop', async ({ page }, testInfo) => {
   test.setTimeout(90_000);
   await page.setViewportSize(
@@ -200,7 +292,8 @@ test('attaches files with the button and by pasting an image, then sends them wi
 
   const chooser = page.waitForEvent('filechooser');
   const aiurComposer = page.locator('#chat-dock-slot aiur-composer');
-  await aiurComposer.getByRole('button', { name: 'Attach files' }).click();
+  await aiurComposer.getByRole('button', { name: 'Add assets' }).click();
+  await page.getByRole('dialog', { name: 'Add assets' }).getByRole('button', { name: 'Attach files' }).click();
   await (
     await chooser
   ).setFiles([
@@ -249,6 +342,8 @@ test('a broken picker leaves the chat dock mounted', async ({ page }) => {
 });
 
 test('asking for a change with no build running starts an edit job and streams it', async ({ page }) => {
+  // The game frame and its host menu can start slowly on a busy CI runner.
+  test.setTimeout(120_000);
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   const created: Array<Record<string, unknown>> = [];
@@ -298,14 +393,24 @@ test('asking for a change with no build running starts an edit job and streams i
     streamed.push(new URL(route.request().url()).pathname);
     await route.fulfill({ status: 200, contentType: 'text/event-stream', body: 'retry: 60000\n\n' });
   });
+  await page.route(`**/api/v1/jobs/${editJob.id}/model-settings`, (route) => json(route, { configuredRoutes: null }));
   await page.route('**/api/v1/budget/status', (route) => json(route, { unitLabel: 'coins' }));
   await page.route('**/api/v1/voice/token', (route) => json(route, { error: 'unavailable' }, 503));
 
   await page.clock.install();
   await page.goto('/g/game?test');
   await expect.poll(() => jobResponses).toBeGreaterThan(0);
-  // Waiting for the empty jobs response lets the live game frame start moving the menu controls; this test targets
-  // refresh rather than their registration timing.
+  // Jobs can load before the game frame. Wait for the host pause menu to register before opening it.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () => (window as Window & { __ogmHost?: { game?: { bridgeState: string } } }).__ogmHost?.game?.bridgeState,
+        ),
+      { timeout: 60_000 },
+    )
+    .toBe('ready');
+  await expect(page.locator('.platform-hud')).toHaveCount(1, { timeout: 60_000 });
   // Open the editor from the play menu before asking for a change.
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -318,6 +423,8 @@ test('asking for a change with no build running starts an edit job and streams i
   await page.clock.pauseAt(Date.now() + 60_000);
   await pendingPoll;
   const composer = page.locator('#chat-dock-slot aiur-composer');
+  const settingsTrigger = page.locator('#chat-dock-slot').getByRole('button', { name: 'Model and effort settings' });
+  await expect(settingsTrigger).toHaveCount(0);
   await composer.locator('textarea').fill('Make the door glow');
   await composer.getByRole('button', { name: 'Send' }).click({ force: true });
 
@@ -327,6 +434,12 @@ test('asking for a change with no build running starts an edit job and streams i
   await expect.poll(() => postAdmissionJobRequests).toBeGreaterThan(0);
   await page.clock.resume();
   await expect(page.getByRole('heading', { name: 'Make the door glow' })).toBeVisible();
+  await settingsTrigger.click();
+  const settings = page.getByRole('dialog', { name: 'Make the door glow model and effort' });
+  await expect(settings.getByText('Configured routes unavailable.')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await expect(settingsTrigger).toBeFocused();
   await page.getByRole('button', { name: 'Menu' }).click();
   // The editor's Activity tool lists the job (#1326).
   await page

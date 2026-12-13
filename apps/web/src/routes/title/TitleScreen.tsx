@@ -60,7 +60,7 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
 function MenuButton({ onClick, children }: { onClick: () => void; children: string }) {
   const { ref } = useFocusable();
   return (
-    <GlassButton ref={ref} tone="go" size="lg" block glow compactLandscape onClick={onClick}>
+    <GlassButton ref={ref} tone="go" size="lg" block compactLandscape onClick={onClick}>
       {children}
     </GlassButton>
   );

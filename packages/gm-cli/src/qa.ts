@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import { UsageError, type FlagSpec, type GmContext } from './command.js';
 import { readLedger } from './ledger/index.js';
-import { gameDir, workspaceRoot } from './outbox.js';
+import { gameDir, rethrowAmbiguousGame, workspaceRoot } from './outbox.js';
 import { niceCapture } from './commands/run/index.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
@@ -118,7 +118,8 @@ export function ledgerRules(ctx: GmContext): string[] {
   let dir: string;
   try {
     dir = gameDir(ctx.cwd, workspaceRoot(ctx.cwd));
-  } catch {
+  } catch (error) {
+    rethrowAmbiguousGame(error);
     return [];
   }
   return readLedger(dir).entries.map((entry) => entry.rule);

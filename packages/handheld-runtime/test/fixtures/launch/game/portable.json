@@ -1,0 +1,4 @@
+{
+  "entry": "nested/entry.js",
+  "render": { "api": "canvas2d-subset", "logical": { "w": 752, "h": 560 }, "fit": "integer" }
+}
