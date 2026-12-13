@@ -1228,7 +1228,6 @@ describe('GameScreen', () => {
   });
 
   it('saves startup awards and progress for the published frame only', async () => {
-    vi.spyOn(playActivity, 'recordPlay').mockResolvedValue(undefined);
     mockPublishedBuild();
     const published = renderGame('/g/game?mode=play');
     await waitFor(() =>
@@ -1236,7 +1235,9 @@ describe('GameScreen', () => {
         expect.objectContaining({ build: 'published', buildId: 'build' }),
       ),
     );
-    const fetch = vi.fn(async () => Response.json({ newlyAwarded: true }));
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ newlyAwarded: true }));
+    const achievementWrites = () =>
+      fetch.mock.calls.filter(([url]) => typeof url === 'string' && url.includes('/achievements/'));
     vi.stubGlobal('fetch', fetch);
 
     const onEvent = host.mountGameFrame.mock.lastCall![0]!.onEvent!;
@@ -1244,25 +1245,24 @@ describe('GameScreen', () => {
     await readyPlayFrame();
     onEvent('achievement', { op: 'progress', key: 'find-keys', value: 2 });
 
-    expect(fetch).toHaveBeenNthCalledWith(
-      1,
-      '/api/v1/games/game/achievements/award',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        body: JSON.stringify({ key: 'open-crypt', releaseId: 'release' }),
-      }),
-    );
-    expect(fetch).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/games/game/achievements/progress',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        body: JSON.stringify({ key: 'find-keys', value: 2, releaseId: 'release' }),
-      }),
-    );
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(achievementWrites()).toEqual([
+      [
+        '/api/v1/games/game/achievements/award',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'include',
+          body: JSON.stringify({ key: 'open-crypt', releaseId: 'release' }),
+        }),
+      ],
+      [
+        '/api/v1/games/game/achievements/progress',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'include',
+          body: JSON.stringify({ key: 'find-keys', value: 2, releaseId: 'release' }),
+        }),
+      ],
+    ]);
 
     published.unmount();
     fetch.mockClear();
@@ -1274,7 +1274,7 @@ describe('GameScreen', () => {
     );
 
     host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
-    expect(fetch).not.toHaveBeenCalled();
+    expect(achievementWrites()).toHaveLength(0);
   });
 
   it('plays as published without writing achievements when release identity is incomplete', async () => {
