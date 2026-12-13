@@ -124,6 +124,49 @@ it('forwards scene requests for the mounted game and returns unavailable reads',
   controller.dispose();
 });
 
+it.each([
+  { refreshSceneGrant: false, expected: ['snapshot', 'snapshot', 'snapshot'] },
+  { refreshSceneGrant: true, expected: ['snapshot', 'from-list', 'from-read'] },
+])('handles scene response grants with renewal set to $refreshSceneGrant', async ({ refreshSceneGrant, expected }) => {
+  vi.useFakeTimers();
+  const listeners = new Map<string, (payload: never) => void>();
+  const controller = mountGameFrame({
+    container: document.createElement('div'),
+    gamesOrigin: 'http://127.0.0.1:10001',
+    gameId: 'game',
+    buildId: 'build',
+    mode: 'play',
+    design: { rev: 0, doc: {} as DesignDoc },
+    sceneGrant: 'snapshot',
+    ...(refreshSceneGrant ? { refreshSceneGrant } : {}),
+    create: () => ({
+      bridge: { dropped: 0 },
+      on: (type: string, callback: (payload: never) => void) => {
+        listeners.set(type, callback);
+        return () => listeners.delete(type);
+      },
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    }),
+  });
+  const ref = { scene: 'room', rev: 3, hash };
+  api
+    .mockResolvedValueOnce({ scenes: [ref], grant: 'from-list' })
+    .mockResolvedValueOnce({ head: { rev: 3, doc: {} }, grant: 'from-read' })
+    .mockResolvedValueOnce({ scenes: [] });
+  const request = listeners.get('scenes.request')!;
+  request({ requestId: 'one', kind: 'list' } as never);
+  await vi.advanceTimersByTimeAsync(0);
+  request({ requestId: 'two', kind: 'read', ref } as never);
+  await vi.advanceTimersByTimeAsync(0);
+  request({ requestId: 'three', kind: 'list' } as never);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(api.mock.calls.map(([, init]) => init.headers?.['x-ogm-scene-grant'])).toEqual(expected);
+  controller.dispose();
+});
+
 it('renews an idle scene grant in place and stops refreshing when the frame closes', async () => {
   vi.useFakeTimers();
   const listeners = new Map<string, (payload: never) => void>();

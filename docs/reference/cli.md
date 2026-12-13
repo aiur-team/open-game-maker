@@ -203,6 +203,18 @@ For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
 waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
 
+## Export a game for a handheld
+
+```sh
+gm export handheld --fw spruce --player ./player --pak ./game.ogmpak --stamp ./game.json --out ./sd --zip ./sd.zip
+gm export handheld validate --fw spruce ./sd.zip
+```
+
+Choose `spruce`, `onion`, `minui`, or `allium`. Supply either `--out` or `--zip`, or both. The Player directory
+and matching game stamp are required for OGM games. Repeat `--pak` for each game and `--stamp` in the same order
+for OGM games. A ROM-only export takes the ROM pak and writes the cartridge and SRAM to the firmware's native folders.
+Copy the contents of the exported directory or ZIP to the SD-card root. The validator accepts either format.
+
 ## Verify a game
 
 Measure the second games-list load in a phone-sized browser with the QA account. The command reports the named game's

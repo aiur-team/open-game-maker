@@ -34,7 +34,7 @@ export async function publishedScenePool(
       !grant?.allowed ||
       grant.kind !== 'player' ||
       grant.userId !== userId ||
-      !recentlySupersededBuild(deps, game.id, build)
+      (!grant.snapshotBound && !recentlySupersededBuild(deps, game.id, build))
     )
       throw new HttpError(404, 'build_not_found');
   }

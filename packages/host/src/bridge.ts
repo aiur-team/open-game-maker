@@ -58,7 +58,7 @@ export class HostBridge {
   readonly whenReady: Promise<ReadyPayload>;
 
   private readonly transport: Bridge;
-  private readonly handlers = new Map<string, Set<(payload: unknown) => void>>();
+  private readonly handlers = new Map<string, Set<(payload: unknown, replyTo?: string) => void>>();
   private readonly errors = new Set<(failure: HostFailure) => void>();
   private readonly queued: HostToGame[] = [];
   private readonly recentDrops: number[] = [];
@@ -118,6 +118,11 @@ export class HostBridge {
   }
 
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
+    return this.sendTracked(type, payload) !== undefined;
+  }
+
+  /** Return the envelope id so callers can match an acknowledgment to this particular update. */
+  sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined {
     if (
       (type === 'design.apply' ||
         type === 'hd2d.apply' ||
@@ -127,7 +132,7 @@ export class HostBridge {
       !canApply(this.options.role())
     ) {
       this.report(this.failureForHost({ code: 'forbidden', message: `${type} is not allowed for the current role` }));
-      return false;
+      return undefined;
     }
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: type, payload });
     if (!parsed.success) throw new TypeError(`invalid ${type} payload`);
@@ -139,10 +144,10 @@ export class HostBridge {
         type === 'capture.still' ||
         (parsed.data.t === 'mode.set' && parsed.data.payload.mode === 'edit'))
     )
-      return false;
-    if (!this.readyPayload && type !== 'scenes.result') {
+      return undefined;
+    if (!this.readyPayload && parsed.data.t !== 'scenes.result') {
       this.queued.push(parsed.data);
-      return true;
+      return parsed.data.id;
     }
     let sceneStartupProgress = false;
     // Finished scene requests are startup progress, including failures a game may handle with a fallback.
@@ -175,7 +180,7 @@ export class HostBridge {
       this.armReadyTimer();
       this.options.onSceneStartupProgress?.();
     }
-    return true;
+    return parsed.data.id;
   }
 
   async request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown> {
@@ -275,11 +280,11 @@ export class HostBridge {
     return result.data.payload.targets;
   }
 
-  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void): () => void {
+  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void {
     const callbacks = this.handlers.get(type) ?? new Set();
-    callbacks.add(callback as (payload: unknown) => void);
+    callbacks.add(callback as (payload: unknown, replyTo?: string) => void);
     this.handlers.set(type, callbacks);
-    return () => callbacks.delete(callback as (payload: unknown) => void);
+    return () => callbacks.delete(callback as (payload: unknown, replyTo?: string) => void);
   }
 
   onError(callback: (failure: HostFailure) => void): () => void {
@@ -361,7 +366,10 @@ export class HostBridge {
     ) {
       payload = { ...parsed.data.payload, save: this.saveForHost(parsed.data.payload.save) };
     }
-    for (const callback of this.handlers.get(type) ?? []) callback(payload);
+    for (const callback of this.handlers.get(type) ?? []) {
+      if (parsed.data.replyTo) callback(payload, parsed.data.replyTo);
+      else callback(payload);
+    }
   }
 
   private armReadyTimer(): void {
