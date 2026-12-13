@@ -452,7 +452,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
   const run = config.stamp;
   const stills: string[] = [];
   const steps: VoiceStep[] = [];
-  const frames: string[] = [];
+  const liveSockets: string[][] = [];
   const dictationSockets: string[][] = [];
   const cost: VoiceCost = { characters: null, audioSentSeconds: 0, callSeconds: 0 };
   let callStarted: number | undefined;
@@ -484,11 +484,11 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
     const page = await context.newPage();
     page.on('websocket', (socket) => {
       if (!socket.url().includes('/ws/voice')) return;
-      const dictationFrames: string[] | undefined =
-        new URL(socket.url()).searchParams.get('mode') === 'dictate' ? [] : undefined;
-      if (dictationFrames) dictationSockets.push(dictationFrames);
+      const frames: string[] = [];
+      const sockets = new URL(socket.url()).searchParams.get('mode') === 'dictate' ? dictationSockets : liveSockets;
+      sockets.push(frames);
       socket.on('framereceived', ({ payload }) => {
-        if (typeof payload === 'string') (dictationFrames ?? frames).push(payload);
+        if (typeof payload === 'string') frames.push(payload);
       });
     });
     const still = async (label: string) => {
@@ -534,7 +534,6 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
 
     try {
       await openChat(page, config.origin);
-      frames.length = 0;
       const firstSocket = dictationSockets.length;
       // Activity opens the fixture's ticket conversation for the QA account, whose job list is hidden.
       const text = await dictateOn(
@@ -558,19 +557,28 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
 
     try {
       if (reopenForVoice || !(await dialog.isVisible())) await openChat(page, config.origin);
-      frames.length = 0;
+      liveSockets.length = 0;
       callStarted = Date.now();
       await startVoiceConversation(dialog);
-      const listening = await until(() => tallyFrames(frames).states.includes('listening'), wait);
+      const listening = await until(() => tallyFrames(liveSockets.flat()).states.includes('listening'), wait);
       if (!listening)
         throw new StepFailed(
-          `the session never reached listening (states: ${tallyFrames(frames).states.join(', ') || 'none'})`,
+          `the session never reached listening (states: ${tallyFrames(liveSockets.flat()).states.join(', ') || 'none'})`,
         );
+      // A new socket can play its own greeting after the previous socket delivered the transcript.
+      const spokenSocket = () =>
+        liveSockets.find((frames) => tallyFrames(frames).finalTranscripts.some((text) => SPOKEN.test(text))) ??
+        liveSockets[0] ??
+        [];
       const played = () => page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.playedAudio);
       await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.play('talk'));
       cost.audioSentSeconds += CLIP_SECONDS.talk;
-      await until(async () => twoWayFailure(frames, await played()) === null, wait);
+      await until(async () => {
+        const audio = await played();
+        return twoWayFailure(spokenSocket(), audio) === null;
+      }, wait);
       const playedAudio = await played();
+      const frames = spokenSocket();
       await still('voice');
       // Hang up as soon as the reply is in: the call is billed by the minute.
       await endVoiceConversation(dialog);
@@ -597,7 +605,7 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
   cost.characters = before === null || after === null ? null : after - before;
   writeFileSync(
     join(config.out, 'voice-e2e.json'),
-    `${JSON.stringify({ steps, cost, frames: tallyFrames(frames), stills }, null, 2)}\n`,
+    `${JSON.stringify({ steps, cost, frames: tallyFrames(liveSockets.flat()), stills }, null, 2)}\n`,
   );
   return { steps, cost, stills };
 }

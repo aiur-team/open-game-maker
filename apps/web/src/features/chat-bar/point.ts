@@ -142,10 +142,18 @@ export async function boundedCapture(
   }
 }
 
-function pointRoute(): string {
-  const { pathname, search } = location;
-  const editor = gameRootMode(pathname, search) === 'edit' ? '?mode=edit' : '';
-  return `${clean(pathname, 300 - editor.length)}${editor}`;
+function pointRoute({ pathname, search }: Location): string {
+  if (gameRootMode(pathname, search) !== 'edit') return clean(pathname, 300);
+  const source = new URLSearchParams(search);
+  const params = new URLSearchParams({ mode: 'edit' });
+  for (const key of ['v', 'scene', 'build']) {
+    const value = source.get(key);
+    if (!value) continue;
+    params.set(key, value);
+    if (pathname.length + 1 + params.toString().length > 300) params.delete(key);
+  }
+  const query = `?${params}`;
+  return `${clean(pathname, 300 - query.length)}${query}`;
 }
 
 export async function describePoint(
@@ -155,7 +163,8 @@ export async function describePoint(
   cancellation: AbortSignal,
 ): Promise<Pointed> {
   const label = pointLabel(element);
-  const route = pointRoute();
+  const url = location.href;
+  const route = pointRoute(location);
   const dimensions = viewport();
   const crop = await boundedCapture((signal) => cropAround(element, skip, signal), cancellation);
   return {
@@ -164,6 +173,6 @@ export async function describePoint(
     route,
     viewport: dimensions,
     build: webBuild(),
-    ...(crop && viewport() === dimensions && pointRoute() === route ? { crop } : {}),
+    ...(crop && viewport() === dimensions && location.href === url ? { crop } : {}),
   };
 }

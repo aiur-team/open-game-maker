@@ -49,6 +49,7 @@ export function ExecutorThread({
   const local = useThreadStore((state) => state.local);
   const pointed = useThreadStore((state) => state.pointed);
   const [voicePoint, setVoicePoint] = useState<Pointed>();
+  const [pendingSends, setPendingSends] = useState(0);
   const activeVoice = useRef<ReturnType<typeof startExecutorVoiceSession>>(undefined);
   const voiceTarget = useMemo(
     () => ({ kind: 'executor' as const, game_id: 'core' as const, creator_id: creatorId }),
@@ -186,7 +187,12 @@ export function ExecutorThread({
                     {pointed.route} · {pointed.viewport}
                   </small>
                 </div>
-                <GlassOrb size="sm" aria-label="Remove" disabled={pointed === voicePoint} onClick={clearPointed}>
+                <GlassOrb
+                  size="sm"
+                  aria-label="Remove"
+                  disabled={pendingSends > 0 || pointed === voicePoint}
+                  onClick={clearPointed}
+                >
                   <Icon name="close" />
                 </GlassOrb>
               </GlassPane>
@@ -198,6 +204,7 @@ export function ExecutorThread({
             voiceTarget,
             openExecutorVoice,
             postText: post,
+            onSendingChange: (sending) => setPendingSends((count) => count + (sending ? 1 : -1)),
             uploadAttachment: upload,
           }}
         >

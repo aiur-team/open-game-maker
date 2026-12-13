@@ -223,7 +223,7 @@ it('fails the two-way check when the end voice control is unavailable', async ()
   );
 });
 
-it.each([true, false])('checks the QA ticket dictation POST and whether the live reply played (%s)', async (heard) => {
+it.each(['reply', 'greeting', 'reconnect'] as const)('checks ticket dictation and %s audio', async (playback) => {
   type FakeResponse = {
     url(): string;
     request(): { method(): string; postDataJSON(): { text: string } };
@@ -292,11 +292,18 @@ it.each([true, false])('checks the QA ticket dictation POST and whether the live
         })
         .mockImplementationOnce(async () => {
           emitLive({ payload: frame({ type: 'transcript', kind: 'final', text: 'Hello, can you hear me?' }) });
-          emitLive({ payload: frame({ type: 'agent_text', final: true, text: 'Yes.' }) });
-          emitLive({ payload: frame(replyAudio) });
+          if (playback === 'reconnect') {
+            connect({
+              url: () => `${origin}/ws/voice`,
+              on: (_signal: string, emit: typeof emitLive) => emit({ payload: frame(replyAudio) }),
+            });
+          } else {
+            emitLive({ payload: frame({ type: 'agent_text', final: true, text: 'Yes.' }) });
+            emitLive({ payload: frame(replyAudio) });
+          }
         })
         // The greeting may start playing during the input clip, even if the reply itself never plays.
-        .mockResolvedValue(playedAudio(heard ? replyAudio : greetingAudio));
+        .mockResolvedValue(playedAudio(playback === 'greeting' ? greetingAudio : replyAudio));
     },
     screenshot: async () => {},
     url: () => `${origin}/all`,
@@ -333,8 +340,11 @@ it.each([true, false])('checks the QA ticket dictation POST and whether the live
   });
   expect(waitForResponse).toHaveBeenCalledOnce();
   expect(result.steps[1]).toEqual({ name: 'dictation', ok: true, detail: text });
-  expect(result.steps[2]).toMatchObject({ name: 'two-way', ok: heard });
-  if (!heard) expect(result.steps[2]?.failure).toBe('the agent audio arrived but the app played none of it');
+  expect(result.steps[2]).toMatchObject({ name: 'two-way', ok: playback === 'reply' });
+  if (playback === 'greeting')
+    expect(result.steps[2]?.failure).toBe('the agent audio arrived but the app played none of it');
+  if (playback === 'reconnect')
+    expect(result.steps[2]?.failure).toBe("no agent audio followed the creator's spoken turn");
 });
 
 it.each([false, true])('records each voice failure even when screenshot capture fails: %s', async (captureFails) => {

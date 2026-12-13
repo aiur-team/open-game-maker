@@ -106,7 +106,10 @@ describe('pointing at an element', () => {
 
   it.each([
     ['/admin/ui?filter=example#buttons', '/admin/ui'],
-    ['/g/game-1?scene=home&mode=edit#tools', '/g/game-1?mode=edit'],
+    [
+      '/g/game-1?scene=moon+base&mode=edit&v=feature%2Fmoon&build=build-2&test=private#tools',
+      '/g/game-1?mode=edit&v=feature%2Fmoon&scene=moon+base&build=build-2',
+    ],
     ['/g/game-1/assets/scope?mode=edit#tools', '/g/game-1/assets/scope'],
   ])('captures the point route for %s', async (path, route) => {
     const original = location.href;
@@ -120,23 +123,26 @@ describe('pointing at an element', () => {
     }
   });
 
-  it('discards a crop if the game switches from edit to play during capture', async () => {
-    const original = location.href;
-    history.replaceState(null, '', '/g/game-1?mode=edit');
-    const capture = vi.spyOn(pointCapture, 'cropAround').mockImplementation(async () => {
-      history.replaceState(null, '', '/g/game-1');
-      return new Blob(['crop'], { type: 'image/webp' });
-    });
-    try {
-      const element = document.createElement('button');
-      const pointed = await describePoint(element, 'GlassButton', null, new AbortController().signal);
-      expect(pointed.crop).toBeUndefined();
-      expect(pointed.route).toBe('/g/game-1?mode=edit');
-    } finally {
-      capture.mockRestore();
-      history.replaceState(null, '', original);
-    }
-  });
+  it.each(['/g/game-1', '/g/game-1?mode=edit&v=another-branch', '/g/game-1?mode=edit&v=moon#tools'])(
+    'discards a crop if the editor location changes to %s during capture',
+    async (next) => {
+      const original = location.href;
+      history.replaceState(null, '', '/g/game-1?mode=edit&v=moon');
+      const capture = vi.spyOn(pointCapture, 'cropAround').mockImplementation(async () => {
+        history.replaceState(null, '', next);
+        return new Blob(['crop'], { type: 'image/webp' });
+      });
+      try {
+        const element = document.createElement('button');
+        const pointed = await describePoint(element, 'GlassButton', null, new AbortController().signal);
+        expect(pointed.crop).toBeUndefined();
+        expect(pointed.route).toBe('/g/game-1?mode=edit&v=moon');
+      } finally {
+        capture.mockRestore();
+        history.replaceState(null, '', original);
+      }
+    },
+  );
 
   it('continues without a crop if capture never finishes', async () => {
     vi.useFakeTimers();

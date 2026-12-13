@@ -42,6 +42,7 @@ type Props = {
   postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>;
   startJob?: (text: string) => Promise<string | undefined>;
   onPosted?: (message: StreamedChatMessage) => void;
+  onSendingChange?: (sending: boolean) => void;
   reading?: 'inline' | 'stacked';
   dictationTarget?: VoiceTarget;
   wasAdmissionReused?: () => boolean;
@@ -81,6 +82,7 @@ export function AiurComposer({
   postText,
   startJob,
   onPosted,
+  onSendingChange,
   onOptimistic,
   onFailed,
   uploadAttachment = uploadChatAttachment,
@@ -118,6 +120,7 @@ export function AiurComposer({
     postText,
     startJob,
     onPosted,
+    onSendingChange,
     onOptimistic,
     onFailed,
     uploadAttachment,
@@ -129,6 +132,7 @@ export function AiurComposer({
     postText,
     startJob,
     onPosted,
+    onSendingChange,
     onOptimistic,
     onFailed,
     uploadAttachment,
@@ -661,12 +665,15 @@ export function AiurComposer({
         throw codedError('starting', 'Message is not ready to send');
       // The composer clears the submitted draft and its attachments after onSend resolves.
       const enableComposer = disableComposer();
+      const { onSendingChange } = callbacks.current;
       element.setAttribute('aria-busy', 'true');
       try {
+        onSendingChange?.(true);
         await postDraft(text, attachments);
       } finally {
         element.removeAttribute('aria-busy');
         enableComposer();
+        onSendingChange?.(false);
       }
     };
     const onError = (event: Event) => {

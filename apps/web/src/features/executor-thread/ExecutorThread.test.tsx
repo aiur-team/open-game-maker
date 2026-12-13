@@ -126,6 +126,59 @@ describe('executor thread', () => {
     expect(useThreadStore.getState().pointed).toBeUndefined();
   });
 
+  it('keeps the point locked while the composer uploads the screenshot', async () => {
+    vi.stubGlobal(
+      'URL',
+      class extends URL {
+        static createObjectURL() {
+          return 'blob:crop';
+        }
+        static revokeObjectURL() {}
+      },
+    );
+    const defaultFetch = globalThis.fetch;
+    let finishUpload!: (response: Response) => void;
+    const upload = new Promise<Response>((resolve) => {
+      finishUpload = resolve;
+    });
+    const uploadStarted = vi.fn();
+    vi.stubGlobal('fetch', (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input).endsWith('/uploads')) {
+        uploadStarted();
+        return upload;
+      }
+      return defaultFetch(input, init);
+    });
+    useThreadStore.setState({
+      owner: OWNER,
+      pointed: {
+        component: 'GlassButton',
+        route: '/all',
+        viewport: '390x844@3x',
+        build: 'abc123',
+        crop: new Blob(['image'], { type: 'image/png' }),
+      },
+    });
+    render(<ExecutorThread creatorId={OWNER} title="Executor" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
+    const composer = document.querySelector('aiur-composer') as ComposerElement;
+    await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
+    composer.value = 'Make this bigger';
+    let sent!: Promise<boolean>;
+    act(() => {
+      sent = composer.send();
+    });
+    try {
+      await waitFor(() => expect(uploadStarted).toHaveBeenCalledOnce());
+      expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    } finally {
+      await act(async () => {
+        finishUpload(json({ upload_id: 'up_1' }, 201));
+        expect(await sent).toBe(true);
+      });
+    }
+    expect(useThreadStore.getState().pointed).toBeUndefined();
+  });
+
   it('keeps the selected crop when the other attachments fill the thread limit', async () => {
     vi.stubGlobal(
       'URL',
