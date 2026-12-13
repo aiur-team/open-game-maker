@@ -1,0 +1,17 @@
+[Unit]
+Description=OGM nightly public app deployment
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+Slice=ogm-heavy.slice
+IOSchedulingClass=idle
+Nice=19
+WorkingDirectory=@REPO@
+EnvironmentFile=-%h/.config/ogm/env/qa-hook.env
+EnvironmentFile=%h/.config/ogm/env/web-deploy.env
+ExecStart=@REPO@/ops/bin/ogm-web-deploy-nightly
+UMask=0077
+NoNewPrivileges=yes
+TimeoutStartSec=3h
