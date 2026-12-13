@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 
 /* The built runner: it serves the bundled host page from dist/. */
 import { runConformance } from '../dist/runner.js';
+import { CHECK_IDS } from '../src/types.js';
 
 /* This host runs the iGPU flags; CI and GM_VERIFY_SOFTWARE_GL=1 run SwiftShader. */
 const software =
@@ -31,23 +32,12 @@ function renameFirstControl(outDir: string): void {
 }
 
 describe.each(['game-3d', 'game-2d'])('gm-sdk check %s', (template) => {
-  it('reports eleven checks, none failing, with the renderer it really ran on', async () => {
+  it('reports the registered checks, none failing, with the renderer it really ran on', async () => {
     const report = await run(template);
-    expect(report.checks.map((check) => check.id)).toEqual([
-      'C1',
-      'C2',
-      'C3',
-      'C4',
-      'C5',
-      'C6',
-      'C7',
-      'C8',
-      'C9',
-      'C10',
-      'C11',
-    ]);
+    expect(report.checks.map((check) => check.id)).toEqual(CHECK_IDS);
     expect(report.checks.filter((check) => check.status === 'fail')).toEqual([]);
-    /* Without a previous build or save fixture only C4, C5, C9, C10 (and C11 with no palette) may be unchecked. */
+    expect(report.checks.find((check) => check.id === 'C13')?.status).toBe('unchecked');
+    expect(report.checks.find((check) => check.id === 'C14')?.status).toBe('unchecked');
     const passed = report.checks.filter((check) => check.status === 'pass').map((check) => check.id);
     expect(passed).toEqual(expect.arrayContaining(['C1', 'C2', 'C3', 'C6', 'C7', 'C8']));
     if (software) expect(report.gl).toBe('software');

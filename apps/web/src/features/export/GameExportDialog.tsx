@@ -1,7 +1,7 @@
 import { useState, type ComponentProps } from 'react';
 import { createPortal } from 'react-dom';
 
-import { sendReport } from '../bug-report';
+import { lastReportError, sendReport } from '../bug-report';
 import { BugComposer } from '../game-menu/BugComposer';
 import { MenuPanel } from '../game-menu/family/MenuPanel';
 import { ExportSheet } from './ExportSheet';
@@ -28,12 +28,10 @@ export function GameExportDialog({ onClose, onAskAgent, ...game }: Props) {
             log={`Handheld export, build ${game.buildId}`}
             onBack={onClose}
             fileBug={async (text, log, attempt) => {
-              await sendReport({
-                text: `${text}\n\n${log}`,
-                requestKey: `bug-${attempt}`,
-                skipRepair: true,
-                context: { gameId: game.gameId, buildHash: game.buildId },
-              });
+              await sendReport(
+                { text: `${text}\n\n${log}`, requestKey: `bug-${attempt}`, skipRepair: true },
+                { context: { gameId: game.gameId, buildHash: game.buildId }, error: lastReportError() },
+              );
               return {};
             }}
           />

@@ -1,4 +1,5 @@
-export { SaveClient, type LoadResult, type PutResult, type SaveInput } from './client.js';
+export { SaveClient, type LoadResult, type PutResult, type SaveClientOptions, type SaveInput } from './client.js';
+export { IndexedDbSaveStore, type LocalSaveSlot, type LocalSaveStore, type PortableSaveRecord } from './local-store.js';
 export {
   createSaveMachine,
   type SaveGameInstance,

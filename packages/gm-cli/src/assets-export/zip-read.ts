@@ -8,6 +8,7 @@ import { validName } from './zip-write.js';
 export type ZipEntry = {
   name: string;
   method: number;
+  crc: number;
   compressedSize: number;
   size: number;
   offset: number;
@@ -39,7 +40,20 @@ export class ZipReader {
   async stream(entry: ZipEntry): Promise<Readable> {
     const local = await read(this.handle, entry.offset, 30, this.fileSize, `zip entry ${entry.name} header`);
     if (local.readUInt32LE(0) !== 0x04034b50) throw new Error(`zip entry ${entry.name} has no local header`);
-    const start = entry.offset + 30 + local.readUInt16LE(26) + local.readUInt16LE(28);
+    const nameLength = local.readUInt16LE(26);
+    const name = await read(this.handle, entry.offset + 30, nameLength, this.fileSize, 'zip local entry name');
+    const hasDescriptor = (local.readUInt16LE(6) & 0x08) !== 0;
+    if (
+      name.toString('utf8') !== entry.name ||
+      local.readUInt16LE(8) !== entry.method ||
+      (!hasDescriptor && local.readUInt32LE(14) !== entry.crc)
+    ) {
+      throw new Error(`zip entry ${entry.name} disagrees with its local header`);
+    }
+    if (entry.method !== 0 && entry.method !== 8) {
+      throw new Error(`zip entry ${entry.name} uses unsupported compression method ${entry.method}`);
+    }
+    const start = entry.offset + 30 + nameLength + local.readUInt16LE(28);
     range(start, entry.compressedSize, this.fileSize, `zip entry ${entry.name} data`);
     if (entry.compressedSize === 0) return Readable.from([]);
     const raw = createReadStream('', {
@@ -50,12 +64,9 @@ export class ZipReader {
       highWaterMark: 1 << 20,
     });
     if (entry.method === 0) return raw;
-    if (entry.method === 8) {
-      const inflate = createInflateRaw();
-      raw.on('error', (error) => inflate.destroy(error));
-      return raw.pipe(inflate);
-    }
-    throw new Error(`zip entry ${entry.name} uses unsupported compression method ${entry.method}`);
+    const inflate = createInflateRaw();
+    raw.on('error', (error) => inflate.destroy(error));
+    return raw.pipe(inflate);
   }
 
   async close(): Promise<void> {
@@ -158,6 +169,7 @@ async function readDirectory(handle: FileHandle, fileSize: number): Promise<ZipE
       entries.push({
         name,
         method: directory.readUInt16LE(cursor + 10),
+        crc: directory.readUInt32LE(cursor + 16),
         compressedSize,
         size: entrySize,
         offset,

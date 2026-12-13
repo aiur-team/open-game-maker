@@ -105,6 +105,21 @@ async function claimed(response: Response) {
 }
 
 describe('one-use device pairing routes', () => {
+  it('keeps the paired account name well-formed when a character crosses the display limit', async () => {
+    const { deps, claim } = await fixture();
+    clock(time);
+    const prefix = 'A'.repeat(37) + '🎮';
+    deps.db
+      .update(schema.user)
+      .set({ name: `${prefix}🎉 Player` })
+      .where(eq(schema.user.id, owner.userId))
+      .run();
+
+    const { claimToken, pairJson } = mintClaimToken(deps, { userId: owner.userId, gameIds });
+    const { displayName } = await claimed(await claim({ claimToken, ...device }));
+    expect({ account: pairJson.account, displayName }).toEqual({ account: prefix, displayName: prefix });
+  });
+
   it('mints only for permitted games and reads the scoped device principal without exposing stored hashes', async () => {
     const { app, deps, mint, claim, me } = await fixture();
     clock(time);
@@ -185,13 +200,17 @@ describe('one-use device pairing routes', () => {
   });
 
   it('binds optional file grants and prevents a past pairing from replacing the current credential', async () => {
-    const { deps, claim, me } = await fixture();
+    const { deps, mint, claim, me } = await fixture();
     clock(time);
     const { deviceId, publicKey } = device;
-    const bound = mintClaimToken(deps, { userId: owner.userId, gameIds, device: { deviceId, publicKey } });
+    await expectError(await mint([]), 400, 'invalid_request');
+    expect(() => mintClaimToken(deps, { userId: owner.userId, gameIds: [] })).toThrow();
+
+    const bound = mintClaimToken(deps, { userId: owner.userId, gameIds: [], device: { deviceId, publicKey } });
     await expectError(await claim({ claimToken: bound.claimToken, ...secondDevice }), 409, 'claim_token_bound');
     const first = await claimed(await claim({ claimToken: bound.claimToken, ...device }));
     expect(findDevice(deps.db, deviceId)?.pairedVia).toBe('file');
+    expect(gameIdsForUser(deps.db, owner.userId)).toEqual([]);
     vi.setSystemTime(time + 60_000);
     const next = mintClaimToken(deps, { userId: owner.userId, gameIds });
     const current = await claimed(await claim({ claimToken: next.claimToken, ...device }));

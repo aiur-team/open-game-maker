@@ -1009,6 +1009,7 @@
         "bundle": { "type": "string" },
         "requires": { "type": "array", "items": { "$ref": "#/$defs/collectionId" } },
         "counts": { "type": "object", "additionalProperties": { "type": "integer", "minimum": 0 }, "description": "Items by kind or kind/subkind." },
+        "drawn_view": { "enum": ["iso", "topdown", "side"], "description": "A shared drawn view when every applicable sprite in the collection has that view; individual sprite metadata takes precedence." },
         "family_coverage": {
           "type": "object",
           "description": "Curation: what this collection supplies toward a complete style family (C2 §2).",

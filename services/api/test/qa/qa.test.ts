@@ -80,6 +80,14 @@ describe('QA creator account (#859)', () => {
     ).rejects.toMatchObject({ status: 501, code: 'qa_unsupported' });
   });
 
+  it('keeps daemon model settings outside the QA recording boundary', async () => {
+    const deps = makeDeps();
+    const daemon = vi.fn();
+    const qa = createQaAiurClient(deps.db, () => deps.blobStore, daemon);
+    await expect(qa.configuredModelRoutes()).rejects.toMatchObject({ status: 501, code: 'qa_unsupported' });
+    expect(daemon).not.toHaveBeenCalled();
+  });
+
   it('is reachable only with the internal token', async () => {
     const { app } = await qaApp();
     const response = await app.request('/internal/qa/session', {
