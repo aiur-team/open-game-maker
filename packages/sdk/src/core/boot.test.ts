@@ -1636,6 +1636,28 @@ describe('boot', () => {
     );
   });
 
+  it('rejects pending scene requests when mounting fails', async () => {
+    vi.useFakeTimers();
+    try {
+      const { module } = createCounterGame();
+      const sceneRejected = vi.fn();
+      module.mount = async (host) => {
+        void host.scenes!.list().catch(sceneRejected);
+        throw new Error('mount failed');
+      };
+      const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+      bridge.onMessage!(message('hello', { ...hello().payload, capabilities: ['scenes'] }));
+
+      await expect(pending).rejects.toThrow('mount failed');
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(sceneRejected).toHaveBeenCalledWith(new Error('Scene service closed'));
+      expect(bridge.close).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('disposes a mounted game when later boot initialization fails', async () => {
     const fixture = createCounterGame();
     const mount = fixture.module.mount.bind(fixture.module);

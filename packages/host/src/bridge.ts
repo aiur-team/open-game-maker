@@ -42,6 +42,7 @@ export interface HostBridgeOptions {
   requestTimeoutMs?: number;
   monitorIntervalMs?: number;
   now?: () => number;
+  onSceneStartupProgress?: () => void;
   onFatal?: (failure: HostFailure) => void;
   onTextEntry?: (request: TextEntryOptions, reply: (value: string | null) => void) => void;
   transportFactory?: TransportFactory;
@@ -108,6 +109,10 @@ export class HostBridge {
   private textEntryRequestId: string | undefined;
   private textEntryResult: { id: string; value: string | null } | undefined;
   private readyTimer: ReturnType<typeof setTimeout> | undefined;
+  private sceneActivityStartedAt: number | undefined;
+  private readonly startupScenes = new Set<string>();
+  private sceneStartupFailures = 0;
+  private sceneFailureStartedAt: number | undefined;
   private monitorTimer: ReturnType<typeof setInterval> | undefined;
   private observedDrops = 0;
   private closed = false;
@@ -183,11 +188,41 @@ export class HostBridge {
         (parsed.data.t === 'mode.set' && parsed.data.payload.mode === 'edit'))
     )
       return undefined;
-    if (!this.readyPayload) {
+    if (!this.readyPayload && parsed.data.t !== 'scenes.result') {
       this.queued.push(parsed.data);
       return parsed.data.id;
     }
+    let sceneStartupProgress = false;
+    // Finished scene requests are startup progress, including failures a game may handle with a fallback.
+    if (!this.readyPayload && parsed.data.t === 'scenes.result') {
+      const now = this.now();
+      this.sceneActivityStartedAt ??= now;
+      if (parsed.data.payload.ok && parsed.data.payload.kind === 'read') {
+        const doc = parsed.data.payload.head.doc;
+        const key = `${doc.game}/${doc.scene}`;
+        if (!this.startupScenes.has(key) && this.startupScenes.size < 1_000) {
+          this.startupScenes.add(key);
+          this.sceneActivityStartedAt = now;
+        }
+      }
+      // A retry loop must not keep the loading screen alive forever, even if some requests succeed.
+      if (now - this.sceneActivityStartedAt < 120_000) {
+        if (parsed.data.payload.ok) {
+          this.sceneStartupFailures = 0;
+          this.sceneFailureStartedAt = undefined;
+          sceneStartupProgress = true;
+        } else {
+          // Give a failed pool time to settle, but bound both the number and duration of retries.
+          this.sceneFailureStartedAt ??= now;
+          sceneStartupProgress = this.sceneStartupFailures++ < 1_000 && now - this.sceneFailureStartedAt < 120_000;
+        }
+      }
+    }
     this.transport.send(parsed.data);
+    if (sceneStartupProgress) {
+      this.armReadyTimer();
+      this.options.onSceneStartupProgress?.();
+    }
     return parsed.data.id;
   }
 

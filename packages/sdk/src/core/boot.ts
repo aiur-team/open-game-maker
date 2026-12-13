@@ -149,10 +149,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     return envelope.id;
   };
 
+  const sceneHost: { current?: SdkHostApi } = {};
   const handleIncoming = (raw: Envelope<string, unknown>) => {
     const parsed = hostToGameSchema.safeParse(raw);
     if (!parsed.success) return;
     const envelope = parsed.data;
+    if (envelope.t === 'scenes.result' && sceneHost.current) {
+      sceneHost.current.receiveScenes(envelope.payload);
+      return;
+    }
     if (envelope.t === 'hello' && !helloSettled) {
       helloSettled = true;
       resolveHello(envelope);
@@ -240,6 +245,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     refreshLocalInputHold,
   );
   runtimeState.host = host;
+  sceneHost.current = host;
   const designState: { current?: D } = {};
   const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
     const holdAllPlayers = arena.inputHeld || host.textEntryActive;
