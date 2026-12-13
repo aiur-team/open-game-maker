@@ -22,7 +22,7 @@ pair: play
 
 ## Releases
 
-Every publish is a release. A creator can try manual editor changes on a copy without touching what players see. Agent jobs build from the main version.
+Every publish is a release. Creators can preview design changes on an editable copy. Map maker saves update a scene shared by the whole game. Agent jobs build from the main version.
 
 ## Handheld export
 

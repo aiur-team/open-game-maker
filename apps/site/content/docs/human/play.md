@@ -18,7 +18,7 @@ Invite people to play with a link. Each game gets its own short address.
 
 ## Versions
 
-Every approved change becomes a new version. Use the manual editor to try ideas on a copy without touching what your players see. Agent edits are available on the main version.
+Every approved change becomes a new version. Use an editable copy to preview design changes. Map maker saves update a scene shared by the whole game. Agent edits are available on the main version.
 
 ## Replay a run
 
