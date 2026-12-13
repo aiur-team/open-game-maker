@@ -84,6 +84,11 @@ A journey is JSON in `games/<name>/qa/journeys/`. It follows a path of edges in 
 (`design/flow/flow.md`), and the journeys together cover every edge. Points and regions are viewport fractions, so one journey fits both
 sizes. `{name}` is a value a `read` step saved; room journeys also have `{clients}` and `{seat}`.
 
+A handheld solo journey sets `"profile": "miyoo-mini-flip"` or another input profile ID from
+`packages/host/src/profiles/`. The profile sets the screen size and the available buttons and sticks. Use positional
+button names such as `"east"`, `"up"`, and `"menu"` so a journey works with the device's printed labels. Press a
+button in the first pad step after navigating to claim the fake controller on the host page.
+
 | Step | Does |
 | --- | --- |
 | `{"do":"click","text":"Play"}` / `"selector"` | mouse click on visible text or a CSS selector |
