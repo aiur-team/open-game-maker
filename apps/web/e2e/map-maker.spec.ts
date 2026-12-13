@@ -342,7 +342,7 @@ for (const viewport of [
     await expect(page.getByRole('button', { name: 'Save map' })).toHaveAttribute('data-unchanged', 'true', {
       timeout: 30_000,
     });
-    await expect(page.getByRole('button', { name: 'Undo' })).toBeDisabled();
+    await expect(map.getByRole('button', { name: 'Undo' })).toBeDisabled();
     await tap(page, ...(at.to as [number, number]));
     await expect(page.getByRole('toolbar', { name: 'Selected piece' })).toBeVisible();
     await still(page, `${viewport.name}-5-reloaded`, testInfo);
@@ -378,18 +378,18 @@ for (const viewport of [
   });
 }
 
-test('the editor rail leaves the Map Maker tabs clickable in phone landscape', async ({ page }, testInfo) => {
+test('the editor rail leaves the Map Maker kind filters clickable in phone landscape', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop' || real, 'one synthetic run covers the landscape layout');
   await page.setViewportSize({ width: 844, height: 390 });
   await openEditor(page);
   await installScene(page, agentScene());
   await page.goto('/g/game?mode=edit&scene=goblin-cave', { waitUntil: 'domcontentloaded' });
 
-  const tray = page.getByRole('tablist', { name: 'Kinds' });
-  await tray.getByRole('tab', { name: 'Decor' }).click();
-  const floor = tray.getByRole('tab', { name: 'Floor' });
+  const kinds = page.getByRole('group', { name: 'Kinds' });
+  await kinds.getByRole('button', { name: 'Decor' }).click();
+  const floor = kinds.getByRole('button', { name: 'Floor' });
   await floor.click();
-  await expect(floor).toHaveAttribute('aria-selected', 'true');
+  await expect(floor).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('edits made while a save is on its way are kept for the next save', async ({ page }, testInfo) => {
