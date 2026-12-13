@@ -44,6 +44,7 @@ describe('Player design access', () => {
     expect(published.status, JSON.stringify(body)).toBe(200);
     expect(body).toMatchObject({
       buildId: ids.build,
+      branchId: ids.main,
       doc: { globals: { 'world.gravity': 9.8 } },
       wasmRuntime: publishedRuntime,
     });
@@ -66,6 +67,8 @@ describe('Player design access', () => {
   it('preserves the live main-branch overrides for legacy games without releases', async () => {
     const { deps, source } = setup();
     insertBuild(deps, source);
+    const wasmRuntime = { family: 'emscripten', threads: true } as const;
+    source.set(ids.game, ids.build, designDoc(), { wasmRuntime } as GameManifest);
     deps.db
       .update(schema.branches)
       .set({ latestBuildId: ids.build, headRev: 1 })
@@ -97,18 +100,18 @@ describe('Player design access', () => {
     const { app } = await makeApp(deps);
     getDesignRuntime(deps).source = source;
     const url = `/api/v1/games/${ids.game}/branches/main/design`;
-    expect(await (await app.request(url, { headers: asUser('player') })).json()).toMatchObject({
+    const snapshot = {
       buildId: ids.build,
+      branchId: ids.main,
       doc: { globals: { 'world.gravity': 77 } },
-    });
+      wasmRuntime,
+    };
+    expect(await (await app.request(url, { headers: asUser('player') })).json()).toMatchObject(snapshot);
     expect(
       await (
         await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design`, { headers: asUser('player') })
       ).json(),
-    ).toMatchObject({ buildId: ids.build, doc: { globals: { 'world.gravity': 77 } } });
-    expect(await (await app.request(url, { headers: asUser(ids.user) })).json()).toMatchObject({
-      buildId: ids.build,
-      doc: { globals: { 'world.gravity': 77 } },
-    });
+    ).toMatchObject(snapshot);
+    expect(await (await app.request(url, { headers: asUser(ids.user) })).json()).toMatchObject(snapshot);
   });
 });

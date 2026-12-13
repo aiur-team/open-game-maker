@@ -649,7 +649,8 @@ const routes = new Hono<ApiBindings>()
       }
       // With the release gate disabled the main branch is the existing playable game.
       const source = getDesignRuntime(deps).source;
-      return c.json(await withBuildWasmRuntime(source, game.id, await snapshotAt(deps.sqlite, source, branch.id)));
+      const snapshot = await snapshotAt(deps.sqlite, source, branch.id);
+      return c.json(await withBuildWasmRuntime(source, game.id, { ...snapshot, branchId: branch.id }));
     }
     const source = getDesignRuntime(c.get('deps')).source;
     const snapshot = await snapshotAt(
@@ -658,7 +659,7 @@ const routes = new Hono<ApiBindings>()
       branch.id,
       query.rev === 'head' ? undefined : query.rev,
     );
-    return c.json(await withBuildWasmRuntime(source, game.id, snapshot));
+    return c.json(await withBuildWasmRuntime(source, game.id, { ...snapshot, branchId: branch.id }));
   })
   /* One build's own design, so a link to a reviewed build plays that build rather than the branch head. */
   .get('/games/:gameId/builds/:buildId/design', async (c) => {
@@ -674,9 +675,8 @@ const routes = new Hono<ApiBindings>()
         );
       }
       const branch = resolveBranch(c.get('deps').sqlite, game.id, 'main');
-      return c.json(
-        await withBuildWasmRuntime(source, game.id, await snapshotAt(c.get('deps').sqlite, source, branch.id)),
-      );
+      const snapshot = await snapshotAt(c.get('deps').sqlite, source, branch.id);
+      return c.json(await withBuildWasmRuntime(source, game.id, { ...snapshot, branchId: branch.id }));
     }
     if (principal.platformRole === 'none' && !isCurrentGameEditor(c.get('deps'), game, principal)) {
       const deps = c.get('deps');
@@ -713,6 +713,7 @@ const routes = new Hono<ApiBindings>()
         await withBuildWasmRuntime(source, game.id, {
           rev: snapshot.headRev,
           buildId,
+          branchId: snapshot.branchId,
           doc: fold(base, workingSet).doc,
         }),
       );
@@ -723,7 +724,13 @@ const routes = new Hono<ApiBindings>()
     } catch {
       throw new HttpError(404, 'build_not_found');
     }
-    return c.json(await withBuildWasmRuntime(source, game.id, { rev: 0, buildId, doc }));
+    const build = c
+      .get('deps')
+      .db.select({ branchId: schema.builds.branchId })
+      .from(schema.builds)
+      .where(and(eq(schema.builds.gameId, game.id), eq(schema.builds.id, buildId)))
+      .get();
+    return c.json(await withBuildWasmRuntime(source, game.id, { rev: 0, buildId, branchId: build?.branchId, doc }));
   })
   .get('/games/:gameId/branches/:branch/reapply/:buildId', async (c) => {
     const principal = requirePrincipal(c, ['user']);
