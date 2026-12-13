@@ -27,17 +27,21 @@ A game may declare a component gallery in `design/ui-library.json` with a `galle
 outside Vite's public directory. A declared gallery requires both directories to be free of symbolic links. The build
 publishes the gallery under `ui-library/`, where anyone with access to the build can open it on demand.
 
-Register gallery media in `assets.lock.json` with matching bytes, credits, and redistributable in-game rights for a
-public audience. `gm assets register` moves the original into blob storage. In the game build, copy each registered
-gallery asset from `$OGM_BLOB_ROOT/blobs/sha256/<sha256>` back to its locked path before Vite runs. Use the hash and path
-from `assets.lock.json` so a clean checkout produces the same gallery. Add the restored file paths to the game's
-`.gitignore` so the publish source-integrity check accepts the build. Set `--phase lazy:ui-gallery` when registering
-gallery-only assets so their generated copies stay out of gameplay startup. Use relative URLs for local fonts and other
-dependencies, and keep media and JavaScript in separate files. The build warns and omits galleries with missing locked
-media, unverified media or content flagged by the game's static content security policy checks. It skips hidden files,
-Markdown and source maps, and fails if the declared gallery is missing or it finds a symbolic link. The artifact
-host generates compressed `.br` sidecars. Leave them out of the gallery source. Use
-mobile-safe assets and manually review the provenance of inline SVG and dynamically constructed content. Automated
+Record gallery media in `assets.lock.json` with matching bytes, credits, and redistributable in-game rights for a
+public audience. In managed `open-games` builds, `gm assets register` moves the original into blob storage. Copy each
+registered gallery asset from `$OGM_BLOB_ROOT/blobs/sha256/<sha256>` back to its locked path before Vite runs. Use the
+hash and path from `assets.lock.json` so a clean checkout produces the same gallery. Add the restored file paths to the
+game's `.gitignore` so the publish source-integrity check accepts the build. Set `--phase lazy:ui-gallery` when
+registering gallery-only assets so their generated copies stay out of gameplay startup.
+
+For a standalone fork, copy locked library assets from the staged asset directory into the gallery during the build,
+or make the gallery with HTML and CSS alone.
+
+Use relative URLs for local fonts and other dependencies, and keep media and JavaScript in separate files. The build
+warns and omits galleries with missing locked media, unverified media or content flagged by the game's static content
+security policy checks. It skips hidden files, Markdown and source maps, and fails if the declared gallery is missing
+or it finds a symbolic link. The artifact host generates compressed `.br` sidecars. Leave them out of the gallery
+source. Use mobile-safe assets and manually review the provenance of inline SVG and dynamically constructed content. Automated
 checks cover separate media files and recognizable data URLs. For a starter with registered assets, produce the asset
 manifest with `gm build assets` before running the template's Vite build.
 
