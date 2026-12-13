@@ -48,3 +48,22 @@ export function printJson(ctx: GmContext, value: object): void {
     : value;
   ctx.out(JSON.stringify(kept));
 }
+
+/** Keep structured JSON values intact while escaping terminal controls on the wire. */
+export function printSafeJson(ctx: GmContext, value: object): void {
+  printJson(
+    {
+      ...ctx,
+      out: (line) =>
+        ctx.out(
+          line.replace(/[\p{Cc}\p{Cf}]/gu, (character) =>
+            character
+              .split('')
+              .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, '0')}`)
+              .join(''),
+          ),
+        ),
+    },
+    value,
+  );
+}

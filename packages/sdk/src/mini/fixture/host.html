@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Mini fixture host</title>
+  </head>
+  <body>
+    <iframe title="Mini game realm" width="340" height="260"></iframe>
+    <script>
+      const frame = document.querySelector('iframe');
+      frame.src = new URLSearchParams(location.search).has('benchmark') ? './?benchmark' : './';
+    </script>
+  </body>
+</html>

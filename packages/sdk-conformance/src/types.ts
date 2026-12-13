@@ -2,7 +2,22 @@ import type { Patch } from '@ogm/contracts/bridge';
 import type { ControlDecl, GameManifest, SaveData } from '@ogm/contracts/game';
 import type { Insets } from '@ogm/contracts/input';
 
-export const CHECK_IDS = ['C1', 'C2', 'C3', 'C4', 'C5', 'C6', 'C7', 'C8', 'C9', 'C10', 'C11', 'C12'] as const;
+export const CHECK_IDS = [
+  'C1',
+  'C2',
+  'C3',
+  'C4',
+  'C5',
+  'C6',
+  'C7',
+  'C8',
+  'C9',
+  'C10',
+  'C11',
+  'C12',
+  'C13',
+  'C14',
+] as const;
 export type CheckId = (typeof CHECK_IDS)[number] | 'C0';
 export type CheckStatus = 'pass' | 'fail' | 'unchecked';
 
@@ -18,6 +33,7 @@ export type GameText = { coords: string; tick: number; mode: 'play' | 'edit'; st
 export type TargetHit = { id: string; nx: number; ny: number };
 export type BuildKind = 'test' | 'published';
 export type ViewportSize = { width: number; height: number };
+export type SuspendObservation = { elapsedMs: number; save?: SaveData<unknown> };
 
 export type OpenOptions = {
   build: BuildKind;
@@ -37,6 +53,7 @@ export interface Session {
   /** Rejects with the game's `error` message when the restore fails. */
   restore(save: SaveData<unknown>): Promise<void>;
   pause(): Promise<void>;
+  suspend(): Promise<SuspendObservation>;
   resume(): Promise<void>;
   /** Every `save.write` the game sent, oldest first. */
   saves(): Promise<SaveData<unknown>[]>;

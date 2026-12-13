@@ -64,6 +64,41 @@
               "pattern": "^[a-z][a-z0-9]*(\\.[a-z][a-z0-9]*)+$"
             }
           },
+          "arena": {
+            "type": "object",
+            "properties": {
+              "enemies": {
+                "minItems": 1,
+                "maxItems": 100,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 64
+                    },
+                    "label": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "data": {}
+                  },
+                  "required": [
+                    "id",
+                    "label"
+                  ],
+                  "additionalProperties": {}
+                }
+              }
+            },
+            "required": [
+              "enemies"
+            ],
+            "additionalProperties": false
+          },
           "actions": {
             "maxItems": 100,
             "type": "array",
@@ -282,6 +317,11 @@
     "logo": {
       "type": "string",
       "pattern": "^media\\/[a-zA-Z0-9_-]+\\.(png|webp|svg)$"
+    },
+    "uiLibrary": {
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^ui-library\\/(?!\\.)[^/\\\\?#%\\p{Cc}]+\\.html$"
     },
     "logoInArt": {
       "type": "boolean"

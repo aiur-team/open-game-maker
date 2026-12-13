@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import type { MemberJob } from '@ogm/contracts';
+import { Link } from 'react-router';
 import { commandSource, type ReviewCommand } from './review-command';
 import { openConversation } from '../build-chat/conversation';
 import { TicketConversation } from './TicketConversation';
@@ -57,8 +58,9 @@ export function BuildPanel({
   finished = [],
   id,
   gameId,
+  activityHref,
   onClose,
-}: PanelProps & { id: string; gameId?: string; onClose?(): void }) {
+}: PanelProps & { id: string; gameId?: string; activityHref?: string; onClose?(): void }) {
   const allUpdates = useNotify((state) => (state.updateOwner === creatorId ? state.updates : EMPTY_UPDATES));
   const updates = gameId === undefined ? allUpdates : allUpdates.filter((update) => update.gameId === gameId);
   const [modal, setModal] = useState<'completed' | undefined>();
@@ -80,6 +82,16 @@ export function BuildPanel({
     <GlassPane strong role="region" className="worker-tracker-panel" id={id} aria-label="Activity">
       <div className="worker-tracker-heading">
         <h2>Activity</h2>
+        {activityHref && (
+          <Link
+            className="ogm-glass-orb ogm-tone-glass ogm-size-sm"
+            aria-label="Open activity views"
+            to={activityHref}
+            state={{ activityBack: 'games' }}
+          >
+            <Icon name="activityList" />
+          </Link>
+        )}
         {gameId && (
           <GlassOrb size="sm" aria-label="Build order" onClick={() => setShowBuildOrder(true)}>
             <svg

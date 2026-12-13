@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { JSDOM } from 'jsdom';
 import {
   BRIDGE_MAX_BYTES,
@@ -12,6 +13,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { boot } from './boot.js';
+import { IndexedDbSaveStore, SaveClient, type SaveInput } from '../saves/index.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 
 const gameHelloSchema = envelope(
@@ -71,8 +73,62 @@ describe('boot bridge integration', () => {
     vi.unstubAllGlobals();
   });
 
-  it('boots across host and game windows and serves test requests', async () => {
-    const { host, hostDom, gameDom } = connectWindows('test');
+  it('boots across host and game windows, serves test requests and flushes on suspend', async () => {
+    const hostDom = new JSDOM('', { url: 'https://app.test' });
+    const gameDom = new JSDOM('', { url: 'https://games.test' });
+    const hostWindow = hostDom.window;
+    const gameWindow = gameDom.window;
+    Object.defineProperty(gameWindow, 'parent', { value: hostWindow });
+    hostWindow.postMessage = ((data: unknown) => {
+      hostWindow.dispatchEvent(
+        new hostWindow.MessageEvent('message', {
+          data,
+          origin: 'https://games.test',
+          source: gameWindow as unknown as Window,
+        }),
+      );
+    }) as typeof hostWindow.postMessage;
+    gameWindow.postMessage = ((data: unknown, _origin: string, transfer?: Transferable[]) => {
+      gameWindow.dispatchEvent(
+        new gameWindow.MessageEvent('message', {
+          data,
+          origin: 'https://app.test',
+          source: hostWindow as unknown as Window,
+          ports: transfer as MessagePort[],
+        }),
+      );
+    }) as typeof gameWindow.postMessage;
+
+    vi.stubGlobal('window', hostWindow);
+    const databaseName = `boot-suspend-${crypto.randomUUID()}`;
+    const client = new SaveClient({
+      mode: 'local',
+      store: await IndexedDbSaveStore.open(databaseName),
+      gameId: 'counter',
+      buildId: 'test',
+      releaseId: 'test',
+      deviceId: 'browser',
+      profileId: 'player',
+    });
+    let writing: ReturnType<typeof client.put> | undefined;
+    const host = openHostBridge({ contentWindow: gameWindow } as unknown as HTMLIFrameElement, {
+      gameOrigin: 'https://games.test',
+      validate: (raw) => {
+        const parsed = gameBridgeInboundSchema.safeParse(raw);
+        return parsed.success ? parsed.data : null;
+      },
+      onMessage(message) {
+        if (message.t === 'save.write') writing = client.put('auto', message.payload as SaveInput<unknown>);
+      },
+      hello: {
+        v: 1,
+        id: 'host-hello',
+        t: 'hello',
+        payload: { protocol: 1, capabilities: [], mode: 'test', build: 'test', playerIndex: 0 },
+      },
+    });
+
+    vi.stubGlobal('window', gameWindow);
     const { module } = createCounterGame();
     const runtime = await boot(module, { hostOrigin: 'https://app.test', build: 'test', headless: true });
     await host.ready;
@@ -103,6 +159,20 @@ describe('boot bridge integration', () => {
       payload: { x: 0.5, y: 0.5 },
     });
     expect(missed.payload.position).toBeNull();
+    const started = performance.now();
+    const suspend = await host.request<Envelope<'lifecycle.suspend.ack', object>>(
+      { v: 1, id: 'suspend-1', t: 'lifecycle.suspend', payload: {} },
+      250,
+    );
+    expect(suspend).toMatchObject({ t: 'lifecycle.suspend.ack', replyTo: 'suspend-1' });
+    expect(await writing).toEqual({ state: 'saved_local', revision: 0 });
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(await client.load('auto', { schema: 1 })).toMatchObject({
+      status: 'ok',
+      save: runtime.instance.serialize(),
+    });
+    client.dispose();
+    indexedDB.deleteDatabase(databaseName);
     runtime.dispose();
     host.close();
     hostDom.window.close();
