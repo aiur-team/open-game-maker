@@ -36,11 +36,12 @@ export function GlassDevPanelActions({
 type DevPanelProps = Omit<DevPanelActionsProps, 'revertDisabled'> & {
   title: string;
   changed: number;
-  children: ReactNode;
+  children: ReactNode | ((expanded: boolean) => ReactNode);
   saving?: boolean;
   error?: string;
   headerControls?: ReactNode;
   className?: string;
+  onCollapse?(): void;
 };
 
 export function GlassDevPanel({
@@ -52,6 +53,7 @@ export function GlassDevPanel({
   headerControls,
   className,
   saveDisabled,
+  onCollapse,
   ...actions
 }: DevPanelProps) {
   const [expanded, setExpanded] = useState(true);
@@ -77,7 +79,10 @@ export function GlassDevPanel({
           aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
           aria-expanded={expanded}
           aria-controls={bodyId}
-          onClick={() => setExpanded((open) => !open)}
+          onClick={() => {
+            if (expanded) onCollapse?.();
+            setExpanded(!expanded);
+          }}
         >
           <Chevron up={!expanded} />
         </GlassOrb>
@@ -85,7 +90,7 @@ export function GlassDevPanel({
       <div id={bodyId} className="ogm-dev-panel-content" hidden={!expanded}>
         <div className="ogm-dev-panel-body">
           {error && <p role="alert">{error}</p>}
-          {children}
+          {typeof children === 'function' ? children(expanded) : children}
         </div>
         <GlassDevPanelActions {...actions} revertDisabled={inactive} saveDisabled={inactive || saveDisabled} />
       </div>
@@ -111,13 +116,23 @@ function Chevron({ size = 18, up = false }: { size?: number; up?: boolean }) {
   );
 }
 
-export function GlassDevControlGroup({ label, children }: { label: string; children: ReactNode }) {
+export function GlassDevControlGroup({
+  label,
+  children,
+  showLabel = true,
+}: {
+  label: string;
+  children: ReactNode;
+  showLabel?: boolean;
+}) {
   return (
     <section className="ogm-dev-control-group" aria-label={label}>
-      <h3>
-        {label}
-        <Chevron size={16} />
-      </h3>
+      {showLabel ? (
+        <h3>
+          {label}
+          <Chevron size={16} />
+        </h3>
+      ) : null}
       {children}
     </section>
   );

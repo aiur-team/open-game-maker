@@ -17,6 +17,7 @@ vi.mock('../../lib/api/capability', () => ({
 }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
 vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
+vi.mock('./SettingsDevices', () => ({ SettingsDevicesRow: () => null }));
 const admin = vi.hoisted(() => ({ data: null as null | { platformRole: string }, attested: false }));
 vi.mock('../admin/api', () => ({ useAdminMe: () => admin }));
 

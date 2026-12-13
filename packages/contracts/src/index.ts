@@ -75,3 +75,4 @@ export { assetDecisionResolver, assetDislikesForDecisions } from './asset-decisi
 export * from './portable.js';
 export * from './handheld.js';
 export * from './input-profile.js';
+export * from './devices.js';

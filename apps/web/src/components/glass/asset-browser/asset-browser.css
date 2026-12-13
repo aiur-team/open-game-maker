@@ -67,6 +67,9 @@
   background: var(--catalogue-panel-fill);
   box-shadow: inset 0 0 0 1px var(--ogm-ink-rule);
 }
+.ogm-glass-segmented[data-variant='catalogue'] > button:not([aria-pressed='true']) {
+  color: var(--ogm-component-cover-ink);
+}
 .ogm-glass-segmented[data-variant='catalogue'] > button[aria-pressed='true'] {
   background: var(--blue-b);
   color: var(--catalogue-on-blue);

@@ -264,6 +264,10 @@ it('keeps catalogue labels readable on fixed dark overlays', () => {
     const fill = legacy.match(new RegExp(`--${background}:\\s*([^;]+)`))?.[1];
     expect(contrast(ink, over(colour(fill!), white)), selector).toBeGreaterThanOrEqual(4.5);
   }
+  const browser = readFileSync(join(process.cwd(), 'src/components/glass/asset-browser/asset-browser.css'), 'utf8');
+  expect(browser).toMatch(
+    /\.ogm-glass-segmented\[data-variant='catalogue'\] > button:not\(\[aria-pressed='true'\]\)\s*\{[^}]*color: var\(--ogm-component-cover-ink\)/,
+  );
 });
 
 it('uses a theme-aware fill for catalogue preview controls', () => {

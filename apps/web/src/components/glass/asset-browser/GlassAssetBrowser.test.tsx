@@ -240,7 +240,7 @@ describe('shared Glass asset browser', () => {
     expect(load).toHaveBeenCalledWith('/rain-peaks.json', expect.anything());
   });
 
-  it('keeps the album review keyboard-active during an asynchronous selection', async () => {
+  it('preserves the album review theme and keyboard access during an asynchronous selection', async () => {
     let finish!: (selected: boolean) => void;
     const pending = new Promise<boolean>((resolve) => {
       finish = resolve;
@@ -260,20 +260,23 @@ describe('shared Glass asset browser', () => {
       },
     };
     render(
-      <GlassAssetBrowser
-        breadcrumbs={assets}
-        tracks={[track]}
-        albums={[album]}
-        trackReview={() => ({ ...album.review, title: track.name })}
-        selected={[]}
-        onToggle={vi.fn()}
-        onClear={vi.fn()}
-      />,
+      <div data-ogm-theme="prism">
+        <GlassAssetBrowser
+          breadcrumbs={assets}
+          tracks={[track]}
+          albums={[album]}
+          trackReview={() => ({ ...album.review, title: track.name })}
+          selected={[]}
+          onToggle={vi.fn()}
+          onClear={vi.fn()}
+        />
+      </div>,
     );
     const review = screen.getByRole('button', { name: 'Review Nature' });
     review.focus();
     fireEvent.click(review);
     const dialog = screen.getByRole('dialog', { name: 'Nature' });
+    expect(dialog.parentElement).toHaveAttribute('data-ogm-theme', 'prism');
     const select = within(dialog).getByRole('button', { name: 'Select all of Nature' });
     select.focus();
     fireEvent.click(select);
