@@ -38,6 +38,7 @@ export function Chat({
   jobId,
   job,
   draft,
+  awaitingAdmittedJob = false,
   onBack,
   onAdmitted,
   onMessages,
@@ -50,6 +51,7 @@ export function Chat({
   jobId?: string;
   job?: MemberJob;
   draft?: EditDraft;
+  awaitingAdmittedJob?: boolean;
   onBack(): void;
   onAdmitted?(jobId: string, draft: EditDraft): void;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
@@ -67,7 +69,8 @@ export function Chat({
   const canPost = streamId !== undefined && !(job && job.id === streamId && isTerminal(job.state));
   const assetDraftKey = editorAssetDraftKey(target.gameId, target.branchId);
   const composerRef = useRef<ComposerElement>(null);
-  const estimateGameId = useAiurComposer && !canPost ? target.gameId : undefined;
+  const estimateGameId =
+    useAiurComposer && !canPost && !awaitingAdmittedJob && target.branchId === 'main' ? target.gameId : undefined;
   const estimate = useEditComposerEstimate(composerRef, estimateGameId);
   const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);

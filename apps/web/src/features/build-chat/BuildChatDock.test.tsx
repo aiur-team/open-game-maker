@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { queryClient } from '../../app/query';
+import { EditConversation } from '../../routes/game/EditConversation';
 import { AIUR_CONVERSATION_TAG } from '../aiur/embed';
 import { BuildChatDock } from './BuildChatDock';
 import { Chat } from './Chat';
@@ -31,6 +32,8 @@ vi.mock('../../lib/api/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/api/client')>()),
   api: (path: string, ...args: unknown[]) => (path === '/budget/estimate' ? estimateApi : api)(path, ...args),
 }));
+
+vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: { user: { id: 'creator' } } }) }));
 
 vi.mock('./stream', async (importOriginal) => {
   const original = await importOriginal<typeof import('./stream')>();
@@ -220,6 +223,38 @@ describe('BuildChatDock', () => {
     const card = chatCard(composer);
     expect(card.firstElementChild).toContainElement(allowanceChip(composer, '2–4%'));
     expect(card.querySelector('.build-chat-row.command')).toBeNull();
+  });
+
+  it('does not quote a follow-up while the editor waits for the admitted job to appear in the list', async () => {
+    estimateApi.mockResolvedValue(editEstimate([8, 12], 8, true));
+    const { container } = render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <EditConversation
+            gameId="g_1"
+            branchId="main"
+            title="Goblin Cellar"
+            admittedJobId="j_new"
+            onAdmitted={() => {}}
+            reading="inline"
+          />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    const composer = container.querySelector<ComposerElement>('aiur-composer')!;
+    await act(async () => enterDraft(composer, 'And make them a little brighter'));
+
+    expect(estimateApi).not.toHaveBeenCalled();
+    expect(composer.shadowRoot!.querySelector('[part="send"]')).toBeEnabled();
+  });
+
+  it('does not quote edits that admission cannot start on a side branch', async () => {
+    estimateApi.mockResolvedValue(editEstimate([8, 12], 8, true));
+    const composer = openEditDraft('v2');
+    await act(async () => enterDraft(composer, draftText));
+
+    expect(estimateApi).not.toHaveBeenCalled();
+    expect(composer.shadowRoot!.querySelector('[part="send"]')).toBeEnabled();
   });
 
   it('shows the estimate before sending an edit with only tagged assets', async () => {
@@ -864,9 +899,9 @@ function editEstimate(rangePercent: [number, number], remainingPercent: number, 
   };
 }
 
-function openEditDraft() {
+function openEditDraft(branchId = 'main') {
   renderDock();
-  act(() => useDock.getState().startEdit({ gameId: 'g_1', branchId: 'main', title: 'Goblin Cellar' }));
+  act(() => useDock.getState().startEdit({ gameId: 'g_1', branchId, title: 'Goblin Cellar' }));
   const composer = document.querySelector('aiur-composer') as ComposerElement | null;
   if (!composer) throw new Error('Aiur composer is not available');
   return composer;
