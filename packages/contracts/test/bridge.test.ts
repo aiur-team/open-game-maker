@@ -12,7 +12,7 @@ import {
   SDK_PROTOCOL,
 } from '../src/bridge.js';
 import { InputFrameSchema, PhaseSchema } from '../src/room.js';
-import { WebScoreSubmitSchema } from '../src/scores.js';
+import { type ScoreEntryInput, WebScoreSubmitSchema } from '../src/scores.js';
 import { loadJson } from './helpers.js';
 import { emittedValidator } from './json-schema.js';
 
@@ -111,6 +111,31 @@ describe('bridge contract', () => {
     expect(issuePaths(WebScoreSubmitSchema, webSubmit)).toEqual(['run']);
     expect(issuePaths(gameToHostSchema, submit)).toEqual(['payload.run']);
     expect(bridgeJson(submit)).toBe(false);
+  });
+
+  it.each([undefined, 312_000])('forwards optional run metrics with duration %s', (durationMs) => {
+    const entry: ScoreEntryInput = { value: 48_200, run: { durationMs, elapsedMs: durationMs } };
+    const submit = structuredClone({
+      v: 1,
+      id: 'm1',
+      t: 'score.submit',
+      payload: { requestId: 'r1', board: 'high', ...entry },
+    });
+    expect(gameToHostSchema.parse(submit)).toStrictEqual(submit);
+
+    const webSubmit = { id: 'web_01JF0000000000000000000000', buildId: 'build-1', board: 'high', ...entry };
+    const wirePayload: unknown = JSON.parse(JSON.stringify(webSubmit));
+    expect(WebScoreSubmitSchema.parse(wirePayload)).toEqual(wirePayload);
+  });
+
+  it('rejects run metadata that becomes a non-object when forwarded as JSON', () => {
+    const submit = {
+      v: 1,
+      id: 'm1',
+      t: 'score.submit',
+      payload: { requestId: 'r1', board: 'high', value: 48_200, run: new Date(0) },
+    };
+    expect(issuePaths(gameToHostSchema, structuredClone(submit))).toEqual(['payload.run']);
   });
 
   it('accepts household score queries from the game', () => {
@@ -234,6 +259,32 @@ describe('bridge contract', () => {
     ready.payload.manifest.inputs.touch = 'self';
     expect(gameToHostSchema.safeParse(ready).success).toBe(true);
     expect(bridgeJson(ready)).toBe(true);
+  });
+
+  it('keeps ready compatible with legacy values for newly typed manifest fields', () => {
+    const ready = loadJson<{ payload: { manifest: Record<string, unknown> } }>('fixtures/bridge-ready.v1.json');
+    Object.assign(ready.payload.manifest, {
+      maxPlayers: null,
+      assetBudgets: { lazy: { music: false } },
+      portable: { standard: 2, targets: ['web'] },
+    });
+
+    const message = gameToHostSchema.parse(ready);
+    expect(message.t === 'ready' && message.payload.manifest).toMatchObject({
+      maxPlayers: undefined,
+      assetBudgets: undefined,
+      portable: undefined,
+    });
+    expect(bridgeJson(ready)).toBe(true);
+
+    const declarations = {
+      maxPlayers: 2,
+      assetBudgets: { lazy: { music: { desktop: 1024 } } },
+      portable: { standard: 1, targets: ['web'], requires: [], render: { default: { api: 'canvas2d', fit: 'fixed' } } },
+    };
+    Object.assign(ready.payload.manifest, declarations);
+    const supported = gameToHostSchema.parse(ready);
+    expect(supported.t === 'ready' && supported.payload.manifest).toMatchObject(declarations);
   });
 
   it('accepts a ready whose logo and loading images point at shared blobs', () => {

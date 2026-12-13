@@ -2,13 +2,14 @@ import { readFile, readdir, stat } from 'node:fs/promises';
 import { dirname, join, relative, resolve } from 'node:path';
 
 import { CORE_RELEASE_SET_PATH, isCorePackageName, readCoreReleaseSet } from './release-set.js';
+import { verifyStandaloneRegistryLock } from './standalone-lock.js';
 import { MANAGED_END, MANAGED_START, manifestPaths } from './switch.js';
 import { readCorePin } from './version.js';
 
 /** The two registry fields the checks need; a release set records exactly these. */
 export type Destination = { readonly registry: string; readonly scope: string };
 
-const DEPENDENCY_SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies'] as const;
+const DEPENDENCY_SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
 const LOCAL_PROTOCOLS = ['file:', 'workspace:'];
 const LOCKFILE = 'pnpm-lock.yaml';
 
@@ -29,6 +30,8 @@ export type DiagnoseInput = {
   /** Proves the published versions exist; only called when `online` is set. */
   readonly fetchImpl?: typeof fetch;
   readonly online?: boolean;
+  /** The verified registry integrities for a standalone bump. Missing or drifting locks are errors here. */
+  readonly verifiedRegistryIntegrity?: ReadonlyMap<string, string>;
 };
 
 export type Diagnosis = {
@@ -75,7 +78,7 @@ export async function diagnose(input: DiagnoseInput): Promise<Diagnosis> {
 
   const pinText = await readText(join(dir, 'vendor', 'core.json'));
   let pin: string | null = null;
-  if (pinText === null) {
+  if (pinText === null && input.verifiedRegistryIntegrity === undefined) {
     findings.push({
       code: 'pin-missing',
       severity: 'warning',
@@ -83,7 +86,7 @@ export async function diagnose(input: DiagnoseInput): Promise<Diagnosis> {
       detail: 'the repository records no core pin; a standalone game repository needs one for a reproducible set',
       fix: 'add vendor/core.json with {"core":{"sha":"<40-character commit id>"}} or pass --core-sha to switch',
     });
-  } else {
+  } else if (pinText !== null) {
     const read = readCorePin(pinText);
     if (read.ok) {
       pin = read.pin.sha;
@@ -130,6 +133,15 @@ export async function diagnose(input: DiagnoseInput): Promise<Diagnosis> {
   const released = set !== null && set.ok ? set.set : null;
   if (released !== null)
     checked.push(`${CORE_RELEASE_SET_PATH} holds ${Object.keys(released.packages).length} specifiers`);
+  if (input.verifiedRegistryIntegrity !== undefined && pinText !== null) {
+    findings.push({
+      code: 'standalone-pin-conflict',
+      severity: 'error',
+      path: 'vendor/core.json',
+      detail: 'a standalone registry bump cannot also have a vendored core pin',
+      fix: 'keep the one pin file for the active dependency mode',
+    });
+  }
 
   const destination = input.destination ?? (released !== null ? released : null);
   const referenced = new Set<string>();
@@ -207,7 +219,11 @@ export async function diagnose(input: DiagnoseInput): Promise<Diagnosis> {
   if (scope !== undefined) {
     const block = npmrc ?? '';
     const managed = block.includes(MANAGED_START) && block.includes(MANAGED_END);
-    const scoped = new RegExp(`^${scope.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}:registry=`, 'm').test(block);
+    const registryLines = block.split(/\r?\n/).filter((line) => line.trim().startsWith(`${scope}:registry=`));
+    const scoped =
+      input.verifiedRegistryIntegrity === undefined
+        ? registryLines.length > 0
+        : registryLines.length === 1 && registryLines[0]?.trim() === `${scope}:registry=${destination?.registry}`;
     if (!managed || !scoped) {
       findings.push({
         code: 'registry-not-configured',
@@ -248,7 +264,20 @@ export async function diagnose(input: DiagnoseInput): Promise<Diagnosis> {
   }
 
   const lockText = await readText(join(dir, LOCKFILE));
-  if (lockText !== null && released !== null) {
+  if (input.verifiedRegistryIntegrity !== undefined && released !== null) {
+    try {
+      await verifyStandaloneRegistryLock(dir, released, input.verifiedRegistryIntegrity);
+      checked.push('pnpm-lock.yaml matches the standalone root manifest and verified registry integrities');
+    } catch (error) {
+      findings.push({
+        code: 'standalone-lock-invalid',
+        severity: 'error',
+        path: LOCKFILE,
+        detail: error instanceof Error ? error.message : String(error),
+        fix: 'regenerate the lock against the verified core release before opening the bump PR',
+      });
+    }
+  } else if (lockText !== null && released !== null) {
     // Only a package this repository declares belongs in its lockfile; the set also lists the adapters a
     // game only installs when it pins one.
     for (const [dependency, specifier] of Object.entries(released.packages)) {

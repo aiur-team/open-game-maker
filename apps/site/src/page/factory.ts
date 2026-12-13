@@ -160,17 +160,38 @@ g.innerHTML =
     .join('') +
   `<div class="ws mq"><div class="top"><span class="icon">${ic('versions')}</span>Merge queue</div><ol class="mono"><li>#1342<span>green</span></li><li>#1318<span>testing</span></li><li>#1290<span>queued</span></li></ol></div>`;
 
-// Review art is awaiting a rights-cleared scene.
+const reviewCaptures = [
+  {
+    file: 'mine-hall',
+    caption: 'Mine hall',
+    alt: 'Torchlit Goblin Cellar mine with rail tracks through a cavern',
+  },
+  {
+    file: 'pit-crossing',
+    caption: 'Pit crossing',
+    alt: 'A Goblin Cellar corridor winding around a stone pit',
+  },
+  {
+    file: 'room-props',
+    caption: 'Room props',
+    alt: 'Wooden props and a blue shelf grouped along a Goblin Cellar room wall',
+  },
+];
 const arrow = `<svg class="arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>`;
-for (const o of ['h', 'v']) {
-  const ar = o === 'h' ? 16 / 9 : 9 / 16;
-  document.getElementById('set-' + o)!.innerHTML =
+for (const { set, orientation, width, height } of [
+  { set: 'h', orientation: 'landscape', width: 768, height: 432 },
+  { set: 'v', orientation: 'portrait', width: 432, height: 768 },
+]) {
+  document.getElementById('set-' + set)!.innerHTML =
     '<div class="gates">' +
-    ['Sketch', 'Mock render', 'Final']
+    reviewCaptures
       .map(
-        (label, i) =>
+        ({ file, caption, alt }, i) =>
           (i ? arrow : '') +
-          `<figure class="gate" style="--ar:${ar}"><div class="art pending-art"><span>Scene pending</span></div><footer>${label}<span class="v-no mono">placeholder</span></footer></figure>`,
+          `<figure class="gate" style="--ar:${width / height}">
+            <div class="art"><img src="/factory/review/${file}-${orientation}.webp" width="${width}" height="${height}" alt="${alt}" loading="lazy"></div>
+            <figcaption>${caption}</figcaption>
+          </figure>`,
       )
       .join('') +
     '</div>';
@@ -180,14 +201,12 @@ document.querySelectorAll<HTMLButtonElement>('.toggle button').forEach((b) =>
     document
       .querySelectorAll<HTMLButtonElement>('.toggle button')
       .forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
-    for (const o of ['h', 'v']) {
-      const el = document.getElementById('set-' + o)!;
-      el.hidden = o !== b.dataset.set;
-      el.querySelectorAll('video').forEach((v) => (o === b.dataset.set ? v.play().catch(() => {}) : v.pause()));
+    for (const set of ['h', 'v']) {
+      document.getElementById('set-' + set)!.hidden = set !== b.dataset.set;
     }
   }),
 );
-if (params.has('vert')) document.querySelector<HTMLButtonElement>('.toggle [data-set=v]')?.click();
+if (sm || params.has('vert')) document.querySelector<HTMLButtonElement>('#review [data-set=v]')?.click();
 
 // devices: one scene, laid out per device shape
 const scene = () =>

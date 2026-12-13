@@ -291,6 +291,52 @@ describe('gm packs tag', () => {
     await unlockAgain();
   });
 
+  it.skipIf(process.platform === 'win32')('keeps the collection locked while a detached writer survives', async () => {
+    const { runJsonWorker } =
+      await vi.importActual<typeof import('../src/packs/workers.js')>('../src/packs/workers.js');
+    const root = tempDir('gm-tag-worker-lock-');
+    const targets = [{ root, slug: 'map-lock-test' }];
+    const stopFile = join(root, 'stop-worker');
+    const unlock = await lockTargets(targets);
+    let announceReady!: () => void;
+    const ready = new Promise<void>((resolve) => {
+      announceReady = resolve;
+    });
+    const writer = runJsonWorker({
+      label: 'detached test writer',
+      program: process.execPath,
+      args: [
+        '-e',
+        `const fs = require('node:fs');
+         const interval = setInterval(() => {
+           if (fs.existsSync(process.argv[1])) {
+             clearInterval(interval);
+             clearTimeout(timeout);
+           }
+         }, 10);
+         const timeout = setTimeout(() => process.exit(1), 5_000);
+         console.log(JSON.stringify({ ready: true }));`,
+        stopFile,
+      ],
+      cwd: root,
+      env: {},
+      onRecord: announceReady,
+      collectionLockFd: unlock.descriptor(root),
+    });
+    try {
+      await Promise.race([ready, writer]);
+      // Closing the CLI's copy is equivalent to its descriptor closing after a crash.
+      await unlock();
+      await expect(lockTargets(targets)).rejects.toThrow('already being tagged');
+    } finally {
+      await unlock();
+      await writeFile(stopFile, '');
+      await writer;
+    }
+    const unlockAgain = await lockTargets(targets);
+    await unlockAgain();
+  });
+
   it.skipIf(process.platform === 'win32')(
     'reacquires a collection lock after its holder dies',
     async () => {

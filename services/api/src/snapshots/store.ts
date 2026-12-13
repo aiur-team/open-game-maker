@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { CreatePlaySnapshot, PlaySnapshot, PlaySnapshotWithSave } from '@ogm/contracts';
+import type { CreatePlaySnapshot, DesignDoc, PlaySnapshot, PlaySnapshotWithSave } from '@ogm/contracts';
 import type { Sqlite } from '@ogm/db';
 
 type SnapshotRow = {
@@ -13,6 +13,9 @@ type SnapshotRow = {
   author_id: string;
   thumbnail: string | null;
   created_at: string;
+  playable_design: string | null;
+  playable_release_id: string | null;
+  playable_public: number;
 };
 
 export class SnapshotNotFound extends Error {
@@ -25,7 +28,13 @@ export class SnapshotNotFound extends Error {
 /** Stores one named snapshot (#2330). It never touches `save_slots`: a snapshot is not a player save. */
 export function createPlaySnapshot(
   sqlite: Sqlite,
-  input: CreatePlaySnapshot & { gameId: string; authorId: string; now?: Date },
+  input: CreatePlaySnapshot & {
+    gameId: string;
+    authorId: string;
+    now?: Date;
+    playableDesign?: { rev: number; buildId: string; doc: DesignDoc; private?: boolean };
+    playableReleaseId?: string;
+  },
 ): PlaySnapshot {
   const row: SnapshotRow = {
     id: `snap_${randomUUID()}`,
@@ -37,12 +46,17 @@ export function createPlaySnapshot(
     author_id: input.authorId,
     thumbnail: input.save.thumbnail ?? null,
     created_at: (input.now ?? new Date()).toISOString(),
+    playable_design: input.playableDesign ? JSON.stringify(input.playableDesign) : null,
+    playable_release_id: input.playableReleaseId ?? null,
+    playable_public: input.playableDesign && !input.playableDesign.private ? 1 : 0,
   };
   sqlite
     .prepare(
       `INSERT INTO play_snapshots
-         (id, game_id, build_id, save_schema_version, payload, name, author_id, thumbnail, created_at)
-       VALUES (@id, @game_id, @build_id, @save_schema_version, @payload, @name, @author_id, @thumbnail, @created_at)`,
+         (id, game_id, build_id, save_schema_version, payload, name, author_id, thumbnail, created_at,
+          playable_design, playable_release_id, playable_public)
+       VALUES (@id, @game_id, @build_id, @save_schema_version, @payload, @name, @author_id, @thumbnail, @created_at,
+          @playable_design, @playable_release_id, @playable_public)`,
     )
     .run(row);
   return summaryFromRow(row);

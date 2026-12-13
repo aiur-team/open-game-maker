@@ -49,5 +49,5 @@
 .rs-main{display:flex;flex-direction:column;gap:12px}
 .rs-col{display:flex;flex-direction:column;gap:8px}
 .rs-desk .rs-main{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;min-height:0}
-.rs-desk .rs-col{gap:12px;min-height:0;max-height:100%;align-self:start;padding:18px;overflow-y:auto}
-.row.on{background:color-mix(in srgb,var(--blue) 16%,rgba(57,54,67,.5));border-color:color-mix(in srgb,var(--blue) 60%,transparent)}
+.rs-desk .rs-col{gap:12px;--lgap:12px;min-height:0;max-height:100%;align-self:start;padding:18px;overflow-y:auto}
+.row.on{background:color-mix(in srgb,var(--blue) 16%,var(--card-fill-hi));border-color:color-mix(in srgb,var(--blue) 60%,transparent)}

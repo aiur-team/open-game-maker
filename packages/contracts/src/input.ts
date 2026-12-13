@@ -1,32 +1,15 @@
 import { z } from 'zod';
 
+import { HOST_BUTTONS } from './host-buttons.js';
+
+export { HOST_BUTTONS, type HostButton } from './host-buttons.js';
+
 /** Room ceiling is 8 players (D-ROOMS), so indexes run 0..7. */
 export const MAX_PLAYERS = 8;
 export const MAX_ACTIONS_PER_FRAME = 32;
 
-/** Positional names in W3C standard gamepad button order. */
-export const HOST_BUTTONS = [
-  'south',
-  'east',
-  'west',
-  'north',
-  'l1',
-  'r1',
-  'l2',
-  'r2',
-  'select',
-  'start',
-  'l3',
-  'r3',
-  'up',
-  'down',
-  'left',
-  'right',
-  'menu',
-] as const;
-export type HostButton = (typeof HOST_BUTTONS)[number];
 export const hostButtonSchema = z.enum(HOST_BUTTONS);
-export const HOST_STICK_BINDINGS = ['leftStick', 'rightStick', 'dpad'] as const;
+export const HOST_STICK_BINDINGS = ['leftStick', 'rightStick', 'dpad', 'faceDiamond'] as const;
 export const hostBindingSchema = z.union([hostButtonSchema, z.enum(HOST_STICK_BINDINGS)]);
 export type HostBinding = z.infer<typeof hostBindingSchema>;
 
@@ -56,6 +39,15 @@ export const actionFrameSchema = z.looseObject({
     .max(MAX_PLAYERS - 1),
   tick: z.number().int().min(0),
   source: z.enum(['keyboard', 'pointer', 'touch', 'gamepad', 'network']),
+  /** Identifies the browser pad and its physical bindings when both frames can read the same device. */
+  browserGamepad: z
+    .strictObject({
+      deviceIndex: z.number().int().nonnegative(),
+      bindings: z.record(z.string(), z.string()),
+      /** Monotonic sample time in milliseconds, translated to a shared origin. */
+      sampledAt: z.number().nonnegative().optional(),
+    })
+    .optional(),
   /** Release pending input when the host changes or hides a control set. */
   cancelPending: z.boolean().optional(),
   actions: z
@@ -195,6 +187,7 @@ export const hostControlSetSchema = z.looseObject({
     )
     .max(5),
 });
+export type HostControlSet = z.infer<typeof hostControlSetSchema>;
 
 const knownSetKeys = new Set([...Object.keys(controlSetShape), 'buttons']);
 const knownButtonKeys = new Set(Object.keys(controlButtonShape));
