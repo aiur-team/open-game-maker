@@ -191,6 +191,18 @@
   }
 }
 
+@media (max-width: 440px) {
+  .build-chat-dock[data-state='chat'] .build-chat-chat-head:has(.glass-composer-cost.warn) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto 124px;
+    padding-right: 0;
+  }
+
+  .build-chat-dock .build-chat-chat-head .glass-composer-cost-pills {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (orientation: landscape) and (max-height: 540px) {
   .build-chat-dock[data-state='chat'] {
     inset: 0;
