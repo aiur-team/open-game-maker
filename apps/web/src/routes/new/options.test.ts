@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { AUDIO_STYLES, GENRE_SUGGESTED_TAGS, PACK_USE_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
 
-import { STEP_ORDER, STATIC_STEPS, audioDirectionFrom, scopeChoicesFrom } from './options';
+import { STEP_ORDER, STATIC_STEPS, audioDirectionFrom, customScopeAnswerLimit, scopeChoicesFrom } from './options';
 
 describe('new game options', () => {
   it('retains supported step keys and pick limits', () => {
@@ -66,6 +66,13 @@ describe('new game options', () => {
       pov: 'undetermined',
       other: 'genre: delivery\nworld: rope bridges',
     });
+  });
+
+  it('reserves room for saved Sound notes when editing a custom answer', () => {
+    const choices = { vibe: { picks: [], other: 'Quiet' }, world: { picks: [], other: 'Harbor' } };
+    const soundNotes = ['Sound (Wilder [t1:wilder]): Use for the hub.'];
+    const used = ['vibe: Quiet', ...soundNotes, 'world: '].join('\n').length;
+    expect(customScopeAnswerLimit(choices, 'world', soundNotes)).toBe(2000 - used);
   });
 
   it('turns a picked sound tile into the contract audio direction', () => {

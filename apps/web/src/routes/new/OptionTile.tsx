@@ -26,6 +26,8 @@ export function OptionTile({
   label,
   atLimit = false,
   tall = false,
+  disabled = false,
+  glossy = false,
   pressed,
   limitFeedback = 0,
   onToggle,
@@ -34,6 +36,8 @@ export function OptionTile({
   label: string;
   atLimit?: boolean;
   tall?: boolean;
+  disabled?: boolean;
+  glossy?: boolean;
   pressed: boolean;
   limitFeedback?: number;
   onToggle(): void;
@@ -49,6 +53,8 @@ export function OptionTile({
       material="catalogue"
       catalogueSize={tall ? 'tall' : undefined}
       aria-disabled={atLimit || undefined}
+      glossy={glossy}
+      disabled={disabled}
       data-limit-feedback={pressed && limitFeedback ? limitFeedback % 2 : undefined}
       onClick={onToggle}
     />

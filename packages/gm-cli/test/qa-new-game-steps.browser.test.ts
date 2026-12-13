@@ -6,7 +6,7 @@ let browser: Browser;
 
 // A small interactive boundary fixture exercises actual browser clicks, response capture, two turns and redirect.
 const html = `<!doctype html><html><head>
-<style>@media (orientation: landscape) { .skip-fonts { display: none; } }</style>
+<style>@media (orientation: landscape) { .skip-compact { display: none; } }</style>
 </head><body><main id="root"></main><script>
 const root = document.querySelector('#root');
 const button = (text, action) => { const b = document.createElement('button'); b.textContent = text; b.onclick = action; root.append(b); return b; };
@@ -45,8 +45,8 @@ function talk() {
     if (count === 2 && recommended && /agree/i.test(value)) finish.disabled = false;
   });
 }
-function sound() { screen('Sound'); button('Skip', talk); }
-function fonts() { screen('Fonts'); button('Skip', sound).className = 'skip-fonts'; button('Next', sound); }
+function sound() { screen('Sound'); button('Skip', talk).className = 'skip-compact'; button('Next', talk); }
+function fonts() { screen('Fonts'); button('Skip', sound).className = 'skip-compact'; button('Next', sound); }
 function summary() { screen('Start with'); button('Next', fonts); }
 function assets() { screen('Assets'); button('Skip', summary); }
 function players() { pick('Players', 'Solo', assets); }
@@ -123,7 +123,7 @@ describe('New Game browser steps', () => {
     expect(result.stills).toContain('library');
     expect(result.posts).toEqual(['/api/v1/games', '/api/v1/jobs']);
   });
-  it('continues from Fonts in landscape when the Skip button is hidden', async () => {
+  it('continues through Fonts and Sound in landscape when Skip is hidden', async () => {
     const result = await journey(201, { width: 844, height: 390 });
     expect(result.result).toMatchObject({ value: { gameId: 'g_123', requestId: 'j_123' } });
   });

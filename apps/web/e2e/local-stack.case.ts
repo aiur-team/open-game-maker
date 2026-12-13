@@ -178,7 +178,7 @@ for (const viewport of [
           if (route.request().method() === 'POST') await draftCanOpen;
           await route.continue();
         });
-        await tap('Skip');
+        await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
         const message = page.getByRole('textbox', { name: 'Type or talk' });
         await expect(message).toBeVisible({ timeout: 90_000 });
         await message.fill(scopeMessage);

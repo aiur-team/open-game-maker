@@ -52,19 +52,39 @@ export type Asset = {
 };
 export type Facets = Record<string, Record<string, number>>;
 export type Page = { assets: Asset[]; facets: Facets; nextCursor: string | null };
+export type CatalogueAssetTile = Pick<
+  Asset,
+  'id' | 'title' | 'kind' | 'cardType' | 'pack' | 'license' | 'rights' | 'usedIn' | 'previews'
+>;
 export type Filters = { q: string; kind: string; style: string; pack: string; license: string; rights: string };
 /** Kind, style, pack and type take several values: an asset matches any one of them. `tag` takes one use tag. */
 /** `use` narrows to one rights use (the default `all` lists every asset); the other keys are filters. */
 export type Query = Partial<Record<keyof Filters | 'type' | 'tag' | 'genre' | 'use', string | string[]>>;
 
 export function cataloguePage(filters: Query, cursor?: string | null, signal?: AbortSignal, limit = 48): Promise<Page> {
+  return catalogRequest(`/assets?${pageParams(filters, cursor, limit)}`, signal);
+}
+
+/** Bulk actions need identity and rights, so omit the per-file preview and waveform lookup. */
+export function catalogueTilePage(
+  filters: Query & { aiGenerated?: 'false' },
+  cursor: string | null | undefined,
+  signal: AbortSignal | undefined,
+  limit: number,
+): Promise<Omit<Page, 'assets'> & { assets: CatalogueAssetTile[] }> {
+  const params = pageParams(filters, cursor, limit);
+  params.set('view', 'tile');
+  return catalogRequest(`/assets?${params}`, signal);
+}
+
+function pageParams(filters: Query, cursor: string | null | undefined, limit: number): URLSearchParams {
   const params = new URLSearchParams({ use: 'all', limit: String(limit) });
   for (const [key, value] of Object.entries(filters))
     for (const item of Array.isArray(value) ? value : [value])
       if (item && key === 'use') params.set(key, item);
       else if (item) params.append(key, item);
   if (cursor) params.set('cursor', cursor);
-  return catalogRequest<Page>(`/assets?${params}`, signal);
+  return params;
 }
 
 export type CataloguePack = {

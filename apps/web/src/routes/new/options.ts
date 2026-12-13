@@ -140,10 +140,14 @@ function customScopeAnswers(choices: NewGameChoices, except?: ChoiceKey): string
     .join('\n');
 }
 
-export function customScopeAnswerLimit(choices: NewGameChoices, key: ChoiceKey): number | undefined {
+export function customScopeAnswerLimit(
+  choices: NewGameChoices,
+  key: ChoiceKey,
+  soundNotes: readonly string[] = [],
+): number | undefined {
   const maxLength = ScopeChoices.shape.other.unwrap().maxLength;
   if (maxLength === null) return undefined;
-  const otherAnswers = customScopeAnswers(choices, key);
+  const otherAnswers = [customScopeAnswers(choices, key), ...soundNotes].filter(Boolean).join('\n');
   const prefix = `${otherAnswers ? '\n' : ''}${key}: `;
   return Math.max(0, maxLength - otherAnswers.length - prefix.length);
 }

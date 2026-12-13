@@ -68,7 +68,7 @@ export async function newGameSteps(
   await ((await fontsSkip.isVisible()) ? fontsSkip : button('Next')).click(timeout);
   await heading('Sound').waitFor(timeout);
   await still('sound');
-  await button('Skip').click(timeout);
+  await button('Next').click(timeout);
   await heading('Talk it through').waitFor(timeout);
   await still('talk');
   const composer = page.getByRole('textbox', { name: 'Type or talk', exact: true });

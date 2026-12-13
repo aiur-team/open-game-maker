@@ -8,7 +8,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 |---|---|---|---|---|
 | Tokens, components | [Main](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Main), [Components](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Components) | Monday | `tokens.css`, `review-glass.css` | #1449 |
 | Title + Start | [Title](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Title) | existing | `/` TitleScreen, TitleTown | #1419 |
-| Sign in | [SignIn](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-SignIn) | existing | `/signin`, `/login` | #1407 |
+| Sign in | [SignIn](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-SignIn) | existing | `/signin`, `/login`; light passkey pill | #1407, #2551 |
 | Invite / join | [Join](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Join) | Monday | `/join/:inviteToken` | #1407 |
 | Account + view-as | [Account](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Account) | Monday | none (passkey offer only) | #1448 |
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
@@ -123,3 +123,13 @@ replaces that row of stills with real artboards on their page.
 The catalogue, New Game assets step, editor asset sheet, game allowlist and chat drawer use `GlassAssetBrowser` (core #2538). Start with asset type, then drill down with breadcrumbs. Visual assets group by look, style family and category. Pack filters and sorting stay available below the top level. Game-context browsers start on Allowed and can switch to All assets. Audio results show album art and the file's cached waveform and playback progress (core #2517). The Wave 3 approved artboards are pinned in PR #2603 at canvas `1797062506-120d`. Game-scoped cards use protected taxonomy thumbnails at 1x or 2x when available. The existing art and varied samples remain the fallback. Review controls open above the current screen, and phone selection separates running vote totals from the selected group.
 
 Chat's plus orb opens the shared asset browser in a bottom drawer (`ABChat`, core #2538). Select assets and press the message orb to add removable tags to the draft. The file attachment action remains in the drawer.
+
+### Approved canvas picks (#2551)
+
+The wave 3 export at `b87c84ed` supplies the icons and flat, hairline-edged Studio menu rows. The playable build toast has a glossy rim and a green Play orb that opens the game’s play view.
+
+In New Game, Genre shows “Pick up to 3” and three selection dots above Next. At the limit, the remaining genre tiles dim and disable. Sound and Catalogue share album browsing, including breadcrumbs, album art and real waveforms. New Game can allow or dislike tracks for the new game. Skip and Next float at the bottom of Sound, with Next beside Search in short landscape.
+
+Sign In uses a light passkey button with dark text. In Games detail, the triangle opens Play and the pencil opens Edit. Tags wrap in landscape. A game cover uses the logo supplied by the game, including artwork with its logo baked in.
+
+Activity’s scope picker sits beside the icon-only List, Board, and Timeline switch. Board shows two status columns at a time on narrow screens, with dots for switching pairs. Wide screens display all four columns. Timeline plots the recorded timing of the scoped work.

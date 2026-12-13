@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 
+import { Icon } from '../../components/Icon';
 import { CatalogueIcon, GlassOrb, GlassStepDots } from '../../components/glass';
+import { activateGlassOnEnter } from '../../components/glass/activation';
 import type { StepKey } from './options';
 
 export function NewGameFrame({
@@ -24,6 +26,7 @@ export function NewGameFrame({
 }) {
   // The released sequence reserves step 10 for the Logo screen (#2590).
   const stepNumber = step === 'talk' ? 11 : index + 1;
+  const canvasHeader = step === 'genre' || step === 'sound';
   const dots = (
     <GlassStepDots
       appearance={assetAdvance ? 'new-game' : 'canvas'}
@@ -57,18 +60,29 @@ export function NewGameFrame({
     );
   }
   return (
-    <section className="new-game-screen" data-frame="canvas" data-step={step}>
-      <header className="new-game-head">
+    <section
+      className={step === 'sound' ? 'new-game-screen new-game-asset-step' : 'new-game-screen'}
+      data-frame={canvasHeader ? undefined : 'canvas'}
+      data-step={step}
+      onKeyDown={canvasHeader ? activateGlassOnEnter : undefined}
+    >
+      <header className={canvasHeader ? 'new-game-head new-canvas-head' : 'new-game-head'}>
         <div className="new-head-back">
-          <GlassOrb className="new-back" aria-label="Back" onClick={back} disabled={finishing}>
-            <CatalogueIcon name="back" size={20} />
-          </GlassOrb>
+          {canvasHeader ? (
+            <GlassOrb size="md" aria-label="Back" onClick={back} disabled={finishing}>
+              <Icon name="caretLeft" />
+            </GlassOrb>
+          ) : (
+            <GlassOrb className="new-back" aria-label="Back" onClick={back} disabled={finishing}>
+              <CatalogueIcon name="back" size={20} />
+            </GlassOrb>
+          )}
         </div>
         <h1>{title}</h1>
         {dots}
       </header>
       {children}
-      {footer && <footer className="new-game-foot">{footer}</footer>}
+      {footer}
     </section>
   );
 }

@@ -7,8 +7,8 @@ const line = (body: string) =>
   `<svg viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="16" stroke-linecap="round" stroke-linejoin="round">${body}</g></svg>`;
 
 /** A 24-unit line icon drawn on the 256 grid (16 / 10.667 keeps the stroke weight). */
-const mock = (body: string) => line(`<g transform="scale(10.667)" stroke-width="1.5">${body}</g>`);
-const newGame = (body: string) => line(`<g transform="scale(10.667)" stroke-width="2">${body}</g>`);
+const mock = (body: string, stroke = 1.5) => line(`<g transform="scale(10.667)" stroke-width="${stroke}">${body}</g>`);
+const newGame = (body: string) => mock(body, 2);
 
 const duo = (fill: string, body: string) =>
   svg(
@@ -84,6 +84,23 @@ const artwork: Record<string, string> = {
   'ng-other': newGame('<path d="M12 5v14M5 12h14"/>'),
   menu: line('<path d="M40 72h176M40 128h176M40 184h176"/>'),
   activity: mock('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
+  menuActivity: newGame('<path d="M3 12h4l3-7 4 14 3-7h4"/>'),
+  menuSettings: newGame(
+    '<circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/>',
+  ),
+  menuAdmin: newGame('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/>'),
+  menuSignOut: newGame('<path d="M14 4h5v16h-5M10 8l-4 4 4 4M6 12h10"/>'),
+  toastReady: line('<g transform="scale(10.667)" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></g>'),
+  toastPlay: svg('<path d="M69.33 58.67v138.66L186.67 128z"/>'),
+  activityList: mock(
+    '<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>',
+    2,
+  ),
+  activityBoard: mock(
+    '<rect x="3" y="4" width="5" height="16" rx="1.5"/><rect x="10" y="4" width="5" height="11" rx="1.5"/><rect x="17" y="4" width="4" height="7" rx="1.5"/>',
+    2,
+  ),
+  activityTimeline: mock('<path d="M4 6h8M8 12h10M6 18h7"/>', 2),
   games: line(
     '<rect x="40" y="40" width="72" height="72" rx="12"/><rect x="144" y="40" width="72" height="72" rx="12"/><rect x="40" y="144" width="72" height="72" rx="12"/><rect x="144" y="144" width="72" height="72" rx="12"/>',
   ),
@@ -376,6 +393,7 @@ const artwork: Record<string, string> = {
   ),
   layers: line('<path d="m32 176 96 56 96-56"/><path d="m32 128 96 56 96-56"/><path d="m32 80 96 56 96-56-96-56Z"/>'),
   arrowLeft: line('<path d="M208 128H48M104 72l-56 56 56 56"/>'),
+  arrowRight: line('<path d="M48 128h160M152 72l56 56-56 56"/>'),
   eye: line(
     '<path d="M128 56C48 56 16 128 16 128s32 72 112 72 112-72 112-72-32-72-112-72Z"/><circle cx="128" cy="128" r="40"/>',
   ),
@@ -399,6 +417,8 @@ const CENTRE: Record<string, [number, number]> = {
   publish: [0, -8],
   rollback: [2, 23],
   play: [16, 0],
+  menuSignOut: [5, 0],
+  toastReady: [0, 3],
   replay: [-2, 23],
   rpg: [-4, 4],
   platformer: [-4, 4],

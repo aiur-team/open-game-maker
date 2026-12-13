@@ -1,12 +1,7 @@
-import { fileURLToPath } from 'node:url';
-
-import sharp from 'sharp';
 import { expect, test, type Page } from '@playwright/test';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installNewRoutes } from './fixtures/new-routes';
-
-import { attachComparison, prototypeThresholds } from './support/visual-compare';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
@@ -148,25 +143,4 @@ test('landscape font panes retain independent state and expand side by side on d
   expect(desktopTitle!.x + desktopTitle!.width).toBeLessThan(desktopText!.x);
   await page.getByRole('button', { name: 'Next' }).click();
   await expect(page).toHaveURL(/step=sound/);
-});
-
-// NgGenre supersedes studio-v0's creation artboard. The left panel contains the released artwork.
-test('phone Genre matches the released canvas', async ({ page }, testInfo) => {
-  test.skip(testInfo.project.name !== 'desktop', 'this test sets the exact reference viewport');
-  const viewport = { width: 390, height: 844 };
-  await page.setViewportSize(viewport);
-  await installAuthRoutes(page, { signedIn: true });
-  await installNewRoutes(page);
-  await page.goto('/new?step=genre');
-  for (const name of ['Adventure', 'RPG']) {
-    await page.getByRole('button', { name, exact: true }).click();
-  }
-  const path = fileURLToPath(new URL('../../../docs/review-parity/new-game-2580/NgGenre-390x844.png', import.meta.url));
-  const reference = await sharp(path)
-    .extract({ left: 0, top: 0, ...viewport })
-    .png()
-    .toBuffer();
-  const actual = await page.screenshot({ animations: 'disabled' });
-  const score = await attachComparison(testInfo, 'genre-r5', reference, actual);
-  expect(score).toBeLessThanOrEqual(prototypeThresholds['creation-option']);
 });

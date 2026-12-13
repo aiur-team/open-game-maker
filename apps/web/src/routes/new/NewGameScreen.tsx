@@ -5,15 +5,18 @@ import type { AgreedScope, ScopeChoices } from '@ogm/contracts';
 import { GENRE_SUGGESTED_TAGS, suggestedTagsFor } from '@ogm/contracts/browser';
 
 import { registerTestApi } from '../../app/testHook';
-import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
+import { AssetBrowser, type SoundRatings } from '../../components/asset-browser/AssetBrowser';
+import { Icon } from '../../components/Icon';
 import {
   CatalogueIcon,
+  CatalogueSearch,
   GlassButton,
   GlassOrb,
   GlassPickCapacity,
   GlassTag,
   type AssetBrowserItem,
 } from '../../components/glass';
+import type { AssetBrowserVote } from '../../components/glass/asset-browser/types';
 import { newGameAssetDraftKey, stageChatAssets } from '../../features/build-chat/asset-draft';
 import { ScopeChat } from '../../features/scope-chat';
 import { CatalogueDetailScreen } from '../catalogue-detail/CatalogueDetailScreen';
@@ -27,6 +30,7 @@ import { NewGameFrame } from './NewGameFrame';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
 import { StyleStep } from './StyleStep';
+import { GenreFooter } from './GenreFooter';
 import {
   STEP_ORDER,
   STATIC_STEPS,
@@ -70,14 +74,19 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
   const [fonts, setFonts] = useState<NonNullable<ScopeChoices['fonts']>>({});
   const [assetPicks, setAssetPicks] = useState<readonly AssetBrowserItem[]>([]);
   const [soundPicks, setSoundPicks] = useState<readonly AssetBrowserItem[]>([]);
+  const [soundRatings, setSoundRatings] = useState<SoundRatings>({});
+  const [soundSearch, setSoundSearch] = useState('');
+  const [soundQuery, setSoundQuery] = useState('');
   const [assetPath, setAssetPath] = useState<readonly string[]>();
   const [soundPath, setSoundPath] = useState<readonly string[]>(['audio']);
   const browser = useRef<HTMLDivElement>(null);
   const adjust = useMemo(() => {
     const result = emptyAdjustSelection();
     for (const { id } of [...assetPicks, ...soundPicks]) result.asset[id] = 'want';
+    for (const { id, kind } of Object.values(soundRatings)) if (kind) result.asset[id] = kind;
     return result;
-  }, [assetPicks, soundPicks]);
+  }, [assetPicks, soundPicks, soundRatings]);
+  const soundPacks = useRef(new Map<string, string>());
   const [previewId, setPreviewId] = useState<string>();
   const [summaryReady, setSummaryReady] = useState(false);
   const [finishing, setFinishing] = useState(false);
@@ -90,7 +99,8 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
   const adjustStyles = useMemo(() => adjustStyleChoices(catalog.data ?? []), [catalog.data]);
   const step = validStep(search.get('step'));
   const stepIndex = STEP_ORDER.indexOf(step);
-  const assetStep = step === 'adjust' || step === 'sound';
+  const soundStep = step === 'sound';
+  const assetStep = step === 'adjust' || soundStep;
   const picks = step === 'sound' ? soundPicks : assetPicks;
   const setPicks = step === 'sound' ? setSoundPicks : setAssetPicks;
   const selectedFamily = families.find(({ id }) => id === choices.family?.picks[0]);
@@ -140,7 +150,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
     let gameId: string;
     try {
       gameId = await ensureGame(choices);
-      const inventory = await loadAdjustInventory(adjust, adjustStyles, true);
+      const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks.current });
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
     } catch (error) {
       const refusal = admissionRefusal(error);
@@ -179,6 +189,11 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
     const timeout = window.setTimeout(() => setLimitFeedback(0), 300);
     return () => window.clearTimeout(timeout);
   }, [limitFeedback]);
+
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setSoundQuery(soundSearch), 250);
+    return () => window.clearTimeout(timeout);
+  }, [soundSearch]);
 
   const go = (next: StepKey) => {
     if (next === 'summary') setSummaryReady(false);
@@ -231,7 +246,25 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
       : stepDefinition(step);
   const selected = current ? (choices[current.key] ?? { picks: [] }) : undefined;
   const count = selected ? selected.picks.length + (selected.other ? 1 : 0) : 0;
-  const otherMaxLength = current ? customScopeAnswerLimit(choices, current.key) : undefined;
+  const genre = step === 'genre';
+  const genreFull = genre && count >= STATIC_STEPS.genre.max;
+  const soundNotes = soundReviewNotes(soundRatings);
+  const otherMaxLength = current ? customScopeAnswerLimit(choices, current.key, soundNotes) : undefined;
+  const rateSound = (items: readonly AssetBrowserItem[], vote?: AssetBrowserVote | null, note?: string) => {
+    const updated = { ...soundRatings };
+    const at = new Date().toISOString();
+    for (const { id, name, image } of items) {
+      const kind = vote === undefined ? updated[id]?.kind : (vote ?? undefined);
+      const text = note === undefined ? updated[id]?.note : note;
+      if (kind || text) updated[id] = { id, name, image, kind, note: text, at, pending: false };
+      else delete updated[id];
+    }
+    if ([scopeChoicesFrom(choices).other, ...soundReviewNotes(updated)].filter(Boolean).join('\n').length > 2000)
+      return false;
+    for (const { id, packId } of items) if (packId) soundPacks.current.set(id, packId);
+    setSoundRatings(updated);
+    return true;
+  };
   const next = () => go(STEP_ORDER[stepIndex + 1] ?? 'talk');
   const editAdjust = () => go('adjust');
   const skip = () => {
@@ -266,12 +299,31 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
       back={back}
       finishing={finishing}
       assetAdvance={
-        assetStep ? { label: picks.length ? 'Next' : 'Skip', onClick: next, disabled: !!previewId } : undefined
+        step === 'adjust' ? { label: picks.length ? 'Next' : 'Skip', onClick: next, disabled: !!previewId } : undefined
       }
       footer={
-        step !== 'talk' &&
-        !assetStep && (
-          <>
+        genre ? (
+          <GenreFooter count={count} onSkip={skip} onNext={next} />
+        ) : soundStep ? (
+          !previewId && (
+            <footer className="new-game-foot">
+              <GlassButton className="new-sound-skip" size="lg" onClick={next}>
+                Skip
+              </GlassButton>
+              <GlassButton
+                className="new-sound-next"
+                tone="info"
+                size="lg"
+                shape="compact-orb"
+                aria-label="Next"
+                onClick={next}
+              >
+                <Icon name="arrowRight" />
+              </GlassButton>
+            </footer>
+          )
+        ) : step !== 'talk' && !assetStep ? (
+          <footer className="new-game-foot">
             {step === 'summary' && (
               <GlassOrb className="new-adjust-action" size="lg" aria-label="Adjust" onClick={editAdjust}>
                 <CatalogueIcon name="adjust" size={24} />
@@ -292,8 +344,8 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
             >
               <CatalogueIcon name="forward" size={24} />
             </GlassButton>
-          </>
-        )
+          </footer>
+        ) : undefined
       }
     >
       <div
@@ -309,6 +361,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
             lookLabel={lookLabel}
             camera={camera}
             canAnswerCommands={canAnswerCommands}
+            soundNotes={soundNotes}
             onFinish={finish}
             onSession={(sessionId) => {
               testState.sessionId = sessionId;
@@ -316,14 +369,29 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
           />
         ) : assetStep ? (
           <>
-            <div className="new-asset-browser" ref={browser} hidden={!!previewId}>
+            <div
+              className={soundStep ? 'new-asset-browser new-sound-browser' : 'new-asset-browser'}
+              ref={browser}
+              hidden={!!previewId}
+            >
+              {soundStep && (
+                <CatalogueSearch
+                  searchLabel="Search music and sound effects"
+                  value={soundSearch}
+                  onChange={setSoundSearch}
+                />
+              )}
               <AssetBrowser
                 key={step}
                 surface="newgame"
                 use="in-game"
-                initialPath={step === 'sound' ? soundPath : (assetPath ?? initialVisualPath(selectedFamily?.familyId))}
-                onPathChange={step === 'sound' ? setSoundPath : setAssetPath}
-                kinds={step === 'sound' ? SOUND_KINDS : undefined}
+                initialPath={soundStep ? soundPath : (assetPath ?? initialVisualPath(selectedFamily?.familyId))}
+                onPathChange={soundStep ? setSoundPath : setAssetPath}
+                query={soundStep ? soundQuery : undefined}
+                kinds={soundStep ? SOUND_KINDS : undefined}
+                audioLayout={soundStep || undefined}
+                soundRatings={soundStep ? soundRatings : undefined}
+                onSoundRate={soundStep ? rateSound : undefined}
                 initialSelection={picks}
                 onSelectionChange={setPicks}
                 onOpenAsset={(asset) => {
@@ -348,6 +416,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
           <AdjustSummary
             styles={adjustStyles}
             selection={adjust}
+            assetPacks={soundPacks.current}
             allowAiGenerated={true}
             onEdit={editAdjust}
             onReady={setSummaryReady}
@@ -411,22 +480,22 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
                 aria-label={current?.ask}
                 data-layout={step === 'players' ? 'players' : 'choices'}
               >
-                {current?.options.map((item) => (
-                  <OptionTile
-                    key={item.id}
-                    {...item}
-                    pressed={selected?.picks.includes(item.id) ?? false}
-                    atLimit={
-                      step !== 'genre' &&
-                      count >= (current?.max ?? 1) &&
-                      !selected?.picks.includes(item.id) &&
-                      current?.max !== 1
-                    }
-                    tall={step === 'players'}
-                    limitFeedback={limitFeedback}
-                    onToggle={() => toggle(current.key, item.id, current.max)}
-                  />
-                ))}
+                {current?.options.map((item) => {
+                  const pressed = selected?.picks.includes(item.id) ?? false;
+                  return (
+                    <OptionTile
+                      key={item.id}
+                      {...item}
+                      pressed={pressed}
+                      atLimit={!genre && !pressed && count >= current.max && current.max > 1}
+                      tall={step === 'players'}
+                      glossy={genre}
+                      disabled={item.disabled || (genreFull && !pressed)}
+                      limitFeedback={limitFeedback}
+                      onToggle={() => toggle(current.key, item.id, current.max)}
+                    />
+                  );
+                })}
                 {current ? (
                   <OtherTile
                     key={current.key}
@@ -436,6 +505,8 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
                     full={current.max > 1 && count >= current.max}
                     atLimit={step !== 'genre' && current.max > 1 && count >= current.max}
                     tall={step === 'players'}
+                    glossy={genre}
+                    disabled={genreFull && !selected?.other}
                     limitFeedback={limitFeedback}
                     onFull={rejectLimit}
                     onChange={(other) =>
@@ -448,12 +519,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
                 ) : null}
               </div>
             )}
-            {current && current.max > 1 ? (
-              <>
-                {step === 'genre' && <p className="new-hint">{current.hint}</p>}
-                <PickCapacity count={count} max={current.max} visible={step !== 'genre'} />
-              </>
-            ) : null}
+            {current && !genre && current.max > 1 && <GlassPickCapacity count={count} capacity={current.max} />}
           </>
         )}
       </div>
@@ -461,15 +527,15 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
   );
 }
 
-function PickCapacity({ count, max, visible }: { count: number; max: number; visible: boolean }) {
-  if (visible) return <GlassPickCapacity count={count} capacity={max} />;
-  return (
-    <div className="new-pick-capacity" role="img" aria-label={`${count} of ${max} picked`}>
-      {Array.from({ length: max }, (_, index) => (
-        <i className={index < count ? 'filled' : ''} aria-hidden="true" key={index} />
-      ))}
-    </div>
-  );
+function soundReviewNotes(ratings: SoundRatings): string[] {
+  const tracksByNote = new Map<string, string[]>();
+  for (const { id, name, note } of Object.values(ratings)) {
+    if (!note) continue;
+    const names = tracksByNote.get(note) ?? [];
+    names.push(`${name} [${id}]`);
+    tracksByNote.set(note, names);
+  }
+  return [...tracksByNote].map(([note, tracks]) => `Sound (${tracks.join(', ')}): ${note}`);
 }
 
 function initialVisualPath(familyId?: string): string[] {
@@ -503,6 +569,7 @@ function TalkStep({
   lookLabel,
   camera,
   canAnswerCommands,
+  soundNotes,
   onFinish,
   onSession,
 }: {
@@ -511,6 +578,7 @@ function TalkStep({
   lookLabel?: string;
   camera?: string;
   canAnswerCommands: boolean;
+  soundNotes: readonly string[];
   onFinish(input: {
     gameId: string;
     sessionId: string;
@@ -527,6 +595,11 @@ function TalkStep({
     if (choice?.other) labels.push(`“${choice.other}”`);
     return labels.length > 0 ? [{ key, labels }] : [];
   });
+  const scopeChoices = scopeChoicesFrom(choices, camera, Object.keys(fonts).length ? fonts : undefined);
+  const context = [scopeChoices.other, ...soundNotes].filter(Boolean).join('\n');
+  if (context.length > 2000) {
+    return <p role="alert">Go back and shorten your custom answers to fit everything in the brief.</p>;
+  }
   return (
     <>
       {rows.length > 0 ? (
@@ -536,7 +609,7 @@ function TalkStep({
       ) : null}
       <ScopeChat
         gameId="new-draft"
-        choices={scopeChoicesFrom(choices, camera, Object.keys(fonts).length ? fonts : undefined)}
+        choices={{ ...scopeChoices, ...(context && { other: context }) }}
         canAnswerCommands={canAnswerCommands}
         onFinish={onFinish}
         onSession={onSession}

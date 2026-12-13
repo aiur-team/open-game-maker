@@ -215,7 +215,7 @@ it('opens the existing map chooser and chat from the rail', () => {
   const map = vi.fn();
   const chat = vi.fn();
   render(
-    <PanelNavigationContext.Provider value={{ map, chat, closeMap: vi.fn(), closeChat: vi.fn() }}>
+    <PanelNavigationContext.Provider value={{ map, chat, closeMap: vi.fn(), closeChat: vi.fn(), chatOpen: false }}>
       <DevPanelHost
         panels={[{ id: 'map', controls: [] }]}
         controls={[]}

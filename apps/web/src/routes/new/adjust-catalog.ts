@@ -1,5 +1,5 @@
 import { ApiError } from '../../lib/api/client';
-import type { Asset, Page } from '../catalogue/api';
+import { catalogueTilePage, type Asset, type CatalogueAssetTile, type Page } from '../catalogue/api';
 
 export type AdjustAsset = Asset & { cardType?: 'collection' };
 export type AdjustPage = Omit<Page, 'assets'> & { assets: AdjustAsset[] };
@@ -82,13 +82,24 @@ export async function fetchAdjustPage(
   return response.json() as Promise<AdjustPage>;
 }
 
+export function iterateAdjustAssets(filters: AdjustCatalogFilters, signal?: AbortSignal) {
+  return iteratePages((cursor) => fetchAdjustPage(filters, cursor, signal));
+}
+
+export function iterateAdjustPackTiles(pack: string, allowAiGenerated: boolean, signal?: AbortSignal) {
+  const filters = { pack, use: 'in-game', ...(allowAiGenerated ? {} : { aiGenerated: 'false' as const }) };
+  return iteratePages((cursor) => catalogueTilePage(filters, cursor, signal, 100));
+}
+
 /** Consume the complete iterator before saving; repeated cursors fail instead of silently truncating a group. */
-export async function* iterateAdjustAssets(filters: AdjustCatalogFilters, signal?: AbortSignal) {
+async function* iteratePages<T extends CatalogueAssetTile>(
+  load: (cursor?: string) => Promise<{ assets: T[]; nextCursor: string | null }>,
+) {
   const cursors = new Set<string>();
   const assetIds = new Set<string>();
   let cursor: string | undefined;
   do {
-    const page = await fetchAdjustPage(filters, cursor, signal);
+    const page = await load(cursor);
     for (const asset of page.assets) {
       if (assetIds.has(asset.id)) continue;
       assetIds.add(asset.id);

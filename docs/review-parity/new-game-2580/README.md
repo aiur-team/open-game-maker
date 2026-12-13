@@ -18,8 +18,8 @@ with controlled catalogue, account and draft responses to reproduce each state. 
 - **Glass.** Buttons and surfaces use production's glossy rim and tokens, per Kevin's pick. The header reflects the
   released eleven-step sequence even on artboards with an older dot count. Sound still leads to the interview while
   [#2590][logo] delivers the Logo step.
-- **Genre.** The capacity treatment and overflow feedback still belong to [#2551][genre]. The capture includes the
-  current Genre state with the released wizard frame.
+- **Genre.** The older capture records the R5 wizard frame. The app now uses the approved capacity treatment and
+  controls from [#2551][genre], covered by the registered [Genre parity check][genre-parity].
 - **Look.** The illustrated cards show catalogue art and usage counts, and open the actual set and camera selection.
   The app follows `ai-asset-controls` for the AI-generated toggle shown on the artboard.
 - **Assets and Summary.** The four Adjust and Packs sheets show the legacy picker before the shared Asset Browser
@@ -32,6 +32,7 @@ with controlled catalogue, account and draft responses to reproduce each state. 
 
 [export]: https://github.com/its-everdred/open-game-maker/pull/2716
 [genre]: https://github.com/its-everdred/open-game-maker/issues/2551
+[genre-parity]: ../../../apps/web/design-parity/screens.json
 [assets]: https://github.com/its-everdred/open-game-maker/issues/2538
 [asset-evidence]: ../asset-browser-2538/README.md
 [logo]: https://github.com/its-everdred/open-game-maker/issues/2590
