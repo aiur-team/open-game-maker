@@ -100,4 +100,26 @@ g -C "$tmp/origin" add -A
 c5=$(commit b-fix)
 out=$(run)
 assert_eq "RECONCILE publish b ${c3:0:9}->${c5:0:9}" "$out" "a new main retries"
+# Once checks are enabled, a valid but stale publish ledger must never beat the real serving pointer.
+real_node=$(command -v node)
+cat > "$tmp/bin/node" <<EOF
+#!/usr/bin/env bash
+case "\$1" in
+  */ogm-qa-release-check.ts) cat "$tmp/release-inventory.json" ;;
+  *) exec "$real_node" "\$@" ;;
+esac
+EOF
+chmod +x "$tmp/bin/node"
+cat >"$tmp/release-inventory.json" <<EOF
+{"enabled":true,"artifactReleaseGate":true,"live":[{"slug":"a","gitSha":"$c3"},{"slug":"b","gitSha":"$c3"}],"candidates":[],"rejected":[{"slug":"b","gitSha":"$c5"}]}
+EOF
+export OGM_ENV_DIR="$tmp/env"
+mkdir -p "$OGM_ENV_DIR"
+unset OGM_GAME_RELEASE_CHECK
+printf 'OGM_GAME_RELEASE_CHECK=false\n  OGM_GAME_RELEASE_CHECK = "true" \n' > "$OGM_ENV_DIR/api.env"
+assert_eq 'RECONCILE skip b release is staged, rejected or intentionally skipped at this game revision' \
+  "$(run)" 'the final env assignment enables release inventory and holds the rejected commit'
+sed -i 's/"rejected":\[{"slug":"b","gitSha":"[^"]*"}\]/"rejected":[]/' "$tmp/release-inventory.json"
+assert_eq "RECONCILE publish b ${c3:0:9}->${c5:0:9}" \
+  "$(OGM_GAME_RELEASE_CHECK=true run --dry-run)" 'the actual live SHA takes precedence over a success ledger entry'
 echo "ok reconcile-deploys"

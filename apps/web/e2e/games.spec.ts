@@ -251,7 +251,7 @@ test('keeps spotlight actions and close control touch sized on a phone', async (
   await page.goto('/all?test&spotlight=g_2');
 
   const play = page.getByRole('button', { name: 'Play', exact: true });
-  const edit = page.getByRole('button', { name: 'Edit Goblin Cellar' });
+  const edit = page.getByRole('button', { name: 'Edit', exact: true });
   const create = page.getByRole('button', { name: 'New game' });
   const close = page.getByRole('button', { name: 'Close game' });
   await expect(play).toBeEnabled({ timeout: 30_000 });

@@ -8,10 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import { FocusZone } from '../../lib/input';
+import { useArenaButtonFocus } from '../../features/editor/arena';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassOrb, GlassPlayButton } from '../../components/glass';
+import { GlassButton, GlassOrb, GlassPlayButton } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
@@ -106,6 +107,7 @@ export function EditWorkspace({
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
+        chatOpen: open && editing,
       }}
     >
       <div
@@ -152,7 +154,9 @@ export function EditWorkspace({
         )}
         {editing && editor != null && (
           <details className="edit-workspace-editor">
-            <summary aria-label="Game editor">✎</summary>
+            <summary aria-label="Game editor">
+              <Icon name="edit" />
+            </summary>
             <div className="edit-workspace-editor-content">{editor}</div>
           </details>
         )}
@@ -166,6 +170,7 @@ export function GameEditWorkspace({
   editor,
   conversation,
   editing,
+  suspendEditorPortals,
   panelChat,
   onPanelMap,
   onPanelMapClose,
@@ -177,6 +182,7 @@ export function GameEditWorkspace({
   onPanelMapClose?(): void;
   conversation: ComponentProps<typeof EditConversation>;
   editing: boolean;
+  suspendEditorPortals?: boolean;
 }) {
   /*
    * Only replies after the page opened count: the stream replays the job's earlier messages. The time only moves
@@ -203,20 +209,43 @@ export function GameEditWorkspace({
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
-      chat={<EditConversation {...conversation} onMessages={noteReplies} />}
+      chat={<EditConversation {...conversation} onMessages={noteReplies} suspendEditorPortals={suspendEditorPortals} />}
     />
   );
 }
 
-export function EditPlayBar({ disabled, onPlay, saved }: { disabled: boolean; onPlay(): void; saved: string }) {
+export function EditPlayBar({
+  disabled,
+  onPlay,
+  onRetryArenaClose,
+  saved,
+}: {
+  disabled: boolean;
+  onPlay(): void;
+  onRetryArenaClose?(): void;
+  saved: string;
+}) {
   return (
     <>
       <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="editor-play-zone">
-        <GlassPlayButton className="editor-play-button" disabled={disabled} onClick={onPlay} />
+        {onRetryArenaClose ? (
+          <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
+        ) : (
+          <GlassPlayButton className="editor-play-button" disabled={disabled} onClick={onPlay} />
+        )}
       </FocusZone>
       <output className="sr" aria-live="polite">
         {saved}
       </output>
     </>
+  );
+}
+
+function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
+  const focus = useArenaButtonFocus(!disabled, true);
+  return (
+    <GlassButton {...focus} disabled={disabled} onClick={onRetry}>
+      Retry arena close
+    </GlassButton>
   );
 }

@@ -2,6 +2,7 @@ import { join } from 'node:path';
 
 import type { Frame, Page } from 'playwright';
 
+import { fakePadSpec, installFakePad, resolvePadStep, type FakePadSpec } from '../handheld/pad.js';
 import { describeStep, fill, type ExpectStep, type Step } from './journey.js';
 import { frame, isBlank, isChanged, pixelStats } from './pixels.js';
 import { redactJoinTokens } from './open.js';
@@ -37,6 +38,7 @@ export class Player {
   private readonly startedAt: number;
   private readonly target: Page | Frame;
   private readonly autoGameFrame: boolean;
+  private readonly padSpec: FakePadSpec;
 
   constructor(
     readonly page: Page,
@@ -48,6 +50,7 @@ export class Player {
       startedAt?: number;
       target?: Frame;
       autoGameFrame?: boolean;
+      padSpec?: FakePadSpec;
     },
   ) {
     this.label = options.label;
@@ -56,6 +59,7 @@ export class Player {
     this.startedAt = options.startedAt ?? Date.now();
     this.target = options.target ?? page;
     this.autoGameFrame = options.autoGameFrame ?? false;
+    this.padSpec = options.padSpec ?? fakePadSpec();
   }
 
   private point([fx, fy]: readonly [number, number]): { x: number; y: number } {
@@ -135,7 +139,7 @@ export class Player {
 
   async shot(name: string): Promise<string> {
     this.shots += 1;
-    const file = `${this.label}-${String(this.shots).padStart(2, '0')}-${name}.png`;
+    const file = `${this.label.replaceAll(':', '-')}-${String(this.shots).padStart(2, '0')}-${name}.png`;
     await this.page.screenshot({ path: join(this.outDir, file) });
     return file;
   }
@@ -249,44 +253,28 @@ export class Player {
             await this.page.keyboard.up(step.key);
           }
           break;
-        case 'pad':
-          await this.page.evaluate(({ buttons, axes }) => {
-            if (buttons.length === 0 && navigator.getGamepads()[0]?.id !== 'QA standard gamepad') {
+        case 'pad': {
+          const { buttons, axes } = resolvePadStep(step, this.padSpec);
+          const installed = await this.page.evaluate(
+            (id) => window.__ogmPad?.spec.id === id && navigator.getGamepads()[0]?.id === id,
+            this.padSpec.id,
+          );
+          if (!installed) {
+            if (buttons.length === 0) {
               throw new Error('pad needs a button on its first step to claim the controller');
             }
-            const pad = {
-              id: 'QA standard gamepad',
-              index: 0,
-              connected: true,
-              mapping: 'standard',
-              timestamp: performance.now(),
-              axes: Array.from({ length: 4 }, (_, i) => axes[i] ?? 0),
-              buttons: Array.from({ length: 17 }, (_, i) => ({
-                pressed: buttons.includes(i),
-                touched: buttons.includes(i),
-                value: buttons.includes(i) ? 1 : 0,
-              })),
-              vibrationActuator: null,
-            };
-            Object.defineProperty(navigator, 'getGamepads', {
-              configurable: true,
-              value: () => [pad, null, null, null],
-            });
-          }, step);
+            await this.page.evaluate(installFakePad, this.padSpec);
+          }
+          await this.page.evaluate(({ buttons, axes }) => window.__ogmPad!.set(buttons, axes), { buttons, axes });
           try {
             await this.page.waitForTimeout(step.holdMs);
           } finally {
-            await this.page.evaluate(() => {
-              const pad = navigator.getGamepads()[0];
-              if (pad) {
-                (pad.axes as number[]).fill(0);
-                for (const button of pad.buttons) Object.assign(button, { pressed: false, touched: false, value: 0 });
-              }
-            });
+            await this.page.evaluate(() => window.__ogmPad?.release());
           }
           // Let the host observe neutral before the next step can press the same button again.
           await this.page.waitForTimeout(50);
           break;
+        }
         case 'swipe':
           await this.swipe(step.from, step.to, step.ms);
           break;

@@ -194,7 +194,7 @@ for (const size of [
       };
     });
     expect(geometry).toEqual({ titleLines: 1, titleOverlapsClose: false, clippedStats: false });
-    for (const name of ['Play', 'Edit RestoreBound']) {
+    for (const name of ['Play', 'Edit']) {
       const button = page.getByRole('button', { name, exact: true });
       await button.scrollIntoViewIfNeeded();
       await expect(button).toBeInViewport({ ratio: 0.99 });
