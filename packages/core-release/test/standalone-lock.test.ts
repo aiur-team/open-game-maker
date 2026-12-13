@@ -26,6 +26,11 @@ const oldVersion = '0.0.0-core.111111111111';
 const nextVersion = '0.0.0-core.222222222222';
 const profile = registryProfile({ scope: DEFAULT_SCOPE });
 
+function runPnpm(dir: string, args: string[]) {
+  // Some runners place TMPDIR inside the workspace. Each fixture owns its lockfile.
+  return execFile('pnpm', ['--ignore-workspace', ...args], { cwd: dir });
+}
+
 async function writeJson(path: string, value: unknown): Promise<void> {
   await writeFile(path, `${JSON.stringify(value, null, 2)}\n`);
 }
@@ -50,7 +55,7 @@ async function writeGame(dir: string, dependencies: Record<string, string>): Pro
     name: 'standalone-fixture',
     private: true,
     type: 'module',
-    // The temporary game is outside the workspace, so Corepack needs its own pin.
+    // Pin the package manager for the temporary game's standalone install.
     packageManager,
     dependencies,
     scripts: { build: 'node build.mjs' },
@@ -78,19 +83,25 @@ it('verifies and builds a clean standalone vendored closure against the exact ta
     await writeJson(join(dir, 'vendor/core.json'), pin);
     await writeJson(join(dir, relative, 'core.json'), pin);
     await writeGame(dir, Object.fromEntries(sources.map((source, index) => [source, `file:${paths[index]}`])));
-    await execFile(
-      'pnpm',
-      ['install', '--offline', '--lockfile-only', '--ignore-scripts', '--store-dir', join(dir, '.store')],
-      { cwd: dir },
-    );
+    await runPnpm(dir, [
+      'install',
+      '--offline',
+      '--lockfile-only',
+      '--ignore-scripts',
+      '--store-dir',
+      join(dir, '.store'),
+    ]);
 
     await verifyStandaloneVendoredLock(dir, old);
-    await execFile(
-      'pnpm',
-      ['install', '--offline', '--frozen-lockfile', '--ignore-scripts', '--store-dir', join(dir, '.store')],
-      { cwd: dir },
-    );
-    expect((await execFile('pnpm', ['run', 'build'], { cwd: dir })).stdout).toContain(`${oldVersion} ${oldVersion}`);
+    await runPnpm(dir, [
+      'install',
+      '--offline',
+      '--frozen-lockfile',
+      '--ignore-scripts',
+      '--store-dir',
+      join(dir, '.store'),
+    ]);
+    expect((await runPnpm(dir, ['run', 'build'])).stdout).toContain(`${oldVersion} ${oldVersion}`);
     await writeFile(join(dir, paths[0]!), 'different bytes');
     await expect(verifyStandaloneVendoredLock(dir, old)).rejects.toThrow('integrity does not match the bytes');
   } finally {
@@ -166,17 +177,15 @@ it('switches prior registry aliases and verifies a frozen offline build from fre
     const store = join(dir, '.store');
     // The release set still uses the production profile. Only pnpm's fixture transport is local.
     await writeFile(rc, original.replace(profile.registry, `http://127.0.0.1:${address.port}`));
-    await execFile('pnpm', ['install', '--lockfile-only', '--ignore-scripts', '--store-dir', store], { cwd: dir });
-    await execFile('pnpm', ['fetch', '--frozen-lockfile', '--ignore-scripts', '--store-dir', store], { cwd: dir });
+    await runPnpm(dir, ['install', '--lockfile-only', '--ignore-scripts', '--store-dir', store]);
+    await runPnpm(dir, ['fetch', '--frozen-lockfile', '--ignore-scripts', '--store-dir', store]);
     await new Promise<void>((resolve) => server.close(() => resolve()));
     await writeFile(rc, original);
 
     const report = await diagnose({ dir, verifiedRegistryIntegrity: checksums });
     expect(report.findings).toEqual([]);
-    await execFile('pnpm', ['install', '--offline', '--frozen-lockfile', '--ignore-scripts', '--store-dir', store], {
-      cwd: dir,
-    });
-    expect((await execFile('pnpm', ['run', 'build'], { cwd: dir })).stdout).toContain(`${nextVersion} ${nextVersion}`);
+    await runPnpm(dir, ['install', '--offline', '--frozen-lockfile', '--ignore-scripts', '--store-dir', store]);
+    expect((await runPnpm(dir, ['run', 'build'])).stdout).toContain(`${nextVersion} ${nextVersion}`);
 
     checksums.set('@gm/sdk', checksums.get('@ogm/contracts')!);
     expect((await diagnose({ dir, verifiedRegistryIntegrity: checksums })).findings).toEqual([
