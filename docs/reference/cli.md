@@ -777,16 +777,28 @@ The repository is `--repo <owner/repo>`, else `OGM_INSTANCE_REPO` from the envir
 ## Build game assets
 
 ```text
-gm build assets [--tier desktop,mobile,low] [--budget mobile] [--out public/a] [--ktx2] [--no-cache] [--strict]
+gm build assets [--tier desktop,mobile,low|mini] [--budget <tier>] [--out public/a] [--ktx2] [--no-cache] [--strict]
 ```
 
 The command validates `assets.lock.json` and writes GLB, WebP, MP3, and font files to
 `public/a/<full-sha256>.<ext>`. Manifest URLs use the matching `/a/…` path so identical outputs are shared across
-games and versions. It also writes `public/assets/manifest.json`, `public/assets/cache-plan.json`, and
-`public/assets/budget.json`. The cache plan lists each file's size, kind, tier coverage, and ready/stream phase.
+games and versions. It also writes `public/assets/manifest.json`, `public/assets/cache-plan.json`,
+`public/assets/budget.json`, and `public/assets/budget-report.json`. The cache plan lists each file's size, kind,
+tier coverage, and ready/stream phase.
 Models receive tiered geometry and texture limits; small prop collections that share an embedded texture are
 combined into a single kit GLB. Sprite and pixel-art images keep their source dimensions and use lossless WebP
 encoding.
+
+Run `gm build assets --tier mini` separately for Miyoo Mini assets. This tier writes lossless PNGs at source
+dimensions, requires static art and sprite sheets at most 512 px on each side, emits mono 22.05 kHz MP3 at 64 kbps,
+and skips models. Build Mini in a fresh copy of the game with the default output paths. Title and loading slots accept
+an optional `handheld-4x3` variant with 4:3 artwork.
+
+The profile budget report lists bundle and boot bytes for each built profile and tier. Bundle counts all files
+in the tier's cache plan. Boot counts the files declared for boot in the asset lock. The report warns at the
+profile limit and fails at 1.25 times the limit for the selected budget tier, with the largest files listed.
+`--json` also returns these rows as `profileReports`. The budget tier defaults to mobile when built, or the
+first built tier.
 
 Lazy groups in `assets.lock.json` are budgeted independently. Set tracked overrides in `gm.manifest.json` under
 `assetBudgets.lazy.<group>` with `mobile` and/or `desktop` byte counts. Stream-only music/voice groups allow up to 32 MiB
