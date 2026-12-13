@@ -870,8 +870,17 @@ only an instance with no tested build skips it. WebKit comes from the setup's
 `playwright install --with-deps chromium webkit`. `apps/web/tools/deploy.sh` runs `ogm-qa-game-play --frames-only`
 after every upload.
 
-`gm qa catalogue-check [--app <app origin>]` opens each catalogue tab with the QA session in WebKit and checks that it
-lists assets. It reads every audio listing page and checks playback for 20 evenly spaced items per category plus items changed since the last successful audit. A final failure appends one
+`gm qa catalogue-check [--app <app origin>]` uses the provisioned `qa-health-owner.env` session in 390 × 844 WebKit.
+It opens Catalogue, Visual and Low poly, applies the SIDEKICK Goblin Fighters pack filter, checks that the displayed
+asset count falls, and opens the pack to check its thumbnail and up to three model previews. The check uses Load more
+to look through up to three pages of each category when the first page has no rendered model.
+Both modes require generated covers for the visited category and pack cards. The full audit records any cover failure
+and continues the listing and audio checks. Run `gm qa catalogue-check --browse-only` to check just the phone journey.
+The owner fixture uses the same session as game health. Provision it with `ops/bin/ogm-qa-health-sessions` and refresh it with
+`ops/bin/ogm-qa-health-sessions --renew`. The full audit checks each asset kind's authenticated listing with the regular
+QA session even when the owner fixture is unavailable, and records an incomplete verdict until the owner journey passes.
+It reads every audio listing page and checks playback for 20 evenly spaced items per category plus items changed since
+the last successful audit. A final failure appends one
 `qa-catalogue-check triggered by ... failed or needs retry` line to the attention file. After catalogue changes, the post-deploy review hook queues a
 durable `ogm-qa-catalogue.service` request after the time-sensitive checks; the web upload also queues an audit after the
 new payload is live. Neither waits for the audit. The retry
