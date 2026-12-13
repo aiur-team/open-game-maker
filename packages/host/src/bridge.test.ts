@@ -746,15 +746,23 @@ describe('HostBridge', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('disposes a frame after a terminal runtime-unsupported failure', async () => {
-    const code = 'runtime-unsupported';
+  it.each([
+    { code: 'runtime-unsupported', ownedData: false },
+    { code: 'runtime-out-of-memory', ownedData: false },
+    { code: 'runtime-unsupported', ownedData: true },
+    { code: 'runtime-out-of-memory', ownedData: true },
+  ])('disposes a frame after $code (private play: $ownedData)', async ({ code, ownedData }) => {
     const onFatal = vi.fn();
-    const { bridge, close, inbound } = harness(() => 'owner', { onFatal });
+    const { bridge, close, inbound } = harness(() => 'owner', { onFatal, ownedData });
     const onError = vi.fn();
     bridge.onError(onError);
-    inbound({ v: 1, id: 'runtime-failure', t: 'error', payload: { code, message: 'missing capability' } });
-    expect(onError).toHaveBeenCalledWith({ code, message: 'missing capability' });
-    expect(onFatal).toHaveBeenCalledOnce();
+    const failure = { code, message: 'runtime failure detail' };
+    inbound({ v: 1, id: 'runtime-failure', t: 'error', payload: failure });
+    const reported = ownedData
+      ? { code: 'owned-data-frame', message: 'The game could not communicate with the app.' }
+      : failure;
+    expect(onError).toHaveBeenCalledExactlyOnceWith(reported);
+    expect(onFatal).toHaveBeenCalledExactlyOnceWith(reported);
     expect(close).toHaveBeenCalledOnce();
     await expect(bridge.whenReady).rejects.toMatchObject({ code: 'closed' });
   });

@@ -171,6 +171,7 @@ export type MountGameFrameOptions = {
   preview?: boolean;
   live?: boolean;
   liveVersion?: string;
+  wasmThreads?: boolean;
   /** The embedding surface renders and handles the shared Back button. */
   hostBack?: boolean;
   allowGamepadBack?(): boolean;
@@ -307,6 +308,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const arenaErrors = new Set<(failure: ArenaFailure) => void>();
   let arenaOperation = 0;
   let pendingStartupRestore: { resolve(): void; reject(error: Error): void } | undefined;
+  let cancelStartupRestore: (() => void) | undefined;
   const startupWrites: SaveData<unknown>[] = [];
   let saveWriteSubscribers = 0;
   let startupWriteWindow = true;
@@ -322,6 +324,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
 
   const snapshot = (): GameFrameState => ({ ...current, dropped: frame.bridge.dropped + wrongOriginDrops });
   const publish = () => options.onState?.(snapshot());
+  const startupStopped = () =>
+    disposed || current.errorCode === 'runtime-unsupported' || current.errorCode === 'runtime-out-of-memory';
   const handleTextEntryChange = (open: boolean) => {
     if (disposed || textEntryOpen === open) return;
     textEntryOpen = open;
@@ -428,6 +432,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       build: options.build ?? 'draft',
       ...(options.params === undefined ? {} : { params: options.params }),
       mode: options.mode,
+      // Merge previews also need COEP when opened within an isolated game document.
+      wasmThreads: options.wasmThreads ?? window.crossOriginIsolated === true,
       ...(options.replay ? { replay: options.replay } : {}),
       gateEntryAudio: options.gateEntryAudio,
       ...(options.startupRestore ? { startupHold: true } : {}),
@@ -503,13 +509,19 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           return;
         }
         let timer: ReturnType<typeof setTimeout>;
-        const deadline = new Promise<never>((_, reject) => {
-          timer = setTimeout(() => reject(new Error('save restore timed out')), 10_000);
-        });
         let restoring = true;
+        const deadline = new Promise<void>((resolve, reject) => {
+          timer = setTimeout(() => reject(new Error('save restore timed out')), 10_000);
+          cancelStartupRestore = () => {
+            restoring = false;
+            pendingStartupRestore?.resolve();
+            resolve();
+          };
+        });
         const restore = Promise.resolve().then(async () => {
+          if (startupStopped()) return;
           const save = await options.startupRestore!(manifest);
-          if (!restoring || disposed || (currentMode !== 'play' && !options.onStartupRestored) || !save) return;
+          if (!restoring || startupStopped() || (currentMode !== 'play' && !options.onStartupRestored) || !save) return;
           if (current.bridgeState === 'error') throw new Error('startup design failed');
           if (!startupHold) {
             current = { ...current, startupRecoveryUnavailable: true };
@@ -528,7 +540,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         });
         void Promise.race([restore, deadline])
           .catch((error: unknown) => {
-            if (!disposed) {
+            if (!startupStopped()) {
               current = {
                 ...current,
                 startupSaveError: true,
@@ -551,6 +563,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             restoring = false;
             clearTimeout(timer);
             pendingStartupRestore = undefined;
+            cancelStartupRestore = undefined;
             finish();
           });
       },
@@ -601,6 +614,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         loadStallTimer.clear();
         firstFrameTimer.clear();
         current = { ...current, bridgeState: 'error', error: failure.message, errorCode: failure.code };
+        if (startupStopped()) cancelStartupRestore?.();
         publish();
       },
     });
@@ -963,6 +977,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     dispose: () => {
       if (disposed) return;
       disposed = true;
+      cancelStartupRestore?.();
       loadStallTimer.clear();
       firstFrameTimer.clear();
       stopGamepadStart?.();

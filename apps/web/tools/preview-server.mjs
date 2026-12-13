@@ -188,7 +188,11 @@ export function createPreviewServer({ dir, api, origin }) {
           const index = staticFile(root, '/index.html');
           if (answer.statusCode !== 204 || !index)
             return res.writeHead(502, { 'cache-control': 'no-store' }).end('preview: web shell unavailable\n');
-          res.writeHead(200, { 'content-type': TYPES['.html'], 'cache-control': 'no-store', vary: 'Cookie' });
+          const headers = { 'content-type': TYPES['.html'], 'cache-control': 'no-store', vary: 'Cookie' };
+          for (const name of ['cross-origin-opener-policy', 'cross-origin-embedder-policy']) {
+            if (typeof answer.headers[name] === 'string') headers[name] = answer.headers[name];
+          }
+          res.writeHead(200, headers);
           if (req.method === 'HEAD') return res.end();
           return void createReadStream(index)
             .on('error', () => res.destroy())
