@@ -95,6 +95,18 @@
   font: var(--ogm-component-button-font-lg);
   padding: 0 32px;
 }
+.ogm-glass-button.ogm-size-sheet {
+  min-height: var(--ogm-pill-lg);
+  padding: 0 32px;
+  font: 600 calc(22px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ogm-glass-button.ogm-size-sheet {
+    min-height: var(--ogm-pill-md);
+    padding: 0 26px;
+    font: var(--ogm-component-button-font);
+  }
+}
 .ogm-glass-button.ogm-button-label-body {
   font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
 }
@@ -392,6 +404,11 @@
 .ogm-glass-rows > li + li > :first-child > .ogm-glass-row {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
+}
+.ogm-glass-row.ogm-row-card {
+  position: relative;
+  border-color: transparent;
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
 }
 .ogm-glass-input {
   width: 100%;
@@ -1127,6 +1144,38 @@ textarea.ogm-glass-input {
 .ogm-option-icon {
   color: var(--ogm-action-color);
 }
+.ogm-glass-option.ogm-option-device {
+  min-height: 150px;
+  gap: 10px;
+  padding: 14px 8px;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+}
+.ogm-option-device::before {
+  background: var(--ogm-component-rim);
+}
+.ogm-option-device .ogm-option-icon {
+  color: inherit;
+}
+.ogm-option-device .ogm-glass-status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  height: 22px;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']) {
+  opacity: 1;
+  cursor: default;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) {
+  opacity: 0.55;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) .ogm-option-icon {
+  color: var(--ogm-ink-muted);
+}
+.ogm-option-device:focus {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
+}
 .ogm-glass-option.ogm-option-catalogue {
   min-height: 92px;
   border: 1px solid transparent;
@@ -1382,6 +1431,7 @@ div.ogm-choice-picture {
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost)::after,
 .ogm-glass-orb::after,
+.ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
 .ogm-glass-select::after,
 .ogm-work-card-illustrated::after {

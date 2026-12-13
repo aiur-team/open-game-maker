@@ -39,3 +39,5 @@ export * from './asset-scope.js';
 export * from './supported-games.js';
 export * from './resource-contexts.js';
 export * from './portable.js';
+export { WASM_THREADS_PARAM, requestsIsolatedGameShell } from './game-headers.js';
+export * from './wasm-runtime.js';

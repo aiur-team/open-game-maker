@@ -13,6 +13,9 @@ export const rooms = sqliteTable(
     buildId: text('build_id').notNull(),
     ownerId: text('owner_id').notNull(),
     maxPlayers: integer('max_players').notNull().default(4),
+    initialPhase: text('initial_phase', { enum: ['playing', 'editing'] })
+      .notNull()
+      .default('editing'),
     createdAt: text('created_at').notNull(),
     endedAt: text('ended_at'),
     endReason: text('end_reason'),

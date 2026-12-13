@@ -34,6 +34,7 @@ export interface HostBridgeOptions {
   iframe: HTMLIFrameElement;
   origin: string;
   opaqueOrigin?: boolean;
+  offlineNonce?: string;
   ownedData?: boolean;
   hello: Extract<HostToGame, { t: 'hello' }>['payload'];
   role: () => Role;
@@ -132,6 +133,7 @@ export class HostBridge {
     this.transport = factory(options.iframe, {
       gameOrigin: options.origin,
       ...(options.opaqueOrigin ? { opaqueOrigin: true } : {}),
+      ...(options.offlineNonce ? { offlineNonce: options.offlineNonce } : {}),
       validate: parseInbound,
       onMessage: (message) => this.receive(message),
       hello,
@@ -393,7 +395,11 @@ export class HostBridge {
     let payload: unknown = parsed.data.payload;
     if (parsed.data.t === 'error') {
       const { code, message } = parsed.data.payload;
-      if (code === 'runtime-unsupported' || (code === 'boot_failed' && this.textEntryRequestId)) {
+      if (
+        code === 'runtime-unsupported' ||
+        code === 'runtime-out-of-memory' ||
+        (code === 'boot_failed' && this.textEntryRequestId)
+      ) {
         return this.fatal(code, message);
       }
       const failure = this.failureForHost(parsed.data.payload);

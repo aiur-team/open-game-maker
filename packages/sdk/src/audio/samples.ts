@@ -3,7 +3,7 @@ import { matchCachedAsset } from '../assets/cache.js';
 
 export interface AudioLoader {
   audio(id: string): Promise<AudioBuffer>;
-  resolve?(id: string): { url: string };
+  resolve?(id: string): { url: string; file?: string };
 }
 
 interface SampleBankOptions {
