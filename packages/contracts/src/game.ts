@@ -68,6 +68,13 @@ export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from 
 /* Manifest strings are rendered as text by consumers (A4 §4 rule 3); caps keep them bounded. */
 const title = z.string().min(1).max(80);
 
+export const uiLibraryPathSchema = z
+  .string()
+  .max(1024)
+  .regex(/^ui-library\/(?!\.)[^/\\?#%\p{Cc}]+\.html$/u);
+
+export const GAME_BUILD_MAX_ARCHIVE_ENTRIES = 20_000;
+
 /** A4 §6 `core.manifest` fields plus the B7 §3 minimum additions. */
 export const gameManifestSchema = z.looseObject({
   /** Omit for games that do not declare WebAssembly requirements. */
@@ -91,6 +98,8 @@ export const gameManifestSchema = z.looseObject({
     .string()
     .regex(/^media\/[a-zA-Z0-9_-]+\.(png|webp|svg)$/u)
     .optional(),
+  /** Build-relative entry for the game's component gallery, emitted from design/ui-library.json. */
+  uiLibrary: uiLibraryPathSchema.optional(),
   /** Artwork already contains the game title; no separate logo is needed. */
   logoInArt: z.boolean().optional(),
   menus: gameMenusSchema.optional(),
