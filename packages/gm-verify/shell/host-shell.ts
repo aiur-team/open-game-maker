@@ -48,7 +48,7 @@ const frame = createGameFrame({
   mode: 'play',
   playerIndex: 0,
   capabilities: ['host.back', ...(conformance ? ['host.pause', 'host.menuResume'] : [])],
-  ...(conformance ? { startupHold: true, inputMapping: { gamepad: { a: 'a', start: 'start' } } } : {}),
+  ...(conformance ? { startupHold: true, inputMapping: { gamepad: { a: 'south', start: 'start' } } } : {}),
   role: () => 'owner',
   onReady: (_manifest, _marks, startupHold) => {
     conformance?.ready(startupHold === true);
