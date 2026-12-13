@@ -4,7 +4,7 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
-import { cspProblemsInCss, cspProblemsInHtml } from '../src/csp-check.js';
+import { cspProblemsInCss, cspProblemsInHtml } from '@ogm/contracts';
 import { checkPublishDist } from '../src/dist-validation.js';
 
 /** A complete dist whose index.html the test chooses. */

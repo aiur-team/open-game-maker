@@ -8,6 +8,7 @@ import { BridgeError } from '@ogm/iframe-bridge';
 import type { GameFrameController } from '../../features/editor/frame';
 import { initFocus, startGamepadPoller } from '../../lib/input';
 import { readAway, useAwayPause } from './away-pause';
+import { dispatchGamepadEscape } from '../../lib/input/gamepad';
 import { PlatformHud } from './PlatformHud';
 
 type FrameSave = SaveData<unknown> & { reason?: string };
@@ -201,6 +202,30 @@ describe('PlatformHud', () => {
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(close).toHaveBeenCalledWith(false);
+  });
+  it('lets controller Start cancel Run Options after the Play button loses focus', () => {
+    const { frame } = frameHarness();
+    const close = vi.fn();
+    render(
+      <PlatformHud
+        build="draft"
+        frame={frame}
+        gameId="game"
+        paused={false}
+        saveContext={saveContext}
+        saves={false}
+        gameOptions={[{ id: 'hints', label: 'Hints', kind: 'toggle', default: true }]}
+        runOptions={{ title: 'Endless', options: ['hints'] }}
+        onRunOptionsClose={close}
+        onResume={vi.fn()}
+      />,
+    );
+    screen.getByRole('button', { name: 'Play' }).blur();
+    expect(document.activeElement).toBe(document.body);
+
+    act(() => expect(dispatchGamepadEscape()).toBe(true));
+
+    expect(close).toHaveBeenCalledExactlyOnceWith(false);
   });
   it('shows settings during live room play and persists game switches', async () => {
     localStorage.clear();

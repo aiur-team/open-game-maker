@@ -3,10 +3,9 @@ import { createHash } from 'node:crypto';
 import { licenseFor } from '@ogm/asset-cards';
 import { effectiveRights, validateCard, type AssetCard, type RightsBasis } from '@ogm/contracts';
 
-/** Every tool card lives in one collection beside the packs, so search, rights and cards work as they do for packs. */
-export const TOOLS_PACK = 'ogm-tools';
-export const TOOLS_VERSION = '1';
-export const TOOLS_COLLECTION = `t1:${TOOLS_PACK}@${TOOLS_VERSION}`;
+import { TOOLS_COLLECTION, TOOLS_PACK, TOOLS_VERSION } from './constants.js';
+
+export { TOOLS_COLLECTION, TOOLS_PACK, TOOLS_VERSION } from './constants.js';
 const VOCAB = '2026-12-10';
 const TOOL = 'gm-tools-add@0.1';
 
