@@ -70,6 +70,48 @@ describe('SRAM store', () => {
     expect(store.refresh()).toBe(false);
     expect(flush).not.toHaveBeenCalled();
   });
+
+  it('keeps a save observed by an editor snapshot pending for the next checkpoint', () => {
+    const store = createSramStore();
+    store.attach(file(new Uint8Array([7])));
+    store.started();
+
+    expect(store.snapshot()).toEqual(new Uint8Array([7]));
+    expect(store.refresh()).toBe(true);
+    expect(store.refresh()).toBe(false);
+  });
+
+  it('retains a rollback observation until a checkpoint and consumes a sent save', async () => {
+    const store = createSramStore();
+    const flush = vi.fn(() => new Uint8Array([7]));
+    store.attach({ ...file(), flush });
+    store.started();
+
+    expect(store.data()).toBe(btoa('\x07'));
+    await Promise.resolve();
+    expect(store.refresh()).toBe(true);
+    expect(store.refresh()).toBe(false);
+
+    flush.mockReturnValue(new Uint8Array([8]));
+    const written = store.data();
+    expect(written).toBe(btoa('\x08'));
+    store.acknowledgeObservation(written);
+    expect(store.refresh()).toBe(false);
+  });
+
+  it('keeps a newer SRAM observation when an older save is acknowledged', () => {
+    const store = createSramStore();
+    const flush = vi.fn(() => new Uint8Array([7]));
+    store.attach({ ...file(), flush });
+    store.started();
+    const written = store.data();
+
+    flush.mockReturnValue(new Uint8Array([8]));
+    expect(store.snapshot()).toEqual(new Uint8Array([8]));
+    store.acknowledgeObservation(written);
+    expect(store.refresh()).toBe(true);
+    expect(store.refresh()).toBe(false);
+  });
 });
 
 describe('SRAM before the ROM saves', () => {

@@ -1,0 +1,260 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "target": {
+      "type": "string",
+      "enum": [
+        "miyoo-mini",
+        "steam-deck",
+        "android-handheld",
+        "linux-handheld"
+      ]
+    },
+    "buildId": {
+      "type": "string",
+      "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+    },
+    "compatible": {
+      "type": "boolean"
+    },
+    "checks": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "const": "kind"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "required": [
+              "key",
+              "ok"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "const": "size"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 9007199254740991
+              },
+              "limit": {
+                "type": "integer",
+                "exclusiveMinimum": 0,
+                "maximum": 9007199254740991
+              }
+            },
+            "required": [
+              "key",
+              "ok"
+            ],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string",
+                "const": "rights"
+              },
+              "ok": {
+                "type": "boolean"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              },
+              "modes": {
+                "type": "object",
+                "properties": {
+                  "personal": {
+                    "type": "object",
+                    "properties": {
+                      "allowed": {
+                        "type": "boolean"
+                      },
+                      "blockers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "rights",
+                                "kind",
+                                "budget",
+                                "target",
+                                "build"
+                              ]
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "assetId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "pack": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "license": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "allowed",
+                      "blockers"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "shareable": {
+                    "type": "object",
+                    "properties": {
+                      "allowed": {
+                        "type": "boolean"
+                      },
+                      "blockers": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "enum": [
+                                "rights",
+                                "kind",
+                                "budget",
+                                "target",
+                                "build"
+                              ]
+                            },
+                            "reason": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "assetId": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "pack": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            },
+                            "license": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 120
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": [
+                      "allowed",
+                      "blockers"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "personal",
+                  "shareable"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "key",
+              "ok",
+              "modes"
+            ],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "firmwares": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "enum": [
+          "spruce",
+          "onion",
+          "minui",
+          "allium"
+        ]
+      }
+    },
+    "defaultFirmware": {
+      "type": "string",
+      "enum": [
+        "spruce",
+        "onion",
+        "minui",
+        "allium"
+      ]
+    },
+    "canShare": {
+      "type": "boolean"
+    }
+  },
+  "required": [
+    "target",
+    "buildId",
+    "compatible",
+    "checks",
+    "firmwares",
+    "defaultFirmware",
+    "canShare"
+  ],
+  "additionalProperties": false,
+  "$id": "https://open-game-maker-2000.local/schemas/handheld.export-compat.v1.json"
+}

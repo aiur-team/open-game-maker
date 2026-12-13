@@ -162,7 +162,7 @@ for (const viewport of [
         await tap('Next');
         await tap('Solo');
         await tap('Next');
-        await expect(page.getByRole('heading', { name: 'Adjust' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
         await tap('Skip');
         await expect(page.getByRole('heading', { name: 'Start with' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeEnabled({ timeout: 90_000 });

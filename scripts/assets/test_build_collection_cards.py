@@ -503,16 +503,43 @@ class Library(unittest.TestCase):
         self.assertEqual(rep["failures"], {})
         pack = "smallscaleint-2d-character-knight"
         c = card_of(self.root, pack)
-        self.assertEqual((c["describe"]["style_family"], c["describe"]["set"], c["describe"]["world"]),
-                         ("isometric-2d", "smallscaleint", "fantasy"))
+        self.assertEqual((c["describe"]["set"], c["describe"]["world"]), ("smallscaleint", "fantasy"))
+        self.assertNotIn("style_family", c["describe"])
         cards = list((self.root / "packs" / pack / "cards").rglob("*.card.json"))
         self.assertEqual(len(cards), 1)
         item = json.loads(cards[0].read_text())
+        self.assertEqual(item["sprite"]["drawn_view"], "iso")
         self.assertEqual((item["subkind"], [a["name"] for a in item["sprite"]["animations"]]),
                          ("character", ["attack"]))
         self.assertRegex(item["previews"]["thumb"], r"^private/previews/[0-9a-f]{2}/[0-9a-f]{16}-thumb\.webp$")
         self.assertTrue((self.root / item["previews"]["thumb"]).is_file())
         self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json", cards[0]))
+
+    def test_unambiguous_isometric_tag_becomes_a_drawn_view(self):
+        pack = "kenney-isometric-nature"
+        add_pack(self.root, pack, "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
+        self.assertEqual(bcc.run(self.root, only=pack)["failures"], {})
+        card = card_of(self.root, pack)
+        self.assertNotIn("style_family", card["describe"])
+        self.assertEqual(card["collection_info"]["drawn_view"], "iso")
+        self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json"))
+
+    def test_locked_collection_view_survives_isometric_migration(self):
+        pack = add_pack(self.root, "kenney-view-lock", "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
+        table = bcc.load_table()
+        old = bcc.card(pack / "pack.json", {}, table, None)
+        old["describe"]["style_family"] = "isometric-2d"
+        old["collection_info"]["drawn_view"] = "topdown"
+        old["provenance"]["*"]["tool"] = "gm-intake@0.1"
+        old["provenance"]["collection_info.drawn_view"] = {
+            "by": "human", "at": "2026-11-01T00:00:00Z", "locked": True,
+        }
+
+        rebuilt = bcc.card(pack / "pack.json", {}, table, old)
+
+        self.assertNotIn("style_family", rebuilt["describe"])
+        self.assertEqual(rebuilt["collection_info"]["drawn_view"], "topdown")
+        self.assertEqual(old["collection_info"]["drawn_view"], "topdown")
 
     def test_smallscaleint_sheet_thumbnail_crops_the_measured_south_row(self):
         pack = "smallscaleint-2d-character-knight"

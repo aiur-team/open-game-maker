@@ -48,14 +48,18 @@ def playlist_words(folder):
     return [w for w in re.split(r"[-_\s]+", folder) if w and not w.isdigit()]
 
 
-def measure(path: Path) -> dict:
+def measure(path: Path, *, local_only: bool = False) -> dict:
     """The C3 audio block's required facts: duration, rate and channels from ffprobe, the peak from ffmpeg."""
+    protocols = ["-protocol_whitelist", "file,pipe"] if local_only else []
+    timeout = 90 if local_only else None
     probe = json.loads(subprocess.run(
-        ["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=sample_rate,channels:format=duration",
-         "-of", "json", str(path)], capture_output=True, text=True, check=True).stdout)
+        ["ffprobe", "-v", "error", *protocols, "-select_streams", "a:0", "-show_entries",
+         "stream=sample_rate,channels:format=duration", "-of", "json", str(path)],
+        capture_output=True, text=True, check=True, timeout=timeout).stdout)
     stream = probe["streams"][0]
-    detect = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
-                            capture_output=True, text=True, check=True).stderr
+    detect = subprocess.run(
+        ["ffmpeg", "-hide_banner", "-nostats", *protocols, "-i", str(path), "-af", "volumedetect", "-f", "null", "-"],
+        capture_output=True, text=True, check=True, timeout=timeout).stderr
     peak = re.search(r"max_volume:\s*(-?[\d.]+|-inf) dB", detect)
     return {"duration_s": round(float(probe["format"]["duration"]), 3), "sample_rate": int(stream["sample_rate"]),
             "channels": int(stream["channels"]), "peak_dbfs": -120.0 if not peak or peak.group(1) == "-inf" else float(peak.group(1))}

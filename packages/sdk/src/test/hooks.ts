@@ -38,6 +38,7 @@ export interface RuntimeHooks extends GmTestHooks {
   renderInfo(): RuntimeRenderInfo;
   bundle(): BugBundle;
   restore(save: SaveData<unknown>, tick?: number): void;
+  resetHistory(): void;
 }
 
 export class SdkHooks<D, S> implements RuntimeHooks {
@@ -188,6 +189,10 @@ export class SdkHooks<D, S> implements RuntimeHooks {
   restore(save: SaveData<unknown>, tick?: number): void {
     this.runtime.instance.restore(structuredClone(save) as SaveData<S>);
     if (tick !== undefined) this.runtime.clock.reset(tick);
+    this.resetHistory();
+  }
+
+  resetHistory(): void {
     // History before the restore no longer leads to this state; rewinding past it must fail rather than replay it.
     for (const history of [this.frames, this.inputHistory, this.keyframes, this.textKeyframes]) history.length = 0;
     this.captureKeyframe();

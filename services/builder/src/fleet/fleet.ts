@@ -137,22 +137,25 @@ export function createFleet(deps: FleetDeps) {
     throw new Error(`no free daemon port in ${FIRST_PORT}-${LAST_PORT}`);
   }
 
-  // One row per game: the slug is the game's slug and `repo` is the instance repository it lives in.
+  // Managed daemons follow a game's slug. Operator-registered daemons can be shared by a whole repository.
   async function rowFor(key: DaemonKey): Promise<DaemonRow> {
     const slug = daemonSlugFor(key.slug);
     const repo = key.repo.toLowerCase();
-    // A game's daemon row follows its game's repository: when the game moves into the instance repo the row follows
-    // it. A daemon that is already live picks the new repo up when it next starts (its config is rendered then).
     const existing = await store.bySlug(slug);
-    if (existing) return existing.repo === repo ? existing : store.update(slug, { repo });
+    if (existing) {
+      if (existing.repo === repo) return existing;
+      // A managed daemon picks up a repository change the next time its config is rendered.
+      if (!isRegistered(existing)) return store.update(slug, { repo });
+      if (existing.repo.toLowerCase() === repo) return existing;
+    }
     const rows = await store.list();
-    // A game registered into a repository whose daemon is already registered shares that daemon and has no row of its
-    // own; a new row here would put a second, empty daemon beside it and re-point the game at it (#1270).
-    const registered = rows.filter((row) => row.repo === repo && isRegistered(row));
+    // After a move, the original registered daemon still serves the games that share its checkout.
+    const registered = rows.filter((row) => row.repo.toLowerCase() === repo && isRegistered(row));
     if (registered.length > 1) {
       throw new Error(`${repo} has ${registered.length} registered daemons; cannot choose one for ${slug}`);
     }
     if (registered[0]) return registered[0];
+    if (existing) throw new Error(`${repo} has no registered daemon for ${slug}`);
     const paths = daemonPaths(env.home, slug);
     const row: DaemonRow = {
       slug,
