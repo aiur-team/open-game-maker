@@ -24,7 +24,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import previewRoutes from '../../src/previews/routes.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
-import { answerPreview, previewDirectory } from '../../src/previews/store.js';
+import { answerPreview, listPreviewHistory, previewDirectory } from '../../src/previews/store.js';
 import { getRound, postRound, submitRound } from '../../src/review-rounds/store.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import type { AiurClient } from '@ogm/aiur-client';
@@ -34,6 +34,7 @@ import { daemonRowForGame } from '../../src/jobs/daemons.js';
 import { createApp } from '../../src/app/app.js';
 import { buildRoutes } from '../../src/builds/routes.js';
 import { mintPreviewToken } from '../../src/builds/preview-token.js';
+import { authorizedPreview } from '../../src/artifacts/authorized-preview.js';
 import { hookPreviewToken } from '../../src/internal/bundle.js';
 import { asUser, seedAccounts } from '../helpers.js';
 import { builtFiles, ids, REPO, SECRET, SHA, world } from '../builds/fixtures.js';
@@ -129,7 +130,7 @@ function enableTracks(deps: ReturnType<typeof setup>['deps']) {
 
 describe('review round previews', () => {
   it('keeps an existing preview reachable while refusing a new preview for a held ticket', async () => {
-    const { deps, app, upload, list } = setup();
+    const { deps, upload, list } = setup();
     expect((await upload()).status).toBe(201);
     const before = await (await list()).json();
     deps.registry.reviewHold = async () => true;
@@ -139,10 +140,7 @@ describe('review round previews', () => {
     deps.registry.reviewHold = async () => ++checks > 1;
     expect((await upload()).status).toBe(409);
     expect(await (await list()).json()).toEqual(before);
-    const history = await app.request(`http://example.test/api/v1/games/${ids.game}/editor/preview-history`, {
-      headers: { ...asUser(ids.user), cookie: 'session=test' },
-    });
-    expect(await history.json()).toMatchObject({ previews: [] });
+    expect(await listPreviewHistory(deps, ids.game)).toEqual([]);
     deps.registry.reviewHold = async () => {
       throw new Error('offline');
     };
@@ -920,14 +918,16 @@ describe('review round previews', () => {
     expect(before.previews[0]).not.toHaveProperty('accessId');
     expect((await upload()).status).toBe(201);
     expect(existsSync(join(previewDirectory(deps, ids.game, first.buildId), 'index.html'))).toBe(true);
-    const history = (await (
-      await app.request(`http://example.test/api/v1/games/${ids.game}/editor/preview-history`, {
-        headers: { ...asUser(ids.user), cookie: 'session=test' },
-      })
-    ).json()) as { previews: { buildId: string; accessId?: string }[] };
-    expect(history.previews).toHaveLength(1);
-    expect(history.previews[0]?.buildId).toBe(first.buildId);
-    expect(history.previews[0]).not.toHaveProperty('accessId');
+    const history = await listPreviewHistory(deps, ids.game);
+    expect(history.map(({ buildId }) => buildId)).toEqual([first.buildId]);
+    const owner = {
+      kind: 'user',
+      userId: ids.user,
+      displayName: 'Owner',
+      platformRole: 'none',
+      capability: 'creator',
+    } as const;
+    expect(await authorizedPreview(deps, owner, ids.game, '12', first.buildId)).toBe(true);
   });
 });
 

@@ -91,7 +91,10 @@ vi.mock('../admin/api', async (importOriginal) => ({
   useAdminMe: () => ({ data: { user: { id: 'owner' }, capability: 'creator', platformRole: 'none' } }),
 }));
 const branchList = vi.hoisted(() => ({ value: undefined as Array<{ id: string; name: string }> | undefined }));
-vi.mock('../games/useBranches', () => ({ useBranches: () => ({ data: branchList.value }) }));
+vi.mock('../games/useBranches', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../games/useBranches')>()),
+  useBranches: () => ({ data: branchList.value }),
+}));
 vi.mock('../../features/editor/frame', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/editor/frame')>()),
   ...host,

@@ -139,11 +139,6 @@ export default new Hono<ApiBindings>()
       ...(legacy ? { accessId: bindPreview(deps, game.id, live.accessId, principal.userId, c.req.raw.headers) } : {}),
     });
   })
-  .get('/games/:gameId/editor/preview-history', async (c) => {
-    const game = authorizedGame(c, 'game.edit');
-    const previews = await listPreviewHistory(c.get('deps'), game.id);
-    return c.json({ previews: bindPreviews(c, game, previews) });
-  })
   .get('/games/:gameId/editor/previews', async (c) => {
     const game = authorizedGame(c, 'game.edit');
     const previews = await listEditorPreviews(c.get('deps'), game.id);

@@ -295,6 +295,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       instance,
       // A scenario run never writes the player's save.
       send: scenario ? () => undefined : send,
+      onSaveWritten: (save) => {
+        if (!scenario) instance.onSaveWritten?.(save);
+      },
       captureThumbnail: () => thumbnails?.current(),
     });
     saveMachineState.current = saveMachine;

@@ -452,8 +452,7 @@ game published and played in the app, the operator runs the following on the API
 1. Run `gm publish <slug> --sha <merged-sha> --json` and retain its output. Confirm `state` is `done` and the returned
    `sha` is the merged commit; record the `buildId` and `play` link with the ticket's evidence.
 2. Open the returned play link in a browser signed in as the QA account. In the browser's network panel, confirm the
-   loaded game files use `/api/v1/artifacts/bytes/<gameId>/<buildId>/` with the `buildId` returned by publish. The play
-   link follows the current build, which may have changed since the publish.
+   loaded game files use `/api/v1/artifacts/bytes/<gameId>/<buildId>/` with the `buildId` returned by publish.
 3. Exercise the ticket's actual gameplay acceptance steps in that browser. Record the steps, results, observed build ID,
    and a screen recording in a ticket- and build-specific directory under the shared `assets-local/review/` library.
    Give the agent that evidence directory and the publish output to inspect.

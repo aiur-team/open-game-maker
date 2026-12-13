@@ -151,7 +151,7 @@ function LiveGame({ slug, ticket }: { slug: string; ticket: string }) {
     if (state === 'ready' && awayHold.current) frame?.pause();
   }, [frame, state]);
   return (
-    <main className="slice-screen review-deck-playable">
+    <main className="slice-screen review-deck-playable is-game-playing">
       <div className="review-deck-playable-frame" ref={container} />
       {frame && live && !paused ? (
         <div className="studio-menu-control">

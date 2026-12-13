@@ -56,9 +56,7 @@ createServer(async (request, response) => {
     response.end(Buffer.from(await result.arrayBuffer()));
     return;
   }
-  const file = Object.keys(files).find(
-    (name) => (pathname.startsWith('/g/') || pathname.startsWith('/d/')) && pathname.endsWith(`/${name}`),
-  );
+  const file = Object.keys(files).find((name) => /^\/[gdl]\//.test(pathname) && pathname.endsWith(`/${name}`));
   if (!file) {
     response.writeHead(404, { 'content-type': 'text/plain' }).end('not found');
     return;
