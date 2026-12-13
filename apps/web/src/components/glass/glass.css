@@ -1,6 +1,13 @@
 @import '../../glass-tokens.css';
 @import './circle-button.css';
 
+/* Card surfaces shared by the wave 3 canvas components. */
+:root {
+  --card-fill: var(--ogm-component-card-fill);
+  --card-fill-hi: var(--ogm-component-card-fill-hi);
+  --card-gloss: var(--ogm-component-card-gloss);
+}
+
 :is(
   .ogm-glass-button,
   .ogm-glass-orb,
@@ -703,6 +710,17 @@ textarea.ogm-glass-input {
 .ogm-glass-segmented > button[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
   background: var(--ogm-glass-gloss), var(--ogm-ink-ink);
+}
+.ogm-glass-segmented:is(.ogm-segmented-compact, .ogm-segmented-tight) {
+  padding: 3px;
+}
+.ogm-glass-segmented.ogm-segmented-compact > button {
+  height: 34px;
+  font-size: calc(13px * var(--ogm-text-scale, 1));
+}
+.ogm-glass-segmented.ogm-segmented-tight > button {
+  height: 32px;
+  font-size: calc(12px * var(--ogm-text-scale, 1));
 }
 .ogm-glass-segmented > button:disabled {
   opacity: var(--ogm-component-disabled-opacity);

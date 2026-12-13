@@ -4,7 +4,14 @@ import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
 import { REPORT_CAPTURE_MAX_CHARS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
-import { gameManifestSchema, ownedDataSchema, poseSchema, targetRefSchema, wasmRuntimeSchema } from './game.js';
+import {
+  arenaPlacementSchema,
+  gameManifestSchema,
+  ownedDataSchema,
+  poseSchema,
+  targetRefSchema,
+  wasmRuntimeSchema,
+} from './game.js';
 import {
   actionFrameSchema,
   controlsLayoutSchema,
@@ -129,7 +136,10 @@ export const hostToGameSchema = z
     }),
     envelope(
       'capture.still',
-      z.looseObject({ offsetMs: z.union([z.literal(0), z.literal(5_000), z.literal(10_000)]) }),
+      z.looseObject({
+        offsetMs: z.union([z.literal(0), z.literal(5_000), z.literal(10_000)]),
+        fresh: z.literal(true).optional(),
+      }),
     ),
     envelope('lifecycle.dispose', empty),
     envelope('net.room.detached', empty),
@@ -155,6 +165,14 @@ export const hostToGameSchema = z
       z.looseObject({ rev: z.number().int().min(0), doc: z.unknown(), patches: z.array(patchSchema) }),
     ),
     envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
+    envelope(
+      'editor.arena',
+      z.looseObject({
+        phase: z.enum(['edit', 'play', 'reset', 'close']),
+        layout: z.array(arenaPlacementSchema).max(500),
+        operationId: messageId.optional(),
+      }),
+    ),
     envelope('editor.select', z.looseObject({ ids: z.array(z.string()) })),
     /** Normalized 0..1 of the frame. */
     envelope('editor.pick', z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })),
@@ -378,6 +396,7 @@ export const gameToHostSchema = z
         marks: z.array(z.tuple([z.string(), z.number()])),
         firstFrameSignal: z.boolean().optional(),
         reportCaptureAsync: z.boolean().optional(),
+        reportCaptureFresh: z.boolean().optional(),
         startupHold: z.boolean().optional(),
       }),
     ),
@@ -429,6 +448,8 @@ export const gameToHostSchema = z
           .max(6),
       }),
     ),
+    envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
+    envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
     envelope('editor.placement', placementResult),
     envelope(

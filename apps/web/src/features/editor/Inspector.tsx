@@ -123,12 +123,14 @@ export function ControlWidget({
   onInstanceCount,
   onPickAsset,
   sliderState,
+  choiceDensity,
 }: {
   context: ControlContext;
   onCommand(command: EditorCommand): void;
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
   onPickAsset?(context: ControlContext): void;
   sliderState?: Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset'>;
+  choiceDensity?: ComponentProps<typeof GlassSegmented>['density'];
 }) {
   const { control, targets } = context;
   const [instanceError, setInstanceError] = useState<string>();
@@ -214,6 +216,7 @@ export function ControlWidget({
         return (
           <GlassSegmented
             label={control.label}
+            density={choiceDensity}
             value={typeof context.value === 'string' ? context.value : ''}
             options={control.widget.options}
             onValueChange={set}

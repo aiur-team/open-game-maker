@@ -47,6 +47,15 @@ vi.mock('../worker-builds/ReviewInbox', () => ({
     </div>
   ),
 }));
+vi.mock('../worker-builds/TicketConversation', () => ({
+  TicketConversation: ({ ticket, onClose }: { ticket: { title: string }; onClose(): void }) => (
+    <div role="dialog" aria-label={ticket.title}>
+      <button type="button" onClick={onClose}>
+        Close conversation
+      </button>
+    </div>
+  ),
+}));
 afterEach(() => {
   cleanup();
 });
@@ -89,6 +98,110 @@ function renderMenu(props: Partial<Parameters<typeof EditMenu>[0]> = {}) {
 }
 
 describe('edit menu (#1326)', () => {
+  it('shows navigation in the editor grid and preserves the game actions', () => {
+    const onLeave = vi.fn();
+    const onPlay = vi.fn();
+    const { onClose } = renderMenu({
+      editorLayout: true,
+      admin: true,
+      actions: [
+        { id: 'play', label: 'Play', icon: 'play', onSelect: onPlay },
+        { id: 'games', label: 'Games', icon: 'games', onSelect: onLeave },
+      ],
+    });
+    const panel = screen.getByRole('dialog', { name: 'Menu' });
+    expect(panel).toHaveClass('ogm-edit-menu-sheet');
+    expect(screen.getByRole('button', { name: 'Close menu' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Play' })).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
+    expect(screen.getByRole('link', { name: 'Admin' })).toHaveAttribute('href', '/admin');
+    expect(screen.getByRole('link', { name: 'Settings' })).toHaveAttribute('href', '/settings');
+    expect(screen.getByRole('link', { name: 'Minerals 38%, Gas –' })).toHaveAttribute('href', '/settings/energy');
+    fireEvent.click(screen.getByRole('button', { name: 'Publish and access' }));
+    expect(screen.getByRole('heading', { name: 'Versions' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Games, leave game' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(onLeave).toHaveBeenCalledOnce();
+    expect(onPlay).toHaveBeenCalledOnce();
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(rawControls(panel)).toEqual([]);
+  });
+
+  it('shows real work progress and opens the worker conversation or all activity', () => {
+    const decision = {
+      game_id: 'g1',
+      decision_id: 'lighting',
+      title: 'Torch tone',
+      question: 'Warmer torch or cooler dusk?',
+      ticket: '42',
+      options: [{ media: { kind: 'video', url: '/torch.mp4', poster: '/torch.webp' } }],
+    } as unknown as CreatorCommand;
+    const { onClose } = renderMenu({
+      editorLayout: true,
+      game: { id: 'g1', ownerId: 'u1', coverUrl: '/dusk-helm.webp' },
+      decisions: [decision],
+      inbox: {
+        workers: [
+          { ticket: 'g1:42', title: 'Dusk and torch', state: 'in-progress', percent: 80, etaSeconds: null },
+          {
+            ticket: 'g1:43',
+            title: 'Forest road',
+            state: 'in-progress',
+            percent: 55,
+            etaSeconds: null,
+            last: 'Placing trees',
+          },
+          { ticket: 'g1:45', title: 'Warmer torches', state: 'in-progress', percent: 30, etaSeconds: null },
+          { ticket: 'g1:46', title: 'Fourth worker', state: 'in-progress', percent: 15, etaSeconds: null },
+          { ticket: 'g1:44', title: 'Queued branch', state: 'todo', percent: null, etaSeconds: null },
+          { ticket: 'g2:55', title: 'Another game', state: 'in-progress', percent: null, etaSeconds: null },
+        ],
+        reviews: [
+          review,
+          {
+            kind: 'round',
+            gameId: 'g1',
+            round: {
+              id: 'r43',
+              ticket: '43',
+              question: 'Forest road?',
+              media: [{ kind: 'still', url: '/forest.webp' }],
+            },
+          },
+        ],
+        commands: [],
+        targets: [],
+        error: false,
+        incomplete: false,
+      },
+    });
+    const work = within(screen.getByRole('region', { name: 'Work' }));
+    expect(work.getByRole('heading')).toHaveTextContent('Work 4');
+    expect(work.queryByText('Warmer torch or cooler dusk?')).not.toBeInTheDocument();
+    expect(work.queryByText('Placing trees')).not.toBeInTheDocument();
+    expect(work.getByText('Warmer torches')).toBeVisible();
+    expect(work.getByRole('progressbar', { name: 'Dusk and torch progress' })).toHaveAttribute('aria-valuenow', '80');
+    const workRegion = work.getByRole('heading').closest('section')!;
+    expect([...workRegion.querySelectorAll('img')].map((image) => image.getAttribute('src'))).toEqual([
+      '/torch.webp',
+      '/forest.webp',
+      '/dusk-helm.webp',
+    ]);
+    expect(work.queryByText('Fourth worker')).not.toBeInTheDocument();
+    expect(work.queryByText('Queued branch')).not.toBeInTheDocument();
+    expect(work.queryByText('Another game')).not.toBeInTheDocument();
+    const torch = work.getByRole('button', { name: 'Open Dusk and torch, Waiting on you' });
+    expect(torch).toHaveAccessibleDescription('Warmer torch or cooler dusk?');
+    fireEvent.click(torch);
+    const conversation = screen.getByRole('dialog', { name: 'Dusk and torch' });
+    expect(conversation).toBeVisible();
+    fireEvent.click(within(conversation).getByRole('button', { name: 'Close conversation' }));
+    const all = work.getByRole('link', { name: 'All' });
+    expect(all).toHaveAttribute('href', '/all/activity?game=g1');
+    fireEvent.click(all);
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
   // Ticket 2155: reviews waiting on the creator come first, then the game's tools; everything else sits behind More.
   it('lists ready reviews above the game tools, with the rest behind More', () => {
     renderMenu();

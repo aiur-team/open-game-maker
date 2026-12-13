@@ -6,7 +6,6 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { bridgeOrigin } from './support/visibility';
 
-type Box = { x: number; y: number; width: number; height: number };
 type Fixture = { send(t: string, payload: unknown): void; hd2d: { doc: Doc; weather?: string }[] };
 type Doc = { lighting: { shafts?: { intensity: number; count?: number; when?: { weather?: string[] } } } };
 
@@ -56,34 +55,44 @@ const forest = {
 };
 
 // Kevin tunes lighting himself in the editor (2026-11-22): every change has to reach the running game, live.
-test('the lighting panel edits the running scene through the game frame', async ({ page }, testInfo) => {
+test('Visuals and detailed lighting edit the running scene through the game frame', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the test sets its own viewport');
   await page.setViewportSize({ width: 390, height: 844 });
   const game = await openEditor(page);
-  await expect(page.getByRole('button', { name: 'Lighting' })).toHaveCount(0);
+  const visuals = visualsButton(page);
+  await expect(visuals).toHaveCount(0);
   await game.evaluate((doc) => fixture().send('hd2d.scene', { doc, biome: 'forest', weather: 'clear' }), forest);
 
-  await page.getByRole('button', { name: 'Lighting' }).click();
-  await page.getByRole('slider', { name: 'Brightness' }).fill('0.3');
-  await page.getByRole('slider', { name: 'Beams' }).fill('2');
+  await visuals.click();
+  const panel = page.getByRole('region', { name: 'Visuals' });
+  await panel.getByRole('slider', { name: 'God rays' }).fill('0.3');
+  await expect.poll(() => lastApply(game)).toMatchObject({ doc: { lighting: { shafts: { intensity: 0.3 } } } });
+
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  const menu = page.getByRole('dialog', { name: 'Menu' });
+  await menu.getByRole('button', { name: 'More', exact: true }).click();
+  await menu.getByRole('button', { name: 'Detailed lighting', exact: true }).click();
+  const details = page.getByRole('dialog', { name: 'Detailed lighting' });
+  await expect(details.getByRole('slider', { name: 'Brightness' })).toHaveValue('0.3');
+  await details.getByRole('slider', { name: 'Beams' }).fill('2');
   await expect
     .poll(() => lastApply(game))
     .toMatchObject({ doc: { lighting: { shafts: { intensity: 0.3, count: 2 } } } });
 
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
-  await page.getByRole('group', { name: 'Preview' }).getByRole('button', { name: 'Rain' }).click();
+  await details.getByRole('button', { name: 'Weather', exact: true }).click();
+  await details.getByRole('group', { name: 'Preview' }).getByRole('button', { name: 'Rain' }).click();
   await expect.poll(() => lastApply(game)).toMatchObject({ weather: 'rain' });
-  await page.getByRole('group', { name: 'Shafts in' }).getByRole('button', { name: 'Rain' }).click();
+  await details.getByRole('group', { name: 'Shafts in' }).getByRole('button', { name: 'Rain' }).click();
   await expect
     .poll(async () => (await lastApply(game))?.doc.lighting.shafts?.when?.weather)
     .toEqual(['clear', 'partly-cloudy', 'rain']);
   /* The game's echo of each edit never pulls the controls back. */
-  await page.getByRole('button', { name: 'Sun shafts', exact: true }).click();
-  await expect(page.getByRole('slider', { name: 'Brightness' })).toHaveValue('0.3');
+  await details.getByRole('button', { name: 'Sun shafts', exact: true }).click();
+  await expect(details.getByRole('slider', { name: 'Brightness' })).toHaveValue('0.3');
 });
 
 // The map maker covers the game while a scene document is open (#1209): lighting edits there would be unseen.
-test('lighting clears the developer picks and hides when the map maker opens', async ({ page }, testInfo) => {
+test('Visuals closes the map maker before showing lighting controls', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the test sets its own viewport');
   await page.setViewportSize({ width: 844, height: 390 });
   let release!: () => void;
@@ -107,20 +116,21 @@ test('lighting clears the developer picks and hides when the map maker opens', a
     });
   });
   await game.evaluate((doc) => fixture().send('hd2d.scene', { doc, biome: 'forest', weather: 'clear' }), forest);
-  const lighting = page.getByRole('button', { name: 'Lighting' });
-  await lighting.click();
-  await expect(page.getByRole('button', { name: 'Arena', exact: true })).toBeVisible();
-  expect(intersects(await box(page, '.hd2d-panel'), await box(page, '.dev-panel-picks'))).toBe(false);
-
-  await page.setViewportSize({ width: 400, height: 390 });
-  const panel = await box(page, '.hd2d-panel');
-  expect(panel.x + panel.width).toBeLessThanOrEqual(400);
-  expect(intersects(panel, await box(page, '.dev-panel-picks'))).toBe(false);
-  await page.getByRole('button', { name: 'Weather', exact: true }).click();
+  const visuals = visualsButton(page);
+  await expect(visuals).toBeVisible();
 
   release();
-  await expect(page.getByLabel('Map', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Lighting' })).toHaveCount(0);
+  const map = page.locator('canvas[aria-label="Map"]');
+  const panel = page.getByRole('region', { name: 'Visuals' });
+  await expect(map).toBeVisible();
+  await expect(panel).toHaveCount(0);
+  await visuals.click();
+  await expect(map).toHaveCount(0);
+  await expect(panel).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Arena', exact: true })).toBeVisible();
+  const bounds = await panel.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(intersects(bounds!, await box(page, '.dev-panel-picks'))).toBe(false);
   expect(intersects(await box(page, '.ogm-glass-tool-rail'), await box(page, '.dev-panel-picks'))).toBe(false);
 });
 
@@ -130,38 +140,33 @@ for (const viewport of [
   { width: 820, height: 1180 },
   { width: 1180, height: 820 },
 ]) {
-  test(`the lighting panel stays clear of the edit controls at ${viewport.width}x${viewport.height}`, async ({
+  test(`Visuals and edit controls stay reachable at ${viewport.width}x${viewport.height}`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'the test sets its own viewport');
     await page.setViewportSize(viewport);
     const game = await openEditor(page);
     await game.evaluate((doc) => fixture().send('hd2d.scene', { doc, biome: 'forest', weather: 'clear' }), forest);
-    await page.getByRole('button', { name: 'Lighting' }).click();
-    const compact = viewport.width > viewport.height && viewport.height <= 500;
-    const mode = compact ? '.ogm-editor-compact-mode' : '.ogm-editor-top-bar .ogm-glass-segmented';
-    const parts = {
-      toggle: await box(page, '.hd2d-toggle'),
-      panel: await box(page, '.hd2d-panel'),
-      back: await box(page, '.ogm-editor-back'),
-      mode: await box(page, mode),
-      menu: await box(page, '.ogm-editor-menu'),
-      tools: await box(page, '.ogm-glass-tool-rail'),
-      chat: await box(page, '.edit-workspace-chat-bubble'),
-    };
-    const names = Object.keys(parts) as (keyof typeof parts)[];
-    for (const [i, a] of names.entries()) {
-      for (const b of names.slice(i + 1)) {
-        expect(intersects(parts[a], parts[b]), `${a} overlaps ${b}`).toBe(false);
-      }
-    }
-    for (const tab of ['Sun shafts', 'Light']) {
-      await page.getByRole('button', { name: tab, exact: true }).click();
-      await testInfo.attach(`lighting-${tab.replace(' ', '-').toLowerCase()}-${viewport.width}x${viewport.height}`, {
-        body: await page.screenshot(),
-        contentType: 'image/png',
-      });
-    }
+    const visuals = visualsButton(page);
+    await visuals.click();
+    const panel = page.getByRole('region', { name: 'Visuals' });
+    await expect(panel).toBeVisible();
+    const rail = page.getByRole('navigation', { name: 'Editor panels' });
+    await rail.getByRole('button', { name: 'Chat', exact: true }).click({ trial: true });
+    await panel.getByRole('slider', { name: 'God rays' }).click({ trial: true });
+    await page.getByLabel('Game editor').click({ trial: true });
+    await testInfo.attach(`visuals-${viewport.width}x${viewport.height}`, {
+      body: await page.screenshot(),
+      contentType: 'image/png',
+    });
+
+    await page.getByRole('button', { name: 'Menu', exact: true }).click();
+    const menu = page.getByRole('dialog', { name: 'Menu' });
+    await menu.getByRole('button', { name: 'Play', exact: true }).click({ trial: true });
+    await menu.getByRole('button', { name: 'Close menu', exact: true }).click();
+    await visuals.click();
+    await expect(panel).toHaveCount(0);
+    await page.getByRole('button', { name: 'Play', exact: true }).click({ trial: true });
   });
 }
 
@@ -205,12 +210,6 @@ function lastApply(game: Frame) {
   return game.evaluate(() => fixture().hd2d.at(-1));
 }
 
-async function box(page: Page, selector: string): Promise<Box> {
-  const found = await page.locator(selector).boundingBox();
-  expect(found, `${selector} is laid out`).not.toBeNull();
-  return found!;
-}
-
-function intersects(a: Box, b: Box) {
-  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
+function visualsButton(page: Page) {
+  return page.getByRole('navigation', { name: 'Editor panels' }).getByRole('button', { name: 'Visuals', exact: true });
 }

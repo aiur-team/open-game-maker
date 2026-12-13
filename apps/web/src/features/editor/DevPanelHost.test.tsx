@@ -2,7 +2,8 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { initFocus } from '../../lib/input';
 import { ZONE_EVENT } from '../../lib/input/gamepad';
-import { DevPanelHost, SAVED_LOOK_SETTLE_MS } from './DevPanelHost';
+import { DevPanelHost } from './DevPanelHost';
+import { SAVED_LOOK_SETTLE_MS } from './usePanelCompare';
 import { PanelNavigationContext } from './panel-navigation';
 
 afterEach(() => {
@@ -28,7 +29,7 @@ it('offers only declared panels and sends their declared actions', () => {
   );
   expect(screen.queryByRole('button', { name: 'Visuals' })).not.toBeInTheDocument();
   expect(screen.getByRole('navigation', { name: 'Editor panels' })).toHaveClass('ogm-glass-pane');
-  for (const name of ['Minimize editor panels', 'Arena', 'Chat']) {
+  for (const name of ['Arena', 'Chat']) {
     expect(screen.getByRole('button', { name })).toHaveClass('ogm-glass-orb');
   }
   fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
@@ -38,9 +39,8 @@ it('offers only declared panels and sends their declared actions', () => {
   expect(action).toHaveBeenCalledExactlyOnceWith('enemy.clear');
   fireEvent.click(screen.getByRole('button', { name: 'Collapse panel' }));
   expect(screen.queryByRole('button', { name: 'Clear all' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Minimize editor panels' }));
-  expect(screen.queryByRole('button', { name: 'Arena' })).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Show editor panels' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
+  expect(screen.queryByRole('region', { name: 'Arena' })).not.toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Arena' })).toBeVisible();
 });
 
@@ -218,7 +218,9 @@ it('makes the map chooser reachable by controller and opens the existing map and
   const map = vi.fn();
   const chat = vi.fn();
   render(
-    <PanelNavigationContext.Provider value={{ map, chat, closeMap: vi.fn(), closeChat: vi.fn() }}>
+    <PanelNavigationContext.Provider
+      value={{ map, chat, closeMap: vi.fn(), closeChat: vi.fn(), mapOpen: false, chatOpen: false }}
+    >
       <DevPanelHost
         panels={[{ id: 'map', controls: [] }]}
         controls={[]}
@@ -504,96 +506,60 @@ it('compares scenery depth with the baseline pose while keeping the raw reset va
   ]);
 });
 
-describe('before/after split', () => {
-  const grade = {
-    id: 'visuals.grade',
-    label: 'God rays',
-    scope: 'global' as const,
-    path: '/globals/visuals.grade',
-    widget: { kind: 'slider' as const, min: 0, max: 1 },
-    default: 0,
+it('closes the active arena when collapsed, hidden by the game, or made read-only', () => {
+  const close = vi.fn();
+  const arena = {
+    selected: 'slime',
+    layout: [],
+    active: true,
+    playing: false,
+    pending: 0,
+    available: true,
+    recoveryRequired: false,
+    select: vi.fn(),
+    remove: vi.fn(),
+    play: vi.fn(),
+    reset: vi.fn(),
+    close,
+    place: vi.fn(),
   };
-  const shipped = { schemaVersion: 1, globals: { 'visuals.grade': 0 }, entities: {} };
-  const changed = { schemaVersion: 1, globals: { 'visuals.grade': 0.6 }, entities: {} };
-  function setup(captureLook: () => Promise<string | undefined>) {
-    const root = document.createElement('div');
-    root.getBoundingClientRect = () => DOMRect.fromRect({ x: 0, y: 0, width: 400, height: 800 });
-    document.body.append(root);
-    const props = {
-      panels: [{ id: 'visuals' as const, controls: [grade.id] }],
-      controls: [grade],
-      shipped,
-      selectedIds: [] as string[],
-      readOnly: false,
-      onCommand: vi.fn(),
-      onAction: vi.fn(),
-      onRevert: vi.fn(),
-      onSave: vi.fn(),
-      captureLook,
-      compareRoot: root,
-    };
-    const view = render(<DevPanelHost {...props} doc={shipped} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Visuals' }));
-    return { root, rerender: (doc: typeof shipped) => view.rerender(<DevPanelHost {...props} doc={doc} />) };
-  }
-  const settle = () => act(() => vi.advanceTimersByTimeAsync(SAVED_LOOK_SETTLE_MS));
-
-  it('shows the saved look left of a draggable divider and the live game right of it', async () => {
-    vi.useFakeTimers();
-    const capture = vi.fn().mockResolvedValue('data:image/jpeg;base64,saved');
-    const { root, rerender } = setup(capture);
-    // No unsaved change: nothing to compare yet, but the saved look is captured once it has settled.
-    expect(screen.queryByRole('group', { name: 'Compare' })).not.toBeInTheDocument();
-    await settle();
-    expect(capture).toHaveBeenCalledOnce();
-    rerender(changed);
-    expect(screen.getByLabelText('1 changed')).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
-    const before = root.querySelector<HTMLImageElement>('.dev-compare-before');
-    expect(before?.getAttribute('src')).toBe('data:image/jpeg;base64,saved');
-    expect(before?.style.clipPath).toBe('inset(0 calc(100% - 200px) 0 0)');
-    const handle = screen.getByRole('slider', { name: 'Drag to compare' });
-    fireEvent.keyDown(handle, { key: 'ArrowRight', shiftKey: true });
-    expect(handle).toHaveAttribute('aria-valuenow', '60');
-    expect(before?.style.clipPath).toBe('inset(0 calc(100% - 240px) 0 0)');
-
-    fireEvent.click(screen.getByRole('button', { name: 'Off' }));
-    expect(root.querySelector('.dev-compare')).toBeNull();
-    // Reverting leaves nothing to compare, so the toggle and the split go away.
-    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
-    rerender(shipped);
-    expect(root.querySelector('.dev-compare')).toBeNull();
-    expect(screen.queryByRole('group', { name: 'Compare' })).not.toBeInTheDocument();
-  });
-
-  it('never keeps a still that resolves after a change, so the saved side cannot show unsaved values', async () => {
-    vi.useFakeTimers();
-    let resolve!: (image: string) => void;
-    const capture = vi.fn(() => new Promise<string | undefined>((done) => (resolve = done)));
-    const { rerender } = setup(capture);
-    await act(() => vi.advanceTimersByTimeAsync(SAVED_LOOK_SETTLE_MS));
-    rerender(changed);
-    await act(async () => resolve('data:image/jpeg;base64,late'));
-    expect(screen.queryByRole('group', { name: 'Compare' })).not.toBeInTheDocument();
-  });
-
-  it('drops the old still after a save or revert until a new one is taken', async () => {
-    vi.useFakeTimers();
-    const capture = vi.fn().mockResolvedValue('data:image/jpeg;base64,saved');
-    const { rerender } = setup(capture);
-    await settle();
-    rerender(changed);
-    expect(screen.getByRole('group', { name: 'Compare' })).toBeVisible();
-    rerender(shipped);
-    rerender(changed);
-    expect(screen.queryByRole('group', { name: 'Compare' })).not.toBeInTheDocument();
-  });
-
-  it('waits for the saved values to settle before taking the still', async () => {
-    vi.useFakeTimers();
-    const capture = vi.fn().mockResolvedValue('data:image/jpeg;base64,saved');
-    setup(capture);
-    await act(() => vi.advanceTimersByTimeAsync(SAVED_LOOK_SETTLE_MS - 1));
-    expect(capture).not.toHaveBeenCalled();
-  });
+  const props = {
+    panels: [
+      {
+        id: 'arena' as const,
+        controls: [],
+        arena: { enemies: [{ id: 'slime', label: 'Slime' }] },
+        actions: [{ id: 'toggle-ai', label: 'Toggle Enemy AI', group: 'Enemies' }],
+      },
+    ],
+    controls: [],
+    doc: { schemaVersion: 1, globals: {}, entities: {} },
+    shipped: { schemaVersion: 1, globals: {}, entities: {} },
+    selectedIds: [],
+    readOnly: false,
+    onCommand: vi.fn(),
+    onAction: vi.fn(),
+    onRevert: vi.fn(),
+    onSave: vi.fn(),
+    arena,
+  };
+  const view = render(<DevPanelHost {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
+  expect(screen.getByRole('button', { name: 'Slime' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle Enemy AI' }));
+  expect(props.onAction).toHaveBeenCalledWith('toggle-ai');
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse panel' }));
+  expect(close).toHaveBeenCalledExactlyOnceWith();
+  expect(screen.queryByRole('button', { name: 'Slime' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }));
+  expect(close).toHaveBeenCalledExactlyOnceWith();
+  close.mockClear();
+  view.rerender(<DevPanelHost {...props} panelState={{ arena: { visible: false } }} />);
+  expect(close).toHaveBeenCalled();
+  close.mockClear();
+  view.rerender(<DevPanelHost {...props} readOnly />);
+  expect(close).toHaveBeenCalled();
+  close.mockClear();
+  view.rerender(<DevPanelHost {...props} readOnly arena={{ ...arena, recoveryRequired: true }} />);
+  expect(close).not.toHaveBeenCalled();
 });

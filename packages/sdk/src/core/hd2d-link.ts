@@ -13,6 +13,8 @@ export interface Hd2dLink {
   state(): Hd2dState;
   /** Re-renders from an edited document (throws on an invalid one); `weather` previews it in that weather. */
   apply(doc: unknown, weather?: string): void;
+  /** Calls back after this scene has completed a draw, when the target supports observation. */
+  onRendered?(callback: () => void): () => void;
 }
 
 let linked: Hd2dLink | undefined;

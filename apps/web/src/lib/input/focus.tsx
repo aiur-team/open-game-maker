@@ -28,13 +28,15 @@ export function FocusZone({
   children,
   className,
   domNavigation,
+  focusable = true,
 }: {
   id: string;
   children: ReactNode;
   className?: string;
   domNavigation?: 'horizontal' | 'vertical';
+  focusable?: boolean;
 }) {
-  const { ref, focusKey } = useFocusable({ focusKey: id, trackChildren: true, saveLastFocusedChild: true });
+  const { ref, focusKey } = useFocusable({ focusKey: id, focusable, trackChildren: true, saveLastFocusedChild: true });
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     if (!(event.target instanceof HTMLElement)) return;
     if (event.key === 'Enter' && event.target.matches('button, a[href]')) {
@@ -60,9 +62,10 @@ export function FocusZone({
       <div
         ref={ref}
         className={className}
-        data-focus-zone={id}
+        data-focus-zone={focusable ? id : undefined}
+        tabIndex={-1}
         data-dom-navigation={domNavigation}
-        onKeyDown={domNavigation ? move : undefined}
+        onKeyDown={focusable && domNavigation ? move : undefined}
       >
         {children}
       </div>

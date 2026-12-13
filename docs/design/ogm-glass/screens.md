@@ -70,7 +70,6 @@ another owner's game.
 ## Gaps found in the audit
 
 - Mocked `/admin` shows "Not allowed" for a non-admin session; admin screens were designed from the source, not stills.
-- Editor panels still use the cream paper look (`--editor-panel`); the design moves them to glass.
 - No account screen or role switch exists yet (#1448).
 - Creator review-intensity setting (#1393) and energy preference (#1253) have no place yet; both belong in Settings › Voice/Agents when built.
 
@@ -95,6 +94,18 @@ Canvas page **Developer console**. All of it is **Monday design, post-Monday bui
 **Camera.** Camera angle controls are a game-declared option, shown only when a game exposes them. Dusk Helm's camera is fixed isometric (Kevin 2026-11-27), so its Arena and Visuals have no camera controls; zoom appears only if the game declares it.
 
 **Dusk Helm Arena.** Hero in the centre at the isometric camera. Spawn palette (goblin, skeleton, cave goblin, boss; real SmallScaleInt sprites from the game's packs) with a placed-count badge, count (1/3/5) and placement (near hero / ring), Clear all, enemy AI on/off, class swap (knight, archer, wizard) and weapon, combat sliders (damage, knockback, hit-stop, attack speed, aggression), quick look (HD-2D preset; pixel filter and 2D/3D mix in Visuals).
+
+### Edit panels, 2026-12-12 canvas
+
+Preview the Edit page's rail, panel and menu rows at `/admin/ui#editor`. [Approved wave 3 export](https://github.com/its-everdred/open-game-maker/tree/b87c84eddf874020b8f67b9c04ba2d62c5fd9907/docs/design/ux-canvas)
+
+| Artboard | Screen |
+|---|---|
+| EditorPicks | Map opens a bottom sheet or right drawer with asset search, Type/Set/Tags filters, thumbnails, Undo and Save map. The scene picker reopens saved maps by name. |
+| Visuals | Compare the saved and current picture with the split handle. Lighting and finish controls preview live. Revert restores the saved values and Save as default writes the new ones. Open More › Detailed lighting for focus, weather and advanced controls. |
+| Arena, ArenaLandscape | Arena shows the controls and spawn options the game declares. Landscape places the spawn palette over the game beside the control drawer. |
+| EditMenu | Needs you groups outstanding reviews in one row that opens Tasks. Work shows up to three active jobs with their status and opens the full Activity list. The destination grid opens Activity, Versions, Settings, Admin, Games and Resources according to the signed-in user's access. |
+| CatEditorAnim, CatEditorMusic | The existing editor asset picker provides the compact animation and music previews. It uses the selected game slot and its allowlisted assets. |
 
 ## Chat pane: Reviews tab (Kevin 2026-11-27)
 The agent chat pane has two tabs, **Chat** and **Reviews**.

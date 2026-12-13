@@ -7,9 +7,12 @@ import {
   type CSSProperties,
   type ReactNode,
 } from 'react';
+import { FocusZone } from '../../lib/input';
+import { useArenaButtonFocus } from '../../features/editor/arena';
+import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassOrb } from '../../components/glass';
+import { GlassButton, GlassOrb } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
@@ -22,6 +25,7 @@ type EditWorkspaceProps = {
   editorOpen?: boolean;
   editing?: boolean;
   panelChat?: boolean;
+  panelMapOpen?: boolean;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
   /** When the agent last replied (epoch ms); a newer reply while the chat is closed marks the bubble unread. */
@@ -88,6 +92,7 @@ export function EditWorkspace({
   editorOpen = false,
   editing = true,
   panelChat = false,
+  panelMapOpen = false,
   onPanelMap,
   onPanelMapClose,
   lastReply = 0,
@@ -108,6 +113,8 @@ export function EditWorkspace({
         closeChat: () => setOpen(false),
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
+        mapOpen: panelMapOpen,
+        chatOpen: open,
       }}
     >
       <div
@@ -171,6 +178,7 @@ export function GameEditWorkspace({
   conversation,
   editing,
   panelChat,
+  panelMapOpen,
   onPanelMap,
   onPanelMapClose,
 }: {
@@ -179,6 +187,7 @@ export function GameEditWorkspace({
   editor?: ReactNode;
   editorOpen?: boolean;
   panelChat?: boolean;
+  panelMapOpen?: boolean;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
   conversation: ComponentProps<typeof EditConversation>;
@@ -208,6 +217,7 @@ export function GameEditWorkspace({
       editorOpen={editorOpen}
       editing={editing}
       panelChat={panelChat}
+      panelMapOpen={panelMapOpen}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
@@ -216,10 +226,32 @@ export function GameEditWorkspace({
   );
 }
 
-export function EditorSaveStatus({ saved }: { saved: string }) {
+export function EditorSaveStatus({
+  saved,
+  arenaRetry,
+}: {
+  saved: string;
+  arenaRetry?: { disabled: boolean; retry(): void };
+}) {
   return (
-    <output className="sr" aria-live="polite">
-      {saved}
-    </output>
+    <>
+      {arenaRetry && (
+        <FocusZone id={`${EDITOR_FOCUS_ZONES.bar}-arena-recovery`} className="editor-play-zone">
+          <ArenaCloseRetry disabled={arenaRetry.disabled} onRetry={arenaRetry.retry} />
+        </FocusZone>
+      )}
+      <output className="sr" aria-live="polite">
+        {saved}
+      </output>
+    </>
+  );
+}
+
+function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
+  const focus = useArenaButtonFocus(!disabled, true);
+  return (
+    <GlassButton {...focus} disabled={disabled} onClick={onRetry}>
+      Retry arena close
+    </GlassButton>
   );
 }

@@ -138,6 +138,8 @@ export type CommitSceneInput = {
   source: SceneSource;
   label: string;
   now: Date;
+  /** A creator explicitly requested a new scene, even if its initial document is empty. */
+  createOnly?: boolean;
 };
 
 export type CommitSceneResult =
@@ -246,7 +248,9 @@ export function commitScene(input: CommitSceneInput): CommitSceneResult {
     changes.push({ unit, ...(before === undefined ? {} : { before }), ...(after === undefined ? {} : { after }) });
   }
   const rebased = input.baseRev < head.rev;
-  if (changes.length === 0) return { ok: true, head, revision: null, rebased };
+  if (changes.length === 0 && !(input.createOnly && head.rev === 0 && !agent)) {
+    return { ok: true, head, revision: null, rebased };
+  }
   const revision: SceneRevision = {
     rev: head.rev + 1,
     parentRev: head.rev,

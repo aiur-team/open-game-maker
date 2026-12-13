@@ -18,7 +18,7 @@ import { sceneSummary, type SceneSummary } from '../scenery/source.js';
  * The shared scene store (#1209): #1207's head and revision log in the API's database, so the creator's map maker and
  * every agent's `gm scene pull`/`push` meet on one history. The rules are `commitScene`'s; this only persists them.
  */
-export type SceneStore = { head: SceneHead; log: SceneRevision[] };
+export type SceneStore = { head: SceneHead; log: SceneRevision[]; name?: string };
 /** The database or a transaction on it. */
 type Conn = Pick<Db, 'select' | 'insert'>;
 
@@ -36,7 +36,11 @@ export function readScene(db: Conn, gameId: string, scene: string): SceneStore |
     .orderBy(asc(schema.sceneRevisions.rev))
     .all()
     .map((row) => SceneRevisionSchema.parse(JSON.parse(row.revision)));
-  return { head: { rev: head.rev, doc: SceneDocSchema.parse(JSON.parse(head.doc)) }, log };
+  return {
+    head: { rev: head.rev, doc: SceneDocSchema.parse(JSON.parse(head.doc)) },
+    log,
+    name: head.name ?? undefined,
+  };
 }
 
 export function listScenes(db: Db, gameId: string): SceneSummary[] {
@@ -47,8 +51,8 @@ export function listScenes(db: Db, gameId: string): SceneSummary[] {
     .orderBy(asc(schema.sceneHeads.scene))
     .all();
   return heads.flatMap(({ scene }) => {
-    const log = readScene(db, gameId, scene)?.log ?? [];
-    return log.length > 0 ? [sceneSummary(scene, log)] : [];
+    const store = readScene(db, gameId, scene);
+    return store && store.log.length > 0 ? [sceneSummary(scene, store.log, store.name)] : [];
   });
 }
 
@@ -93,7 +97,14 @@ function insertStore(db: Conn, gameId: string, store: SceneStore, now: Date): vo
       .run();
   }
   db.insert(schema.sceneHeads)
-    .values({ gameId, scene, rev: store.head.rev, doc: JSON.stringify(store.head.doc), updatedAt: now.toISOString() })
+    .values({
+      gameId,
+      scene,
+      rev: store.head.rev,
+      doc: JSON.stringify(store.head.doc),
+      updatedAt: now.toISOString(),
+      name: store.name,
+    })
     .run();
 }
 
@@ -104,7 +115,10 @@ export type SceneWrite = {
   source: SceneSource;
   label: string;
   now: Date;
+  createOnly?: boolean;
 };
+
+export class SceneAlreadyExistsError extends Error {}
 
 /**
  * Commit one writer's document on the current head. A scene nobody has saved yet starts empty at revision 0, as
@@ -113,6 +127,7 @@ export type SceneWrite = {
 export function writeScene(db: Db, gameId: string, write: SceneWrite): CommitSceneResult {
   return db.transaction((tx) => {
     const store = readScene(tx, gameId, write.doc.scene);
+    if (write.createOnly && store) throw new SceneAlreadyExistsError();
     const head: SceneHead = store?.head ?? {
       rev: 0,
       doc: { ...write.doc, layers: {}, objects: {}, hd2d: {} },
@@ -129,8 +144,9 @@ export function writeScene(db: Db, gameId: string, write: SceneWrite): CommitSce
       .run();
     const doc = JSON.stringify(result.head.doc);
     const updatedAt = write.now.toISOString();
+    const name = write.createOnly ? write.label.trim() || undefined : undefined;
     tx.insert(schema.sceneHeads)
-      .values({ gameId, scene: write.doc.scene, rev: result.head.rev, doc, updatedAt })
+      .values({ gameId, scene: write.doc.scene, rev: result.head.rev, doc, updatedAt, name })
       .onConflictDoUpdate({
         target: [schema.sceneHeads.gameId, schema.sceneHeads.scene],
         set: { rev: result.head.rev, doc, updatedAt },

@@ -1,5 +1,4 @@
-/* The map maker over the game stage (ticket 1209, Kevin's direction A): undo/redo and save on top, a tool pill over the
-   piece tray at the bottom, and the selected piece's actions floating above it. */
+/* Canvas layout and scene tooling around the EditorPicks sheet. */
 .map-editor {
   position: absolute;
   /* Over the game frame and its loading cover (11): the scene document, not the running build, is what Kevin edits. */
@@ -35,14 +34,15 @@
   transform: translate(-50%, -100%);
 }
 
-.map-groups button,
-.map-items button {
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 0;
-  background: var(--scene-chip-fill);
-  color: var(--ink);
+.map-library-panel {
+  z-index: 4;
+}
+
+/* Older games still have the workspace's floating Chat control beside the sheet. */
+.edit-workspace:has(> .edit-workspace-chat-bubble) .ogm-dev-panel-map {
+  --map-chat-space: calc(var(--safe-r, 0px) + var(--edit-bubble-gap) + 60px);
+  right: var(--map-chat-space);
+  max-width: calc(100% - var(--map-chat-space));
 }
 
 .map-layers .icon {
@@ -56,77 +56,31 @@
   display: flex;
   gap: 6px;
   padding: 6px;
-  border-radius: 999px;
 }
 
-.map-topbar {
+.map-tools {
   position: absolute;
   z-index: 1;
   top: calc(var(--edit-bar, 56px) + 8px);
-  left: 50%;
-  display: flex;
-  gap: 12px;
-  transform: translateX(-50%);
+  right: max(12px, var(--safe-r, 0px));
 }
 
-.map-editor > .map-tray {
-  position: absolute;
-  z-index: 1;
-  right: 12px;
-  bottom: calc(var(--safe-b, 0px) + 12px);
-  left: 12px;
+.map-pick-chips,
+.map-save-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.map-save-actions {
+  justify-content: end;
+  margin-top: 12px;
+}
+
+.map-pick-grid {
   display: grid;
-  justify-items: center;
-  gap: 10px;
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 12px;
-  border-radius: 24px;
-}
-
-.map-groups,
-.map-items {
-  display: flex;
-  width: 100%;
-  gap: 8px;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.map-groups button,
-.map-items button {
-  position: relative;
-  flex: none;
-  overflow: hidden;
-  border-radius: 12px;
-}
-
-.map-groups button {
-  width: 52px;
-  height: 52px;
-}
-
-.map-items button {
-  width: 76px;
-  height: 76px;
-}
-
-.map-groups button[aria-selected='true'],
-.map-items button[aria-selected='true'] {
-  outline: 3px solid var(--yellow-b);
-  outline-offset: -3px;
-}
-
-/* A pack sprite is mostly clear padding around a ground diamond half its width: scale it up and sit the diamond on
-   the bottom edge, so the piece fills its button. */
-.map-groups img,
-.map-items img {
-  position: absolute;
-  bottom: -5%;
-  left: -30%;
-  width: 160%;
-  max-width: none;
-  pointer-events: none;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .map-layers {
@@ -138,25 +92,18 @@
   list-style: none;
 }
 
-/* Where the centred tray would reach the chat bubble in the bottom-right corner, it stops short of it. */
-@media (max-width: 1040px) {
-  .map-editor > .map-tray {
-    right: 76px;
+@media (max-width: 600px) and (orientation: portrait) {
+  .ogm-glass-pane.ogm-dev-panel-map:is(.map-tray, .map-library-panel) {
+    max-height: 51.42dvh;
+  }
+  .ogm-glass-pane.ogm-dev-panel-map[data-expanded='true']:is(.map-tray, .map-library-panel) {
+    height: 51.42dvh;
   }
 }
 
-/* Phone portrait: the tray wraps its pieces in rows, as in the approved mock. */
-@media (max-width: 600px) {
-  .map-items {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    grid-auto-rows: 76px;
-    max-height: 168px;
-    overflow-y: auto;
-  }
-
-  .map-items button {
-    width: 100%;
-    height: 76px;
+@media (orientation: landscape) and (min-width: 601px) {
+  .map-editor .map-tools {
+    right: auto;
+    left: max(72px, var(--safe-l, 0px));
   }
 }

@@ -580,6 +580,14 @@ it("links each scene the card's ticket pushed to the map maker", async () => {
   getEditorScenes.mockResolvedValueOnce({
     scenes: [
       { id: 'goblin-cave', rev: 5, author: 'kevin', updatedAt: '2026-11-23T00:00:00Z', agents: { '9': 1, '12': 4 } },
+      {
+        id: 'scene-named-map',
+        name: '灯火の間!',
+        rev: 2,
+        author: 'agent:12',
+        updatedAt: '2026-11-23T00:00:00Z',
+        agents: { '12': 2 },
+      },
       { id: 'graveyard', rev: 2, author: 'agent:9', updatedAt: '2026-11-23T00:00:00Z', agents: { '9': 2 } },
     ],
   });
@@ -592,6 +600,9 @@ it("links each scene the card's ticket pushed to the map maker", async () => {
     'href',
     '/g/g?mode=edit&scene=goblin-cave&rev=4',
   );
+  const namedScene = screen.getByRole('link', { name: 'Edit 灯火の間!' });
+  expect(namedScene).toHaveTextContent('灯火の間!');
+  expect(namedScene).toHaveAttribute('href', '/g/g?mode=edit&scene=scene-named-map&rev=2');
   expect(screen.queryByRole('link', { name: 'Edit Graveyard' })).toBeNull();
   expect(getEditorScenes).toHaveBeenCalledWith('g');
   expect(api).not.toHaveBeenCalled();

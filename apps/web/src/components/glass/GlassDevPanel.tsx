@@ -1,4 +1,4 @@
-import { useId, useState, type ComponentProps, type ReactNode } from 'react';
+import { useId, useState, type ComponentProps, type ReactNode, type Ref } from 'react';
 import { GlassButton, GlassOrb, GlassPane } from './Glass';
 import { GlassControlReset } from './GlassForms';
 import { GlassEditorPickIcon, type EditorPickId } from './GlassEditorPickIcon';
@@ -33,63 +33,102 @@ export function GlassDevPanelActions({
   );
 }
 
-type DevPanelProps = Omit<DevPanelActionsProps, 'revertDisabled'> & {
+type DevPanelProps = Partial<Omit<DevPanelActionsProps, 'revertDisabled'>> & {
   title: string;
-  changed: number;
-  children: ReactNode;
+  changed?: number;
+  children: ReactNode | ((expanded: boolean) => ReactNode);
   saving?: boolean;
   error?: string;
   headerControls?: ReactNode;
+  footer?: ReactNode;
+  layout?: 'default' | 'map' | 'arena' | 'visuals';
+  sideControls?: ReactNode;
+  showCollapse?: boolean;
   className?: string;
+  ref?: Ref<HTMLDivElement>;
+  onCollapse?(): void;
 };
 
 export function GlassDevPanel({
   title,
-  changed,
+  changed = 0,
   children,
   saving = false,
   error,
   headerControls,
+  footer,
+  layout,
+  sideControls,
+  showCollapse = true,
   className,
+  ref,
   saveDisabled,
+  onRevert,
+  onSave,
+  onCollapse,
   ...actions
 }: DevPanelProps) {
-  const [expanded, setExpanded] = useState(true);
+  const [open, setOpen] = useState(true);
+  const expanded = !showCollapse || open;
   const bodyId = useId();
   const inactive = changed === 0 || saving;
   return (
-    <GlassPane
-      strong
-      role="region"
-      className={['ogm-dev-panel', className].filter(Boolean).join(' ')}
-      aria-label={title}
-    >
-      <header className="ogm-dev-panel-header">
-        <h2>{title}</h2>
-        {changed > 0 && (
-          <span className="ogm-dev-panel-count" aria-label={`${changed} changed`}>
-            {changed}
-          </span>
-        )}
-        {headerControls}
-        <GlassOrb
-          size="sm"
-          aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
-          aria-expanded={expanded}
-          aria-controls={bodyId}
-          onClick={() => setExpanded((open) => !open)}
-        >
-          <Chevron up={!expanded} />
-        </GlassOrb>
-      </header>
-      <div id={bodyId} className="ogm-dev-panel-content" hidden={!expanded}>
-        <div className="ogm-dev-panel-body">
-          {error && <p role="alert">{error}</p>}
-          {children}
+    <>
+      <GlassPane
+        strong
+        ref={ref}
+        role="region"
+        className={['ogm-dev-panel', layout && `ogm-dev-panel-${layout}`, className].filter(Boolean).join(' ')}
+        aria-label={title}
+        data-expanded={expanded}
+        data-layout={layout}
+      >
+        <header className="ogm-dev-panel-header">
+          <h2>{title}</h2>
+          {changed > 0 && (
+            <span className="ogm-dev-panel-count" aria-label={`${changed} changed`}>
+              {changed}
+            </span>
+          )}
+          {headerControls}
+          {showCollapse && (
+            <GlassOrb
+              size="sm"
+              aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
+              aria-expanded={expanded}
+              aria-controls={bodyId}
+              onClick={() => {
+                if (expanded) onCollapse?.();
+                setOpen((previous) => !previous);
+              }}
+            >
+              <Chevron up={!expanded} />
+            </GlassOrb>
+          )}
+        </header>
+        <div id={bodyId} className="ogm-dev-panel-content" hidden={!expanded}>
+          <div className="ogm-dev-panel-body">
+            {error && <p role="alert">{error}</p>}
+            {typeof children === 'function' ? children(expanded) : children}
+          </div>
+          {footer != null ? (
+            <footer className="ogm-dev-panel-actions">{footer}</footer>
+          ) : (
+            onRevert &&
+            onSave && (
+              <GlassDevPanelActions
+                {...actions}
+                onRevert={onRevert}
+                onSave={onSave}
+                revertDisabled={inactive}
+                saveDisabled={inactive || saveDisabled}
+              />
+            )
+          )}
         </div>
-        <GlassDevPanelActions {...actions} revertDisabled={inactive} saveDisabled={inactive || saveDisabled} />
-      </div>
-    </GlassPane>
+      </GlassPane>
+      {expanded && sideControls}
+    </>
   );
 }
 
@@ -111,13 +150,25 @@ function Chevron({ size = 18, up = false }: { size?: number; up?: boolean }) {
   );
 }
 
-export function GlassDevControlGroup({ label, children }: { label: string; children: ReactNode }) {
+export function GlassDevControlGroup({
+  label,
+  children,
+  showChevron = true,
+  showLabel = true,
+}: {
+  label: string;
+  children: ReactNode;
+  showChevron?: boolean;
+  showLabel?: boolean;
+}) {
   return (
     <section className="ogm-dev-control-group" aria-label={label}>
-      <h3>
-        {label}
-        <Chevron size={16} />
-      </h3>
+      {showLabel ? (
+        <h3>
+          {label}
+          {showChevron && <Chevron size={16} />}
+        </h3>
+      ) : null}
       {children}
     </section>
   );
@@ -239,6 +290,7 @@ export function GlassEditorPick({
     <GlassOrb
       {...props}
       className={['ogm-editor-pick', className].filter(Boolean).join(' ')}
+      data-editor-pick={id}
       aria-label={label}
       pressed={selected}
       onClick={onClick}

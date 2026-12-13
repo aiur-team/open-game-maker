@@ -13,11 +13,12 @@ const SUMMARY_MAX = 4000;
  */
 export function hd2dSaveRequest(
   target: { gameId: string; branchId: string },
-  edit: { scene?: string; doc: Hd2dDoc },
+  edit: { scene?: string; doc: Hd2dDoc; defaults?: string },
   idempotencyKey: string,
 ): CreateJobRequest {
   const where = edit.scene ? `the ${JSON.stringify(edit.scene)} scene` : 'the scene the editor shows';
-  const text = `Keep the lighting I set in the editor for ${where}: replace its HD-2D scene document with exactly this one, then rebuild. ${JSON.stringify(edit.doc)}`;
+  const defaults = edit.defaults ? `${edit.defaults} ` : '';
+  const text = `${defaults}Keep the lighting I set in the editor for ${where}: replace its HD-2D scene document with exactly this one, then rebuild. ${JSON.stringify(edit.doc)}`;
   if (text.length > SUMMARY_MAX) throw new RangeError('the lighting is too large to send');
   return editJobRequest(target, text, 'now', idempotencyKey);
 }

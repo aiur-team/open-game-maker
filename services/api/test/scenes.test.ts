@@ -2,9 +2,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import type { SceneDoc, SceneRevision } from '@ogm/contracts';
+import { SceneRevisionSchema, type SceneDoc, type SceneRevision } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { commitScene, emptyScene } from '@ogm/design-log';
+import { eq } from 'drizzle-orm';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createApp } from '../src/app/app.js';
@@ -171,6 +172,166 @@ const json = (body: unknown, headers: Record<string, string> = {}) => ({
 });
 
 describe('shared scene store', () => {
+  it('lists and opens checkout scenes through a shared repository daemon', async () => {
+    const { root } = checkout();
+    const deps = setup(root);
+    deps.db
+      .update(schema.games)
+      .set({ githubOwner: 'instance', githubRepo: 'games' })
+      .where(eq(schema.games.id, ids.game))
+      .run();
+    deps.db.update(schema.gameDaemons).set({ slug: 'shared-repo' }).run();
+    const { app } = await makeApp(deps);
+    const url = `/api/v1/games/${ids.game}/editor/scenes`;
+    const headers = asUser(ids.creator);
+
+    const listed = await app.request(url, { headers });
+    expect(listed.status).toBe(200);
+    expect(await listed.json()).toMatchObject({
+      scenes: expect.arrayContaining([expect.objectContaining({ id: 'goblin-cave' })]),
+    });
+    const opened = await app.request(`${url}/goblin-cave`, { headers });
+    expect(opened.status).toBe(200);
+    expect(await opened.json()).toMatchObject({ doc: cave() });
+  });
+
+  it('opens an empty named scene from the list even while its checkout is unavailable', async () => {
+    const { root, game } = checkout();
+    const deps = setup(root);
+    const { app } = await makeApp(deps);
+    const scenesUrl = `/api/v1/games/${ids.game}/editor/scenes`;
+    const doc = emptyScene('dusk-helm', 'empty-courtyard', 'smallscaleint');
+    const owner = asUser(ids.creator);
+
+    rmSync(game, { recursive: true });
+    expect((await app.request(scenesUrl, { headers: owner })).status).toBe(404);
+    const saved = await app.request(
+      `${scenesUrl}/${doc.scene}/revisions`,
+      json({ doc, baseRev: 0, createOnly: true, label: 'Empty courtyard' }, owner),
+    );
+    expect(await saved.json()).toEqual({ rev: 1, doc, saved: true });
+    const listed = await app.request(scenesUrl, { headers: owner });
+    expect(await listed.json()).toMatchObject({ scenes: [{ id: doc.scene, rev: 1, author: 'kevin' }] });
+
+    deps.db.delete(schema.gameDaemons).run();
+    const withoutMapping = await app.request(scenesUrl, { headers: owner });
+    expect(await withoutMapping.json()).toMatchObject({ scenes: [{ id: doc.scene, rev: 1, author: 'kevin' }] });
+    expect((await app.request(scenesUrl, { headers: asUser(ids.other) })).status).toBe(404);
+    const opened = await app.request(`${scenesUrl}/${doc.scene}`, { headers: owner });
+    expect(await opened.json()).toMatchObject({ rev: 1, doc });
+  });
+
+  it('creates a named copy atomically and reopens it through the scene list', async () => {
+    const { root } = checkout();
+    const deps = setup(root);
+    const { app } = await makeApp(deps);
+    const scenesUrl = `/api/v1/games/${ids.game}/editor/scenes`;
+    const url = `${scenesUrl}/hall-of-statues`;
+    const doc = { ...cave(), scene: 'hall-of-statues' };
+    const owner = asUser(ids.creator);
+    const name = 'Hall of Statues!';
+    const request = json({ doc, baseRev: 0, createOnly: true, label: name }, owner);
+
+    expect((await app.request(`${url}/revisions`, json({ doc, baseRev: 0 }, owner))).status).toBe(404);
+    expect(
+      (await app.request(`${url}/revisions`, json({ doc, baseRev: 0, createOnly: true }, asUser(ids.other)))).status,
+    ).toBe(404);
+    expect(
+      (
+        await app.request(
+          `${scenesUrl}/goblin-cave/revisions`,
+          json({ doc: cave(), baseRev: 0, createOnly: true }, owner),
+        )
+      ).status,
+    ).toBe(409);
+    const first = await Promise.all([
+      app.request(`${url}/revisions`, request),
+      app.request(`${url}/revisions`, request),
+    ]);
+    expect(first.map((response) => response.status).sort()).toEqual([200, 409]);
+    const persisted = deps.db
+      .select({ revision: schema.sceneRevisions.revision })
+      .from(schema.sceneRevisions)
+      .where(eq(schema.sceneRevisions.scene, doc.scene))
+      .get()!;
+    expect(SceneRevisionSchema.parse(JSON.parse(persisted.revision))).toMatchObject({ rev: 1, label: name });
+
+    const listed = await app.request(scenesUrl, { headers: owner });
+    expect(await listed.json()).toMatchObject({
+      scenes: expect.arrayContaining([expect.objectContaining({ id: doc.scene, rev: 1, name, author: 'kevin' })]),
+    });
+    const opened = await app.request(url, { headers: owner });
+    expect(await opened.json()).toMatchObject({
+      rev: 1,
+      name,
+      doc: { scene: doc.scene, layers: { decor: { tiles: { '1,1': { asset: CHEST, lockedBy: 'creator' } } } } },
+    });
+
+    const internal = agentApp(deps);
+    const agentUrl = `http://127.0.0.1/internal/jobs/by-ticket/1300/scenes/${doc.scene}`;
+    const headers = { authorization: 'Bearer own' };
+    const pulled = await internal.request(agentUrl, { headers });
+    expect(pulled.status).toBe(200);
+    const store = (await pulled.json()) as { head: { rev: number }; log: SceneRevision[] };
+    expect(store.head.rev).toBe(1);
+    expect(store).not.toHaveProperty('name');
+    expect(store.log[0]).not.toHaveProperty('name');
+
+    const seeded = await internal.request(`${agentUrl}/seed`, json({ head: { rev: 0, doc }, log: [] }, headers));
+    expect(seeded.status).toBe(200);
+    expect(await seeded.json()).toEqual(store);
+  });
+
+  it('copies a stored scene after its game is renamed', async () => {
+    const { root } = checkout();
+    const { app } = await makeApp(setup(root));
+    const gameUrl = `/api/v1/games/${ids.game}`;
+    const scenesUrl = `${gameUrl}/editor/scenes`;
+    const owner = asUser(ids.creator);
+    expect((await app.request(`${scenesUrl}/goblin-cave`, { headers: owner })).status).toBe(200);
+    const renamed = await app.request(gameUrl, { ...json({ title: 'Lantern Keep' }, owner), method: 'PATCH' });
+    expect(await renamed.json()).toMatchObject({ slug: 'lantern-keep' });
+
+    const source = await app.request(`${scenesUrl}/goblin-cave`, { headers: owner });
+    const { doc: original } = (await source.json()) as { doc: SceneDoc };
+    expect(original.game).toBe('dusk-helm');
+    const doc = { ...original, scene: 'east-hall' };
+    const url = `${scenesUrl}/${doc.scene}`;
+    const save = (doc: SceneDoc) =>
+      app.request(`${url}/revisions`, json({ doc, baseRev: 0, createOnly: true, label: 'East Hall' }, owner));
+
+    expect((await save({ ...doc, game: 'another-game' })).status).toBe(400);
+    expect((await save(doc)).status).toBe(200);
+    expect(await (await app.request(url, { headers: owner })).json()).toMatchObject({
+      name: 'East Hall',
+      doc: { ...doc, game: 'lantern-keep' },
+    });
+    expect((await save(doc)).status).toBe(409);
+  });
+
+  it('keeps a checkout-only scene when a named copy uses its ID after a rename', async () => {
+    const { root } = checkout();
+    const { app } = await makeApp(setup(root));
+    const gameUrl = `/api/v1/games/${ids.game}`;
+    const url = `${gameUrl}/editor/scenes/goblin-cave`;
+    const owner = asUser(ids.creator);
+    const renamed = await app.request(gameUrl, { ...json({ title: 'Lantern Keep' }, owner), method: 'PATCH' });
+    expect(await renamed.json()).toMatchObject({ slug: 'lantern-keep' });
+    const listed = await app.request(`${gameUrl}/editor/scenes`, { headers: owner });
+    expect(await listed.json()).toMatchObject({
+      scenes: expect.arrayContaining([expect.objectContaining({ id: 'goblin-cave' })]),
+    });
+
+    const copy = emptyScene('lantern-keep', 'goblin-cave', 'smallscaleint');
+    const saved = await app.request(
+      `${url}/revisions`,
+      json({ doc: copy, baseRev: 0, createOnly: true, label: 'Goblin Cave' }, owner),
+    );
+    expect(saved.status).toBe(409);
+    const original = await app.request(url, { headers: owner });
+    expect(await original.json()).toMatchObject({ rev: 1, author: 'agent:1208', doc: cave() });
+  });
+
   it("saves Kevin's map edits as his revisions, which the agent pulls and cannot overwrite", async () => {
     const { root } = checkout();
     const deps = setup(root);
@@ -327,6 +488,8 @@ describe('shared scene store', () => {
     });
     expect((await seed([revision(1, 'agent:1208'), revision(2, 'kevin')])).status).toBe(400);
     expect((await seed([revision(2, 'agent:1208'), revision(1, 'agent:1208')])).status).toBe(400);
+    const namedRevision = { ...revision(1, 'agent:1208'), name: 'Creator title' };
+    expect((await seed([namedRevision])).status).toBe(400);
     expect((await internal.request(url, { headers: { authorization: 'Bearer own' } })).status).toBe(404);
     const ok = await seed([revision(1, 'agent:1208')]);
     expect(ok.status).toBe(200);

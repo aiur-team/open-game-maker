@@ -145,7 +145,7 @@ function gameState(page: Page): Promise<GameHook | undefined> {
 }
 
 for (const viewport of viewports) {
-  test(`edit menu lists reviews, opens the game tools and keeps Energy in More in ${viewport.name}`, async ({
+  test(`edit menu lists reviews and opens the game tools and Resources in ${viewport.name}`, async ({
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== 'desktop', 'the test sets each phone viewport itself');
@@ -163,16 +163,18 @@ for (const viewport of viewports) {
     await menu.click();
     const dialog = page.getByRole('dialog', { name: 'Menu' });
     await expect(dialog).toBeVisible();
-    await expect(dialog.getByRole('button', { name: 'Tasks, 1 open' })).toBeVisible();
+    const reviewEntry = dialog.getByRole('button', { name: '1 needs review, open Tasks' });
+    await expect(reviewEntry).toBeVisible();
+    await expect(dialog.getByRole('link', { name: /^Minerals .*Gas / })).toHaveAttribute('href', '/settings/energy');
     await page.waitForTimeout(800);
     await page.screenshot({ path: testInfo.outputPath(`edit-menu-${viewport.name}.png`), timeout: 400_000 });
 
-    await dialog.getByRole('button', { name: 'Tasks, 1 open' }).click();
+    await reviewEntry.click();
     const reviews = page.getByRole('dialog', { name: 'Tasks' });
     await expect(reviews).toContainText('Liquid orbs, round 4');
     await reviews.getByRole('button', { name: 'Back' }).click();
 
-    // Ticket 2155: the game's work and versions open in place; Energy waits in More.
+    // Ticket 2155: the game's work and versions open in place.
     await dialog.getByRole('button', { name: /^Activity/ }).click();
     await expect(dialog.getByRole('button', { name: /Dusk and torch/ })).toBeVisible();
     await dialog.getByRole('button', { name: 'Back' }).click();
@@ -182,6 +184,8 @@ for (const viewport of viewports) {
     await expect(dialog.getByRole('button', { name: /^Publish/ })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Back' }).click();
     // Ticket 1455: the game's copies and Make my own version open in place too.
+    await dialog.getByRole('button', { name: 'More', exact: true }).click();
+    await page.screenshot({ path: testInfo.outputPath(`edit-more-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: /^Variants/ }).click();
     await expect(dialog.getByRole('link', { name: /Goblin Cellar Night/ })).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Make my own version' })).toBeEnabled();
@@ -190,11 +194,6 @@ for (const viewport of viewports) {
     await page.waitForTimeout(400);
     await page.screenshot({ path: testInfo.outputPath(`edit-variants-${viewport.name}.png`), timeout: 400_000 });
     await dialog.getByRole('button', { name: 'Back' }).click();
-    await dialog.getByRole('button', { name: 'More' }).click();
-    await expect(dialog.getByRole('link', { name: /^Minerals .*Gas / })).toBeVisible();
-    await page.screenshot({ path: testInfo.outputPath(`edit-more-${viewport.name}.png`), timeout: 400_000 });
-    await dialog.getByRole('button', { name: 'Back' }).click();
-
     await dialog.getByRole('button', { name: 'Close menu' }).click();
     await expect(dialog).toBeHidden();
   });

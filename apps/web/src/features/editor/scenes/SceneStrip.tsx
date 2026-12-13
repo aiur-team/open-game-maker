@@ -23,6 +23,8 @@ export function SceneStrip({
   onAvailabilityChange,
   preserveRun = false,
   beforeOpen,
+  revision,
+  onSceneOpen,
 }: {
   gameId: string;
   /** The running build; its scenarios are only offered while it runs. */
@@ -38,6 +40,8 @@ export function SceneStrip({
   preserveRun?: boolean;
   /** Finish saving the current scene before selecting another chip. */
   beforeOpen?(): Promise<boolean>;
+  revision?: number;
+  onSceneOpen?(): void;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const currentSearch = useRef(searchParams);
@@ -67,21 +71,24 @@ export function SceneStrip({
     return () => {
       current = false;
     };
-  }, [gameId, source]);
-  const open = scenes.find((card) =>
-    scene !== null ? card.id === scene : scenario !== null && card.scenario === scenario,
-  );
+  }, [gameId, source, revision]);
+  const open =
+    loaded.find((card) => card.id === scene) ??
+    (scenario !== null && (scene === null || scene === scenario)
+      ? scenes.find((card) => card.scenario === scenario)
+      : undefined);
   useEffect(() => {
     strip.current
       ?.querySelector('.scene-chip[aria-pressed="true"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }, [open?.id]);
+  }, [open?.id, open?.runtimeOnly]);
   const onOpen = async (card: SceneCard, add = false) => {
     const next = new URLSearchParams(searchParams);
-    next.set('scene', card.id);
-    if (card.scenario === undefined) {
-      if (!preserveRun) next.delete('scenario');
-    } else next.set('scenario', card.scenario);
+    if (card.runtimeOnly) next.delete('scene');
+    else next.set('scene', card.id);
+    next.delete('rev');
+    if (card.scenario !== undefined) next.set('scenario', card.scenario);
+    else if (!card.namedMap && !preserveRun) next.delete('scenario');
     if (next.toString() === searchParams.toString()) {
       onOpenChange?.(false);
       return;
@@ -89,10 +96,11 @@ export function SceneStrip({
     if (beforeOpen && (!(await beforeOpen()) || !strip.current || currentSearch.current !== searchParams)) return;
     if (add) setScenes((previous) => [...previous, card]);
     setSearchParams(next, { replace: true });
+    onSceneOpen?.();
     onOpenChange?.(false);
   };
 
-  if (!available) return null;
+  if (!available && !panelOpen) return null;
   return (
     <FocusZone id={EDITOR_FOCUS_ZONES.scenes} className="scene-strip-layer" domNavigation="horizontal">
       {!hideToggle && (!compactToggle || scenes.length > 0) && (
@@ -126,7 +134,7 @@ export function SceneStrip({
           const agent = isAgent(card.author);
           return (
             <button
-              key={card.id}
+              key={`${card.runtimeOnly ? 'scenario' : 'scene'}:${card.id}`}
               className="scene-chip"
               type="button"
               aria-pressed={card === open}

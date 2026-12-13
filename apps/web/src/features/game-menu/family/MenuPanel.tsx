@@ -13,6 +13,9 @@ export function MenuPanel({
   title,
   onBack,
   backRef,
+  editorClose,
+  closeRef,
+  editorLayout,
   className,
   wide,
   bare,
@@ -23,6 +26,9 @@ export function MenuPanel({
   title: string;
   onBack?(): void;
   backRef?: Ref<HTMLButtonElement>;
+  editorClose?(): void;
+  closeRef?: Ref<HTMLButtonElement>;
+  editorLayout?: boolean;
   className?: string;
   wide?: boolean;
   /** The child draws its own head (the bug composer). */
@@ -43,9 +49,9 @@ export function MenuPanel({
   useLayoutEffect(() => {
     const element = panel.current;
     // With Sound open the panel may be clamped to the screen, so only the closed root says where its top belongs.
-    if (!element || sub || element.querySelector('.mf-sound.is-on')) return;
+    if (!element || editorLayout || sub || element.querySelector('.mf-sound.is-on')) return;
     if (element.offsetHeight > 0) setRootHeight(element.offsetHeight);
-  }, [sub, children, viewport, rootHeight]);
+  }, [editorLayout, sub, children, viewport, rootHeight]);
   const top = rootHeight ? Math.max(10, Math.round((viewport - rootHeight) / 2)) : undefined;
 
   return (
@@ -60,8 +66,8 @@ export function MenuPanel({
       data-studio-menu-boundary
       style={
         {
-          '--mf-top': top === undefined ? undefined : `${top}px`,
-          height: sub ? rootHeight : undefined,
+          '--mf-top': editorLayout || top === undefined ? undefined : `${top}px`,
+          height: sub && !editorLayout ? rootHeight : undefined,
         } as React.CSSProperties
       }
     >
@@ -69,13 +75,18 @@ export function MenuPanel({
         children
       ) : (
         <>
-          <div className={`mf-head${onBack ? ' is-sub' : ''}`}>
+          <div className={`mf-head${onBack ? ' is-sub' : ''}${editorClose ? ' is-editor-root' : ''}`}>
             {onBack ? (
               <GlassOrb ref={backRef} size="sm" aria-label="Back" onClick={onBack}>
                 <Icon name="caretLeft" />
               </GlassOrb>
             ) : null}
             <h2>{title}</h2>
+            {editorClose ? (
+              <GlassOrb ref={closeRef} aria-label="Close menu" onClick={editorClose}>
+                <Icon name="close" />
+              </GlassOrb>
+            ) : null}
           </div>
           <div className="mf-body">{children}</div>
         </>

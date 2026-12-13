@@ -14,10 +14,12 @@ import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { CatalogueIcon, GlassButton, GlassOrb, GlassSheet, type AssetBrowserItem } from '../../components/glass';
 import type { EditorSessionState } from './session';
 import { DevPanelHost, type PanelChange } from './DevPanelHost';
+import type { ArenaControls } from './arena';
 import { HintStrip } from './HintStrip';
 import { Inspector, controlContext, type ControlContext } from './Inspector';
 import { EditorAssetPicker } from './EditorAssetPicker';
 import { editorAssetCatalogueUrl } from './asset-picker-navigation';
+import type { LightingPanelOptions } from './hd2d/Hd2dPanel';
 import type { InstanceCountChange } from './instanceCount';
 import { Palette } from './Palette';
 import { usePanelNavigation } from './panel-navigation';
@@ -41,11 +43,13 @@ type EditorChromeProps = {
   overrideKeys?: string[];
   baselineError?: string;
   onPanelAction?(id: string): void;
+  arena?: ArenaControls;
   onPanelRevert?(changes: readonly PanelChange[]): void;
   onPanelSave?(changes: readonly PanelChange[]): void;
   panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
-  captureLook?(): Promise<string | undefined>;
+  captureLook?(fresh?: boolean, signal?: AbortSignal): Promise<string | undefined>;
   compareRoot?: HTMLElement | null;
+  lighting?: LightingPanelOptions;
   onCommand(command: EditorCommand): void;
   onTool(tool: string): void;
   canChangeTool?(): boolean;
@@ -80,11 +84,13 @@ export function EditorChrome({
   overrideKeys,
   baselineError,
   onPanelAction,
+  arena,
   onPanelRevert,
   onPanelSave,
   panelState,
   captureLook,
   compareRoot,
+  lighting,
   onTool,
   canChangeTool,
   onUndo,
@@ -308,11 +314,13 @@ export function EditorChrome({
             document.body,
           )
         : null}
-      {manifest.editorPanels && defaults && onPanelAction && onPanelRevert && onPanelSave
+      {(manifest.editorPanels?.length || lighting) && defaults && onPanelAction && onPanelRevert && onPanelSave
         ? createPortal(
-            <div hidden={suspendEditorPortals}>
+            <div className="editor-panel-portal" hidden={suspendEditorPortals}>
               <DevPanelHost
-                panels={manifest.editorPanels}
+                panels={manifest.editorPanels ?? []}
+                palette={palette.items}
+                lighting={lighting}
                 panelState={panelState}
                 controls={allControls}
                 doc={session.doc}
@@ -332,6 +340,7 @@ export function EditorChrome({
                 onCommand={onCommand}
                 onInstanceCount={onInstanceCount}
                 onAction={onPanelAction}
+                arena={arena}
                 onRevert={onPanelRevert}
                 onSave={onPanelSave}
                 captureLook={captureLook}

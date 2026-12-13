@@ -1,92 +1,118 @@
-.dev-panel-host .dev-panel {
-  position: absolute;
-  z-index: 20;
-  right: max(0px, var(--safe-r));
-  bottom: 0;
-  width: min(420px, 100%);
-  max-height: min(100%, 760px);
-  border-radius: 26px 26px 0 0;
-  pointer-events: auto;
-  --ogm-dev-panel-footer-bottom: max(12px, var(--safe-b));
-}
-@media (max-width: 600px) and (orientation: portrait) {
-  .dev-panel-host .dev-panel {
-    right: 0;
-    left: 0;
-    width: auto;
-    max-height: 50%;
-  }
-}
-@media (orientation: landscape) and (max-height: 540px) {
-  .dev-panel-host .dev-panel {
-    width: min(340px, 100%);
-    max-height: 100%;
-    border-radius: 26px 0 0 26px;
-  }
-}
-
+/* Editor panels overlay the live game without intercepting input outside their controls. */
 .dev-panel-host {
   position: fixed;
   inset: 0;
   z-index: 18;
   pointer-events: none;
 }
-.dev-panel-host .dev-panel-picks {
+
+.dev-panel-picks {
   position: absolute;
   top: calc(var(--safe-t) + 66px);
   left: max(10px, var(--safe-l));
   pointer-events: auto;
 }
-.dev-panel-action-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
+
 .dev-panel-fields {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
 }
-.dev-compare {
-  position: absolute;
-  inset: 0;
-  z-index: 5;
-  overflow: hidden;
-  pointer-events: none;
+.dev-panel-fields:empty {
+  display: none;
 }
-.dev-compare-before {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+.ogm-dev-panel-visuals .dev-panel-fields {
+  gap: 8px;
 }
-.dev-compare-line {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  width: 2px;
-  margin-left: -1px;
-  background: var(--ink);
-  box-shadow: 0 0 12px var(--shadow-color-strong);
+
+.dev-panel-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
-.dev-compare .dev-compare-handle {
+
+.dev-arena-quick {
+  display: grid;
+  gap: 12px;
+}
+.dev-arena-spawns {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+.dev-arena-hero,
+.dev-arena-choice-row,
+.dev-arena-action-row,
+.dev-arena-classes {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.dev-arena-hero,
+.dev-arena-classes {
+  flex-wrap: wrap;
+}
+.dev-arena-action-row > *,
+.dev-arena-choice {
+  flex: 1;
+}
+.dev-arena-choice:has([aria-label='Placement']) {
+  flex: 1.3;
+}
+.dev-arena-side {
   position: absolute;
-  top: 50%;
-  translate: -50% -50%;
-  touch-action: none;
+  left: max(66px, calc(var(--safe-l) + 66px));
+  right: max(350px, calc(var(--safe-r) + 350px));
+  bottom: max(8px, var(--safe-b));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  padding: 6px;
   pointer-events: auto;
 }
-.dev-compare-tag {
-  position: absolute;
-  top: calc(var(--safe-t, 0px) + 66px);
-}
-.dev-compare-tag.is-saved {
-  left: 120px;
-}
-.dev-compare-tag.is-now {
-  right: 12px;
+
+@media (orientation: landscape) and (max-height: 540px) {
+  .dev-panel-picks {
+    --editor-picks-top: max(8px, var(--safe-t, 0px));
+    top: var(--editor-picks-top);
+    left: max(8px, var(--safe-l, 0px));
+    max-height: calc(100% - var(--editor-picks-top) - max(8px, var(--safe-b, 0px)));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  body:has(.studio-back-button:not([hidden])) .dev-panel-picks {
+    --editor-picks-top: calc(var(--safe-t, 0px) + 66px);
+  }
+
+  body:has(.editor-panel-portal:not([hidden]) .ogm-dev-panel-arena) .app-chrome .studio-menu-control {
+    top: calc(var(--safe-t, 0px) + 8px);
+    right: calc(var(--safe-r, 0px) + 10px);
+    width: var(--ogm-orb-sm);
+    height: var(--ogm-orb-sm);
+  }
+
+  body:has(.editor-panel-portal:not([hidden]) .ogm-dev-panel-arena) .app-chrome .studio-menu-button {
+    width: 100%;
+    height: 100%;
+  }
+
+  .ogm-dev-panel-arena > .ogm-dev-panel-header {
+    min-height: calc(var(--safe-t, 0px) + var(--ogm-orb-sm) + 12px);
+    padding-inline-end: calc(var(--ogm-orb-sm) + 18px);
+  }
+
+  .dev-panel-host .ogm-glass-pane.ogm-dev-panel-visuals[data-expanded='true'] {
+    top: calc(var(--safe-t, 0px) + 70px);
+    height: auto;
+  }
+
+  .dev-panel-fields {
+    gap: 6px;
+  }
 }

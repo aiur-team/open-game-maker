@@ -86,7 +86,15 @@ describe('EditorChrome', () => {
     };
     render(
       <PanelNavigationContext.Provider
-        value={{ chat: vi.fn(), closeChat: vi.fn(), map: vi.fn(), closeMap: vi.fn(), openChat }}
+        value={{
+          chat: vi.fn(),
+          closeChat: vi.fn(),
+          map: vi.fn(),
+          closeMap: vi.fn(),
+          openChat,
+          mapOpen: false,
+          chatOpen: false,
+        }}
       >
         <EditorChrome
           gameId="game"
