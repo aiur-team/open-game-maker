@@ -1,6 +1,6 @@
 import { snapshotPlayLink, type SaveData } from '@ogm/contracts/browser';
 
-import { createPlaySnapshot, getPlaySnapshot } from '../../features/editor/api';
+import { createPlaySnapshot, getPlaySnapshot, type DesignSnapshot } from '../../features/editor/api';
 import { shareInvite } from '../../features/room/share';
 import { pushToast } from '../../lib/notify/slice';
 
@@ -22,6 +22,12 @@ export function markSnapshotOpen(id: string, state: SnapshotOpenState['state']):
   window.__ogmSnapshot = { id, state };
 }
 
+export function failSnapshotOpen(id: string): void {
+  if (window.__ogmSnapshot?.id === id && window.__ogmSnapshot.state === 'failed') return;
+  markSnapshotOpen(id, 'failed');
+  pushToast('This snapshot cannot open on this version');
+}
+
 /**
  * Frame options that boot `?snapshot=<id>` (#2330): the snapshot's payload is the startup restore, in place of the
  * player's auto save. A payload one schema older goes through the game's `migrate`; anything else the SDK refuses and
@@ -30,20 +36,19 @@ export function markSnapshotOpen(id: string, state: SnapshotOpenState['state']):
 export function snapshotRestoreOptions(
   gameId: string,
   snapshotId: string,
-  resumeAfterStartup: () => boolean,
-  onLoaded?: () => void,
+  buildId: string,
+  onRestored?: () => void,
+  continuation?: SaveData<unknown>,
 ) {
   return {
     startupRestore: async (): Promise<SaveData<unknown>> => {
-      const { save } = await getPlaySnapshot(gameId, snapshotId);
-      onLoaded?.();
-      return save;
+      const snapshot = await getPlaySnapshot(gameId, snapshotId);
+      if (snapshot.buildId !== buildId) throw new Error('snapshot_build_mismatch');
+      return continuation ?? snapshot.save;
     },
-    onStartupRestoreError: () => {
-      markSnapshotOpen(snapshotId, 'failed');
-      pushToast('This snapshot cannot open on this version');
-    },
-    resumeAfterStartup,
+    failStartupOnRestoreError: true,
+    onStartupRestored: onRestored,
+    onStartupRestoreError: () => failSnapshotOpen(snapshotId),
   };
 }
 
@@ -59,6 +64,10 @@ export async function captureSnapshot(input: {
   buildId: string;
   name: string;
   capture(): Promise<SaveData<unknown>>;
+  sourceSnapshotId?: string;
+  editorDesign?: DesignSnapshot;
+  playingDesign?: DesignSnapshot;
+  snapshotPermit?: string;
   origin?: string;
 }): Promise<string> {
   const save = await input.capture();
@@ -66,6 +75,10 @@ export async function captureSnapshot(input: {
     buildId: input.buildId,
     name: input.name.trim().slice(0, 80) || 'Snapshot',
     save,
+    ...(input.sourceSnapshotId ? { sourceSnapshotId: input.sourceSnapshotId } : {}),
+    ...(input.editorDesign ? { editorDesign: input.editorDesign } : {}),
+    ...(input.playingDesign ? { playingDesign: input.playingDesign } : {}),
+    ...(input.snapshotPermit ? { snapshotPermit: input.snapshotPermit } : {}),
   });
   return snapshotPlayLink(input.origin ?? window.location.origin, snapshot);
 }

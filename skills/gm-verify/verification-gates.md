@@ -86,4 +86,6 @@ Run `gm look score` and `gm look judge` on your changed screens against their ta
 
 For a review card Play link, run `gm qa review-play <exact-play-url> --storage-state <qa-state> --json`: WebKit at 390×844, 3× with touch is the gate. It fails a link whose game did not start its `scenario=`, and a snapshot link (`?build=<id>&snapshot=<id>`, the link "Share this moment" and bug reports carry) that did not land at its moment; `scenarioUnchecked` (a build that declares no scenarios) goes on the card as a limitation. A missing or failed WebKit result is not a pass; Chromium is supplemental. The reported DOM image bytes estimate excludes canvas, CSS images and GPU textures.
 
+Snapshot links that include unpublished editor changes require draft access to the game, which includes QA accounts. Verify with the account that will use the card.
+
 Pixel-art canvases: `gm look shell` reports the device-pixel scale at each captured screen, including 390×844 at DPR 3, tablet and desktop. A fractional scale fails the capture; use `fitIntegerPixels` and redraw at its reported scale. A canvas absent from the capture is unchecked.

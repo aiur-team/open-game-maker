@@ -170,10 +170,6 @@
   max-width: 320px;
   padding: 8px;
 }
-.ui-demo-toast {
-  justify-self: start;
-  padding: 12px 18px;
-}
 .ui-demo-chat {
   display: flex;
   flex-direction: column;

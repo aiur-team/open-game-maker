@@ -2,11 +2,17 @@ export { HOST_BUTTONS, hostButtonSchema, type HostButton } from './input.js';
 export {
   PAD_INPUT_SETS,
   RESERVED_HOST_BUTTONS,
+  portablePadButtonSchema,
   portableInputSetSchema,
   resolveHostButton,
   textEntryKindSchema,
 } from './portable-input.js';
-export { portableManifestSchema, type PortableManifest } from './portable-manifest.js';
+export {
+  portableManifestSchema,
+  portableRenderSchema,
+  portableRomSchema,
+  type PortableManifest,
+} from './portable-manifest.js';
 export {
   PROFILES,
   capabilitySchema,
