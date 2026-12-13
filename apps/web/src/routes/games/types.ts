@@ -48,7 +48,7 @@ export type GameSummary = {
   tagline?: string;
   tags?: string[];
   /** Play-data stats; a stat the game has no data for is absent. */
-  stats?: { plays?: number; version?: string };
+  stats?: { rating?: number; plays?: number; version?: string };
   choices?: { genre?: string[]; vibe?: string[] };
 };
 
@@ -86,6 +86,12 @@ const TAG_ICONS: Record<string, string> = {
   multiplayer: 'party',
 };
 
+const PENCIL_TAGS = new Set(['pencil', 'sketch']);
+
+export function tagArtwork(key: string): string {
+  return PENCIL_TAGS.has(key) ? 'edit' : key;
+}
+
 /** Genre labels can come from creators; unknown labels use the existing generic icon. */
 export function genreIcon(name: string): string {
   const key = name
@@ -93,5 +99,5 @@ export function genreIcon(name: string): string {
     .toLowerCase()
     .replace(/[\s-]+/g, ' ');
   if (Object.hasOwn(TAG_ICONS, key)) return TAG_ICONS[key]!;
-  return Object.hasOwn(ICONS, key) ? key : 'other';
+  return Object.hasOwn(ICONS, tagArtwork(key)) ? key : 'other';
 }

@@ -4,7 +4,7 @@ export type BuildJsonResult =
 /** Fetch a newly published build's JSON, allowing time for the host to expose it. */
 export async function fetchBuildJson(
   url: URL,
-  options: { fetcher?: typeof fetch; sleep?: (ms: number) => Promise<void> } = {},
+  options: { fetcher?: typeof fetch; sleep?: (ms: number) => Promise<void>; scopedRelease?: boolean } = {},
 ): Promise<BuildJsonResult> {
   const fetcher = options.fetcher ?? fetch;
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
@@ -12,7 +12,11 @@ export async function fetchBuildJson(
   let failure: 'host' | 'artifact' = 'host';
   for (let attempt = 0; attempt < 5; attempt += 1) {
     try {
-      const response = await fetcher(url, { signal: AbortSignal.timeout(10_000), cache: 'no-store' });
+      const response = await fetcher(url, {
+        signal: AbortSignal.timeout(10_000),
+        cache: 'no-store',
+        ...(options.scopedRelease ? { redirect: 'error' } : {}),
+      });
       if (response.ok) {
         try {
           return { value: await response.json() };
@@ -26,9 +30,15 @@ export async function fetchBuildJson(
                 : String(error);
         }
       } else {
-        // Games-host also hides denied grants as 404, so that response cannot prove an artifact is missing.
+        // A denied grant also returns 404. Only the scoped games host can attest that a file is missing.
+        const confirmedMissing =
+          options.scopedRelease &&
+          response.status === 404 &&
+          response.headers.get('x-ogm-artifact-status') === 'missing';
         failure =
-          [401, 403, 404, 408, 425, 429].includes(response.status) || response.status >= 500 ? 'host' : 'artifact';
+          !confirmedMissing && ([401, 403, 404, 408, 425, 429].includes(response.status) || response.status >= 500)
+            ? 'host'
+            : 'artifact';
         cause = `HTTP ${response.status} ${response.statusText}`.trim();
       }
     } catch (error) {

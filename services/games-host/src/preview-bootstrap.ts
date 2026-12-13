@@ -11,7 +11,8 @@ export const PREVIEW_BOOTSTRAP = `(() => {
     clear() { entries.clear(); },
   };
   for (const [key, value] of [['caches', undefined], ['indexedDB', undefined], ['localStorage', local]]) {
-    try { Object.defineProperty(window, key, { value, configurable: false }); } catch {}
+    // The Mini realm replaces these fallbacks with named unsupported API errors.
+    try { Object.defineProperty(window, key, { value, configurable: true }); } catch {}
   }
   window.fetch = window.fetch.bind(window);
   try { Object.defineProperty(navigator, 'locks', { value: undefined, configurable: false }); } catch {}

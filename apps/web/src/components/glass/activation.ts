@@ -1,13 +1,5 @@
 import type { ButtonHTMLAttributes, KeyboardEvent, MouseEventHandler } from 'react';
 
-/** The shell consumes Enter for spatial navigation, including injected gamepad confirm. */
-export function glassEnterActivation(event: KeyboardEvent<HTMLButtonElement>): void {
-  if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;
-  event.preventDefault();
-  event.stopPropagation();
-  if (!event.repeat) event.currentTarget.click();
-}
-
 /** ARIA-disabled controls stay focusable but must not activate or bubble a click. */
 export function glassActivation(
   disabled: ButtonHTMLAttributes<HTMLButtonElement>['aria-disabled'],
@@ -21,4 +13,23 @@ export function glassActivation(
     }
     onClick?.(event);
   };
+}
+
+/** Activate a focused control before the app's spatial navigation consumes Enter. */
+export function activateGlassOnEnter(event: KeyboardEvent): void {
+  if (
+    event.key !== 'Enter' ||
+    event.nativeEvent.isComposing ||
+    event.defaultPrevented ||
+    event.altKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    event.shiftKey
+  )
+    return;
+  const control = event.target;
+  if (!(control instanceof HTMLElement) || !control.matches('button:not(:disabled), a[href]')) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (!event.repeat && control.getAttribute('aria-disabled') !== 'true') control.click();
 }

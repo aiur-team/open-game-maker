@@ -1,13 +1,12 @@
 import { resolve } from 'node:path';
 
-import type { Tier } from '@ogm/contracts';
+import { webTierSchema } from '@ogm/contracts';
 import { isLoopbackUrl } from '@ogm/gm-verify/server';
 
 import { EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import { loadBudgetOverrides, niceCapture } from '../run/index.js';
 
-const TIERS = ['mobile', 'desktop', 'low'] as const;
 const BROWSERS = ['chromium', 'webkit'] as const;
 
 type Verify = typeof import('@ogm/gm-verify');
@@ -48,9 +47,9 @@ export const command: GmCommand = {
     if (flags.frames) return frames(ctx, flags, supplied, cpu ?? 1);
     if (typeof flags.browser === 'string' && flags.browser !== 'chromium')
       throw new UsageError('--browser applies to --frames only', 'gm perf --frames --browser webkit');
-    if (!TIERS.includes(flags.tier as (typeof TIERS)[number]))
-      throw new UsageError('--tier must be mobile, desktop or low', 'gm perf --tier mobile');
-    const tier = flags.tier as Tier;
+    const parsedTier = webTierSchema.safeParse(flags.tier);
+    if (!parsedTier.success) throw new UsageError('--tier must be mobile, desktop or low', 'gm perf --tier mobile');
+    const tier = parsedTier.data;
     const verify = await import('@ogm/gm-verify');
     const budgetOverrides = loadBudgetOverrides(ctx, flags.budgets, verify.readBudgetOverrides, 'perf');
 

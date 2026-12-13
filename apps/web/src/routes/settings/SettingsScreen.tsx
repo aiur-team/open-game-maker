@@ -12,6 +12,7 @@ import { ConfirmButtonSetting } from '../../features/settings/ConfirmButtonSetti
 import { SettingsResources } from './SettingsResources';
 import { SettingsAccount } from './SettingsAccount';
 import { SettingsActivity } from './SettingsActivity';
+import { SettingsDevicesRow } from './SettingsDevices';
 import { SettingsPage } from './SettingsPage';
 
 export function SettingsScreen() {
@@ -36,7 +37,7 @@ export function SettingsScreen() {
     return () => window.removeEventListener('storage', sync);
   }, []);
 
-  if (location.pathname.replace(/\/$/, '') === '/settings/energy') return <Outlet />;
+  if (/^\/settings\/(?:energy|devices)\/?$/u.test(location.pathname)) return <Outlet />;
 
   return (
     <SettingsPage title="Settings" back="/all">
@@ -67,6 +68,7 @@ export function SettingsScreen() {
       <div className="settings-column">
         <div className="settings-group">
           <SettingsResources />
+          <SettingsDevicesRow />
           <SettingsActivity />
         </div>
         <GlassMenuItem

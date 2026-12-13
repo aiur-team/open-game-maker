@@ -820,6 +820,44 @@ it('stages only the rights-checked files pinned by this game for publish', async
   ).rejects.toThrow('has no trusted per-game authorization');
 });
 
+it('refuses shared blobs from standalone hook builds while retaining folder staging', async () => {
+  const world = await instance();
+  const gameDir = await game(join(world.gamesDir, 'fork'), 'fork', [entry('t3:fork/hero-edit', 'made-bytes')]);
+  const staged = tempDir('publish-hook-assets-');
+  const args = process.argv;
+  const runStager = async (directory: string, destination: string, blobRoot: string, flags: string[]) => {
+    // The trusted host invokes this module as an executable.
+    vi.resetModules();
+    process.argv = [...args.slice(0, 2), directory, destination, world.assetsRoot, blobRoot, 'public', ...flags];
+    await import('../src/publish-assets-helper.js');
+  };
+  const storeOf = (directory: string) =>
+    new FsBlobStore({
+      root: join(staged, directory, 'blob-store'),
+      signingKey: 'unused',
+      publicOrigin: 'http://127.0.0.1',
+    });
+  vi.stubEnv('HOME', staged);
+  try {
+    const plain = join(staged, 'plain');
+    mkdirSync(plain);
+    await runStager(plain, join(staged, 'asset-free'), '', ['--standalone']);
+    expect(existsSync(join(staged, 'asset-free/packs'))).toBe(true);
+    await expect(runStager(gameDir, join(staged, 'root'), '', ['--standalone'])).rejects.toThrow(
+      'has no trusted per-game authorization',
+    );
+    expect(await storeOf('root').head(`sha256:${world.made}`)).toBeNull();
+    await expect(runStager(gameDir, join(staged, 'root'), world.blobRoot, ['--standalone'])).rejects.toThrow(
+      'publish asset staging needs',
+    );
+    await runStager(gameDir, join(staged, 'folder'), world.blobRoot, []);
+    expect(await storeOf('folder').head(`sha256:${world.made}`)).toMatchObject({ mime: 'image/png', bytes: 10 });
+  } finally {
+    process.argv = args;
+    vi.unstubAllEnvs();
+  }
+});
+
 it('can plan pinned files without scanning pack metadata for publish', async () => {
   const { planUsed } = await import('../src/assets-export/plan.js');
   const { loadIndex } = await import('@ogm/asset-cards');

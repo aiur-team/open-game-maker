@@ -15,7 +15,11 @@ export type GamepadSnapshot = {
 };
 
 type Dir = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
-type PadState = { buttons: boolean[]; held: Partial<Record<Dir, { since: number; last: number }>> };
+type PadState = {
+  buttons: boolean[];
+  held: Partial<Record<Dir, { since: number; last: number }>>;
+  menuHandledStart?: boolean;
+};
 
 const DEAD_ZONE = 0.5;
 const REPEAT_AFTER = 400;
@@ -44,6 +48,10 @@ export function hasSeenGamepad(): boolean {
   return seenGamepad;
 }
 
+export function menuHandledStart(deviceIndex: number): boolean {
+  return pads.get(deviceIndex)?.menuHandledStart === true;
+}
+
 export function startGamepadPoller(): () => void {
   let raf = 0;
   let stopped = false;
@@ -67,8 +75,10 @@ export function startGamepadPoller(): () => void {
 }
 
 function poll(t: number, confirmSetting: PlayerSettings['confirmButton']): void {
+  const connected = new Set<number>();
   for (const pad of navigator.getGamepads?.() ?? []) {
     if (!pad) continue;
+    connected.add(pad.index);
     seenGamepad = true;
     const snapshot: GamepadSnapshot = {
       index: pad.index,
@@ -78,16 +88,17 @@ function poll(t: number, confirmSetting: PlayerSettings['confirmButton']): void 
     };
     subscribers.forEach((cb) => cb(snapshot));
 
-    const state = pads.get(pad.index) ?? { buttons: [], held: {} };
+    const state: PadState = pads.get(pad.index) ?? { buttons: [], held: {} };
     pads.set(pad.index, state);
     const pressed = snapshot.buttons.map((b) => b.pressed);
+    if (!pressed[START_BUTTON]) state.menuHandledStart = false;
     if (!playMode) {
       const confirm = resolveConfirm(matchProfile(pad.id), confirmSetting);
       pressed.forEach((down, i) => {
         if (!down || state.buttons[i]) return;
         if (i === SOUTH_BUTTON) press(confirm === 'south' ? 'Enter' : 'Escape');
         else if (i === EAST_BUTTON) press(confirm === 'east' ? 'Enter' : 'Escape');
-        else if (i === START_BUTTON) press('Escape');
+        else if (i === START_BUTTON) state.menuHandledStart = press('Escape');
         else if (ZONE_BUTTONS[i]) window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: ZONE_BUTTONS[i] }));
       });
       directions(snapshot, pressed, state, t);
@@ -96,6 +107,7 @@ function poll(t: number, confirmSetting: PlayerSettings['confirmButton']): void 
     }
     state.buttons = pressed;
   }
+  for (const index of pads.keys()) if (!connected.has(index)) pads.delete(index);
 }
 
 function directions(snapshot: GamepadSnapshot, pressed: boolean[], state: PadState, t: number): void {
@@ -123,7 +135,7 @@ function directions(snapshot: GamepadSnapshot, pressed: boolean[], state: PadSta
   }
 }
 
-function press(key: string): void {
+function press(key: string): boolean {
   const target = document.activeElement ?? document.body;
   const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
   target.dispatchEvent(event);
@@ -136,4 +148,5 @@ function press(key: string): void {
   ) {
     target.click();
   }
+  return event.defaultPrevented;
 }

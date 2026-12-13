@@ -1,9 +1,12 @@
+import { gameManifestSchema } from '@ogm/contracts/game';
 import { describe, expect, it, vi } from 'vitest';
 
+import { createCounterGame } from '../test/fixtures/counter-game.js';
 import {
   createLuantiAdapter,
   detectLuantiFeatures,
   loadLuantiRuntime,
+  luantiManifestFields,
   missingLuantiFeatures,
   type LuantiAdapter,
   type LuantiMemory,
@@ -44,6 +47,9 @@ function runtime(
     deferFs?: boolean;
     zipChunks?: number[][];
     deferZip?: boolean;
+    exitSaveStatus?: number;
+    deferExitSave?: boolean;
+    zipError?: string;
   } = {},
 ) {
   const buffer = new ArrayBuffer(8192);
@@ -82,14 +88,16 @@ function runtime(
             if (options.exitBeforeFrame) cb.emloop_exited(1);
             else cb.irrlicht_first_frame();
           }
-          if (name === 'emloop_zip_world') {
+          const exitSave = name === 'emloop_request_exit_and_zip_world';
+          if (name === 'emloop_zip_world' || exitSave) {
             const chunks = options.zipChunks ?? [options.zip ?? [8, 9]];
             for (const bytes of chunks) {
               heap.set(bytes, 16);
               cb.emloop_world_zip_chunk(args[0] as number, 16, bytes.length);
               heap.fill(0, 16, 16 + bytes.length);
             }
-            if (!options.deferZip) cb.emloop_world_zip_done(args[0] as number, null);
+            if (!options.deferZip) cb.emloop_world_zip_done(args[0] as number, options.zipError ?? null);
+            if (exitSave && !options.deferExitSave) cb.emloop_exited(options.exitSaveStatus ?? 0);
           }
         });
       },
@@ -102,6 +110,13 @@ function launchCalls(calls: { name: string }[]) {
 }
 
 describe('Luanti adapter', () => {
+  it('preserves pinned runtime requirements when the host parses a game manifest', () => {
+    const { manifest } = createCounterGame().module;
+    const parsed = gameManifestSchema.parse({ ...manifest, ...luantiManifestFields });
+    expect(parsed.wasmRuntime).toEqual({ family: 'emscripten', threads: true, webgl2: true });
+    expect(parsed.luantiRuntime).toEqual({ jspi: true, offscreenCanvas: true, initialMemoryBytes: 2_013_265_920 });
+  });
+
   it('detects browser features and refuses to load an unsupported runtime', () => {
     const scope = {
       crossOriginIsolated: true,
@@ -207,6 +222,10 @@ describe('Luanti adapter', () => {
     expect(fixture.calls).toEqual([]);
   });
 
+  it('rejects a world name that the native importer treats as archive metadata', () => {
+    expect(() => createLuantiAdapter({ ...config, worldName: '__MACOSX' })).toThrow('archive metadata');
+  });
+
   it.each([{ worldName: 'different' }, { exists: 1 }])(
     'discards an unexpected or existing world (%j)',
     async (options) => {
@@ -225,6 +244,58 @@ describe('Luanti adapter', () => {
     const check = fixture.calls.find((call) => call.name === 'emloop_upload_world_check')!;
     adapter.callbacks.emloop_upload_world_checked(check.args[0] as number, 'world', 0, null);
     expect(fixture.calls.at(-1)).toEqual({ name: 'emloop_upload_world_discard', args: [check.args[0]] });
+  });
+
+  it('exports a version-bound save after the archive and clean shutdown are both reported', async () => {
+    const adapter = createLuantiAdapter(config);
+    const fixture = runtime(adapter, { zipChunks: [[2], [3, 4]], deferExitSave: true });
+    await adapter.launch(fixture.memory, features, packs);
+
+    const reported = vi.fn();
+    const saving = adapter.exitAndCapture().then(reported);
+    await expect(adapter.exitAndCapture()).rejects.toThrow('not available');
+    await expect(adapter.capture(async (capture) => capture())).rejects.toThrow('not available');
+    expect(reported).not.toHaveBeenCalled();
+    expect(fixture.calls.at(-1)).toEqual({ name: 'emloop_request_exit_and_zip_world', args: [1, 'world'] });
+
+    // Duplicate zip callbacks must not replace the completed native result.
+    adapter.callbacks.emloop_world_zip_done(1, 'late error');
+    adapter.callbacks.emloop_exited(0);
+    await saving;
+    expect(reported).toHaveBeenCalledWith({
+      format: 1,
+      gameId: config.gameId,
+      gameRevision: config.gameRevision,
+      engineRevision: config.engineRevision,
+      worldName: config.worldName,
+      bytes: new Uint8Array([2, 3, 4]),
+    });
+    expect(fixture.memory.free).toHaveBeenCalledWith(
+      fixture.calls.find((call) => call.name === 'emloop_invoke_main')!.args[1],
+    );
+  });
+
+  it.each([
+    [{ exitSaveStatus: 1 }, 'Luanti exited (1)'],
+    [{ deferZip: true }, 'without an archive'],
+    [{ zipError: 'read failed' }, 'read failed'],
+    [{ zip: Array<number>(11).fill(1) }, 'exceeds the save limit'],
+  ] as const)('rejects an incomplete or unsuccessful exit save (%j)', async (options, message) => {
+    const adapter = createLuantiAdapter(config);
+    const { memory } = runtime(adapter, options);
+    await adapter.launch(memory, features, packs);
+    await expect(adapter.exitAndCapture()).rejects.toThrow(message);
+    await expect(adapter.exitAndCapture()).rejects.toThrow('not available');
+  });
+
+  it('times out and refuses to reuse the port when confirmed exit never arrives', async () => {
+    const adapter = createLuantiAdapter({ ...config, timeoutMs: 20 });
+    const { memory } = runtime(adapter, { deferExitSave: true });
+    await adapter.launch(memory, features, packs);
+    await expect(adapter.exitAndCapture()).rejects.toThrow('exit-zip timed out');
+    expect(() => adapter.requestExit()).toThrow('not available');
+    adapter.callbacks.emloop_exited(0);
+    await expect(adapter.exitAndCapture()).rejects.toThrow('not available');
   });
 
   it('copies zip chunks while the caller holds a quiescent world and preserves compatibility metadata', async () => {

@@ -19,8 +19,8 @@ import sharp from 'sharp';
 import { SCENARIO_NAME } from '@ogm/contracts';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { workspaceRoot } from '../../outbox.js';
-import { inventoryFile } from '../../decision-inventory.js';
-import { reviewScreens, SCREEN } from '../../look/screens.js';
+import { inventoryFile, inventoryGameSlug, namedGameIsRoot } from '../../decision-inventory.js';
+import { DECISIONS, reviewScreens, SCREEN } from '../../look/screens.js';
 import { captureDesign, designFile, designUrl, designWidth, serveDesign } from '../../look/parity-design.js';
 import { captureLive } from '../../look/parity-live.js';
 import { scoreParityFrame, type ParityReport } from '../../look/parity-parts.js';
@@ -83,19 +83,27 @@ export const command: GmCommand = {
     const root = workspaceRoot(ctx.cwd);
     if (flags.app) return appParity(ctx, root, screen, sizes, flags);
     if (typeof slug !== 'string') throw new UsageError('provide a game', 'gm help design parity');
-    const game = resolve(root, 'games', slug);
+    const standalone = existsSync(join(root, 'package.json')) && namedGameIsRoot(root, slug);
+    const game = standalone ? root : resolve(root, 'games', slug);
+    if (standalone) {
+      if (typeof flags.build !== 'string')
+        throw new UsageError('standalone game parity needs a published build', 'pass --build <id>');
+      if (existsSync(join(root, '.gm', 'context', 'preview.json')) && inventoryGameSlug(root, game) !== slug)
+        throw new UsageError(
+          'requested game does not match the scoped preview game',
+          'pass the registered --game slug',
+        );
+    }
+    const decisions = relative(root, join(game, DECISIONS));
     const entry = reviewScreens(game).find((item) => item.name === screen);
     if (!entry?.source || !entry.target)
-      throw new UsageError(
-        'screen needs an approved target and design source',
-        `record both in games/${slug}/review/decisions.json`,
-      );
+      throw new UsageError('screen needs an approved target and design source', `record both in ${decisions}`);
     if (entry.scenario && !SCENARIO_NAME.test(entry.scenario))
-      throw new UsageError('invalid scenario', `fix games/${slug}/review/decisions.json`);
+      throw new UsageError('invalid scenario', `fix ${decisions}`);
     const target = resolve(game, entry.target),
       source = resolve(game, entry.source);
     if (!existsSync(target) || !existsSync(source))
-      throw new UsageError('target or design source is missing', `fix games/${slug}/review/decisions.json`);
+      throw new UsageError('target or design source is missing', `fix ${decisions}`);
     const hash = (path: string) => createHash('sha256').update(readFileSync(path)).digest('hex');
     const sourceHash = hash(source),
       targetHash = hash(target);
@@ -147,7 +155,7 @@ export const command: GmCommand = {
         designServer = await serveDesign(root);
         const design = designUrl(designServer.url, root, source);
         const errors = new Set<string>();
-        const recorded = parityExceptions(root, slug, screen);
+        const recorded = parityExceptions(root, slug, screen, standalone);
         for (const error of recorded.errors) errors.add(error);
         for (const { id, quote } of recorded.exceptions) ctx.out(`parity exception ${id}: "${quote}"`);
         let live = '',
@@ -328,7 +336,7 @@ export const command: GmCommand = {
         );
         if (offDesign.length)
           ctx.out(
-            `a difference the creator approved needs parity_exception for "${screen}" on an answered decision in ${relative(root, inventoryFile(root, slug))}, or on the entry that already records the approval`,
+            `a difference the creator approved needs parity_exception for "${screen}" on an answered decision in ${relative(root, inventoryFile(root, slug, standalone))}, or on the entry that already records the approval`,
           );
         return report.pass ? EXIT.ok : EXIT.failed;
       } finally {

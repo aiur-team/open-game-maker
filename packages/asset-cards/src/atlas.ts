@@ -323,6 +323,7 @@ export function searchAtlasPage(
   includeTotal = true,
   allowedRows?: number[],
   excludedRows?: number[],
+  sort?: 'az' | 'za',
 ): { cards: ResolvedCard[]; total: number } {
   if (query.excludeAiGenerated) return { cards: [], total: 0 };
   if (allowedRows?.length === 0) return { cards: [], total: 0 };
@@ -344,6 +345,7 @@ export function searchAtlasPage(
       includeTotal,
       allowedRows,
       excludedRows,
+      sort,
     );
     const files = storageFiles(db);
     return { cards: rows.map((row) => atlasCard(row, collection, files)), total };
@@ -474,7 +476,11 @@ export function buildAtlasDatabase(path: string, input: AtlasDatabaseInput): voi
         'storage_files',
         JSON.stringify(input.storageFiles),
       );
-      db.exec("COMMIT; INSERT INTO sprites_fts(sprites_fts) VALUES ('optimize');");
+      db.exec(`
+        COMMIT;
+        CREATE INDEX sprites_caption ON sprites (caption COLLATE NOCASE);
+        INSERT INTO sprites_fts(sprites_fts) VALUES ('optimize');
+      `);
       const count = db.prepare('SELECT count(*) AS count FROM sprites').get() as { count: number };
       if (count.count !== input.captions.length) throw new Error('Atlas SQLite row count does not match input');
     } catch (error) {

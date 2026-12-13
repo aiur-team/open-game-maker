@@ -31,7 +31,9 @@ export function bindControlSet({
 }): BoundControls {
   if (!set) {
     const mapping = defaultGamepadMapping(declared);
-    for (const [action, binding] of Object.entries(explicit ?? {})) if (binding) mapping[action] = binding;
+    for (const [action, binding] of Object.entries(explicit ?? {})) {
+      if (binding && Object.hasOwn(declared, action)) mapping[action] = binding;
+    }
     return { actions: declared, mapping, degraded: [] };
   }
 

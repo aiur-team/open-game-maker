@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 /** A phone-sized frame whose game declares a stick and three buttons, as Dusk Helm's does. */
-function phoneFrame(options: Pick<GameFrameOptions, 'inputProfile' | 'onSystemButton'> = {}) {
+function phoneFrame(options: Pick<GameFrameOptions, 'inputProfile' | 'onSystemButton' | 'inputMapping'> = {}) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
   const container = document.createElement('div');
   document.body.append(container);
@@ -48,21 +48,34 @@ const manifest = {
   inputs: { actions: { move: 'stick', attack: 'button', use: 'button', cast: 'button', block: 'button' } },
 };
 
-it('tracks the claimed controller profile and resets the binding profile after disconnect', () => {
+it('uses the first D-pad press on a detected controller and resets the profile after disconnect', () => {
+  const buttons = Array.from({ length: 17 }, (_, index) => ({
+    pressed: index === 12,
+    touched: index === 12,
+    value: Number(index === 12),
+  }));
   const deck = {
     index: 0,
     id: 'Steam Deck (STANDARD GAMEPAD Vendor: 28de Product: 11ff)',
     connected: true,
     axes: [0, 0, 0, 0],
-    buttons: [{ pressed: true, touched: true, value: 1 }],
+    buttons,
   };
   let pads = [deck];
   vi.stubGlobal('navigator', { getGamepads: () => pads });
-  const { frame } = phoneFrame();
+  const { frame, game } = phoneFrame();
   try {
+    game('ready', { protocol: 1, manifest, marks: [] });
+    const onFrame = vi.fn();
+    frame.gamepads.onFrame(onFrame);
     expect(frame.inputProfile().id).toBe('generic-standard');
     frame.gamepads.poll(0);
     expect(frame.inputProfile().id).toBe('steam-deck');
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        actions: expect.objectContaining({ move: { x: 0, y: -1 } }),
+      }),
+    );
     pads = [];
     frame.gamepads.poll(16);
     expect(frame.inputProfile().id).toBe('generic-standard');
@@ -81,7 +94,7 @@ it('uses the shipped Miyoo profile dedicated Menu as another host Pause input', 
     buttons[16] = { pressed: true, touched: true, value: 1 };
     frame.gamepads.poll(16);
     frame.gamepads.poll(32);
-    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause');
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'menu' });
   } finally {
     frame.dispose();
   }
@@ -287,12 +300,16 @@ it.each([
   ['generic-standard', 'south', 'east', 'jump', 'use'],
   ['miyoo-mini-flip', 'east', 'south', 'use', 'jump'],
 ])('publishes the %s default menu mapping once for an unchanged layout', (profile, confirm, back, ok, cancel) => {
-  const { frame, game } = phoneFrame({ inputProfile: profileById(profile) });
+  const { frame, game } = phoneFrame({
+    inputProfile: profileById(profile),
+    inputMapping: { gamepad: { removedAction: 'east' } },
+  });
   const send = vi.spyOn(frame.bridge, 'send');
   game('ready', {
     protocol: 1,
     manifest: { inputs: { actions: { move: 'stick', jump: 'button', attack: 'button', use: 'button' } } },
     marks: [],
+    hostInput: true,
   });
   game('host.controls', { layout: 'gameplay' });
   game('host.controls', { layout: 'gameplay' });
@@ -311,7 +328,7 @@ it.each([
   frame.dispose();
 });
 
-it('releases held controls before publishing a live confirm override', () => {
+it('waits for a held, previously unmapped button to be released before it can confirm', () => {
   let held = true;
   vi.stubGlobal('navigator', {
     getGamepads: () => [
@@ -335,58 +352,62 @@ it('releases held controls before publishing a live confirm override', () => {
     protocol: 1,
     manifest: {
       inputs: {
-        actions: { ok: 'button', cancel: 'button' },
+        actions: { ok: 'button' },
         controls: {
           gameplay: {
             layout: 'tap',
-            buttons: [
-              { action: 'ok', icon: 'confirm', label: 'Confirm', behavior: 'tap' },
-              { action: 'cancel', icon: 'back', label: 'Back', behavior: 'tap' },
-            ],
+            buttons: [{ action: 'ok', icon: 'confirm', label: 'Confirm', behavior: 'tap' }],
           },
         },
       },
     },
     marks: [],
+    hostInput: true,
   });
   expect(send).toHaveBeenCalledWith('host.input', {
     profileId: 'miyoo-mini-flip',
     confirm: 'east',
     back: 'south',
-    menu: { confirm: 'ok', back: 'cancel' },
-    bindings: { ok: 'east', cancel: 'south' },
+    menu: { confirm: 'ok' },
+    bindings: { ok: 'east' },
   });
   frame.gamepads.poll(16);
   send.mockClear();
 
   frame.setSettings({ mute: false, volume: 1, textScale: 1, reduceMotion: false, confirmButton: 'south' });
   expect(send.mock.calls.slice(1)).toEqual([
-    ['input.frame', expect.objectContaining({ cancelPending: true, actions: { ok: false, cancel: false } })],
+    ['input.frame', expect.objectContaining({ cancelPending: true, actions: { ok: false } })],
     [
       'host.input',
       {
         profileId: 'miyoo-mini-flip',
         confirm: 'south',
         back: 'east',
-        menu: { confirm: 'ok', back: 'cancel' },
-        bindings: { ok: 'south', cancel: 'east' },
+        menu: { confirm: 'ok' },
+        bindings: { ok: 'south' },
       },
     ],
   ]);
   frame.gamepads.poll(32);
-  expect(send).toHaveBeenLastCalledWith(
-    'input.frame',
-    expect.objectContaining({ actions: { ok: false, cancel: false } }),
-  );
+  expect(send).toHaveBeenLastCalledWith('input.frame', expect.objectContaining({ actions: { ok: false } }));
   held = false;
   frame.gamepads.poll(48);
   held = true;
   frame.gamepads.poll(64);
-  expect(send).toHaveBeenLastCalledWith(
-    'input.frame',
-    expect.objectContaining({ actions: { ok: true, cancel: false } }),
-  );
+  expect(send).toHaveBeenLastCalledWith('input.frame', expect.objectContaining({ actions: { ok: true } }));
   frame.dispose();
+});
+
+it('does not send host.input to games that do not advertise support', () => {
+  const { frame, game } = phoneFrame();
+  const send = vi.spyOn(frame.bridge, 'send');
+  try {
+    game('ready', { protocol: 1, manifest, marks: [] });
+    frame.setSettings({ mute: false, volume: 1, textScale: 1, reduceMotion: false, confirmButton: 'east' });
+    expect(send.mock.calls.map(([type]) => type)).not.toContain('host.input');
+  } finally {
+    frame.dispose();
+  }
 });
 
 it('does not assign the same gamepad button to confirm and another action', () => {
@@ -612,10 +633,34 @@ it('shows the counts the game sends with its controls, greying a button at 0 (#2
   expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.getAttribute('aria-disabled')).toBe('true');
   game('host.controls', { layout: 'gameplay' });
   expect(badge('cast')).toBeUndefined();
-  /* A reload starts without the last run's counts. */
-  game('host.controls', { layout: 'gameplay', badges: { cast: 0 } });
-  game('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true });
-  expect(badge('cast')).toBeUndefined();
-  expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.style.opacity).toBe('');
   frame.dispose();
+});
+
+it('keeps controls sent during mount and updates availability independently of counts', () => {
+  const { frame, game, layer } = phoneFrame();
+  const ready = { protocol: 1, manifest, marks: [], firstFrameSignal: true };
+  const controls = { layout: 'gameplay', badges: { use: 2, cast: 0 } };
+  const button = (action: string) => layer.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
+  game('host.controls', { ...controls, disabled: { use: true } });
+  game('ready', ready);
+  game('load.frame', {});
+  expect(button('use').getAttribute('aria-disabled')).toBe('true');
+  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
+  game('host.controls', { ...controls, disabled: { cast: false } });
+  expect(button('use').hasAttribute('aria-disabled')).toBe(false);
+  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
+  expect(button('cast').getAttribute('aria-disabled')).toBe('true');
+  game('host.controls', { layout: 'gameplay', disabled: { use: true } });
+  expect(button('use').getAttribute('aria-disabled')).toBe('true');
+  expect(button('use').querySelector('[data-badge]')).toBeNull();
+  game('host.controls', { ...controls, disabled: { use: true } });
+  frame.dispose();
+
+  /* The shell replaces the frame on reload. */
+  const replacement = phoneFrame();
+  replacement.game('ready', ready);
+  const reloadedButton = replacement.layer.querySelector('[data-action="use"]')!;
+  expect(reloadedButton.hasAttribute('aria-disabled')).toBe(false);
+  expect(reloadedButton.querySelector('[data-badge]')).toBeNull();
+  replacement.frame.dispose();
 });
