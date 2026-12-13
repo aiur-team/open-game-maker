@@ -1,30 +1,13 @@
 import { z } from 'zod';
 
+import { HOST_BUTTONS } from './host-buttons.js';
+
+export { HOST_BUTTONS, type HostButton } from './host-buttons.js';
+
 /** Room ceiling is 8 players (D-ROOMS), so indexes run 0..7. */
 export const MAX_PLAYERS = 8;
 export const MAX_ACTIONS_PER_FRAME = 32;
 
-/** Positional names in W3C standard gamepad button order. */
-export const HOST_BUTTONS = [
-  'south',
-  'east',
-  'west',
-  'north',
-  'l1',
-  'r1',
-  'l2',
-  'r2',
-  'select',
-  'start',
-  'l3',
-  'r3',
-  'up',
-  'down',
-  'left',
-  'right',
-  'menu',
-] as const;
-export type HostButton = (typeof HOST_BUTTONS)[number];
 export const hostButtonSchema = z.enum(HOST_BUTTONS);
 export const HOST_STICK_BINDINGS = ['leftStick', 'rightStick', 'dpad'] as const;
 export const hostBindingSchema = z.union([hostButtonSchema, z.enum(HOST_STICK_BINDINGS)]);
