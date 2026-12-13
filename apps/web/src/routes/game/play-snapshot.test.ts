@@ -48,15 +48,28 @@ describe('play snapshots', () => {
 
   it("restores the snapshot's payload at startup and reports a build that cannot open it", async () => {
     const save = { saveSchemaVersion: 1, data: {} };
-    api.getPlaySnapshot.mockResolvedValue({ id: 'snap_1', save });
-    const options = snapshotRestoreOptions('g', 'snap_1', () => true);
+    api.getPlaySnapshot.mockResolvedValue({ id: 'snap_1', buildId: 'build_1', save });
+    const options = snapshotRestoreOptions('g', 'snap_1', 'build_1');
     await expect(options.startupRestore()).resolves.toBe(save);
     expect(api.getPlaySnapshot).toHaveBeenCalledWith('g', 'snap_1');
+    expect(options.failStartupOnRestoreError).toBe(true);
     options.onStartupRestoreError();
     expect(window.__ogmSnapshot).toEqual({ id: 'snap_1', state: 'failed' });
     markSnapshotOpen('snap_1', 'restored');
     expect(window.__ogmSnapshot).toEqual({ id: 'snap_1', state: 'failed' });
     expect(notify.pushToast).toHaveBeenCalledWith('This snapshot cannot open on this version');
+  });
+
+  it('rejects a snapshot recorded for a different build instead of reporting it restored', async () => {
+    api.getPlaySnapshot.mockResolvedValue({
+      id: 'snap_1',
+      buildId: 'old_build',
+      save: { saveSchemaVersion: 1, data: { room: 4 } },
+    });
+    const loaded = vi.fn();
+    const options = snapshotRestoreOptions('g', 'snap_1', 'new_build', loaded);
+    await expect(options.startupRestore()).rejects.toThrow();
+    expect(loaded).not.toHaveBeenCalled();
   });
 
   it('names a moment after its game, within the 80 character limit', () => {

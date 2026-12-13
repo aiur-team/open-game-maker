@@ -48,7 +48,7 @@ export type GameSummary = {
   tagline?: string;
   tags?: string[];
   /** Play-data stats; a stat the game has no data for is absent. */
-  stats?: { plays?: number; version?: string };
+  stats?: { rating?: number; plays?: number; version?: string };
   choices?: { genre?: string[]; vibe?: string[] };
 };
 

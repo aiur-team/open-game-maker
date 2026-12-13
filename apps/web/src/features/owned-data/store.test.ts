@@ -1,8 +1,10 @@
 // @vitest-environment node
 import { webcrypto } from 'node:crypto';
+import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createOwnedDataStore, type OwnedDataStoreDependencies } from './store';
+import { createOwnedDataStore, OwnedDataSignOutPendingError, type OwnedDataStoreDependencies } from './store';
+import { importOwnedDataZip } from './zip';
 
 type Node = Directory | FileEntry;
 type Failures = {
@@ -10,6 +12,7 @@ type Failures = {
   closeName?: string;
   closeBeforeName?: string;
   onGetFile?: () => void;
+  onRemove?: (name: string) => void;
   onWrite?: (name: string) => void;
   onClose?: (name: string) => void;
 };
@@ -30,13 +33,13 @@ class FileEntry {
   async createWritable() {
     let pending = new Blob([]);
     return {
-      write: async (data: Blob | string) => {
+      write: async (data: BlobPart) => {
         if (this.failures.writeName === this.name) {
           this.failures.writeName = undefined;
           throw new DOMException('quota exceeded', 'QuotaExceededError');
         }
         this.failures.onWrite?.(this.name);
-        pending = new Blob([data]);
+        pending = new Blob([pending, data]);
       },
       close: async () => {
         this.failures.onClose?.(this.name);
@@ -82,6 +85,7 @@ class Directory {
   }
   async removeEntry(name: string) {
     if (!this.entries.delete(name)) throw new DOMException('not found', 'NotFoundError');
+    this.failures.onRemove?.(name);
   }
   async *values() {
     yield* this.entries.values();
@@ -96,6 +100,7 @@ function fixture() {
   let sessionId: string | undefined = 'session-alice';
   let revision = 0;
   const persist = vi.fn(async () => true);
+  const lockRequested = vi.fn();
   const deps: OwnedDataStoreDependencies = {
     currentUserId: () => userId,
     currentSessionId: () => sessionId,
@@ -107,6 +112,7 @@ function fixture() {
       let release!: () => void;
       const next = new Promise<void>((resolve) => (release = resolve));
       queues.set(name, next);
+      lockRequested();
       await previous;
       try {
         return await operation();
@@ -117,6 +123,8 @@ function fixture() {
   };
   return {
     store: createOwnedDataStore(deps),
+    otherTab: createOwnedDataStore(deps),
+    lockRequested,
     root,
     failures,
     persist,
@@ -152,9 +160,166 @@ async function abandonedRevision(packDirectory: Directory): Promise<void> {
   payload.data = new Blob(['synthetic abandoned data']);
 }
 
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 beforeEach(() => vi.stubGlobal('crypto', webcrypto));
 
 describe('player-owned data store', () => {
+  it('checks for files to clean up without opening pack contents or exposing another account', async () => {
+    const f = fixture();
+    expect(await f.store.hasCachedFiles()).toBe(false);
+    await f.store.importPack(pack());
+    f.failures.onGetFile = () => {
+      throw new Error('Could not read local files');
+    };
+    expect(await f.store.hasCachedFiles()).toBe(true);
+    f.setUser('bob');
+    expect(await f.store.hasCachedFiles()).toBe(false);
+    f.setUser('alice');
+    await f.store.deleteAll();
+    expect(await f.store.hasCachedFiles()).toBe(false);
+  });
+
+  it('prevents another tab with the old session from restoring files during sign-out', async () => {
+    const f = fixture();
+    await f.store.importPack(pack());
+    const signingOut = deferred();
+    const signOutFinished = deferred();
+    const cleanup = f.store.deleteAll({
+      checkCurrent: async () => undefined,
+      finish: async () => {
+        signingOut.resolve();
+        await signOutFinished.promise;
+      },
+    });
+    await expect(Promise.race([signingOut.promise.then(() => true), cleanup.then(() => false)])).resolves.toBe(true);
+
+    const queued = deferred();
+    f.lockRequested.mockImplementationOnce(queued.resolve);
+    const imported = expect(f.otherTab.importPack(pack())).rejects.toThrow(OwnedDataSignOutPendingError);
+    await queued.promise;
+    signOutFinished.resolve();
+
+    await cleanup;
+    await imported;
+    f.renewSession();
+    expect(await f.store.listPacks()).toEqual([]);
+    await expect(f.store.importPack(pack())).resolves.toMatchObject({ packId: 'example' });
+  });
+
+  it('resumes interrupted sign-out without clearing the fence or deleting a newer session’s pack', async () => {
+    const f = fixture();
+    await f.store.importPack(pack());
+    await expect(
+      f.store.deleteAll({
+        checkCurrent: async () => undefined,
+        finish: async () => {
+          throw new Error('Sign-out response lost');
+        },
+      }),
+    ).rejects.toThrow('Sign-out response lost');
+
+    expect(await f.store.hasCachedFiles()).toBe(true);
+    await expect(f.otherTab.importPack(pack())).rejects.toThrow(OwnedDataSignOutPendingError);
+
+    f.renewSession();
+    expect(await f.store.listPacks()).toEqual([]);
+    await f.store.importPack(pack('new session'));
+    f.setUser('alice');
+
+    const retry = { checkCurrent: vi.fn(), finish: vi.fn() };
+    await f.store.deleteAll(retry);
+    expect(retry.checkCurrent).not.toHaveBeenCalled();
+    expect(retry.finish).toHaveBeenCalledOnce();
+    await expect(f.otherTab.getPack('example')).rejects.toThrow(OwnedDataSignOutPendingError);
+    f.renewSession();
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe('new session');
+  });
+
+  it('preserves the account files when the live session changed before cleanup', async () => {
+    const f = fixture();
+    await f.store.importPack(pack('new session files'));
+    const cleanup = {
+      checkCurrent: vi.fn().mockRejectedValue(new Error('The live session changed')),
+      finish: vi.fn(),
+    };
+
+    await expect(f.store.deleteAll(cleanup)).rejects.toThrow('The live session changed');
+    expect(cleanup.finish).not.toHaveBeenCalled();
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe('new session files');
+  });
+
+  it('fences the old session if cleanup stops after removing the account directory', async () => {
+    const f = fixture();
+    await f.store.importPack(pack());
+    const cleanup = { checkCurrent: vi.fn(), finish: vi.fn() };
+    f.failures.onRemove = (name) => {
+      if (name.startsWith('u-')) throw new Error('Cleanup interrupted');
+    };
+    await expect(f.store.deleteAll(cleanup)).rejects.toThrow('Cleanup interrupted');
+    expect(cleanup.finish).not.toHaveBeenCalled();
+    expect(await f.store.hasCachedFiles()).toBe(true);
+    await expect(f.otherTab.importPack(pack())).rejects.toThrow(OwnedDataSignOutPendingError);
+
+    f.failures.onRemove = undefined;
+    await f.store.deleteAll(cleanup);
+    expect(cleanup.finish).toHaveBeenCalledOnce();
+    f.renewSession();
+    expect(await f.store.listPacks()).toEqual([]);
+  });
+
+  it('preserves a newer session’s files when an older tab retries interrupted deletion', async () => {
+    const f = fixture();
+    await f.store.importPack(pack());
+    const cleanup = { checkCurrent: vi.fn(), finish: vi.fn() };
+    f.failures.onRemove = () => {
+      throw new Error('Cleanup interrupted');
+    };
+    await expect(f.store.deleteAll(cleanup)).rejects.toThrow('Cleanup interrupted');
+
+    f.failures.onRemove = undefined;
+    f.renewSession();
+    await f.store.importPack(pack('new session files'));
+    f.setUser('alice');
+    cleanup.checkCurrent.mockRejectedValueOnce(new Error('The live session changed'));
+    await expect(f.store.deleteAll(cleanup)).rejects.toThrow('The live session changed');
+    expect(cleanup.finish).not.toHaveBeenCalled();
+
+    f.renewSession();
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe('new session files');
+  });
+
+  it('commits a streamed ZIP and preserves the pack if a replacement fails its checksum', async () => {
+    const f = fixture();
+    const marker = 'synthetic stored archive entry';
+    const writer = new ZipWriter(new BlobWriter(), { useWebWorkers: false });
+    await writer.add('Data/marker.dat', new TextReader(marker), { level: 0 });
+    const archive = await writer.close();
+    const declaration = {
+      id: 'example',
+      title: 'Example game',
+      accepts: ['zip' as const],
+      detect: [{ path: 'Data/marker.dat' }],
+      mount: '/Example',
+    };
+    await importOwnedDataZip(archive, declaration, f.store);
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe(marker);
+
+    const damaged = Buffer.from(await archive.arrayBuffer());
+    const offset = damaged.indexOf(marker);
+    expect(offset).toBeGreaterThan(0);
+    damaged[offset] = 0;
+    await expect(importOwnedDataZip(new Blob([damaged]), declaration, f.store)).rejects.toThrow(/damaged/i);
+    expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe(marker);
+    expect(storedPack(f.root).entries.has('r-revision-2')).toBe(false);
+  });
+
   it('stores files locally, lists them per account and deletes only that account’s pack', async () => {
     const f = fixture();
     const fetchSpy = vi.spyOn(globalThis, 'fetch');

@@ -5,6 +5,7 @@ import { savesListPath, savesPath, type DesignDoc } from '@ogm/contracts/browser
 import {
   getOptionalPublished,
   getDesignSnapshot,
+  getPlaySnapshot,
   getFallbackPalette,
   getScenerySource,
   getEditorPreviews,
@@ -46,6 +47,15 @@ afterEach(() => {
 });
 
 describe('editor API classifications', () => {
+  it('fetches a play snapshot without reusing a cached authorization response', async () => {
+    const fetch = vi.fn().mockResolvedValue(response(200, { id: 'snap_1' }));
+    vi.stubGlobal('fetch', fetch);
+    await getPlaySnapshot(gameId, 'snap_1');
+    expect(fetch).toHaveBeenCalledWith(
+      `/api/v1/games/${gameId}/snapshots/snap_1`,
+      expect.objectContaining({ cache: 'no-store' }),
+    );
+  });
   it('loads playable previews and the exact preview build design', async () => {
     const fetch = vi
       .fn()

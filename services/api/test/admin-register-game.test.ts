@@ -112,6 +112,24 @@ describe('registering a game whose repository already exists', () => {
     expect(gameRow(deps, 'blobs')).toMatchObject({ ownerId: X.creator.userId });
   });
 
+  it('leaves the game and daemon unregistered when the signed-in admin has changed', async () => {
+    const { app, deps } = await seededApp();
+    const response = await app.request('/api/v1/admin/games/import', {
+      method: 'POST',
+      headers: {
+        ...asUser(X.admin2.userId),
+        'content-type': 'application/json',
+        'x-ogm-expected-user-id': X.admin.userId,
+      },
+      body: JSON.stringify({ ...blobs, ownerId: X.admin.userId }),
+    });
+
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({ error: 'admin_account_changed' });
+    expect(gameRow(deps, 'blobs')).toBeUndefined();
+    expect(daemonRow(deps, 'blobs')).toBeUndefined();
+  });
+
   it('opens from the games picker and its play link', async () => {
     const { app, deps } = await seededApp();
     deps.registry.repoProvisioner = new NullRepoProvisioner();
