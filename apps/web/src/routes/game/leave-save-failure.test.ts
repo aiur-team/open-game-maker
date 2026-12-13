@@ -31,6 +31,7 @@ it('keeps a transition pending until the final snapshot is durable', async () =>
   const frame = { pause: vi.fn(), captureSave: vi.fn().mockResolvedValue(save) } as unknown as GameFrameController;
   const view = renderHook(() =>
     useFinalNativeCheckpoint({
+      routeKey: 'current',
       frame: { current: frame },
       frameState: { bridgeState: 'ready', dropped: 0, manifest: { saves: true, asyncSaves: true } as never },
       saves: { checkpoint } as unknown as PlayerSaves,
@@ -55,4 +56,31 @@ it('keeps a transition pending until the final snapshot is durable', async () =>
   expect(advanced).toBe(true);
   expect(lockMenu).toHaveBeenLastCalledWith(false);
   view.unmount();
+});
+
+it('finishes saving without resuming the old navigation after a route change', async () => {
+  let finish!: () => void;
+  const save = { saveSchemaVersion: 1, data: { level: 5 } };
+  const checkpoint = vi.fn(() => new Promise<void>((resolve) => (finish = resolve)));
+  const frame = { pause: vi.fn(), captureSave: vi.fn().mockResolvedValue(save) } as unknown as GameFrameController;
+  const options = {
+    frame: { current: frame },
+    frameState: { bridgeState: 'ready' as const, dropped: 0, manifest: { saves: true, asyncSaves: true } as never },
+    saves: { checkpoint } as unknown as PlayerSaves,
+    mode: 'play' as const,
+    isSlice: false,
+    scenario: null,
+    freshStart: false,
+    openMenu: vi.fn(),
+    lockMenu: vi.fn(),
+  };
+  const view = renderHook((routeKey: string) => useFinalNativeCheckpoint({ ...options, routeKey }), {
+    initialProps: 'original',
+  });
+  const pending = view.result.current.checkpoint();
+  await vi.waitFor(() => expect(checkpoint).toHaveBeenCalledWith(save));
+  view.rerender('replaced');
+  finish();
+  await expect(pending).resolves.toBe(false);
+  expect(options.lockMenu).toHaveBeenLastCalledWith(false);
 });

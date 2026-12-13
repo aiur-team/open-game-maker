@@ -777,6 +777,58 @@ it('persists later snapshots while an earlier cloud upload is stalled', async ()
   await Outbox.deleteDatabase(name);
 });
 
+it('keeps scheduling checkpoints behind an acknowledged offline ancestor', async () => {
+  const name = `save-ancestor-ack-${crypto.randomUUID()}`;
+  const outbox = await Outbox.open(name);
+  let finishFirst!: () => void;
+  const first = new Promise<void>((resolve) => {
+    finishFirst = resolve;
+  });
+  let finishMigration!: () => void;
+  const migration = new Promise<void>((resolve) => {
+    finishMigration = resolve;
+  });
+  let head = 0;
+  const uploaded: number[] = [];
+  const fetch = vi.fn(async (_path: RequestInfo | URL, init?: RequestInit) => {
+    const { data } = JSON.parse(gunzipSync(Buffer.from(init?.body as ArrayBuffer)).toString());
+    if (data === 1) await first;
+    if (data === 2) await migration;
+    const headers = init?.headers as Record<string, string>;
+    if (Number(headers['if-match']) !== head) return Response.json({ headRevision: head }, { status: 409 });
+    uploaded.push(data);
+    return Response.json({ revision: ++head });
+  });
+  const client = new SaveClient({
+    baseUrl: '/api/v1',
+    userId: 'u_one',
+    gameId: 'g_one',
+    deviceId: 'device_one',
+    tabId: 'tab_one',
+    branchId: 'b_one',
+    buildId: 'build_one',
+    outbox,
+    fetch,
+    onlineTarget: new EventTarget(),
+    encode: async (value) => new Uint8Array(gzipSync(JSON.stringify(value))),
+  });
+  const checkpoint = (data: number, reason: 'checkpoint' | 'migration' = 'checkpoint') =>
+    client.put('auto', { saveSchemaVersion: 1, data, reason }, { durableOnly: true });
+  await checkpoint(1);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+  await checkpoint(2, 'migration');
+  await checkpoint(3);
+  finishFirst();
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+  await checkpoint(4);
+  finishMigration();
+  await vi.waitFor(async () => expect(await outbox.pending()).toEqual([]));
+  expect(uploaded.at(-1)).toBe(4);
+  expect(await client.conflictCopies('auto')).toEqual([]);
+  client.dispose();
+  await Outbox.deleteDatabase(name);
+});
+
 it('finishes an in-flight local encode before closing the outbox', async () => {
   const name = `save-dispose-${crypto.randomUUID()}`;
   const outbox = await Outbox.open(name);

@@ -351,6 +351,37 @@ describe('boot', () => {
     runtime.dispose();
   });
 
+  it('serializes a synchronous restore and capture behind an async migration', async () => {
+    const { runtime, metrics } = await start({ migrate: false });
+    const serialize = runtime.instance.serialize.bind(runtime.instance);
+    runtime.instance.serialize = () => ({ ...serialize(), saveSchemaVersion: 2 });
+    const initial = runtime.instance.serialize();
+    const migrated = { ...initial, data: { ...initial.data, counter: 1 } };
+    const latest = { ...initial, data: { ...initial.data, counter: 2 } };
+    let completeMigration!: (save: typeof initial) => void;
+    runtime.instance.migrateAsync = () => new Promise((resolve) => (completeMigration = resolve));
+    try {
+      bridge.onMessage!(message('save.restore', { ...migrated, saveSchemaVersion: 1 }));
+      await vi.waitFor(() => expect(completeMigration).toBeTypeOf('function'));
+
+      bridge.onMessage!(message('save.restore', latest));
+      const capture = message('save.capture', {});
+      bridge.onMessage!(capture);
+      expect(metrics.restoreCalls).toEqual([]);
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ replyTo: capture.id }));
+
+      completeMigration(migrated);
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({ t: 'save.captured', replyTo: capture.id, payload: { save: latest } }),
+        ),
+      );
+      expect(metrics.restoreCalls).toEqual([migrated, latest]);
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('does not overlap a pending checkpoint with native restoration', async () => {
     const { runtime } = await start();
     const save = runtime.instance.serialize();
@@ -369,6 +400,42 @@ describe('boot', () => {
     finish(save);
     await vi.waitFor(() => expect(restore).toHaveBeenCalledOnce());
     runtime.dispose();
+  });
+
+  it.each(['restore', 'migration'])('can checkpoint dirty progress after an async %s fails', async (failure) => {
+    const { runtime } = await start();
+    try {
+      (runtime as RuntimeImpl<unknown, unknown>).advance(100);
+      const save = runtime.instance.serialize();
+      const rejected = new Error('native save unavailable');
+      runtime.instance.serializeAsync = async () => save;
+      runtime.instance.restoreAsync =
+        failure === 'restore' ? vi.fn().mockRejectedValue(rejected) : vi.fn().mockResolvedValue(undefined);
+      if (failure === 'migration') runtime.instance.migrateAsync = vi.fn().mockRejectedValue(rejected);
+      const request = message('save.restore', {
+        ...save,
+        saveSchemaVersion: failure === 'migration' ? save.saveSchemaVersion - 1 : save.saveSchemaVersion,
+      });
+      bridge.onMessage!(request);
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'error',
+            replyTo: request.id,
+            payload: expect.objectContaining({ code: 'save_restore_failed' }),
+          }),
+        ),
+      );
+
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({ t: 'save.write', payload: { ...save, reason: 'pause' } }),
+        ),
+      );
+    } finally {
+      runtime.dispose();
+    }
   });
 
   it('does not overlap a named capture with a checkpoint', async () => {
@@ -393,6 +460,60 @@ describe('boot', () => {
     finish(save);
     await vi.waitFor(() => expect(capture).toHaveBeenCalledTimes(2));
     runtime.dispose();
+  });
+
+  it.each([true, false])('acknowledges ordinary async writes only when saves are enabled (%s)', async (saves) => {
+    const fixture = createCounterGame();
+    fixture.module.manifest = { ...fixture.module.manifest, saves };
+    const pending = boot(fixture.module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(hello());
+    const runtime = await pending;
+    try {
+      const save = runtime.instance.serialize();
+      const onSaveWritten = vi.fn();
+      runtime.instance.serializeAsync = async () => save;
+      runtime.instance.onSaveWritten = onSaveWritten;
+      (runtime as RuntimeImpl<unknown, unknown>).advance(100);
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      const named = message('save.capture', {});
+      bridge.onMessage!(named);
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.captured', replyTo: named.id })),
+      );
+      const writes = bridge.send.mock.calls.filter(([envelope]) => envelope.t === 'save.write');
+      expect(writes).toHaveLength(saves ? 1 : 0);
+      if (saves) expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith(save);
+      else expect(onSaveWritten).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it.each([true, false])('acknowledges a deferred checkpoint only after it is posted (%s)', async (posted) => {
+    const { runtime } = await start();
+    try {
+      const save = runtime.instance.serialize();
+      const onSaveWritten = vi.fn();
+      runtime.instance.serializeAsync = async () => save;
+      runtime.instance.onSaveWritten = onSaveWritten;
+      let complete!: (posted: boolean) => void;
+      const delivery = new Promise<boolean>((resolve) => {
+        complete = resolve;
+      });
+      bridge.send.mockImplementation((envelope) => (envelope.t === 'save.write' ? delivery : undefined));
+
+      (runtime as RuntimeImpl<unknown, unknown>).advance(100);
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      await vi.waitFor(() => expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' })));
+      expect(onSaveWritten).not.toHaveBeenCalled();
+      complete(posted);
+      await delivery;
+      if (posted) expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith(save);
+      else expect(onSaveWritten).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
   });
 
   it('refuses a snapshot while the game says it cannot save', async () => {
@@ -641,57 +762,70 @@ describe('boot', () => {
     runtime.dispose();
   });
 
-  it('delivers startup restore between bridge ready and the shim first frame', async () => {
-    const { module, metrics } = createCounterGame();
-    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
-    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
-    const start = hello();
-    bridge.onMessage!({ ...start, payload: { ...start.payload, startupHold: true } });
-    const runtime = await pending;
-    type Save = ReturnType<typeof runtime.instance.serialize>;
-    const save: Save = { saveSchemaVersion: 1, data: { counter: 42, entities: {}, players: [] } };
-    let complete!: (snapshot: Save) => void;
-    const restored = new Promise<Save>((resolve) => {
-      complete = resolve;
-    });
-    const restore = runtime.instance.restore;
-    vi.spyOn(runtime.instance, 'restore').mockImplementation((snapshot) => {
-      restore(snapshot);
-      complete(snapshot);
-    });
-    const report = { ms: 10, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null };
-    const shim = createShimHostV1(runtime, {
-      loadReport: () => report,
-      startupRestore: { pending: restored, timeoutMs: 1000 },
-    });
-    expect(runtime.clock.paused).toBe(true);
-    expect(bridge.send).toHaveBeenCalledWith(
-      expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ startupHold: true }) }),
-    );
-    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
-    if (shim.startupRestore?.kind !== 'pending') throw new Error('expected pending startup restore');
-    bridge.onMessage!(message('save.restore', save));
-    await expect(shim.startupRestore.wait()).resolves.toEqual(save);
-    expect(metrics.restoreCalls).toEqual([save]);
-    expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+  it.each(['sync', 'async'])(
+    'delivers %s startup restore between bridge ready and the shim first frame',
+    async (mode) => {
+      const { module, metrics } = createCounterGame();
+      const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+      await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+      const start = hello();
+      bridge.onMessage!({ ...start, payload: { ...start.payload, startupHold: true } });
+      const runtime = await pending;
+      type Save = ReturnType<typeof runtime.instance.serialize>;
+      const save: Save = { saveSchemaVersion: 1, data: { counter: 42, entities: {}, players: [] } };
+      let complete!: (snapshot: Save) => void;
+      const restored = new Promise<Save>((resolve) => {
+        complete = resolve;
+      });
+      const restore = runtime.instance.restore;
+      const hydrate = (snapshot: Save) => {
+        restore(snapshot);
+        complete(snapshot);
+      };
+      if (mode === 'async') runtime.instance.restoreAsync = async (snapshot) => hydrate(snapshot);
+      else vi.spyOn(runtime.instance, 'restore').mockImplementation(hydrate);
+      const report = { ms: 10, fetchedBytes: 0, cachedBytes: 0, fetchedFiles: 0, cachedFiles: 0, persisted: null };
+      const shim = createShimHostV1(runtime, {
+        loadReport: () => report,
+        startupRestore: { pending: restored, timeoutMs: 1000 },
+      });
+      expect(runtime.clock.paused).toBe(true);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ startupHold: true }) }),
+      );
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+      if (shim.startupRestore?.kind !== 'pending') throw new Error('expected pending startup restore');
+      const request = message('save.restore', save);
+      bridge.onMessage!(request);
+      await expect(shim.startupRestore.wait()).resolves.toEqual(save);
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.restored', replyTo: request.id })),
+      );
+      expect(metrics.restoreCalls).toEqual([save]);
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'load.frame' }));
+      runtime.host.events.emit('checkpoint', {});
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.write', payload: expect.objectContaining({ reason: 'checkpoint' }) }),
+      );
 
-    bridge.onMessage!(message('lifecycle.resume', {}));
-    const frame = document.createElement('div');
-    document.body.append(frame);
-    runtime.onFrame(() => {
-      frame.textContent = String(runtime.instance.serialize().data.counter);
-      shim.ready();
-    });
-    (runtime as RuntimeImpl<unknown, unknown>).render();
-    expect(frame.textContent).toBe('42');
-    expect(
-      bridge.send.mock.calls
-        .filter(([envelope]) => ['ready', 'save.restored', 'load.frame', 'load.done'].includes(envelope.t))
-        .map(([envelope]) => envelope.t),
-    ).toEqual(['ready', 'save.restored', 'load.frame', 'load.done']);
-    shim.dispose();
-    runtime.dispose();
-  });
+      bridge.onMessage!(message('lifecycle.resume', {}));
+      const frame = document.createElement('div');
+      document.body.append(frame);
+      runtime.onFrame(() => {
+        frame.textContent = String(runtime.instance.serialize().data.counter);
+        shim.ready();
+      });
+      (runtime as RuntimeImpl<unknown, unknown>).render();
+      expect(frame.textContent).toBe('42');
+      expect(
+        bridge.send.mock.calls
+          .filter(([envelope]) => ['ready', 'save.restored', 'load.frame', 'load.done'].includes(envelope.t))
+          .map(([envelope]) => envelope.t),
+      ).toEqual(['ready', 'save.restored', 'load.frame', 'load.done']);
+      shim.dispose();
+      runtime.dispose();
+    },
+  );
 
   it('does not start the live frame loop during test trailer capture', async () => {
     const startLoop = vi.spyOn(RuntimeImpl.prototype, 'startLiveLoop');
@@ -1132,24 +1266,28 @@ describe('boot', () => {
     }
   });
 
-  it('rejects a migration that did not return the active save schema', async () => {
+  it.each(['sync', 'async'])('rejects a %s migration that did not return the active save schema', async (mode) => {
     const { metrics, runtime } = await start();
     try {
       const current = runtime.instance.serialize();
-      runtime.instance.migrate = () => ({ saveSchemaVersion: 0, data: { ...current.data, counter: 8 } });
+      const migrate = () => ({ saveSchemaVersion: 0, data: { ...current.data, counter: 8 } });
+      if (mode === 'async') runtime.instance.migrateAsync = async () => migrate();
+      else runtime.instance.migrate = migrate;
       const request = message('save.restore', { saveSchemaVersion: 0, data: { counter: 4 } });
 
       bridge.onMessage!(request);
 
-      expect(bridge.send).toHaveBeenCalledWith(
-        expect.objectContaining({
-          t: 'error',
-          replyTo: request.id,
-          payload: expect.objectContaining({
-            code: 'save_unsupported',
-            message: expect.stringContaining('expected 1'),
+      await vi.waitFor(() =>
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'error',
+            replyTo: request.id,
+            payload: expect.objectContaining({
+              code: mode === 'async' ? 'save_restore_failed' : 'save_unsupported',
+              message: expect.stringContaining('expected 1'),
+            }),
           }),
-        }),
+        ),
       );
       expect(metrics.restoreCalls).toHaveLength(0);
       expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));

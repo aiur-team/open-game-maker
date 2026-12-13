@@ -233,7 +233,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   };
 
   const snapshot = (): GameFrameState => ({ ...current, dropped: frame.bridge.dropped + wrongOriginDrops });
-  const publish = () => options.onState?.(snapshot());
+  const publish = () => {
+    if (!disposed) options.onState?.(snapshot());
+  };
   const clearLoadStall = () => {
     if (loadStallTimer !== undefined) clearTimeout(loadStallTimer);
     loadStallTimer = undefined;
@@ -422,7 +424,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           startupRestoreInFlight = true;
           try {
             if (!frame.restoreSave) throw new Error('Save restore unavailable');
-            await frame.restoreSave(save, { allowLegacyAck: true });
+            await frame.restoreSave(save, { allowLegacyAck: !manifest.asyncSaves });
             if (restoring && !timedOut && !disposed) await options.onStartupRestoreSuccess?.();
           } finally {
             startupRestoreInFlight = false;

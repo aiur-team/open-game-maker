@@ -671,11 +671,26 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           }
           return;
         }
-        case 'editor.arena':
+        case 'editor.arena': {
+          const { phase, operationId } = envelope.payload;
+          // Arena rollback is synchronous and must be isolated from native save work.
+          if (pendingNativeOperations > 0 && (phase === 'edit' || phase === 'play')) {
+            send(
+              'error',
+              {
+                code: `editor_arena_${phase}_failed`,
+                message: 'Wait for the save operation to finish before opening the arena',
+                ...(operationId === undefined ? {} : { operationId }),
+              },
+              envelope.id,
+            );
+            return;
+          }
           if (arena.apply(active, envelope, roomAttached)) {
             for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
           }
           return;
+        }
         case 'editor.select':
           if (active.instance.setSelection) active.instance.setSelection(envelope.payload.ids);
           else send('error', { code: 'unsupported', message: 'selection is not supported' }, envelope.id);

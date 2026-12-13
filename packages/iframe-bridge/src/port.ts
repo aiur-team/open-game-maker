@@ -21,6 +21,7 @@ export interface PortOptions { validate: Validator; onMessage: (env: Envelope<st
 interface HandshakeOptions extends PortOptions { localWindow: Window; origin: string; source?: MessageEventSource | null; cleanup?: () => void; }
 // prettier-ignore
 type Pending = { resolve: (value: unknown) => void; reject: (error: BridgeError) => void; timer: ReturnType<typeof setTimeout>; type: string; };
+type DeferredSave = { data: WireSave; migration: boolean; settle: (posted: boolean) => void };
 type Drop = keyof BridgeStats['dropped'];
 const zeroStats = (): BridgeStats => ({ dropped: { tooLarge: 0, rateLimited: 0, invalid: 0 }, sent: 0, received: 0 });
 
@@ -31,10 +32,11 @@ export class PortBridge implements Bridge {
   private readonly bucket = new TokenBucket(BRIDGE_MAX_MSGS_PER_S, BRIDGE_MAX_MSGS_PER_S);
   private readonly captureBucket = new TokenBucket(6, 6);
   private readonly saveBucket = new TokenBucket(4, 4);
-  private readonly saveReplyBucket = new TokenBucket(4, 4);
+  private readonly saveRestoreBucket = new TokenBucket(4, 4);
+  private readonly saveReplyBucket = new TokenBucket(BRIDGE_MAX_MSGS_PER_S, BRIDGE_MAX_MSGS_PER_S);
   private readonly outgoingSaveBucket = new TokenBucket(4, 4);
   private readonly pending = new Map<string, Pending>();
-  private readonly deferredSaves: Array<{ data: WireSave; migration: boolean }> = [];
+  private readonly deferredSaves: DeferredSave[] = [];
   private readonly inboundSaves: WireSave[] = [];
   private deferredTimer: ReturnType<typeof setTimeout> | undefined;
   private inboundTimer: ReturnType<typeof setTimeout> | undefined;
@@ -66,21 +68,26 @@ export class PortBridge implements Bridge {
     this.cleanup();
     this.rejectReady(error);
   }
-  send(env: Envelope<string, unknown>): void {
+  send(env: Envelope<string, unknown>): void | Promise<boolean> {
     if (!this.port) throw new BridgeError(this.closed ? 'closed' : 'not_ready');
     if (env.t === 'save.restore') this.clearInboundSaves();
     const binary = encodeBinarySave(env);
     if (binary) {
+      if (env.t === 'save.write' && this.closed) return Promise.resolve(false);
       if (env.t === 'save.write' && (this.deferredSaves.length > 0 || !this.outgoingSaveBucket.take(this.now()))) {
         const migration = typeof env.payload === 'object' && env.payload !== null &&
           (env.payload as { reason?: unknown }).reason === 'migration';
-        const snapshot = { ...binary, bytes: new Uint8Array(binary.bytes) };
         const last = this.deferredSaves.at(-1);
-        if (last && !last.migration && !migration) this.deferredSaves[this.deferredSaves.length - 1] = { data: snapshot, migration };
-        else if (this.deferredSaves.length < 4) this.deferredSaves.push({ data: snapshot, migration });
-        else throw new Error('save transfer backlog full');
-        this.scheduleDeferredSave();
-        return;
+        const replace = last && !last.migration && !migration;
+        if (!replace && this.deferredSaves.length >= 4) throw new Error('save transfer backlog full');
+        const data = { ...binary, bytes: new Uint8Array(binary.bytes) };
+        return new Promise((settle) => {
+          if (replace) {
+            last.settle(false);
+            this.deferredSaves[this.deferredSaves.length - 1] = { data, migration, settle };
+          } else this.deferredSaves.push({ data, migration, settle });
+          this.scheduleDeferredSave();
+        });
       }
       this.port.postMessage(binary);
       this.state.sent += 1;
@@ -151,7 +158,10 @@ export class PortBridge implements Bridge {
         this.scheduleInboundSave();
         return;
       }
-    } else if (data.type === 'save.restore' && !this.saveReplyBucket.take(this.now())) return this.drop('rateLimited');
+    } else {
+      const budget = data.type === 'save.restore' ? this.saveRestoreBucket : this.saveReplyBucket;
+      if (!budget.take(this.now())) return this.drop('rateLimited');
+    }
     this.dispatchBinary(data);
   }
   private dispatchBinary(data: unknown): void {
@@ -188,15 +198,17 @@ export class PortBridge implements Bridge {
       this.deferredTimer = undefined;
       if (!this.deferredSaves.length || this.closed || !this.port) return;
       if (!this.outgoingSaveBucket.take(this.now())) return this.scheduleDeferredSave();
-      this.port.postMessage(this.deferredSaves.shift()!.data);
+      const save = this.deferredSaves.shift()!;
+      this.port.postMessage(save.data);
       this.state.sent += 1;
+      save.settle(true);
       if (this.deferredSaves.length) this.scheduleDeferredSave();
     }, 300);
   }
   private clearDeferredSaves(): void {
     if (this.deferredTimer !== undefined) clearTimeout(this.deferredTimer);
     this.deferredTimer = undefined;
-    this.deferredSaves.length = 0;
+    for (const save of this.deferredSaves.splice(0)) save.settle(false);
   }
   private dispatch(env: Envelope<string, unknown>): void {
     // Loading deliberately replaces the pending game state; do not send an older delayed checkpoint afterward.

@@ -548,7 +548,7 @@ describe('game frame adapter', () => {
     });
     options?.onReady?.({ ...manifest, asyncSaves: true }, [], true);
     await vi.advanceTimersByTimeAsync(0);
-    expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything());
+    expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything(), { allowLegacyAck: false });
     await vi.advanceTimersByTimeAsync(55_000);
     expect(controller.state()).toMatchObject({ bridgeState: 'error', startupSaveError: true });
     expect(frame.dispose).toHaveBeenCalled();
@@ -703,7 +703,7 @@ describe('game frame adapter', () => {
       onStartupRestoreError: error,
     });
     options?.onReady?.(manifest, [], true);
-    await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything()));
+    await vi.waitFor(() => expect(frame.restoreSave).toHaveBeenCalledWith(expect.anything(), { allowLegacyAck: true }));
     rejectRestore(new Error('unsupported'));
     await vi.waitFor(() => expect(controller.state()).toMatchObject({ bridgeState: 'ready', startupSaveError: true }));
     expect(error).toHaveBeenCalledOnce();
@@ -1175,6 +1175,44 @@ describe('game frame adapter', () => {
     expect(controller.state()).toMatchObject({ bridgeState: 'error', startupSaveError: true });
     expect(frame.dispose).toHaveBeenCalledOnce();
     controller.dispose();
+  });
+
+  it('does not publish a rejected native restore after the frame is disposed', async () => {
+    let options: GameFrameOptions | undefined;
+    let rejectRestore!: (error: Error) => void;
+    const onState = vi.fn();
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      restoreSave: vi.fn(() => new Promise<SaveData<unknown>>((_, reject) => (rejectRestore = reject))),
+      dispose: vi.fn(() => rejectRestore(new Error('closed'))),
+    };
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+      onState,
+    });
+    options?.onReady?.({ ...manifest, asyncSaves: true }, []);
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ bridgeState: 'ready' }));
+    onState.mockClear();
+
+    const recovery = controller.restoreSave({ saveSchemaVersion: 1, data: {} });
+    controller.dispose();
+    await expect(recovery).rejects.toThrow('closed');
+    controller.disableSaving?.();
+
+    expect(onState).not.toHaveBeenCalled();
   });
 
   it('blocks save writes immediately after a manual restore fails', async () => {

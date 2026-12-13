@@ -1,7 +1,7 @@
 import type { GameInstance, SaveData } from '@ogm/contracts';
 import { afterEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
-import { createSaveMachine } from './machine.js';
+import { createSaveMachine, type SaveWrite } from './machine.js';
 
 type State = { value: number };
 
@@ -136,6 +136,48 @@ describe('save machine', () => {
     machine.dispose();
   });
 
+  it.each([true, false])('acknowledges a queued native suspend only if its write is posted (%s)', async (posted) => {
+    let completeCheckpoint!: (save: SaveData<State>) => void;
+    const checkpoint = new Promise<SaveData<State>>((resolve) => (completeCheckpoint = resolve));
+    let completeTransfer!: (posted: boolean) => void;
+    const transfer = new Promise<boolean>((resolve) => (completeTransfer = resolve));
+    const suspendSave = { saveSchemaVersion: 1, data: { value: 9 }, thumbnail: 'data:image/webp;base64,YWJj' };
+    const send = vi.fn<(type: 'save.write', payload: SaveWrite<State>) => void | Promise<boolean>>();
+    send.mockReturnValueOnce(undefined).mockReturnValueOnce(transfer);
+    const acknowledge = vi.fn();
+    const machine = createSaveMachine({
+      instance: {
+        serialize: () => ({ saveSchemaVersion: 1, data: { value: 0 } }),
+        serializeAsync: vi.fn().mockReturnValueOnce(checkpoint).mockResolvedValueOnce(suspendSave),
+      },
+      send,
+    });
+    try {
+      machine.markDirty();
+      machine.checkpoint();
+      machine.suspend(acknowledge);
+      expect(send).not.toHaveBeenCalled();
+      expect(acknowledge).not.toHaveBeenCalled();
+
+      completeCheckpoint({ saveSchemaVersion: 1, data: { value: 8 } });
+      await vi.waitFor(() =>
+        expect(send).toHaveBeenLastCalledWith('save.write', {
+          saveSchemaVersion: 1,
+          data: { value: 9 },
+          reason: 'hidden',
+        }),
+      );
+      expect(send).toHaveBeenCalledTimes(2);
+      expect(acknowledge).not.toHaveBeenCalled();
+
+      completeTransfer(posted);
+      await transfer;
+      expect(acknowledge).toHaveBeenCalledTimes(posted ? 1 : 0);
+    } finally {
+      machine.dispose();
+    }
+  });
+
   it('reuses the last safe snapshot when the game cannot save now', () => {
     const { machine, send, setSafe, setValue } = fixture();
     setValue(9);
@@ -184,6 +226,29 @@ describe('save machine', () => {
     machine.hidden();
     expect(send).toHaveBeenCalledWith('save.write', expect.objectContaining({ data: { value: 42 } }));
     machine.dispose();
+  });
+
+  it('holds checkpoints until all queued restores have finished', () => {
+    const { machine, send, setSafe } = fixture();
+    try {
+      machine.restoring();
+      machine.restoring();
+      machine.restored({ saveSchemaVersion: 1, data: { value: 42 } });
+      machine.markDirty();
+      setSafe(false);
+      machine.hidden();
+      expect(send).not.toHaveBeenCalled();
+
+      machine.restoreFailed();
+      machine.hidden();
+      expect(send).toHaveBeenCalledExactlyOnceWith('save.write', {
+        saveSchemaVersion: 1,
+        data: { value: 42 },
+        reason: 'hidden',
+      });
+    } finally {
+      machine.dispose();
+    }
   });
 
   it('retains the screenshot of the last safe state when saving becomes unsafe', () => {

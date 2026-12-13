@@ -286,6 +286,54 @@ it('keeps transient arena state out of saved games and the last safe snapshot', 
   runtime.dispose();
 });
 
+it.each(['capture', 'restore'] as const)('keeps arena entry separate from a pending native save %s', async (kind) => {
+  const game = createCounterGame().module;
+  const mount = game.mount;
+  const editorArena = vi.fn();
+  let complete!: () => void;
+  const waitForSave = () => new Promise<void>((resolve) => (complete = resolve));
+  game.manifest.editorPanels = [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }];
+  game.mount = async (...args) => ({ ...(await mount(...args)), editorArena });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(message('hello', { protocol: 1, capabilities: [], mode: 'edit', build: 'draft', playerIndex: 0 }));
+  const runtime = await pending;
+  try {
+    const save = runtime.instance.serialize();
+    if (kind === 'capture') {
+      runtime.instance.serializeAsync = async () => {
+        await waitForSave();
+        return save;
+      };
+    } else runtime.instance.restoreAsync = waitForSave;
+    const saveRequest = kind === 'capture' ? message('save.capture', {}) : message('save.restore', save);
+    bridge.onMessage!(saveRequest);
+    await vi.waitFor(() => expect(complete).toBeTypeOf('function'));
+
+    const entry = message('editor.arena', { phase: 'edit', layout: [], operationId: 'while-saving' });
+    bridge.onMessage!(entry);
+    expect(editorArena).not.toHaveBeenCalled();
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'error',
+        replyTo: entry.id,
+        payload: expect.objectContaining({ code: 'editor_arena_edit_failed', operationId: 'while-saving' }),
+      }),
+    );
+
+    complete();
+    await vi.waitFor(() =>
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: kind === 'capture' ? 'save.captured' : 'save.restored', replyTo: saveRequest.id }),
+      ),
+    );
+    bridge.onMessage!(message('editor.arena', { phase: 'edit', layout: [] }));
+    expect(editorArena).toHaveBeenCalledExactlyOnceWith({ phase: 'edit', layout: [] });
+  } finally {
+    runtime.dispose();
+  }
+});
+
 it('restores saving after a failed arena reset if closing restores the original game state', async () => {
   const game = createCounterGame().module;
   const mount = game.mount;

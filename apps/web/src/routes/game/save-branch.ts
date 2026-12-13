@@ -60,7 +60,7 @@ export function saveBranchScope(
 export function useSaveBranchScope(options: {
   gameId: string;
   userId: string | undefined;
-  branch: string;
+  branch: string | undefined;
   canInspect: boolean;
   branches: readonly Branch[] | undefined;
   isError: boolean;
@@ -70,15 +70,21 @@ export function useSaveBranchScope(options: {
   const frozen = useRef<string | undefined>(undefined);
   const [timedOutKey, setTimedOutKey] = useState<string>();
   if (frozen.current !== key) frozen.current = undefined;
-  const scope = frozen.current === key ? undefined : saveBranchScope(gameId, canInspect ? branch : 'main', branches);
+  const selectedBranch = canInspect ? branch : 'main';
+  const scope =
+    selectedBranch === undefined || frozen.current === key
+      ? undefined
+      : saveBranchScope(gameId, selectedBranch, branches);
   const unavailable =
-    frozen.current === key || (scope === undefined && (isError || branches !== undefined || timedOutKey === key));
+    selectedBranch === undefined ||
+    frozen.current === key ||
+    (scope === undefined && (isError || branches !== undefined || timedOutKey === key));
   useEffect(() => rememberMainSaveBranch(gameId, branches), [gameId, branches]);
   useEffect(() => {
-    if (scope !== undefined || isError || branches !== undefined) return;
+    if (selectedBranch === undefined || scope !== undefined || isError || branches !== undefined) return;
     const timer = setTimeout(() => setTimedOutKey(key), BRANCH_LOOKUP_TIMEOUT_MS);
     return () => clearTimeout(timer);
-  }, [key, scope, isError, branches]);
+  }, [key, selectedBranch, scope, isError, branches]);
   const freeze = useCallback(() => {
     frozen.current = key;
   }, [key]);

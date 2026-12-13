@@ -258,6 +258,43 @@ it('falls back to the cached save when the cloud response stalls', async () => {
   }
 });
 
+it('loads an imported save whose response takes longer than the JSON deadline', async () => {
+  const importedSave = {
+    upstream: 'u1',
+    engine: 'e1',
+    game: 'g1',
+    mods: [],
+    shim: 's1',
+    format: 'f1',
+    namespace: 'main',
+  };
+  const data = await packImportedSave({
+    saveSchemaVersion: 1,
+    compatibility: importedSave,
+    files: [{ path: 'world', bytes: new Uint8Array([1]) }],
+  });
+  const save = { saveSchemaVersion: 1, data };
+  const saves = new PlayerSaves({ userId: 'user_one', gameId: 'game_one', branch: 'main', buildId: 'build_one' });
+  saves.forManifest({ saveSchema: 1, importedSave });
+  vi.useFakeTimers();
+  try {
+    mocks.loadLocal.mockResolvedValueOnce(undefined);
+    mocks.getSave.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          setTimeout(() => resolve({ save, revision: 4 }), 8_000);
+        }),
+    );
+    await Promise.all([
+      expect(saves.read('game_one', 'auto')).resolves.toEqual(save),
+      vi.advanceTimersByTimeAsync(8_000),
+    ]);
+  } finally {
+    saves.dispose();
+    vi.useRealTimers();
+  }
+});
+
 it('binds a replay lease to the queued account and device', async () => {
   mocks.start.mockResolvedValue(undefined);
   const fetch = vi

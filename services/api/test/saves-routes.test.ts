@@ -5,6 +5,9 @@ import { IMPORTED_SAVE_MAX_BYTES, packImportedSave, savesPath } from '@ogm/contr
 import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
+import { createApp } from '../src/app/app.js';
+import { encodeImportedGzip } from '../src/saves/imported-gzip.js';
+import savesRoutes, { prefix as savesPrefix } from '../src/saves/routes.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const now = '2026-11-01T16:00:00.000Z';
@@ -26,7 +29,7 @@ const user: TestUser = {
   capability: 'player',
 };
 
-async function setup() {
+function gameDeps() {
   const deps = makeDeps();
   installUsers(deps, [user]);
   deps.db
@@ -40,9 +43,10 @@ async function setup() {
       createdAt: now,
     })
     .run();
-  return makeApp(deps);
+  return deps;
 }
 
+const setup = () => makeApp(gameDeps());
 const jsonHeaders = { ...asUser(ids.user), 'content-type': 'application/json' };
 const base = `/api/v1${savesPath(ids.game)}`;
 
@@ -69,6 +73,19 @@ function saveHeaders(sequence: number, ifMatch: number, deviceId = ids.device): 
 }
 
 describe('save routes', () => {
+  it('rejects the reserved imported-save marker on a legacy upload', async () => {
+    const app = createApp(gameDeps()).route(savesPrefix, savesRoutes);
+    await lease(app);
+    const legacySave = await encodeImportedGzip(Buffer.from(JSON.stringify({ saveSchemaVersion: 3, data: {} })));
+    const response = await app.request(`${base}/auto`, {
+      method: 'PUT',
+      headers: saveHeaders(1, 0),
+      body: legacySave,
+    });
+    expect(response.status).toBe(422);
+    expect((await app.request(`${base}/auto`, { headers: asUser(ids.user) })).status).toBe(404);
+  });
+
   it('round-trips an incompressible imported save near the supported decoded limit', async () => {
     const { app } = await setup();
     await lease(app);
@@ -92,7 +109,13 @@ describe('save routes', () => {
     });
     expect(created.status).toBe(200);
     const loaded = await app.request(`${base}/auto`, { headers: asUser(ids.user) });
-    expect(Buffer.compare(gunzipSync(Buffer.from(await loaded.arrayBuffer())), Buffer.from(bundle))).toBe(0);
+    const compressed = Buffer.from(await loaded.arrayBuffer());
+    expect(compressed[3]! & 4).toBe(4); // FEXTRA
+    expect(compressed.readUInt16LE(10)).toBe(6); // Identifier, length, and two data bytes
+    expect(compressed.toString('ascii', 12, 14)).toBe('OG');
+    expect(compressed.readUInt16LE(14)).toBe(2);
+    expect(compressed.toString('ascii', 16, 18)).toBe('M1');
+    expect(Buffer.compare(gunzipSync(compressed), Buffer.from(bundle))).toBe(0);
   });
   it('stores a validated binary bundle beyond the JSON save limit and rejects corruption', async () => {
     const { app } = await setup();
