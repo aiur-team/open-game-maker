@@ -84,8 +84,7 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
             if (wasPending) throw new Error('Room request already in progress');
             const connection = connectionRef.current;
             connectionRef.current = undefined;
-            connection?.forwarding.detach();
-            void connection?.client.leave(true).catch(() => undefined);
+            void connection?.destroy().catch(() => undefined);
             requestFrame.sendRoomMessage({ v: 1, id: 'room-detached', t: 'net.room.detached', payload: {} });
             current.cancelRoom?.();
           },
@@ -146,12 +145,6 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
     }
 
     fakeRef.current = undefined;
-    if (frame === undefined) {
-      setSession(undefined);
-      setSnapshot(joiningSnapshot);
-      return;
-    }
-
     const grant = roomGrantState();
     if (grant === null || grant.roomId !== roomId) {
       setSession(undefined);
@@ -171,6 +164,12 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
       };
     }
 
+    if (frame === undefined || (options.buildId !== undefined && options.buildId !== grant.pin.buildId)) {
+      setSession(undefined);
+      setSnapshot(joiningSnapshot);
+      return;
+    }
+
     const connection = createRoomConnection({
       roomsUrl: grant.roomsUrl,
       bridge: { send: (envelope) => frame.sendRoomMessage(envelope) },
@@ -181,10 +180,12 @@ export function useRoomRuntime(options: UseRoomRuntimeOptions): RoomRuntime {
     void connection.client.join({ roomId, grant: grant.grant, pin: grant.pin, expiresAt: grant.expiresAt });
 
     return () => {
-      if (connectionRef.current === connection) connectionRef.current = undefined;
-      void connection.destroy().catch(() => undefined);
+      if (connectionRef.current !== connection) return;
+      connectionRef.current = undefined;
+      /* A frame can remount on the same URL. Keep its seat eligible to reconnect. */
+      void connection.destroy(!mounted.current || latest.current.roomId !== roomId).catch(() => undefined);
     };
-  }, [frame, grantVersion, roomId, testMode]);
+  }, [frame, grantVersion, options.buildId, roomId, testMode]);
 
   useEffect(() => {
     if (session === undefined) return;

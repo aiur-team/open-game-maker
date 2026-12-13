@@ -48,7 +48,7 @@ function renderJoin(path = '/join/invite-token') {
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route
-          path="/join/:inviteToken"
+          path="/join/:inviteToken?"
           element={
             <>
               <JoinScreen />
@@ -84,10 +84,10 @@ describe('JoinScreen', () => {
     });
 
     renderJoin();
-    await screen.findByText('/g/game-1?v=branch-1&room=room-1');
+    await screen.findByText('/g/game-1?v=branch-1&room=room-1&mode=play');
 
     expect(mockedApi).toHaveBeenCalledWith('/join/invite-token');
-    expect(screen.getByText('/g/game-1?v=branch-1&room=room-1').textContent).not.toContain('header.');
+    expect(screen.getByTestId('location-state')).toHaveTextContent('{"joinedRoom":"room-1"}');
     expect(localStorage).toHaveLength(0);
     expect(roomGrantState()).toEqual({
       roomId: 'room-1',
@@ -106,7 +106,25 @@ describe('JoinScreen', () => {
       roomsUrl: 'wss://rooms.test',
     });
     renderJoin('/join/invite-token?test');
-    await screen.findByText('/g/game-1?v=branch-1&room=room-1&test=');
+    await screen.findByText('/g/game-1?v=branch-1&room=room-1&mode=play&test=');
+  });
+
+  it.each([
+    ['0123', '0123'],
+    [`${window.location.origin}/join/invite-token`, 'invite-token'],
+  ])('takes a submitted %s straight to the same room as the invitation URL', async (value, reference) => {
+    mockedApi.mockResolvedValue({
+      roomId: 'room-1',
+      grant: jwt(1_800_000_000),
+      pin: { gameId: 'game-1', branchId: 'branch-1', buildId: 'build-1' },
+      roomsUrl: 'wss://rooms.test',
+    });
+    renderJoin('/join');
+    fireEvent.change(screen.getByRole('textbox', { name: 'Room code or invite link' }), { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join room' }));
+
+    await screen.findByText('/g/game-1?v=branch-1&room=room-1&mode=play');
+    expect(mockedApi).toHaveBeenCalledWith(`/join/${reference}`);
   });
 
   // A play invitation's mail link is /join/<token>; accepting it opens the game it grants.

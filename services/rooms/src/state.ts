@@ -145,6 +145,7 @@ export type RoomStateOptions = {
   pin: RoomPin;
   ownerId: string;
   maxPlayers: number;
+  initialPhase?: 'editing' | 'playing';
   protocol?: number;
   teams?: TeamPolicy;
   rulesetHash?: string;
@@ -157,6 +158,7 @@ export function createRoomState(input: RoomStateOptions): GameRoomState {
   state.pin.buildId = input.pin.buildId;
   state.ownerId = input.ownerId;
   state.maxPlayers = input.maxPlayers;
+  state.phase = input.initialPhase ?? 'editing';
   state.protocol = input.protocol ?? PROTOCOL_VERSION_V1;
   state.rulesetHash = input.rulesetHash ?? '';
   if (state.protocol === PROTOCOL_VERSION_V1) return state;

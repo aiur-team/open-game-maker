@@ -677,6 +677,17 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    `/settings/energy` and the QA game's review inbox, requires their reads and loaded screen states, and fails the hook for
    an error or incomplete screen. Its log is `~/.local/state/ogm/qa/app-routes-e2e/<sha>.log`.
 
+   Changes to room entry, the shared room shell or the rooms service run `ops/bin/ogm-qa-rooms.ts`.
+   Two signed-in iPhone WebKit contexts use the QA creator and `qa-health-player.env` sessions. Both
+   accounts need play access to Blobs. They verify that the invite URL and four-digit code reach the same
+   live room, both players can ready up and the host can start, and either account can host after leaving
+   or following an invalid invitation.
+   For the creator check, set `OGM_QA_ROOMS_OWNER_GAME=<game-id>` in `qa-hook.env` to a playable test
+   game owned by the QA creator. The check uses the account's default QA game if it has a build on main.
+   It fails and names the missing check if either account is unavailable or the creator has no playable
+   test game. The journey creates and ends rooms under the QA accounts. Its log is
+   `~/.local/state/ogm/qa/rooms-e2e/<sha>.log`.
+
    Every app deploy also measures phone performance after signing in the QA creator. The check uses a fresh Chromium
    context for each surface, an Android-sized viewport, 4x CPU slowdown and a 4G network profile (150 ms latency,
    1.6 Mbps down); it is an emulation, not a physical-phone benchmark. Service workers are blocked to prevent writes

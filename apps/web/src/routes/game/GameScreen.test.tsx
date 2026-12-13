@@ -514,6 +514,27 @@ describe('GameScreen', () => {
     expect(editorApi.requestDraftGrant).not.toHaveBeenCalled();
   });
 
+  it('opens the same published build for the creator as for their room guests', async () => {
+    editorApi.getOptionalPublished.mockResolvedValue({
+      available: true,
+      modified: true,
+      value: { buildId: 'release' },
+    });
+    editorApi.getBuildDesign.mockResolvedValue({
+      rev: 0,
+      buildId: 'release',
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
+    renderGame('/g/game?mode=play');
+
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenCalledWith(
+        expect.objectContaining({ buildId: 'release', build: 'published', mode: 'play' }),
+      ),
+    );
+    expect(editorApi.getDesignSnapshot).not.toHaveBeenCalled();
+  });
+
   it('does not duplicate the published lookup while stale design refreshes on a revisit', async () => {
     session.capability = 'player';
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'other', visibility: 'listed' });
@@ -1243,7 +1264,9 @@ describe('GameScreen', () => {
       await client.invalidateQueries({ queryKey: ['design', 'game'] });
       await new Promise((resolve) => setTimeout(resolve, 50));
     });
-    expect(client.getQueryState(['design', 'game', 'main', 'owner', undefined, true, false])?.status).toBe('error');
+    expect(client.getQueryState(['design', 'game', 'main', 'owner', undefined, true, false, 'public-play'])?.status).toBe(
+      'error',
+    );
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
     expect(host.controller.dispose).not.toHaveBeenCalled();
   });
