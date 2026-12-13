@@ -6,12 +6,12 @@ import { codeCreditsSchema, renderCredits as renderContractCredits } from '@ogm/
 
 export { renderCredits } from '@ogm/contracts/credits';
 
-export function renderGameCredits(gameDir: string, lock: Pick<AssetsLock, 'assets'>): string {
+export function readGameCodeCredits(gameDir: string): ReturnType<typeof codeCreditsSchema.parse> {
   let raw: string;
   try {
     raw = readFileSync(join(gameDir, 'code-credits.json'), 'utf8');
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return renderContractCredits(lock);
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
   }
   let code: ReturnType<typeof codeCreditsSchema.parse>;
@@ -22,5 +22,9 @@ export function renderGameCredits(gameDir: string, lock: Pick<AssetsLock, 'asset
       cause: error,
     });
   }
-  return renderContractCredits(lock, code);
+  return code;
+}
+
+export function renderGameCredits(gameDir: string, lock: Pick<AssetsLock, 'assets'>): string {
+  return renderContractCredits(lock, readGameCodeCredits(gameDir));
 }

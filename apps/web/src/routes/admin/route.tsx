@@ -1,7 +1,9 @@
 import type { ScreenRoute } from '../../app/screen';
 import { EnergyAdmin } from '../../features/energy/EnergyAdmin';
+import { AdminImport } from './AdminImport';
 import { AdminLayout } from './AdminLayout';
 import { AdminResourcesRoute } from './AdminResourcesRoute';
+import { AdminMail } from './AdminMail';
 import { Budgets } from './Budgets';
 import { Intake } from './Intake';
 import { Invites } from './Invites';
@@ -26,6 +28,9 @@ export const route: ScreenRoute = {
     { path: 'builds', element: <BuildsList /> },
     { path: 'builds/:jobId', element: <BuildDetail /> },
     { path: 'intake', element: <Intake /> },
+    { path: 'import', element: <AdminImport /> },
+    { path: 'mail', element: <AdminMail /> },
+    { path: 'mail/:messageId', element: <AdminMail /> },
     { path: 'ui', element: <UiLibrary /> },
   ],
 };

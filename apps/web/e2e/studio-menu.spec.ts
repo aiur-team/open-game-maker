@@ -359,6 +359,40 @@ test('shows no sound button on game selection', async ({ page }) => {
   await expect(page.getByRole('button', { name: /^(Mute|Unmute)$/ })).toHaveCount(0);
 });
 
+test('opens the play route from a build toast', async ({ page, hasTouch }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  await installGamesMenuApi(page);
+  const forest = {
+    id: 'g_forest',
+    ownerId: 'u1',
+    title: 'Forest road',
+    slug: 'forest-road',
+    visibility: 'private',
+    canEdit: true,
+    repo: null,
+    createdAt: '2026-11-03T17:00:00.000Z',
+  };
+  await page.route('**/api/v1/games/resolve/g_forest', (route) => json(route, { game: forest }));
+  await page.route('**/api/v1/games/g_forest', (route) => json(route, forest));
+  await page.route('**/api/v1/games/g_forest/play', (route) => json(route, { played: true }));
+  await page.route('**/api/v1/notifications/stream', (route) =>
+    route.fulfill({
+      contentType: 'text/event-stream',
+      body: 'retry: 60000\nevent: build.done\ndata: {"body":"Forest road","data":{"firstPlayableGameId":"g_forest"}}\n\n',
+    }),
+  );
+  await page.goto(`/all?test&spotlight=${gameId}`);
+  await expect(page.locator('.games-spotlight')).toBeVisible();
+  const play = page.getByRole('button', { name: 'Play Forest road' });
+  const playRecorded = page.waitForResponse('**/api/v1/games/g_forest/play');
+  if (hasTouch) await play.tap();
+  else await play.press('Enter');
+  await expect(page).toHaveURL(/\/g\/g_forest\?mode=play$/);
+  await expect(page.locator('.game-screen.is-playing')).toBeVisible();
+  expect((await playRecorded).ok()).toBe(true);
+  await expect(play).toHaveCount(0);
+});
+
 test('updates the worker tracker without a reload', async ({ page }, testInfo) => {
   testInfo.setTimeout(90_000);
   await installAuthRoutes(page, { signedIn: true });

@@ -23,6 +23,15 @@ const control = {
 };
 
 describe('game contract', () => {
+  it.each([null, { lazy: null }, { lazy: { music: null, ambience: { mobile: null, desktop: 1024 } } }])(
+    'preserves explicit defaults in existing asset budgets (%j)',
+    (assetBudgets) => {
+      const doc = { ...manifest(), assetBudgets };
+      expect(gameManifestSchema.parse(doc).assetBudgets).toEqual(assetBudgets);
+      expect(gameJson(doc)).toBe(true);
+    },
+  );
+
   it('validates declared WebAssembly requirements in both manifest validators', () => {
     const valid = { family: 'emscripten', features: ['simd', 'bulk-memory'], threads: false, webgl2: false };
     const hostedRuntime = { apiMajor: 1, minimum: '1.2.0', capabilities: ['core'] };
@@ -85,6 +94,22 @@ describe('game contract', () => {
     };
     expect(gameManifestSchema.safeParse({ ...manifest(), inputs: bad }).success).toBe(false);
     expect(gameJson({ ...manifest(), inputs: bad })).toBe(false);
+  });
+
+  it('limits a build gallery to its published HTML entry', () => {
+    for (const uiLibrary of ['ui-library/States.dc.html', 'ui-library/index.html']) {
+      expect(gameManifestSchema.safeParse({ ...manifest(), uiLibrary }).success).toBe(true);
+      expect(gameJson({ ...manifest(), uiLibrary })).toBe(true);
+    }
+    for (const uiLibrary of [
+      '../index.html',
+      'ui-library/../index.html',
+      'https://example.test/index.html',
+      'ui-library/index.js',
+    ]) {
+      expect(gameManifestSchema.safeParse({ ...manifest(), uiLibrary }).success).toBe(false);
+      expect(gameJson({ ...manifest(), uiLibrary })).toBe(false);
+    }
   });
 
   it('validates both optional loading image paths', () => {

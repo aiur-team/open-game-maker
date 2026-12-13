@@ -38,3 +38,4 @@ export * from './image-slots.js';
 export * from './asset-scope.js';
 export * from './supported-games.js';
 export * from './resource-contexts.js';
+export * from './portable.js';

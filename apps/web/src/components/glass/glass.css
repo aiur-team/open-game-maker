@@ -95,9 +95,20 @@
   font: var(--ogm-component-button-font-lg);
   padding: 0 32px;
 }
+.ogm-glass-button.ogm-button-label-body {
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
 .ogm-glass-button.ogm-shape-card {
   border-radius: var(--ogm-radius-lg);
   text-align: start;
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .ogm-glass-button.ogm-shape-compact-orb {
+    width: var(--ogm-pill-sm);
+    min-height: var(--ogm-pill-sm);
+    padding-inline: 0;
+    border-radius: 50%;
+  }
 }
 .ogm-glass-button.ogm-block {
   display: flex;
@@ -135,7 +146,6 @@
   color: var(--ogm-ink-dark);
   background: var(--ogm-glass-gloss), var(--ogm-action-color);
   border-color: var(--ogm-component-action-edge);
-  box-shadow: var(--ogm-component-action-shadow);
 }
 .ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
   color: var(--ogm-ink-dark);
@@ -224,7 +234,8 @@
   width: var(--ogm-orb-lg);
   height: var(--ogm-orb-lg);
 }
-/* A glass toggle (the pressed prop) that is on is the active control: solid, like the active segment (core 2423). */
+/* The light pill and active glass toggles use the same ink fill as the active segment. */
+.ogm-glass-button.ogm-tone-light,
 .ogm-glass-button.ogm-toggle.ogm-tone-glass[aria-pressed='true'],
 .ogm-glass-orb.ogm-toggle.ogm-tone-glass[aria-pressed='true'] {
   color: var(--ogm-ink-dark);
@@ -253,7 +264,8 @@
   -webkit-backdrop-filter: var(--ogm-glass-blur);
   backdrop-filter: var(--ogm-glass-blur);
 }
-.ogm-glass-pane::before {
+.ogm-glass-pane::before,
+.ogm-glass-menu-item.ogm-menu-glossy::before {
   position: absolute;
   inset: 0;
   content: '';
@@ -321,6 +333,24 @@
 }
 .ogm-status-soon {
   background: var(--ogm-role-agents);
+}
+.ogm-status-emblem {
+  justify-content: center;
+  width: 64px;
+  height: 64px;
+  padding: 0;
+  border-radius: 50%;
+  background-image: var(--ogm-glass-gloss);
+}
+.ogm-status-emblem.ogm-status-done {
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, var(--ogm-component-white) 60%, transparent),
+    0 14px 34px -10px var(--ogm-role-go);
+}
+.ogm-status-emblem .icon {
+  display: inline-flex;
+  width: 30px;
+  height: 30px;
 }
 .ogm-glass-row {
   display: flex;
@@ -444,6 +474,32 @@ textarea.ogm-glass-input {
 .ogm-glass-menu-item {
   cursor: pointer;
   font: var(--ogm-component-menu-font);
+}
+.ogm-glass-menu-item.ogm-menu-glossy {
+  position: relative;
+  min-height: 52px;
+  border-color: transparent;
+  background: var(--ogm-glass-card-gloss), var(--ogm-component-row-fill);
+  text-decoration: none;
+}
+.ogm-studio-menu-item .icon {
+  flex: none;
+  width: 20px;
+  height: 20px;
+}
+.ogm-studio-menu-item .ogm-menu-activity-icon {
+  color: var(--ogm-role-agents);
+}
+.ogm-studio-menu-item .ogm-menu-count {
+  margin-inline-start: auto;
+  display: grid;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 4px;
+  place-items: center;
+}
+.ogm-studio-menu-item.ogm-menu-danger {
+  color: var(--ogm-role-danger-ink);
 }
 .ogm-glass-resources,
 .ogm-glass-banner {
@@ -670,11 +726,21 @@ textarea.ogm-glass-input {
   box-shadow: none;
   animation: none;
 }
-.ogm-glass-button:not(.ogm-embedded),
+.ogm-glass-button:not(.ogm-embedded, .ogm-rim-tone),
 .ogm-glass-orb {
   border: 1px solid;
   border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
   box-shadow: var(--ogm-component-shadow-soft);
+}
+.ogm-glass-button:not(.ogm-embedded):is(
+    .ogm-tone-go,
+    .ogm-tone-create,
+    .ogm-tone-warn,
+    .ogm-tone-info,
+    .ogm-tone-danger
+  ),
+.ogm-glass-orb:is(.ogm-tone-go, .ogm-tone-create, .ogm-tone-info, .ogm-tone-danger, .ogm-tone-live) {
+  box-shadow: var(--ogm-component-action-shadow);
 }
 .ogm-glass-button.ogm-tone-glassy:not(.ogm-embedded)::before {
   content: none;
@@ -718,6 +784,10 @@ textarea.ogm-glass-input {
   border-radius: var(--ogm-radius-pill);
   background: var(--ogm-component-segment-fill);
 }
+.ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons) {
+  position: relative;
+  border-color: transparent;
+}
 .ogm-glass-segmented > button {
   flex: 1;
   height: var(--ogm-orb-sm);
@@ -740,6 +810,28 @@ textarea.ogm-glass-input {
 .ogm-glass-slider:focus-visible {
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
+}
+.ogm-glass-segmented.ogm-segment-glossy > button {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  padding: 0 7px;
+  font: var(--ogm-component-segment-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ogm-glass-segmented.ogm-segment-icons > button {
+  display: grid;
+  width: var(--ogm-orb-sm);
+  flex: none;
+  place-items: center;
+  padding: 0;
+}
+.ogm-segment-icons > button .icon,
+.ogm-segment-icons > button svg {
+  display: block;
+  width: 18px;
+  height: 18px;
 }
 .ogm-glass-slider {
   appearance: none;
@@ -793,6 +885,17 @@ textarea.ogm-glass-input {
   letter-spacing: var(--ogm-component-label-tracking);
   text-transform: uppercase;
 }
+.ogm-glass-field-error {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 4px;
+  color: var(--ogm-role-danger-ink);
+  font: var(--ogm-component-message-system-font);
+}
+.ogm-glass-field-error > svg {
+  flex: none;
+}
 .ogm-glass-menu {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -800,6 +903,34 @@ textarea.ogm-glass-input {
   padding: 8px;
   border-radius: var(--ogm-radius-lg);
   background: var(--ogm-glass-fill-strong);
+}
+.ogm-glass-menu.ogm-menu-list {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  border: 1px solid transparent;
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+.ogm-menu-list::before {
+  inset: -1px;
+}
+.ogm-menu-list > .ogm-glass-row {
+  min-height: 60px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.ogm-menu-list > .ogm-glass-row + .ogm-glass-row {
+  border-block-start: 1px solid var(--ogm-component-row-edge);
+}
+.ogm-menu-list > .ogm-glass-menu-item:hover:not(:disabled) {
+  background: var(--ogm-component-row-fill);
+}
+.ogm-menu-list > .ogm-glass-menu-item:focus-visible {
+  outline-offset: calc(-1 * var(--ogm-component-focus-width));
 }
 .ogm-progress-minerals > span {
   background: var(--ogm-component-minerals-gradient);
@@ -922,6 +1053,24 @@ textarea.ogm-glass-input {
   padding: 10px 12px;
   border-radius: var(--ogm-radius-pill);
 }
+.ogm-glass-toast.ogm-toast-actionable {
+  gap: 12px;
+  padding: 12px 12px 12px 16px;
+  border-radius: 24px;
+}
+.ogm-toast-icon {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--ogm-role-go);
+}
+.ogm-toast-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font: 700 15px/1.3 var(--ogm-font-body);
+}
 
 .ogm-glass-option {
   position: relative;
@@ -1000,6 +1149,13 @@ textarea.ogm-glass-input {
 .ogm-option-catalogue:not([aria-pressed='true']) .ogm-option-icon {
   color: var(--ogm-ink-ink);
 }
+.ogm-glass-option.ogm-option-glossy,
+.ogm-glass-option.ogm-option-glossy[aria-pressed='true'] {
+  background-image: var(--ogm-glass-gloss);
+}
+.ogm-glass-option.ogm-option-glossy::before {
+  background: var(--ogm-component-rim);
+}
 .ogm-glass-cover {
   position: relative;
   overflow: hidden;
@@ -1017,6 +1173,14 @@ textarea.ogm-glass-input {
   width: 100%;
   height: 100%;
   object-fit: cover;
+}
+.ogm-glass-cover > .ogm-cover-logo {
+  position: absolute;
+  inset: 9% 10%;
+  width: 80%;
+  height: 82%;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 14px var(--shadow-color-strong));
 }
 .ogm-cover-shade {
   position: absolute;
@@ -1218,6 +1382,7 @@ div.ogm-choice-picture {
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost)::after,
 .ogm-glass-orb::after,
+.ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
 .ogm-glass-select::after,
 .ogm-work-card-illustrated::after {
   position: absolute;
@@ -1279,6 +1444,36 @@ div.ogm-choice-picture {
 .ogm-glass-select > select:focus-visible {
   outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
   outline-offset: var(--ogm-component-focus-offset);
+}
+.ogm-glass-select.ogm-select-with-avatar {
+  box-sizing: border-box;
+  height: var(--ogm-pill-md);
+  border-color: var(--ogm-component-border-light-tb) var(--ogm-component-border-dark-lr);
+}
+.ogm-glass-select.ogm-select-with-avatar > select {
+  min-width: 0;
+  height: 100%;
+  padding-inline-start: 52px;
+  text-overflow: ellipsis;
+}
+.ogm-glass-select-avatar {
+  position: absolute;
+  inset-inline-start: 8px;
+  top: 50%;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  transform: translateY(-50%);
+  pointer-events: none;
+  border-radius: 50%;
+  color: var(--ogm-ink-dark);
+  background: var(--ogm-glass-gloss), var(--ogm-action-color);
+  font: var(--ogm-component-resource-font);
+}
+.ogm-glass-select:has(> select[aria-invalid='true']) {
+  border-color: var(--ogm-role-danger);
+  box-shadow: 0 0 0 1px var(--ogm-role-danger);
 }
 .ogm-glass-select > select option {
   color: var(--ogm-ink-ink);

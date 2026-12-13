@@ -1,0 +1,21 @@
+--- auto-update.sh
++++ auto-update.sh
+@@ -78,3 +78,14 @@
+ }
+-
++
++update_web_preview(){
++  local preview="$STACK/ops/bin/ogm-web-preview" deployed
++  [ "$DRY" = 0 ] && [ -x "$preview" ] || return 0
++  # update_ogm records the main SHA only after the services pass their post-deploy check.
++  read -r deployed 2>/dev/null < "$E/.stack-deployed" || return 0
++  [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] || return 0
++  if ! OGM_ENV_DIR="$EN" "$preview" queue "$STACK" "$deployed" >> "$LOG" 2>&1; then
++    log "ogm: could not queue web preview for ${deployed:0:9}; retrying on the next pass"
++  fi
++}
++
+ update_ogm(){
+@@ -196 +207 @@
+-  update_aiur; owner; observe_web_lag; update_ogm; owner; observe_web_lag; bump_open_games
++  update_aiur; owner; observe_web_lag; update_ogm; owner; observe_web_lag; update_web_preview; bump_open_games

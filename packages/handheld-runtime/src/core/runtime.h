@@ -32,6 +32,7 @@ struct ogm_rt {
   size_t peak_heap_bytes;
   bool alloc_failed;
   bool rejection_alloc_failed;
+  uint32_t seed;
   uint32_t pad;
   uint32_t tick;
   double now_ms;
@@ -39,6 +40,9 @@ struct ogm_rt {
   double epoch_ms;
   char *bundle_dir;
   int bundle_fd;
+  struct ogm_worker *worker;
+  uint64_t worker_generation;
+  bool worker_sync;
   bool bundle_dir_fixed;
   bool real_time;
   bool measuring_work;
@@ -61,6 +65,9 @@ int ogm_drain_jobs(ogm_rt_t *rt);
 int ogm_oom(ogm_rt_t *rt, bool startup);
 int ogm_report_exception(ogm_rt_t *rt);
 int ogm_report_error(ogm_rt_t *rt, JSValueConst error);
+bool ogm_error_is_oom(ogm_rt_t *rt, JSValueConst error);
+bool ogm_init_error_strings(ogm_rt_t *rt);
+void ogm_free_error_strings(ogm_rt_t *rt);
 bool ogm_error_is(ogm_rt_t *rt, JSValueConst error, const char *property,
                   JSValueConst expected);
 

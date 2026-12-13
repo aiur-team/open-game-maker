@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type ReactNode } from 'react';
+import { useCallback, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { GlassOrb } from '../../components/glass';
+import { useControllerNavigation } from '../../lib/input/controller-navigation';
 import kit from '../glass-kit.module.css';
 import './settings.css';
 
@@ -16,23 +17,27 @@ export function SettingsPage({
   back,
   replaceBack = false,
   controllerNavigation = false,
+  layout,
   children,
 }: {
   title: string;
   subtitle?: string;
   className?: string;
-  back: string | -1;
+  back: string | -1 | (() => void);
   replaceBack?: boolean;
   controllerNavigation?: boolean;
+  layout?: 'admin-tool';
   children: ReactNode;
 }) {
   const navigate = useNavigate();
   const pageRef = useRef<HTMLDivElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
-  const goBack = () => {
-    if (back === -1) void navigate(-1);
+  const goBack = useCallback(() => {
+    if (typeof back === 'function') back();
+    else if (back === -1) void navigate(-1);
     else void navigate(back, { replace: replaceBack });
-  };
+  }, [navigate, back, replaceBack]);
+  const ground = layout === 'admin-tool' ? 'settings-admin-tool' : kit.g;
 
   useLayoutEffect(() => {
     const page = pageRef.current;
@@ -94,9 +99,11 @@ export function SettingsPage({
     return () => document.removeEventListener('keydown', onKeyDown);
   }, [controllerNavigation]);
 
+  useControllerNavigation(pageRef, layout === 'admin-tool', goBack);
+
   return (
-    <div ref={pageRef} className={[kit.g, 'settings-screen', 'settings-glass', className].filter(Boolean).join(' ')}>
-      <div className={kit.glows} aria-hidden="true">
+    <div ref={pageRef} className={[ground, 'settings-screen', 'settings-glass', className].filter(Boolean).join(' ')}>
+      <div className={kit.glows} data-settings-glow aria-hidden="true">
         <i />
         <i />
         <i />

@@ -140,6 +140,7 @@ describe('design log routes', () => {
     expect(await snapshot.json()).toEqual({
       rev: 1,
       buildId: ids.build,
+      branchId: expect.stringMatching(/^b_/),
       doc: { schemaVersion: 1, globals: { gravity: 2 }, entities: {} },
     });
   });

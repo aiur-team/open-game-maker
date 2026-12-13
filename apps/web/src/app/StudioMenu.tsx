@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useLayoutEffect,
   useMemo,
@@ -27,12 +28,16 @@ import {
   GlassProgress,
   GlassSheet,
   GlassSlider,
+  GlassTag,
 } from '../components/glass';
+import { activateGlassOnEnter } from '../components/glass/activation';
 import { MenuRing } from '../components/MenuCircle';
 import { BugButton, BugSheet, useBugDraft } from '../features/bug-report';
+import { editorAssetReturnUrl } from '../features/editor/asset-picker-navigation';
 import { EnergyButton, EnergyDetail } from '../features/energy/EnergyButton';
 import { ResourceChip } from '../features/energy/ResourceChip';
 import { JobConversationModal } from '../features/build-chat/JobConversationModal';
+import { resetChatAssetDrafts } from '../features/build-chat/asset-draft';
 import { openConversation } from '../features/build-chat/conversation';
 import { resetReviewDrafts } from '../features/commands-inbox/drafts';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
@@ -94,6 +99,7 @@ export function StudioMenu() {
   const trigger = useRef<HTMLButtonElement>(null);
   const libraryClose = useRef<HTMLButtonElement>(null);
   const playerPanel = useRef<HTMLDivElement>(null);
+  const wasOpen = useRef(false);
   const openedOnPath = useRef<string | undefined>(undefined);
   const wasPaused = useRef(false);
   // On the games list the menu opens from its own button or from the sound control; focus goes back to the opener.
@@ -112,20 +118,27 @@ export function StudioMenu() {
   });
   const isEditorResources = useMatch(EDITOR_RESOURCES_MATCH) !== null;
   const menu = useGameMenu();
+  const previousGameMenuOpen = useRef(menu.open);
   const { setOpen: setGameMenuOpen, setGlobalOpen } = menu;
   const controls = isEditorResources ? undefined : menu.controls;
   const moreHost = isEditorResources ? null : menu.moreHost;
   const pausePanelVisible = !isEditorResources && menu.pausePanelVisible;
   const hostsPlayMenu = !isEditorResources && menu.hostsPlayMenu;
-  const [menuOpen, setOpen] = useState(false);
-  const lastPathname = useRef(location.pathname);
-  const open = menuOpen && lastPathname.current === location.pathname;
+  const pathname = location.pathname.replace(/\/+$/, '') || '/';
+  const [openPath, setOpenPath] = useState<string>();
+  const open = openPath === pathname;
+  const catalogueGame = matchPath('/g/:gameId/assets', pathname)?.params.gameId;
+  const search = new URLSearchParams(location.search);
+  const pickerReturn =
+    catalogueGame && search.get('add') === '1'
+      ? editorAssetReturnUrl(catalogueGame, search.get('returnTo'))
+      : undefined;
+  // Keep the inspector mounted on its current page while its picker visits the same game's catalogue.
+  const suspendEditorMenu = openPath !== undefined && pickerReturn?.startsWith(`${openPath}?`) === true;
+  const setOpen = useCallback((next: boolean) => setOpenPath(next ? pathname : undefined), [pathname]);
   useEffect(() => {
-    if (lastPathname.current !== location.pathname) {
-      lastPathname.current = location.pathname;
-      setOpen(false);
-    }
-  }, [location.pathname]);
+    if (!open && !suspendEditorMenu) setOpenPath(undefined);
+  }, [open, suspendEditorMenu]);
   // Before paint, so the tray never shows a frame in the place it just left.
   useLayoutEffect(() => {
     const destination = moreHost ?? traySlot.current;
@@ -286,6 +299,10 @@ export function StudioMenu() {
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
   useEffect(() => {
+    if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
+    previousGameMenuOpen.current = menu.open;
+  }, [isEdit, menu.open, setOpen]);
+  useEffect(() => {
     if (isEdit) setGameMenuOpen(open);
   }, [isEdit, open, setGameMenuOpen]);
   useEffect(() => {
@@ -336,6 +353,8 @@ export function StudioMenu() {
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (document.querySelector('[data-studio-menu-boundary="editor-asset-picker"]')) return;
+      event.preventDefault();
       setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
@@ -355,28 +374,33 @@ export function StudioMenu() {
       wasPaused.current = true;
       setOpen(false);
     } else if (wasPaused.current) {
-      trigger.current?.focus();
+      // An action can transfer focus into the game while closing the pause panel.
+      if (!(document.activeElement instanceof HTMLIFrameElement)) trigger.current?.focus();
       wasPaused.current = false;
     }
-  }, [pausePanelVisible]);
+  }, [pausePanelVisible, setOpen]);
 
   useEffect(() => {
-    if (openedOnPath.current !== undefined && !open) {
+    if (wasOpen.current && !open && !suspendEditorMenu) {
       setSheet(undefined);
       if (!pausePanelVisible) {
-        if (openedOnPath.current === location.pathname) {
-          const soundTrigger =
-            hasStudioHeader && !openedFromButton.current
-              ? root.current?.querySelector<HTMLButtonElement>('.studio-library-volume button')
-              : null;
+        const soundTrigger =
+          hasStudioHeader && !openedFromButton.current
+            ? root.current?.querySelector<HTMLButtonElement>('.studio-library-volume button')
+            : null;
+        // A navigation that closes the menu leaves focus to the page it opened (Resources focuses its own Back).
+        if (openedOnPath.current === pathname && !(document.activeElement instanceof HTMLIFrameElement))
           (soundTrigger ?? trigger.current)?.focus();
-        }
+        wasOpen.current = false;
         openedOnPath.current = undefined;
         openedFromButton.current = false;
       }
     }
-    if (open) openedOnPath.current ??= location.pathname;
-  }, [hasStudioHeader, location.pathname, open, sheet, pausePanelVisible]);
+    if (open) {
+      wasOpen.current = true;
+      openedOnPath.current ??= pathname;
+    }
+  }, [hasStudioHeader, open, pathname, sheet, pausePanelVisible, suspendEditorMenu]);
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
@@ -388,7 +412,7 @@ export function StudioMenu() {
     params.delete('review');
     const search = params.toString();
     void navigate({ search: search ? `?${search}` : '', hash: location.hash }, { replace: true });
-  }, [canCreate, creatorId, libraryMenu, location.hash, location.search, navigate]);
+  }, [canCreate, creatorId, libraryMenu, location.hash, location.search, navigate, setOpen]);
 
   const linkMenuOpen = useRef(false);
   useEffect(() => {
@@ -432,6 +456,7 @@ export function StudioMenu() {
     setSigningOut(true);
     try {
       await signOut();
+      resetChatAssetDrafts();
       resetReviewDrafts();
     } catch {
       setAnnouncement('Sign out failed. Try again.');
@@ -634,6 +659,7 @@ export function StudioMenu() {
           ]}
           id="studio-menu-builds"
           onClose={() => setSheet(undefined)}
+          activityHref={gameId ? `/all/activity?game=${encodeURIComponent(gameId)}` : '/all/activity'}
         />
         {scopedBuildGroups.length > 0 ? (
           <ul id="studio-menu-jobs" className="studio-menu-builds" aria-label="Build progress">
@@ -786,6 +812,7 @@ export function StudioMenu() {
           className={libraryMenu ? 'studio-menu-sheet studio-library-sheet' : 'studio-menu-sheet'}
           role={libraryMenu ? 'dialog' : undefined}
           aria-label={libraryMenu ? 'Menu' : undefined}
+          onKeyDown={libraryMenu ? activateGlassOnEnter : undefined}
         >
           {libraryMenu && (
             <header className="studio-library-sheet-head">
@@ -803,7 +830,7 @@ export function StudioMenu() {
             </header>
           )}
           {libraryMenu && !session && !sheetContent && (
-            <GlassMenuItem onClick={() => toggleSheet('bug')}>
+            <GlassMenuItem className="ogm-studio-menu-item" onClick={() => toggleSheet('bug')}>
               <Icon name="bug" /> Report a problem
             </GlassMenuItem>
           )}
@@ -812,6 +839,7 @@ export function StudioMenu() {
               {reviewEntry}
               <div className={libraryMenu ? 'studio-library-places' : undefined}>
                 <GlassMenuItem
+                  className={libraryMenu ? 'ogm-studio-menu-item' : undefined}
                   onClick={() => {
                     readUpdates(gameId);
                     if (visibleFinished.length)
@@ -826,7 +854,12 @@ export function StudioMenu() {
                     toggleSheet('builds');
                   }}
                 >
-                  <Icon name="activity" /> Activity
+                  <Icon name={libraryMenu ? 'menuActivity' : 'activity'} className="ogm-menu-activity-icon" /> Activity
+                  {libraryMenu && buildingJobs.length > 0 && (
+                    <GlassTag className="ogm-menu-count" aria-hidden="true">
+                      {buildingJobs.length}
+                    </GlassTag>
+                  )}
                 </GlassMenuItem>
                 {libraryMenu && session ? (
                   <>
@@ -835,6 +868,7 @@ export function StudioMenu() {
                     </Link>
                     {threadAccess ? (
                       <GlassMenuItem
+                        className="ogm-studio-menu-item"
                         onClick={() => {
                           close();
                           openThread();
@@ -843,19 +877,23 @@ export function StudioMenu() {
                         <Icon name="speak" /> Ask
                       </GlassMenuItem>
                     ) : null}
-                    <GlassMenuItem onClick={() => toggleSheet('bug')}>
+                    <GlassMenuItem className="ogm-studio-menu-item" onClick={() => toggleSheet('bug')}>
                       <Icon name="bug" /> Report a bug
                     </GlassMenuItem>
                     <Link className={MENU_ITEM_LINK} to="/settings" onClick={close}>
-                      <Icon name="settings" /> Settings
+                      <Icon name="menuSettings" /> Settings
                     </Link>
                     {requireAdmin(admin.data ?? null) === 'ok' ? (
                       <Link className={MENU_ITEM_LINK} to="/admin" onClick={close}>
-                        <Icon name="admin" /> Admin
+                        <Icon name="menuAdmin" /> Admin
                       </Link>
                     ) : null}
-                    <GlassMenuItem disabled={signingOut} onClick={() => void handleSignOut()}>
-                      <Icon name="signOut" /> Sign out
+                    <GlassMenuItem
+                      className="ogm-studio-menu-item ogm-menu-danger"
+                      disabled={signingOut}
+                      onClick={() => void handleSignOut()}
+                    >
+                      <Icon name="menuSignOut" /> Sign out
                     </GlassMenuItem>
                   </>
                 ) : null}
@@ -895,7 +933,7 @@ export function StudioMenu() {
           // In play, every game opens the same play menu (ticket 2155).
           if (hostsPlayMenu) return setGameMenuOpen(true);
           openedFromButton.current = true;
-          setOpen((current) => !current);
+          setOpen(!open);
           setSheet(undefined);
         }}
       >
@@ -947,7 +985,10 @@ export function StudioMenu() {
             aria-modal="true"
             aria-label="Menu"
             onKeyDown={(event) => {
-              if (event.key === 'Escape') close();
+              if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault();
+                close();
+              }
               if (event.key !== 'Tab') return;
               const items = [
                 ...event.currentTarget.querySelectorAll<HTMLElement>(
@@ -1004,7 +1045,8 @@ export function StudioMenu() {
       {!inPause && fullMenu && !libraryMenu ? (
         <EditMenu
           key={reviewPrincipal ? reviewViewKey : 'no-review'}
-          open={open}
+          open={open || suspendEditorMenu}
+          suspended={suspendEditorMenu}
           onClose={close}
           reviewsEntry={open && canCreate ? reviewEntry : undefined}
           cards={editCards}
@@ -1135,7 +1177,7 @@ function listedGame(games: readonly GameSummary[] | undefined, id: string | unde
 
 /* Links that look like library controls: a router Link cannot be the component, so it carries the component's classes. */
 const MENU_CIRCLE_LINK = 'ogm-glass-orb ogm-tone-glass ogm-size-md menu-circle';
-const MENU_ITEM_LINK = 'ogm-glass-row ogm-glass-menu-item';
+const MENU_ITEM_LINK = 'ogm-glass-row ogm-glass-menu-item ogm-studio-menu-item';
 const BIG_BUTTON_LINK = 'ogm-glass-button ogm-tone-glass ogm-size-lg ogm-block';
 
 function MenuLink({

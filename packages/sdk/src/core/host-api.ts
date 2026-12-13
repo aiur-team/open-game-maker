@@ -1,8 +1,18 @@
 import type { ActionFrame, ActionValue, GmTestHooks, HostApi, PlayerSettings, Viewport } from '@ogm/contracts';
-import { controlGlyph, currentBackScreen, onBackScreen, setMenuControlLayout } from '../menu/host-frames.js';
+import { textEntryOptionsSchema } from '@ogm/contracts/bridge';
+import {
+  controlGlyph,
+  currentBackScreen,
+  holdMenuInput,
+  onBackScreen,
+  setMenuControlLayout,
+} from '../menu/host-frames.js';
 import { SeededRng } from './rng.js';
 
-export type SendEnvelope = (type: string, payload: unknown, replyTo?: string) => void;
+/** The live bridge returns the sent envelope ID for requests which await a reply. */
+export type SendEnvelope = (type: string, payload: unknown, replyTo?: string, id?: string) => unknown;
+
+const TEXT_ENTRY_RETRY_MS = 2_000;
 
 const defaultViewport: Viewport = {
   w: 0,
@@ -25,11 +35,14 @@ export class SdkHostApi implements HostApi {
   private readonly viewportListeners = new Set<(viewport: Viewport) => void>();
   // Checkpoints delegate to the save machine so it can persist before transport.
   private saveHandler: (() => void) | undefined;
+  private disposed = false;
+  private textEntryRequest: { id: string; finish(value: string | null): void } | undefined;
 
   constructor(
     private readonly send: SendEnvelope,
     private readonly recordEvent: (kind: string, payload: unknown) => void,
     readonly rng: HostApi['rng'] = new SeededRng(),
+    private readonly updateInputHold: () => void = () => undefined,
   ) {
     if (currentBackScreen()) this.sendBack();
   }
@@ -52,6 +65,8 @@ export class SdkHostApi implements HostApi {
   }
 
   dispose(): void {
+    this.disposed = true;
+    this.textEntryRequest?.finish(null);
     this.stopBackScreen();
   }
 
@@ -98,9 +113,19 @@ export class SdkHostApi implements HostApi {
   };
 
   readonly controls: NonNullable<HostApi['controls']> = {
-    set: ({ layout, badges }) => {
+    set: ({ layout, badges, disabled }) => {
       setMenuControlLayout(layout);
-      this.send('host.controls', badges ? { layout, badges: shownCounts(badges) } : { layout });
+      this.send('host.controls', {
+        layout,
+        ...(badges && { badges: shownCounts(badges) }),
+        ...(disabled && {
+          disabled: Object.fromEntries(
+            Object.entries(disabled).filter(
+              ([action, value]) => action.length >= 1 && action.length <= 32 && typeof value === 'boolean',
+            ),
+          ),
+        }),
+      });
     },
     glyph: controlGlyph,
   };
@@ -122,6 +147,7 @@ export class SdkHostApi implements HostApi {
   };
 
   dispatchBack(): void {
+    if (this.textEntryActive) return;
     if (this.backEnabled && this.backListeners.size) for (const listener of [...this.backListeners]) listener();
     else {
       const screen = currentBackScreen();
@@ -141,7 +167,66 @@ export class SdkHostApi implements HostApi {
   }
 
   requestPause(): void {
+    if (this.textEntryActive) return;
     this.send('host.pause', {});
+  }
+
+  get textEntry(): HostApi['textEntry'] {
+    return this.capabilities.has('host.textEntry') && !this.disposed ? this.textEntryApi : undefined;
+  }
+
+  get textEntryActive(): boolean {
+    return this.textEntryRequest !== undefined;
+  }
+
+  private readonly textEntryApi: NonNullable<HostApi['textEntry']> = {
+    open: (options) => {
+      if (!this.textEntry || this.textEntryActive) return Promise.resolve(null);
+      const request = textEntryOptionsSchema.safeParse(options);
+      if (!request.success) return Promise.resolve(null);
+      let id: unknown;
+      try {
+        id = this.send('host.textEntry.open', request.data);
+      } catch {
+        return Promise.resolve(null);
+      }
+      if (typeof id !== 'string') return Promise.resolve(null);
+      const requestId = id;
+      return new Promise((resolve) => {
+        const releaseMenu = holdMenuInput();
+        const gameDocument = globalThis.document;
+        const releasePointerLock = () => {
+          if (gameDocument?.pointerLockElement) gameDocument.exitPointerLock?.();
+        };
+        // Focus can move to the parent dialog while an existing or pending lock still belongs to the game.
+        gameDocument?.addEventListener('pointerlockchange', releasePointerLock);
+        releasePointerLock();
+        // The peer can drop an envelope while rate limited. Retry the same request without timing out the player.
+        const retry = setInterval(() => {
+          try {
+            this.send('host.textEntry.open', request.data, undefined, requestId);
+          } catch {
+            this.closeTextEntry(requestId, null);
+          }
+        }, TEXT_ENTRY_RETRY_MS);
+        this.textEntryRequest = {
+          id: requestId,
+          finish: (value) => {
+            clearInterval(retry);
+            this.textEntryRequest = undefined;
+            gameDocument?.removeEventListener('pointerlockchange', releasePointerLock);
+            releaseMenu();
+            this.updateInputHold();
+            resolve(value);
+          },
+        };
+        this.updateInputHold();
+      });
+    },
+  };
+
+  closeTextEntry(requestId: string, value: string | null): void {
+    if (this.textEntryRequest?.id === requestId) this.textEntryRequest.finish(value);
   }
 
   private runOptionsAnswer: ((play: boolean) => void) | undefined;
@@ -183,6 +268,7 @@ export class SdkHostApi implements HostApi {
   }
 
   sendRawKey(payload: { code: string; down: boolean }): void {
+    if (this.textEntryActive) return;
     this.send('input.rawKey', payload);
   }
 
