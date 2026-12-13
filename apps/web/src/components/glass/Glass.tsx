@@ -10,8 +10,9 @@ import type {
 
 import { glassActivation } from './activation';
 import './glass.css';
+import './glass-card.css';
 
-type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy';
+type Tone = 'glass' | 'go' | 'create' | 'warn' | 'info' | 'danger' | 'ghost' | 'glassy' | 'light';
 type Size = 'sm' | 'md' | 'lg';
 const classes = (...items: (string | undefined | false)[]) => items.filter(Boolean).join(' ');
 
@@ -19,11 +20,12 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   tone?: Tone;
   size?: Size;
   block?: boolean;
+  /** Set false to keep the fill without the coloured action shadow. */
   glow?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
-  /** card: a pressable card (radius lg, content laid out by the screen) instead of a pill. */
-  shape?: 'pill' | 'card';
+  /** A pressable card, or an icon pill that becomes round in short landscape viewports. */
+  shape?: 'pill' | 'card' | 'compact-orb';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
 };
@@ -52,9 +54,9 @@ export function GlassButton({
         `ogm-tone-${tone}`,
         `ogm-size-${size}`,
         block && 'ogm-block',
-        glow && 'ogm-action-glow',
+        glow === false && 'ogm-no-action-glow',
         embedded && 'ogm-embedded',
-        shape === 'card' && 'ogm-shape-card',
+        shape !== 'pill' && `ogm-shape-${shape}`,
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
         pressed !== undefined && 'ogm-toggle',
         className,
@@ -69,6 +71,7 @@ type OrbProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   tone?: 'glass' | 'go' | 'create' | 'info' | 'danger' | 'live';
   size?: Size | 'fab';
   badge?: ReactNode;
+  /** Set false to keep the fill without the coloured action shadow. */
   glow?: boolean;
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
   pressed?: boolean;
@@ -96,7 +99,7 @@ export function GlassOrb({
         'ogm-glass-orb',
         `ogm-tone-${tone}`,
         `ogm-size-${size}`,
-        glow && 'ogm-action-glow',
+        glow === false && 'ogm-no-action-glow',
         pressed !== undefined && 'ogm-toggle',
         className,
       )}
@@ -114,7 +117,7 @@ export function GlassOrb({
 type PaneProps = ComponentPropsWithRef<'div'> & {
   strong?: boolean;
   tint?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
-  surface?: 'card';
+  surface?: 'card' | 'well';
 };
 export function GlassPane({ strong, tint, surface, className, ...props }: PaneProps) {
   return (
@@ -123,9 +126,9 @@ export function GlassPane({ strong, tint, surface, className, ...props }: PanePr
       className={classes(
         'ogm-glass-pane',
         strong && 'ogm-strong',
+        surface !== undefined && `ogm-glass-${surface}`,
         tint && 'ogm-tint',
         tint && `ogm-tone-${tint}`,
-        surface === 'card' && 'ogm-surface-card',
         className,
       )}
     />
@@ -149,9 +152,15 @@ export function GlassSheet({
 type StatusProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   children: ReactNode;
   tone: 'work' | 'you' | 'done' | 'fail' | 'wait' | 'soon';
+  size?: 'sm';
 };
-export function GlassStatus({ tone, className, ...props }: StatusProps) {
-  return <span {...props} className={classes('ogm-glass-status', `ogm-status-${tone}`, className)} />;
+export function GlassStatus({ tone, size, className, ...props }: StatusProps) {
+  return (
+    <span
+      {...props}
+      className={classes('ogm-glass-status', `ogm-status-${tone}`, size === 'sm' && 'ogm-size-sm', className)}
+    />
+  );
 }
 
 export function GlassRow({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
@@ -191,12 +200,18 @@ export function GlassTextarea({ className, ...props }: TextareaHTMLAttributes<HT
 type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   value: number;
   label: string;
+  as?: 'div' | 'span';
   tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
-  inline?: boolean;
 };
-export function GlassProgress({ value, label, tone = 'work', className, inline, ...props }: ProgressProps) {
+export function GlassProgress({
+  value,
+  label,
+  as: Element = 'div',
+  tone = 'work',
+  className,
+  ...props
+}: ProgressProps) {
   const percent = Number.isFinite(value) ? Math.max(0, Math.min(100, value)) : 0;
-  const Element = inline ? 'span' : 'div';
   return (
     <Element
       {...props}

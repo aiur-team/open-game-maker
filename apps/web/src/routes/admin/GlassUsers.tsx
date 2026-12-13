@@ -192,8 +192,8 @@ export function GlassUsers({
               <span className="glass-users-energy">
                 <img src="/resources/minerals.svg" alt="" width={14} height={14} />
                 <GlassProgress
+                  as="span"
                   className="glass-users-meter"
-                  inline
                   label="Daily minerals remaining"
                   tone="minerals"
                   value={Math.round((account.remainingMicroUsd / account.dailyMicroUsd) * 100)}

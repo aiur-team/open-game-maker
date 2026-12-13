@@ -8,6 +8,7 @@ const FOCUSABLE =
 // the studio chrome, that closes on Escape and keeps focus inside until it unmounts. Colours and shape come from the
 // caller's classes so each surface keeps its own look.
 export function Dialog({
+  inert,
   title,
   className,
   backdropClassName,
@@ -17,6 +18,7 @@ export function Dialog({
   closeOnBackdrop = false,
   role = 'dialog',
 }: {
+  inert?: boolean;
   title: ReactNode;
   className: string;
   backdropClassName: string;
@@ -34,10 +36,14 @@ export function Dialog({
 
   useEffect(() => {
     const dialog = dialogRef.current;
+    // A closing dialog can restore focus between this dialog's render and its mount effect.
+    const invoker = invokerRef.current?.isConnected
+      ? invokerRef.current
+      : (document.activeElement as HTMLElement | null);
     (dialog?.querySelector<HTMLElement>(FOCUSABLE) ?? dialog)?.focus();
     return () => {
-      if (returnFocusRef.current) returnFocusRef.current(invokerRef.current);
-      else invokerRef.current?.focus();
+      if (returnFocusRef.current) returnFocusRef.current(invoker);
+      else invoker?.focus();
     };
   }, []);
 
@@ -81,6 +87,9 @@ export function Dialog({
   return createPortal(
     <div
       className={backdropClassName}
+      onMouseDown={(event) => {
+        if (!closeOnBackdrop && event.target === event.currentTarget) event.preventDefault();
+      }}
       onClick={
         closeOnBackdrop
           ? (event) => {
@@ -93,6 +102,7 @@ export function Dialog({
         ref={dialogRef}
         aria-labelledby={titleId}
         aria-modal="true"
+        inert={inert}
         className={className}
         role={role}
         tabIndex={-1}

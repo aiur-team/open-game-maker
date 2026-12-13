@@ -1,0 +1,205 @@
+import { useState } from 'react';
+
+import { Icon } from '../../../components/Icon';
+import { GlassButton, GlassChoice, GlassOption, GlassOrb, GlassPictureChoice } from '../../../components/glass';
+import type { Collection } from './catalogue';
+import { EDIT_PENCIL_ENTRY } from './edit-pencil-entry';
+
+function OptionDemo() {
+  const [picked, setPicked] = useState('rpg');
+  return (
+    <div className="ui-demo-row">
+      {(['rpg', 'puzzle', 'racing'] as const).map((name) => (
+        <GlassOption
+          key={name}
+          label={name === 'rpg' ? 'RPG' : name[0]!.toUpperCase() + name.slice(1)}
+          icon={<Icon name={name === 'rpg' ? 'edit' : `ng-${name}`} />}
+          selected={picked === name}
+          accent="create"
+          onClick={() => setPicked(name)}
+        />
+      ))}
+    </div>
+  );
+}
+
+function ChoiceDemo() {
+  const [picked, setPicked] = useState('A');
+  return (
+    <div className="ui-demo-stack">
+      {['A', 'B', 'C'].map((letter) => (
+        <GlassChoice
+          key={letter}
+          aria-label={`Option ${letter}`}
+          letter={letter}
+          selected={picked === letter}
+          onClick={() => setPicked(letter)}
+        >
+          <img src="/proto/art/goblin-fight.webp" alt="" />
+        </GlassChoice>
+      ))}
+    </div>
+  );
+}
+
+function PictureChoiceDemo() {
+  const [picked, setPicked] = useState('dusk');
+  return (
+    <div className="ui-demo-row">
+      {['dusk', 'dawn'].map((id) => (
+        <GlassPictureChoice
+          key={id}
+          label={id === 'dusk' ? 'Cooler dusk' : 'Warm dawn'}
+          media={<img src="/proto/art/goblin-fight.webp" alt="" />}
+          detail={id === 'dawn' ? "Builder's pick" : undefined}
+          selected={picked === id}
+          onClick={() => setPicked(id)}
+        />
+      ))}
+    </div>
+  );
+}
+
+export const BUTTONS_COLLECTION: Collection = {
+  id: 'buttons',
+  title: 'Buttons',
+  rule: 'Use GlassButton for pills and GlassOrb for circles. Icon-only actions need an accessible label. Use one primary role colour and the light pill for the passkey option.',
+  entries: [
+    {
+      id: 'glass-button',
+      name: 'GlassButton',
+      status: 'preferred',
+      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
+      importLine: "import { GlassButton } from '../components/glass';",
+      exports: ['GlassButton'],
+      material: 'glass',
+      demo: () => (
+        <>
+          <div className="ui-demo-row">
+            <GlassButton>Edit</GlassButton>
+            <GlassButton tone="go">Play</GlassButton>
+            <GlassButton tone="create">Create</GlassButton>
+            <GlassButton tone="danger">Delete</GlassButton>
+          </div>
+          <div className="ui-demo-row">
+            <GlassButton size="sm">Small</GlassButton>
+            <GlassButton size="lg">Large</GlassButton>
+            <GlassButton disabled>Disabled</GlassButton>
+          </div>
+          <div className="ui-demo-row">
+            <GlassButton tone="glassy" accent="info">
+              Glassy
+            </GlassButton>
+            <GlassButton tone="ghost">Ghost</GlassButton>
+            <GlassButton tone="ghost" accent="danger">
+              Remove
+            </GlassButton>
+            <GlassButton tone="light">Use a passkey</GlassButton>
+            <GlassButton shape="card">Card</GlassButton>
+            <GlassButton tone="info" shape="compact-orb" aria-label="Next">
+              <Icon name="arrowRight" />
+            </GlassButton>
+          </div>
+          <div className="ui-demo-row">
+            <GlassButton tone="info">Send invite</GlassButton>
+            <GlassButton tone="danger">Remove user</GlassButton>
+          </div>
+          <div className="ui-demo-row">
+            <GlassButton size="sm" pressed>
+              On
+            </GlassButton>
+            <GlassButton size="sm" pressed={false}>
+              Off
+            </GlassButton>
+          </div>
+        </>
+      ),
+    },
+    {
+      id: 'glass-orb',
+      name: 'GlassOrb',
+      status: 'preferred',
+      rule: 'Every icon-only circle (back, close, menu, mic). Give the centred icon an aria-label. Filled tones glow unless glow is false. A toggle takes pressed.',
+      importLine: "import { GlassOrb } from '../components/glass';",
+      exports: ['GlassOrb'],
+      material: 'glass',
+      demo: () => (
+        <div className="ui-demo-row">
+          <GlassOrb aria-label="Back" size="sm">
+            <Icon name="arrowLeft" />
+          </GlassOrb>
+          <GlassOrb aria-label="Menu">
+            <Icon name="menu" />
+          </GlassOrb>
+          <GlassOrb aria-label="Talk" size="lg" tone="live">
+            <Icon name="mic" />
+          </GlassOrb>
+          <GlassOrb aria-label="Add" size="fab" tone="create">
+            <Icon name="plus" />
+          </GlassOrb>
+          <GlassOrb aria-label="Invite user" size="sm" tone="create">
+            <Icon name="plus" />
+          </GlassOrb>
+          <GlassOrb aria-label="Reviews" badge={3}>
+            <Icon name="reviews" />
+          </GlassOrb>
+          <GlassOrb aria-label="Filters open" tone="info">
+            <Icon name="search" />
+          </GlassOrb>
+          <GlassOrb aria-label="Lighting" pressed>
+            <Icon name="sun" />
+          </GlassOrb>
+        </div>
+      ),
+    },
+    EDIT_PENCIL_ENTRY,
+    {
+      id: 'glass-option',
+      name: 'GlassOption',
+      status: 'use',
+      rule: 'A pick among a few named options with an icon (New Game style, genre).',
+      importLine: "import { GlassOption } from '../components/glass';",
+      exports: ['GlassOption'],
+      material: 'glass',
+      demo: () => <OptionDemo />,
+    },
+    {
+      id: 'glass-choice',
+      name: 'GlassChoice',
+      status: 'use',
+      rule: 'A pick among pictures, lettered A/B/C (review and mock picks).',
+      importLine: "import { GlassChoice } from '../components/glass';",
+      exports: ['GlassChoice'],
+      material: 'glass',
+      demo: () => <ChoiceDemo />,
+    },
+    {
+      id: 'glass-picture-choice',
+      name: 'GlassPictureChoice',
+      status: 'use',
+      rule: 'A pick among options shown as a picture over its label (Command options); pressed when answered.',
+      importLine: "import { GlassPictureChoice } from '../components/glass';",
+      exports: ['GlassPictureChoice'],
+      material: 'glass',
+      demo: () => <PictureChoiceDemo />,
+    },
+    {
+      id: 'legacy-glass-control',
+      name: '.glass-control (components/glass-controls.css)',
+      status: 'deprecated',
+      rule: 'Older circle and capsule controls of the studio menu. New work uses GlassOrb; both read the same rim token.',
+      importLine: "import '../components/glass-controls.css';",
+      exports: [],
+      material: 'glass',
+    },
+    {
+      id: 'raw-button',
+      name: 'Raw button with screen CSS',
+      status: 'deprecated',
+      rule: 'Never style a raw button in a screen stylesheet; use GlassButton, GlassOrb or GlassMenuItem.',
+      importLine: '–',
+      exports: [],
+      material: 'glass',
+    },
+  ],
+};

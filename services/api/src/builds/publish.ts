@@ -20,6 +20,12 @@ import { markTerminal } from '../jobs/spend-cap.js';
 import { releaseRuntimeFor } from '../releases/routes.js';
 import { RightsCheckUnavailable } from '../releases/rights.js';
 import { publish, registerBuild, ReleaseError, updateBuild } from '../releases/service.js';
+import {
+  recordReleaseCheck,
+  releaseCheckActor,
+  releaseCheckEnabled,
+  skipSupersededCandidates,
+} from '../releases/release-check-store.js';
 import { withArtifactMutation } from './artifact-lock.js';
 import { BuildCacheError, completeBuildCache } from './cache-plan.js';
 import { BadArchive, untarGz } from './untar.js';
@@ -29,7 +35,6 @@ import { makeDisplayImages, type DisplayImage } from './display-images.js';
 export const BUILD_KINDS = ['new_game', 'feature', 'repair'] as const;
 
 const SYSTEM_ACTOR = 'system:builder';
-const SYSTEM_PUBLISH_ACTOR = 'u_00000000000000000000000000';
 const SWITCH_ATTEMPTS = 3;
 
 // `.staging` never matches the games-host id pattern, so nothing under it is ever served.
@@ -146,6 +151,8 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
   let switched = false;
   const checkId = await readFile(join(stagedDir(deps, jobId), 'check-id'), 'utf8').catch(() => '');
   try {
+    if (deps.config.gameReleaseCheck && !deps.config.artifactReleaseGate)
+      throw new PublishFailure('artifact_release_gate_required');
     const staged = stagedDir(deps, jobId);
     const files = join(staged, 'build');
     const manifest = builtGameManifestSchema.safeParse(await readJson(join(files, 'manifest.json')));
@@ -236,7 +243,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
       .from(schema.branches)
       .where(eq(schema.branches.id, published.branchId))
       .get();
-    let publishResult: 'published' | 'skipped' | 'skipped_private' | 'failed' =
+    let publishResult: 'pending' | 'published' | 'skipped' | 'skipped_private' | 'failed' =
       checkId &&
       game?.visibility === 'private' &&
       game.releaseState === 'released' &&
@@ -254,12 +261,15 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
         reason: 'legacy_hook',
       });
     }
-    if (checkId && game?.visibility === 'listed' && branch?.name === 'main') {
+    if (checkId && branch?.name === 'main' && releaseCheckEnabled(deps)) {
+      recordReleaseCheck(deps, published.buildId, 'pending');
+      publishResult = 'pending';
+    } else if (checkId && game?.visibility === 'listed' && branch?.name === 'main') {
       try {
         await publish(deps, release, {
           gameId: job.gameId,
           buildId: published.buildId,
-          actor: SYSTEM_PUBLISH_ACTOR,
+          actor: releaseCheckActor,
           requireListed: true,
           activeJobId: jobId,
         });
@@ -284,6 +294,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
     }
     if (checkId)
       deps.db.update(schema.publishChecks).set({ publishResult }).where(eq(schema.publishChecks.id, checkId)).run();
+    if (publishResult === 'pending') skipSupersededCandidates(deps, published.branchId);
 
     if (publishResult === 'failed') {
       settle(deps, jobId, 'failed', errors);

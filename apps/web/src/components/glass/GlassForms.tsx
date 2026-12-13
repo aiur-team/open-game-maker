@@ -1,14 +1,18 @@
 import {
   useRef,
+  type ButtonHTMLAttributes,
   type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
+import { useFocusable } from '../../lib/input/focus';
 import { GlassOrb } from './Glass';
+import { activateGlassOnEnter } from './activation';
 import './glass.css';
 import './glass-slider.css';
+import './glass-segmented-dots.css';
 
 type Segment = { value: string; label: ReactNode; ariaLabel?: string; disabled?: boolean };
 export function GlassSegmented({
@@ -19,6 +23,8 @@ export function GlassSegmented({
   disabled = false,
   tone,
   block,
+  appearance = 'default',
+  spatialFocus,
   variant,
 }: {
   label: string;
@@ -28,32 +34,49 @@ export function GlassSegmented({
   disabled?: boolean;
   tone?: 'info';
   block?: boolean;
+  appearance?: 'default' | 'glossy' | 'icons' | 'dots';
+  spatialFocus?: 'enabled' | 'initial';
   variant?: 'flat' | 'catalogue';
 }) {
+  const initialOption = spatialFocus === 'initial' ? options.find((option) => !option.disabled) : undefined;
   return (
     <div
-      className={['ogm-glass-segmented', block && 'ogm-block', variant === 'flat' && 'ogm-segment-flat']
+      className={[
+        'ogm-glass-segmented',
+        `ogm-segment-${appearance}`,
+        block && 'ogm-block',
+        variant === 'flat' && 'ogm-segment-flat',
+      ]
         .filter(Boolean)
         .join(' ')}
-      role="group"
-      aria-label={label}
       data-tone={tone}
       data-variant={variant}
+      role="group"
+      aria-label={label}
     >
-      {options.map((option) => (
-        <button
-          key={option.value}
-          type="button"
-          disabled={disabled || option.disabled}
-          aria-label={option.ariaLabel}
-          aria-pressed={option.value === value}
-          onClick={() => onValueChange(option.value)}
-        >
-          {option.label}
-        </button>
-      ))}
+      {options.map((option) => {
+        const props: ButtonHTMLAttributes<HTMLButtonElement> = {
+          type: 'button',
+          disabled: disabled || option.disabled,
+          'aria-label': option.ariaLabel,
+          'aria-pressed': option.value === value,
+          onClick: () => onValueChange(option.value),
+          onKeyDown: activateGlassOnEnter,
+          children: option.label,
+        };
+        return spatialFocus ? (
+          <SpatialSegment key={option.value} {...props} initial={option === initialOption} />
+        ) : (
+          <button key={option.value} {...props} />
+        );
+      })}
     </div>
   );
+}
+
+function SpatialSegment({ initial, ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { initial: boolean }) {
+  const { ref, focusSelf } = useFocusable({ focusable: !props.disabled, forceFocus: initial });
+  return <button {...props} ref={ref} onFocus={() => focusSelf()} />;
 }
 
 type SliderProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'min' | 'max'> & {

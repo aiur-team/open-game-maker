@@ -3,6 +3,7 @@ import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb, GlassTag } from '../../components/glass';
+import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
 import { Ambient } from './Ambient';
@@ -11,16 +12,11 @@ import { CogTools } from '../../features/game-menu/family/GameTools';
 import { GameModerationActions } from './GameModerationActions';
 import type { ModerationScope } from './useModerationDirectory';
 import { GameTrailer } from './GameTrailer';
-import showcaseRecords from './showcase-data.json';
 import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
 
 type DetailTag = { key: string; label: string; color: string };
 type DetailStats = { played?: string; rating?: number; version?: string; plays?: string };
-
-const curatedColors = new Map(
-  showcaseRecords.flatMap((record) => record.displayTags.map((tag) => [tag.key, tag.color] as const)),
-);
 
 const genreKeys = new Set(STATIC_STEPS.genre.options.map(({ id }) => id));
 const playModeKeys = new Set(['coop', 'versus', 'online', 'bots', 'pass']);
@@ -28,7 +24,7 @@ const playModeKeys = new Set(['coop', 'versus', 'online', 'bots', 'pass']);
 const tagPalette = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple'].map((name) => `var(--${name}-b)`);
 
 function tagColor(key: string): string {
-  const known = curatedColors.get(key);
+  const known = gameTagColor(key);
   if (known) return known;
   const index = [...key].reduce((value, character) => (value * 31 + character.charCodeAt(0)) % tagPalette.length, 7);
   return tagPalette[index]!;
@@ -152,7 +148,7 @@ export function GameDetail({
           ) : (
             <Cover game={game} hero />
           )}
-          {!game.trailerUrl && game.logoUrl && (
+          {!game.trailerUrl && !game.logoInArt && game.logoUrl && (
             <DisplayImage
               className="game-logo"
               src={game.logoUrl}
@@ -190,7 +186,7 @@ export function GameDetail({
             {tags.map((tag, index) => (
               <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
                 <Icon name={tagArtwork(tag.key)} />
-                {tag.label}
+                <span>{tag.label}</span>
               </li>
             ))}
           </ul>
@@ -204,7 +200,9 @@ export function GameDetail({
             onClick={onPlay}
             disabled={editLoading || !onPlay || game.canPlay === false}
           >
-            Play
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+            </svg>
           </GlassButton>
           {edit && (
             <GlassButton
