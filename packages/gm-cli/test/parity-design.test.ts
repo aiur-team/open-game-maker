@@ -1,8 +1,40 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtempSync, mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { designUrl, designWidth, serveDesign } from '../src/look/parity-design.js';
+import { gm, tempDir } from './helpers.js';
+
+it('selects a standalone fork screen for a published build and refuses local rebuilds', async () => {
+  const root = tempDir('fork-parity-');
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  writeFileSync(join(root, 'package.json'), '{}');
+  writeFileSync(join(root, 'gm.manifest.json'), '{}');
+  mkdirSync(join(root, 'review'));
+  writeFileSync(
+    join(root, 'review/decisions.json'),
+    JSON.stringify({ screens: { board: { source: 'board.html', target: 'mock.png' } } }),
+  );
+  const args = ['design', 'parity', '--game', 'registered-fork', '--screen', 'board'];
+  for (const local of [[], ['--dist', 'dist']]) {
+    const result = await gm([...args, ...local], { cwd: root });
+    expect(result.code).toBe(2);
+    expect(result.err.join('\n')).toContain('standalone game parity needs a published build');
+  }
+  const build = ['--build', 'build-1'];
+  const published = await gm([...args, ...build], { cwd: root });
+  expect(published.code).toBe(2);
+  expect(published.err.join('\n')).toContain('target or design source is missing');
+  expect(published.err.join('\n')).toContain('fix review/decisions.json');
+
+  mkdirSync(join(root, '.gm/context'), { recursive: true });
+  const claim = Buffer.from(JSON.stringify({ game: 'other-game' })).toString('base64url');
+  writeFileSync(join(root, '.gm/context/preview.json'), JSON.stringify({ token: `${claim}.signature` }));
+  const mismatched = await gm([...args, ...build], { cwd: root });
+  expect(mismatched.code).toBe(2);
+  expect(mismatched.err.join('\n')).toContain('requested game does not match the scoped preview game');
+});
 
 it('serves workspace artboards and the assets mount, while blocking other symlinks', async () => {
   const temp = mkdtempSync(join(tmpdir(), 'parity-design-'));

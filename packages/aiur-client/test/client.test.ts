@@ -39,6 +39,19 @@ describe('createAiurClient', () => {
     await expect(client.state()).resolves.toEqual(fixture('state'));
     expect(fetchImpl.mock.calls[0]?.[0]).toBe('http://127.0.0.1:4000/api/v1/state');
   });
+  it('wakes the daemon poll without requesting a ticket transition', async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(jsonResponse({ requested: true }, 202));
+    const signal = new AbortController().signal;
+
+    await createAiurClient(daemon, fetchImpl).refresh(signal);
+
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchImpl.mock.calls[0]!;
+    expect(url).toBe('http://127.0.0.1:4000/api/v1/refresh');
+    expect(init).toMatchObject({ method: 'POST', signal });
+    expect(init?.body).toBeUndefined();
+    expect(new Headers(init?.headers).get('x-aiur-request')).toBe('1');
+  });
   it('forwards cancellation signals for worker state and progress reads', async () => {
     const fetchImpl = vi
       .fn<typeof fetch>()

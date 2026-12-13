@@ -109,6 +109,8 @@ it('reports module and handler failures and supports a fresh worker after termin
   expect(() => worker.postMessage(undefined)).toThrow('has not been started');
   worker.start('missing-worker.mjs');
   await vi.waitFor(() => expect(() => worker.takeMessage()).toThrow('missing-worker.mjs'));
+  expect(() => worker.postMessage({ initial: true })).not.toThrow();
+  expect(() => worker.takeMessage()).toThrow('missing-worker.mjs');
   worker.terminate();
   expect(worker.takeMessage()).toBeUndefined();
 
@@ -116,6 +118,8 @@ it('reports module and handler failures and supports a fresh worker after termin
   expect(() => worker.start(modulePath)).toThrow('already started');
   worker.postMessage({ id: -1 });
   await vi.waitFor(() => expect(() => worker.takeMessage()).toThrow('worker fixture failed'));
+  expect(() => worker.postMessage({ id: 1 })).not.toThrow();
+  expect(() => worker.takeMessage()).toThrow('worker fixture failed');
   worker.terminate();
 
   worker.start(modulePath);

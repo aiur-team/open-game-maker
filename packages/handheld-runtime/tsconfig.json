@@ -4,5 +4,12 @@
     "composite": false,
     "noEmit": true
   },
-  "include": ["js/host/**/*.ts", "js/player/**/*.ts", "test/**/*.test.ts", "test/host/*.ts", "test/player/*.ts"]
+  "include": [
+    "js/host/**/*.ts",
+    "js/player/**/*.ts",
+    "scripts/measure-rom-save.ts",
+    "test/**/*.test.ts",
+    "test/host/*.ts",
+    "test/player/*.ts"
+  ]
 }

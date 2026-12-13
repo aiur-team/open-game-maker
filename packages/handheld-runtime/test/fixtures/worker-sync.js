@@ -10,12 +10,24 @@ function start() {
   check(worker.takeMessage()?.data === 'ready', 'module did not run inline');
 }
 
+worker.start('missing-worker.mjs');
+worker.postMessage({ initial: true });
+try {
+  worker.takeMessage();
+  check(false, 'missing module did not fail');
+} catch (error) {
+  check(error instanceof Error && error.message.includes('missing-worker.mjs'), 'missing module error was lost');
+}
+worker.terminate();
 start();
+worker.postMessage('thenable');
+check(worker.takeMessage()?.data === 'thenable resolved', 'worker did not await the handler thenable');
 
 function tick(t) {
   if (t === 3 || t === 5) {
     const failureMessage = t === 3 ? 'worker fixture failure' : 'detached worker rejection';
     worker.postMessage(t === 3 ? 'fail' : 'detached-fail');
+    worker.postMessage({ tick: t });
     let failure;
     try {
       worker.takeMessage();

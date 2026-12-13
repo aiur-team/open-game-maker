@@ -67,7 +67,7 @@
     "localStorage",
     "sessionStorage"
   ],
-  "blockedNavigator": ["sendBeacon", "serviceWorker"],
+  "blockedNavigator": ["gpu", "sendBeacon", "serviceWorker"],
   "maxImageEdge": 512,
   "maxSaveDepth": 32,
   "sdk": ["loadImage", "registerBitmapFont"],

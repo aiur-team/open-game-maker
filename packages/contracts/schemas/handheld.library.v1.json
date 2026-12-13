@@ -111,8 +111,7 @@
               },
               {
                 "type": "string",
-                "format": "starts_with",
-                "pattern": "^g_.*"
+                "pattern": "^g_"
               }
             ]
           },

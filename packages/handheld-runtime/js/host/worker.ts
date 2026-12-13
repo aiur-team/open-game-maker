@@ -164,7 +164,7 @@ export function createBrowserWorker(bundleBase: string | URL): GameWorker {
     postMessage(data) {
       const current = session;
       if (!current) throw new TypeError('Worker has not been started');
-      if (current.error) throw current.error;
+      if (current.error) return;
       const input = { data: structuredClone(data) };
       if (session !== current) throw new TypeError('Worker changed while cloning message');
       current.input = input;

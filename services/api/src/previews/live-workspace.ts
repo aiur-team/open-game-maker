@@ -51,7 +51,8 @@ export async function grantedLiveWorkspace(
 export async function liveWorkspaceReady(workspace: string, gamePath: string): Promise<boolean> {
   const gameDirectory = resolve(workspace, gamePath);
   const live = join(gameDirectory, '.gm', 'live');
-  if (!gameDirectory.startsWith(workspace + sep) || (await realpath(live).catch(() => '')) !== live) return false;
+  const withinWorkspace = gamePath === '' ? gameDirectory === workspace : gameDirectory.startsWith(workspace + sep);
+  if (!withinWorkspace || (await realpath(live).catch(() => '')) !== live) return false;
   const version = await liveGeneration(live);
   if (!version) return false;
   for (const path of ['index.html', 'design/design.json']) {

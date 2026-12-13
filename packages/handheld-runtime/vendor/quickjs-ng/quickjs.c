@@ -40480,9 +40480,14 @@ static JSValue JS_ReadRegExp(BCReaderState *s)
         return JS_ThrowInternalError(ctx, "bad regexp bytecode");
     }
 
-    return js_regexp_constructor_internal(ctx, JS_UNDEFINED,
-                                          JS_MKPTR(JS_TAG_STRING, pattern),
-                                          JS_MKPTR(JS_TAG_STRING, bc));
+    JSValue obj = js_regexp_constructor_internal(ctx, JS_UNDEFINED,
+                                                 JS_MKPTR(JS_TAG_STRING, pattern),
+                                                 JS_MKPTR(JS_TAG_STRING, bc));
+    if (s->structured_clone && !JS_IsException(obj) && BC_add_object_ref(s, obj)) {
+        JS_FreeValue(ctx, obj);
+        return JS_EXCEPTION;
+    }
+    return obj;
 }
 
 static JSValue JS_ReadDate(BCReaderState *s)
@@ -49452,8 +49457,9 @@ static JSValue js_compile_regexp(JSContext *ctx, JSValueConst pattern,
                                   sizeof(error_msg), str, len, re_flags, ctx);
     JS_FreeCString(ctx, str);
     if (!re_bytecode_buf) {
-        JS_ThrowSyntaxError(ctx, "%s", error_msg);
-        return JS_EXCEPTION;
+        if (!strcmp(error_msg, "out of memory"))
+            return JS_ThrowOutOfMemory(ctx);
+        return JS_ThrowSyntaxError(ctx, "%s", error_msg);
     }
 
     ret = js_new_string8_len(ctx, (void *)&re_bytecode_buf,
@@ -50196,7 +50202,7 @@ static JSValue JS_RegExpDelete(JSContext *ctx, JSValueConst this_val, JSValue ar
                     JS_ThrowInterrupted(ctx);
                     break;
                 case LRE_RET_MEMORY_ERROR:
-                    JS_ThrowInternalError(ctx, "out of memory in regexp execution");
+                    JS_ThrowOutOfMemory(ctx);
                     break;
                 case LRE_RET_BYTECODE_ERROR:
                     JS_ThrowInternalError(ctx, "corrupted bytecode in regexp execution");

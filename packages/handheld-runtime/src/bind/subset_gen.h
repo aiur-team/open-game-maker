@@ -55,7 +55,7 @@
   "localStorage", \
   "sessionStorage", \
 }
-#define OGM_MINI_BLOCKED_NAVIGATOR { "navigator.sendBeacon", "navigator.serviceWorker" }
+#define OGM_MINI_BLOCKED_NAVIGATOR { "navigator.gpu", "navigator.sendBeacon", "navigator.serviceWorker" }
 #define OGM_MINI_MAX_IMAGE_EDGE 512
 #define OGM_MINI_MAX_SAVE_DEPTH 32
 #define OGM_MINI_UNAVAILABLE_FMT "mini subset: %s is not available"

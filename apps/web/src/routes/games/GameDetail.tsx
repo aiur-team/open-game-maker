@@ -3,22 +3,18 @@ import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb, GlassTag } from '../../components/glass';
+import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
 import { Ambient } from './Ambient';
 import { CogGlyph } from './CogGlyph';
 import { CogTools } from '../../features/game-menu/family/GameTools';
 import { GameTrailer } from './GameTrailer';
-import showcaseRecords from './showcase-data.json';
-import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
+import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
 
 type DetailTag = { key: string; label: string; color: string };
 type DetailStats = { played?: string; rating?: number; version?: string; plays?: string };
-
-const curatedColors = new Map(
-  showcaseRecords.flatMap((record) => record.displayTags.map((tag) => [tag.key, tag.color] as const)),
-);
 
 const genreKeys = new Set(STATIC_STEPS.genre.options.map(({ id }) => id));
 const playModeKeys = new Set(['coop', 'versus', 'online', 'bots', 'pass']);
@@ -26,7 +22,7 @@ const playModeKeys = new Set(['coop', 'versus', 'online', 'bots', 'pass']);
 const tagPalette = ['red', 'orange', 'yellow', 'green', 'aqua', 'blue', 'purple'].map((name) => `var(--${name}-b)`);
 
 function tagColor(key: string): string {
-  const known = curatedColors.get(key);
+  const known = gameTagColor(key);
   if (known) return known;
   const index = [...key].reduce((value, character) => (value * 31 + character.charCodeAt(0)) % tagPalette.length, 7);
   return tagPalette[index]!;
@@ -44,7 +40,7 @@ export function detailOf(game: GameSummary): { description?: string; tags: Detai
   const publishedTags = gameTags(game);
   const showcaseOnly = game.id.startsWith('showcase:');
   const genres = new Set(gameGenres(game).map((name) => name.trim().toLowerCase()));
-  // Solo and multiplayer lead, then genre, then the other play modes, then style; a tag whose icon is already
+  // Solo and multiplayer lead, then genre, then the other play modes, then style; a tag whose key is already
   // shown is dropped (#1287).
   const rank = ({ key, label }: DetailTag) =>
     key === 'solo'
@@ -144,7 +140,7 @@ export function GameDetail({
           ) : (
             <Cover game={game} hero />
           )}
-          {!game.trailerUrl && game.logoUrl && (
+          {!game.trailerUrl && !game.logoInArt && game.logoUrl && (
             <DisplayImage
               className="game-logo"
               src={game.logoUrl}
@@ -177,8 +173,8 @@ export function GameDetail({
           <ul className="games-detail-tags" aria-label="Tags">
             {tags.map((tag, index) => (
               <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
-                <Icon name={tag.key} />
-                {tag.label}
+                <Icon name={tagArtwork(tag.key)} />
+                <span>{tag.label}</span>
               </li>
             ))}
           </ul>
@@ -192,7 +188,9 @@ export function GameDetail({
             onClick={onPlay}
             disabled={editLoading || game.canPlay === false}
           >
-            Play
+            <svg viewBox="0 0 24 24" width="28" height="28" aria-hidden="true">
+              <path d="M8 5.5v13l11-6.5z" fill="currentColor" />
+            </svg>
           </GlassButton>
           {edit && (
             <GlassButton
@@ -200,12 +198,12 @@ export function GameDetail({
               accent="create"
               size="lg"
               className="games-edit"
-              aria-label={`Edit ${game.title}`}
+              aria-label="Edit"
               onClick={onEdit}
               disabled={editLoading}
               aria-busy={editLoading}
             >
-              Edit
+              <Icon name="edit" />
             </GlassButton>
           )}
           {settings && (

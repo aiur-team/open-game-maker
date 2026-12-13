@@ -19,6 +19,7 @@
     "./bridge": "./dist/bridge.js",
     "./bridge-limits": "./dist/bridge-limits.js",
     "./game": "./dist/game.js",
+    "./owned-data": "./dist/owned-data.js",
     "./game-source": "./dist/game-source.js",
     "./input": "./dist/input.js",
     "./host-buttons": "./dist/host-buttons.js",

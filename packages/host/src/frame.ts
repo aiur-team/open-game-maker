@@ -5,15 +5,16 @@ import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
-import { bindControlSet } from './binding.js';
+import { bindControlSet, type PortablePad } from './binding.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
-import { GamepadPoller, type GamepadSystemButton } from './gamepad.js';
+import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
 import { profileFor } from './input-profile.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
+import { configureOwnedDataFrame, ownedDataBuildApproved, type OwnedDataFrameLaunch } from './owned-data.js';
 
 type HostType = Exclude<HostToGame['t'], 'hello'>;
 type GameType = GameToHost['t'];
@@ -38,6 +39,8 @@ export interface GameFrameOptions {
   liveVersion?: string;
   /** Revocable owner access to a draft build. */
   draftGrant?: string;
+  /** Host approval for private files needed by the exact archived, grant-backed build. */
+  ownedData?: OwnedDataFrameLaunch;
   build: 'draft' | 'test' | 'published';
   /** Extra query parameters the game reads at boot, such as a review deck's scenario (`speed=slow`). */
   params?: Readonly<Record<string, string>>;
@@ -49,7 +52,7 @@ export interface GameFrameOptions {
   capabilities: string[];
   inputMapping?: Partial<RigInputMapping>;
   inputProfile?: InputProfile;
-  onSystemButton?: (button: GamepadSystemButton) => void;
+  onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
   role: () => Role;
   onReady?: (manifest: GameManifest, marks: [string, number][], startupHold?: boolean) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
@@ -78,6 +81,7 @@ export interface GameFrame {
   overlay: TouchOverlay;
   viewport: ViewportTracker;
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
+  sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
@@ -87,7 +91,7 @@ export interface GameFrame {
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
   pick(x: number, y: number): ReturnType<HostBridge['pick']>;
-  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void): () => void;
+  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void;
   setMode(mode: 'play' | 'edit'): void;
   setSettings(settings: Settings): void;
   /** Connect host-owned game audio held by `gateEntryAudio`. */
@@ -95,7 +99,7 @@ export interface GameFrame {
   dispose(): void;
 }
 
-export type HostErrorCode = 'same-origin' | 'invalid-origin';
+export type HostErrorCode = 'same-origin' | 'invalid-origin' | 'owned-data-build';
 
 export class HostError extends Error {
   constructor(readonly code: HostErrorCode) {
@@ -105,6 +109,20 @@ export class HostError extends Error {
 }
 
 export function createGameFrame(options: GameFrameOptions): GameFrame {
+  const { ownedData } = options;
+  if (
+    ownedData &&
+    (options.preview ||
+      options.live ||
+      options.mode !== 'play' ||
+      options.build !== 'published' ||
+      options.replay ||
+      options.audioOutput ||
+      options.gateEntryAudio ||
+      Object.keys(options.params ?? {}).length > 0 ||
+      !ownedDataBuildApproved(ownedData, options.gameId, options.buildId, options.draftGrant))
+  )
+    throw new HostError('owned-data-build');
   const isPreview = !!(options.preview || options.live || options.draftGrant);
   let gamesOrigin: URL;
   let appOrigin: URL;
@@ -160,7 +178,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   else source.searchParams.delete('audioOutput');
   if (options.gateEntryAudio) source.searchParams.set('entryAudio', 'hold');
   else source.searchParams.delete('entryAudio');
-  iframe.src = source.href;
+  const stopOwnedData = ownedData ? configureOwnedDataFrame(iframe, source, appOrigin.origin, ownedData) : undefined;
+  if (!ownedData) iframe.src = source.href;
   const audioOutput = options.audioOutput
     ? hostAudioOutput(iframe, { ...options.audioOutput, held: !!options.gateEntryAudio })
     : undefined;
@@ -196,6 +215,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     disposed = true;
     if (keyframeTimer) clearInterval(keyframeTimer);
     window.removeEventListener('message', observeFirstFrame);
+    stopOwnedData?.();
     audioOutput?.stop();
     gamepads.stop();
     overlay.dispose();
@@ -207,6 +227,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     iframe,
     origin: gamesOrigin.origin,
     ...(isPreview ? { opaqueOrigin: true } : {}),
+    ...(ownedData ? { ownedData: true } : {}),
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
     onFatal: dispose,
@@ -234,6 +255,15 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         options.replay.maxEntries,
       )
     : undefined;
+  let arenaChanged = false;
+  const sendTracked = <T extends HostType>(type: T, payload: HostPayload<T>) => {
+    const id = bridge.sendTracked<HostType>(type, payload);
+    if (id !== undefined && type === 'editor.arena') {
+      arenaChanged = true;
+      recorder?.markNonReplayable();
+    }
+    return id;
+  };
   let pendingReplayInputs = 0;
   const replayInputWaiters = new Set<() => void>();
   const sendInputFrame = (frame: ActionFrame) => {
@@ -302,7 +332,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const onSystemButton = options.onSystemButton;
   const gamepads = new GamepadPoller({
     onActivity: (at) => overlay.noteGamepadInput(at),
-    onSystemButton: onSystemButton && ((button) => onSystemButton(button)),
+    onSystemButton: onSystemButton && ((button, _playerIndex, input) => onSystemButton(button, input)),
     onConnection: (pads) => {
       const next = options.inputProfile ?? profileFor(pads[0]?.id ?? '');
       if (next.id !== activeProfile.id) {
@@ -312,6 +342,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
   });
   let controlInputs: GameManifest['inputs'] | undefined;
+  let portablePad: PortablePad;
   let legacySelfControls = false;
   let frameMode = options.mode;
   let controlLayout = 'gameplay';
@@ -324,12 +355,14 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     if (!controlInputs) return;
     const controls = controlInputs.controls;
     const selected = controls && Object.hasOwn(controls, controlLayout) ? controls[controlLayout] : undefined;
-    if (!selected) return gamepads.setMapping(options.inputMapping?.gamepad, controlInputs.actions, contextChanged);
+    const rig = options.inputMapping?.gamepad;
+    if (!selected && !portablePad) return gamepads.setMapping(rig, controlInputs.actions, contextChanged);
     const { actions, mapping } = bindControlSet({
       set: selected,
       actions: controlInputs.actions,
       profile: activeProfile,
-      explicit: options.inputMapping?.gamepad,
+      explicit: rig,
+      portablePad,
     });
     gamepads.setMapping(mapping, actions, contextChanged, false);
   };
@@ -345,7 +378,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
   bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold }) => {
-    if (manifest.deterministic) recorder?.declareDeterministic();
+    if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
     void recordKeyframe();
     if (recorder && !keyframeTimer) keyframeTimer = setInterval(() => void recordKeyframe(), 10_000);
     sdkSignalsFrame = firstFrameSignal === true;
@@ -358,11 +391,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     legacySelfControls = legacyTouch === 'self';
     const normalizedManifest: GameManifest = { ...manifest, inputs };
     controlInputs = inputs;
+    portablePad = manifest.portable && 'pad' in manifest.portable ? manifest.portable.pad : undefined;
     updateGamepad();
     const sticks = Object.values(inputs.actions).filter((kind) => kind === 'stick').length;
     const touch = options.inputMapping?.touch ?? (sticks > 1 ? 'two-stick' : 'stick');
-    /* A reloaded game starts with no counts until it sends its own (#2395). */
-    overlay.setBadges();
+    /* The SDK can send controls during mount. A reload creates a fresh frame and overlay. */
     overlay.setInputs(inputs, touch);
     overlay.setEnabled(frameMode === 'play' && !legacySelfControls);
     viewport.sendNow();
@@ -381,11 +414,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.setLoading(false);
     options.onLoad?.({ t: 'load.frame', payload });
   });
-  bridge.on('host.controls', ({ layout, badges }) => {
+  bridge.on('host.controls', ({ layout, badges, disabled }) => {
     const contextChanged = layout !== controlLayout;
     controlLayout = layout;
     overlay.setLayout(layout);
-    overlay.setBadges(badges);
+    overlay.setButtonState({ badges, disabled });
     updateGamepad(contextChanged);
   });
   bridge.on('load.done', (payload) => options.onLoad?.({ t: 'load.done', payload }));
@@ -406,7 +439,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     inputProfile: () => activeProfile,
     overlay,
     viewport,
-    send: bridge.send.bind(bridge) as GameFrame['send'],
+    send: (type, payload) => {
+      sendTracked(type, payload);
+    },
+    sendTracked,
     request: bridge.request.bind(bridge) as GameFrame['request'],
     captureStill: bridge.captureStill.bind(bridge),
     restoreSave: bridge.restoreSave.bind(bridge),
@@ -431,8 +467,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;
-      frameMode = mode;
       gamepads.setMode(mode);
+      frameMode = mode;
       overlay.setEnabled(mode === 'play' && !legacySelfControls);
     },
     setSettings: (value) => {

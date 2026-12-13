@@ -17,7 +17,7 @@ export async function smokePak(file: string, ogmrt: string) {
   const scratch = await mkdtemp(join(tmpdir(), 'ogm-pak-smoke-'));
   try {
     const root = join(scratch, 'pak');
-    const game = await unpackPak(file, root);
+    const { manifest: game } = await unpackPak(file, root);
     if (game.kind === 'rom') return { kind: 'rom' as const };
     const binary = resolve(ogmrt);
     try {

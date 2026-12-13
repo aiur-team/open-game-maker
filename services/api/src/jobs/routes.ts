@@ -1,7 +1,8 @@
 import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 
-import { CreateJobRequest, Id, JobPlan, MicroUsd } from '@ogm/contracts';
+import { AiurConfigError, AiurContractError, AiurHttpError, AiurUnavailableError } from '@ogm/aiur-client';
+import { CreateJobRequest, Id, JobPlan, MicroUsd, type JobModelSettings } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { authorize } from '@ogm/policy';
 import { and, eq } from 'drizzle-orm';
@@ -125,6 +126,35 @@ const routes = new Hono<ApiBindings>()
     const row = findJobRow(deps.db, c.req.param('id'));
     requireRead(c, row.gameId);
     return c.json(jobView(budgetAudience(c), findJob(deps.db, row.id)));
+  })
+  .get('/jobs/:id/model-settings', async (c) => {
+    requirePrincipal(c, ['user']);
+    const deps = c.get('deps');
+    const row = findJobRow(deps.db, c.req.param('id'));
+    requireRead(c, row.gameId);
+    c.header('Cache-Control', 'private, no-store');
+    try {
+      const client = await storedDaemonFor(deps, row.gameId);
+      const configured = await client?.configuredModelRoutes(AbortSignal.timeout(5000));
+      return c.json<JobModelSettings>({
+        configuredRoutes:
+          configured?.routes.map(({ position, backend, model, effort }) => ({ position, backend, model, effort })) ??
+          null,
+      });
+    } catch (error) {
+      if (error instanceof AiurHttpError && (error.status === 404 || error.status === 405)) {
+        return c.json<JobModelSettings>({ configuredRoutes: null });
+      }
+      if (
+        error instanceof AiurHttpError ||
+        error instanceof AiurUnavailableError ||
+        error instanceof AiurContractError ||
+        error instanceof AiurConfigError
+      ) {
+        throw new HttpError(503, 'model_routes_unavailable');
+      }
+      throw error;
+    }
   })
   .patch('/jobs/:id', async (c) => {
     requirePrincipal(c, ['user']);

@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
+import type { BigIntStats } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { resolve } from 'node:path';
 
 import { handheldLibrarySchema, type HandheldLibrary, type HandheldLibraryGame } from '@ogm/contracts';
@@ -17,6 +18,18 @@ export interface FixtureFile {
   path: string;
   sha256: string;
   sizeBytes: number;
+  stats: BigIntStats;
+  gameId?: string;
+}
+
+export function sameArchive(left: BigIntStats, right: BigIntStats): boolean {
+  return (
+    left.dev === right.dev &&
+    left.ino === right.ino &&
+    left.size === right.size &&
+    left.mtimeNs === right.mtimeNs &&
+    left.ctimeNs === right.ctimeNs
+  );
 }
 
 export async function buildLibrary(
@@ -25,17 +38,22 @@ export async function buildLibrary(
 ): Promise<{ library: HandheldLibrary; files: Map<string, FixtureFile> }> {
   const files = new Map<string, FixtureFile>();
 
-  async function registerFile(route: string, file: string) {
+  async function registerFile(route: string, file: string, gameId?: string) {
     const path = resolve(file);
+    await using handle = await open(path, 'r');
+    const stats = await handle.stat({ bigint: true });
     const hash = createHash('sha256');
     let sizeBytes = 0;
-    for await (const chunk of createReadStream(path) as AsyncIterable<Buffer>) {
+    for await (const chunk of handle.createReadStream({ autoClose: false }) as AsyncIterable<Buffer>) {
       hash.update(chunk);
       sizeBytes += chunk.length;
     }
+    if (!sameArchive(stats, await handle.stat({ bigint: true }))) {
+      throw new Error(`Fixture archive changed while reading: ${path}`);
+    }
     const sha256 = hash.digest('hex');
     const pathname = `${DEVICE_PREFIX}/files/${route}`;
-    files.set(pathname, { path, sha256, sizeBytes });
+    files.set(pathname, { path, sha256, sizeBytes, stats, gameId });
     return { url: new URL(pathname, base).href, sha256, sizeBytes };
   }
 
@@ -46,7 +64,7 @@ export async function buildLibrary(
   const games = await Promise.all(
     input.games.map(async ({ path, ...game }) => ({
       ...game,
-      ...(await registerFile(`games/${game.gameId}/${game.buildId}`, path)),
+      ...(await registerFile(`games/${game.gameId}/${game.buildId}`, path, game.gameId)),
     })),
   );
   const library = handheldLibrarySchema.parse({

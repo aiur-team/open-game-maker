@@ -18,7 +18,7 @@ Use the SDK for input, saves and audio. The table below covers the rendering and
 | Sampling | `imageSmoothingEnabled` | Fixed at `false`. |
 | Text | `fillText(text, x, y)`, `font`, `textAlign`, `textBaseline` | See bitmap font rules below. |
 | Frame timing | `requestAnimationFrame(callback)`, `cancelAnimationFrame(id)`, `performance.now()` | Use the host frame clock in milliseconds. |
-| SDK images | `loadImage(path)` | Reads a bundle-relative PNG into a bitmap. Pass a FAT-safe file path with `/` separators and literal file names. The Mini asset tier caps each edge at 512 px. |
+| SDK images | `loadImage(path)` | Reads a bundle-relative PNG into a bitmap without applying PNG color profiles or EXIF orientation. Pass a FAT-safe file path with `/` separators and literal file names. The Mini asset tier caps each edge at 512 px. |
 | Bitmap | `width`, `height`, `close()` | Use the dimensions for sprite rectangles. Close a bitmap when its pixels are no longer needed. |
 | SDK fonts | `registerBitmapFont(definition, atlas)` | Registers a bitmap font for this canvas. |
 

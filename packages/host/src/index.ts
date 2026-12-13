@@ -1,5 +1,6 @@
 export { HostBridge, canApply, type HostBridgeOptions, type HostFailure, type Role } from './bridge.js';
 export { createGameFrame, HostError, type GameFrame, type GameFrameOptions, type GameLoadEvent } from './frame.js';
+export type { OwnedDataFrameLaunch } from './owned-data.js';
 export {
   parseReplay,
   replayFingerprint,
@@ -24,6 +25,7 @@ export {
   type HostButton,
   type ClaimedPad,
   type GamepadSystemButton,
+  type GamepadSystemInput,
   type PadSnapshot,
   type StandardPad,
 } from './gamepad.js';

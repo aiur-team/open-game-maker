@@ -16,12 +16,14 @@ struct packet {
   size_t length;
 };
 
+enum worker_failure { WORKER_OK, WORKER_ERROR, WORKER_OOM };
+
 struct ogm_worker {
   pthread_t thread;
   pthread_mutex_t lock;
   pthread_cond_t ready;
   atomic_bool stopping;
-  atomic_bool failed;
+  atomic_int failure;
   bool threaded;
   bool synchronous;
   // Clone bytes are owned by the mailbox until the receiver takes them.
@@ -33,7 +35,6 @@ struct ogm_worker {
   char *source;
   size_t source_len;
   char *path;
-  size_t memory_limit;
   ogm_rt_t vm;
   uint32_t seed;
   double epoch_ms;
@@ -48,24 +49,38 @@ static struct packet replace_packet(struct packet *slot, struct packet next) {
 }
 
 static void worker_fail(struct ogm_worker *worker, const char *error) {
-  if (atomic_load(&worker->failed))
+  if (atomic_load(&worker->failure) != WORKER_OK)
     return;
   snprintf(worker->error, sizeof(worker->error), "%.*s",
            (int)sizeof(worker->error) - 1, error);
   // The runtime's owning thread writes the error once, before publishing it.
-  atomic_store(&worker->failed, true);
+  atomic_store(&worker->failure, WORKER_ERROR);
 }
 
 static void worker_fail_js(struct ogm_worker *worker, JSValue error) {
   JSContext *ctx = worker->vm.ctx;
   if (!atomic_load(&worker->stopping)) {
-    const char *message = JS_ToCString(ctx, error);
-    worker_fail(worker, message && *message ? message : "worker exception");
-    JS_FreeCString(ctx, message);
-    if (JS_HasException(ctx))
-      JS_FreeValue(ctx, JS_GetException(ctx));
+    if (ogm_error_is_oom(&worker->vm, error)) {
+      atomic_store(&worker->failure, WORKER_OOM);
+    } else {
+      const char *message = JS_ToCString(ctx, error);
+      worker_fail(worker, message && *message ? message : "worker exception");
+      JS_FreeCString(ctx, message);
+      if (JS_HasException(ctx))
+        JS_FreeValue(ctx, JS_GetException(ctx));
+    }
   }
   JS_FreeValue(ctx, error);
+}
+
+static JSValue throw_worker_failure(JSContext *ctx, struct ogm_worker *worker) {
+  if (atomic_load(&worker->failure) == WORKER_OOM) {
+    JS_ThrowOutOfMemory(ctx);
+    // The host can recover from an exhausted worker heap by restarting it.
+    JS_ResetUncatchableError(ctx);
+    return JS_EXCEPTION;
+  }
+  return JS_ThrowPlainError(ctx, "ogmrt worker: %s", worker->error);
 }
 
 static int worker_interrupt(JSContext *ctx, void *opaque) {
@@ -208,7 +223,7 @@ static void finish_job(struct ogm_worker *worker, JSValue result) {
       if (state == JS_PROMISE_REJECTED)
         worker_fail_js(worker, JS_PromiseResult(ctx, result));
       else if (worker->vm.rejection_alloc_failed)
-        worker_fail(worker, "could not track worker promise rejections");
+        atomic_store(&worker->failure, WORKER_OOM);
       else if (worker->vm.rejections)
         worker_fail_js(worker, JS_DupValue(ctx, worker->vm.rejections->reason));
       else if (state == JS_PROMISE_PENDING)
@@ -223,7 +238,7 @@ static void worker_boot(struct ogm_worker *worker) {
   worker->wall_origin_ms = ogm_monotonic_ms();
   worker->vm.js = JS_NewRuntime2(&ogm_heap_allocator, &worker->vm);
   if (worker->vm.js) {
-    JS_SetMemoryLimit(worker->vm.js, worker->memory_limit);
+    JS_SetMemoryLimit(worker->vm.js, worker->vm.mem_kb * 1024u);
     JS_SetCanBlock(worker->vm.js, false);
     JS_SetInterruptHandler(worker->vm.js, worker_interrupt, worker);
     JS_SetHostPromiseRejectionTracker(worker->vm.js, ogm_track_rejection,
@@ -231,14 +246,17 @@ static void worker_boot(struct ogm_worker *worker) {
     worker->vm.ctx = JS_NewContext(worker->vm.js);
   }
   if (!worker->vm.ctx) {
-    worker_fail(worker, "could not allocate worker JavaScript runtime");
+    atomic_store(&worker->failure, WORKER_OOM);
   } else if (!atomic_load(&worker->stopping)) {
-    JS_SetContextOpaque(worker->vm.ctx, worker);
-    if (install_worker_globals(worker) < 0)
-      worker_fail_js(worker, JS_GetException(worker->vm.ctx));
+    JSContext *ctx = worker->vm.ctx;
+    JS_SetContextOpaque(ctx, worker);
+    if (!ogm_init_error_strings(&worker->vm))
+      atomic_store(&worker->failure, WORKER_OOM);
+    else if (install_worker_globals(worker) < 0)
+      worker_fail_js(worker, JS_GetException(ctx));
     else
       finish_job(worker,
-                 JS_Eval(worker->vm.ctx, worker->source, worker->source_len,
+                 JS_Eval(ctx, worker->source, worker->source_len,
                          worker->path, JS_EVAL_TYPE_MODULE));
   }
   free(worker->source);
@@ -263,6 +281,7 @@ static JSValue message_event(JSContext *ctx, struct packet packet) {
 
 static void receive_from_game(struct ogm_worker *worker, struct packet packet) {
   JSContext *ctx = worker->vm.ctx;
+  worker->vm.alloc_failed = false;
   JSValue global = JS_GetGlobalObject(ctx);
   JSValue handler = JS_GetPropertyStr(ctx, global, "onmessage");
   if (JS_IsException(handler)) {
@@ -273,6 +292,12 @@ static void receive_from_game(struct ogm_worker *worker, struct packet packet) {
                          ? JS_EXCEPTION
                          : JS_Call(ctx, handler, global, 1, &event);
     JS_FreeValue(ctx, event);
+    // Match the browser's await when a handler returns a thenable.
+    if (JS_IsObject(result)) {
+      JSValue awaited = JS_NewSettledPromise(ctx, false, result);
+      JS_FreeValue(ctx, result);
+      result = awaited;
+    }
     finish_job(worker, result);
   }
   free(packet.data);
@@ -293,8 +318,10 @@ static void worker_free_runtime(struct ogm_worker *worker) {
     JS_FreeValue(ctx, item->reason);
     js_free_rt(js, item);
   }
-  if (ctx)
+  if (ctx) {
+    ogm_free_error_strings(&worker->vm);
     JS_FreeContext(ctx);
+  }
   JS_FreeRuntime(js);
 }
 
@@ -310,7 +337,8 @@ static void *worker_main(void *opaque) {
   worker_boot(worker);
 
   pthread_mutex_lock(&worker->lock);
-  while (!atomic_load(&worker->failed) && !atomic_load(&worker->stopping)) {
+  while (atomic_load(&worker->failure) == WORKER_OK &&
+         !atomic_load(&worker->stopping)) {
     if (!worker->inbound.data) {
       pthread_cond_wait(&worker->ready, &worker->lock);
       continue;
@@ -367,9 +395,8 @@ static bool valid_module_path(const char *path) {
   }
 }
 
-static char *read_worker_module(JSContext *ctx, const char *path,
-                                size_t *length) {
-  JSValue name = JS_NewString(ctx, path);
+static char *read_worker_module(JSContext *ctx, struct ogm_worker *worker) {
+  JSValue name = JS_NewString(ctx, worker->path);
   if (JS_IsException(name))
     return NULL;
   JSValue asset = ogm_read_asset(ctx, JS_UNDEFINED, 1, &name);
@@ -377,16 +404,18 @@ static char *read_worker_module(JSContext *ctx, const char *path,
   if (JS_IsException(asset))
     return NULL;
   if (JS_IsNull(asset)) {
-    JS_ThrowTypeError(ctx, "ogmrt: worker module not found: %s", path);
+    char error[sizeof(worker->error)];
+    snprintf(error, sizeof(error), "worker module not found: %s", worker->path);
+    worker_fail(worker, error);
     return NULL;
   }
-  const uint8_t *bytes = JS_GetArrayBuffer(ctx, length, asset);
+  const uint8_t *bytes = JS_GetArrayBuffer(ctx, &worker->source_len, asset);
   char *source = NULL;
   if (bytes) {
-    source = malloc(*length + 1);
+    source = malloc(worker->source_len + 1);
     if (source) {
-      memcpy(source, bytes, *length);
-      source[*length] = '\0';
+      memcpy(source, bytes, worker->source_len);
+      source[worker->source_len] = '\0';
     } else {
       JS_ThrowOutOfMemory(ctx);
     }
@@ -437,15 +466,19 @@ static JSValue start_worker(JSContext *ctx, JSValueConst this_val, int argc,
                               strerror(error));
   }
   atomic_init(&worker->stopping, false);
-  atomic_init(&worker->failed, false);
+  atomic_init(&worker->failure, WORKER_OK);
   worker->path = path;
-  worker->memory_limit = rt->mem_kb * 1024u;
+  worker->vm.mem_kb = rt->mem_kb;
   worker->seed = rt->seed;
   worker->epoch_ms = rt->epoch_ms;
   worker->now_ms = rt->tick * 1000.0 / 60.0;
   worker->synchronous = rt->worker_sync;
-  worker->source = read_worker_module(ctx, path, &worker->source_len);
+  worker->source = read_worker_module(ctx, worker);
   if (!worker->source) {
+    if (atomic_load(&worker->failure) != WORKER_OK) {
+      rt->worker = worker;
+      return JS_UNDEFINED;
+    }
     free_worker(worker);
     return JS_EXCEPTION;
   }
@@ -471,8 +504,9 @@ static JSValue post_to_worker(JSContext *ctx, JSValueConst this_val, int argc,
   struct ogm_worker *worker = rt->worker;
   if (!worker)
     return JS_ThrowTypeError(ctx, "ogmrt: no active worker");
-  if (atomic_load(&worker->failed))
-    return JS_ThrowPlainError(ctx, "ogmrt worker: %s", worker->error);
+  // Report background failures when the game polls the mailbox.
+  if (atomic_load(&worker->failure) != WORKER_OK)
+    return JS_UNDEFINED;
   uint64_t generation = rt->worker_generation;
   struct packet packet;
   packet.data =
@@ -486,9 +520,9 @@ static JSValue post_to_worker(JSContext *ctx, JSValueConst this_val, int argc,
     return JS_ThrowTypeError(ctx,
                              "ogmrt: worker changed while cloning message");
   }
-  if (atomic_load(&worker->failed)) {
+  if (atomic_load(&worker->failure) != WORKER_OK) {
     free(packet.data);
-    return JS_ThrowPlainError(ctx, "ogmrt worker: %s", worker->error);
+    return JS_UNDEFINED;
   }
   if (worker->synchronous) {
     worker->now_ms = rt->tick * 1000.0 / 60.0;
@@ -517,10 +551,9 @@ static JSValue take_message(JSContext *ctx, JSValueConst this_val, int argc,
   struct packet packet = replace_packet(&worker->outbound, (struct packet){0});
   pthread_mutex_unlock(&worker->lock);
   JSValue result =
-      atomic_load(&worker->failed)
-          ? JS_ThrowPlainError(ctx, "ogmrt worker: %s", worker->error)
-      : packet.data ? message_event(ctx, packet)
-                    : JS_UNDEFINED;
+      atomic_load(&worker->failure) != WORKER_OK
+          ? throw_worker_failure(ctx, worker)
+          : packet.data ? message_event(ctx, packet) : JS_UNDEFINED;
   free(packet.data);
   return result;
 }

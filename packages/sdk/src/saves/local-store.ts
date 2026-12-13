@@ -69,7 +69,7 @@ export class IndexedDbSaveStore implements LocalSaveStore {
     device: string,
     record: Parameters<LocalSaveStore['write']>[2],
   ): Promise<PortableSaveRecord> {
-    const transaction = this.database.transaction(['slots', 'sequences'], 'readwrite');
+    const transaction = this.database.transaction(['slots', 'sequences'], 'readwrite', { durability: 'strict' });
     const slots = transaction.objectStore('slots');
     const sequences = transaction.objectStore('sequences');
     const key = slotKey(slot);

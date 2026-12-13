@@ -12,3 +12,7 @@ foreach(run RANGE 1 2)
     message(FATAL_ERROR "Worker replay changed between identical runs")
   endif()
 endforeach()
+
+set(RUNTIME_ENV "OGM_MEM_KB=1024")
+run_runtime(3 "${FIXTURES}/worker-oom.js" --worker-sync --ticks 1)
+require_match("${ERROR}" "out of memory: JS heap limit 1024 KB reached")

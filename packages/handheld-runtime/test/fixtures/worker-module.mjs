@@ -1,6 +1,6 @@
 const versions = [];
 
-self.onmessage = async ({ data }) => {
+async function handleMessage({ data }) {
   if (data === 'busy') {
     postMessage('working');
     const started = performance.now();
@@ -14,6 +14,8 @@ self.onmessage = async ({ data }) => {
     postMessage({ versions });
   } else if (data === 'fail') {
     throw new Error('worker fixture failure');
+  } else if (data === 'oom') {
+    postMessage(new ArrayBuffer(8 * 1024 * 1024));
   } else if (data === 'detached-fail') {
     void Promise.resolve().then(() => {
       throw new Error('detached worker rejection');
@@ -24,6 +26,16 @@ self.onmessage = async ({ data }) => {
     const copy = structuredClone(data);
     postMessage({ copy, now: Date.now(), random: Math.random() });
   }
+}
+
+self.onmessage = (event) => {
+  if (event.data !== 'thenable') return handleMessage(event);
+  return {
+    then(resolve) {
+      postMessage('thenable resolved');
+      resolve();
+    },
+  };
 };
 
 postMessage('ready');

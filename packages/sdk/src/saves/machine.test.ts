@@ -5,7 +5,7 @@ import { createSaveMachine } from './machine.js';
 
 type State = { value: number };
 
-function fixture(captureThumbnail?: () => string | undefined) {
+function fixture(captureThumbnail?: () => string | undefined, onSaveWritten?: (save: SaveData<State>) => void) {
   let value = 0;
   let safe = true;
   const instance = {
@@ -14,7 +14,13 @@ function fixture(captureThumbnail?: () => string | undefined) {
   } as unknown as GameInstance<unknown, State>;
   const send = vi.fn();
   const states: string[] = [];
-  const machine = createSaveMachine({ instance, send, captureThumbnail, onState: (state) => states.push(state) });
+  const machine = createSaveMachine({
+    instance,
+    send,
+    captureThumbnail,
+    onSaveWritten,
+    onState: (state) => states.push(state),
+  });
   return {
     instance,
     machine,
@@ -56,11 +62,20 @@ describe('save machine', () => {
 
   it('writes a fresh snapshot before acknowledging suspend, even with no dirty flag', () => {
     const captureThumbnail = vi.fn();
-    const { machine, send, setValue } = fixture(captureThumbnail);
+    const onSaveWritten = vi.fn();
+    const { instance, machine, send } = fixture(captureThumbnail, onSaveWritten);
     const acknowledge = vi.fn(() => {
       expect(send).toHaveBeenCalledWith('save.write', { saveSchemaVersion: 1, data: { value: 7 }, reason: 'hidden' });
+      expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ saveSchemaVersion: 1, data: { value: 7 } }),
+      );
+      expect(onSaveWritten.mock.invocationCallOrder[0]).toBeGreaterThan(send.mock.invocationCallOrder[0]!);
     });
-    setValue(7);
+    vi.mocked(instance.serialize).mockReturnValue({
+      saveSchemaVersion: 1,
+      data: { value: 7 },
+      thumbnail: 'data:image/png;base64,YWJj',
+    });
 
     const started = performance.now();
     machine.suspend(acknowledge);
@@ -73,7 +88,7 @@ describe('save machine', () => {
 
   it('flushes the last safe snapshot when a suspend arrives during an unsafe transition', () => {
     const { machine, send, setSafe, setValue } = fixture();
-    machine.restored({ saveSchemaVersion: 1, data: { value: 8 } });
+    machine.restored({ saveSchemaVersion: 1, data: { value: 8 }, thumbnail: 'data:image/webp;base64,YWJj' });
     setValue(9);
     setSafe(false);
 

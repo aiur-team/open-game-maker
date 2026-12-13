@@ -12,6 +12,7 @@
     "test": "vitest run",
     "test:browser": "cmake --preset x86-release && cmake --build --preset x86-release --parallel 2 && ctest --preset x86 -R '^(gfx-kernels|canvas-)' && node test/chromium-parity.mjs && pnpm --filter @ogm/contracts build && pnpm --filter @ogm/iframe-bridge build && pnpm --filter @gm/device-sync build && node test/host/run.mjs && pnpm test:player && node test/player/browser.mjs",
     "test:native": "cmake --workflow --preset x86",
+    "test:perf": "node --test scripts/perf-gate.test.mjs",
     "test:player": "node js/build.mjs && node test/player/goldens.mjs",
     "test:host": "node test/host/run.mjs"
   },

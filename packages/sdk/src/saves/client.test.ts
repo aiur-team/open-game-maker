@@ -66,6 +66,34 @@ describe('save client', () => {
     );
   });
 
+  it('reads cloud connection settings from the original options', async () => {
+    const name = `ogm-client-test-${crypto.randomUUID()}`;
+    databases.push(name);
+    const fetch = vi.fn(async () => Response.json({ revision: 1 }));
+    class CloudOptions {
+      readonly gameId = ids.game;
+      readonly deviceId = ids.device;
+      readonly tabId = ids.tab;
+      readonly branchId = ids.branch;
+      readonly buildId = ids.build;
+      readonly fetch = fetch;
+      readonly onlineTarget = new EventTarget();
+      readonly encode = async () => new Uint8Array([1]);
+
+      constructor(readonly outbox: Outbox) {}
+
+      get baseUrl() {
+        return 'https://app.test/api/v1';
+      }
+    }
+    const client = new SaveClient(new CloudOptions(await Outbox.open(name)));
+    clients.push(client);
+
+    await client.put('auto', { saveSchemaVersion: 1, data: { hp: 3 }, reason: 'interval' });
+
+    expect(fetch).toHaveBeenCalledWith(`https://app.test/api/v1/saves/${ids.game}/auto`, expect.anything());
+  });
+
   it('keeps a local copy on 409 and leaves the cloud head untouched', async () => {
     const fetch = vi.fn(async () => Response.json({ headRevision: 7 }, { status: 409 }));
     const { client, outbox } = await setup(fetch as typeof globalThis.fetch);
@@ -336,6 +364,49 @@ describe('local save client', () => {
     expect(await client.load('auto', { schema: 1 })).toMatchObject({ save: { data: { hp: 3 } } });
   });
 
+  it('leaves the previous slot intact when a direct local write has an invalid schema version', async () => {
+    const store = await IndexedDbSaveStore.open(databaseName());
+    const client = new SaveClient({ ...localOptions, store });
+    clients.push(client);
+    await client.put('auto', { ...save, reason: 'manual' });
+    const previous = await store.pending();
+
+    await expect(client.put('auto', { ...save, saveSchemaVersion: Number.NaN, reason: 'hidden' })).rejects.toThrow(
+      'saveSchemaVersion must be a nonnegative safe integer',
+    );
+
+    expect(await store.pending()).toEqual(previous);
+    expect(await client.load('auto', { schema: 1 })).toMatchObject({ status: 'ok', save });
+  });
+
+  it('rejects an invalid server ancestor before creating a local slot', async () => {
+    const store = await IndexedDbSaveStore.open(databaseName());
+    const client = new SaveClient({ ...localOptions, store });
+    clients.push(client);
+
+    await expect(client.put('auto', { ...save, reason: 'manual' }, { ifMatch: -1 })).rejects.toThrow(
+      'baseRevision must be a nonnegative safe integer',
+    );
+
+    expect(await store.pending()).toEqual([]);
+    await client.put('auto', { ...save, reason: 'manual' }, { ifMatch: 7 });
+    expect(await store.pending()).toMatchObject([{ seq: 1, baseRevision: 7 }]);
+  });
+
+  it('requests strict durability for the local record and sequence transaction', async () => {
+    const store = await IndexedDbSaveStore.open(databaseName());
+    const client = new SaveClient({ ...localOptions, store });
+    clients.push(client);
+    const transaction = vi.spyOn(IDBDatabase.prototype, 'transaction');
+    try {
+      await client.put('auto', { ...save, reason: 'hidden' });
+
+      expect(transaction).toHaveBeenCalledWith(['slots', 'sequences'], 'readwrite', { durability: 'strict' });
+    } finally {
+      transaction.mockRestore();
+    }
+  });
+
   it('rejects a large UTF-8 envelope at the Mini budget and leaves the previous save in place', async () => {
     const store = await IndexedDbSaveStore.open(databaseName());
     const client = new SaveClient({ ...localOptions, store, profile: 'mini' as const });
@@ -353,6 +424,17 @@ describe('local save client', () => {
     expect(client.state('auto')).toBe('saved_local');
   });
 
+  it.each([Number.NaN, Number.POSITIVE_INFINITY])('rejects an invalid local save byte limit (%s)', async (maxBytes) => {
+    const store = await IndexedDbSaveStore.open(databaseName());
+    const client = new SaveClient({ ...localOptions, store, maxBytes });
+    clients.push(client);
+
+    await expect(client.put('auto', { ...save, reason: 'manual' })).rejects.toThrow(
+      'maxBytes must be a nonnegative safe integer',
+    );
+    expect(await store.pending()).toEqual([]);
+  });
+
   it('persists one explicit migration without changing the server ancestor', async () => {
     const store = await IndexedDbSaveStore.open(databaseName());
     const client = new SaveClient({ ...localOptions, store });
@@ -367,6 +449,28 @@ describe('local save client', () => {
     expect(await store.pending()).toMatchObject([
       { seq: 2, reason: 'migration', baseRevision: 7, saveSchemaVersion: 2 },
     ]);
+  });
+
+  it('returns the committed migration snapshot even when the original data changes during the write', async () => {
+    const store = await IndexedDbSaveStore.open(databaseName());
+    const client = new SaveClient({ ...localOptions, store });
+    clients.push(client);
+    await client.put('auto', { ...save, reason: 'manual' });
+
+    const data = { hp: 4 };
+    const migrate = () => {
+      queueMicrotask(() => {
+        data.hp = 5;
+      });
+      return { saveSchemaVersion: 2, data, thumbnail: 'data:image/webp;base64,UklGRg==' };
+    };
+    const migrated = { saveSchemaVersion: 2, data: { hp: 4 } };
+    expect(await client.load('auto', { schema: 2, migratesFrom: 1, migrate })).toEqual({
+      status: 'needs_migration',
+      save: migrated,
+      revision: 0,
+    });
+    expect(await client.load('auto', { schema: 2 })).toEqual({ status: 'ok', save: migrated, revision: 0 });
   });
 
   it('keeps the stored server ancestor on subsequent local writes', async () => {

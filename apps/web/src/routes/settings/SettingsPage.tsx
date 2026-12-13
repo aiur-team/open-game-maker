@@ -1,23 +1,40 @@
-import type { ReactNode } from 'react';
+import { useCallback, useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { Icon } from '../../components/Icon';
 import { GlassOrb } from '../../components/glass';
+import { useControllerNavigation } from '../../lib/input/controller-navigation';
 import kit from '../glass-kit.module.css';
 import './settings.css';
 
 /** The ground every app settings page sits on: back orb, centred title, rows straight on the page. */
-export function SettingsPage({ title, back, children }: { title: string; back: string; children: ReactNode }) {
+export function SettingsPage({
+  title,
+  back,
+  layout,
+  children,
+}: {
+  title: string;
+  back: string | (() => void);
+  layout?: 'admin-tool';
+  children: ReactNode;
+}) {
   const navigate = useNavigate();
+  const page = useRef<HTMLDivElement>(null);
+  const goBack = useCallback(() => (typeof back === 'string' ? navigate(back) : back()), [navigate, back]);
+  const ground = layout === 'admin-tool' ? 'settings-admin-tool' : kit.g;
+
+  useControllerNavigation(page, layout === 'admin-tool', goBack);
+
   return (
-    <div className={`${kit.g} settings-screen settings-glass`}>
-      <div className={kit.glows} aria-hidden="true">
+    <div ref={page} className={`${ground} settings-screen settings-glass`}>
+      <div className={kit.glows} data-settings-glow aria-hidden="true">
         <i />
         <i />
         <i />
         <i />
       </div>
       <header className="settings-glass-header">
-        <GlassOrb size="sm" aria-label="Back" onClick={() => navigate(back)}>
+        <GlassOrb size="sm" aria-label="Back" onClick={goBack}>
           <Icon name="caretLeft" />
         </GlassOrb>
         <h1>{title}</h1>

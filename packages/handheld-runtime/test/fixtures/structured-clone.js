@@ -71,6 +71,14 @@ assertClone(
   'ordinary __proto__ property',
 );
 
+const pattern = /cpu/gi;
+const mixed = structuredClone({ pattern, shared, samePattern: pattern, sameShared: shared });
+assertClone(
+  mixed.pattern !== pattern && mixed.pattern.source === pattern.source && mixed.pattern.flags === pattern.flags,
+  'RegExp values',
+);
+assertClone(mixed.samePattern === mixed.pattern && mixed.sameShared === mixed.shared, 'aliases after a RegExp');
+
 const readable = {
   get first() {
     delete this.deleted;
