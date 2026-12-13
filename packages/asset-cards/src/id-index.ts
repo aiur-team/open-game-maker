@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { statSync } from 'node:fs';
 import { open, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -239,6 +240,20 @@ function sourcesOf(db: DatabaseSync, cards: readonly ResolvedCard[]): Set<string
     }
   }
   return sources;
+}
+
+/** Source paths for cards whose edits must invalidate a snapshot even when they are not returned as hits. */
+export function indexedCardSources(root: string, cards: readonly ResolvedCard[]): Set<string> {
+  if (!cards.length) return new Set();
+  let sidecar: Sidecar | undefined;
+  try {
+    sidecar = openSidecar(root, identityOf(statSync(join(root, INDEX_PATH))));
+    return sidecar ? sourcesOf(sidecar.db, cards) : new Set();
+  } catch {
+    return new Set();
+  } finally {
+    sidecar?.db.close();
+  }
 }
 
 async function newerThan(root: string, sources: Iterable<string>, built: number): Promise<boolean> {

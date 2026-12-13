@@ -6,6 +6,7 @@ import type { MultiplayerHooks } from './game-multiplayer.js';
 import type { GameManifest } from './game.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
 import { vec3Schema } from './input.js';
+import type { TextEntryOptions } from './portable.js';
 
 export const poseSchema = z.looseObject({ position: vec3Schema, rotationY: z.number().optional() });
 export type Pose = z.infer<typeof poseSchema>;
@@ -171,6 +172,8 @@ export interface HostApi {
    * has no sheet (`capabilities.has('host.runOptions')` is false).
    */
   runOptions?(options: { title: string; options: readonly string[] }): Promise<boolean>;
+  /** Open the host's text grid. Resolves with the accepted text, or null on cancellation. */
+  textEntry?: { open(options: TextEntryOptions): Promise<string | null> };
   /**
    * The host Back button. An open `createMenu` menu shows it without being asked, unless it is the `rootScreen`;
    * enable it for any other screen. Back runs these handlers while enabled, else the menu's `onBack`, else the game
