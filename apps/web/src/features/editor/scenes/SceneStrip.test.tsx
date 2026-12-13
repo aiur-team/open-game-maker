@@ -152,6 +152,26 @@ describe('SceneStrip', () => {
     expect(screen.getByRole('button', { name: 'New scene' })).toBeEnabled();
   });
 
+  it('keeps saved chips and lets creation retry after the refresh budget runs out', async () => {
+    vi.useFakeTimers();
+    getEditorScenes.mockResolvedValueOnce({ scenes: [{ id: 'scene-1', rev: 1, author: 'owner' }] });
+    createEditorScene.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ rev: 1, author: 'owner' });
+    await renderStrip('/g/cellar?mode=edit', 'cellar', true);
+    fireEvent.click(screen.getByRole('button', { name: 'Scenes' }));
+    const newScene = screen.getByRole('button', { name: 'New scene' });
+    await act(async () => fireEvent.click(newScene));
+
+    expect(screen.getByRole('button', { name: 'Scene 1, changed by you, revision 1' })).toBeVisible();
+    expect(newScene).toBeDisabled();
+    await act(async () => vi.advanceTimersByTimeAsync(10_000));
+    expect(getEditorScenes).toHaveBeenCalledTimes(4);
+    expect(newScene).toBeEnabled();
+
+    await act(async () => fireEvent.click(newScene));
+    expect(screen.getByRole('button', { name: 'Scene 1, changed by you, revision 1' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Scene 2, changed by you, revision 1' })).toBeVisible();
+  });
+
   it('stays out of the edit page when the game has no scenes to list', async () => {
     await renderStrip('/g/dusk-helm?mode=edit');
     expect(screen.queryByRole('group', { name: 'Scenes' })).not.toBeInTheDocument();

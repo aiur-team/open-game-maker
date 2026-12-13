@@ -58,6 +58,7 @@ export function SceneStrip({
   const createRequest = useRef<AbortController | undefined>(undefined);
   const rejectedIds = useRef(new Set<string>());
   const [creating, setCreating] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const creationEnabled = source !== 'fixture' && canCreate;
   /* The list outlives the frame: picking a scenario remounts the game, which reports its scenarios again once ready.
@@ -89,7 +90,11 @@ export function SceneStrip({
       const scenes = await loadScenes(gameId, source, signal);
       if (controller.signal.aborted) return;
       if (scenes) setList({ scope, scenes });
-      else if (attempt < 3) retry = setTimeout(() => void read(attempt + 1), 5_000);
+      else if (attempt < 3) {
+        retry = setTimeout(() => void read(attempt + 1), 5_000);
+        return;
+      }
+      setRefreshing(false);
     };
     void read(1);
     return () => {
@@ -98,7 +103,7 @@ export function SceneStrip({
     };
   }, [gameId, source, scope, refresh]);
   const create = async () => {
-    if (!creationEnabled || !loaded || createRequest.current) return;
+    if (!creationEnabled || !loaded || refreshing || createRequest.current) return;
     const controller = new AbortController();
     createRequest.current = controller;
     setCreating(true);
@@ -123,7 +128,7 @@ export function SceneStrip({
       }
       throw new Error('No scene id available');
     } catch {
-      setList(undefined);
+      setRefreshing(true);
       setRefresh((value) => value + 1);
       pushToast('Could not create scene');
     } finally {
@@ -164,7 +169,7 @@ export function SceneStrip({
         <GlassOrb
           className="scene-strip-add"
           aria-label="New scene"
-          disabled={!creationEnabled || !loaded || creating}
+          disabled={!creationEnabled || !loaded || refreshing || creating}
           onClick={() => void create()}
         >
           <Icon name="plus" />
