@@ -87,7 +87,12 @@ export async function openPlayerSession(options: Native) {
     profileId: profile.profileId,
   };
   const test = native.replayRecord !== undefined || session.build === 'test';
-  const rawSettings = decode(platform.fs.readText(`${root}/data/player-settings.json`));
+  let rawSettings: Record<string, unknown> = {};
+  try {
+    rawSettings = decode(platform.fs.readText(`${root}/data/player-settings.json`));
+  } catch {
+    // Match the Player library's defaults when saved settings cannot be read.
+  }
   const settings = playerSettings(rawSettings);
   const bindings: Record<string, HostBinding> = Object.create(null) as Record<string, HostBinding>;
   if (isObject(portable.pad)) {

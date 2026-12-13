@@ -255,6 +255,27 @@ describe('handheld Player', () => {
     expect(sync.mock.invocationCallOrder[0]!).toBeLessThan(check.mock.invocationCallOrder[0]!);
   });
 
+  it('starts auto-sync after first pairing without waiting for background downloads', async () => {
+    const f = fixture();
+    let account: string | null = null;
+    const sync = vi.fn(async () => ({ status: 'synced' as const, count: 1 }));
+    f.options.services.credential = () => account;
+    f.options.services.sync = sync;
+    f.options.services.updater.backgroundCheck = async (beforeDownload) => {
+      account = 'Kevin';
+      f.setState({ phase: 'available', items: [], lastCheckedAt: null, account });
+      await beforeDownload?.();
+      await new Promise<void>(() => {});
+    };
+    const player = createPlayer(f.options);
+    await player.start();
+    player.tick();
+    f.time(1100);
+    player.tick();
+
+    expect(sync).toHaveBeenCalledOnce();
+  });
+
   it('focuses staged updates on boot and exits 75 after one confirm', async () => {
     const f = fixture();
     f.install('blobs', 'Blobs VS Blocks');

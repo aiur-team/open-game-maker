@@ -192,12 +192,9 @@ export function createPlayer(options: PlayerOptions) {
 
   function checkOnline() {
     if (!network.up || exiting) return;
-    const alreadyPaired = Boolean(account);
-    // The launcher serves requests in order. Queue sync ahead of large update downloads.
-    if (alreadyPaired) void sync(false);
-    void updater.backgroundCheck().then(() => {
-      if (!alreadyPaired && !exiting && account) return sync(false);
-    });
+    // Begin immediately with an existing pairing. First-time pairing can sync once the updater has credentials.
+    const syncing = account ? sync(false) : undefined;
+    void updater.backgroundCheck(() => syncing ?? sync(false));
   }
 
   function selectConfirm(delta: number) {

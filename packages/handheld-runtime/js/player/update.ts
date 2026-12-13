@@ -95,7 +95,7 @@ export interface Updater {
   stagedUpdates(): { games: string[]; runtime?: string };
   onChange(cb: (state: UpdateState) => void): () => void;
   applyStagedOnStart(): Promise<{ restart: boolean }>;
-  backgroundCheck(): Promise<void>;
+  backgroundCheck(beforeDownload?: () => Promise<void>): Promise<void>;
   updateAll(): Promise<{ restart: boolean }>;
   markHealthy(): void;
 }
@@ -789,7 +789,7 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
         return result;
       }, noRestart);
     },
-    backgroundCheck() {
+    backgroundCheck(beforeDownload) {
       if (background) {
         // Retain a reconnect until the active request reports its result.
         backgroundRequested = true;
@@ -800,6 +800,7 @@ export function createUpdater(platform: UpdatePlatform, settings: Partial<Update
           backgroundRequested = false;
           if (platform.nowMs() < nextCheckAt) return;
           await check();
+          if (credential) await beforeDownload?.();
           if (settings.autoDownload !== false && (state.phase === 'available' || state.phase === 'ready'))
             await download(false);
         } while (backgroundRequested && sys.net().up);

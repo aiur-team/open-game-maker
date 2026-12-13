@@ -256,6 +256,27 @@ describe('Player updates', () => {
     expect(fs.readText(`${root}/pair.json`)).toBeNull();
   });
 
+  it('waits for score sync after pairing before requesting update files', async () => {
+    const { fs, net, platform } = harness();
+    fs.remove(credentialPath);
+    fs.json(`${root}/pair.json`, { ...PairJsonSchema.parse(fixture('devices/pair-json.json')), apiBase });
+    const sync = deferred();
+    const beforeDownload = vi.fn(() => sync.promise);
+    const updater = createUpdater(platform);
+    const check = updater.backgroundCheck(beforeDownload);
+
+    try {
+      await vi.waitFor(() => expect(beforeDownload).toHaveBeenCalledOnce());
+      expect(fs.readText(credentialPath)).not.toBeNull();
+      expect(net.get).toHaveBeenCalledOnce();
+      expect(net.get.mock.calls[0]?.[0]).toContain('/library?');
+    } finally {
+      sync.resolve();
+      await check;
+    }
+    expect(net.get.mock.calls.some(([url]) => url.includes('/files/'))).toBe(true);
+  });
+
   it.each([
     [401, 'pairing_invalid'],
     [409, 'pairing_used'],
