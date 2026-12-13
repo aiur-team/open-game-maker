@@ -1,5 +1,6 @@
 import 'fake-indexeddb/auto';
 
+import { packImportedSave } from '@ogm/contracts/browser';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { SaveClient } from './client.js';
@@ -110,6 +111,42 @@ describe('save client', () => {
         }),
       }),
     );
+  });
+
+  it('snapshots JSON before waiting for a cloud write', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ revision: 1 }));
+    const { client } = await setup(fetch);
+    const data = { hp: 3 };
+    const writing = client.put('auto', { saveSchemaVersion: 1, data, reason: 'manual' });
+    data.hp = 4;
+
+    await writing;
+    const body = fetch.mock.calls[0]?.[1]?.body as ArrayBuffer;
+    expect(JSON.parse(new TextDecoder().decode(body))).toEqual({ saveSchemaVersion: 1, data: { hp: 3 } });
+  });
+
+  it('snapshots imported bytes before waiting for a cloud write', async () => {
+    const data = await packImportedSave({
+      saveSchemaVersion: 1,
+      compatibility: {
+        upstream: 'u1',
+        engine: 'e1',
+        game: 'g1',
+        mods: [],
+        shim: 's1',
+        format: 'f1',
+        namespace: 'main',
+      },
+      files: [{ path: 'save.dat', bytes: new Uint8Array([1, 2, 3]) }],
+    });
+    const original = data.slice();
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(Response.json({ revision: 1 }));
+    const { client } = await setup(fetch, async (value) => (value as { data: Uint8Array }).data);
+    const writing = client.put('auto', { saveSchemaVersion: 1, data, reason: 'manual' });
+    data.fill(0);
+
+    await writing;
+    expect(new Uint8Array(fetch.mock.calls[0]?.[1]?.body as ArrayBuffer)).toEqual(original);
   });
 
   it('reads cloud connection settings from the original options', async () => {

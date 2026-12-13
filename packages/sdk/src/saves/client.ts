@@ -236,16 +236,24 @@ export class SaveClient<S> {
     return next;
   }
 
-  put(slotId: SaveSlotId, save: SaveInput<S>, options: PutOptions = {}): Promise<PutResult> {
-    if (this.disposed) return Promise.reject(new Error('save client closed'));
+  async put(slotId: SaveSlotId, save: SaveInput<S>, options: PutOptions = {}): Promise<PutResult> {
+    if (this.disposed) throw new Error('save client closed');
     if (this.settings.mode === 'local') {
       return this.putPortable(this.settings, slotId, save, options.ifMatch).then(({ baseRevision }) => ({
         state: 'saved_local',
         revision: baseRevision,
       }));
     }
+    // Keep validation and encoding on the same snapshot, even if the adapter reuses its save buffer.
+    const { data } = save;
+    if (isSaveBytes(data) && data.byteLength > IMPORTED_SAVE_MAX_BYTES) throw new Error('invalid save bundle');
+    const snapshot = {
+      ...save,
+      data: isSaveBytes(data) ? (new Uint8Array(data) as S) : structuredClone(data),
+    };
+    const writeOptions = structuredClone(options);
     // Register the write before any async encoding so disposal cannot close its database early.
-    const local = this.enqueueExclusive(() => this.enqueueSave(slotId, save, options));
+    const local = this.enqueueExclusive(() => this.enqueueSave(slotId, snapshot, writeOptions));
     this.localWrites.add(local);
     void local.then(
       () => this.localWrites.delete(local),
@@ -253,12 +261,12 @@ export class SaveClient<S> {
     );
     return local.then(async ({ entry, prior, blocked }) => {
       if (blocked) return blocked;
-      if (options.durableOnly) {
-        if (options.hidden && entry.body.byteLength > KEEPALIVE_LIMIT) this.scheduleRetry(1_000);
+      if (writeOptions.durableOnly) {
+        if (writeOptions.hidden && entry.body.byteLength > KEEPALIVE_LIMIT) this.scheduleRetry(1_000);
         else this.requestDrain();
         return { state: 'saved_local' };
       }
-      if (prior || (options.hidden && entry.body.byteLength > KEEPALIVE_LIMIT)) {
+      if (prior || (writeOptions.hidden && entry.body.byteLength > KEEPALIVE_LIMIT)) {
         this.transition(slotId, 'queued');
         this.scheduleRetry(1_000);
         return { state: 'queued' };
