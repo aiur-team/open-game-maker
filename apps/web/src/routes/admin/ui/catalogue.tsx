@@ -55,6 +55,7 @@ import {
   WORK_CARD_ENTRY,
 } from './canvas-catalogue';
 import { EditorPickerDemo } from './EditorPickerDemo';
+import { SaveSheetDemo } from './SaveSheetDemo';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
@@ -238,22 +239,6 @@ function ActivityViewsDemo() {
   );
 }
 
-function ActivityColumnsDemo() {
-  const [value, setValue] = useState('active');
-  return (
-    <GlassSegmented
-      label="Columns"
-      appearance="dots"
-      value={value}
-      onValueChange={setValue}
-      options={[
-        { value: 'active', label: null, ariaLabel: 'Needs you and Working' },
-        { value: 'later', label: null, ariaLabel: 'Next and Completed' },
-      ]}
-    />
-  );
-}
-
 function TextEntryDemo() {
   const container = useRef<HTMLDivElement>(null);
   const session = useRef<ReturnType<typeof mountTextEntry>>(null);
@@ -424,6 +409,16 @@ export const COLLECTIONS: Collection[] = [
             </GlassSheet>
           </div>
         ),
+      },
+      {
+        id: 'glass-save-slots',
+        name: 'GlassSaveSheet + GlassSaveSlot + GlassSaveHistory',
+        status: 'use',
+        rule: 'Show the current save slots over a playing game. A slot opens its current save and earlier revisions.',
+        importLine: lib('GlassSaveSheet', 'GlassSaveSlot', 'GlassSaveHistory'),
+        exports: ['GlassSaveSheet', 'GlassSaveSlot', 'GlassSaveHistory'],
+        material: 'glass',
+        demo: () => <SaveSheetDemo />,
       },
       {
         id: 'glass-menu',

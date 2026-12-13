@@ -1,0 +1,383 @@
+.ogm-save-shade.ogm-glass-scrim {
+  z-index: 60;
+  background: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  pointer-events: auto;
+}
+
+.ogm-save-shade::before {
+  position: absolute;
+  inset: 0;
+  background: var(--ogm-component-scrim-fill);
+  -webkit-backdrop-filter: var(--ogm-component-scrim-blur);
+  backdrop-filter: var(--ogm-component-scrim-blur);
+  pointer-events: none;
+  content: '';
+}
+
+.ogm-save-sheet.ogm-glass-sheet {
+  inset: calc(60px + var(--safe-t, 0px)) max(10px, var(--safe-r, 0px)) calc(10px + var(--safe-b, 0px))
+    max(10px, var(--safe-l, 0px));
+  color: var(--ogm-ink-ink);
+}
+
+.ogm-save-sheet.ogm-glass-pane::before {
+  background: var(--ogm-component-rim);
+}
+
+.ogm-save-header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 12px 10px 18px;
+}
+
+.ogm-save-detail .ogm-save-header {
+  padding-inline-start: 12px;
+}
+
+.ogm-save-header h2 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  font: var(--ogm-component-sheet-title-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ogm-save-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 4px 14px 16px;
+}
+
+.ogm-save-body [data-part='slots'] {
+  display: flex;
+  flex-direction: column;
+}
+
+.ogm-save-slot[data-expanded].ogm-glass-row,
+.ogm-save-body [data-part='slots'],
+.ogm-save-history-list {
+  position: relative;
+  border: 0;
+  background: var(--ogm-component-save-row-gloss), color-mix(in srgb, var(--ogm-ground-night) 30%, transparent);
+}
+
+.ogm-save-body [data-part='slots'],
+.ogm-save-history-list {
+  padding: 1px;
+  overflow: hidden;
+  border-radius: var(--ogm-radius-lg);
+}
+
+.ogm-save-slot.ogm-glass-row {
+  position: relative;
+  min-height: 76px;
+  padding: 10px 10px 10px 12px;
+}
+
+.ogm-save-slot:not([data-expanded]).ogm-glass-row {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ogm-save-slot + .ogm-save-slot,
+.ogm-save-history-row + .ogm-save-history-row {
+  box-shadow: inset 0 1px var(--ogm-component-row-edge);
+}
+
+.ogm-save-slot[data-expanded]::after,
+.ogm-save-body [data-part='slots']::after,
+.ogm-save-history-list::after {
+  position: absolute;
+  inset: -1px;
+  padding: 1px;
+  border-radius: inherit;
+  background: var(--ogm-component-rim);
+  pointer-events: none;
+  content: '';
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+
+.ogm-save-open.ogm-glass-button {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  outline-offset: -3px;
+  pointer-events: auto;
+}
+
+.ogm-save-slot-info {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  gap: 12px;
+  min-width: 0;
+  pointer-events: none;
+}
+
+:is(.ogm-save-slot, .ogm-save-history-row)[data-thumbnail] {
+  position: relative;
+  isolation: isolate;
+}
+
+.ogm-save-shot,
+.ogm-save-fade {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.ogm-save-shot {
+  z-index: -2;
+  width: var(--ogm-save-shot-width, 56%);
+  height: 100%;
+  object-fit: cover;
+  mask-image: var(--ogm-component-save-shot-mask);
+}
+
+.ogm-save-fade {
+  z-index: -1;
+  background: var(--ogm-component-save-shot-fade);
+}
+
+.ogm-save-slot[data-thumbnail] .ogm-save-slot-info,
+.ogm-save-history-row[data-thumbnail] .ogm-save-copy {
+  margin-inline-start: var(--ogm-save-shot-padding, 26%);
+}
+
+:is(.ogm-save-slot, .ogm-save-history-row)[data-thumbnail] :is(.ogm-save-title, .ogm-save-meta) {
+  text-shadow: var(--ogm-component-save-shot-label-shadow);
+}
+
+.ogm-save-slot[data-expanded] {
+  --ogm-save-shot-width: 62%;
+  --ogm-save-shot-padding: 30%;
+}
+
+.ogm-save-slot[data-expanded] :is(.ogm-save-shot, .ogm-save-fade) {
+  height: 84px;
+}
+
+.ogm-save-slot[data-expanded] .ogm-save-shot {
+  mask-image: var(--ogm-component-save-shot-mask), var(--ogm-component-save-shot-top-mask);
+  mask-composite: intersect;
+}
+
+.ogm-save-slot[data-expanded][data-thumbnail] .ogm-save-slot-info {
+  min-height: 52px;
+}
+
+.ogm-save-slot[data-state='unavailable'] .ogm-save-shot {
+  opacity: 0.5;
+  filter: saturate(0.35);
+}
+
+.ogm-save-copy,
+.ogm-save-detail-line {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+}
+
+.ogm-save-title,
+.ogm-save-meta {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ogm-save-title {
+  font: var(--ogm-component-row-title-font);
+}
+
+.ogm-save-meta {
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.ogm-save-status.ogm-glass-tag {
+  align-self: flex-start;
+  height: 22px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--ogm-radius-pill);
+  background: color-mix(in srgb, var(--ogm-ink-ink) 10%, transparent);
+  font: 800 calc(11.5px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  white-space: nowrap;
+}
+
+.ogm-save-slot[data-state='unavailable'] .ogm-save-title {
+  opacity: 0.55;
+}
+
+.ogm-save-slot[data-state='empty'] .ogm-save-title {
+  color: var(--ogm-ink-muted);
+}
+
+.ogm-save-actions {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ogm-save-actions .ogm-glass-orb {
+  border-color: var(--ogm-component-resource-edge);
+  background: var(--ogm-glass-gloss), var(--ogm-component-button-fill);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.ogm-save-action.ogm-glass-button {
+  min-height: 40px;
+  padding: 0 14px;
+  border-color: var(--ogm-component-resource-edge);
+  box-shadow: none;
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+}
+
+.ogm-save-action.ogm-glass-button.ogm-tone-go {
+  border-color: var(--ogm-component-action-edge);
+  box-shadow: var(--ogm-component-action-shadow);
+}
+
+.ogm-save-action.ogm-glass-button:disabled {
+  opacity: 0.4;
+  filter: saturate(0.3);
+}
+
+.ogm-save-slot[data-expanded].ogm-glass-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 14px;
+  padding: 16px;
+}
+
+.ogm-save-slot[data-expanded] .ogm-save-action {
+  flex: 1;
+  min-height: 48px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+
+.ogm-save-history {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ogm-save-history h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 0 6px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-type-cap);
+  letter-spacing: var(--ogm-type-cap-spacing);
+  text-transform: uppercase;
+}
+
+.ogm-save-count.ogm-glass-tag {
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-component-button-fill);
+  color: var(--ogm-ink-ink);
+  font: var(--ogm-component-status-font);
+  letter-spacing: 0;
+}
+
+.ogm-save-history-row.ogm-glass-row {
+  min-height: 60px;
+  padding: 10px 10px 10px 14px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.ogm-save-history-row .ogm-save-copy {
+  gap: 0;
+}
+
+.ogm-save-history-row .ogm-save-title {
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+
+.ogm-save-history-row .ogm-save-meta {
+  line-height: 1.3;
+}
+
+.ogm-save-notice {
+  margin: 0;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+}
+
+@media (orientation: landscape) and (max-height: 650px) {
+  .ogm-save-sheet.ogm-glass-sheet {
+    inset: max(8px, var(--safe-t, 0px)) max(8px, var(--safe-r, 0px)) max(8px, var(--safe-b, 0px))
+      max(8px, var(--safe-l, 0px));
+    width: min(640px, calc(100% - 16px - var(--safe-r, 0px) - var(--safe-l, 0px)));
+    margin-inline: auto;
+  }
+
+  .ogm-save-header {
+    padding: 8px 10px 6px 18px;
+  }
+
+  .ogm-save-body {
+    padding: 0 10px 10px;
+  }
+
+  .ogm-save-slot.ogm-glass-row {
+    min-height: 62px;
+    padding: 8px 10px;
+  }
+
+  .ogm-save-slot:not([data-expanded]) {
+    --ogm-save-shot-width: 42%;
+    --ogm-save-shot-padding: 20%;
+  }
+
+  .ogm-save-detail-line {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+  }
+}
+
+@media (min-width: 700px) and (min-height: 651px) {
+  .ogm-save-sheet.ogm-glass-sheet {
+    --save-sheet-top: max(calc(50% - 300px), calc(10px + var(--safe-t, 0px)));
+    inset: var(--save-sheet-top) auto auto 50%;
+    width: 560px;
+    max-height: calc(100% - var(--save-sheet-top) - 10px - var(--safe-b, 0px));
+    translate: -50% 0;
+  }
+}

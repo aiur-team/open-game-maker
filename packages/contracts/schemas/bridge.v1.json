@@ -1959,7 +1959,11 @@
             },
             "payload": {
               "type": "object",
-              "properties": {},
+              "properties": {
+                "forAutoSave": {
+                  "type": "boolean"
+                }
+              },
               "additionalProperties": {}
             },
             "replyTo": {
@@ -5451,6 +5455,9 @@
                 "reportCaptureAsync": {
                   "type": "boolean"
                 },
+                "manualAutoSave": {
+                  "type": "boolean"
+                },
                 "startupHold": {
                   "type": "boolean"
                 }
@@ -6823,6 +6830,10 @@
                     "data"
                   ],
                   "additionalProperties": {}
+                },
+                "autoSaveReady": {
+                  "type": "boolean",
+                  "const": true
                 }
               },
               "required": [

@@ -165,7 +165,7 @@
     "raw-colour": 1
   },
   "apps/web/src/routes/game/PlatformHud.tsx": {
-    "own-button": 3
+    "own-button": 1
   },
   "apps/web/src/routes/game/edit-workspace.css": {
     "box-shadow": 1

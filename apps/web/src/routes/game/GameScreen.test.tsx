@@ -420,6 +420,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   sessionStorage.removeItem('ogm.away.game');
+  sessionStorage.removeItem('ogm.away.player.["owner","game"]');
   Reflect.deleteProperty(document, 'visibilityState');
   roomOverride.enabled = false;
   vi.clearAllMocks();
@@ -2503,10 +2504,11 @@ describe('GameScreen', () => {
       expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'draft' })),
     );
 
+    const publishedWrites = achievementWrites().length;
     const onDraftEvent = host.mountGameFrame.mock.lastCall![0]!.onEvent!;
     onDraftEvent('achievement', { op: 'award', key: 'open-crypt' });
     onDraftEvent('achievement', { op: 'progress', key: 'find-keys', value: 2 });
-    expect(achievementWrites()).toHaveLength(2);
+    expect(achievementWrites()).toHaveLength(publishedWrites);
   });
 
   it('plays as published without writing achievements when release identity is incomplete', async () => {
@@ -2990,7 +2992,7 @@ describe('GameScreen', () => {
 
   it('sends menu resume after restoring a game held by an away snapshot', async () => {
     sessionStorage.setItem(
-      'ogm.away.game',
+      'ogm.away.player.["owner","game"]',
       JSON.stringify({ buildId: 'build', save: { saveSchemaVersion: 1, data: { restored: true } } }),
     );
     renderGame();
@@ -3000,7 +3002,17 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
 
     await waitFor(() => expect(host.controller.menuResume).toHaveBeenCalledOnce());
-    sessionStorage.removeItem('ogm.away.game');
+  });
+
+  it('starts play without restoring another player’s away snapshot', async () => {
+    const snapshot = JSON.stringify({ buildId: 'build', save: { saveSchemaVersion: 1, data: { restored: true } } });
+    sessionStorage.setItem('ogm.away.player.["owner","game"]', snapshot);
+    sessionStorage.setItem('ogm.away.game', snapshot);
+    session.userId = 'other';
+    renderGame();
+    await readyPlayFrame();
+
+    expect(screen.queryByRole('dialog', { name: 'Paused' })).not.toBeInTheDocument();
   });
 
   it('pauses play behind the global menu and resumes on close', async () => {
@@ -3819,7 +3831,7 @@ describe('GameScreen', () => {
 
     await waitFor(() => expect(host.controller.onSaveWrite).toHaveBeenCalled());
     await waitFor(() =>
-      expect(editorApi.getOptionalSaves).toHaveBeenCalledWith('game', { schema: 1, migratesFrom: 0 }),
+      expect(editorApi.getOptionalSaves).toHaveBeenCalledWith('game', { schema: 1, migratesFrom: 0 }, session.userId),
     );
     const save = { saveSchemaVersion: 1, data: { room: 'crypt' } };
     host.controller.onSaveWrite.mock.calls.at(-1)![0](save);
@@ -3828,6 +3840,53 @@ describe('GameScreen', () => {
       expect(editorApi.putSave).toHaveBeenCalledWith('game', 'auto', save, undefined, {
         branch: 'main',
         buildId: 'build',
+        expectedUserId: session.userId,
+      }),
+    );
+  });
+
+  it.each(['player', 'creator'] as const)('pins the release a %s started even after republication', async (role) => {
+    session.capability = role;
+    const launchRelease = {
+      available: true,
+      modified: true,
+      value: { id: 'launch-release', gameId: 'game', buildId: 'build' },
+    };
+    editorApi.getOptionalPublished.mockResolvedValue(launchRelease);
+    editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
+    editorApi.putSave.mockResolvedValue({ revision: 1 });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderGame('/g/game', client);
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' })),
+    );
+    await readyPlayFrame(undefined, true);
+    await waitFor(() => expect(host.controller.onSaveWrite).toHaveBeenCalled());
+
+    editorApi.getOptionalPublished.mockResolvedValue({
+      ...launchRelease,
+      value: { ...launchRelease.value, id: 'next-release' },
+    });
+    const mountedFrames = host.mountGameFrame.mock.calls.length;
+    if (role === 'creator') {
+      await act(async () => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(editorApi.getOptionalPublished).toHaveBeenCalledTimes(2);
+    } else {
+      await act(async () => client.invalidateQueries({ queryKey: ['design', 'game'] }));
+    }
+    expect(host.mountGameFrame).toHaveBeenCalledTimes(mountedFrames);
+
+    const save = { saveSchemaVersion: 1, data: { room: 'crypt' } };
+    host.controller.onSaveWrite.mock.calls.at(-1)![0](save);
+    await waitFor(() =>
+      expect(editorApi.putSave).toHaveBeenCalledWith('game', 'auto', save, undefined, {
+        branch: 'main',
+        buildId: 'build',
+        releaseId: 'launch-release',
+        expectedUserId: session.userId,
       }),
     );
   });
