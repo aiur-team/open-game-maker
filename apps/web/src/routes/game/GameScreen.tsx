@@ -1119,11 +1119,13 @@ export function GameScreen({
     frameController?.camera(watcherCamera);
   }, [frameController, mode, room.snapshot?.phase, room.snapshot?.role, watcherCamera]);
 
-  const awaitingLiveEditCapability = liveEditAllowed.current && !noBuild && frameState.bridgeState === 'connecting';
+  const awaitingLiveEditCapability =
+    liveEditAllowed.current && !designLoadFailed && !noBuild && frameState.bridgeState === 'connecting';
+  const editReady = !awaitingLiveEditCapability && (!liveEdit || liveEditReady);
   const { sessionStore, sessionView, editStartup } = useEditorSession({
     gameId,
     branch,
-    mode: awaitingLiveEditCapability || (liveEdit && !liveEditReady) ? 'play' : mode,
+    mode: editReady ? mode : 'play',
     role: room.snapshot?.role,
     /* A linked build is shown read-only: no branch lease, so the head design never replaces it in the frame. */
     activeSnapshot: otherBuild ? undefined : frameSnapshot,
@@ -1727,7 +1729,7 @@ export function GameScreen({
         ) : null}
         <div className="game-frame" ref={containerRef} />
         {mode === 'edit' && !mapOpen && !frameState.manifest?.palette?.items.length && <AssetLibrary gameId={gameId} />}
-        {mode === 'edit' && (!liveEdit || liveEditReady) && openScene ? (
+        {mode === 'edit' && editReady && openScene ? (
           <MapEditor
             key={JSON.stringify([sceneSession, gameId, openScene])}
             gameId={gameId}

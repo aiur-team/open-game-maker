@@ -1490,8 +1490,11 @@ describe('GameScreen', () => {
       sprites: {},
     });
     renderGame('/g/game?mode=edit&scene=room');
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 10_000 });
+    expect(editorApi.getEditorScene).not.toHaveBeenCalled();
     await readyPlayFrame(undefined, false, [], false, ['live-edit']);
     await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('edit'));
+    expect(editorApi.getEditorScene).not.toHaveBeenCalled();
     expect(host.controller.applyScene).not.toHaveBeenCalled();
     await act(async () => finish());
     await waitFor(() => expect(editorApi.getEditorScene).toHaveBeenCalledWith('game', 'room'));

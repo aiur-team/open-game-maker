@@ -341,8 +341,8 @@ it('opens a clean scene without applying it to the running game', async () => {
   render(<MapEditor gameId="clean-scene" scene="cellar" onLiveScene={onLiveScene} registerFlush={registerFlush} />);
 
   await screen.findByRole('button', { name: 'Saved' });
+  await waitFor(() => expect(registerFlush.mock.lastCall?.[0]).toBeTypeOf('function'));
   const flush = registerFlush.mock.lastCall?.[0];
-  expect(flush).toBeTypeOf('function');
   await expect(flush!()).resolves.toBeNull();
   expect(onLiveScene).not.toHaveBeenCalled();
 });

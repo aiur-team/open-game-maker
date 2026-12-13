@@ -31,6 +31,8 @@ test('play and edit keep the same running frame without a pause overlay', async 
   await expect
     .poll(() => page.evaluate(() => (window as HostWindow).__ogmHost?.game?.bridgeState), { timeout: 30_000 })
     .toBe('ready');
+  const loading = page.getByRole('progressbar', { name: 'Loading' });
+  await expect(loading).toHaveCount(0);
   const mode = page.getByRole('group', { name: 'Mode' });
   await expect(mode.getByRole('button', { name: 'Play' })).toHaveAttribute('aria-pressed', 'true');
 
@@ -44,5 +46,6 @@ test('play and edit keep the same running frame without a pause overlay', async 
     await expect(game).toHaveAttribute('data-live-edit-instance', instance);
     await expect(game).toHaveAttribute('data-pause-requests', '0');
     await expect(page.getByRole('dialog', { name: 'Paused' })).toHaveCount(0);
+    await expect(loading).toHaveCount(0);
   }
 });
