@@ -34,6 +34,7 @@ import {
 } from './catalog.js';
 import type { CatalogAsset, CatalogBrowseStats, CatalogIndex, CatalogQuery } from './catalog.js';
 import { catalogScopeDetails } from './catalog-scope.js';
+import { catalogAudioSourceHash, catalogTaxonomyEvidence, rememberRecoveredTaxonomy } from './catalog-taxonomy.js';
 import type { RecoveredMedia } from './catalog-recover.js';
 import type { CatalogKind } from './catalog-kind.js';
 import type { PreparedSearchRank } from './search.js';
@@ -47,7 +48,7 @@ export const CATALOG_SNAPSHOT_PATH = join('index', 'catalog-search.sqlite');
 const REBUILD_LOCK = '.catalog-search.lock';
 /** The last detached rebuild's error, removed when one succeeds. */
 const REFRESH_LOG = join('index', '.catalog-search-refresh.log');
-const SNAPSHOT_VERSION = '8'; // 8: point lookups and rights-checked media for API readers.
+const SNAPSHOT_VERSION = '9'; // 9: browser views, samples and taxonomy evidence for API readers.
 
 type Dep = [path: string, mtimeMs: number, size: number];
 type RowState = {
@@ -55,6 +56,8 @@ type RowState = {
   kinds?: CatalogKind[];
   allowedKinds?: CatalogKind[];
   set?: string;
+  taxonomy?: ReturnType<typeof catalogTaxonomyEvidence>;
+  audioHash?: string;
   // Field tokens never hold spaces; one joined string per field parses far faster than a token array.
   rank?: Omit<PreparedSearchRank, 'names' | 'fields'> & { names: string[]; fields: [number, string][] };
 };
@@ -64,12 +67,15 @@ type Page = ReturnType<typeof searchCatalogPage>;
 type Scope = ReturnType<typeof catalogScopeDetails>;
 type SavedScope = { [K in keyof Scope]: Scope[K] extends Map<infer A, infer B> ? [A, B][] : never };
 type SavedBrowse = { all: CatalogBrowseStats; game: CatalogBrowseStats };
+export type CatalogSource = CatalogIndex & Partial<Pick<PublishedCatalog, 'snapshot'>>;
 export type PublishedCatalog = CatalogIndex & {
   snapshot: {
     asset(id: string): CatalogAsset | undefined;
+    rows(pack?: string, offset?: number): Iterable<{ asset: CatalogAsset; full(): CatalogAsset }>;
+    isCurrent(): boolean;
     media(id: string): RecoveredMedia | undefined;
     scope: Scope;
-    search(query: CatalogQuery, limit: number, cursor?: string): Promise<Page>;
+    search(query: CatalogQuery, limit: number, cursor?: string, includeFacets?: boolean): Promise<Page>;
   };
 };
 
@@ -87,6 +93,7 @@ function leanOf(asset: CatalogAsset): CatalogAsset {
     rights,
     aiGenerated,
     style,
+    povFit,
     genres,
     type,
     unindexed,
@@ -107,10 +114,17 @@ function leanOf(asset: CatalogAsset): CatalogAsset {
     rights,
     aiGenerated,
     style,
+    ...(povFit ? { povFit } : {}),
     ...(genres ? { genres } : {}),
     ...(type ? { type } : {}),
     tags: [],
-    previews: unindexed ? {} : { source: asset.previews.source, loop: asset.previews.loop, clip: asset.previews.clip },
+    previews: {
+      thumb: asset.previews.thumb,
+      specimen: asset.previews.specimen,
+      diorama: asset.previews.diorama,
+      sheet: asset.previews.sheet,
+      ...(unindexed ? {} : { source: asset.previews.source, loop: asset.previews.loop, clip: asset.previews.clip }),
+    },
     usedIn: [],
     clips: asset.clips.slice(0, 1),
   };
@@ -205,6 +219,8 @@ export async function writeCatalogSnapshot(
         kinds: kinds && [...kinds],
         allowedKinds: allowedKinds && [...allowedKinds],
         set: state.generatedSets.get(asset),
+        taxonomy: catalogTaxonomyEvidence(asset),
+        audioHash: catalogAudioSourceHash(asset),
         rank: rank && {
           ...rank,
           names: [...rank.names],
@@ -256,6 +272,7 @@ export async function writeCatalogSnapshot(
       scope: JSON.stringify({
         previews: [...scope.previews],
         subpackAssets: [...scope.subpackAssets],
+        audioArt: [...scope.audioArt],
       } satisfies SavedScope),
       browse: JSON.stringify({ all: all.stats, game: game.stats } satisfies SavedBrowse),
     };
@@ -337,6 +354,7 @@ function restore(row: Row, text: string): CatalogAsset {
   if (saved.kinds) state.collectionKinds.set(asset, new Set(saved.kinds));
   if (saved.allowedKinds) state.collectionAllowedKinds.set(asset, new Set(saved.allowedKinds));
   if (saved.set) state.generatedSets.set(asset, saved.set);
+  if (saved.taxonomy || saved.audioHash) rememberRecoveredTaxonomy(asset, saved.taxonomy ?? {}, saved.audioHash);
   if (saved.rank)
     state.rankDocuments.set(asset, {
       ...saved.rank,
@@ -405,25 +423,53 @@ function openCatalogPublication(root: string) {
     db.prepare('SELECT rowid FROM words WHERE words MATCH ? LIMIT 0');
     const byId = db.prepare(`SELECT rows.lean, assets.rest FROM rows JOIN assets USING (position)
       WHERE rows.id = ? ORDER BY rows.position LIMIT 1`);
+    const extra = db.prepare('SELECT rest FROM assets WHERE position = ?');
     const media = db.prepare('SELECT data FROM media WHERE id = ?');
-    const { previews, subpackAssets } = JSON.parse(meta.scope!) as SavedScope;
+    const { previews, subpackAssets, audioArt } = JSON.parse(meta.scope!) as SavedScope;
     const browse = JSON.parse(meta.browse!) as SavedBrowse;
     const source = catalogShell(root, meta);
     const connection = db;
-    const usedIn = (asset: CatalogAsset) => ({ ...asset, usedIn: source.usedIn?.get(asset.id) ?? [] });
+    const usedIn = (asset: CatalogAsset) => {
+      asset.usedIn = source.usedIn?.get(asset.id) ?? [];
+      return asset;
+    };
     const catalogue = Object.assign(source, {
       snapshot: {
         asset(id: string) {
           const row = byId.get(id) as { lean: string; rest: string } | undefined;
-          return row && usedIn(hydrate((JSON.parse(row.lean) as Row).asset, row.rest));
+          if (!row) return undefined;
+          const parsed = JSON.parse(row.lean) as Row;
+          return usedIn(restore({ ...parsed, asset: hydrate(parsed.asset, row.rest) }, ''));
+        },
+        *rows(pack?: string, offset = 0) {
+          // Separate statements let concurrent taxonomy requests yield between batches.
+          const rows =
+            pack === undefined
+              ? connection
+                  .prepare('SELECT position, lean FROM rows ORDER BY position LIMIT -1 OFFSET ?')
+                  .iterate(offset)
+              : connection
+                  .prepare('SELECT position, lean FROM rows WHERE pack = ? ORDER BY position LIMIT -1 OFFSET ?')
+                  .iterate(pack, offset);
+          for (const { position, lean } of rows as Iterable<{ position: number; lean: string }>) {
+            const parsed = JSON.parse(lean) as Row;
+            yield {
+              asset: restore(parsed, ''),
+              full: () => usedIn(hydrate(parsed.asset, (extra.get(position) as { rest: string }).rest)),
+            };
+          }
+        },
+        isCurrent() {
+          const json = statSync(join(root, INDEX_PATH), { throwIfNoEntry: false });
+          return json !== undefined && meta.cardIdentity === JSON.stringify(identityOf(json));
         },
         media(id: string) {
           const row = media.get(id) as { data: string } | undefined;
           return row && (JSON.parse(row.data) as RecoveredMedia);
         },
-        scope: { previews: new Map(previews), subpackAssets: new Map(subpackAssets) },
-        async search(query: CatalogQuery, limit: number, cursor?: string) {
-          const page = await searchPublishedCatalog(connection, source, browse, query, limit, cursor);
+        scope: { previews: new Map(previews), subpackAssets: new Map(subpackAssets), audioArt: new Map(audioArt) },
+        async search(query: CatalogQuery, limit: number, cursor?: string, includeFacets = true) {
+          const page = await searchPublishedCatalog(connection, source, browse, query, limit, cursor, includeFacets);
           return { ...page, assets: page.assets.map(usedIn) };
         },
       },
@@ -446,10 +492,11 @@ async function searchPublishedCatalog(
   browse: SavedBrowse,
   query: CatalogQuery,
   limit: number,
-  cursor?: string,
+  cursor: string | undefined,
+  includeFacets: boolean,
 ): Promise<Page> {
   const tokens = [...new Set(searchTokens(query.words ?? ''))];
-  if (query.words?.trim() && !tokens.length) return searchCatalogPage(source, query, limit, cursor);
+  if (query.words?.trim() && !tokens.length) return searchCatalogPage(source, query, limit, cursor, includeFacets);
   const defaultBrowse =
     (query.use === undefined || query.use === 'in-game') &&
     Object.entries(query).every(([field, value]) => field === 'use' || value === undefined);
@@ -485,6 +532,7 @@ async function searchPublishedCatalog(
   const readLean = sortedPositions ? db.prepare('SELECT lean FROM rows WHERE position = ?') : undefined;
   const tokenText = ` ${tokens.join(' ')} `;
   const positions = new WeakMap<CatalogAsset, number>();
+  const packTitles = query.browse && new Map(source.packs.map(({ id, title }) => [id, title]));
   const offset = cursor ? (decodeCatalogCursor(cursor)?.ordinary ?? 0) : 0;
   function* candidates() {
     if (stats && offset >= stats.total) return;
@@ -493,13 +541,14 @@ async function searchPublishedCatalog(
       const { position } = row;
       const { lean } = readLean ? (readLean.get(position) as { lean: string }) : row;
       const asset = restore(JSON.parse(lean) as Row, tokenText);
+      if (packTitles) asset.pack.title = packTitles.get(asset.pack.id) ?? asset.pack.id;
       positions.set(asset, position);
       yield asset;
     }
   }
   const compact = (asset: CatalogAsset): CatalogAsset => {
     // Ranking and tie spreading need only the identities after filtering and facet counting.
-    const key = { id: asset.id, pack: { id: asset.pack.id } } as CatalogAsset;
+    const key = { id: asset.id, title: asset.title, pack: { id: asset.pack.id } } as CatalogAsset;
     positions.set(key, positions.get(asset)!);
     return key;
   };
@@ -508,21 +557,36 @@ async function searchPublishedCatalog(
     query,
     limit,
     cursor,
-    true,
+    includeFacets,
     candidates(),
     tokens.length === 0,
     stats,
-    tokens.length ? compact : undefined,
+    tokens.length || query.browse?.sort ? compact : undefined,
   );
   const full = db.prepare('SELECT rows.lean, assets.rest FROM rows JOIN assets USING (position) WHERE position = ?');
+  const expand = (hit: CatalogAsset) => {
+    const position = positions.get(hit);
+    if (position === undefined) return hit;
+    const row = full.get(position) as { lean: string; rest: string };
+    const parsed = JSON.parse(row.lean) as Row;
+    const asset = restore({ ...parsed, asset: hydrate(parsed.asset, row.rest) }, '');
+    asset.usedIn = source.usedIn?.get(asset.id) ?? [];
+    return asset;
+  };
   return {
     ...page,
-    assets: page.assets.map((hit) => {
-      const position = positions.get(hit);
-      if (position === undefined) return hit;
-      const row = full.get(position) as { lean: string; rest: string };
-      return hydrate((JSON.parse(row.lean) as Row).asset, row.rest);
-    }),
+    assets: page.assets.map(expand),
+    ...(page.browser
+      ? {
+          browser: {
+            ...page.browser,
+            categories: page.browser.categories.map((category) => ({
+              ...category,
+              samples: category.samples.map(expand),
+            })),
+          },
+        }
+      : {}),
   };
 }
 

@@ -334,6 +334,33 @@ describe('persisted catalogue search snapshot', () => {
     });
   });
 
+  it('pages browser title order and keeps concurrent catalogue row scans independent', async () => {
+    const root = library();
+    const started = Date.now();
+    const cards = await loadIndex(root);
+    await writeCatalogSnapshot(root, await loadCatalog(root, cards), cards, started);
+    const { snapshot } = openPublishedCatalog(root)!;
+    const query: CatalogQuery = { browse: { path: ['audio'], sort: 'za', mode: 'results' }, pack: 'loose-music' };
+    const first = await snapshot.search(query, 1);
+    expect(first.assets.map(({ title }) => title)).toEqual(['zanzibar theme']);
+    expect(first.nextCursor).toBeTruthy();
+    const second = await snapshot.search(query, 1, first.nextCursor!, false);
+    expect(second.assets.map(({ title }) => title)).toEqual(['forest walk']);
+    expect(second.nextCursor).toBeNull();
+
+    const left = snapshot.rows('loose-music')[Symbol.iterator]();
+    const right = snapshot.rows('loose-music')[Symbol.iterator]();
+    try {
+      expect(left.next().value?.asset.title).toBe('forest walk');
+      expect(right.next().value?.asset.title).toBe('forest walk');
+      expect(left.next().value?.asset.title).toBe('zanzibar theme');
+      expect(right.next().value?.asset.title).toBe('zanzibar theme');
+    } finally {
+      left.return?.();
+      right.return?.();
+    }
+  });
+
   // Date.now() drops the fraction an mtime keeps: an input written in the same millisecond is not a change (#2378).
   it('stamps a snapshot whose input was written in the millisecond the build started', async () => {
     const root = library();

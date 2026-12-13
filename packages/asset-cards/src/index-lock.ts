@@ -7,13 +7,17 @@ export async function lockIndex(root: string): Promise<(() => Promise<void>) | n
   try {
     const directory = join(root, 'index');
     await mkdir(directory, { recursive: true });
-    const child = spawn(
-      'flock',
-      ['-w', '600', join(directory, '.cards.index.lock'), 'sh', '-c', 'printf locked; cat >/dev/null'],
-      {
-        stdio: ['pipe', 'pipe', 'ignore'],
-      },
-    );
+    return await lockFile(join(directory, '.cards.index.lock'));
+  } catch {
+    return null;
+  }
+}
+
+export async function lockFile(path: string): Promise<(() => Promise<void>) | null> {
+  try {
+    const child = spawn('flock', ['-w', '600', path, 'sh', '-c', 'printf locked; cat >/dev/null'], {
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
     const acquired = await new Promise<boolean>((resolve) => {
       child.stdout.once('data', () => resolve(true));
       child.once('error', () => resolve(false));

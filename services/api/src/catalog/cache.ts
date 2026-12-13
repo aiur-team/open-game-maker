@@ -7,11 +7,10 @@ import {
   readUsedIn,
   USED_IN_PATH,
   usedInByAsset,
-  type CatalogIndex,
   type PublishedCatalog,
 } from '@ogm/asset-cards';
 
-export type CatalogSource = CatalogIndex & Partial<Pick<PublishedCatalog, 'snapshot'>>;
+export type { CatalogSource } from '@ogm/asset-cards';
 
 async function stamp(path: string): Promise<string> {
   const info = await stat(path).catch((error: NodeJS.ErrnoException) => {
