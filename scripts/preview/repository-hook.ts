@@ -4,9 +4,11 @@ import { createHash, createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import {
   closeSync,
+  cpSync,
   constants,
   existsSync,
   linkSync,
+  lstatSync,
   mkdirSync,
   openSync,
   readFileSync,
@@ -35,9 +37,10 @@ if (operation === 'remove') {
   }
 } else {
   const origin = (process.env.THIS_REPOSITORY_URL ?? '').trim();
-  const match = /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/iu.exec(
-    origin,
-  );
+  const match =
+    /^(?:https:\/\/github\.com\/|ssh:\/\/git@github\.com\/|git@github\.com:)([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+?)(?:\.git)?$/iu.exec(
+      origin,
+    );
   if (!match) throw new Error('unsupported repository origin');
   const repo = match[1].toLowerCase();
   const repoHash = createHash('sha256').update(repo).digest('hex');
@@ -91,6 +94,44 @@ if (operation === 'remove') {
   } finally {
     rmSync(contextTemp, { force: true });
     closeSync(contextFd);
+  }
+  // Each fork receives only its own pre-seeded offline npm cache, never a writable host cache.
+  if (existsSync(join(workspace, '.ogm-build.json'))) {
+    const source = join(homedir(), '.config', 'ogm', 'npm-cache', repoHash, game);
+    if (existsSync(source)) {
+      if (realpathSync(source) !== source || !lstatSync(source).isDirectory()) throw new Error('unsafe npm cache source');
+      const cache = join(workspace, '.gm/cache');
+      if (!existsSync(cache)) mkdirSync(cache, { mode: 0o700 });
+      if (realpathSync(cache) !== cache) throw new Error('unsafe workspace cache');
+      const target = join(cache, 'npm');
+      const staged = join(cache, `.npm-${randomUUID()}`);
+      const previous = join(cache, `.npm-old-${randomUUID()}`);
+      try {
+        cpSync(source, staged, {
+          recursive: true,
+          filter: (file) => {
+            const stat = lstatSync(file);
+            return stat.isDirectory() || stat.isFile();
+          },
+        });
+        if (existsSync(target)) renameSync(target, previous);
+        try {
+          renameSync(staged, target);
+        } catch (error) {
+          if (existsSync(previous) && !existsSync(target)) {
+            try {
+              renameSync(previous, target);
+            } catch (restoreError) {
+              throw new AggregateError([error, restoreError], 'could not promote or restore the offline npm cache');
+            }
+          }
+          throw error;
+        }
+        rmSync(previous, { recursive: true, force: true });
+      } finally {
+        rmSync(staged, { recursive: true, force: true });
+      }
+    }
   }
   if (issue.labels.some((label) => label.name === 'ogm:planner-child'))
     await bootstrapPlanner(workspace, ticket, game, token);

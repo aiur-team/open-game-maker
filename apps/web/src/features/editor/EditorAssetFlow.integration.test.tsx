@@ -44,8 +44,17 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
     if (url.endsWith('/games/game')) return Response.json({ id: 'game', title: 'Sample' });
     if (url.endsWith('/editor/library')) return Response.json({});
     if (url === '/api/catalog/style-families') return Response.json([]);
-    if (url.startsWith('/api/catalog/assets?'))
-      return Response.json({ assets: [added], nextCursor: null, facets: { license: {} }, editorFilterApplied: true });
+    if (url === '/api/catalog/browser') {
+      const body = JSON.parse(String(init?.body)) as { editorKind?: string };
+      return Response.json({
+        assets: body.editorKind === 'music' ? [added] : [],
+        categories: [],
+        trail: [],
+        packs: {},
+        nextCursor: null,
+        editorFilterApplied: true,
+      });
+    }
     if (url.startsWith('/api/catalog/media/')) return new Response(new Uint8Array());
     return new Response(null, { status: 404 });
   });
@@ -71,6 +80,14 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
         label: 'Music',
         scope: 'global',
         path: '/globals/scene.music',
+        widget: { kind: 'asset', assetKind: 'music' },
+        default: { id: current.id },
+      },
+      {
+        id: 'scene.ambient',
+        label: 'Ambient music',
+        scope: 'global',
+        path: '/globals/scene.ambient',
         widget: { kind: 'asset', assetKind: 'music' },
         default: { id: current.id },
       },
@@ -133,14 +150,31 @@ it('adds a catalogue track and swaps it into the restored editor slot', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Music' }));
   expect(await screen.findByRole('button', { name: 'Swap to Current' })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Add from the catalogue' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'New track, Pack' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Add 1 to Sample' }));
-  expect(await screen.findByRole('button', { name: 'Play New track' })).toBeVisible();
+  fireEvent.click(await screen.findByRole('button', { name: 'Select New track, Not yet allowed' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Allow the selection' }));
+  await screen.findByRole('heading', { name: 'Music' });
+  const preview = await screen.findByRole('button', { name: 'Play New track' });
   await waitFor(() => {
     const gets = fetcher.mock.calls.filter(([url, init]) => String(url).endsWith('/assets/allowlist') && !init?.method);
     expect(gets.length).toBeGreaterThanOrEqual(2);
   });
-  fireEvent.click(screen.getByRole('button', { name: 'Play New track' }));
+  preview.focus();
+  fireEvent.click(preview);
+  const swap = screen.getByRole('button', { name: 'Swap to New track' });
+  const picker = screen.getByRole('group', { name: 'Music' });
+  expect(picker).toHaveFocus();
+  fireEvent.keyDown(picker, { key: 'Escape' });
+  expect(swap).not.toBeInTheDocument();
+  expect(onCommand).not.toHaveBeenCalled();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play New track' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Ambient music' }));
+  expect(screen.getByRole('button', { name: 'Swap to Current' })).toBeDisabled();
+  expect(screen.getByRole('button', { name: 'Play New track' })).toBeInTheDocument();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Play New track' }));
   fireEvent.click(screen.getByRole('button', { name: 'Swap to New track' }));
   expect(onCommand).toHaveBeenCalledWith({
     op: 'set',

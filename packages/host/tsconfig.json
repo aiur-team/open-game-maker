@@ -2,8 +2,9 @@
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
     "rootDir": "src",
+    "resolveJsonModule": true,
     "outDir": "dist"
   },
-  "include": ["src/**/*.ts"],
+  "include": ["src/**/*.ts", "src/profiles/*.json"],
   "references": [{ "path": "../contracts" }, { "path": "../iframe-bridge" }]
 }

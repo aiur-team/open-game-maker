@@ -6,12 +6,18 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { describe, expect, it } from 'vitest';
 
-import { HANDHELD_FIRMWARES, type HandheldGameStamp, type OgmPakManifest } from '@ogm/contracts/handheld';
+import {
+  HANDHELD_FIRMWARES,
+  MINI_PAK_HARD_MAX_BYTES,
+  type HandheldGameStamp,
+  type OgmPakManifest,
+} from '@ogm/contracts/handheld';
 
 import { ZipReader } from '../src/assets-export/zip-read.js';
 import {
   buildLayout,
   copyLayout,
+  finishLayout,
   FIRMWARE_LAYOUTS,
   PAIR_FILE,
   SD_MANIFEST,
@@ -24,7 +30,15 @@ import { gm, tempDir } from './helpers.js';
 const buildId = `b_${'0'.repeat(26)}`;
 const gameId = 'g_00000000-0000-4000-8000-000000000000';
 const installedAt = '2026-12-12T00:00:00.000Z';
-const syntheticPair = Buffer.from(JSON.stringify({ fixture: 'synthetic pairing bytes' }));
+const syntheticPair = Buffer.from(
+  JSON.stringify({
+    v: 1,
+    claimToken: `ogp1.fixture.${'a'.repeat(43)}`,
+    apiBase: 'https://example.invalid',
+    expiresAt: '2030-01-01T00:00:00.000Z',
+    account: 'Fixture account',
+  }),
+);
 const bundleFixture = fileURLToPath(new URL('./fixtures/handheld/bundle-mini/', import.meta.url));
 // eslint-disable-next-line no-restricted-properties -- These opt-in smoke fixtures are outside runtime configuration.
 const { OGMRT_ARMHF_BIN: armBinary, OGM_HX21_ARM_IMAGE: armImage } = process.env;
@@ -328,6 +342,35 @@ describe('handheld SD layouts', () => {
     const zipped = await gm(['export', 'handheld', '--from-layout', common, '--zip', zipOnly, '--json']);
     expect(zipped.code, JSON.stringify(zipped)).toBe(0);
     expect(await readFile(zipOnly)).toEqual(await readFile(shareable));
+
+    await writeFile(pair, JSON.stringify({ claimToken: 'invalid-fixture-token' }));
+    const invalidOut = join(root, 'invalid-pairing');
+    const invalid = await gm([
+      'export',
+      'handheld',
+      '--from-layout',
+      common,
+      '--pair',
+      pair,
+      '--out',
+      invalidOut,
+      '--json',
+    ]);
+    expect(invalid.code).toBe(1);
+    expect(JSON.parse(invalid.out[0]!)).toMatchObject({ ok: false, problems: [{ code: 'pair' }] });
+    expect(invalid.out.join('\n')).not.toContain('invalid-fixture-token');
+    await expect(stat(invalidOut)).rejects.toMatchObject({ code: 'ENOENT' });
+  });
+
+  it.each([
+    ['export', ['export', 'handheld', '--pak', 'input.ogmpak']],
+    ['player', ['export', 'handheld', 'validate-player', 'player.zip']],
+  ])('returns a JSON %s error when the output parent is a file', async (code, command) => {
+    const root = tempDir('handheld-output-');
+    await put(root, 'file', 'existing');
+    const result = await gm([...command, '--out', join(root, 'file', 'output'), '--json']);
+    expect(result.code).toBe(1);
+    expect(JSON.parse(result.out[0]!)).toMatchObject({ ok: false, problems: [{ code }] });
   });
 
   it('dispatches a genuine ROM pak directly to the firmware paths without a Player', async () => {
@@ -443,6 +486,7 @@ describe('handheld SD layouts', () => {
     ['exec-bit', (out: string) => chmod(join(out, 'App/OGM/launch.sh'), 0o644)],
     ['elf', (out: string) => put(out, 'OGM/runtime/0.1.0/bin/ogmrt', elf(0x3e))],
     ['config', (out: string) => put(out, 'App/OGM/config.json', '{"label":"OGM","launch":"missing.sh"}')],
+    ['config', (out: string) => put(out, 'App/OGM/config.json', '{"label":"OGM","launch":"icon.png"}')],
     ['budget', (out: string) => truncate(join(out, 'OGM/games/dot-chase', buildId, 'game.js'), 30 * 1024 * 1024 + 1)],
     ['fat-name', (out: string) => put(out, 'Roms/GBA/Bad:Name.gba', 'blocked')],
     ['current', (out: string) => put(out, 'OGM/games/dot-chase/current', 'absent\n')],
@@ -454,5 +498,59 @@ describe('handheld SD layouts', () => {
     await buildLayout({ fw: 'spruce', playerDir: player, paks: [pak], out });
     await modify(out);
     expect(await validateLayout(out, 'spruce')).toEqual(expect.arrayContaining([expect.objectContaining({ code })]));
+  });
+
+  it('rejects a layout containing only the SD inventory', async () => {
+    const root = tempDir('handheld-empty-');
+    await finishLayout(root, 'spruce');
+    expect(await validateLayout(root, 'spruce')).toMatchObject([{ code: 'content' }]);
+  });
+
+  it('rejects ZIP checksum damage even when the SD inventory still matches', async () => {
+    const { root, pak } = await fixture('rom');
+    const out = join(root, 'layout');
+    const archive = join(root, 'layout.zip');
+    await buildLayout({ fw: 'minui', paks: [pak], out });
+    await zipLayout(out, archive);
+    const bytes = await readFile(archive);
+    const central = bytes.readUInt32LE(bytes.length - 6);
+    const checksum = bytes.readUInt32LE(14) ^ 1;
+    bytes.writeUInt32LE(checksum >>> 0, 14);
+    bytes.writeUInt32LE(checksum >>> 0, central + 16);
+    await writeFile(archive, bytes);
+
+    const problems = await validateLayout(archive, 'minui');
+    expect(problems).toEqual([expect.objectContaining({ detail: expect.stringContaining('checksum differs') })]);
+  });
+
+  it('rejects FAT directory case collisions in a tree and its ZIP', async () => {
+    const { root, pak } = await fixture('rom');
+    const out = join(root, 'layout');
+    const archive = join(root, 'layout.zip');
+    await buildLayout({ fw: 'spruce', paks: [pak], out });
+    await put(out, 'OGM/data/score.txt', 'score');
+    await put(out, 'OGM/Data/index.txt', 'index');
+    await rm(join(out, SD_MANIFEST));
+    await finishLayout(out, 'spruce');
+    await zipLayout(out, archive);
+
+    for (const source of [out, archive]) {
+      expect(await validateLayout(source, 'spruce')).toMatchObject([{ code: 'fat-name' }]);
+    }
+  });
+
+  it('accepts the exact Mini payload ceiling with both required metadata files', async () => {
+    const { root, player, pak } = await fixture('ogm');
+    const entry = pak.manifest.files['game.js']!;
+    const payload = Buffer.alloc(entry.size + MINI_PAK_HARD_MAX_BYTES - pak.manifest.sizeBytes);
+    entry.size = payload.length;
+    entry.sha256 = sha256(payload);
+    pak.manifest.sizeBytes = MINI_PAK_HARD_MAX_BYTES;
+    await put(pak.dir, 'game.js', payload);
+    await put(pak.dir, 'ogmpak.json', JSON.stringify(pak.manifest));
+
+    const out = join(root, 'layout');
+    await buildLayout({ fw: 'spruce', playerDir: player, paks: [pak], out });
+    expect(await validateLayout(out, 'spruce')).toEqual([]);
   });
 });

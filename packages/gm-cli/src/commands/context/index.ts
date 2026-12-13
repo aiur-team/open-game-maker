@@ -6,7 +6,7 @@ import { join, relative, resolve } from 'node:path';
 import { CommandError, EXIT, UsageError, type GmCommand, type GmContext } from '../../command.js';
 import { printJson } from '../../context.js';
 import { workspaceRoot } from '../../outbox.js';
-import { inventoryRecords } from '../../decision-inventory.js';
+import { inventoryRecords, namedGameIsRoot } from '../../decision-inventory.js';
 import {
   belongsTo,
   candidates,
@@ -270,7 +270,11 @@ async function collect(
   );
   const read = new Map(numbers.map((number, index) => [number, histories[index]!] as const));
 
-  const gameRoot = existsSync(join(root, 'games', slug)) ? join(root, 'games', slug) : root;
+  const gameRoot = namedGameIsRoot(root, slug)
+    ? root
+    : existsSync(join(root, 'games', slug))
+      ? join(root, 'games', slug)
+      : root;
   const items = rank({
     target,
     candidates: ranked,

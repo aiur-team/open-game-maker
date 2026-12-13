@@ -37,11 +37,28 @@ import {
 export const prefix = '/api/v1/admin';
 
 const flag = z.enum(['0', '1']).optional();
+const mailFields = {
+  id: schema.mailOutbox.id,
+  to: schema.mailOutbox.to,
+  subject: schema.mailOutbox.subject,
+  text: schema.mailOutbox.text,
+  createdAt: schema.mailOutbox.createdAt,
+  openedAt: schema.mailOutbox.openedAt,
+};
+
+function mailToRecipient(recipients: string[]) {
+  return inArray(sql`lower(${schema.mailOutbox.to})`, recipients);
+}
 
 // Without an `ownerId`, `game.delist` is admin-only, so a game's owner cannot relist what an admin delisted.
 function admin(c: Context<ApiBindings>, action: Action): Actor {
   const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
   requireAuthorization(authorize(actor, action));
+  // The browser's session state can lag behind the credentials sent with this request.
+  const expectedUserId = c.req.header('x-ogm-expected-user-id');
+  if (expectedUserId !== undefined && expectedUserId !== actor.userId) {
+    throw new HttpError(409, 'admin_account_changed');
+  }
   return actor;
 }
 
@@ -149,12 +166,26 @@ const routes = new Hono<ApiBindings>()
     const query = parseQuery(c, z.object({ includeDelisted: flag }));
     const games = c
       .get('deps')
-      .db.select()
+      .db.select({
+        game: schema.games,
+        publishedReleaseId: schema.releases.id,
+        publishedVersion: schema.releases.version,
+      })
       .from(schema.games)
+      .leftJoin(
+        schema.releases,
+        and(eq(schema.releases.id, schema.games.publishedReleaseId), eq(schema.releases.gameId, schema.games.id)),
+      )
       .where(query.includeDelisted === '1' ? undefined : isNull(schema.games.delistedAt))
       .orderBy(desc(schema.games.createdAt))
       .all();
-    return c.json({ games: games.map(gameResponse) });
+    return c.json({
+      games: games.map(({ game, publishedReleaseId, publishedVersion }) => ({
+        ...gameResponse(game),
+        publishedReleaseId,
+        publishedVersion,
+      })),
+    });
   })
   .get('/games/:id/early-access', (c) => {
     admin(c, 'admin.members.manage');
@@ -316,29 +347,34 @@ const routes = new Hono<ApiBindings>()
     return c.json(readIntake(c.get('deps').config.intakeDir));
   })
   .get('/mail', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
     const actor = admin(c, 'admin.members.manage');
     const query = parseQuery(c, z.object({ unopened: flag }));
     const recipients = await mailRecipients(c.get('deps'), actor);
     if (recipients.length === 0) return c.json({ mail: [] });
-    const toRecipient = inArray(sql`lower(${schema.mailOutbox.to})`, recipients);
+    const toRecipient = mailToRecipient(recipients);
     const mail = c
       .get('deps')
-      .db.select()
+      .db.select(mailFields)
       .from(schema.mailOutbox)
       .where(query.unopened === '1' ? and(toRecipient, isNull(schema.mailOutbox.openedAt)) : toRecipient)
       .orderBy(desc(schema.mailOutbox.createdAt))
       .limit(50)
       .all();
-    return c.json({
-      mail: mail.map(({ id, to, subject, text, createdAt, openedAt }) => ({
-        id,
-        to,
-        subject,
-        text,
-        createdAt,
-        openedAt,
-      })),
-    });
+    return c.json({ mail });
+  })
+  .get('/mail/:id', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const actor = admin(c, 'admin.members.manage');
+    const deps = c.get('deps');
+    const recipients = await mailRecipients(deps, actor);
+    const message = deps.db
+      .select(mailFields)
+      .from(schema.mailOutbox)
+      .where(and(eq(schema.mailOutbox.id, c.req.param('id')), mailToRecipient(recipients)))
+      .get();
+    if (!message) throw new HttpError(404, 'mail_not_found');
+    return c.json({ message });
   })
   .post('/mail/:id/opened', async (c) => {
     const actor = admin(c, 'admin.members.manage');
