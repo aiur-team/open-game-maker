@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-export type ApiInit = RequestInit & { json?: unknown; reauthenticate?: boolean };
+export type ApiInit = RequestInit & { json?: unknown; reauthenticate?: boolean; maxResponseBytes?: number };
 
 export class ApiError extends Error {
   constructor(
@@ -14,7 +14,7 @@ export class ApiError extends Error {
 
 export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
   const response = await apiFetch(path, init);
-  const responseBody = await readBody(response);
+  const responseBody = await readBody(response, init.maxResponseBytes);
   if (!response.ok) {
     throw new ApiError(response.status, responseBody);
   }
@@ -25,6 +25,7 @@ export async function api<T>(path: string, init: ApiInit = {}): Promise<T> {
 export async function apiFetch(path: string, init: ApiInit = {}): Promise<Response> {
   requireApiPath(path);
   const { json, reauthenticate = false, ...requestInit } = init;
+  delete requestInit.maxResponseBytes;
   const headers = new Headers(requestInit.headers);
   const webBuild = import.meta.env.VITE_WEB_BUILD_SHA as string | undefined;
   if (webBuild && /^[0-9a-f]{40}$/u.test(webBuild)) headers.set('x-ogm-web-build', webBuild);
@@ -81,10 +82,33 @@ function requireApiPath(path: string): void {
   }
 }
 
-async function readBody(response: Response): Promise<unknown> {
+async function readBody(response: Response, maxBytes?: number): Promise<unknown> {
   if (response.status === 204) return undefined;
 
-  const text = await response.text();
+  let text: string;
+  if (maxBytes === undefined || !response.body) {
+    text = await response.text();
+  } else {
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    text = '';
+    try {
+      for (;;) {
+        const chunk = await reader.read();
+        if (chunk.done) break;
+        bytes += chunk.value.byteLength;
+        if (bytes > maxBytes) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error('response too large');
+        }
+        text += decoder.decode(chunk.value, { stream: true });
+      }
+      text += decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
+  }
   if (text === '') return undefined;
 
   const contentType = response.headers.get('content-type') ?? '';

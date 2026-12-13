@@ -29,14 +29,22 @@ export function FocusZone({
   id,
   children,
   className,
+  boundary,
   focusable = true,
 }: {
   id: string;
   children: ReactNode;
   className?: string;
+  boundary?: boolean;
   focusable?: boolean;
 }) {
-  const { ref, focusKey } = useFocusable({ focusKey: id, focusable, trackChildren: true, saveLastFocusedChild: true });
+  const { ref, focusKey } = useFocusable({
+    focusKey: id,
+    focusable,
+    trackChildren: true,
+    saveLastFocusedChild: true,
+    isFocusBoundary: boundary,
+  });
   return (
     <FocusContext.Provider value={focusKey}>
       <div ref={ref} className={className} data-focus-zone={focusable ? id : undefined} tabIndex={-1}>

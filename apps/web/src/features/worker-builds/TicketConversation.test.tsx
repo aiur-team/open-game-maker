@@ -167,7 +167,7 @@ it('sends an image to the ticket and shows it in the thread', async () => {
   expect(JSON.parse(String(post?.[1]?.body))).toMatchObject({ text: 'Like this', attachments: ['a_1'] });
 });
 
-it('switches between chat and this ticket’s reviews', async () => {
+it.each([undefined, 'reviews'] as const)('switches conversation tabs from %s', async (initialTab) => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
@@ -201,14 +201,19 @@ it('switches between chat and this ticket’s reviews', async () => {
       <TicketConversation
         ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
         creatorId="owner"
+        initialTab={initialTab}
         onClose={() => {}}
       />
     </QueryClientProvider>,
   );
-  expect(await screen.findByText('Chat message', {}, { timeout: 30000 })).toBeVisible();
   // The Chat and Reviews sections are the UI library's segmented control.
   const sections = screen.getByRole('group', { name: 'Conversation' });
   expect(sections).toHaveClass('ogm-glass-segmented');
+  if (initialTab === 'reviews') {
+    expect(within(sections).getByRole('button', { name: 'Reviews' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(within(sections).getByRole('button', { name: 'Chat' }));
+  }
+  expect(await screen.findByText('Chat message', {}, { timeout: 30000 })).toBeVisible();
   expect(within(sections).getByRole('button', { name: 'Chat' })).toHaveAttribute('aria-pressed', 'true');
   fireEvent.click(within(sections).getByRole('button', { name: 'Reviews' }));
   expect(within(sections).getByRole('button', { name: 'Reviews' })).toHaveAttribute('aria-pressed', 'true');
@@ -250,28 +255,95 @@ it('keeps an unfinished review when switching tabs', async () => {
   expect(screen.getByLabelText('Review note')).toHaveValue('Keep this');
 });
 
-it('hides cached messages and reviews after access is revoked', async () => {
+it('opens Reviews when the conversation service is unavailable', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(async () => new Response('', { status: 403 })),
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('/conversation')) {
+        return Response.json({ error: 'ticket_conversation_unavailable' }, { status: 503 });
+      }
+      const body = path.includes('/commands')
+        ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
+        : { rounds: [], reviews: [], previews: [] };
+      return Response.json(body);
+    }),
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <TicketConversation
+        creatorId="owner"
+        ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
+        initialTab="reviews"
+        onClose={() => {}}
+      />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not load this conversation.');
+  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
+  expect(await screen.findByLabelText('Review note')).toBeVisible();
+  expect(screen.queryByText('Could not load this conversation.')).not.toBeInTheDocument();
+});
+
+it.each([
+  { status: 403, error: 'forbidden' },
+  { status: 503, error: 'ticket_scope_unavailable' },
+])('hides cached messages and reviews when conversation returns $error', async ({ status, error }) => {
+  let finishConversation!: (response: Response) => void;
+  const conversation = new Promise<Response>((resolve) => {
+    finishConversation = resolve;
+  });
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: RequestInfo | URL) => {
+      const path = String(url);
+      if (path.includes('/conversation')) return conversation;
+      const body = path.includes('/commands')
+        ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
+        : { rounds: [], reviews: [], previews: [] };
+      return Response.json(body);
+    }),
+  );
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   client.setQueryData(['ticket-conversation', 'owner', 'game', '12'], {
     messages: [{ text: 'Private worker message' }],
     workerUnavailable: false,
+    workerState: 'running',
+  });
+  client.setQueryData(['conversation-commands', 'owner', 'game'], {
+    commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }],
+  });
+  client.setQueryData(['activity-ticket-detail', 'owner', 'game', '12'], {
+    media: [{ id: 'still', kind: 'image', blobId: 'still-hash', caption: 'Ticket still' }],
   });
   render(
     <QueryClientProvider client={client}>
       <TicketConversation
         creatorId="owner"
         ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
+        initialTab="reviews"
+        showArtifacts
         onClose={() => {}}
       />
     </QueryClientProvider>,
   );
+  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
+  expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
+  expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
+  expect(screen.queryByText('Working')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
+
+  finishConversation(Response.json({ error }, { status }));
   await screen.findByText('Could not load this conversation.', {}, { timeout: 30000 });
+  expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
   expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Reviews')).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));
+  expect(screen.getByRole('alert')).toHaveTextContent('Could not load this conversation.');
+  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
 });
 
 it("gives the composer two-way voice with the ticket's Conversation", async () => {
