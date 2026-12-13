@@ -28,6 +28,7 @@ export function createSaveMachine<S>(options: {
   onState?: (state: SaveState) => void;
   onSaveWritten?: (save: SaveData<S>) => void;
   intervalMs?: number;
+  isSuspended?: () => boolean;
   visibilityDocument?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
   captureThumbnail?: () => string | undefined;
 }): SaveMachine<S> {
@@ -44,7 +45,7 @@ export function createSaveMachine<S>(options: {
     reason: SaveWriteReason,
     { supplied, suspend = false }: { supplied?: SaveData<S>; suspend?: boolean } = {},
   ) => {
-    if (disposed || (!suspend && !dirty && supplied === undefined)) return;
+    if (disposed || options.isSuspended?.() || (!suspend && !dirty && supplied === undefined)) return;
     let save = supplied;
     let serialized = false;
     if (save === undefined) {
@@ -90,7 +91,7 @@ export function createSaveMachine<S>(options: {
 
   return {
     markDirty: () => {
-      dirty = true;
+      if (!options.isSuspended?.()) dirty = true;
     },
     pause: () => write('pause'),
     checkpoint: () => write('checkpoint'),
@@ -102,6 +103,7 @@ export function createSaveMachine<S>(options: {
     },
     interval: () => write('interval'),
     restored: (save) => {
+      if (options.isSuspended?.()) return;
       lastSafe = structuredClone(save);
       dirty = false;
     },
