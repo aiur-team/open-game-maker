@@ -12,6 +12,42 @@ afterEach(() => {
 });
 
 describe('PlatformHud manual saves', () => {
+  it('waits for fresh slot heads between direct checkpoint writes', async () => {
+    const test = frameHarness();
+    const first = { saveSchemaVersion: 1, data: { room: 1 } };
+    const second = { saveSchemaVersion: 1, data: { room: 2 } };
+    const slot = { slotId: 'auto', headRevision: 1, status: 'ok' } as SaveSlot;
+    const next = { available: true, value: { slots: [{ ...slot, headRevision: 2 }] } };
+    let finishRefresh!: (result: typeof next) => void;
+    const list = vi
+      .fn()
+      .mockResolvedValueOnce({ available: true, value: { slots: [slot] } })
+      .mockImplementationOnce(() => new Promise((resolve) => (finishRefresh = resolve)))
+      .mockResolvedValue(next);
+    const write = vi.fn().mockResolvedValue(undefined);
+    render(
+      <PlatformHud
+        build="draft"
+        frame={test.frame}
+        gameId="game"
+        paused={false}
+        saveContext={saveContext}
+        saves
+        saveApi={{ list, read: vi.fn(), write }}
+        onResume={vi.fn()}
+      />,
+    );
+    await waitFor(() => expect(test.frame.onSaveWrite).toHaveBeenCalledOnce());
+    act(() => {
+      test.saveWrite(first);
+      test.saveWrite(second);
+    });
+    await waitFor(() => expect(finishRefresh).toBeTypeOf('function'));
+    expect(write.mock.calls).toEqual([['game', 'auto', first, 1, saveContext]]);
+    await act(async () => finishRefresh(next));
+    await waitFor(() => expect(write).toHaveBeenNthCalledWith(2, 'game', 'auto', second, 2, saveContext));
+  });
+
   it('keeps writing checkpoints when a manual load cannot read the slot', async () => {
     const test = frameHarness();
     const slot = { slotId: 'auto', headRevision: 1, status: 'ok' } as SaveSlot;

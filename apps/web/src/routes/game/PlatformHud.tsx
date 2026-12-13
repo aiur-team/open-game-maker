@@ -285,6 +285,16 @@ export function PlatformHud({
 
   useEffect(() => {
     let active = true;
+    const refreshSlots = async () => {
+      if (!active) return;
+      const request = ++saveRefreshRef.current;
+      const result = await saveApi.list(gameId, listQuery(saveSchema, migratesFrom)).catch(() => undefined);
+      if (!result || !active || request !== saveRefreshRef.current) return;
+      setSavesAvailable(result.available);
+      const nextSlots = result.available ? result.value.slots : undefined;
+      slotsRef.current = nextSlots;
+      setSlots(nextSlots);
+    };
     const stopSave =
       (savesAvailable || (saves && saveApi.localFirst)) && !saveWritesDisabled
         ? frame.onSaveWrite((payload) => {
@@ -297,30 +307,28 @@ export function PlatformHud({
               return;
             const selected = selectedSlotRef.current;
             const context = saveContextRef.current;
-            const persist = () =>
-              Promise.all(
-                (selected === 'auto' ? (['auto'] as const) : (['auto', selected] as const)).map((slot) =>
-                  storeSaveWrite(gameId, slot, payload, slotsRef.current ?? [], saveApi.write, context),
-                ),
-              ).then(() => onSavePersisted?.(payload));
-            const work = (deferSaveWriteRef.current?.(persist) ?? persist()).catch((error: unknown) =>
+            const persist = async () => {
+              const targets = selected === 'auto' ? (['auto'] as const) : (['auto', selected] as const);
+              const writes = targets.map((slot) =>
+                storeSaveWrite(gameId, slot, payload, slotsRef.current ?? [], saveApi.write, context),
+              );
+              if (saveApi.localFirst) {
+                await Promise.all(writes);
+              } else {
+                const results = await Promise.allSettled(writes);
+                const failure = results.find((result) => result.status === 'rejected');
+                if (failure) throw failure.reason;
+              }
+              onSavePersisted?.(payload);
+            };
+            const previous = saveQueueRef.current;
+            // Direct writes need fresh If-Match revisions after every attempt.
+            const write = saveApi.localFirst ? persist : () => previous.then(() => persist().finally(refreshSlots));
+            const work = (deferSaveWriteRef.current?.(write) ?? write()).catch((error: unknown) =>
               toast(error instanceof Error && error.message === 'save quota' ? 'Save storage is full' : 'Save failed'),
             );
-            saveQueueRef.current = Promise.all([saveQueueRef.current, work]).then(() => undefined);
-            void work.then(() => {
-              if (!active) return;
-              const request = ++saveRefreshRef.current;
-              void saveApi
-                .list(gameId, listQuery(saveSchema, migratesFrom))
-                .then((result) => {
-                  if (!active || request !== saveRefreshRef.current) return;
-                  setSavesAvailable(result.available);
-                  const nextSlots = result.available ? result.value.slots : undefined;
-                  slotsRef.current = nextSlots;
-                  setSlots(nextSlots);
-                })
-                .catch(() => undefined);
-            });
+            saveQueueRef.current = Promise.all([previous, work]).then(() => undefined);
+            if (saveApi.localFirst) void work.then(refreshSlots);
           })
         : () => undefined;
     const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
