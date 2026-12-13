@@ -17,17 +17,14 @@ export type VoiceAvailability =
 
 type VoiceTokenResponse = { token: string; url: string; expires_at: string };
 
+type ProbeOptions = Omit<VoiceTokenRequest, 'target'> & { reauthenticate?: boolean; signal?: AbortSignal };
+
 export async function probeVoice(
   target: VoiceTarget,
-  {
-    reauthenticate,
-    signal,
-    ...options
-  }: Omit<VoiceTokenRequest, 'target'> & {
-    reauthenticate?: boolean;
-    signal?: AbortSignal;
-  } = {},
+  request: ProbeOptions | AbortSignal = {},
 ): Promise<VoiceAvailability> {
+  const { reauthenticate, signal, ...options } =
+    request instanceof AbortSignal ? ({ signal: request } as ProbeOptions) : request;
   try {
     const response = await api<VoiceTokenResponse>('/voice/token', {
       method: 'POST',
