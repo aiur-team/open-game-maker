@@ -250,10 +250,7 @@ static void worker_boot(struct ogm_worker *worker) {
   } else if (!atomic_load(&worker->stopping)) {
     JSContext *ctx = worker->vm.ctx;
     JS_SetContextOpaque(ctx, worker);
-    worker->vm.oom_message = JS_NewString(ctx, "out of memory");
-    worker->vm.internal_error_name = JS_NewString(ctx, "InternalError");
-    if (JS_IsException(worker->vm.oom_message) ||
-        JS_IsException(worker->vm.internal_error_name))
+    if (!ogm_init_error_strings(&worker->vm))
       atomic_store(&worker->failure, WORKER_OOM);
     else if (install_worker_globals(worker) < 0)
       worker_fail_js(worker, JS_GetException(ctx));
@@ -322,8 +319,7 @@ static void worker_free_runtime(struct ogm_worker *worker) {
     js_free_rt(js, item);
   }
   if (ctx) {
-    JS_FreeValue(ctx, worker->vm.oom_message);
-    JS_FreeValue(ctx, worker->vm.internal_error_name);
+    ogm_free_error_strings(&worker->vm);
     JS_FreeContext(ctx);
   }
   JS_FreeRuntime(js);

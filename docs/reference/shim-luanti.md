@@ -1,25 +1,23 @@
 # Luanti family adapter (experimental)
 
-`@gm/sdk/shim-luanti` contains the shared launch and world-archive logic for experimental Mineclonia and VoxeLibre
-forks. The desktop play/save spike still needs a game build, binary save integration (#1386) and a verified native
-pause. OGM play has an [opt-in isolated document](external-game-import.md#emscripten-browser-artifacts). The pinned
-port's worker startup still needs verification under that document's sandbox and policies. This adapter targets
-desktop solo play.
+`@gm/sdk/shim-luanti` contains the shared launch and world-archive logic for a Luanti WASM game fork. It is preparation
+for Mineclonia and VoxeLibre. Use the [desktop spike runbook](../ops/luanti-desktop-spike.md) for the pinned build,
+pack staging and play/save acceptance checks. Verify worker startup in OGM's
+[opt-in isolated play document](external-game-import.md#emscripten-browser-artifacts), binary save integration (#1386)
+and native live pause during the spike. The adapter targets desktop Chromium and solo play.
 
 ## Pinned port and build
 
 The adapter targets `paradust7/minetest-wasm` revision `9d33f63176aa4d46c069274610b148a13b03c00f` and its Luanti fork
-revision `27e23e447ba6e0d0c67bd9e63aac19c703d1f3c0`. Apply
-`packages/sdk/src/shim-luanti/port-integrity.patch` to that engine source before building. The unpatched port
-signals pack completion even after extraction fails; the patch reports pack failures and rejects archive warnings. It
-also reports incomplete world exports and restores, including directory read failures. The adapter rejects a missing
-or failed pack status. The patch must be rebuilt into the engine, not applied to its generated JS.
+revision `27e23e447ba6e0d0c67bd9e63aac19c703d1f3c0`. Apply `port-integrity.patch`, then `port-exit-save.patch` from
+`packages/sdk/src/shim-luanti/` to that engine source before building. The integrity patch reports pack failures,
+rejects archive warnings and bounds world extraction and export. The exit-save patch archives only after a successful
+engine shutdown. Both patches go into the native build. The adapter rejects a missing or failed pack status.
 
 The host must package its own pinned base and game packs, licence notices and corresponding sources. The adapter does
-not fetch game content. Only install build-controlled packs: the port's pack extractor is not a safe general-purpose
-upload endpoint. The original build links an end-of-life OpenSSL version and network shims; a releasable solo recipe
-still needs to remove them and prove that it builds and runs. Do not expose a public game build until its per-file
-licence and asset notices have been checked.
+not fetch game content. Only install build-controlled packs. The solo recipe removes curl, OpenSSL and the browser
+proxy path while keeping the engine's in-process UDP loopback. Its WASM build and boot remain desktop spike checks.
+Complete the licence and per-file notice audit before serving a public game build.
 
 ## Embedding contract
 
@@ -39,10 +37,11 @@ base and game packs in installation order and a `LuantiMemory` view of the port'
 allocated pack and upload bytes; its asynchronously consumed command arguments remain allocated until it reports exit.
 
 `detectLuantiFeatures()` checks isolation, shared memory, JSPI, OffscreenCanvas and WebGL2 without taking a context from
-the game canvas. `launch` fails before initializing the runtime when any feature is absent. Detection does not prove a
-context can be created, that enough memory exists, that a world rendered, or that a browser is supported. Startup uses
-memory storage, installs the packs and any restored world, then starts the engine and waits for its first frame. That frame is not evidence that the world has finished initializing; wait for a
-separately verified game-ready signal before capturing. The world is passed as `/luanti/worlds/<name>`, the same directory used by the port's archive functions.
+the game canvas. Add `luantiManifestFields` to the pinned build's game manifest. Its `wasmRuntime` field declares the
+shared OGM preflight requirements and `luantiRuntime` records JSPI, OffscreenCanvas and the 2,013,265,920-byte initial
+WASM heap. Measure total peak memory separately. Startup uses memory storage, installs the packs and any restored
+world, then starts the engine and waits for its first frame. Wait until the world has finished initializing before
+capturing. The world path is `/luanti/worlds/<name>`, the same directory the port uses for archives.
 
 ## World saves
 
@@ -50,7 +49,14 @@ Saves contain a zip and exact engine revision, game ID, game revision and world 
 than the configured limit is rejected before startup. Restore checks the archive's world name and refuses to overwrite
 an existing directory. This conservative rule deliberately rejects upgrades and rollbacks until each game has tested
 migration rules. Use only authenticated, trusted archives from a compatible build: a compressed byte limit alone does
-not bound the expanded archive size. Do not expose arbitrary world uploads until native extraction has resource limits.
+not bound the expanded archive size. The native patch limits a world archive to 128 MiB of expanded file data, 4,096
+entries and paths up to 1,024 bytes and 16 components. Export uses the same limits so the port can restore the worlds
+it exports. The compressed payload must also fit `maxWorldBytes`.
+
+`exitAndCapture()` requests the engine's normal shutdown. Once `main2()` returns successfully, the port streams the
+world archive before Emscripten tears down the filesystem. The SDK requires both the completed archive and exit status
+zero. Keep the frame alive until the promise settles and recreate it before restoring. On timeout, destroy the frame
+and its workers. The restore check on a real world determines whether the saved player and map state is consistent.
 
 `capture(withQuiescentWorld)` copies the port's temporary zip chunks and rejects an oversized or failed archive instead
 of truncating it. Its callback must hold the engine's **native** single-player simulation paused and its writes flushed
@@ -63,13 +69,5 @@ native quiescence mechanism and restore consistency pass the real-game spike. Me
 closes, so it must not be offered as durable storage on its own. The SDK helper does not upload archives or create a
 cloud-save bridge.
 
-## Verification before support
-
-On an isolated desktop Chromium host, build the pinned port with the patch and a pinned Mineclonia pack. Record build
-and pack sizes, time to first frame and peak memory. Generate a world, walk, dig, place, craft, open inventory, complete
-a day/night cycle and travel 500 nodes. With verified native quiescence, export, reload and restore twice; confirm
-position, inventory and terrain and record archive sizes after 5 and 30 minutes. Repeat with VoxeLibre using its own
-pinned pack and world. Also verify pack-install success and failure, damaged or warning-producing world restores, and an injected directory-read
-failure during export. Test the isolated OGM frame, shutdown and unsupported-browser failure, and verify that the
-network-free build starts. Stop if desktop boot or play fails. These are manual acceptance checks, not results from the
-synthetic SDK tests.
+The [desktop spike runbook](../ops/luanti-desktop-spike.md) records the manual play, export and restore steps and the
+stop rule. Complete them before claiming support.

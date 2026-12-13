@@ -33,6 +33,8 @@ Games that declare `deterministic: true` in their manifest must use `host.rng` f
 
 Games declare the editor panels and controls they support; the editor shows the available panels alongside the running game. Controls can apply changes live, revert them or save them as defaults. The host owns the game menu and on-screen input overlay; game manifests declare actions and their presentation. Supported controls include icon buttons, middle positions and count badges.
 
+Games can keep a touch button visible when its action is unavailable. For example, `host.controls?.set({ layout: 'gameplay', badges: { healthPotion: 2 }, disabled: { healthPotion: true } })` shows the stocked potion count while greying the button and ignoring taps. Each call replaces the count and disabled maps. A count of zero also disables touch. The game still checks availability for keyboard and gamepad input.
+
 ## App UI library
 
 App screens use `apps/web/src/components/glass` and the shared tokens. The catalogue at `/admin/ui` is available to admins and maintainers; it shows components, imports and variants. Add missing variants to the library and catalogue instead of styling screen-specific controls. `node apps/web/tools/ui-lint.mjs` checks new app, site and host overlay UI against the library rules.

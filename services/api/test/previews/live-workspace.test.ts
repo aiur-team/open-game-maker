@@ -22,6 +22,12 @@ it('requires a completed generation under the granted workspace', async () => {
     await mkdir(join(workspace, 'games/linked/.gm'), { recursive: true });
     await symlink(live, join(workspace, 'games/linked/.gm/live'));
     expect(await liveWorkspaceReady(workspace, 'games/linked')).toBe(false);
+    const rootLive = join(workspace, '.gm/live');
+    await mkdir(join(rootLive, 'versions', id, 'design'), { recursive: true });
+    await writeFile(join(rootLive, 'versions', id, 'index.html'), '<title>Root</title>');
+    await writeFile(join(rootLive, 'versions', id, 'design/design.json'), '{}');
+    await symlink(`versions/${id}`, join(rootLive, 'current'));
+    expect(await liveWorkspaceReady(workspace, '')).toBe(true);
   } finally {
     await rm(root, { recursive: true, force: true });
   }

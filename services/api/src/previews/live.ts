@@ -63,7 +63,9 @@ async function resolveLiveGrant(deps: AppDeps, game: GameRow, ticket: string, ho
       continue;
     if ((await realpath(row.workspace).catch(() => '')) !== row.workspace) continue;
     const gameDirectory = resolve(row.workspace, game.githubPath);
-    if (!gameDirectory.startsWith(row.workspace + sep)) continue;
+    const withinWorkspace =
+      game.githubPath === '' ? gameDirectory === row.workspace : gameDirectory.startsWith(row.workspace + sep);
+    if (!withinWorkspace) continue;
     const live = join(gameDirectory, '.gm', 'live');
     if ((await realpath(live).catch(() => '')) === live)
       matches.push({

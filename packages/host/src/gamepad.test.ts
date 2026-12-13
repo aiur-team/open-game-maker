@@ -848,4 +848,50 @@ describe('GamepadPoller', () => {
 
     expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ playerIndex: 0 }));
   });
+
+  it('scans on visible resume events only while started', () => {
+    const getGamepads = vi.fn<() => readonly Gamepad[]>().mockReturnValue([]);
+    const cancelRaf = vi.fn();
+    const raf = vi.fn(() => 1);
+    const frames = vi.fn();
+    const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+    const poller = new GamepadPoller({ getGamepads, cancelRaf, raf, now: () => 10 });
+    poller.setMapping(undefined, { jump: 'button' });
+    poller.onFrame(frames);
+
+    function dispatchResumeEvents(): void {
+      document.dispatchEvent(new Event('resume'));
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+    }
+
+    poller.start();
+    poller.start();
+    try {
+      getGamepads.mockReturnValue([pad(3, [1])]);
+      dispatchResumeEvents();
+      expect(getGamepads).not.toHaveBeenCalled();
+
+      visibility.mockReturnValue('visible');
+      window.dispatchEvent(new PageTransitionEvent('pageshow'));
+      expect(getGamepads).not.toHaveBeenCalled();
+
+      dispatchResumeEvents();
+      expect(getGamepads).toHaveBeenCalledTimes(3);
+      expect(frames).toHaveBeenCalledExactlyOnceWith({
+        playerIndex: 0,
+        tick: 10,
+        source: 'gamepad',
+        actions: { jump: true },
+      });
+      expect(raf).toHaveBeenCalledTimes(1);
+
+      poller.stop();
+      dispatchResumeEvents();
+      expect(getGamepads).toHaveBeenCalledTimes(3);
+      expect(cancelRaf).toHaveBeenCalledExactlyOnceWith(1);
+    } finally {
+      poller.stop();
+    }
+  });
 });

@@ -175,13 +175,27 @@ export class GamepadPoller {
       this.rafHandle = this.raf(loop);
     };
     this.rafHandle = this.raf(loop);
+    document.addEventListener('visibilitychange', this.rescanVisible);
+    document.addEventListener('resume', this.rescanVisible);
+    window.addEventListener('pageshow', this.onPageShow);
   }
 
   stop(): void {
     if (this.rafHandle === undefined) return;
     this.cancelRaf(this.rafHandle);
     this.rafHandle = undefined;
+    document.removeEventListener('visibilitychange', this.rescanVisible);
+    document.removeEventListener('resume', this.rescanVisible);
+    window.removeEventListener('pageshow', this.onPageShow);
   }
+
+  private readonly rescanVisible = (): void => {
+    if (document.visibilityState === 'visible') this.poll();
+  };
+
+  private readonly onPageShow = (event: PageTransitionEvent): void => {
+    if (event.persisted) this.rescanVisible();
+  };
 
   poll(at = this.now()): void {
     const pads = Array.from(this.getGamepads());
