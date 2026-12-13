@@ -310,6 +310,38 @@ describe('editor session', () => {
     expect(store.getState().doc.entities[entityId]?.props['enemy.health']).toBeUndefined();
   });
 
+  it.each(['resolves', 'rejects'] as const)(
+    'keeps the pending edit for review when the conflict refresh %s after lease loss',
+    async (outcome) => {
+      const authoritative = snapshot(5, 2);
+      let finishRefresh!: () => void;
+      const refresh = new Promise<DesignSnapshot>((resolve, reject) => {
+        finishRefresh = () => {
+          if (outcome === 'resolves') resolve(authoritative);
+          else reject(new Error('refresh offline'));
+        };
+      });
+      const { store, getSnapshot, postTransaction } = setup(
+        [{ ok: false, kind: 'conflict', headRev: authoritative.rev }],
+        authoritative,
+      );
+      getSnapshot.mockReturnValueOnce(refresh);
+
+      const writing = store.getState().submit(intent());
+      await vi.waitFor(() => expect(getSnapshot).toHaveBeenCalledOnce());
+      const losing = store.getState().loseLease();
+      finishRefresh();
+      await Promise.all([writing, losing]);
+
+      expect(postTransaction).toHaveBeenCalledOnce();
+      expect(store.getState().readOnly).toBe(true);
+      expect(store.getState().doc.entities[entityId]?.props['enemy.speed']).toBe(4);
+      await expect(store.getState().flush()).resolves.toBe(false);
+      await expect(store.getState().flush()).resolves.toBe(true);
+      expect(store.getState().doc).toEqual(authoritative.doc);
+    },
+  );
+
   it('marks the editor read-only immediately while refreshing after a rejected edit', async () => {
     let finish!: (value: DesignSnapshot) => void;
     const getSnapshot = vi.fn(

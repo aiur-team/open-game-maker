@@ -131,6 +131,8 @@ type TestHost = OgmHost & {
   };
 };
 
+type PendingModeChange = { frame: GameFrameController };
+
 const LOADING_MUSIC_FADE_S = 1.2;
 /* Where the app plays the game's sound, a game that makes none on its first screen still lets the loading music go. */
 const SILENT_GAME_MS = 4_000;
@@ -333,7 +335,7 @@ export function GameScreen({
     }
   });
   const gizmoRef = useRef<GizmoOverlayHandle>(null);
-  const modeChanging = useRef(false);
+  const modeChanging = useRef<PendingModeChange>(undefined);
   const historyPlay = useRef<typeof location | undefined>(undefined);
   const recoveringPlay = useRef(false);
   const [modePending, setModePending] = useState(false);
@@ -343,6 +345,18 @@ export function GameScreen({
     return () => {
       screenMounted.current = false;
     };
+  }, []);
+  const beginModeChange = useCallback((frame: GameFrameController) => {
+    const change = { frame };
+    modeChanging.current = change;
+    setModePending(true);
+    return change;
+  }, []);
+  const finishModeChange = useCallback((change: PendingModeChange) => {
+    if (modeChanging.current !== change) return false;
+    modeChanging.current = undefined;
+    if (screenMounted.current) setModePending(false);
+    return true;
   }, []);
   const entryWasHeld = useRef(holdingList);
   const holdingListRef = useRef(holdingList);
@@ -382,19 +396,19 @@ export function GameScreen({
   }, []);
   const flushBeforeSceneChange = useCallback(async () => {
     if (modeChanging.current) return false;
-    if (!sceneFlush.current) return true;
     const frame = frameRef.current;
-    modeChanging.current = true;
-    setModePending(true);
+    if (!frame || !sceneFlush.current) return true;
+    const change = beginModeChange(frame);
     try {
-      if (await flushLiveScenes(frame)) return true;
+      const saved = await flushLiveScenes(frame);
+      if (modeChanging.current !== change) return false;
+      if (saved) return true;
       pushToast('Could not save your changes');
       return false;
     } finally {
-      modeChanging.current = false;
-      if (screenMounted.current) setModePending(false);
+      finishModeChange(change);
     }
-  }, [flushLiveScenes]);
+  }, [beginModeChange, finishModeChange, flushLiveScenes]);
   const [frameAttempt, setFrameAttempt] = useState(0);
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
   const skipRestore = useRef(false);
@@ -988,6 +1002,8 @@ export function GameScreen({
     setWatcherCamera('follow');
     return () => {
       controller.dispose();
+      const change = modeChanging.current;
+      if (change?.frame === controller) finishModeChange(change);
       const context = bugContext();
       if (context.gameId === gameId && context.buildHash === reportBuildId) setBugContext({});
       if (frameRef.current === controller) frameRef.current = undefined;
@@ -1003,6 +1019,7 @@ export function GameScreen({
     build,
     needsGrant,
     frameAttempt,
+    finishModeChange,
     runScope,
     freshStart,
     gameId,
@@ -1215,27 +1232,34 @@ export function GameScreen({
       if (modeChanging.current) return;
       if (liveEdit && frameController?.switchLiveMode) {
         const startingLocation = latestLocation.current;
-        modeChanging.current = true;
-        setModePending(true);
+        const change = beginModeChange(frameController);
         let switched = false;
         try {
-          if (nextMode === 'play') gizmoRef.current?.cancelUnreleased();
-          if (nextMode === 'play' && sessionStore && !(await sessionStore.getState().flush())) {
-            pushToast(sessionStore.getState().error ?? 'Could not save your changes');
-            return;
-          }
-          if (nextMode === 'play' && !(await flushLiveScenes(frameController))) {
-            pushToast('Could not save your changes');
-            return;
+          if (nextMode === 'play') {
+            gizmoRef.current?.cancelUnreleased();
+            if (sessionStore) {
+              const saved = await sessionStore.getState().flush();
+              if (modeChanging.current !== change) return;
+              if (!saved) {
+                pushToast(sessionStore.getState().error ?? 'Could not save your changes');
+                return;
+              }
+            }
+            const saved = await flushLiveScenes(frameController);
+            if (modeChanging.current !== change) return;
+            if (!saved) {
+              pushToast('Could not save your changes');
+              return;
+            }
           }
           await frameController.switchLiveMode(nextMode);
+          if (modeChanging.current !== change) return;
           switched = true;
         } catch {
           return;
         } finally {
-          modeChanging.current = false;
-          if (screenMounted.current) setModePending(false);
           if (
+            finishModeChange(change) &&
             !switched &&
             nextMode === 'play' &&
             screenMounted.current &&
@@ -1265,7 +1289,9 @@ export function GameScreen({
       setMode(nextMode);
     },
     [
+      beginModeChange,
       canEdit,
+      finishModeChange,
       flushLiveScenes,
       frameController,
       liveEdit,

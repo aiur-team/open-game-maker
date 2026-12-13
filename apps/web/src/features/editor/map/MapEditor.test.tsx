@@ -216,7 +216,8 @@ it('preserves a concurrently merged tile through an active stroke and undo', asy
         }),
     )
     .mockImplementation(async (_game, _scene, body) => ({ rev: body.baseRev + 1, doc: body.doc, saved: true }));
-  render(<MapEditor gameId="merge-game" scene="room" onLiveScene={vi.fn()} />);
+  const registerFlush = vi.fn<(flush: (() => Promise<SceneDoc | null | undefined>) | undefined) => void>();
+  render(<MapEditor gameId="merge-game" scene="room" onLiveScene={vi.fn()} registerFlush={registerFlush} />);
   fireEvent.click(await screen.findByRole('option', { name: 'stone' }));
   const a = { point: { x: 0, y: 0 }, cell: { x: 1, y: 2 } };
   const c = { point: { x: 0, y: 0 }, cell: { x: 2, y: 2 } };
@@ -236,11 +237,20 @@ it('preserves a concurrently merged tile through an active stroke and undo', asy
       },
     },
   };
-  await act(async () => finish({ rev: 2, doc: merged, saved: true }));
-  await screen.findByRole('button', { name: 'Saved' });
-  act(() => canvas.current!.onRelease(c));
+  const flush = registerFlush.mock.lastCall?.[0];
+  expect(flush).toBeTypeOf('function');
+  await act(async () => {
+    const paintedCanvas = canvas.current!;
+    const saving = flush!();
+    finish({ rev: 2, doc: merged, saved: true });
+    await saving;
+    expect(canvas.current).toBe(paintedCanvas);
+    paintedCanvas.onRelease(c);
+  });
   await waitFor(() => expect(saveEditorScene).toHaveBeenCalledTimes(2));
-  expect(vi.mocked(saveEditorScene).mock.calls[1]![2].doc.layers.floor!.tiles).toMatchObject({
+  const nextWrite = vi.mocked(saveEditorScene).mock.calls[1]![2];
+  expect(nextWrite.baseRev).toBe(2);
+  expect(nextWrite.doc.layers.floor!.tiles).toMatchObject({
     '1,2': { asset: 'stone' },
     '2,2': { asset: 'stone' },
     '8,8': { asset: 'agent' },

@@ -533,11 +533,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
               message: error instanceof Error ? error.message : 'Editor request failed',
             }))
           : await options.api.postTransaction(body);
-      if (!isActive()) return;
-      if (store.getState().readOnly) {
-        if (options.liveEdit) reviewIntents.push(intent);
-        return;
-      }
+      if (!isActive() || store.getState().readOnly) return;
       if (result.ok) {
         pending = undefined;
         if (result.inverseCommands !== undefined) intent = { ...intent, inverseCommands: result.inverseCommands };
@@ -752,10 +748,6 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
         transportRetries += 1;
         store.setState({ saved: 'retrying', error: result.message });
         await sleep(options.retryDelayMs ?? 500 * 2 ** (transportRetries - 1));
-        if (store.getState().readOnly) {
-          reviewIntents.push(intent);
-          return;
-        }
         continue;
       }
       pending = undefined;
@@ -858,6 +850,7 @@ export function createEditorSession(options: EditorSessionOptions): StoreApi<Edi
     if (!isActive()) return;
     history = [];
     redoHistory = [];
+    if (options.liveEdit && pending) reviewIntents.push(pending);
     pending = undefined;
     readOnlyRefreshed = false;
     retryLeaseRefresh = undefined;

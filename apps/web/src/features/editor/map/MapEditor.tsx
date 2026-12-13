@@ -273,7 +273,16 @@ function MapEditorReady({
     ),
   };
   const dirty = doc !== draft.saved;
-  const commit = (next: SceneDoc) => setDraft({ ...draft, history: record(draft.history, next) });
+  const updateHistory = (update: (history: History) => History) => {
+    // A save can update the draft before React renders its new revision.
+    const latest = drafts.get(draftKey) ?? draft;
+    const history = update(latest.history);
+    if (history !== latest.history) setDraft({ ...latest, history });
+  };
+  const commit = (next: SceneDoc, base = doc) =>
+    updateHistory((history) =>
+      record(history, base === history.present ? next : rebaseSceneEdit(base, next, history.present)),
+    );
   const paintLayer = (asset: string) => {
     const base = pack.layerFor(asset);
     return doc.layers[base]?.kind === 'tiles' ? base : undefined;
@@ -335,7 +344,7 @@ function MapEditorReady({
       return;
     }
     if (current.doc !== current.start) {
-      commit(rebaseSceneEdit(current.start, current.doc, doc));
+      commit(current.doc, current.start);
       editorSfx(tool === 'erase' ? 'delete' : 'drop');
     }
   }
@@ -452,7 +461,7 @@ function MapEditorReady({
             disabled={draft.history.past.length === 0}
             onClick={() => {
               editorSfx('undo');
-              setDraft({ ...draft, history: undo(draft.history) });
+              updateHistory(undo);
             }}
           >
             <Icon name="undo" />
@@ -462,7 +471,7 @@ function MapEditorReady({
             disabled={draft.history.future.length === 0}
             onClick={() => {
               editorSfx('undo');
-              setDraft({ ...draft, history: redo(draft.history) });
+              updateHistory(redo);
             }}
           >
             <Icon name="redo" />

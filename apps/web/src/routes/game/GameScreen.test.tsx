@@ -1474,6 +1474,48 @@ describe('GameScreen', () => {
     );
     expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
   });
+  it('keeps a replacement run usable while the previous run is still saving', async () => {
+    let finishSave!: () => void;
+    const flush = vi.fn(
+      () =>
+        new Promise<null>((resolve) => {
+          finishSave = () => resolve(null);
+        }),
+    );
+    useRealMap.flush = flush;
+    const { container, router } = renderGameHistory([
+      '/g/game?mode=play&scenario=cave',
+      '/g/game?mode=edit&scene=room',
+    ]);
+    await readyPlayFrame(undefined, false, [], false, ['live-edit']);
+    await screen.findByRole('textbox', { name: 'Map draft' });
+    const gameScreen = container.querySelector('.game-screen');
+    const modeControl = () => within(screen.getByRole('group', { name: 'Mode' }));
+    fireEvent.click(modeControl().getByRole('button', { name: 'Play' }));
+    await waitFor(() => expect(flush).toHaveBeenCalledOnce());
+    expect(gameScreen).toHaveAttribute('inert');
+
+    await act(async () => router.navigate(-1));
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(2));
+    await readyPlayFrame(undefined, false, [], false, ['live-edit']);
+    expect(gameScreen).not.toHaveAttribute('inert');
+
+    let finishEdit!: () => void;
+    host.controller.switchLiveMode.mockImplementationOnce(
+      () =>
+        new Promise<void>((resolve) => {
+          finishEdit = resolve;
+        }),
+    );
+    fireEvent.click(modeControl().getByRole('button', { name: 'Edit' }));
+    expect(gameScreen).toHaveAttribute('inert');
+    await act(async () => finishSave());
+    expect(gameScreen).toHaveAttribute('inert');
+
+    await act(async () => finishEdit());
+    expect(gameScreen).not.toHaveAttribute('inert');
+    expect(modeControl().getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-pressed', 'true');
+  });
   it('leaves an unchanged linked map untouched across Edit and Play', async () => {
     useRealMap.enabled = true;
     let finish!: () => void;
