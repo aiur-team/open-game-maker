@@ -47,6 +47,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Option tile | `.opt` | New Game tiles are 92 px with a tinted icon and a near-clear fill. Selected tiles fill with 14% of the hue and a matching rim and glow. The `GlassOption` device material uses the 150 px handheld tile, neutral icon, visible focus ring and optional corner status from the Handheld canvas. |
 | Rimmed row card | `.ulist`, Handheld guide rows | `GlassRow` with `material="card"` uses the card fill, soft gloss and shared glass rim. Use it for a standalone file row or an illustrated guide step. |
 | Selection dots | `GlassSelectionDots` | One dot per allowed selection. Filled dots indicate picks, with an accessible count. |
+| Scroll parallax | `GlassScrollParallax` | Opt-in viewport tilt and art movement for cards; reduced motion stays flat. |
 | Game cover | `.cover` | Fixed aspect, badges top left. A centered, contained logo or a logo painted into the cover supplies the game's name. The fallback uses a Fredoka name over a bottom shade. Use `logo` or `logoInArt` on `GlassCover` (#2551). |
 | Asset tile | `AssetTile` | Catalogue image, name, pack and licence. Its image loads lazily, can select a separate 2x source, and releases either in-flight request when the tile or image changes. |
 | Asset scope tile | `CatalogueScopeTile` | A 4:3 image or mosaic showing the artist or style's own artwork. The check means included, the red minus means excluded, and the empty mark means clear. |

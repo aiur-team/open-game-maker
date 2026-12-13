@@ -123,6 +123,7 @@ const jobs: JobView[] = [
 
 let jobsResponse = jobs;
 let commandsResponse: unknown[] = [];
+let branchesStatus = 200;
 
 const branches = [
   {
@@ -225,6 +226,7 @@ beforeEach(() => {
   gamesResponse = games;
   jobsResponse = jobs;
   commandsResponse = [];
+  branchesStatus = 200;
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -237,7 +239,7 @@ beforeEach(() => {
       if (url.endsWith('/api/v1/games')) return json({ games: gamesResponse });
       if (url.includes('/api/v1/jobs')) return json({ jobs: jobsResponse });
       if (url.endsWith('/commands')) return json({ commands: commandsResponse });
-      if (url.endsWith('/api/v1/games/g_2/branches')) return json({ branches });
+      if (url.endsWith('/api/v1/games/g_2/branches')) return json({ branches }, branchesStatus);
       if (url.includes('/branches')) return json({ error: 'not_found' }, 404);
       return json({ error: 'unexpected' }, 500);
     }),
@@ -265,6 +267,67 @@ it('hides creation and editing for a player while leaving play available', async
   expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Close game' }));
   expect(screen.queryByRole('button', { name: 'New game' })).toBeNull();
+});
+
+it('refreshes tile parallax when the open game changes grid height without scrolling', async () => {
+  let resizeGrid: (() => void) | undefined;
+  vi.stubGlobal(
+    'ResizeObserver',
+    class {
+      constructor(private readonly update: () => void) {}
+      observe(target: Element) {
+        if (target.classList.contains('games-grid')) resizeGrid = this.update;
+      }
+      disconnect() {}
+    },
+  );
+  renderGames('/all?spotlight=g_2');
+  const tile = await screen.findByRole('button', { name: /^Midnight Crumbs/ });
+  const wrapper = tile.parentElement!;
+  const tileRect = vi
+    .spyOn(wrapper, 'getBoundingClientRect')
+    .mockReturnValue(new DOMRect(0, 0, 360, window.innerHeight));
+  fireEvent.scroll(window);
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg'));
+
+  tileRect.mockReturnValue(new DOMRect(0, window.innerHeight, 360, 200));
+  act(() => resizeGrid!());
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('-3.00deg'));
+});
+
+it('refreshes tile parallax when the retry line moves the grid without resizing it', async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryKey = ['games', 'g_2', 'branches'];
+  renderGames('/all?spotlight=g_2', client);
+  const tile = await screen.findByRole('button', { name: /^Midnight Crumbs/ });
+  await waitFor(() => expect(client.getQueryState(queryKey)?.status).toBe('success'));
+  const wrapper = tile.parentElement!;
+  const height = window.innerHeight / 2;
+  const tileRect = vi.spyOn(wrapper, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, height / 2, 360, height));
+  fireEvent.scroll(window);
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg'));
+
+  branchesStatus = 500;
+  tileRect.mockReturnValue(new DOMRect(0, height, 360, height));
+  await act(() => client.refetchQueries({ queryKey, exact: true }));
+  await screen.findByRole('button', { name: 'Try again' });
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('-1.50deg'));
+
+  branchesStatus = 200;
+  tileRect.mockReturnValue(new DOMRect(0, height / 2, 360, height));
+  await act(() => client.refetchQueries({ queryKey, exact: true }));
+  await waitFor(() => expect(wrapper.style.getPropertyValue('--scroll-tilt')).toBe('0.00deg'));
+});
+
+it('opts cover images into parallax while leaving title-only placeholders with the card frame', async () => {
+  renderGames({ pathname: '/all', state: { spotlightDismissed: true } });
+  const withArt = await screen.findByRole('button', { name: /^Goblin Cellar/ });
+  expect(withArt.querySelector('img.game-cover-image')).toHaveAttribute('data-parallax-art');
+
+  const withoutArt = screen.getByRole('button', { name: /^Midnight Crumbs/ });
+  const placeholder = withoutArt.querySelector('.game-cover-placeholder');
+  expect(placeholder).toHaveTextContent('Midnight Crumbs');
+  expect(placeholder?.closest('[data-parallax-art]')).toBeNull();
 });
 
 afterEach(() => {
