@@ -290,6 +290,38 @@ describe('GamepadPoller', () => {
     expect(frames).toHaveBeenCalledTimes(1);
   });
 
+  it('identifies the device when a disconnected pad releases its held actions', () => {
+    const select = Array<number>(9).fill(0);
+    const start = Array<number>(10).fill(0);
+    select[8] = 1;
+    start[9] = 1;
+    const first = pad(3, select);
+    let pads = [first, pad(7, start)];
+    const bindings = { accept: 'select', cancel: 'start' } as const;
+    const frames = vi.fn();
+    const poller = new GamepadPoller({ getGamepads: () => pads, now: () => 10 });
+    poller.setMapping(bindings, { accept: 'button', cancel: 'button' });
+    poller.onFrame(frames);
+    poller.poll();
+    expect(frames).toHaveBeenLastCalledWith({
+      playerIndex: 1,
+      tick: 10,
+      source: 'gamepad',
+      browserGamepad: { deviceIndex: 7, bindings, sampledAt: performance.timeOrigin + 10 },
+      actions: { accept: false, cancel: true },
+    });
+
+    pads = [first];
+    poller.poll(20);
+    expect(frames).toHaveBeenLastCalledWith({
+      playerIndex: 1,
+      tick: 20,
+      source: 'gamepad',
+      browserGamepad: { deviceIndex: 7, bindings, sampledAt: performance.timeOrigin + 20 },
+      actions: { accept: false, cancel: false },
+    });
+  });
+
   it('releases the old action when a control set changes', () => {
     const frames = vi.fn();
     let current = pad(0, [1]);
@@ -1076,6 +1108,7 @@ describe('GamepadPoller', () => {
         playerIndex: 0,
         tick: 10,
         source: 'gamepad',
+        browserGamepad: { deviceIndex: 3, bindings: { jump: 'south' }, sampledAt: performance.timeOrigin + 10 },
         actions: { jump: true },
       });
       expect(raf).toHaveBeenCalledTimes(1);

@@ -14,6 +14,11 @@ Choose **Auto**, **Show**, or **Hide** for on-screen controls in Settings or the
 them after keyboard or controller input. Touch brings them back on supported devices. The game pauses when the last
 controller disconnects. Your choice is saved on this device.
 
+## Bring your own game files
+
+In **Settings → Game files**, import your RollerCoaster Tycoon 2 ZIP or installation folder. Files stay on this device
+and can be deleted here or when signing out from Settings. Playing requires a supported OpenRCT2 build.
+
 ## Share
 
 Invite people to play with a link. Each game gets its own short address.
