@@ -93,6 +93,7 @@ export type GameFrameController = {
   state(): GameFrameState;
   releaseEntryAudio?(): void;
   setMode(mode: 'play' | 'edit'): void;
+  setArenaMode?(mode: 'play' | 'edit'): void;
   switchLiveMode?(mode: 'play' | 'edit'): Promise<void>;
   applyScene?(doc: SceneDoc): void;
   focusGame?(): void;
@@ -689,6 +690,11 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     frame.send('editor.validatePlacement', { prefab: request.prefab, pose: request.pose });
   };
   stopPlacement = frame.on('editor.placement', finishPlacement);
+  const stopArenaSceneRetry = frame.on('editor.arenaApplied', ({ phase }) => {
+    if (phase === 'close' && liveEditing && requestedLiveMode === 'edit' && pendingScenes.size) {
+      void enqueueLive(drainScenes).catch(reportLiveFailure);
+    }
+  });
   const stopHostPause = frame.on('host.pause.visible', ({ visible }) => {
     if (disposed || current.hostPauseVisible === visible) return;
     current = { ...current, hostPauseVisible: visible };
@@ -841,6 +847,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
         frame.setMode(mode);
       }
     },
+    setArenaMode: (mode) => frame.setMode(mode),
     switchLiveMode,
     applyScene: (doc) => {
       if (
@@ -1036,6 +1043,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       saveWriteListeners.clear();
       pendingPlayWrites = undefined;
       stopPlacement();
+      stopArenaSceneRetry();
       stopHostPause();
       stopPauseRequest();
       stopRunOptions();

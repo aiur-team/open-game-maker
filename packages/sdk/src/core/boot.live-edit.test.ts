@@ -145,6 +145,120 @@ it('runs the transient arena without releasing the retained live-edit session', 
   }
 });
 
+it.each([false, true])(
+  'keeps lifecycle pause ordered during Arena recovery (resume before retry: %s)',
+  async (resumeBeforeRetry) => {
+    const game = createCounterGame().module;
+    game.manifest = {
+      ...game.manifest,
+      capabilities: ['live-edit'],
+      editorPanels: [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }],
+    };
+    let refuseClose = true;
+    const mount = game.mount;
+    game.mount = async (...args) => ({
+      ...(await mount(...args)),
+      editorArena: ({ phase }) => {
+        if (phase === 'close' && refuseClose) throw new Error('rollback failed');
+      },
+      liveEdit: { setMode: vi.fn(), applyScene: vi.fn() },
+    });
+    const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(
+      message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+    );
+    const runtime = await pending;
+    try {
+      bridge.onMessage!(message('edit', 'mode:edit'));
+      bridge.onMessage!(message('arena-edit', 'editor.arena', { phase: 'edit', layout: [] }));
+      bridge.onMessage!(message('arena-close', 'editor.arena', { phase: 'close', layout: [], operationId: 'close' }));
+      bridge.onMessage!(message('pause', 'lifecycle.pause'));
+      if (resumeBeforeRetry) bridge.onMessage!(message('early-resume', 'lifecycle.resume'));
+      refuseClose = false;
+      bridge.onMessage!(message('retry', 'editor.arena', { phase: 'close', layout: [], operationId: 'retry' }));
+      expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'editor.arenaApplied', replyTo: 'retry' }));
+      expect(runtime.clock.advance(100)).toBe(0);
+      bridge.onMessage!(message('play', 'mode:play'));
+      if (!resumeBeforeRetry) {
+        expect(runtime.clock.advance(100)).toBe(0);
+        bridge.onMessage!(message('resume', 'lifecycle.resume'));
+      }
+      expect(runtime.clock.advance(100)).toBeGreaterThan(0);
+    } finally {
+      runtime.dispose();
+    }
+  },
+);
+
+it('takes the Arena snapshot after in-flight edits and refuses new scene changes until rollback', async () => {
+  const game = createCounterGame().module;
+  game.manifest = {
+    ...game.manifest,
+    capabilities: ['live-edit'],
+    editorPanels: [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }],
+  };
+  const editorArena = vi.fn();
+  let finishScene!: () => void;
+  const firstScene = new Promise<void>((resolve) => {
+    finishScene = resolve;
+  });
+  const mount = game.mount;
+  game.mount = async (...args) => {
+    const instance = await mount(...args);
+    return {
+      ...instance,
+      editorArena,
+      liveEdit: {
+        setMode: vi.fn(),
+        async applyScene(doc) {
+          if (doc.scene === 'room') await firstScene;
+          const saved = instance.serialize();
+          instance.restore({ ...saved, data: { ...saved.data, counter: doc.scene === 'room' ? 42 : 99 } });
+        },
+      },
+    };
+  };
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  try {
+    bridge.onMessage!(message('edit', 'mode:edit'));
+    bridge.onMessage!(message('first-scene', 'scene.apply', { doc: scene }));
+    bridge.onMessage!(message('arena-edit', 'editor.arena', { phase: 'edit', layout: [] }));
+    expect(editorArena).not.toHaveBeenCalled();
+    finishScene();
+    await vi.waitFor(() => expect(editorArena).toHaveBeenCalledExactlyOnceWith({ phase: 'edit', layout: [] }));
+    const nextScene = { ...scene, scene: 'cave' };
+    bridge.onMessage!(message('pending-scene', 'scene.apply', { doc: nextScene }));
+    await vi.waitFor(() =>
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'scene.applied',
+          replyTo: 'pending-scene',
+          payload: expect.objectContaining({ ok: false }),
+        }),
+      ),
+    );
+    expect(runtime.instance.serialize().data.counter).toBe(42);
+    bridge.onMessage!(message('arena-close', 'editor.arena', { phase: 'close', layout: [] }));
+    await vi.waitFor(() => expect(editorArena).toHaveBeenLastCalledWith({ phase: 'close', layout: [] }));
+    expect(runtime.instance.serialize().data.counter).toBe(42);
+    bridge.onMessage!(message('retried-scene', 'scene.apply', { doc: nextScene }));
+    await vi.waitFor(() =>
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'scene.applied', replyTo: 'retried-scene', payload: { ok: true } }),
+      ),
+    );
+    expect(runtime.instance.serialize().data.counter).toBe(99);
+  } finally {
+    runtime.dispose();
+  }
+});
+
 it('rejects scene updates until the live edit hold is active', async () => {
   const game = createCounterGame().module;
   game.manifest = { ...game.manifest, capabilities: ['live-edit'] };

@@ -65,6 +65,61 @@ describe('game frame adapter', () => {
     controller.dispose();
   });
 
+  it('uses a temporary Arena mode and retries unapplied live scenes after Arena close', async () => {
+    let onArenaApplied!: (payload: { phase: 'reset' | 'close'; operationId: string }) => void;
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn((type: string, callback: unknown) => {
+        if (type === 'editor.arenaApplied') onArenaApplied = callback as typeof onArenaApplied;
+        return vi.fn();
+      }),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+      changeLiveMode: vi.fn().mockResolvedValue(undefined),
+      applyScene: vi.fn().mockRejectedValueOnce(new Error('close the arena first')).mockResolvedValue(undefined),
+    };
+    let options: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      allowLiveEdit: true,
+      design: { rev: 0, doc: { schemaVersion: 1, globals: {}, entities: {} } },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+    });
+    try {
+      options!.onReady!({ ...manifest, capabilities: ['live-edit'] } as GameManifest, [], false);
+      await controller.switchLiveMode!('edit');
+      controller.setArenaMode!('play');
+      expect(frame.setMode).toHaveBeenLastCalledWith('play');
+      expect(frame.changeLiveMode.mock.calls).toEqual([['edit']]);
+      const scene = {
+        schemaVersion: 1,
+        game: 'game',
+        scene: 'room',
+        packAdapter: 'test',
+        layers: {},
+        objects: {},
+        hd2d: {},
+      } as const;
+      controller.applyScene!(scene);
+      await vi.waitFor(() => expect(frame.applyScene).toHaveBeenCalledOnce());
+      onArenaApplied({ phase: 'close', operationId: 'close' });
+      await vi.waitFor(() => expect(frame.applyScene).toHaveBeenCalledTimes(2));
+      expect(frame.applyScene).toHaveBeenLastCalledWith(scene);
+      expect(frame.changeLiveMode.mock.calls).toEqual([['edit']]);
+    } finally {
+      controller.dispose();
+    }
+  });
+
   it('delivers design updates arriving around the Play acknowledgement in revision order', async () => {
     let finishPlay!: () => void;
     const pendingPlay = new Promise<void>((resolve) => {

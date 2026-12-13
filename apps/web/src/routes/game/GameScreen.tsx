@@ -31,7 +31,7 @@ import {
   type DesignSnapshot,
 } from '../../features/editor/api';
 import { EditorChrome } from '../../features/editor/EditorChrome';
-import { ArenaSurface, useArena } from '../../features/editor/arena';
+import { ArenaSurface, setArenaFrameMode, useArena } from '../../features/editor/arena';
 import { ReplayViewer } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { loadSettings } from '../../features/editor/hud/settings';
@@ -1122,10 +1122,10 @@ export function GameScreen({
       if (!frameController) return;
       if (arena.active) {
         arenaModeFrame.current = frameController;
-        frameController.setMode(arena.playing && isGameRoute && !arenaMenuHeld ? 'play' : 'edit');
+        setArenaFrameMode(frameController, arena.playing && isGameRoute && !arenaMenuHeld ? 'play' : 'edit');
       } else if (arenaModeFrame.current === frameController) {
         arenaModeFrame.current = undefined;
-        frameController.setMode(mode);
+        setArenaFrameMode(frameController, mode);
       }
       return;
     }

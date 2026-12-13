@@ -35,6 +35,10 @@ export class FixedClock implements Clock {
     return this.isPaused || this.editHeld;
   }
 
+  get pausedWithoutEditHold(): boolean {
+    return this.isPaused;
+  }
+
   get isEditHeld(): boolean {
     return this.editHeld;
   }

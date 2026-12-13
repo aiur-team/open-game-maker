@@ -33,6 +33,11 @@ export type ArenaControls = {
   place(point: { x: number; y: number }): void;
 };
 
+export function setArenaFrameMode(frame: GameFrameController | undefined, mode: 'play' | 'edit'): void {
+  if (frame?.setArenaMode) frame.setArenaMode(mode);
+  else frame?.setMode(mode);
+}
+
 /** Arena layouts live for the editor session; game data is copied, never interpreted by the host. */
 export function useArena(
   frame: GameFrameController | undefined,
@@ -99,7 +104,7 @@ export function useArena(
   const failClose = (sequence: number) => {
     const state = current.current;
     recoverySequence.current = Math.max(recoverySequence.current, sequence);
-    state.frame?.setMode('edit');
+    setArenaFrameMode(state.frame, 'edit');
     state.active = true;
     state.playing = false;
     state.recoveryRequired = true;
@@ -193,7 +198,7 @@ export function useArena(
         operation.current = undefined;
         if (failure.phase === 'play') {
           if (!state.active || !state.playing) return;
-          state.frame?.setMode('edit');
+          setArenaFrameMode(state.frame, 'edit');
           state.playing = false;
           setArenaPlaying(false);
           setPlaying(false);
@@ -268,7 +273,7 @@ export function useArena(
           updateClosePending();
           operation.current = undefined;
         }
-        state.frame?.setMode('edit');
+        setArenaFrameMode(state.frame, 'edit');
         setPending(0);
         setActive(!recovered);
         setArenaPlaying(false);
@@ -363,7 +368,7 @@ export function useArena(
       return;
     current.current.generation += 1;
     if (!current.current.recoveryRequired) setError(undefined);
-    current.current.frame.setMode('edit');
+    setArenaFrameMode(current.current.frame, 'edit');
     send('reset', current.current.layout);
     current.current.playing = false;
     setArenaPlaying(false);
@@ -405,7 +410,7 @@ export function useArena(
       if (!available || !state.frame || state.playing || state.closePending || state.recoveryRequired) return;
       if (!state.active) state.arenaSession += 1;
       state.closing = false;
-      state.frame.setMode('edit');
+      setArenaFrameMode(state.frame, 'edit');
       setPlaying(false);
       state.active = true;
       setActive(true);
@@ -420,7 +425,7 @@ export function useArena(
       state.closing = false;
       if (!state.active) {
         state.arenaSession += 1;
-        state.frame.setMode('edit');
+        setArenaFrameMode(state.frame, 'edit');
         setPlaying(false);
         state.active = true;
         setActive(true);
@@ -443,7 +448,7 @@ export function useArena(
       current.current.playing = true;
       setArenaPlaying(true);
       setPlaying(true);
-      current.current.frame.setMode('play');
+      setArenaFrameMode(current.current.frame, 'play');
       current.current.frame.focusGame?.();
     },
     reset: resetArena,
@@ -460,7 +465,7 @@ export function useArena(
       current.current.closing = false;
       setPending(0);
       if (current.current.playing) {
-        current.current.frame?.setMode('edit');
+        setArenaFrameMode(current.current.frame, 'edit');
         send('reset', current.current.layout);
         setPlaying(false);
       }

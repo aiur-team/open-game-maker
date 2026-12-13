@@ -251,9 +251,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     getDesign: () => designState.current as D,
     syncInputHold: syncLocalInputHold,
     pauseForRecovery: (active) => {
-      const needsResume = !active.clock.paused || lifecyclePaused || networkPaused;
+      const needsResume = !active.clock.pausedWithoutEditHold || lifecyclePaused || networkPaused;
       announcePause(true);
-      if (!active.clock.paused) {
+      if (!active.clock.pausedWithoutEditHold) {
         captureCache?.pause();
         active.clock.pause();
         try {
@@ -612,8 +612,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           active.dispose();
           return;
         case 'mode.set':
-          active.setMode(envelope.payload.mode);
-          syncArenaEditHold(active);
+          enqueueLive(() => {
+            active.setMode(envelope.payload.mode);
+            syncArenaEditHold(active);
+          });
           return;
         case 'mode:edit':
         case 'mode:play': {
@@ -666,6 +668,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
               !scene.success
             ) {
               send('scene.applied', { ok: false, error: 'scene edit is unavailable or invalid' }, envelope.id);
+              return;
+            }
+            if (arena.active || arena.needsRecovery) {
+              send('scene.applied', { ok: false, error: 'close the arena before applying scene edits' }, envelope.id);
               return;
             }
             const success = () => {
@@ -736,11 +742,16 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           return;
         }
         case 'editor.arena': {
-          const closed = arena.apply(active, envelope, roomAttached);
-          syncArenaEditHold(active);
-          if (closed) {
-            for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
-          }
+          const apply = () => {
+            const closed = arena.apply(active, envelope, roomAttached);
+            syncArenaEditHold(active);
+            if (closed) {
+              for (const pending of deferredRoomMessages.splice(0)) dispatchRuntime(pending);
+            }
+          };
+          // A room attachment needs its rollback result before deciding whether to defer its messages.
+          if (roomAttached) apply();
+          else enqueueLive(apply);
           return;
         }
         case 'editor.select':
