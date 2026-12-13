@@ -7,10 +7,12 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "clone.h"
 #include "runtime.h"
 #include "audio_out.h"
 #include "canvas.h"
 #include "image.h"
+#include "worker.h"
 
 #define DEFAULT_MEM_KB 65536u
 #define DEFAULT_EPOCH_MS 1767225600000.0
@@ -58,7 +60,7 @@ bool ogm_error_is(ogm_rt_t *rt, JSValueConst error, const char *property,
   return equal;
 }
 
-static bool is_oom(ogm_rt_t *rt, JSValueConst error) {
+bool ogm_error_is_oom(ogm_rt_t *rt, JSValueConst error) {
   if (JS_IsError(error))
     return ogm_error_is(rt, error, "name", rt->internal_error_name) &&
            ogm_error_is(rt, error, "message", rt->oom_message);
@@ -86,7 +88,7 @@ static const char *property_text(JSContext *ctx, JSValueConst error,
 }
 
 int ogm_report_error(ogm_rt_t *rt, JSValueConst error) {
-  if (is_oom(rt, error))
+  if (ogm_error_is_oom(rt, error))
     return ogm_oom(rt, false);
   JSContext *ctx = rt->ctx;
   const char *name = NULL;
@@ -214,8 +216,10 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
   rt->bundle_fd = -1;
   rt->epoch_ms = epoch_ms;
   rt->mem_kb = mem_kb;
+  rt->seed = opts->seed;
   rt->real_time = opts->real_time;
   rt->test_api = opts->test_api;
+  rt->worker_sync = opts->worker_sync;
   rt->measuring_work = true;
   rt->wall_origin_ms = ogm_monotonic_ms();
 
@@ -245,6 +249,8 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
     rt->bundle_dir_fixed = true;
   }
   if (ogm_install_bindings(rt, opts) < 0 || ogm_install_images(rt) < 0 ||
+      ogm_install_clone(rt->ctx) < 0 ||
+      ogm_install_worker(rt) < 0 ||
       install_script(rt, ogm_prelude_js, ogm_prelude_js_len, "ogm:prelude") <
           0 ||
       ogm_install_canvas(rt) < 0 ||
@@ -252,8 +258,8 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
                      "ogm:fingerprint") < 0 ||
       capture_functions(rt) < 0) {
     JSValue error = JS_GetException(rt->ctx);
-    int status =
-        is_oom(rt, error) ? ogm_oom(rt, true) : ogm_report_error(rt, error);
+    int status = ogm_error_is_oom(rt, error) ? ogm_oom(rt, true)
+                                            : ogm_report_error(rt, error);
     JS_FreeValue(rt->ctx, error);
     return startup_failure(rt, status, opts->startup_status);
   }
@@ -345,7 +351,7 @@ int ogm_rt_load_replay_record(ogm_rt_t *rt, const char *path) {
   js_free(rt->ctx, source);
   if (JS_IsException(record)) {
     JSValue error = JS_GetException(rt->ctx);
-    bool oom = is_oom(rt, error);
+    bool oom = ogm_error_is_oom(rt, error);
     JS_FreeValue(rt->ctx, error);
     if (oom)
       return ogm_oom(rt, false);
@@ -420,6 +426,7 @@ bool ogm_rt_exit_requested(const ogm_rt_t *rt, int *code) {
 void ogm_rt_free(ogm_rt_t *rt) {
   if (!rt)
     return;
+  ogm_worker_free(rt);
   ogm_audio_out_close(rt->audio_out);
   if (rt->ctx) {
     JSContext *ctx = rt->ctx;

@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+import { emittedValidator } from '../test/json-schema.js';
 import { tierSchema } from './assets.js';
 import { gameToHostSchema, hostToGameSchema } from './bridge.js';
 import { gameManifestSchema } from './game.js';
@@ -97,6 +98,32 @@ describe('portable contracts', () => {
       const invalid = gameManifestSchema.safeParse({ ...manifest, portable: { ...portable, pad: { pause: button } } });
       expect(invalid.error?.issues[0]?.path).toEqual(['portable', 'pad', 'pause']);
     }
+  });
+
+  it('accepts the documented Blobs D-pad bindings on the Flip', () => {
+    const pad = { left: 'left', right: 'right', softDrop: 'down', hardDrop: 'up' };
+    const manifest = { ...liveManifest('blobs'), portable: { ...portable, pad } };
+
+    expect(gameManifestSchema.parse(manifest).portable).toMatchObject({ pad });
+    expect(emittedValidator('game.v1')(manifest)).toBe(true);
+  });
+
+  it('accepts the House of Loki native cart declaration without a portable renderer', () => {
+    const cartridge = {
+      standard: 1,
+      kind: 'rom',
+      targets: ['mini'],
+      rom: { system: 'gba', file: 'HouseOfLoki.gba', sram: 'srm' },
+    };
+    const manifest = { ...liveManifest('house-of-loki'), portable: cartridge };
+    const validate = emittedValidator('game.v1');
+
+    expect(gameManifestSchema.parse(manifest).portable).toEqual(cartridge);
+    expect(validate(manifest)).toBe(true);
+
+    const invalid = { ...manifest, portable: { ...cartridge, rom: { ...cartridge.rom, file: '../cart.gba' } } };
+    expect(gameManifestSchema.safeParse(invalid).success).toBe(false);
+    expect(validate(invalid)).toBe(false);
   });
 });
 

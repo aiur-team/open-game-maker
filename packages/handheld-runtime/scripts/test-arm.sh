@@ -26,6 +26,10 @@ if ! qemu=$(command -v qemu-arm-static); then
     printf 'test-arm: qemu-arm-static not found (apt-get install qemu-user-static)\n' >&2
     exit 1
 fi
+case "$qemu" in
+    /*) ;;
+    *) qemu="$PWD/$qemu" ;;
+esac
 qemu_version=$("$qemu" --version)
 printf '%s\n' "$qemu_version" | sed -n '1p'
 

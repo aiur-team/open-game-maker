@@ -9,6 +9,7 @@ import './model-preview.css';
 
 export function ModelPreview({
   source,
+  camera,
   title,
   license,
   resources,
@@ -17,6 +18,7 @@ export function ModelPreview({
   onSelect,
 }: {
   source: string;
+  camera?: 'iso' | 'topdown' | 'follow';
   title: string;
   license?: string;
   resources?: readonly { path: string; url: string }[];
@@ -26,7 +28,7 @@ export function ModelPreview({
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const stage = useRef<AnimationStage | null>(null);
-  const angle = useRef(0);
+  const angle = useRef(camera === 'iso' ? Math.PI / 4 : 0);
   const turning = useRef(true);
   const zoomRef = useRef(1);
   const [rotation, setRotation] = useState(0);
@@ -37,7 +39,8 @@ export function ModelPreview({
     if (!canvas.current) return;
     let view: AnimationStage;
     try {
-      view = new AnimationStage(canvas.current, 2.1, -0.2, 0.5);
+      const elevation = camera === 'topdown' ? 6 : camera === 'follow' ? 0.18 : 0.5;
+      view = new AnimationStage(canvas.current, 2.1, -0.2, elevation);
     } catch {
       setError(true);
       return;
@@ -88,7 +91,7 @@ export function ModelPreview({
       view.dispose();
       stage.current = null;
     };
-  }, [source, resources, idle]);
+  }, [source, resources, idle, camera]);
   const changeZoom = (next: number) => {
     const bounded = Math.max(1, Math.min(3, next));
     zoomRef.current = bounded;

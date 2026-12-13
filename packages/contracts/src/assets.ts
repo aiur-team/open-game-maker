@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { assetCardMetaDefs, type AssetCard } from './card.generated.js';
 import { assetCreditSchema } from './credits.js';
 
-export const tierSchema = z.enum(['desktop', 'mobile', 'low', 'mini']);
+export const webTierSchema = z.enum(['desktop', 'mobile', 'low']);
+export type WebTier = z.infer<typeof webTierSchema>;
+export const tierSchema = z.enum([...webTierSchema.options, 'mini']);
 export type Tier = z.infer<typeof tierSchema>;
 
 /**

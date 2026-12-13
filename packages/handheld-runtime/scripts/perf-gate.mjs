@@ -1,8 +1,23 @@
 #!/usr/bin/env node
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  closeSync,
+  constants,
+  fstatSync,
+  ftruncateSync,
+  mkdirSync,
+  mkdtempSync,
+  openSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, extname, join, resolve } from 'node:path';
+import { extname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -223,7 +238,7 @@ function checkGame(game, args, options) {
       row.irHead = median(head);
       if (baseBin) {
         row.irBase = median(base);
-        row.irDeltaPct = ((row.irHead - row.irBase) / row.irBase) * 100;
+        row.irDeltaPct = ((row.irHead - row.irBase) * 100) / row.irBase;
         if (row.irDeltaPct > irTolerancePct) {
           row.reasons.push(`Ir ${formatDelta(row.irDeltaPct)} > ${irTolerancePct}%`);
         }
@@ -282,7 +297,7 @@ function printReport(rows, games, deviceId, device) {
   }
 }
 
-function updateBudgets(path, config, engine, games, rows) {
+function updateBudgets(path, original, config, engine, games, rows) {
   const at = run('git', ['rev-parse', 'HEAD'], 'git rev-parse HEAD').stdout.trim();
   for (const [index, game] of games.entries()) {
     const row = rows[index];
@@ -298,13 +313,48 @@ function updateBudgets(path, config, engine, games, rows) {
   config.engine = engine;
   validateBudgets(config);
 
-  const scratch = mkdtempSync(join(dirname(path), '.perf-budgets-'));
+  const lock = `${path}.lock`;
   try {
-    const pending = join(scratch, 'budgets.json');
-    writeFileSync(pending, JSON.stringify(config, null, 2) + '\n');
+    mkdirSync(lock, { mode: 0o700 });
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error(`budget update locked by ${lock}`);
+    throw error;
+  }
+  try {
+    const pending = join(lock, 'budgets.json');
+    writeFileSync(pending, JSON.stringify(config, null, 2) + '\n', { mode: 0o600 });
+    chmodSync(pending, statSync(path).mode & 0o777);
+    if (!readFileSync(path).equals(original)) throw new Error('budgets changed during measurement; rerun --update');
     renameSync(pending, path);
   } finally {
-    rmSync(scratch, { recursive: true, force: true });
+    rmSync(lock, { recursive: true, force: true });
+  }
+}
+
+function checkReportTarget(
+  reportPath,
+  budgetPath,
+  reportFile = statSync(reportPath, { bigint: true, throwIfNoEntry: false }),
+) {
+  const budgetFile = statSync(budgetPath, { bigint: true, throwIfNoEntry: false });
+  if (
+    resolve(reportPath) === budgetPath ||
+    (budgetFile && reportFile && budgetFile.dev === reportFile.dev && budgetFile.ino === reportFile.ino)
+  ) {
+    throw new Error('--json must differ from --budgets');
+  }
+}
+
+function writeReport(reportPath, budgetPath, report) {
+  // Check the opened file because the report path can change during measurement.
+  const fd = openSync(reportPath, constants.O_WRONLY | constants.O_CREAT);
+  try {
+    const reportFile = fstatSync(fd, { bigint: true });
+    checkReportTarget(reportPath, budgetPath, reportFile);
+    if (reportFile.isFile()) ftruncateSync(fd, 0);
+    writeFileSync(fd, JSON.stringify(report, null, 2) + '\n');
+  } finally {
+    closeSync(fd);
   }
 }
 
@@ -331,25 +381,19 @@ function main() {
   if (!isCounter(runs) || runs < 1) throw new Error('--runs must be a positive integer');
   if (values.update && process.env.CI === 'true') throw new Error('--update is local only');
 
-  const path = resolve(values.budgets);
-  if (values.json) {
-    const budgetsFile = statSync(path, { bigint: true, throwIfNoEntry: false });
-    const reportFile = statSync(values.json, { bigint: true, throwIfNoEntry: false });
-    if (
-      resolve(values.json) === path ||
-      (budgetsFile && reportFile && budgetsFile.dev === reportFile.dev && budgetsFile.ino === reportFile.ino)
-    ) {
-      throw new Error('--json must differ from --budgets');
-    }
-  }
+  let path;
+  let original;
   let config;
   try {
-    config = JSON.parse(readFileSync(path, 'utf8'));
+    path = realpathSync(values.budgets);
+    original = readFileSync(path);
+    config = JSON.parse(original.toString('utf8'));
     validateBudgets(config);
   } catch (error) {
     throw new Error(`budgets.json: ${error.message}`);
   }
 
+  if (values.json) checkReportTarget(values.json, path);
   if (!Object.hasOwn(config.devices, values.device)) throw new Error(`unknown device ${values.device}`);
   const device = config.devices[values.device];
   const selected = values.only?.split(',');
@@ -385,15 +429,12 @@ function main() {
     const rows = games.map((game, index) => checkGame(game, args[index], options));
     const ok = rows.every((row) => row.ok);
     printReport(rows, games, values.device, device);
-    if (values.json) {
-      const report = { games: rows, device: values.device, ok };
-      writeFileSync(values.json, JSON.stringify(report, null, 2) + '\n');
-    }
+    if (values.json) writeReport(values.json, path, { games: rows, device: values.device, ok });
     if (!ok) {
       console.error(`See ${readme} for budget and calibration details.`);
       return 1;
     }
-    if (values.update) updateBudgets(path, config, engine, games, rows);
+    if (values.update) updateBudgets(path, original, config, engine, games, rows);
     return 0;
   } finally {
     rmSync(scratch, { recursive: true, force: true });

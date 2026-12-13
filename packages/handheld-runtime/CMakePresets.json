@@ -36,7 +36,8 @@
     {
       "name": "x86-release",
       "configurePreset": "x86-release",
-      "output": { "outputOnFailure": true }
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
     },
     { "name": "x86", "inherits": "x86-release" },
     { "name": "x86-debug", "inherits": "x86-release", "configurePreset": "x86-debug" },

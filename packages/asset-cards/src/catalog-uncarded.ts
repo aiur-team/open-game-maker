@@ -9,6 +9,7 @@ import { ATLAS_PACK } from './atlas.js';
 import { sourceFileKind, type CatalogKind } from './catalog-kind.js';
 import { catalogMediaUrl, type CatalogMedia } from './catalog-media.js';
 import { isUnclaimedFile, unclaimedDirectories } from './catalog-ownership.js';
+import { rememberRecoveredTaxonomy } from './catalog-taxonomy.js';
 import { registerSearchText, type CatalogAsset, type CatalogIndex, type CatalogPackInput } from './catalog.js';
 import type { RecoveredMedia } from './catalog-recover.js';
 import { packOf } from './families.js';
@@ -314,6 +315,17 @@ export async function indexUncardedPacks(
             clips: NONE,
             ...(font ? { font } : {}),
           };
+          const collection = index.collections[`t1:${input.id}@${input.version}`];
+          const drawnView = collection?.collection_info?.drawn_view;
+          const legacyAlias = asset.style === 'isometric-2d' && !collection?.resolved.style_family;
+          const legacyPov =
+            collection?.resolved.style_family === 'isometric-2d' ? collection.resolved.pov_fit : undefined;
+          if (drawnView || legacyAlias || legacyPov?.length)
+            rememberRecoveredTaxonomy(asset, {
+              ...(drawnView ? { drawnView } : {}),
+              ...(legacyAlias ? { styleFamily: null } : {}),
+              ...(legacyPov?.length ? { pov: legacyPov } : {}),
+            });
           registerSearchText(asset, [local, font?.family, font?.style, ...(font?.categories ?? [])].join(' '));
           catalogue.assets.push(asset);
           // `local` is relative() output inside the extracted tree, so prefix + local equals the old joined path.

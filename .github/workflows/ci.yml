@@ -18,7 +18,9 @@ permissions:
   pull-requests: read
 
 concurrency:
-  group: ci-${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && github.sha || github.event.pull_request.number || github.ref }}
+  # PR-head pushes use pull_request synchronize. Direct pushes to main share one pending slot.
+  # A manual rerun of an older main push must not take that slot from a fresh push.
+  group: ci-${{ (github.event_name == 'push' && github.run_attempt > 1 && format('rerun-{0}', github.run_id)) || github.event.pull_request.number || github.ref }}
   cancel-in-progress: ${{ github.event_name != 'push' || github.ref != 'refs/heads/main' }}
 
 env:
@@ -28,9 +30,13 @@ jobs:
   changes:
     name: detect changes
     runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
     outputs:
       browser: ${{ steps.detect.outputs.browser }}
       voice_host: ${{ steps.detect.outputs.voice_host }}
+      main_base: ${{ steps.detect.outputs.main_base }}
       handheld: ${{ steps.detect.outputs.handheld }}
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +50,7 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           MQ_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           MQ_HEAD_SHA: ${{ github.event.merge_group.head_sha }}
-          PUSH_BEFORE_SHA: ${{ github.event.before }}
+          GH_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         run: |
           # Every package with browser tests, its workspace dependencies and the shared inputs (#2220).
           # A plain assignment so a script failure fails the step (an empty list would diff the whole tree).
@@ -58,8 +64,10 @@ jobs:
             base="$MQ_BASE_SHA"
             head="$MQ_HEAD_SHA"
           else
-            base="$PUSH_BEFORE_SHA"
             head="$GITHUB_SHA"
+            # The immediate predecessor may have lost its pending CI run.
+            base=$(bash .github/scripts/main-ci-base.sh "$head")
+            echo "main_base=$base" >> "$GITHUB_OUTPUT"
           fi
 
           if [[ -z "$base" || "$base" =~ ^0+$ ]] || ! git cat-file -e "${base}^{commit}" 2>/dev/null; then
@@ -97,7 +105,10 @@ jobs:
     # Runs beside the heavy jobs and fails in about 2 minutes, not at the end of the 20-minute workspace job (#1761).
     name: PR body check
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    # Allow the advisory selector's 35-second limit beyond the original 10-minute job budget.
+    timeout-minutes: 11
+    outputs:
+      app_parity_screens: ${{ steps.app_parity_scope.outputs.screens }}
     steps:
       - name: Pull request?
         if: github.event_name != 'pull_request'
@@ -116,7 +127,8 @@ jobs:
       - if: github.event_name == 'pull_request'
         run: pnpm install --frozen-lockfile
       # tsc -b compiles gm-cli and its project references only; the full build (web shell, captures) is not needed.
-      - if: github.event_name == 'pull_request'
+      - id: build_pr_cli
+        if: github.event_name == 'pull_request'
         run: pnpm --filter @ogm/gm-cli exec tsc -b
       - name: Related-work PR check
         if: github.event_name == 'pull_request'
@@ -128,6 +140,68 @@ jobs:
           # The current body, not the event payload: a re-run after a body edit then checks the edit (#1761).
           gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/pr-body.md"
           node packages/gm-cli/dist/index.js work pr-check --body "$RUNNER_TEMP/pr-body.md" --base "$PR_BASE" --pr "$PR_NUMBER" --json
+      - name: Select changed app screens with a design source
+        id: app_parity_scope
+        # A PR body validation failure still allows advisory parity when the CLI is available.
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.build_pr_cli.conclusion == 'success' }}
+        continue-on-error: true
+        env:
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if ! screens=$(timeout --kill-after=5s 30s node packages/gm-cli/dist/index.js design changed "$PR_BASE" --app --json); then
+            echo "::warning title=App design parity::Could not select changed app screens"
+            exit 1
+          fi
+          printf 'screens=%s\n' "$screens" >> "$GITHUB_OUTPUT"
+
+  app_parity:
+    name: App design parity (advisory)
+    needs: pr_body
+    if: ${{ !cancelled() && github.event_name == 'pull_request' && needs.pr_body.outputs.app_parity_screens != '' && needs.pr_body.outputs.app_parity_screens != '[]' }}
+    # Advisory per #2154. Keep this job outside required.needs so even setup failures cannot block a PR.
+    continue-on-error: true
+    permissions:
+      contents: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Enable pnpm
+        run: corepack enable || npm i -g pnpm@10.33.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @ogm/gm-cli exec tsc -b
+      - name: Build the app for parity
+        run: node packages/gm-cli/dist/index.js design app-build
+      - name: Install Chromium
+        run: pnpm --filter @ogm/gm-verify exec playwright install --with-deps chromium
+      - name: Compare changed app screens
+        env:
+          APP_PARITY_SCREENS: ${{ needs.pr_body.outputs.app_parity_screens }}
+        run: |
+          screens=$(jq -r '.[].screen' <<< "$APP_PARITY_SCREENS")
+          while IFS= read -r screen; do
+            viewport_args=()
+            if sizes=$(jq -r --arg screen "$screen" '.screens[$screen].viewports | arrays | join(",")' apps/web/design-parity/screens.json) && [[ -n "$sizes" ]]; then
+              viewport_args=(--sizes "$sizes")
+            fi
+            if ! node packages/gm-cli/dist/index.js design parity --app --screen "$screen" --out "$RUNNER_TEMP/app-parity/$screen" "${viewport_args[@]}"; then
+              echo "::warning title=App design parity::$screen reported differences or a capture error"
+            fi
+          done <<< "$screens"
+      - name: Upload app parity reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: app-design-parity
+          path: |
+            ${{ runner.temp }}/app-parity/*/parity.json
+            ${{ runner.temp }}/app-parity/*/parity-*.png
+          if-no-files-found: ignore
 
   workspace:
     name: workspace
@@ -152,7 +226,13 @@ jobs:
       - name: UI library gate
         env:
           UI_LINT_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
-        run: node apps/web/tools/ui-lint.mjs ${UI_LINT_BASE:+--base "$UI_LINT_BASE"}
+          MAIN_CI_BASE: ${{ needs.changes.outputs.main_base }}
+        run: |
+          args=(${UI_LINT_BASE:+--base "$UI_LINT_BASE"})
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            args+=(--baseline-since "$MAIN_CI_BASE")
+          fi
+          node apps/web/tools/ui-lint.mjs "${args[@]}"
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run typecheck
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run test
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run build
@@ -306,6 +386,8 @@ jobs:
         run: cmake --workflow --preset x86
       - name: Build for Miyoo and test under qemu
         if: env.HANDHELD_CHANGED == 'true'
+        env:
+          OGM_X86_TEST_OUTPUTS: ${{ github.workspace }}/packages/handheld-runtime/build/x86/test
         run: packages/handheld-runtime/scripts/test-arm.sh
       - if: env.HANDHELD_CHANGED == 'true'
         uses: actions/setup-node@v4
@@ -319,7 +401,7 @@ jobs:
         id: handheld_base
         if: env.HANDHELD_CHANGED == 'true'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || needs.changes.outputs.main_base || github.event.before }}
         run: |
           if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
             echo "Ir delta skipped: event has no base commit"

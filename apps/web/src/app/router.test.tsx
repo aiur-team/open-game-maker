@@ -1,4 +1,5 @@
 vi.mock('../routes/games/useGames', () => ({ useGames: () => ({ data: [] }) }));
+vi.mock('../routes/signin/SignInScreen', () => ({ SignInScreen: () => <h1>Sign in</h1> }));
 
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -215,6 +216,29 @@ describe('screen route collection', () => {
 
   it.each(routeTable)('resolves %s through a screen module', (path) => {
     expect(matchRoutes(screenRouteObjects, path)).not.toBeNull();
+  });
+
+  it('redirects retired showcase bookmarks through sign-in and preserves game subroutes', async () => {
+    for (const [path, expected] of [
+      ['assets', 'assets'],
+      ['merge', 'merge/:planId?'],
+      ['play', '/g/:gameId/play'],
+      ['releases', 'releases'],
+      ['review-play-test', '/g/:gameId/review-play-test'],
+      ['versions', 'versions'],
+    ]) {
+      expect(matchRoutes(screenRouteObjects, `/g/showcase/${path}`)?.at(-1)?.route.path).toBe(expected);
+    }
+    const router = createMemoryRouter(screenRouteObjects, {
+      initialEntries: ['/G/%73howcase/blobs//?mode=edit'],
+    });
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/signin');
+      expect(router.state.location.search).toBe('?next=%2Fall');
+      expect(router.state.historyAction).toBe('REPLACE');
+    });
   });
 
   // A game's short link sits at the top of the path (#591). Every screen's first segment must be a slug the API never

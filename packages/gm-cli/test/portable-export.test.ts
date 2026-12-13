@@ -112,6 +112,11 @@ globalThis.tick = () => Object.keys(assets.files).length;`,
 
   it('keeps native GBA cart and SRAM bytes together', async () => {
     const fixture = await portableFixture({ rom: true });
+    const { standard, targets, kind, rom } = fixture.manifest.portable;
+    await writeFile(
+      join(fixture.cwd, 'gm.manifest.json'),
+      JSON.stringify({ ...fixture.manifest, portable: { standard, targets, kind, rom } }),
+    );
     const out = join(fixture.cwd, 'bundle');
     const result = await gm(['export', '--profile', 'mini', '--out', out, '--json'], { cwd: fixture.cwd });
     expect(result.code, result.out.join('\n')).toBe(0);
@@ -120,6 +125,7 @@ globalThis.tick = () => Object.keys(assets.files).length;`,
       kind: 'rom',
       entry: 'game/fixture.gba',
       rom: { file: 'fixture.gba', sram: 'srm' },
+      render: { logical: { w: 240, h: 160 }, fit: 'integer' },
     });
     expect(await readFile(join(out, 'game/fixture.gba'))).toEqual(fixture.cart);
     expect(await readFile(join(out, 'game/fixture.srm'))).toEqual(fixture.save);

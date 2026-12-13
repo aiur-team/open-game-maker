@@ -240,14 +240,15 @@ export const FAMILIES_PATH = fileURLToPath(new URL('../data/style-families.json'
 
 let cached: StyleFamily[] | undefined;
 let cachedVersion: string | undefined;
-function familyVersion(): string {
+/** Changes whenever the curated family file is replaced or edited. */
+export function styleFamiliesRevision(): string {
   const info = statSync(FAMILIES_PATH);
   return `${info.ino}:${info.size}:${info.mtimeMs}:${info.ctimeMs}`;
 }
 
 /** The curated `data/style-families.json`, validated (throws on a malformed file). */
 export function loadFamilies(): StyleFamily[] {
-  const version = familyVersion();
+  const version = styleFamiliesRevision();
   if (!cached || version !== cachedVersion) {
     cached = StyleFamiliesSchema.parse(JSON.parse(readFileSync(FAMILIES_PATH, 'utf8')));
     cachedVersion = version;
@@ -261,7 +262,7 @@ export function writeFamilies(families: StyleFamily[], path = FAMILIES_PATH): vo
   writeFileSync(path, `${JSON.stringify(validated, null, 2)}\n`);
   if (path === FAMILIES_PATH) {
     cached = validated;
-    cachedVersion = familyVersion();
+    cachedVersion = styleFamiliesRevision();
   }
 }
 
@@ -292,7 +293,9 @@ export function isCreationChoice(family: string): boolean {
 /** R55 search default: a game's cards are its family's or style-neutral (`any`). */
 export function inFamily(card: ResolvedCard, family: string): boolean {
   const own = card.resolved.style_family;
-  return own === family || own === 'any';
+  return (
+    own === family || own === 'any' || (!own && family === 'isometric-2d' && card.resolved.set === 'smallscaleint')
+  );
 }
 
 /** `t1:kenney-mini-dungeon/wall@2.0` and `t1:kenney-mini-dungeon@2.0` → `kenney-mini-dungeon`. */

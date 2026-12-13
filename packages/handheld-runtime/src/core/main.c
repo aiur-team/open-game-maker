@@ -63,7 +63,7 @@ static void usage(void) {
         "  --dump-screen <T>:<path.png|.ppm>  --screen 640x480|752x560  --rotate180\n"
         "  --logical <W>x<H>  --seed <u32>  --pad-id <profile>\n"
         "  --presenter fbdev|sdl2|none  --input <device>  --input-replay <file>\n"
-        "  --test-api  --real-time [--uncapped]  --quiet  --version\n",
+        "  --test-api  --real-time [--uncapped]  --worker-sync  --quiet  --version\n",
         stderr);
 }
 
@@ -138,6 +138,7 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
       {"--real-time", &cli->runtime.real_time},
       {"--uncapped", &cli->uncapped},
       {"--rotate180", &cli->rotate180},
+      {"--worker-sync", &cli->runtime.worker_sync},
       {"--version", &cli->version},
   };
   const struct {

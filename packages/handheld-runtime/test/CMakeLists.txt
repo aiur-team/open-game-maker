@@ -123,3 +123,15 @@ if(CMAKE_CROSSCOMPILING AND CMAKE_SYSROOT AND CMAKE_CROSSCOMPILING_EMULATOR)
     set_tests_properties(platform-miyoo-package PROPERTIES TIMEOUT 120)
   endif()
 endif()
+
+ogm_state_case(structured-clone 1 [=[{"structuredClone":"passed"}]=])
+ogm_test(worker-sync run_worker_sync)
+
+add_executable(ogmrt-worker-latency worker_latency.c)
+target_compile_options(ogmrt-worker-latency PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(ogmrt-worker-latency PRIVATE ogmcore)
+add_test(
+    NAME worker-latency
+    COMMAND ogmrt-worker-latency "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/worker-async.js"
+)
+set_tests_properties(worker-latency PROPERTIES TIMEOUT 15)

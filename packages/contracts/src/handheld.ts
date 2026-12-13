@@ -48,7 +48,7 @@ const slugSchema = z
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u);
 const titleSchema = z.string().min(1).max(80);
 // Registered games use prefixed UUIDs. Forks use prefixed stable IDs.
-const gameIdSchema = z.union([Id, StableIdSchema.and(z.string().regex(/^g_/u))]);
+const gameIdSchema = z.union([Id, StableIdSchema]).and(z.string().regex(/^g_/u));
 const releaseVersion = z.string().min(1).max(32);
 const releaseSeq = z.number().int().nonnegative();
 const archiveBytes = z.number().int().positive();
@@ -57,7 +57,7 @@ const miniPayloadBytes = archiveBytes.max(MINI_BUNDLE_MAX_BYTES);
 export const pakPathSchema = z
   .string()
   .max(240)
-  .regex(/^(?!.*\.(?:\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/u);
+  .regex(/^(?!__proto__$)(?!.*\.(?:\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/u);
 
 /** Accept the same scoreboard definitions in an export as in its game manifest. */
 export const scoreboardDeclSchema = ScoreboardDefSchema;
@@ -76,6 +76,16 @@ export const pakFileSchema = z.strictObject({
   size: z.number().int().nonnegative().max(MINI_PAK_HARD_MAX_BYTES),
 });
 
+const pakFilesSchema = z
+  .unknown()
+  .superRefine((files, ctx) => {
+    // Zod's record parser skips this key before checking the path schema.
+    if (files !== null && typeof files === 'object' && Object.hasOwn(files, '__proto__')) {
+      ctx.addIssue({ code: 'custom', path: ['__proto__'], message: 'reserved pak member path' });
+    }
+  })
+  .pipe(z.record(pakPathSchema, pakFileSchema));
+
 const pakShape = {
   v: z.literal(1),
   slug: slugSchema,
@@ -87,7 +97,7 @@ const pakShape = {
   sdk: z.string().min(1).max(64),
   icon: pakPathSchema,
   /** Every member except ogmpak.json itself. */
-  files: z.record(pakPathSchema, pakFileSchema),
+  files: pakFilesSchema,
   /** Sum of the listed members, excluding tar headers, padding, and the manifest itself. */
   sizeBytes: archiveBytes.max(MINI_PAK_HARD_MAX_BYTES),
   scoreboards: z.array(scoreboardDeclSchema).max(8),
@@ -112,12 +122,12 @@ export const ogmPakManifestSchema = z
   .superRefine((pak, ctx) => {
     let total = 0;
     const filePaths = new Set<string>();
-    const directoryPaths = new Set<string>();
+    const directoryPaths = new Map<string, string>();
     for (const [path, file] of Object.entries(pak.files)) {
       total += file.size;
       const normalized = path.toLowerCase();
-      const segments = normalized.split('/');
-      const root = segments[0];
+      const segments = path.split('/');
+      const root = segments[0]?.toLowerCase();
       if (root === OGMPAK_MANIFEST_FILE || root === HANDHELD_GAME_STAMP_FILE) {
         ctx.addIssue({ code: 'custom', path: ['files', path], message: `reserved metadata path ${root}` });
       }
@@ -125,8 +135,10 @@ export const ogmPakManifestSchema = z
       let directory = '';
       for (const segment of segments.slice(0, -1)) {
         directory = directory ? `${directory}/${segment}` : segment;
-        conflict ||= filePaths.has(directory);
-        directoryPaths.add(directory);
+        const key = directory.toLowerCase();
+        const previousSpelling = directoryPaths.get(key);
+        conflict ||= filePaths.has(key) || (previousSpelling !== undefined && previousSpelling !== directory);
+        directoryPaths.set(key, previousSpelling ?? directory);
       }
       if (conflict) {
         ctx.addIssue({ code: 'custom', path: ['files', path], message: 'path conflicts with another pak member' });
