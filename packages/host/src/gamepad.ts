@@ -24,6 +24,7 @@ export type GamepadMapping = Record<string, HostBinding>;
 export type ActionKinds = GameManifest['inputs']['actions'];
 export type ClaimedPad = { readonly deviceIndex: number; readonly playerIndex: number; readonly id: string };
 export type GamepadSystemButton = 'pause' | 'back';
+export type GamepadSystemInput = { deviceIndex: number; button: HostButton };
 export type PadSnapshot = {
   playerIndex: number;
   deviceIndex: number;
@@ -42,7 +43,7 @@ export interface GamepadPollerOptions {
   now?: () => number;
   onActivity?: (at: number) => void;
   onConnection?: (pads: readonly ClaimedPad[]) => void;
-  onSystemButton?: (button: GamepadSystemButton, playerIndex: number) => void;
+  onSystemButton?: (button: GamepadSystemButton, playerIndex: number, input: GamepadSystemInput) => void;
 }
 
 export const DEFAULT_GAMEPAD_BUTTONS = ['south', 'west', 'east', 'north', 'l1', 'r1'] as const;
@@ -96,6 +97,7 @@ export class GamepadPoller {
   private systemBack: HostButton | undefined = 'select';
   private mode: 'play' | 'edit' = 'play';
   private rafHandle: number | undefined;
+  private reportingConnections = false;
 
   constructor(private readonly options: GamepadPollerOptions = {}) {
     this.getGamepads = options.getGamepads ?? (() => navigator.getGamepads?.() ?? []);
@@ -110,7 +112,10 @@ export class GamepadPoller {
     contextChanged = false,
     fillMissing = true,
   ): void {
-    const nextMapping = fillMissing ? { ...defaultGamepadMapping(actions), ...mapping } : (mapping ?? {});
+    const nextMapping = fillMissing ? defaultGamepadMapping(actions) : (Object.create(null) as GamepadMapping);
+    for (const [action, binding] of Object.entries(mapping ?? {})) {
+      if (Object.hasOwn(actions, action)) nextMapping[action] = binding;
+    }
     if (
       !contextChanged &&
       JSON.stringify(this.actions) === JSON.stringify(actions) &&
@@ -132,7 +137,11 @@ export class GamepadPoller {
       }
       // A layout can change between polls. Sample the physical inputs at the transition.
       for (const pad of this.getGamepads()) {
-        if (pad?.connected && (contextChanged || this.claims.has(pad.index))) {
+        if (!pad?.connected) continue;
+        const claim = this.claims.get(pad.index);
+        // A new claim can select the profile before its first input ever reaches the game.
+        if (this.reportingConnections && claim && !this.previous.has(claim.playerIndex)) continue;
+        if (contextChanged || claim) {
           this.updatePhysicalBlocks(pad, physicalInputs);
         }
       }
@@ -324,22 +333,28 @@ export class GamepadPoller {
   }
 
   private reportConnections(): void {
-    this.options.onConnection?.([...this.claims.values()]);
+    this.reportingConnections = true;
+    try {
+      this.options.onConnection?.([...this.claims.values()]);
+    } finally {
+      this.reportingConnections = false;
+    }
   }
 
   private readSystemEdges(pad: StandardPad, playerIndex: number): void {
     const receive = this.options.onSystemButton;
     if (!receive) return;
-    const { pause, back } = this.systemButtons;
+    const { pause } = this.systemButtons;
     const systemBack = this.systemBack;
     const previous = this.systemHeld.get(pad.index);
-    const held = new Set(
-      [...pause, ...(back ? [back] : [])].filter((button) => pad.buttons[HOST_BUTTONS.indexOf(button)]?.pressed),
-    );
+    const held = new Set(HOST_BUTTONS.filter((_, index) => pad.buttons[index]?.pressed));
     this.systemHeld.set(pad.index, held);
     if (this.mode !== 'play') return;
-    if (pause.some((button) => held.has(button) && !previous?.has(button))) receive('pause', playerIndex);
-    if (systemBack && held.has(systemBack) && !previous?.has(systemBack)) receive('back', playerIndex);
+    const pauseButton = pause.find((button) => held.has(button) && !previous?.has(button));
+    if (pauseButton) receive('pause', playerIndex, { deviceIndex: pad.index, button: pauseButton });
+    if (systemBack && held.has(systemBack) && !previous?.has(systemBack)) {
+      receive('back', playerIndex, { deviceIndex: pad.index, button: systemBack });
+    }
   }
 
   private mapActions(pad: StandardPad): Record<string, ActionValue> {

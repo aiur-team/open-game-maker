@@ -26,6 +26,7 @@ import type {
 } from '@ogm/contracts/browser';
 import { hostToGameSchema, SDK_PROTOCOL, unknownControlKeys } from '@ogm/contracts/browser';
 
+import { menuHandledStart } from '../../lib/input/gamepad';
 import { ctx as appAudio, master, node, ramp, getVolume, isMuted, onChange } from '../../lib/sound/context';
 import { breadcrumb } from '../telemetry/telemetry';
 
@@ -155,6 +156,7 @@ export type MountGameFrameOptions = {
   liveVersion?: string;
   /** The embedding surface renders and handles the shared Back button. */
   hostBack?: boolean;
+  allowGamepadBack?(): boolean;
   /** The embedding surface shows `host.runOptions` sheets (`state().runOptions`) and answers `closeRunOptions`. */
   runOptions?: boolean;
   /** Back had no handler in the game: reload it at its root screen. */
@@ -368,10 +370,14 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
        * have their own 20 s stall timer, so this only guards a frame that never answers.
        */
       readyTimeoutMs: 30_000,
-      onSystemButton: (button) => {
+      onSystemButton: (button, input) => {
         if (disposed) return;
-        if (button === 'pause') options.onPauseRequest?.();
-        else if (current.back?.enabled) frame.send('navigation.back', {});
+        if (button === 'pause') {
+          // The app shell may have already used this same Start press to close the menu.
+          if (input.button !== 'start' || !menuHandledStart(input.deviceIndex)) options.onPauseRequest?.();
+        } else if (current.back?.enabled && (options.allowGamepadBack?.() ?? true)) {
+          frame.send('navigation.back', {});
+        }
       },
       onReady: (manifest, marks, startupHold) => {
         if (current.bridgeState === 'error') return;

@@ -8,7 +8,7 @@ import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js'
 import { bindControlSet } from './binding.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
-import { GamepadPoller, type GamepadSystemButton } from './gamepad.js';
+import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
 import { profileFor } from './input-profile.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
@@ -49,7 +49,7 @@ export interface GameFrameOptions {
   capabilities: string[];
   inputMapping?: Partial<RigInputMapping>;
   inputProfile?: InputProfile;
-  onSystemButton?: (button: GamepadSystemButton) => void;
+  onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
   role: () => Role;
   onReady?: (manifest: GameManifest, marks: [string, number][], startupHold?: boolean) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
@@ -304,7 +304,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const onSystemButton = options.onSystemButton;
   const gamepads = new GamepadPoller({
     onActivity: (at) => overlay.noteGamepadInput(at),
-    onSystemButton: onSystemButton && ((button) => onSystemButton(button)),
+    onSystemButton: onSystemButton && ((button, _playerIndex, input) => onSystemButton(button, input)),
     onConnection: (pads) => {
       const next = options.inputProfile ?? profileFor(pads[0]?.id ?? '');
       if (next.id !== activeProfile.id) {

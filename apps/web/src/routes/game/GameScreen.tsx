@@ -710,6 +710,8 @@ export function GameScreen({
   useEffect(() => setRoomPeer(room.snapshot?.role === 'peer'), [room.snapshot?.role]);
   const roomSessionRef = useRef(room.session);
   roomSessionRef.current = room.session;
+  const roomPausedRef = useRef(false);
+  roomPausedRef.current = room.snapshot?.matchPause !== undefined;
   /* Leaving a room for the title remounts only once the URL has dropped the room, so the new game is a solo one. */
   const reloadWhenSolo = useRef(false);
   useEffect(() => {
@@ -866,6 +868,7 @@ export function GameScreen({
               onPauseRequest: () => {
                 if (!menuOpenRef.current) setMenuOpen(true);
               },
+              allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
               onRootRequest: () => void returnToRootRef.current(),
               onRoomMessage: room.handleGameMessage,
               onLoadDone: (measurement) => reportGameLoad(measurement, 'ok'),

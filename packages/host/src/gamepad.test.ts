@@ -110,7 +110,7 @@ describe('GamepadPoller', () => {
     const initial = padWithDpad(up);
     const buttons = [...initial.buttons];
     buttons[0] = { pressed: true, touched: true, value: 1 };
-    let current = { ...initial, axes, buttons };
+    let current: Gamepad = { ...initial, axes, buttons };
     const frames = vi.fn();
     const poller = new GamepadPoller({ getGamepads: () => [current] });
     poller.setMapping({ move: 'leftStick' }, { move: 'stick' });
@@ -186,9 +186,40 @@ describe('GamepadPoller', () => {
     poller.poll(0);
     poller.poll(16);
     expect(onSystemButton.mock.calls).toEqual([
-      ['pause', 0],
-      ['back', 0],
+      ['pause', 0, { deviceIndex: 0, button: 'start' }],
+      ['back', 0, { deviceIndex: 0, button: 'select' }],
     ]);
+  });
+
+  it('ignores unused overrides when reserving the D-pad and Select', () => {
+    const buttons = Array<number>(17).fill(0);
+    buttons[8] = 1;
+    buttons[12] = 1;
+    const onSystemButton = vi.fn();
+    const onFrame = vi.fn();
+    const poller = new GamepadPoller({ getGamepads: () => [pad(0, buttons)], onSystemButton });
+    poller.setMapping({ oldMove: 'dpad', oldMap: 'select' }, { move: 'stick' });
+    poller.onFrame(onFrame);
+    poller.poll(0);
+
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('back', 0, { deviceIndex: 0, button: 'select' });
+    expect(onFrame).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ actions: { move: { x: 0, y: -1 } } }));
+  });
+
+  it('requires a fresh press when a profile gives a held Menu button a system role', () => {
+    const buttons = Array<number>(17).fill(0);
+    buttons[16] = 1;
+    const onSystemButton = vi.fn();
+    const poller = new GamepadPoller({ getGamepads: () => [pad(2, buttons)], onSystemButton });
+    poller.poll(0);
+    poller.setSystemButtons({ pause: ['start', 'menu'] });
+    poller.poll(16);
+    expect(onSystemButton).not.toHaveBeenCalled();
+    buttons[16] = 0;
+    poller.poll(32);
+    buttons[16] = 1;
+    poller.poll(48);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', 0, { deviceIndex: 2, button: 'menu' });
   });
 
   it('sends one pause edge and preserves an explicitly bound Select action', () => {
@@ -203,13 +234,13 @@ describe('GamepadPoller', () => {
     buttons[9] = 1;
     poller.poll(0);
     poller.poll(10);
-    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', 0);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', 0, { deviceIndex: 0, button: 'start' });
     buttons = Array<number>(17).fill(0);
     buttons[8] = 1;
     buttons[16] = 1;
     poller.poll(20);
     expect(onSystemButton).toHaveBeenCalledTimes(2);
-    expect(onSystemButton).toHaveBeenLastCalledWith('pause', 0);
+    expect(onSystemButton).toHaveBeenLastCalledWith('pause', 0, { deviceIndex: 0, button: 'menu' });
     expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { map: true } }));
   });
 
@@ -219,7 +250,7 @@ describe('GamepadPoller', () => {
     const poller = new GamepadPoller({ getGamepads: () => [pad(0, buttons)], onSystemButton });
     buttons[8] = 1;
     poller.poll(0);
-    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('back', 0);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('back', 0, { deviceIndex: 0, button: 'select' });
 
     poller.setMode('edit');
     buttons[8] = 0;
@@ -232,7 +263,7 @@ describe('GamepadPoller', () => {
     poller.poll(30);
     buttons[9] = 1;
     poller.poll(40);
-    expect(onSystemButton).toHaveBeenLastCalledWith('pause', 0);
+    expect(onSystemButton).toHaveBeenLastCalledWith('pause', 0, { deviceIndex: 0, button: 'start' });
   });
 
   it('applies a dead zone and emits unchanged state only as a keepalive', () => {
