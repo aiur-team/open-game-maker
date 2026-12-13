@@ -151,6 +151,16 @@ export function createAuth(deps: {
           }
           if (!isAllowed(email)) return ctx.json(MAGIC_LINK_RESPONSE);
         }
+        if (ctx.path === '/sign-out') {
+          const expectedSessionId = ctx.headers?.get('x-ogm-expected-session-id');
+          if (expectedSessionId) {
+            // Read the same cookie as Better Auth's sign-out route. A revoked session can be signed out again.
+            const token = await ctx.getSignedCookie(ctx.context.authCookies.sessionToken.name, ctx.context.secret);
+            const session = token && (await ctx.context.internalAdapter.findSession(token));
+            if (session && session.session.id !== expectedSessionId)
+              throw new APIError('CONFLICT', { code: 'SESSION_CHANGED', message: 'The signed-in session changed' });
+          }
+        }
         // Signing in with a passkey has no session yet: only registration and passkey management need one.
         // The session-create hook below still refuses a passkey sign-in for an address off the allow-list.
         if (ctx.path.startsWith('/passkey/') && !PASSKEY_SIGN_IN_PATHS.has(ctx.path)) {
