@@ -50,6 +50,7 @@ import {
 import { safePublishTestScript } from '../../publish-test-script.js';
 import { publishSparsePaths } from '../../publish-worktree.js';
 import { coreOf } from '../../publish-core.js';
+import { stageGameManifest } from '../../stage-game-manifest.js';
 import { stageMiniForPublish } from '../../handheld/publish-step.js';
 import {
   assertForkBuildOutput,
@@ -715,7 +716,8 @@ export const command: GmCommand = {
           const source = join(game, file);
           if (standalone ? !hasForkMetadataFile(game, file, 'publish') : !existsSync(source)) continue;
           mkdirSync(dirname(join(productionSnapshot, file)), { recursive: true });
-          cpSync(source, join(productionSnapshot, file), { verbatimSymlinks: true });
+          if (file === 'manifest.json') stageGameManifest(source, join(productionSnapshot, file));
+          else cpSync(source, join(productionSnapshot, file), { verbatimSymlinks: true });
         }
         if (standalone) assertRegularBuildFiles(productionSnapshot, 'fork publish snapshots');
       } catch (error) {

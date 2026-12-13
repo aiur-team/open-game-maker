@@ -16,6 +16,8 @@ description: Install and build a Game Maker repo inside the network-off sandbox.
    Lazy groups have separate mobile and desktop byte budgets, configurable in `.gm/game.json` under `budgets.lazy`.
    Each per-match bundle is its own lazy group with its own budget; set and report it (up to 1.5 MB compressed on
    mobile per scene). If the boot set exceeds its budget, trim it instead of waiting for the budget to change.
+   When the game uses approved saved scenes, make its build copy the committed pool into `dist/` as described in
+   `gm-level-design`; a file added only to `dist/` will not survive the fresh publish build.
 4. Run the `gm-core` done gates before handing off.
 
 For Python image work, run `gm py -- <script> [arguments]`. Before starting the offline sandbox, provision the managed

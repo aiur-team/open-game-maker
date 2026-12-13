@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'v
 import { boot } from './boot.js';
 import { RuntimeImpl } from './runtime.js';
 import { createShimHostV1 } from '../shim-core/host.js';
+import { beginWasmStartup } from '../shim-core/startup.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 import * as thumbnail from '../saves/thumbnail.js';
 import * as reportEncoding from '../saves/report-frame-encoding.js';
@@ -930,6 +931,20 @@ describe('boot', () => {
     );
   });
 
+  it('reports a WASM allocation failure over the already attached game bridge', async () => {
+    const { runtime } = await start();
+    beginWasmStartup(runtime).fail(new RangeError('WebAssembly.Memory(): could not allocate memory'));
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'error',
+        payload: {
+          code: 'runtime-out-of-memory',
+          message: 'The browser could not allocate enough memory to start the game.',
+        },
+      }),
+    );
+  });
+
   it('applies valid designs once and returns the same revision', async () => {
     const { metrics } = await start();
     bridge.onMessage!(
@@ -1619,6 +1634,28 @@ describe('boot', () => {
     expect(bridge.send).toHaveBeenCalledWith(
       expect.objectContaining({ t: 'error', payload: expect.objectContaining({ code: 'boot_failed' }) }),
     );
+  });
+
+  it('rejects pending scene requests when mounting fails', async () => {
+    vi.useFakeTimers();
+    try {
+      const { module } = createCounterGame();
+      const sceneRejected = vi.fn();
+      module.mount = async (host) => {
+        void host.scenes!.list().catch(sceneRejected);
+        throw new Error('mount failed');
+      };
+      const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+      bridge.onMessage!(message('hello', { ...hello().payload, capabilities: ['scenes'] }));
+
+      await expect(pending).rejects.toThrow('mount failed');
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(sceneRejected).toHaveBeenCalledWith(new Error('Scene service closed'));
+      expect(bridge.close).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('disposes a mounted game when later boot initialization fails', async () => {

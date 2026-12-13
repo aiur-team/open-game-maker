@@ -49,7 +49,16 @@ function ready(id = 'ready-1', portable?: unknown): Envelope<'ready', unknown> {
 function harness(
   role: () => 'owner' | 'editor' | 'player' | 'watcher',
   options: Partial<
-    Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'ownedData' | 'readyTimeoutMs'>
+    Pick<
+      HostBridgeOptions,
+      | 'monitorIntervalMs'
+      | 'now'
+      | 'onFatal'
+      | 'onSceneStartupProgress'
+      | 'onTextEntry'
+      | 'ownedData'
+      | 'readyTimeoutMs'
+    >
   > = {},
   captureUnavailable = false,
   captureResponse?: unknown,
@@ -86,6 +95,14 @@ function harness(
               }
             : { ...(captureResponse as object), replyTo: message.id }
         ) as R;
+      if (message.t === 'lifecycle.suspend')
+        return (captureResponse ?? {
+          v: 1,
+          id: 'suspend-1',
+          t: 'lifecycle.suspend.ack',
+          payload: {},
+          replyTo: message.id,
+        }) as R;
       if (message.t === 'report.capture')
         return {
           v: 1,
@@ -162,7 +179,52 @@ function harness(
 
 afterEach(() => vi.useRealTimers());
 
+it('replies to a startup text-entry request immediately and resumes waiting for ready', () => {
+  vi.useFakeTimers();
+  const onTextEntry = vi.fn<NonNullable<HostBridgeOptions['onTextEntry']>>();
+  const onFatal = vi.fn();
+  const { bridge, inbound, sent } = harness(() => 'owner', { onTextEntry, onFatal, readyTimeoutMs: 10 });
+  const pause = vi.fn();
+  bridge.on('host.pause', pause);
+  const request = { v: 1, id: 'name', t: 'host.textEntry.open', payload: { kind: 'name', maxLength: 12 } };
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledWith({ kind: 'name', maxLength: 12 }, expect.any(Function));
+  inbound({ v: 1, id: 'pause-during-entry', t: 'host.pause', payload: {} });
+  expect(pause).not.toHaveBeenCalled();
+
+  vi.advanceTimersByTime(60_000);
+  expect(onFatal).not.toHaveBeenCalled();
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledOnce();
+  onTextEntry.mock.calls[0]![1]('KEV');
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledOnce();
+  const replies = sent.filter((envelope) => envelope.t === 'host.textEntry.result');
+  const result = expect.objectContaining({ replyTo: 'name', payload: { value: 'KEV' } });
+  expect(replies).toEqual([result, result]);
+  inbound({ v: 1, id: 'pause-after-entry', t: 'host.pause', payload: {} });
+  expect(pause).toHaveBeenCalledOnce();
+
+  vi.advanceTimersByTime(10);
+  expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+  bridge.close();
+});
+
 describe('HostBridge', () => {
+  it('returns scene requests while the game is still mounting', () => {
+    const { bridge, sent } = harness(() => 'owner');
+    const id = bridge.sendTracked('scenes.result', { requestId: 'scene-1', ok: true, kind: 'list', scenes: [] });
+    expect(id).toEqual(expect.any(String));
+    expect(sent).toEqual([
+      expect.objectContaining({
+        id,
+        t: 'scenes.result',
+        payload: { requestId: 'scene-1', ok: true, kind: 'list', scenes: [] },
+      }),
+    ]);
+    bridge.close();
+  });
+
   it.each([false, true])(
     'drops reserved Start and keeps valid pad bindings with private play %s',
     async (ownedData) => {
@@ -229,7 +291,13 @@ describe('HostBridge', () => {
     await test.bridge.whenReady;
     const id = test.bridge.sendTracked('design.apply', { rev: 3, doc: {}, patches: [] });
     expect(id).toBe(test.sent[0]?.id);
-    test.inbound({ v: 1, id: 'reply', replyTo: id, t: 'design.applied', payload: { rev: 3, result: 'live' } });
+    test.inbound({
+      v: 1,
+      id: 'reply',
+      replyTo: id,
+      t: 'design.applied',
+      payload: { rev: 3, result: 'live' },
+    });
     expect(applied).toHaveBeenCalledWith({ rev: 3, result: 'live' }, id);
     test.bridge.close();
   });
@@ -468,6 +536,36 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
+  it('waits for the matching suspend acknowledgement within the portable flush budget', async () => {
+    const { bridge, inbound, requests, requestTimeouts } = harness(() => 'player');
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).resolves.toBeUndefined();
+      expect(requests.at(-1)).toMatchObject({ t: 'lifecycle.suspend', payload: {} });
+      expect(requestTimeouts.at(-1)).toBe(250);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  it('rejects an acknowledgement for a different suspend request', async () => {
+    const { bridge, inbound } = harness(() => 'player', {}, false, {
+      v: 1,
+      id: 'other-ack',
+      replyTo: 'another-request',
+      t: 'lifecycle.suspend.ack',
+      payload: {},
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).rejects.toThrow('Suspend was not acknowledged');
+    } finally {
+      bridge.close();
+    }
+  });
+
   it('requests a screenshot from the running game', async () => {
     const { bridge, inbound, requests } = harness(() => 'player');
     inbound(ready());
@@ -480,6 +578,8 @@ describe('HostBridge', () => {
   it('keeps private play restrictions when called through the low-level bridge', async () => {
     const { bridge, inbound, requests, sent, sentHello } = harness(() => 'owner', { ownedData: true });
     expect(sentHello.payload).toMatchObject({ capabilities: [OWNED_DATA_PLAY] });
+    expect(bridge.send('report.capture', {})).toBe(false);
+    expect(bridge.send('mode.set', { mode: 'edit' })).toBe(false);
     inbound(ready());
     await bridge.whenReady;
 
@@ -509,6 +609,31 @@ describe('HostBridge', () => {
     await bridge.whenReady;
     await expect(bridge.captureSave()).rejects.toThrow('The game could not communicate with the app.');
     bridge.close();
+  });
+
+  it('fails private startup safely while a text-entry request is open', async () => {
+    const onTextEntry = vi.fn();
+    const onFatal = vi.fn();
+    const { bridge, inbound } = harness(() => 'player', { ownedData: true, onTextEntry, onFatal });
+    const onError = vi.fn();
+    bridge.onError(onError);
+    try {
+      inbound({ v: 1, id: 'name', t: 'host.textEntry.open', payload: { kind: 'name', maxLength: 12 } });
+      expect(onTextEntry).toHaveBeenCalledOnce();
+      inbound({
+        v: 1,
+        id: 'error-1',
+        t: 'error',
+        payload: { code: 'boot_failed', message: 'synthetic game error detail' },
+      });
+
+      const failure = { code: 'owned-data-frame', message: 'The game could not communicate with the app.' };
+      expect(onFatal).toHaveBeenCalledExactlyOnceWith(failure);
+      expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+      await expect(bridge.whenReady).rejects.toThrow('closed');
+    } finally {
+      bridge.close();
+    }
   });
 
   it.each([false, true])('filters saved thumbnails only in private play (%s)', async (ownedData) => {
@@ -608,15 +733,23 @@ describe('HostBridge', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it('disposes a frame after a terminal runtime-unsupported failure', async () => {
-    const code = 'runtime-unsupported';
+  it.each([
+    { code: 'runtime-unsupported', ownedData: false },
+    { code: 'runtime-out-of-memory', ownedData: false },
+    { code: 'runtime-unsupported', ownedData: true },
+    { code: 'runtime-out-of-memory', ownedData: true },
+  ])('disposes a frame after $code (private play: $ownedData)', async ({ code, ownedData }) => {
     const onFatal = vi.fn();
-    const { bridge, close, inbound } = harness(() => 'owner', { onFatal });
+    const { bridge, close, inbound } = harness(() => 'owner', { onFatal, ownedData });
     const onError = vi.fn();
     bridge.onError(onError);
-    inbound({ v: 1, id: 'runtime-failure', t: 'error', payload: { code, message: 'missing capability' } });
-    expect(onError).toHaveBeenCalledWith({ code, message: 'missing capability' });
-    expect(onFatal).toHaveBeenCalledOnce();
+    const failure = { code, message: 'runtime failure detail' };
+    inbound({ v: 1, id: 'runtime-failure', t: 'error', payload: failure });
+    const reported = ownedData
+      ? { code: 'owned-data-frame', message: 'The game could not communicate with the app.' }
+      : failure;
+    expect(onError).toHaveBeenCalledExactlyOnceWith(reported);
+    expect(onFatal).toHaveBeenCalledExactlyOnceWith(reported);
     expect(close).toHaveBeenCalledOnce();
     await expect(bridge.whenReady).rejects.toMatchObject({ code: 'closed' });
   });
@@ -638,6 +771,133 @@ describe('HostBridge', () => {
     expect(onFatal).not.toHaveBeenCalled();
     vi.advanceTimersByTime(11);
     expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+  });
+
+  it('keeps waiting while scene reads complete during startup, including unavailable scenes', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    const onSceneStartupProgress = vi.fn();
+    const { bridge, inbound } = harness(() => 'owner', { readyTimeoutMs: 10, onFatal, onSceneStartupProgress });
+    for (let index = 1; index <= 5; index++) {
+      vi.advanceTimersByTime(8);
+      bridge.send('scenes.result', { requestId: `scene-${index}`, ok: false });
+    }
+    expect(onFatal).not.toHaveBeenCalled();
+    inbound(ready());
+    bridge.send('scenes.result', { requestId: 'scene-after-ready', ok: false });
+    vi.advanceTimersByTime(20);
+    expect(onFatal).not.toHaveBeenCalled();
+    expect(onSceneStartupProgress).toHaveBeenCalledTimes(5);
+    bridge.close();
+  });
+
+  it('still times out when startup repeatedly retries an unavailable scene', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    const onSceneStartupProgress = vi.fn();
+    const { bridge } = harness(() => 'owner', { readyTimeoutMs: 10, onFatal, onSceneStartupProgress });
+    for (let index = 0; index < 1008; index++) {
+      vi.advanceTimersByTime(1);
+      bridge.send('scenes.result', { requestId: `scene-${index}`, ok: false });
+    }
+    vi.advanceTimersByTime(5);
+    expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+    expect(onSceneStartupProgress).toHaveBeenCalledTimes(1_000);
+    bridge.close();
+  });
+
+  it.each(['success', 'mixed', 'repeated-read'] as const)('bounds repeated %s scene results during startup', (kind) => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    let now = 0;
+    const { bridge } = harness(() => 'owner', { readyTimeoutMs: 10, onFatal, now: () => now });
+    for (let index = 0; index <= 14; index++) {
+      now = index * 10_000;
+      vi.advanceTimersByTime(8);
+      if (onFatal.mock.calls.length > 0) break;
+      bridge.send(
+        'scenes.result',
+        kind === 'mixed' && index % 2 === 0
+          ? { requestId: `scene-${index}`, ok: false }
+          : kind === 'repeated-read'
+            ? {
+                requestId: `scene-${index}`,
+                ok: true,
+                kind: 'read',
+                head: {
+                  rev: 1,
+                  doc: {
+                    schemaVersion: 1,
+                    game: 'game',
+                    scene: 'room',
+                    packAdapter: 'models-3d',
+                    layers: {},
+                    objects: {},
+                    hd2d: {},
+                  },
+                },
+              }
+            : { requestId: `scene-${index}`, ok: true, kind: 'list', scenes: [] },
+      );
+    }
+    expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+    bridge.close();
+  });
+
+  it('allows a large pool to keep making progress beyond two minutes', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    let now = 0;
+    const { bridge, inbound } = harness(() => 'owner', { readyTimeoutMs: 10, onFatal, now: () => now });
+    for (let index = 0; index < 20; index++) {
+      now = index * 10_000;
+      vi.advanceTimersByTime(8);
+      bridge.send('scenes.result', {
+        requestId: `scene-${index}`,
+        ok: true,
+        kind: 'read',
+        head: {
+          rev: 1,
+          doc: {
+            schemaVersion: 1,
+            game: 'game',
+            scene: `scene-${index}`,
+            packAdapter: 'models-3d',
+            layers: {},
+            objects: {},
+            hd2d: {},
+          },
+        },
+      });
+    }
+    expect(onFatal).not.toHaveBeenCalled();
+    inbound(ready());
+    bridge.close();
+  });
+
+  it('lets a finite batch of unavailable scenes finish before startup fallback', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    const { bridge, inbound } = harness(() => 'owner', { readyTimeoutMs: 30, onFatal });
+    for (let index = 0; index < 48; index++) {
+      vi.advanceTimersByTime(8);
+      bridge.send('scenes.result', { requestId: `scene-${index}`, ok: false });
+    }
+    expect(onFatal).not.toHaveBeenCalled();
+    inbound(ready());
+    bridge.close();
+  });
+
+  it('times out sustained slow scene failures even before the failure count is exhausted', () => {
+    vi.useFakeTimers();
+    const onFatal = vi.fn();
+    const { bridge } = harness(() => 'owner', { readyTimeoutMs: 30_000, onFatal });
+    for (let index = 0; index < 20; index++) {
+      vi.advanceTimersByTime(8_000);
+      bridge.send('scenes.result', { requestId: `scene-${index}`, ok: false });
+    }
+    expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+    bridge.close();
   });
 
   it('still disposes after an error callback throws', () => {

@@ -1,11 +1,13 @@
 import { access, open } from 'node:fs/promises';
 import { join } from 'node:path';
 import { schema } from '@ogm/db';
-import { ImageSlots, type SlotId, type ViewportId } from '@ogm/contracts';
+import { ImageSlots, uiLibraryPathSchema, type SlotId, type ViewportId } from '@ogm/contracts';
 import { buildDir, isComplete } from '@ogm/games-host/layout';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import type { AppDeps } from '../app/types.js';
 import type { DisplayImage } from '../builds/display-images.js';
+import { hasDeclaredUiLibrary } from '../builds/ui-library.js';
+import { findGrantableBuild } from '../artifacts/authorized-grant.js';
 import { canAccessDraft, issueGrant } from '../artifacts/grants.js';
 import { currentPublishedBuild } from '../artifacts/published.js';
 import type { Principal } from '@ogm/contracts';
@@ -45,7 +47,10 @@ async function readDisplayFile(path: string): Promise<Record<string, unknown> | 
   }
 }
 
-async function manifestMedia(directory: string): Promise<{
+async function manifestMedia(
+  directory: string,
+  includeUiLibrary: boolean,
+): Promise<{
   logo?: string;
   logoInArt?: boolean;
   genres?: string[];
@@ -57,6 +62,7 @@ async function manifestMedia(directory: string): Promise<{
   pending?: boolean;
   loading?: { portrait?: string; landscape: string };
   loadingMusic?: string;
+  uiLibrary?: string;
 }> {
   try {
     const sidecar = await readDisplayFile(join(directory, '.ogm-display.json'));
@@ -79,6 +85,7 @@ async function manifestMedia(directory: string): Promise<{
       sharedUrls?: Record<string, string>;
       loading?: unknown;
       loadingMusic?: unknown;
+      uiLibrary?: unknown;
     };
     const logo = manifest.logo;
     const { genres, description, tags } = manifest;
@@ -99,6 +106,9 @@ async function manifestMedia(directory: string): Promise<{
       typeof loadingMusic === 'string' &&
       /^media\/[a-zA-Z0-9_-]+\.mp3$/u.test(loadingMusic) &&
       (await exists(join(directory, loadingMusic)));
+    const uiLibrary = uiLibraryPathSchema.safeParse(manifest.uiLibrary);
+    const uiLibraryValid =
+      includeUiLibrary && uiLibrary.success && (await hasDeclaredUiLibrary(directory, uiLibrary.data));
     const images =
       sidecar?.pending === true
         ? undefined
@@ -112,6 +122,7 @@ async function manifestMedia(directory: string): Promise<{
         : {}),
       ...(typeof manifest.logoInArt === 'boolean' ? { logoInArt: manifest.logoInArt } : {}),
       ...(loadingMusicValid ? { loadingMusic } : {}),
+      ...(uiLibraryValid ? { uiLibrary: uiLibrary.data } : {}),
       ...(typeof logo === 'string' &&
       /^media\/[a-zA-Z0-9_-]+\.(png|webp|svg)$/u.test(logo) &&
       (await exists(join(directory, logo)))
@@ -180,6 +191,8 @@ export async function gameMedia(
         loadingUrls?: { portrait?: string; landscape: string };
         loadingImages?: { portrait?: DisplayImage; landscape: DisplayImage };
         loadingMusicUrl?: string;
+        uiLibrary?: string;
+        uiLibraryBuildId?: string;
         choices?: { genre: string[] };
         tagline?: string;
         tags?: string[];
@@ -210,7 +223,7 @@ export async function gameMedia(
           const [cover, trailer, manifest] = await Promise.all([
             exists(join(directory, 'media/thumbnail.png')),
             completeBuildTrailerFile(directory),
-            manifestMedia(directory),
+            manifestMedia(directory, owner),
           ]);
           const origin = viewer ? '/api/v1/artifacts/media' : deps.config.gamesOrigin.replace(/\/$/, '');
           let grant: string | undefined;
@@ -304,6 +317,9 @@ export async function gameMedia(
             gameId,
             {
               // The web gates tile art on logoUrl/coverUrl (the image objects only add srcsets), so both stay.
+              ...(manifest.uiLibrary && findGrantableBuild(deps, gameId, buildId)
+                ? { uiLibrary: manifest.uiLibrary, uiLibraryBuildId: buildId }
+                : {}),
               ...(manifest.logoInArt !== undefined ? { logoInArt: manifest.logoInArt } : {}),
               ...(manifest.logo
                 ? {

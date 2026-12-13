@@ -49,6 +49,14 @@ Build the layout as a scene document with the set adapter (`gm scene pull <game>
 are assembled, not placed"). Placeholders are fine; scale is not optional. Play it with `gm run` and walk the critical
 path: can you see where to go from every room entrance? Fix the layout before dressing.
 
+When a game uses approved saved scenes at runtime, pull each scene from the game daemon's shared scene store and check
+that the working copy's `baseRev` and document are the approved revision; `gm scene pull` returns the latest head.
+Commit a source `scene-pool.v1.json` as `{ "version": 1, "scenes": [{ "rev": <baseRev>, "doc": <doc> }] }` and make
+the game build copy it to the artifact root (for a Vite game, `public/scene-pool.v1.json` does this). Keep each document
+unchanged, including a retired game slug or verified fork source. Scene IDs must be unique, revisions positive, and the
+file at most 2 MiB and 1,000 scenes. The game can call `host.scenes.list()` and `read(ref)` when available, and must
+handle an empty pool or a rejected read. Publish a new build to change the player pool.
+
 ## 3. Dress
 
 For playable rooms, follow [purposeful room dressing](references/scene-dressing.md): purpose, budgets, grouped props and complete set pieces, then run its scripted audit and compare a phone still to the reference. For natural environments, follow [references/dressing.md](references/dressing.md): terrain through the set's autotiler, then decals, scatter,

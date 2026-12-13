@@ -13,6 +13,7 @@ import { flushQueue, installErrorCapture } from './features/bug-report';
 import { installTextScale } from './features/settings/text-scale';
 import { installTelemetry } from './features/telemetry/telemetry';
 import { initFocus, startGamepadPoller } from './lib/input';
+import { watchPlayDocument } from './routes/game/play-document';
 import './tokens.css';
 import './app/chrome.css';
 import './app/reviews.css';
@@ -21,6 +22,7 @@ applyHashRedirect();
 installTextScale();
 
 const router = createAppRouter();
+watchPlayDocument(router, new URL(window.location.href), () => window.location.reload());
 installTestHook(router);
 registerServiceWorker();
 if (import.meta.env.PROD) watchForNewDeploy();

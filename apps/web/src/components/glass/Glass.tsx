@@ -18,7 +18,7 @@ const classes = (...items: (string | undefined | false)[]) => items.filter(Boole
 
 type ButtonProps = ComponentPropsWithRef<'button'> & {
   tone?: Tone;
-  size?: Size;
+  size?: Size | 'sheet';
   /** Size a large button like the default pill on short landscape screens. */
   compactLandscape?: boolean;
   block?: boolean;
@@ -141,11 +141,17 @@ export function GlassPane({ strong, tint, surface, className, ...props }: PanePr
 export function GlassSheet({
   className,
   placement = 'inset',
+  modalTitleId,
   ...props
-}: ComponentPropsWithRef<'div'> & { placement?: 'inset' | 'bottom' }) {
+}: ComponentPropsWithRef<'div'> & {
+  placement?: 'inset' | 'bottom';
+  /** Mark a sheet with its own keyboard navigation as modal, using the visible title. */
+  modalTitleId?: string;
+}) {
   return (
     <GlassPane
       {...props}
+      {...(modalTitleId ? { role: 'dialog', 'aria-modal': true, 'aria-labelledby': modalTitleId } : {})}
       strong
       className={classes('ogm-glass-sheet', placement === 'bottom' && 'ogm-bottom', className)}
     />
@@ -173,8 +179,23 @@ export function GlassStatus({ tone, emblem, size, className, ...props }: StatusP
   );
 }
 
-export function GlassRow({ className, ...props }: HTMLAttributes<HTMLDivElement>) {
-  return <div {...props} className={classes('ogm-glass-row', className)} />;
+export function GlassRow({
+  className,
+  size,
+  material,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { size?: 'sm'; material?: 'card' }) {
+  return (
+    <div
+      {...props}
+      className={classes(
+        'ogm-glass-row',
+        size === 'sm' && 'ogm-row-sm',
+        material === 'card' && 'ogm-row-card',
+        className,
+      )}
+    />
+  );
 }
 
 type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'aria-checked' | 'onChange'> & {
@@ -210,12 +231,14 @@ type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   label: string;
   as?: 'div' | 'span';
   tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
+  size?: 'md' | 'lg';
 };
 export function GlassProgress({
   value,
   label,
-  as: Element = 'div',
   tone = 'work',
+  size = 'md',
+  as: Element = 'div',
   className,
   ...props
 }: ProgressProps) {
@@ -228,7 +251,7 @@ export function GlassProgress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      className={classes('ogm-glass-progress', `ogm-progress-${tone}`, className)}
+      className={classes('ogm-glass-progress', `ogm-progress-${tone}`, size === 'lg' && 'ogm-progress-lg', className)}
     >
       <span style={{ width: `${percent}%` }} />
     </Element>

@@ -20,8 +20,12 @@ export function useActivityGames() {
   const allGames = useAdminReviewGames(creatorId, Boolean(creatorId && admin));
   const jobs = useMyJobs(Boolean(creatorId));
   const own = jobs.isError ? [] : jobs.games.filter((game) => game.ownerId === creatorId);
-  const visible: { id: string; title?: string }[] = creatorId ? (admin ? (allGames.data?.games ?? own) : own) : [];
-  const games = visible.map(({ id, title }) => ({ id, title: title ?? id }));
+  const visible: { id: string; title?: string; slug?: string | null; coverUrl?: string | null }[] = creatorId
+    ? admin
+      ? (allGames.data?.games ?? own)
+      : own
+    : [];
+  const games = visible.map(({ id, title, slug, coverUrl }) => ({ id, title: title ?? id, slug, coverUrl }));
   return { session, creatorId, admin, allGames, jobs, games };
 }
 

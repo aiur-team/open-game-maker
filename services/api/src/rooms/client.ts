@@ -7,6 +7,7 @@ type CreateRelayRoom = {
   buildId: string;
   ownerId: string;
   maxPlayers: number;
+  initialPhase?: 'playing' | 'editing';
   protocol?: 1 | 2;
   teams?: 'none' | 'alternate';
   spectators?: 'off' | 'on';
@@ -68,6 +69,7 @@ export async function relayRoomOptions(
   spectators: string;
   pauseOnDisconnect: boolean;
   rulesetHash: string;
+  ownerCanRejoin: boolean;
 } | null> {
   let response: Response;
   try {
@@ -90,6 +92,7 @@ export async function relayRoomOptions(
     spectators?: unknown;
     pauseOnDisconnect?: unknown;
     rulesetHash?: unknown;
+    ownerCanRejoin?: unknown;
   } | null;
   if (
     !value ||
@@ -98,7 +101,8 @@ export async function relayRoomOptions(
     typeof value.teams !== 'string' ||
     typeof value.spectators !== 'string' ||
     typeof value.pauseOnDisconnect !== 'boolean' ||
-    typeof value.rulesetHash !== 'string'
+    typeof value.rulesetHash !== 'string' ||
+    (value.ownerCanRejoin !== undefined && typeof value.ownerCanRejoin !== 'boolean')
   )
     throw new HttpError(502, 'rooms_invalid_response');
   return {
@@ -108,6 +112,7 @@ export async function relayRoomOptions(
     spectators: value.spectators,
     pauseOnDisconnect: value.pauseOnDisconnect,
     rulesetHash: value.rulesetHash,
+    ownerCanRejoin: value.ownerCanRejoin ?? true,
   };
 }
 

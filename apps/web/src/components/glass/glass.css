@@ -102,8 +102,20 @@
     padding: 0 22px;
   }
 }
+.ogm-glass-button.ogm-size-sheet {
+  min-height: var(--ogm-pill-lg);
+  padding: 0 32px;
+  font: 600 calc(22px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .ogm-glass-button.ogm-size-sheet {
+    min-height: var(--ogm-pill-md);
+    padding: 0 26px;
+    font: var(--ogm-component-button-font);
+  }
+}
 .ogm-glass-button.ogm-button-label-body {
-  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.35 var(--ogm-font-body);
+  font: var(--ogm-component-button-body-font);
 }
 .ogm-glass-button.ogm-shape-card {
   border-radius: var(--ogm-radius-lg);
@@ -121,7 +133,6 @@
   display: flex;
   width: 100%;
 }
-
 .ogm-tone-go,
 .ogm-accent-go {
   --ogm-action-color: var(--ogm-role-go);
@@ -271,6 +282,11 @@
   -webkit-backdrop-filter: var(--ogm-glass-blur);
   backdrop-filter: var(--ogm-glass-blur);
 }
+.ogm-card-surface {
+  --ogm-card-surface-fill: var(--card-fill, var(--ogm-component-card-fill-fallback));
+  --ogm-card-surface-fill-hi: var(--card-fill-hi, var(--ogm-component-card-fill-hi-fallback));
+  --ogm-card-surface-gloss: var(--card-gloss, var(--ogm-component-card-gloss-fallback));
+}
 .ogm-glass-pane::before,
 .ogm-glass-menu-item.ogm-menu-glossy::before {
   position: absolute;
@@ -372,6 +388,19 @@
   background: var(--ogm-component-row-fill);
   text-align: left;
 }
+.ogm-glass-row.ogm-row-sm {
+  min-height: 44px;
+  gap: 8px;
+  padding-block: 4px;
+  background: var(--ogm-glass-gloss), var(--ogm-component-row-fill);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+}
+
+.ogm-glass-row.ogm-row-card {
+  position: relative;
+  border-color: transparent;
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
+}
 .ogm-glass-input {
   width: 100%;
   height: var(--ogm-pill-md);
@@ -425,6 +454,9 @@ textarea.ogm-glass-input {
   border-radius: var(--ogm-component-bar-radius);
   background: var(--ogm-component-progress-track);
 }
+.ogm-glass-progress.ogm-progress-lg {
+  height: 10px;
+}
 .ogm-glass-progress > span {
   display: block;
   height: 100%;
@@ -450,6 +482,18 @@ textarea.ogm-glass-input {
   background: var(--ogm-component-tag-fill);
   font: var(--ogm-component-tag-font);
 }
+.ogm-glass-tag.ogm-tag-sm {
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding-inline: 6px;
+  border: 0;
+  border-radius: var(--ogm-radius-pill);
+  color: var(--ogm-ink-ink);
+  background: var(--ogm-component-row-fill);
+  font: 800 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+}
+
 .ogm-glass-menu-item {
   cursor: pointer;
   font: var(--ogm-component-menu-font);
@@ -799,6 +843,10 @@ textarea.ogm-glass-input {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ogm-glass-segmented.ogm-segment-icons {
+  flex: none;
+  padding: 3px;
+}
 .ogm-glass-segmented.ogm-segment-icons > button {
   display: grid;
   width: var(--ogm-orb-sm);
@@ -1031,6 +1079,38 @@ textarea.ogm-glass-input {
 }
 .ogm-option-icon {
   color: var(--ogm-action-color);
+}
+.ogm-glass-option.ogm-option-device {
+  min-height: 150px;
+  gap: 10px;
+  padding: 14px 8px;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+}
+.ogm-option-device::before {
+  background: var(--ogm-component-rim);
+}
+.ogm-option-device .ogm-option-icon {
+  color: inherit;
+}
+.ogm-option-device .ogm-glass-status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  height: 22px;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']) {
+  opacity: 1;
+  cursor: default;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) {
+  opacity: 0.55;
+}
+.ogm-option-device:is(:disabled, [aria-disabled='true']):has(.ogm-glass-status) .ogm-option-icon {
+  color: var(--ogm-ink-muted);
+}
+.ogm-option-device:focus {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
 }
 .ogm-glass-option.ogm-option-catalogue {
   min-height: 92px;
@@ -1287,8 +1367,13 @@ div.ogm-choice-picture {
 }
 .ogm-glass-button:not(.ogm-embedded, .ogm-tone-ghost)::after,
 .ogm-glass-orb::after,
+.ogm-glass-row.ogm-row-card::after,
 .ogm-glass-segmented:is(.ogm-segment-glass-rim, .ogm-segment-glossy, .ogm-segment-icons)::after,
-.ogm-glass-select::after {
+.ogm-glass-select::after,
+.ogm-work-card-illustrated::after,
+.ogm-work-card-activity::after,
+.ogm-work-card-board::after,
+.ogm-work-card-build-order::after {
   position: absolute;
   inset: calc(-1 * var(--ogm-component-rim-width));
   content: '';
@@ -1385,6 +1470,33 @@ div.ogm-choice-picture {
   border-right: 2px solid var(--ogm-ink-ink-2);
   border-bottom: 2px solid var(--ogm-ink-ink-2);
   transform: translateY(-70%) rotate(45deg);
+}
+.ogm-glass-select[data-appearance='scope'] {
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-glass-gloss), var(--ogm-component-activity-scope-fill);
+}
+.ogm-glass-select[data-appearance='scope'] > select {
+  min-width: 0;
+  height: 46px;
+  padding-inline: 12px 32px;
+  overflow: hidden;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) var(--ogm-font-display);
+  text-overflow: ellipsis;
+}
+.ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image {
+  position: absolute;
+  inset: 3px auto auto 4px;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--ogm-radius-pill);
+  object-fit: cover;
+  pointer-events: none;
+}
+.ogm-glass-select[data-appearance='scope'] .ogm-glass-select-image + select {
+  padding-inline-start: 52px;
+}
+.ogm-glass-select[data-appearance='scope']::before {
+  right: 14px;
 }
 
 .ogm-glass-checkbox {

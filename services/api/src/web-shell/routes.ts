@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import { isReservedGameSlug } from '@ogm/contracts';
+import { crossOriginIsolationHeaders, isReservedGameSlug, requestsIsolatedGameShell } from '@ogm/contracts';
 
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { findVisibleGame } from '../games/games.js';
@@ -44,9 +44,10 @@ async function refreshShell(deps: AppDeps): Promise<string | undefined> {
 }
 
 const routes = new Hono<ApiBindings>().get('/*', async (c) => {
+  const url = new URL(c.req.url);
   let path: string;
   try {
-    path = decodeURI(new URL(c.req.url).pathname.replace(/^\/api\/v1\/web-shell/u, ''));
+    path = decodeURI(url.pathname.replace(/^\/api\/v1\/web-shell/u, ''));
   } catch {
     return c.text('Bad Request', 400, { 'Cache-Control': 'no-store' });
   }
@@ -72,22 +73,26 @@ const routes = new Hono<ApiBindings>().get('/*', async (c) => {
       }
     };
     if (
-      creatorPage(path, new URL(c.req.url).searchParams) ||
+      creatorPage(path, url.searchParams) ||
       (gamePath && !(directGame && visible(directGame.id))) ||
       (game && !visible(game.id))
     ) {
       return c.text('Forbidden', 403, shellHeaders);
     }
   }
-  // The preview serves its own HTML after this same authorization check.
-  if (c.req.header('Accept') === authorizationMediaType) return c.body(null, 204, shellHeaders);
+  const headers = {
+    ...shellHeaders,
+    ...(requestsIsolatedGameShell(path, url.searchParams) ? crossOriginIsolationHeaders : {}),
+  };
+  // The preview serves its own HTML with the same isolation policy after this authorization check.
+  if (c.req.header('Accept') === authorizationMediaType) return c.body(null, 204, headers);
 
   const deps = c.get('deps');
   const html = (await refreshShell(deps)) ?? shells.get(deps)?.html;
   if (html === undefined) return c.text('Application unavailable', 503, { 'Cache-Control': 'no-store' });
   return new Response(html, {
     status: 200,
-    headers: { ...shellHeaders, 'Content-Type': 'text/html; charset=utf-8' },
+    headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
   });
 });
 
