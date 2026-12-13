@@ -1,5 +1,8 @@
+import { QueryObserver } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { queryClient } from '../../../app/query';
+import { adminKeys } from '../../admin/api';
 import { getPublishPreview, getRollbackPreview, listReleases, publishRelease, rollbackRelease } from './api';
 
 describe('release requests', () => {
@@ -31,6 +34,33 @@ describe('release requests', () => {
     expect(fetchMock.mock.calls[4]?.[1]).toEqual(
       expect.objectContaining({ method: 'POST', body: JSON.stringify({ releaseId: 'release/one' }) }),
     );
+  });
+
+  it('refreshes the staff directory after publishing and rolling back', async () => {
+    const queryKey = [...adminKeys.games(), 'moderation-directory', 'admin', 'session'];
+    let publishedVersion: string | null = null;
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path.endsWith('/publish')) publishedVersion = '2.0.0';
+      if (path.endsWith('/rollback')) publishedVersion = '1.0.0';
+      return json({ version: publishedVersion });
+    });
+    const directory = new QueryObserver(queryClient, {
+      queryKey,
+      queryFn: async () => [{ publishedVersion }],
+      initialData: [{ publishedVersion }],
+      staleTime: Infinity,
+    });
+    const unsubscribe = directory.subscribe(() => {});
+    try {
+      await publishRelease('game', 'build', { summary: 'Boss room', items: [] });
+      expect(directory.getCurrentResult().data).toEqual([{ publishedVersion: '2.0.0' }]);
+
+      await rollbackRelease('game', 'older-release');
+      expect(directory.getCurrentResult().data).toEqual([{ publishedVersion: '1.0.0' }]);
+    } finally {
+      unsubscribe();
+      queryClient.removeQueries({ queryKey });
+    }
   });
 });
 

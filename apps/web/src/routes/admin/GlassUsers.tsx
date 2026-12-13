@@ -348,10 +348,16 @@ export function GlassUsers({
                 required
                 disabled={busy}
                 value={email}
-                onChange={(event) => setEmail(event.target.value)}
+                onChange={(event) => {
+                  setInviteOpen(true);
+                  setEmail(event.target.value);
+                }}
               />
             </label>
-            {segment(inviteRole, setInviteRole)}
+            {segment(inviteRole, (role) => {
+              setInviteOpen(true);
+              setInviteRole(role);
+            })}
           </GlassPane>
           {inviteError && !selected && <p role="alert">{inviteError}</p>}
           <GlassButton

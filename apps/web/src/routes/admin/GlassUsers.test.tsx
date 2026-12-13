@@ -96,6 +96,44 @@ it('keeps the landscape invite type independent and does not close a replacement
   expect(inviteMaker).toHaveAttribute('aria-pressed', 'true');
 });
 
+it.each(['email', 'role'])('keeps the invite visible in portrait when its %s was entered in landscape', (field) => {
+  const viewport = new EventTarget();
+  let landscape = true;
+  vi.stubGlobal('matchMedia', (query: string) => ({
+    matches: query.includes('orientation: landscape') && landscape,
+    addEventListener: viewport.addEventListener.bind(viewport),
+    removeEventListener: viewport.removeEventListener.bind(viewport),
+  }));
+  render(
+    <MemoryRouter>
+      <GlassUsers
+        users={[]}
+        currentEmail="owner@example.test"
+        busy={false}
+        onInvite={vi.fn()}
+        onChange={vi.fn()}
+        onRemove={vi.fn()}
+        onResend={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  const email = screen.getByRole('textbox', { name: 'Email' });
+  const maker = screen.getByRole('button', { name: 'Maker' });
+  if (field === 'email') fireEvent.change(email, { target: { value: 'new@example.test' } });
+  else fireEvent.click(maker);
+
+  act(() => {
+    landscape = false;
+    viewport.dispatchEvent(new Event('change'));
+  });
+
+  expect(screen.getByRole('heading', { name: 'Invite' })).toBeVisible();
+  if (field === 'email') expect(email).toHaveValue('new@example.test');
+  else expect(maker).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+  expect(screen.queryByRole('textbox', { name: 'Email' })).not.toBeInTheDocument();
+});
+
 it('places members and invited users in distinct shared glass lists', () => {
   render(
     <MemoryRouter>
