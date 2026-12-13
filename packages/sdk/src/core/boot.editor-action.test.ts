@@ -201,6 +201,7 @@ it('keeps transient arena state out of saved games and the last safe snapshot', 
   const mount = game.mount;
   let value = 0;
   let safe = true;
+  game.manifest.saves = true;
   game.manifest.editorPanels = [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }];
   game.mount = async (...args) => ({
     ...(await mount(...args)),
@@ -224,6 +225,11 @@ it('keeps transient arena state out of saved games and the last safe snapshot', 
   runtime.hooks.advanceTime(17);
   bridge.send.mockClear();
   bridge.onMessage!(message('lifecycle.pause', {}));
+  const suspend = message('lifecycle.suspend', {});
+  bridge.onMessage!(suspend);
+  expect(bridge.send).toHaveBeenCalledWith(
+    expect.objectContaining({ t: 'lifecycle.suspend.ack', replyTo: suspend.id }),
+  );
   expect(bridge.send.mock.calls.filter(([envelope]) => envelope.t === 'save.write')).toHaveLength(0);
   const duringArena = message('save.capture', {});
   bridge.onMessage!(duringArena);

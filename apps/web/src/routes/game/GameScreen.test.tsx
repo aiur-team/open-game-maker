@@ -8,6 +8,7 @@ import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { App } from '../../app/App';
 import { queryClient } from '../../app/query';
 import { bugContext } from '../../features/bug-report';
+import type { GameFrameController } from '../../features/editor/frame';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
 import { route as gameRoute } from './route';
@@ -83,7 +84,7 @@ const host = vi.hoisted(() => {
     camera: vi.fn(),
     captureReplay: vi.fn().mockResolvedValue(undefined),
     dispose: vi.fn(),
-    onEvent: vi.fn(() => vi.fn()),
+    onEvent: vi.fn<GameFrameController['onEvent']>(() => vi.fn()),
     onArenaError: vi.fn(
       (
         callback: (failure: {
@@ -388,6 +389,41 @@ function mockPublishedBuild() {
 }
 
 describe('GameScreen', () => {
+  it('sends play events with the registered branch and release from the authorized player launch', async () => {
+    session.capability = 'player';
+    const branchId = 'b_01K8Z6Y7X8P9Q0R1S2T3V4W5X7';
+    const releaseId = 'release_01K8Z6Y7X8P9Q0R1S2T3V4W5XA';
+    editorApi.getOptionalPublished.mockResolvedValue({
+      available: true,
+      modified: true,
+      value: { gameId: 'game', buildId: 'build', id: releaseId },
+    });
+    editorApi.getBuildDesign.mockResolvedValue({
+      rev: 0,
+      buildId: 'build',
+      branchId,
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
+    renderGame('/g/game?v=untrusted-alias');
+    await readyPlayFrame();
+    const fetch = vi.fn().mockResolvedValue(Response.json({ accepted: 3, rejected: 0, reasons: [] }));
+    vi.stubGlobal('fetch', fetch);
+
+    act(() => {
+      for (const [callback] of host.controller.onEvent.mock.calls) callback('checkpoint', {});
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/games/game/play-events',
+      expect.objectContaining({ method: 'POST', keepalive: true, credentials: 'include' }),
+    );
+    const { events } = JSON.parse(fetch.mock.lastCall?.[1].body);
+    expect(events).toContainEqual(
+      expect.objectContaining({ name: 'marker', marker: 'checkpoint', branchId, releaseId }),
+    );
+  });
+
   it('sets the menu report context for the mounted build and clears it on exit', async () => {
     const view = renderGame();
     await waitFor(() => expect(bugContext()).toMatchObject({ gameId: 'game', buildHash: 'build' }));
