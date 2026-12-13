@@ -11,6 +11,7 @@ import { bugContext } from '../../features/bug-report';
 import type { GameFrameController } from '../../features/editor/frame';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
+import { recordPlay } from './recordPlay';
 import { route as gameRoute } from './route';
 
 type MockFrameState = {
@@ -132,6 +133,7 @@ const host = vi.hoisted(() => {
 });
 
 vi.mock('../../features/editor/api', () => editorApi);
+vi.mock('./recordPlay', () => ({ recordPlay: vi.fn().mockResolvedValue(undefined) }));
 vi.mock('./player-saves', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./player-saves')>()),
   PlayerSaves: class {
@@ -459,16 +461,13 @@ describe('GameScreen', () => {
     expect(bugContext()).toEqual({});
   });
   it('lets QA load the owner draft while keeping edit mode unavailable', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}', { headers: { 'content-type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchSpy);
     session.userId = 'qa';
     session.platformRole = 'qa';
     editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'owner', canEdit: false });
     const { container } = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(editorApi.getDesignSnapshot).toHaveBeenCalledWith('game', 'main'));
-    await waitFor(() => expect(fetchSpy).toHaveBeenCalledWith('/api/v1/games/game/play', expect.anything()));
+    await waitFor(() => expect(recordPlay).toHaveBeenCalledWith('game', expect.any(AbortSignal)));
     expect(container.querySelector('.edit-workspace-chat')).toBeNull();
-    vi.unstubAllGlobals();
   });
   it('lets QA open the versions screen without edit access', async () => {
     session.userId = 'qa';
@@ -536,13 +535,10 @@ describe('GameScreen', () => {
     expect(screen.queryByRole('button', { name: 'Ask for a change' })).toBeNull();
   });
   it('does not record play when opening a nested screen', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}', { headers: { 'content-type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchSpy);
     renderGame('/g/game/versions');
     await screen.findByText('Versions');
     await waitFor(() => expect(editorApi.getGame).toHaveBeenCalled());
-    expect(fetchSpy).not.toHaveBeenCalledWith('/api/v1/games/game/play', expect.anything());
-    vi.unstubAllGlobals();
+    expect(recordPlay).not.toHaveBeenCalled();
   });
 
   it('keeps play-only users out of edit mode and disables edit actions', async () => {
@@ -1288,7 +1284,7 @@ describe('GameScreen', () => {
         expect.objectContaining({ build: 'published', buildId: 'build' }),
       ),
     );
-    const fetch = vi.fn(async () => Response.json({ newlyAwarded: true }));
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ newlyAwarded: true }));
     vi.stubGlobal('fetch', fetch);
 
     const onEvent = host.mountGameFrame.mock.lastCall![0]!.onEvent!;
@@ -1296,25 +1292,24 @@ describe('GameScreen', () => {
     await readyPlayFrame();
     onEvent('achievement', { op: 'progress', key: 'find-keys', value: 2 });
 
-    expect(fetch).toHaveBeenNthCalledWith(
-      1,
-      '/api/v1/games/game/achievements/award',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        body: JSON.stringify({ key: 'open-crypt', releaseId: 'release' }),
-      }),
-    );
-    expect(fetch).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/games/game/achievements/progress',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        body: JSON.stringify({ key: 'find-keys', value: 2, releaseId: 'release' }),
-      }),
-    );
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls.filter(([url]) => String(url).includes('/achievements/'))).toEqual([
+      [
+        '/api/v1/games/game/achievements/award',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'include',
+          body: JSON.stringify({ key: 'open-crypt', releaseId: 'release' }),
+        }),
+      ],
+      [
+        '/api/v1/games/game/achievements/progress',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'include',
+          body: JSON.stringify({ key: 'find-keys', value: 2, releaseId: 'release' }),
+        }),
+      ],
+    ]);
 
     published.unmount();
     fetch.mockClear();
@@ -1326,7 +1321,7 @@ describe('GameScreen', () => {
     );
 
     host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/achievements/'), expect.anything());
   });
 
   it('plays as published without writing achievements when release identity is incomplete', async () => {
@@ -1341,7 +1336,7 @@ describe('GameScreen', () => {
 
     host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
 
-    expect(fetch).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/achievements/'), expect.anything());
   });
 
   it.each(['/g/game?snapshot=captured', '/g/game?slice=1&build=build'])(
@@ -1358,7 +1353,7 @@ describe('GameScreen', () => {
 
       host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
 
-      expect(fetch).not.toHaveBeenCalled();
+      expect(fetch).not.toHaveBeenCalledWith(expect.stringContaining('/achievements/'), expect.anything());
     },
   );
 
