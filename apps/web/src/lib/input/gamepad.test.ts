@@ -63,6 +63,21 @@ describe('gamepad poller', () => {
     expect(keys).toEqual(['start:Enter']);
   });
 
+  it('maps a fresh Start press to Escape only while menus own navigation', () => {
+    input.setPlayMode(true);
+    setButton(9, true);
+    frame(0);
+    input.setPlayMode(false);
+    frame(16);
+    expect(keys).toEqual([]);
+    setButton(9, false);
+    frame(32);
+    setButton(9, true);
+    frame(48);
+    frame(64);
+    expect(keys).toEqual(['start:Escape']);
+  });
+
   it('clicks the focused button so A activates it like a real Enter', () => {
     const click = vi.fn();
     document.querySelector('#start')!.addEventListener('click', click);

@@ -10,6 +10,7 @@ import { describe, expect, it, vi } from 'vitest';
 import sharp from 'sharp';
 
 import { finishRun, publishStaged, stageArtifact, sweepBuilds } from '../../src/builds/publish.js';
+import { FsBaseDocSource } from '../../src/design/base-doc.js';
 import { getDesignRuntime } from '../../src/design/routes.js';
 import { appendTransaction, resolveBranch } from '../../src/design/store.js';
 import { BadArchive, untarGz } from '../../src/builds/untar.js';
@@ -141,6 +142,25 @@ describe('publishing a merged build', () => {
     } finally {
       await host.close();
     }
+  });
+
+  it('publishes and reloads a pinned manifest with legacy portable fields', async () => {
+    const { deps, app } = world();
+    completeRun(deps);
+    const dir = builtFiles();
+    const path = join(dir, 'manifest.json');
+    const manifest = JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>;
+    writeFileSync(path, JSON.stringify({ ...manifest, maxPlayers: null, assetBudgets: { lazy: { music: false } } }));
+
+    const response = await upload(app, archiveOf(dir));
+    expect(response.status).toBe(201);
+    const { buildId } = (await response.json()) as { buildId: string };
+    const source = new FsBaseDocSource(deps.config.gamesRoot);
+    expect(await source.manifest(ids.game, buildId)).toMatchObject({
+      id: manifest.id,
+      maxPlayers: undefined,
+      assetBudgets: undefined,
+    });
   });
 
   // Live Brotli of a game bundle took seconds on a loaded host and games missed their ready timeout (#1319).

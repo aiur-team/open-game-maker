@@ -26,7 +26,8 @@ function github(init: { pin?: string | null; fail?: boolean } = {}): InstanceGit
       if (init.fail === true) throw new Error('the App is not installed');
       return 'main';
     },
-    async readFile() {
+    async readFile(_repo, path) {
+      if (path !== 'vendor/core.json') return null;
       return init.pin === undefined ? JSON.stringify({ core: { sha: OLD } }) : init.pin;
     },
     async openPullWithPrefix() {

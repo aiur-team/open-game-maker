@@ -1,6 +1,7 @@
+import { readCapabilities, routeAsk, routeLabels } from '@ogm/game-repo-template';
+
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
 import { locateSkillPack } from '../../skills/pack.js';
-import { readCapabilities, routeAsk, routeLabels } from '../../skills/route.js';
 
 export const command: GmCommand = {
   name: 'skills route',

@@ -12,6 +12,10 @@ test('Start goes straight to the magic-link sent state', async ({ page }) => {
   await expect(page).toHaveURL(/\/signin\?next=%2Fall$/);
   const sendButton = page.getByRole('button', { name: 'Send sign-in link' });
   expect((await sendButton.boundingBox())!.height).toBeGreaterThanOrEqual(64);
+  const passkey = page.getByRole('button', { name: 'Use a passkey' });
+  await expect(passkey).toHaveCSS('background-color', 'rgb(242, 234, 214)');
+  await expect(passkey).toHaveCSS('color', 'rgb(29, 27, 22)');
+  await expect(passkey).toHaveAttribute('type', 'button');
   await page.getByLabel('Email').fill('kim@example.com');
   await sendButton.click();
   await expect(page.getByRole('heading', { name: 'Check your email' })).toBeVisible();

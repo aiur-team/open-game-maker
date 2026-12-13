@@ -24,6 +24,38 @@ it('constructs a network-off profile input without host credentials in the game 
   expect(env).toEqual({ PATH: '/bin', CODEX_HOME: profile, GIT_TERMINAL_PROMPT: '0' });
 });
 
+it('writes each sandbox path once when a checkout or npm cache overlaps another grant', () => {
+  const root = tempDir('fork-sandbox-');
+  const game = join(root, 'game');
+  const profile = join(game, '.gm', 'profile');
+  const cache = join(game, '.gm', 'npm-cache');
+  mkdirSync(profile, { recursive: true });
+  writePublishSandbox(profile, root, game, game, [], [cache], undefined, cache);
+  const config = readFileSync(join(profile, 'config.toml'), 'utf8');
+  for (const section of config.split(/\[permissions\.[^\]]+\.filesystem\]/).slice(1)) {
+    const entries = section.split('\n').filter((line) => line.startsWith('"'));
+    const keys = entries.map((line) => line.slice(0, line.indexOf(' = ')));
+    expect(new Set(keys).size).toBe(keys.length);
+    expect(entries).toContain(`${JSON.stringify(game)} = "write"`);
+    expect(entries).toContain(`${JSON.stringify(profile)} = "deny"`);
+    expect(entries).toContain(`${JSON.stringify(cache)} = "write"`);
+  }
+});
+
+it('keeps the checkout Git metadata read-only while allowing build output', () => {
+  const root = tempDir('fork-git-sandbox-');
+  const game = join(root, 'game');
+  const profile = join(game, '.gm', 'profile');
+  mkdirSync(profile, { recursive: true });
+  mkdirSync(join(game, '.git'));
+  writePublishSandbox(profile, root, game, game);
+  const config = readFileSync(join(profile, 'config.toml'), 'utf8');
+  for (const section of config.split(/\[permissions\.[^\]]+\.filesystem\]/).slice(1)) {
+    expect(section).toContain(`${JSON.stringify(game)} = "write"`);
+    expect(section).toContain(`${JSON.stringify(join(game, '.git'))} = "read"`);
+  }
+});
+
 it('runs an install in the real publish sandbox when sandboxing is available', ({ skip }) => {
   const root = tempDir('publish-install-integration-');
   const workRoot = join(root, 'publish');
@@ -71,6 +103,55 @@ it('hides the install profile through its denied publish parent without a nested
   expect(config).not.toContain(`${JSON.stringify(profile)} = "deny"`);
   expect(config).toContain(`${JSON.stringify(checkout)} = "write"`);
   expect(config).toContain(`${JSON.stringify(assets)} = "write"`);
+});
+
+it('omits redundant child masks and keeps masks inside reopened writable directories', () => {
+  const root = tempDir('publish-nested-masks-');
+  const profile = join(root, 'profile');
+  mkdirSync(profile);
+  const configRoot = join(root, '.config', 'ogm');
+  const history = join(configRoot, 'daemons', 'game', 'generated-asset-history');
+  const externalStore = join(root, 'external-store');
+  const workRoot = join(root, 'publish');
+  const checkout = join(workRoot, 'game');
+  const staging = join(workRoot, 'assets');
+  const protectedFile = join(staging, 'protected');
+  writePublishSandbox(profile, root, workRoot, checkout, [history, externalStore, protectedFile], [staging]);
+  const config = readFileSync(join(profile, 'config.toml'), 'utf8');
+  for (const section of config.split(/\[permissions\.[^\]]+\.filesystem\]/).slice(1)) {
+    expect(section).toContain(`${JSON.stringify(configRoot)} = "deny"`);
+    expect(section).not.toContain(`${JSON.stringify(history)} = "deny"`);
+    expect(section).toContain(`${JSON.stringify(externalStore)} = "deny"`);
+    expect(section).toContain(`${JSON.stringify(staging)} = "write"`);
+    expect(section).toContain(`${JSON.stringify(protectedFile)} = "deny"`);
+  }
+});
+
+it('limits npm installs to the npm cache without allowing writes to the pnpm store', ({ skip }) => {
+  const root = tempDir('publish-npm-sandbox-');
+  const workRoot = join(root, 'publish');
+  const profile = join(workRoot, 'job', 'profile');
+  const checkout = join(workRoot, 'job', 'game');
+  const store = join(root, 'store');
+  const cache = join(workRoot, 'job', 'npm-cache');
+  mkdirSync(profile, { recursive: true });
+  mkdirSync(checkout, { recursive: true });
+  mkdirSync(cache, { recursive: true });
+  writePublishSandbox(profile, root, workRoot, checkout, [], [cache], store, cache);
+  expect(readFileSync(join(profile, 'config.toml'), 'utf8')).toContain('[permissions.npminstall]');
+  const run = (script: string) =>
+    spawnSync(
+      'codex',
+      ['sandbox', '-P', 'npminstall', '--sandbox-state-disable-network', '-C', checkout, '--', 'sh', '-c', script],
+      {
+        env: publishSandboxEnv({ ...process.env, HOME: root }, profile),
+        encoding: 'utf8',
+        timeout: 30_000,
+      },
+    );
+  if (run('true').status !== 0) skip();
+  expect(run(`touch "${join(cache, 'cached')}"`).status).toBe(0);
+  expect(run(`touch "${join(store, 'outside-cache')}"`).status).not.toBe(0);
 });
 
 // #1548: pnpm 10 links every install into <store>/projects; a read-only store failed every publish with EROFS.

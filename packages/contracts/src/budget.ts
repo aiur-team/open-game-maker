@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { Id, IsoTime, MicroUsd } from './api.js';
-import { Confidence, SizeClass, Units } from './jobs.js';
+import { Confidence, CreateJobRequest, SizeClass, Units } from './jobs.js';
 
 const SizeClassKind = z.enum(['new_game', 'feature', 'repair']);
 
@@ -26,12 +26,23 @@ export const MemberBudgetStatus = BudgetStatus.omit({ remainingMicroUsd: true })
   units: Units,
   label: z.string(),
 });
-export const EstimateRequest = z.object({ gameId: Id, summary: z.string().min(1).max(2000) });
+export const EstimateRequest = z.object({
+  gameId: Id,
+  summary: z.string().min(1).max(2000),
+  complexity: CreateJobRequest.shape.complexity.optional(),
+});
 export const Estimate = z.object({
   sizeClass: SizeClass,
   rangeMicroUsd: z.tuple([MicroUsd, MicroUsd]),
   confidence: Confidence,
   fits: z.boolean(),
+  allowance: z
+    .object({
+      rangePercent: z.tuple([z.number().nonnegative(), z.number().nonnegative()]).nullable(),
+      remainingPercent: z.number().min(0).max(100),
+      overBalance: z.boolean(),
+    })
+    .optional(),
 });
 export const MemberEstimate = Estimate.omit({ rangeMicroUsd: true }).extend({ rangeUnits: z.tuple([Units, Units]) });
 export const SizeClassRow = z.object({
