@@ -3,11 +3,16 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { GameFrameOptions } from '@gm/host';
 import type { DesignDoc, GameManifest } from '@ogm/contracts/browser';
 
+import { startGamepadPoller } from '../../lib/input/gamepad';
 import { hidesHostPause, mountGameFrame, type GameFrameState } from './frame';
 
 afterEach(() => document.body.replaceChildren());
 
-function mount(onPauseRequest: (() => void) | null = vi.fn(), onRootRequest = vi.fn()) {
+function mount(
+  onPauseRequest: (() => void) | null = vi.fn(),
+  onRootRequest = vi.fn(),
+  { allowGamepadBack, manualAutoSave }: { allowGamepadBack?: () => boolean; manualAutoSave?: boolean } = {},
+) {
   const listeners = new Map<string, (payload: never) => void>();
   const stops = new Map<string, () => void>();
   const frame = {
@@ -32,6 +37,7 @@ function mount(onPauseRequest: (() => void) | null = vi.fn(), onRootRequest = vi
     buildId: 'build',
     mode: 'play',
     hostBack: true,
+    allowGamepadBack,
     onRootRequest,
     design: { rev: 0, doc: {} as DesignDoc },
     create: (value) => {
@@ -44,7 +50,12 @@ function mount(onPauseRequest: (() => void) | null = vi.fn(), onRootRequest = vi
   expect(options?.capabilities).toContain('host.back');
   expect(options?.capabilities.includes('host.pause')).toBe(onPauseRequest !== null);
   expect(options?.capabilities.includes('host.menuResume')).toBe(onPauseRequest !== null);
-  options?.onReady?.({ id: 'blobs', title: 'Blobs', inputs: { actions: {} } } as GameManifest, []);
+  options?.onReady?.(
+    { id: 'blobs', title: 'Blobs', inputs: { actions: {} } } as GameManifest,
+    [],
+    false,
+    manualAutoSave,
+  );
   const tell = (visible: boolean) => listeners.get('host.pause.visible')?.({ visible } as never);
   const tellBack = (enabled: boolean, label?: string) => listeners.get('host.back')?.({ enabled, label } as never);
   const requestPause = () => listeners.get('host.pause')?.({} as never);
@@ -75,6 +86,67 @@ it('relays pause requests only while the frame is mounted', () => {
   expect(stops.get('host.pause')).toHaveBeenCalledOnce();
   requestPause();
   expect(onPauseRequest).toHaveBeenCalledOnce();
+});
+
+it('publishes manual Auto save support and relays controller pause on the same frame', () => {
+  const { controller, onPauseRequest, options } = mount(vi.fn(), vi.fn(), { manualAutoSave: true });
+  expect(controller.state().manualAutoSave).toBe(true);
+  options!.onSystemButton!('pause', { deviceIndex: 0, button: 'start' });
+  expect(onPauseRequest).toHaveBeenCalledOnce();
+  controller.dispose();
+  options!.onSystemButton!('pause', { deviceIndex: 0, button: 'start' });
+  expect(onPauseRequest).toHaveBeenCalledOnce();
+});
+
+it('does not open pause again if the app already handled the same Start press as Escape', () => {
+  const { controller, onPauseRequest, options } = mount();
+  const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 9, value: Number(i === 9) }));
+  const callbacks: FrameRequestCallback[] = [];
+  const focused = document.createElement('button');
+  document.body.append(focused);
+  focused.focus();
+  const escape = vi.fn((event: KeyboardEvent) => event.preventDefault());
+  focused.addEventListener('keydown', escape, { once: true });
+  vi.stubGlobal('navigator', { getGamepads: () => [{ index: 0, buttons, axes: [] }] });
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => callbacks.push(callback));
+  const stop = startGamepadPoller();
+  try {
+    callbacks.shift()!(0);
+    expect(escape.mock.calls[0]?.[0].key).toBe('Escape');
+    options!.onSystemButton!('pause', { deviceIndex: 0, button: 'start' });
+    expect(onPauseRequest).not.toHaveBeenCalled();
+
+    buttons[9] = { pressed: false, value: 0 };
+    callbacks.shift()!(16);
+    buttons[9] = { pressed: true, value: 1 };
+    callbacks.shift()!(32);
+    options!.onSystemButton!('pause', { deviceIndex: 0, button: 'start' });
+    expect(onPauseRequest).toHaveBeenCalledOnce();
+  } finally {
+    stop();
+    vi.unstubAllGlobals();
+    controller.dispose();
+  }
+});
+
+it('sends a controller system Back only while both the game and embedding surface allow it', () => {
+  let menuOpen = false;
+  const { controller, frame, options, tellBack } = mount(vi.fn(), vi.fn(), { allowGamepadBack: () => !menuOpen });
+  const pressBack = () => options!.onSystemButton!('back', { deviceIndex: 0, button: 'select' });
+  pressBack();
+  expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
+  tellBack(true);
+  menuOpen = true;
+  pressBack();
+  expect(frame.send).not.toHaveBeenCalledWith('navigation.back', {});
+  menuOpen = false;
+  pressBack();
+  expect(frame.send.mock.calls.filter(([type]) => type === 'navigation.back')).toEqual([['navigation.back', {}]]);
+  tellBack(false);
+  pressBack();
+  controller.dispose();
+  pressBack();
+  expect(frame.send.mock.calls.filter(([type]) => type === 'navigation.back')).toHaveLength(1);
 });
 
 it('forwards the host menu resume to the game', () => {
