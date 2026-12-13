@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "f641cc18-36b5-42bf-b130-c12a97c75c4f",
+  "id": "100ceee0-0266-4aec-a189-cd37cbf97dec",
   "prevId": "b0f38bab-7c6a-4f9c-8466-b4443d8cbc98",
   "tables": {
     "app_meta": {
@@ -339,13 +339,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "new_game_logo": {
-          "name": "new_game_logo",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "creator_name": {
           "name": "creator_name",
           "type": "text",
@@ -662,78 +655,6 @@
           "value": "(\"invitations\".\"kind\" = 'play' AND \"invitations\".\"room_id\" IS NULL) OR (\"invitations\".\"kind\" = 'room' AND \"invitations\".\"room_id\" IS NOT NULL)"
         }
       }
-    },
-    "new_game_logo_requests": {
-      "name": "new_game_logo_requests",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "owner_id": {
-          "name": "owner_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "title": {
-          "name": "title",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "look_id": {
-          "name": "look_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "vibe": {
-          "name": "vibe",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "generated": {
-          "name": "generated",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "new_game_logo_requests_owner_created": {
-          "name": "new_game_logo_requests_owner_created",
-          "columns": ["owner_id", "created_at"],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
     },
     "game_daemons": {
       "name": "game_daemons",
@@ -8679,6 +8600,258 @@
         "play_snapshots_name_check": {
           "name": "play_snapshots_name_check",
           "value": "length(\"play_snapshots\".\"name\") BETWEEN 1 AND 80"
+        }
+      }
+    },
+    "device_pairings": {
+      "name": "device_pairings",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "game_ids_json": {
+          "name": "game_ids_json",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        },
+        "export_id": {
+          "name": "export_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "device_id": {
+          "name": "device_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "public_key": {
+          "name": "public_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "consumed_at": {
+          "name": "consumed_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "device_pairings_user_index": {
+          "name": "device_pairings_user_index",
+          "columns": ["user_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "device_pairings_user_id_user_id_fk": {
+          "name": "device_pairings_user_id_user_id_fk",
+          "tableFrom": "device_pairings",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "device_pairings_kind_check": {
+          "name": "device_pairings_kind_check",
+          "value": "\"device_pairings\".\"kind\" IN ('bundle', 'device_code')"
+        },
+        "device_pairings_binding_check": {
+          "name": "device_pairings_binding_check",
+          "value": "(\"device_pairings\".\"device_id\" IS NULL) = (\"device_pairings\".\"public_key\" IS NULL)"
+        },
+        "device_pairings_consumed_check": {
+          "name": "device_pairings_consumed_check",
+          "value": "\"device_pairings\".\"consumed_at\" IS NULL OR \"device_pairings\".\"device_id\" IS NOT NULL"
+        }
+      }
+    },
+    "devices": {
+      "name": "devices",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "public_key": {
+          "name": "public_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "pairing_id": {
+          "name": "pairing_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "runtime": {
+          "name": "runtime",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paired_via": {
+          "name": "paired_via",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_seen_at": {
+          "name": "last_seen_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "devices_public_key_unique": {
+          "name": "devices_public_key_unique",
+          "columns": ["public_key"],
+          "isUnique": true
+        },
+        "devices_token_hash_unique": {
+          "name": "devices_token_hash_unique",
+          "columns": ["token_hash"],
+          "isUnique": true
+        },
+        "devices_user_index": {
+          "name": "devices_user_index",
+          "columns": ["user_id"],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "devices_user_id_user_id_fk": {
+          "name": "devices_user_id_user_id_fk",
+          "tableFrom": "devices",
+          "tableTo": "user",
+          "columnsFrom": ["user_id"],
+          "columnsTo": ["id"],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        },
+        "devices_pairing_id_device_pairings_id_fk": {
+          "name": "devices_pairing_id_device_pairings_id_fk",
+          "tableFrom": "devices",
+          "tableTo": "device_pairings",
+          "columnsFrom": ["pairing_id"],
+          "columnsTo": ["id"],
+          "onDelete": "set null",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "devices_kind_check": {
+          "name": "devices_kind_check",
+          "value": "\"devices\".\"kind\" IN ('miyoo', 'steamdeck', 'other')"
+        },
+        "devices_paired_via_check": {
+          "name": "devices_paired_via_check",
+          "value": "\"devices\".\"paired_via\" IN ('bundle', 'device_code', 'file')"
+        },
+        "devices_revoked_token_check": {
+          "name": "devices_revoked_token_check",
+          "value": "\"devices\".\"revoked_at\" IS NULL OR \"devices\".\"token_hash\" IS NULL"
         }
       }
     }

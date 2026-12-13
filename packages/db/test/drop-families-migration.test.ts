@@ -54,7 +54,8 @@ it('drops families and family_members and keeps every game, grant, access row, a
       migration,
       '20261210221222_variant_offers.sql',
       '20261211004418_play_snapshots.sql',
-      '20261212094040_new_game_logos.sql',
+      '20261212122110_devices.sql',
+      '20261213020903_new_game_logos.sql',
     ]);
 
     expect(rows()).toEqual({

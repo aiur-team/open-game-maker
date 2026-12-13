@@ -100,7 +100,8 @@ describe('migrate', () => {
         '20261210041448_drop_families.sql',
         '20261210221222_variant_offers.sql',
         '20261211004418_play_snapshots.sql',
-        '20261212094040_new_game_logos.sql',
+        '20261212122110_devices.sql',
+        '20261213020903_new_game_logos.sql',
       ],
     });
     expect(migrate({ sqlite })).toEqual({ applied: [] });
@@ -187,7 +188,8 @@ describe('migrate', () => {
       'migration:20261210041448_drop_families.sql',
       'migration:20261210221222_variant_offers.sql',
       'migration:20261211004418_play_snapshots.sql',
-      'migration:20261212094040_new_game_logos.sql',
+      'migration:20261212122110_devices.sql',
+      'migration:20261213020903_new_game_logos.sql',
     ]);
     sqlite.close();
   });

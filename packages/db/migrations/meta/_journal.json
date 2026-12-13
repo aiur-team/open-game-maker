@@ -537,8 +537,15 @@
     {
       "idx": 76,
       "version": "6",
-      "when": 1797068440566,
-      "tag": "20261212094040_new_game_logos",
+      "when": 1797078070042,
+      "tag": "20261212122110_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "6",
+      "when": 1797127743020,
+      "tag": "20261213020903_new_game_logos",
       "breakpoints": true
     }
   ]
