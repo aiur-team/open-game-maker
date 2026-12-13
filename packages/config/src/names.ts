@@ -43,6 +43,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'maximum child tickets in an automated New Game plan (default 1)',
   },
   {
+    name: 'OGM_NEW_GAME_LOGO_WORKSPACE',
+    unit: 'shared',
+    kind: 'path',
+    doc: 'private workspace shared by the API and mock broker for New Game logo requests',
+  },
+  {
     name: 'OGM_ANALYTICS_RETENTION_DAYS',
     unit: 'api',
     kind: 'int',

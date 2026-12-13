@@ -39,7 +39,11 @@ vi.mock('../../components/asset-browser/AssetBrowser', () => ({
     </>
   ),
 }));
-vi.mock('../../features/build-chat/asset-draft', () => ({ newGameAssetDraftKey: 'new', stageChatAssets: calls.stage }));
+vi.mock('../../features/build-chat/asset-draft', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../features/build-chat/asset-draft')>()),
+  newGameAssetDraftKey: 'new',
+  stageChatAssets: calls.stage,
+}));
 vi.mock('../catalogue/api', () => ({ cataloguePacks: async () => ({ packs: [] }) }));
 vi.mock('../catalogue-detail/CatalogueDetailScreen', () => ({
   CatalogueDetailScreen: ({ onBack }: { onBack(): void }) => <button onClick={onBack}>Close preview</button>,
@@ -95,6 +99,7 @@ it('carries checked browser assets to the allowlist before admitting the game', 
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   // Adjust's wants are not sound picks: with nothing liked on Sound, it still offers Skip.
+  fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
   await waitFor(() => expect(calls.save).toHaveBeenCalled());
