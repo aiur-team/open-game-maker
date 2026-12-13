@@ -6,6 +6,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 
 import * as library from '../../../components/glass';
+import { ICONS } from '../../../icons';
 import * as catalogueApi from '../../catalogue/api';
 import { COLLECTIONS } from './catalogue';
 import { UiLibrary } from './UiLibrary';
@@ -118,6 +119,23 @@ describe('UI library catalogue', () => {
     expect(document.documentElement.dataset.ogmTheme).toBe('dark');
     expect(screen.getByTestId('specimen-glass-button-prism')).toBe(lightButton);
     localStorage.clear();
+  });
+
+  it('shows the shared pencil in the Edit and option specimens in both themes', () => {
+    render(
+      <MemoryRouter>
+        <UiLibrary />
+      </MemoryRouter>,
+    );
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
+    for (const theme of ['dark', 'light']) {
+      const edit = within(screen.getByTestId(`specimen-edit-icon-${theme}`)).getByRole('button', { name: 'Edit' });
+      const options = within(screen.getByTestId(`specimen-glass-option-${theme}`));
+      expect(edit.querySelector('svg')?.outerHTML).toBe(pencil);
+      for (const name of ['RPG', 'Modern', 'Classic']) {
+        expect(options.getByRole('button', { name }).querySelector('svg')?.outerHTML).toBe(pencil);
+      }
+    }
   });
 
   it('opens the picker stories on demand and preserves swaps and undo during catalogue failures', async () => {

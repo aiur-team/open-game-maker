@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { useLayoutEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { ICONS } from '../../icons';
 import { detailOf, gameAccent, GameDetail } from './GameDetail';
 import { GameTrailer } from './GameTrailer';
 import { mergeShowcase } from './showcase';
@@ -95,7 +96,7 @@ describe('game detail', () => {
     expect(view.container.querySelector('.games-spotlight-actions')).toHaveAttribute('data-buttons', '3');
     // Core #2423: the detail's controls are the UI library's, one filled (tone) button per view.
     expect(screen.getByRole('button', { name: 'Play Blobs' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-    expect(screen.getByRole('button', { name: 'Edit Blobs' })).toHaveClass('ogm-glass-button', 'ogm-tone-glassy');
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveClass('ogm-glass-button', 'ogm-tone-glassy');
     expect(screen.getByRole('button', { name: 'Blobs settings' })).toHaveClass('ogm-glass-orb');
     expect(screen.getByRole('button', { name: 'Close game' })).toHaveClass('ogm-glass-orb');
     for (const button of view.container.querySelectorAll('button'))
@@ -103,13 +104,13 @@ describe('game detail', () => {
     cleanup();
     const player = detail({ ...blobs, canManageAccess: false, canEdit: false }, { canManage: true });
     expect(screen.queryByRole('button', { name: 'Blobs settings' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Edit Blobs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
     expect(player.container.querySelector('.games-spotlight-actions')).toHaveAttribute('data-buttons', '1');
   });
   it('does not offer play or edit to a restricted viewer', () => {
     detail({ ...blobs, releaseState: 'coming_soon', canPlay: false, canEdit: false });
     expect(screen.getByRole('button', { name: 'Play Blobs' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: 'Edit Blobs' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
   it('can dismiss with Escape as soon as the detail is committed', () => {
     const onClose = vi.fn();
@@ -184,7 +185,7 @@ describe('game detail', () => {
     expect(container.querySelector('.game-logo')).toBeNull();
   });
 
-  it('shows a published game its description, one tag row, version and plays, and worded buttons', () => {
+  it('shows a published game its description, tags, stats, and actions with the shared Edit pencil', () => {
     detail(blobs);
     expect(screen.getByText('Match colour blobs and drop blocks in a forest duel.')).toBeVisible();
     const tags = screen.getByRole('list', { name: 'Tags' });
@@ -197,7 +198,19 @@ describe('game detail', () => {
     expect(plays.querySelector('svg')).not.toBeNull();
     expect(plays).toHaveClass('ogm-glass-tag');
     expect(screen.getByRole('button', { name: 'Play Blobs' })).toHaveTextContent('Play');
-    expect(screen.getByRole('button', { name: 'Edit Blobs' })).toHaveTextContent('Edit');
+    const edit = screen.getByRole('button', { name: 'Edit' });
+    expect(edit).toHaveTextContent(/^$/);
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
+    expect(edit.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
+  });
+
+  it('keeps distinct published tag labels when they share the pencil drawing', () => {
+    detail({ ...blobs, tags: ['sketch', 'pencil'], choices: undefined });
+    const tags = screen.getByRole('list', { name: 'Tags' });
+    expect(tags).toHaveTextContent('Sketch');
+    expect(tags).toHaveTextContent('Pencil');
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
+    expect([...tags.querySelectorAll('svg')].filter((icon) => icon.outerHTML === pencil?.outerHTML)).toHaveLength(2);
   });
 
   it('orders player tags first and uses the group icon for multiplayer', () => {
@@ -273,7 +286,7 @@ describe('game detail', () => {
     const bare = detail({ ...blobs, tagline: undefined, tags: [], choices: undefined, slug: 'other', stats: {} });
     expect(bare.container.querySelector('.games-detail-meta')).toBeNull();
     expect(screen.getByRole('button', { name: 'Play Blobs' })).toBeEnabled();
-    expect(screen.getByRole('button', { name: 'Edit Blobs' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Edit' })).toBeEnabled();
   });
 
   it('shows the puzzle tag for Blobs builds that predate genre metadata', () => {

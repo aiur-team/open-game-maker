@@ -67,6 +67,17 @@ describe('parity exceptions', () => {
     expect(frame.pass).toBe(true);
   });
 
+  it('uses the root game inventory when an embedded game has the same slug', () => {
+    const root = gameInventory(inventory([]), [decision({ answer: 'Not approved' })]);
+    writeFileSync(join(root, 'gm.manifest.json'), '{}');
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, 'games', 'blobs', 'gm.manifest.json'), '{}');
+    writeFileSync(join(root, 'docs', 'decisions.json'), JSON.stringify([decision()]));
+    const report = parityExceptions(root, 'blobs', 'versus-play', true);
+    expect(report.errors).toEqual([]);
+    expect(report.exceptions).toHaveLength(1);
+  });
+
   it('applies an exception recorded only in the root file when the game has its own inventory (#2194)', () => {
     const other = decision({ id: 'look-title', parity_exception: undefined });
     const { errors, frame } = score(gameInventory(inventory([decision()]), [other]));
