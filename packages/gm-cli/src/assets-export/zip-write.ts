@@ -8,11 +8,11 @@ const DOS_DATE = (0 << 9) | (1 << 5) | 1;
 const UTF8 = 0x0800;
 const VERSION = 45;
 const MADE_BY = (3 << 8) | VERSION;
-const FILE_MODE = (0o100644 << 16) >>> 0;
+const DEFAULT_MODE = 0o100644;
 const MAX32 = 0xffffffff;
 const MAX16 = 0xffff;
 
-type Central = { name: Buffer; crc: number; size: number; offset: number };
+type Central = { name: Buffer; crc: number; size: number; offset: number; mode: number };
 
 export type Written = { bytes: number; sha256: string };
 
@@ -34,9 +34,9 @@ export class ZipWriter {
     return new ZipWriter(await open(path, 'wx'), limit);
   }
 
-  async addFile(name: string, path: string): Promise<Written> {
+  async addFile(name: string, path: string, mode = DEFAULT_MODE): Promise<Written> {
     const size = (await stat(path)).size;
-    const header = await this.#header(name, size);
+    const header = await this.#header(name, size, mode);
     const sha = createHash('sha256');
     let crc = 0;
     let bytes = 0;
@@ -51,8 +51,8 @@ export class ZipWriter {
     return { bytes, sha256: sha.digest('hex') };
   }
 
-  async addBuffer(name: string, data: Buffer): Promise<Written> {
-    const header = await this.#header(name, data.byteLength);
+  async addBuffer(name: string, data: Buffer, mode = DEFAULT_MODE): Promise<Written> {
+    const header = await this.#header(name, data.byteLength, mode);
     await this.#write(data);
     await this.#finish(header, crc32(data));
     return { bytes: data.byteLength, sha256: createHash('sha256').update(data).digest('hex') };
@@ -99,7 +99,7 @@ export class ZipWriter {
     await this.handle.close().catch(() => undefined);
   }
 
-  async #header(name: string, size: number): Promise<Central> {
+  async #header(name: string, size: number, mode: number): Promise<Central> {
     validName(name);
     const encoded = Buffer.from(name, 'utf8');
     const big = size >= this.limit;
@@ -113,7 +113,7 @@ export class ZipWriter {
     local.writeUInt16LE(encoded.byteLength, 26);
     const extra = big ? zip64Extra([size, size]) : Buffer.alloc(0);
     local.writeUInt16LE(extra.byteLength, 28);
-    const entry = { name: encoded, crc: 0, size, offset: this.#offset };
+    const entry = { name: encoded, crc: 0, size, offset: this.#offset, mode };
     await this.#write(Buffer.concat([local, encoded, extra]));
     return entry;
   }
@@ -141,7 +141,7 @@ export class ZipWriter {
     record.writeUInt32LE(big ? MAX32 : entry.size, 24);
     record.writeUInt16LE(entry.name.byteLength, 28);
     record.writeUInt16LE(extra.byteLength, 30);
-    record.writeUInt32LE(FILE_MODE, 38);
+    record.writeUInt32LE((entry.mode << 16) >>> 0, 38);
     record.writeUInt32LE(far ? MAX32 : entry.offset, 42);
     return Buffer.concat([record, entry.name, extra]);
   }
