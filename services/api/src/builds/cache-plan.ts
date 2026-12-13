@@ -36,6 +36,7 @@ export async function storeDisplayImageBlobs(
   const plan = await readPlan(path, false);
   if (!plan) throw new BuildCacheError('cache_plan_missing');
   const known = new Set(plan.entries.map(({ sha256 }) => sha256));
+  const tiers = new Set(plan.tiers);
   for (const image of Object.values(images)) {
     for (const format of ['avif', 'webp', 'png'] as const) {
       for (const entry of image.sources[format]) {
@@ -53,7 +54,7 @@ export async function storeDisplayImageBlobs(
           phase: 'boot',
           tiers: ['*'],
         });
-        for (const tier of plan.tiers) {
+        for (const tier of tiers) {
           const boot = plan.totals[tier]?.boot;
           if (!boot) throw new BuildCacheError('cache_plan_invalid');
           boot.bytes += bytes.length;
@@ -380,7 +381,7 @@ function totalsFor(tiers: CachePlan['tiers'], entries: CachePlanEntry[]): CacheP
     mobile: phaseTotals(),
     low: phaseTotals(),
   };
-  for (const tier of tiers) {
+  for (const tier of new Set(tiers)) {
     const tierTotals = (totals[tier] ??= phaseTotals());
     for (const entry of entries) {
       if (!entry.tiers.includes('*') && !entry.tiers.includes(tier)) continue;

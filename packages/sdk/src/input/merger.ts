@@ -54,6 +54,7 @@ export class InputMerger {
   private readonly cleanupBridge?: () => void;
   private localPlayerIndex: number;
   private localInputHeld: 'all' | 'seat' | undefined;
+  private pointerLockEnabled = true;
 
   constructor(private readonly options: InputMergerOptions) {
     this.maxLocalPlayers = Math.min(MAX_PLAYERS, options.maxLocalPlayers ?? 4);
@@ -126,8 +127,14 @@ export class InputMerger {
   }
 
   setLocalInputHeld(held: boolean, allPlayers = false): void {
+    const previouslyHeldAll = this.localInputHeld === 'all';
     this.localInputHeld = held ? (allPlayers ? 'all' : 'seat') : undefined;
-    this.resetLocalInput(allPlayers);
+    this.pointer?.setPointerLock(this.pointerLockEnabled && this.localInputHeld !== 'all');
+    this.resetLocalInput(previouslyHeldAll || allPlayers);
+  }
+
+  focus(): void {
+    this.options.canvas?.focus({ preventScroll: true });
   }
 
   setLocalPlayerIndex(playerIndex: number): void {
@@ -205,7 +212,8 @@ export class InputMerger {
   }
 
   setPointerLock(enabled: boolean): void {
-    this.pointer?.setPointerLock(enabled);
+    this.pointerLockEnabled = enabled;
+    this.pointer?.setPointerLock(enabled && this.localInputHeld !== 'all');
   }
 
   dispose(): void {

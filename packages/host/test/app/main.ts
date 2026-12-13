@@ -57,12 +57,12 @@ const frame = createGameFrame({
   capabilities: [],
   ...(params ? { params } : {}),
   ...(textEntry ? { tier: 'mini' as const } : {}),
-  // Both text-entry views confirm with the Mini's east button so a leaked press can start Play.
+  // Match the Mini's confirm button to the game's confirm action so the test detects leaked presses.
   inputMapping: textEntry
-    ? { gamepad: { attack: 'b', charge: 'a' } }
+    ? { gamepad: { attack: 'east', charge: 'south' } }
     : template === 'menu'
       ? undefined
-      : { touch: 'stick', gamepad: { move: 'leftStick', jump: 'a', use: 'x' } },
+      : { touch: 'stick', gamepad: { move: 'leftStick', jump: 'south', use: 'west' } },
   role: () => 'owner',
   onReady: (manifest) => ready.push(manifest),
   onAudioRelay: (payload) => relays.push(payload),

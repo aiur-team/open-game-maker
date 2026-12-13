@@ -71,11 +71,13 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private defaultKeyboardBindings: Record<string, string> = {};
   private replayingInput = false;
   private localInputHeld: 'all' | 'seat' | undefined;
-  private releaseLocalActions = false;
+  private releaseTrackedActions = false;
   private sampleAfterTextEntry = false;
   private readonly localActionReleases = new Map<number, Map<string, ActionRelease>>();
   private currentLocalPlayerIndex = 0;
   private readonly pendingHostFrames: ActionFrame[] = [];
+  private readonly localInputPlayers = new Set<number>();
+  private readonly pendingLocalReleases = new Map<number, ActionFrame>();
   private netController: NetController | undefined;
   private sender: ((type: LoadMessage['t'], payload: LoadMessage['payload']) => void) | undefined;
   private disposed = false;
@@ -116,25 +118,17 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
         for (const listener of this.hostInputListeners) listener(hostFrames, this.clock.tick, true);
         frames.push(...hostFrames);
       }
-      const sampleForTextEntry = this.localInputHeld === 'all' || this.releaseLocalActions;
-      this.updateLocalActionReleases(frames);
-      // Per-seat transport batches every other tick. One extra sample flushes a release recorded on an odd tick.
-      if ((sampleForTextEntry || this.sampleAfterTextEntry) && this.netController?.mode === 'per-seat') {
-        const localIndex = frames.findIndex(({ playerIndex }) => playerIndex === this.currentLocalPlayerIndex);
-        const local = frames[localIndex];
-        if (local) {
-          // A host frame carries its poll timestamp. The send cadence uses the fixed-step tick.
-          frames[localIndex] = { ...local, tick: this.clock.tick };
-        } else {
-          frames.push({
-            playerIndex: this.currentLocalPlayerIndex,
-            tick: this.clock.tick,
-            source: 'keyboard',
-            actions: {},
-          });
+      if (!this.replayingInput && this.pendingLocalReleases.size) {
+        const releases: ActionFrame[] = [];
+        for (const release of this.pendingLocalReleases.values()) {
+          const localFrame = frames.find((frame) => frame.playerIndex === release.playerIndex);
+          if (localFrame) localFrame.actions = { ...release.actions, ...localFrame.actions };
+          else releases.push({ ...release, tick: this.clock.tick });
         }
+        this.pendingLocalReleases.clear();
+        frames.unshift(...releases);
       }
-      this.sampleAfterTextEntry = sampleForTextEntry;
+      if (!this.replayingInput) this.prepareTextEntryInput(frames);
       this.netController?.beforeStep(this.clock.tick, frames);
       if (this.netController && !this.netController.stepLocally) {
         this.netController.handleLocalFrames(frames);
@@ -204,6 +198,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   acceptHostFrame(frame: ActionFrame): void {
     if (this.clock.paused) return;
+    if (frame.source !== 'network') this.localInputPlayers.add(frame.playerIndex);
     this.pendingHostFrames.push(frame);
   }
 
@@ -215,12 +210,13 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   }
 
   setLocalInputHeld(held: boolean, allPlayers = false): void {
+    const resetAllPlayers = allPlayers || this.localInputHeld === 'all';
     this.localInputHeld = held ? (allPlayers ? 'all' : 'seat') : undefined;
-    this.releaseLocalActions ||= allPlayers && this.localActionReleases.size > 0;
+    this.releaseTrackedActions ||= held && allPlayers && this.localActionReleases.size > 0;
     const discarded: ActionFrame[] = [];
     for (let i = this.pendingHostFrames.length - 1; i >= 0; i--) {
       const frame = this.pendingHostFrames[i]!;
-      if (frame.source !== 'network' && (allPlayers || frame.playerIndex === this.currentLocalPlayerIndex)) {
+      if (frame.source !== 'network' && (resetAllPlayers || frame.playerIndex === this.currentLocalPlayerIndex)) {
         discarded.unshift(frame);
         this.pendingHostFrames.splice(i, 1);
       }
@@ -229,8 +225,30 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.inputMerger?.setLocalInputHeld(held, allPlayers);
   }
 
+  private prepareTextEntryInput(frames: ActionFrame[]): void {
+    const sampleForTextEntry = this.localInputHeld === 'all' || this.releaseTrackedActions;
+    this.updateLocalActionReleases(frames);
+    // Per-seat transport batches every other tick. One extra sample flushes a release recorded on an odd tick.
+    if ((sampleForTextEntry || this.sampleAfterTextEntry) && this.netController?.mode === 'per-seat') {
+      const localIndex = frames.findIndex(({ playerIndex }) => playerIndex === this.currentLocalPlayerIndex);
+      const local = frames[localIndex];
+      if (local) {
+        // A host frame carries its poll timestamp. The send cadence uses the fixed-step tick.
+        frames[localIndex] = { ...local, tick: this.clock.tick };
+      } else {
+        frames.push({
+          playerIndex: this.currentLocalPlayerIndex,
+          tick: this.clock.tick,
+          source: 'keyboard',
+          actions: {},
+        });
+      }
+    }
+    this.sampleAfterTextEntry = sampleForTextEntry;
+  }
+
   private updateLocalActionReleases(frames: ActionFrame[]): void {
-    if (this.releaseLocalActions) {
+    if (this.releaseTrackedActions) {
       // Network sampling takes the first frame for the local seat. Keep any fresh input in that frame.
       const singleLocalFrame =
         this.inputMerger || this.netController?.mode === 'per-seat' || this.netController?.stepLocally === false;
@@ -255,7 +273,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       // Deliver releases on a fixed step, before any fresh input from this step.
       frames.unshift(...releaseFrames);
       this.localActionReleases.clear();
-      this.releaseLocalActions = false;
+      this.releaseTrackedActions = false;
     }
     if (!this.host.textEntry) return;
     for (const { playerIndex, source, actions } of frames) {
@@ -274,6 +292,29 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       if (releases.size) this.localActionReleases.set(playerIndex, releases);
       else this.localActionReleases.delete(playerIndex);
     }
+  }
+
+  releaseLocalActions(actions: ActionFrame['actions']): void {
+    const players = new Set([this.currentLocalPlayerIndex, ...this.localInputPlayers]);
+    this.localInputPlayers.clear();
+    const releases = Array.from(players, (playerIndex): ActionFrame => ({
+      playerIndex,
+      tick: this.clock.tick,
+      source: 'keyboard',
+      actions: structuredClone(actions),
+    }));
+    for (const release of releases) {
+      this.pendingLocalReleases.set(release.playerIndex, release);
+      const tracked = this.localActionReleases.get(release.playerIndex);
+      if (!tracked) continue;
+      for (const action of Object.keys(actions)) tracked.delete(action);
+      if (tracked.size === 0) this.localActionReleases.delete(release.playerIndex);
+    }
+    this.host.dispatchInput(releases);
+  }
+
+  focusLocalInput(): void {
+    this.inputMerger?.focus();
   }
 
   setLocalPlayerIndex(playerIndex: number): void {

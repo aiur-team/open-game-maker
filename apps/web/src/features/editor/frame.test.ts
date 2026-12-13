@@ -846,6 +846,89 @@ describe('game frame adapter', () => {
     });
   });
 
+  it('correlates arena hook failures without treating other action errors as arena failures', () => {
+    let frameOptions: GameFrameOptions | undefined;
+    const send = vi.fn();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'edit',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: (options) => {
+        frameOptions = options;
+        return {
+          bridge: { dropped: 0 },
+          on: vi.fn(() => vi.fn()),
+          setMode: vi.fn(),
+          setSettings: vi.fn(),
+          send,
+          dispose: vi.fn(),
+        };
+      },
+    });
+    frameOptions?.onReady?.(manifest, []);
+    const before = controller.state();
+    const failures = vi.fn();
+    const stop = controller.onArenaError?.(failures);
+    const operationId = controller.editorArena?.({ phase: 'play', layout: [] });
+    expect(operationId).toMatch(/^arena-[0-9]+$/);
+    expect(send).toHaveBeenLastCalledWith('editor.arena', { phase: 'play', layout: [], operationId });
+    const arenaFailure = { code: 'editor_arena_play_failed', message: 'hook failed', operationId };
+    frameOptions?.onError?.(arenaFailure);
+    expect(controller.state()).toEqual(before);
+    expect(failures).toHaveBeenCalledWith({ phase: 'play', operationId, message: 'hook failed' });
+    for (const invalid of ['', 'x'.repeat(65), 42]) {
+      const badFailure = { code: 'editor_arena_play_failed', message: 'bad ID', operationId: invalid };
+      frameOptions?.onError?.(badFailure);
+      expect(failures).toHaveBeenCalledTimes(1);
+    }
+    stop?.();
+    frameOptions?.onError?.(arenaFailure);
+    expect(failures).toHaveBeenCalledTimes(1);
+
+    frameOptions?.onError?.({ code: 'editor_action_failed', message: 'different action failed' });
+    expect(controller.state()).toMatchObject({ bridgeState: 'error', errorCode: 'editor_action_failed' });
+    controller.dispose();
+  });
+
+  it('forwards arena acknowledgements and room interruptions to the editor', () => {
+    const listeners = new Map<string, (payload: never) => void>();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'edit',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: () => ({
+        bridge: { dropped: 0 },
+        on: vi.fn((type: string, callback: (payload: never) => void) => {
+          listeners.set(type, callback);
+          return () => listeners.delete(type);
+        }),
+        setMode: vi.fn(),
+        setSettings: vi.fn(),
+        send: vi.fn(),
+        dispose: vi.fn(),
+      }),
+    });
+    const applied = vi.fn();
+    const interrupted = vi.fn();
+    const stopApplied = controller.onArenaApplied?.(applied);
+    const stopInterrupted = controller.onArenaInterrupted?.(interrupted);
+    listeners.get('editor.arenaApplied')!({ phase: 'close', operationId: 'close-1' } as never);
+    listeners.get('editor.arenaInterrupted')!({ recovered: false } as never);
+    expect(applied).toHaveBeenCalledWith({ phase: 'close', operationId: 'close-1' });
+    expect(interrupted).toHaveBeenCalledWith({ recovered: false });
+    stopApplied?.();
+    stopInterrupted?.();
+    expect(listeners.has('editor.arenaApplied')).toBe(false);
+    expect(listeners.has('editor.arenaInterrupted')).toBe(false);
+    controller.dispose();
+  });
+
   // The SDK answers a `save.restore` it cannot read with `save_unsupported`; that is a failed Load in the pause
   // dialog, not a reason to swap the running game for the Try again screen.
   it('reports a refused save restore as a load error and leaves the game running', () => {

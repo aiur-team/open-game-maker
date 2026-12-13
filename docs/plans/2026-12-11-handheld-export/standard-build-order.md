@@ -267,7 +267,7 @@ finding goes back to the owning ticket. A nice-to-have goes to the deferred list
   - [ ] A fixture with a private-audience asset is refused naming asset and pack
 - **Test plan:**
   - vitest export tests; unzip-and-serve Playwright smoke for the fixture
-- **Dependencies:** PGS-01, PGS-08; gates: arch-packaging-contract
+- **Dependencies:** PGS-01, PGS-08; suggested after HX-18; gates: arch-packaging-contract
 
 ### PGS-13 Skills carry the standard
 

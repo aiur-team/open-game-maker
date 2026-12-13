@@ -1,4 +1,5 @@
-import { HOST_BUTTONS, type HostButton, type TextEntryOptions } from '@ogm/contracts/game';
+import type { TextEntryOptions } from '@ogm/contracts/game';
+import { HOST_BUTTONS, type HostButton } from '@ogm/contracts/input';
 
 import { createGlassTextEntry } from './components/glass/text-entry.js';
 import { GamepadPoller } from './gamepad.js';

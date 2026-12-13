@@ -8,6 +8,8 @@ export type GamepadSnapshot = {
   axes: number[];
   buttons: { pressed: boolean; value: number }[];
   t: number;
+  /** The text-entry dialog owns the snapshot. Disarm any held shortcuts. */
+  captured: boolean;
 };
 
 type Dir = 'ArrowUp' | 'ArrowDown' | 'ArrowLeft' | 'ArrowRight';
@@ -64,8 +66,9 @@ function poll(t: number, seedHeld = false): void {
       axes: [...pad.axes],
       buttons: pad.buttons.map((b) => ({ pressed: b.pressed, value: b.value })),
       t,
+      captured: padCaptured(),
     };
-    if (!seedHeld) subscribers.forEach((cb) => cb(snapshot));
+    subscribers.forEach((cb) => cb(snapshot));
 
     const state = pads.get(pad.index) ?? { buttons: [], held: {} };
     pads.set(pad.index, state);

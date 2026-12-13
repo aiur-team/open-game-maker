@@ -63,8 +63,12 @@ export class KeyboardInput {
       this.onRawKey({ code: event.code, down: true });
       return;
     }
-    if (!this.mapping[event.code] || (event.repeat && !this.pressed.has(event.code))) return;
-    if (!this.pressed.has(event.code)) this.sinceSample.add(event.code);
+    if (!this.mapping[event.code]) return;
+    if (!this.pressed.has(event.code)) {
+      // Focus can return to the canvas while a key from an overlay is still down.
+      if (event.repeat) return;
+      this.sinceSample.add(event.code);
+    }
     this.pressed.add(event.code);
     this.emit();
   };

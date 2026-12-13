@@ -1,0 +1,7 @@
+{
+  "error": "export_blocked",
+  "message": "2 assets cannot leave OGM in a shareable export",
+  "details": {
+    "blockers": []
+  }
+}
