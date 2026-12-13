@@ -95,10 +95,11 @@ function writeGame(repo: string, marker: string): void {
       'mkdir -p "$GM_ASSET_CACHE_DIR/entry" && printf built > "$GM_ASSET_CACHE_DIR/entry/result.json"',
       'ln -sf /etc/hostname "$GM_ASSET_CACHE_DIR/link"',
       'printf "token=%s github=%s mode=%s assets=%s\\n" "${OGM_INTERNAL_TOKEN:-}" "${GITHUB_TOKEN:-}" "$NODE_ENV" "${OGM_ASSETS_ROOT:-}" > "$BUILD_ENV_LOG"',
-      'mkdir -p dist/design dist/assets',
+      'mkdir -p dist/design dist/assets dist/ui-library',
       `printf '<!doctype html><script type="module" src="./assets/main.js"></script><!-- ${marker} -->\\n' > dist/index.html`,
       'printf "console.log(1)\\n" > dist/assets/main.js',
       `printf '{"id":"blobs","sdk":"1.0.0","uiLibrary":"ui-library/index.html"}\\n' > dist/manifest.json`,
+      `printf '<!doctype html><title>Game UI gallery</title>\\n' > dist/ui-library/index.html`,
       `printf '{"schemaVersion":1,"globals":{},"entities":{}}\\n' > dist/design/design.json`,
       `printf '{"version":1,"packs":[]}\\n' > dist/credits.json`,
       '',
@@ -580,7 +581,11 @@ describe('gm publish', () => {
       expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './manifest.json'], { encoding: 'utf8' }))).toEqual({
         id: 'blobs',
         sdk: '1.0.0',
+        uiLibrary: 'ui-library/index.html',
       });
+      expect(execFileSync('tar', ['-xzOf', archive, './ui-library/index.html'], { encoding: 'utf8' })).toContain(
+        '<title>Game UI gallery</title>',
+      );
       expect(JSON.parse(execFileSync('tar', ['-xzOf', archive, './design/design.json'], { encoding: 'utf8' }))).toEqual(
         {
           schemaVersion: 1,
