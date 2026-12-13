@@ -96,8 +96,24 @@
         "type": "object",
         "properties": {
           "gameId": {
-            "type": "string",
-            "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
+            "allOf": [
+              {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "pattern": "^[a-z]{1,3}_[0-9a-f-]{36}$"
+                  },
+                  {
+                    "type": "string",
+                    "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+                  }
+                ]
+              },
+              {
+                "type": "string",
+                "pattern": "^g_"
+              }
+            ]
           },
           "slug": {
             "type": "string",

@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CreatorCommand } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
+import { executorAssetDraftKey, resetChatAssetDrafts, stageChatAssets } from '../build-chat/asset-draft';
 import { ExecutorThread } from './ExecutorThread';
 import {
   pull,
@@ -69,6 +70,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetChatAssetDrafts();
   vi.unstubAllGlobals();
 });
 
@@ -200,6 +202,20 @@ describe('executor thread', () => {
     expect(calls.some((call) => call.url.endsWith('/uploads') && call.method === 'POST')).toBe(false);
     expect(calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST')!.body).toMatchObject({
       text: 'Please read\n\nnotes.txt:\nnote text',
+    });
+  });
+
+  it('preserves an exact-limit tagged message when a pasted attachment follows it', async () => {
+    const asset = { id: 't1:ssi/pine@1.0', name: 'Pine' };
+    stageChatAssets(executorAssetDraftKey, [asset]);
+    const references = `Asset IDs: ${JSON.stringify([asset.id])}\n\n`;
+    const text = 'a'.repeat(15_000 - references.length);
+    render(<ExecutorThread creatorId={OWNER} title="Blobs" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
+    const composer = document.querySelector('aiur-composer') as ComposerElement;
+    const file = Object.assign(new File(['note'], 'note.txt', { type: 'text/plain' }), { text: async () => 'note' });
+    await act(async () => composer.onSend!(text, [{ name: file.name, file }]));
+    expect(calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST')?.body).toMatchObject({
+      text: references + text,
     });
   });
 
