@@ -182,6 +182,43 @@ assert_same_bytes() {
   assert_same_bytes "$BATS_TEST_TMPDIR/restored.override" "$OVERRIDE"
 }
 
+@test "a failed override scan keeps the saved permission and allows an uninstall retry" {
+  mkdir -p -- "${OVERRIDE%/*}"
+  printf '[Context]\nfilesystems=home;!/run/udev;\n' > "$OVERRIDE"
+  cp "$OVERRIDE" "$BATS_TEST_TMPDIR/original.override"
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -eq 0 ]
+  wait_for_steam
+  cp "$state/flatpak/installed" "$BATS_TEST_TMPDIR/installed.receipt"
+  printf '\n[Environment]\nLATER=value\n' >> "$OVERRIDE"
+  cp "$OVERRIDE" "$BATS_TEST_TMPDIR/edited.override"
+
+  cat > "$BATS_TEST_TMPDIR/bin/awk" <<'EOF'
+#!/usr/bin/env bash
+[[ ${!#} != "$OVERRIDE" ]] || exit 1
+exec /usr/bin/awk "$@"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/awk"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -ne 0 ]
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$state/flatpak/original"
+  assert_same_bytes "$BATS_TEST_TMPDIR/installed.receipt" "$state/flatpak/installed"
+
+  run bash "$state/uninstall.sh"
+  [ "$status" -ne 0 ]
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$state/flatpak/original"
+  assert_same_bytes "$BATS_TEST_TMPDIR/installed.receipt" "$state/flatpak/installed"
+  assert_same_bytes "$BATS_TEST_TMPDIR/edited.override" "$OVERRIDE"
+
+  rm -- "$BATS_TEST_TMPDIR/bin/awk"
+  run bash "$state/uninstall.sh"
+  [ "$status" -eq 0 ]
+  grep -Fxq 'filesystems=home;!/run/udev;' "$OVERRIDE"
+  grep -Fxq 'LATER=value' "$OVERRIDE"
+  [ ! -e "$state/flatpak" ]
+}
+
 @test "rerunning after a Chrome reset repairs the grant and restores the latest user preferences" {
   mkdir -p -- "${OVERRIDE%/*}"
   printf '[Context]\nfilesystems=home;!/run/udev;\n' > "$OVERRIDE"

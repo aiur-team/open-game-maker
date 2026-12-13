@@ -145,9 +145,13 @@ describe('PlatformHud pause panel', () => {
     }
   });
 
-  it('keeps the installation instructions in the Tab order while resume is disabled', async () => {
+  it('keeps pause navigation and the Deck guide reachable while resume is disabled', async () => {
     vi.mocked(downloadDeckInstaller).mockResolvedValueOnce(768);
-    renderPaused({ build: 'published', resumeDisabled: true });
+    renderPaused({ build: 'published', playerOnly: true, resumeDisabled: true });
+    const more = screen.getByRole('button', { name: 'More' });
+    expect(more).toHaveFocus();
+    fireEvent.keyDown(more, { key: 'ArrowUp' });
+    expect(screen.getByRole('button', { name: 'Sound' })).toHaveFocus();
     openPage('Download');
     const panel = within(screen.getByRole('dialog', { name: 'Play on a handheld' }));
     fireEvent.click(panel.getByRole('button', { name: 'Steam Deck' }));

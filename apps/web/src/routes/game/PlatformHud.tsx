@@ -225,6 +225,7 @@ export function PlatformHud({
     return () => clearInterval(timer);
   }, [resumeAt]);
   const resumeRef = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
   const slotsRef = useRef(slots);
@@ -330,7 +331,8 @@ export function PlatformHud({
   useEffect(() => {
     /* The bug and Download pages manage their own focus. */
     if (!visible || page === 'bug' || page === 'download') return;
-    const target = (page !== 'pause' ? backRef : resumeRef).current;
+    const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
+    const target = page === 'pause' ? pauseTarget : backRef.current;
     if (!target) return;
     if (page !== 'pause') {
       target.focus();
@@ -664,6 +666,7 @@ export function PlatformHud({
                 settings={settings}
                 onSettings={update}
                 resumeRef={resumeRef}
+                moreRef={moreRef}
                 resumeDisabled={resumeDisabled}
                 editDisabled={editDisabled}
                 onResume={onResume}

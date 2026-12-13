@@ -151,15 +151,16 @@ udev_override() {
 }
 
 grant_chrome_udev() {
-  local snapshot=$override_backup fingerprint
+  local snapshot=$override_backup fingerprint granted
   [[ ! -L $chrome_override && ( ! -e $chrome_override || -f $chrome_override ) ]] \
     || die 'The Chrome Flatpak override is not a regular file.'
   if [[ -f $override_backup/path ]]; then
     [[ $(< "$override_backup/path") == "$chrome_override" ]] \
       || die 'The Flatpak user directory changed. Uninstall Open Game Maker and try again.'
   fi
-  if [[ -f $chrome_override && $(udev_override granted "$chrome_override") == yes ]]; then
-    return 0
+  if [[ -f $chrome_override ]]; then
+    granted=$(udev_override granted "$chrome_override") || die 'Could not read the Chrome Flatpak override.'
+    [[ $granted != yes ]] || return 0
   fi
   if [[ ! -f $override_backup/path ]]; then
     snapshot=$(mktemp -d -- "$deck_state/.flatpak.XXXXXXXX")
@@ -191,7 +192,7 @@ grant_chrome_udev() {
 
 restore_chrome_udev() {
   [[ -f $override_backup/path ]] || return 0
-  local target fingerprint='' expected=${1:-} prior='' temp
+  local target fingerprint='' expected=${1:-} prior='' temp granted
   target=$(< "$override_backup/path")
   [[ ! -L $target && ( ! -e $target || -f $target ) ]] \
     || die 'The Chrome Flatpak override changed. The Open Game Maker backup has been kept.'
@@ -208,14 +209,18 @@ restore_chrome_udev() {
       else
         rm -- "$target"
       fi
-    elif [[ $(udev_override granted "$target") == yes ]]; then
-      if [[ -f $override_backup/original ]]; then
-        prior=$(udev_override read "$override_backup/original")
-      fi
-      temp=$(mktemp -- "${target%/*}/.ogm.XXXXXXXX")
-      if ! udev_override restore "$target" "$prior" > "$temp" || ! mv -fT -- "$temp" "$target"; then
-        rm -f -- "$temp"
-        return 1
+    else
+      granted=$(udev_override granted "$target") \
+        || die 'Could not read the Chrome Flatpak override. The Open Game Maker backup has been kept.'
+      if [[ $granted == yes ]]; then
+        if [[ -f $override_backup/original ]]; then
+          prior=$(udev_override read "$override_backup/original")
+        fi
+        temp=$(mktemp -- "${target%/*}/.ogm.XXXXXXXX")
+        if ! udev_override restore "$target" "$prior" > "$temp" || ! mv -fT -- "$temp" "$target"; then
+          rm -f -- "$temp"
+          return 1
+        fi
       fi
     fi
   fi
