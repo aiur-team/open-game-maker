@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Install Open Game Maker
+Icon=system-software-install
+Terminal=true
+TryExec=/usr/bin/bash
+Exec=/usr/bin/bash -c "set -eu; umask 077; work=\\$(mktemp -d); finish() { status=\\$?; rm -rf -- \\"\\$work\\"; if [ \\"\\$status\\" -ne 0 ] && [ -t 0 ]; then read -r -p 'Installation failed. Press Enter to close.' || :; fi; }; trap finish EXIT; mkdir -- \\"\\$work/art\\"; for file in install.sh uninstall.sh common.sh shortcuts.sh art/portrait.png art/wide.png art/hero.png art/logo.png art/icon.png; do curl -q --fail --silent --show-error --proto =https --connect-timeout 15 --max-time 120 --output \\"\\$work/\\$file\\" \\"\\$1/deck/\\$file\\"; done; /usr/bin/bash \\"\\$work/install.sh\\" \\"\\$1\\"" -- "__OGM_ORIGIN__"
