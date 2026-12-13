@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { ShimHostV1 } from '../shim-core/index.js';
 import { createJsLoopAudio } from './audio.js';
+import type { createJsLoopClock } from './clock.js';
 import type { JsLoopConfigV1 } from './config.js';
 import { createJsLoopInput } from './input.js';
 import { JSLOOP_BRIDGE_KEY, launchJsLoop } from './runtime.js';
@@ -77,7 +78,11 @@ function fixtureStorage() {
 }
 
 function getBridge() {
-  return Reflect.get(window, Symbol.for(JSLOOP_BRIDGE_KEY)) as { storage: Storage; afterDraw<T>(draw: () => T): T };
+  return Reflect.get(window, Symbol.for(JSLOOP_BRIDGE_KEY)) as {
+    storage: Storage;
+    clock: ReturnType<typeof createJsLoopClock>;
+    afterDraw<T>(draw: () => T): T;
+  };
 }
 
 beforeEach(() => {
@@ -91,6 +96,35 @@ afterEach(() => {
 });
 
 describe('JS-loop runtime', () => {
+  it('runs a timer awaited by module startup once the host resumes without reporting ready early', async () => {
+    let frame!: FrameRequestCallback;
+    const request = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((callback) => {
+      frame = callback;
+      return 1;
+    });
+    vi.spyOn(window, 'cancelAnimationFrame').mockImplementation(() => undefined);
+    const { host } = hostFixture();
+    const game = launchJsLoop(config, host, {
+      startPaused: true,
+      async loadEntry() {
+        const { clock, afterDraw } = getBridge();
+        afterDraw(() => undefined);
+        await new Promise<void>((resolve) => clock.setTimeout(() => resolve(), 0));
+      },
+    });
+    try {
+      expect(request).not.toHaveBeenCalled();
+      game.setPaused(false);
+      expect(request).toHaveBeenCalledTimes(1);
+      frame(performance.now());
+      expect(host.ready).not.toHaveBeenCalled();
+      await game.loaded;
+      expect(host.ready).toHaveBeenCalledTimes(1);
+    } finally {
+      game.dispose();
+    }
+  });
+
   it('seeds the selected per-frame storage before evaluating entry and reports ready only after a successful draw', async () => {
     let restore!: (save: SaveData<unknown>) => void;
     const pending = new Promise<SaveData<unknown>>((finish) => {

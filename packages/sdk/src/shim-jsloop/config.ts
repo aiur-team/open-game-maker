@@ -84,7 +84,7 @@ export function configureJsLoopManifest(manifest: GameManifest, config: JsLoopCo
   const configured: GameManifest = {
     ...manifest,
     saves: Boolean(storage),
-    manualSaveSlots: Boolean(storage && manifest.manualSaveSlots),
+    manualSaveSlots: false,
   };
   if (storage) {
     configured.importedSave = storage.compatibility;

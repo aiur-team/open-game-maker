@@ -17,6 +17,8 @@ export default defineConfig({
       args: [
         '--autoplay-policy=user-gesture-required',
         `--use-angle=${env.GM_VERIFY_SOFTWARE_GL === '1' ? 'swiftshader' : 'gl-egl'}`,
+        '--enable-gpu',
+        '--ignore-gpu-blocklist',
         '--disable-background-networking',
         '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1',
       ],

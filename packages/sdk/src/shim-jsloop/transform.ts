@@ -149,7 +149,7 @@ export function transformJsLoopModules(
             const target = node.expression;
             const arguments_ = () => node.arguments.map((argument) => ts.visitNode(argument, visit, ts.isExpression)!);
             const call = (kind: JsLoopRewrite, callee: ts.Expression, args = arguments_()) => {
-              if (node.questionDotToken) fail(node, `optional ${kind} is unsupported`);
+              if (ts.isOptionalChain(node)) fail(node, `optional ${kind} is unsupported`);
               match(kind);
               return f.createCallExpression(callee, undefined, args);
             };
@@ -272,6 +272,7 @@ export function transformJsLoopModules(
             node.name.text === 'destination' &&
             profile.audioReceivers?.includes(node.expression.getText(source))
           ) {
+            if (ts.isOptionalChain(node)) fail(node, 'optional audioDestination is unsupported');
             match('audioDestination');
             return f.createCallExpression(bridge('audio', 'destination'), undefined, [
               ts.visitNode(node.expression, visit, ts.isExpression)!,

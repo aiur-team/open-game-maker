@@ -94,8 +94,12 @@ export function launchJsLoop(config: JsLoopConfigV1, host: ShimHostV1, options: 
     return fitCanvases(validated.viewport, host.viewport.current(), page);
   }
 
+  function held(): boolean {
+    return hostPaused || page.document.visibilityState === 'hidden';
+  }
+
   function isPaused(): boolean {
-    return !loadedEntry || hostPaused || page.document.visibilityState === 'hidden';
+    return !loadedEntry || held();
   }
 
   function reportFrame(): void {
@@ -109,8 +113,9 @@ export function launchJsLoop(config: JsLoopConfigV1, host: ShimHostV1, options: 
     const paused = isPaused();
     input.setPaused(paused);
     audio.setPaused(paused);
-    clock.setPaused(paused);
-    workers.setPaused(hostPaused || page.document.visibilityState === 'hidden');
+    // Module evaluation may await a game timer after storage has been provisioned.
+    clock.setPaused(held() || (!importing && !loadedEntry));
+    workers.setPaused(held());
     reportFrame();
   }
 

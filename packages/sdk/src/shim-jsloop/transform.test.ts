@@ -68,6 +68,15 @@ describe('JS-loop checked transforms', () => {
     expect(() => transform(source, { path, expect: {} })).toThrow(reason);
   });
 
+  it.each([
+    ['ctx?.resume();', 'audioResume'],
+    ['ctx?.destination;', 'audioDestination'],
+  ] as const)('rejects optional audio chains in %s', (source, operation) => {
+    expect(() => transform(source, { path, audioReceivers: ['ctx'], expect: { [operation]: 1 } })).toThrow(
+      `optional ${operation} is unsupported`,
+    );
+  });
+
   it('keeps profiling clocks native and checks the explicit worker, alias and PWA sites', () => {
     const result = transform(
       `

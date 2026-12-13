@@ -110,9 +110,10 @@ describe('Node-only JS-loop stage', () => {
 
   it('emits the shared imported-save contract for a declared storage profile', async () => {
     const { config, pins } = await signalDrift(join(scratch, 'out'), sourceDir, true);
-    await jsloopStage.stage(config, pins);
+    await jsloopStage.stage({ ...config, manifest: { ...config.manifest, manualSaveSlots: true } }, pins);
     expect(JSON.parse(await readFile(join(config.outputDir, 'manifest.json'), 'utf8'))).toMatchObject({
       saves: true,
+      manualSaveSlots: false,
       saveSchema: signalStorage.saveSchemaVersion,
       importedSave: signalStorage.compatibility,
     });

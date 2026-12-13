@@ -161,7 +161,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "pretest": "node scripts/list-pixelfx.mjs --check && tsc -b",
     "test": "vitest run",
-    "test:browser": "tsx src/audio/fixture/build.ts && tsx src/camera/fixture/build.ts && tsx src/hd2d/fixture/build.ts && tsx src/vfx/fixture/build.ts && tsx src/three/pixel-character/fixture/build.ts && tsx src/mini/fixture/build.ts && playwright test --config playwright.config.ts",
+    "test:browser": "tsx src/audio/fixture/build.ts && tsx src/camera/fixture/build.ts && tsx src/hd2d/fixture/build.ts && tsx src/vfx/fixture/build.ts && tsx src/three/pixel-character/fixture/build.ts && tsx src/mini/fixture/build.ts && playwright test --config playwright.config.ts && pnpm run test:shim-jsloop:browser",
     "test:shim-jsloop:browser": "playwright test --config playwright.shim-jsloop.config.ts",
     "lint": "eslint src"
   },
