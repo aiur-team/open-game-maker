@@ -1,8 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ComponentPropsWithRef,
+  type ReactNode,
+  type Ref,
+} from 'react';
 
 import { GlassOrb, GlassSheet } from '../../../components/glass';
 import { Icon } from '../../../components/Icon';
 import './menu-family.css';
+
+function dialogAttributes(label: string) {
+  return { role: 'dialog', 'aria-modal': true, 'aria-label': label } as const;
+}
+
+/** A menu with portalled overlays places the dialog boundary on its shade. */
+export function MenuShade({ label, ...props }: ComponentPropsWithRef<'div'> & { label: string }) {
+  return <div {...props} {...dialogAttributes(label)} />;
+}
 
 /**
  * The family's panel (ticket 2155). The root is only as big as its rows and is centred; its top edge then stays put, so
@@ -16,6 +33,7 @@ export function MenuPanel({
   className,
   wide,
   bare,
+  modal = true,
   children,
   ...props
 }: {
@@ -27,6 +45,7 @@ export function MenuPanel({
   wide?: boolean;
   /** The child draws its own head (the bug composer). */
   bare?: boolean;
+  modal?: boolean;
   children: ReactNode;
   id?: string;
   onKeyDown?: React.KeyboardEventHandler<HTMLDivElement>;
@@ -51,11 +70,9 @@ export function MenuPanel({
   return (
     <GlassSheet
       {...props}
+      {...(modal ? dialogAttributes(label) : {})}
       ref={panel}
       className={`mf mf-panel${wide ? ' is-wide' : ''}${className ? ` ${className}` : ''}`}
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
       data-part={sub ? undefined : 'panel'}
       data-studio-menu-boundary
       style={

@@ -6,7 +6,7 @@ import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
-import { bindControlSet } from './binding.js';
+import { bindControlSet, type PortablePad } from './binding.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -348,6 +348,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
   });
   let controlInputs: GameManifest['inputs'] | undefined;
+  let portablePad: PortablePad;
   let legacySelfControls = false;
   let frameMode = options.mode;
   let controlLayout = 'gameplay';
@@ -360,12 +361,14 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     if (!controlInputs) return;
     const controls = controlInputs.controls;
     const selected = controls && Object.hasOwn(controls, controlLayout) ? controls[controlLayout] : undefined;
-    if (!selected) return gamepads.setMapping(options.inputMapping?.gamepad, controlInputs.actions, contextChanged);
+    const rig = options.inputMapping?.gamepad;
+    if (!selected && !portablePad) return gamepads.setMapping(rig, controlInputs.actions, contextChanged);
     const { actions, mapping } = bindControlSet({
       set: selected,
       actions: controlInputs.actions,
       profile: activeProfile,
-      explicit: options.inputMapping?.gamepad,
+      explicit: rig,
+      portablePad,
     });
     gamepads.setMapping(mapping, actions, contextChanged, false);
   };
@@ -394,6 +397,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     legacySelfControls = legacyTouch === 'self';
     const normalizedManifest: GameManifest = { ...manifest, inputs };
     controlInputs = inputs;
+    portablePad = manifest.portable && 'pad' in manifest.portable ? manifest.portable.pad : undefined;
     updateGamepad();
     const sticks = Object.values(inputs.actions).filter((kind) => kind === 'stick').length;
     const touch = options.inputMapping?.touch ?? (sticks > 1 ? 'two-stick' : 'stick');
