@@ -79,6 +79,7 @@ export function BuildChatDock() {
       onMessages={recordMessages}
       headerActions={settingsButton}
       suspendLimitSheet={settingsOpen}
+      showEditEstimate
     />
   );
   const conversation = (

@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
+import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
 
 import { queryClient } from '../../app/query';
-import { GlassButton, GlassSegmented } from '../../components/glass';
+import { GlassButton, GlassComposerCost, GlassSegmented } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { admitJob, type AdmissionResult, type SupportedOffer } from '../scope-chat/admit';
 import { energyRefusalText } from '../energy/api';
@@ -22,6 +23,7 @@ import { gameJobsQueryKey, isTerminal, myJobsQueryKey } from './jobs';
 import { MessageRows } from './MessageList';
 import { ConversationReviews } from '../worker-builds/ConversationReviews';
 import { reduceMessages, subscribeChat, type StreamedChatMessage } from './stream';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 import './chat.css';
 
 type Refusal = Extract<AdmissionResult, { kind: 'refused' }>;
@@ -35,12 +37,14 @@ export function Chat({
   jobId,
   job,
   draft,
+  awaitingAdmittedJob = false,
   onBack,
   onAdmitted,
   onMessages,
   heading = true,
   headerActions,
   suspendLimitSheet = false,
+  showEditEstimate = false,
   composerReading = 'inline',
   dictationTarget,
   conversationVoiceTarget,
@@ -48,6 +52,7 @@ export function Chat({
   jobId?: string;
   job?: MemberJob;
   draft?: EditDraft;
+  awaitingAdmittedJob?: boolean;
   onBack(): void;
   onAdmitted?(jobId: string, draft: EditDraft): void;
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
@@ -55,6 +60,7 @@ export function Chat({
   heading?: boolean;
   headerActions?: ReactNode;
   suspendLimitSheet?: boolean;
+  showEditEstimate?: boolean;
   composerReading?: 'inline' | 'stacked';
   dictationTarget?: VoiceTarget;
   conversationVoiceTarget?: VoiceTarget;
@@ -65,6 +71,11 @@ export function Chat({
     : (draft ?? { gameId: '', branchId: 'main', title: '' });
   const canPost = streamId !== undefined && !(job && job.id === streamId && isTerminal(job.state));
   const assetDraftKey = editorAssetDraftKey(target.gameId, target.branchId);
+  const composerRef = useRef<ComposerElement>(null);
+  const estimateGameId =
+    showEditEstimate && !canPost && !awaitingAdmittedJob && target.branchId === 'main' ? target.gameId : undefined;
+  const estimate = useEditComposerEstimate(composerRef, estimateGameId);
+  const costPills = estimateGameId ? <GlassComposerCost {...estimate} /> : null;
   const [messages, setMessages] = useState<StreamedChatMessage[]>([]);
   const [tab, setTab] = useState<'chat' | 'reviews'>('chat');
   const [pendingDraft, setPendingDraft] = useState<{ text: string; assets: readonly ChatAsset[] }>();
@@ -261,8 +272,11 @@ export function Chat({
           </GlassButton>
           <h3>{job?.plan.title ?? target.title}</h3>
           {headerActions}
+          {costPills}
         </header>
-      ) : null}
+      ) : (
+        costPills && <div className="build-chat-edit-cost">{costPills}</div>
+      )}
       {(job?.aiurIssueNumber != null || (!heading && headerActions)) && (
         <div className="build-chat-tabs">
           {job?.aiurIssueNumber != null && (
@@ -302,6 +316,7 @@ export function Chat({
             assetDraftKey,
             assetGame: target.gameId ? { id: target.gameId, name: draft?.title || target.gameId } : undefined,
             postText: postChatText,
+            draftRef: composerRef,
             startJob: canPost ? undefined : (text, assets) => admit(text, 'now', assets),
             wasAdmissionReused: () => admissionReused.current,
             onOptimistic: addMessage,

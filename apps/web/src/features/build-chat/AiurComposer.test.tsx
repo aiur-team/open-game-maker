@@ -1,11 +1,14 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRef } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { MAX_CHAT_ATTACHMENTS } from '@ogm/contracts/browser';
 import type { VoiceClientOptions } from '@ogm/voice-client';
-import { ApiError } from '../../lib/api/client';
+import { GlassComposerCost } from '../../components/glass';
+import * as apiClient from '../../lib/api/client';
 import { AiurComposer } from './AiurComposer';
 import { resetChatAssetDrafts, stageChatAssets } from './asset-draft';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 
 const fake = vi.hoisted(() => ({
   listeners: new Map<string, (value: unknown) => void>(),
@@ -531,7 +534,7 @@ it('uploads the file again after a post refuses its attachment id', async () => 
   const uploadAttachment = vi.fn().mockResolvedValueOnce({ id: 'refused' }).mockResolvedValueOnce({ id: 'fresh' });
   const postText = vi
     .fn()
-    .mockRejectedValueOnce(new ApiError(422, { error: 'attachment_not_found' }))
+    .mockRejectedValueOnce(new apiClient.ApiError(422, { error: 'attachment_not_found' }))
     .mockResolvedValue(undefined);
   const { container } = render(<AiurComposer jobId="job-1" postText={postText} uploadAttachment={uploadAttachment} />);
   const composer = container.querySelector('aiur-composer') as ComposerElement;
@@ -909,7 +912,7 @@ it.each([false, true])(
         new Promise((resolve, reject) => {
           finishProbe = () => {
             if (refreshed) resolve({ available: true, token: 'new', url: 'wss://example.test', expiresAt: '' });
-            else reject(new ApiError(401, { error: 'fresh_sign_in_required' }));
+            else reject(new apiClient.ApiError(401, { error: 'fresh_sign_in_required' }));
           };
         }),
     );
@@ -1207,6 +1210,64 @@ it('shows the dictation waveform and keeps the microphone as a mute control duri
   const lines = Array.from(transcript.querySelectorAll('.build-chat-row'));
   expect(lines.map((line) => line.classList.contains('creator'))).toEqual([true, false]);
   expect(lines.map((line) => line.classList.contains('agent'))).toEqual([false, true]);
+});
+
+it.each(['dictation', 'live voice'])('quotes an edit before sending during %s', async (mode) => {
+  const estimateApi = vi.spyOn(apiClient, 'api').mockResolvedValue({
+    sizeClass: 'medium',
+    confidence: 'low',
+    fits: false,
+    rangeUnits: [15, 40],
+    allowance: { rangePercent: [8, 12], remainingPercent: 8, overBalance: true },
+  });
+  const startJob = vi.fn().mockResolvedValue('job-1');
+  function Draft() {
+    const draftRef = useRef<ComposerElement>(null);
+    const estimate = useEditComposerEstimate(draftRef, 'game');
+    return (
+      <>
+        <GlassComposerCost {...estimate} />
+        <AiurComposer
+          jobId="draft"
+          draftRef={draftRef}
+          voiceTarget={voiceTarget}
+          startJob={startJob}
+          postText={vi.fn()}
+        />
+      </>
+    );
+  }
+  try {
+    const { container } = render(<Draft />);
+    const composer = container.querySelector<ComposerElement>('aiur-composer')!;
+    await waitFor(() => expect(composer.adapters.dictation).toBeDefined());
+    const text = 'Make the sky purple';
+    fireEvent.click(micButton(composer));
+    await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
+    expect(estimateApi).not.toHaveBeenCalled();
+
+    if (mode === 'live voice') {
+      await switchToLive(composer);
+      await waitFor(() => expect(composer).toHaveAttribute('data-voice-live'));
+      fireEvent.input(composer.shadowRoot!.querySelector('textarea')!, { target: { value: text } });
+    } else {
+      act(() => fake.listeners.get('transcript')!({ kind: 'partial', text }));
+    }
+
+    await waitFor(() => {
+      expect(estimateApi).toHaveBeenCalledWith('/budget/estimate', expect.anything());
+      expect(container.querySelector('.glass-composer-cost-pills')).toHaveTextContent('8% left~12%');
+      expect(container.querySelector('.glass-composer-cost-status')).toHaveTextContent('Estimated 12%, 8% left');
+    });
+    expect(startJob).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(composerButton(composer, 'send'));
+      if (mode === 'dictation') fake.listeners.get('transcript')!({ kind: 'final', text });
+    });
+    expect(startJob).toHaveBeenCalledWith(text);
+  } finally {
+    estimateApi.mockRestore();
+  }
 });
 
 it.each(['Enter', 'Space'])('starts dictation with idle microphone %s and mutes during a live call', async (code) => {

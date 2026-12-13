@@ -326,6 +326,8 @@ export function AiurComposer({
                       hadDictationText = Boolean(value.text.trim());
                       onPartial(value.text);
                       setCaption(value.settled, value.interim ?? value.text);
+                      // The vendor updates the textarea value without firing an input event.
+                      element.dispatchEvent(new Event('input'));
                       return;
                     }
                     // An appended transcript still leaves the unconfirmed words in the draft.
