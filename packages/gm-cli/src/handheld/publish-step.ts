@@ -12,7 +12,7 @@ type Options = {
   checkout: string;
   slug: string;
   ogmrt: string;
-  exportBundle(out: string): void | Promise<void>;
+  exportBundle(out: string, args: string[]): void | Promise<void>;
   passCheck(name: CheckName): void;
   failCheck(name: CheckName): Promise<void>;
   warn(message: string): void;
@@ -40,7 +40,10 @@ export async function stageMiniForPublish(options: Options): Promise<void> {
   try {
     staged = await mkdtemp(join(options.scratch, '.gm-handheld-pak-'));
     const out = join(exportRoot, 'bundle');
-    await step('handheld export', async () => options.exportBundle(out));
+    // The staged package stays private. The export API checks the requested distribution rights on the published build.
+    await step('handheld export', async () =>
+      options.exportBundle(out, ['export', '--profile', 'mini', '--out', out, '--stage-for-publish']),
+    );
     const handheld = join(staged, 'handheld');
     const file = join(handheld, `${options.slug}-mini.ogmpak`);
     await step('handheld pak', async () => {

@@ -15,10 +15,11 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Count | `.cnt` | 20 px chip after a section label. Use `GlassStatus size="sm" tone="wait"` on the Activity board. |
 | Section label | `.cap` | 11 px caps, muted, .09em. |
 | Row | `.row` | 56 px min, radius 18, `glass.card-fill`. Work rows stack title + % (blue, or orange when waiting on you), 8 px bar, status pill + last step. Review rows are orange-tinted with a 60–72 px thumb and an orange Review pill. Grouped rows (`.grp`) join with 2 px gaps and outer radius 18. |
+| Grouped checklist rows | `GlassRowList`, `GlassRowButton`, `GlassChecklistMark` | A shared rim around 60 px rows with dividers. An action uses the same row as a button. Checks pair a right-aligned value with an accessible check, cross or empty mark. |
 | Studio menu row | `GlassMenuItem` | 56 px minimum, 18 px radius, flat card fill and hairline edge. The canvas icons are 20 px. Activity shows the active-work count when present. |
 | Activity ticket card | `GlassMenuItem card={…}` | Card fill and gloss, a shared rim or an orange attention rim, and a 16 px radius. Optional ticket artwork fades toward the bottom behind the title and progress. |
 | List card | `GlassMenu layout="list"` | One Glass pane with flat, divided action rows, a shared glossy rim and visible keyboard focus. Used by Admin Mail (#2621). |
-| Progress bar | `.bar` (`.thin` 6 px) | Track `rgba(15,14,22,.6)`; fill blue (working), orange (waiting), green (done), mineral or gas gradient for resources. |
+| Progress bar | `.bar` (`.thin` 6 px) | Track `rgba(15,14,22,.6)`; fill blue (working), orange (waiting), green (done), mineral or gas gradient for resources. Leave `GlassProgress`'s value unset for an indeterminate stage with a human label. |
 | Field | `.field`, `.input` | 52 px, radius 16, dark glass, caps label above. `GlassField error` displays an alert below its control. Set the control's `aria-describedby` to the field ID with `-error` appended and set `aria-invalid`. |
 | Switch | `.switch[role=switch]` | 52×32, gloss knob; on = green. |
 | Select | `GlassSelect` | Field-sized dark glass with the shared rim and a chevron; for more than four fixed choices (core #2422). The AdminImport owner picker uses a 34 px role-coloured avatar. An invalid select takes the danger outline. |
@@ -40,6 +41,8 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Picture choice | `GlassPictureChoice` | A Command option: media (16:10) over a Fredoka 15 label and an optional orange caps line (Builder's pick); near-clear fill, 1 px `glass.edge` rim, radius 12; pressed = orange rim and glow; read-only while the builder has not asked yet (core #2478). |
 | Note field | `GlassNoteField` | A review note: textarea plus its Re-review checkbox and dictate button in one radius-20 box, field fill, 1 px `glass.edge` rim; the caps label above the text is optional (core #2478). |
 | Option tile | `.opt` | New Game tiles: 92 px, icon in the option's hue, near-clear fill; selected fills 14% of the hue, edge ends in the hue, hue glow. |
+| Device option | `GlassOption material="device"` | Near-clear tile with the shared rim, device line icon, 150 px minimum height and an optional Soon badge. The horizontal variant suggests a single device. |
+| Picture steps | `GlassPictureSteps` | Ordered guide of rimmed rows, each with a 3:2 picture, number and short instruction. The landscape handheld view lays the steps side by side. |
 | Selection dots | `GlassSelectionDots` | One dot per allowed selection. Filled dots indicate picks, with an accessible count. |
 | Game cover | `.cover` | Fixed aspect, badges top left. A centered, contained logo or a logo painted into the cover supplies the game's name. The fallback uses a Fredoka name over a bottom shade. Use `logo` or `logoInArt` on `GlassCover` (#2551). |
 | Asset tile | `AssetTile` | Catalogue image, name, pack and licence. Its image loads lazily, can select a separate 2x source, and releases either in-flight request when the tile or image changes. |

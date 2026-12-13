@@ -37,6 +37,18 @@ describe('File a bug (#1326)', () => {
     expect(screen.getByRole('button', { name: 'Close' })).toBeInTheDocument();
   });
 
+  it('does not advertise a game log when the report has none', async () => {
+    const fileBug = vi.fn().mockResolvedValue({});
+    render(<BugComposer fileBug={fileBug} onBack={vi.fn()} />);
+
+    expect(screen.queryByText('game.log')).toBeNull();
+    await act(async () => describeIssue('The download failed'));
+
+    expect(fileBug).toHaveBeenCalledWith('The download failed', '', expect.any(String), []);
+    expect(screen.getByText('The download failed')).toBeInTheDocument();
+    expect(screen.queryByText('game.log')).toBeNull();
+  });
+
   it('shows captured stills and sends them with the report', async () => {
     const capture = { label: '−5 s', image: 'data:image/webp;base64,YWJj' };
     const fileBug = vi.fn().mockResolvedValue({});

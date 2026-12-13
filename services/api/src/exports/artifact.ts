@@ -117,8 +117,25 @@ export async function miniIncompatibility(build: PublishedExport): Promise<strin
   if (!parsed.success || !parsed.data.portable) return 'No published Mini package';
   const portable = parsed.data.portable;
   if (portable.kind === 'rom') return 'No published Mini package';
-  const unsupported = portable.requires.find((capability) => !PROFILES.mini.capabilities.includes(capability));
-  return unsupported ? `Requires ${unsupported}` : 'No published Mini package';
+  const requires = portable.entries?.mini?.requires ?? portable.requires;
+  const { capabilities } = PROFILES.mini;
+  const unsupported = requires.find((capability) => !capabilities.includes(capability));
+  if (unsupported) return `Requires ${unsupported}`;
+  const render = portable.render.mini ?? portable.render.default;
+  if (!capabilities.includes(render.api)) return `Requires ${render.api}`;
+  return 'No published Mini package';
+}
+
+export async function exportGameMetadata(deps: AppDeps, gameId: string, buildId: string) {
+  const root = buildDir(deps.config.gamesRoot, gameId, buildId);
+  const parsed = gameManifestSchema.safeParse(await readJson(join(root, 'manifest.json')));
+  if (!parsed.success) return undefined;
+  const { dimension, wasmRuntime, portable } = parsed.data;
+  return {
+    requires3d: dimension === '3d' || wasmRuntime?.webgl2 === true,
+    deckRequirements: portable?.kind === 'rom' ? undefined : (portable?.entries?.deck?.requires ?? portable?.requires),
+    isGbaRom: portable?.kind === 'rom',
+  };
 }
 
 export async function checkExportRights(

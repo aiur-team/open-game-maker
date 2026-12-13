@@ -2,13 +2,14 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import { CommandsInbox } from '../../features/commands-inbox/CommandsInbox';
 import { openConversation } from '../../features/build-chat/conversation';
 import { Icon } from '../../components/Icon';
-import { GlassButton, GlassOrb, GlassTag } from '../../components/glass';
+import { GlassButton, GlassMenuItem, GlassOrb, GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { DisplayImage } from './DisplayImage';
 import { Ambient } from './Ambient';
 import { CogGlyph } from './CogGlyph';
 import { CogTools } from '../../features/game-menu/family/GameTools';
+import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 import { GameTrailer } from './GameTrailer';
 import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
@@ -91,6 +92,7 @@ export function GameDetail({
   onEdit,
   editLoading = false,
   canManage = false,
+  onDownload,
   onClose,
   sharedCover,
   onInitialContentSettled,
@@ -102,8 +104,9 @@ export function GameDetail({
   onEdit?(): void;
   /** The editor is loading behind this list: every action waits so none can abandon the hold. */
   editLoading?: boolean;
-  /** Whether the viewer may open the cog (Activity, Versions, and Access for the owner). */
+  /** Whether the viewer may use management tools in the cog. */
   canManage?: boolean;
+  onDownload?(invoker: HTMLButtonElement): void;
   onInitialContentSettled?(): void;
   initialContentKey?: string;
   onClose(): void;
@@ -112,7 +115,8 @@ export function GameDetail({
   const { description, tags, stats } = detailOf(game);
   const meta = stats.version && `v${stats.version}`;
   const edit = Boolean(onEdit && game.canEdit !== false);
-  const settings = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
+  const manageSettings = Boolean((game.canManageAccess || game.canManageRelease) && canManage);
+  const settings = manageSettings || Boolean(onDownload);
   const cog = useRef<HTMLButtonElement>(null);
   const [cogOpen, setCogOpen] = useState(false);
   useEffect(() => setCogOpen(false), [game.id]);
@@ -123,8 +127,12 @@ export function GameDetail({
       aria-live="polite"
       aria-label={`${game.title} spotlight`}
       onKeyDown={(event) => {
+        if (!(event.target instanceof HTMLElement) || !event.currentTarget.contains(event.target)) return;
+        if (onDownload && event.key !== 'Tab' && event.target.closest('.games-spotlight-actions, .games-close')) {
+          moveMenuFocus(event);
+        }
         // A dialog portalled out of a cog tool (rollback, ticket) closes itself; the spotlight stays.
-        if (event.key === 'Escape' && !event.defaultPrevented && event.currentTarget.contains(event.target as Node)) {
+        if (event.key === 'Escape' && !event.defaultPrevented) {
           event.preventDefault();
           onClose();
         }
@@ -228,6 +236,17 @@ export function GameDetail({
               version: stats.version,
               canManageAccess: game.canManageAccess,
             }}
+            canManage={manageSettings}
+            download={
+              onDownload && (
+                <GlassMenuItem className="mf-tile" onClick={(event) => onDownload(event.currentTarget)}>
+                  <span className="mf-tint" style={{ '--k': 'var(--green-b)' } as CSSProperties}>
+                    <Icon name="download" />
+                  </span>
+                  <span>Download</span>
+                </GlassMenuItem>
+              )
+            }
             onEscape={() => {
               setCogOpen(false);
               cog.current?.focus();

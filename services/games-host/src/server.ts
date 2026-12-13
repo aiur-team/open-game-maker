@@ -271,21 +271,25 @@ export function createApp(options: GamesHostOptions): Hono {
       });
       return context.text('Not Found', 404);
     }
-    if (!isHeaderGrant && !new URL(context.req.url).pathname.startsWith('/p/') && (options.releaseGate || isDraft)) {
-      const rawPath = new URL(context.req.url).pathname
-        .split('/')
-        .slice(isDraft && !isHeaderGrant ? 5 : 4)
-        .join('/');
-      let path: string;
-      try {
-        path = decodeURIComponent(rawPath);
-      } catch {
-        return context.text('Not Found', 404);
-      }
+    const urlPath = url.pathname
+      .split('/')
+      .slice(isDraft && !isHeaderGrant ? 5 : 4)
+      .join('/');
+    let decodedPath: string;
+    try {
+      decodedPath = decodeURIComponent(urlPath);
+    } catch {
+      return context.text('Not Found', 404);
+    }
+    // The export API applies the asset rights check before publishing an archive.
+    if (/^handheld(?:\/|$)/iu.test(decodedPath)) return context.text('Not Found', 404);
+
+    const isPreview = url.pathname.startsWith('/p/');
+    if (!isHeaderGrant && !isPreview && (options.releaseGate || isDraft)) {
       const cacheCandidate =
         isDraft &&
-        (/^a\/[0-9a-f]{64}\.[a-z0-9]{1,12}$/u.test(path) ||
-          /^assets\/[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]{8,}\.[a-zA-Z0-9]+$/u.test(path));
+        (/^a\/[0-9a-f]{64}\.[a-z0-9]{1,12}$/u.test(decodedPath) ||
+          /^assets\/[a-zA-Z0-9_-]+-[a-zA-Z0-9_-]{8,}\.[a-zA-Z0-9]+$/u.test(decodedPath));
       const result = await checkAuthorization(
         context,
         { gameId, buildId, ...(grant ? { grant } : {}) },
@@ -293,7 +297,6 @@ export function createApp(options: GamesHostOptions): Hono {
       );
       if (result !== 'allowed') return authFailure(context, result);
     }
-    const isPreview = new URL(context.req.url).pathname.startsWith('/p/');
     fileChecks.add(context.req.raw);
     const draftIndex = !isPreview ? await artifactBlobIndex(directory, gameId, buildId) : undefined;
     const forkSource =
@@ -301,10 +304,6 @@ export function createApp(options: GamesHostOptions): Hono {
         ? draftIndex.source
         : undefined;
 
-    const urlPath = new URL(context.req.url).pathname
-      .split('/')
-      .slice(isDraft && !isHeaderGrant ? 5 : 4)
-      .join('/');
     if (
       !isPreview &&
       !isDraft &&
@@ -362,7 +361,6 @@ export function createApp(options: GamesHostOptions): Hono {
 
     // resolveFile returns a real path, which may be inside a fork's source
     // directory. URL resolution must instead follow the requested build path.
-    const decodedPath = decodeURIComponent(urlPath);
     const relativePath = !decodedPath || decodedPath.endsWith('/') ? `${decodedPath}index.html` : decodedPath;
     const markHashedAsset = async () => {
       const hash = draftIndex?.hashedAssets.get(relativePath);

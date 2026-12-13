@@ -26,7 +26,6 @@ import {
   GlassMenu,
   GlassMenuItem,
   GlassNoteField,
-  GlassOption,
   GlassOrb,
   GlassPane,
   GlassPictureChoice,
@@ -54,6 +53,7 @@ import {
   NEW_GAME_COLLECTION,
   SLIDER_ENTRY,
 } from './canvas-catalogue';
+import { DEVICE_OPTION_ENTRY, OPTION_ENTRY, PICTURE_STEPS_ENTRY, ROW_LIST_ENTRY } from './handheld-catalogue';
 import { EditorPickerDemo } from './EditorPickerDemo';
 
 /*
@@ -245,24 +245,6 @@ function ActivityColumnsDemo() {
   );
 }
 
-function OptionDemo() {
-  const [picked, setPicked] = useState('rpg');
-  return (
-    <Row>
-      {(['rpg', 'puzzle', 'racing'] as const).map((name) => (
-        <GlassOption
-          key={name}
-          label={name === 'rpg' ? 'RPG' : name[0]!.toUpperCase() + name.slice(1)}
-          icon={<Icon name={name === 'rpg' ? 'edit' : `ng-${name}`} />}
-          selected={picked === name}
-          accent="create"
-          onClick={() => setPicked(name)}
-        />
-      ))}
-    </Row>
-  );
-}
-
 function TextEntryDemo() {
   const container = useRef<HTMLDivElement>(null);
   const session = useRef<ReturnType<typeof mountTextEntry>>(null);
@@ -440,6 +422,8 @@ export const COLLECTIONS: Collection[] = [
           </Row>
         ),
       },
+      OPTION_ENTRY,
+      DEVICE_OPTION_ENTRY,
       {
         id: 'edit-icon',
         name: 'Edit pencil',
@@ -455,16 +439,6 @@ export const COLLECTIONS: Collection[] = [
             </GlassOrb>
           </Row>
         ),
-      },
-      {
-        id: 'glass-option',
-        name: 'GlassOption',
-        status: 'use',
-        rule: 'A pick among a few named options with an icon (New Game style, genre).',
-        importLine: lib('GlassOption'),
-        exports: ['GlassOption'],
-        material: 'glass',
-        demo: () => <OptionDemo />,
       },
       {
         id: 'glass-choice',
@@ -796,6 +770,7 @@ export const COLLECTIONS: Collection[] = [
             <GlassProgress label="Building" value={62} />
             <GlassProgress label="Done" value={100} tone="done" />
             <GlassProgress label="Needs you" value={35} tone="you" />
+            <GlassProgress label="Checking the game" tone="done" />
           </div>
         ),
       },
@@ -933,6 +908,8 @@ export const COLLECTIONS: Collection[] = [
           </div>
         ),
       },
+      ROW_LIST_ENTRY,
+      PICTURE_STEPS_ENTRY,
       {
         id: 'glass-list',
         name: 'GlassList',

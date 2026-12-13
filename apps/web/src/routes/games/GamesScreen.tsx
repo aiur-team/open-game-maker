@@ -1,10 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { useQuery } from '@tanstack/react-query';
 
 import { registerTestApi } from '../../app/testHook';
 import { GlassButton, GlassOrb } from '../../components/glass';
 import { useAdminMe } from '../admin/api';
 import { useSession } from '../../lib/api/session';
+import { useDock } from '../../features/build-chat/dock';
+import { getGame } from '../../features/editor/api';
+import { GameExportDialog } from '../../features/export/GameExportDialog';
+import { releaseKeys } from '../game/releases/api';
 import { ApiError } from '../../lib/api/client';
 import { set as setMusic } from '../../lib/sound';
 import { GameCell } from './GameCell';
@@ -151,9 +156,59 @@ export function GamesScreen({
   const jobs = editSnapshot?.jobs ?? (canCreate ? (jobsQuery.data ?? []) : []);
   const selectedId = searchParams.get('spotlight');
   const selected = games.find((game) => game.id === selectedId) ?? null;
-  const branchesQuery = useBranches(selected?.id ?? null);
-  const branches = branchesQuery.data ?? [];
+  const goblin = realGames.find(
+    (item) => item.slug === 'goblin-cellar' || (!item.slug && item.title === 'Goblin Cellar'),
+  );
+  const target = selected?.id.startsWith('showcase:')
+    ? selected.showcase?.id === 'goblin-cellar'
+      ? goblin
+      : null
+    : selected;
+  const exportTargetId = target?.id ?? '';
+  const canLoadExport = Boolean(userId && role && exportTargetId && target?.canPlay !== false && !editLoading);
+  const { data: gameDetails } = useQuery({
+    queryKey: [...releaseKeys.published(exportTargetId), 'handheld-export', userId, sessionId],
+    enabled: canLoadExport,
+    staleTime: 0,
+    queryFn: ({ signal }) =>
+      getGame(exportTargetId, signal).catch((error: unknown) => {
+        // Store a confirmed denial so a later temporary failure cannot revive stale eligibility.
+        if (error instanceof ApiError && [401, 403, 404].includes(error.status)) return null;
+        throw error;
+      }),
+    retry: false,
+  });
+  const handheldExport =
+    canLoadExport && gameDetails?.exportBuildId
+      ? {
+          gameId: gameDetails.id,
+          buildId: gameDetails.exportBuildId,
+          isOwner: gameDetails.ownerId === userId,
+          requires3d: gameDetails.exportGame?.requires3d ?? false,
+          deckRequirements: gameDetails.exportGame?.deckRequirements,
+          isGbaRom: gameDetails.exportGame?.isGbaRom ?? false,
+        }
+      : undefined;
+  const exportSelectionKey = JSON.stringify([location.key, userId, sessionId, selectedId]);
+  const exportDialogKey =
+    handheldExport && JSON.stringify([exportSelectionKey, handheldExport.gameId, handheldExport.buildId]);
+  const [exportInvoker, setExportInvoker] = useState<{
+    key: string;
+    selectionKey: string;
+    button: HTMLButtonElement;
+  }>();
   const gridRef = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    if (!exportInvoker || exportInvoker.key === exportDialogKey) return;
+    setExportInvoker(undefined);
+    if (exportInvoker.selectionKey !== exportSelectionKey || document.activeElement !== document.body) return;
+    const focusTarget = exportInvoker.button.isConnected
+      ? exportInvoker.button
+      : gridRef.current?.querySelector<HTMLButtonElement>('.games-spotlight .games-close');
+    focusTarget?.focus({ preventScroll: true });
+  }, [exportDialogKey, exportInvoker, exportSelectionKey]);
+  const branchesQuery = useBranches(target?.id ?? null);
+  const branches = branchesQuery.data ?? [];
   const pendingRects = useRef<TileRects | null>(null);
   const pendingFocusId = useRef<string | null>(null);
   const pendingCovers = useRef<Map<string, CoverRect> | null>(null);
@@ -429,6 +484,12 @@ export function GamesScreen({
                           sharedCover
                           onPlay={() => open(selectedIndex ?? -1, 'play')}
                           onEdit={canCreate && selected.canEdit ? () => open(selectedIndex ?? -1, 'edit') : undefined}
+                          onDownload={
+                            exportDialogKey
+                              ? (button) =>
+                                  setExportInvoker({ key: exportDialogKey, selectionKey: exportSelectionKey, button })
+                              : undefined
+                          }
                           editLoading={editLoading}
                           canManage={canManage}
                           onClose={close}
@@ -451,6 +512,26 @@ export function GamesScreen({
             </svg>
           </span>
         </GlassOrb>
+      )}
+      {selected && handheldExport && exportInvoker && exportInvoker.key === exportDialogKey && (
+        <GameExportDialog
+          key={exportDialogKey}
+          {...handheldExport}
+          onClose={() => {
+            setExportInvoker(undefined);
+            exportInvoker.button.focus({ preventScroll: true });
+          }}
+          onAskAgent={
+            canCreate && selected.canEdit && branch
+              ? () =>
+                  useDock.getState().startEdit({
+                    gameId: handheldExport.gameId,
+                    branchId: branch.id,
+                    title: selected.title,
+                  })
+              : undefined
+          }
+        />
       )}
     </div>
   );

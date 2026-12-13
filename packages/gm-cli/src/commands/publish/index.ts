@@ -910,7 +910,7 @@ export const command: GmCommand = {
         passCheck: (name) => checks.push({ name, result: 'passed' }),
         failCheck,
         warn: ctx.err,
-        exportBundle: (out) => {
+        exportBundle: (out, args) => {
           const gm = [join(game, 'node_modules', '.bin', 'gm'), join(work, 'node_modules', '.bin', 'gm')].find(
             existsSync,
           );
@@ -918,13 +918,17 @@ export const command: GmCommand = {
             throw new CommandError(
               'The game has no installed gm CLI. Install a pinned core that supports Mini export.',
             );
-          const result = exec(
-            'pnpm',
-            ['exec', gm, 'export', '--profile', 'mini', '--out', out],
-            game,
-            buildEnv,
-            buildTimeout,
-          );
+          let result = exec('pnpm', ['exec', gm, ...args], game, buildEnv, buildTimeout);
+          if (!result.ok && /^Unknown option '--stage-for-publish'\./mu.test(result.err)) {
+            // Older pinned cores can still stage packages whose licences allow Shareable exports.
+            result = exec(
+              'pnpm',
+              ['exec', gm, ...args.filter((arg) => arg !== '--stage-for-publish')],
+              game,
+              buildEnv,
+              buildTimeout,
+            );
+          }
           if (!result.ok) throw new CommandError(result.failure);
           if (
             sourceIntegrityProblem(relative(work, dirname(out))) ||

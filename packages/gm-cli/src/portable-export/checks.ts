@@ -44,9 +44,9 @@ function report<T extends z.ZodType>(schema: T, output: string, name: string): z
   }
 }
 
-export async function checkExportRights(ctx: GmContext, cwd: string) {
+export async function checkExportRights(ctx: GmContext, cwd: string, stageForPublish: boolean) {
   const name = 'check assets';
-  const child = await runExportCheck(ctx, name, { export: 'shareable' }, cwd);
+  const child = await runExportCheck(ctx, name, stageForPublish ? { publish: true } : { export: 'shareable' }, cwd);
   const verdict = report(BoundaryVerdict, child.output, name);
   if (child.status !== EXIT.ok || !verdict.allowed || verdict.reasons.length !== 0) {
     const details = verdict.reasons.map(({ detail }) => detail);

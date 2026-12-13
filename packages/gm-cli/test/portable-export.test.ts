@@ -1,13 +1,17 @@
 import { createHash } from 'node:crypto';
-import { access, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { portableBundleSchema } from '@ogm/contracts';
+import * as assetCards from '@ogm/asset-cards';
+import { artifactExportRightsSchema, portableBundleSchema } from '@ogm/contracts';
 import { cachePlanSchema } from '@ogm/contracts/assets';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import { readPak } from '../src/handheld/pack.js';
+import { stageMiniForPublish } from '../src/handheld/publish-step.js';
+import * as smoke from '../src/handheld/smoke.js';
 import { readPortableAssets } from '../src/portable-export/assets.js';
-import { gm } from './helpers.js';
+import { gm, tempDir } from './helpers.js';
 import { markerId, markerPack, portableFixture } from './portable-export-fixture.js';
 
 describe('gm export --profile', () => {
@@ -45,6 +49,56 @@ describe('gm export --profile', () => {
     expect(result.out.join('\n')).toContain(markerId);
     expect(result.out.join('\n')).toContain(markerPack);
     await expect(access(out)).rejects.toThrow();
+  });
+
+  it('stages a personal-only Mini bundle for publish and checks the released artifact by distribution mode', async () => {
+    const fixture = await portableFixture({ privateAsset: true });
+    const snapshot = tempDir('gm-portable-release-');
+    const sdk = '0.0.0-core.531e049a4b80';
+    await writeFile(join(snapshot, 'manifest.json'), JSON.stringify({ ...fixture.manifest, sdk }));
+    await copyFile(join(fixture.cwd, 'assets.lock.json'), join(snapshot, 'assets.lock.json'));
+    const licenseFor = assetCards.licenseFor;
+    const fixtureLicense = {
+      ...licenseFor('CC0-1.0')!,
+      personal_devices: { by: 'kevin' as const, on: '2026-12-12', quote: 'Personal device copies are permitted.' },
+    };
+    const licence = vi.spyOn(assetCards, 'licenseFor').mockImplementation((id) => {
+      return id === fixtureLicense.id ? fixtureLicense : licenseFor(id);
+    });
+    const smokePak = vi.spyOn(smoke, 'smokePak').mockResolvedValue({ kind: 'ogm', ticks: 300, state: {} });
+    try {
+      await stageMiniForPublish({
+        snapshot,
+        scratch: fixture.cwd,
+        checkout: fixture.cwd,
+        slug: fixture.manifest.id,
+        ogmrt: '/unused',
+        async exportBundle(out, args) {
+          const result = await gm([...args, '--json'], { cwd: fixture.cwd });
+          expect(result.code, [...result.out, ...result.err].join('\n')).toBe(0);
+          expect(JSON.parse(result.out[0]!)).toMatchObject({ ok: true, outputDir: out });
+        },
+        passCheck: () => undefined,
+        failCheck: async () => undefined,
+        warn: () => undefined,
+      });
+      const pak = join(snapshot, 'handheld', `${fixture.manifest.id}-mini.ogmpak`);
+      expect((await readPak(pak)).manifest).toMatchObject({ kind: 'ogm', sdk, slug: fixture.manifest.id });
+      expect(smokePak).toHaveBeenCalledOnce();
+      const check = (mode: string) =>
+        gm(['check', 'assets', '--artifact', '--export', mode, '--json'], { cwd: snapshot });
+      const personal = await check('personal');
+      expect(personal.code).toBe(0);
+      expect(artifactExportRightsSchema.parse(JSON.parse(personal.out[0]!)).blockers).toEqual([]);
+      const shareable = await check('shareable');
+      expect(shareable.code).toBe(1);
+      expect(artifactExportRightsSchema.parse(JSON.parse(shareable.out[0]!)).blockers).toEqual([
+        expect.objectContaining({ assetId: markerId, pack: markerPack }),
+      ]);
+    } finally {
+      smokePak.mockRestore();
+      licence.mockRestore();
+    }
   });
 
   it('refuses a symbolic link in place of the snapshotted lock', async () => {

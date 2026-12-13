@@ -1,6 +1,7 @@
 import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
 import { glassActivation } from './activation';
 import './glass.css';
+import './glass-device-option.css';
 
 const classes = (...items: (string | undefined | false)[]) => items.filter(Boolean).join(' ');
 type Accent = 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
@@ -8,9 +9,10 @@ type Accent = 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
 type OptionProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-pressed'> & {
   label: string;
   icon: ReactNode;
-  selected: boolean;
+  selected?: boolean;
   accent: Accent;
-  material?: 'catalogue';
+  material?: 'catalogue' | 'device';
+  orientation?: 'vertical' | 'horizontal';
   glossy?: boolean;
   /** A marker the caller places over the tile, such as a suggestion badge. */
   badge?: ReactNode;
@@ -22,6 +24,7 @@ export function GlassOption({
   selected,
   accent,
   material,
+  orientation = 'vertical',
   glossy,
   badge,
   className,
@@ -39,6 +42,7 @@ export function GlassOption({
         'ogm-glass-option',
         `ogm-tone-${accent}`,
         material && `ogm-option-${material}`,
+        orientation === 'horizontal' && 'ogm-option-horizontal',
         glossy && 'ogm-option-glossy',
         className,
       )}

@@ -18,6 +18,7 @@ import { ActivityTool } from './ActivityTool';
 import { useActivity } from './useActivity';
 import { VariantsTool } from './VariantsTool';
 import { VersionsTool } from './VersionsTool';
+import { moveMenuFocus } from './menu-focus';
 import './menu-family.css';
 
 export type ToolName = 'activity' | 'versions' | 'variants' | 'access' | 'settings';
@@ -57,10 +58,12 @@ export function GameToolTiles({
   game,
   tools,
   onOpen,
+  children,
 }: {
   game: ToolGame;
   tools: readonly ToolName[];
   onOpen(tool: ToolName): void;
+  children?: ReactNode;
 }) {
   const activity = useActivity(game.id);
   const access = useAccess(game.id, game.canManageAccess === true);
@@ -84,6 +87,7 @@ export function GameToolTiles({
           </span>
         </GlassMenuItem>
       ))}
+      {children}
     </div>
   );
 }
@@ -240,7 +244,17 @@ export function GameTool({
 }
 
 /** The cog's expansion under a selected game: tiles, then the opened tool with Back, all in place. */
-export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void }) {
+export function CogTools({
+  game,
+  canManage = true,
+  download,
+  onEscape,
+}: {
+  game: ToolGame;
+  canManage?: boolean;
+  download?: ReactNode;
+  onEscape(): void;
+}) {
   const [tool, setTool] = useState<ToolName>();
   const root = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -256,14 +270,16 @@ export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void 
       className="mf mf-tool"
       onKeyDown={(event) => {
         // A dialog portalled out of the tool handles its own keys.
-        if (event.key !== 'Escape' || !event.currentTarget.contains(event.target as Node)) return;
+        if (event.defaultPrevented || !event.currentTarget.contains(event.target as Node)) return;
+        if (download && !tool && event.key !== 'Tab') moveMenuFocus(event);
+        if (event.key !== 'Escape') return;
         event.preventDefault();
         event.stopPropagation();
         if (tool) setTool(undefined);
         else onEscape();
       }}
     >
-      {tool ? (
+      {canManage && tool ? (
         <>
           <div className="mf-tool-head">
             <GlassOrb size="sm" aria-label="Back" onClick={() => setTool(undefined)}>
@@ -273,8 +289,12 @@ export function CogTools({ game, onEscape }: { game: ToolGame; onEscape(): void 
           </div>
           <GameTool tool={tool} game={game} />
         </>
+      ) : canManage ? (
+        <GameToolTiles game={game} tools={tools} onOpen={setTool}>
+          {download}
+        </GameToolTiles>
       ) : (
-        <GameToolTiles game={game} tools={tools} onOpen={setTool} />
+        <div className="mf-tiles">{download}</div>
       )}
     </div>
   );

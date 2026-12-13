@@ -1,0 +1,38 @@
+.ogm-option-device {
+  min-height: 150px;
+  gap: 10px;
+  padding: 14px 8px;
+  text-align: center;
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+}
+.ogm-option-device::before {
+  background: var(--ogm-component-rim);
+}
+:root .ogm-glass-option.ogm-option-device:focus {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
+}
+.ogm-option-device .ogm-option-icon {
+  color: var(--ogm-ink-ink);
+}
+.ogm-option-device .ogm-option-icon > svg {
+  display: block;
+}
+.ogm-option-device[aria-disabled='true'] {
+  cursor: default;
+  opacity: 0.55;
+}
+.ogm-option-device[aria-disabled='true'] .ogm-option-icon {
+  color: var(--ogm-ink-muted);
+}
+.ogm-option-device > .ogm-glass-status {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  height: 22px;
+}
+.ogm-option-device.ogm-option-horizontal {
+  flex-direction: row;
+  min-height: 96px;
+  gap: 14px;
+}

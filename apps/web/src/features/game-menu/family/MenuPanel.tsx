@@ -29,6 +29,7 @@ export function MenuPanel({
   label,
   title,
   onBack,
+  onClose,
   backRef,
   className,
   wide,
@@ -40,6 +41,7 @@ export function MenuPanel({
   label: string;
   title: string;
   onBack?(): void;
+  onClose?(): void;
   backRef?: Ref<HTMLButtonElement>;
   className?: string;
   wide?: boolean;
@@ -93,6 +95,11 @@ export function MenuPanel({
               </GlassOrb>
             ) : null}
             <h2>{title}</h2>
+            {onClose ? (
+              <GlassOrb className="mf-head-close" size="sm" aria-label="Close" onClick={onClose}>
+                <Icon name="close" />
+              </GlassOrb>
+            ) : null}
           </div>
           <div className="mf-body">{children}</div>
         </>

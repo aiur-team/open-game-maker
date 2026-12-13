@@ -137,6 +137,9 @@
   grid-column: 1;
   grid-row: 1;
 }
+.mf-head > .mf-head-close {
+  grid-column: 3;
+}
 .mf-body {
   display: flex;
   flex: 1 1 auto;

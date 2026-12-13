@@ -112,6 +112,40 @@ function plan(deps: ReturnType<typeof world>['deps'], gameId: string, buildId: s
   );
 }
 
+describe('handheld export files', () => {
+  it.each([false, true])('keeps the package out of the web cache plan (private assets: %s)', async (privateAssets) => {
+    const { deps } = world();
+    const root = deps.config.gamesRoot;
+    const buildId = 'handheld-build';
+    const files = builtFiles(join(root, ids.game, buildId));
+    const pack = Buffer.from('handheld package bytes');
+    const receipt = Buffer.from('{"filename":"game-mini.ogmpak"}\n');
+    mkdirSync(join(files, 'handheld'));
+    writeFileSync(join(files, 'handheld', 'game-mini.ogmpak'), pack);
+    writeFileSync(join(files, 'handheld', 'game-mini.ogmpak.json'), receipt);
+
+    await completeBuildCache({
+      root,
+      files,
+      gameId: ids.game,
+      buildId,
+      previousBuildId: null,
+      sdkVersion: '^1.0.0',
+      privateAssets,
+    });
+
+    const sourcePaths = plan(deps, ids.game, buildId).entries.map(({ sourcePath }) => sourcePath);
+    expect(sourcePaths).toContain('index.html');
+    expect(sourcePaths).not.toContain('handheld/game-mini.ogmpak');
+    expect(sourcePaths).not.toContain('handheld/game-mini.ogmpak.json');
+    expect(existsSync(join(root, '_a'))).toBe(!privateAssets);
+    expect(existsSync(join(root, '_a', `${digest(pack)}.ogmpak`))).toBe(false);
+    expect(existsSync(join(root, '_a', `${digest(receipt)}.json`))).toBe(false);
+    expect(readFileSync(join(files, 'handheld', 'game-mini.ogmpak'))).toEqual(pack);
+    expect(readFileSync(join(files, 'handheld', 'game-mini.ogmpak.json'))).toEqual(receipt);
+  });
+});
+
 describe('draft cache plans', () => {
   it('does not preload the editor gallery when a player starts the game', async () => {
     const { deps } = world();
