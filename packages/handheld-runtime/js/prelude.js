@@ -1,6 +1,7 @@
 (() => {
   const native = globalThis.ogm;
   const now = native.__now;
+  const enqueueMicrotask = globalThis.queueMicrotask;
   const timers = [];
   const timersById = new Map();
   const frames = new Map();
@@ -80,7 +81,9 @@
   };
   globalThis.queueMicrotask = (callback) => {
     if (typeof callback !== 'function') throw new TypeError('microtask callback must be a function');
-    Promise.resolve().then(() => callback());
+    enqueueMicrotask(() => {
+      callback();
+    });
   };
 
   globalThis.__ogmTick = (tick, nowMs) => {
@@ -190,10 +193,10 @@
   if (!native.__realTime) {
     const WallDate = globalThis.Date;
     const dateNow = () => native.__epoch + now();
+    WallDate.now = dateNow;
     globalThis.Date = new Proxy(WallDate, {
       apply: () => new WallDate(dateNow()).toString(),
       construct: (target, args, newTarget) => Reflect.construct(target, args.length ? args : [dateNow()], newTarget),
-      get: (target, key, receiver) => (key === 'now' ? dateNow : Reflect.get(target, key, receiver)),
     });
     WallDate.prototype.constructor = globalThis.Date;
 

@@ -4,6 +4,7 @@ import { skillPack } from '@ogm/game-repo-template';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 
+import type { EnsureResult } from '../../src/fleet/fleet.js';
 import { OutcomeUnknownError, type IssuesClient } from '../../src/github/issues.js';
 import { createIntake } from '../../src/intake/file-job.js';
 
@@ -147,7 +148,7 @@ function harness(twoTickets = false, kind: 'feature' | 'scope' = 'feature', prot
       .run();
   });
   const fleet = {
-    ensureDaemon: vi.fn(async () => ({
+    ensureDaemon: vi.fn<() => Promise<Extract<EnsureResult, { status: 'running' }>>>(async () => ({
       status: 'running' as const,
       daemon: {
         slug: 'castle-run',
@@ -202,6 +203,85 @@ function setFeaturePlan(input: Harness, feature = routedFeature()) {
 }
 
 describe('fileJob', () => {
+  it('files a standalone job without a vendor pin with root instructions and a game label before dispatch', async () => {
+    const input = harness();
+    input.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+    setFeaturePlan(input);
+    vi.mocked(input.issues.hasDesignLoopSkill).mockResolvedValue(false);
+    try {
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+      expect(input.issues.hasDesignLoopSkill).not.toHaveBeenCalled();
+      expect(input.fleet.ensureDaemon).toHaveBeenCalledWith({ slug: 'castle-run', repo: 'owner/game' }, 'feature');
+      expect(input.issues.create).toHaveBeenCalledWith(
+        'owner/game',
+        expect.objectContaining({
+          body: expect.stringContaining('`review/tracks/<track>.json`'),
+          labels: expect.arrayContaining(['game:castle-run', 'role:audio', 'role:ui']),
+        }),
+      );
+      const [, issue] = vi.mocked(input.issues.create).mock.calls[0]!;
+      expect(issue.labels.filter((label) => label.startsWith('game:'))).toEqual(['game:castle-run']);
+      expect(input.calls.indexOf('create:1')).toBeLessThan(input.calls.indexOf('label:1:castle-run:todo'));
+    } finally {
+      close(input);
+    }
+  });
+
+  it('refuses a standalone daemon that uses the game label prefix before filing', async () => {
+    const input = harness();
+    input.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+    const running = await input.fleet.ensureDaemon();
+    input.fleet.ensureDaemon.mockResolvedValue({ ...running, labelPrefix: 'game' });
+    try {
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({
+        failed: 'preflight',
+        reasons: ['standalone daemon tracker label prefix must not be game'],
+      });
+      expect(input.issues.create).not.toHaveBeenCalled();
+      expect(input.aiur.setSpendCap).not.toHaveBeenCalled();
+      expect(input.aiur.refresh).not.toHaveBeenCalled();
+    } finally {
+      close(input);
+    }
+  });
+
+  it('does not dispatch a recovered standalone ticket labeled for another game', async () => {
+    const input = harness();
+    input.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+    vi.mocked(input.issues.labels).mockResolvedValue(['game:other']);
+    try {
+      expect(await input.intake.fileJob('j_1')).toEqual({ deferred: 'github' });
+      expect(input.calls).not.toContain('label:1:castle-run:todo');
+      expect(input.aiur.refresh).not.toHaveBeenCalled();
+    } finally {
+      close(input);
+    }
+  });
+
+  it('does not queue a standalone ticket cancelled while adding its game label', async () => {
+    const input = harness();
+    input.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+    setFeaturePlan(input);
+    vi.mocked(input.issues.findByMarkers).mockResolvedValue({
+      number: 1,
+      url: 'https://github.com/owner/game/issues/1',
+      labels: [],
+    });
+    vi.mocked(input.issues.addLabel).mockImplementation(async (_repo, _issue, label) => {
+      if (label === 'game:castle-run')
+        input.db.update(schema.jobs).set({ state: 'cancelled' }).where(eq(schema.jobs.id, 'j_1')).run();
+    });
+    try {
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ skipped: 'cancellation_requested' });
+      expect(input.issues.addLabel).toHaveBeenCalledWith('owner/game', 1, 'game:castle-run');
+      expect(input.issues.addLabels).not.toHaveBeenCalled();
+      expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 1, 'castle-run:todo');
+      expect(input.aiur.refresh).not.toHaveBeenCalled();
+    } finally {
+      close(input);
+    }
+  });
+
   it('routes the feature title to game roles before creating and dispatching the issue', async () => {
     const input = harness();
     try {
@@ -639,7 +719,7 @@ describe('fileJob', () => {
 
   it.each([
     { slug: 'renamed-castle', path: 'games/castle-run', gameLabels: ['game:castle-run'] },
-    { slug: 'a'.repeat(46), path: '', gameLabels: [] },
+    { slug: 'a'.repeat(46), path: `games/${'a'.repeat(46)}`, gameLabels: [] },
   ])('keeps feature routing labels valid for a registered game at "$path"', async ({ slug, path, gameLabels }) => {
     const input = harness();
     try {

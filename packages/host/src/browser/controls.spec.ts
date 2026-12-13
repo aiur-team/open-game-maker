@@ -190,7 +190,7 @@ for (const viewport of [
   { width: 844, height: 390 },
 ]) {
   for (const hand of ['right', 'left'] as const) {
-    test(`heart and flame stand mid-edge clear of the sticks, their zones and Block at ${viewport.width}x${viewport.height}, ${hand} hand`, async ({
+    test(`heart and flame clear both floating sticks and Block at ${viewport.width}x${viewport.height}, ${hand} hand`, async ({
       page,
     }) => {
       await page.setViewportSize(viewport);
@@ -199,9 +199,15 @@ for (const viewport of [
       await page.evaluate(() => {
         const meta = document.createElement('meta');
         meta.name = 'viewport';
-        meta.content = 'width=device-width, initial-scale=1';
+        meta.content = 'width=device-width, initial-scale=1, viewport-fit=cover';
         document.head.append(meta);
       });
+      const cdp = await page.context().newCDPSession(page);
+      const insets =
+        viewport.width > viewport.height
+          ? { top: 8, left: 28, right: 36, bottom: 18 }
+          : { top: 32, left: 8, right: 12, bottom: 20 };
+      await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets });
       await expect.poll(() => page.evaluate(() => window.__host.ready.length)).toBe(1);
       await page.evaluate((side) => {
         const overlay = window.__host.frame.overlay;
@@ -216,7 +222,6 @@ for (const viewport of [
                 secondStickMode: 'floating',
                 secondStickTap: 'attack',
                 buttons: [
-                  { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
                   { action: 'block', icon: 'block', label: 'Block', behavior: 'hold', position: 'bottom-center' },
                   { action: 'heal', icon: 'heart', label: 'Health potion', behavior: 'tap', position: 'mid-left' },
                   { action: 'fire', icon: 'flame', label: 'Fire potion', behavior: 'tap', position: 'mid-right' },
@@ -237,26 +242,28 @@ for (const viewport of [
       type Box = Awaited<ReturnType<typeof box>>;
       const apart = (a: Box, b: Box) =>
         a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      const center = (rect: Box) => ({ x: (rect.left + rect.right) / 2, y: (rect.top + rect.bottom) / 2 });
       const heart = await box('[data-action="heal"]');
       const flame = await box('[data-action="fire"]');
-      const [heartSide, flameSide] = hand === 'right' ? ['left', 'right'] : ['right', 'left'];
+      const [heartSide, flameSide] = hand === 'right' ? (['left', 'right'] as const) : (['right', 'left'] as const);
+      const moveZone = await box('[data-ogm-stick-zone="move"]');
+      const aimZone = await box('[data-ogm-stick-zone="aim"]');
       for (const [mid, side] of [
         [heart, heartSide],
         [flame, flameSide],
       ] as const) {
         expect(mid.right - mid.left).toBeCloseTo(56, 1);
-        expect(side === 'left' ? mid.left : viewport.width - mid.right).toBeCloseTo(24, 1);
-        /* About halfway up, inside the screen. */
-        expect(mid.top).toBeGreaterThanOrEqual(0);
+        expect(side === 'left' ? mid.left : viewport.width - mid.right).toBeCloseTo(24 + insets[side], 1);
+        /* Leave a gap below the 50px shell Menu and Back orbs, positioned 12px below the safe top. */
+        expect(mid.top).toBeGreaterThanOrEqual(insets.top + 74);
         expect(mid.bottom).toBeLessThanOrEqual(viewport.height);
-        expect(Math.abs((mid.top + mid.bottom) / 2 - viewport.height / 2)).toBeLessThanOrEqual(56);
-        for (const zone of ['move', 'aim']) expect(apart(mid, await box(`[data-ogm-stick-zone="${zone}"]`))).toBe(true);
+        expect(Math.abs(center(mid).y - viewport.height / 2)).toBeLessThanOrEqual(112);
+        for (const zone of [moveZone, aimZone]) expect(apart(mid, zone)).toBe(true);
       }
       expect(heart.top).toBeCloseTo(flame.top, 1);
       const others = [
         await box('[data-stick="move"]'),
         await box('[data-stick="aim"]'),
-        await box('[data-action="attack"]'),
         await box('[data-action="block"]'),
       ];
       for (const other of others) {
@@ -265,7 +272,34 @@ for (const viewport of [
       }
       await expect(page.locator('[data-action="fire"]')).toHaveCSS('opacity', '0.4');
       await expect(page.locator('[data-action="heal"] [data-badge]')).toHaveText('2');
+
+      /* Hold both thumbs one pixel inside the top of their zones, then push the nubs toward the buttons. */
+      const moveThumb = { x: center(heart).x, y: moveZone.top + 1, id: 1 };
+      const aimThumb = { x: center(flame).x, y: aimZone.top + 1, id: 2 };
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [moveThumb] });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [moveThumb, aimThumb] });
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [moveThumb, aimThumb].map((thumb) => ({ ...thumb, y: thumb.y - 60 })),
+      });
+      for (const [action, thumb] of [
+        ['move', moveThumb],
+        ['aim', aimThumb],
+      ] as const) {
+        const selector = `[data-stick="${action}"]`;
+        await expect(page.locator(selector)).toHaveCSS('opacity', '1');
+        const disc = await box(selector);
+        const nub = await box(`${selector} > span`);
+        expect(center(disc).x).toBeCloseTo(thumb.x, 0);
+        expect(center(disc).y).toBeCloseTo(thumb.y, 0);
+        expect(center(nub).y).toBeCloseTo(thumb.y - 50, 0);
+        for (const potion of [heart, flame]) {
+          expect(apart(potion, disc)).toBe(true);
+          expect(apart(potion, nub)).toBe(true);
+        }
+      }
       await page.screenshot({ path: test.info().outputPath(`mid-${viewport.width}x${viewport.height}-${hand}.png`) });
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
     });
   }
 }

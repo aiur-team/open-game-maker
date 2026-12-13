@@ -24,6 +24,7 @@ export type Principal =
     }
   | { kind: 'job'; jobId: string; gameId: string }
   | { kind: 'service'; service: 'intake' | 'voice-host' | 'commit' | 'builder' | 'rooms' | 'repair' | 'asset-watch' }
+  | { kind: 'device'; deviceId: string; userId: string }
   | { kind: 'anonymous' };
 
 export const apiSchemas = {
