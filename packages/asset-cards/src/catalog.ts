@@ -995,7 +995,9 @@ export function searchCatalogPage(
   if (browse?.mode === 'facets' || (browse?.mode === 'categories' && categories.size > 0))
     return { assets: [], facets, browser, nextCursor: null, matches: facets.pack! };
 
-  const collate = sort ? new Intl.Collator('en', { sensitivity: 'base' }).compare : undefined;
+  const collate = sort
+    ? new Intl.Collator('en', { sensitivity: 'base', numeric: browse?.path[0] === 'audio' }).compare
+    : undefined;
   const alphabetical = collate
     ? (a: CatalogAsset, b: CatalogAsset) => (sort === 'za' ? -1 : 1) * collate(a.title, b.title)
     : undefined;

@@ -1,15 +1,17 @@
-# Player-owned game data foundations
+# Player-owned game data
 
-Some engines need files supplied by the player. The owned-data APIs provide a device-local store, compatibility
-checks, and a read-only Emscripten mount helper. They do not import or publish an engine or its original files. There
-is not yet a player-facing import or deletion screen, an authorized external-game adapter, or a private data channel;
-these APIs are not a complete playable feature.
+In **Settings → Game files**, a signed-in player can prepare their own RollerCoaster Tycoon 2 data by choosing a ZIP or
+installation folder. The picker checks for `Data/g1.dat` and accepts a single enclosing folder. ZIP files must be
+unencrypted, in one volume, and use stored or deflate entries. Files are streamed into local storage and checked
+against the ZIP checksum. Imports allow up to 10,000 files, 4 GiB per file, and 8 GiB in total.
+
+The player can remove a pack from **Game files** or choose **Delete files and sign out** from Settings. An imported
+pack is available only on that device and browser profile. OpenRCT2 playback still needs a reviewed adapter and build.
 
 A game's optional `ownedData` manifest declaration describes a pack ID, title, supported input kinds, required marker
 paths, optional SHA-256 edition markers, and an intended mount. It contains metadata, not file bytes. The declaration
-is **not an access grant**: games control their own manifests. A future host must approve the exact game, build and pack
-before any file is handed over. Do not authorize preview code, an arbitrary matching manifest, or another game on the
-same origin. Use the runtime `ownedDataSchema` as well as the emitted JSON Schema: normalized-name uniqueness, edition
+is descriptive. The app approves the exact game, build, pack, and adapter digest independently of the manifest. Use the
+runtime `ownedDataSchema` as well as the emitted JSON Schema. Normalized-name uniqueness, edition
 ID uniqueness, conflicting marker paths, and relationships between markers and edition hashes require cross-field
 validation. The ready handshake ignores an unrecognized owned-data declaration instead of blocking an existing game.
 
@@ -27,25 +29,37 @@ Persistence is best-effort and browser eviction requires a fresh import. The acc
 app code, not a cryptographic boundary against another script or a person with access to the same browser profile.
 
 `validateOwnedData` checks selected files and folders before storage, strips one selected top-level folder when needed,
-checks required marker paths and, when declared, identifies an edition by hashing bounded marker files. This is a
-compatibility check, not proof of ownership. ZIP extraction and a file-picker UI are not implemented. No original game
-bytes are included in fixtures, source, builds or server requests by these APIs.
+checks required marker paths and, when declared, identifies an edition by hashing bounded marker files. It checks
+compatibility. The own-copy statement records the player's confirmation. Fixtures use synthetic bytes, and import never
+uploads the files.
+
+## Delivering files to a reviewed game
+
+The host's `OwnedDataFrameLaunch` option requires the exact approved game and archived build, the chosen pack, the
+adapter's SHA-256 integrity value, and an in-memory browser session check. The approved build is served via a private
+`/d/` grant in published play mode. Scenario parameters, replay, rooms, and host audio mirroring are unavailable in
+this frame. The host creates an opaque `srcdoc` document containing only the integrity-pinned classic adapter script
+`ogm-owned-data-adapter.js`. The script calls `receiveOwnedData` synchronously to open a dedicated port using a
+per-document challenge. The host rechecks the session before delivering Blob files over that port. A replacement
+document cannot inherit the port. The ordinary JSON bridge carries no pack data.
+
+Pass the returned `hostOrigin` to SDK boot and use `assetBase` for approved build files. The adapter must verify the
+integrity of any executable dependencies it loads, including worker and WASM bytes. Reject redirects for those loads.
+Verify the script digest against the reviewed bytes as served by `/d/`, where the games host can rewrite legacy paths.
+Before enabling a build, audit its network, worker, boot, and save paths. Test on the deployed app and game origins
+with a synthetic pack, including a changed script digest, navigation, and a change of account during the read.
 
 In an Emscripten worker with WORKERFS linked and exported, an adapter can import `mountOwnedData` from
 `@gm/sdk/owned-data` with the explicit WORKERFS backend and Blob files. Before mounting the pack, configure all
 filesystem mounts and create the save roots and the mount's parent directory. The helper resolves symlinks, rejects
 overlap and persistent `syncfs` ancestors, and creates a new mountpoint. Do not later add a persistent ancestor.
-It returns an unmount function. WORKERFS is read-only, but an adapter must audit other persistence mechanisms and
-independently restrict its save exports to known save paths and exclude the data mount from saves, rooms, logs, reports,
-captures and builds. Code allowed to read a pack can still copy or transmit it, so only a reviewed and authorized
-engine/build can be trusted with it. A read-only mount alone does not enforce that policy.
+It returns an unmount function. Call `assertOwnedDataSaveIsolation` immediately before export to check that the data
+mount remains read-only and disjoint from the declared save roots. Use the canonical mount path in both calls. This
+allows the guard to reject any later alias. Export only specific native save files and reject symlinks at each save
+path component. Code that can read the files can copy them, so audit the entire approved build.
+Keep the original data out of saves, rooms, logs, reports, captures, and builds.
+[Emscripten filesystem reference](https://emscripten.org/docs/api_reference/Filesystem-API.html).
 
-**Do not send files to a game frame with the existing bridge.** Opaque sandboxed frames cannot prove their document's
-identity to that bridge: the same window reference can point to a replacement document after a navigation or redirect.
-Published `/g/` frames also share one origin. Before this feature can be enabled, a future integration needs a
-host-verified binding between the connected document and the approved build, plus tests for navigation and redirects.
-It also needs a player-facing import/delete flow, a compatible adapter, and a save/export audit. These items remain on
-#1389. The browser/WASM runtime foundation in #1385 does not establish that document binding.
-
-The store and mount helper do not establish licence rights, verify purchases, enable cross-device copies, or resolve the
-separate DevilutionX commercial-use restriction.
+OpenRCT2 requires files from the player's own copy. DevilutionX is outside the catalog under its current engine license.
+[OpenRCT2 data requirements](https://docs.openrct2.io/en/latest/installing/getting-rct2.html),
+[DevilutionX license](https://github.com/diasurgical/DevilutionX/blob/master/LICENSE.md).

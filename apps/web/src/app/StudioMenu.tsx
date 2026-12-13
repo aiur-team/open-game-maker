@@ -27,7 +27,9 @@ import {
   GlassProgress,
   GlassSheet,
   GlassSlider,
+  GlassTag,
 } from '../components/glass';
+import { activateGlassOnEnter } from '../components/glass/activation';
 import { MenuRing } from '../components/MenuCircle';
 import { BugButton, BugSheet, useBugDraft } from '../features/bug-report';
 import { EnergyButton, EnergyDetail } from '../features/energy/EnergyButton';
@@ -103,6 +105,7 @@ export function StudioMenu() {
   });
   const location = useLocation();
   const menu = useGameMenu();
+  const previousGameMenuOpen = useRef(menu.open);
   const { controls, setOpen: setGameMenuOpen, setGlobalOpen, moreHost, pausePanelVisible, hostsPlayMenu } = menu;
   const [open, setOpen] = useState(false);
   const lastPathname = useRef(location.pathname);
@@ -272,6 +275,10 @@ export function StudioMenu() {
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
   useEffect(() => {
+    if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
+    previousGameMenuOpen.current = menu.open;
+  }, [isEdit, menu.open]);
+  useEffect(() => {
     if (isEdit) setGameMenuOpen(open);
   }, [isEdit, open, setGameMenuOpen]);
   useEffect(() => {
@@ -322,6 +329,7 @@ export function StudioMenu() {
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
       setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
@@ -341,7 +349,8 @@ export function StudioMenu() {
       wasPaused.current = true;
       setOpen(false);
     } else if (wasPaused.current) {
-      trigger.current?.focus();
+      // An action can transfer focus into the game while closing the pause panel.
+      if (!(document.activeElement instanceof HTMLIFrameElement)) trigger.current?.focus();
       wasPaused.current = false;
     }
   }, [pausePanelVisible]);
@@ -354,7 +363,7 @@ export function StudioMenu() {
           hasStudioHeader && !openedFromButton.current
             ? root.current?.querySelector<HTMLButtonElement>('.studio-library-volume button')
             : null;
-        (soundTrigger ?? trigger.current)?.focus();
+        if (!(document.activeElement instanceof HTMLIFrameElement)) (soundTrigger ?? trigger.current)?.focus();
         wasOpen.current = false;
         openedFromButton.current = false;
       }
@@ -619,6 +628,7 @@ export function StudioMenu() {
           ]}
           id="studio-menu-builds"
           onClose={() => setSheet(undefined)}
+          activityHref={gameId ? `/all/activity?game=${encodeURIComponent(gameId)}` : '/all/activity'}
         />
         {scopedBuildGroups.length > 0 ? (
           <ul id="studio-menu-jobs" className="studio-menu-builds" aria-label="Build progress">
@@ -771,6 +781,7 @@ export function StudioMenu() {
           className={libraryMenu ? 'studio-menu-sheet studio-library-sheet' : 'studio-menu-sheet'}
           role={libraryMenu ? 'dialog' : undefined}
           aria-label={libraryMenu ? 'Menu' : undefined}
+          onKeyDown={libraryMenu ? activateGlassOnEnter : undefined}
         >
           {libraryMenu && (
             <header className="studio-library-sheet-head">
@@ -781,7 +792,7 @@ export function StudioMenu() {
             </header>
           )}
           {libraryMenu && !session && !sheetContent && (
-            <GlassMenuItem onClick={() => toggleSheet('bug')}>
+            <GlassMenuItem className="ogm-studio-menu-item" onClick={() => toggleSheet('bug')}>
               <Icon name="bug" /> Report a problem
             </GlassMenuItem>
           )}
@@ -790,6 +801,7 @@ export function StudioMenu() {
               {reviewEntry}
               <div className={libraryMenu ? 'studio-library-places' : undefined}>
                 <GlassMenuItem
+                  className={libraryMenu ? 'ogm-studio-menu-item' : undefined}
                   onClick={() => {
                     readUpdates(gameId);
                     if (visibleFinished.length)
@@ -804,7 +816,12 @@ export function StudioMenu() {
                     toggleSheet('builds');
                   }}
                 >
-                  <Icon name="activity" /> Activity
+                  <Icon name={libraryMenu ? 'menuActivity' : 'activity'} className="ogm-menu-activity-icon" /> Activity
+                  {libraryMenu && buildingJobs.length > 0 && (
+                    <GlassTag className="ogm-menu-count" aria-hidden="true">
+                      {buildingJobs.length}
+                    </GlassTag>
+                  )}
                 </GlassMenuItem>
                 {libraryMenu && session ? (
                   <>
@@ -813,6 +830,7 @@ export function StudioMenu() {
                     </Link>
                     {threadAccess ? (
                       <GlassMenuItem
+                        className="ogm-studio-menu-item"
                         onClick={() => {
                           close();
                           openThread();
@@ -821,19 +839,23 @@ export function StudioMenu() {
                         <Icon name="speak" /> Ask
                       </GlassMenuItem>
                     ) : null}
-                    <GlassMenuItem onClick={() => toggleSheet('bug')}>
+                    <GlassMenuItem className="ogm-studio-menu-item" onClick={() => toggleSheet('bug')}>
                       <Icon name="bug" /> Report a bug
                     </GlassMenuItem>
                     <Link className={MENU_ITEM_LINK} to="/settings" onClick={close}>
-                      <Icon name="settings" /> Settings
+                      <Icon name="menuSettings" /> Settings
                     </Link>
                     {requireAdmin(admin.data ?? null) === 'ok' ? (
                       <Link className={MENU_ITEM_LINK} to="/admin" onClick={close}>
-                        <Icon name="admin" /> Admin
+                        <Icon name="menuAdmin" /> Admin
                       </Link>
                     ) : null}
-                    <GlassMenuItem disabled={signingOut} onClick={() => void handleSignOut()}>
-                      <Icon name="signOut" /> Sign out
+                    <GlassMenuItem
+                      className="ogm-studio-menu-item ogm-menu-danger"
+                      disabled={signingOut}
+                      onClick={() => void handleSignOut()}
+                    >
+                      <Icon name="menuSignOut" /> Sign out
                     </GlassMenuItem>
                   </>
                 ) : null}
@@ -925,7 +947,10 @@ export function StudioMenu() {
             aria-modal="true"
             aria-label="Menu"
             onKeyDown={(event) => {
-              if (event.key === 'Escape') close();
+              if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault();
+                close();
+              }
               if (event.key !== 'Tab') return;
               const items = [
                 ...event.currentTarget.querySelectorAll<HTMLElement>(
@@ -1108,7 +1133,7 @@ function listedGame(games: readonly GameSummary[] | undefined, id: string | unde
 
 /* Links that look like library controls: a router Link cannot be the component, so it carries the component's classes. */
 const MENU_CIRCLE_LINK = 'ogm-glass-orb ogm-tone-glass ogm-size-md menu-circle';
-const MENU_ITEM_LINK = 'ogm-glass-row ogm-glass-menu-item';
+const MENU_ITEM_LINK = 'ogm-glass-row ogm-glass-menu-item ogm-studio-menu-item';
 const BIG_BUTTON_LINK = 'ogm-glass-button ogm-tone-glass ogm-size-lg ogm-block';
 
 function MenuLink({

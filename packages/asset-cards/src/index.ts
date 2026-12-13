@@ -46,6 +46,7 @@ export {
   cardFileGroups,
   cardFiles,
   isStale,
+  loadInspirationCard,
   loadIndex,
   writeIndex,
 } from './build.js';

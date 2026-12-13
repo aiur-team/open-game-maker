@@ -23,6 +23,7 @@ describe('release safeguards', () => {
     const { deps, source, runtime } = setup();
     insertBuild(deps, source);
     deps.db.update(schema.games).set({ visibility: 'listed' }).run();
+    deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, ids.main);
     runtime.commit.execute = async (op) => {
       if (op.kind === 'release') deps.db.update(schema.games).set({ visibility: 'private' }).run();
       return { ok: true, sha: 'c'.repeat(40) };
