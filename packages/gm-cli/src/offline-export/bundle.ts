@@ -138,7 +138,13 @@ export async function bundleOfflinePage(
     write: false,
     logLevel: 'silent',
     loader: CSS_MEDIA,
-    define: { 'import.meta.url': 'document.baseURI' },
+    // The sandbox's location is about:srcdoc. Browser builds use these URLs as asset bases.
+    define: {
+      'import.meta.url': 'document.baseURI',
+      'location.href': 'document.baseURI',
+      'window.location.href': 'document.baseURI',
+      'globalThis.location.href': 'document.baseURI',
+    },
     metafile: true,
   });
   const gameScript = game.outputFiles.find(({ path }) => extname(path) === '.js')?.text;

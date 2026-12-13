@@ -256,13 +256,13 @@ export class AssetLoader {
         const results = await Promise.allSettled(
           [...files].map(async (file) => {
             const bytes = await this.#fetchFile(file);
-            const storage = isPrivatePreviewUrl(this.#manifestUrl)
-              ? undefined
-              : (this.#cacheStorage ?? globalThis.caches);
-            if (storage) {
+            if (!isPrivatePreviewUrl(this.#manifestUrl)) {
               try {
-                const cache = await storage.open(ASSET_CACHE_NAME);
-                await cache.put(new URL(file, this.#manifestUrl).toString(), new Response(bytes.slice(0)));
+                const storage = this.#cacheStorage ?? globalThis.caches;
+                if (storage) {
+                  const cache = await storage.open(ASSET_CACHE_NAME);
+                  await cache.put(new URL(file, this.#manifestUrl).toString(), new Response(bytes.slice(0)));
+                }
               } catch {
                 // Loading remains usable when browser storage is unavailable or full.
               }

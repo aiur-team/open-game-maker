@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+import browserConfig from './playwright.config.js';
+
 export default defineConfig({
   testDir: './test/offline-export',
   testMatch: '**/*.spec.ts',
@@ -9,6 +11,6 @@ export default defineConfig({
     hasTouch: true,
     isMobile: true,
     viewport: { width: 700, height: 430 },
-    launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--ignore-gpu-blocklist'] },
+    launchOptions: browserConfig.use?.launchOptions,
   },
 });

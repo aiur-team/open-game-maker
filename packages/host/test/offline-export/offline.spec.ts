@@ -44,14 +44,14 @@ test.beforeAll(async () => {
   archive = join(scratch, 'export.zip');
   output = join(scratch, 'export');
   await Promise.all(['assets', 'a'].map((name) => mkdir(join(dist, name), { recursive: true })));
-  const entry = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Offline fixture</title><link rel="stylesheet" href="./assets/game.css"></head><body><img id="preview" src="/${assetPath}" alt="Packaged fixture"><div id="paint"></div><p id="asset"></p><p id="wasm"></p><p id="module-base"></p><p id="position">0</p><p id="network"></p><script type="module" src="./assets/game.js"></script></body></html>`;
+  const entry = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Offline fixture</title><link rel="stylesheet" href="./assets/game.css"></head><body><img id="preview" src="/${assetPath}" alt="Packaged fixture"><div id="paint"></div><p id="asset"></p><p id="local-asset"></p><p id="wasm"></p><p id="module-base"></p><p id="position">0</p><p id="network"></p><script type="module" src="./assets/game.js"></script></body></html>`;
   await build({
     entryPoints: [game],
     outfile: join(dist, 'assets/game.js'),
     bundle: true,
     format: 'esm',
     platform: 'browser',
-    define: { FIXTURE_PATH: JSON.stringify(`/${assetPath}`) },
+    define: { FIXTURE_PATH: JSON.stringify(assetPath) },
   });
   const empty = { bytes: 0, files: 0 };
   const tier = { boot: empty, ready: empty, stream: empty };
@@ -155,6 +155,7 @@ for (const source of ['file', 'http']) {
       await page.goto(url);
       const frame = page.frameLocator('iframe[title="Game"]');
       await expect(frame.locator('#asset')).toHaveText(sample);
+      await expect(frame.locator('#local-asset')).toHaveText(sample);
       await expect(frame.locator('#wasm')).toHaveText('42');
       await expect(frame.locator('#module-base')).toHaveText('https://ogm-offline.invalid/');
       await expect(frame.locator('#network')).toHaveText('remote blocked');

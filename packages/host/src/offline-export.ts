@@ -25,7 +25,7 @@ export function offlineCsp(nonce: string, framing: string): string {
     'font-src data: blob:',
     'media-src data: blob:',
     'worker-src blob:',
-    "connect-src 'none'",
+    'connect-src blob:',
     "form-action 'none'",
     framing,
   ].join('; ');

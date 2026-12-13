@@ -177,6 +177,35 @@ describe('AssetLoader', () => {
     await loader.loadGroup('backdrop-nim');
     expect(cacheStorage.open).not.toHaveBeenCalled();
   });
+  it('loads lazy assets when the browser denies access to CacheStorage', async () => {
+    const grouped = structuredClone(manifest);
+    grouped.assets['castle/tower-base']!.phase = 'lazy:backdrop-nim';
+    const fetcher = vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input).endsWith('manifest.json')) return Response.json(grouped);
+      if (String(input).endsWith('cache-plan.json')) return new Response(null, { status: 404 });
+      return new Response(fileBytes);
+    });
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'caches');
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      get() {
+        throw new DOMException('CacheStorage is unavailable in a sandboxed frame', 'SecurityError');
+      },
+    });
+    try {
+      const loader = new AssetLoader({
+        manifestUrl: 'https://game.test/assets/manifest.json',
+        tier: 'desktop',
+        fetch: fetcher,
+      });
+      const progress = vi.fn();
+      await expect(loader.loadGroup('backdrop-nim', progress)).resolves.toBeUndefined();
+      expect(progress).toHaveBeenLastCalledWith({ loaded: 1, total: 1 });
+    } finally {
+      if (original) Object.defineProperty(globalThis, 'caches', original);
+      else Reflect.deleteProperty(globalThis, 'caches');
+    }
+  });
   it('treats a case-insensitive HTML plan fallback as absent', async () => {
     const grouped = structuredClone(manifest);
     grouped.assets['castle/tower-base']!.phase = 'lazy:backdrop-nim';

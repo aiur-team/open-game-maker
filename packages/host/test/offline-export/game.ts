@@ -37,8 +37,16 @@ const game: GameModule<Record<string, never>, Record<string, never>> = {
       if (value === true && !held) position.textContent = String(++count);
       held = value === true;
     });
-    const response = await fetch(FIXTURE_PATH);
-    document.querySelector('#asset')!.textContent = await response.text();
+    const response = await fetch(new URL(FIXTURE_PATH, location.href));
+    const asset = await response.blob();
+    document.querySelector('#asset')!.textContent = await asset.text();
+    const objectUrl = URL.createObjectURL(asset);
+    try {
+      const local = await (await fetch(objectUrl)).blob();
+      document.querySelector('#local-asset')!.textContent = await local.text();
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
     const { instance } = await WebAssembly.instantiateStreaming(fetch('/assets/value.wasm'));
     const value = instance.exports.value as () => number;
     document.querySelector('#wasm')!.textContent = String(value());
