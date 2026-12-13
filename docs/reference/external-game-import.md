@@ -136,3 +136,9 @@ After preparing the fork's OGM manifest and daemon configuration, use `gm games 
 --folder . --title <title> --checkout <new-checkout>` and the normal release checks. Registration and the existing
 publisher have their own build and rights requirements; this recipe does not bypass them. The supported catalog and
 second-instance proof are described in the [supported-games catalog reference](supported-games.md).
+
+## Games that require player-owned files
+
+Keep original game files and extracts out of the source repository, artifact, CI fixtures, asset library, and review
+media. The app stores each import on the player's device. Before supporting a data-backed game, follow the adapter and
+verification requirements in [player-owned game data](owned-game-data.md).

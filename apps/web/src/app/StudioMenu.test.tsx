@@ -1767,7 +1767,7 @@ describe('StudioMenu', () => {
     fireEvent.click(trigger);
     expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(fireEvent.keyDown(document, { key: 'Escape', cancelable: true })).toBe(false);
 
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
