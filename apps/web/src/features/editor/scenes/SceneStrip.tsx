@@ -36,10 +36,11 @@ export function SceneStrip({
   const scenario = searchParams.get('scenario');
   const onOpen = (card: SceneCard) => {
     const next = new URLSearchParams(searchParams);
-    next.set('scene', card.id);
+    if (card.runtimeOnly) next.delete('scene');
+    else next.set('scene', card.id);
     next.delete('rev');
-    if (card.scenario === undefined) next.delete('scenario');
-    else next.set('scenario', card.scenario);
+    if (card.scenario !== undefined) next.set('scenario', card.scenario);
+    else if (!card.namedMap) next.delete('scenario');
     setSearchParams(next, { replace: true });
     onSceneOpen?.();
   };
@@ -64,14 +65,16 @@ export function SceneStrip({
       current = false;
     };
   }, [gameId, source, revision]);
-  const open = scenes.find((card) =>
-    scene !== null ? card.id === scene : scenario !== null && card.scenario === scenario,
-  );
+  const open =
+    loaded.find((card) => card.id === scene) ??
+    (scenario !== null && (scene === null || scene === scenario)
+      ? scenes.find((card) => card.scenario === scenario)
+      : undefined);
   useEffect(() => {
     layer.current
       ?.querySelector('.scene-chip[aria-pressed="true"]')
       ?.scrollIntoView?.({ block: 'nearest', inline: 'nearest', behavior: 'smooth' });
-  }, [open?.id]);
+  }, [open?.id, open?.runtimeOnly]);
   if (scenes.length === 0 && !panelOpen) return null;
   return (
     <div className="scene-strip-layer" ref={layer}>
@@ -108,7 +111,7 @@ export function SceneStrip({
           const agent = isAgent(card.author);
           return (
             <button
-              key={card.id}
+              key={`${card.runtimeOnly ? 'scenario' : 'scene'}:${card.id}`}
               className="scene-chip"
               type="button"
               aria-pressed={card === open}

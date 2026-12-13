@@ -552,15 +552,15 @@ it('waits for a pending save before saving edits from a reopened map', async () 
   expect(next.doc.layers.floor?.tiles).toEqual({ '1,0': { asset: 'stone', facing: 'E' } });
 });
 
-it('keeps Undo when a reopened map reads the saved revision before the save completes', async () => {
+it.each([2, 3])('keeps Undo when a reopened map reads revision %i before the save completes', async (readRev) => {
   let finishSave: (value: unknown) => void = () => {};
   saveEditorScene.mockReturnValueOnce(
     new Promise((resolve) => {
       finishSave = resolve;
     }),
   );
-  saveEditorScene.mockImplementationOnce(async (_game, _scene, { doc }) => ({ rev: 3, doc, saved: true }));
-  const gameId = 'map-reopen-after-undo';
+  saveEditorScene.mockImplementationOnce(async (_game, _scene, { doc }) => ({ rev: readRev + 1, doc, saved: true }));
+  const gameId = `map-reopen-after-undo-${readRev}`;
   const editor = render(<MapEditor gameId={gameId} scene="cellar" />);
   fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
   fireEvent.click(screen.getByRole('button', { name: 'Paint cell 0' }));
@@ -572,7 +572,9 @@ it('keeps Undo when a reopened map reads the saved revision before the save comp
 
   const merged = structuredClone(sent.doc);
   merged.layers.floor!.tiles!['0,0']!.lockedBy = 'creator';
-  getEditorScene.mockResolvedValueOnce({ ...opened, rev: 2, doc: merged });
+  const reopened = structuredClone(merged);
+  if (readRev > 2) reopened.layers.floor!.tiles!['2,0'] = { asset: 'agent-stone', facing: 'E' };
+  getEditorScene.mockResolvedValueOnce({ ...opened, rev: readRev, doc: reopened });
   await act(async () => {
     render(<MapEditor gameId={gameId} scene="cellar" />);
   });
@@ -584,18 +586,19 @@ it('keeps Undo when a reopened map reads the saved revision before the save comp
   fireEvent.click(within(screen.getByRole('dialog', { name: 'Save map' })).getByRole('button', { name: 'Save' }));
   await waitFor(() => expect(save).toHaveAttribute('data-unchanged', 'true'));
   const next = saveEditorScene.mock.calls[1]?.[2] as { baseRev: number; doc: SceneDoc };
-  expect(next.baseRev).toBe(2);
-  expect(next.doc.layers.floor?.tiles?.['0,0']).toBeUndefined();
+  expect(next.baseRev).toBe(readRev);
+  expect(next.doc.layers.floor?.tiles).toEqual(readRev > 2 ? { '2,0': { asset: 'agent-stone', facing: 'E' } } : {});
 });
 
-it('keeps Undo when the reopened map reads the saved revision after the save completes', async () => {
+it.each([2, 3])('keeps Undo when the reopened map reads revision %i after the save completes', async (readRev) => {
   let finishSave: (value: unknown) => void = () => {};
   saveEditorScene.mockReturnValueOnce(
     new Promise((resolve) => {
       finishSave = resolve;
     }),
   );
-  const gameId = 'map-read-after-save';
+  saveEditorScene.mockImplementationOnce(async (_game, _scene, { doc }) => ({ rev: readRev + 1, doc, saved: true }));
+  const gameId = `map-read-after-save-${readRev}`;
   const editor = render(<MapEditor gameId={gameId} scene="cellar" />);
   fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
   fireEvent.click(screen.getByRole('button', { name: 'Paint cell 0' }));
@@ -618,12 +621,20 @@ it('keeps Undo when the reopened map reads the saved revision after the save com
   merged.layers.floor!.tiles!['0,0']!.lockedBy = 'creator';
   await act(async () => finishSave({ rev: 2, doc: merged, saved: true }));
   expect(save).toHaveAttribute('data-unchanged', 'true');
-  await act(async () => finishRead({ ...opened, rev: 2, doc: structuredClone(merged) }));
+  const reopened = structuredClone(merged);
+  if (readRev > 2) reopened.layers.floor!.tiles!['2,0'] = { asset: 'agent-stone', facing: 'E' };
+  await act(async () => finishRead({ ...opened, rev: readRev, doc: reopened }));
 
   const undo = screen.getByRole('button', { name: 'Undo' });
   expect(undo).toBeEnabled();
   fireEvent.click(undo);
   expect(save).toHaveAttribute('data-unchanged', 'false');
+  fireEvent.click(save);
+  fireEvent.click(within(screen.getByRole('dialog', { name: 'Save map' })).getByRole('button', { name: 'Save' }));
+  await waitFor(() => expect(save).toHaveAttribute('data-unchanged', 'true'));
+  const next = saveEditorScene.mock.calls[1]?.[2] as { baseRev: number; doc: SceneDoc };
+  expect(next.baseRev).toBe(readRev);
+  expect(next.doc.layers.floor?.tiles).toEqual(readRev > 2 ? { '2,0': { asset: 'agent-stone', facing: 'E' } } : {});
 });
 
 it.each([

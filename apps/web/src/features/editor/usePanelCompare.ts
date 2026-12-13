@@ -7,7 +7,14 @@ const CAPTURE_RETRY_DELAYS = [250, SAVED_LOOK_SETTLE_MS];
 export type Capture = (fresh?: boolean, signal?: AbortSignal) => Promise<string | undefined>;
 export type SavedLook = { root: HTMLElement; capture: Capture; baseline: unknown; image: string };
 type Source = { root: HTMLElement; capture: Capture; baseline: unknown };
-type Look = Source & { unsaved: boolean; settledAt: number; retries: number; pending?: boolean; image?: string };
+type Look = Source & {
+  unsaved: boolean;
+  fresh: boolean;
+  settledAt: number;
+  retries: number;
+  pending?: AbortController;
+  image?: string;
+};
 
 export function usePanelCompare(
   panel: string | undefined,
@@ -16,13 +23,20 @@ export function usePanelCompare(
   capture: Capture | undefined,
   baseline: unknown,
   savedLook?: SavedLook,
+  freshOnBaselineChange = false,
 ) {
   const looks = useRef(new Map<string, Look>());
   const [images, setImages] = useState<ReadonlyMap<string, Look>>(() => new Map());
   const [retry, setRetry] = useState(0);
   const [split, setSplit] = useState(false);
 
-  useLayoutEffect(() => () => looks.current.clear(), []);
+  useLayoutEffect(
+    () => () => {
+      for (const look of looks.current.values()) look.pending?.abort();
+      looks.current.clear();
+    },
+    [],
+  );
   useLayoutEffect(() => {
     if (!panel || !root || !capture) return;
     const previous = looks.current.get(panel);
@@ -42,13 +56,16 @@ export function usePanelCompare(
             capture,
             baseline,
             unsaved,
+            fresh: freshOnBaselineChange && sameFrame && (!sameBaseline || previous.fresh),
             settledAt: mustSettle ? Date.now() + SAVED_LOOK_SETTLE_MS : 0,
             retries: 0,
           };
     look.unsaved = unsaved;
+    if (unsaved && look.fresh) look.pending?.abort();
     const previousImage = look.image;
     if (saved) look.image = saved;
     if (look !== previous) {
+      previous?.pending?.abort();
       looks.current.set(panel, look);
       setImages((current) => {
         if (!current.has(panel) && !look.image) return current;
@@ -63,9 +80,10 @@ export function usePanelCompare(
     if (unsaved || look.pending || look.image) return;
 
     const received = (image?: string) => {
-      look.pending = false;
+      const aborted = look.pending?.signal.aborted;
+      look.pending = undefined;
       if (looks.current.get(panel) !== look || look.image) return;
-      if (!image) {
+      if (!image || aborted) {
         // A cold editor can open before the game has sampled its first frame.
         const delay = CAPTURE_RETRY_DELAYS[look.retries];
         if (look.unsaved || delay === undefined) return;
@@ -78,10 +96,10 @@ export function usePanelCompare(
       setImages((current) => new Map(current).set(panel, look));
     };
     const request = () => {
-      look.pending = true;
-      // The request freezes the report ring before edits sent on the same port can reach the game.
-      // Its reply may arrive after an immediate edit while retaining that saved snapshot.
-      void capture().then(received, () => received());
+      look.pending = new AbortController();
+      // Buffered requests freeze the report ring before edits arrive. A new scene must wait for its own draw.
+      const still = look.fresh ? capture(true, look.pending.signal) : capture();
+      void still.then(received, () => received());
     };
     const delay = look.settledAt - Date.now();
     if (delay <= 0) {
@@ -90,7 +108,7 @@ export function usePanelCompare(
     }
     const timer = setTimeout(request, delay);
     return () => clearTimeout(timer);
-  }, [baseline, capture, panel, retry, root, savedLook, unsaved]);
+  }, [baseline, capture, freshOnBaselineChange, panel, retry, root, savedLook, unsaved]);
 
   useLayoutEffect(() => {
     if (!panel || !unsaved) setSplit(false);

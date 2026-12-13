@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { DevPanelHost } from './DevPanelHost';
 import { captureSavedLook } from './saved-look';
-import { SAVED_LOOK_SETTLE_MS } from './usePanelCompare';
+import { SAVED_LOOK_SETTLE_MS, type Capture } from './usePanelCompare';
 
 const roots: HTMLElement[] = [];
 afterEach(() => {
@@ -60,7 +60,7 @@ describe('before/after split', () => {
       atmosphere: {},
       particles: { emitters: [], wind: { direction: [1, 0, 0] as [number, number, number], strength: 1, seed: 1 } },
     };
-    render(
+    const panel = (doc: typeof lightingDoc) => (
       <DevPanelHost
         panels={[]}
         controls={[]}
@@ -68,17 +68,28 @@ describe('before/after split', () => {
         shipped={shipped}
         selectedIds={[]}
         readOnly={false}
-        lighting={{ report: { doc: lightingDoc }, apply, onSave: async () => true }}
+        lighting={{ report: { doc }, apply, onSave: async () => true }}
         onCommand={vi.fn()}
         onAction={vi.fn()}
         onRevert={vi.fn()}
         onSave={vi.fn()}
         compareRoot={root}
         captureLook={captureLook}
-      />,
+      />
     );
+    const view = render(panel(lightingDoc));
     fireEvent.click(screen.getByRole('button', { name: 'Visuals' }));
-    return { root, apply };
+    return {
+      root,
+      apply,
+      changeScene: (intensity: number) =>
+        view.rerender(
+          panel({
+            ...lightingDoc,
+            lighting: { ...lightingDoc.lighting, shafts: { ...lightingDoc.lighting.shafts, intensity } },
+          }),
+        ),
+    };
   }
   const settle = () => act(() => vi.advanceTimersByTimeAsync(SAVED_LOOK_SETTLE_MS));
 
@@ -249,6 +260,38 @@ describe('before/after split', () => {
     fireEvent.change(slider, { target: { value: '0.8' } });
     fireEvent.click(screen.getByRole('button', { name: 'Split' }));
     expect(root.querySelector('.ogm-editor-compare-before')).toHaveAttribute('src', 'data:image/jpeg;base64,new');
+  });
+
+  it('captures a new scene instead of labelling the prior scene saved', async () => {
+    const old = 'data:image/jpeg;base64,old';
+    const current = 'data:image/jpeg;base64,current';
+    const captureLook = vi.fn(async (fresh?: boolean) => (fresh ? current : old));
+    const { root, changeScene } = setupLighting(captureLook);
+    await act(async () => undefined);
+
+    changeScene(0.4);
+    await act(async () => undefined);
+    expect(captureLook).toHaveBeenLastCalledWith(true, expect.any(AbortSignal));
+
+    fireEvent.change(screen.getByRole('slider', { name: 'God rays' }), { target: { value: '0.6' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Split' }));
+    expect(root.querySelector('.ogm-editor-compare-before')).toHaveAttribute('src', current);
+  });
+
+  it('drops a fresh scene still when an edit overtakes the capture', async () => {
+    let finishCapture!: (image: string) => void;
+    const pending = new Promise<string>((resolve) => (finishCapture = resolve));
+    const captureLook = vi.fn<Capture>((fresh) => (fresh ? pending : Promise.resolve('data:image/jpeg;base64,old')));
+    const { changeScene } = setupLighting(captureLook);
+    await act(async () => undefined);
+
+    changeScene(0.4);
+    const signal = captureLook.mock.lastCall?.[1];
+    expect(signal).toBeInstanceOf(AbortSignal);
+    fireEvent.change(screen.getByRole('slider', { name: 'God rays' }), { target: { value: '0.6' } });
+    expect(signal?.aborted).toBe(true);
+    await act(async () => finishCapture('data:image/jpeg;base64,edited'));
+    expect(screen.queryByRole('group', { name: 'Compare' })).not.toBeInTheDocument();
   });
 
   it('waits for a new ring sample before accepting another edit on older games', async () => {
