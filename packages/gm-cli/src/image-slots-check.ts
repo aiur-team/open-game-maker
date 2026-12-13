@@ -1,12 +1,20 @@
 import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, resolve, sep } from 'node:path';
 
-import { IMAGE_SLOTS, ImageSlots, contrastRatio, imageRules, type SlotId, type ViewportId } from '@ogm/contracts';
+import {
+  IMAGE_SLOTS,
+  ImageSlots,
+  contrastRatio,
+  imageRules,
+  type ImageVariantId,
+  type SlotId,
+  type ViewportId,
+} from '@ogm/contracts';
 import sharp from 'sharp';
 
 type Variant = {
   slot: SlotId;
-  viewport: ViewportId;
+  viewport: ImageVariantId;
   path: string;
   text?: { capHeight: number; color?: string; background?: string };
 };
@@ -91,12 +99,13 @@ export async function checkImageSlots(game: string): Promise<string[]> {
   const layerSources: LayerSource[] = [];
   for (const slot of Object.keys(required) as SlotId[]) {
     const entry = required[slot]!;
-    const declaredViewports = Object.keys(entry.variants ?? {}) as ViewportId[];
+    const declaredVariants: Partial<Record<ImageVariantId, string>> | undefined = entry.variants;
+    const declaredViewports = Object.keys(declaredVariants ?? {}) as ImageVariantId[];
     const viewports = [...new Set([...IMAGE_SLOTS[slot].viewports, ...declaredViewports])];
-    const hasDefaultOutputs = entry.mode === 'layered' && entry.variants === undefined;
+    const hasDefaultOutputs = entry.mode === 'layered' && declaredVariants === undefined;
     for (const viewport of viewports) {
       const path =
-        entry.variants?.[viewport] ?? (hasDefaultOutputs ? `media/slots/${slot}-${viewport}.png` : undefined);
+        declaredVariants?.[viewport] ?? (hasDefaultOutputs ? `media/slots/${slot}-${viewport}.png` : undefined);
       if (!path) errors.push(`images.${slot}: missing variant for ${viewport}`);
       else
         variants.push({
@@ -115,7 +124,7 @@ export async function checkImageSlots(game: string): Promise<string[]> {
   async function metadata(
     path: string,
     slot: SlotId,
-    viewport?: ViewportId,
+    viewport?: ImageVariantId,
   ): Promise<{ width: number; height: number } | undefined> {
     const subject = viewport ? `${slot} ${viewport}` : slot;
     if (isAbsolute(path)) {

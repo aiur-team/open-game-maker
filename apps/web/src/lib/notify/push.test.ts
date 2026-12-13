@@ -116,6 +116,77 @@ describe('useNotificationFeed', () => {
     expect(source.close).toHaveBeenCalled();
   });
 
+  it('offers Play for playable builds and keeps failed builds in the updates feed', () => {
+    const { unmount } = renderHook(() => notify.useNotificationFeed('owner'));
+    const source = FakeEventSource.instances.at(-1)!;
+    for (const [body, data] of [
+      ['Forest road', { gameId: 'g_failed', ok: 0 }],
+      ['g_ready', { gameId: 'g_ready', ok: 1 }],
+      ['Forest road', { firstPlayableGameId: 'g_first' }],
+    ]) {
+      source.dispatchEvent(
+        new MessageEvent('build.done', {
+          data: JSON.stringify({ title: 'Build result', body, data }),
+        }),
+      );
+    }
+
+    expect(notify.notifyState().toasts.map(({ text, play }) => [text, play])).toEqual([
+      ['Your build is ready to try', { gameId: 'g_ready', title: 'game' }],
+      ['Forest road is ready to try', { gameId: 'g_first', title: 'Forest road' }],
+    ]);
+    unmount();
+  });
+
+  it('does not reopen a playable toast when the same notification is delivered again', () => {
+    const emitPlayable = (id: string) =>
+      FakeEventSource.instances.at(-1)!.dispatchEvent(
+        new MessageEvent('build.done', {
+          data: JSON.stringify({ id, body: 'Forest road', data: { firstPlayableGameId: 'g_first' } }),
+        }),
+      );
+
+    const firstFeed = renderHook(() => notify.useNotificationFeed('owner'));
+    emitPlayable('n_first');
+    expect(notify.notifyState().toasts).toHaveLength(1);
+    notify.dismissToast(notify.notifyState().toasts[0]!.id);
+    firstFeed.unmount();
+
+    const nextFeed = renderHook(() => notify.useNotificationFeed('owner'));
+    emitPlayable('n_first');
+    expect(notify.notifyState().toasts).toEqual([]);
+    expect(notify.notifyState().updates.at(-1)?.gameId).toBe('g_first');
+    emitPlayable('n_second');
+    expect(notify.notifyState().toasts).toHaveLength(1);
+    nextFeed.unmount();
+  });
+
+  it('keeps first-playable updates for different games with the same title', () => {
+    const { unmount } = renderHook(() => notify.useNotificationFeed('owner'));
+    const source = FakeEventSource.instances.at(-1)!;
+    for (const gameId of ['g_first', 'g_second', 'g_first']) {
+      source.dispatchEvent(
+        new MessageEvent('build.done', {
+          data: JSON.stringify({
+            title: 'Your game is playable',
+            body: 'Forest road',
+            data: { firstPlayableGameId: gameId },
+          }),
+        }),
+      );
+    }
+
+    const state = notify.notifyState();
+    expect(state.unreadUpdates).toBe(2);
+    for (const gameId of ['g_first', 'g_second']) {
+      expect(notify.scopedUpdates(state, 'owner', gameId)).toMatchObject({
+        unread: 1,
+        updates: [{ gameId, text: 'Your game is playable — Forest road' }],
+      });
+    }
+    unmount();
+  });
+
   it('replays an unread asset update with its evidence into the owner updates', async () => {
     respond({
       '/api/v1/notifications?unread=1&kind=asset.update&limit=100': () =>

@@ -15,6 +15,7 @@ import {
   TicketUsageSchema,
   UsageAccountsSchema,
   parseContract,
+  type TicketUsage,
 } from '../src/index.js';
 
 function fixture(name: string): unknown {
@@ -33,6 +34,19 @@ describe('aiur response schemas', () => {
     ['control', ControlResultSchema],
   ] as const)('parses the %s contract fixture', (name, schema) => {
     expect(() => parseContract(schema, fixture(name))).not.toThrow();
+  });
+
+  it('preserves unattributed usage groups and sparse token counts', () => {
+    const usage = fixture('usage') as TicketUsage;
+    const partial = {
+      ...usage,
+      state: 'partial',
+      by_model: [{ ...usage.by_model[0], model: null }],
+      by_provider: [{ ...usage.by_provider[0], provider: null }],
+      sessions: [{ ...usage.sessions[0], run_id: null, tokens: { input: 9 } }],
+    };
+
+    expect(parseContract(TicketUsageSchema, partial)).toEqual(partial);
   });
 
   it('parses hand-written and event feed response shapes', () => {

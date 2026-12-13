@@ -75,6 +75,7 @@ export const apiEnvSpec = {
   // How many queued product questions offer the creator a quick voice chat (#612).
   OGM_VOICE_QUESTIONS_AT: { kind: 'int', default: '5' },
   OGM_ARTIFACT_RELEASE_GATE: { kind: 'bool', required: false },
+  OGM_GAME_RELEASE_CHECK: { kind: 'bool', required: false },
   OGM_REQUIRE_GAME_GRANTS: { kind: 'bool', required: false },
 } as const;
 
@@ -160,6 +161,13 @@ export function loadApiEnv(source?: Record<string, string | undefined>) {
   }
   if (env.OGM_BLOB_PUT_MAX_BYTES <= 0) {
     throw new ConfigError('api', [], [{ name: 'OGM_BLOB_PUT_MAX_BYTES', reason: 'must be a positive integer' }]);
+  }
+  if (env.OGM_GAME_RELEASE_CHECK && !env.OGM_ARTIFACT_RELEASE_GATE) {
+    throw new ConfigError(
+      'api',
+      [],
+      [{ name: 'OGM_GAME_RELEASE_CHECK', reason: 'requires OGM_ARTIFACT_RELEASE_GATE; backfill and rehearse first' }],
+    );
   }
   const configuredAllowance = loadEnv(
     'api',

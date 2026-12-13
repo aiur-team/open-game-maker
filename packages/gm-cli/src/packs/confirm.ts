@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path';
 
 import { licenseFor } from '@ogm/asset-cards';
 import { effectiveRights, validateCard, type AssetCard, type RightsBasis } from '@ogm/contracts';
+import { refreshPublishedTaxonomy } from './importer-publish.js';
 
 export type ConfirmOptions = {
   assetsRoot: string;
@@ -75,7 +76,7 @@ async function anyMeasured(cardsDir: string): Promise<boolean> {
 
 export async function confirmCollection(
   options: ConfirmOptions,
-): Promise<{ collection: string; status: 'imported'; license: string }> {
+): Promise<{ collection: string; status: 'imported'; license: string; taxonomy_error?: string }> {
   const row = licenseFor(options.license);
   if (!row) throw new Error(`unknown license ${JSON.stringify(options.license)}`);
   if (!options.confirmedBy.trim()) throw new Error('--confirmed-by must name the human who confirmed the license');
@@ -136,5 +137,6 @@ export async function confirmCollection(
       date,
     });
   }
-  return { collection: card.id, status: 'imported', license: row.id };
+  const taxonomy = await refreshPublishedTaxonomy(packRoot, card, atomicJson);
+  return { collection: card.id, status: 'imported', license: row.id, ...taxonomy };
 }

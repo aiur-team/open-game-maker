@@ -645,16 +645,16 @@ const routes = new Hono<ApiBindings>()
         throw new HttpError(403, 'not_allowed');
       }
       // With the release gate disabled the main branch is the existing playable game.
-      return c.json(await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, branch.id));
+      const snapshot = await snapshotAt(deps.sqlite, getDesignRuntime(deps).source, branch.id);
+      return c.json({ ...snapshot, branchId: branch.id });
     }
-    return c.json(
-      await snapshotAt(
-        c.get('deps').sqlite,
-        getDesignRuntime(c.get('deps')).source,
-        branch.id,
-        query.rev === 'head' ? undefined : query.rev,
-      ),
+    const snapshot = await snapshotAt(
+      c.get('deps').sqlite,
+      getDesignRuntime(c.get('deps')).source,
+      branch.id,
+      query.rev === 'head' ? undefined : query.rev,
     );
+    return c.json({ ...snapshot, branchId: branch.id });
   })
   /* One build's own design, so a link to a reviewed build plays that build rather than the branch head. */
   .get('/games/:gameId/builds/:buildId/design', async (c) => {
@@ -667,7 +667,8 @@ const routes = new Hono<ApiBindings>()
         return c.json(await publishedSnapshot(c.get('deps'), getDesignRuntime(c.get('deps')).source, game.id, buildId));
       }
       const branch = resolveBranch(c.get('deps').sqlite, game.id, 'main');
-      return c.json(await snapshotAt(c.get('deps').sqlite, getDesignRuntime(c.get('deps')).source, branch.id));
+      const snapshot = await snapshotAt(c.get('deps').sqlite, getDesignRuntime(c.get('deps')).source, branch.id);
+      return c.json({ ...snapshot, branchId: branch.id });
     }
     if (principal.platformRole === 'none' && !isCurrentGameEditor(c.get('deps'), game, principal)) {
       const deps = c.get('deps');
@@ -700,7 +701,7 @@ const routes = new Hono<ApiBindings>()
       } catch {
         throw new HttpError(404, 'build_not_found');
       }
-      return c.json({ rev: snapshot.headRev, buildId, doc: fold(base, workingSet).doc });
+      return c.json({ rev: snapshot.headRev, buildId, branchId: snapshot.branchId, doc: fold(base, workingSet).doc });
     }
     let doc;
     try {
@@ -708,7 +709,13 @@ const routes = new Hono<ApiBindings>()
     } catch {
       throw new HttpError(404, 'build_not_found');
     }
-    return c.json({ rev: 0, buildId, doc });
+    const build = c
+      .get('deps')
+      .db.select({ branchId: schema.builds.branchId })
+      .from(schema.builds)
+      .where(and(eq(schema.builds.gameId, game.id), eq(schema.builds.id, buildId)))
+      .get();
+    return c.json({ rev: 0, buildId, branchId: build?.branchId, doc });
   })
   .get('/games/:gameId/branches/:branch/reapply/:buildId', async (c) => {
     const principal = requirePrincipal(c, ['user']);

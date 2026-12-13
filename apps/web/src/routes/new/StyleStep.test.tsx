@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ICONS } from '../../icons';
 import { type CatalogFamily } from './catalog';
 import { StyleStep } from './StyleStep';
 
@@ -151,6 +152,14 @@ describe('StyleStep', () => {
     }
     expect(screen.queryByText('SmallScaleInt')).not.toBeInTheDocument();
     expect(screen.queryByRole('img', { name: /pack preview/i })).not.toBeInTheDocument();
+  });
+
+  it('renders the shared pencil for the Sketch style family', () => {
+    renderStep();
+
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
+    const sketch = screen.getByRole('button', { name: 'Sketch' });
+    expect(sketch.querySelector('.ogm-option-icon svg')?.outerHTML).toBe(pencil);
   });
 
   it('opens an aliased set from Pixel art and selects from detail without an extra back control', () => {

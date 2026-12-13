@@ -1,0 +1,59 @@
+import type { GameFrame, GameLoadEvent } from '@gm/host';
+import type { PlayerSettings } from '@ogm/contracts';
+
+export function shimConformanceShell() {
+  const stats = { bridgeReady: false, startupHold: false, progress: 0, completions: 0, hostPauses: 0 };
+  const settings: PlayerSettings = { mute: false, volume: 1, textScale: 1, reduceMotion: false };
+  return {
+    ready(startupHold: boolean) {
+      stats.bridgeReady = true;
+      stats.startupHold = startupHold;
+    },
+    load(event: GameLoadEvent) {
+      if (event.t === 'load.progress') stats.progress += 1;
+      if (event.t === 'load.done') stats.completions += 1;
+    },
+    attach(frame: GameFrame) {
+      let paused = true;
+      const pause = () => {
+        if (paused) return;
+        paused = true;
+        stats.hostPauses += 1;
+        frame.gamepads.setMode('edit');
+        frame.send('lifecycle.pause', {});
+      };
+      const neutral = () => {
+        if (paused) return;
+        frame.gamepads.setMode('edit');
+        frame.gamepads.setMode('play');
+      };
+      const resume = () => {
+        paused = false;
+        frame.gamepads.setMode('play');
+        frame.send('lifecycle.resume', {});
+      };
+      frame.on('host.pause', pause);
+      window.addEventListener('keydown', (event) => {
+        if (event.code === 'Escape' && !event.repeat) pause();
+      });
+      window.addEventListener('blur', neutral);
+      Reflect.set(window, '__ogmConformanceHost', {
+        observe: () => ({ ...stats }),
+        releaseStartup() {
+          stats.startupHold = false;
+          resume();
+        },
+        resume() {
+          resume();
+          frame.send('navigation.menuResume', {});
+        },
+        setVolume(volume: number, mute: boolean) {
+          frame.setSettings({ ...settings, volume, mute });
+        },
+        restore: frame.restoreSave,
+        capture: frame.captureSave,
+        poll: () => frame.gamepads.poll(),
+      });
+    },
+  };
+}

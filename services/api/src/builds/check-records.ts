@@ -138,7 +138,9 @@ export function passedChecks(
     .get();
   if (!row) return false;
   const checks = JSON.parse(row.checksJson) as { name: string; result: string }[];
-  return ['pnpm run test', 'pnpm run build'].every((name) =>
-    checks.some((check) => check.name === name && check.result === 'passed'),
+  return ['pnpm', 'npm'].some((manager) =>
+    ['test', 'build'].every((script) =>
+      checks.some((check) => check.name === `${manager} run ${script}` && check.result === 'passed'),
+    ),
   );
 }

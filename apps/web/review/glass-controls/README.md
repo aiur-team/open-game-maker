@@ -5,12 +5,13 @@ the same `component.rim` as the app. `rims.html` captures the actual `GlassButto
 `GlassDialog`, and the `MenuPanel` / `PlayRoot` used by the pause menu. The cards and modal use the catalogue's actual
 layouts; the pause panel includes its normal shade. It does not run a game.
 
-The capture uses a 390 × 844 CSS-pixel viewport at device scale 2, with a dark or light **backdrop**. The app's
-light theme is separate work (#2489); a light backdrop is not evidence that a light theme has been tested. The pause
-panel also follows the corresponding `prefers-color-scheme`. Each capture includes eight CSS pixels around the
-component where the viewport permits. The `-2x` image preserves the native two-device-pixel rendering; the 1x image is
-downsampled from it. The script checks that each rim's background resolves to the shared token; the screenshots still
-need visual inspection for the rim's visibility and geometry.
+The capture uses a 390 × 844 CSS-pixel viewport at device scale 2. On checkouts with the #2489 theme tokens, it uses
+Dark and Sunrise with the first glow palette held still. Older checkouts use the original flat dark and light
+backdrops. Check the backdrop recorded in `manifest.json` before labeling a capture as light mode. The browser's
+`prefers-color-scheme` matches the selected appearance for the pause panel. Each capture includes eight CSS pixels
+around the component where the viewport permits. The `-2x` image preserves native two-device-pixel rendering, and the
+1x image is downsampled from it. The script checks that each rim resolves to the shared token. Inspect the captures
+to verify rim visibility and geometry.
 
 ## Capture a before and after
 
@@ -21,8 +22,8 @@ pnpm run build:deps
 pnpm exec vite --host 127.0.0.1 --port 43179 --strictPort
 ```
 
-In another terminal, run the capture from `apps/web`. Use a different output directory for each revision, and keep the
-same viewport and backdrop. Create a private scratch directory if `TMPDIR` is unset:
+In another terminal, run the capture from `apps/web`. Give each run a new output directory, and keep the same viewport
+and backdrop. Create a private scratch directory if `TMPDIR` is unset:
 
 ```sh
 mkdir -p ../../.scratch
@@ -60,6 +61,10 @@ node review/glass-controls/compare-rims.mjs "$TMPDIR/rim-reference-crops" \
 Each output places the reference, before and after at the supplied 1x or 2x CSS-pixel scale; the 2x sheet uses the
 native 2x captures. The tinted-card sheet reuses the card reference. The script requires all eight reference pairs and
 refuses before/after images with different sizes or 2x images whose dimensions are not twice their 1x companions.
-Inspect every sheet and record the source, crop, density and any missing exact references with the review card. Do not
-commit `assets-local` or the reference crops. A visually verified comparison and Kevin's approval remain necessary;
-capturing images or checking the CSS variable does not establish parity.
+Capture both revisions with the same theme or flat backdrop so that the rim is the visual difference. The comparator
+checks the recorded backdrops and requires matching crop positions for themed captures. For older manifests without
+backdrop values, use a flat backdrop and verify the match visually, or recapture both revisions. Inspect every sheet
+and record the source, crop, density and any missing exact references with the review card. The relay limits staged
+image width to 1600 px. Include edge crops within that limit and provide the original PNGs alongside the card so
+reviewers can inspect the rim at 100% zoom. Keep reference crops under `assets-local`. Apply the tuned token to the app
+after Kevin approves the comparison.

@@ -46,7 +46,8 @@ function view<Full extends object, Member extends object>(
 
 export function jobView(audience: BudgetAudience, job: Job): MemberJob | (MemberJob & Job) {
   const { amountMicroUsd, ...reservation } = job.reservation;
-  const member: Omit<Partial<Job>, 'reservation'> & Omit<MemberJob, 'reservationUnits' | 'usageUnits'> = {
+  const member: Omit<Partial<Job>, 'reservation'> &
+    Omit<MemberJob, 'reservationUnits' | 'usageUnits' | 'reservationUsedPercent'> = {
     ...job,
     reservation,
   };
@@ -57,6 +58,7 @@ export function jobView(audience: BudgetAudience, job: Job): MemberJob | (Member
     ...member,
     reservationUnits: audience.units(amountMicroUsd),
     usageUnits: audience.units(job.usageMicroUsd),
+    reservationUsedPercent: amountMicroUsd > 0 ? Math.round((job.usageMicroUsd * 100) / amountMicroUsd) : null,
   });
 }
 

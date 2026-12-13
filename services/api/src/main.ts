@@ -6,10 +6,11 @@ import { reviewPlayGate } from './review-rounds/play-gate.js';
 import { previewTicketVerifier } from './previews/ticket.js';
 import { settlePreviewDismissal } from './previews/store.js';
 import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-import { serve } from '@hono/node-server';
+import { createAdaptorServer } from '@hono/node-server';
 
 import { FsBlobStore } from '@ogm/blob-store';
 import { AiurHttpError, createAiurClient } from '@ogm/aiur-client';
@@ -19,6 +20,7 @@ import { migrate, openDb } from '@ogm/db';
 import { skillPack } from '@ogm/game-repo-template';
 
 import { createApp } from './app/app.js';
+import { listenOn } from './app/listen.js';
 import { shutdown } from './app/shutdown.js';
 import { API_HOST, loadApiEnv } from './app/env.js';
 import { createAppEvents } from './app/events.js';
@@ -130,6 +132,7 @@ const deps: AppDeps = {
     instanceOwnerId: env.OGM_INSTANCE_OWNER_ID,
     gamesRoot: env.OGM_GAMES_ROOT ?? join(env.OGM_DATA_DIR, '..', 'games'),
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
+    gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,
     vapidKeyFile: env.OGM_VAPID_KEY_FILE,
     assetWatchToken: env.OGM_ASSET_WATCH_TOKEN,
@@ -251,7 +254,7 @@ const intake = createIntake({
     if (!running) throw new Error(`Aiur daemon ${daemonSlug} is unavailable`);
     return running.client;
   },
-  shippedSkills: skillPack().discovery.map(({ name }) => name),
+  skillPack: skillPack(),
   plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
   coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
   failJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'failed'),
@@ -445,14 +448,28 @@ await fleet
   .catch((error: unknown) =>
     log({ event: 'daemon_hooks_refresh_failed', reason: error instanceof Error ? error.name : 'unknown_error' }),
   );
-const server = serve({ fetch: app.fetch, hostname: API_HOST, port: env.OGM_API_PORT });
-const publicServer = serve({
+const server = createAdaptorServer({ fetch: app.fetch, hostname: API_HOST });
+const publicServer = createAdaptorServer({
   fetch: publicFetch(app.fetch, deps.config.internalToken),
   hostname: API_HOST,
-  port: env.OGM_PUBLIC_API_PORT,
 });
-server.once('listening', () => log({ event: 'listening', host: API_HOST, port: env.OGM_API_PORT }));
-publicServer.once('listening', () => log({ event: 'public_listening', host: API_HOST }));
+// 'listening' fires on a later tick, so these handlers registered after listen() still run.
+const mismatch = (listener: string) => (): never => {
+  log({ event: 'socket_port_mismatch', listener });
+  process.exit(1);
+};
+const socket = listenOn(server as Server, 'internal', env.OGM_API_PORT, API_HOST, {
+  onMismatch: mismatch('listening'),
+});
+const publicSocket = listenOn(publicServer as Server, 'public', env.OGM_PUBLIC_API_PORT, API_HOST, {
+  onMismatch: mismatch('public_listening'),
+});
+const logListening = (s: Server, event: string, socket: string) => () => {
+  const port = (s.address() as AddressInfo | null)?.port;
+  log({ event, host: API_HOST, port, socket });
+};
+server.once('listening', logListening(server as Server, 'listening', socket));
+publicServer.once('listening', logListening(publicServer as Server, 'public_listening', publicSocket));
 process.once('SIGTERM', () => {
   void shutdown({
     stop: () => {
