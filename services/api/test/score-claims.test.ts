@@ -128,6 +128,29 @@ it('accepts the first score in a file after the second score was claimed by QR',
   ]);
 });
 
+it('does not use a newer QR score to judge the plausibility of an older file score', async () => {
+  const { deps, store, device, post } = await fixture();
+  const scope = { gameId: ids.game, build: ids.build, board: 'high' };
+  const first = store.appendScore({ ...scope, profileId: store.profiles()[0]!.profileId, value: 2_000 });
+  const second = store.appendScore({ ...scope, profileId: store.addProfile('Mia').profileId, value: 100 });
+
+  const claim = await post({ payload: encodeScoreClaim(second) });
+  expect(await claim.json()).toMatchObject({ results: [{ id: second.id, status: 'accepted' }] });
+
+  const file = parseOgmsync(writeOgmsync(store));
+  const imported = ingestDeviceRecords(deps, {
+    device,
+    accountUserId: owner.userId,
+    source: 'file',
+    header: file.header!,
+    records: file.records,
+  });
+  expect(imported.results).toEqual([
+    { id: first.id, status: 'accepted', flags: [] },
+    { id: second.id, status: 'duplicate' },
+  ]);
+});
+
 it('claims successive bests by QR even when a score in between has yet to sync', async () => {
   const { deps, store, device, post } = await fixture();
   const scope = { gameId: ids.game, build: ids.build, profileId: store.profiles()[0]!.profileId, board: 'high' };

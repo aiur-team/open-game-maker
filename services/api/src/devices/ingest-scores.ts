@@ -22,7 +22,8 @@ export function ingestScore(deps: AppDeps, record: ScoreRecord, context: ScoreCo
   const { accountUserId, publicKey, source, fromSeq, now, recordJson, digest, burst } = context;
   const { db, sqlite } = deps;
   const board = scoreboardsForBuild(deps, record.game, record.build).find(({ key }) => key === record.board);
-  const previousBest = board && bestFor(sqlite, record.game, board, accountUserId)?.value;
+  // A newer score can arrive by QR before the handheld's older records are imported.
+  const previousBest = board && bestFor(sqlite, record.game, board, accountUserId, { beforeDeviceQr: record })?.value;
   const earlier = sqlite
     .prepare<[string, string, number], { record_json: string; client_seq: number; source: string }>(
       `SELECT record_json, client_seq, source FROM game_scores

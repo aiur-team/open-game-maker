@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 
@@ -7,6 +8,7 @@ import { StudioBackdrop } from '../../app/StudioChrome';
 import { GlassButton, GlassCover, GlassSuccessMark } from '../../components/glass';
 import { signOut } from '../../lib/api/auth';
 import { api, ApiError } from '../../lib/api/client';
+import { withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import { playLinkDenial, usePlayLink } from '../play/api';
 import { PlayLinkMessage } from '../play/PlayScreen';
@@ -33,11 +35,13 @@ type ClaimResponse = {
 type ClaimFailure = { message: string; action?: 'retry' | 'sign-in' | 'switch-account' };
 
 function requestClaim(payload: string, preview: boolean, signal: AbortSignal) {
-  return api<ClaimResponse>('/me/score-claims', {
-    method: 'POST',
-    json: preview ? { payload, preview: true } : { payload },
-    signal,
-  });
+  return withDeadline(signal, (requestSignal) =>
+    api<ClaimResponse>('/me/score-claims', {
+      method: 'POST',
+      json: preview ? { payload, preview: true } : { payload },
+      signal: requestSignal,
+    }),
+  );
 }
 
 function claimFailure(error: unknown): ClaimFailure {
@@ -129,7 +133,7 @@ function ScoreClaimRoute() {
             {shortLink && legacyGame.isFetching ? 'Loading…' : invalidLink}
           </p>
         ) : session && !isPending ? (
-          <ScoreClaim key={`${session.user.id}:${payload}`} payload={payload} />
+          <ScoreClaim key={`${session.user.id}:${payload}`} payload={payload} userId={session.user.id} />
         ) : (
           <p className="score-claim-message" role="status">
             Loading score…
@@ -140,8 +144,9 @@ function ScoreClaimRoute() {
   );
 }
 
-function ScoreClaim({ payload }: { payload: string }) {
+function ScoreClaim({ payload, userId }: { payload: string; userId: string }) {
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [preview, setPreview] = useState<ClaimResponse>();
   const [failure, setFailure] = useState<ClaimFailure>();
   const [previewAttempt, setPreviewAttempt] = useState(0);
@@ -193,6 +198,7 @@ function ScoreClaim({ payload }: { payload: string }) {
       const outcome = result.results[0];
       if (outcome?.status === 'accepted' || outcome?.status === 'flagged' || outcome?.status === 'duplicate') {
         setClaimed(true);
+        void queryClient.invalidateQueries({ queryKey: ['games', userId] });
       } else {
         setFailure({ message: 'Could not save this score. Sync it from your handheld instead.' });
       }

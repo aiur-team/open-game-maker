@@ -45,16 +45,32 @@ export function bestFor(
   gameId: string,
   board: BoardKey,
   accountUserId: string,
-  includeFlagged = false,
+  {
+    includeFlagged = false,
+    beforeDeviceQr,
+  }: {
+    includeFlagged?: boolean;
+    beforeDeviceQr?: { device: string; seq: number };
+  } = {},
 ): StoredBest | undefined {
   return sqlite
-    .prepare<[string, string, string], StoredBest>(
+    .prepare<
+      { gameId: string; boardKey: string; accountUserId: string; device: string | null; seq: number | null },
+      StoredBest
+    >(
       `SELECT s.id, s.value FROM game_scores s
-       WHERE s.game_id = ? AND s.board_key = ? AND s.account_user_id = ? AND s.review <> 'hidden'
+       WHERE s.game_id = @gameId AND s.board_key = @boardKey AND s.account_user_id = @accountUserId AND s.review <> 'hidden'
        ${includeFlagged ? '' : `AND ${clean}`}
+       AND (@device IS NULL OR s.source <> 'qr' OR s.device_id IS NOT @device OR s.client_seq < @seq)
        ORDER BY ${ranking(board.order)} LIMIT 1`,
     )
-    .get(gameId, board.key, accountUserId);
+    .get({
+      gameId,
+      boardKey: board.key,
+      accountUserId,
+      device: beforeDeviceQr?.device ?? null,
+      seq: beforeDeviceQr?.seq ?? null,
+    });
 }
 
 export function scoredGames(sqlite: Sqlite, accountUserId: string): Set<string> {
@@ -67,7 +83,7 @@ export function scoredGames(sqlite: Sqlite, accountUserId: string): Set<string> 
 }
 
 export function boardBests(sqlite: Sqlite, gameId: string, board: BoardKey, accountUserId: string) {
-  const personal = bestFor(sqlite, gameId, board, accountUserId, true);
+  const personal = bestFor(sqlite, gameId, board, accountUserId, { includeFlagged: true });
   const household = sqlite
     .prepare<[string, string], StoredBest>(
       `SELECT s.id, s.value FROM game_scores s
@@ -141,7 +157,7 @@ export function listScores(
     scope,
     limit,
   });
-  const mine = bestFor(sqlite, gameId, board, accountUserId, true);
+  const mine = bestFor(sqlite, gameId, board, accountUserId, { includeFlagged: true });
   const rank = mine && householdRank(sqlite, gameId, board, mine.id);
   return {
     board,

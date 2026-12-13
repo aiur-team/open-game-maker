@@ -16,7 +16,7 @@ vi.mock('../../lib/api/client', async (original) => ({
   api: vi.fn(),
 }));
 
-function open(entry: string) {
+function open(entry: string, queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
   const router = createMemoryRouter(
     [
       { path: route.path, element: route.element },
@@ -25,7 +25,6 @@ function open(entry: string) {
     ],
     { initialEntries: [entry] },
   );
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
@@ -41,6 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   localStorage.clear();
   vi.unstubAllGlobals();
 });
@@ -77,6 +77,40 @@ it('keeps expired sign-in callbacks on the score scan prompt', async () => {
   expect(api).not.toHaveBeenCalled();
 });
 
+const preview = {
+  results: [{ status: 'accepted', id: 'record-1' }],
+  score: { gameId: 'g_blobs', gameTitle: 'Blobs', value: 42, at: '2026-12-12T08:12:00.000Z' },
+  device: { name: 'Miyoo' },
+};
+
+it('lets the phone retry after a preview request stalls', async () => {
+  vi.useFakeTimers();
+  vi.mocked(api)
+    .mockReturnValueOnce(new Promise(() => {}))
+    .mockResolvedValueOnce(preview);
+  open('/s#signed-score');
+
+  await act(() => vi.advanceTimersByTimeAsync(10_000));
+  expect(vi.mocked(api).mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+  fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+  vi.useRealTimers();
+  expect(await screen.findByRole('button', { name: 'Claim' })).toBeVisible();
+});
+
+it('refreshes the paired account’s library best after saving a score', async () => {
+  vi.mocked(api).mockResolvedValue(preview);
+  const queryClient = new QueryClient();
+  const key = ['games', 'paired-user', 'creator'];
+  queryClient.setQueryData(key, [{ id: 'g_blobs', bestScore: { value: 10 } }]);
+  open('/s#signed-score', queryClient);
+
+  fireEvent.click(await screen.findByRole('button', { name: 'Claim' }));
+
+  expect(await screen.findByRole('link', { name: 'Scores' })).toBeVisible();
+  expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+});
+
 it('retains the scanned score through signing out from the wrong account', async () => {
   const replace = vi.fn<(destination: string) => void>();
   vi.stubGlobal('location', { ...window.location, replace });
@@ -100,11 +134,7 @@ it('retains the scanned score through signing out from the wrong account', async
   expect(destination).not.toContain('signed-score');
 
   session.userId = 'paired-user';
-  vi.mocked(api).mockResolvedValue({
-    results: [{ status: 'accepted' }],
-    score: { gameTitle: 'Blobs', value: 42, at: '2026-12-12T08:12:00.000Z' },
-    device: { name: 'Miyoo' },
-  });
+  vi.mocked(api).mockResolvedValue(preview);
   await act(() => router.navigate(next!));
   expect(await screen.findByRole('button', { name: 'Claim' })).toBeVisible();
   await waitFor(() => expect(router.state.location.hash).toBe('#signed-score'));
