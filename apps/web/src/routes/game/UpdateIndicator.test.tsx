@@ -2,13 +2,11 @@ import { act, cleanup, render, screen } from '@testing-library/react';
 import { StrictMode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import type { Release } from '@ogm/contracts/browser';
-
 import { UpdateIndicator, type PublishedApi } from './UpdateIndicator';
 
 const currentBuild = 'b_01BX5ZZKBKACTAV9WEVGEMMVRZ';
 const nextBuild = 'b_01BX5ZZKBKACTAV9WEVGEMMVS0';
-const release = (buildId: string) => ({ buildId }) as Release;
+const release = (buildId: string) => ({ id: `release-${buildId}`, gameId: 'game', buildId });
 
 afterEach(() => {
   cleanup();
