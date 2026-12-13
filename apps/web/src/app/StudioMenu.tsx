@@ -9,7 +9,7 @@ import {
   type ReactElement,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, matchPath, useLocation, useNavigate } from 'react-router';
+import { Link, matchPath, useLocation, useMatch, useNavigate } from 'react-router';
 
 import {
   JOB_STAGE_WORDS,
@@ -110,7 +110,7 @@ export function StudioMenu() {
   useResourcesReturnFocus((target) => {
     if (target === 'menu') trigger.current?.focus({ preventScroll: true });
   });
-  const isEditorResources = matchPath(EDITOR_RESOURCES_MATCH, location.pathname) !== null;
+  const isEditorResources = useMatch(EDITOR_RESOURCES_MATCH) !== null;
   const menu = useGameMenu();
   const { setOpen: setGameMenuOpen, setGlobalOpen } = menu;
   const controls = isEditorResources ? undefined : menu.controls;

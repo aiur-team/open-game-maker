@@ -64,15 +64,35 @@ function codingWindows(readings: ProviderReading[], now: Date) {
   return { windows, namedByAccount };
 }
 
+type CodingWindow = ReturnType<typeof codingWindows>['windows'][number];
+
+// Keep usage and reset together when a matching observation supplies both.
+function withObservedReset(window: CodingWindow, windows: CodingWindow[]): CodingWindow {
+  if (!window.reading.account || window.reading.resetsAt !== null) return window;
+  const id = codingSourceId(window.reading);
+  const displayedUsed = Math.round(window.used);
+  return (
+    windows.find(
+      ({ reading, used }) =>
+        reading.account &&
+        reading.resetsAt !== null &&
+        codingSourceId(reading) === id &&
+        Math.round(used) === displayedUsed,
+    ) ?? window
+  );
+}
+
 export function resourceCodingSources(readings: ProviderReading[], now: Date): ResourceCodingSource[] {
   const sources = new Map<string, ResourceCodingSource & { provider: string; account: string }>();
   const counts = new Map<string, number>();
   const { windows, namedByAccount } = codingWindows(readings, now);
-  for (const window of [...namedByAccount.values(), ...windows]) {
-    const { account, provider, resetsAt, basis } = window.reading;
+  for (const candidate of [...namedByAccount.values(), ...windows]) {
+    const { account, provider } = candidate.reading;
     if (!account) continue;
-    const id = codingSourceId(window.reading);
+    const id = codingSourceId(candidate.reading);
     if (sources.has(id)) continue;
+    const window = withObservedReset(candidate, windows);
+    const { resetsAt, basis } = window.reading;
     const label = provider === 'codex' ? 'Codex' : 'Claude';
     const source = { id, label, usedPercent: window.used, resetsAt, period: window.period?.name ?? null, basis };
     sources.set(id, { ...source, provider, account });
@@ -86,12 +106,13 @@ export function resourceCodingSources(readings: ProviderReading[], now: Date): R
 
 export function resourceMeters(readings: ProviderReading[], now: Date, zone: string) {
   const { windows, namedByAccount } = codingWindows(readings, now);
-  const mineral = windows.find(({ reading, used }) => {
+  const candidate = windows.find(({ reading, used }) => {
     if (!reading.account || reading.durationMinutes !== undefined) return true;
     const named = namedByAccount.get(codingSourceId(reading));
     // Prefer the named reset when both sources agree to the displayed precision.
     return !named || Math.round(used) > Math.round(named.used);
   });
+  const mineral = candidate && withObservedReset(candidate, windows);
   const knownPeriod = mineral?.period ?? null;
   const resetsAt = mineral?.reading.resetsAt ?? null;
   const start = resetsAt && knownPeriod?.ms ? Date.parse(resetsAt) - knownPeriod.ms : null;

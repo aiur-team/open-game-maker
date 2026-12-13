@@ -362,6 +362,7 @@ describe('worker progress route', () => {
           title: 'Forest backdrop',
           elapsedSeconds: 10,
           state: 'ci-wait',
+          trackerUpdatedAt: '2026-11-01T00:00:00Z',
           percent: null,
           etaSeconds: null,
           source: 'unknown',
@@ -391,12 +392,12 @@ describe('worker progress route', () => {
       title: id === '13' ? 'New game ticket' : 'Other game ticket',
       labels: [id === '13' ? 'game:test-game' : 'game:other'],
       closedAt: null,
-      updatedAt: null,
+      updatedAt: at,
       outcome: 'Closed',
       url: 'https://github.com/owner/shared/issues/' + id,
     }));
     const newWorker = await app.request(`/api/v1/games/${game}/workers`, { headers: asUser(user) });
-    expect((await newWorker.json()).workers.map((worker: { ticket: string }) => worker.ticket)).toEqual(['13', '12']);
+    expect((await newWorker.json()).workers).toMatchObject([{ ticket: '13', trackerUpdatedAt: at }, { ticket: '12' }]);
     deps.db
       .insert(schema.jobs)
       .values({
@@ -555,6 +556,7 @@ describe('worker progress route', () => {
           ticket: '12',
           title: 'Forest backdrop',
           state: 'ci-wait',
+          trackerUpdatedAt: '2026-11-01T00:00:00Z',
           percent: null,
           etaSeconds: null,
           source: 'unknown',

@@ -937,6 +937,18 @@ describe('StudioMenu', () => {
     expect(menu).toHaveFocus();
   });
 
+  it('uses the studio menu on an encoded editor Resources route', () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    state.admin = { data: { platformRole: 'none', capability: 'creator' }, attested: true };
+    state.jobs.games = [{ id: 'game-1', title: 'Forest Road', ownerId: 'user-1' }];
+    renderMenu('/g/game-1/%72esources?mode=edit');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    const menu = within(screen.getByRole('dialog', { name: 'Menu' }));
+    expect(menu.getByRole('heading', { name: 'Menu' })).toBeVisible();
+    expect(menu.queryByRole('button', { name: /^Versions/ })).not.toBeInTheDocument();
+  });
+
   it('rings a provider reading when it is tighter than every window, and ignores an unknown one', () => {
     state.session = { data: { user: { id: 'user-1' } } };
     const source = (id: string, usedPercent: number | null) => ({

@@ -808,20 +808,23 @@ describe('GameScreen', () => {
     expect(host.controller.resume).toHaveBeenCalled();
   });
 
-  it('opens a direct editor Resources link without booting or acquiring the editor', async () => {
-    const fetch = vi.fn(async () => Response.json({ error: 'unavailable' }, { status: 503 }));
-    vi.stubGlobal('fetch', fetch);
-    const { router } = renderGameEntry('/g/game/resources?mode=edit&v=main');
+  it.each(['resources', '%72esources'])(
+    'opens a direct %s link without booting or acquiring the editor',
+    async (path) => {
+      const fetch = vi.fn(async () => Response.json({ error: 'unavailable' }, { status: 503 }));
+      vi.stubGlobal('fetch', fetch);
+      const { router } = renderGameEntry(`/g/game/${path}?mode=edit&v=main`);
 
-    expect(await screen.findByRole('heading', { name: 'Resources' })).toBeVisible();
-    await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/energy/resources/games/game', expect.anything()));
-    expect(editorApi.getGame).not.toHaveBeenCalled();
-    expect(editorApi.acquireLease).not.toHaveBeenCalled();
-    expect(host.mountGameFrame).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-    expect(router.state.location).toMatchObject({ pathname: '/g/game', search: '?mode=edit&v=main' });
-    await waitFor(() => expect(editorApi.getGame).toHaveBeenCalledWith('game'));
-  });
+      expect(await screen.findByRole('heading', { name: 'Resources' })).toBeVisible();
+      await waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/v1/energy/resources/games/game', expect.anything()));
+      expect(editorApi.getGame).not.toHaveBeenCalled();
+      expect(editorApi.acquireLease).not.toHaveBeenCalled();
+      expect(host.mountGameFrame).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+      expect(router.state.location).toMatchObject({ pathname: '/g/game', search: '?mode=edit&v=main' });
+      await waitFor(() => expect(editorApi.getGame).toHaveBeenCalledWith('game'));
+    },
+  );
 
   it('restores a returned asset picker and consumes only its navigation parameters', async () => {
     mockPublishedBuild();

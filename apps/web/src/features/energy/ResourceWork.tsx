@@ -242,12 +242,14 @@ export function GameWork({
   );
   const start = period ? Date.parse(period.startsAt) : 0;
   const end = period ? Math.min(Date.now(), Date.parse(period.resetsAt)) : 0;
-  const startedAt = new Map(activeCandidates.map(({ worker }) => [worker.ticket, worker.startedAt]));
+  const activeByTicket = new Map(activeCandidates.map(({ worker }) => [worker.ticket, worker]));
   // The open and completed feeds refresh independently. A completion supersedes an older worker observation.
   const completed = history.tickets.filter(({ ticket, outcome, closedAt }) => {
     const closed = Date.parse(closedAt);
-    const restarted = Date.parse(startedAt.get(ticket) ?? '') > closed;
-    return outcome === 'Completed' && closed >= start && closed <= end && !restarted;
+    const worker = activeByTicket.get(ticket);
+    const newerWork =
+      Date.parse(worker?.startedAt ?? '') > closed || Date.parse(worker?.trackerUpdatedAt ?? '') > closed;
+    return outcome === 'Completed' && closed >= start && closed <= end && !newerWork;
   });
   const completedIds = new Set(completed.map(({ ticket }) => ticket));
   const activeWorkers = activeCandidates.filter(({ worker }) => !completedIds.has(worker.ticket));

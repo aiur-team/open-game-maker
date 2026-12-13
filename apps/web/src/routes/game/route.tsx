@@ -1,5 +1,5 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { matchPath, Outlet, UNSAFE_LocationContext, useNavigate, useParams } from 'react-router';
+import { Outlet, UNSAFE_LocationContext, useMatch, useNavigate, useParams } from 'react-router';
 import type { ScreenRoute } from '../../app/screen';
 import { useSession } from '../../lib/api/session';
 import { GamesScreen } from '../games/GamesScreen';
@@ -23,7 +23,7 @@ function GameEntryForLocation() {
   const navigate = useNavigate();
   const { data: session } = useSession();
   const location = locationContext.location;
-  const isResources = matchPath(EDITOR_RESOURCES_MATCH, location.pathname) !== null;
+  const isResources = useMatch(EDITOR_RESOURCES_MATCH) !== null;
   const hasUnderlay = useRef(false);
   useLayoutEffect(() => {
     if (!isResources) hasUnderlay.current = true;

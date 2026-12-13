@@ -112,13 +112,24 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
             ? [
                 { ticket: '9', title: 'Place pine trees', state: 'in-progress', elapsedSeconds: 840 },
                 { ticket: '10', title: 'Tracker-only task', state: 'in-progress' },
-                { ticket: '11', title: 'Shipped tracker task', state: 'in-progress' },
+                {
+                  ticket: '11',
+                  title: 'Shipped tracker task',
+                  state: 'in-progress',
+                  trackerUpdatedAt: '2026-12-11T08:00:00Z',
+                },
                 { ticket: '12', title: 'Reopened tracker task', state: 'in-progress' },
                 {
                   ticket: '15',
                   title: 'Restarted tracker task',
                   state: 'in-progress',
                   startedAt: '2026-12-11T10:00:00Z',
+                },
+                {
+                  ticket: '16',
+                  title: 'Reopened review task',
+                  state: 'human-review',
+                  trackerUpdatedAt: '2026-12-11T10:00:00Z',
                 },
               ]
             : [],
@@ -154,6 +165,12 @@ function renderContext(context: ResourcesContext, tracker = false, games = [game
                 {
                   ticket: '15',
                   title: 'Earlier run of restarted task',
+                  outcome: 'Completed',
+                  closedAt: '2026-12-11T09:00:00Z',
+                },
+                {
+                  ticket: '16',
+                  title: 'Earlier run of reopened review task',
                   outcome: 'Completed',
                   closedAt: '2026-12-11T09:00:00Z',
                 },
@@ -258,6 +275,7 @@ it('adds tracker-only work with unknown shares and deduplicates metered tasks', 
   expect(screen.queryByText('Shipped tracker task')).not.toBeInTheDocument();
   expect(screen.getByText('Reopened tracker task')).toBeVisible();
   expect(screen.getByText('Restarted tracker task')).toBeVisible();
+  expect(within(screen.getByRole('list', { name: 'Active agents' })).getByText('Reopened review task')).toBeVisible();
   fireEvent.click(previous);
   expect(await screen.findByText('Shipped tracker task')).toBeVisible();
   const shippedChild = await screen.findByText('Shipped child of cancelled build');
@@ -275,6 +293,7 @@ it('adds tracker-only work with unknown shares and deduplicates metered tasks', 
   expect(screen.getAllByText('Build bridge')).toHaveLength(1);
   expect(screen.queryByText('Earlier tracker task')).not.toBeInTheDocument();
   expect(screen.queryByText('Earlier run of restarted task')).not.toBeInTheDocument();
+  expect(screen.queryByText('Earlier run of reopened review task')).not.toBeInTheDocument();
 });
 
 it('replaces the active gradient when a still arrives for the same tracker ticket', async () => {

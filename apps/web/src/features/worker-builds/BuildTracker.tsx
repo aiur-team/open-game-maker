@@ -24,6 +24,8 @@ export type WorkerBuild = {
   percent: number | null;
   etaSeconds: number | null;
   startedAt?: string;
+  /** Last update from a scoped, open tracker record. */
+  trackerUpdatedAt?: string;
   elapsedSeconds?: number;
   state?: string;
   running?: boolean;

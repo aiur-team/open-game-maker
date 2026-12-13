@@ -188,7 +188,10 @@ const routes = new Hono<ApiBindings>().get('/games/:gameId/workers', async (c) =
     });
   }
   return c.json({
-    workers: [...byTicket.values()],
+    workers: [...byTicket.values()].map((worker) => {
+      const item = allowed.get(worker.ticket);
+      return item?.closedAt === null && item.updatedAt ? { ...worker, trackerUpdatedAt: item.updatedAt } : worker;
+    }),
     daemonUnavailable: daemonUnavailable || lookupUnavailable,
     trackerStale: snapshot.stale,
     ...history,

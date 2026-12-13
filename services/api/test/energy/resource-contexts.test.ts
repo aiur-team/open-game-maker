@@ -478,9 +478,32 @@ describe('contextual Resources API', () => {
   });
 
   it.each([
-    { kind: 'legacy', planning: false, resetsAt: '2026-11-09T15:00:00.000Z', period: 'Provider window' },
-    { kind: 'planning', planning: true, resetsAt: null, period: null },
-  ])('uses measured $kind capacity when named windows are unavailable', async ({ planning, resetsAt, period }) => {
+    {
+      kind: 'legacy',
+      planning: false,
+      named: false,
+      usedPercent: 67,
+      resetsAt: '2026-11-09T15:00:00.000Z',
+      period: 'Provider window',
+    },
+    {
+      kind: 'legacy with an undated named window',
+      planning: false,
+      named: true,
+      usedPercent: 67,
+      resetsAt: '2026-11-09T15:00:00.000Z',
+      period: 'Provider window',
+    },
+    { kind: 'planning', planning: true, named: false, usedPercent: 67, resetsAt: null, period: null },
+    {
+      kind: 'planning with an undated named window',
+      planning: true,
+      named: true,
+      usedPercent: 67.4,
+      resetsAt: null,
+      period: '5-hour',
+    },
+  ])('uses observed quota for $kind capacity', async ({ planning, named, usedPercent, resetsAt, period }) => {
     vi.setSystemTime(new Date('2026-11-09T12:00:00Z'));
     const capacity = CapacityViewSchema.parse(
       JSON.parse(
@@ -498,17 +521,28 @@ describe('contextual Resources API', () => {
       elevenLabsKey: () => null,
       falLedger: join(scratch, 'missing.json'),
       falCapUsd: 9,
-      fetcher: async (url) =>
-        String(url).endsWith('/capacity') ? Response.json(capacity) : new Response(null, { status: 404 }),
+      fetcher: async (url) => {
+        if (String(url).endsWith('/capacity')) return Response.json(capacity);
+        if (named && String(url).endsWith('/usage/accounts')) {
+          return Response.json({
+            contract: 'aiur.usage.accounts',
+            contract_version: 1,
+            observed_at: capacity.observed_at,
+            accounts: [{ harness: 'claude', name: 'default', freshness: 'fresh', five_hour_percent: 67.4 }],
+          });
+        }
+        return new Response(null, { status: 404 });
+      },
     });
 
     const { app } = await makeApp(deps);
-    const meter = { usedPercent: 67, resetsAt, period, basis: 'reported' };
+    const meter = { usedPercent, resetsAt, period, basis: 'reported' };
     const response = await app.request(`${ROOT}/admin`, { headers: asUser(ids.admin) });
     expect(response.status).toBe(200);
     const admin = ResourceAdminContexts.parse(await response.json());
     expect(admin.codingSources).toContainEqual({ id: 'claude/default', label: 'Claude', ...meter });
     expect(admin.meters.minerals).toEqual(meter);
+    expect(admin.attribution.minerals.resetsAt).toBe('2026-11-16T08:00:00.000Z');
   });
 
   it.each([
