@@ -75,7 +75,6 @@ const artwork: Record<string, string> = {
     '<circle cx="6" cy="5" r="2"/><circle cx="18" cy="5" r="2"/><circle cx="12" cy="19" r="2"/><path d="M6 7v2a4 4 0 0 0 4 4h4a4 4 0 0 0 4-4V7M12 13v4"/>',
   ),
   publish: line('<path d="M128 160V32M80 80l48-48 48 48M48 144v64h160v-64"/>'),
-  download: newGame('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
   rollback: line('<path d="M64 72v48h48M66 118a72 72 0 1 1-4 72"/>'),
   pause: line('<path d="M96 64v128M160 64v128"/>'),
   play: line('<path d="M88 56v144l112-72Z"/>'),
