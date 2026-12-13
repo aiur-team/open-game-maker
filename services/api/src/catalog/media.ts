@@ -26,8 +26,11 @@ const MIME: Record<string, string> = {
   '.gif': 'image/gif',
   '.mp4': 'video/mp4',
   '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg',
   '.mp3': 'audio/mpeg',
   '.wav': 'audio/wav',
+  '.aif': 'audio/aiff',
+  '.aiff': 'audio/aiff',
   '.flac': 'audio/flac',
   '.m4a': 'audio/mp4',
   '.glb': 'model/gltf-binary',
@@ -74,10 +77,15 @@ async function tileResponse(
 }
 
 /** Some older cards omit one vendor wrapper directory. Accept only a unique suffix match. */
-async function safeSourceFile(root: string, path: string | undefined): Promise<MediaFile | undefined> {
+async function safeSourceFile(
+  root: string,
+  path: string | undefined,
+  allowInspirationAudio = false,
+): Promise<MediaFile | undefined> {
   if (!path) return;
-  const match = /^(packs\/[a-z0-9][a-z0-9-]*\/[^/]+\/extracted)\/(.+)$/.exec(path);
+  const match = /^((?:packs|inspiration)\/[a-z0-9][a-z0-9-]*\/[^/]+\/extracted)\/(.+)$/.exec(path);
   if (!match || match[1]!.split('/').includes('..') || match[2]!.split('/').includes('..')) return;
+  if (match[1]!.startsWith('inspiration/') && !allowInspirationAudio) return;
   try {
     const base = await realpath(root);
     const extracted = join(base, match[1]!);
@@ -201,8 +209,11 @@ export async function resolveCatalogMediaFile(
             : PREVIEWS.has(role)
               ? recovered.previews[role as Exclude<CatalogMediaRole, 'source'>]
               : undefined;
+    const inspirationAudio = role === 'source' && !!path && MIME[extname(path).toLowerCase()]?.startsWith('audio/');
     file =
-      role === 'source' || sourceFile ? await safeSourceFile(assetsRoot, path) : await safeMediaFile(assetsRoot, path);
+      role === 'source' || sourceFile
+        ? await safeSourceFile(assetsRoot, path, inspirationAudio)
+        : await safeMediaFile(assetsRoot, path);
     if (file && clipThumb && path) {
       const match = /^packs\/([a-z0-9][a-z0-9-]*)\//.exec(path);
       try {

@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "engine": "quickjs-ng 0.18.0",
+  "irTolerancePct": 5,
+  "devices": {
+    "miyoo-mini-flip": {
+      "msPerWorkUnit": null,
+      "msPerMIr": null,
+      "frameBudgetMs": 33.3,
+      "calibratedAt": null,
+      "calibratedBy": null,
+      "source": "HX-14 bring-up (evidence/bring-up.md)"
+    }
+  },
+  "games": [
+    {
+      "id": "dot-chase",
+      "bundle": "test/fixtures/dot-chase.js",
+      "replay": "test/fixtures/dot-chase.replay.txt",
+      "args": ["--test-api", "--logical", "640x480"],
+      "ticks": 600,
+      "maxWorkUnitsPer60": 19,
+      "maxBootWorkUnits": 4,
+      "measured": {
+        "maxWorkUnitsPer60": 15,
+        "bootWorkUnits": 1,
+        "irPerTick": null,
+        "at": "191320aea343b4c2d4239297d29e3effa0c27d0c"
+      }
+    },
+    {
+      "id": "perf-work",
+      "bundle": "perf/fixtures/work-1x.js",
+      "args": ["--test-api"],
+      "ticks": 300,
+      "maxWorkUnitsPer60": 45,
+      "maxBootWorkUnits": 4,
+      "measured": {
+        "maxWorkUnitsPer60": 36,
+        "bootWorkUnits": 1,
+        "irPerTick": null,
+        "at": "191320aea343b4c2d4239297d29e3effa0c27d0c"
+      }
+    }
+  ]
+}

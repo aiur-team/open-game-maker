@@ -4,7 +4,14 @@ import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
 import { REPORT_CAPTURE_MAX_CHARS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
-import { gameManifestSchema, ownedDataSchema, poseSchema, targetRefSchema, wasmRuntimeSchema } from './game.js';
+import {
+  arenaPlacementSchema,
+  gameManifestSchema,
+  ownedDataSchema,
+  poseSchema,
+  targetRefSchema,
+  wasmRuntimeSchema,
+} from './game.js';
 import {
   actionFrameSchema,
   controlsLayoutSchema,
@@ -151,6 +158,14 @@ export const hostToGameSchema = z
       z.looseObject({ rev: z.number().int().min(0), doc: z.unknown(), patches: z.array(patchSchema) }),
     ),
     envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
+    envelope(
+      'editor.arena',
+      z.looseObject({
+        phase: z.enum(['edit', 'play', 'reset', 'close']),
+        layout: z.array(arenaPlacementSchema).max(500),
+        operationId: messageId.optional(),
+      }),
+    ),
     envelope('editor.select', z.looseObject({ ids: z.array(z.string()) })),
     /** Normalized 0..1 of the frame. */
     envelope('editor.pick', z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })),
@@ -315,16 +330,19 @@ export type HostToGame = z.infer<typeof hostToGameSchema>;
  */
 const sharedMedia = (extensions: string) => z.string().regex(new RegExp(`^/a/[0-9a-f]{64}\\.(${extensions})$`, 'u'));
 const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
-// A newer game may declare requirements this host predates. The game checked them in its own frame.
-const hostRuntime = z.unknown().transform((runtime) => wasmRuntimeSchema.safeParse(runtime).data);
-// Before wasmRuntime was defined, loose manifests accepted any value on the wire.
-hostRuntime._zod.toJSONSchema = () => ({});
-// Like wasmRuntime, this key was formerly unconstrained on published manifests.
-const hostOwnedData = z.unknown().transform((value) => ownedDataSchema.safeParse(value).data);
-hostOwnedData._zod.toJSONSchema = () => ({});
+// Published bundles can send older values or declarations this host predates. Keep the wire fields loose.
+function hostManifestField<T extends z.ZodType>(schema: T) {
+  const field = z.unknown().transform((value) => schema.safeParse(value).data);
+  field._zod.toJSONSchema = () => ({});
+  return field.optional();
+}
+
 const readyManifestSchema = gameManifestSchema.extend({
-  wasmRuntime: hostRuntime.optional(),
-  ownedData: hostOwnedData.optional(),
+  wasmRuntime: hostManifestField(wasmRuntimeSchema),
+  ownedData: hostManifestField(ownedDataSchema),
+  maxPlayers: hostManifestField(gameManifestSchema.shape.maxPlayers),
+  assetBudgets: hostManifestField(gameManifestSchema.shape.assetBudgets),
+  portable: hostManifestField(gameManifestSchema.shape.portable),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.
   inputs: gameManifestSchema.shape.inputs.extend({
     touch: z.literal('self').optional(),
@@ -420,6 +438,8 @@ export const gameToHostSchema = z
           .max(6),
       }),
     ),
+    envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
+    envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
     envelope('editor.placement', placementResult),
     envelope(
