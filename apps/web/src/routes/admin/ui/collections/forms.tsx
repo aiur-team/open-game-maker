@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { mountTextEntry } from '@gm/host';
+import { useEffect, useRef, useState } from 'react';
 
 import {
+  GlassButton,
   GlassCheckbox,
   GlassField,
   GlassInput,
@@ -12,6 +14,27 @@ import {
 } from '../../../../components/glass';
 import { SLIDER_ENTRY } from '../canvas-catalogue';
 import { ActivityColumnsDemo, ActivityViewsDemo, lib, Row, SegmentedDemo, type Collection } from './shared';
+
+function TextEntryDemo() {
+  const container = useRef<HTMLDivElement>(null);
+  const session = useRef<ReturnType<typeof mountTextEntry>>(null);
+  useEffect(() => () => session.current?.dispose(), []);
+
+  return (
+    <div ref={container}>
+      <GlassButton
+        onClick={() => {
+          if (!container.current || session.current) return;
+          session.current = mountTextEntry(container.current, { kind: 'initials', maxLength: 3, initial: 'KE' }, () => {
+            session.current = null;
+          });
+        }}
+      >
+        Open text entry
+      </GlassButton>
+    </div>
+  );
+}
 
 function SwitchDemo() {
   const [on, setOn] = useState(true);
@@ -63,6 +86,16 @@ export const FORMS_COLLECTION: Collection = {
       exports: ['GlassTextarea'],
       material: 'glass',
       demo: () => <GlassTextarea aria-label="Notes" rows={3} placeholder="Notes" />,
+    },
+    {
+      id: 'handheld-text-entry',
+      name: 'Handheld text entry',
+      status: 'use',
+      rule: 'Host-owned entry for initials, names and codes with a controller, keyboard or touch.',
+      importLine: "import { mountTextEntry } from '@gm/host';",
+      exports: [],
+      material: 'glass',
+      demo: () => <TextEntryDemo />,
     },
     {
       id: 'glass-note-field',

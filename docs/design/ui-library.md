@@ -5,6 +5,8 @@ library: `apps/web/src/components/glass` (import from `../components/glass`), bu
 (`docs/design/ogm-glass/tokens.json`, generated into `apps/web/src/glass-tokens.css`). A look change is made once, in
 the tokens or the component, and every screen picks it up.
 
+The host's framework-free Glass components live in `packages/host/src/components/glass/` and appear in the same catalogue.
+
 **Never write your own button, card, modal, form-control or progress CSS on a screen.** A screen stylesheet only lays
 components out (grid, gap, position). If the library lacks a variant, add it to the library (component, CSS, a row in
 [ogm-glass/components.md](ogm-glass/components.md), an entry in the catalogue) in the same PR.

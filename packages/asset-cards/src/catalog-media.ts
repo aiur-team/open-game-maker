@@ -7,6 +7,11 @@ export type CatalogMedia = Partial<Record<CatalogMediaRole, string>>;
 
 const PREVIEW_ROLES = ['thumb', 'sheet', 'waveform', 'clip', 'phone', 'specimen', 'diorama', 'loop'] as const;
 
+/** The card contract's relative `bucketKey` format. */
+export function isPreviewKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9][a-z0-9/._-]*$/u.test(value) && !/(^|\/)\.\.?(\/|$)/u.test(value);
+}
+
 /** Construct API references only for media named by a card; absence means no preview is available. */
 export function catalogMedia(card: ResolvedCard, prefix = '/api/catalog'): CatalogMedia {
   return catalogMediaRefs(
