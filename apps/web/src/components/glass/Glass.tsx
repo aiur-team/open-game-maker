@@ -175,8 +175,23 @@ export function GlassStatus({ tone, emblem, size, className, ...props }: StatusP
   );
 }
 
-export function GlassRow({ className, material, ...props }: HTMLAttributes<HTMLDivElement> & { material?: 'card' }) {
-  return <div {...props} className={classes('ogm-glass-row', material === 'card' && 'ogm-row-card', className)} />;
+export function GlassRow({
+  className,
+  size,
+  material,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { size?: 'sm'; material?: 'card' }) {
+  return (
+    <div
+      {...props}
+      className={classes(
+        'ogm-glass-row',
+        size === 'sm' && 'ogm-row-sm',
+        material === 'card' && 'ogm-row-card',
+        className,
+      )}
+    />
+  );
 }
 
 type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'aria-checked' | 'onChange'> & {
@@ -212,12 +227,14 @@ type ProgressProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   label: string;
   as?: 'div' | 'span';
   tone?: 'work' | 'you' | 'done' | 'minerals' | 'gas';
+  size?: 'md' | 'lg';
 };
 export function GlassProgress({
   value,
   label,
-  as: Element = 'div',
   tone = 'work',
+  size = 'md',
+  as: Element = 'div',
   className,
   ...props
 }: ProgressProps) {
@@ -230,7 +247,7 @@ export function GlassProgress({
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={percent}
-      className={classes('ogm-glass-progress', `ogm-progress-${tone}`, className)}
+      className={classes('ogm-glass-progress', `ogm-progress-${tone}`, size === 'lg' && 'ogm-progress-lg', className)}
     >
       <span style={{ width: `${percent}%` }} />
     </Element>

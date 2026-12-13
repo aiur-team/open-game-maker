@@ -2,6 +2,8 @@
 
 Class names are those in [glass.css](glass.css); the canvas's Components artboard shows each one. Build them once in `apps/web/src/components/` (core #1449) and use them everywhere.
 
+Standalone solid role buttons and orbs have the canvas bottom glow.
+
 | Component | Class | Spec |
 |---|---|---|
 | Glow backdrop | `.glows` | Four radial glows, 84 vw (330 px phone), drifting on 41/53/47/61 s. Shipped as `GlowBackdrop`; every app screen except play and the title town. |
@@ -17,11 +19,14 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Row | `.row` | 56 px min, radius 18, `glass.card-fill`. Work rows stack title + % (blue, or orange when waiting on you), 8 px bar, status pill + last step. Review rows are orange-tinted with a 60–72 px thumb and an orange Review pill. Grouped rows (`.grp`) join with 2 px gaps and outer radius 18. |
 | Studio menu row | `GlassMenuItem` | 56 px minimum, 18 px radius, flat card fill and hairline edge. The canvas icons are 20 px. Activity shows the active-work count when present. |
 | Activity ticket card | `GlassMenuItem card={…}` | Card fill and gloss, a shared rim or an orange attention rim, and a 16 px radius. Optional ticket artwork fades toward the bottom behind the title and progress. |
+| Work card | `GlassWorkCard`, `.wk` | Give `fallbackKey` the ticket ID to fill the still's slot with a stable palette gradient. Activity uses a right-side cover, the Board uses square cards on phones and 4:3 cards on desktop, and Timeline uses a compact title cell. The desktop table uses `thumbnail` and `table-action`. `build-order-wave` places the title and progress over the phone cover and shows state and estimate on desktop. `build-order-path` keeps the path labels compact. |
+| Card group and board column switch | `GlassPane surface="card"`, `GlassSegmented appearance="dots"` | Groups use the shared card fill and gloss. The board switch selects a page of status columns at a time. Its buttons name the statuses for assistive technology. |
+| Timeline span | `GlassTimelineSpan`, `.gt` | A scheduled interval with progress, a selected outline on wide screens, and a hatched blocked state. The chart provides the time axis and the row’s accessible label. Related tickets use compact Glass rows. |
 | List card | `GlassMenu layout="list"` | One Glass pane with flat, divided action rows, a shared glossy rim and visible keyboard focus. Used by Admin Mail (#2621). |
 | Progress bar | `.bar` (`.thin` 6 px) | Track `rgba(15,14,22,.6)`; fill blue (working), orange (waiting), green (done), mineral or gas gradient for resources. |
 | Field | `.field`, `.input` | 52 px, radius 16, dark glass, caps label above. `GlassField error` displays an alert below its control. Set the control's `aria-describedby` to the field ID with `-error` appended and set `aria-invalid`. |
 | Switch | `.switch[role=switch]` | 52×32, gloss knob; on = green. |
-| Select | `GlassSelect` | Field-sized dark glass with the shared rim and a chevron; for more than four fixed choices (core #2422). The AdminImport owner picker uses a 34 px role-coloured avatar. An invalid select takes the danger outline. |
+| Select | `GlassSelect` | Field-sized dark glass with the shared rim and a chevron for more than four fixed choices (core #2422). The AdminImport owner picker uses a 34 px role-coloured avatar. An invalid select takes the danger outline. The `scope` appearance is a round-ended game selector with an optional cover. |
 | Checkbox | `GlassCheckbox` | 24 px rounded square, ticked = chat blue with a dark tick; for items saved later (a live setting is a Switch; core #2422). |
 | Segmented | `.seg` | Pill track with gloss and dark text on the selected option. Used for mode (Play/Edit), scope, role, text size and admin tabs. `GlassSegmented rim="glass"` uses the masked rim from AdminImport and AdminMail. Activity uses the glossy scope and icon-only variants. The dots appearance switches board column pairs using an elongated marker for the selected pair. The catalogue variant uses the blue selection. |
 | Slider | `.slider` | 8 px track, green fill, 26 px gloss knob, speaker icon. |
@@ -36,9 +41,9 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Composer cost | `GlassComposerCost` | Top-right 28 px pills in an edit chat card. A plain pill shows the estimated share of the daily build allowance or the cost in budget units. If the estimate exceeds the allowance, an orange warning pill to its left shows how much is left. |
 | Composer asset tag | `GlassAssetChip`, `ABChat` | Blue glass chip with a thumbnail when available, asset title and remove orb. The composer displays the chip in the draft and sends the asset ID through its existing message channel. |
 | Live voice | VoiceLive artboard | Blurred game, blue breathing orb with waveform, my words muted above the agent's reply, three orbs: mute, end and show chat. |
-| Choice card | `.choice`, `.pick` | Full-width media with a lettered orb (A, B…); selected = orange ring and glow. Every option has media. |
+| Choice card | `GlassChoice` | Full-width media with a lettered orb (A, B…); selected = orange ring and glow. `presentation="review"` applies the 236 px full-bleed crop and glossy letter from Review. |
 | Picture choice | `GlassPictureChoice` | A Command option: media (16:10) over a Fredoka 15 label and an optional orange caps line (Builder's pick); near-clear fill, 1 px `glass.edge` rim, radius 12; pressed = orange rim and glow; read-only while the builder has not asked yet (core #2478). |
-| Note field | `GlassNoteField` | A review note: textarea plus its Re-review checkbox and dictate button in one radius-20 box, field fill, 1 px `glass.edge` rim; the caps label above the text is optional (core #2478). |
+| Note field | `GlassNoteField` | A review note: textarea plus its Re-review checkbox and dictate button in one radius-20 box, field fill, 1 px `glass.edge` rim; the caps label above the text is optional (core #2478). `presentation="review"` applies the compact composer with a radius-28 pane and glossy rim from Review. |
 | Option tile | `.opt` | New Game tiles are 92 px with a tinted icon and a near-clear fill. Selected tiles fill with 14% of the hue and a matching rim and glow. The `GlassOption` device material uses the 150 px handheld tile, neutral icon, visible focus ring and optional corner status from the Handheld canvas. |
 | Rimmed row card | `.ulist`, Handheld guide rows | `GlassRow` with `material="card"` uses the card fill, soft gloss and shared glass rim. Use it for a standalone file row or an illustrated guide step. |
 | Selection dots | `GlassSelectionDots` | One dot per allowed selection. Filled dots indicate picks, with an accessible count. |

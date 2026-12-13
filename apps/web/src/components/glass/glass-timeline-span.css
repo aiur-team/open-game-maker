@@ -1,0 +1,54 @@
+.ogm-glass-timeline-track {
+  position: relative;
+  display: block;
+  min-width: 0;
+  height: 26px;
+  border-radius: var(--ogm-radius-xs);
+  background: color-mix(in srgb, var(--ogm-ink-ink) 5%, transparent);
+}
+.ogm-glass-timeline-span {
+  --ogm-timeline-color: var(--ogm-ink-muted);
+  position: absolute;
+  inset-block: 3px;
+  min-inline-size: 2px;
+  overflow: hidden;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--ogm-timeline-color) 32%, var(--ogm-component-row-fill));
+}
+.ogm-glass-timeline-span[data-tone='done'] {
+  --ogm-timeline-color: var(--ogm-role-go);
+}
+.ogm-glass-timeline-span[data-tone='you'] {
+  --ogm-timeline-color: var(--ogm-role-needs-you);
+}
+.ogm-glass-timeline-span[data-tone='work'] {
+  --ogm-timeline-color: var(--ogm-role-working);
+}
+.ogm-glass-timeline-span[data-tone='fail'] {
+  --ogm-timeline-color: var(--ogm-role-danger);
+}
+.ogm-glass-timeline-span > span {
+  display: block;
+  height: 100%;
+  background: var(--ogm-glass-gloss), var(--ogm-timeline-color);
+}
+.ogm-glass-timeline-span[data-blocked='true'] {
+  border: 2px solid color-mix(in srgb, var(--ogm-role-danger) 85%, transparent);
+  background: var(--ogm-component-timeline-blocked);
+}
+.ogm-glass-timeline-dependency {
+  position: absolute;
+  inset-block-start: calc(50% - 1px);
+  width: 10px;
+  height: 2px;
+  border-radius: 1px;
+  background: var(--ogm-role-danger);
+}
+@media (min-width: 1000px) {
+  .ogm-glass-timeline-track {
+    height: 30px;
+  }
+  .ogm-glass-timeline-track[data-selected='true'] {
+    outline: 2px solid var(--ogm-role-working);
+  }
+}
