@@ -162,7 +162,7 @@ for (const viewport of [
         await tap('Next');
         await tap('Solo');
         await tap('Next');
-        await expect(page.getByRole('heading', { name: 'Adjust' })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
         await tap('Skip');
         await expect(page.getByRole('heading', { name: 'Start with' })).toBeVisible();
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeEnabled({ timeout: 90_000 });
@@ -177,7 +177,7 @@ for (const viewport of [
           if (route.request().method() === 'POST') await draftCanOpen;
           await route.continue();
         });
-        await tap('Skip');
+        await tap(viewport.width > viewport.height ? 'Next' : 'Skip');
         const message = page.getByRole('textbox', { name: 'Message the builder' });
         await expect(message).toBeVisible({ timeout: 90_000 });
         await message.fill(scopeMessage);

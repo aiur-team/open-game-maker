@@ -70,6 +70,7 @@ export type RunJsonWorkerOptions = {
   cwd: string;
   env: Record<string, string>;
   onRecord(record: WorkerRecord): void;
+  collectionLockFd?: number;
   maxLineBytes?: number;
   maxStderrBytes?: number;
 };
@@ -92,10 +93,12 @@ export async function runJsonWorker(options: RunJsonWorkerOptions): Promise<Work
   const child = spawn('nice', ['-n', '10', options.program, ...options.args], {
     cwd: options.cwd,
     env: options.env,
-    stdio: ['ignore', 'pipe', 'pipe'],
+    stdio: ['ignore', 'pipe', 'pipe', ...(options.collectionLockFd === undefined ? [] : [options.collectionLockFd])],
     detached: process.platform !== 'win32',
   });
-  child.stdout.setEncoding('utf8');
+  const { stdout: output, stderr: diagnosticsStream } = child;
+  if (!output || !diagnosticsStream) throw new WorkerError(`${options.label}: missing worker output streams`);
+  output.setEncoding('utf8');
   let stdout = '';
   let failure: Error | null = null;
   let closed = false;
@@ -138,7 +141,7 @@ export async function runJsonWorker(options: RunJsonWorkerOptions): Promise<Work
     }
   };
 
-  child.stdout.on('data', (chunk: string) => {
+  output.on('data', (chunk: string) => {
     if (failure) return;
     stdout += chunk;
     let newline = stdout.indexOf('\n');
@@ -152,7 +155,7 @@ export async function runJsonWorker(options: RunJsonWorkerOptions): Promise<Work
       terminate(new WorkerError(`${options.label} emitted an unterminated line larger than ${maxLineBytes} bytes`));
     }
   });
-  child.stderr.on('data', (chunk: Buffer) => {
+  diagnosticsStream.on('data', (chunk: Buffer) => {
     const remaining = maxStderrBytes - stderrBytes;
     if (remaining <= 0) {
       stderrTruncated = true;

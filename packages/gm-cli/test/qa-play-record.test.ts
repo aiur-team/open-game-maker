@@ -139,6 +139,41 @@ describe('play-check verdict records (#2150)', () => {
     });
   });
 
+  it('requires state evidence for a release pass when the idle frame never settled', () => {
+    const moving = played({ idleChange: 0.3, inputChange: 0.6, unsettled: true });
+    const release = { requireInputEvidence: true };
+    expect(classifyPlay(moving, [], undefined, release)).toMatchObject({
+      verdict: 'inconclusive-host',
+      failures: [expect.stringContaining('the frame never settled before the input')],
+    });
+    expect(
+      classifyPlay(
+        { ...moving, stateChange: { novel: ['player.x'], idleTicks: 120, inputTicks: 20 } },
+        [],
+        undefined,
+        release,
+      ).verdict,
+    ).toBe('pass');
+  });
+
+  it('checks release input against the largest change seen during idle', () => {
+    const periodicMotion = played({ idleChange: 0, idlePeak: 0.05, inputChange: 0.05, unsettled: false });
+    const release = { requireInputEvidence: true };
+    expect(classifyPlay(periodicMotion, [], undefined, release)).toMatchObject({
+      verdict: 'inconclusive-host',
+      failures: [expect.stringContaining('the frame moved about as much while idle')],
+    });
+    expect(
+      classifyPlay(
+        { ...periodicMotion, stateChange: { novel: [], idleTicks: 120, inputTicks: 20 } },
+        [],
+        undefined,
+        release,
+      ),
+    ).toMatchObject({ verdict: 'fail', failures: [expect.stringContaining('but not the game state')] });
+    expect(classifyPlay({ ...periodicMotion, inputChange: 0.1 }, [], undefined, release).verdict).toBe('pass');
+  });
+
   it('never lets an inconclusive viewport pass the build, and a failure outranks it', () => {
     expect(combinedVerdict(['pass', 'pass'])).toBe('pass');
     expect(combinedVerdict(['pass', 'inconclusive-host'])).toBe('inconclusive-host');

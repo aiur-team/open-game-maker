@@ -34,6 +34,7 @@
     "@ogm/iframe-bridge": "workspace:*",
     "@ogm/voice-client": "workspace:*",
     "@tanstack/react-query": "5.105.1",
+    "@zip.js/zip.js": "2.25.1",
     "better-auth": "1.7.15",
     "react": "19.3.1",
     "react-dom": "19.3.1",

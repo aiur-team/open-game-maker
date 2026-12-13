@@ -54,7 +54,7 @@ watch_hash=$(sha256sum "$watch_env" | cut -d' ' -f1)
 unit_dir=$config_home/systemd/user
 [[ -x $repo/ops/bin/ogm-run ]] || fail "ogm-run should be executable"
 unit_count=$(find "$unit_dir" -maxdepth 1 -type f | wc -l)
-assert_eq "42" "$unit_count" "installer should render all forty-two unit files"
+assert_eq "44" "$unit_count" "installer should render all forty-four unit files"
 
 # No API ports in api.env yet: no sockets, and the API keeps binding its ports itself (#2377).
 [[ ! -e $unit_dir/ogm-api.socket && ! -e $unit_dir/ogm-api-public.socket ]] || fail 'sockets need the API ports'
@@ -164,6 +164,12 @@ assert_grep 'OnUnitInactiveSec=1min' "$unit_dir/ogm-qa-release-health.timer"
 assert_grep "ExecStart=$repo/ops/bin/ogm-qa-release-health --repo $repo" "$unit_dir/ogm-qa-release-health.service"
 assert_grep "ExecStart=$repo/ops/bin/ogm-milestone-unblock" "$unit_dir/ogm-milestone-unblock.service"
 assert_grep 'OnUnitInactiveSec=1min' "$unit_dir/ogm-milestone-unblock.timer"
+assert_grep 'OnCalendar=*-*-* 05:00:00 America/Los_Angeles' "$unit_dir/ogm-web-deploy-nightly.timer"
+assert_grep 'Persistent=false' "$unit_dir/ogm-web-deploy-nightly.timer"
+assert_grep 'WantedBy=timers.target' "$unit_dir/ogm-web-deploy-nightly.timer"
+assert_grep 'Slice=ogm-heavy.slice' "$unit_dir/ogm-web-deploy-nightly.service"
+assert_grep 'EnvironmentFile=%h/.config/ogm/env/web-deploy.env' "$unit_dir/ogm-web-deploy-nightly.service"
+assert_grep "ExecStart=$repo/ops/bin/ogm-web-deploy-nightly" "$unit_dir/ogm-web-deploy-nightly.service"
 
 node_dir=$(dirname -- "$(type -P node)")
 for file in "$unit_dir"/*.service; do
