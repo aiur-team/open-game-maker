@@ -6,6 +6,13 @@ import { controlSetSchema, MAX_PLAYERS, touchIconSchema, vec3Schema, viewIdSchem
 import { netManifestSchema } from './net.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema } from './portable.js';
+import {
+  ScoreboardsSchema,
+  type ScoreEntryInput,
+  type ScoreRow,
+  type ScoreScope,
+  type ScoreSubmitResult,
+} from './scores.js';
 
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
 
@@ -374,6 +381,7 @@ export const gameManifestSchema = z.looseObject({
   /** The scenarios the build declares (`GameModule.scenarios`); the SDK fills them in its `ready` handshake. */
   scenarios: z.array(scenarioNameSchema).max(64).optional(),
   saves: z.boolean(),
+  scoreboards: ScoreboardsSchema.optional(),
   /** Enables player-selected manual save slots in addition to the automatic save. */
   manualSaveSlots: z.boolean().optional(),
   /**
@@ -608,6 +616,12 @@ export interface HostApi {
   input: { on(action: string, cb: (v: ActionValue) => void): () => void };
   viewport: { onChange(cb: (v: Viewport) => void): () => void; current(): Viewport };
   events: { emit(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void };
+  /** Score submission and queries are available with the `host.scores` capability. */
+  scores?: {
+    submit(board: string, entry: ScoreEntryInput): Promise<ScoreSubmitResult>;
+    best(board: string, scope?: ScoreScope): Promise<ScoreRow | null>;
+    top(board: string, options?: { limit?: number; scope?: ScoreScope }): Promise<ScoreRow[]>;
+  };
   haptics: { pulse(pattern: 'light' | 'medium' | 'heavy' | number[]): void };
   settings: { onChange(cb: (s: PlayerSettings) => void): () => void };
   test: { register(hooks: GmTestHooks): void };

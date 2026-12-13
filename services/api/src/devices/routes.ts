@@ -1,3 +1,5 @@
+import { isIP } from 'node:net';
+
 import { Hono } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
 import { z } from 'zod';
@@ -15,7 +17,7 @@ import { HttpError } from '../app/errors.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
-import { clientIp, createRateLimiter } from '../auth/rate-limit.js';
+import { createRateLimiter } from '../auth/rate-limit.js';
 import { findVisibleGame, getGameAccess, hasGameGrant } from '../games/games.js';
 import { claimDevice, mintClaimToken } from './pairing.js';
 import { deviceDisplayName, deviceResolver, devicesForUser, findDevice, renameDevice, revokeDevice } from './store.js';
@@ -65,7 +67,10 @@ export default new Hono<ApiBindings>()
   .post('/devices/pair/claim', pairBodyLimit, async (c) => {
     c.header('cache-control', 'no-store');
     const deps = c.get('deps');
-    if (!limits.get(deps)!.claim(clientIp(c.req.raw.headers))) throw new HttpError(429, 'rate_limited');
+    // Tailscale replaces this header with the connection's source address at ingress.
+    const forwardedAddress = c.req.header('x-forwarded-for') ?? '';
+    const clientAddress = isIP(forwardedAddress) ? forwardedAddress : 'local';
+    if (!limits.get(deps)!.claim(clientAddress)) throw new HttpError(429, 'rate_limited');
     return c.json(claimDevice(deps, await parseBody(c, ClaimBodySchema)));
   })
   .get('/me/devices', (c) => {

@@ -27,7 +27,8 @@ export function deviceDisplayName(db: Db, userId: string): string {
     .where(eq(schema.user.id, userId))
     .get();
   if (!account) throw new HttpError(401, 'unauthenticated');
-  return sessionDisplayName(account.name, account.email);
+  // The session name's length cap can split a surrogate pair before the handheld serializes it.
+  return sessionDisplayName(account.name, account.email).replace(/[\uD800-\uDBFF]$/u, '');
 }
 
 const deviceSummaryFields = {
@@ -62,8 +63,12 @@ export function revokeDevice(db: Db, userId: string, deviceId: string, nowMs = D
   return (
     db
       .update(schema.devices)
-      .set({ revokedAt: new Date(nowMs).toISOString(), tokenHash: null, pairingId: null })
-      .where(and(eq(schema.devices.id, deviceId), eq(schema.devices.userId, userId), isNull(schema.devices.revokedAt)))
+      .set({
+        revokedAt: sql`coalesce(${schema.devices.revokedAt}, ${new Date(nowMs).toISOString()})`,
+        tokenHash: null,
+        pairingId: null,
+      })
+      .where(and(eq(schema.devices.id, deviceId), eq(schema.devices.userId, userId)))
       .run().changes === 1
   );
 }
