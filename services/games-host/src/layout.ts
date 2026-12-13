@@ -122,9 +122,22 @@ export function buildDir(root: string, gameId: string, buildId: string): string 
 }
 
 export async function resolveFile(directory: string, urlPath: string): Promise<string | null> {
+  try {
+    const file = await lookupBuildFile(directory, urlPath);
+    return 'path' in file ? file.path : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Distinguish a missing artifact from an invalid URL or unavailable storage. */
+export async function lookupBuildFile(
+  directory: string,
+  urlPath: string,
+): Promise<{ path: string } | { missing: boolean }> {
   const decodedPath = decodeUrlPath(urlPath);
   if (decodedPath === null) {
-    return null;
+    return { missing: false };
   }
 
   let segments: string[];
@@ -132,7 +145,7 @@ export async function resolveFile(directory: string, urlPath: string): Promise<s
     segments = ['index.html'];
   } else {
     if (decodedPath.startsWith('/')) {
-      return null;
+      return { missing: false };
     }
 
     segments = decodedPath.split('/');
@@ -142,25 +155,22 @@ export async function resolveFile(directory: string, urlPath: string): Promise<s
   }
 
   if (segments.some(isUnsafeSegment)) {
-    return null;
+    return { missing: false };
   }
 
+  const realDirectory = await realpath(directory);
+  let candidate: string;
   try {
-    const realDirectory = await realpath(directory);
-    const candidate = await realpath(join(realDirectory, ...segments));
-    const relativePath = relative(realDirectory, candidate);
-    if (
-      relativePath === '' ||
-      isAbsolute(relativePath) ||
-      relativePath === '..' ||
-      relativePath.startsWith(`..${sep}`)
-    ) {
-      return null;
-    }
-    return candidate;
-  } catch {
-    return null;
+    candidate = await realpath(join(realDirectory, ...segments));
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === 'ENOENT' || code === 'ENOTDIR') return { missing: true };
+    throw error;
   }
+  const relativePath = relative(realDirectory, candidate);
+  if (relativePath === '' || isAbsolute(relativePath) || relativePath === '..' || relativePath.startsWith(`..${sep}`))
+    return { missing: false };
+  return { path: candidate };
 }
 
 export async function isComplete(directory: string): Promise<boolean> {
