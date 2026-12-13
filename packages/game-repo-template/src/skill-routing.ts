@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { Role } from '@ogm/game-repo-template';
+import { WORKSPACE_ROOT } from './files.js';
+import type { Role } from './roles.js';
 
 // Kind of work → the labels that load its skills (core #1627). Lives beside roles.md so a game's installed pack has it.
 export const CAPABILITIES_PATH = 'gm-core/references/capabilities.json';
@@ -9,8 +10,12 @@ export const CAPABILITIES_PATH = 'gm-core/references/capabilities.json';
 export type Kind = { kind: string; labels: string[]; match: string[]; why?: string; evidence?: string };
 export type Route = { kind: string; labels: string[]; hits: string[] };
 
-export function readCapabilities(skillsRoot: string): Kind[] {
-  const doc = JSON.parse(readFileSync(join(skillsRoot, CAPABILITIES_PATH), 'utf8')) as { v?: unknown; kinds?: unknown };
+export function readCapabilities(skillsRoot = join(WORKSPACE_ROOT, 'skills')): Kind[] {
+  return parseCapabilities(readFileSync(join(skillsRoot, CAPABILITIES_PATH), 'utf8'));
+}
+
+export function parseCapabilities(content: string): Kind[] {
+  const doc = JSON.parse(content) as { v?: unknown; kinds?: unknown };
   if (doc.v !== 1 || !Array.isArray(doc.kinds))
     throw new Error(`${CAPABILITIES_PATH}: expected { v: 1, kinds: [...] }`);
   return doc.kinds as Kind[];
