@@ -79,6 +79,9 @@ Standalone solid role buttons and orbs have the canvas bottom glow.
 | Summary row | `GlassSummaryRow` | A selected or avoided asset with optional image, detail, usage count and a way back to the pick. |
 | Font preview card | `GlassFontPreview` | The title and game text over cover art, using the selected faces. |
 | Font tile | `GlassFontTile` | A selectable font sample with name, category and licence. |
+| Logo preview | `GlassLogoPreview` | A centered game logo on a transparency grid. |
+| Logo option | `GlassLogoOption` | A selectable generated image in the logo chat, with a blue selection border. |
+| Logo font chip | `GlassLogoFontChip` | A liked or disliked catalogue font attached to a logo chat message. |
 | Slider reset | `GlassSlider` | Editor setting sliders can show a changed marker and an accessible reset button. |
 | Dev panel controls | `GlassDevControl`, `GlassDevControlGroup`, `GlassDevSwatches`, `GlassDevAction` | Grouped settings with an optional changed marker and reset action, using the library inputs. |
 | Dev panel and actions | `GlassDevPanel`, `GlassDevPanelActions` | Header with an unsaved change count, grouped body and Revert / Save as default footer. |

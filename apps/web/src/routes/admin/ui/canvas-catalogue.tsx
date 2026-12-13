@@ -15,6 +15,9 @@ import {
   GlassEmptyState,
   GlassFontPreview,
   GlassFontTile,
+  GlassLogoOption,
+  GlassLogoPreview,
+  GlassLogoFontChip,
   GlassSegmented,
   GlassSlider,
   GlassStepDots,
@@ -465,6 +468,23 @@ export const NEW_GAME_COLLECTION: Collection = {
     entry('glass-font-tile', ['GlassFontTile'], 'Compare font samples and choose a face.', 'flat', () => (
       <FontTilesDemo />
     )),
+    entry(
+      'glass-logo-preview',
+      ['GlassLogoPreview'],
+      'Preview the selected logo on a transparency grid.',
+      'flat',
+      () => <GlassLogoPreview title={title} logo="/brand/logo.webp" style={{ aspectRatio: '16 / 9' }} />,
+    ),
+    entry('glass-logo-option', ['GlassLogoOption'], 'Choose an image from a logo chat reply.', 'flat', () => (
+      <GlassLogoOption label="Logo option 1" logo="/brand/logo.webp" selected onSelect={() => undefined} />
+    )),
+    entry(
+      'glass-logo-font-chip',
+      ['GlassLogoFontChip'],
+      'Show font feedback attached to a logo chat message.',
+      'flat',
+      () => <GlassLogoFontChip preference="like" font="Lilita One" />,
+    ),
   ],
 };
 

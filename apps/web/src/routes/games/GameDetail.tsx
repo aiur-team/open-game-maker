@@ -158,7 +158,13 @@ export function GameDetail({
       </GlassOrb>
       <div className="games-spotlight-copy">
         <div className="games-title-row">
-          <h1>{game.title}</h1>
+          {(game.trailerUrl || game.logoInArt) && game.logoMeta && game.logoUrl ? (
+            <h1 aria-label={game.title}>
+              <img className="games-detail-logo" src={game.logoUrl} alt="" />
+            </h1>
+          ) : (
+            <h1>{game.title}</h1>
+          )}
           {stats.plays && (
             <GlassTag className="games-plays-pill">
               <Icon name="play" />

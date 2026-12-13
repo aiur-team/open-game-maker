@@ -167,6 +167,17 @@ describe('game detail', () => {
     expect(container.querySelector('.game-logo')).toBeNull();
   });
 
+  it('keeps the chosen New Game logo in the heading once the game has a trailer', () => {
+    const { container } = detail({
+      ...blobs,
+      logoMeta: { aiGenerated: true, source: 'mock-broker/codex-cli' },
+    });
+    const heading = screen.getByRole('heading', { name: 'Blobs' });
+    expect(heading.querySelector('img')).toHaveAttribute('src', '/blobs-logo.png');
+    expect(container.querySelector('.games-spotlight-media video')).not.toBeNull();
+    expect(container.querySelector('.games-spotlight-media img.game-logo')).toBeNull();
+  });
+
   // Kevin, 2026-11-21: with no trailer yet, the expanded view shows the thumbnail with the logo on it, as the tile does.
   it('lays the logo over the cover when there is no trailer, shared cover or not', () => {
     const untrailered = { ...blobs, trailerUrl: undefined, coverUrl: '/cover.png' };
@@ -185,13 +196,28 @@ describe('game detail', () => {
     expect(container.querySelector('.game-logo')).toBeNull();
   });
 
+  it('shows the wizard logo in the heading when the thumbnail contains a title', () => {
+    const { container } = detail({
+      ...blobs,
+      trailerUrl: undefined,
+      coverUrl: '/cover.png',
+      logoInArt: true,
+      logoMeta: { aiGenerated: true, source: 'mock-broker/codex-cli' },
+    });
+    expect(container.querySelector('.games-spotlight-media .game-logo')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Blobs' }).querySelector('img')).toHaveAttribute(
+      'src',
+      '/blobs-logo.png',
+    );
+  });
+
   it('uses the painted-in logo without overlaying the separate logo in the spotlight', () => {
     const { container } = detail({ ...blobs, trailerUrl: undefined, coverUrl: '/painted-cover.png', logoInArt: true });
     expect(container.querySelector('.games-spotlight-media img[src="/painted-cover.png"]')).toBeInTheDocument();
     expect(container.querySelector('.games-spotlight-media .game-logo')).toBeNull();
   });
 
-  it('shows a published game’s description, tags, stats and named icon actions', () => {
+  it('shows a published game’s description, tags, stats and named icon actions with the shared Edit pencil', () => {
     detail(blobs);
     expect(screen.getByText('Match colour blobs and drop blocks in a forest duel.')).toBeVisible();
     const tags = screen.getByRole('list', { name: 'Tags' });

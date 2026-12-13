@@ -10,16 +10,17 @@ export const STEP_ORDER = [
   'genre',
   'vibe',
   'family',
-  'sound',
   'world',
   'players',
   'adjust',
   'summary',
   'fonts',
+  'sound',
+  'logo',
   'talk',
 ] as const;
 export type StepKey = (typeof STEP_ORDER)[number];
-export type ChoiceKey = Exclude<StepKey, 'adjust' | 'summary' | 'fonts' | 'talk'>;
+export type ChoiceKey = Exclude<StepKey, 'adjust' | 'summary' | 'fonts' | 'logo' | 'talk'>;
 export type Option = { id: string; label: string; disabled?: boolean; image?: string | null };
 export type StepDefinition = {
   key: ChoiceKey;
@@ -144,6 +145,7 @@ export function scopeChoicesFrom(
   choices: NewGameChoices,
   camera?: string,
   fonts?: ScopeChoices['fonts'],
+  title?: string,
 ): ScopeChoices {
   const other = (Object.entries(choices) as [ChoiceKey, StepChoice | undefined][])
     .flatMap(([key, value]) => (key !== 'sound' && value?.other ? [`${key}: ${value.other}`] : []))
@@ -156,6 +158,7 @@ export function scopeChoicesFrom(
     world: labelsFor('world', choices.world?.picks ?? []).join(', ') || 'Open-ended',
     players: choices.players?.picks.includes('multi') ? 'multi' : 'single',
     pov: camera ?? 'undetermined',
+    ...(title ? { title } : {}),
     ...(audio ? { audio } : {}),
     ...(fonts ? { fonts } : {}),
     ...(other ? { other } : {}),
@@ -185,4 +188,11 @@ export function choiceLabels(key: ChoiceKey, choice: StepChoice | undefined): st
     return choice.picks.map((pick) => labels.get(pick) ?? pick);
   }
   return choice.picks;
+}
+
+export function suggestedGameTitle(choices: NewGameChoices): string {
+  return (
+    [choiceLabels('vibe', choices.vibe)[0], choiceLabels('genre', choices.genre)[0]].filter(Boolean).join(' ') ||
+    'New game'
+  );
 }

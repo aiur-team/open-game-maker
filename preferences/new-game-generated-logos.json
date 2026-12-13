@@ -1,0 +1,15 @@
+{
+  "id": "new-game-generated-logos",
+  "date": "2026-12-12",
+  "quote": "the logo UX should have a separate client chat so user can describe it and have image mock generate it on a transparent bg. player can optionally asset catalogue select fonts they like and dislike and send those in the chat, but all logos should be image generated",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2590#issuecomment-7654363358",
+  "scope": "role:ui",
+  "topic": "new-game-logo-generation",
+  "value": "separate chat generates transparent logo images with optional catalogue font feedback",
+  "owner_ticket": 2590,
+  "check": {
+    "kind": "review-only",
+    "reason": "The logo API tests cover generated-only options, transparency and provenance. Review the real broker output and verify the logo chat in the signed-in New Game flow."
+  },
+  "status": "active"
+}
