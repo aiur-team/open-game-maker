@@ -10,7 +10,7 @@ import { useBugDictation } from './use-bug-dictation';
 import './game-menu.css';
 import './bug-report-sheet.css';
 
-type Report = { text: string; jobId?: string; retryCaptures?: BugCapture[] };
+type Report = { text: string; jobId?: string; submittedCaptures?: BugCapture[] };
 type DictationOwner = { gameId: string; creatorId: string };
 
 const CAPTURE_NAMES: Readonly<Record<string, string>> = {
@@ -49,7 +49,6 @@ export function PlayBugReportForm({
   const [sent, setSent] = useState<Report>();
   const submission = useRef<AbortController | null>(null);
   const sendingStatus = useRef<HTMLParagraphElement>(null);
-  const stills = useRef<HTMLDivElement>(null);
   const [bugId] = useState(() => crypto.randomUUID());
   const [captures, setCaptures] = useState<BugCapture[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
@@ -69,7 +68,7 @@ export function PlayBugReportForm({
     setDraft((current) => [current.trim(), text.trim()].filter(Boolean).join(' ').slice(0, 2000));
     setTyping(true);
   });
-  const focusDialogOnVoiceExit = useCallback((entry: HTMLElement | null) => {
+  const focusDialogOnControlRemoval = useCallback((entry: HTMLElement | null) => {
     if (!entry) return;
     return () => {
       if (entry.contains(document.activeElement)) entry.closest<HTMLElement>('.play-bug-sheet')?.focus();
@@ -81,9 +80,6 @@ export function PlayBugReportForm({
   useEffect(() => {
     replayRequest.current = captureReplay?.().catch(() => undefined);
     if (!captureStills) {
-      if (stills.current?.contains(document.activeElement)) {
-        stills.current.closest<HTMLElement>('.play-bug-sheet')?.focus();
-      }
       setCaptures([]);
       setSelected(new Set());
       setCapturePending(false);
@@ -109,26 +105,29 @@ export function PlayBugReportForm({
     if (state === 'sending') sendingStatus.current?.closest<HTMLElement>('.play-bug-sheet')?.focus();
   }, [state]);
 
+  const submittedCaptures = sent?.submittedCaptures;
+  const displayedCaptures = captureStills ? (submittedCaptures ?? captures) : [];
+  const waitingForCaptures = Boolean(captureStills && !submittedCaptures && capturePending);
   const send = async (text: string, retryCaptures?: BugCapture[]) => {
-    if (submission.current || capturePending || (!captureStills && retryCaptures?.length)) return;
+    if (submission.current || waitingForCaptures || (!captureStills && retryCaptures?.length)) return;
     const request = new AbortController();
-    const included = retryCaptures ?? captures.filter(({ label }) => selected.has(label));
+    const included = retryCaptures ?? displayedCaptures.filter(({ label }) => selected.has(label));
     submission.current = request;
-    setSent({ text });
+    setSent({ text, submittedCaptures: included });
     setState('sending');
     try {
       const replay = await replayRequest.current;
       if (request.signal.aborted) return;
       const result = await fileBug(text, log, bugId, included, replay, { signal: request.signal });
       if (request.signal.aborted) return;
-      setSent({ text, jobId: result.jobId });
+      setSent({ text, jobId: result.jobId, submittedCaptures: included });
       setState('sent');
     } catch (error) {
       if (!request.signal.aborted) {
         // If a request may have been stored, retry its original payload. The same key cannot change its captures.
         setSent({
           text,
-          retryCaptures: retryCaptures ?? (error instanceof ReportCaptureRejected ? undefined : included),
+          submittedCaptures: retryCaptures ?? (error instanceof ReportCaptureRejected ? undefined : included),
         });
         setState('failed');
       }
@@ -153,15 +152,20 @@ export function PlayBugReportForm({
   return (
     <>
       <div className="play-bug-evidence">
-        {captures.length > 0 && (
-          <div ref={stills} className="play-bug-stills" role="group" aria-label="Recent game screenshots">
-            {captures.map(({ label, image }) => (
+        {displayedCaptures.length > 0 && (
+          <div
+            ref={focusDialogOnControlRemoval}
+            className="play-bug-stills"
+            role="group"
+            aria-label="Recent game screenshots"
+          >
+            {displayedCaptures.map(({ label, image }) => (
               <GlassButton
                 key={label}
                 shape="screenshot"
-                aria-pressed={selected.has(label)}
+                aria-pressed={Boolean(submittedCaptures) || selected.has(label)}
                 aria-label={`Screenshot ${CAPTURE_NAMES[label] ?? label}`}
-                disabled={state === 'sending' || state === 'sent' || sent?.retryCaptures !== undefined}
+                disabled={submittedCaptures !== undefined}
                 onClick={() => toggleCapture(label)}
               >
                 <img src={image} alt={`Game screenshot ${label}`} />
@@ -170,12 +174,12 @@ export function PlayBugReportForm({
             ))}
           </div>
         )}
-        {capturePending && (
+        {waitingForCaptures && (
           <p className="play-bug-status" role="status">
             Preparing recent screenshots…
           </p>
         )}
-        {captureStills && !capturePending && captures.length < 3 && (
+        {captureStills && !submittedCaptures && !waitingForCaptures && captures.length < 3 && (
           <p className="play-bug-status" role="status">
             Some recent screenshots could not be captured.
           </p>
@@ -221,13 +225,13 @@ export function PlayBugReportForm({
         )}
         {state === 'failed' && sent && (
           <div className="game-menu-stat">
-            {sent.retryCaptures ? 'Delivery unconfirmed' : 'Not sent'}
+            {submittedCaptures ? 'Delivery unconfirmed' : 'Not sent'}
             <GlassButton
               tone="ghost"
               size="sm"
               autoFocus
-              disabled={capturePending || (!captureStills && Boolean(sent.retryCaptures?.length))}
-              onClick={() => void send(sent.text, sent.retryCaptures)}
+              aria-disabled={waitingForCaptures || (!captureStills && Boolean(submittedCaptures?.length))}
+              onClick={() => void send(sent.text, submittedCaptures)}
             >
               Retry
             </GlassButton>
@@ -285,16 +289,16 @@ export function PlayBugReportForm({
               onChange={(event) => setDraft(event.target.value)}
             />
             {voice.available && (
-              <GlassOrb ref={focusDialogOnVoiceExit} aria-label="Dictate" onClick={voice.start}>
+              <GlassOrb ref={focusDialogOnControlRemoval} aria-label="Dictate" onClick={voice.start}>
                 <Icon name="mic" />
               </GlassOrb>
             )}
-            <GlassOrb type="submit" tone="go" aria-label="Send" disabled={!draft.trim() || capturePending}>
+            <GlassOrb type="submit" tone="go" aria-label="Send" disabled={!draft.trim() || waitingForCaptures}>
               <Icon name="send" />
             </GlassOrb>
           </form>
         ) : (
-          <div ref={focusDialogOnVoiceExit} className="play-bug-entry">
+          <div ref={focusDialogOnControlRemoval} className="play-bug-entry">
             <span className="play-bug-wave" aria-hidden="true">
               {WAVE_HEIGHTS.map((height, index) => (
                 <i key={index} style={{ height: Math.max(4, height * voice.level) }} />

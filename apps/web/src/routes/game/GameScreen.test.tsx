@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GameFault } from '@ogm/contracts/browser';
 
 import type { OgmHost } from '../../app/testHook';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
@@ -29,6 +30,7 @@ type MockMountOptions = {
   onRootRequest?(): void;
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
   onState?(state: MockFrameState): void;
+  onFault?(fault: GameFault): void;
   onLoadDone?(measurement: { ms: number; fetchedBytes: number; cachedBytes: number }): void;
   onLoadStalled?(measurement: { ms: number; fetchedBytes: number; cachedBytes: number }): void;
   onAudioStart?(): void;
@@ -696,6 +698,48 @@ describe('GameScreen', () => {
     vi.unstubAllGlobals();
   });
 
+  it('keeps the running build version on the report when a new release is available', async () => {
+    editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', ownerId: 'another-player' });
+    editorApi.getOptionalPublished.mockResolvedValue({
+      available: true,
+      modified: true,
+      value: { buildId: 'build', version: 'v1' },
+    });
+    renderGame();
+    await readyPlayFrame();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
+    expect(screen.getByText('Goblin Cellar · v1')).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+
+    editorApi.getOptionalPublished.mockResolvedValue({
+      available: true,
+      modified: true,
+      value: { buildId: 'new-build', version: 'v2' },
+    });
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    fireEvent(document, new Event('visibilitychange'));
+    expect(await screen.findByRole('button', { name: 'Update available' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
+
+    expect(screen.getByText('Goblin Cellar · v1')).toBeVisible();
+  });
+
+  it('counts faults reported by the current Play frame', async () => {
+    mockPublishedBuild();
+    renderGame();
+    await readyPlayFrame();
+    act(() => {
+      host.mountGameFrame.mock.calls.at(-1)?.[0]?.onFault?.({ kind: 'error', message: 'The door is stuck' });
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
+
+    expect(screen.getByText('1 error')).toBeVisible();
+  });
+
   it.each(['include', 'exclude'])('can %s a screenshot from a legacy Play build', async (selection) => {
     mockPublishedBuild();
     const image = 'data:image/webp;base64,UklGRg==';
@@ -821,6 +865,53 @@ describe('GameScreen', () => {
     } finally {
       Reflect.deleteProperty(host.controller, 'captureSave');
       vi.unstubAllGlobals();
+    }
+  });
+
+  it('retries an owner report and repair with the original snapshot link', async () => {
+    mockPublishedBuild();
+    const reportBodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: string, init: RequestInit) => {
+        if (url !== '/api/v1/reports') return Response.json({});
+        reportBodies.push(JSON.parse(String(init.body)));
+        return Response.json({ reportId: 'r1', capturesStored: 2 }, { status: 201 });
+      }),
+    );
+    const still = { image: 'data:image/webp;base64,UklGRg==' };
+    const captureSave = vi.fn().mockResolvedValue({ saveSchemaVersion: 2, data: { room: 4 } });
+    Object.assign(host.controller, { captureStill: vi.fn().mockResolvedValue(still), captureSave });
+    editorApi.createPlaySnapshot.mockImplementation(async () => ({
+      id: `snap_${editorApi.createPlaySnapshot.mock.calls.length}`,
+      gameId: 'game',
+      buildId: 'build',
+    }));
+    fallbackAdmission.admitJob.mockRejectedValueOnce(new TypeError('Lost the repair response'));
+
+    try {
+      renderGame();
+      await readyPlayFrame();
+      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Report a bug' }));
+      await screen.findByRole('button', { name: 'Screenshot now', pressed: true });
+      fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+        target: { value: 'The door is stuck' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+      expect(await screen.findByRole('button', { name: 'Keep talking to the agent' })).toBeVisible();
+
+      expect(reportBodies).toHaveLength(2);
+      expect(reportBodies[0]).toMatchObject({ text: expect.stringContaining('snapshot=snap_1') });
+      expect(reportBodies[1]).toEqual(reportBodies[0]);
+      expect(fallbackAdmission.admitJob).toHaveBeenCalledTimes(2);
+      expect(fallbackAdmission.admitJob.mock.calls[1]).toEqual(fallbackAdmission.admitJob.mock.calls[0]);
+      expect(editorApi.createPlaySnapshot).toHaveBeenCalledOnce();
+    } finally {
+      Reflect.deleteProperty(host.controller, 'captureStill');
+      Reflect.deleteProperty(host.controller, 'captureSave');
+      editorApi.createPlaySnapshot.mockReset();
     }
   });
 

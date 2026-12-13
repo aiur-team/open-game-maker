@@ -59,13 +59,7 @@ import { annotateGeneratedPalette } from '../../features/editor/palette-generate
 import { starterPalette } from '../../features/editor/starter-palette';
 import { containedStagePoint, mountStagePreview } from '../../features/editor/stage-preview';
 import { admitJob } from '../../features/scope-chat/admit';
-import {
-  bugContext,
-  lastReportError,
-  registerReportCapture,
-  sendReport,
-  setBugContext,
-} from '../../features/bug-report';
+import { bugContext, registerReportCapture, sendReport, setBugContext } from '../../features/bug-report';
 import type { BugCapture, BugReplay, FileBug } from '../../features/game-menu/BugComposer';
 import { bugLog } from '../../features/game-menu/bug-log';
 import { fileBug as fileBugRequest } from '../../features/game-menu/file-bug';
@@ -273,6 +267,7 @@ export function GameScreen({
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const frameRef = useRef<GameFrameController | undefined>(undefined);
+  const frameFaults = useRef({ count: 0 });
   useEffect(
     () => registerReportCapture(gameId, () => frameRef.current?.captureReport?.() ?? Promise.resolve(undefined)),
     [gameId],
@@ -333,6 +328,7 @@ export function GameScreen({
   const [adopted, setAdopted] = useState<{ gameId: string; branch: string; snapshot: DesignSnapshot }>();
   const [pendingBuild, setPendingBuild] = useState<{ snapshot: DesignSnapshot; report: ReapplyReport }>();
   const [publishedRelease, setPublishedRelease] = useState<Pick<Release, 'buildId' | 'version'>>();
+  const [lastRunningRelease, setLastRunningRelease] = useState<Pick<Release, 'buildId' | 'version'>>();
   const [lastSaveAt, setLastSaveAt] = useState<string>();
   /* Outlives the watcher overlay (unmounted while playing); a new frame starts its game on the default follow camera. */
   const [watcherCamera, setWatcherCamera] = useState<'follow' | 'free'>('follow');
@@ -361,6 +357,10 @@ export function GameScreen({
   const linkedSnapshot = otherBuild ? linkedDesign.data : undefined;
   /* The build the frame runs: saves, away state, extras and thumbnails belong to it, not to the branch head. */
   const runningBuildId = linkedSnapshot?.buildId ?? activeSnapshot?.buildId;
+  const runningRelease = publishedRelease?.buildId === runningBuildId ? publishedRelease : undefined;
+  useEffect(() => {
+    if (runningRelease) setLastRunningRelease(runningRelease);
+  }, [runningRelease]);
   const shippedDesign = useQuery({
     queryKey: ['build-design', gameId, runningBuildId],
     queryFn: () => getBuildDesign(gameId, runningBuildId!),
@@ -463,7 +463,7 @@ export function GameScreen({
   const previewSourceError = noBuild && !activePreview && !activeStage && scenerySource.isError;
   const build =
     (!canInspect && !('legacy' in (design.data?.snapshot ?? {})) && design.data?.snapshot.buildId === runningBuildId) ||
-    (publishedRelease?.buildId !== undefined && publishedRelease.buildId === runningBuildId)
+    runningRelease !== undefined
       ? 'published'
       : 'draft';
   const needsGrant =
@@ -781,6 +781,8 @@ export function GameScreen({
       }
     }
     setFrameState(initialFrameState);
+    const faults = { count: 0 };
+    frameFaults.current = faults;
     const restoreOnStart =
       mode === 'play' &&
       !isSlice &&
@@ -843,7 +845,10 @@ export function GameScreen({
               build,
               onState: setFrameState,
               onSaveWrite: () => setLastSaveAt(new Date().toISOString()),
-              onFault: reportFault,
+              onFault: (fault) => {
+                faults.count += 1;
+                reportFault(fault);
+              },
               onPauseRequest: () => setMenuOpen(true),
               onRootRequest: () => void returnToRootRef.current(),
               onRoomMessage: room.handleGameMessage,
@@ -1090,10 +1095,10 @@ export function GameScreen({
   const creatorId = filesBugAsOwner ? session?.user.id : undefined;
   const bugDictationOwner = useMemo(() => (creatorId ? { gameId, creatorId } : undefined), [gameId, creatorId]);
   const bugVersion =
-    publishedRelease?.buildId !== undefined && publishedRelease.buildId === runningBuildId
-      ? publishedRelease.version
-      : undefined;
+    runningRelease?.version ??
+    (lastRunningRelease?.buildId === runningBuildId ? lastRunningRelease?.version : undefined);
   const signedIn = session?.user?.id !== undefined;
+  const playBugMoment = useRef<{ attempt: string; pending: Promise<string | undefined> }>(undefined);
   /** Keeps this moment of play as a named snapshot (#2330) and returns its link; rejects when it cannot. */
   const keepMoment = useCallback(
     async (name: string, options?: { omitThumbnail?: boolean; signal?: AbortSignal }): Promise<string> => {
@@ -1115,7 +1120,12 @@ export function GameScreen({
       if (!filesBugAsOwner) setBugContext({ gameId, buildHash: runningBuildId });
       /* The report and the fix request carry a link that reopens the game at the moment the bug describes. */
       const options = play && { omitThumbnail: true, signal: play.signal };
-      const moment = signedIn ? await keepMoment(`Bug: ${text}`, options).catch(() => undefined) : undefined;
+      const keepBugMoment = () => keepMoment(`Bug: ${text}`, options).catch(() => undefined);
+      // The same repair key needs the same plan summary, including its snapshot URL.
+      if (signedIn && play && playBugMoment.current?.attempt !== attempt) {
+        playBugMoment.current = { attempt, pending: keepBugMoment() };
+      }
+      const moment = signedIn ? await (play ? playBugMoment.current?.pending : keepBugMoment()) : undefined;
       const result = await fileBugRequest(
         { admit: admitJob, report: play ? (input) => sendReport({ ...input, requireDelivery: true }) : sendReport },
         { gameId, branchId: jobBranch, owner: filesBugAsOwner },
@@ -1689,13 +1699,7 @@ export function GameScreen({
             bugLog={readBugLog}
             bugVersion={bugVersion}
             bugPrivateIssue={!filesBugAsOwner || game.data?.repoVisibility === 'private'}
-            bugErrorCount={() => {
-              const reportError = lastReportError();
-              return (
-                Number(Boolean(frameState.error)) +
-                Number(Boolean(reportError && reportError.message !== frameState.error))
-              );
-            }}
+            bugErrorCount={() => frameFaults.current.count + Number(Boolean(frameState.error))}
             bugDictationOwner={bugDictationOwner}
             onResume={() => {
               if (roomHeld) return;

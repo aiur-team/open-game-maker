@@ -334,4 +334,37 @@ describe('Play bug report sheet', () => {
     expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible();
     expect(fileBug.mock.calls[1]?.slice(0, 4)).toEqual(fileBug.mock.calls[0]?.slice(0, 4));
   });
+
+  it('shows the original retry screenshots when capture access returns', async () => {
+    const captures = [
+      { label: 'Now', image: 'data:image/webp;base64,oldNow' },
+      { label: '−5 s', image: 'data:image/webp;base64,oldEarlier' },
+    ];
+    const fileBug = vi.fn().mockRejectedValueOnce(new TypeError('Connection lost')).mockResolvedValue({});
+    const props = { log: '', fileBug, onBack: vi.fn() };
+    const sheet = render(<BugReportSheet {...props} captureStills={async () => captures} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Screenshot now', pressed: true }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+      target: { value: 'Frozen goblin' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+
+    sheet.rerender(<BugReportSheet {...props} />);
+    expect(screen.queryByRole('group', { name: 'Recent game screenshots' })).not.toBeInTheDocument();
+    expect(retry).toHaveAttribute('aria-disabled', 'true');
+    expect(retry).toHaveFocus();
+    fireEvent.click(retry);
+    expect(fileBug).toHaveBeenCalledOnce();
+
+    const newCaptures = captures.map(({ label }) => ({ label, image: 'data:image/webp;base64,new' }));
+    sheet.rerender(<BugReportSheet {...props} captureStills={async () => newCaptures} />);
+    await screen.findByRole('button', { name: 'Screenshot 5 seconds ago', pressed: true });
+    expect(screen.getByRole('img', { name: 'Game screenshot −5 s' })).toHaveAttribute('src', captures[1]!.image);
+    expect(screen.queryByRole('button', { name: 'Screenshot now', pressed: true })).not.toBeInTheDocument();
+
+    fireEvent.click(retry);
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible();
+    expect(fileBug.mock.calls[1]?.[3]).toEqual(captures.slice(1));
+  });
 });
