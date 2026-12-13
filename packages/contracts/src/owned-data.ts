@@ -139,3 +139,17 @@ export const ownedDataSchema = z
   });
 
 export type OwnedDataDeclaration = z.infer<typeof ownedDataSchema>;
+
+export interface OwnedDataFile {
+  path: string;
+  blob: Blob;
+}
+
+/** Host capability that keeps gameplay images out of save messages before they reach the transport. */
+export const OWNED_DATA_PLAY = 'owned-data.play';
+
+/** Private structured-clone messages. This protocol never uses the JSON game bridge. */
+export const OWNED_DATA_REQUEST = 'ogm.owned-data.request.v1';
+export const OWNED_DATA_RESULT = 'ogm.owned-data.result.v1';
+export type OwnedDataResult =
+  { type: typeof OWNED_DATA_RESULT; files: OwnedDataFile[] } | { type: typeof OWNED_DATA_RESULT; files?: undefined };
