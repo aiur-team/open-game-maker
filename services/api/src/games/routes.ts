@@ -15,7 +15,6 @@ import { sameSecret } from '../app/internal-auth.js';
 import { requirePrincipal } from '../app/principal.js';
 import type { ApiBindings, AppDeps } from '../app/types.js';
 import { parseBody } from '../app/validate.js';
-import { currentPublishedBuild } from '../artifacts/published.js';
 import { scoreboardsForBuild } from '../scores/boards.js';
 import { bestFor, scoredGames } from '../scores/store.js';
 import {
