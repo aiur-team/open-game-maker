@@ -10,7 +10,7 @@ import { Ambient } from './Ambient';
 import { CogGlyph } from './CogGlyph';
 import { CogTools } from '../../features/game-menu/family/GameTools';
 import { GameTrailer } from './GameTrailer';
-import { gameGenres, gameTags, genreIcon, type GameSummary } from './types';
+import { gameGenres, gameTags, genreIcon, tagArtwork, type GameSummary } from './types';
 import { STATIC_STEPS } from '../new/options';
 
 type DetailTag = { key: string; label: string; color: string };
@@ -40,7 +40,7 @@ export function detailOf(game: GameSummary): { description?: string; tags: Detai
   const publishedTags = gameTags(game);
   const showcaseOnly = game.id.startsWith('showcase:');
   const genres = new Set(gameGenres(game).map((name) => name.trim().toLowerCase()));
-  // Solo and multiplayer lead, then genre, then the other play modes, then style; a tag whose icon is already
+  // Solo and multiplayer lead, then genre, then the other play modes, then style; a tag whose key is already
   // shown is dropped (#1287).
   const rank = ({ key, label }: DetailTag) =>
     key === 'solo'
@@ -173,7 +173,7 @@ export function GameDetail({
           <ul className="games-detail-tags" aria-label="Tags">
             {tags.map((tag, index) => (
               <li key={`${tag.key}:${index}`} style={{ '--tag-color': tag.color } as CSSProperties}>
-                <Icon name={tag.key} />
+                <Icon name={tagArtwork(tag.key)} />
                 {tag.label}
               </li>
             ))}
@@ -196,12 +196,12 @@ export function GameDetail({
               accent="create"
               size="lg"
               className="games-edit"
-              aria-label={`Edit ${game.title}`}
+              aria-label="Edit"
               onClick={onEdit}
               disabled={editLoading}
               aria-busy={editLoading}
             >
-              Edit
+              <Icon name="edit" />
             </GlassButton>
           )}
           {settings && (
