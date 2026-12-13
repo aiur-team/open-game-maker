@@ -223,6 +223,7 @@ gm check [--body <file>] [--base <ref>] [--work-bundle <file>] [--pr <number>] [
 gm check static [--json]
 gm check hooks [--json]
 gm check controls [--json]
+gm check portable [--profile <profile>] [--json]
 gm check images [--json]
 gm check manifests [--json]
 gm check audio --file <audio-file> [--json]
@@ -304,6 +305,11 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+
+`gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
+`handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
+source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
+`ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
 
 `gm check` also rejects game descriptions longer than 30 characters or containing a line break. The CLI and internal
 operator registration check the local game manifest when present. Creator registration validates a supplied
