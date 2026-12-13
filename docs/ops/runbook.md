@@ -8,7 +8,7 @@ Everything runs as `<user>` under `systemd --user`; nothing here needs sudo. Ste
 ```
 ops/bin/ogm-host-setup.sh --dry-run   # what it would do
 ops/bin/ogm-host-setup.sh             # dirs, units into ~/.config/systemd/user, enable services + backup timer
-ops/bin/ogm-host-setup.sh --stop      # disable and stop them all
+ops/bin/ogm-host-setup.sh --stop      # disable and stop the units that setup enables by default
 ```
 
 Units are rendered from `ops/systemd/` with this checkout's path; re-run after pulling unit changes. A service whose
@@ -664,7 +664,8 @@ the app sends to aiur for it is recorded on the host instead of starting an agen
    instance-owner session. It creates a fresh Aiur daemon for this run, makes a real ticket-scoped Command, and
    checks the answer in Aiur and the round's rework note in a scripted worker's next turn. It fails if either receipt
    is missing. The normal command remains available without a daemon; `--creator-only` cannot verify these verdicts.
-3. After a deploy, auto-update calls `ops/bin/ogm-qa-review-hook <have> <want> --attention <file>`. Its
+3. After a service deploy, auto-update calls `ops/bin/ogm-qa-review-hook <have> <want> --attention <file>`. The
+   [public app publisher](web-deploy.md) runs that hook with `--web` after uploading. Its
    `--creator-only` replacement checks ticket details at four sizes, reads the seeded review, loads and decodes its media, and confirms
    the non-owner Command feed is denied. It reports `qa-review-creator-e2e`; owner review and Command verdicts are
    unchecked. The full `gm qa review-e2e` requires a freshly signed-in instance owner with edit access to the QA game and is not claimed by this check.
@@ -1060,8 +1061,8 @@ permission. Older bundles and event streams may omit it; a cached older client m
 Remove the legacy media URL fields added for web SHA `719be06d6` only after the public `ogm-build.json` marker reports a
 web SHA beyond that build. This applies to chat `url`/`poster`, catalog `thumbnailUrl`, narration `audio_url`/
 `alignment_url`, review-round `url`, and worker detail/sent-message `url` fields.
-Do not install
-`ops/patches/ogm-auto-update-web-gate.patch`: the web deployment cap and quiet hours would hold API releases.
+Use the [nightly public app runbook](web-deploy.md) for the app timer and its separate deploy gate.
+Keep `ops/patches/ogm-auto-update-web-gate.patch` off the updater so the app cap and quiet hours leave API releases moving.
 The non-blocking `ops/patches/ogm-auto-update-web-lag.patch` reports the services and deployed web SHAs and the
 elapsed time since lag was first observed. It reads the public build marker and never holds service updates. A marker
 or ancestry error is logged separately; it does not establish that the builds are compatible. Install the patch on the
