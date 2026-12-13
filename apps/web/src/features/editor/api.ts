@@ -9,7 +9,6 @@ import type {
   ReapplyReport,
   PlaySnapshot,
   PlaySnapshotWithSave,
-  Release,
   SaveData,
   SaveRevision,
   SaveSlot,
@@ -60,7 +59,7 @@ export type GameMetadata = {
   slotImages?: import('../../routes/games/types').GameSummary['slotImages'];
 };
 
-export type DesignSnapshot = { rev: number; buildId: string; doc: DesignDoc };
+export type DesignSnapshot = { rev: number; buildId: string; branchId?: string; doc: DesignDoc };
 export const NO_BUILD_ID = 'build_00000000000000000000000000';
 export type ScenerySource = {
   scene: Scenery;
@@ -99,10 +98,11 @@ export type LeaseResult =
   | { ok: false; kind: 'failure'; status: number; message: string };
 
 export type OptionalCapability<T> = { available: true; value: T } | { available: false };
+export type PublishedRelease = { gameId: string; buildId: string; id?: string; version?: string };
 export type PublishedCapability =
   | { available: false }
   | { available: true; modified: false; etag?: string }
-  | { available: true; modified: true; etag?: string; value: Release };
+  | { available: true; modified: true; etag?: string; value: PublishedRelease };
 
 export function getGame(gameId: string): Promise<GameMetadata> {
   return api(`/games/${segment(gameId)}`);
@@ -113,7 +113,7 @@ export function postAnalyticsEvent(event: ActivityEvent): Promise<IngestResponse
 }
 
 export async function getDesignSnapshot(gameId: string, branch: string, signal?: AbortSignal): Promise<DesignSnapshot> {
-  const snapshot = await api<{ rev: number; buildId: string | null; doc: DesignDoc }>(
+  const snapshot = await api<Omit<DesignSnapshot, 'buildId'> & { buildId: string | null }>(
     branchPath(gameId, branch, '/design'),
     signal ? { signal } : undefined,
   );
@@ -426,7 +426,12 @@ export async function getOptionalPublished(gameId: string, etag?: string): Promi
   if (response.status === 304) return { available: true, modified: false, etag: nextEtag ?? etag };
   if (response.status === 404) return { available: false };
   if (!response.ok) throw new ApiError(response.status, undefined);
-  return { available: true, modified: true, etag: nextEtag, value: (await response.json()) as Release };
+  const { buildId, releaseId, version } = (await response.json()) as {
+    buildId: string;
+    releaseId?: string;
+    version?: string;
+  };
+  return { available: true, modified: true, etag: nextEtag, value: { gameId, buildId, id: releaseId, version } };
 }
 
 export function getOptionalReapply(
