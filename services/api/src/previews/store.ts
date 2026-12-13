@@ -4,7 +4,7 @@ import { access as fileAccess, mkdir, readFile, readdir, rename, rm, writeFile }
 import { join } from 'node:path';
 import { and, eq, isNull } from 'drizzle-orm';
 
-import { creditsDocumentSchema, DesignDocSchema, gameManifestSchema, type ReviewSubmission } from '@ogm/contracts';
+import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema, type ReviewSubmission } from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete } from '@ogm/games-host/layout';
 
@@ -127,7 +127,7 @@ export async function createPreview(
       await untarGz(archive, temporary);
       const index = await readFile(join(temporary, 'index.html'), 'utf8').catch(() => null);
       if (index === null || index.includes('="/assets/')) throw new BadArchive('index_invalid');
-      const manifest = gameManifestSchema.safeParse(await json(join(temporary, 'manifest.json')));
+      const manifest = builtGameManifestSchema.safeParse(await json(join(temporary, 'manifest.json')));
       if (!manifest.success) throw new BadArchive('manifest_invalid');
       if (!DesignDocSchema.safeParse(await json(join(temporary, 'design', 'design.json'))).success)
         throw new BadArchive('design_invalid');

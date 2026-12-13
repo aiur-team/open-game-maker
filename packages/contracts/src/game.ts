@@ -413,6 +413,20 @@ export const gameManifestSchema = z.looseObject({
 });
 export type GameManifest = z.infer<typeof gameManifestSchema>;
 
+/** Ignore unsupported values for fields that were previously loose in pinned builds. */
+export function compatibleManifestField<T extends z.ZodType>(schema: T) {
+  const field = z.unknown().transform((value) => schema.safeParse(value).data);
+  field._zod.toJSONSchema = () => ({});
+  return field.optional();
+}
+
+/** Compiled manifests may have been emitted before these source fields were typed. */
+export const builtGameManifestSchema = gameManifestSchema.extend({
+  maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
+  assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
+  portable: compatibleManifestField(gameManifestSchema.shape.portable),
+});
+
 export type SaveData<S> = { saveSchemaVersion: number; data: S; thumbnail?: string };
 /** What a scenario starts from: its name and the run's seed (`?seed=`, else one derived from the name). */
 export type ScenarioStart = { name: string; seed: number };
