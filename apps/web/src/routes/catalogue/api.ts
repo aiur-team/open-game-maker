@@ -27,7 +27,7 @@ export type Asset = {
   license: string;
   rights: { uses: string[]; attribution: string | null };
   aiGenerated: boolean;
-  usedIn: { game: string }[];
+  usedIn: { game: string; file?: string; line?: number }[];
   previews: {
     thumb?: string;
     specimen?: string;
@@ -51,7 +51,7 @@ export type Asset = {
   };
 };
 export type Facets = Record<string, Record<string, number>>;
-export type Page = { assets: Asset[]; facets: Facets; nextCursor: string | null; generation?: string };
+export type Page = { assets: Asset[]; facets: Facets; nextCursor: string | null };
 export type CatalogueAssetTile = Pick<
   Asset,
   'id' | 'title' | 'kind' | 'cardType' | 'pack' | 'license' | 'rights' | 'usedIn' | 'previews'
@@ -59,9 +59,7 @@ export type CatalogueAssetTile = Pick<
 export type Filters = { q: string; kind: string; style: string; pack: string; license: string; rights: string };
 /** Kind, style, pack and type take several values: an asset matches any one of them. `tag` takes one use tag. */
 /** `use` narrows to one rights use (the default `all` lists every asset); the other keys are filters. */
-export type Query = Partial<Record<keyof Filters | 'type' | 'tag' | 'genre' | 'use', string | string[]>> & {
-  audioSort?: 'title-asc' | 'title-desc';
-};
+export type Query = Partial<Record<keyof Filters | 'type' | 'tag' | 'genre' | 'use', string | string[]>>;
 
 export function cataloguePage(filters: Query, cursor?: string | null, signal?: AbortSignal, limit = 48): Promise<Page> {
   return catalogRequest(`/assets?${pageParams(filters, cursor, limit)}`, signal);
@@ -93,7 +91,6 @@ export type CataloguePack = {
   id: string;
   title: string;
   vendor?: string;
-  cover?: string;
   license?: string;
   rights?: { uses: string[]; attribution: string | null } | null;
 };

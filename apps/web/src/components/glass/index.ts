@@ -13,6 +13,7 @@ export {
 export {
   GlassActivityBanner,
   GlassActivityRow,
+  GlassAssetChip,
   GlassChatMessage,
   GlassComposerChrome,
   GlassMenu,
@@ -27,10 +28,9 @@ export { GlassSelectionDots } from './GlassSelectionDots';
 export { GlassCheckbox, GlassField, GlassNoteField, GlassSegmented, GlassSelect, GlassSlider } from './GlassForms';
 export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice } from './GlassMedia';
 export { AssetTile, AudioAssetTile, CatalogueChip, LicenceBadge, UsedInBadge, type LicenceKind } from './Catalogue';
-export { SoundAlbum, SoundReviewButton, SoundTrack } from './SoundAlbum';
-export { AudioBrowserLayout } from './AudioBrowserLayout';
 export { CatalogueIcon } from './CatalogueIcon';
 export { CatalogueSearch } from './CatalogueSearch';
+export { CatalogueScopeTile } from './asset-browser/AssetBrowserCards';
 export { AnimationPreview } from './catalogue/AnimationPreview';
 export { EditorPicker, type EditorPickerAsset, type EditorAssetSelection } from './catalogue/EditorPicker';
 export { CatalogueDetail } from './catalogue/CatalogueDetail';
@@ -59,3 +59,16 @@ export {
   GlassEditorPick,
   GlassEditorPicks,
 } from './GlassDevPanel';
+export { GlassAssetBrowser } from './asset-browser/GlassAssetBrowser';
+export type {
+  AssetBrowserCategory,
+  AssetBrowserFacet,
+  AssetBrowserGroup,
+  AssetBrowserImage,
+  AssetBrowserItem,
+  AssetBrowserScope,
+  AssetBrowserSort,
+  AssetBrowserSurface,
+  AssetBrowserWaveformLoader,
+  GlassAssetBrowserProps,
+} from './asset-browser/types';

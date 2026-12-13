@@ -1,0 +1,15 @@
+{
+  "v": 1,
+  "gameId": "g_3f8a2c1e-9b4d-4e7a-8c21-5d6e7f8a9b0c",
+  "slug": "pocket-dash",
+  "title": "Pocket Dash",
+  "kind": "ogm",
+  "buildId": "build_01JF8Z6Q3W5Y7A9C1E3G5J7K9M",
+  "releaseId": "rel_01JF8Z7B2D4F6H8K0M2P4R6T8V",
+  "releaseSeq": 3,
+  "version": "1.2.0",
+  "pakSha256": "6b86b273ff34fce19d6b804eff5a3f5747ada4eaa22f1d49c01e52ddb7875b4b",
+  "pakSizeBytes": 541184,
+  "exportId": "exp_01JF8Z9C3E5G7J9K1M3N5P7Q9R",
+  "installedAt": "2026-12-14T18:02:11Z"
+}

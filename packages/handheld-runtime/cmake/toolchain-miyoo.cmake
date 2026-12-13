@@ -1,0 +1,21 @@
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR armv7l)
+
+if(NOT DEFINED ENV{OGM_TOOLCHAIN_DIR} OR "$ENV{OGM_TOOLCHAIN_DIR}" STREQUAL "")
+    message(FATAL_ERROR "Set OGM_TOOLCHAIN_DIR using scripts/fetch-toolchain.sh before configuring the Miyoo build.")
+endif()
+
+set(CMAKE_C_COMPILER "$ENV{OGM_TOOLCHAIN_DIR}/bin/arm-linux-gnueabihf-gcc")
+set(CMAKE_SYSROOT "$ENV{OGM_TOOLCHAIN_DIR}/arm-linux-gnueabihf/sysroot")
+set(CMAKE_C_FLAGS_INIT "-marm -mtune=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard")
+set(CMAKE_FIND_ROOT_PATH_MODE_PROGRAM NEVER)
+set(CMAKE_FIND_ROOT_PATH_MODE_LIBRARY ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_INCLUDE ONLY)
+set(CMAKE_FIND_ROOT_PATH_MODE_PACKAGE ONLY)
+
+if(NOT CMAKE_CROSSCOMPILING_EMULATOR)
+    find_program(OGM_QEMU_ARM NAMES qemu-arm-static qemu-arm)
+    if(OGM_QEMU_ARM)
+        set(CMAKE_CROSSCOMPILING_EMULATOR "${OGM_QEMU_ARM}" "-L" "${CMAKE_SYSROOT}")
+    endif()
+endif()

@@ -4,7 +4,6 @@ import type { CatalogAsset } from './catalog.js';
 
 export type CatalogRank = ReturnType<typeof preparedSearchRank>;
 export type RankedCatalogAsset = { asset: CatalogAsset; rank: CatalogRank };
-type CompareAssets = (a: RankedCatalogAsset, b: RankedCatalogAsset) => number;
 const normalizedTitles = new WeakMap<CatalogAsset, string>();
 const syntheticRanks = new Map<number, CatalogRank>();
 
@@ -45,13 +44,13 @@ function compareAssets(a: RankedCatalogAsset, b: RankedCatalogAsset): number {
   return compareCatalogRank(a.rank, b.rank) || compareIds(a.asset.id, b.asset.id);
 }
 
-function keepInPack(pack: RankedCatalogAsset[], row: RankedCatalogAsset, limit: number, compare: CompareAssets): void {
-  if (pack.length === limit && compare(row, pack[pack.length - 1]!) >= 0) return;
+function keepInPack(pack: RankedCatalogAsset[], row: RankedCatalogAsset, limit: number): void {
+  if (pack.length === limit && compareAssets(row, pack[pack.length - 1]!) >= 0) return;
   let start = 0;
   let end = pack.length;
   while (start < end) {
     const middle = Math.floor((start + end) / 2);
-    if (compare(row, pack[middle]!) < 0) end = middle;
+    if (compareAssets(row, pack[middle]!) < 0) end = middle;
     else start = middle + 1;
   }
   pack.splice(start, 0, row);
@@ -62,10 +61,9 @@ function keepInPack(pack: RankedCatalogAsset[], row: RankedCatalogAsset, limit: 
 export function rankCatalogMatches(
   assets: Iterable<CatalogAsset>,
   rank: (asset: CatalogAsset) => CatalogRank,
-  spreadPackTies: boolean,
+  worded: boolean,
   limit?: number,
   filter?: (asset: CatalogAsset) => boolean,
-  compare = compareAssets,
 ): { ranked: RankedCatalogAsset[]; matches: Record<string, number>; total: number } {
   const rows: RankedCatalogAsset[] = [];
   const packs = new Map<string, RankedCatalogAsset[]>();
@@ -79,14 +77,14 @@ export function rankCatalogMatches(
     if (limit === undefined) rows.push({ asset, rank: rank(asset) });
     else if (limit > 0) {
       // A discarded row has `limit` predecessors from its own pack, even after ties alternate between packs.
-      const key = spreadPackTies ? id : '';
+      const key = worded ? id : '';
       let pack = packs.get(key);
       if (!pack) packs.set(key, (pack = []));
-      keepInPack(pack, { asset, rank: rank(asset) }, limit, compare);
+      keepInPack(pack, { asset, rank: rank(asset) }, limit);
     }
   }
-  const ordered = (limit === undefined ? rows : [...packs.values()].flat()).sort(compare);
-  const ranked = spreadPackTies
+  const ordered = (limit === undefined ? rows : [...packs.values()].flat()).sort(compareAssets);
+  const ranked = worded
     ? spreadTies(
         ordered,
         (a, b) => compareCatalogRank(a.rank, b.rank) === 0,

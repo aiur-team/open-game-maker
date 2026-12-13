@@ -1,41 +1,173 @@
 import { describe, expect, it } from 'vitest';
 
-import { CATALOG_KINDS, buildCatalog, buildIndex, searchCatalog, searchCatalogPage } from '../src/index.js';
+import {
+  CATALOG_KINDS,
+  buildCatalog,
+  buildIndex,
+  catalogTaxonomy,
+  search,
+  searchCatalog,
+  searchCatalogPage,
+  type CatalogQuery,
+} from '../src/index.js';
 import { FIXTURE } from './helpers.js';
 
 describe('asset catalogue projection', () => {
-  it('sorts audio titles before paging and binds cursors to the order', async () => {
+  it('sorts numbered audio titles before paging and binds the cursor to the browser sort', async () => {
     const catalogue = buildCatalog(await buildIndex(FIXTURE), [{ id: 'kenney-music-loops' }]);
     const template = catalogue.assets.find((asset) => asset.kind === 'music' && !asset.cardType)!;
     catalogue.assets = [
-      { ...template, id: 'a', title: 'Track 20' },
+      { ...template, id: 'a', title: 'Track 10' },
       { ...template, id: 'b', title: 'Track 2' },
       { ...template, id: 'c', title: 'Track 2' },
     ];
-    const ascending = { kind: 'music' as const, audioSort: 'title-asc' as const };
-    const descending = { ...ascending, audioSort: 'title-desc' as const };
+    const ascending: CatalogQuery = { browse: { path: ['audio', 'music'], mode: 'results', sort: 'az' } };
+    const descending: CatalogQuery = { browse: { path: ['audio', 'music'], mode: 'results', sort: 'za' } };
     const first = searchCatalogPage(catalogue, ascending, 1);
     expect(first.assets.map(({ id }) => id)).toEqual(['b']);
-    expect(searchCatalogPage(catalogue, ascending, 2, first.nextCursor!).assets.map(({ id }) => id)).toEqual([
+    expect(searchCatalogPage(catalogue, ascending, 2, first.nextCursor!, false).assets.map(({ id }) => id)).toEqual([
       'c',
       'a',
     ]);
     expect(searchCatalogPage(catalogue, descending, 3).assets.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
-    expect(() => searchCatalogPage(catalogue, descending, 2, first.nextCursor!)).toThrow(/another query/);
-
-    const search = { ...ascending, words: 'Track' };
-    const streamed = searchCatalogPage(
-      { ...catalogue, assets: [] },
-      search,
-      1,
-      undefined,
-      false,
-      catalogue.assets.values(),
-    );
-    expect(streamed).toEqual(searchCatalogPage(catalogue, search, 1, undefined, false));
-    expect(streamed.assets.map(({ id }) => id)).toEqual(['b']);
-    expect(streamed.matches).toEqual({ 'kenney-music-loops': 3 });
+    expect(() => searchCatalogPage(catalogue, descending, 2, first.nextCursor!, false)).toThrow(/another query/);
   });
+
+  it('retains item-level taxonomy facts when projecting a card', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.subkind = 'character';
+    card.image = { width_px: 16, height_px: 16, has_alpha: true, pixel_art: true };
+    card.sprite = { drawn_view: 'side' };
+    card.describe = { ...card.describe, objects: ['human'], roles: ['hero'] };
+    card.resolved.set = 'smallscaleint';
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset)).toMatchObject({
+      look: 'pixel-art',
+      family: 'smallscaleint',
+      content: 'characters',
+      views: ['side'],
+    });
+  }, 60_000);
+
+  it('does not turn ambiguous or explicitly undrawn legacy views into hard filters', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.image = { width_px: 16, height_px: 16, has_alpha: true, pixel_art: true };
+    card.resolved.style_family = 'isometric-2d';
+    card.resolved.pov_fit = ['iso', 'topdown'];
+    const project = () =>
+      catalogTaxonomy(
+        buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!,
+      );
+    expect(project().views).toEqual([]);
+    card.resolved.pov_fit = ['iso'];
+    card.sprite = { drawn_view: 'none' };
+    expect(project().views).toEqual([]);
+  }, 60_000);
+
+  it('inherits an unambiguous collection view while preserving an item view', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    const collection = cards.collections[card.collection!]!;
+    card.kind = 'sprite';
+    delete card.resolved.style_family;
+    delete card.sprite;
+    collection.collection_info = { ...collection.collection_info!, drawn_view: 'iso' };
+    const project = () =>
+      catalogTaxonomy(
+        buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!,
+      );
+    expect(project().views).toEqual(['iso']);
+    const catalogue = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
+    expect(searchCatalogPage(catalogue, { gameFamily: 'isometric-2d' }, 100).assets.map((entry) => entry.id)).toContain(
+      card.id,
+    );
+    expect(search(cards, { gameFamily: 'isometric-2d' }).map((entry) => entry.id)).toContain(card.id);
+    const at = '2026-11-01T00:00:00.000Z';
+    card.provenance['*'] = { by: 'code', tool: 'gm-intake@0.1', at };
+    card.sprite = { drawn_view: 'none' };
+    expect(project().views).toEqual(['iso']);
+    card.provenance['sprite.drawn_view'] = { by: 'human', locked: true, at };
+    expect(project().views).toEqual([]);
+    card.sprite = { drawn_view: 'side' };
+    expect(project().views).toEqual(['side']);
+  }, 60_000);
+
+  it('keeps SmallScaleInt game searches working without inventing an isometric view', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.resolved.set = 'smallscaleint';
+    delete card.resolved.style_family;
+    delete card.sprite;
+    const catalogue = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
+    const asset = catalogue.assets.find((entry) => entry.id === card.id)!;
+    expect(searchCatalogPage(catalogue, { gameFamily: 'isometric-2d' }, 100).assets.map((entry) => entry.id)).toContain(
+      card.id,
+    );
+    expect(catalogTaxonomy(asset)).toMatchObject({ family: 'smallscaleint', views: [] });
+  }, 60_000);
+
+  it('retains a curated HD look in the catalogue projection', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.image = { width_px: 128, height_px: 256, has_alpha: true, pixel_art: true };
+    card.describe = { ...card.describe, keywords: ['hd-rendered'] };
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset).look).toBe('hd');
+  }, 60_000);
+
+  it('uses the collection import metadata when an item has no style or camera tags', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    const collection = cards.collections[card.collection!]!;
+    card.kind = 'model';
+    delete card.resolved.style_family;
+    delete card.resolved.pov_fit;
+    collection.style_family = 'detailed-low-poly';
+    collection.cameras = ['first-person'];
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset)).toMatchObject({ look: 'low-poly', cameras: ['fps'] });
+  }, 60_000);
+
+  it('keeps an asset card’s explicit monster subject in the catalogue projection', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset).content).toBe('monsters');
+  }, 60_000);
+
+  it('does not treat a keyword as the subject of a projected character', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    card.subkind = 'character';
+    card.describe = { ...card.describe, objects: ['knight'], keywords: ['dragon'] };
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset).content).toBe('characters');
+  }, 60_000);
+
+  it('retains a hero role when projecting a card without a character subtype', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.kind = 'sprite';
+    delete card.subkind;
+    card.describe = { ...card.describe, objects: [], roles: ['hero'] };
+    const asset = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]).assets.find((entry) => entry.id === card.id)!;
+    expect(catalogTaxonomy(asset).content).toBe('characters');
+  }, 60_000);
+
+  it('recovers a source from its inspiration collection instead of the packs directory', async () => {
+    const cards = await buildIndex(FIXTURE);
+    const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;
+    card.library_root = 'inspiration/kenney-mini-dungeon';
+    const catalog = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
+    expect(catalog.recovered.get(card.id)?.sourcePath).toMatch(/^inspiration\/kenney-mini-dungeon\/2\.0\/extracted\//);
+  }, 60_000);
 
   it('filters editor candidates before pagination and scopes their cursors', async () => {
     const catalogue = buildCatalog(await buildIndex(FIXTURE), [{ id: 'kenney-mini-dungeon' }]);
@@ -151,18 +283,6 @@ describe('asset catalogue projection', () => {
     collection.collection_info!.counts = { model: 10, 'model/character': 3 };
     const index = buildCatalog(cards, [{ id: 'kenney-mini-dungeon' }]);
     expect(index.packs[0]!.counts.model).toBe(10);
-  });
-
-  it('projects an album cover as the collection’s rights-checked thumbnail URL', async () => {
-    const cards = await buildIndex(FIXTURE);
-    const collection = cards.cards.find((card) => card.id.startsWith('t1:kenney-music-loops@'))!;
-    collection.previews = { thumb: 'packs/kenney-music-loops/cover.jpg' };
-    const packs = [{ id: 'kenney-music-loops' }];
-    expect(buildCatalog(cards, packs).packs[0]?.cover).toBe(
-      `/api/catalog/assets/${encodeURIComponent(collection.id)}/media/thumb`,
-    );
-    collection.resolved.rights.uses = [];
-    expect(buildCatalog(cards, packs).packs[0]?.cover).toBeUndefined();
   });
 
   it('counts projected card assets when collection summaries omit them', async () => {

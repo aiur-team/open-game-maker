@@ -2,15 +2,25 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { cardById, loadCatalog, loadIndex, packOf } from '@ogm/asset-cards';
-import { updateAssetAllowlist, updateAssetPackRules } from '@ogm/contracts';
+import {
+  assetDecisionResolver,
+  changedSelectionDecisions,
+  serializeAssetAllowlist,
+  serializeAssetDecisions,
+  serializeAssetPackRules,
+  updateAssetAllowlist,
+  updateAssetDecisions,
+  updateAssetPackRules,
+} from '@ogm/contracts';
 
 import {
   allowlistPath,
   readAllowlist,
+  readAssetDecisions,
+  readDecisionSelection,
   readPackRules,
   readSelection,
   withAllowlistLock,
-  writeAllowlist,
   writeSelection,
 } from '../../assets-allowlist.js';
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
@@ -19,15 +29,36 @@ import { printJson, requireAssetsRoot } from '../../context.js';
 export const command: GmCommand = {
   name: 'assets allow',
   summary: 'manage the current game’s asset allowlist',
-  usage: '<id...> [--remove] [--added-by <name>] [--note <text>] | --list',
+  usage: '<id...> [--remove] [--added-by <name>] [--note <text>] | --list | --decision <id>',
   flags: {
     list: { type: 'boolean', help: 'show the allowlist' },
+    decision: { type: 'string', help: 'show the effective decision and provenance for an asset' },
     remove: { type: 'boolean', help: 'remove asset ids' },
     'added-by': { type: 'string', default: 'agent', help: 'who selected the assets' },
     note: { type: 'string', help: 'optional note about the selection' },
   },
   async run(ctx, args, flags) {
     const file = allowlistPath(ctx.cwd);
+    if (flags.decision !== undefined) {
+      const id = typeof flags.decision === 'string' ? flags.decision.trim() : '';
+      if (
+        !id ||
+        id.length > 500 ||
+        args.length ||
+        flags.list === true ||
+        flags.remove === true ||
+        flags.note !== undefined
+      )
+        throw new UsageError(
+          '--decision needs one asset id and cannot be combined with changes',
+          'gm assets allow --decision <id>',
+        );
+      const { list, rules, decisions } = readDecisionSelection(file);
+      const decision = assetDecisionResolver(list, rules, decisions)(id, packOf(id));
+      if (ctx.json) printJson(ctx, decision);
+      else ctx.out(`${decision.id}  ${decision.state}${decision.note ? `  ${decision.note}` : ''}`);
+      return EXIT.ok;
+    }
     if (flags.list === true) {
       if (args.length || flags.remove === true || flags.note !== undefined) {
         throw new UsageError('--list cannot be combined with changes', 'gm assets allow --list');
@@ -78,6 +109,7 @@ export const command: GmCommand = {
     withAllowlistLock(file, () => {
       const current = readAllowlist(allowlistPath(ctx.cwd));
       const rules = readPackRules(file);
+      const decisions = readAssetDecisions(file);
       const packs = new Set(rules.packs.map(({ id }) => id));
       const inherited = args.filter((id) => packs.has(packOf(id) ?? ''));
       const next = updateAssetAllowlist(
@@ -89,8 +121,25 @@ export const command: GmCommand = {
         rules,
         flags.remove === true ? { exclusions: inherited } : { restore: args },
       );
-      if (JSON.stringify(nextRules) !== JSON.stringify(rules)) writeSelection(file, next, nextRules);
-      else writeAllowlist(file, next);
+      const at = new Date().toISOString();
+      const updates = args.map((id) => ({
+        id,
+        state: flags.remove === true ? ('not-yet' as const) : ('allowed' as const),
+        at,
+        decidedBy: addedBy,
+        ...(note ? { note } : {}),
+      }));
+      const nextDecisions = updateAssetDecisions(
+        decisions,
+        changedSelectionDecisions(current, next, rules, nextRules, updates),
+      );
+      if (
+        serializeAssetAllowlist(current) === serializeAssetAllowlist(next) &&
+        serializeAssetPackRules(rules) === serializeAssetPackRules(nextRules) &&
+        serializeAssetDecisions(decisions) === serializeAssetDecisions(nextDecisions)
+      )
+        return;
+      writeSelection(file, next, nextRules, nextDecisions);
     });
     return EXIT.ok;
   },

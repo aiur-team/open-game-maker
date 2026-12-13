@@ -112,8 +112,10 @@ test('phone creation flow reaches scope admission and queues at reset', async ({
   await activate(page, 'Next');
   await selectOption(page, page.getByRole('button', { name: 'Solo' }), 'players', 'single');
   await activate(page, 'Next');
-  await expect(page.getByRole('heading', { name: 'Adjust' })).toBeVisible();
-  await activate(page, /^Want SmallScaleInt$/);
+  await expect(page.getByRole('heading', { name: 'Assets' })).toBeVisible();
+  await activate(page, /^SSI \(SmallScaleInt\),/);
+  await activate(page, /^Characters,/);
+  await activate(page, /^Knight$/);
   await activate(page, 'Next');
   await expect(page.getByRole('heading', { name: 'Start with' })).toBeVisible();
   await expect(page.getByLabel('Sprites: 1')).toBeVisible();
@@ -430,6 +432,9 @@ test('form step titles and questions follow the approved alignment', async ({ pa
   test.skip(testInfo.project.name !== 'desktop', 'the test sets each viewport');
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
+  const header = page.locator('.new-game-screen > header');
+  const title = header.getByRole('heading', { level: 1 });
+  const back = header.getByRole('button', { name: 'Back', exact: true });
   for (const step of ['genre', 'vibe', 'family', 'sound', 'world', 'players', 'adjust', 'summary', 'fonts', 'talk']) {
     await page.goto(`/new?test&step=${step}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(
@@ -443,12 +448,8 @@ test('form step titles and questions follow the approved alignment', async ({ pa
       { width: 1180, height: 820 },
     ]) {
       await page.setViewportSize(viewport);
-      const title = page.locator('.new-game-head > h1');
-      await expect(title).not.toBeEmpty();
-      const [titleBox, backBox] = await Promise.all([
-        title.boundingBox(),
-        page.locator('.new-head-back > button').boundingBox(),
-      ]);
+      await expect(title, step).not.toBeEmpty();
+      const [titleBox, backBox] = await Promise.all([title.boundingBox(), back.boundingBox()]);
       const textLeft = await title.evaluate((element) => {
         const range = document.createRange();
         range.selectNodeContents(element);
@@ -457,7 +458,7 @@ test('form step titles and questions follow the approved alignment', async ({ pa
 
       const compactSound = step === 'sound' && viewport.height <= 480;
       if (compactSound) {
-        const search = await page.locator('.new-sound > .catalogue-search').boundingBox();
+        const search = await page.locator('.new-sound-browser > .catalogue-search').boundingBox();
         expect(titleBox!.x + titleBox!.width, step).toBeLessThanOrEqual(search!.x);
         await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeHidden();
         const next = await page.getByRole('button', { name: 'Next', exact: true }).boundingBox();
@@ -468,11 +469,11 @@ test('form step titles and questions follow the approved alignment', async ({ pa
       }
       if (step === 'sound' && !compactSound) {
         const footer = page.locator('.new-game-foot');
-        const albums = page.locator('.new-sound .ogm-audio-albums');
+        const results = page.locator('.new-sound-browser .asset-browser-body');
         const [skip, next, list] = await Promise.all([
           footer.getByRole('button', { name: 'Skip', exact: true }).boundingBox(),
           footer.getByRole('button', { name: 'Next', exact: true }).boundingBox(),
-          albums.boundingBox(),
+          results.boundingBox(),
         ]);
         expect(skip!.y).toBe(next!.y);
         expect(viewport.height - next!.y - next!.height).toBeCloseTo(26, 0);

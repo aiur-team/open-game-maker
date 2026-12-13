@@ -23,6 +23,7 @@ export function GlassSegmented({
   disabled = false,
   appearance = 'default',
   spatialFocus,
+  variant,
 }: {
   label: string;
   value: string;
@@ -31,10 +32,16 @@ export function GlassSegmented({
   disabled?: boolean;
   appearance?: 'default' | 'glossy' | 'icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
+  variant?: 'catalogue';
 }) {
   const initialOption = spatialFocus === 'initial' ? options.find((option) => !option.disabled) : undefined;
   return (
-    <div className={`ogm-glass-segmented ogm-segment-${appearance}`} role="group" aria-label={label}>
+    <div
+      className={`ogm-glass-segmented ogm-segment-${appearance}`}
+      data-variant={variant}
+      role="group"
+      aria-label={label}
+    >
       {options.map((option) => {
         const props: ButtonHTMLAttributes<HTMLButtonElement> = {
           type: 'button',
