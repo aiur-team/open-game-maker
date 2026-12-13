@@ -9,7 +9,7 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Tokens, components | [Main](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Main), [Components](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Components) | Monday | `tokens.css`, `review-glass.css` | #1449 |
 | Title + Start | [Title](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Title) | existing | `/` TitleScreen, TitleTown | #1419 |
 | Sign in | [SignIn](https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr#artboard-SignIn) | existing | `/signin`, `/login`; light passkey pill | #1407, #2551 |
-| Invite / join | [Join](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Join) | Monday | `/join/:inviteToken` | #1407 |
+| Invite / join | [Join](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Join) | Monday | `/join` and `/join/:inviteToken` | #1407, #2916 |
 | Account + view-as | [Account](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Account) | Monday | none (passkey offer only) | #1448 |
 | Home / game selection | [Home](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Home) | existing | `/all` GamesScreen | #1419, #1405 (Coming soon card) |
 | Home, card tilts toward the thumb | [HomeTilt](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-HomeTilt) | existing | `/all` Tile, `tilt.ts` | #2160, #2161 |
