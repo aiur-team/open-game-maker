@@ -10,7 +10,6 @@ import type {
   PlaySnapshot,
   PlaySnapshotWithSave,
   PortableCapability,
-  Release,
   SaveData,
   SaveRevision,
   SaveSlot,
@@ -31,8 +30,8 @@ import { PatchTooLargeError, validatePatches } from '@ogm/design-log/browser';
 import { api, ApiError, apiFetch, sse } from '../../lib/api/client';
 import { createStableId } from './transactions';
 
-export function requestDraftGrant(gameId: string, buildId: string): Promise<{ grant: string }> {
-  return api('/artifacts/grant', { method: 'POST', json: { gameId, buildId } });
+export function requestDraftGrant(gameId: string, buildId: string, snapshotId?: string): Promise<{ grant: string }> {
+  return api('/artifacts/grant', { method: 'POST', json: { gameId, buildId, ...(snapshotId ? { snapshotId } : {}) } });
 }
 
 export type GameMetadata = {
@@ -44,6 +43,7 @@ export type GameMetadata = {
   exportBuildId?: string;
   exportGame?: { requires3d: boolean; deckRequirements?: PortableCapability[]; isGbaRom: boolean };
   title: string;
+  slug?: string | null;
   visibility: 'listed' | 'private';
   repoVisibility: 'public' | 'private';
   demo?: boolean;
@@ -61,7 +61,14 @@ export type GameMetadata = {
   slotImages?: import('../../routes/games/types').GameSummary['slotImages'];
 };
 
-export type DesignSnapshot = { rev: number; buildId: string; doc: DesignDoc };
+export type DesignSnapshot = {
+  rev: number;
+  buildId: string;
+  branchId?: string;
+  doc: DesignDoc;
+  snapshotPermit?: string;
+  snapshotPublic?: boolean;
+};
 export const NO_BUILD_ID = 'build_00000000000000000000000000';
 export type ScenerySource = {
   scene: Scenery;
@@ -100,10 +107,11 @@ export type LeaseResult =
   | { ok: false; kind: 'failure'; status: number; message: string };
 
 export type OptionalCapability<T> = { available: true; value: T } | { available: false };
+export type PublishedRelease = { gameId: string; buildId: string; id?: string; version?: string };
 export type PublishedCapability =
   | { available: false }
   | { available: true; modified: false; etag?: string }
-  | { available: true; modified: true; etag?: string; value: Release };
+  | { available: true; modified: true; etag?: string; value: PublishedRelease };
 
 export function getGame(gameId: string, signal?: AbortSignal): Promise<GameMetadata> {
   return api(`/games/${segment(gameId)}`, { signal });
@@ -114,7 +122,7 @@ export function postAnalyticsEvent(event: ActivityEvent): Promise<IngestResponse
 }
 
 export async function getDesignSnapshot(gameId: string, branch: string, signal?: AbortSignal): Promise<DesignSnapshot> {
-  const snapshot = await api<{ rev: number; buildId: string | null; doc: DesignDoc }>(
+  const snapshot = await api<Omit<DesignSnapshot, 'buildId'> & { buildId: string | null }>(
     branchPath(gameId, branch, '/design'),
     signal ? { signal } : undefined,
   );
@@ -130,8 +138,10 @@ export function getEditorBaseline(
 }
 
 /** One build's own design, for a link that names the build to play rather than the branch head. */
-export function getBuildDesign(gameId: string, buildId: string): Promise<DesignSnapshot> {
-  return api(`/games/${segment(gameId)}/builds/${segment(buildId)}/design`);
+export function getBuildDesign(gameId: string, buildId: string, snapshotId?: string): Promise<DesignSnapshot> {
+  return api(
+    `/games/${segment(gameId)}/builds/${segment(buildId)}/design${snapshotId ? `?snapshot=${encodeURIComponent(snapshotId)}` : ''}`,
+  );
 }
 
 export function getScenerySource(gameId: string, branch = 'main', buildId?: string): Promise<ScenerySource> {
@@ -359,7 +369,15 @@ export async function putSave(
 /** Keeps one named moment of play (#2330); never a save slot. */
 export function createPlaySnapshot(
   gameId: string,
-  snapshot: { buildId: string; name: string; save: SaveData<unknown> },
+  snapshot: {
+    buildId: string;
+    name: string;
+    save: SaveData<unknown>;
+    sourceSnapshotId?: string;
+    editorDesign?: DesignSnapshot;
+    playingDesign?: DesignSnapshot;
+    snapshotPermit?: string;
+  },
 ): Promise<PlaySnapshot> {
   const { saveSchemaVersion, data, thumbnail } = snapshot.save;
   return api(snapshotsPath(gameId), {
@@ -367,6 +385,10 @@ export function createPlaySnapshot(
     json: {
       buildId: snapshot.buildId,
       name: snapshot.name,
+      ...(snapshot.sourceSnapshotId ? { sourceSnapshotId: snapshot.sourceSnapshotId } : {}),
+      ...(snapshot.editorDesign ? { editorDesign: snapshot.editorDesign } : {}),
+      ...(snapshot.playingDesign ? { playingDesign: snapshot.playingDesign } : {}),
+      ...(snapshot.snapshotPermit ? { snapshotPermit: snapshot.snapshotPermit } : {}),
       /* A picture the route would refuse is left off rather than losing the moment. */
       save: {
         saveSchemaVersion,
@@ -378,7 +400,7 @@ export function createPlaySnapshot(
 }
 
 export function getPlaySnapshot(gameId: string, snapshotId: string): Promise<PlaySnapshotWithSave> {
-  return api(snapshotsPath(gameId, snapshotId));
+  return api(snapshotsPath(gameId, snapshotId), { cache: 'no-store' });
 }
 
 /** The SDK adds why it saved (`pause`, `interval`...) to each save.write; the bridge passes it through untyped. */
@@ -427,7 +449,12 @@ export async function getOptionalPublished(gameId: string, etag?: string): Promi
   if (response.status === 304) return { available: true, modified: false, etag: nextEtag ?? etag };
   if (response.status === 404) return { available: false };
   if (!response.ok) throw new ApiError(response.status, undefined);
-  return { available: true, modified: true, etag: nextEtag, value: (await response.json()) as Release };
+  const { buildId, releaseId, version } = (await response.json()) as {
+    buildId: string;
+    releaseId?: string;
+    version?: string;
+  };
+  return { available: true, modified: true, etag: nextEtag, value: { gameId, buildId, id: releaseId, version } };
 }
 
 export function getOptionalReapply(

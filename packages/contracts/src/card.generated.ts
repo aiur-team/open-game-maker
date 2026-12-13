@@ -4515,6 +4515,10 @@ export interface CollectionInfo {
     [k: string]: number | undefined;
   };
   /**
+   * A shared drawn view when every applicable sprite in the collection has that view; individual sprite metadata takes precedence.
+   */
+  drawn_view?: "iso" | "topdown" | "side";
+  /**
    * Curation: what this collection supplies toward a complete style family (C2 §2).
    */
   family_coverage?: {

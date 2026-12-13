@@ -35,13 +35,10 @@ export function GameExportDialog({ onClose, onAskAgent, ...game }: Props) {
             onBack={onClose}
             fileBug={async (text, _log, attempt) => {
               reportBack.current?.focus({ preventScroll: true });
-              await sendReport({
-                text,
-                requestKey: `bug-${attempt}`,
-                skipRepair: true,
-                omitError: true,
-                context: { gameId: game.gameId, buildHash: game.buildId },
-              });
+              await sendReport(
+                { text, requestKey: `bug-${attempt}`, skipRepair: true, omitError: true },
+                { context: { gameId: game.gameId, buildHash: game.buildId } },
+              );
               return {};
             }}
           />

@@ -58,6 +58,35 @@ function mailLink(text: string): URL {
 }
 
 describe('allow-list enforcement on Better Auth', () => {
+  it('rejects a Settings sign-out when the browser cookie has switched sessions', async () => {
+    vi.stubEnv('OGM_ALLOWED_EMAILS', 'kim@example.com,sam@example.com');
+    const { app, deps } = await makeApp();
+    const mailFor = (email: string) => () => outbox(deps)().filter((mail) => mail.to === email);
+    const first = await signIn(app, mailFor('kim@example.com'), 'kim@example.com');
+    const second = await signIn(app, mailFor('sam@example.com'), 'sam@example.com');
+    const sessionId = async (cookie: string) => {
+      const response = await app.request('/auth/get-session', { headers: { cookie } });
+      const session = (await response.json()) as { session: { id: string } } | null;
+      return session?.session.id;
+    };
+    const expected = (await sessionId(first.session))!;
+    const other = (await sessionId(second.session))!;
+    expect(expected).toBeTruthy();
+    expect(other).toBeTruthy();
+    expect(other).not.toBe(expected);
+    const signOut = (cookie: string) =>
+      app.request(post('/auth/sign-out', {}, { cookie, 'x-ogm-expected-session-id': expected }));
+
+    const mismatched = await signOut(second.session);
+    expect(mismatched.status).toBe(409);
+    expect(mismatched.headers.get('set-cookie')).toBeNull();
+    expect(await sessionId(second.session)).toBe(other);
+
+    expect((await signOut(first.session)).status).toBe(200);
+    expect(await sessionId(first.session)).toBeUndefined();
+    expect((await signOut(first.session)).status).toBe(200);
+  });
+
   it('sends a magic link without an age cookie', async () => {
     const { app, deps } = await makeApp();
     const response = await requestMagicLink(app, 'kim@example.com');

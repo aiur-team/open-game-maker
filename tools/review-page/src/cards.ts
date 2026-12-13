@@ -35,6 +35,7 @@ export interface Card {
   groups?: { id: string; label: string; media: Media[]; options: Option[] }[];
   rows?: { label: string; cells: (Option & { orig: boolean })[] }[];
   link?: string;
+  appPreview?: string;
   play?: string;
   playUnchecked?: boolean;
   requiresPlay?: boolean;

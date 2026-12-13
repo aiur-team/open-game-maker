@@ -42,7 +42,13 @@ describe('estimate', () => {
         { db: deps.db, defaults, now: () => NOW },
         { creatorId: ids.creator, gameId: ids.game, summary: 'add three new enemies and a boss' },
       ),
-    ).toEqual({ sizeClass: 'large', rangeMicroUsd: [4_000_000, 9_000_000], confidence: 'low', fits: false });
+    ).toEqual({
+      sizeClass: 'large',
+      rangeMicroUsd: [4_000_000, 9_000_000],
+      confidence: 'low',
+      fits: false,
+      allowance: { rangePercent: [80, 180], remainingPercent: 40, overBalance: true },
+    });
   });
 
   it('fits when p80 is within what is left today', () => {

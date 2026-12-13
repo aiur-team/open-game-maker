@@ -1,3 +1,4 @@
+import { gameTagColor } from '../../components/glass/game-tag-colors';
 import records from './showcase-data.json';
 import type { GameSummary } from './types';
 
@@ -23,16 +24,16 @@ export type Showcase = {
   played: string;
 };
 
-// Keep real game identities and append other real games; showcase identities never pretend to be stored games.
+// Only explicit prototype entries can carry curated data. Real games are already complete API rows.
 export function mergeShowcase(games: GameSummary[]): GameSummary[] {
-  const used = new Set<string>();
-  const curated = (records as Showcase[]).flatMap((record) => {
-    const match = games.find((game) => game.slug === record.id || (!game.slug && game.title === record.title));
-    if (match) {
-      used.add(match.id);
-      return [{ ...match, showcase: record }];
-    }
-    return [];
+  return games.map((game) => {
+    if (!game.id.startsWith('showcase:')) return game;
+    const record = records.find((record) => game.id === `showcase:${record.id}`);
+    if (!record) return game;
+    const displayTags = record.displayTags.map((tag) => ({
+      ...tag,
+      color: gameTagColor(tag.key) ?? 'var(--aqua-b)',
+    }));
+    return { ...game, showcase: { ...record, displayTags } };
   });
-  return [...curated, ...games.filter((game) => !used.has(game.id))];
 }

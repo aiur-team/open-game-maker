@@ -1,0 +1,14 @@
+{
+  "ticks": 300,
+  "dumps": {
+    "299": "d01ed964353777b4aa7e096dcd9da6e6826916de49f638106e950a8c9b1542b2"
+  },
+  "state": {
+    "score": 15,
+    "seed": 25528109,
+    "x": 300,
+    "y": 220
+  },
+  "fingerprint": "28db36281d2d78c284996ab284c6d884edf22016c194cff9debb44d9a03b747d",
+  "work_units": 69
+}

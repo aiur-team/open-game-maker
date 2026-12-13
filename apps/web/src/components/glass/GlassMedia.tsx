@@ -13,6 +13,7 @@ type OptionProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'a
   accent: Accent;
   material?: 'catalogue' | 'device';
   orientation?: 'vertical' | 'horizontal';
+  glossy?: boolean;
   /** A marker the caller places over the tile, such as a suggestion badge. */
   badge?: ReactNode;
 };
@@ -24,6 +25,7 @@ export function GlassOption({
   accent,
   material,
   orientation = 'vertical',
+  glossy,
   badge,
   className,
   type = 'button',
@@ -41,6 +43,7 @@ export function GlassOption({
         `ogm-tone-${accent}`,
         material && `ogm-option-${material}`,
         orientation === 'horizontal' && 'ogm-option-horizontal',
+        glossy && 'ogm-option-glossy',
         className,
       )}
     >
@@ -57,19 +60,37 @@ type CoverProps = Omit<HTMLAttributes<HTMLDivElement>, 'title' | 'children'> & {
   title: string;
   image: string;
   imageAlt?: string;
+  logo?: string;
+  /** The cover art already contains the game's logo. */
+  logoInArt?: boolean;
   aspect?: 'wide' | 'phone';
   badges?: ReactNode;
 };
 
-export function GlassCover({ title, image, imageAlt = '', aspect = 'wide', badges, className, ...props }: CoverProps) {
+export function GlassCover({
+  title,
+  image,
+  imageAlt = '',
+  logo,
+  logoInArt = false,
+  aspect = 'wide',
+  badges,
+  className,
+  ...props
+}: CoverProps) {
   return (
     <div {...props} className={classes('ogm-glass-cover', `ogm-cover-${aspect}`, className)}>
-      <img src={image} alt={imageAlt} />
-      <span className="ogm-cover-shade" aria-hidden="true" />
+      <img src={image} alt={logoInArt ? title : imageAlt} />
+      {logo && !logoInArt && <img className="ogm-cover-logo" src={logo} alt={title} />}
+      {!logo && !logoInArt && (
+        <>
+          <span className="ogm-cover-shade" aria-hidden="true" />
+          <div className="ogm-cover-meta">
+            <span className="ogm-cover-name">{title}</span>
+          </div>
+        </>
+      )}
       {badges && <div className="ogm-cover-badges">{badges}</div>}
-      <div className="ogm-cover-meta">
-        <span className="ogm-cover-name">{title}</span>
-      </div>
     </div>
   );
 }

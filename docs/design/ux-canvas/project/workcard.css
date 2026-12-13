@@ -31,3 +31,20 @@
 /* review count: overlapping stills of what waits, "N need review" */
 .rvstack{display:flex;flex:none;padding-left:20px}
 .rvstack img{width:44px;height:44px;margin-left:-20px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 2px var(--night-2,#1d1b26),0 4px 10px rgba(0,0,0,.35)}
+/* No still (Kevin 2026-12-12, #2539): a gradient takes the still's place, so every work card keeps the image card's height.
+   Put <span class="wk-img wk-ph gN"> where the <img class="wk-img"> would go and keep .pic; N (0-11) comes from the item id.
+   Wave 9 (Kevin 2026-12-12, "prettier, sometimes two colors in random patterns"): two token colours each, as a linear at
+   one of several angles, a radial glow or a two-blob mesh on a deep base. */
+.wk-ph{display:block}
+.wk-ph.g0{background:linear-gradient(135deg,color-mix(in srgb,var(--purple) 80%,var(--night)),color-mix(in srgb,var(--blue) 64%,var(--night)))}
+.wk-ph.g1{background:radial-gradient(120% 140% at 22% 28%,color-mix(in srgb,var(--orange) 86%,var(--night)) 0,color-mix(in srgb,var(--pink) 66%,var(--night)) 46%,color-mix(in srgb,var(--pink) 30%,var(--night)) 100%)}
+.wk-ph.g2{background:radial-gradient(90% 120% at 0 0,color-mix(in srgb,var(--aqua) 82%,var(--night)),transparent 62%),radial-gradient(100% 130% at 100% 100%,color-mix(in srgb,var(--mineral-2) 80%,var(--night)),transparent 66%),color-mix(in srgb,var(--mineral-3) 34%,var(--night))}
+.wk-ph.g3{background:linear-gradient(60deg,color-mix(in srgb,var(--green) 74%,var(--night)),color-mix(in srgb,var(--aqua) 62%,var(--night)))}
+.wk-ph.g4{background:radial-gradient(130% 150% at 72% 82%,color-mix(in srgb,var(--yellow) 84%,var(--night)) 0,color-mix(in srgb,var(--orange) 70%,var(--night)) 42%,color-mix(in srgb,var(--orange) 26%,var(--night)) 100%)}
+.wk-ph.g5{background:linear-gradient(200deg,color-mix(in srgb,var(--pink) 80%,var(--night)),color-mix(in srgb,var(--purple) 60%,var(--night)))}
+.wk-ph.g6{background:radial-gradient(90% 120% at 82% 12%,color-mix(in srgb,var(--blue) 84%,var(--night)),transparent 64%),radial-gradient(100% 130% at 12% 90%,color-mix(in srgb,var(--purple) 80%,var(--night)),transparent 68%),color-mix(in srgb,var(--mineral-3) 30%,var(--night))}
+.wk-ph.g7{background:linear-gradient(160deg,color-mix(in srgb,var(--mineral-1) 76%,var(--night)),color-mix(in srgb,var(--mineral-3) 66%,var(--night)))}
+.wk-ph.g8{background:radial-gradient(90% 120% at 8% 18%,color-mix(in srgb,var(--orange) 86%,var(--night)),transparent 62%),radial-gradient(100% 130% at 92% 76%,color-mix(in srgb,var(--yellow) 80%,var(--night)),transparent 66%),color-mix(in srgb,var(--red) 34%,var(--night))}
+.wk-ph.g9{background:radial-gradient(120% 150% at 30% 70%,color-mix(in srgb,var(--gas-1) 82%,var(--night)) 0,color-mix(in srgb,var(--gas-2) 62%,var(--night)) 48%,color-mix(in srgb,var(--gas-3) 40%,var(--night)) 100%)}
+.wk-ph.g10{background:linear-gradient(105deg,color-mix(in srgb,var(--red) 76%,var(--night)),color-mix(in srgb,var(--pink) 66%,var(--night)) 48%,color-mix(in srgb,var(--purple) 56%,var(--night)))}
+.wk-ph.g11{background:radial-gradient(90% 120% at 18% 84%,color-mix(in srgb,var(--aqua) 84%,var(--night)),transparent 62%),radial-gradient(100% 130% at 86% 22%,color-mix(in srgb,var(--pink) 80%,var(--night)),transparent 66%),color-mix(in srgb,var(--purple) 34%,var(--night))}
