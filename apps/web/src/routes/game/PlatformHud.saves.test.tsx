@@ -45,6 +45,36 @@ describe('PlatformHud manual saves', () => {
     await waitFor(() => expect(write).toHaveBeenCalledWith('game', 'auto', checkpoint, 1, saveContext));
   });
 
+  it('preserves the restored autosave when an older checkpoint arrives during the slot read', async () => {
+    const test = frameHarness();
+    const slot = { slotId: 'auto', headRevision: 1, status: 'ok' } as SaveSlot;
+    const restored = { saveSchemaVersion: 1, data: { room: 2 } };
+    const write = vi.fn().mockResolvedValue(undefined);
+    const onResume = vi.fn();
+    let finishRead!: (save: typeof restored) => void;
+    const read = vi.fn(() => new Promise<typeof restored>((resolve) => (finishRead = resolve)));
+    render(
+      <PlatformHud
+        build="draft"
+        frame={test.frame}
+        gameId="game"
+        paused
+        saveContext={saveContext}
+        saves
+        manualSaveSlots
+        saveApi={{ list: vi.fn().mockResolvedValue({ available: true, value: { slots: [slot] } }), read, write }}
+        onResume={onResume}
+      />,
+    );
+    await openSettingsSection('Saves');
+    fireEvent.click(await screen.findByRole('button', { name: 'Load' }));
+    await waitFor(() => expect(read).toHaveBeenCalledOnce());
+    act(() => test.saveWrite({ saveSchemaVersion: 1, data: { room: 4 }, reason: 'hidden' }));
+    await act(async () => finishRead(restored));
+    expect(onResume).toHaveBeenCalledOnce();
+    expect(write.mock.calls).toEqual([['game', 'auto', restored, 1, saveContext]]);
+  });
+
   it('blocks manual load while the final checkpoint is pending', async () => {
     const test = frameHarness();
     const read = vi.fn();
@@ -74,15 +104,15 @@ describe('PlatformHud manual saves', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it('persists a manually migrated save as a migration before resuming', async () => {
+  it.each(['needs_migration', 'ok'])('persists a manually migrated save when the slot status is %s', async (status) => {
     const test = frameHarness();
     const old = { saveSchemaVersion: 1, data: { level: 2 } };
     const migrated = { saveSchemaVersion: 2, data: { level: 2 } };
     vi.mocked(test.frame.restoreSave).mockResolvedValue(migrated);
     const write = vi.fn().mockResolvedValue(undefined);
     const slots = [
-      { slotId: 'auto', headRevision: 3, status: 'needs_migration' },
-      { slotId: '1', headRevision: 7, status: 'needs_migration' },
+      { slotId: 'auto', headRevision: 3, status },
+      { slotId: '1', headRevision: 7, status },
     ] as SaveSlot[];
     render(
       <PlatformHud

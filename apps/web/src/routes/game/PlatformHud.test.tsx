@@ -691,6 +691,8 @@ describe('PlatformHud', () => {
     const read = vi.fn().mockResolvedValue(loaded);
     const onResume = vi.fn();
     const setCloseLocked = vi.fn();
+    let finishConfirmation!: () => void;
+    const confirmRead = vi.fn(() => new Promise<void>((resolve) => (finishConfirmation = resolve)));
     let finishRestore!: (save: typeof loaded) => void;
     vi.mocked(test.frame.restoreSave).mockImplementation(
       () =>
@@ -708,7 +710,7 @@ describe('PlatformHud', () => {
         saves
         manualSaveSlots
         setCloseLocked={setCloseLocked}
-        saveApi={{ list, read, write }}
+        saveApi={{ list, read, write, confirmRead }}
         onResume={onResume}
       />,
     );
@@ -727,8 +729,11 @@ describe('PlatformHud', () => {
     finishOld();
     await waitFor(() => expect(test.frame.restoreSave).toHaveBeenCalled());
     fireEvent.click(screen.getByRole('button', { name: 'Save slot 2' }));
-    test.saveWrite(loaded);
     finishRestore(loaded);
+    await waitFor(() => expect(confirmRead).toHaveBeenCalledOnce());
+    test.saveWrite(loaded);
+    expect(write).toHaveBeenCalledOnce();
+    await act(async () => finishConfirmation());
     await waitFor(() => expect(onResume).toHaveBeenCalledOnce());
     expect(setCloseLocked).toHaveBeenLastCalledWith(false);
     await waitFor(() => expect(write.mock.calls.filter((call) => call[1] === 'auto').at(-1)?.[2]).toEqual(loaded));
