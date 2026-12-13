@@ -2,50 +2,267 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Minerals + Gas</title>
+<title>Resources</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="resources.css">
+<link rel="stylesheet" href="workcard.css">
 </head>
 <body>
 <x-dc>
 <helmet>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;display=swap" rel="stylesheet">
-<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-.big{display:flex;flex-direction:column;gap:12px;padding:18px}
-.big .hd{display:flex;align-items:center;gap:14px}
-.big .pct{margin-left:auto;font:700 40px/1 Fredoka;font-variant-numeric:tabular-nums}
-.big .bar{height:12px;border-radius:6px}
-.big .bar b{border-radius:6px}
-.use{display:flex;align-items:center;gap:10px;font:700 14px Nunito}
-.use span:first-child{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}</style>
+<style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}</style>
 </helmet>
-<div class="g phone">
+<div class="g {{rootCls}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
 <div class="top">
-<a class="orb sm" href="Settings.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
-<h1 class="h1" style="font-size:26px;line-height:40px">Resources</h1>
+<a class="orb sm" href="{{back}}" aria-label="Back"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a>
+<div style="display:flex;flex-direction:column;gap:2px;min-width:0">
+<h1 class="h1" style="font-size:26px;line-height:30px">Resources</h1>
+<div class="sub" style="font-size:13px">{{scope}}</div>
 </div>
-<div style="position:absolute;inset:76px 14px 0;display:flex;flex-direction:column;gap:14px;overflow:hidden">
-<div class="pane big" style="background:color-mix(in srgb,#168efd 12%,rgba(24,22,32,.55))">
-<div class="hd"><img src="/_blob/ca209d4739dfed2f354f32f8b0192e23" alt="" style="width:56px;height:56px;object-fit:contain"><div><div class="h2">Minerals</div><div class="sub" style="font-size:13px">Resets Thu 09:00</div></div><span class="pct">62%</span></div>
-<div class="bar min"><b style="width:62%;background:linear-gradient(90deg,#05cde6,#4146ff)"></b></div>
-<div class="use"><span>Forest road</span><span class="sub">4%</span></div>
-<div class="use"><span>Warmer torches · your chat</span><span class="sub">2%</span></div>
-<div class="use"><span>New Game interview</span><span class="sub">1%</span></div>
+<div class="sp"></div>
+<a class="orb" href="EditMenu.dc.html" aria-label="Menu" style="width:44px;height:44px"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"></path></svg></a>
 </div>
-<div class="pane big" style="background:color-mix(in srgb,#46c46a 12%,rgba(24,22,32,.55))">
-<div class="hd"><svg viewBox="0 0 24 24" width="56" height="56" aria-hidden="true"><defs><linearGradient id="gg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b7f171"></stop><stop offset=".55" stop-color="#46c46a"></stop><stop offset="1" stop-color="#1f8a52"></stop></linearGradient></defs><path d="M4 18.5 6.2 11l4-2.6 4.6 1.2 3.4 3.6.8 5.3-3.8 1.7H7.6z" fill="url(#gg)"></path><path d="M6.2 11l4 1.6 4.6-3M10.2 12.6l-.8 6.6M14.8 9.6l3.4 3.6" stroke="#0f3d26" stroke-opacity=".5" stroke-width=".9" fill="none"></path><path d="M11 6.6c0-1.6 1.6-1.6 1.6-3M14.2 7.2c0-1.4 1.4-1.4 1.4-2.6" stroke="#b7f171" stroke-width="1.3" stroke-linecap="round" fill="none"></path></svg><div><div class="h2">Gas</div><div class="sub" style="font-size:13px">$2.00 of $5.00 left</div></div><span class="pct">40%</span></div>
-<div class="bar gas"><b style="width:40%;background:linear-gradient(90deg,#b7f171,#1f8a52)"></b></div>
-<div class="use"><span>3D model · merchant stall</span><span class="sub">$0.40</span></div>
-<div class="use"><span>Townsfolk voices</span><span class="sub">$0.25 <span class="tag" style="height:20px;padding:0 6px;font-size:11px">Estimate</span></span></div>
+<div class="rs-body">
+
+<div class="rs-top">
+<div class="pane rs-card min">
+<div class="hd"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt=""><span class="h3">Minerals</span></div>
+<div class="rs-pct"><b>62%</b><span class="sub">left</span></div>
+<div class="bar"><b style="width:62%"></b></div>
+<div class="rs-reset">Resets Thu 17 Dec, 09:00<span>Weekly</span></div>
+</div>
+<div class="pane rs-card gas">
+<div class="hd"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt=""><span class="h3">Gas</span></div>
+<div class="rs-pct"><b>40%</b><span class="sub">left</span></div>
+<div class="bar"><b style="width:40%"></b></div>
+<div class="rs-reset">Resets Fri 1 Jan<span>Monthly</span><sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}"><span>$2.00 of $5.00 left</span></sc-if></div>
+</div>
+</div>
+
+<div class="rs-main">
+
+<sc-if value="{{isEditor}}" hint-placeholder-val="{{ true }}">
+<div class="rs-col rows {{paneCls}}">
+<div class="rs-tot"><span class="cap">This game, this period</span><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{edGame.minTxt}}</span><span class="rs-v"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{edGame.gasTxt}}</span></div>
+<div class="sec"><div class="cap">Working now <span class="cnt">{{edGame.activeN}}</span></div>
+<sc-for list="{{edGame.active}}" as="t" hint-placeholder-count="3">
+<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+</sc-for>
+</div>
+</div>
+<div class="rs-col rows {{paneCls}}">
+<button class="rs-more" aria-expanded="{{prevOpen}}" onClick="{{togglePrev}}"><span class="grow">Previous work</span><span class="cnt">{{edGame.prevN}}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{prevOpen}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{edGame.prev}}" as="t" hint-placeholder-count="4">
+<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+</sc-for>
+</sc-if>
+</div>
+</sc-if>
+
+<sc-if value="{{isGames}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{showList}}" hint-placeholder-val="{{ true }}">
+<div class="rs-col rows {{paneCls}}">
+<div class="cap" style="padding:0 6px">This period by game</div>
+<sc-for list="{{games}}" as="g" hint-placeholder-count="4">
+<button class="row wk pic game {{g.onCls}}" onClick="{{g.pick}}"><img class="wk-img" src="{{g.img}}" alt=""><div class="grow wk-t"><div class="t">{{g.name}}</div><div class="s">{{g.sub}}</div><div class="rs-share"><b style="{{g.shareStyle}}"></b></div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{g.minTxt}}</span><span class="rs-v"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{g.gasTxt}}</span></div></button>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{showDetail}}" hint-placeholder-val="{{ false }}">
+<div class="rs-col rows {{paneCls}}">
+<div class="rs-crumb">
+<sc-if value="{{isPhone}}" hint-placeholder-val="{{ true }}"><button class="orb sm" onClick="{{closeDetail}}" aria-label="All games"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button></sc-if>
+<span class="h3">{{selGame.name}}</span><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{selGame.minTxt}}</span><span class="rs-v"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{selGame.gasTxt}}</span>
+</div>
+<div class="sec"><div class="cap">Working now <span class="cnt">{{selGame.activeN}}</span></div>
+<sc-if value="{{selGame.noActive}}" hint-placeholder-val="{{ false }}"><div class="sub" style="padding:2px 6px">No agents working</div></sc-if>
+<sc-for list="{{selGame.active}}" as="t" hint-placeholder-count="2">
+<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+</sc-for>
+</div>
+<button class="rs-more" aria-expanded="{{prevOpen}}" onClick="{{togglePrev}}"><span class="grow">Previous work</span><span class="cnt">{{selGame.prevN}}</span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"></path></svg></button>
+<sc-if value="{{prevOpen}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{selGame.prev}}" as="t" hint-placeholder-count="3">
+<div class="row wk {{t.wkCls}}"><sc-if value="{{t.hasImg}}" hint-placeholder-val="{{ true }}"><img class="wk-img" src="{{t.img}}" alt=""></sc-if><sc-if value="{{t.hasPh}}" hint-placeholder-val="{{ false }}"><span class="{{t.phCls}}" aria-hidden="true"></span></sc-if><div class="grow wk-t"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+</sc-for>
+</sc-if>
+</div>
+</sc-if>
+</sc-if>
+
+<sc-if value="{{isAdmin}}" hint-placeholder-val="{{ false }}">
+<sc-if value="{{showList}}" hint-placeholder-val="{{ true }}">
+<div class="rs-col rows {{paneCls}}">
+<div class="seg" role="group" aria-label="Breakdown">
+<button aria-pressed="{{tabPlayers}}" onClick="{{showPlayers}}">Players</button>
+<button aria-pressed="{{tabAssets}}" onClick="{{showAssets}}">Assets</button>
+<button aria-pressed="{{tabSources}}" onClick="{{showSources}}">Sources</button>
+</div>
+<sc-if value="{{tabPlayers}}" hint-placeholder-val="{{ true }}">
+<sc-for list="{{players}}" as="p" hint-placeholder-count="3">
+<button class="row {{p.onCls}}" onClick="{{p.pick}}"><span class="rs-ini">{{p.ini}}</span><div class="grow"><div class="t">{{p.name}}</div><div class="s">{{p.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{p.minTxt}}</span><span class="rs-v"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{p.gasTxt}}</span></div></button>
+</sc-for>
+</sc-if>
+<sc-if value="{{tabAssets}}" hint-placeholder-val="{{ false }}">
+<sc-for list="{{assets}}" as="a" hint-placeholder-count="4">
+<button class="row {{a.onCls}}" onClick="{{a.pick}}"><span class="rs-kind">
+<sc-if value="{{a.isImg}}" hint-placeholder-val="{{ true }}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"></rect><circle cx="9" cy="10" r="2"></circle><path d="M21 16l-5-5-9 9"></path></svg></sc-if>
+<sc-if value="{{a.isCube}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"></path><path d="M4 7.5l8 4.5 8-4.5M12 12v9"></path></svg></sc-if>
+<sc-if value="{{a.isMic}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"></rect><path d="M5 11a7 7 0 0 0 14 0M12 18v3"></path></svg></sc-if>
+<sc-if value="{{a.isSfx}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h2M7 8v8M11 5v14M15 9v6M19 11v2"></path></svg></sc-if>
+</span><div class="grow"><div class="t">{{a.name}}</div><div class="s">{{a.sub}}</div></div><div class="rs-vals"><span class="rs-v"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{a.gasTxt}}</span></div></button>
+</sc-for>
+</sc-if>
+<sc-if value="{{tabSources}}" hint-placeholder-val="{{ false }}">
+<div class="rs-src">
+<div class="cap" style="padding:0 6px">Minerals</div>
+<sc-for list="{{srcMin}}" as="s" hint-placeholder-count="3">
+<div class="meter"><div class="hd">{{s.label}}<b>{{s.usedTxt}}</b></div><div class="bar min"><b style="{{s.barStyle}}"></b></div><div class="r">{{s.note}}</div></div>
+</sc-for>
+<sc-if value="{{isPhone}}" hint-placeholder-val="{{ true }}">
+<div class="cap" style="padding:8px 6px 0">Gas</div>
+<sc-for list="{{srcGas}}" as="s" hint-placeholder-count="2">
+<div class="meter"><div class="hd">{{s.label}}<b>{{s.usedTxt}}</b></div><div class="bar gas"><b style="{{s.barStyle}}"></b></div><div class="r">{{s.note}}</div></div>
+</sc-for>
+</sc-if>
+</div>
+</sc-if>
+</div>
+</sc-if>
+<sc-if value="{{showDetail}}" hint-placeholder-val="{{ false }}">
+<div class="rs-col rows {{paneCls}}">
+<sc-if value="{{tabSources}}" hint-placeholder-val="{{ false }}">
+<div class="rs-src">
+<div class="cap" style="padding:0 6px">Gas</div>
+<sc-for list="{{srcGas}}" as="s" hint-placeholder-count="2">
+<div class="meter"><div class="hd">{{s.label}}<b>{{s.usedTxt}}</b></div><div class="bar gas"><b style="{{s.barStyle}}"></b></div><div class="r">{{s.note}}</div></div>
+</sc-for>
+</div>
+</sc-if>
+<sc-if value="{{drillOn}}" hint-placeholder-val="{{ false }}">
+<div class="rs-crumb">
+<sc-if value="{{isPhone}}" hint-placeholder-val="{{ true }}"><button class="orb sm" onClick="{{closeDetail}}" aria-label="Back to the list"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></button></sc-if>
+<span class="h3">{{drill.name}}</span><sc-if value="{{drill.hasMin}}" hint-placeholder-val="{{ true }}"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{drill.minTxt}}</span></sc-if><span class="rs-v"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{drill.gasTxt}}</span>
+</div>
+<div class="sec"><div class="cap">{{drill.listCap}}</div>
+<sc-for list="{{drill.rows}}" as="t" hint-placeholder-count="4">
+<div class="row"><div class="grow"><div class="t">{{t.name}}</div><div class="s">{{t.sub}}</div></div><div class="rs-vals"><sc-if value="{{t.hasMin}}" hint-placeholder-val="{{ true }}"><span class="rs-v"><img src="/_blob/081de52b6e7af3a709fb912b010f809d" alt="Minerals">{{t.minTxt}}</span></sc-if><span class="rs-v {{t.gasCls}}"><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="Gas">{{t.gasTxt}}</span></div></div>
+</sc-for>
+</div>
+</sc-if>
+</div>
+</sc-if>
+</sc-if>
+
 </div>
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":390,"height":844}}'>
+<script type="text/x-dc" data-dc-script data-props='{"context":{"editor":"enum","options":["editor","games","admin"],"default":"editor"},"layout":{"editor":"enum","options":["phone","desktop"],"default":"phone"},"$preview":{"width":390,"height":844}}'>
 class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = { prevOpen: false, game: null, tab: 'players', drill: null };
+  }
   renderVals() {
-    return {};
+    var ctx = this.props.context || 'editor';
+    var desk = this.props.layout === 'desktop';
+    var st = this.state;
+    var self = this;
+    var pct = function (v) { return v ? (Math.round(v * 10) / 10) + '%' : '—'; };
+    var B = '/_blob/';
+    /* no still: a gradient from the work card palette (workcard.css .wk-ph g0..g11), fixed per task */
+    var gi = function (id) { var h = 0; for (var i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 997; return h % 12; };
+    var task = function (name, sub, min, gas, img) {
+      return { name: name, sub: sub, minTxt: pct(min), gasTxt: pct(gas), gasCls: gas ? '' : 'none', hasMin: true,
+        img: img ? B + img : '', hasImg: !!img, hasPh: !img, phCls: 'wk-img wk-ph g' + gi(name), wkCls: 'pic' };
+    };
+    var raw = [
+      { id: 'cellar', name: 'Goblin Cellar', img: '33655e496ef4fd332a1df4deee09c1b8', min: 17.7, gas: 22,
+        active: [task('Torch light flicker', 'Codex agent · working 14 min', 3.1, 0, '3c8d080041286ff7d17128cc9c129b49'), task('Cellar door sound', 'Claude agent · working 6 min', 1.2, 0.8), task('Rat swarm enemy sprite', 'Codex agent · working 41 min', 2.4, 6, '29faedcfac6f850f5735f96a871e27af')],
+        prev: [task('Health potion pickup', 'Shipped Tue 8 Dec', 2.0, 3.2, '6e5813f0d8982bbea3fdedfada356d7c'), task('Stairs to level 2', 'Shipped Mon 7 Dec', 4.6, 0, '71b8ef19f3b10d8641bf411d8c86416d'), task('Orc sprite set', 'Shipped Mon 7 Dec', 1.1, 9.5, '552b7e4e03476e813e8312815e31da6c'), task('Victory screen', 'Shipped Sun 6 Dec', 3.3, 2.5, 'cb95ffeed0116e216a2c40c11f996a25')] },
+      { id: 'blobs', name: 'Blobs VS Blocks', img: '36f06e48366123d553b4a11e8f4a1e7d', min: 9.4, gas: 8.5,
+        active: [task('Aura clash HUD', 'Codex agent · working 22 min', 2.8, 0, '8926f75dd833cea757a514b24226e0a3')],
+        prev: [task('Anime battle stage', 'Shipped Wed 9 Dec', 4.1, 6.0, '22e71bcc0d12a4cfd62fe73352c3398e'), task('Combo meter', 'Shipped Tue 8 Dec', 2.5, 2.5, '6d061bc0beba8dd2641a910ff0222053')] },
+      { id: 'restore', name: 'RestoreBound', img: '69e3afe35eab1b5605d85af54f18df5c', min: 5.1, gas: 5,
+        active: [task('Publish check fix', 'Codex agent · working 9 min', 1.4, 0)],
+        prev: [task('Title screen', 'Shipped Thu 10 Dec', 3.7, 5, 'df60c745843cf03f0816649b371fd385')] },
+      { id: 'dusk', name: 'Dusk Helm', img: 'c06c61714c81b8dc8a6611767731baa6', min: 4.2, gas: 24.5,
+        active: [],
+        prev: [task('Townsfolk voices', 'Shipped Mon 7 Dec', 1.0, 14.5), task('Forest road tiles', 'Shipped Sun 6 Dec', 3.2, 10, 'e7e7821e40fdc6a33cd307c7d21930dc')] }
+    ];
+    var games = raw.map(function (g) {
+      return { id: g.id, name: g.name, img: B + g.img, minTxt: pct(g.min), gasTxt: pct(g.gas),
+        sub: g.active.length + ' working · ' + g.prev.length + ' shipped',
+        shareStyle: 'width:' + Math.round(g.min / 38 * 100) + '%',
+        active: g.active, prev: g.prev, activeN: g.active.length, noActive: !g.active.length, prevN: g.prev.length,
+        onCls: '', pick: function () { self.setState({ game: g.id, prevOpen: false }); } };
+    });
+    var gameId = st.game || (desk ? 'cellar' : null);
+    games.forEach(function (g) { if (desk && g.id === gameId) g.onCls = 'on'; });
+    var selGame = games.filter(function (g) { return g.id === gameId; })[0] || games[0];
+
+    var gtask = function (name, sub, min, gas) { return task(name, sub, min, gas); };
+    var players = [
+      { id: 'kevin', ini: 'K', name: 'Kevin', min: 27.5, gas: 47, sub: '4 games · 15 tasks',
+        rows: [gtask('Goblin Cellar', '6 tasks', 12.2, 16), gtask('Dusk Helm', '2 tasks', 4.2, 24.5), gtask('Blobs VS Blocks', '3 tasks', 6.0, 4.0), gtask('RestoreBound', '2 tasks', 5.1, 2.5)] },
+      { id: 'adam', ini: 'A', name: 'Adam', min: 6.5, gas: 9, sub: '2 games · 4 tasks',
+        rows: [gtask('Goblin Cellar', '1 task', 3.1, 6.0), gtask('Blobs VS Blocks', '3 tasks', 3.4, 3.0)] },
+      { id: 'qa', ini: 'Q', name: 'QA', min: 4.0, gas: 4, sub: '1 game · 2 tasks',
+        rows: [gtask('Goblin Cellar', '2 tasks', 2.4, 0), gtask('RestoreBound', 'Play checks', 1.6, 4.0)] }
+    ];
+    var gonly = function (name, sub, gas) { return { name: name, sub: sub, minTxt: '', hasMin: false, gasTxt: pct(gas), gasCls: '' }; };
+    var assets = [
+      { id: 'img', name: 'Images', sub: '31 made · fal', gas: 21, isImg: true,
+        rows: [gonly('Rat swarm sprite sheet', 'Goblin Cellar · Kevin · Thu', 2.1), gonly('Anime battle stage', 'Blobs VS Blocks · Adam · Wed', 3.0), gonly('Title screen key art', 'RestoreBound · Kevin · Thu', 2.6), gonly('Orc sprite set', 'Goblin Cellar · Kevin · Mon', 4.4)] },
+      { id: 'cube', name: '3D models', sub: '6 made · fal', gas: 24, isCube: true,
+        rows: [gonly('Merchant stall', 'Dusk Helm · Kevin · Mon', 4.8), gonly('Potion bottle', 'Goblin Cellar · Kevin · Tue', 3.2), gonly('Forest road kit', 'Dusk Helm · Kevin · Sun', 10)] },
+      { id: 'mic', name: 'Voice lines', sub: '42 made · ElevenLabs', gas: 9, isMic: true,
+        rows: [gonly('Townsfolk greetings', 'Dusk Helm · Kevin · Mon', 7.2), gonly('Announcer: Round start', 'Blobs VS Blocks · Adam · Wed', 1.8)] },
+      { id: 'sfx', name: 'Sound effects', sub: '18 made · ElevenLabs', gas: 6, isSfx: true,
+        rows: [gonly('Cellar door creak', 'Goblin Cellar · Kevin · today', 0.8), gonly('Combo hit set', 'Blobs VS Blocks · Adam · Tue', 2.5)] }
+    ];
+    var tab = st.tab;
+    var list = tab === 'assets' ? assets : players;
+    var drillId = st.drill || (desk && tab !== 'sources' ? list[0].id : null);
+    var mk = function (x) {
+      return Object.assign({}, x, { minTxt: pct(x.min), gasTxt: pct(x.gas), onCls: desk && x.id === drillId ? 'on' : '',
+        pick: function () { self.setState({ drill: x.id }); } });
+    };
+    players = players.map(mk);
+    assets = assets.map(mk);
+    var d = (tab === 'assets' ? assets : players).filter(function (x) { return x.id === drillId; })[0];
+    var drill = d ? { name: d.name, minTxt: d.minTxt, gasTxt: d.gasTxt, hasMin: tab !== 'assets', rows: d.rows,
+      listCap: tab === 'assets' ? 'Recent' : 'Games, this period' } : { rows: [] };
+    var meter = function (label, used, note) { return { label: label, usedTxt: (100 - used) + '% left', barStyle: 'width:' + (100 - used) + '%', note: note }; };
+    var srcMin = [meter('Codex', 38, 'Resets Thu 17 Dec, 09:00 · weekly · measured'), meter('Claude · default', 31, 'Resets Fri 18 Dec, 02:00 · weekly · measured'), meter('Claude · second', 12, 'Resets Tue 15 Dec, 20:00 · weekly · measured')];
+    var srcGas = [meter('fal', 60, '$3.00 of $5.00 · resets Fri 1 Jan · ledger'), meter('ElevenLabs', 22, '22,000 of 100,000 characters · resets Fri 1 Jan')];
+
+    var tabSet = function (t) { return function () { self.setState({ tab: t, drill: null }); }; };
+    var detailOpen = ctx === 'games' ? !!st.game : (ctx === 'admin' ? !!st.drill : true);
+    var scope = ctx === 'editor' ? 'Goblin Cellar' : (ctx === 'admin' ? 'Admin · all players' : 'All games');
+    return {
+      rootCls: desk ? 'wide rs-desk' : 'phone',
+      paneCls: desk ? 'pane' : '',
+      isPhone: !desk,
+      back: ctx === 'editor' ? 'Editor.dc.html' : (ctx === 'admin' ? 'Admin.dc.html' : 'Games.dc.html'),
+      scope: scope,
+      isEditor: ctx === 'editor', isGames: ctx === 'games', isAdmin: ctx === 'admin',
+      showList: desk || !detailOpen,
+      showDetail: desk || detailOpen,
+      prevOpen: !!st.prevOpen,
+      togglePrev: function () { self.setState({ prevOpen: !st.prevOpen }); },
+      closeDetail: function () { self.setState({ game: null, drill: null, prevOpen: false }); },
+      edGame: games[0], games: games, selGame: selGame,
+      tabPlayers: tab === 'players', tabAssets: tab === 'assets', tabSources: tab === 'sources',
+      showPlayers: tabSet('players'), showAssets: tabSet('assets'), showSources: tabSet('sources'),
+      players: players, assets: assets, srcMin: srcMin, srcGas: srcGas,
+      drill: drill, drillOn: !!d
+    };
   }
 }
 </script>

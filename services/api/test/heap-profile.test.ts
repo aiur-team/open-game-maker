@@ -1,8 +1,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import net from 'node:net';
 import { tmpdir } from 'node:os';
-import { join, relative, resolve } from 'node:path';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const runner = resolve(import.meta.dirname, '../scripts/heap-profile.mjs');
@@ -103,14 +102,9 @@ describe('offline heap replay safety', () => {
     try {
       const socket = join(root, 'snapshot.sock');
       for (let i = 0; i < 100 && !existsSync(socket); i++) await new Promise((done) => setTimeout(done, 100));
-      const reply = await new Promise<string>((done, reject) => {
-        let text = '';
-        net
-          .createConnection({ path: relative(process.cwd(), socket) })
-          .on('data', (chunk) => (text += chunk))
-          .once('error', reject)
-          .once('close', () => done(text));
-      });
+      // Run the connector in the fixture directory so the socket path stays short on every platform.
+      const connector = `require('node:net').connect('snapshot.sock').on('data', chunk => process.stdout.write(chunk));`;
+      const reply = execFileSync(process.execPath, ['-e', connector], { cwd: root, encoding: 'utf8', timeout: 20_000 });
       expect(reply).toBe('ok');
       const [row] = readFileSync(join(root, 'measurements.jsonl'), 'utf8')
         .trim()

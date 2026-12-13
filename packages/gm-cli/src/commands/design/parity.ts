@@ -31,12 +31,14 @@ import { exceptionRects, maskImage, parityExceptions } from '../../look/parity-e
 import { buildFingerprint, verifyLocalBuild } from '../../look/parity-build.js';
 import { readEnvFile } from '../publish/index.js';
 import { rejectSymlinkDirectories } from '../capture/shell.js';
+import { appParity } from '../../look/parity-app.js';
 
 export const command: GmCommand = {
   name: 'design parity',
-  summary: 'compare an approved screen design with a live game',
-  usage: '--game <slug> --screen <id> [--build <id> | --dist <dir>] [--sizes 390x844,844x390] [--out <dir>]',
+  summary: 'compare an approved screen design with a live game or app route',
+  usage: '(--game <slug> | --app) --screen <id> [--build <id> | --dist <dir>] [--sizes 390x844,844x390] [--out <dir>]',
   flags: {
+    app: { type: 'boolean', help: 'capture a registered app screen' },
     game: { type: 'string', help: 'game slug' },
     screen: { type: 'string', help: 'screen id' },
     build: { type: 'string', help: 'published build id' },
@@ -49,13 +51,17 @@ export const command: GmCommand = {
       screen = flags.screen;
     if (
       args.length ||
-      typeof slug !== 'string' ||
-      !SCREEN.test(slug) ||
       typeof screen !== 'string' ||
       !SCREEN.test(screen) ||
+      (flags.app
+        ? typeof slug === 'string' || typeof flags.build === 'string'
+        : typeof slug !== 'string' || !SCREEN.test(slug)) ||
       (typeof flags.build === 'string' && typeof flags.dist === 'string')
     )
-      throw new UsageError('provide game and screen; build and dist cannot be combined', 'gm help design parity');
+      throw new UsageError(
+        'provide app or game and a screen; build and dist cannot be combined',
+        'gm help design parity',
+      );
     if (typeof flags.build === 'string' && !/^[A-Za-z0-9_-]+$/.test(flags.build))
       throw new UsageError('invalid build id', 'gm help design parity');
     const sizes = String(flags.sizes ?? '390x844,844x390')
@@ -74,8 +80,10 @@ export const command: GmCommand = {
       });
     if (sizes.length > 10 || new Set(sizes.map(({ width, height }) => `${width}x${height}`)).size !== sizes.length)
       throw new UsageError('viewport sizes must be unique and at most ten', 'gm help design parity');
-    const root = workspaceRoot(ctx.cwd),
-      game = resolve(root, 'games', slug);
+    const root = workspaceRoot(ctx.cwd);
+    if (flags.app) return appParity(ctx, root, screen, sizes, flags);
+    if (typeof slug !== 'string') throw new UsageError('provide a game', 'gm help design parity');
+    const game = resolve(root, 'games', slug);
     const entry = reviewScreens(game).find((item) => item.name === screen);
     if (!entry?.source || !entry.target)
       throw new UsageError(

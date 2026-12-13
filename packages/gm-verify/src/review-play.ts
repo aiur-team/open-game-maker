@@ -1,6 +1,12 @@
 import type { Browser, Frame, Page } from 'playwright';
 import { launchWebkit } from './browser.js';
 import { pageExceededMemory } from './browser-scope.js';
+import {
+  ReviewPlayError,
+  requireReviewSession,
+  watchReviewAccess,
+  type ReviewPlayFailure,
+} from './review-play-access.js';
 
 /** Evidence is bound to the complete URL, including its scenario. Missing metrics are unavailable, not zero. */
 export type ReviewPlayResult = {
@@ -10,6 +16,11 @@ export type ReviewPlayResult = {
   durationMs: number;
   verdict: 'pass' | 'fail';
   reason?: string;
+  failure?: ReviewPlayFailure;
+  /** Present only when the app confirmed a signed-in session. */
+  sessionVerified?: true;
+  /** Present only after the read-only QA role has been verified against the app. */
+  sessionRole?: 'qa';
   /** Live generation observed by the app, when the URL selects a mutable live build. */
   generation?: string;
   peakJsHeapBytes: number | null;
@@ -155,6 +166,7 @@ export async function checkReviewPlay(
   url: string,
   storageState?: string,
   cookieHeader?: string,
+  options?: { requireQa?: boolean; requireSession?: boolean },
 ): Promise<ReviewPlayResult> {
   const result: ReviewPlayResult = {
     url,
@@ -168,15 +180,27 @@ export async function checkReviewPlay(
   const started = Date.now();
   let browser: Browser | undefined;
   try {
+    const requireSession =
+      options?.requireQa === true || options?.requireSession === true || Boolean(storageState || cookieHeader);
+    if (requireSession && !storageState && !cookieHeader) throw new ReviewPlayError('session_missing');
     browser = await launchWebkit();
-    const context = await browser.newContext({
-      viewport: { width: 390, height: 844 },
-      deviceScaleFactor: 3,
-      isMobile: true,
-      hasTouch: true,
-      userAgent: REVIEW_PHONE_USER_AGENT,
-      ...(storageState ? { storageState } : {}),
-    });
+    let context;
+    try {
+      context = await browser.newContext({
+        viewport: { width: 390, height: 844 },
+        deviceScaleFactor: 3,
+        isMobile: true,
+        hasTouch: true,
+        userAgent: REVIEW_PHONE_USER_AGENT,
+        ...(storageState ? { storageState } : {}),
+      });
+    } catch (error) {
+      if (storageState && error instanceof Error && /ENOENT/u.test(error.message))
+        throw new ReviewPlayError('session_missing');
+      if (requireSession && storageState && error instanceof Error && /storage state/iu.test(error.message))
+        throw new ReviewPlayError('session_unavailable');
+      throw error;
+    }
     if (cookieHeader) {
       const origin = new URL(url).origin;
       const cookies = cookieHeader.split(';').flatMap((part) => {
@@ -191,6 +215,11 @@ export async function checkReviewPlay(
         throw new Error('could not apply review session');
       }
     }
+    const sessionUser = requireSession
+      ? await requireReviewSession(context, url, options?.requireQa === true)
+      : undefined;
+    if (sessionUser) result.sessionVerified = true;
+    if (sessionUser && options?.requireQa) result.sessionRole = 'qa';
     await context.addInitScript(() => {
       const markFrame = () => {
         const state = window as unknown as { __reviewFirstFrame?: boolean; __reviewFrame?: HTMLIFrameElement | null };
@@ -238,6 +267,12 @@ export async function checkReviewPlay(
     });
     const page = await context.newPage();
     const watch = watchReviewCrash(page, browser);
+    const access = watchReviewAccess(page, url, Boolean(storageState || cookieHeader));
+    const startupFailure = async (fallback: ReviewPlayFailure) => {
+      if (sessionUser && (await requireReviewSession(context, url, options?.requireQa === true)) !== sessionUser)
+        throw new ReviewPlayError('session_unavailable');
+      return (await bounded(access.failure(), 5000)) ?? new ReviewPlayError(fallback);
+    };
     let liveAccess: { url: string; version: string } | undefined;
     let liveChanged = false;
     const pendingResponses: Promise<void>[] = [];
@@ -265,12 +300,37 @@ export async function checkReviewPlay(
     }
     try {
       const response = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 30_000 });
-      if (!response?.ok()) throw new Error(`navigation failed (${response?.status() ?? 'no response'})`);
+      if (!response?.ok()) {
+        if (response?.status() === 401)
+          throw new ReviewPlayError(storageState || cookieHeader ? 'session_expired' : 'session_missing');
+        if (response?.status() === 403) {
+          const body: unknown = await bounded(
+            response.json().catch(() => null),
+            5000,
+          );
+          throw new ReviewPlayError(
+            body && typeof body === 'object' && 'error' in body && body.error === 'coming_soon'
+              ? 'coming_soon'
+              : 'access_denied',
+          );
+        }
+        throw new Error(`navigation failed (${response?.status() ?? 'no response'})`);
+      }
       // Slice links wait for a player gesture before mounting the game.
       if (/^\/g\/[^/]+\/(?:play|review-play-test)\/?$/u.test(new URL(url).pathname)) {
         const play = page.getByRole('button', { name: 'Play', exact: true });
-        await play.waitFor({ state: 'visible', timeout: 30_000 });
-        await play.tap({ timeout: 30_000 });
+        try {
+          await play.waitFor({ state: 'visible', timeout: 30_000 });
+        } catch (error) {
+          if (!(error instanceof Error) || !/timeout/iu.test(error.message)) throw error;
+          throw await startupFailure('play_missing');
+        }
+        try {
+          await play.tap({ timeout: 30_000 });
+        } catch (error) {
+          if (!(error instanceof Error) || !/timeout/iu.test(error.message)) throw error;
+          throw await startupFailure('play_unavailable');
+        }
       }
       const frameState = () =>
         bounded(
@@ -295,7 +355,10 @@ export async function checkReviewPlay(
         await new Promise((resolve) => setTimeout(resolve, 250));
       }
       if (watch.crashed()) throw new Error('WebKit tab crash');
-      if (!ready) throw new Error('game did not report its first frame');
+      if (!ready) {
+        const count = await bounded(page.locator('iframe').count(), 5000);
+        throw await startupFailure(count ? 'first_frame_missing' : 'frame_missing');
+      }
       const until = Date.now() + 60_000;
       while (Date.now() < until && !watch.crashed()) {
         const sample = await sampleReviewMemory(page);
@@ -328,8 +391,21 @@ export async function checkReviewPlay(
         if (liveChanged) throw new Error('live generation changed during the check');
         if (!liveAccess) throw new Error('live generation was not observed');
         const latest = await context.request.get(liveAccess.url, { timeout: 10_000 });
-        if (!latest.ok() || ((await latest.json()) as { version?: unknown }).version !== liveAccess.version)
-          throw new Error('live generation changed during the check');
+        if (latest.status() === 401)
+          throw new ReviewPlayError(storageState || cookieHeader ? 'session_expired' : 'session_missing');
+        if (latest.status() === 403) {
+          const body: unknown = await latest.json().catch(() => null);
+          throw new ReviewPlayError(
+            body && typeof body === 'object' && 'error' in body && body.error === 'coming_soon'
+              ? 'coming_soon'
+              : 'access_denied',
+          );
+        }
+        if (latest.status() === 404) throw new ReviewPlayError('game_unavailable');
+        if (latest.status() === 409) throw new ReviewPlayError('generation_changed');
+        if (!latest.ok()) throw new Error('could not verify the live generation');
+        if (((await latest.json()) as { version?: unknown }).version !== liveAccess.version)
+          throw new ReviewPlayError('generation_changed');
         result.generation = liveAccess.version;
       }
       const finalFrame = await frameState();
@@ -337,6 +413,8 @@ export async function checkReviewPlay(
       if (!finalFrame.seen) throw new Error('game did not report its first frame');
       if (watch.crashed()) throw new Error('WebKit tab crash');
       if (await pageExceededMemory(browser)) throw new Error('page exceeded 4 GB');
+      if (sessionUser && (await requireReviewSession(context, url, options?.requireQa === true)) !== sessionUser)
+        throw new ReviewPlayError('session_unavailable');
       result.verdict = 'pass';
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
@@ -345,8 +423,10 @@ export async function checkReviewPlay(
         : watch.crashed() || /(?:page|target|browser).*crash|browser.*closed/i.test(message)
           ? 'WebKit tab crash'
           : message;
+      if (error instanceof ReviewPlayError && result.reason === message) result.failure = error.failure;
     } finally {
       watch.dispose();
+      access.dispose();
       await bounded(context.close(), 5000).catch(() => {});
     }
   } catch (error) {
@@ -356,6 +436,7 @@ export async function checkReviewPlay(
         : error instanceof Error
           ? error.message
           : String(error);
+    if (error instanceof ReviewPlayError && result.reason === error.message) result.failure = error.failure;
   } finally {
     result.durationMs = Date.now() - started;
     if (browser) await bounded(browser.close(), 5000).catch(() => {});

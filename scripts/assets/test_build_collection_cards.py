@@ -3,6 +3,9 @@
 Needs the contracts validator built: pnpm --filter @ogm/contracts build.
 Run: python3 -I scripts/assets/test_build_collection_cards.py
 """
+import contextlib
+import copy
+import io
 import json
 import subprocess
 import sys
@@ -100,6 +103,76 @@ class Library(unittest.TestCase):
         nd = card_of(self.root, 'acme-cc-by-nd-4-0')['rights']['uses']
         self.assertNotIn('derive-layout', nd)
         self.assertNotIn('style-reference', nd)
+
+    def test_creative_commons_mismatch_does_not_replace_confirmed_rights(self):
+        for licence in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0'):
+            for mismatch in ('attribution', 'processing', 'multiple-confirmations', 'declared-credit'):
+                with self.subTest(licence=licence, mismatch=mismatch):
+                    pid = 'acme-' + licence.lower().replace('.', '-') + '-' + mismatch
+                    pack = add_pack(self.root, pid, 'acme', licence, {'sample.png': png(1, 1)})
+                    self.assertEqual(bcc.run(self.root, only=pid)['failures'], {})
+                    card = card_of(self.root, pid)
+                    unconfirmed = copy.deepcopy(card)
+                    confirmed = card['rights']['basis'][0]
+                    confirmed['confirmed_by'] = 'kevin'
+                    matching = dict(confirmed)
+                    if mismatch in ('attribution', 'multiple-confirmations'):
+                        confirmed['attribution'] = 'Credit the specific artist'
+                    if mismatch == 'multiple-confirmations':
+                        confirmed['uses'] = ['vision-input']
+                    card['rights'] = {**{k: confirmed[k] for k in ('uses', 'audience', 'redistribution', 'attribution')},
+                                      'processing': 'any' if mismatch == 'processing' else 'local-only',
+                                      'basis': [confirmed, matching] if mismatch == 'multiple-confirmations' else [confirmed]}
+                    if mismatch == 'declared-credit':
+                        card['rights']['attribution'] = 'Credit the specific artist'
+                    path = pack / 'collection.card.json'
+                    path.write_text(json.dumps(card))
+                    self.assertTrue(validator_ok(path))
+                    original = path.read_bytes()
+
+                    report = bcc.run(self.root, only=pid)
+
+                    self.assertIn('rebuild would change confirmed rights', report['failures'][pid][0])
+                    self.assertEqual(path.read_bytes(), original)
+                    if licence == 'CC-BY-4.0' and mismatch == 'attribution':
+                        stderr = io.StringIO()
+                        with contextlib.redirect_stderr(stderr):
+                            self.assertEqual(bcc.main(['--root', str(self.root), '--only', pid]), 1)
+                        self.assertIn(pid, stderr.getvalue())
+                        self.assertIn('rebuild would change confirmed rights', stderr.getvalue())
+                        self.assertEqual(path.read_bytes(), original)
+                        stderr = io.StringIO()
+                        unsafe_report = {'vendors': {}, 'failures': {'pack\x1b\x7f\u202e': ['bad\nname']}}
+                        with mock.patch.object(bcc, 'run', return_value=unsafe_report), contextlib.redirect_stderr(stderr):
+                            self.assertEqual(bcc.main(['--root', str(self.root)]), 1)
+                        self.assertNotIn('\x1b', stderr.getvalue())
+                        self.assertNotIn('\x7f', stderr.getvalue())
+                        self.assertNotIn('\u202e', stderr.getvalue())
+                        self.assertIn(r'\u001b\u007f\u202e', stderr.getvalue())
+                        self.assertEqual(len(stderr.getvalue().splitlines()), 2)
+                        manifest_path = pack / 'pack.json'
+                        manifest = json.loads(manifest_path.read_text())
+                        manifest['versions']['2.0'] = manifest['versions']['1.0']
+                        manifest['current'] = '2.0'
+                        manifest_path.write_text(json.dumps(manifest))
+                        self.assertEqual(bcc.run(self.root, only=pid)['failures'], {})
+                        self.assertEqual(card_of(self.root, pid)['rights']['uses'], ['vision-input'])
+                        path.write_bytes(original)
+                        manifest['current'] = '1.0'
+                        manifest['license'] = 'CC-BY-SA-4.0'
+                        manifest_path.write_text(json.dumps(manifest))
+                        self.assertEqual(bcc.run(self.root, only=pid)['failures'], {})
+                        self.assertEqual(card_of(self.root, pid)['rights']['uses'], ['vision-input'])
+                        manifest['license'] = licence
+                        manifest_path.write_text(json.dumps(manifest))
+                        unconfirmed['rights']['basis'][0]['attribution'] = 'Previous unconfirmed credit'
+                        path.write_text(json.dumps(unconfirmed))
+                        self.assertEqual(bcc.run(self.root, only=pid)['failures'], {})
+                        self.assertEqual(card_of(self.root, pid)['rights']['uses'], ['vision-input'])
+                        path.write_bytes(original)
+                    table = bcc.load_table()
+                    table[licence.lower()]['confirmed'] = {'by': 'kevin', 'on': '2026-11-28'}
+                    self.assertEqual(bcc.run(self.root, only=pid, table=table)['failures'], {})
 
     def test_fresh_tiny_swords_enemy_card_keeps_standing_private_rights(self):
         pid = 'pixelfrog-tiny-swords-enemy'
@@ -430,16 +503,43 @@ class Library(unittest.TestCase):
         self.assertEqual(rep["failures"], {})
         pack = "smallscaleint-2d-character-knight"
         c = card_of(self.root, pack)
-        self.assertEqual((c["describe"]["style_family"], c["describe"]["set"], c["describe"]["world"]),
-                         ("isometric-2d", "smallscaleint", "fantasy"))
+        self.assertEqual((c["describe"]["set"], c["describe"]["world"]), ("smallscaleint", "fantasy"))
+        self.assertNotIn("style_family", c["describe"])
         cards = list((self.root / "packs" / pack / "cards").rglob("*.card.json"))
         self.assertEqual(len(cards), 1)
         item = json.loads(cards[0].read_text())
+        self.assertEqual(item["sprite"]["drawn_view"], "iso")
         self.assertEqual((item["subkind"], [a["name"] for a in item["sprite"]["animations"]]),
                          ("character", ["attack"]))
         self.assertRegex(item["previews"]["thumb"], r"^private/previews/[0-9a-f]{2}/[0-9a-f]{16}-thumb\.webp$")
         self.assertTrue((self.root / item["previews"]["thumb"]).is_file())
         self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json", cards[0]))
+
+    def test_unambiguous_isometric_tag_becomes_a_drawn_view(self):
+        pack = "kenney-isometric-nature"
+        add_pack(self.root, pack, "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
+        self.assertEqual(bcc.run(self.root, only=pack)["failures"], {})
+        card = card_of(self.root, pack)
+        self.assertNotIn("style_family", card["describe"])
+        self.assertEqual(card["collection_info"]["drawn_view"], "iso")
+        self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json"))
+
+    def test_locked_collection_view_survives_isometric_migration(self):
+        pack = add_pack(self.root, "kenney-view-lock", "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
+        table = bcc.load_table()
+        old = bcc.card(pack / "pack.json", {}, table, None)
+        old["describe"]["style_family"] = "isometric-2d"
+        old["collection_info"]["drawn_view"] = "topdown"
+        old["provenance"]["*"]["tool"] = "gm-intake@0.1"
+        old["provenance"]["collection_info.drawn_view"] = {
+            "by": "human", "at": "2026-11-01T00:00:00Z", "locked": True,
+        }
+
+        rebuilt = bcc.card(pack / "pack.json", {}, table, old)
+
+        self.assertNotIn("style_family", rebuilt["describe"])
+        self.assertEqual(rebuilt["collection_info"]["drawn_view"], "topdown")
+        self.assertEqual(old["collection_info"]["drawn_view"], "topdown")
 
     def test_smallscaleint_sheet_thumbnail_crops_the_measured_south_row(self):
         pack = "smallscaleint-2d-character-knight"

@@ -1,10 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
-import { EditorPicker, type EditorPickerAsset, type EditorAssetSelection } from '../../components/glass';
+import { EditorPicker, type EditorAssetSelection } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
-import { catalogueMediaUrl, previewUrl, type Asset } from '../../routes/catalogue/api';
+import { catalogueMediaUrl, type Asset } from '../../routes/catalogue/api';
 import type { ControlContext } from './Inspector';
+import { assetPickerOptions } from './asset-picker-options';
 import { editorAssetCompatible } from './editor-asset-compatibility';
 
 export function EditorAssetPicker({
@@ -63,34 +64,9 @@ export function EditorAssetPicker({
       const url = catalogueMediaUrl(entry.url);
       return url ? [{ path: entry.path, url }] : [];
     });
-    const assets: EditorPickerAsset[] = (list.data?.assets ?? []).flatMap(({ asset }) => {
-      if (!asset) return [];
-      if (!editorAssetCompatible(asset, kind, rigId, true)) return [];
-      const source = catalogueMediaUrl(asset.previews.source ?? asset.previews.loop ?? asset.previews.clip);
-      if (!source) return [];
-      const base = {
-        id: asset.id,
-        title: asset.title,
-        source,
-        pack: asset.pack.title,
-        license: asset.license,
-        duration: asset.durationSeconds ?? 0,
-        thumb: previewUrl(asset),
-        resources: asset.sourceResources?.flatMap((entry) => {
-          const url = catalogueMediaUrl(entry.url);
-          return url ? [{ path: entry.path, url }] : [];
-        }),
-      };
-      return kind === 'animation'
-        ? (asset.clips ?? []).map((entry) => ({
-            ...base,
-            title: entry.name,
-            clip: entry.name,
-            duration: entry.duration_s,
-            thumb: catalogueMediaUrl(entry.thumb) ?? base.thumb,
-          }))
-        : [base];
-    });
+    const assets = (list.data?.assets ?? []).flatMap(({ asset }) =>
+      asset && editorAssetCompatible(asset, kind, rigId, true) ? assetPickerOptions(asset, kind) : [],
+    );
     return { assets, rigSource, rigResources };
   }, [list.data, kind, rigId, currentId, defaultId]);
   if (!kind || currentId === undefined || !projection) return null;
