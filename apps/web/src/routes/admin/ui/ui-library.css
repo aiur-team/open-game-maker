@@ -158,6 +158,9 @@
   height: 160px;
   max-width: 360px;
 }
+.ui-demo-asset-browser {
+  height: 384px;
+}
 .ui-demo-editor-picker {
   width: min(100%, 560px);
   min-width: 0;

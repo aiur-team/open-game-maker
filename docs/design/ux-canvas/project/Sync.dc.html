@@ -33,6 +33,21 @@
 .dev .t{font:600 17px/1.2 var(--display)}
 .dev .s{font:700 13px/1.3 var(--body);color:var(--muted)}
 .dev .acts{display:flex;gap:8px}.dev .acts .act{flex:1;min-height:44px;font-size:15px}
+/* Wave 9 (Kevin 2026-12-12, #2618): every save, manual and auto, shows the game at that save on the left of its card
+   (.shot), fading into a dark band (.fade) behind the date and time. No slot numbers or names: a save is its time. */
+.sv,.shotrow,.dev{isolation:isolate}
+.shotrow{position:relative}
+:is(.sv,.shotrow,.dev)>.shot{position:absolute;left:0;top:0;width:var(--shot-w,56%);height:100%;object-fit:cover;z-index:-2;pointer-events:none;border-radius:inherit;
+  -webkit-mask-image:linear-gradient(90deg,#000 0,#000 34%,rgba(0,0,0,.5) 66%,transparent 100%);mask-image:linear-gradient(90deg,#000 0,#000 34%,rgba(0,0,0,.5) 66%,transparent 100%)}
+:is(.sv,.shotrow,.dev)>.fade{position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:linear-gradient(90deg,transparent 8%,rgba(15,14,22,.7) 30%,rgba(15,14,22,.44) 58%,transparent 86%)}
+:is(.sv,.shotrow,.dev) .grow{padding-left:var(--shot-pad,26%)}
+:is(.sv,.shotrow,.dev) :is(.t,.s){text-shadow:0 1px 2px rgba(0,0,0,.9),0 0 12px rgba(15,14,22,.85)}
+.sv.off>.shot{opacity:.5;filter:saturate(.35)}
+:is(.sv-big,.dev){--shot-w:62%;--shot-pad:30%}
+:is(.sv-big,.dev)>.shot{height:84px;-webkit-mask-image:linear-gradient(90deg,#000 0,#000 34%,rgba(0,0,0,.5) 66%,transparent 100%),linear-gradient(180deg,#000 50%,transparent);mask-image:linear-gradient(90deg,#000 0,#000 34%,rgba(0,0,0,.5) 66%,transparent 100%),linear-gradient(180deg,#000 50%,transparent);-webkit-mask-composite:source-in;mask-composite:intersect}
+:is(.sv-big,.dev)>.fade{bottom:auto;height:84px}
+:is(.sv-big,.dev) .top-l{min-height:52px}
+.sv-land{--shot-w:42%;--shot-pad:20%}
 .claim{display:flex;flex-direction:column;align-items:center;gap:18px;padding:12px 0 0;text-align:center}
 .claim .cover{width:100%;aspect-ratio:16/9}
 .score{font:700 56px/1 var(--display);font-variant-numeric:tabular-nums;letter-spacing:-.01em}
@@ -85,13 +100,13 @@
 </div>
 <div class="sy-body">
 <div class="dev">
-<div class="top-l"><span class="ua owner" style="width:44px;height:44px;border-radius:14px"><svg viewBox="0 0 48 48" width="26" height="26" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="11" y="4" width="26" height="19" rx="3"></rect><rect x="11" y="25" width="26" height="19" rx="3"></rect><path d="M17 31v6M14 34h6"></path></svg></span><div class="grow"><div class="t">From Kevin's Flip</div><div class="s">Slot 1 · Today, 08:12 · v14</div></div></div>
+<img class="shot" src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><span class="fade" aria-hidden="true"></span><div class="top-l"><div class="grow"><div class="t">From Kevin's Flip</div><div class="s">Today, 08:12 · v14</div></div></div>
 <div class="acts"><button class="act">Dismiss</button><button class="act go">Use</button></div>
 </div>
 <div class="ulist">
-<div class="u"><div class="grow"><div class="t" style="font-size:16px">Auto save</div><div class="s">Today, 07:40 · v14</div></div><button class="act go" style="min-height:40px">Load</button></div>
-<div class="u"><div class="grow"><div class="t" style="font-size:16px">Slot 1</div><div class="s">Yesterday, 21:05 · v14</div></div><button class="act go" style="min-height:40px">Load</button></div>
-<div class="u"><div class="grow"><div class="t" style="font-size:16px">Slot 2</div><div class="s">Mon, 18:22 · v13</div></div><button class="act go" style="min-height:40px">Load</button></div>
+<div class="u shotrow"><img class="shot" src="/_blob/872297a93885b712cae462724579bd64" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><div class="t" style="font-size:16px">Today, 07:40</div><div class="s">Auto save · v14</div></div><button class="act go" style="min-height:40px">Load</button></div>
+<div class="u shotrow"><img class="shot" src="/_blob/846b7bcff6d10e45d6296458c240c867" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><div class="t" style="font-size:16px">Yesterday, 21:05</div><div class="s">v14</div></div><button class="act go" style="min-height:40px">Load</button></div>
+<div class="u shotrow"><img class="shot" src="/_blob/e53607da92b7d30a4a5d9f5b91e12059" alt=""><span class="fade" aria-hidden="true"></span><div class="grow"><div class="t" style="font-size:16px">Mon, 18:22</div><div class="s">v13</div></div><button class="act go" style="min-height:40px">Load</button></div>
 </div>
 </div>
 </div>

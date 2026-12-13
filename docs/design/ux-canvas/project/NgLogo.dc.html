@@ -10,78 +10,104 @@
 <body>
 <x-dc>
 <helmet>
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;family=Lilita+One&amp;family=Cinzel+Decorative:wght@900&amp;family=Bungee&amp;family=Luckiest+Guy&amp;display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&amp;family=Nunito:wght@600;700;800&amp;family=Lilita+One&amp;family=Cinzel+Decorative:wght@900&amp;family=Luckiest+Guy&amp;display=swap" rel="stylesheet">
 <style>body{margin:0;background:#0f0e16}a{color:#74c8ed}a:hover{color:#f2ead6}
-/* Logo step (core #2590): logo options made from the game's title and the picked look; the pick becomes the game's
-   logoUrl on its cover, loading screen and detail view. The first option ships if nobody picks. */
-.lg-cover{position:relative;overflow:hidden;background:#000}
-.lg-cover>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.lg-cover .shade{position:absolute;inset:0;background:linear-gradient(to top,rgba(11,10,7,.78),rgba(11,10,7,.2) 55%,rgba(11,10,7,.35))}
-.lg-cover .lgo{position:absolute;inset:0;display:grid;place-items:center;padding:12px}
+/* Logo step (core #2590): the pick becomes the game's logoUrl on its cover, loading screen and detail view. The first
+   generated logo ships if nobody picks. */
 .lgo-t{display:block;text-align:center;line-height:.92;paint-order:stroke fill;white-space:nowrap}
 .lgo-t span{display:block}
 .lgo-t.a{font-family:'Lilita One',sans-serif;color:#ffbf32;-webkit-text-stroke:.16em #3b2208;text-shadow:0 .08em 0 #3b2208,0 .14em .2em rgba(0,0,0,.55)}
 .lgo-t.a span+span{color:#ff9133}
-.lgo-t.b{font-family:'Cinzel Decorative',serif;font-weight:900;color:#f6e7bf;-webkit-text-stroke:.1em #4a3412;text-shadow:0 .06em 0 #2a1d0a,0 .12em .24em rgba(0,0,0,.6);letter-spacing:.02em}
-.lgo-t.b span+span{font-size:.72em;color:#ffcf6b}
-.lgo-t.c{font-family:'Bungee',sans-serif;color:#6fd6b4;-webkit-text-stroke:.14em #0f2a33;text-shadow:0 .09em 0 #0f2a33,0 .14em .22em rgba(0,0,0,.55)}
-.lgo-t.c span:first-child{font-size:.7em;color:#f2ead6}
 .lgo-t.d{font-family:'Luckiest Guy',sans-serif;color:#eca2b8;-webkit-text-stroke:.15em #3a1636;text-shadow:0 .08em 0 #3a1636,0 .14em .22em rgba(0,0,0,.55);letter-spacing:.03em}
 .lgo-t.d span+span{color:#ffbf32}
-.lg-opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.lg-opt{position:relative;display:block;padding:0;border:0;border-radius:18px;overflow:hidden;aspect-ratio:3/2;background:#1a1824;color:var(--ink);
-  border:1px solid;border-color:rgba(255,255,255,.16) rgba(0,0,0,.4) rgba(255,255,255,.12) rgba(0,0,0,.4);box-shadow:0 4px 12px rgba(0,0,0,.25)}
-.lg-opt>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.32;filter:blur(2px) saturate(1.1)}
-.lg-opt .lgo{position:absolute;inset:0;display:grid;place-items:center;padding:8px}
-.lg-opt[aria-pressed="true"]{box-shadow:0 0 0 3px var(--acc),0 10px 26px -10px var(--acc)}
-.lg-opt .chk{position:absolute;right:8px;top:8px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:var(--acc);color:var(--acc-ink);opacity:0}
-.lg-opt[aria-pressed="true"] .chk{opacity:1}
-.lg-opt .ai{position:absolute;left:8px;bottom:8px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(15,14,22,.78);color:var(--ink)}
-.lg-title{display:flex;align-items:center;gap:6px;height:56px;padding:0 6px 0 16px}
-.lg-title input{flex:1;min-width:0;height:100%;border:0;background:transparent;outline:none;color:var(--ink);font:600 19px var(--display)}
+/* Kevin 12-12: the logo has its own chat. Describe it, optionally send fonts liked and disliked from the catalogue, and
+   image generation draws every logo on a transparent background (the checkerboard), marked AI-generated. */
+.lg-prev{border-radius:22px;overflow:hidden;background:repeating-conic-gradient(#2b2836 0 25%,#1f1d28 0 50%) 0 0/22px 22px}
+.lg-prev .lgo{position:absolute;inset:0;display:grid;place-items:center;padding:12px}
+.lg-thread{gap:10px}
+.lg-history{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:safe flex-end;overflow:auto}
+.lg-me{display:flex;flex-direction:column;gap:8px}
+.fchips{display:flex;flex-wrap:wrap;gap:6px}
+.fchip{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border-radius:15px;background:rgba(29,27,22,.16);color:var(--dark)}
+.lg-a{width:84%;max-width:84%;padding:8px}
+.lg-gen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.lg-opt{position:relative;display:block;padding:0;border:0;border-radius:14px;overflow:hidden;height:96px;background:repeating-conic-gradient(#2b2836 0 25%,#1f1d28 0 50%) 0 0/14px 14px;color:var(--ink)}
+.lg-opt .lgo{position:absolute;inset:0;display:grid;place-items:center;padding:6px}
+.lg-opt[aria-pressed="true"]{box-shadow:inset 0 0 0 3px var(--acc)}
+.ai{position:absolute;left:8px;bottom:8px;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:rgba(15,14,22,.78);color:var(--ink)}
+.lg-compose{display:flex;align-items:flex-end;gap:8px}.lg-compose .lg-fonts{width:52px;height:52px;flex:none}
+.lg-foot{display:flex;align-items:center;gap:10px}
+.lg-font-picker{position:absolute;inset:0;display:grid;place-items:center;padding:16px}
+.lg-font-picker form{width:min(100%,360px);display:grid;gap:12px;padding:20px}
 /* landscape and desktop */
-.lg-land .lg-cover{position:absolute;left:14px;top:76px;bottom:14px;width:360px;border-radius:22px}
-.lg-desk .lg-cover{border-radius:28px}
+.lg-desk .lg-prev{border-radius:28px}
+.lg-land .lg-opt{height:64px}.lg-desk .lg-opt{height:130px}
 </style>
 </helmet>
 <div class="{{rootCls}}" style="{{rootStyle}}">
 <div class="glows" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+<div inert="{{chatInert}}">
 <div class="top" style="{{topStyle}}"><a class="gb round" href="NgFonts.dc.html" aria-label="Back"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"></path></svg></a><div style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:8px"><h1 class="h1" style="font-size:24px;line-height:1.1">Logo</h1><div class="dots" aria-label="Step 10 of 11"><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="done"></i><i class="on"></i><i></i></div></div><span style="width:44px;flex:none"></span></div>
 
 <sc-if value="{{isPhone}}" hint-placeholder-val="{{ true }}">
-<div class="pane lg-cover" style="position:absolute;left:14px;right:14px;top:100px;height:224px;border-radius:22px"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt=""><div class="shade"></div><div class="lgo"><span class="{{chosen.cls}}" style="font-size:48px" role="img" aria-label="{{chosen.label}}"><span>{{w1}}</span><span>{{w2}}</span></span></div></div>
-<div style="position:absolute;left:14px;right:14px;top:338px;display:flex;flex-direction:column;gap:12px">
-<div class="gf lg-title"><input type="text" value="{{title}}" aria-label="Game title" onChange="{{retitle}}"><button class="fb ic" aria-label="New logo options" onClick="{{reroll}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"></path></svg></button></div>
-<div class="lg-opts" role="group" aria-label="Logo options">
-<sc-for list="{{opts}}" as="o" hint-placeholder-count="4"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt=""><span class="lgo"><span class="{{o.cls}}" style="font-size:25px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span><span class="chk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></button></sc-for>
+<div class="pane lg-prev" style="position:absolute;left:14px;right:14px;top:100px;height:190px"><div class="lgo"><span class="{{chosen.cls}}" style="font-size:46px" role="img" aria-label="{{chosen.label}}"><span>{{w1}}</span><span>{{w2}}</span></span></div><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></div>
+<div style="position:absolute;left:12px;right:12px;top:306px;bottom:96px;display:flex;flex-direction:column;gap:22px">
+<div class="lg-history"><div class="thread lg-thread">
+<div class="msg me lg-me"><span>Chunky storybook letters, warm orange and gold</span><span class="fchips"><sc-if value="{{hasLikedFont}}" hint-placeholder-val="{{true}}"><span class="fchip"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Like" role="img"><path d="M7 10v11H4V10zM7 10l4-7a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.3 21H7"></path></svg><span>{{likedFont}}</span></span></sc-if><sc-if value="{{hasDislikedFont}}" hint-placeholder-val="{{true}}"><span class="fchip"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Dislike" role="img"><path d="M17 14V3h3v11zM17 14l-4 7a2.5 2.5 0 0 1-2.5-2.5V15H5.3a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 6.7 3H17"></path></svg><span>{{dislikedFont}}</span></span></sc-if></span></div>
+<div class="msg a lg-a"><span class="lg-gen" role="group" aria-label="Generated logos"><sc-for list="{{opts}}" as="o" hint-placeholder-count="2"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}"><span class="lgo"><span class="{{o.cls}}" style="font-size:{{thumbPx}}px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></button></sc-for></span></div>
 </div>
 </div>
-<div style="position:absolute;left:14px;right:14px;bottom:26px;display:flex;align-items:center;gap:10px"><button class="gb" style="height:56px;padding:0 22px">Skip</button><a class="gb acc" href="NgSoundA.dc.html" style="flex:1;height:56px" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
+<div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}" ref="{{fontButtonRef}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
+</div>
+<div style="position:absolute;left:14px;right:14px;bottom:26px"><div class="lg-foot"><button class="gb" style="height:56px;padding:0 22px">Skip</button><a class="gb acc" href="NgSoundA.dc.html" style="flex:1;height:56px" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
+</div>
 </sc-if>
 
 <sc-if value="{{isLand}}" hint-placeholder-val="{{ false }}">
-<div class="pane lg-cover"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt=""><div class="shade"></div><div class="lgo"><span class="{{chosen.cls}}" style="font-size:52px" role="img" aria-label="{{chosen.label}}"><span>{{w1}}</span><span>{{w2}}</span></span></div></div>
-<div style="position:absolute;left:390px;right:14px;top:76px;bottom:14px;display:flex;flex-direction:column;gap:10px">
-<div class="gf lg-title" style="height:48px"><input type="text" value="{{title}}" aria-label="Game title" onChange="{{retitle}}"><button class="fb ic" aria-label="New logo options" onClick="{{reroll}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"></path></svg></button></div>
-<div style="flex:1;min-height:0;display:flex;gap:10px">
-<div class="lg-opts" role="group" aria-label="Logo options" style="flex:1;gap:8px">
-<sc-for list="{{opts}}" as="o" hint-placeholder-count="4"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}" style="aspect-ratio:auto;height:96px"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt=""><span class="lgo"><span class="{{o.cls}}" style="font-size:20px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span><span class="chk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></button></sc-for>
+<div class="pane lg-prev" style="position:absolute;left:14px;top:76px;bottom:14px;width:360px"><div class="lgo"><span class="{{chosen.cls}}" style="font-size:48px" role="img" aria-label="{{chosen.label}}"><span>{{w1}}</span><span>{{w2}}</span></span></div><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></div>
+<div style="position:absolute;left:390px;right:14px;top:76px;bottom:14px;display:flex;flex-direction:column;gap:8px">
+<div class="lg-history"><div class="thread lg-thread">
+<div class="msg me lg-me"><span>Chunky storybook letters, warm orange and gold</span><span class="fchips"><sc-if value="{{hasLikedFont}}" hint-placeholder-val="{{true}}"><span class="fchip"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Like" role="img"><path d="M7 10v11H4V10zM7 10l4-7a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.3 21H7"></path></svg><span>{{likedFont}}</span></span></sc-if><sc-if value="{{hasDislikedFont}}" hint-placeholder-val="{{true}}"><span class="fchip"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Dislike" role="img"><path d="M17 14V3h3v11zM17 14l-4 7a2.5 2.5 0 0 1-2.5-2.5V15H5.3a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 6.7 3H17"></path></svg><span>{{dislikedFont}}</span></span></sc-if></span></div>
+<div class="msg a lg-a"><span class="lg-gen" role="group" aria-label="Generated logos"><sc-for list="{{opts}}" as="o" hint-placeholder-count="2"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}"><span class="lgo"><span class="{{o.cls}}" style="font-size:{{thumbPx}}px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></button></sc-for></span></div>
 </div>
-<div style="display:flex;flex-direction:column;gap:10px;justify-content:flex-end"><button class="gb" style="height:52px;padding:0 18px">Skip</button><a class="gb acc" href="NgSoundA.dc.html" style="height:96px;width:76px" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
 </div>
+<div style="display:flex;align-items:flex-end;gap:8px"><div style="flex:1;min-width:0"><div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}" ref="{{fontButtonRef}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
+</div><a class="gb acc" href="NgSoundA.dc.html" style="height:52px;width:64px;flex:none" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
 </div>
 </sc-if>
 
 <sc-if value="{{isDesk}}" hint-placeholder-val="{{ false }}">
-<div style="position:absolute;left:50%;top:120px;width:1120px;margin-left:-560px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px">
-<div class="pane lg-cover" style="height:620px"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt=""><div class="shade"></div><div class="lgo"><span class="{{chosen.cls}}" style="font-size:96px" role="img" aria-label="{{chosen.label}}"><span>{{w1}}</span><span>{{w2}}</span></span></div></div>
-<div style="display:flex;flex-direction:column;gap:16px">
-<div class="gf lg-title"><input type="text" value="{{title}}" aria-label="Game title" onChange="{{retitle}}"><button class="fb ic" aria-label="New logo options" onClick="{{reroll}}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.3-4.9L4 8M4 4v4h4M4 13a8 8 0 0 0 14.3 4.9L20 16M20 20v-4h-4"></path></svg></button></div>
-<div class="lg-opts" role="group" aria-label="Logo options" style="gap:16px">
-<sc-for list="{{opts}}" as="o" hint-placeholder-count="4"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}"><img src="/_blob/ea050f349c381e13fd18f91eef34fe1c" alt=""><span class="lgo"><span class="{{o.cls}}" style="font-size:34px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span><span class="chk" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"></path></svg></span></button></sc-for>
+<div style="position:absolute;left:50%;top:120px;width:1120px;margin-left:-560px;height:700px;display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:32px">
+<div class="pane lg-prev" style="height:620px"><div class="lgo"><span class="{{chosen.cls}}" style="font-size:96px" role="img" aria-label="{{chosen.label}}"><span>{{w1}}</span><span>{{w2}}</span></span></div><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></div>
+<div style="display:flex;flex-direction:column;gap:14px;min-height:0">
+<div class="lg-history"><div class="thread lg-thread">
+<div class="msg me lg-me"><span>Chunky storybook letters, warm orange and gold</span><span class="fchips"><sc-if value="{{hasLikedFont}}" hint-placeholder-val="{{true}}"><span class="fchip"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Like" role="img"><path d="M7 10v11H4V10zM7 10l4-7a2.5 2.5 0 0 1 2.5 2.5V9h5.2a2 2 0 0 1 2 2.3l-1.4 8A2 2 0 0 1 17.3 21H7"></path></svg><span>{{likedFont}}</span></span></sc-if><sc-if value="{{hasDislikedFont}}" hint-placeholder-val="{{true}}"><span class="fchip"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-label="Dislike" role="img"><path d="M17 14V3h3v11zM17 14l-4 7a2.5 2.5 0 0 1-2.5-2.5V15H5.3a2 2 0 0 1-2-2.3l1.4-8A2 2 0 0 1 6.7 3H17"></path></svg><span>{{dislikedFont}}</span></span></sc-if></span></div>
+<div class="msg a lg-a"><span class="lg-gen" role="group" aria-label="Generated logos"><sc-for list="{{opts}}" as="o" hint-placeholder-count="2"><button class="lg-opt" aria-pressed="{{o.on}}" aria-label="{{o.label}}" onClick="{{o.pick}}"><span class="lgo"><span class="{{o.cls}}" style="font-size:{{thumbPx}}px" aria-hidden="true"><span>{{w1}}</span><span>{{w2}}</span></span></span><span class="ai" role="img" aria-label="AI-generated"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.8 4.7 4.7 1.8-4.7 1.8L12 16l-1.8-4.7-4.7-1.8 4.7-1.8z"></path></svg></span></button></sc-for></span></div>
 </div>
-<div style="margin-top:auto;display:flex;align-items:center;gap:12px"><button class="gb" style="height:56px;padding:0 26px">Skip</button><a class="gb acc" href="NgSoundA.dc.html" style="flex:1;height:56px" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
 </div>
+<div class="lg-compose"><button type="button" class="gb round lg-fonts" aria-label="Fonts from the catalogue" onClick="{{openFonts}}" ref="{{fontButtonRef}}"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19 8.5 5h1L15 19M5 14h7.5"></path><path d="M16.5 11.5a2.8 2.8 0 1 1 0 5.6 2.8 2.8 0 0 1 0-5.6zM19.3 10.5V19"></path></svg></button><div style="flex:1;min-width:0"><dc-import name="ChatComposer" placeholder="Describe your logo" hint-size="100%,auto"></dc-import></div></div>
+<div class="lg-foot" style="margin-top:4px"><button class="gb" style="height:56px;padding:0 22px">Skip</button><a class="gb acc" href="NgSoundA.dc.html" style="flex:1;height:56px" aria-label="Next"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg></a></div>
+</div>
+</div>
+</sc-if>
+</div>
+<sc-if value="{{choosingFonts}}" hint-placeholder-val="{{false}}">
+<div class="lg-font-picker">
+<div class="scrim" aria-hidden="true"></div>
+<form class="pane strong" role="dialog" aria-modal="true" aria-labelledby="logo-font-title" onSubmit="{{attachFonts}}" onKeyDown="{{fontKeys}}">
+<h2 class="h2" id="logo-font-title">Fonts from the catalogue</h2>
+<label class="field">Like
+<select class="input" name="like" ref="{{initLikedFont}}">
+<option>None</option><option>Lilita One</option><option>Cinzel Decorative</option><option>Luckiest Guy</option>
+</select>
+</label>
+<label class="field">Dislike
+<select class="input" name="dislike" ref="{{initDislikedFont}}">
+<option>None</option><option>Lilita One</option><option>Cinzel Decorative</option><option>Luckiest Guy</option>
+</select>
+</label>
+<div class="lg-foot"><button class="gb" type="button" onClick="{{closeFonts}}">Cancel</button><button class="gb acc" type="submit">Add to chat</button></div>
+</form>
 </div>
 </sc-if>
 </div>
@@ -96,11 +122,17 @@ class Component extends DCLogic {
     var words = title.trim().split(/\s+/);
     var w1 = words.length > 1 ? words.slice(0, Math.ceil(words.length / 2)).join(' ') : title;
     var w2 = words.length > 1 ? words.slice(Math.ceil(words.length / 2)).join(' ') : '';
-    var styles = s.roll ? ['c', 'd', 'a', 'b'] : ['a', 'b', 'c', 'd'];
+    var styles = ['a', 'd'];
     var pick = s.pick != null ? s.pick : 0;
     var opts = styles.map(function (k, i) {
-      return { cls: 'lgo-t ' + k, on: i === pick ? 'true' : 'false', label: 'Logo option ' + (i + 1), pick: function () { self.setState({ pick: i }); } };
+      return { cls: 'lgo-t ' + k, on: i === pick ? 'true' : 'false', label: 'Generated logo ' + (i + 1), pick: function () { self.setState({ pick: i }); } };
     });
+    var likedFont = s.likedFont || 'Lilita One';
+    var dislikedFont = s.dislikedFont || 'Cinzel Decorative';
+    function finishFonts(fonts) {
+      self.restoreFontFocus = true;
+      self.setState(Object.assign({ choosingFonts: false }, fonts));
+    }
     var dims = { phone: [390, 844], landscape: [844, 390], desktop: [1440, 900] }[layout];
     return {
       rootCls: 'g cat rim' + (layout === 'landscape' ? ' lg-land' : '') + (layout === 'desktop' ? ' lg-desk wide' : ''),
@@ -108,8 +140,25 @@ class Component extends DCLogic {
       topStyle: layout === 'desktop' ? 'align-items:center;height:96px;padding:24px 40px 0' : (layout === 'landscape' ? 'align-items:center;height:66px;padding:10px 14px 0' : 'align-items:center;height:84px;padding:14px 14px 0 14px'),
       isPhone: layout === 'phone', isLand: layout === 'landscape', isDesk: layout === 'desktop',
       title: title, w1: w1, w2: w2, opts: opts, chosen: { cls: opts[pick].cls, label: title + ' logo' },
-      retitle: function (e) { self.setState({ title: e.target.value }); },
-      reroll: function () { self.setState({ roll: !s.roll, pick: 0 }); }
+      likedFont: likedFont, dislikedFont: dislikedFont, hasLikedFont: likedFont !== 'None', hasDislikedFont: dislikedFont !== 'None',
+      choosingFonts: !!s.choosingFonts, chatInert: s.choosingFonts ? '' : null,
+      openFonts: function () { self.setState({ choosingFonts: true }); },
+      closeFonts: function () { finishFonts(); },
+      fontButtonRef: function (el) {
+        if (self.restoreFontFocus) {
+          self.restoreFontFocus = false;
+          el.focus();
+        }
+      },
+      initLikedFont: function (el) { el.value = likedFont; el.focus(); },
+      initDislikedFont: function (el) { el.value = dislikedFont; },
+      fontKeys: function (e) { if (e.key === 'Escape') finishFonts(); },
+      attachFonts: function (e) {
+        e.preventDefault();
+        var form = e.currentTarget.elements;
+        finishFonts({ likedFont: form.like.value, dislikedFont: form.dislike.value });
+      },
+      thumbPx: layout === 'desktop' ? 30 : (layout === 'landscape' ? 18 : 22)
     };
   }
 }

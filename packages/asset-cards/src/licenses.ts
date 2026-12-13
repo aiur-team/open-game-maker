@@ -23,6 +23,8 @@ export type LicenseRow = {
   license_text_sha256?: string;
   /** Omitted = unconfirmed: the strict default basis applies (C3 §5). */
   confirmed?: { by: 'kevin'; on: string };
+  /** Kevin's explicit confirmation that this licence allows copies on his own devices. */
+  personal_devices?: { by: 'kevin'; on: string; quote: string };
 };
 
 const ALL_USES: Use[] = ['in-game', 'placeholder', 'derive-layout', 'style-reference', 'vision-input'];
@@ -170,6 +172,14 @@ export const LICENSES: LicenseRow[] = [
     confirmed: { by: 'kevin', on: '2026-11-28' },
   },
   {
+    id: 'LicenseRef-Pixabay-Content-License',
+    aliases: [],
+    ceiling: { uses: ['in-game'], audience: 'private', redistribution: 'in-build', attribution: null },
+    processing: 'local-only',
+    ref: 'https://pixabay.com/service/license-summary/',
+    note: 'No standalone distribution. Handheld decision D23 provisionally allows the reviewed Blobs soundtrack in personal builds.',
+  },
+  {
     id: 'LicenseRef-smallscaleint-itch',
     aliases: ['smallscaleint-itch'],
     ceiling: { uses: PIXEL_USES, audience: 'private', redistribution: 'in-build', attribution: null },
@@ -236,6 +246,19 @@ export const LICENSES: LicenseRow[] = [
     processing: 'local-only',
     ref: 'none',
     note: 'No licence found: the strict default basis only.',
+  },
+  {
+    id: 'OFL-1.1',
+    aliases: [],
+    ceiling: {
+      uses: ALL_USES,
+      audience: 'public',
+      redistribution: 'free',
+      attribution: 'Keep the font copyright notice and the SIL Open Font License',
+    },
+    processing: 'any',
+    ref: 'https://openfontlicense.org/open-font-license-official-text/',
+    note: 'Fonts may be bundled with software under the OFL. No sale by itself or reserved names for modified fonts without permission.',
   },
 ];
 
