@@ -17,9 +17,10 @@ Order: **installed packs → free online packs → variants of what we have → 
 ## Search what we have
 
 Use `gm assets search <words> --allowed` in a game workspace and `gm assets info <id>` to inspect provenance and rights.
-The same search returns **tools** (kind `tool`: code libraries, shaders, generators, techniques such as `xprite-phase`
-for snow on pixel art), so search the effect or look in plain words (`gm assets search snow`) before drawing or coding
-it, and add `--kind tool --use all` to see tools whose licence nobody has confirmed yet. Name in the workpad what the
+Also run a separate `gm assets search <words> --kind tool` for **tools** (code libraries, shaders, generators and
+techniques such as `xprite-phase` for snow on pixel art) before drawing or coding. Tool discovery does not authorize
+using an item outside the game's allowlist; check its rights and the ticket's permission before adopting it. Add
+`--use all` to see tools whose licence nobody has confirmed yet. Name in the workpad what the
 search found, packs and tools, or that nothing fit (preference
 [resources-before-scratch](https://github.com/its-everdred/open-game-maker/blob/main/preferences/resources-before-scratch.json)).
 Compare suitable packs privately; never ask the creator to choose a library or tileset. Use `gm assets sheet <id> --out

@@ -240,6 +240,7 @@ gm check static [--json]
 gm check hooks [--json]
 gm check controls [--json]
 gm check portable [--profile <profile>] [--json]
+gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
 gm check audio --file <audio-file> [--json]
@@ -326,6 +327,18 @@ canvas drawing contains no controller; inspect the game as part of visual review
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
 source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
 `ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
+
+`gm verify profile deck --game blobs` runs `qa/journeys/profile-deck.json` from the local game checkout against its built
+`dist/`. Author a solo QA journey with gamepad input and assertions about what happens after the input. The profile
+sets the viewports, pad mapping, CPU rate, and network state. Deck runs in both Chromium network states, with access
+limited to the installed build and its capture shell. Use `--dist <dir>` to verify a profile-specific build and
+`--standalone` for a self-contained build. Mini disables WebGL and loads `gm-mini-prelude.js` from the build when
+present. Use `--mini-shim <file>` to supply the browser prelude explicitly.
+
+The command writes screenshots and `profile-report.json` under `shots/profile/<profile>/`, or in `--out`. The report
+records each step, the smallest observed glyph, the sampled peak working set, and the bundle size. Provisional profile
+budgets warn at their nominal limit and fail at 1.25 times that limit. A stricter budget declared by the game is a hard
+cap. Use `--json` to return the report on stdout.
 
 `gm check` also rejects game descriptions longer than 30 characters or containing a line break. The CLI and internal
 operator registration check the local game manifest when present. Creator registration validates a supplied
@@ -971,6 +984,8 @@ Matching collection cards remain searchable; the catalogue API marks them with `
 `--rights` filters effective rights as `cc0`, `credit`, `in-game`, or `no-ai` (neither style-reference nor vision-input use). `--pack`, `--style`, `--license`, and `--ai-generated` filter the shared catalogue index, inside or outside a game repo.
 `--tag use:tabletop` keeps assets from packs curation tagged for that use (`packages/asset-cards/data/pack-tags.json`),
 across every style; `gm assets facets` counts them under `tag`.
+Catalogue-only flags (`--pack`, `--style`, `--license`, `--tag`, `--rights`, `--ai-generated`) cannot be combined
+with specialist card filters such as `--kind tool/library`; the command reports an error instead of ignoring them.
 
 `--set` restricts results to one exact curated compatibility set, such as `smallscaleint`. Inside a game repository,
 the lockfile's family and compatible sets still apply unless the existing `--any-family --reason` escape is used.
@@ -1037,6 +1052,15 @@ included every pack is. Excludes always win. A pack's artist, styles and sub-pac
 (`artist`, falling back to the vendor; `styles` plus its style-family set; `subpacks` as `<pack>/<folder>`).
 `gm assets search` inside a game, or with `--game <slug>` from anywhere in the workspace, returns only in-scope assets;
 `--any-scope --reason "<why>"` searches outside it and logs the exception. `--allowed` searches the allowlist instead.
+Tool cards can also be discovered when the game selects art packs without selecting the `ogm-tools` collection.
+The game's style family and tool exclusions still apply; a selected art-pack set does not exclude tools that work on
+that set. Selecting tool sub-packs keeps their usual scope rules, and `--allowed` still requires an allowlisted tool.
+Explicit style and family filters match a tool's declared styles and its scalar catalogue family. An unspecified or
+`any` style is compatible with every game's family; a multi-style tool whose scalar family is `any` also remains under
+`any` for existing filters. Full catalogue API rows expose declared families in `toolStyles` when available.
+Readable catalogue snapshots with an older tool projection refresh in the background. Until refreshed, recovered
+tool capabilities may be missing and cards with unknown compatibility stay out of game-family matches.
+`gm packs index` can rebuild the snapshot immediately.
 
 ## Reference and vendor game assets
 

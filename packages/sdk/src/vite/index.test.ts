@@ -290,7 +290,7 @@ describe('scenery build integration', () => {
     const files: Record<string, string> = {};
     gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({
       emitFile(file) {
-        files[file.fileName] = file.source;
+        files[file.fileName] = String(file.source);
         return file.fileName;
       },
     });
@@ -309,7 +309,7 @@ describe('scenery build integration', () => {
     manifest.capabilities.push('scenery');
     gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({
       emitFile(file) {
-        files[file.fileName] = file.source;
+        files[file.fileName] = String(file.source);
         return file.fileName;
       },
     });
@@ -325,7 +325,7 @@ describe('scenery build integration', () => {
     const first = Object.keys(result.entities)[0];
     gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({
       emitFile(file) {
-        files[file.fileName] = file.source;
+        files[file.fileName] = String(file.source);
         return file.fileName;
       },
     });
@@ -333,7 +333,7 @@ describe('scenery build integration', () => {
     rmSync(join(root, 'scenery.json'));
     gmBuildArtifacts({ manifest, designDir: design }).generateBundle.call({
       emitFile(file) {
-        files[file.fileName] = file.source;
+        files[file.fileName] = String(file.source);
         return file.fileName;
       },
     });
@@ -363,7 +363,7 @@ describe('manifest sdk', () => {
     try {
       gmBuildArtifacts({ manifest, designDir: design, sdkVersion }).generateBundle.call({
         emitFile(file) {
-          files[file.fileName] = file.source;
+          files[file.fileName] = String(file.source);
           return file.fileName;
         },
       });

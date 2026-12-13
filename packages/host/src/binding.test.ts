@@ -105,6 +105,43 @@ it('reserves the face buttons for an explicitly mapped diamond during automatic 
   });
 });
 
+it('uses Select after the shoulders when a rig diamond reserves the face buttons', () => {
+  const set = { ...twoStick, buttons: ['attack', 'dodge', 'heal', 'charge', 'guard'].map(button) };
+  const { mapping } = bindControlSet({ set, actions: twoStickActions, explicit: { aim: 'faceDiamond' } });
+  expect(mapping).toEqual({
+    move: 'leftStick',
+    aim: 'faceDiamond',
+    attack: 'l1',
+    dodge: 'r1',
+    heal: 'l2',
+    charge: 'r2',
+    guard: 'select',
+  });
+});
+
+it.each([
+  { name: 'legacy', set: undefined },
+  { name: 'named', set: { ...twoStick, buttons: [button('attack')] } },
+])('gives a portable face button precedence over a rig diamond in $name controls', ({ set }) => {
+  const { mapping } = bindControlSet({
+    set,
+    actions: { move: 'stick', aim: 'stick', attack: 'button' },
+    explicit: { aim: 'faceDiamond' },
+    portablePad: { attack: 'east' },
+  });
+  expect(mapping).toEqual({ move: 'leftStick', aim: 'rightStick', attack: 'east' });
+});
+
+it('keeps legacy button defaults off a rig diamond alongside a portable shoulder binding', () => {
+  const { mapping } = bindControlSet({
+    set: undefined,
+    actions: { aim: 'stick', attack: 'button', dodge: 'button' },
+    explicit: { aim: 'faceDiamond' },
+    portablePad: { dodge: 'l1' },
+  });
+  expect(mapping).toEqual({ aim: 'faceDiamond', attack: 'r1', dodge: 'l1' });
+});
+
 it('reserves system positions and degrades when there are too many shoulder actions', () => {
   const set = { ...twoStick, buttons: ['dodge', 'heal', 'charge', 'guard', 'attack'].map(button) };
   const { mapping, degraded } = bindControlSet({ set, actions: twoStickActions, profile: miyoo });
