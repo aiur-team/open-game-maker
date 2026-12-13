@@ -143,8 +143,11 @@ describe('JobConversationModal', () => {
     );
     expect(document.querySelector('aiur-composer')).toBe(composer);
     expect(composer?.closest('[inert]')).not.toBeNull();
-    expect(within(drawer).getByRole('button', { name: 'Close model settings' })).toHaveFocus();
-    fireEvent.keyDown(drawer, { key: 'Escape' });
+    const closeSettings = within(drawer).getByRole('button', { name: 'Close model settings' });
+    expect(closeSettings).toHaveFocus();
+    expect(fireEvent.mouseDown(drawer.parentElement!)).toBe(false);
+    expect(closeSettings).toHaveFocus();
+    fireEvent.keyDown(closeSettings, { key: 'Escape' });
     expect(drawer).not.toBeInTheDocument();
     expect(trigger).toHaveFocus();
     expect(useConversation.getState().jobId).toBe('j_1');
@@ -200,7 +203,8 @@ describe('JobConversationModal', () => {
       sent = composer.send();
     });
     await waitFor(() => expect(mockFetch).toHaveBeenCalledWith('/api/v1/jobs', expect.anything()));
-    fireEvent.click(screen.getByRole('button', { name: 'Model and effort settings' }));
+    const trigger = screen.getByRole('button', { name: 'Model and effort settings' });
+    fireEvent.click(trigger);
 
     await act(async () => {
       finishAdmission(
@@ -221,7 +225,11 @@ describe('JobConversationModal', () => {
     expect(screen.getByRole('button', { name: 'Close model settings' })).toHaveFocus();
 
     fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
-    expect(screen.getByRole('dialog', { name: 'Out of Minerals' })).toHaveTextContent('Keep this request');
+    const notice = screen.getByRole('dialog', { name: 'Out of Minerals' });
+    expect(notice).toHaveTextContent('Keep this request');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+    expect(notice).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 
   it.each([

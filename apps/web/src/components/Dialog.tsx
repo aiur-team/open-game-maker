@@ -33,8 +33,12 @@ export function Dialog({
 
   useEffect(() => {
     const dialog = dialogRef.current;
+    // A closing dialog can restore focus between this dialog's render and its mount effect.
+    const invoker = invokerRef.current?.isConnected
+      ? invokerRef.current
+      : (document.activeElement as HTMLElement | null);
     (dialog?.querySelector<HTMLElement>(FOCUSABLE) ?? dialog)?.focus();
-    return () => invokerRef.current?.focus();
+    return () => invoker?.focus();
   }, []);
 
   const onKeyDown = (event: KeyboardEvent<HTMLElement>) => {
@@ -77,6 +81,9 @@ export function Dialog({
   return createPortal(
     <div
       className={backdropClassName}
+      onMouseDown={(event) => {
+        if (!closeOnBackdrop && event.target === event.currentTarget) event.preventDefault();
+      }}
       onClick={
         closeOnBackdrop
           ? (event) => {
