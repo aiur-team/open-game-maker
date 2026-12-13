@@ -322,6 +322,24 @@ quality down to off. The `gm-vfx` skill covers authoring effects by script and t
 
 Every screen but the title and live play shows the host Back. An open `createMenu` menu gets it by itself; pass `rootScreen: true` on the title and on a choice that is part of live play (an upgrade draft), where Back would end the run. For a screen drawn without `createMenu`, call `host.back?.set({ enabled: true, label: 'Back' })` and register its action with `host.back?.on(() => ...)`. Back runs those handlers while enabled, else the menu's `onBack`, else the host reloads the game at its title, leaving any room first. Declare screens no mode's tap path passes through in the manifest's `screens` (`{ id, tap }`) so `gm qa play-check` and conformance C12 walk them. Mark `root: true` on a path that ends on the title (past a splash screen).
 
+### Host text entry
+
+Use the host's letter grid for initials, player names and codes. It accepts controller, keyboard and touch input.
+
+```ts
+const initials = await host.textEntry?.open({ kind: 'initials', maxLength: 3 });
+if (initials != null) saveInitials(initials);
+```
+
+Choose `kind` from `initials`, `name` and `code`, and pass a `maxLength` from 1 to 256 Unicode code points. Initials and
+names use a QWERTY grid with Shift and Space. Name entry accepts hyphens and apostrophes from a physical keyboard. Code
+entry includes a number row. Pass `charset` to set the available keys and `initial` to prefill the entry. Declare the
+kinds your portable game uses in `portable.text`.
+
+Back deletes the last character and cancels an empty entry. Start accepts the current value. The host suspends the
+game's menu input while the grid has focus. Cancellation resolves to `null`. Hosts that lack text-entry support
+leave `host.textEntry` undefined.
+
 ### Editor developer panels
 
 A game may declare `editorPanels` in its manifest to expose supported editor picks. Each panel names

@@ -1,6 +1,6 @@
 import type { Tier } from '@ogm/contracts/assets';
 import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
-import type { GameManifest } from '@ogm/contracts/game';
+import type { GameManifest, TextEntryOptions } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 
@@ -9,14 +9,15 @@ import { bindControlSet, type PortablePad } from './binding.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
-import { profileFor } from './input-profile.js';
+import { matchProfile, profileFor } from './input-profile.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
+import { mountTextEntry } from './text-entry-view.js';
 import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
 import { configureOwnedDataFrame, ownedDataBuildApproved, type OwnedDataFrameLaunch } from './owned-data.js';
 
-type HostType = Exclude<HostToGame['t'], 'hello'>;
+type HostType = Exclude<HostToGame['t'], 'hello' | 'host.textEntry.result'>;
 type GameType = GameToHost['t'];
 type HostPayload<T extends HostType> = Extract<HostToGame, { t: T }>['payload'];
 type GamePayload<T extends GameType> = Extract<GameToHost, { t: T }>['payload'];
@@ -60,6 +61,8 @@ export interface GameFrameOptions {
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
+  /** A text prompt may wait for the player while the game is still starting. */
+  onTextEntryChange?: (open: boolean) => void;
   onAudioRelay?: (payload: AudioRelayPayload) => void;
   /** Play the game's sound on this AudioContext instead of inside the frame (#1636, #1668: on iPhone a game frame's own
    * Web Audio cannot start without a tap inside it). The games host's injected audio-output script mirrors the game's
@@ -209,6 +212,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   };
 
   let disposed = false;
+  let closeTextEntry: ((value: string | null) => void) | undefined;
+  let textEntryUsed = false;
   let keyframeTimer: ReturnType<typeof setInterval> | undefined;
   const dispose = () => {
     if (disposed) return;
@@ -216,6 +221,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     if (keyframeTimer) clearInterval(keyframeTimer);
     window.removeEventListener('message', observeFirstFrame);
     stopOwnedData?.();
+    closeTextEntry?.(null);
     audioOutput?.stop();
     gamepads.stop();
     overlay.dispose();
@@ -231,9 +237,17 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
     onFatal: dispose,
+    onTextEntry: (request, reply) => {
+      // Text entry is external to action-frame replay. The name or code may enter subsequent game state.
+      textEntryUsed = true;
+      recorder?.markNonReplayable();
+      if (keyframeTimer) clearInterval(keyframeTimer);
+      keyframeTimer = undefined;
+      openTextEntry(request, reply);
+    },
     hello: {
       protocol: SDK_PROTOCOL,
-      capabilities: [...new Set([...options.capabilities, 'haptics'])],
+      capabilities: [...new Set([...options.capabilities, 'haptics', 'host.textEntry'])],
       mode: options.mode,
       ...(options.startupHold ? { startupHold: true } : {}),
       build: options.build,
@@ -286,9 +300,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     });
   };
   const recordKeyframe = async () => {
-    if (!recorder) return;
+    if (!recorder || textEntryUsed) return;
     try {
       const value = await bridge.request('test.renderGameToText', {});
+      if (textEntryUsed) return;
       if (typeof value !== 'object' || value === null || !('tick' in value) || !('state' in value)) return;
       const snapshot = value as {
         tick: unknown;
@@ -346,6 +361,25 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   let legacySelfControls = false;
   let frameMode = options.mode;
   let controlLayout = 'gameplay';
+  const updateOverlayEnabled = () => overlay.setEnabled(!closeTextEntry && frameMode === 'play' && !legacySelfControls);
+
+  function openTextEntry(request: TextEntryOptions, reply: (value: string | null) => void): void {
+    if (closeTextEntry || disposed) return reply(null);
+    const profile = options.inputProfile ?? matchProfile(gamepads.primaryPadId() ?? '');
+    const confirm = profile?.confirm ?? (options.tier === 'mini' ? 'east' : 'south');
+    const view = mountTextEntry(wrapper, request, (value) => closeTextEntry?.(value), { confirm, gamepads });
+    if (!view) return reply(null);
+    overlay.setEnabled(false);
+    closeTextEntry = (value) => {
+      closeTextEntry = undefined;
+      view.dispose();
+      if (!disposed) updateOverlayEnabled();
+      options.onTextEntryChange?.(false);
+      reply(value);
+    };
+    options.onTextEntryChange?.(true);
+  }
+
   const updateGamepad = (contextChanged = false): void => {
     gamepads.setSystemButtons({
       // HX-01 calls a handheld's dedicated Menu its home button and reserves Start for pause on every profile.
@@ -378,9 +412,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
   bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold }) => {
-    if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
-    void recordKeyframe();
-    if (recorder && !keyframeTimer) keyframeTimer = setInterval(() => void recordKeyframe(), 10_000);
+    if (!textEntryUsed) {
+      if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
+      void recordKeyframe();
+      if (recorder && !keyframeTimer) keyframeTimer = setInterval(() => void recordKeyframe(), 10_000);
+    }
     sdkSignalsFrame = firstFrameSignal === true;
     if (!sdkSignalsFrame && pendingObservedFrame) firstFrame();
     const { touch: legacyTouch, ...inputs } = manifest.inputs;
@@ -397,7 +433,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     const touch = options.inputMapping?.touch ?? (sticks > 1 ? 'two-stick' : 'stick');
     /* The SDK can send controls during mount. A reload creates a fresh frame and overlay. */
     overlay.setInputs(inputs, touch);
-    overlay.setEnabled(frameMode === 'play' && !legacySelfControls);
+    updateOverlayEnabled();
     viewport.sendNow();
     settings.resend();
     options.onReady?.(normalizedManifest, marks, startupHold === true);
@@ -467,9 +503,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;
-      gamepads.setMode(mode);
       frameMode = mode;
-      overlay.setEnabled(mode === 'play' && !legacySelfControls);
+      gamepads.setMode(mode);
+      if (mode === 'edit') closeTextEntry?.(null);
+      updateOverlayEnabled();
     },
     setSettings: (value) => {
       haptics.setSettings(value);

@@ -249,7 +249,7 @@ describe('gm check assets', () => {
       const result = await gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], { cwd });
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [expect.objectContaining({ detail: expect.stringContaining(ORC) })],
       });
@@ -269,7 +269,7 @@ describe('gm check assets', () => {
       });
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toMatchObject({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: expect.arrayContaining([
           expect.objectContaining({ detail: expect.stringContaining(ORC) }),
@@ -286,7 +286,7 @@ describe('gm check assets', () => {
       const result = await gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], { cwd });
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [
           expect.objectContaining({ path: 'a', detail: expect.stringContaining('shipped assets could not be read') }),
@@ -309,7 +309,7 @@ describe('gm check assets', () => {
       });
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [
           expect.objectContaining({
@@ -378,7 +378,7 @@ describe('gm check assets', () => {
       writeFileSync(sourcePath, JSON.stringify({ ...source, status: 'rejected' }));
       const refused = await check();
       expect(refused.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(refused.out[0]!))).toMatchObject({
+      expect(artifactExportRightsSchema.parse(JSON.parse(refused.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [expect.objectContaining({ detail: expect.stringContaining(`Source ${WALL} could not be verified`) })],
       });
@@ -469,7 +469,7 @@ describe('gm check assets', () => {
       writeFileSync(sourcePath, JSON.stringify({ ...source, status: 'rejected' }));
       const result = await check();
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [
           expect.objectContaining({
@@ -611,7 +611,7 @@ describe('gm check assets', () => {
       const result = await gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], { cwd });
 
       expect(result.code).toBe(1);
-      expect(BoundaryVerdict.parse(JSON.parse(result.out[0]!))).toEqual({
+      expect(artifactExportRightsSchema.parse(JSON.parse(result.out[0]!))).toMatchObject({
         allowed: false,
         reasons: [
           expect.objectContaining({

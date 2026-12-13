@@ -5,6 +5,7 @@ import { join, relative } from 'node:path';
 import {
   INDEX_PATH,
   NO_USAGE,
+  TOOLS_PACK_MANIFEST,
   USED_IN_PATH,
   cardFileGroups,
   loadCatalog,
@@ -25,6 +26,7 @@ async function fingerprint(
 ): Promise<{ value: string; content: string; indexStamp: string; usage: string; newestChange: number }> {
   const content = createHash('sha256');
   const indexPath = join(root, INDEX_PATH);
+  const toolsManifest = join(root, TOOLS_PACK_MANIFEST);
   let stamp = '';
   let newestChange = 0;
   const usage = await usageState(root);
@@ -36,7 +38,7 @@ async function fingerprint(
       const info = await Promise.all(
         slice.map((file) =>
           stat(file).catch((error: NodeJS.ErrnoException) => {
-            if (error.code === 'ENOENT') return undefined;
+            if (error.code === 'ENOENT' || file === toolsManifest) return undefined;
             throw error;
           }),
         ),
@@ -47,7 +49,7 @@ async function fingerprint(
           stamp = indexStamp(value);
           continue;
         }
-        newestChange = Math.max(newestChange, value?.ctimeMs ?? Date.now());
+        newestChange = Math.max(newestChange, value?.ctimeMs ?? (slice[at] === toolsManifest ? 0 : Date.now()));
         content.update(
           `${relative(root, slice[at]!)}\0${value?.ino ?? 'missing'}\0${value?.mtimeMs ?? 0}\0${value?.ctimeMs ?? 0}\0${value?.size ?? 0}\n`,
         );
@@ -56,7 +58,10 @@ async function fingerprint(
   };
   await hashFiles([join(root, 'catalog.json'), indexPath]);
   for await (const group of cardFileGroups(root)) await hashFiles(group);
-  await hashFiles(current.packs.map((pack) => join(root, 'packs', pack.id, 'pack.json')));
+  // The optional tools manifest can add a pack that is absent from the current projection.
+  await hashFiles([
+    ...new Set([toolsManifest, ...current.packs.map((pack) => join(root, 'packs', pack.id, 'pack.json'))]),
+  ]);
   const base = await realpath(root);
   const roots = new Set(current.uncardedRoots);
   for (const key of trees.keys()) if (!roots.has(key)) trees.delete(key);
