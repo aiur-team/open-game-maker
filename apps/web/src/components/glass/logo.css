@@ -5,8 +5,7 @@
   overflow: hidden;
   display: grid;
   place-items: center;
-  background: repeating-conic-gradient(var(--ogm-ground-night-3) 0 25%, var(--ogm-ground-night-2) 0 50%) 0 0 /
-    var(--ogm-logo-checker-size) var(--ogm-logo-checker-size);
+  background: var(--ogm-component-logo-checkerboard) 0 0 / var(--ogm-logo-checker-size) var(--ogm-logo-checker-size);
 }
 
 .ogm-logo-preview {

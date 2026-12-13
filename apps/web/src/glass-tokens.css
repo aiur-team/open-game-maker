@@ -229,6 +229,10 @@
   --ogm-component-option-catalogue-font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   --ogm-component-option-catalogue-radius: 20px;
   --ogm-component-option-catalogue-blur: blur(16px) saturate(1.3);
+  --ogm-component-logo-checkerboard: repeating-conic-gradient(
+    var(--ogm-ground-night-3) 0 25%,
+    var(--ogm-ground-night-2) 0 50%
+  );
   --ogm-component-asset-browser-wave-shade: linear-gradient(to top, var(--ogm-ground-night), transparent);
   --ogm-component-font-preview-title-size: 44px;
   --ogm-component-font-preview-subtitle-size: 16px;
