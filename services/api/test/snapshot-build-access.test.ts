@@ -6,8 +6,9 @@ import * as layout from '@ogm/games-host/layout';
 import { getDesignRuntime } from '../src/design/routes.js';
 import { setAllowedRole } from '../src/auth/allow-list.js';
 import { collectBuildArtifact } from '../src/releases/gc.js';
+import { recordFailedRelease, recordReleaseCheck } from '../src/releases/release-check-store.js';
 import { signIn } from './auth-helpers.js';
-import { asUser, makeApp } from './helpers.js';
+import { asUser, INTERNAL_TOKEN, makeApp } from './helpers.js';
 import { ids, insertBuild, publish, setup } from './release-fixtures.js';
 
 const save = { saveSchemaVersion: 1, data: { room: 'boss-door', hp: 2 } };
@@ -240,7 +241,7 @@ describe('snapshot build access', () => {
     expect((await app.request(`/api/v1/games/${ids.game}/snapshots/${oldId}`, { headers })).status).toBe(404);
   });
 
-  it('reopens a playable captured build after main advances, without exposing a draft', async () => {
+  it.each(['delisting', 'failed build', 'failed release'])('reopens legacy captures until %s', async (kind) => {
     const { deps, source } = setup();
     insertBuild(deps, source, { id: ids.build });
     insertBuild(deps, source, { id: ids.build2 });
@@ -310,22 +311,23 @@ describe('snapshot build access', () => {
     expect(draftGrant.status).toBe(404);
     deps.db.update(schema.branches).set({ latestBuildId: ids.build2 }).where(eq(schema.branches.id, ids.main)).run();
 
-    const firstAfterUpdate = await app.request(`/api/v1/games/${ids.game}/snapshots`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        buildId: ids.build,
-        name: 'Still playing',
-        save,
-        snapshotPermit,
-        playingDesign: {
-          rev: 0,
+    const captureAfterUpdate = () =>
+      app.request(`/api/v1/games/${ids.game}/snapshots`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
           buildId: ids.build,
-          doc: { schemaVersion: 1, globals: { 'world.gravity': 9.8 }, entities: {} },
-        },
-      }),
-    });
-    expect(firstAfterUpdate.status).toBe(201);
+          name: 'Still playing',
+          save,
+          snapshotPermit,
+          playingDesign: {
+            rev: 0,
+            buildId: ids.build,
+            doc: { schemaVersion: 1, globals: { 'world.gravity': 9.8 }, entities: {} },
+          },
+        }),
+      });
+    expect((await captureAfterUpdate()).status).toBe(201);
     const tampered = await app.request(`/api/v1/games/${ids.game}/snapshots`, {
       method: 'POST',
       headers,
@@ -389,8 +391,11 @@ describe('snapshot build access', () => {
     expect(recaptured.status).toBe(201);
     const recapturedId = ((await recaptured.json()) as { id: string }).id;
     expect(
-      (await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design?snapshot=${recapturedId}`, { headers }))
-        .status,
+      (
+        await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design?snapshot=${recapturedId}`, {
+          headers,
+        })
+      ).status,
     ).toBe(200);
     const mismatched = await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design?snapshot=${forged}`, {
       headers,
@@ -411,11 +416,30 @@ describe('snapshot build access', () => {
       body: JSON.stringify({ gameId: ids.game, buildId: ids.build2, snapshotId: forged }),
     });
     expect(forgedGrant.status).toBe(404);
-    deps.db
-      .update(schema.games)
-      .set({ delistedAt: new Date().toISOString() })
-      .where(eq(schema.games.id, ids.game))
-      .run();
+    if (kind === 'failed build') {
+      recordReleaseCheck(deps, ids.build, 'failed');
+      expect((await captureAfterUpdate()).status).toBe(404);
+    } else if (kind === 'failed release') {
+      const first = await publish(app, ids.build);
+      expect(first.status).toBe(201);
+      const { id: releaseId } = (await first.json()) as { id: string };
+      const { sha256 } = deps.sqlite
+        .prepare<[string], { sha256: string }>(
+          'SELECT s.sha256 FROM releases r JOIN override_snapshots s ON s.id = r.snapshot_id WHERE r.id = ?',
+        )
+        .get(releaseId)!;
+      expect((await publish(app, ids.build2)).status).toBe(201);
+      deps.config.artifactReleaseGate = true;
+      expect((await app.request(designPath, { headers })).status).toBe(200);
+      recordFailedRelease(deps, releaseId, ids.build, sha256);
+      expect((await captureAfterUpdate()).status).toBe(404);
+    } else {
+      deps.db
+        .update(schema.games)
+        .set({ delistedAt: new Date().toISOString() })
+        .where(eq(schema.games.id, ids.game))
+        .run();
+    }
     const revoked = await app.request('/api/v1/artifacts/authorize', {
       method: 'POST',
       headers,
@@ -613,7 +637,7 @@ describe('snapshot build access', () => {
     ).toBe(404);
   });
 
-  it('revokes a captured design when rollback changes the release on the same build', async () => {
+  it.each(['manual rollback', 'failed release check'])('revokes a capture after %s on the same build', async (kind) => {
     const { deps, source } = setup();
     deps.config.artifactReleaseGate = true;
     insertBuild(deps, source, { id: ids.build });
@@ -656,7 +680,9 @@ describe('snapshot build access', () => {
         new Date().toISOString(),
       );
     deps.db.update(schema.branches).set({ headRev: 1 }).where(eq(schema.branches.id, ids.main)).run();
-    expect((await publish(app, ids.build)).status).toBe(201);
+    const second = await publish(app, ids.build);
+    expect(second.status).toBe(201);
+    const release2 = ((await second.json()) as { id: string }).id;
     const oldCapture = await app.request(`/api/v1/games/${ids.game}/snapshots`, {
       method: 'POST',
       headers,
@@ -675,20 +701,27 @@ describe('snapshot build access', () => {
         await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design?snapshot=${oldId}`, { headers })
       ).json(),
     ).toMatchObject({ doc: { globals: { 'world.gravity': 9.8 } } });
-    const response = await app.request(`/api/v1/games/${ids.game}/snapshots`, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({
-        buildId: ids.build,
-        name: 'Changed room',
-        save,
-        playingDesign: {
-          rev: 1,
+    const { snapshotPermit } = (await (
+      await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design`, { headers })
+    ).json()) as { snapshotPermit: string };
+    expect(snapshotPermit).toEqual(expect.any(String));
+    const captureChangedDesign = () =>
+      app.request(`/api/v1/games/${ids.game}/snapshots`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({
           buildId: ids.build,
-          doc: { schemaVersion: 1, globals: { 'world.gravity': 77 }, entities: {} },
-        },
-      }),
-    });
+          name: 'Changed room',
+          save,
+          snapshotPermit,
+          playingDesign: {
+            rev: 1,
+            buildId: ids.build,
+            doc: { schemaVersion: 1, globals: { 'world.gravity': 77 }, entities: {} },
+          },
+        }),
+      });
+    const response = await captureChangedDesign();
     expect(response.status).toBe(201);
     const { id } = (await response.json()) as { id: string };
     const designPath = `/api/v1/games/${ids.game}/builds/${ids.build}/design?snapshot=${id}`;
@@ -698,24 +731,46 @@ describe('snapshot build access', () => {
         headers,
         body: JSON.stringify({ gameId: ids.game, buildId: ids.build, snapshotId: id }),
       });
-    expect((await snapshotGrant()).status).toBe(200);
+    const grant = await snapshotGrant();
+    expect(grant.status).toBe(200);
+    const { grant: token } = (await grant.json()) as { grant: string };
+    const authorize = async () =>
+      (
+        await app.request('/api/v1/artifacts/authorize', {
+          method: 'POST',
+          headers,
+          body: JSON.stringify({ gameId: ids.game, buildId: ids.build, grant: token }),
+        })
+      ).json();
+    expect(await authorize()).toMatchObject({ allowed: true });
     const snapshotResponse = await app.request(`/api/v1/games/${ids.game}/snapshots/${id}`, { headers });
     expect(snapshotResponse.headers.get('cache-control')).toBe('private, no-store');
     expect(await (await app.request(designPath, { headers })).json()).toMatchObject({
       doc: { globals: { 'world.gravity': 77 } },
     });
-    expect(
-      (
-        await app.request(`/api/v1/games/${ids.game}/rollback`, {
-          method: 'POST',
-          headers: { ...asUser(ids.user), 'content-type': 'application/json' },
-          body: JSON.stringify({ releaseId: release1 }),
-        })
-      ).status,
-    ).toBe(201);
+    if (kind === 'failed release check') {
+      deps.config.gameReleaseCheck = true;
+      const verdict = await app.request(`/internal/operator/games/castle-game/builds/${ids.build}/release-check`, {
+        method: 'POST',
+        headers: { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' },
+        body: JSON.stringify({ result: 'failed', releaseId: release2 }),
+      });
+      expect(verdict.status).toBe(200);
+      expect(await verdict.json()).toMatchObject({ rolledBack: true, releaseId: release1 });
+    } else {
+      const rollback = await app.request(`/api/v1/games/${ids.game}/rollback`, {
+        method: 'POST',
+        headers: { ...asUser(ids.user), 'content-type': 'application/json' },
+        body: JSON.stringify({ releaseId: release1 }),
+      });
+      expect(rollback.status).toBe(201);
+    }
     expect((await app.request(designPath, { headers })).status).toBe(404);
     expect((await app.request(`/api/v1/games/${ids.game}/snapshots/${id}`, { headers })).status).toBe(404);
     expect((await snapshotGrant()).status).toBe(404);
+    expect(await authorize()).toMatchObject({ allowed: false });
+    expect((await captureChangedDesign()).status).toBe(404);
+    expect((await app.request(`/api/v1/games/${ids.game}/snapshots/${oldId}`, { headers })).status).toBe(200);
     expect(
       (
         await app.request('/api/v1/artifacts/grant', {

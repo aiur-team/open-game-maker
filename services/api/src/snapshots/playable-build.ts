@@ -2,6 +2,12 @@ import { DesignDocSchema } from '@ogm/contracts';
 import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
+import {
+  failedReleasePrefix,
+  releaseCheck,
+  releaseFailed,
+  releaseSnapshotFailed,
+} from '../releases/release-check-store.js';
 
 const CapturedDesignSchema = z.object({
   rev: z.number().int().nonnegative(),
@@ -27,14 +33,34 @@ export function capturedSnapshotDesign(deps: AppDeps, gameId: string, buildId: s
   }
 }
 
-/** A rollback away from this precise release design revokes player access, even on the same build. */
-export function isReleasedDesignAvailable(deps: AppDeps, gameId: string, buildId: string, releaseId: string): boolean {
+/** A failed release check or rollback can revoke a design even when its build is still published. */
+export function isSnapshotReleaseAvailable(
+  deps: AppDeps,
+  gameId: string,
+  buildId: string,
+  releaseId: string | null,
+  capturedAt: string,
+): boolean {
+  if (releaseCheck(deps, buildId) === 'failed') return false;
+  if (!releaseId) {
+    // A pre-release capture lacks a release hash. A verdict for any release of the build can invalidate it.
+    return !deps.sqlite
+      .prepare<[string, string, string, string], { found: number }>(
+        `SELECT 1 AS found FROM releases r WHERE r.game_id = ? AND (
+           (r.kind = 'rollback' AND r.published_at >= ?) OR
+           (r.build_id = ? AND EXISTS (SELECT 1 FROM app_meta m WHERE m.key = ? || r.id))
+         ) LIMIT 1`,
+      )
+      .get(gameId, capturedAt, buildId, failedReleasePrefix);
+  }
   const release = deps.sqlite
-    .prepare<[string, string, string], { snapshot_id: string }>(
-      'SELECT snapshot_id FROM releases WHERE id = ? AND game_id = ? AND build_id = ?',
+    .prepare<[string, string, string], { snapshot_id: string; sha256: string }>(
+      `SELECT r.snapshot_id, s.sha256 FROM releases r
+       JOIN override_snapshots s ON s.id = r.snapshot_id AND s.game_id = r.game_id AND s.build_id = r.build_id
+       WHERE r.id = ? AND r.game_id = ? AND r.build_id = ?`,
     )
     .get(releaseId, gameId, buildId);
-  if (!release) return false;
+  if (!release || releaseFailed(deps, releaseId) || releaseSnapshotFailed(deps, buildId, release.sha256)) return false;
   const rollback = deps.sqlite
     .prepare<[string, string, string, string], { found: number }>(
       `SELECT 1 AS found FROM releases WHERE game_id = ? AND kind = 'rollback' AND snapshot_id <> ? AND seq > (
@@ -47,7 +73,7 @@ export function isReleasedDesignAvailable(deps: AppDeps, gameId: string, buildId
 
 /**
  * A snapshot is not itself permission to view a draft: only a design recorded by the server while the build was
- * playable can authorize its historical files. Unpublishing, delisting and rollback still revoke access.
+ * playable can authorize its historical files. Unpublishing, delisting, rollback and release checks can revoke access.
  */
 export function isPlayableSnapshotBuild(deps: AppDeps, gameId: string, buildId: string, snapshotId: string): boolean {
   const row = deps.sqlite
@@ -61,13 +87,5 @@ export function isPlayableSnapshotBuild(deps: AppDeps, gameId: string, buildId: 
     )
     .get(snapshotId, gameId, buildId);
   if (!row?.playable || (deps.config.artifactReleaseGate && !row.published_release_id)) return false;
-  if (row.playable_release_id) {
-    return isReleasedDesignAvailable(deps, gameId, buildId, row.playable_release_id);
-  }
-  const rollback = deps.sqlite
-    .prepare<[string, string], { found: number }>(
-      "SELECT 1 AS found FROM releases WHERE game_id = ? AND kind = 'rollback' AND published_at >= ? LIMIT 1",
-    )
-    .get(gameId, row.created_at);
-  return !rollback;
+  return isSnapshotReleaseAvailable(deps, gameId, buildId, row.playable_release_id, row.created_at);
 }

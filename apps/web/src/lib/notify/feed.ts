@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 
 import { api, sse } from '../api/client';
-import { ASSET_UPDATES_READ, pushUpdate, setUpdateOwner } from './slice';
+import { ASSET_UPDATES_READ, pushToast, pushUpdate, setUpdateOwner } from './slice';
 
 // One SSE connection for the whole app, shared by every screen that shows the feed. EventSource reconnects by itself
 // after a dropped connection; a stream that never opens (OGM-016 not merged, signed out) gets at most five open
@@ -26,7 +26,8 @@ let failedOpens = 0;
 const listeners = new Map<NotificationListener, number>();
 const seenReminders = new Set<string>();
 const seenAssets = new Set<string>();
-let assetOwner: string | undefined;
+const seenPlayableBuilds = new Set<string>();
+let noticeOwner: string | undefined;
 
 // Inbox notices shown once per id and marked read: review reminders, ready rounds, Remind me at a reset (#2255).
 function showReview(message: MessageEvent<string>, kind: 'review.reminder' | 'review.ready' | 'energy.reminder'): void {
@@ -63,9 +64,10 @@ export function useNotificationFeed(owner?: string): void {
   useEffect(() => {
     if (users++ === 0) {
       setUpdateOwner(owner);
-      if (assetOwner !== owner) {
+      if (noticeOwner !== owner) {
         seenAssets.clear();
-        assetOwner = owner;
+        seenPlayableBuilds.clear();
+        noticeOwner = owner;
       }
       seenReminders.clear();
       window.addEventListener(ASSET_UPDATES_READ, refreshAssetUpdates);
@@ -100,7 +102,8 @@ function open(): void {
         showReview(message, name);
         return;
       }
-      pushUpdate(updateText(message), updateGame(message));
+      const gameId = name === 'build.done' ? showPlayableBuild(message) : undefined;
+      pushUpdate(updateText(message), gameId ?? updateGame(message));
       for (const listener of listeners.keys()) listener(name, message);
     });
   }
@@ -164,6 +167,29 @@ function updateGame(event: MessageEvent<string>): string | undefined {
   try {
     const gameId = (JSON.parse(event.data) as { data?: { gameId?: unknown } }).data?.gameId;
     return typeof gameId === 'string' ? gameId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function showPlayableBuild(event: MessageEvent<string>): string | undefined {
+  try {
+    const { id, body, data } = JSON.parse(event.data) as {
+      id?: unknown;
+      body?: unknown;
+      data?: { gameId?: unknown; ok?: unknown; firstPlayableGameId?: unknown };
+    };
+    const gameId = data?.firstPlayableGameId ?? (data?.ok === 1 ? data.gameId : undefined);
+    if (typeof gameId !== 'string' || !/^[a-zA-Z0-9_-]+$/.test(gameId)) return undefined;
+    // Stored notifications can be delivered again when web push is retried.
+    if (typeof id === 'string' && id) {
+      if (seenPlayableBuilds.has(id)) return gameId;
+      seenPlayableBuilds.add(id);
+    }
+    const title = typeof body === 'string' ? body.trim() : '';
+    if (title && title !== gameId) pushToast(`${title} is ready to try`, { gameId, title });
+    else pushToast('Your build is ready to try', { gameId, title: 'game' });
+    return gameId;
   } catch {
     return undefined;
   }

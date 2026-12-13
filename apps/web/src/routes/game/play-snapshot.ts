@@ -1,4 +1,4 @@
-import { snapshotPlayLink, type SaveData } from '@ogm/contracts/browser/game';
+import { snapshotPlayLink, type SaveData } from '@ogm/contracts/browser';
 
 import { createPlaySnapshot, getPlaySnapshot, type DesignSnapshot } from '../../features/editor/api';
 import { shareInvite } from '../../features/room/share';

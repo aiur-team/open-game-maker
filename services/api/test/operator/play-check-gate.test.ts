@@ -4,17 +4,27 @@ import { createHash } from 'node:crypto';
 import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
+import { FsBaseDocSource } from '../../src/design/base-doc.js';
 import operatorRoutes, { prefix as operatorPrefix } from '../../src/operator/routes.js';
+import { releaseRuntimeFor, setReleaseRuntime } from '../../src/releases/routes.js';
 import { builtFiles, ids, SHA, world } from '../builds/fixtures.js';
 import { INTERNAL_TOKEN } from '../helpers.js';
 
 const archiveOf = (dir: string) => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', dir, '.']);
 const headers = { 'x-ogm-internal': INTERNAL_TOKEN, 'content-type': 'application/json' };
 
-async function published() {
+async function published({ gameReleaseCheck = false, listed = false } = {}) {
   const fixture = world();
-  fixture.app.route(operatorPrefix, operatorRoutes);
-  const { app } = fixture;
+  const { deps, app } = fixture;
+  if (gameReleaseCheck) {
+    deps.config.artifactReleaseGate = true;
+    deps.config.gameReleaseCheck = true;
+  }
+  if (listed) {
+    deps.db.update(schema.games).set({ visibility: 'listed' }).run();
+    setReleaseRuntime(deps, { ...releaseRuntimeFor(deps), source: new FsBaseDocSource(deps.config.gamesRoot) });
+  }
+  app.route(operatorPrefix, operatorRoutes);
   const body = archiveOf(builtFiles());
   const record = await app.request(`${operatorPrefix}/games/castle-game/publish-checks`, {
     method: 'POST',
@@ -36,8 +46,8 @@ async function published() {
     headers: { ...headers, 'x-gm-sha': SHA, 'x-gm-check-id': id, 'content-type': 'application/gzip' },
     body,
   });
-  const { buildId } = (await build.json()) as { buildId: string };
-  return { ...fixture, buildId };
+  const { buildId, publishResult } = (await build.json()) as { buildId: string; publishResult: string };
+  return { ...fixture, buildId, publishResult };
 }
 
 const portrait = { profile: 'phone', width: 390, height: 844, deviceScaleFactor: 1, browser: 'webkit' };
@@ -91,6 +101,69 @@ function submission(buildId: string) {
 }
 
 describe('game review rounds wait for a passing phone play (#2150)', () => {
+  it.each([false, true])('recovers a deferred private review with a stored phone pass: %s', async (storedPass) => {
+    const { app, deps, buildId, publishResult } = await published({ gameReleaseCheck: true });
+    expect(publishResult).toBe('pending');
+    const game = `${operatorPrefix}/games/castle-game`;
+    const post = (path: string, body: unknown) =>
+      app.request(`${game}/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+    const held = await post('prototype-reviews', submission(buildId));
+    expect(held.status).toBe(202);
+    if (storedPass) {
+      const playWhilePending = await post(`builds/${buildId}/play-checks`, playCheck(buildId, 'pass'));
+      expect(await playWhilePending.json()).toMatchObject({
+        review: { state: 'waiting', reason: 'release check pending' },
+      });
+    }
+    expect(deps.db.select().from(schema.reviewRounds).all()).toHaveLength(0);
+
+    const { headRev } = deps.db.select().from(schema.branches).get()!;
+    const release = await post(`builds/${buildId}/release-check`, { result: 'passed', designRev: headRev });
+    expect(await release.json()).toMatchObject({ publishResult: 'skipped' });
+    expect(deps.db.select().from(schema.games).get()?.publishedReleaseId).toBeNull();
+    const inventory = await app.request(`${operatorPrefix}/release-checks`, { headers });
+    expect(await inventory.json()).toMatchObject({
+      live: [],
+      skipped: [{ buildId, reviewNeedsPlay: !storedPass, reviewNeedsPost: storedPass }],
+    });
+    if (storedPass) {
+      const retry = await post(`builds/${buildId}/prototype-review/retry`, {});
+      expect(retry.status).toBe(201);
+      expect(await retry.json()).toMatchObject({ state: 'posted' });
+    } else {
+      const play = await post(`builds/${buildId}/play-checks`, playCheck(buildId, 'pass'));
+      expect(await play.json()).toMatchObject({ review: { state: 'posted' } });
+    }
+    expect(deps.db.select().from(schema.reviewRounds).all()).toHaveLength(1);
+  });
+
+  it('offers a live held review for replay until its phone result is recorded', async () => {
+    const { app, deps, buildId, publishResult } = await published({ gameReleaseCheck: true, listed: true });
+    expect(publishResult).toBe('pending');
+    const game = `${operatorPrefix}/games/castle-game`;
+    const post = (path: string, body: unknown) =>
+      app.request(`${game}/${path}`, { method: 'POST', headers, body: JSON.stringify(body) });
+    const { headRev } = deps.db.select().from(schema.branches).get()!;
+    const promoted = await post(`builds/${buildId}/release-check`, { result: 'passed', designRev: headRev });
+    expect(await promoted.json()).toMatchObject({ publishResult: 'published' });
+    const inventory = async () => (await app.request(`${operatorPrefix}/release-checks`, { headers })).json();
+    expect(await inventory()).toMatchObject({ live: [{ buildId, reviewNeedsPlay: false }] });
+
+    const held = await post('prototype-reviews', { ...submission(buildId), ticket: '1658', sourceTickets: ['1658'] });
+    expect(held.status).toBe(202);
+    expect(await inventory()).toMatchObject({ live: [{ buildId, reviewNeedsPlay: true }] });
+
+    const recorded = await post(`builds/${buildId}/play-checks`, playCheck(buildId, 'pass'));
+    expect(recorded.status).toBe(503); // This fixture cannot check the hold on the submission's source ticket.
+    expect(await inventory()).toMatchObject({ live: [{ buildId, reviewNeedsPlay: false, reviewNeedsPost: true }] });
+
+    deps.db.update(schema.games).set({ githubOwner: 'studio', githubRepo: 'castle-game' }).run();
+    deps.registry.reviewHold = async () => false;
+    const retried = await post(`builds/${buildId}/prototype-review/retry`, {});
+    expect(retried.status).toBe(201);
+    expect(await inventory()).toMatchObject({ live: [{ buildId, reviewNeedsPlay: false, reviewNeedsPost: false }] });
+  });
+
   it('holds a round with no gameplay check and posts it, naming build, device and path, once a phone play passes', async () => {
     const { app, deps, buildId } = await published();
     const post = await app.request(`${operatorPrefix}/games/castle-game/prototype-reviews`, {

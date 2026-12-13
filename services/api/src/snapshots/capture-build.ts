@@ -6,7 +6,7 @@ import { publishedSnapshot } from '../design/published-snapshot.js';
 import { getDesignRuntime } from '../design/routes.js';
 import { snapshotAt } from '../design/snapshot.js';
 import { resolveBranch } from '../design/store.js';
-import { capturedSnapshotDesign, isPlayableSnapshotBuild } from './playable-build.js';
+import { capturedSnapshotDesign, isPlayableSnapshotBuild, isSnapshotReleaseAvailable } from './playable-build.js';
 
 /** Record a player-visible design only while this exact build is the game's playable one. */
 export async function capturePlayableBuild(
@@ -35,6 +35,8 @@ export async function capturePlayableBuild(
       .prepare<[string], { published_release_id: string | null }>('SELECT published_release_id FROM games WHERE id = ?')
       .get(gameId);
   const releaseId = game()?.published_release_id ?? null;
+  const playableReleaseId = deps.config.artifactReleaseGate ? releaseId : null;
+  const capturedAt = new Date().toISOString();
   const source = getDesignRuntime(deps).source;
   const design = deps.config.artifactReleaseGate
     ? await publishedSnapshot(deps, source, gameId, buildId)
@@ -46,8 +48,9 @@ export async function capturePlayableBuild(
   ) {
     throw new HttpError(409, 'snapshot_build_changed');
   }
+  if (!isSnapshotReleaseAvailable(deps, gameId, buildId, playableReleaseId, capturedAt)) return {};
   return {
     playableDesign: { ...design, buildId },
-    ...(deps.config.artifactReleaseGate && releaseId ? { playableReleaseId: releaseId } : {}),
+    ...(playableReleaseId ? { playableReleaseId } : {}),
   };
 }

@@ -5,7 +5,7 @@ import { z } from 'zod';
 
 import type { AppDeps } from '../app/types.js';
 import { authContextFor } from '../auth/routes.js';
-import { isReleasedDesignAvailable } from './playable-build.js';
+import { isSnapshotReleaseAvailable } from './playable-build.js';
 
 const PERMIT_LIFETIME_MS = 7 * 24 * 60 * 60_000;
 const PermitSchema = z.strictObject({
@@ -94,16 +94,8 @@ export async function verifySnapshotPermit(
       )
       .get(gameId);
     if (!game || game.delisted_at || (deps.config.artifactReleaseGate && !game.published_release_id)) return undefined;
-    if (data.releaseId) {
-      if (!isReleasedDesignAvailable(deps, gameId, buildId, data.releaseId)) return undefined;
-    } else {
-      const rollback = deps.sqlite
-        .prepare<[string, string], { found: number }>(
-          "SELECT 1 AS found FROM releases WHERE game_id = ? AND kind = 'rollback' AND published_at >= ? LIMIT 1",
-        )
-        .get(gameId, new Date(data.issuedAt).toISOString());
-      if (rollback) return undefined;
-    }
+    if (!isSnapshotReleaseAvailable(deps, gameId, buildId, data.releaseId, new Date(data.issuedAt).toISOString()))
+      return undefined;
     return { playableDesign: design, ...(data.releaseId ? { playableReleaseId: data.releaseId } : {}) };
   } catch {
     return undefined;
