@@ -248,6 +248,10 @@ vi.mock('../../features/scope-chat/admit', () => fallbackAdmission);
 import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
 
+function arenaPlay() {
+  return within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play', exact: true });
+}
+
 function GameMenuProbe() {
   const { controls, open, setOpen, globalOpen, setGlobalOpen } = useGameMenu();
   const navigate = useNavigate();
@@ -2696,9 +2700,9 @@ describe('GameScreen', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
     fireEvent.click(screen.getByLabelText('Arena placement'), { clientX: 50, clientY: 50 });
     fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
-    expect(screen.getByRole('button', { name: 'Play' })).toBeDisabled();
+    expect(arenaPlay()).toBeDisabled();
     await act(async () => resolve([3, 0, 8]));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled());
+    await waitFor(() => expect(arenaPlay()).toBeEnabled());
     expect(host.controller.editorArena).toHaveBeenLastCalledWith({
       phase: 'close',
       layout: [expect.objectContaining({ enemy: 'slime', position: [3, 0, 8] })],
@@ -2709,7 +2713,7 @@ describe('GameScreen', () => {
     host.controller.focusGame.mockImplementationOnce(focus).mockImplementationOnce(focus);
     fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
     fireEvent.click(screen.getByRole('button', { name: 'Remove Slime (3, 0, 8)' }));
-    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-button')!);
+    fireEvent.click(arenaPlay());
     expect(host.controller.editorArena).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
     expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
     expect(setPlayMode).toHaveBeenLastCalledWith(true);
@@ -2751,7 +2755,7 @@ describe('GameScreen', () => {
     host.controller.focusGame.mockImplementationOnce(focus).mockImplementationOnce(focus);
     fireEvent.click(await screen.findByRole('button', { name: 'Arena' }));
     fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
-    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-button')!);
+    fireEvent.click(arenaPlay());
     expect(iframe).toHaveFocus();
 
     const menu = screen.getByRole('button', { name: 'Menu' });
@@ -2816,16 +2820,16 @@ describe('GameScreen', () => {
       }),
     );
     expect(screen.queryByRole('button', { name: 'Arena' })).not.toBeInTheDocument();
-    expect(container.querySelector<HTMLButtonElement>('.editor-play-button')).toBeDisabled();
+    expect(arenaPlay()).toBeDisabled();
     act(() => receive({ phase: 'close', operationId: 'close-1', message: 'restore failed' }));
     await waitFor(() => expect(container.querySelector('.game-screen.is-editing')).toBeVisible());
     const retry = screen.getByRole('button', { name: 'Retry arena close' });
-    expect(screen.queryByRole('button', { name: 'Play' })).not.toBeInTheDocument();
+    expect(arenaPlay()).toBeDisabled();
     fireEvent.click(retry);
     expect(retry).toBeDisabled();
     expect(host.controller.editorArena).toHaveBeenLastCalledWith({ phase: 'close', layout: [] });
     act(() => applied({ phase: 'close', operationId: 'retry-1' }));
-    expect(screen.getByRole('button', { name: 'Play' })).toBeEnabled();
+    expect(arenaPlay()).toBeEnabled();
   }, 15000);
 
   it('waits for arena close before entering ordinary play', async () => {
@@ -2857,10 +2861,10 @@ describe('GameScreen', () => {
     act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({ bridgeState: 'ready', dropped: 0, manifest }));
     fireEvent.click(await screen.findByRole('button', { name: 'Arena' }));
     fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
-    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-button')!);
-    fireEvent.click(container.querySelector<HTMLButtonElement>('.editor-play-button')!);
+    fireEvent.click(arenaPlay());
+    fireEvent.click(arenaPlay());
     expect(container.querySelector('.game-screen.is-editing')).toBeVisible();
-    expect(container.querySelector<HTMLButtonElement>('.editor-play-button')).toBeDisabled();
+    expect(arenaPlay()).toBeDisabled();
     act(() => applied({ phase: 'close', operationId: 'close-1' }));
     await waitFor(() => expect(container.querySelector('.game-screen.is-playing')).toBeVisible());
   }, 15000);

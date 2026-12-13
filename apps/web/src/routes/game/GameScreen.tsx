@@ -1379,7 +1379,8 @@ export function GameScreen({
   }, [liveEditReady, routeMode, modePending, requestMode, location]);
   const startArena = useCallback(() => {
     const current = arenaRef.current;
-    if (!current.active || current.playing || current.pending > 0 || current.recoveryRequired) return false;
+    if (!current.active || current.playing) return false;
+    if (leavingRoom.current || modeChanging.current || current.pending > 0 || current.recoveryRequired) return true;
     if (canLeaveEditor()) current.play();
     return true;
   }, [canLeaveEditor]);
@@ -1954,7 +1955,7 @@ export function GameScreen({
           <div inert={!!lightingDetails} style={lightingDetails ? { visibility: 'hidden' } : undefined}>
             <MapWorkspace
               gameId={gameId}
-              scene={map.scene}
+              scene={routeMode === 'play' && liveEditReady ? openScene : map.scene}
               suspendDialogs={!isGameRoute || !!lightingDetails || roomLeaving || modePending}
               browse={map.choosing && !map.open && frameState.editorPanels?.map?.visible !== false}
               onOpen={map.setOpen}

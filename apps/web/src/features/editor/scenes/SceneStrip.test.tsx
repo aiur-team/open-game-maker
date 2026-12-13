@@ -118,8 +118,24 @@ describe('SceneStrip', () => {
     fireEvent.click(other);
     await act(async () => finishSave(true));
     expect(other).toHaveAttribute('aria-pressed', 'true');
-    expect(new URLSearchParams(search).get('scene')).toBe('other');
+    expect(new URLSearchParams(search).get('scene')).toBeNull();
     expect(new URLSearchParams(search).get('scenario')).toBe('other');
+  });
+
+  it('reopens the same saved scene without changing its URL', async () => {
+    getEditorScenes.mockResolvedValue({
+      scenes: [{ id: 'cave', rev: 1, author: 'kevin', updatedAt: '2026-11-20T00:00:00.000Z', agents: {} }],
+    });
+    const onSceneOpen = vi.fn();
+    render(
+      <MemoryRouter initialEntries={['/g/dusk-helm?mode=edit&scene=cave&scenario=current']}>
+        <SceneStrip gameId="dusk-helm" panelOpen preserveRun onSceneOpen={onSceneOpen} />
+        <Probe />
+      </MemoryRouter>,
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Cave, changed by you, revision 1' }));
+    expect(onSceneOpen).toHaveBeenCalledOnce();
+    expect(search).toBe('?mode=edit&scene=cave&scenario=current');
   });
 
   it('opens a saved scene without restarting the current live-edit scenario', async () => {

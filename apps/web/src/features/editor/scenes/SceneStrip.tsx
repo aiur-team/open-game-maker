@@ -90,6 +90,7 @@ export function SceneStrip({
     if (card.scenario !== undefined) next.set('scenario', card.scenario);
     else if (!card.namedMap && !preserveRun) next.delete('scenario');
     if (next.toString() === searchParams.toString()) {
+      onSceneOpen?.();
       onOpenChange?.(false);
       return;
     }
