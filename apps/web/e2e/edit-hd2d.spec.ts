@@ -6,6 +6,7 @@ import { installAuthRoutes } from './fixtures/auth-routes';
 import { buildId, installGameApi } from './support/mock-game-api';
 import { bridgeOrigin } from './support/visibility';
 
+type Box = { x: number; y: number; width: number; height: number };
 type Fixture = { send(t: string, payload: unknown): void; hd2d: { doc: Doc; weather?: string }[] };
 type Doc = { lighting: { shafts?: { intensity: number; count?: number; when?: { weather?: string[] } } } };
 
@@ -212,4 +213,14 @@ function lastApply(game: Frame) {
 
 function visualsButton(page: Page) {
   return page.getByRole('navigation', { name: 'Editor panels' }).getByRole('button', { name: 'Visuals', exact: true });
+}
+
+async function box(page: Page, selector: string): Promise<Box> {
+  const found = await page.locator(selector).boundingBox();
+  expect(found, `${selector} is laid out`).not.toBeNull();
+  return found!;
+}
+
+function intersects(a: Box, b: Box) {
+  return a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height;
 }
