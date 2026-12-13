@@ -58,3 +58,33 @@ it('keeps one bubble for an agent reply across partial deltas, interruption, and
     { speaker: 'user', text: 'Wait' },
   ]);
 });
+
+it('keeps separate agent turns when wire frames have no turn ID', () => {
+  const agent = { v: 1, type: 'agent_text', turn_id: '' } as const;
+  const greeting = reduceVoiceTranscript(emptyVoiceTranscript, { ...agent, text: 'Hello!', final: true });
+  const question = reduceVoiceTranscript(greeting, { v: 1, type: 'transcript', kind: 'final', text: 'Can you help?' });
+  const partial = reduceVoiceTranscript(question, { ...agent, text: 'I can', final: false });
+  const continued = reduceVoiceTranscript(partial, { ...agent, text: ' help', final: false });
+
+  const streaming = voiceTurns(continued);
+  expect(streaming).toMatchObject([
+    { text: 'Hello!', interim: false },
+    { speaker: 'user', text: 'Can you help?', interim: false },
+    { text: 'I can help', interim: true },
+  ]);
+
+  const finalized = reduceVoiceTranscript(continued, { ...agent, text: 'I can help.', final: true });
+  const next = reduceVoiceTranscript(finalized, { ...agent, text: 'Another thought', final: false });
+  const interrupted = reduceVoiceTranscript(next, { v: 1, type: 'interrupted', turn_id: '' });
+  const completed = reduceVoiceTranscript(interrupted, { ...agent, text: 'Go ahead.', final: true });
+  const turns = voiceTurns(completed);
+
+  expect(turns).toMatchObject([
+    { text: 'Hello!', interim: false },
+    { speaker: 'user', text: 'Can you help?', interim: false },
+    { id: streaming[2]!.id, text: 'I can help.', interim: false },
+    { id: voiceTurns(next)[3]!.id, text: 'Another thought', interim: false },
+    { text: 'Go ahead.', interim: false },
+  ]);
+  expect(new Set(turns.map(({ id }) => id)).size).toBe(turns.length);
+});

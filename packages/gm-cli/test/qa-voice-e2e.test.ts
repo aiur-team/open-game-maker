@@ -26,15 +26,19 @@ afterEach(() => vi.unstubAllGlobals());
 
 const frame = (value: Record<string, unknown>) => JSON.stringify(value);
 
-it('records the PCM contents of a started speaker buffer', () => {
+it('records the PCM contents only when the started buffer is connected to the speakers', () => {
   const samples = new Float32Array(320);
   samples.set([1 / 32768, -2 / 32768]);
   const pcm = Buffer.alloc(640);
   pcm.writeInt16LE(1, 0);
   pcm.writeInt16LE(-2, 2);
   class Source {
-    context = { state: 'running' };
+    context = { state: 'running', destination: {} };
     buffer = { duration: 0.02, sampleRate: 16_000, numberOfChannels: 1, getChannelData: () => samples };
+    connect(destination: object) {
+      return destination;
+    }
+    disconnect() {}
     start() {}
   }
   const window = {};
@@ -43,7 +47,18 @@ it('records the PCM contents of a started speaker buffer', () => {
   vi.stubGlobal('AudioBufferSourceNode', Source);
   installFakeMic({});
 
-  new Source().start();
+  const disconnected = new Source();
+  disconnected.connect({});
+  disconnected.start();
+  const detached = new Source();
+  detached.connect(detached.context.destination);
+  detached.disconnect();
+  detached.start();
+  expect(window).toHaveProperty('__ogmFakeMic.playedAudio', {});
+
+  const speaker = new Source();
+  expect(speaker.connect(speaker.context.destination)).toBe(speaker.context.destination);
+  speaker.start();
 
   expect(window).toHaveProperty('__ogmFakeMic.playedAudio', { [`pcm_16000:${pcm.toString('base64')}`]: 0.02 });
 });

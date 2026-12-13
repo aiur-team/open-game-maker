@@ -267,7 +267,7 @@ export function costLine(cost: VoiceCost): string {
 /**
  * Replaces the page's microphone with one that is silent until `__ogmFakeMic.play(name)`, then plays that clip once.
  * The app's own capture code reads it through `getUserMedia`, exactly as it reads a phone's microphone. It also counts
- * the PCM buffers the page starts, so QA can match the speaker output to the reply frames.
+ * the PCM buffers the page starts on the speaker connection, so QA can match the output to the reply frames.
  * It keeps Safari's audio-session rule, which Chromium lacks: the microphone is refused while
  * `navigator.audioSession.type` is neither 'auto' nor 'play-and-record' (#1325: 'playback' broke voice on iPhones).
  */
@@ -277,18 +277,34 @@ export function installFakeMic(clips: Record<string, string>): void {
     destination?: MediaStreamAudioDestinationNode;
     played: string[];
     requested: number;
-    playedSeconds: number;
     playedAudio: Record<string, number>;
   };
-  const mic: Mic = { played: [], requested: 0, playedSeconds: 0, playedAudio: {} };
-  const ours = new WeakSet<AudioBufferSourceNode>();
-  const start = AudioBufferSourceNode.prototype.start;
-  AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+  const mic: Mic = { played: [], requested: 0, playedAudio: {} };
+  const speakerSources = new WeakSet<AudioBufferSourceNode>();
+  const sourceNode = AudioBufferSourceNode.prototype;
+  const { connect, disconnect, start } = sourceNode;
+  sourceNode.connect = function (
+    this: AudioBufferSourceNode,
+    ...args: [destination: AudioNode | AudioParam, output?: number, input?: number]
+  ) {
+    const result = Reflect.apply(connect, this, args);
+    if (args[0] === this.context.destination) speakerSources.add(this);
+    return result;
+  };
+  sourceNode.disconnect = function (
+    this: AudioBufferSourceNode,
+    ...args: [destination?: AudioNode | AudioParam | number, output?: number, input?: number]
+  ) {
+    Reflect.apply(disconnect, this, args);
+    const [destination] = args;
+    if (destination === undefined || destination === 0 || destination === this.context.destination)
+      speakerSources.delete(this);
+  };
+  sourceNode.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
     start.apply(this, args);
     // The client's audio unlock starts a one-sample silent buffer; only real audio (10 ms or more) counts.
     const buffer = this.buffer;
-    if (ours.has(this) || !buffer || buffer.duration < 0.01) return;
-    mic.playedSeconds += buffer.duration;
+    if (!speakerSources.has(this) || !buffer || buffer.duration < 0.01) return;
     if (buffer.numberOfChannels !== 1 || this.context.state !== 'running') return;
     const channel = buffer.getChannelData(0);
     if (!channel.some((sample) => sample !== 0)) return;
@@ -313,9 +329,6 @@ export function installFakeMic(clips: Record<string, string>): void {
       get requested() {
         return mic.requested;
       },
-      get playedSeconds() {
-        return mic.playedSeconds;
-      },
       get playedAudio() {
         return mic.playedAudio;
       },
@@ -325,7 +338,6 @@ export function installFakeMic(clips: Record<string, string>): void {
         const bytes = Uint8Array.from(atob(clips[name]!), (char) => char.charCodeAt(0));
         const buffer = await context.decodeAudioData(bytes.buffer);
         const source = context.createBufferSource();
-        ours.add(source);
         source.buffer = buffer;
         source.connect(destination);
         source.start();
