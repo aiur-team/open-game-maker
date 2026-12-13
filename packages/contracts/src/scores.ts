@@ -6,13 +6,18 @@ import { DevicePublicKeySchema } from './devices.js';
 import { SaveRevisionSchema, SaveSlotSchema } from './saves.js';
 
 const boardKey = z.string().regex(/^[a-z][a-z0-9_-]{0,63}$/u);
+// JCS requires Unicode scalar values in both strings and object keys.
+const unicodePattern = /^(?:[^\uD800-\uDFFF]|[\uD800-\uDBFF][\uDC00-\uDFFF])*$/u;
+const unicodeText = z.string().regex(unicodePattern, 'Expected well-formed Unicode');
 const artifactId = z.string().min(1).max(200);
+const signedArtifactId = artifactId.regex(unicodePattern, 'Expected well-formed Unicode');
 const nonnegativeInt = z.number().int().nonnegative();
 const rank = z.number().int().positive();
-const playerName = z.string().min(1).max(24);
+const playerName = unicodeText.min(1).max(24);
+// Record hashes include the signature text, so require canonical unpadded base64url for 64 bytes.
 const signature = z
   .string()
-  .regex(/^[A-Za-z0-9_-]{86}$/u)
+  .regex(/^[A-Za-z0-9_-]{85}[AQgw]$/u)
   .optional();
 
 export const ScoreboardDefSchema = z.strictObject({
@@ -36,10 +41,11 @@ export type ScoreScope = z.infer<typeof ScoreScopeSchema>;
 
 const runFields = {
   durationMs: nonnegativeInt.optional(),
-  mode: z.string().max(64).optional(),
+  mode: unicodeText.max(64).optional(),
   seed: z.number().int().optional(),
 };
-const runMetadata = z.union([z.number().int(), z.string().max(64)]);
+// Optional metadata can be present as undefined in a bridge message and is omitted on the JSON wire.
+const runMetadata = z.union([z.number().int(), unicodeText.max(64)]).optional();
 const runShape = z.object(runFields).catchall(runMetadata);
 const { properties: runProperties, additionalProperties: runAdditionalProperties } = z.toJSONSchema(runShape);
 // Validate without rebuilding the object so signed metadata retains every own key.
@@ -47,15 +53,23 @@ const recordedRun = z
   .unknown()
   .refine((run): run is z.infer<typeof runShape> => {
     if (!runShape.safeParse(run).success) return false;
+    const prototype = Object.getPrototypeOf(run);
+    if (prototype !== Object.prototype && prototype !== null) return false;
+    if (!Object.keys(run as object).every((key) => unicodePattern.test(key))) return false;
     // Zod skips this own key in catchall objects, so validate its value explicitly.
     const property = Object.getOwnPropertyDescriptor(run, '__proto__');
     return property === undefined || runMetadata.safeParse(property.value).success;
   }, 'Invalid run metadata')
-  .meta({ type: 'object', properties: runProperties, additionalProperties: runAdditionalProperties });
+  .meta({
+    type: 'object',
+    properties: runProperties,
+    propertyNames: { pattern: unicodePattern.source },
+    additionalProperties: runAdditionalProperties,
+  });
 
 export const ScoreEntryInputSchema = z.object({
   value: nonnegativeInt,
-  player: z.string().min(1).max(12).optional(),
+  player: unicodeText.min(1).max(12).optional(),
   run: recordedRun.optional(),
 });
 export type ScoreEntryInput = z.infer<typeof ScoreEntryInputSchema>;
@@ -98,10 +112,10 @@ const recordFields = {
   id: z.string().min(1),
   device: StableIdSchema,
   seq: nonnegativeInt,
-  game: artifactId,
+  game: signedArtifactId,
   // An exported published build can exist before a release names it.
-  release: artifactId.optional(),
-  build: artifactId,
+  release: signedArtifactId.optional(),
+  build: signedArtifactId,
   profile: StableIdSchema,
   at: IsoTime,
   clock: z.enum(['trusted', 'untrusted']),
@@ -121,6 +135,45 @@ export const ScoreRecordSchema = z
   .superRefine(checkRecordId);
 export type ScoreRecord = z.infer<typeof ScoreRecordSchema>;
 
+// Accept JSON values without rebuilding the tree or changing the data signed by the device.
+const saveData = z.unknown().refine((data) => {
+  const pending: { value: unknown; childrenChecked?: true }[] = [{ value: data }];
+  const visited = new WeakMap<object, 'visiting' | 'checked'>();
+  while (pending.length > 0) {
+    const { value, childrenChecked } = pending.pop()!;
+    if (value === null || typeof value === 'boolean') continue;
+    if (typeof value === 'number') {
+      if (!Number.isFinite(value)) return false;
+      continue;
+    }
+    if (typeof value === 'string') {
+      if (!unicodePattern.test(value)) return false;
+      continue;
+    }
+    if (typeof value !== 'object') return false;
+    if (childrenChecked) {
+      visited.set(value, 'checked');
+      continue;
+    }
+    const priorVisit = visited.get(value);
+    if (priorVisit === 'visiting') return false;
+    if (priorVisit === 'checked') continue;
+
+    const array = Array.isArray(value);
+    const prototype = Object.getPrototypeOf(value);
+    if (!array && prototype !== Object.prototype && prototype !== null) return false;
+    const entries = Object.entries(value);
+    if (array && entries.length !== value.length) return false;
+    visited.set(value, 'visiting');
+    pending.push({ value, childrenChecked: true });
+    for (const [index, [key, child]] of entries.entries()) {
+      if (array ? key !== String(index) : !unicodePattern.test(key)) return false;
+      pending.push({ value: child });
+    }
+  }
+  return true;
+}, 'Save data must be JSON with finite numbers and well-formed Unicode');
+
 export const SaveRecordSchema = z
   .strictObject({
     ...recordFields,
@@ -130,7 +183,7 @@ export const SaveRecordSchema = z
     baseRevision: RevisionSchema,
     saveSchemaVersion: nonnegativeInt,
     // Preserve the game's parsed JSON payload for signature verification and import.
-    data: z.unknown(),
+    data: saveData,
   })
   .superRefine(checkRecordId);
 export type SaveRecord = z.infer<typeof SaveRecordSchema>;
@@ -145,11 +198,11 @@ export const SyncHeaderSchema = z.strictObject({
   type: z.literal('header'),
   device: StableIdSchema,
   publicKey: DevicePublicKeySchema,
-  runtime: z.string().min(1).max(60),
+  runtime: unicodeText.min(1).max(60),
   profiles: z.array(
     z.strictObject({
       ...profileFields,
-      color: z.string().optional(),
+      color: unicodeText.optional(),
       createdAt: IsoTime.optional(),
     }),
   ),
@@ -260,8 +313,8 @@ export const WebScoreSubmitSchema = z.strictObject({
   id: StableIdSchema.regex(/^web_/u),
   board: boardKey,
   ...ScoreEntryInputSchema.shape,
-  buildId: artifactId,
-  releaseId: artifactId.optional(),
+  buildId: signedArtifactId,
+  releaseId: signedArtifactId.optional(),
 });
 export type WebScoreSubmit = z.infer<typeof WebScoreSubmitSchema>;
 

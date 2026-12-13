@@ -78,6 +78,23 @@ describe('Mini bitmap text', () => {
     expect(makeCanvas).toHaveBeenCalledOnce();
   });
 
+  it('rejects a closed atlas even when a tinted copy is cached', () => {
+    const { text, raw } = setup();
+    const atlas = {
+      width: 5,
+      height: 5,
+      close() {
+        this.width = this.height = 0;
+      },
+    };
+    text.register(definition, atlas);
+    text.fillText('A', 0, 0);
+    atlas.close();
+
+    expect(() => text.fillText('A', 0, 0)).toThrow(new TypeError('mini subset: fillText() needs an open bitmap atlas'));
+    expect(raw.drawImage).toHaveBeenCalledOnce();
+  });
+
   it('rejects platform fonts, invalid arguments and glyphs outside the atlas', () => {
     const { text, makeCanvas, atlas } = setup();
     expect(() => text.fillText('A', 0, 0)).toThrow('fillText() needs a registered bitmap font');

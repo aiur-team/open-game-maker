@@ -420,6 +420,20 @@ export const gameManifestSchema = z.looseObject({
 });
 export type GameManifest = z.infer<typeof gameManifestSchema>;
 
+/** Ignore unsupported values for fields that were previously loose in pinned builds. */
+export function compatibleManifestField<T extends z.ZodType>(schema: T) {
+  const field = z.unknown().transform((value) => schema.safeParse(value).data);
+  field._zod.toJSONSchema = () => ({});
+  return field.optional();
+}
+
+/** Compiled manifests may have been emitted before these source fields were typed. */
+export const builtGameManifestSchema = gameManifestSchema.extend({
+  maxPlayers: compatibleManifestField(gameManifestSchema.shape.maxPlayers),
+  assetBudgets: compatibleManifestField(gameManifestSchema.shape.assetBudgets),
+  portable: compatibleManifestField(gameManifestSchema.shape.portable),
+});
+
 export type SaveData<S> = { saveSchemaVersion: number; data: S; thumbnail?: string };
 /** What a scenario starts from: its name and the run's seed (`?seed=`, else one derived from the name). */
 export type ScenarioStart = { name: string; seed: number };
@@ -629,10 +643,15 @@ export interface HostApi {
   back?: { set(options: { enabled: boolean; label?: string }): void; on(callback: () => void): () => void };
   /**
    * Choose the host touch controls for the current screen; `gameplay` until set, and again after a reload. `badges`
-   * shows a count on each named button action until the next call; at 0 the button greys and ignores presses.
+   * shows a count on each named touch button. At 0 or when `disabled[action]` is true, the button greys and
+   * ignores touch presses. Each call replaces both maps.
    */
   controls?: {
-    set(options: { layout: ControlsLayout; badges?: Readonly<Record<string, number>> }): void;
+    set(options: {
+      layout: ControlsLayout;
+      badges?: Readonly<Record<string, number>>;
+      disabled?: Readonly<Record<string, boolean>>;
+    }): void;
     /** The icon the host shows for an action, for in-game prompts: draw it instead of a key or button letter. */
     glyph(action: string): { icon: TouchIcon; svg: string };
   };

@@ -98,15 +98,87 @@ describe('device record parsing', () => {
     expect(parseDeviceRecord(record)).toEqual({ status: 'ok', record });
   });
 
+  it.each(['score-record/basic', 'save-record', 'sync-header'])('rejects noncanonical signature text on %s', (path) => {
+    const record = fixture(`scores/${path}`) as Record<string, unknown>;
+    expect(parseDeviceRecord({ ...record, sig: `${'A'.repeat(85)}B` })).toMatchObject({
+      status: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ path: ['sig'] })]),
+    });
+  });
+
   it('preserves game save JSON for signature verification', () => {
     const save = fixture('scores/save-record') as Record<string, unknown>;
-    const data: unknown = JSON.parse('{"__proto__":{"level":2},"position":[3,4.5]}');
+    const data = JSON.parse('{"__proto__":{"level":2},"position":[3,4.5],"🎮":"🎉"}') as Record<string, unknown>;
+    const position = { x: 2, y: 4.5 };
+    data.active = position;
+    data.checkpoints = [position];
     const record = { ...save, data };
     const result = parseDeviceRecord(record);
     expect(result).toMatchObject({ status: 'ok' });
     expect(result.status === 'ok' && result.record.type === 'save' && JSON.stringify(result.record.data)).toBe(
       JSON.stringify(data),
     );
+  });
+
+  const cyclicData: { next?: unknown } = {};
+  cyclicData.next = cyclicData;
+  it.each([
+    ['an undefined payload', undefined],
+    ['a nested undefined value', { inventory: [undefined] }],
+    ['a bigint', { coins: 2n }],
+    ['a Map', { inventory: new Map([['coins', 2]]) }],
+    ['a sparse array', Array<unknown>(1)],
+    ['a cycle', cyclicData],
+  ])('rejects %s instead of accepting a save that cannot round-trip through JSON', (_label, data) => {
+    const save = fixture('scores/save-record') as Record<string, unknown>;
+    expect(parseDeviceRecord({ ...save, data })).toMatchObject({
+      status: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ path: ['data'] })]),
+    });
+  });
+
+  it('rejects save payloads that cannot be canonicalized for signature verification', () => {
+    const save = fixture('scores/save-record') as Record<string, unknown>;
+    const data: unknown = JSON.parse('{"__proto__":{"inventory":[1e400]}}');
+    expect(parseDeviceRecord({ ...save, data })).toMatchObject({
+      status: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ path: ['data'] })]),
+    });
+  });
+
+  it.each([
+    ['an unpaired high surrogate in a value', '{"inventory":["\\ud800"]}'],
+    ['an unpaired low surrogate in a key', '{"inventory":{"\\udfff":1}}'],
+  ])('rejects a save payload with %s', (_label, data) => {
+    const save = fixture('scores/save-record') as Record<string, unknown>;
+    expect(parseDeviceRecord({ ...save, data: JSON.parse(data) })).toMatchObject({
+      status: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ path: ['data'] })]),
+    });
+  });
+
+  it.each([
+    ['score-record/basic', { player: '\ud800' }, ['player']],
+    ['score-record/basic', { run: { ['\ud800']: 1 } }, ['run']],
+    ['save-record', { build: '\ud800' }, ['build']],
+    [
+      'sync-header',
+      { profiles: [{ profileId: 'prf_01JF0000000000000000000000', name: '\udfff' }] },
+      ['profiles', 0, 'name'],
+    ],
+  ] as const)('rejects invalid Unicode in %s for %j', (path, fields, issuePath) => {
+    const record = fixture(`scores/${path}`) as Record<string, unknown>;
+    expect(parseDeviceRecord({ ...record, ...fields })).toMatchObject({
+      status: 'invalid',
+      issues: expect.arrayContaining([expect.objectContaining({ path: issuePath })]),
+    });
+  });
+
+  it('rejects malformed Unicode in web score run metadata', () => {
+    const score = fixture('scores/web-submit') as Record<string, unknown>;
+    const schema = scoresSchemas['scores.web-submit.v1'];
+    expect(schema.safeParse({ ...score, run: { mode: '\ud800' } }).success).toBe(false);
+    expect(schema.safeParse({ ...score, run: { label: '\udfff' } }).success).toBe(false);
   });
 
   it('preserves all validated run metadata for signature verification', () => {

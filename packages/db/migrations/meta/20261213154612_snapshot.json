@@ -1,8 +1,8 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "55583fba-bc1b-4323-a4a5-f285a69c33a1",
-  "prevId": "100ceee0-0266-4aec-a189-cd37cbf97dec",
+  "id": "35c875f2-ce48-41e3-9f78-6a2b5a391a6f",
+  "prevId": "d3d078e6-0836-45d4-a04f-8ceb11b9e269",
   "tables": {
     "app_meta": {
       "name": "app_meta",
@@ -8570,6 +8570,28 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "playable_design": {
+          "name": "playable_design",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "playable_release_id": {
+          "name": "playable_release_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "playable_public": {
+          "name": "playable_public",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {

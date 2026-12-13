@@ -12,6 +12,10 @@ function integerError(api: string): TypeError {
   return new TypeError(`mini subset: ${api} requires integer coordinates or scales`);
 }
 
+function closedBitmapError(): TypeError {
+  return new TypeError('mini subset: drawImage requires an open bitmap');
+}
+
 function requireIntegerScale(dw: number, dh: number, sw: number, sh: number): void {
   if (dw === 0 || dh === 0 || !isInteger(dw / sw) || !isInteger(dh / sh)) {
     throw new TypeError(
@@ -53,6 +57,7 @@ export interface MiniContext {
 function wrapContext(
   raw: CanvasRenderingContext2D,
   makeCanvas: () => HTMLCanvasElement,
+  bitmaps: WeakSet<ImageBitmap>,
   get2D?: (canvas: HTMLCanvasElement) => CanvasRenderingContext2D | null,
 ) {
   raw.imageSmoothingEnabled = false;
@@ -61,14 +66,25 @@ function wrapContext(
   let saveDepth = 0;
   const context: MiniContext = {
     drawImage(image, a, b, c?: number, d?: number, e?: number, f?: number, g?: number, h?: number) {
-      if (!isInteger(a) || !isInteger(b)) throw integerError('drawImage');
-      switch (arguments.length) {
-        case 3:
+      if (!bitmaps.has(image)) throw new TypeError('mini subset: drawImage needs a bitmap from loadImage()');
+      const integerPosition = isInteger(a) && isInteger(b);
+      if (arguments.length === 3 && integerPosition) {
+        // Canvas2D rejects detached bitmaps. Read the native width only when a draw fails.
+        try {
           raw.drawImage(image, a, b);
-          return;
+        } catch (error) {
+          if (image.width === 0) throw closedBitmapError();
+          throw error;
+        }
+        return;
+      }
+      const width = image.width;
+      if (width === 0) throw closedBitmapError();
+      if (!integerPosition) throw integerError('drawImage');
+      switch (arguments.length) {
         case 5:
           if (!isInteger(c) || !isInteger(d)) throw integerError('drawImage');
-          requireIntegerScale(c, d, image.width, image.height);
+          requireIntegerScale(c, d, width, image.height);
           raw.drawImage(image, a, b, c, d);
           return;
         case 9:
@@ -161,8 +177,8 @@ function wrapContext(
 }
 
 /** Wrap a fresh host 2D context. Browser globals are guarded by installMiniRealm. */
-export function createMiniContext(raw: CanvasRenderingContext2D): MiniContext {
-  return wrapContext(raw, () => raw.canvas.ownerDocument.createElement('canvas')).context;
+export function createMiniContext(raw: CanvasRenderingContext2D, bitmaps: WeakSet<ImageBitmap>): MiniContext {
+  return wrapContext(raw, () => raw.canvas.ownerDocument.createElement('canvas'), bitmaps).context;
 }
 
 export interface MiniCanvas {
@@ -178,7 +194,7 @@ export interface MiniRealm {
 }
 
 const installed = new WeakSet<Document>();
-const blockedGlobalFamilies = /^(?:WebGL|CSS|StyleSheet|FontFace|HTML.*Element$|SVG.*Element$|.*Canvas)/;
+const blockedGlobalFamilies = /^(?:WebGL|GPU|CSS|StyleSheet|FontFace|HTML.*Element$|SVG.*Element$|.*Canvas)/;
 // Native fetch reads bundle files. Browser fetch performs network requests.
 const blockedBrowserGlobals = new Set([...blockedGlobals, 'fetch']);
 const bridgeDocument = new Set(['referrer', 'hidden', 'visibilityState', 'addEventListener', 'removeEventListener']);
@@ -217,27 +233,44 @@ function guardWindow(view: Window & typeof globalThis): void {
       return { matches: false, addEventListener() {}, removeEventListener() {} };
     },
   });
-  for (const key of ['sendBeacon', 'serviceWorker']) {
+  Object.defineProperty(view.navigator, 'getGamepads', {
+    value: () => [],
+    configurable: false,
+    writable: false,
+  });
+  for (const key of ['gpu', 'sendBeacon', 'serviceWorker']) {
     if (key in view.navigator) blockProperty(view.navigator, key, `navigator.${key}`);
   }
 }
 
-async function checkPng(blob: Blob, path: string): Promise<void> {
-  const header = new DataView(await blob.slice(0, 24).arrayBuffer());
+async function preparePng(blob: Blob, path: string): Promise<Blob> {
+  const bytes = new DataView(await blob.arrayBuffer());
   if (
-    header.byteLength < 24 ||
-    header.getUint32(0) !== 0x89504e47 ||
-    header.getUint32(4) !== 0x0d0a1a0a ||
-    header.getUint32(8) !== 13 ||
-    header.getUint32(12) !== 0x49484452
+    bytes.byteLength < 24 ||
+    bytes.getUint32(0) !== 0x89504e47 ||
+    bytes.getUint32(4) !== 0x0d0a1a0a ||
+    bytes.getUint32(8) !== 13 ||
+    bytes.getUint32(12) !== 0x49484452
   ) {
     throw new TypeError(`mini subset: loadImage ${path} must contain a PNG image`);
   }
-  const width = header.getUint32(16);
-  const height = header.getUint32(20);
+  const width = bytes.getUint32(16);
+  const height = bytes.getUint32(20);
   if (width > maxImageEdge || height > maxImageEdge) {
     throw new RangeError(`mini subset: loadImage ${path} is ${width}x${height} and exceeds ${maxImageEdge} px`);
   }
+
+  // Chromium applies eXIf orientation independently of color conversion. The Mini decoder uses encoded pixels.
+  const chunkOverhead = 12; // Length, type, CRC.
+  for (let offset = 8; offset + chunkOverhead <= bytes.byteLength;) {
+    const end = offset + chunkOverhead + bytes.getUint32(offset);
+    if (end > bytes.byteLength) break;
+    const type = bytes.getUint32(offset + 4);
+    if (type === 0x65584966) return new Blob([blob.slice(0, offset), blob.slice(end)], { type: blob.type }); // eXIf
+    if (type === 0x49454e44) break; // IEND
+    offset = end;
+  }
+  return blob;
 }
 
 /** Install before evaluating a trusted Mini entry, in its own fresh browser frame. */
@@ -249,19 +282,28 @@ export function installMiniRealm(
   if (installed.has(document)) throw new TypeError('mini subset: only one canvas can be installed per frame');
   const view = document.defaultView;
   if (!view) throw new TypeError('mini subset: the canvas needs a browser frame');
+  const opaqueOrigin = view.origin === 'null';
+  const pageOrigin = opaqueOrigin ? view.location.origin : view.origin;
   const root = URL.parse(bundleUrl ?? '.', document.baseURI);
   if (
     (bundleUrl !== undefined && !root) ||
     (root &&
       ((root.protocol !== 'http:' && root.protocol !== 'https:') ||
-        root.origin !== view.origin ||
+        root.origin !== pageOrigin ||
+        root.username ||
+        root.password ||
         !root.pathname.endsWith('/') ||
         root.search ||
         root.hash))
   ) {
-    throw new TypeError('mini subset: the bundle URL must be a same-origin HTTP(S) directory');
+    throw new TypeError(
+      'mini subset: the bundle URL must be a same-origin HTTP(S) directory with no credentials, query, or fragment',
+    );
   }
 
+  const imageRequest: RequestInit = opaqueOrigin
+    ? { mode: 'cors', credentials: 'omit', redirect: 'error' }
+    : { mode: 'same-origin', redirect: 'error' };
   const getContext = view.HTMLCanvasElement.prototype.getContext;
   const get2D = (target: HTMLCanvasElement) => getContext.call(target, '2d') as CanvasRenderingContext2D | null;
   const raw = get2D(canvas);
@@ -269,7 +311,8 @@ export function installMiniRealm(
   const createElement = document.createElement.bind(document);
   const fetch = view.fetch.bind(view);
   const decode = view.createImageBitmap.bind(view);
-  const wrapped = wrapContext(raw, () => createElement('canvas'), get2D);
+  const bitmaps = new WeakSet<ImageBitmap>();
+  const wrapped = wrapContext(raw, () => createElement('canvas'), bitmaps, get2D);
   const miniCanvas = guardSurface<MiniCanvas>(
     {
       width: canvas.width,
@@ -293,17 +336,30 @@ export function installMiniRealm(
   installed.add(document);
   return Object.freeze({
     canvas: miniCanvas,
-    registerBitmapFont: wrapped.registerBitmapFont,
+    registerBitmapFont(definition: BitmapFontDefinition, atlas: ImageBitmap) {
+      if (!bitmaps.has(atlas)) {
+        throw new TypeError('mini subset: registerBitmapFont() needs a bitmap from loadImage()');
+      }
+      wrapped.registerBitmapFont(definition, atlas);
+    },
     async loadImage(path: string) {
-      if (typeof path !== 'string' || !/^[\w.-][\w./-]*\.png$/i.test(path) || path.split('/').includes('..')) {
+      const segments = typeof path === 'string' ? path.split('/') : [];
+      if (
+        !segments[0] ||
+        !path.toLowerCase().endsWith('.png') ||
+        segments.some((segment) => segment === '..' || /[^ -~]|[\\:*?"<>|]/.test(segment))
+      ) {
         throw new TypeError('mini subset: loadImage requires a bundle-relative PNG path');
       }
       if (!root) throw new TypeError('mini subset: loadImage needs a bundle URL');
-      const response = await fetch(new URL(path, root), { mode: 'same-origin', redirect: 'error' });
+      const response = await fetch(new URL(segments.map(encodeURIComponent).join('/'), root), imageRequest);
       if (!response.ok) throw new Error(`mini subset: loadImage ${path} failed with HTTP ${response.status}`);
-      const blob = await response.blob();
-      await checkPng(blob, path);
-      return decode(blob);
+      const blob = await preparePng(await response.blob(), path);
+      const bitmap = await decode(blob, { colorSpaceConversion: 'none' }).catch((cause: unknown) => {
+        throw new TypeError(`mini subset: loadImage ${path} has invalid PNG pixels`, { cause });
+      });
+      bitmaps.add(bitmap);
+      return bitmap;
     },
   });
 }

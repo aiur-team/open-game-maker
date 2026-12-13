@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Envelope, HostToGame } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import type { Bridge, BridgeStats, HostBridgeOptions as TransportOptions } from '@ogm/iframe-bridge';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,7 +18,7 @@ const hello: Extract<HostToGame, { t: 'hello' }>['payload'] = {
 
 const liveHandshakes = join(process.cwd(), '../contracts/fixtures/live-builds/bridge');
 
-function ready(id = 'ready-1'): Envelope<'ready', unknown> {
+function ready(id = 'ready-1', portable?: unknown): Envelope<'ready', unknown> {
   return {
     v: 1,
     id,
@@ -38,6 +39,7 @@ function ready(id = 'ready-1'): Envelope<'ready', unknown> {
         gizmos: {},
         saves: false,
         overrides: { aliases: {}, retired: [] },
+        ...(portable === undefined ? {} : { portable }),
       },
       marks: [['boot', 1]],
     },
@@ -46,12 +48,15 @@ function ready(id = 'ready-1'): Envelope<'ready', unknown> {
 
 function harness(
   role: () => 'owner' | 'editor' | 'player' | 'watcher',
-  options: Partial<Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'readyTimeoutMs'>> = {},
+  options: Partial<
+    Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'ownedData' | 'readyTimeoutMs'>
+  > = {},
   captureUnavailable = false,
   captureResponse?: unknown,
 ) {
   let inbound!: TransportOptions['onMessage'];
   let validator!: TransportOptions['validate'];
+  let sentHello!: TransportOptions['hello'];
   const sent: Envelope<string, unknown>[] = [];
   const requests: Envelope<string, unknown>[] = [];
   const requestTimeouts: (number | undefined)[] = [];
@@ -138,6 +143,7 @@ function harness(
     transportFactory: (_iframe, options) => {
       inbound = options.onMessage;
       validator = options.validate;
+      sentHello = options.hello;
       return transport;
     },
   });
@@ -146,6 +152,7 @@ function harness(
     close,
     inbound: (value: unknown) => inbound(value as Envelope<string, unknown>),
     validator,
+    sentHello,
     sent,
     requests,
     requestTimeouts,
@@ -156,6 +163,77 @@ function harness(
 afterEach(() => vi.useRealTimers());
 
 describe('HostBridge', () => {
+  it.each([false, true])(
+    'drops reserved Start and keeps valid pad bindings with private play %s',
+    async (ownedData) => {
+      const { bridge, inbound, validator } = harness(() => 'owner', { ownedData });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+      };
+      try {
+        const message = validator(ready('valid', portable));
+        expect(message).not.toBeNull();
+        expect(error).not.toHaveBeenCalled();
+        inbound(message);
+        const { manifest } = await bridge.whenReady;
+        expect(manifest.portable).toHaveProperty('pad', { jump: 'select' });
+        inbound(validator(ready('duplicate', portable)));
+        expect(error).toHaveBeenCalledExactlyOnceWith(
+          ownedData
+            ? 'Ignoring portable.pad actions bound to reserved start'
+            : 'Ignoring portable.pad actions ["pause"] bound to reserved start',
+        );
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
+
+  it.each([{ pad: { jump: 'unknown', pause: 'start' } }, { pad: { jump: 'select', '': 'start' } }, { standard: 2 }])(
+    'keeps READY compatible when the portable block with Start is unsupported (%o)',
+    async (override) => {
+      const { bridge, inbound, validator } = harness(() => 'owner');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+        ...override,
+      };
+      try {
+        const message = validator(ready('unsupported', portable));
+        expect(message).not.toBeNull();
+        inbound(message);
+        expect((await bridge.whenReady).manifest.portable).toBeUndefined();
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
+
+  it('correlates design acknowledgments with the sent update', async () => {
+    const test = harness(() => 'owner');
+    const applied = vi.fn();
+    test.bridge.on('design.applied', applied);
+    test.inbound(ready());
+    await test.bridge.whenReady;
+    const id = test.bridge.sendTracked('design.apply', { rev: 3, doc: {}, patches: [] });
+    expect(id).toBe(test.sent[0]?.id);
+    test.inbound({ v: 1, id: 'reply', replyTo: id, t: 'design.applied', payload: { rev: 3, result: 'live' } });
+    expect(applied).toHaveBeenCalledWith({ rev: 3, result: 'live' }, id);
+    test.bridge.close();
+  });
+
   it('allows mutations only for owner and editor roles', () => {
     expect(canApply('owner')).toBe(true);
     expect(canApply('editor')).toBe(true);
@@ -396,6 +474,64 @@ describe('HostBridge', () => {
     await bridge.whenReady;
     await expect(bridge.captureReport()).resolves.toBe('data:image/webp;base64,UklGRg==');
     expect(requests.at(-1)).toMatchObject({ t: 'report.capture', payload: {} });
+    bridge.close();
+  });
+
+  it('keeps private play restrictions when called through the low-level bridge', async () => {
+    const { bridge, inbound, requests, sent, sentHello } = harness(() => 'owner', { ownedData: true });
+    expect(sentHello.payload).toMatchObject({ capabilities: [OWNED_DATA_PLAY] });
+    inbound(ready());
+    await bridge.whenReady;
+
+    await expect(bridge.captureReport()).resolves.toBeUndefined();
+    await expect(bridge.captureStill(0)).resolves.toBeUndefined();
+    await expect(bridge.request('test.renderGameToText', {})).rejects.toThrow();
+    expect(bridge.sendTracked('report.capture', {})).toBeUndefined();
+    expect(bridge.send('report.capture', {})).toBe(false);
+    expect(bridge.send('capture.still', { offsetMs: 0 })).toBe(false);
+    expect(bridge.send('mode.set', { mode: 'edit' })).toBe(false);
+    expect(bridge.send('net.room.detached', {})).toBe(false);
+    expect(requests).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+
+    await expect(bridge.captureSave()).resolves.toEqual({ saveSchemaVersion: 2, data: { room: 4 } });
+    bridge.close();
+  });
+
+  it('uses a generic error for correlated private save failures', async () => {
+    const { bridge, inbound } = harness(() => 'player', { ownedData: true }, false, {
+      v: 1,
+      id: 'error-1',
+      t: 'error',
+      payload: { code: 'save_unavailable', message: 'synthetic game error detail' },
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    await expect(bridge.captureSave()).rejects.toThrow('The game could not communicate with the app.');
+    bridge.close();
+  });
+
+  it.each([false, true])('filters saved thumbnails only in private play (%s)', async (ownedData) => {
+    const save = { saveSchemaVersion: 2, data: { room: 4 }, thumbnail: 'data:image/webp;base64,YWJj' };
+    const { bridge, inbound } = harness(() => 'player', { ownedData }, false, {
+      v: 1,
+      id: 'capture',
+      t: 'save.captured',
+      payload: { save },
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    const onSave = vi.fn();
+    const onCapture = vi.fn();
+    bridge.on('save.write', onSave);
+    bridge.on('save.captured', onCapture);
+    inbound({ v: 1, id: 'write', t: 'save.write', payload: { ...save, reason: 'checkpoint' } });
+    inbound({ v: 1, id: 'captured', replyTo: 'capture-request', t: 'save.captured', payload: { save } });
+
+    const expected = ownedData ? { saveSchemaVersion: 2, data: { room: 4 } } : save;
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...expected, reason: 'checkpoint' });
+    expect(onCapture).toHaveBeenCalledExactlyOnceWith({ save: expected }, 'capture-request');
+    await expect(bridge.captureSave()).resolves.toEqual(expected);
     bridge.close();
   });
 

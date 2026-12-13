@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { Id } from './api.js';
 import { IsoTimeSchema, Sha256Schema, StableIdSchema } from './design-log.js';
+import { DeviceSummarySchema } from './devices.js';
 import { exportTargetSchema, type ExportTarget } from './input-profile.js';
 import { ScoreboardDefSchema } from './scores.js';
 
@@ -111,7 +112,11 @@ export const ogmPakManifestSchema = z
       ...pakShape,
       kind: z.literal('ogm'),
       entry: z.literal('game.js'),
-      logical: z.strictObject({ w: z.literal(320), h: z.literal(240) }),
+      logical: z.discriminatedUnion('h', [
+        z.strictObject({ w: z.literal(320), h: z.literal(240) }),
+        z.strictObject({ w: z.literal(640), h: z.literal(480) }),
+        z.strictObject({ w: z.literal(752), h: z.literal(560) }),
+      ]),
     }),
     z.strictObject({
       ...pakShape,
@@ -249,7 +254,7 @@ export const handheldLibrarySchema = z
     v: z.literal(1),
     generatedAt: IsoTimeSchema,
     target: exportTargetSchema,
-    device: z.strictObject({ deviceId: StableIdSchema, name: z.string().min(1).max(40) }),
+    device: z.strictObject({ deviceId: StableIdSchema, name: DeviceSummarySchema.shape.name }),
     /** Shown as "Paired to <displayName>"; no user id leaves the server. */
     account: z.strictObject({ displayName: z.string().min(1).max(80) }),
     runtime: playerRuntimeSchema.nullable(),

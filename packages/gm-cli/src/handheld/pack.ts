@@ -186,7 +186,13 @@ export async function readPak(file: string) {
   let manifest: OgmPakManifest | undefined;
   let manifestBytes: Buffer | undefined;
   const seen = new Set<string>();
-  for await (const member of readTar(file, MINI_PAK_HARD_MAX_BYTES * 2)) {
+  const hash = createHash('sha256');
+  let pakBytes = 0;
+  const archive = readTar(file, MINI_PAK_HARD_MAX_BYTES * 2, (bytes) => {
+    hash.update(bytes);
+    pakBytes += bytes.length;
+  });
+  for await (const member of archive) {
     if (!manifest) {
       if (member.path !== OGMPAK_MANIFEST_FILE || member.bytes.length > MINI_PAK_HARD_MAX_BYTES) {
         throw new Error(`Pak first member must be ${OGMPAK_MANIFEST_FILE}`);
@@ -214,11 +220,11 @@ export async function readPak(file: string) {
   async function* payload() {
     yield* entries;
   }
-  return { manifest, manifestBytes, entries: payload() };
+  return { manifest, manifestBytes, entries: payload(), pakSha256: hash.digest('hex'), pakBytes };
 }
 
-export async function unpackPak(file: string, dir: string): Promise<OgmPakManifest> {
-  const { manifest, manifestBytes, entries } = await readPak(file);
+export async function unpackPak(file: string, dir: string) {
+  const { manifest, manifestBytes, entries, pakSha256, pakBytes } = await readPak(file);
   const target = await lstat(dir).catch((error: NodeJS.ErrnoException) => {
     if (error.code === 'ENOENT') return undefined;
     throw error;
@@ -238,5 +244,5 @@ export async function unpackPak(file: string, dir: string): Promise<OgmPakManife
   } finally {
     await rm(staging, { recursive: true, force: true });
   }
-  return manifest;
+  return { manifest, pakSha256, pakBytes };
 }

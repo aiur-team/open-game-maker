@@ -343,6 +343,17 @@ it('requires a user and serves cached peaks on the catalogue item', async () => 
     expect(await (await app.request('/api/catalog/assets?kind=sfx', request)).json()).toMatchObject({
       assets: [{ id: asset.id, waveform: { peaks: Array(WAVEFORM_BUCKETS).fill(0.5) } }],
     });
+    const describe = vi.spyOn(cache, 'describe');
+    const bulk = await app.request('/api/catalog/browser', {
+      method: 'POST',
+      headers: { ...request.headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ path: ['audio', 'sfx'], packs: ['sample'], results: true, includeWaveforms: false }),
+    });
+    expect(bulk.status).toBe(200);
+    const selection = await bulk.json();
+    expect(selection).toMatchObject({ generation: catalog.generation, assets: [{ id: asset.id }] });
+    expect(selection.assets[0]).not.toHaveProperty('waveform');
+    expect(describe).not.toHaveBeenCalled();
   } finally {
     await rm(root, { recursive: true, force: true });
   }

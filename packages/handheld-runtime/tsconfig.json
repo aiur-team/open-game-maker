@@ -4,6 +4,6 @@
     "composite": false,
     "noEmit": true
   },
-  "include": ["js/bringup/**/*.ts", "test/**/*.test.ts"],
+  "include": ["js/bringup/**/*.ts", "scripts/measure-rom-save.ts", "test/**/*.test.ts"],
   "exclude": ["js/bringup/bench/blobs-*.ts"]
 }

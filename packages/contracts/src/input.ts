@@ -9,7 +9,7 @@ export const MAX_PLAYERS = 8;
 export const MAX_ACTIONS_PER_FRAME = 32;
 
 export const hostButtonSchema = z.enum(HOST_BUTTONS);
-export const HOST_STICK_BINDINGS = ['leftStick', 'rightStick', 'dpad'] as const;
+export const HOST_STICK_BINDINGS = ['leftStick', 'rightStick', 'dpad', 'faceDiamond'] as const;
 export const hostBindingSchema = z.union([hostButtonSchema, z.enum(HOST_STICK_BINDINGS)]);
 export type HostBinding = z.infer<typeof hostBindingSchema>;
 
@@ -39,6 +39,15 @@ export const actionFrameSchema = z.looseObject({
     .max(MAX_PLAYERS - 1),
   tick: z.number().int().min(0),
   source: z.enum(['keyboard', 'pointer', 'touch', 'gamepad', 'network']),
+  /** Identifies the browser pad and its physical bindings when both frames can read the same device. */
+  browserGamepad: z
+    .strictObject({
+      deviceIndex: z.number().int().nonnegative(),
+      bindings: z.record(z.string(), z.string()),
+      /** Monotonic sample time in milliseconds, translated to a shared origin. */
+      sampledAt: z.number().nonnegative().optional(),
+    })
+    .optional(),
   /** Release pending input when the host changes or hides a control set. */
   cancelPending: z.boolean().optional(),
   actions: z
@@ -178,6 +187,7 @@ export const hostControlSetSchema = z.looseObject({
     )
     .max(5),
 });
+export type HostControlSet = z.infer<typeof hostControlSetSchema>;
 
 const knownSetKeys = new Set([...Object.keys(controlSetShape), 'buttons']);
 const knownButtonKeys = new Set(Object.keys(controlButtonShape));

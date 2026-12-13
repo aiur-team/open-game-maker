@@ -174,7 +174,9 @@ export async function exportPortable(
     if (portable.kind === 'rom') {
       const path = childPath(source, portable.rom.file);
       await assertNoSymlinks(source, path);
-      cart = { ...portable.rom, file: basename(path) };
+      // Leave a terminator in the 100-byte ustar name field after adding the extension.
+      const stem = basename(path, '.gba').replace(/ /gu, '-').replace(/^\.+/u, '').slice(0, 95);
+      cart = { ...portable.rom, file: `${stem || 'game'}.gba` };
       entry = `game/${cart.file}`;
       const adjacent = `${path.slice(0, -4)}.srm`;
       if (!options.save) await assertNoSymlinks(source, adjacent);
@@ -220,8 +222,8 @@ export async function exportPortable(
         maxBytes: MINI_SAVE_MAX_BYTES,
         manualSlots: game.manualSaveSlots ?? false,
       },
-      text: portable.text ?? [],
-      offlineModes: portable.offlineModes ?? [],
+      text: script?.text ?? [],
+      offlineModes: script?.offlineModes ?? [],
     });
 
     const outputDir = resolve(cwd, options.out ?? `export/${manifest.slug}-${manifest.buildId}-${profile}`);
@@ -229,7 +231,7 @@ export async function exportPortable(
     const assetsBudget =
       assets && profileBudgetReports(assets.plan).find((row) => row.profile === profile && row.tier === tier);
     const defaults = PROFILES[profile].budgets;
-    const requested = portable.budgets?.[profile];
+    const requested = budgets[profile];
     const limits = {
       ...defaults,
       ...Object.fromEntries(
@@ -240,14 +242,14 @@ export async function exportPortable(
       ),
     };
     const bundleBytes = [...files.values()].reduce((bytes, file) => bytes + file.length, 0);
-    const bootBytes = files.get(entry)!.length + (assetsBudget?.bootBytes ?? 0);
+    const bootBytes = script ? files.get(entry)!.length + (assetsBudget?.bootBytes ?? 0) : null;
     const exceeded = (
       [
         ['bundle', bundleBytes, limits.bundle],
         ['boot', bootBytes, limits.boot],
       ] as const
     ).flatMap(([metric, bytes, limit]) =>
-      limit !== undefined && bytes >= limit
+      bytes !== null && limit !== undefined && bytes >= limit
         ? [{ metric, bytes, limit, status: bytes >= limit * 1.25 ? 'fail' : 'warn' }]
         : [],
     );

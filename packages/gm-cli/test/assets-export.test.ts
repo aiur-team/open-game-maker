@@ -530,6 +530,34 @@ describe('zip writer and reader', () => {
     expect(Buffer.concat(chunks).toString()).toBe('hello '.repeat(100));
   });
 
+  it('preserves optional executable modes while keeping the default archive bytes', async () => {
+    const dir = tempDir();
+    const executable = join(dir, 'ogmrt');
+    writeFileSync(executable, Buffer.from('arm binary'));
+    const path = join(dir, 'handheld.zip');
+    const zip = await ZipWriter.create(path);
+    await zip.addBuffer('launch.sh', Buffer.from('#!/bin/sh\n'), 0o100755);
+    await zip.addFile('bin/ogmrt', executable, 0o100755);
+    await zip.addBuffer('config.json', Buffer.from('{}'));
+    await zip.close();
+
+    const reader = await ZipReader.open(path);
+    try {
+      expect(reader.entries.map(({ mode }) => mode)).toEqual([0o100755, 0o100755, 0o100644]);
+    } finally {
+      await reader.close();
+    }
+
+    for (const mode of [undefined, 0o100644]) {
+      const writer = await ZipWriter.create(join(dir, `default-${mode}.zip`));
+      await writer.addBuffer('config.json', Buffer.from('{}'), mode);
+      await writer.close();
+    }
+    expect(readFileSync(join(dir, 'default-undefined.zip'))).toEqual(
+      readFileSync(join(dir, `default-${0o100644}.zip`)),
+    );
+  });
+
   it('refuses entry names that escape the target directory', async () => {
     const zip = await ZipWriter.create(join(tempDir(), 'bad.zip'));
     await expect(zip.addBuffer('library/../../etc/passwd', Buffer.from('x'))).rejects.toThrow('unsafe zip entry name');
@@ -818,6 +846,44 @@ it('stages only the rights-checked files pinned by this game for publish', async
       authorized,
     ),
   ).rejects.toThrow('has no trusted per-game authorization');
+});
+
+it('refuses shared blobs from standalone hook builds while retaining folder staging', async () => {
+  const world = await instance();
+  const gameDir = await game(join(world.gamesDir, 'fork'), 'fork', [entry('t3:fork/hero-edit', 'made-bytes')]);
+  const staged = tempDir('publish-hook-assets-');
+  const args = process.argv;
+  const runStager = async (directory: string, destination: string, blobRoot: string, flags: string[]) => {
+    // The trusted host invokes this module as an executable.
+    vi.resetModules();
+    process.argv = [...args.slice(0, 2), directory, destination, world.assetsRoot, blobRoot, 'public', ...flags];
+    await import('../src/publish-assets-helper.js');
+  };
+  const storeOf = (directory: string) =>
+    new FsBlobStore({
+      root: join(staged, directory, 'blob-store'),
+      signingKey: 'unused',
+      publicOrigin: 'http://127.0.0.1',
+    });
+  vi.stubEnv('HOME', staged);
+  try {
+    const plain = join(staged, 'plain');
+    mkdirSync(plain);
+    await runStager(plain, join(staged, 'asset-free'), '', ['--standalone']);
+    expect(existsSync(join(staged, 'asset-free/packs'))).toBe(true);
+    await expect(runStager(gameDir, join(staged, 'root'), '', ['--standalone'])).rejects.toThrow(
+      'has no trusted per-game authorization',
+    );
+    expect(await storeOf('root').head(`sha256:${world.made}`)).toBeNull();
+    await expect(runStager(gameDir, join(staged, 'root'), world.blobRoot, ['--standalone'])).rejects.toThrow(
+      'publish asset staging needs',
+    );
+    await runStager(gameDir, join(staged, 'folder'), world.blobRoot, []);
+    expect(await storeOf('folder').head(`sha256:${world.made}`)).toMatchObject({ mime: 'image/png', bytes: 10 });
+  } finally {
+    process.argv = args;
+    vi.unstubAllEnvs();
+  }
 });
 
 it('can plan pinned files without scanning pack metadata for publish', async () => {

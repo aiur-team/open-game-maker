@@ -1,4 +1,10 @@
-export { detectLuantiFeatures, loadLuantiRuntime, missingLuantiFeatures, type LuantiFeatures } from './features.js';
+export {
+  detectLuantiFeatures,
+  loadLuantiRuntime,
+  luantiManifestFields,
+  missingLuantiFeatures,
+  type LuantiFeatures,
+} from './features.js';
 export {
   createLuantiAdapter,
   type LuantiAdapter,

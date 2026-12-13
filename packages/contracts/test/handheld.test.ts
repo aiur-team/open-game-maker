@@ -5,6 +5,7 @@ import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import { toJSONSchema } from 'zod';
 
+import { DevicePatchSchema } from '../src/devices.js';
 import {
   comparePlayerVersions,
   deviceLibraryPath,
@@ -128,6 +129,13 @@ describe('handheld contract', () => {
     expect(handheldLibrarySchema.parse(library)).toEqual(library);
   });
 
+  it('accepts device names allowed by pairing and Settings in the library', () => {
+    const fixture = loadJson<HandheldLibrary>('fixtures/handheld/library.json');
+    const { name } = DevicePatchSchema.parse({ name: 'M'.repeat(60) });
+    const library = { ...fixture, device: { ...fixture.device, name } };
+    expect(handheldLibrarySchema.parse(library)).toEqual(library);
+  });
+
   it('accepts the export API’s origin-relative download URL', () => {
     const fixture = loadJson<ExportResponse>('fixtures/handheld/export-response.json');
     const response = { ...fixture, url: `/api/v1${exportsPath(fixture.gameId, fixture.exportId)}/download` };
@@ -194,6 +202,26 @@ describe('handheld contract', () => {
     entry.size += MINI_PAK_HARD_MAX_BYTES - fixture.sizeBytes;
     fixture.sizeBytes = MINI_PAK_HARD_MAX_BYTES;
     expect(ogmPakManifestSchema.parse(fixture)).toEqual(fixture);
+  });
+
+  it('accepts exactly the approved Mini pak dimension pairs in both schemas', () => {
+    const fixture = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
+    const emitted = loadJson<object>('schemas/handheld.pak-manifest.v1.json');
+    const validate = new Ajv2020.default({ strictRequired: false }).compile(emitted);
+    const approved = [
+      { w: 320, h: 240 },
+      { w: 640, h: 480 },
+      { w: 752, h: 560 },
+    ];
+
+    for (const { w } of approved) {
+      for (const { h } of approved) {
+        const expected = approved.some((size) => size.w === w && size.h === h);
+        const manifest = { ...fixture, logical: { w, h } };
+        expect(ogmPakManifestSchema.safeParse(manifest).success, `${w}×${h} in Zod`).toBe(expected);
+        expect(validate(manifest), `${w}×${h} in JSON Schema`).toBe(expected);
+      }
+    }
   });
 
   it.each(['ogmpak.json', 'Game.JSON', 'game.json/nested.txt'])('reserves installed metadata path %s', (path) => {

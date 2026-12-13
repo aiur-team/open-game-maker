@@ -38,6 +38,7 @@ test('guards the game realm before evaluating the module', async ({ page }) => {
   expect(refused.secondInstall).toContain('only one canvas');
   expect(refused.translate).toMatch(/translate.*integer/);
   expect(refused.scale).toMatch(/scale.*integer/);
+  expect(refused.closedSprite).toBe('TypeError: mini subset: drawImage requires an open bitmap');
   expect(await page.evaluate(() => document.createElement('div').tagName)).toBe('DIV');
 });
 
@@ -61,10 +62,9 @@ test('rejects invalid, oversized and out-of-bundle images', async ({ page }) => 
 });
 
 test('500-sprite benchmark stays below 5% median overhead', async ({ page }, testInfo) => {
-  await openFixture(page);
-  const benchmark = await page.evaluate(() =>
-    document.querySelector('iframe')!.contentWindow!.__miniFixture.benchmark(),
-  );
+  await page.goto('/mini/host.html?benchmark');
+  await page.waitForFunction(() => document.querySelector('iframe')?.contentWindow?.__miniBenchmark !== undefined);
+  const benchmark = await page.evaluate(() => document.querySelector('iframe')!.contentWindow!.__miniBenchmark());
   await testInfo.attach('500-sprite timing', {
     body: JSON.stringify(benchmark, null, 2),
     contentType: 'application/json',
