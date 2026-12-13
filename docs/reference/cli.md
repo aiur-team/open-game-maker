@@ -58,23 +58,33 @@ the live pointer only after the build succeeds. A signed-in reviewer can open
 ## Preview an unmerged build
 
 ```text
-gm preview [--ticket <number>] [--branch <id>] [--json]
+gm preview [--ticket <number>] [--branch <id>] [--game <slug>] [--json]
 ```
 
-From the game folder (or a sparse workspace with one game), build the current workspace, including uncommitted edits,
-and send it to the game's review queue without changing the live build. The ticket defaults to the current agent ticket
+From the game folder (or a sparse workspace with one game), build the current workspace and send it to the game's
+review queue without changing the live build. Folder-game previews can include uncommitted edits; standalone fork
+previews require a clean committed source so their recorded SHA identifies the reviewed work. Use `gm live-build` for
+an uncommitted live iteration. The ticket defaults to the current agent ticket
 or `aiur/<number>` branch; pass `--ticket` when neither is available. Worker preview uploads use a short-lived, ticket-and-game-scoped credential and the host relay; see the `gm-verify` skill for daemon hook setup. On the daemon host, `OGM_INTERNAL_URL` and
 `OGM_HOOK_SECRET_FILE` provide the upload connection. A new upload for the same game and ticket replaces the review
 request; the creator's verdict and optional note go back to that ticket. The game branch defaults to `main`; pass
-`--branch <id>` for another game branch so the editor shows the preview on the correct version.
+`--branch <id>` for another game branch. For a standalone ticket filed by a game job, the server uses that job's
+recorded branch. The conversation review card opens that exact draft; the editor canvas uses a preview when the branch
+has no build yet.
+For a standalone game, the worker credential supplies the registered slug; without one, pass `--game <slug>`.
+If the repository root and a nested folder both appear to be games, the CLI refuses ambiguous folder-scoped commands;
+run standalone preview and live-build from the repository root. `gm context` and `gm plan check --game` also refuse an
+ambiguous named folder, and `gm work search` refuses when both root and folder decision inventories exist.
+Standalone npm build recipes are described in the [operator runbook](../ops/runbook.md#standalone-npm-builds).
 
 ## Post a review round
 
 ```text
-gm review post <submission.json> [--allow-long-clip]
+gm review post <submission.json> [--allow-long-clip] [--game <slug>]
 ```
 
-In a configured worker workspace, the submission uses that ticket's scoped relay credential.
+In a configured worker workspace, the submission uses that ticket's scoped relay credential. For a standalone host
+checkout without that credential, pass `--game <slug>` when the registered slug differs from the checkout directory.
 For a live gameplay round, run `gm live-build` first and use a build media item with `"ref": "live"` and its
 `"scenario"`. The round links to the workspace's current completed generation without uploading a preview.
 
@@ -440,6 +450,8 @@ and review sheet under the output directory. A failing check returns exit 1; ins
 the animation because the metrics do not assess readability or motion quality. The output directory must not exist.
 
 `gm design parity` compares a screen's approved mock, HTML design source, and game at matching WebKit viewport sizes. Record `target`, `source`, and an optional `scenario` under the screen in `review/decisions.json`, mark the design's parts with unique `data-part` names, and expose matching game-frame CSS bounds with `reportParts` from the SDK. The live page runs on a paused clock that the command advances until the game's first frame, then by the screen's optional `settleMs` (whole milliseconds, at most 60000), so a screen designed after a countdown records how long the countdown takes; a slow renderer cannot hold the game's clock back. The design renders on the same paused clock, advanced by the same `settleMs`, and both sides freeze their CSS and Web Animations there (looping ones at `settleMs` of their own time, finite ones at their end), so sprites show the same frame. An artboard drawn at a fixed width names it in its viewport meta (`<meta name="viewport" content="width=390">`), one file per orientation; requested sizes of another width are listed under `notDesigned` in `parity.json`, printed as `skipped, not-designed` and are never captured or failed, and a run where no requested size matches fails. A failed comparison prints each off-design size with its failing parts (`off design: 390x844 next, board-p2`; `frame` is the whole-image score). A source without a fixed width is compared at every size. Design sources must mark their drawing of the OGM host layer (menu button, back button, touch pads) with `data-host` on each element or on a wrapper around them: image scores compare the design with those elements and everything inside them hidden against the live game frame with everything the host draws outside it hidden, `data-part` names inside the host layer are not asked of the game, and the sheets show both whole. Host-owned screens (pause, settings, save, bug report, leave) are never game screens: a `review/decisions.json` that lists one fails here, in the `gm look` commands and in `gm decisions check`. The command writes labelled sheets and `parity.json` under `look/parity/<screen>/`; `--out` also copies them to the requested directory. A part may differ by at most 2 CSS pixels; image scores require SSIM of at least 0.99 and mean per-channel colour difference at most 3. `gm look check` warns, without failing, on a screen with a source that has no passing report for the current clean Git head and unchanged design assets. Artboards can load workspace files and `assets-local`; external requests are blocked. Published capture checks the build's source revision using the configured app origin and signed-in QA storage, through `GET /api/v1/games/<gameId>/builds/<buildId>/provenance`, which answers anyone who can play that build, not only its owner. For a local dist, the command rebuilds from an isolated source archive using offline dependencies and requires matching build bytes; unverifiable evidence fails.
+
+Standalone forks use `--game <registered-slug> --build <id>` from the fork checkout, and `gm look check` matches the report to the scoped game or the checkout's directory name.
 
 `gm design gate <ticket>` is the dispatch half of the mock-to-prototype gates. A ticket labelled `design:approved`, or a `role:ui` or `role:design` ticket at `phase:build` or `phase:polish`, passes only with a `Design:` line and a named exported source (`games/<slug>/design/<screen>/...` or `docs/design/<feature>/...`) that exists, non-empty, in the current repository; otherwise it exits 1 with the reason. Every other ticket exits 0 as not gated. `--issue` reads `{labels, body}` from a file instead of `gh`. `gm design changed <base>` prints `<game> <screen>` for each screen with a `source` in `review/decisions.json` that the change since `<base>` touches: its decisions entry, target or design export directory changed, or a changed game file has the screen's name as a directory or file stem. Open-Games CI runs `gm design parity` for exactly those screens and reports differences without failing.
 

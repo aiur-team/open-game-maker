@@ -1,33 +1,30 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
+import { readGamePackage } from './fork-build.js';
 
 export type PlayAreaConfig = false | { tap?: string; minFill?: number; maxOffset?: number; disabled?: boolean };
 
 /** Template games may have no source manifest; require an SDK dependency and a game entry point. */
-export function hasPlayAreaCheck(game: string): boolean {
+export function hasPlayAreaCheck(game: string, standalone = false): boolean {
   if (existsSync(join(game, 'gm.manifest.json'))) return true;
   if (!existsSync(join(game, 'index.html'))) return false;
   try {
-    const pkg = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as {
-      dependencies?: Record<string, unknown>;
-      devDependencies?: Record<string, unknown>;
-      optionalDependencies?: Record<string, unknown>;
-      peerDependencies?: Record<string, unknown>;
-    };
+    const pkg = readGamePackage(game, standalone);
     return [pkg.dependencies, pkg.devDependencies, pkg.optionalDependencies, pkg.peerDependencies].some(
       (dependencies) => dependencies?.['@gm/sdk'] !== undefined,
     );
-  } catch {
+  } catch (error) {
+    if (standalone) throw error;
     return false;
   }
 }
 
 /** Find an SDK game between the caller and the workspace root. */
-export function findPlayAreaGame(cwd: string, root: string): string | undefined {
+export function findPlayAreaGame(cwd: string, root: string, standalone = false): string | undefined {
   let current = resolve(cwd);
   const boundary = resolve(root);
   for (;;) {
-    if (hasPlayAreaCheck(current)) return current;
+    if (hasPlayAreaCheck(current, standalone && current === boundary)) return current;
     if (current === boundary) return undefined;
     const parent = dirname(current);
     if (parent === current) return undefined;
