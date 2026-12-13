@@ -13,12 +13,6 @@
       "types": "./dist/browser.d.ts",
       "default": "./dist/browser.js"
     },
-    "./browser/assets": "./dist/browser/assets.js",
-    "./browser/creation": "./dist/browser/creation.js",
-    "./browser/editor": "./dist/browser/editor.js",
-    "./browser/game": "./dist/browser/game.js",
-    "./browser/multiplayer": "./dist/browser/multiplayer.js",
-    "./browser/platform": "./dist/browser/platform.js",
     "./assets": "./dist/assets.js",
     "./credits": "./dist/credits.js",
     "./vocabulary": "./dist/vocabulary.js",
