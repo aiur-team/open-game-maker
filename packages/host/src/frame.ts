@@ -21,6 +21,7 @@ import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
+import { configureOwnedDataFrame, ownedDataBuildApproved, type OwnedDataFrameLaunch } from './owned-data.js';
 
 type HostType = Exclude<HostToGame['t'], 'hello'>;
 type GameType = GameToHost['t'];
@@ -45,6 +46,8 @@ export interface GameFrameOptions {
   liveVersion?: string;
   /** Revocable owner access to a draft build. */
   draftGrant?: string;
+  /** Host approval for private files needed by the exact archived, grant-backed build. */
+  ownedData?: OwnedDataFrameLaunch;
   build: 'draft' | 'test' | 'published';
   /** Extra query parameters the game reads at boot, such as a review deck's scenario (`speed=slow`). */
   params?: Readonly<Record<string, string>>;
@@ -102,7 +105,7 @@ export interface GameFrame {
   dispose(): void;
 }
 
-export type HostErrorCode = 'same-origin' | 'invalid-origin';
+export type HostErrorCode = 'same-origin' | 'invalid-origin' | 'owned-data-build';
 
 export class HostError extends Error {
   constructor(readonly code: HostErrorCode) {
@@ -112,6 +115,20 @@ export class HostError extends Error {
 }
 
 export function createGameFrame(options: GameFrameOptions): GameFrame {
+  const { ownedData } = options;
+  if (
+    ownedData &&
+    (options.preview ||
+      options.live ||
+      options.mode !== 'play' ||
+      options.build !== 'published' ||
+      options.replay ||
+      options.audioOutput ||
+      options.gateEntryAudio ||
+      Object.keys(options.params ?? {}).length > 0 ||
+      !ownedDataBuildApproved(ownedData, options.gameId, options.buildId, options.draftGrant))
+  )
+    throw new HostError('owned-data-build');
   const isPreview = !!(options.preview || options.live || options.draftGrant);
   let gamesOrigin: URL;
   let appOrigin: URL;
@@ -167,7 +184,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   else source.searchParams.delete('audioOutput');
   if (options.gateEntryAudio) source.searchParams.set('entryAudio', 'hold');
   else source.searchParams.delete('entryAudio');
-  iframe.src = source.href;
+  const stopOwnedData = ownedData ? configureOwnedDataFrame(iframe, source, appOrigin.origin, ownedData) : undefined;
+  if (!ownedData) iframe.src = source.href;
   const audioOutput = options.audioOutput
     ? hostAudioOutput(iframe, { ...options.audioOutput, held: !!options.gateEntryAudio })
     : undefined;
@@ -203,6 +221,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     disposed = true;
     if (keyframeTimer) clearInterval(keyframeTimer);
     window.removeEventListener('message', observeFirstFrame);
+    stopOwnedData?.();
     audioOutput?.stop();
     gamepads.stop();
     overlay.dispose();
@@ -214,6 +233,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     iframe,
     origin: gamesOrigin.origin,
     ...(isPreview ? { opaqueOrigin: true } : {}),
+    ...(ownedData ? { ownedData: true } : {}),
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
     onFatal: dispose,

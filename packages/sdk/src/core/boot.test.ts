@@ -1,4 +1,6 @@
 import type { Envelope, HostToGame } from '@ogm/contracts';
+import { BRIDGE_MAX_BYTES } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import { z } from 'zod';
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest';
 
@@ -317,6 +319,45 @@ describe('boot', () => {
       }),
     );
     runtime.dispose();
+  });
+
+  it.each([false, true])('sends only native private saves before the bridge size check (%s)', async (gameThumbnail) => {
+    const image = `data:image/webp;base64,${'Y'.repeat(4096)}`;
+    const fallback = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockReturnValue(image);
+    const saveCache = vi.spyOn(thumbnail, 'createSaveThumbnailCache');
+    const reportSnapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(undefined);
+    const { module } = createCounterGame();
+    module.manifest = { ...module.manifest, saves: true, manualSaveSlots: gameThumbnail };
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(
+      message('hello', { ...hello('published').payload, mode: 'play', capabilities: [OWNED_DATA_PLAY] }),
+    );
+    const runtime = await pending;
+    try {
+      (runtime as RuntimeImpl<unknown, unknown>).render();
+      await Promise.resolve();
+      expect(reportSnapshot).not.toHaveBeenCalled();
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'ready', payload: expect.objectContaining({ reportCaptureAsync: false }) }),
+      );
+      const original = runtime.instance.serialize();
+      const save = { ...original, data: { ...original.data, description: 'x'.repeat(BRIDGE_MAX_BYTES - 1024) } };
+      runtime.instance.serialize = () => (gameThumbnail ? { ...save, thumbnail: image } : save);
+      bridge.send.mockImplementation((envelope) => {
+        if (JSON.stringify(envelope).length > BRIDGE_MAX_BYTES) throw new Error('Bridge message too large');
+      });
+      const request = message('save.capture', {});
+      bridge.onMessage!(request);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.captured', replyTo: request.id, payload: { save } }),
+      );
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'error', replyTo: request.id }));
+      expect(fallback).not.toHaveBeenCalled();
+      expect(saveCache).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
   });
 
   it('refuses a snapshot while the game says it cannot save', async () => {
@@ -1051,6 +1092,51 @@ describe('boot', () => {
         expect.objectContaining({ t: 'save.write', payload: { saveSchemaVersion: 1, data, reason: 'migration' } }),
       );
       expect(bridge.send).toHaveBeenCalledWith(expect.objectContaining({ t: 'save.restored', replyTo: request.id }));
+    } finally {
+      runtime.dispose();
+    }
+  });
+
+  it('restores a private startup save without its thumbnail and allows suspend before resume', async () => {
+    const { module } = createCounterGame();
+    const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    bridge.onMessage!(
+      message('hello', {
+        ...hello('published').payload,
+        mode: 'play',
+        capabilities: [OWNED_DATA_PLAY],
+        startupHold: true,
+      }),
+    );
+    const runtime = await pending;
+    try {
+      const earlySuspend = message('lifecycle.suspend', {});
+      bridge.onMessage!(earlySuspend);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'lifecycle.suspend.ack', replyTo: earlySuspend.id }),
+      );
+      expect(bridge.send).not.toHaveBeenCalledWith(expect.objectContaining({ t: 'save.write' }));
+
+      const request = message('save.restore', {
+        saveSchemaVersion: 0,
+        data: { counter: 42 },
+        thumbnail: 'data:image/webp;base64,YWJj',
+      });
+      bridge.onMessage!(request);
+      const save = { saveSchemaVersion: 1, data: { counter: 42, entities: {}, players: [] } };
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.restored', replyTo: request.id, payload: { save } }),
+      );
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.write', payload: { ...save, reason: 'migration' } }),
+      );
+
+      expect(runtime.clock.paused).toBe(true);
+      bridge.onMessage!(message('lifecycle.suspend', {}));
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.write', payload: { ...save, reason: 'hidden' } }),
+      );
     } finally {
       runtime.dispose();
     }
