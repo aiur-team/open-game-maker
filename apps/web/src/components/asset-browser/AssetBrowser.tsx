@@ -54,7 +54,7 @@ type Props = {
   footer?: ReactNode;
   audioLayout?: boolean;
   soundRatings?: SoundRatings;
-  onSoundRate?: (items: readonly AssetBrowserItem[], kind?: AssetBrowserVote | null, note?: string) => void;
+  onSoundRate?: (items: readonly AssetBrowserItem[], kind?: AssetBrowserVote | null, note?: string) => void | boolean;
   soundReviewsLocked?: boolean;
   reviewQueue?: AssetBrowserReviewQueue;
 };
@@ -103,6 +103,7 @@ const emptyPath: readonly string[] = [];
 const emptySelection: readonly AssetBrowserItem[] = [];
 const selectionLimit = 100;
 type LocalReview = { item: AssetBrowserItem; vote?: AssetBrowserVote | null; note?: string; pending: boolean };
+type AlbumMembership = { generation?: string; ids: ReadonlySet<string> };
 
 export function AssetBrowser({
   surface = 'catalogue',
@@ -142,17 +143,28 @@ export function AssetBrowser({
   const [camera, setCamera] = useState<Camera>();
   const [tag, setTag] = useState(initialTag);
   const [packs, setPacks] = useState(initialPacks);
-  const atCatalogueRoot = surface === 'catalogue' && !game && path.length === 0;
-  const [wasAtCatalogueRoot, setWasAtCatalogueRoot] = useState(atCatalogueRoot);
-  if (atCatalogueRoot !== wasAtCatalogueRoot) {
-    setWasAtCatalogueRoot(atCatalogueRoot);
-    // History navigation updates the controlled path without calling open().
-    if (atCatalogueRoot) setPacks(initialPacks);
+  const pathKey = JSON.stringify(path);
+  const packsKey = JSON.stringify(initialPacks);
+  const look = path[1];
+  const [previousFilters, setPreviousFilters] = useState({ pathKey, packsKey, look, tag: initialTag });
+  const pathChanged = previousFilters.pathKey !== pathKey;
+  if (onPathChange && (pathChanged || previousFilters.packsKey !== packsKey || previousFilters.tag !== initialTag)) {
+    // Audio links seed their own pack filters. Other public categories keep local picks while browsing.
+    const keepPacks =
+      surface === 'catalogue' && !game && path.length > 0 && path[0] !== 'audio' && pathChanged && !initialPacks.length;
+    if (!keepPacks) setPacks(initialPacks);
+    setPreviousFilters({ pathKey, packsKey, look, tag: initialTag });
+    setTag(initialTag);
+    if (previousFilters.look !== look) {
+      setView(undefined);
+      setCamera(undefined);
+    }
   }
   const [selected, setSelected] = useState(initialSelection);
   const selectedRef = useRef(selected);
+  const selectionOrigins = useRef(new Map<string, string>());
   const albumRequest = useRef<AbortController | null>(null);
-  const fetchedAlbumIds = useRef(new Map<string, ReadonlySet<string>>());
+  const albumMemberships = useRef(new Map<string, Map<string, AlbumMembership>>());
   const [selectingAlbum, setSelectingAlbum] = useState<string>();
   const [reviews, setReviews] = useState<Readonly<Record<string, LocalReview>>>({});
   const [sendingReviews, setSendingReviews] = useState(false);
@@ -169,7 +181,10 @@ export function AssetBrowser({
   const approved = allowlist.data && browserAllowed(allowlist.data);
   const localReviewEnabled = !!onAttach && !onSoundRate && !readOnly;
   const withAudioLayout = audioLayout ?? path[0] === 'audio';
-  const showAlbums = withAudioLayout && path[0] === 'audio' && (path.length >= 3 || Boolean(query.trim()));
+  const showAlbums =
+    withAudioLayout &&
+    path[0] === 'audio' &&
+    (path.length >= 3 || !!query.trim() || packs.length > 0 || assetTypes.length > 0);
   const browseInput: BrowseParams = {
     path,
     q: query.trim().slice(0, 200) || undefined,
@@ -233,10 +248,10 @@ export function AssetBrowser({
   const catalogue = useCatalog();
   const recovery = useRef('');
   const queryId = JSON.stringify(queryKey);
-  useEffect(() => {
-    fetchedAlbumIds.current.clear();
-    return () => albumRequest.current?.abort();
-  }, [queryId]);
+  // Sorting and opening the same album leave the matching track IDs unchanged.
+  const albumScope = JSON.stringify([user, game?.id, { ...browseInput, path: path.slice(0, 3), sort: undefined }]);
+  const generation = result.data?.pages[0]?.generation;
+  useEffect(() => () => albumRequest.current?.abort(), [queryId, generation]);
   useEffect(() => {
     if (
       result.isFetchNextPageError &&
@@ -255,7 +270,17 @@ export function AssetBrowser({
     return () => window.clearTimeout(timer);
   }, [notice]);
 
-  function choose(items: readonly AssetBrowserItem[]) {
+  function choose(items: readonly AssetBrowserItem[], albumKey?: string) {
+    const retained = new Set(items.map(({ id }) => id));
+    for (const id of selectionOrigins.current.keys()) {
+      if (!retained.has(id)) selectionOrigins.current.delete(id);
+    }
+    if (albumKey) {
+      const previous = new Set(selectedRef.current.map(({ id }) => id));
+      for (const { id } of items) {
+        if (!previous.has(id)) selectionOrigins.current.set(id, albumKey);
+      }
+    }
     selectedRef.current = items;
     setSelected(items);
     onSelectionChange?.(items);
@@ -421,12 +446,16 @@ export function AssetBrowser({
   }
   const albumChoices = [...albumGroups.values()].map((album) => {
     const count = Math.max(album.count, album.tracks.length);
-    const knownIds = fetchedAlbumIds.current.get(album.id) ?? new Set(album.tracks.map(({ id }) => id));
+    const previous = albumMemberships.current.get(albumScope)?.get(album.id);
+    const knownIds =
+      previous && previous.generation === generation ? previous.ids : new Set(album.tracks.map(({ id }) => id));
     const selectedCount = selected.filter(({ id }) => knownIds.has(id)).length;
     const pressed: AssetBrowserAlbum['selected'] = selectedCount === count ? true : selectedCount > 0 ? 'mixed' : false;
     const onToggle = () =>
       withAlbumItems(album, count, (items) => {
-        const current = selectedRef.current;
+        const current = selectedRef.current.filter(
+          ({ id, packId }) => packId !== album.id || selectionOrigins.current.get(id) !== albumScope || items.has(id),
+        );
         const selectedIds = new Set(current.map(({ id }) => id));
         const all = [...items.keys()].every((id) => selectedIds.has(id));
         const next = all
@@ -436,7 +465,7 @@ export function AssetBrowser({
           setNotice(`Select up to ${selectionLimit} tracks at a time`);
           return false;
         }
-        choose(next);
+        choose(next, albumScope);
       });
     const ratings = [...knownIds].map((id) =>
       onSoundRate ? soundRatings?.[id] : { kind: reviews[id]?.vote ?? undefined, note: reviews[id]?.note },
@@ -500,26 +529,37 @@ export function AssetBrowser({
         const requested = new Set<string>();
         do {
           const page = await browserPage(
-            { ...browseInput, packs: [album.id], results: true },
+            { ...browseInput, packs: [album.id], results: true, includeWaveforms: false },
             cursor,
             controller.signal,
           );
+          if (controller.signal.aborted) return false;
+          if (page.generation !== generation) {
+            void client.resetQueries({ queryKey, exact: true });
+            setNotice('The catalogue changed. Try selecting the album again.');
+            return false;
+          }
           for (const asset of page.assets) {
             const item = asBrowserItem(asset);
             if (asset.pack.id === album.id && item.audio) items.set(asset.id, item);
           }
           cursor = page.nextCursor ?? undefined;
-          if (!cursor) break;
-          if (requested.has(cursor) || requested.size >= 2 || items.size > selectionLimit) {
+          if (items.size > selectionLimit || (cursor && (requested.has(cursor) || requested.size >= 2))) {
             setNotice(`Select up to ${selectionLimit} tracks at a time`);
             return false;
           }
+          if (!cursor) break;
           requested.add(cursor);
         } while (!controller.signal.aborted);
       }
       if (controller.signal.aborted || !items.size) return false;
-      fetchedAlbumIds.current.set(album.id, new Set(items.keys()));
-      return apply(items) !== false;
+      const applied = apply(items) !== false;
+      if (applied) {
+        const cached = albumMemberships.current.get(albumScope) ?? new Map<string, AlbumMembership>();
+        cached.set(album.id, { generation, ids: new Set(items.keys()) });
+        albumMemberships.current.set(albumScope, cached);
+      }
+      return applied;
     } catch {
       if (!controller.signal.aborted) setNotice('Could not select this album. Try again.');
       return false;
@@ -597,11 +637,13 @@ export function AssetBrowser({
     onClick: () => open([...parentPath, id]),
   }));
   const rateSound = (items: readonly AssetBrowserItem[], kind: 'want' | 'avoid') => {
-    onSoundRate?.(items, kind);
+    const vote = items.every(({ id }) => soundRatings?.[id]?.kind === kind) ? null : kind;
+    if (onSoundRate?.(items, vote) === false) return;
     const rated = new Set(items.map(({ id }) => id));
     choose(selectedRef.current.filter(({ id }) => !rated.has(id)));
   };
   const rateSelection = (items: readonly AssetBrowserItem[], vote: AssetBrowserVote) => {
+    albumRequest.current?.abort();
     if (onSoundRate && !soundReviewsLocked) {
       rateSound(items, vote);
       return;
@@ -748,6 +790,7 @@ export function AssetBrowser({
             : undefined
       }
       reviewTotals={reviewTotals}
+      onReviewOpen={() => albumRequest.current?.abort()}
       onSelectionNote={
         onSoundRate
           ? (items) => ({
@@ -776,8 +819,10 @@ export function AssetBrowser({
       sort={path.length ? { value: sort, onCycle: () => setSort(sorts[sort]), onChange: setSort } : undefined}
       selected={selected}
       onToggle={(item) => {
+        albumRequest.current?.abort();
         if (selected.some(({ id }) => id === item.id)) choose(selected.filter(({ id }) => id !== item.id));
-        else if (selected.length < selectionLimit) choose([...selected, item]);
+        else if (selected.length < selectionLimit)
+          choose([...selected, item], item.audio && item.packId ? albumScope : undefined);
       }}
       onClear={() => {
         albumRequest.current?.abort();

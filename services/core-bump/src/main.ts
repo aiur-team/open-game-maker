@@ -1,9 +1,17 @@
 import { pathToFileURL } from 'node:url';
 
+import { latestRegistryRelease } from '@ogm/core-release';
+
 import type { RunCommand } from './bump.js';
 import { readSettings, type Settings } from './config.js';
 import { runCommand } from './exec.js';
-import { anonymousCoreRemote, installationGitHub, type CoreRemote, type InstanceGitHub } from './github.js';
+import {
+  anonymousCoreRemote,
+  GitHubError,
+  installationGitHub,
+  type CoreRemote,
+  type InstanceGitHub,
+} from './github.js';
 import { failed, runPass, type Outcome } from './run.js';
 
 type Connect = (settings: Settings, fetchImpl: typeof fetch) => Promise<{ core: CoreRemote; github: InstanceGitHub }>;
@@ -31,7 +39,7 @@ function describe(outcome: Outcome): string {
     case 'no-script':
       return `${outcome.repo}: skipped, no scripts/bump-core.sh`;
     case 'no-change':
-      return `${outcome.repo}: scripts/bump-core.sh changed nothing (pin ${outcome.pin.slice(0, 12)})`;
+      return `${outcome.repo}: core bump changed nothing (pin ${outcome.pin.slice(0, 12)})`;
     case 'opened':
       return `${outcome.repo}: opened ${outcome.url} from ${outcome.branch} (pin ${outcome.pin.slice(0, 12)})`;
     case 'error':
@@ -55,11 +63,13 @@ export async function main(source?: Record<string, string | undefined>, deps: Ma
 
   const fetchImpl = deps.fetchImpl ?? fetch;
   let targetSha: string;
+  let core: CoreRemote;
   let github: InstanceGitHub;
   try {
     const connection = await (deps.connect ?? defaultConnect)(settings, fetchImpl);
+    core = connection.core;
     github = connection.github;
-    targetSha = await connection.core.headSha(settings.coreRepo, settings.coreBranch);
+    targetSha = await core.headSha(settings.coreRepo, settings.coreBranch);
   } catch (error) {
     out(`core-bump: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
@@ -75,6 +85,20 @@ export async function main(source?: Record<string, string | undefined>, deps: Ma
       workRoot: settings.workDir,
       github,
       run: deps.run ?? runCommand,
+      selectRegistryRelease: (set) =>
+        latestRegistryRelease({
+          set,
+          coreRepo: settings.coreRepo,
+          fetchImpl,
+          async resolveCommit(shortSha) {
+            try {
+              return await core.headSha(settings.coreRepo, shortSha);
+            } catch (error) {
+              if (error instanceof GitHubError && [404, 422].includes(error.status)) return null;
+              throw error;
+            }
+          },
+        }),
     });
   } catch (error) {
     out(`core-bump: ${error instanceof Error ? error.message : String(error)}`);

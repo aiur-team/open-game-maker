@@ -183,7 +183,9 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     throw new Error(`unsupported host protocol ${hello.payload.protocol}`);
   }
 
+  const isMini = hello.payload.tier === 'mini';
   const ownedData = hello.payload.capabilities.includes(OWNED_DATA_PLAY);
+  const canCaptureFrames = !isMini && !ownedData;
   const saveForHost = <T extends SaveData<unknown>>(save: T): T => {
     if (!ownedData || save.thumbnail === undefined) return save;
     const nativeSave = { ...save };
@@ -201,7 +203,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   }
 
   if (module.manifest.wasmRuntime) {
-    const missing = missingWasmRequirement(module.manifest.wasmRuntime);
+    const missing = isMini ? 'WebAssembly' : missingWasmRequirement(module.manifest.wasmRuntime);
     if (missing) {
       const message = `Required browser feature is unavailable: ${missing}`;
       try {
@@ -326,10 +328,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     };
     // Only manual save slots show a thumbnail; other games must not pay for one every second.
     const thumbnails =
-      !ownedData && !scenario && module.manifest.saves && module.manifest.manualSaveSlots
+      canCaptureFrames && !scenario && module.manifest.saves && module.manifest.manualSaveSlots
         ? createSaveThumbnailCache({ onFrame })
         : undefined;
-    if (!ownedData) {
+    if (canCaptureFrames) {
       const reports = createReportFrameRing({
         onFrame: (callback) =>
           onFrame(() => {
@@ -418,7 +420,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      reportCaptureAsync: !ownedData,
+      ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.

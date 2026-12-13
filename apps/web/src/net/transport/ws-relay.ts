@@ -1,4 +1,4 @@
-import { LIMITS, type ClientMessage, type ServerMessage } from '@ogm/contracts/browser/multiplayer';
+import { LIMITS, type ClientMessage, type ServerMessage } from '@ogm/contracts/browser';
 
 import {
   decodeEventFrame,
