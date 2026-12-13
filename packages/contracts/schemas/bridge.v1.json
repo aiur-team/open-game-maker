@@ -6426,6 +6426,17 @@
                     "minimum": 0,
                     "maximum": 999
                   }
+                },
+                "disabled": {
+                  "type": "object",
+                  "propertyNames": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32
+                  },
+                  "additionalProperties": {
+                    "type": "boolean"
+                  }
                 }
               },
               "required": [

@@ -69,8 +69,10 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
         throw new HttpError(403, 'qa_read_only');
       const read = c.req.method === 'GET' || c.req.method === 'HEAD' || c.req.method === 'OPTIONS';
       const grant = c.req.method === 'POST' && c.req.path === '/api/v1/artifacts/grant';
+      // Catalogue browse uses a POST body for its read-only filters.
+      const catalogueBrowse = c.req.method === 'POST' && c.req.path === '/api/catalog/browser';
       const ownName = c.req.method === 'PATCH' && c.req.path === '/api/v1/me/name';
-      if (!read && !grant && !ownName) throw new HttpError(403, 'qa_read_only');
+      if (!read && !grant && !catalogueBrowse && !ownName) throw new HttpError(403, 'qa_read_only');
     }
     await next();
     if (principal?.kind === 'user') {
