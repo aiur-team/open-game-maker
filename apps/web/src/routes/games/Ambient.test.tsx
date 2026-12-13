@@ -19,10 +19,9 @@ describe('Ambient', () => {
     expect(container.querySelector('video')?.muted).toBe(true);
   });
 
-  it('prefers a real trailer to showcase art when a game has no cover', () => {
-    const realGame = { ...game, slug: 'goblin-cellar', trailerUrl: '/trailer.mp4' };
-    const merged = mergeShowcase([realGame]).find((item) => item.id === realGame.id)!;
-    const { container } = render(<Ambient game={merged} />);
+  it('prefers a trailer to showcase art when a game has no cover', () => {
+    const [showcase] = mergeShowcase([{ ...game, id: 'showcase:goblin-cellar', trailerUrl: '/trailer.mp4' }]);
+    const { container } = render(<Ambient game={showcase!} />);
     expect(container.querySelector('video')).toHaveAttribute('src', '/trailer.mp4');
   });
 });

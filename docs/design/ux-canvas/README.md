@@ -3,10 +3,10 @@
 This is an export of the Claude Design canvas "OGM app: full UX":
 https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr
 
-- Re-exported 2026-12-12 from version 1797105522-ea0c (earlier exports: 1797016371-0661, 1797031595-de98,
+- Re-exported 2026-12-12 from version 1797112244-8cb2 (earlier exports: 1797016371-0661, 1797031595-de98,
   1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1, 1797091876-5469,
-  1797098160-6b22, 1797100681-57cc, 1797104574-ff92).
-- 16 pages and 280 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
+  1797098160-6b22, 1797100681-57cc, 1797104574-ff92, 1797105522-ea0c, 1797106518-ab7f).
+- 17 pages and 316 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
   holds the layout, notes and page order.
 
 Other files in this folder:
@@ -15,6 +15,9 @@ Other files in this folder:
 - `components.md`: the canvas components against the UI library.
 - `consolidation.md`: purposes that more than one UI serves.
 - `signoff.md`: Kevin's verdict on each page and artboard.
+
+Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
+stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
 
 ## Viewing offline
 
@@ -63,6 +66,7 @@ Copy them in to see those images and hear those tracks.
 - **New Game: sound** (13): round 2 (latest): NgSoundA, NgSoundALandscape, NgSoundAEffects, NgSoundAEffectsLandscape, NgSoundB, NgSoundBLandscape, NgSoundFilters; round 1, superseded: NgMusicA, NgMusicALandscape, NgMusicB, NgMusicBLandscape, NgMusicC, NgMusicCLandscape
 - **Play** (13): PlayView, PauseMenuPlayer, PauseMenu, BugReport, LimitReached, ProdPlayGc, ProdPlayGcMenu, ProdSliceGc, ProdPlayRef, ProdShowcase, ProdLive, ProdNotFound, ProdPlayGcBug
 - **Edit** (20): Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver
+- **Editor v2** (36): V2CellarArena, V2CellarArenaLandscape, V2CellarArenaDesktop, V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop, V2BlobsStage, V2BlobsStageLandscape, V2BlobsStageDesktop, V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop, V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop, V2LokiTuning, V2LokiTuningLandscape, V2LokiTuningDesktop, V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop, V2PlaceDrag, V2PlaceDrop, V2PlaceEdit, V2PlacePlay, V2SceneNew, V2SceneFloors, V2SceneCrypt, V2SceneSettings, V2ScenePool, V2SceneTry, V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape, V2NavCollapsed, V2NavCollapsedLandscape
 - **Play / Edit test** (14): CellarLinks, CellarPlay, CellarPlayLandscape, CellarPlayTablet, CellarVictoryPortrait, CellarDefeatPortrait, CellarVictoryLandscape, CellarDefeatLandscape, CellarVictoryTablet, CellarDefeatTablet, CellarStates, ProdPlayGcPe, ProdPlayGcMenuPe, ProdSliceGcPe
 - **Review & activity** (12): Review, Activity ("Activity · list"), ActivityBoard, TicketChat, BuildOrder ("Activity · timeline"), ActivityBuildOrder, ActivityListDesktop, ActivityBoardDesktop, BuildOrderDesktop ("Activity · timeline, desktop"), ActivityBuildOrderDesktop, ProdReviewQa, ProdReviewBlobs
 - **Catalogue** (23): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters, AssetBrowser, ABCatalogue, ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop, AssetScope, AssetScopeStyles, AssetScopeLandscape, AssetScopeStylesLandscape
@@ -74,7 +78,28 @@ Copy them in to see those images and hear those tracks.
 - **System** (6): Tokens, Components, CatKit, ChatComposer, Themes, ThemeOptions
 - **Handheld** (51): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged, ExportPersonal, ExportMorePlayer, GameMore, PlayerScoreQR, PlayerScoreQR640, CursorPC
 
-## Changes in 1797105522-ea0c (this export)
+## Changes in 1797112244-8cb2 (this export)
+
+Design wave 12: Editor v2 (#2871, in hold:design), a new page beside Edit. The v1 Edit artboards are unchanged. It
+draws the brainstorm (research ebe70e4aa) and the per-game hierarchies (issuecomment-7660014845) with Kevin's notes
+relayed on the ticket: a category nav in the top bar (screenshot tiles where a capture exists, line art otherwise), the
+four-tool nav on the left (Select, Hand, Trash, Edit) that collapses to one orb, a bottom drawer in portrait or a right
+panel in landscape and desktop (never both), the chat pinned at the bottom, Sound as a top-level category with Music and
+Effects and slots by where they play, and +/− as the one list control for song and scene pools. Rows: Goblin Cellar,
+Blobs VS Blocks, Dusk Helm, The House of Loki and RestoreBound in phone portrait, phone landscape and desktop; three
+Goblin Cellar flows (place a monster in the Arena, build a scene for the dungeon pool, Settings per category); the
+collapsed navs. Each game's outline is a sticky beside its row. New files: `V2*.dc.html` (36), `editor-v2.css`
+(layout only, on `glass.css`, `catalogue.css` and `asset-browser.css`) and `assets/ev2/` (pack thumbnails and game
+captures). Every new artboard waits for his look (see `signoff.md`).
+
+## Changes in 1797106518-ab7f
+
+Kevin's wave 11 Needs-changes note of 2026-12-12 (r11) on the cost estimate over the balance (#2622, "~12 stays while,
+only warning is highlighted", "while" read as "white"). On ComposerCostOver the "~12%" Minerals pill is the plain pill of ComposerCost (`.cost`,
+no `.over`), and only the "8% left" warning pill keeps the orange highlight. ComposerCost is signed off and unchanged;
+`chat.css` is unchanged. ComposerCostOver waits for his look (see `signoff.md`). No other file changed.
+
+## Changes in 1797105522-ea0c
 
 Kevin's wave 10 Needs-changes note of 2026-12-12 (r10) on two-way voice (#2617, "still show text appearing in left and
 right chat bubbles like regular chat to show who is saying what"). VoiceLiveFull's live transcript is the regular chat

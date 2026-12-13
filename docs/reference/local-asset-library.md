@@ -24,6 +24,10 @@ one issued before the catalogue was rebuilt, returns `409` with `restart: true`:
 
 Taxonomy tree nodes can include `thumbnail: { url, url2x }` for 256 px and 512 px cover images. A node keeps its cover when the game scope or filters change. The authenticated media route rechecks the depicted catalogue assets and their current rights.
 
+In a game's editor, open Assets and select Asset scope to set which artists, styles, packs and sub-packs the game draws from.
+Choose Artists, Styles, or Packs. Artist and style cards show artwork from their own packs when available. Activate a card
+to cycle through clear, included, and excluded. The Save asset scope check stores the current draft.
+
 ## Layout
 
 ```
@@ -72,6 +76,16 @@ that reads the whole index finds the edit and refreshes that pack.
 - **Packs from a bundle** keep no originals of their own. `pack.json` points at the bundle and the path inside it.
 
 ## Map-inspiration index
+
+On the asset host, run `gm maps import <layout.json>` for each reviewed graph before rebuilding the index. Use the
+[C3 map layout schema](../../packages/contracts/schemas/map-layout-spec.schema.json), with `extraction.status` set to
+`extracted` and `source` set to the exact card ID and source hash used at extraction. The command fills in room
+areas, size classes and `tags.computed`. Before import, verify and record the extraction's polygon validity, room
+overlap, connection placement, graph connectivity, and image grid alignment for gridded maps. Keep candidate JSON,
+source maps and imported graphs private. Leave uncertain extractions as image references for review.
+
+Keep each source card version tied to its original image hash. If the image changes, create or update its versioned
+source card through intake before extracting from the new bytes. Retagging preserves intake-owned source metadata.
 
 `gm maps index` writes `index/maps.index.json`: one row per inspiration map and one per tileset. A map row carries its C3 §12 layout joined from a validated layout spec, plus the card's own `map.layout` block. Vision-authorized map rows also include the title, collection, source and thumbnail paths and source hash. A tileset row carries its set, biome, drawn features and grid.
 

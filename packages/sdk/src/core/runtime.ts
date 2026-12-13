@@ -65,11 +65,15 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private liveFrame: number | undefined;
   private lastFrameMs: number | undefined;
   private inputMerger: InputMerger | undefined;
+  private localInputHeld = false;
+  private allLocalInputHeld = false;
   private keyboardBindings: Record<string, string> | undefined;
   private defaultKeyboardBindings: Record<string, string> = {};
   private replayingInput = false;
   private currentLocalPlayerIndex = 0;
   private readonly pendingHostFrames: ActionFrame[] = [];
+  private readonly localInputPlayers = new Set<number>();
+  private readonly pendingLocalReleases = new Map<number, ActionFrame>();
   private netController: NetController | undefined;
   private sender: ((type: LoadMessage['t'], payload: LoadMessage['payload']) => void) | undefined;
   private disposed = false;
@@ -109,6 +113,16 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
         const hostFrames = this.pendingHostFrames.splice(0);
         for (const listener of this.hostInputListeners) listener(hostFrames, this.clock.tick, true);
         frames.push(...hostFrames);
+      }
+      if (!this.replayingInput && this.pendingLocalReleases.size) {
+        const releases: ActionFrame[] = [];
+        for (const release of this.pendingLocalReleases.values()) {
+          const localFrame = frames.find((frame) => frame.playerIndex === release.playerIndex);
+          if (localFrame) localFrame.actions = { ...release.actions, ...localFrame.actions };
+          else releases.push({ ...release, tick: this.clock.tick });
+        }
+        this.pendingLocalReleases.clear();
+        frames.unshift(...releases);
       }
       this.netController?.beforeStep(this.clock.tick, frames);
       if (this.netController && !this.netController.stepLocally) {
@@ -171,6 +185,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
       },
     });
     this.inputMerger = merger;
+    if (this.localInputHeld) merger.setLocalInputHeld(true, this.allLocalInputHeld);
     this.defaultKeyboardBindings = { ...options.mapping.keyboard };
     if (this.keyboardBindings) merger.setKeyboardMapping(this.keyboardBindings);
     return merger;
@@ -178,6 +193,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
 
   acceptHostFrame(frame: ActionFrame): void {
     if (this.clock.paused) return;
+    if (frame.source !== 'network') this.localInputPlayers.add(frame.playerIndex);
     this.pendingHostFrames.push(frame);
   }
 
@@ -188,17 +204,36 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
     this.inputMerger?.discardTransient();
   }
 
-  setLocalInputHeld(held: boolean): void {
+  setLocalInputHeld(held: boolean, allPlayers = false): void {
+    this.localInputHeld = held;
+    this.allLocalInputHeld = held && allPlayers;
     const discarded: ActionFrame[] = [];
     for (let i = this.pendingHostFrames.length - 1; i >= 0; i--) {
       const frame = this.pendingHostFrames[i]!;
-      if (frame.playerIndex === this.currentLocalPlayerIndex && frame.source !== 'network') {
+      if ((allPlayers || frame.playerIndex === this.currentLocalPlayerIndex) && frame.source !== 'network') {
         discarded.unshift(frame);
         this.pendingHostFrames.splice(i, 1);
       }
     }
     if (discarded.length) for (const listener of this.hostInputListeners) listener(discarded, this.clock.tick, false);
-    this.inputMerger?.setLocalInputHeld(held);
+    this.inputMerger?.setLocalInputHeld(held, allPlayers);
+  }
+
+  releaseLocalActions(actions: ActionFrame['actions']): void {
+    const players = new Set([this.currentLocalPlayerIndex, ...this.localInputPlayers]);
+    this.localInputPlayers.clear();
+    const releases = Array.from(players, (playerIndex): ActionFrame => ({
+      playerIndex,
+      tick: this.clock.tick,
+      source: 'keyboard',
+      actions: structuredClone(actions),
+    }));
+    for (const release of releases) this.pendingLocalReleases.set(release.playerIndex, release);
+    this.host.dispatchInput(releases);
+  }
+
+  focusLocalInput(): void {
+    this.inputMerger?.focus();
   }
 
   setLocalPlayerIndex(playerIndex: number): void {

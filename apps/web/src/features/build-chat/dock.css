@@ -46,6 +46,14 @@
   font: 700 17px var(--display);
 }
 
+.build-chat-native-conversation {
+  min-width: 0;
+}
+
+.build-chat-native-actions {
+  justify-content: flex-end;
+}
+
 .build-chat-dock[data-state='chat'] .build-chat-chat-head {
   padding-right: 124px;
 }
@@ -186,7 +194,7 @@
 @media (max-width: 440px) {
   .build-chat-dock[data-state='chat'] .build-chat-chat-head:has(.glass-composer-cost.warn) {
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) 124px;
+    grid-template-columns: auto minmax(0, 1fr) auto 124px;
     padding-right: 0;
   }
 

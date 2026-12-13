@@ -1,0 +1,8 @@
+{
+  "claimToken": "ogp1.fixture.invalid-signature",
+  "deviceId": "dev_01JF0000000000000000000000",
+  "publicKey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+  "name": "Test handheld",
+  "kind": "miyoo",
+  "runtime": "0.3.0"
+}

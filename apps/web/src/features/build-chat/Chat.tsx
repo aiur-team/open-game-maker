@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 
@@ -43,6 +43,8 @@ export function Chat({
   onAdmitted,
   onMessages,
   heading = true,
+  headerActions,
+  suspendLimitSheet = false,
   useAiurComposer = false,
   composerReading = 'inline',
   dictationTarget,
@@ -57,6 +59,8 @@ export function Chat({
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   // The dock keeps its own header; the conversation modal already names the job, so it hides this one.
   heading?: boolean;
+  headerActions?: ReactNode;
+  suspendLimitSheet?: boolean;
   useAiurComposer?: boolean;
   composerReading?: 'inline' | 'stacked';
   dictationTarget?: VoiceTarget;
@@ -229,19 +233,23 @@ export function Chat({
             Back
           </GlassButton>
           <h3>{job?.plan.title ?? target.title}</h3>
+          {headerActions}
           {costPills}
         </header>
       ) : (
         costPills && <div className="build-chat-edit-cost">{costPills}</div>
       )}
-      {job?.aiurIssueNumber != null && (
+      {(job?.aiurIssueNumber != null || (!heading && headerActions)) && (
         <div className="build-chat-tabs">
-          <GlassSegmented
-            label="Conversation"
-            value={tab}
-            options={CONVERSATION_TABS}
-            onValueChange={(value) => setTab(value as typeof tab)}
-          />
+          {job?.aiurIssueNumber != null && (
+            <GlassSegmented
+              label="Conversation"
+              value={tab}
+              options={CONVERSATION_TABS}
+              onValueChange={(value) => setTab(value as typeof tab)}
+            />
+          )}
+          {!heading && headerActions}
         </div>
       )}
       {paused && <p role="status">{paused}</p>}
@@ -258,7 +266,7 @@ export function Chat({
       )}
       <div style={{ display: tab === 'chat' ? 'contents' : 'none' }}>
         <MessageList messages={messages} />
-        {limit ? (
+        {limit && !suspendLimitSheet ? (
           <LimitReachedSheet
             resetsAt={limit.resetsAt}
             request={limit.text}

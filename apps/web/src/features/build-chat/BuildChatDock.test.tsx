@@ -582,6 +582,25 @@ describe('BuildChatDock', () => {
     );
   });
 
+  it('keeps the finished build settings ahead of the over-balance pills in the dock header', async () => {
+    const finished = buildChatJob({ id: 'j_old', branchId: 'main', state: 'done', aiurIssueNumber: null });
+    jobState.jobs = [finished];
+    estimateApi.mockResolvedValue(editEstimate([8, 12], 8, true));
+    const { container } = renderDock();
+
+    act(() => useDock.getState().openChat(finished.id, [finished]));
+    const composer = container.querySelector<ComposerElement>('aiur-composer')!;
+    enterDraft(composer, draftText);
+
+    const cost = await waitFor(() => {
+      const pill = allowanceChip(composer, '12%');
+      expect(pill).toBeInTheDocument();
+      return pill!;
+    });
+    const settings = screen.getByRole('button', { name: 'Model and effort settings' });
+    expect(settings.compareDocumentPosition(cost)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+  });
+
   it('offers the scope chat over-budget actions and an admin retry for the edit slot', async () => {
     const refused = Object.assign(new Error('refused'), {
       status: 402,

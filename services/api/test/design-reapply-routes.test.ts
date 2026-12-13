@@ -172,6 +172,7 @@ describe('design reapply routes', () => {
     expect(await designResponse.json()).toEqual({
       rev: 3,
       buildId: ids.to,
+      branchId: context.branch.id,
       doc: { schemaVersion: 1, globals: { 'world.gravity': 10 }, entities: {} },
     });
   });
