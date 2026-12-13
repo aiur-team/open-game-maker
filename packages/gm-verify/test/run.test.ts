@@ -23,6 +23,7 @@ describe('web verification tiers', () => {
 
     expect(result.report.verdict).toBe('error');
     expect(result.report.error).toBe('web verification tier must be desktop, mobile, or low');
+    expect(existsSync(result.reportPath)).toBe(true);
   });
 
   it('rejects Mini before opening a browser context for capture or load measurement', async () => {

@@ -12,6 +12,7 @@ export interface SaveMachine<S> {
   pause(): void;
   checkpoint(): void;
   hidden(): void;
+  suspend(acknowledge: () => void): void;
   interval(): void;
   restoring(): void;
   restored(save: SaveData<S>): void;
@@ -48,20 +49,22 @@ export function createSaveMachine<S>(options: {
   let pendingSaveVersion = 0;
   let afterMigration: SaveWriteReason | undefined;
   let failedMigration: SaveData<S> | undefined;
-  let lastSafe = structuredClone(options.instance.serialize());
+  const pendingSuspends: Array<() => void> = [];
+  let lastSafe = options.instance.canSaveNow?.() === false ? undefined : structuredClone(options.instance.serialize());
 
   const transition = (state: SaveState) => {
     currentState = state;
     options.onState?.(state);
   };
-  const notifySaveWritten = (save: SaveData<S>, delivery: SaveDelivery) => {
-    if (!options.onSaveWritten) return;
+  const notifyWritePosted = (save: SaveData<S> | undefined, delivery: SaveDelivery, acknowledge?: () => void) => {
+    if ((!save || !options.onSaveWritten) && !acknowledge) return;
     const notify = () => {
       try {
-        options.onSaveWritten?.(save);
+        if (save) options.onSaveWritten?.(save);
       } catch (error) {
         console.warn('The game could not acknowledge its written save', error);
       }
+      acknowledge?.();
     };
     if (!delivery) notify();
     else
@@ -72,9 +75,23 @@ export function createSaveMachine<S>(options: {
   const finishRestore = () => {
     if (pendingRestores > 0) pendingRestores -= 1;
   };
-  const write = (reason: SaveWriteReason, supplied?: SaveData<S>) => {
-    if (disposed || options.isSuspended?.() || (supplied === undefined && (pendingRestores > 0 || !dirty))) return;
-    if (!inFlight && failedMigration && supplied === undefined) {
+  const cancelCapture = () => {
+    captureId += 1;
+    inFlight = false;
+    pendingReason = undefined;
+    pendingSave = undefined;
+    afterMigration = undefined;
+    // An incoming restore supersedes a queued suspend capture.
+    for (const acknowledge of pendingSuspends.splice(0)) acknowledge();
+  };
+  const write = (reason: SaveWriteReason, supplied?: SaveData<S>, acknowledgeSuspend?: () => void) => {
+    if (disposed) return;
+    if (options.isSuspended?.() || (supplied === undefined && pendingRestores > 0)) {
+      acknowledgeSuspend?.();
+      return;
+    }
+    if (!dirty && supplied === undefined && !acknowledgeSuspend) return;
+    if (failedMigration && !inFlight && supplied === undefined) {
       const retry = failedMigration;
       const wasDirty = dirty;
       failedMigration = undefined;
@@ -87,7 +104,8 @@ export function createSaveMachine<S>(options: {
       dirty = wasDirty;
     }
     if (inFlight) {
-      if (supplied !== undefined) {
+      if (acknowledgeSuspend) pendingSuspends.push(acknowledgeSuspend);
+      else if (supplied !== undefined) {
         pendingSave = structuredClone(supplied);
         pendingSaveVersion = dirtyVersion;
         afterMigration = undefined;
@@ -111,13 +129,23 @@ export function createSaveMachine<S>(options: {
       }
       void snapshot
         .then((snapshot) => {
-          if (disposed || startedCapture !== captureId || pendingSave) return;
+          if (disposed || startedCapture !== captureId) return;
+          if (pendingSave) {
+            if (acknowledgeSuspend) pendingSuspends.push(acknowledgeSuspend);
+            return;
+          }
+          if (options.isSuspended?.()) {
+            acknowledgeSuspend?.();
+            return;
+          }
           const save = structuredClone(snapshot);
-          const delivery = options.send('save.write', { ...save, reason });
+          const payload = { ...save, reason };
+          if (acknowledgeSuspend) delete payload.thumbnail;
+          const delivery = options.send('save.write', payload);
           lastSafe = structuredClone(save);
           dirty = dirtyVersion !== startedAt;
           transition('saved_local');
-          notifySaveWritten(save, delivery);
+          notifyWritePosted(save, delivery, acknowledgeSuspend);
         })
         .catch((error: unknown) => {
           if (!disposed && startedCapture === captureId) options.onError?.(error);
@@ -129,15 +157,17 @@ export function createSaveMachine<S>(options: {
           const supplied = pendingSave;
           const suppliedVersion = pendingSaveVersion;
           const followup = afterMigration;
+          const suspends = pendingSuspends.splice(0);
           pendingReason = undefined;
           pendingSave = undefined;
           afterMigration = undefined;
           try {
-            if (next && (dirty || supplied)) write(next, supplied);
+            if (next && (supplied || (dirty && !suspends.length))) write(next, supplied);
             if (supplied && dirtyVersion !== suppliedVersion) {
               dirty = true;
-              if (followup) write(followup);
+              if (followup && !suspends.length) write(followup);
             }
+            if (suspends.length) write('hidden', undefined, () => suspends.forEach((acknowledge) => acknowledge()));
           } catch (error) {
             if (supplied) failedMigration = supplied;
             dirty = true;
@@ -149,11 +179,16 @@ export function createSaveMachine<S>(options: {
     let save = supplied;
     let serialized = false;
     if (save === undefined) {
-      if (options.instance.canSaveNow?.() === false) save = structuredClone(lastSafe);
-      else {
+      if (options.instance.canSaveNow?.() === false) {
+        if (lastSafe === undefined) {
+          acknowledgeSuspend?.();
+          return;
+        }
+        save = lastSafe;
+      } else {
         save = options.instance.serialize();
         serialized = true;
-        const thumbnail = options.captureThumbnail?.();
+        const thumbnail = acknowledgeSuspend ? undefined : options.captureThumbnail?.();
         if (thumbnail && !isSaveBytes(save.data)) {
           const pictured = { ...save, thumbnail };
           // Leave room for the bridge envelope and do not make a previously valid large save too big.
@@ -165,10 +200,13 @@ export function createSaveMachine<S>(options: {
       lastSafe = structuredClone(save);
     }
     transition('pending_local');
-    const delivery = options.send('save.write', { ...structuredClone(save), reason });
+    const payload = { ...structuredClone(save), reason };
+    // Portable slots omit thumbnails. Keep them from blocking suspend writes at the bridge.
+    if (acknowledgeSuspend) delete payload.thumbnail;
+    const delivery = options.send('save.write', payload);
     dirty = false;
     transition('saved_local');
-    if (serialized) notifySaveWritten(save, delivery);
+    notifyWritePosted(serialized ? save : undefined, delivery, acknowledgeSuspend);
   };
 
   const intervalId = setInterval(() => write('interval'), options.intervalMs ?? 30_000);
@@ -187,14 +225,11 @@ export function createSaveMachine<S>(options: {
     pause: () => write('pause'),
     checkpoint: () => write('checkpoint'),
     hidden: () => write('hidden'),
+    suspend: (acknowledge) => write('hidden', undefined, acknowledge),
     interval: () => write('interval'),
     restoring: () => {
-      captureId += 1;
-      inFlight = false;
-      pendingReason = undefined;
-      pendingSave = undefined;
-      afterMigration = undefined;
       pendingRestores += 1;
+      cancelCapture();
     },
     restored: (save) => {
       if (options.isSuspended?.()) {
@@ -202,11 +237,7 @@ export function createSaveMachine<S>(options: {
         return;
       }
       const snapshot = structuredClone(save);
-      captureId += 1;
-      inFlight = false;
-      pendingReason = undefined;
-      pendingSave = undefined;
-      afterMigration = undefined;
+      cancelCapture();
       failedMigration = undefined;
       finishRestore();
       lastSafe = snapshot;

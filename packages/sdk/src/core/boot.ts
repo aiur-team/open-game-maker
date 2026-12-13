@@ -8,6 +8,7 @@ import { EventRing } from './events.js';
 import { installFaultRelay } from './faults.js';
 import { linkedHd2d, watchHd2d } from './hd2d-link.js';
 import { SdkHostApi } from './host-api.js';
+import { restoreGameSave } from './restore-game-save.js';
 import { RuntimeImpl, type BuildKind, type Runtime } from './runtime.js';
 import { SeededRng } from './rng.js';
 import { GM_PAUSED_FLAG, GM_PAUSE_EVENT } from '../audio/unlock.js';
@@ -114,6 +115,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     );
     return next;
   };
+  let flushSuspend: SaveMachine<S>['suspend'] | undefined;
+  let awaitingStartupSave = false;
   let captureCache: { pause(): void; resume(): void } | undefined;
   let reportCache: ReturnType<typeof createReportFrameRing> | undefined;
   let reportCapturesPending = 0;
@@ -167,8 +170,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       resolveHello(envelope);
       return;
     }
-    if (!runtimeState.current) queued.push(envelope);
-    else dispatchRuntime(envelope);
+    if (runtimeState.current) dispatchRuntime(envelope);
+    // Mounting may outlast the suspend deadline. Preserve the stored slot until a runtime can save.
+    else if (envelope.t === 'lifecycle.suspend') send('lifecycle.suspend.ack', {}, envelope.id);
+    else queued.push(envelope);
   };
 
   const bridge = openGameBridge({
@@ -375,15 +380,18 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       onError: () => send('error', { code: 'save_unavailable', message: 'Save failed' }),
     });
     saveMachineState.current = saveMachine;
+    if (savesEnabled) flushSuspend = saveMachine.suspend;
     runtime.addCleanup(() => saveMachine.dispose());
     runtime.onStep(() => saveMachine.markDirty());
     host.setSaveHandler(() => {
+      if (awaitingStartupSave) return;
       saveMachine.markDirty();
       saveMachine.checkpoint();
     });
 
     // Hold before announcing readiness, so no simulation step can race an initial restore.
     if (hello.payload.startupHold) {
+      awaitingStartupSave = true;
       lifecyclePaused = true;
       announcePause(true);
       captureCache?.pause();
@@ -581,7 +589,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           active.instance.pause();
           events.push(++eventCursor, 'pause');
           return;
+        case 'lifecycle.suspend': {
+          const acknowledge = () => send('lifecycle.suspend.ack', {}, envelope.id);
+          // The host may still be loading the slot. Leave it intact until startup restores or resumes.
+          if (awaitingStartupSave || !flushSuspend) acknowledge();
+          else flushSuspend(acknowledge);
+          return;
+        }
         case 'lifecycle.resume':
+          awaitingStartupSave = false;
           if (lifecyclePaused && !arena.needsRecovery) announcePause(false);
           lifecyclePaused = false;
           if (networkPaused || arena.needsRecovery) return;
@@ -787,61 +803,17 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             );
             return;
           }
-          let save = envelope.payload as SaveData<unknown>;
-          const currentVersion = active.instance.serialize().saveSchemaVersion;
-          if (save.saveSchemaVersion !== currentVersion) {
-            if (
-              save.saveSchemaVersion !== currentVersion - 1 ||
-              (!active.instance.migrate && !active.instance.migrateAsync)
-            ) {
-              send('error', { code: 'save_unsupported', message: 'save version is not supported' }, envelope.id);
-              return;
-            }
-          }
-          if (
-            pendingNativeOperations > 0 ||
-            active.instance.serializeAsync ||
-            active.instance.restoreAsync ||
-            (save.saveSchemaVersion !== currentVersion && active.instance.migrateAsync)
-          ) {
-            saveMachineState.current?.restoring();
-            void serializeNative(async () => {
-              let restored = save as SaveData<S>;
-              try {
-                if (save.saveSchemaVersion !== currentVersion) {
-                  restored = active.instance.migrateAsync
-                    ? await active.instance.migrateAsync(save)
-                    : active.instance.migrate!(save);
-                  if (!restored.thumbnail && envelope.payload.thumbnail)
-                    restored = { ...restored, thumbnail: envelope.payload.thumbnail };
-                }
-                if (active.instance.restoreAsync) await active.instance.restoreAsync(restored);
-                else active.instance.restore(restored);
-                saveMachineState.current?.restored(restored);
-              } catch (error) {
-                saveMachineState.current?.restoreFailed();
-                throw error;
-              }
-              if (envelope.payload.saveSchemaVersion !== currentVersion) saveMachineState.current?.migrated(restored);
-              send('save.restored', { save: restored }, envelope.id);
-            }).catch((error: unknown) => {
-              send('error', { code: 'save_restore_failed', message: String(error) }, envelope.id);
-            });
-            return;
-          }
-          if (save.saveSchemaVersion !== currentVersion) {
-            save = active.instance.migrate!(save);
-            if (!save.thumbnail && envelope.payload.thumbnail)
-              save = { ...save, thumbnail: envelope.payload.thumbnail };
-          }
-          const restored = save as SaveData<S>;
-          const reply = () => {
-            saveMachineState.current?.restored(restored);
-            if (envelope.payload.saveSchemaVersion !== currentVersion) saveMachineState.current?.migrated(restored);
-            send('save.restored', { save: restored }, envelope.id);
-          };
-          active.instance.restore(restored);
-          reply();
+          restoreGameSave({
+            envelope,
+            instance: active.instance,
+            machine: saveMachineState.current,
+            nativeWorkPending: pendingNativeOperations > 0,
+            serializeNative,
+            send,
+            finished: () => {
+              awaitingStartupSave = false;
+            },
+          });
           return;
         }
         case 'net.room.detached': {

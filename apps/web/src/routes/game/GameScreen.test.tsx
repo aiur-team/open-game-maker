@@ -2300,6 +2300,28 @@ describe('GameScreen', () => {
     await waitFor(() => expect(container.querySelector('.game-screen')).toHaveClass('is-playing'));
     expect(container.querySelector('.game-frame')).toBe(frame);
   });
+
+  it('restores imported saves on a fresh play frame when entering from the editor', async () => {
+    editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
+    renderGame('/g/game?mode=edit');
+    await readyPlayFrame(undefined, true, [], false, {
+      upstream: 'upstream',
+      engine: 'engine',
+      game: 'game',
+      mods: [],
+      shim: 'shim',
+      format: 'format',
+      namespace: 'main',
+    });
+    const editorMounts = host.mountGameFrame.mock.calls.length;
+    expect(host.mountGameFrame.mock.calls.at(-1)?.[0]).not.toHaveProperty('startupRestore');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
+
+    await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalledTimes(editorMounts + 1));
+    expect(host.mountGameFrame.mock.calls.at(-1)?.[0]).toHaveProperty('startupRestore', expect.any(Function));
+    expect(host.controller.onSaveWrite).not.toHaveBeenCalled();
+  });
 });
 
 it('shows the host Back action only while the game enables it', async () => {

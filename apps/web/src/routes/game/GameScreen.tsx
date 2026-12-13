@@ -286,6 +286,7 @@ export function GameScreen({
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const frameRef = useRef<GameFrameController | undefined>(undefined);
+  const frameMountedInEditor = useRef<GameFrameController | undefined>(undefined);
   useEffect(
     () => registerReportCapture(gameId, () => frameRef.current?.captureReport?.() ?? Promise.resolve(undefined)),
     [gameId],
@@ -399,6 +400,19 @@ export function GameScreen({
   });
   const isolatedFrame = !!(isSlice || snapshotId || scenario || (noBuild && !linkedSnapshot));
   const frameScope = frameSaveScope(isolatedFrame, saveBranch, saveUnavailable, playerSaves);
+  const needsImportedSaveRestore =
+    mode === 'play' &&
+    roomId === undefined &&
+    !freshStart &&
+    frameScope.saves !== undefined &&
+    frameController !== undefined &&
+    frameMountedInEditor.current === frameController &&
+    frameState.manifest?.saves === true &&
+    frameState.manifest.importedSave !== undefined;
+  useLayoutEffect(() => {
+    // An editor frame booted without a player save. Restore it on a fresh play frame before attaching the HUD.
+    if (needsImportedSaveRestore) setFrameAttempt((attempt) => attempt + 1);
+  }, [needsImportedSaveRestore]);
   const shippedDesign = useQuery({
     queryKey: ['build-design', gameId, runningBuildId],
     queryFn: () => getBuildDesign(gameId, runningBuildId!),
@@ -918,7 +932,10 @@ export function GameScreen({
       setFrameState({ bridgeState: 'error', dropped: 0 });
       return;
     }
-    if (mode === 'edit') controller.setEditorMusicMuted?.(true, loadSettings());
+    if (mode === 'edit') {
+      frameMountedInEditor.current = controller;
+      controller.setEditorMusicMuted?.(true, loadSettings());
+    }
     frameRef.current = controller;
     const reportBuildId = framePreview?.buildId ?? snapshot.buildId;
     setBugContext({ gameId, buildHash: reportBuildId });
@@ -929,6 +946,7 @@ export function GameScreen({
       const context = bugContext();
       if (context.gameId === gameId && context.buildHash === reportBuildId) setBugContext({});
       if (frameRef.current === controller) frameRef.current = undefined;
+      if (frameMountedInEditor.current === controller) frameMountedInEditor.current = undefined;
       setFrameController((current) => (current === controller ? undefined : current));
     };
   }, [
@@ -1451,6 +1469,7 @@ export function GameScreen({
 
   const hudShown =
     mode === 'play' &&
+    !needsImportedSaveRestore &&
     frameRef.current !== undefined &&
     frameState.manifest !== undefined &&
     activeSnapshot !== undefined;

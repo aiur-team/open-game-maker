@@ -233,7 +233,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   };
 
   const snapshot = (): GameFrameState => ({ ...current, dropped: frame.bridge.dropped + wrongOriginDrops });
-  const publish = () => options.onState?.(snapshot());
+  const publish = () => {
+    if (!disposed) options.onState?.(snapshot());
+  };
   const clearLoadStall = () => {
     if (loadStallTimer !== undefined) clearTimeout(loadStallTimer);
     loadStallTimer = undefined;

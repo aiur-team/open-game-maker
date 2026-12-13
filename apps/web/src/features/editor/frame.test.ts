@@ -1116,6 +1116,44 @@ describe('game frame adapter', () => {
     controller.dispose();
   });
 
+  it('does not publish a rejected native restore after the frame is disposed', async () => {
+    let options: GameFrameOptions | undefined;
+    let rejectRestore!: (error: Error) => void;
+    const onState = vi.fn();
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      restoreSave: vi.fn(() => new Promise<SaveData<unknown>>((_, reject) => (rejectRestore = reject))),
+      dispose: vi.fn(() => rejectRestore(new Error('closed'))),
+    };
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 0, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+      onState,
+    });
+    options?.onReady?.({ ...manifest, asyncSaves: true }, []);
+    expect(onState).toHaveBeenLastCalledWith(expect.objectContaining({ bridgeState: 'ready' }));
+    onState.mockClear();
+
+    const recovery = controller.restoreSave({ saveSchemaVersion: 1, data: {} });
+    controller.dispose();
+    await expect(recovery).rejects.toThrow('closed');
+    controller.disableSaving?.();
+
+    expect(onState).not.toHaveBeenCalled();
+  });
+
   it('blocks save writes immediately after a manual restore fails', async () => {
     let options: GameFrameOptions | undefined;
     let write!: (save: SaveData<unknown>) => void;
