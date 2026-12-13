@@ -54,6 +54,16 @@ it('renders the game title, image and badges in the requested cover format', () 
   expect(container.firstChild).toHaveClass('ogm-cover-phone');
 });
 
+it('shows logo artwork without the title band when the cover has a game logo', () => {
+  const { container, rerender } = render(<GlassCover title="Dusk Helm" image="/cover.jpg" logo="/logo.png" />);
+  expect(screen.getByRole('img', { name: 'Dusk Helm' })).toHaveAttribute('src', '/logo.png');
+  expect(container.querySelector('.ogm-cover-shade, .ogm-cover-meta')).toBeNull();
+
+  rerender(<GlassCover title="Blobs VS Blocks" image="/painted-cover.jpg" logo="/logo.png" logoInArt />);
+  expect(screen.getByRole('img', { name: 'Blobs VS Blocks' })).toHaveAttribute('src', '/painted-cover.jpg');
+  expect(container.querySelector('.ogm-cover-logo, .ogm-cover-shade, .ogm-cover-meta')).toBeNull();
+});
+
 it('exposes a media choice and its selected state', () => {
   const onClick = vi.fn();
   render(

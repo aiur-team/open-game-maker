@@ -12,6 +12,8 @@ Review cards show pictures, clips or a playable slice. Tap the one you like, or 
 
 The Reviews list shows how long each item has been waiting. To dismiss a round, question, or quick voice chat, swipe it left or tap its X. You have five seconds to tap Undo; after that, the worker receives the dismissal. A dismissed question is hidden from the list without choosing an answer for you.
 
+Open Activity from the Studio menu. Pick a game and view. Board dots switch columns on phones.
+
 ## Three steps
 
 1. **Mock:** pictures of what the player will see.
