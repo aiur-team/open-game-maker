@@ -16,6 +16,9 @@ Other files in this folder:
 - `consolidation.md`: purposes that more than one UI serves.
 - `signoff.md`: Kevin's verdict on each page and artboard.
 
+Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
+stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
+
 ## Viewing offline
 
 ```
