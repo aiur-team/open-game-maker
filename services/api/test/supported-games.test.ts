@@ -29,7 +29,13 @@ const fixture = {
           version: '1.0.0',
           upstream: { repository: 'https://example.test/game', revision: commit, version: 'v1' },
           licenses: [{ name: 'MIT', scope: 'Source and assets' }],
-          recipe: { repository: 'https://example.test/recipe', revision: commit, path: 'recipe.json', patches: [] },
+          recipe: {
+            repository: 'https://example.test/recipe',
+            revision: commit,
+            path: 'recipe.json',
+            sha256: 'c'.repeat(64),
+            patches: [],
+          },
           shims: [
             {
               package: '@gm/sdk',

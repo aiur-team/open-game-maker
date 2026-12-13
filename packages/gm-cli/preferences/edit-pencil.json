@@ -1,0 +1,15 @@
+{
+  "id": "edit-pencil",
+  "date": "2026-12-12",
+  "quote": "consolidate all pencil icons to the simple newer ones",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2843",
+  "scope": "role:ui",
+  "topic": "edit-pencil",
+  "value": "one-shared-thin-pencil",
+  "owner_ticket": 2843,
+  "check": {
+    "kind": "review-only",
+    "reason": "apps/web/src/icons.test.ts guards the shared line pencil and retired glyphs. Review any new drawings for alternate pencils."
+  },
+  "status": "active"
+}
