@@ -15,7 +15,7 @@ function pad(index: number, buttons: number[], axes = [0, 0, 0, 0]): Gamepad {
     timestamp: 0,
     axes,
     buttons: Array.from({ length: 17 }, (_, button) => ({
-      pressed: (buttons[button] ?? 0) > 0,
+      pressed: (buttons[button] ?? 0) > 0.5,
       touched: (buttons[button] ?? 0) > 0,
       value: buttons[button] ?? 0,
     })),
@@ -32,6 +32,214 @@ function padWithDpad(up: number, down = 0, left = 0): Gamepad {
 }
 
 describe('GamepadPoller', () => {
+  it('can stop polling from a modal snapshot callback', () => {
+    const raf = vi.fn<(callback: FrameRequestCallback) => number>().mockReturnValue(1);
+    const poller = new GamepadPoller({ getGamepads: () => [pad(0, [1])], raf, cancelRaf: vi.fn() });
+    poller.captureSnapshots((_snapshot, armed) => {
+      if (armed) poller.stop();
+    });
+    poller.start();
+    raf.mock.calls[0]![0](0);
+    expect(raf).toHaveBeenCalledOnce();
+  });
+
+  it('gives a modal exclusive pad snapshots and blocks its held buttons until release', () => {
+    const frames = vi.fn();
+    const snapshots = vi.fn();
+    let current = pad(0, [1]);
+    const poller = new GamepadPoller({ getGamepads: () => [current], now: () => 10 });
+    poller.setMapping({ go: 'south' }, { go: 'button' });
+    poller.onFrame(frames);
+    poller.poll();
+
+    const release = poller.captureSnapshots(snapshots);
+    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { go: false }, cancelPending: true }));
+    expect(snapshots).toHaveBeenLastCalledWith(expect.objectContaining({ deviceIndex: 0 }), false);
+    frames.mockClear();
+    poller.poll(20);
+    expect(snapshots).toHaveBeenLastCalledWith(expect.objectContaining({ deviceIndex: 0 }), true);
+    expect(frames).not.toHaveBeenCalled();
+
+    release();
+    poller.poll(30);
+    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { go: false } }));
+    current = pad(0, [0]);
+    poller.poll(40);
+    current = pad(0, [1]);
+    poller.poll(50);
+    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { go: true } }));
+  });
+
+  it.each([true, false])('consumes modal system presses through dismissal with an initial claim of %s', (claimed) => {
+    const onSystemButton = vi.fn();
+    let current = pad(0, claimed ? [1] : []);
+    const poller = new GamepadPoller({ getGamepads: () => [current], onSystemButton });
+    poller.setSystemButtons({ pause: ['start', 'menu'], back: 'select' });
+    poller.poll(0);
+
+    const release = poller.captureSnapshots(({ buttons }, armed) => {
+      if (armed && buttons[9]) release();
+    });
+    const systemButtons = Array<number>(17).fill(0);
+    systemButtons[8] = 1;
+    systemButtons[16] = 1;
+    current = pad(0, systemButtons);
+    poller.poll(10);
+    expect(onSystemButton).not.toHaveBeenCalled();
+
+    systemButtons[9] = 1;
+    current = pad(0, systemButtons);
+    poller.poll(20);
+    poller.poll(30);
+    expect(onSystemButton).not.toHaveBeenCalled();
+
+    current = pad(0, []);
+    poller.poll(40);
+    systemButtons[9] = 0;
+    current = pad(0, systemButtons);
+    poller.poll(50);
+    expect(onSystemButton.mock.calls).toEqual([
+      ['pause', 0, { deviceIndex: 0, button: 'menu' }],
+      ['back', 0, { deviceIndex: 0, button: 'select' }],
+    ]);
+  });
+
+  it('releases peer game actions while a dialog owns the document controller', () => {
+    let current = pad(0, [1]);
+    const options = { getGamepads: () => [current], raf: () => 1, cancelRaf: vi.fn(), now: () => 10 };
+    const owner = new GamepadPoller(options);
+    const peer = new GamepadPoller(options);
+    const otherDocument = new GamepadPoller({ ...options, document: document.implementation.createHTMLDocument() });
+    const peerFrames = vi.fn();
+    const otherFrames = vi.fn();
+    peer.setMapping({ jump: 'south', accept: 'start' }, { jump: 'button', accept: 'button' });
+    otherDocument.setMapping({ accept: 'start' }, { accept: 'button' });
+    peer.onFrame(peerFrames);
+    otherDocument.onFrame(otherFrames);
+    peer.start();
+    otherDocument.start();
+    peer.poll();
+
+    const release = owner.captureSnapshots(({ buttons }, armed) => {
+      if (armed && buttons[9]) release();
+    });
+    try {
+      expect(peerFrames).toHaveBeenLastCalledWith(
+        expect.objectContaining({ actions: { jump: false, accept: false }, cancelPending: true }),
+      );
+      peerFrames.mockClear();
+      const start = Array<number>(10).fill(0);
+      start[9] = 1;
+      current = pad(0, start);
+      peer.poll(20);
+      otherDocument.poll(20);
+      expect(peerFrames).not.toHaveBeenCalled();
+      expect(otherFrames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { accept: true } }));
+
+      owner.poll(20);
+      peer.poll(20);
+      expect(peerFrames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { jump: false, accept: false } }));
+      current = pad(0, []);
+      peer.poll(30);
+      current = pad(0, start);
+      peer.poll(40);
+      expect(peerFrames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { jump: false, accept: true } }));
+    } finally {
+      release();
+      peer.stop();
+      otherDocument.stop();
+    }
+  });
+
+  it('blocks controls held at dismissal through the first startup mapping', () => {
+    const buttons = Array<number>(14).fill(0);
+    buttons[0] = 1;
+    buttons[13] = 1;
+    const held = pad(0, buttons, [0.8, 0, 0, 0]);
+    let current = held;
+    const frames = vi.fn();
+    const poller = new GamepadPoller({ getGamepads: () => [current], now: () => 10 });
+    poller.onFrame(frames);
+    poller.captureSnapshots(vi.fn())();
+    poller.poll();
+
+    poller.setMapping(
+      { jump: 'south', direction: 'dpad', move: 'leftStick' },
+      {
+        jump: 'button',
+        direction: 'stick',
+        move: 'stick',
+      },
+    );
+    poller.poll(20);
+    expect(frames).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: { jump: false, direction: { x: 0, y: 0 }, move: { x: 0, y: 0 } } }),
+    );
+
+    current = pad(0, []);
+    poller.poll(30);
+    current = held;
+    poller.poll(40);
+    expect(frames).toHaveBeenLastCalledWith(
+      expect.objectContaining({ actions: { jump: true, direction: { x: 0, y: 1 }, move: { x: 0.8, y: 0 } } }),
+    );
+  });
+
+  it('does not let sub-button drift claim the first player seat at dialog dismissal', () => {
+    const drifting = pad(0, [0, 0, 0, 0, 0, 0, 0.25]);
+    const heldButton = pad(1, [1]);
+    let pads: (Gamepad | null)[] = [drifting, heldButton];
+    const frames = vi.fn();
+    const poller = new GamepadPoller({ getGamepads: () => pads, now: () => 10 });
+    poller.onFrame(frames);
+
+    poller.captureSnapshots(vi.fn())();
+    poller.setMapping({ jump: 'south', brake: 'l2' }, { jump: 'button', brake: 'axis' });
+    poller.poll(10);
+    expect(frames).toHaveBeenLastCalledWith(
+      expect.objectContaining({ playerIndex: 0, actions: { jump: false, brake: 0 } }),
+    );
+
+    pads = [drifting, pad(1, [])];
+    poller.poll(20);
+    pads = [drifting, pad(1, [1])];
+    poller.poll(30);
+    expect(frames).toHaveBeenLastCalledWith(
+      expect.objectContaining({ playerIndex: 0, actions: { jump: true, brake: 0 } }),
+    );
+
+    pads = [pad(0, []), pad(1, [])];
+    poller.poll(40);
+    pads = [pad(0, [1, 0, 0, 0, 0, 0, 0.25]), pad(1, [])];
+    poller.poll(50);
+    expect(frames).toHaveBeenLastCalledWith(
+      expect.objectContaining({ playerIndex: 1, actions: { jump: true, brake: 0.25 } }),
+    );
+  });
+
+  it('blocks a partly held trigger when the mapping changes from a button to an axis after dismissal', () => {
+    const held = pad(0, [0, 0, 0, 0, 0, 0, 0.25]);
+    let current = pad(0, [1]);
+    const poller = new GamepadPoller({ getGamepads: () => [current], now: () => 10 });
+    const frames = vi.fn();
+    poller.onFrame(frames);
+    poller.setMapping({ brake: 'l2' }, { brake: 'button' });
+    poller.poll(10);
+
+    const release = poller.captureSnapshots(vi.fn());
+    current = held;
+    release();
+    poller.setMapping({ brake: 'l2' }, { brake: 'axis' });
+    poller.poll(20);
+    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { brake: 0 } }));
+
+    current = pad(0, []);
+    poller.poll(30);
+    current = held;
+    poller.poll(40);
+    expect(frames).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { brake: 0.25 } }));
+  });
+
   it.each([
     { binding: 'up', index: 12 },
     { binding: 'menu', index: 16 },
@@ -1363,6 +1571,27 @@ describe('GamepadPoller', () => {
       expect(cancelRaf).toHaveBeenCalledExactlyOnceWith(1);
     } finally {
       poller.stop();
+    }
+  });
+
+  it('rescans only on resume events from the controller capture document', () => {
+    const iframe = document.body.appendChild(document.createElement('iframe'));
+    const ownerDocument = iframe.contentDocument!;
+    const ownerWindow = iframe.contentWindow!;
+    vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    vi.spyOn(ownerDocument, 'visibilityState', 'get').mockReturnValue('visible');
+    const getGamepads = vi.fn(() => []);
+    const poller = new GamepadPoller({ document: ownerDocument, getGamepads, raf: () => 1, cancelRaf: vi.fn() });
+    poller.start();
+    try {
+      document.dispatchEvent(new Event('resume'));
+      expect(getGamepads).not.toHaveBeenCalled();
+      ownerDocument.dispatchEvent(new Event('resume'));
+      ownerWindow.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true }));
+      expect(getGamepads).toHaveBeenCalledTimes(2);
+    } finally {
+      poller.stop();
+      iframe.remove();
     }
   });
 });

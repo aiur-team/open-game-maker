@@ -1,3 +1,4 @@
+import { TEXT_ENTRY_CLOSED_EVENT } from '@gm/host';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BRIDGE_MAX_BYTES } from '@ogm/contracts/browser';
 import { useState } from 'react';
@@ -174,53 +175,77 @@ it('opens the Arena, places enemies and starts play using the controller, includ
   }
 });
 
-it('returns a controller-only playtest to the editor after a deliberate reset chord', () => {
-  const send = vi.fn();
-  const setMode = vi.fn();
-  const frame = { editorArena: send, setMode } as unknown as GameFrameController;
-  function Harness() {
-    const arena = useArena(frame, 'game', vi.fn());
-    return <ArenaPanel arena={arena} disabled={false} enemies={[{ id: 'slime', label: 'Slime' }]} />;
-  }
-  let nextFrame!: FrameRequestCallback;
-  const pad = {
-    index: 0,
-    axes: [0, 0, 0, 0],
-    buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
-  };
-  const previousGamepads = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
-  Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
-  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => ((nextFrame = callback), 1));
-  vi.stubGlobal('cancelAnimationFrame', () => undefined);
-  const stop = gamepad.startGamepadPoller();
-  const observed = vi.fn();
-  const unsubscribe = gamepad.onFrame(observed);
-  const poll = (time: number) => act(() => nextFrame(time));
-  try {
-    render(<Harness />);
-    fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
-    pad.buttons[9] = { pressed: true, value: 1 };
-    poll(0);
-    expect(send).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
-    expect(observed.mock.lastCall![0].buttons[9].pressed).toBe(true);
+it.each([true, false])(
+  'requires a fresh Arena reset chord after text entry (polled while open: %s)',
+  (pollWhileOpen) => {
+    const send = vi.fn();
+    const setMode = vi.fn();
+    const frame = { editorArena: send, setMode } as unknown as GameFrameController;
+    function Harness() {
+      const arena = useArena(frame, 'game', vi.fn());
+      return <ArenaPanel arena={arena} disabled={false} enemies={[{ id: 'slime', label: 'Slime' }]} />;
+    }
+    let nextFrame!: FrameRequestCallback;
+    const pad = {
+      index: 0,
+      axes: [0, 0, 0, 0],
+      buttons: Array.from({ length: 16 }, () => ({ pressed: false, value: 0 })),
+    };
+    const previousGamepads = Object.getOwnPropertyDescriptor(navigator, 'getGamepads');
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad] });
+    vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => ((nextFrame = callback), 1));
+    vi.stubGlobal('cancelAnimationFrame', () => undefined);
+    const stop = gamepad.startGamepadPoller();
+    const observed = vi.fn();
+    const unsubscribe = gamepad.onFrame(observed);
+    const poll = (time: number) => act(() => nextFrame(time));
+    try {
+      render(<Harness />);
+      fireEvent.click(screen.getByRole('button', { name: 'Slime' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+      pad.buttons[9] = { pressed: true, value: 1 };
+      poll(0);
+      expect(send).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
+      expect(observed.mock.lastCall![0].buttons[9].pressed).toBe(true);
 
-    pad.buttons[8] = { pressed: true, value: 1 };
-    poll(100);
-    poll(900);
-    expect(send).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
-    poll(1_100);
-    expect(send).toHaveBeenLastCalledWith({ phase: 'reset', layout: [] });
-    expect(setMode).toHaveBeenLastCalledWith('edit');
-    expect(screen.getByRole('button', { name: 'Reset' })).toHaveFocus();
-  } finally {
-    unsubscribe();
-    stop();
-    vi.unstubAllGlobals();
-    if (previousGamepads) Object.defineProperty(navigator, 'getGamepads', previousGamepads);
-    else Reflect.deleteProperty(navigator, 'getGamepads');
-  }
-});
+      pad.buttons[8] = { pressed: true, value: 1 };
+      poll(100);
+      poll(900);
+      expect(send).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
+
+      const textEntry = document.createElement('dialog');
+      textEntry.dataset.gmTextEntry = '';
+      textEntry.open = true;
+      document.body.append(textEntry);
+      try {
+        if (pollWhileOpen) poll(1_100);
+        expect(send).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
+      } finally {
+        textEntry.remove();
+        document.dispatchEvent(new Event(TEXT_ENTRY_CLOSED_EVENT));
+      }
+      poll(2_200);
+      expect(send).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
+
+      pad.buttons[9] = { pressed: false, value: 0 };
+      poll(2_300);
+      pad.buttons[9] = { pressed: true, value: 1 };
+      poll(2_400);
+      poll(3_300);
+      expect(send).toHaveBeenLastCalledWith({ phase: 'play', layout: [] });
+      poll(3_400);
+      expect(send).toHaveBeenLastCalledWith({ phase: 'reset', layout: [] });
+      expect(setMode).toHaveBeenLastCalledWith('edit');
+      expect(screen.getByRole('button', { name: 'Reset' })).toHaveFocus();
+    } finally {
+      unsubscribe();
+      stop();
+      vi.unstubAllGlobals();
+      if (previousGamepads) Object.defineProperty(navigator, 'getGamepads', previousGamepads);
+      else Reflect.deleteProperty(navigator, 'getGamepads');
+    }
+  },
+);
 
 it('waits for a selected position to project before starting play', async () => {
   let resolve!: (position: [number, number, number]) => void;

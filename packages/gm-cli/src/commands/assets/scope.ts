@@ -42,7 +42,7 @@ export const command: GmCommand = {
       ctx.emit('assets.scope', { game: place.slug, action, dimension, ids });
     }
     const root = ctx.assetsRoot;
-    const packs = root ? resolveAssetScope(scope, catalogScopePacks(root)) : undefined;
+    const packs = root ? resolveAssetScope(scope, await catalogScopePacks(root)) : undefined;
     if (ctx.json) {
       printJson(ctx, { game: place.slug, scope, ...(packs ? { resolved: packs } : {}) });
       return EXIT.ok;
