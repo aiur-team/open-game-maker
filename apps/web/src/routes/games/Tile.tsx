@@ -1,20 +1,13 @@
 import { DisplayImage } from './DisplayImage';
 import type { CSSProperties } from 'react';
-import records from './showcase-data.json';
 import { Icon } from '../../components/Icon';
 import { GlassTag } from '../../components/glass';
+import { gameTagColor } from '../../components/glass/game-tag-colors';
 import { Cover } from './Cover';
 import { tiltHandlers } from './tilt';
-import { gameGenres, genreIcon, type GameSummary, type JobView } from './types';
+import { gameGenres, genreIcon, tagArtwork, type GameSummary, type JobView } from './types';
 
-const colors = new Map(records.flatMap((record) => record.displayTags.map((tag) => [tag.key, tag.color] as const)));
-const playerTags = new Set([
-  'solo',
-  'multiplayer',
-  ...records.flatMap((record) =>
-    record.displayTags.filter((tag) => tag.kind === 'players').flatMap((tag) => [tag.key, tag.label.toLowerCase()]),
-  ),
-]);
+const playerTags = new Set(['solo', 'multiplayer', 'coop', 'co-op 2', 'versus', 'versus 2', 'online']);
 
 type TileProps = {
   game: GameSummary;
@@ -86,7 +79,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
               <span className="game-tag-icons" aria-label={tags.map((tag) => tag.label).join(', ')}>
                 {tags.map((tag) => (
                   <span key={tag.key} style={{ '--tag-color': tag.color } as CSSProperties}>
-                    <Icon name={tag.key} />
+                    <Icon name={tagArtwork(tag.key)} />
                   </span>
                 ))}
               </span>
@@ -107,6 +100,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
     ).values(),
   ].slice(0, 4);
   const label = accessibleName;
+  const rating = game.stats?.rating;
 
   return (
     <button
@@ -114,6 +108,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       data-parallax-card
       className="game-tile"
       aria-label={`${label}${game.demo ? ', Demo' : ''}`}
+      aria-description={comingSoon ? undefined : typeof rating === 'number' ? `Rating ${rating}` : 'New'}
       aria-pressed={selected}
       disabled={unavailable && !comingSoon}
       tabIndex={tabIndex}
@@ -132,7 +127,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
         {comingSoon ? (
           <span className="game-new-badge">Coming soon</span>
         ) : (
-          !game.publishedReleaseId && <span className="game-new-badge">New</span>
+          <span className="game-new-badge">{typeof rating === 'number' ? `★ ${rating}` : 'New'}</span>
         )}
         {!game.logoInArt && game.logoUrl && (
           <DisplayImage
@@ -151,9 +146,9 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
               {tags.map((tag) => (
                 <span
                   key={tag}
-                  style={{ '--tag-color': colors.get(genreIcon(tag)) ?? 'var(--aqua-b)' } as CSSProperties}
+                  style={{ '--tag-color': gameTagColor(genreIcon(tag)) ?? 'var(--aqua-b)' } as CSSProperties}
                 >
-                  <Icon name={genreIcon(tag)} />
+                  <Icon name={tagArtwork(genreIcon(tag))} />
                 </span>
               ))}
             </span>

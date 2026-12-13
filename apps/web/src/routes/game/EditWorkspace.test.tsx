@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
+import { ICONS } from '../../icons';
 import { EditPlayBar, EditWorkspace, GameEditWorkspace } from './EditWorkspace';
 
 /* The real conversation streams from the API; the test plays its messages in directly. */
@@ -23,6 +24,8 @@ it('keeps the game visible while optional editor tools open', () => {
 
   rerender(<EditWorkspace game={<div>Game</div>} chat={<div>Chat</div>} editor={<button>Paint</button>} />);
   const editor = screen.getByLabelText('Game editor');
+  const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg');
+  expect(editor.querySelector('svg')?.outerHTML).toBe(pencil?.outerHTML);
   expect(screen.getByText('Paint')).not.toBeVisible();
   fireEvent.click(editor);
   expect(screen.getByText('Paint')).toBeVisible();

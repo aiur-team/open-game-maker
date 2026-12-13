@@ -1,0 +1,15 @@
+{
+  "id": "private-app-preview",
+  "date": "2026-12-12",
+  "quote": "private preview is good, i'll make this standard way i use the app",
+  "source": "https://github.com/its-everdred/open-game-maker/issues/2883#issuecomment-7660967580",
+  "scope": "all",
+  "topic": "creator-app-access",
+  "value": "tailnet-preview",
+  "owner_ticket": 2883,
+  "check": {
+    "kind": "review-only",
+    "reason": "Verify tailnet access, sign-in and the current build on the creator's review path."
+  },
+  "status": "active"
+}

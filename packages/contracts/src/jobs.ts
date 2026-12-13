@@ -122,7 +122,20 @@ export const MemberJob = Job.omit({ hardCapMicroUsd: true, usageMicroUsd: true, 
   reservation: MemberReservation,
   reservationUnits: Units,
   usageUnits: Units,
+  reservationUsedPercent: z.number().int().nonnegative().nullable().optional(),
 });
+
+/** Daemon configuration visible in an authorized job's settings sheet. */
+export type JobModelSettings = {
+  configuredRoutes:
+    | {
+        position: number;
+        backend: string;
+        model: string | null;
+        effort: string | null;
+      }[]
+    | null;
+};
 // The words OGM-076/079 display verbatim; `paused` reads JOB_WAITING_FOR_ANSWER while aiur holds a decision.
 export const JOB_STAGE_WORDS = {
   queued_ogm: 'Waiting for a free slot',
