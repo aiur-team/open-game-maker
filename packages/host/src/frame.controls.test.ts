@@ -2,7 +2,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 
 import { HostBridge } from './bridge.js';
 import { createGameFrame, type GameFrameOptions } from './frame.js';
-import { GamepadPoller } from './gamepad.js';
+import { GamepadPoller, HOST_BUTTONS, type HostButton } from './gamepad.js';
 import { profileById } from './input-profile.js';
 
 afterEach(() => {
@@ -11,7 +11,7 @@ afterEach(() => {
 });
 
 /** A phone-sized frame whose game declares a stick and three buttons, as Dusk Helm's does. */
-function phoneFrame(options: Pick<GameFrameOptions, 'inputProfile' | 'onSystemButton' | 'inputMapping'> = {}) {
+function phoneFrame(options: Pick<GameFrameOptions, 'inputMapping' | 'inputProfile' | 'onSystemButton'> = {}) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
   const container = document.createElement('div');
   document.body.append(container);
@@ -95,6 +95,99 @@ it('uses the shipped Miyoo profile dedicated Menu as another host Pause input', 
     frame.gamepads.poll(16);
     frame.gamepads.poll(32);
     expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'menu' });
+  } finally {
+    frame.dispose();
+  }
+});
+
+it.each([
+  { layout: 'legacy', controls: undefined },
+  {
+    layout: 'named',
+    controls: {
+      gameplay: {
+        layout: 'tap',
+        buttons: [
+          { action: 'attack', icon: 'attack', label: 'Attack', behavior: 'tap' },
+          { action: 'use', icon: 'use', label: 'Use', behavior: 'tap' },
+        ],
+      },
+    },
+  },
+])('honors portable pad positions with $layout controls and keeps Start for pause', ({ controls }) => {
+  let held: HostButton = 'west';
+  vi.stubGlobal('navigator', {
+    getGamepads: () => [
+      {
+        index: 0,
+        id: 'standard-fixture',
+        connected: true,
+        axes: [0, 0, 0, 0],
+        buttons: HOST_BUTTONS.map((button) => ({ pressed: button === held, value: Number(button === held) })),
+      },
+    ],
+  });
+  const onSystemButton = vi.fn();
+  const { frame, game } = phoneFrame({ inputMapping: { gamepad: { attack: 'north', use: 'west' } }, onSystemButton });
+  const send = vi.spyOn(frame.bridge, 'send');
+  try {
+    game('ready', {
+      protocol: 1,
+      manifest: {
+        inputs: { actions: { attack: 'button', use: 'button' }, ...(controls && { controls }) },
+        portable: { standard: 1, targets: ['web'], pad: { attack: 'west' } },
+      },
+      marks: [],
+    });
+    frame.gamepads.poll(16);
+    expect(send).toHaveBeenLastCalledWith(
+      'input.frame',
+      expect.objectContaining({ actions: { attack: true, use: false } }),
+    );
+
+    held = 'south';
+    frame.gamepads.poll(32);
+    expect(send).toHaveBeenLastCalledWith(
+      'input.frame',
+      expect.objectContaining({ actions: { attack: false, use: true } }),
+    );
+
+    held = 'start';
+    frame.gamepads.poll(48);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'start' });
+    expect(send).toHaveBeenLastCalledWith(
+      'input.frame',
+      expect.objectContaining({ actions: { attack: false, use: false } }),
+    );
+  } finally {
+    frame.dispose();
+  }
+});
+
+it('preserves an analog portable trigger and ignores bindings for undeclared actions', () => {
+  const buttons = HOST_BUTTONS.map(() => ({ pressed: false, value: 0 }));
+  buttons[HOST_BUTTONS.indexOf('l2')] = { pressed: true, value: 0.75 };
+  vi.stubGlobal('navigator', {
+    getGamepads: () => [{ index: 0, id: 'standard-fixture', connected: true, axes: [0, 0, 0, 0], buttons }],
+  });
+  const onSystemButton = vi.fn();
+  const { frame, game } = phoneFrame({ onSystemButton });
+  const send = vi.spyOn(frame.bridge, 'send');
+  try {
+    game('ready', {
+      protocol: 1,
+      manifest: {
+        inputs: { actions: { throttle: 'axis' } },
+        portable: { pad: { throttle: 'l2', missing: 'select' } },
+      },
+      marks: [],
+    });
+    frame.gamepads.poll(16);
+    expect(send).toHaveBeenLastCalledWith('input.frame', expect.objectContaining({ actions: { throttle: 0.75 } }));
+
+    buttons[HOST_BUTTONS.indexOf('select')] = { pressed: true, value: 1 };
+    frame.gamepads.poll(32);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('back', { deviceIndex: 0, button: 'select' });
   } finally {
     frame.dispose();
   }

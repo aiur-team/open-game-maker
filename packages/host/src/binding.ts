@@ -1,3 +1,4 @@
+import type { GameManifest } from '@ogm/contracts/game';
 import type { HostBinding, HostButton, HostControlSet } from '@ogm/contracts/input';
 import type { InputProfile } from '@ogm/contracts/input-profile';
 
@@ -6,6 +7,26 @@ import { profileFor, resolveConfirm } from './input-profile.js';
 
 const SHOULDERS: readonly HostButton[] = ['l1', 'r1', 'l2', 'r2'];
 const FACE: readonly HostButton[] = ['south', 'west', 'east', 'north'];
+export type PortablePad = Extract<NonNullable<GameManifest['portable']>, { pad?: unknown }>['pad'];
+
+function explicitBindings(
+  actions: ActionKinds,
+  explicit: Partial<GamepadMapping> | undefined,
+  portablePad: PortablePad,
+) {
+  const portable = Object.entries(portablePad ?? {}).filter(
+    ([action]) => actions[action] === 'button' || actions[action] === 'axis',
+  );
+  const reserved = new Set<HostBinding>(portable.map(([, binding]) => binding));
+  const reservesFace = FACE.some((position) => reserved.has(position));
+  const mapping: GamepadMapping = Object.create(null) as GamepadMapping;
+  for (const [action, binding] of Object.entries(explicit ?? {})) {
+    if (!binding || reserved.has(binding) || (binding === 'faceDiamond' && reservesFace)) continue;
+    mapping[action] = binding;
+  }
+  for (const [action, binding] of portable) mapping[action] = binding;
+  return mapping;
+}
 
 export interface BoundControls {
   actions: ActionKinds;
@@ -22,18 +43,17 @@ export function bindControlSet({
   profile = profileFor(''),
   confirmSetting,
   explicit,
+  portablePad,
 }: {
   set: HostControlSet | undefined;
   actions: ActionKinds;
   profile?: InputProfile;
   confirmSetting?: 'auto' | 'south' | 'east';
   explicit?: Partial<Record<string, HostBinding>>;
+  portablePad?: PortablePad;
 }): BoundControls {
   if (!set) {
-    const mapping = defaultGamepadMapping(declared);
-    for (const [action, binding] of Object.entries(explicit ?? {})) {
-      if (binding && Object.hasOwn(declared, action)) mapping[action] = binding;
-    }
+    const mapping = defaultGamepadMapping(declared, explicitBindings(declared, explicit, portablePad));
     return { actions: declared, mapping, degraded: [] };
   }
 
@@ -55,8 +75,9 @@ export function bindControlSet({
   if (tap && !buttons.some(({ action }) => action === tap)) buttons.push({ action: tap });
   for (const action of [first, second]) if (action) actions[action] = 'stick';
   for (const { action } of buttons) actions[action] = 'button';
-  for (const [action, binding] of Object.entries(explicit ?? {})) {
-    if (binding && Object.hasOwn(actions, action)) mapping[action] = binding;
+  const overrides = explicitBindings(actions, explicit, portablePad);
+  for (const [action, binding] of Object.entries(overrides)) {
+    if (Object.hasOwn(actions, action)) mapping[action] = binding;
   }
 
   const physical = new Set(profile.controls.buttons);
@@ -81,9 +102,8 @@ export function bindControlSet({
     if (stickless && mapping[second] === 'rightStick') degraded.push(second);
   }
 
-  const pool = (explicitDiamond || assignDiamond ? SHOULDERS : DEFAULT_GAMEPAD_BUTTONS).filter((button) =>
-    physical.has(button),
-  );
+  const diamond = explicitDiamond || assignDiamond;
+  const pool = DEFAULT_GAMEPAD_BUTTONS.filter((button) => physical.has(button) && !(diamond && FACE.includes(button)));
   const preferredConfirm = resolveConfirm(profile, confirmSetting);
   const preferredBack = preferredConfirm === 'south' ? 'east' : 'south';
   for (const { action, icon } of buttons) {

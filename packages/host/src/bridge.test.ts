@@ -18,7 +18,7 @@ const hello: Extract<HostToGame, { t: 'hello' }>['payload'] = {
 
 const liveHandshakes = join(process.cwd(), '../contracts/fixtures/live-builds/bridge');
 
-function ready(id = 'ready-1'): Envelope<'ready', unknown> {
+function ready(id = 'ready-1', portable?: unknown): Envelope<'ready', unknown> {
   return {
     v: 1,
     id,
@@ -39,6 +39,7 @@ function ready(id = 'ready-1'): Envelope<'ready', unknown> {
         gizmos: {},
         saves: false,
         overrides: { aliases: {}, retired: [] },
+        ...(portable === undefined ? {} : { portable }),
       },
       marks: [['boot', 1]],
     },
@@ -162,6 +163,64 @@ function harness(
 afterEach(() => vi.useRealTimers());
 
 describe('HostBridge', () => {
+  it.each([false, true])(
+    'drops reserved Start and keeps valid pad bindings with private play %s',
+    async (ownedData) => {
+      const { bridge, inbound, validator } = harness(() => 'owner', { ownedData });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+      };
+      try {
+        const message = validator(ready('valid', portable));
+        expect(message).not.toBeNull();
+        expect(error).not.toHaveBeenCalled();
+        inbound(message);
+        const { manifest } = await bridge.whenReady;
+        expect(manifest.portable).toHaveProperty('pad', { jump: 'select' });
+        inbound(validator(ready('duplicate', portable)));
+        expect(error).toHaveBeenCalledExactlyOnceWith(
+          ownedData
+            ? 'Ignoring portable.pad actions bound to reserved start'
+            : 'Ignoring portable.pad actions ["pause"] bound to reserved start',
+        );
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
+
+  it.each([{ pad: { jump: 'unknown', pause: 'start' } }, { pad: { jump: 'select', '': 'start' } }, { standard: 2 }])(
+    'keeps READY compatible when the portable block with Start is unsupported (%o)',
+    async (override) => {
+      const { bridge, inbound, validator } = harness(() => 'owner');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+        ...override,
+      };
+      try {
+        const message = validator(ready('unsupported', portable));
+        expect(message).not.toBeNull();
+        inbound(message);
+        expect((await bridge.whenReady).manifest.portable).toBeUndefined();
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
+
   it('correlates design acknowledgments with the sent update', async () => {
     const test = harness(() => 'owner');
     const applied = vi.fn();

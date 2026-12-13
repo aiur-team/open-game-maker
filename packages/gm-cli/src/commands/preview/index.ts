@@ -12,6 +12,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { UI_LIBRARY_LOCK_FILE, UI_LIBRARY_PREVIEW_LOCK_FILE, uiLibraryPathSchema } from '@ogm/contracts';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
 import { printJson } from '../../context.js';
@@ -30,6 +31,7 @@ import {
 } from '../../fork-build.js';
 import { previewGame } from '../../preview-game.js';
 import { sandboxPath, trustedExecutable } from '../../publish-sandbox.js';
+import { stageGameManifest } from '../../stage-game-manifest.js';
 
 export const command: GmCommand = {
   name: 'preview',
@@ -154,7 +156,20 @@ export const command: GmCommand = {
       for (const file of recipe ? [] : ['manifest.json', 'achievements.json']) {
         if (game === root ? !hasForkMetadataFile(game, file, 'preview') : !existsSync(join(game, file))) continue;
         mkdirSync(dirname(join(stage, file)), { recursive: true });
-        cpSync(join(game, file), join(stage, file));
+        if (file === 'manifest.json') stageGameManifest(join(game, file), join(stage, file));
+        else cpSync(join(game, file), join(stage, file));
+      }
+      const assetLock = join(game, 'assets.lock.json');
+      if (existsSync(join(stage, UI_LIBRARY_LOCK_FILE))) {
+        const manifest = JSON.parse(readFileSync(join(stage, 'manifest.json'), 'utf8')) as {
+          uiLibrary?: unknown;
+        } | null;
+        if (
+          uiLibraryPathSchema.safeParse(manifest?.uiLibrary).success &&
+          (game === root ? hasForkMetadataFile(game, 'assets.lock.json', 'preview') : existsSync(assetLock))
+        ) {
+          cpSync(assetLock, join(stage, UI_LIBRARY_PREVIEW_LOCK_FILE), { force: false, errorOnExist: true });
+        }
       }
       const archive = join(scratch, 'build.tgz');
       const tar = spawnSync(hostTar, ['--format=ustar', '-czf', archive, '-C', stage, '.'], {

@@ -49,6 +49,9 @@ export type GameMetadata = {
   coverUrl?: string;
   loadingUrls?: { portrait?: string; landscape: string };
   loadingMusicUrl?: string;
+  /** A gallery belongs to this exact build, not necessarily the running preview. */
+  uiLibrary?: string;
+  uiLibraryBuildId?: string;
   loadingImages?: {
     portrait?: import('../../routes/games/types').DisplayImage;
     landscape: import('../../routes/games/types').DisplayImage;
