@@ -137,3 +137,63 @@ it('uses the browser sample when the protected tree is denied', async () => {
   await waitFor(() => expect(category.querySelector('img')).toHaveAttribute('src', sample));
   expect(requests).toEqual(['?scope=allowed']);
 });
+
+it.each([false, true])('reconciles %s whole-album selection across navigation and refresh', async (wholeAlbum) => {
+  const musicPath = ['audio', 'music', 'chiptune'];
+  const track = (id: string) => ({
+    id,
+    title: id,
+    kind: 'music',
+    pack: { id: 'chip', title: 'Chip Album' },
+    rights: { uses: ['in-game'] },
+    previews: {},
+  });
+  let generation = 'first';
+  let currentTrack = 'old';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, request?: RequestInit) => {
+      if (!input.endsWith('/browser')) return Response.json({ packs: [] });
+      const body = JSON.parse(String(request?.body)) as { path: string[]; packs?: string[] };
+      const assets =
+        body.path.length !== 3
+          ? []
+          : body.packs?.includes('chip')
+            ? [track(currentTrack), track('fixed')]
+            : [track(currentTrack)];
+      return Response.json({ assets, generation, packs: { chip: 2 }, categories: [], trail: [], nextCursor: null });
+    }),
+  );
+  const client = new QueryClient();
+  const onSelectionChange = vi.fn();
+  const onPathChange = vi.fn();
+  const browser = (path: string[]) => (
+    <QueryClientProvider client={client}>
+      <AssetBrowser initialPath={path} onPathChange={onPathChange} onSelectionChange={onSelectionChange} />
+    </QueryClientProvider>
+  );
+  const { rerender } = render(browser(musicPath));
+  const album = () => screen.findByRole('button', { name: 'Select all of Chip Album' });
+  if (wholeAlbum) fireEvent.click(await album());
+  else fireEvent.click(await screen.findByRole('button', { name: 'Select old' }));
+  const pressed = wholeAlbum ? 'true' : 'mixed';
+  await waitFor(async () => expect(await album()).toHaveAttribute('aria-pressed', pressed));
+  rerender(browser(['audio']));
+  await waitFor(() => expect(screen.queryByRole('button', { name: 'Select all of Chip Album' })).toBeNull());
+  rerender(browser(musicPath));
+  expect(await album()).toHaveAttribute('aria-pressed', pressed);
+
+  generation = 'second';
+  currentTrack = 'new';
+  await client.invalidateQueries({ queryKey: ['asset-browser'] });
+  await screen.findByRole('button', { name: 'Select new' });
+  expect(await album()).toHaveAttribute('aria-pressed', 'false');
+  fireEvent.click(await album());
+  await waitFor(() =>
+    expect(onSelectionChange).toHaveBeenLastCalledWith([
+      ...(wholeAlbum
+        ? [expect.objectContaining({ id: 'fixed' }), expect.objectContaining({ id: 'new' })]
+        : [expect.objectContaining({ id: 'new' }), expect.objectContaining({ id: 'fixed' })]),
+    ]),
+  );
+});

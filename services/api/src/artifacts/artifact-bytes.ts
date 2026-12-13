@@ -98,7 +98,8 @@ async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'prev
       clearTimeout(timer);
     }
     const usable = [200, 206, 416].includes(response.status);
-    if (!usable && !(kind === 'live' && response.status === 404)) {
+    const missing = response.status === 404 && response.headers.get('x-ogm-artifact-status') === 'missing';
+    if (!usable && !missing && !(kind === 'live' && response.status === 404)) {
       await response.body?.cancel();
       return response.status === 503
         ? c.text('Asset unavailable', 503, { 'Cache-Control': 'no-store', 'Retry-After': '1' })
@@ -108,6 +109,8 @@ async function serveArtifactBytes(c: Context<ApiBindings>, kind: 'build' | 'prev
     const valid = stillAllowed && currentArtifactSession(c) && validFrameBinding(c, kind, gameId, buildId, ticket);
     if (usable && valid && stillAllowed === allowed) break;
     void response.body?.cancel().catch(() => undefined);
+    if (missing && valid && stillAllowed === allowed)
+      return c.text('Not Found', 404, { 'Cache-Control': 'no-store', 'X-OGM-Artifact-Status': 'missing' });
     // Opening the same live generation again can rotate its internal capability while a fetch is in flight.
     if (!valid || typeof stillAllowed !== 'string' || stillAllowed === allowed || attempt > 0) return c.notFound();
     allowed = stillAllowed;

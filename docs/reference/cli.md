@@ -127,22 +127,25 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
-games are automatically released after a passing build; private games remain private.
+games are eligible for automatic release, and private games keep their existing access. On a host with the release
+gate enabled, the command stages the build and runs the production shell check before it advances the live pointer.
+A confirmed game failure returns 1 and keeps the previous release live. An incomplete check returns 75 with the
+candidate held for the host's retry timer. A staged candidate has no public Play link until it passes.
 For `gm test`, the publisher retains the production artifact while building a separate test-mode smoke build; the test
 script must use the default `dist` directory. Release numbers can skip after a failed or interrupted publication so an orphaned
 tag cannot block the next release.
 
 After a successful publish, `gm publish` checks merged PRs since the last reviewed build and posts one prototype review
-for creator-visible changes. It captures the hosted build with `gm qa playtest --all-modes`; when capture fails, it
-posts any stills that were produced and marks the clip unchecked. A missing `## Prototype review` section posts the
+for creator-visible changes. It captures the uploaded production snapshot with `gm qa playtest --all-modes --dist`.
+When capture fails, it posts any stills that were produced and marks the clip unchecked. A missing `## Prototype review` section posts the
 play link with “Limitations not stated” and reports the merged PRs that need review notes. If every PR says
 `Prototype review: none`, no round is posted. The review links to the published build and carries current works,
 limitations and eligible decision ids. When the merged PRs' Play links name a `scenario=`, the latest one rides on the
 build, and the review card embeds that slice (`/g/<gameId>/play?build=<buildId>&scenario=<name>`) to play in place.
 
-The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link and `OGM_GAMES_ORIGIN` for scoped capture. Set
-`OGM_PUBLISH_BUILD_TIMEOUT_MS` in that file to change the production build deadline in milliseconds; it defaults to
-1,800,000 (30 minutes). A timed-out build reports its deadline directly and is not reported as missing `dist/` output.
+The publish host's `api.env` supplies `OGM_APP_ORIGIN` for the owner link. Set `OGM_PUBLISH_BUILD_TIMEOUT_MS` in that
+file to change the production build deadline. It defaults to 1,800,000 milliseconds (30 minutes). A timed-out build
+reports its deadline directly.
 
 For a review Play link, `gm qa review-play <url> --storage-state <qa-state> --json` observes the exact URL in iPhone-size WebKit for 60 seconds. With `scenario=<name>` it fails when the game frame did not start that scenario, and reports `scenarioUnchecked` for a build that declares no scenarios. With `snapshot=<id>` it fails unless the app restored that named snapshot. It reports crashes, repeated frame navigation, and available heap and DOM image estimates; CSS, canvas and GPU image memory are not measured. A physical iPhone remains a separate check.
 
@@ -588,6 +591,12 @@ of a game's set, so the `game:<slug>` label is not in a daemon's config.
 of work it read as, with its labels and the words that matched. A filer adds those labels so the role's skills load
 without anyone remembering them. It matches whole words only, and exits 1 when no kind matches; then pick roles from
 `roles.md` by hand. `--json` prints `{ labels, routes }`.
+
+The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
+supplied and otherwise reads the title and the individual ticket's acceptance text. It includes the plan summary
+when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
+preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
+limit.
 
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.

@@ -514,6 +514,7 @@ it('authenticates browser samples and scopes counts and tiles to the requested g
     const top = await post({ path: [], allowed });
     expect(top.status).toBe(200);
     const first = await top.json();
+    expect(first.generation).toBe(f.catalogue.generation);
     expect(first.categories).toEqual([
       expect.objectContaining({
         id: 'visual',

@@ -27,34 +27,23 @@ export async function operatorArtifactBytes(c: Context<ApiBindings>): Promise<Re
   const game = findGameBySlugOrId(deps.db, c.req.param('ref') ?? '');
   const buildId = c.req.param('buildId') ?? '';
   if (!game || !isServableId(game.id) || !isServableId(buildId)) return c.notFound();
-  const build = deps.db
-    .select()
-    .from(schema.builds)
-    .where(
-      and(
-        eq(schema.builds.id, buildId),
-        eq(schema.builds.gameId, game.id),
-        eq(schema.builds.status, 'tested'),
-        eq(schema.builds.artifact, 'present'),
-      ),
-    )
-    .get();
-  if (!build || !(await isComplete(buildDir(deps.config.gamesRoot, game.id, buildId)))) return c.notFound();
+  const currentBuild = () =>
+    deps.db
+      .select({ id: schema.builds.id })
+      .from(schema.builds)
+      .where(
+        and(
+          eq(schema.builds.id, buildId),
+          eq(schema.builds.gameId, game.id),
+          eq(schema.builds.status, 'tested'),
+          eq(schema.builds.artifact, 'present'),
+        ),
+      )
+      .get();
+  if (!currentBuild() || !(await isComplete(buildDir(deps.config.gamesRoot, game.id, buildId)))) return c.notFound();
   // Completeness checks touch the filesystem; recheck credential and build after the await.
   if (!hasInternalCredential(c)) return c.text('Unauthorized', 401, { 'Cache-Control': 'no-store' });
-  const current = deps.db
-    .select()
-    .from(schema.builds)
-    .where(
-      and(
-        eq(schema.builds.id, buildId),
-        eq(schema.builds.gameId, game.id),
-        eq(schema.builds.status, 'tested'),
-        eq(schema.builds.artifact, 'present'),
-      ),
-    )
-    .get();
-  if (!current) return c.notFound();
+  if (!currentBuild()) return c.notFound();
   const secret = deps.config.artifactProofSecret;
   if (!secret) return c.text('Asset unavailable', 503, { 'Cache-Control': 'no-store' });
   const target = new URL(`/h/${game.id}/${buildId}/${file}`, deps.config.gamesOrigin);
@@ -71,8 +60,15 @@ export async function operatorArtifactBytes(c: Context<ApiBindings>): Promise<Re
   } finally {
     clearTimeout(timer);
   }
+  const stillOperator = hasInternalCredential(c);
+  if (!stillOperator || !currentBuild()) {
+    void upstream.body?.cancel().catch(() => undefined);
+    return stillOperator ? c.notFound() : c.text('Unauthorized', 401, { 'Cache-Control': 'no-store' });
+  }
   if (![200, 206, 416].includes(upstream.status)) {
     void upstream.body?.cancel().catch(() => undefined);
+    if (upstream.status === 404 && upstream.headers.get('x-ogm-artifact-status') === 'missing')
+      return c.text('Not Found', 404, { 'Cache-Control': 'no-store', 'X-OGM-Artifact-Status': 'missing' });
     return upstream.status === 503 ? c.text('Asset unavailable', 503, { 'Cache-Control': 'no-store' }) : c.notFound();
   }
   const output = new Headers({

@@ -110,6 +110,23 @@ it('denies cross-site callers and revoked sessions without fetching', async () =
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it('forwards a host-attested missing file only while the build is still authorized', async () => {
+  const response = () => new Response(null, { status: 404, headers: { 'x-ogm-artifact-status': 'missing' } });
+  vi.stubGlobal('fetch', vi.fn().mockImplementationOnce(response).mockImplementationOnce(response));
+  vi.mocked(authorizedGrant).mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+  vi.mocked(authorizedGrant).mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+  const headers = { 'x-ogm-artifact-request': '1' };
+  const path = '/api/v1/artifacts/bytes/game/build/file.js';
+  const missing = await app.request(path, { headers });
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get('x-ogm-artifact-status')).toBe('missing');
+  expect(missing.headers.get('cache-control')).toBe('no-store');
+
+  const revoked = await app.request(path, { headers });
+  expect(revoked.status).toBe(404);
+  expect(revoked.headers.get('x-ogm-artifact-status')).toBeNull();
+});
+
 it('does not abort the response body after the header timeout', async () => {
   vi.useFakeTimers();
   try {

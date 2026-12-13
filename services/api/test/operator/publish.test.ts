@@ -251,13 +251,15 @@ it('allows host closure only after an owned phase is approved', async () => {
 
 describe('operator publish', () => {
   it('describes a registered game so the host script knows where to build', async () => {
-    const { app } = operator();
+    const { app, deps } = operator();
+    deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
     const response = await app.request(`${operatorPrefix}/games/castle-game`, {
       headers: { 'x-ogm-internal': INTERNAL_TOKEN },
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
       game: { id: ids.game, slug: 'castle-game', repo: { path: 'games/castle-game' } },
+      visibility: 'listed',
       daemon: null,
       branch: { name: 'main', latestBuildId: null },
       build: null,

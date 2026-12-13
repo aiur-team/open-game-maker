@@ -70,6 +70,35 @@ it('rejects browser requests, wrong or untested builds, and encoded path separat
   expect(fetch).not.toHaveBeenCalled();
 });
 
+it('forwards authoritative missing results and rechecks the operator credential', async () => {
+  const { app, deps } = fixture();
+  const missing = () => new Response(null, { status: 404, headers: { 'x-ogm-artifact-status': 'missing' } });
+  vi.stubGlobal(
+    'fetch',
+    vi
+      .fn()
+      .mockImplementationOnce(missing)
+      .mockResolvedValueOnce(new Response(null, { status: 404 }))
+      .mockImplementationOnce(() => {
+        deps.config.internalToken = 'changed';
+        return missing();
+      }),
+  );
+  const headers = { 'x-ogm-internal': INTERNAL_TOKEN };
+  const authoritative = await app.request(path, { headers });
+  expect(authoritative.status).toBe(404);
+  expect(authoritative.headers.get('x-ogm-artifact-status')).toBe('missing');
+  expect(authoritative.headers.get('cache-control')).toBe('no-store');
+
+  const ambiguous = await app.request(path, { headers });
+  expect(ambiguous.status).toBe(404);
+  expect(ambiguous.headers.get('x-ogm-artifact-status')).toBeNull();
+
+  const revoked = await app.request(path, { headers });
+  expect(revoked.status).toBe(401);
+  expect(revoked.headers.get('x-ogm-artifact-status')).toBeNull();
+});
+
 it('forwards HEAD and ranges, and drops encoded content lengths', async () => {
   const { app } = fixture();
   const fetch = vi

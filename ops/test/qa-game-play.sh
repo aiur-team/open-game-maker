@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# ogm-qa-game-play against a scratch database and a fake gm (#1272): each published game's latest tested build is played
+# ogm-qa-game-play against a scratch database and a fake gm (#1272): each live build is played
 # once, QA games are skipped, --game plays one game, and a game that does not play exits 1 with one attention line naming
 # its failures, the bridge messages it got, and where its stills are. A missing report is a check problem.
 
@@ -20,15 +20,26 @@ db=$scratch/ogm.sqlite3
 python3 - "$db" << 'PY'
 import sqlite3, sys
 c = sqlite3.connect(sys.argv[1])
-c.execute("create table games (id text, slug text, delisted_at text, visibility text default 'listed', release_state text default 'released')")
-c.execute('create table builds (id text, game_id text, status text, created_at text)')
+c.execute("create table games (id text, slug text, delisted_at text, visibility text default 'listed', release_state text default 'released', published_release_id text)")
+c.execute("create table builds (id text, game_id text, status text, created_at text, artifact text default 'present')")
+c.execute('create table branches (game_id text, name text, latest_build_id text)')
+c.execute('create table releases (id text, game_id text, build_id text, snapshot_id text)')
+c.execute('create table override_snapshots (id text, game_id text, build_id text)')
 c.executemany('insert into games (id, slug, delisted_at) values (?, ?, null)',
               [('g_ok', 'ok'), ('g_bad', 'bad'), ('g_qa', 'qa-review'), ('g_new', 'new')])
 c.execute("insert into games (id, slug, delisted_at, visibility) values ('g_fam', 'fam', null, 'private')")
-c.executemany('insert into builds values (?, ?, ?, ?)', [
+c.execute("insert into games (id, delisted_at, visibility) values ('g_noslug', null, 'private')")
+c.executemany('insert into builds (id, game_id, status, created_at) values (?, ?, ?, ?)', [
   ('build_old', 'g_ok', 'tested', '2026-11-20'), ('build_new', 'g_ok', 'tested', '2026-11-21'),
+  ('build_candidate', 'g_ok', 'tested', '2026-11-22'),
   ('build_bad', 'g_bad', 'tested', '2026-11-21'), ('build_qa', 'g_qa', 'tested', '2026-11-21'),
-  ('build_queued', 'g_new', 'queued', '2026-11-21'), ('build_fam', 'g_fam', 'tested', '2026-11-21')])
+  ('build_queued', 'g_new', 'queued', '2026-11-21'), ('build_fam', 'g_fam', 'tested', '2026-11-21'),
+  ('build_noslug', 'g_noslug', 'tested', '2026-11-21')])
+c.executemany("insert into branches values (?, 'main', ?)", [
+  ('g_ok', 'build_new'), ('g_bad', 'build_bad'), ('g_qa', 'build_qa'), ('g_new', 'build_queued'), ('g_fam', 'build_fam')])
+c.execute("insert into releases values ('release_old', 'g_ok', 'build_old', 'snapshot_old')")
+c.execute("insert into override_snapshots values ('snapshot_old', 'g_ok', 'build_old')")
+c.execute("update games set published_release_id = 'release_old' where id = 'g_ok'")
 c.commit()
 PY
 
@@ -108,14 +119,17 @@ fi
 if [[ $game == "${OGM_TEST_FAIL_THEN_HOST:-}" ]]; then
   if (( $(wc -l < "$OGM_TEST_CALLS") % 2 )); then case_name=flaky; else case_name=starved; fi
 fi
+if [[ $game == "${OGM_TEST_FAIL_THEN_SILENT:-}" ]]; then
+  if (( $(wc -l < "$OGM_TEST_CALLS") % 2 )); then case_name=flaky; else exit 1; fi
+fi
 if [[ $game == g_bad ]]; then case_name=bad; fi
-python3 - "$out/play-check.json" "$game" "$build" "$case_name" << 'PYGM'
+python3 - "$out/play-check.json" "$game" "$build" "$case_name" "${7:-}" "${9:-}" << 'PYGM'
 import copy, json, subprocess, sys
-path, game, build, case = sys.argv[1:]
+path, game, build, case, release_check, revision = sys.argv[1:]
 device = {'profile': 'phone', 'width': 390, 'height': 844, 'deviceScaleFactor': 1,
           'browser': 'webkit', 'isMobile': True, 'hasTouch': True}
 landscape = {**device, 'profile': 'phone-landscape', 'width': 844, 'height': 390}
-passing = case in ('', 'unrecorded', 'success_without_evidence', 'partial_pass_phone', 'partial_pass_landscape',
+passing = case in ('', 'unrecorded', 'success_without_evidence', 'wrong_release_revision', 'partial_pass_phone', 'partial_pass_landscape',
                    'pass_viewport_result_failure', 'pass_viewport_failure_only', 'pass_missing_viewport',
                    'pass_swapped_dimensions', 'pass_duplicate_viewport')
 verdict = 'pass' if passing else 'inconclusive-host' if case == 'starved' else 'fail'
@@ -132,6 +146,9 @@ elif verdict == 'inconclusive-host':
     check['host'] = {'reason': failure, 'loadAverage': 2, 'cpus': 1, 'frameCount': 1, 'renderer': None}
 report = {'gameId': game, 'buildId': build, 'build': {'gameId': game, 'buildId': build, 'corePin': None},
           'verdict': verdict, 'checks': [check], 'failures': [], 'unchecked': [], 'viewports': []}
+if release_check == '--release-check' and case != 'missing_release_proof':
+    report['releaseCheck'] = True
+    report['designRev'] = int(revision) + (1 if case == 'wrong_release_revision' else 0)
 code = {'pass': 0, 'fail': 1, 'inconclusive-host': 75}[verdict]
 if passing and case not in ('partial_pass_phone', 'partial_pass_landscape', 'success_without_evidence'):
     report['checks'].append({'verdict': 'pass', 'device': landscape, 'path': []})
@@ -223,7 +240,7 @@ assert_eq "qa play-check g_bad build_bad --out $stack/assets-local/review/app/pl
 qa play-check g_bad build_bad --out $stack/assets-local/review/app/play-check/build_bad
 qa play-check g_fam build_fam --out $stack/assets-local/review/app/play-check/build_fam
 qa play-check g_ok build_new --out $stack/assets-local/review/app/play-check/build_new" "$(cat "$scratch/calls")" \
-  'each published game, private games included, is played at its latest tested build, a failing one twice; QA games are skipped'
+  'each live game is played, a failing one twice; private games are included and candidate and QA builds are skipped'
 assert_grep 'ok build_new: ok' "$scratch/out"
 assert_grep 'fam build_fam: ok' "$scratch/out"
 assert_grep 'new: no tested build, not played' "$scratch/out"
@@ -265,6 +282,73 @@ set +e
 rc=$?
 set -e
 assert_eq 64 "$rc" 'an empty build id is refused, never replaced by the latest build'
+
+# The release pointer is authoritative when the artifact release gate is enabled.
+cp "$scratch/env/api.env" "$scratch/original-api.env"
+printf "OGM_ARTIFACT_RELEASE_GATE=false\n  OGM_ARTIFACT_RELEASE_GATE = 'true'  \n" >> "$scratch/env/api.env"
+: > "$scratch/calls"
+"$check" --db "$db" --repo "$stack" --game ok > "$scratch/out"
+assert_eq "qa play-check g_ok build_old --out $stack/assets-local/review/app/play-check/build_old" "$(cat "$scratch/calls")" \
+  'the release sweep does not play the editor head or candidate'
+mv "$scratch/original-api.env" "$scratch/env/api.env"
+
+# A release verdict belongs to only that build and ignores unrelated global smoke checks.
+: > "$scratch/calls"
+: > "$scratch/calls.frames"
+: > "$scratch/calls.cards"
+OGM_TEST_FRAME_FAIL=1 OGM_TEST_CARDS_FAIL=1 "$check" --db "$db" --repo "$stack" --release-check --release-rev 17 --game ok --build build_candidate > "$scratch/out"
+assert_eq 1 "$(wc -l < "$scratch/calls")" 'only the candidate was checked'
+grep -qE '^qa play-check g_ok build_candidate .* --release-check --release-rev 17$' "$scratch/calls" || fail 'the exact candidate revision was not passed to scoped play'
+assert_grep 'ok build_candidate: ok' "$scratch/out"
+[[ ! -s $scratch/calls.frames && ! -s $scratch/calls.cards ]] || fail 'candidate checks ran the live frame or card sweep'
+
+for test_case in missing_release_proof wrong_release_revision; do
+  set +e
+  OGM_TEST_REPORT_CASE=$test_case "$check" --db "$db" --repo "$stack" --release-check --release-rev 17 --game ok --build build_candidate > "$scratch/out"
+  rc=$?
+  set -e
+  assert_eq 75 "$rc" "a candidate report with $test_case is inconclusive"
+  assert_grep 'without a valid game verdict' "$scratch/out"
+done
+
+# Periodic release retries retain the evidence linked from the one host alert and discard unlinked attempts.
+release_attention=$scratch/release-attention
+release_evidence=$stack/assets-local/review/app/play-check/build_candidate
+for iteration in 1 2 3; do
+  rc=0
+  OGM_QA_ROOT="$scratch/retention-state" OGM_TEST_HOST=g_ok \
+    "$check" --db "$db" --repo "$stack" --release-check --release-rev 17 --game ok --build build_candidate \
+    --attention "$release_attention" > "$scratch/out" || rc=$?
+  assert_eq 75 "$rc" "release retry $iteration remains inconclusive"
+done
+assert_eq 1 "$(wc -l < "$release_attention")" 'only one host alert is written'
+linked=$(sed -n 's/^.*; stills //p' "$release_attention")
+[[ -f $linked/play-check.json ]] || fail 'the host alert must point to retained evidence'
+assert_eq 2 "$(find "$release_evidence" -maxdepth 1 -type d -name 'release-*' | wc -l)" \
+  'only passing evidence and the evidence linked from the host alert are retained'
+
+: > "$scratch/calls"
+rc=0
+OGM_TEST_FAIL_THEN_SILENT=g_ok "$check" --db "$db" --repo "$stack" \
+  --release-check --release-rev 17 --game ok --build build_candidate > "$scratch/out" || rc=$?
+assert_eq 75 "$rc" 'a retry that wrote no report cannot reuse the first failure'
+assert_eq 2 "$(wc -l < "$scratch/calls")" 'the initial failure was retried'
+assert_grep 'without a valid report' "$scratch/out"
+assert_eq 2 "$(find "$release_evidence" -maxdepth 1 -type d -name 'release-*' | wc -l)" \
+  'a silent retry does not leave unlinked evidence'
+
+rc=0
+OGM_TEST_REPORT_CASE=flaky "$check" --db "$db" --repo "$stack" --release-check --release-rev 17 --game ok \
+  --build build_candidate --attention "$release_attention" > "$scratch/out" || rc=$?
+assert_eq 1 "$rc" 'a repeated candidate failure stays a failure'
+linked=$(tail -n 1 "$release_attention" | sed -n 's/^.*; stills //p')
+[[ -f $linked/play-check.json ]] || fail 'the confirmed failure must point to retained evidence'
+
+# QA fixtures are available for an explicit rehearsal and still absent from the ordinary sweep.
+"$check" --db "$db" --repo "$stack" --release-check --release-rev 0 --game qa-review --build build_qa > "$scratch/out"
+assert_grep 'qa-review build_qa: ok' "$scratch/out"
+"$check" --db "$db" --repo "$stack" --release-check --release-rev 0 --game g_noslug --build build_noslug > "$scratch/out"
+assert_grep 'g_noslug build_noslug: ok' "$scratch/out"
 
 # Without a valid report the host has not proven a game failure, even when the process returns success.
 for test_case in silent timeout success invalid wrong_shape empty_report empty_failure; do

@@ -531,8 +531,8 @@ Clients can retain bytes they already downloaded.
 An agent workspace does not have the host's internal token or signed-in QA session. For a ticket that needs a merged
 game published and played in the app, the operator runs the following on the API host after the merge:
 
-1. Run `gm publish <slug> --sha <merged-sha> --json` and retain its output. Confirm `state` is `done` and the returned
-   `sha` is the merged commit; record the `buildId` and `play` link with the ticket's evidence.
+1. Run `gm publish <slug> --sha <merged-sha> --json` and retain its output. Confirm the command exits 0, `state` is
+   `done`, and the returned `sha` is the merged commit. Record the `buildId` and `play` link with the ticket's evidence.
 2. Open the returned play link in a browser signed in as the QA account. In the browser's network panel, confirm the
    loaded game files use `/api/v1/artifacts/bytes/<gameId>/<buildId>/` with the `buildId` returned by publish.
 3. Exercise the ticket's actual gameplay acceptance steps in that browser. Record the steps, results, observed build ID,
@@ -827,18 +827,70 @@ Nothing else on the host can reach a paid provider from a game: the games origin
 only, the voice host opens a provider session only for a token from the two gated routes above, and its narration
 endpoint listens on its internal port, which no ingress exposes, behind the internal secret.
 
+## Gate game releases on a production play check
+
+`OGM_GAME_RELEASE_CHECK=true` in `api.env` holds main builds on the existing release pointer until the host
+passes the exact build and its folded design revision. This requires `OGM_ARTIFACT_RELEASE_GATE=true` in both
+`api.env` and `games.env`. Provision the QA session with `ops/bin/ogm-qa-session` before running the candidate checker.
+It reads the exact build's manifest and folded design revision through the header-authenticated operator API. The
+deployed game shell uses the QA session to load that build and check the first frame, the manifest's play path and
+input. The separate signed-in Player matrix checks the live tile, its launch permissions and release overrides. The
+checker logs inconclusive host results for retry and leaves the release pointer in place.
+
+A confirmed candidate failure or a promotion policy refusal leaves the prior release live. A confirmed live failure on the same Player device
+and exact release restores the previous usable release without changing source. If no playable predecessor is
+available, the failed build is withdrawn. The host opens or updates the game's one repair issue in its registered
+repository and stores undelivered failures under the QA state directory for retry. Give the existing commit app
+Issues write access and configure `OGM_COMMIT_INTERNAL_URL` and `OGM_COMMIT_SERVICE_TOKEN` in `api.env`.
+The existing `ogm-qa-release-health.timer` retries pending candidates and repair deliveries. Use the timer's journal
+and the QA evidence folders to investigate a particular build.
+
+### Backfill and rehearse before enabling
+
+On the deployment host, pause game publishers and the deploy reconciler until the cutover checks finish.
+Deploy the code with both switches unset. Take a database backup and preserve the prior service configuration.
+
+1. From the deployed checkout, run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --backfill` and save the JSON.
+   It inventories each non-delisted game, including private and Coming Soon games, and identifies the build its
+   main branch serves. `no_playable_build` records a game with neither an eligible build nor a release. Inspect
+   any such row against expected access before continuing.
+2. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --backfill --apply`. This creates missing or mismatched
+   releases for existing playable artifacts through the normal rights and Git checks. It retains the game's
+   visibility and release state. Resolve any missing artifact, unexpected release or publish refusal before
+   continuing. Rerun the read-only command and confirm `ready: true` and that every playable row names the same
+   build ID on both sides of the switch.
+3. Run `node ops/bin/ogm-qa-release-check.ts --repo "$PWD" --rehearse`. This rechecks the inventory and plays each
+   exact backfilled build with the production candidate checker without changing a pointer or filing an issue.
+   Require exit 0. In a separate rehearsal deployment, enable the artifact flag in both services and verify the
+   signed-in Player goes from Games to play and pause on each previously playable release, including a permitted
+   tester's Coming Soon game. Compare the build IDs to the saved inventory.
+4. With production publishers still paused, repeat the read-only comparison. Set
+   `OGM_ARTIFACT_RELEASE_GATE=true` in both production service env files and `OGM_GAME_RELEASE_CHECK=true` in
+   `api.env`. Restart the API and games host via the host's normal service deployment. Run the signed-in smoke
+   check against the backfilled releases before resuming publishing. Enable the existing release-health timer if
+   it is stopped.
+5. Use a disposable registered, listed QA game with a known-good release. Record its live build ID from
+   `GET /api/v1/games/<id>/published`. Run `gm publish <qa-slug> --sha <broken-sha>` for a commit whose bundle
+   builds and passes the game's local tests but throws during startup. Require the release check to fail and
+   verify the signed-in route still serves the recorded good build. Check the registered GitHub repo for one
+   repair issue. Repeat with the same broken commit and check that the issue number stays the same. Repeat with a
+   fixed commit and confirm its build ID becomes live only after the play check passes.
+
+To suspend the new checks during an incident, keep the artifact release flags enabled so players continue to use
+the last release pointer. Pause publishers before altering `OGM_GAME_RELEASE_CHECK`. Rehearse serving changes
+before considering a return to main-branch serving, since the branch can point to an unverified build.
+
 ## Check every game plays on prod
 
 `ops/bin/ogm-qa-game-health --repo <checkout>` checks each released game through the real signed-in games list,
 tile, published build, manifest tap path, one input and pause menu. It runs the owner, player, maker and admin sessions
 in WebKit with an iPhone profile and Chromium with an Android profile. The iPhone profile uses emulated DPR 1;
 matrix output and the saved report identify the emulated DPR. Check native-DPR rendering on a physical iPhone separately.
-Launch API calls and artifact grants are not mocked;
-the session's identity and relationship to each game are checked before play. A missing path, wrong or expired
-session, bridge error, Try again, game asset 403/404 or browser error prevents a passing check, except that an
-unprovisioned owner session is reported as a skipped owner leg. Session setup errors, capture-slot timeouts and browser
-deadline timeouts report an incomplete check (exit 2) rather than a game failure (exit 1). A game that starts directly
-in play declares `"playArea": { "tap": "" }`; an absent tap path is a failure.
+The checker uses live launch and artifact requests and verifies each session's identity and relationship to the game
+before play. A missing path, wrong or expired session, bridge error, Try again, game asset 403/404 or browser error
+prevents a passing check. An unprovisioned owner session is reported as a skipped owner leg. Session setup errors,
+capture-slot timeouts and browser deadline timeouts report an incomplete check (exit 2). A game that starts directly
+in play declares `"playArea": { "tap": "" }`. An absent tap path is a failure.
 Blank-page and rendered-page frame controls check the host before each leg and again after a first-frame or tap
 timeout. A failed control or a rate below 20 fps reports host starvation as inconclusive (exit 75); other observed
 game failures remain failures. The report retains the measured frame rates and any original timeout.
@@ -951,13 +1003,13 @@ windows changed, so one small puzzle piece moving counts but a piece falling on 
 `playArea.directToPlay: true`; they must still pass the frame and input checks. An uncaught page error fails. A swipe
 that moves nothing is reported as unchecked instead, unless the host should have drawn the game's declared `move`
 stick. One game plays at a time, in the capture slot, and
-each play has a load-adjusted wall-time budget capped at 340 s; capture-slot waiting is capped at 90 s. Published JSON fetches retry transient failures and report their final cause. Transport, access and temporary server failures are inconclusive; a 404 is also inconclusive because it can hide a denied grant. Invalid build JSON fails the check. A boot timeout is inconclusive. After a failure, a shell frame probe below 10 frames in 3 s, or one that cannot run, makes the result inconclusive (exit 75), but not after a failed tap, a game page error or a replay mismatch: those stay game failures (#2118). A tab crash or page over 4 GB is a game failure after navigation completes; before that, the host could not open the game. Before each tap, and again when a tap times out, the check waits up to 20 s for two animation frames within 1 s; a timed-out tap without them is `inconclusive: renderer starved (software compositing)` with the measured frame gaps (exit 75), since Playwright's tap needs consecutive frames to settle and software WebKit drawing `backdrop-filter` can fire one every ~10 s (#2124). The check's browser also turns `backdrop-filter` off in the shell and the game (an init script), because software WebKit drawing it on a loaded host starved every Blobs play (#2131); the published game is unchanged, its stills show the glass flat, and `play-check.json` records `backdropFilter: "off"`. A game that fails is played once more and fails only when both plays fail: a loaded host
+each play has a load-adjusted wall-time budget capped at 340 s; capture-slot waiting is capped at 90 s. Operator JSON reads retry transient failures and report their final cause. Transport, access and temporary server failures are inconclusive. A release check treats a 404 as a missing artifact only when games-host confirms the file is missing. Invalid build JSON fails the check. A boot timeout is inconclusive. After a failure, a shell frame probe below 10 frames in 3 s, or one that cannot run, makes the result inconclusive (exit 75), but not after a failed tap, a game page error or a replay mismatch: those stay game failures (#2118). A tab crash or page over 4 GB is a game failure after navigation completes; before that, the host could not open the game. Before each tap, and again when a tap times out, the check waits up to 20 s for two animation frames within 1 s; a timed-out tap without them is `inconclusive: renderer starved (software compositing)` with the measured frame gaps (exit 75), since Playwright's tap needs consecutive frames to settle and software WebKit drawing `backdrop-filter` can fire one every ~10 s (#2124). The check's browser also turns `backdrop-filter` off in the shell and the game (an init script), because software WebKit drawing it on a loaded host starved every Blobs play (#2131); the published game is unchanged, its stills show the glass flat, and `play-check.json` records `backdropFilter: "off"`. A game that fails is played once more and fails only when both plays fail: a loaded host
 can miss one boot, a broken game misses both.
 
-The QA account cannot read a private game it has no access to, so the check answers that game's own API routes from its
-published build (`design/design.json`) and absorbs its writes; the shell, auth, the rest of the API and the games host
-are production's. Stills (`play.png`, `ingame.png`, `input.png`, `end.png`) and `play-check.json` (verdict, bridge
-trace, page errors) land in `assets-local/review/app/play-check/<build>/`, with per-orientation evidence in `phone/` and `phone-landscape/`.
+The check pins the app's game metadata and design to the selected build and absorbs its writes. It uses the deployed
+shell and real QA authentication for frame and asset access. Stills (`play.png`, `ingame.png`, `input.png`, `end.png`)
+and `play-check.json` (verdict, bridge trace, page errors) land in `assets-local/review/app/play-check/<build>/`.
+Per-orientation evidence goes in `phone/` and `phone-landscape/`.
 
 Every `play-check.json` carries a verdict of `pass`, `fail` or `inconclusive-host` (#2150), the build it played (game id,
 build id, and the core pin from the build manifest's `sdk`), the device (viewport, size, device scale, WebKit, touch)

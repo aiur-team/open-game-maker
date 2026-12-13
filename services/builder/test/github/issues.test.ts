@@ -11,6 +11,20 @@ function requestError(status: number, data: unknown, headers: Record<string, str
 }
 
 describe('GitHub issues writer', () => {
+  it('adds all routed roles in one GitHub request', async () => {
+    const request = vi.fn<GitHubRequest>().mockResolvedValue(response(200, []));
+    const client = createIssuesClient({ token: 'fixture', request });
+
+    await client.addLabels('owner/game', 7, ['role:ui', 'role:audio']);
+
+    expect(request).toHaveBeenCalledExactlyOnceWith('POST /repos/{owner}/{repo}/issues/{issue_number}/labels', {
+      owner: 'owner',
+      repo: 'game',
+      issue_number: 7,
+      labels: ['role:ui', 'role:audio'],
+    });
+  });
+
   it('verifies the planner capacity gate and recovers an uncertain add or removal', async () => {
     let blocked = false;
     const request = vi.fn<GitHubRequest>(async (route) => {

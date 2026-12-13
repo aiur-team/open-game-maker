@@ -16,6 +16,7 @@ type ReadInput = AccessInput & {
   method?: 'GET' | 'HEAD';
   range?: string;
   retryNotFound?: boolean;
+  acceptMissing?: boolean;
 };
 
 /** Read one scoped file using the internal credential as a header on every request. */
@@ -45,7 +46,9 @@ export async function operatorArtifactRead(
     ).catch(() => {
       throw new AccessUnavailableError('operator artifact access is unavailable');
     });
-    if (!response.ok && response.status !== 416) {
+    const attestedMissing =
+      input.acceptMissing && response.status === 404 && response.headers.get('x-ogm-artifact-status') === 'missing';
+    if (!response.ok && response.status !== 416 && !attestedMissing) {
       void response.body?.cancel().catch(() => undefined);
       const message = `operator artifact access returned HTTP ${response.status}`;
       throw (input.retryNotFound && response.status === 404) ||
