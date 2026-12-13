@@ -1,12 +1,22 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MemoryRouter } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import * as library from '../../../components/glass';
+import * as catalogueApi from '../../catalogue/api';
 import { COLLECTIONS } from './catalogue';
 import { UiLibrary } from './UiLibrary';
+
+vi.mock('../../../components/glass/catalogue/animation-stage', () => ({
+  AnimationStage: class {
+    load = vi.fn().mockResolvedValue(undefined);
+    render = vi.fn();
+    dispose = vi.fn();
+  },
+}));
 
 /*
  * The catalogue is how agents find a component before writing their own (Kevin 2026-12-11: "a storybook style page
@@ -61,6 +71,102 @@ describe('UI library catalogue', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Phone' }));
     const specimens = [...document.querySelectorAll('.ui-specimen')];
     expect(specimens.every((s) => s.classList.contains('is-light') && s.classList.contains('is-phone'))).toBe(true);
+  });
+
+  it('opens the picker stories on demand and preserves swaps and undo during catalogue failures', async () => {
+    vi.stubGlobal('AudioContext', undefined);
+    let unavailableTrack: string | undefined;
+    const catalogueAsset = vi.spyOn(catalogueApi, 'catalogueAsset').mockImplementation(async (id) => {
+      const model = id.includes('/character-human');
+      const title = model
+        ? 'Hero'
+        : id.includes('/cluster-b')
+          ? 'Cluster B'
+          : id.includes('/silencia')
+            ? 'Silencia'
+            : 'Achieving Victory';
+      if (unavailableTrack === title || unavailableTrack === 'all') throw new Error('Track unavailable');
+      return {
+        id,
+        title,
+        kind: model ? 'model' : 'music',
+        clips: model
+          ? ['idle', 'attack-melee-right', 'attack-melee-left'].map((name) => ({ name, duration_s: 1 }))
+          : undefined,
+        previews: { source: `/api/catalog/assets/${encodeURIComponent(id)}/media/source` },
+        pack: { id: 'demo', title: 'Demo' },
+        license: 'CC0',
+        rights: { uses: ['in-game'], attribution: null },
+        aiGenerated: false,
+        usedIn: [],
+      };
+    });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 10_000 } } });
+    try {
+      render(
+        <QueryClientProvider client={queryClient}>
+          <MemoryRouter>
+            <UiLibrary />
+          </MemoryRouter>
+        </QueryClientProvider>,
+      );
+      const animation = within(screen.getByTestId('specimen-editor-picker-animation'));
+      const music = within(screen.getByTestId('specimen-editor-picker-music'));
+      expect(animation.getByRole('button', { name: 'Open preview' })).toBeVisible();
+      expect(catalogueAsset).not.toHaveBeenCalled();
+
+      fireEvent.click(animation.getByRole('button', { name: 'Open preview' }));
+      expect(await animation.findByRole('heading', { name: 'Hero · attack' })).toBeVisible();
+      expect(animation.queryByRole('button', { name: /idle/ })).toBeNull();
+      fireEvent.click(animation.getByRole('button', { name: /^attack-melee-left/ }));
+      fireEvent.click(animation.getByRole('button', { name: 'Swap to attack-melee-left' }));
+      expect(animation.getByRole('button', { name: 'Swap to attack-melee-left' })).toBeDisabled();
+      fireEvent.click(animation.getByRole('button', { name: 'Undo' }));
+      expect(animation.getByRole('button', { name: 'Swap to attack-melee-right' })).toBeDisabled();
+      fireEvent.click(animation.getByRole('button', { name: 'Close preview' }));
+
+      fireEvent.click(music.getByRole('button', { name: 'Open preview' }));
+      expect(await music.findByRole('heading', { name: 'Arena · music' })).toBeVisible();
+      expect(music.getByRole('button', { name: 'Add from the catalogue' })).toBeDisabled();
+      expect(music.getByRole('button', { name: 'Swap to Cluster B' })).toBeDisabled();
+      expect(music.getByRole('button', { name: 'Play Achieving Victory' })).toBeVisible();
+      fireEvent.click(music.getByRole('button', { name: 'Play Silencia' }));
+      fireEvent.click(music.getByRole('button', { name: 'Swap to Silencia' }));
+      expect(music.getByRole('button', { name: 'Swap to Silencia' })).toBeDisabled();
+
+      vi.useFakeTimers();
+      try {
+        for (const track of ['Silencia', 'all']) {
+          unavailableTrack = track;
+          await act(async () => {
+            await queryClient.refetchQueries({ type: 'active' });
+            await vi.runOnlyPendingTimersAsync();
+          });
+          expect(music.getByRole('slider', { name: 'Scrub Silencia' })).toBeVisible();
+          expect(music.getByRole('button', { name: 'Swap to Silencia' })).toBeDisabled();
+        }
+      } finally {
+        vi.useRealTimers();
+      }
+      fireEvent.click(music.getByRole('button', { name: 'Undo' }));
+      expect(music.getByRole('button', { name: 'Swap to Cluster B' })).toBeDisabled();
+
+      fireEvent.click(music.getByRole('button', { name: 'Close preview' }));
+      expect(music.queryByRole('heading', { name: 'Arena · music' })).toBeNull();
+
+      unavailableTrack = 'Silencia';
+      fireEvent.click(music.getByRole('button', { name: 'Open preview' }));
+      expect(await music.findByRole('button', { name: 'Play Achieving Victory' })).toBeVisible();
+      expect(music.queryByRole('button', { name: 'Play Silencia' })).toBeNull();
+
+      fireEvent.click(music.getByRole('button', { name: 'Close preview' }));
+      unavailableTrack = undefined;
+      fireEvent.click(music.getByRole('button', { name: 'Open preview' }));
+      expect(await music.findByRole('button', { name: 'Play Silencia' })).toBeVisible();
+    } finally {
+      catalogueAsset.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
 

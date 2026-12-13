@@ -3,7 +3,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, rmSync } f
 import { homedir, setPriority } from 'node:os';
 import { join, relative, resolve } from 'node:path';
 
-import { SCENARIO_NAME, type Tier, type ViewId } from '@ogm/contracts';
+import { SCENARIO_NAME, type ViewId } from '@ogm/contracts';
 import type { InputScript, VerifyReport } from '@ogm/gm-verify';
 import { isLoopbackUrl } from '@ogm/gm-verify/server';
 
@@ -15,7 +15,7 @@ import {
   prepareVerifiedSource,
   recordRunProvenance,
 } from '../../look/run-provenance.js';
-import { gameDir } from '../../outbox.js';
+import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
 import { readEnvFile } from '../publish/index.js';
 
 const VIEWPORTS = [
@@ -140,7 +140,8 @@ function manifestField(ctx: GmContext, field: 'id' | 'title'): string | undefine
       JSON.parse(readFileSync(join(gameDir(ctx.cwd), 'gm.manifest.json'), 'utf8')) as Record<string, unknown>
     )[field];
     return typeof value === 'string' && value !== '' ? value : undefined;
-  } catch {
+  } catch (error) {
+    rethrowAmbiguousGame(error);
     return undefined;
   }
 }
@@ -274,7 +275,7 @@ export const command: GmCommand = {
   async run(ctx, args, flags) {
     if (args.length > 0) throw new UsageError(`unexpected argument ${args[0]}`, 'gm help run');
     const viewport = oneOf('viewport', flags.viewport, VIEWPORTS);
-    const tier = oneOf('tier', flags.tier, TIERS) as Tier;
+    const tier = oneOf('tier', flags.tier, TIERS);
     const rig = flags.rig === undefined ? undefined : (oneOf('rig', flags.rig, RIGS) as ViewId);
     const frames = parseFrames(flags.frames);
     const timeline = parseTimeline(flags.timeline);

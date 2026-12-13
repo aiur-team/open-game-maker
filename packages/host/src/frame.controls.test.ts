@@ -199,12 +199,12 @@ it('switches named control sets and releases a held action when the context chan
   );
   expect(layer.querySelector('[data-action="attack"]')).toBeNull();
   expect(layer.querySelector('[data-action="talk"] [data-icon="use"]')).not.toBeNull();
-  expect(mappings).toHaveBeenLastCalledWith({ talk: 'a' }, { move: 'stick', talk: 'button' }, true);
+  expect(mappings).toHaveBeenLastCalledWith({ talk: 'south' }, { move: 'stick', talk: 'button' }, true);
   mappings.mockRestore();
   frame.dispose();
 });
 
-it('maps a named menu confirm and back to physical A and B', () => {
+it('maps a named menu confirm and back to the south and east buttons', () => {
   const mappings = vi.spyOn(GamepadPoller.prototype, 'setMapping');
   const { frame, game } = phoneFrame();
   game('ready', {
@@ -228,7 +228,7 @@ it('maps a named menu confirm and back to physical A and B', () => {
   });
   game('host.controls', { layout: 'menu' });
   expect(mappings).toHaveBeenLastCalledWith(
-    { confirm: 'a', back: 'b' },
+    { confirm: 'south', back: 'east' },
     { move: 'stick', confirm: 'button', back: 'button' },
     true,
   );
@@ -279,7 +279,7 @@ it('does not assign the same gamepad button to confirm and another action', () =
     marks: [],
   });
   expect(mappings).toHaveBeenLastCalledWith(
-    { attack: 'x', interact: 'a' },
+    { attack: 'west', interact: 'south' },
     { attack: 'button', interact: 'button' },
     false,
   );
@@ -438,7 +438,11 @@ it('binds a floating aim stick and its tap action on a gamepad', () => {
     },
     marks: [],
   });
-  expect(mappings).toHaveBeenLastCalledWith({ attack: 'a' }, { move: 'stick', aim: 'stick', attack: 'button' }, false);
+  expect(mappings).toHaveBeenLastCalledWith(
+    { attack: 'south' },
+    { move: 'stick', aim: 'stick', attack: 'button' },
+    false,
+  );
   mappings.mockRestore();
   frame.dispose();
 });
@@ -453,10 +457,34 @@ it('shows the counts the game sends with its controls, greying a button at 0 (#2
   expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.getAttribute('aria-disabled')).toBe('true');
   game('host.controls', { layout: 'gameplay' });
   expect(badge('cast')).toBeUndefined();
-  /* A reload starts without the last run's counts. */
-  game('host.controls', { layout: 'gameplay', badges: { cast: 0 } });
-  game('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true });
-  expect(badge('cast')).toBeUndefined();
-  expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.style.opacity).toBe('');
   frame.dispose();
+});
+
+it('keeps controls sent during mount and updates availability independently of counts', () => {
+  const { frame, game, layer } = phoneFrame();
+  const ready = { protocol: 1, manifest, marks: [], firstFrameSignal: true };
+  const controls = { layout: 'gameplay', badges: { use: 2, cast: 0 } };
+  const button = (action: string) => layer.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
+  game('host.controls', { ...controls, disabled: { use: true } });
+  game('ready', ready);
+  game('load.frame', {});
+  expect(button('use').getAttribute('aria-disabled')).toBe('true');
+  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
+  game('host.controls', { ...controls, disabled: { cast: false } });
+  expect(button('use').hasAttribute('aria-disabled')).toBe(false);
+  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
+  expect(button('cast').getAttribute('aria-disabled')).toBe('true');
+  game('host.controls', { layout: 'gameplay', disabled: { use: true } });
+  expect(button('use').getAttribute('aria-disabled')).toBe('true');
+  expect(button('use').querySelector('[data-badge]')).toBeNull();
+  game('host.controls', { ...controls, disabled: { use: true } });
+  frame.dispose();
+
+  /* The shell replaces the frame on reload. */
+  const replacement = phoneFrame();
+  replacement.game('ready', ready);
+  const reloadedButton = replacement.layer.querySelector('[data-action="use"]')!;
+  expect(reloadedButton.hasAttribute('aria-disabled')).toBe(false);
+  expect(reloadedButton.querySelector('[data-badge]')).toBeNull();
+  replacement.frame.dispose();
 });

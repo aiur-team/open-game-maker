@@ -11,7 +11,12 @@ import { createStartGate } from './start-gate.js';
 import { fitViewport, GBA_SCREEN } from './viewport.js';
 import { createVolumeGate } from './volume-gate.js';
 
-type GameManager = {
+export interface MgbaPlaybackControls {
+  setFastForwardRatio(ratio: number): void;
+  toggleFastForward(active: number): void;
+}
+
+type GameManager = MgbaPlaybackControls & {
   simulateInput(player: number, button: number, value: number): void;
   FS: {
     mkdir(path: string): void;
@@ -50,6 +55,8 @@ export interface MgbaBootOptions<D> extends MgbaGameConfig<D> {
   screen?: { width: number; height: number };
   /** Longest wait for the host's startup save restore before the ROM starts anyway. */
   restoreWaitMs?: number;
+  /** Apply game playback settings when the core first starts and after a save reload. */
+  onPlaybackStarted?(controls: MgbaPlaybackControls): void;
 }
 
 /** Longer than the host's 10 s startup-restore deadline: after it, a late restore reloads the running game. */
@@ -70,6 +77,17 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
   const volume = createVolumeGate(() => ejs.EJS_emulator);
   const sram = createSramStore();
   const startGate = createStartGate();
+  const playbackStarted = (manager: GameManager | undefined) => {
+    if (!manager) return;
+    try {
+      options.onPlaybackStarted?.({
+        setFastForwardRatio: (ratio) => manager.setFastForwardRatio(ratio),
+        toggleFastForward: (active) => manager.toggleFastForward(active),
+      });
+    } catch (error) {
+      console.warn('mGBA could not apply game playback settings', error);
+    }
+  };
   const selector = options.root ?? '#game';
   performance.mark('gm-mgba-load-start');
   installStandaloneHost(options.build);
@@ -196,6 +214,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
       sram.started();
       started = true;
       volume.started();
+      playbackStarted(ejs.EJS_emulator?.gameManager);
       maybeReady();
     },
     // Runs after the core mounts its file system and before it loads the ROM, which reads its save then.
@@ -218,6 +237,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
         reload: () => {
           manager.loadSaveFiles();
           manager.restart();
+          playbackStarted(manager);
         },
       });
     },

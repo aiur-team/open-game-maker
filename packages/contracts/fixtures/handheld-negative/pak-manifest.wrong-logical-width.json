@@ -1,0 +1,73 @@
+{
+  "v": 1,
+  "kind": "ogm",
+  "slug": "pocket-dash",
+  "title": "Pocket Dash",
+  "profile": "mini",
+  "standard": 1,
+  "sdk": "^1.4.0",
+  "entry": "game.js",
+  "logical": {
+    "w": 640,
+    "h": 240
+  },
+  "icon": "media/icon.png",
+  "files": {
+    "game.js": {
+      "sha256": "3a7bd3e2360a3d29eea436fcfb7e44c735d117c42d1c1835420b6b9942dd4f1b",
+      "size": 412880
+    },
+    "portable.json": {
+      "sha256": "b5bb9d8014a0f9b1d61e21e796d78dccdf1352f23cd32812f4850b878ae4944c",
+      "size": 1874
+    },
+    "credits.json": {
+      "sha256": "7d865e959b2466918c9863afca942d0fb89d7c9ac0c99bafc3749504ded97730",
+      "size": 655
+    },
+    "rights.json": {
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "size": 0
+    },
+    "budget-report.json": {
+      "sha256": "2c26b46b68ffc68ff99b453c1d30413413422d706483bfa0f98a5e886266e7ae",
+      "size": 911
+    },
+    "media/icon.png": {
+      "sha256": "fcde2b2edba56bf408601fb721fe9b5c338d10ee429ea04fae5511b68fbf8fb9",
+      "size": 18233
+    },
+    "assets/sprites.png": {
+      "sha256": "4e07408562bedb8b60ce05c1decfe3ad16b72230967de01f640b7e4729b49fce",
+      "size": 96410
+    },
+    "assets/jump.mp3": {
+      "sha256": "4b227777d4dd1fc61c6f884f48641d02b4d121d3fd328cb08b5531fcacdabf8a",
+      "size": 7310
+    }
+  },
+  "sizeBytes": 538273,
+  "scoreboards": [
+    {
+      "key": "high",
+      "title": "High score",
+      "order": "desc",
+      "unit": "points",
+      "max": 9999999
+    },
+    {
+      "key": "fastest",
+      "title": "Fastest run",
+      "order": "asc",
+      "unit": "ms",
+      "minRunMs": 20000
+    }
+  ],
+  "saves": {
+    "enabled": true,
+    "saveSchema": 2,
+    "migratesFrom": 1,
+    "maxBytes": 65536,
+    "manualSlots": false
+  }
+}

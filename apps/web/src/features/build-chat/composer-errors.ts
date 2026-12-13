@@ -38,6 +38,8 @@ const UNAVAILABLE = new Set([
 function creatorText(action: ComposerErrorDetail['action'], code: string): string {
   if (code === 'mic_denied') return MIC_BLOCKED;
   if (code === 'starting') return 'Still starting. Try again in a moment.';
+  if (code === 'tagged_message_too_long')
+    return 'Message too long with tagged assets. Shorten the message, remove tags, or remove a text attachment.';
   if (action === 'send') return 'Message not sent.';
   if (action === 'upload') return 'Attachment not added.';
   if (UNAVAILABLE.has(code)) return 'Voice unavailable.';

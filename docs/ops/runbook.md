@@ -242,6 +242,10 @@ One-time host settings (`check-env` lists whichever are still missing):
 
 Auto-update wiring, in the Executor's `auto-update.sh` (`$STACK` is the stack checkout):
 
+- For gap-free API restarts, install the rollback guard and socket units in the order described in
+  [API socket activation](../../ops/patches/ogm-api-socket-activation.md). The guard must be running before setup
+  enables the sockets, so rollback to an older API can reclaim both ports.
+
 - In `update_ogm`, after the `pnpm -r ... build` succeeds:
   `(cd "$STACK" && ops/bin/ogm-voice-host build > "$HOME/ogm-stack.voice-build.log" 2>&1) || log "ogm: voice host build FAILED (~/ogm-stack.voice-build.log)"`
 - At the end of `restart_services` (#2285: `deploy`, not `restart`, so a deploy does not cut a creator's call):
@@ -369,6 +373,65 @@ Run `gm games register <slug> --repo <owner>/<repo> --folder games/<slug> --titl
 A standalone game whose source is its whole repository (an imported fork, for example) registers with `--folder .`. Its slug is the one you pass, not a folder name; publish builds from the repository root, and the pull-request boundary lets that game's changes touch any file in the repository except protected paths such as workflows. A standalone game never shares its repository with another game: registering one into a repository that already has games is refused, and so is the reverse. Its daemon runs from the operator's full checkout; the fleet does not render a sparse `games/<slug>` profile for it.
 
 Operator publish can reuse a repository daemon checkout for multiple registered games. Those registrations do not create additional game daemon rows.
+
+### Standalone npm builds
+
+For a standalone fork that uses npm, commit a root `.ogm-build.json` containing
+`{"version":1,"packageManager":"npm"}` and its existing `package-lock.json` or `npm-shrinkwrap.json`. The fork's `package.json` must provide
+`build` and `test` scripts. Its build script must write the complete game artifact to the directory in
+`OGM_BUILD_OUTPUT_DIR` (and may default to `dist` when the variable is absent). It must use relative asset URLs and
+produce `index.html`, `manifest.json`, `design/design.json`, and `credits.json` there. Preview and live builds give
+each invocation a fresh output directory; `gm publish` uses `dist` in a detached worktree at the selected SHA.
+If the test script runs `gm test`, also provide an `ogm:test-build` script that writes that game's test-mode build to
+`OGM_BUILD_OUTPUT_DIR`; the runner does not assume Vite.
+The standalone publish hook uses `unshare` and `ip` on the daemon host to give `gm test` an isolated loopback interface.
+
+The preview, live-build, and publisher paths run `npm ci --offline --include=dev --no-audit --no-fund` and the fork's
+build script in a network-off sandbox; publishing also runs the test script. Provision a compatible npm and seed
+`~/.config/ogm/npm-cache/<repo-hash>/<slug>` with that game's lockfile dependencies using the daemon host account.
+Keep the seed directory owner-only and outside the shared pnpm store. The repository hash is the SHA-256 of the
+lowercased GitHub `owner/repo` name. The trusted repository hook copies that game's cache into the worker workspace,
+and the publisher uses a private copy. Move any existing seed caches from the old store path before updating the
+hooks. A missing package fails the build. This recipe applies at the repository root.
+Standalone pnpm previews and live builds use the same offline sandbox with already-installed dependencies. Their
+build script must accept Vite-compatible `--outDir`, `--base`, and `--mode` options; a script that fixes its output
+directory or ignores those options must be adapted before it can use these paths.
+
+Review previews and the daemon's final build require committed source and refuse ignored local inputs outside their
+runtime directories and dependency cache. Remove local settings and old `dist` before recording a review. Standalone
+builds temporarily set aside ignored `public/a` and `public/assets` outputs and keep tracked files. Before a preview or
+live build that could overwrite either, provision an owner-only, persistent directory **outside** the workspace and
+asset stores, set `OGM_FORK_ASSET_HISTORY_DIR` to its absolute path in the worker environment, and grant the worker
+sandbox write access, while denying other game daemons access to it. Use a separate directory for each game daemon. The
+build checks ownership and permissions and refuses before changing those files when the directory is unavailable. The
+pre-build copies remain in this directory and the command reports their location; regenerated output stays in place.
+For the final hook, copies go under `generated-asset-history` beside the daemon hook secret before the game build starts.
+Remove old copies only after confirming they are no longer needed. If tracked source changes during a build, preview and live
+builds stop and keep its previous copy for recovery; the final hook refuses to upload. These checks do not serialize an
+unrelated editor modifying the same files. Workspaces are temporary: commit source work, because files never captured by a
+build backup still disappear when the workspace is removed, including when the publish hook cannot start. The final hook
+discards its old `dist` before building.
+`gm live-build` remains available for uncommitted iteration, but tracked changes under those two output paths must be
+committed before it builds; this prevents a generator from overwriting edits to original source assets.
+
+The fork must ignore files generated by its asset build under `public/a` and `public/assets`, or remove them before a
+review. Commit original source assets instead; do not blanket-ignore a directory that also contains untracked source.
+An unignored generated file is preserved and reported rather than treated as a completed live build.
+
+Worker previews and live builds stage library assets permitted in public repositories when the worker can read the
+configured asset root. The final hook and operator publish use the registered repository visibility when
+staging library assets. Shared blob entries require independent per-game authorization throughout the standalone
+build and publish flow.
+
+For an externally registered daemon, install the trusted repository workspace hooks described in
+[New Game planning](../reference/new-game-request.md#automatic-planning). Install the deployed `gm-design-loop`
+skill in feature workspaces through those hooks. Give the daemon a tracker label prefix other than `game`, which
+identifies the game on its tickets. Its trusted `before_remove` must also run
+the whole-repository build/upload block from `renderDaemonFiles().hooks` before revoking the repository grant; configure
+the daemon hook secret, internal API URL, asset stager, and asset/blob stores outside the workspace. Keep
+the host's `~/.config/ogm` directory denied in the worker and build sandbox profiles. Registration does not rewrite
+an existing daemon's hooks. Confirm the sandbox can start inside the worker and that the built SHA and artifact are
+accepted before using the daemon for real jobs.
 
 ## Publish a build for a registered game
 
@@ -807,8 +870,17 @@ only an instance with no tested build skips it. WebKit comes from the setup's
 `playwright install --with-deps chromium webkit`. `apps/web/tools/deploy.sh` runs `ogm-qa-game-play --frames-only`
 after every upload.
 
-`gm qa catalogue-check [--app <app origin>]` opens each catalogue tab with the QA session in WebKit and checks that it
-lists assets. It reads every audio listing page and checks playback for 20 evenly spaced items per category plus items changed since the last successful audit. A final failure appends one
+`gm qa catalogue-check [--app <app origin>]` uses the provisioned `qa-health-owner.env` session in 390 × 844 WebKit.
+It opens Catalogue, Visual and Low poly, applies the SIDEKICK Goblin Fighters pack filter, checks that the displayed
+asset count falls, and opens the pack to check its thumbnail and up to three model previews. The check uses Load more
+to look through up to three pages of each category when the first page has no rendered model.
+Both modes require generated covers for the visited category and pack cards. The full audit records any cover failure
+and continues the listing and audio checks. Run `gm qa catalogue-check --browse-only` to check just the phone journey.
+The owner fixture uses the same session as game health. Provision it with `ops/bin/ogm-qa-health-sessions` and refresh it with
+`ops/bin/ogm-qa-health-sessions --renew`. The full audit checks each asset kind's authenticated listing with the regular
+QA session even when the owner fixture is unavailable, and records an incomplete verdict until the owner journey passes.
+It reads every audio listing page and checks playback for 20 evenly spaced items per category plus items changed since
+the last successful audit. A final failure appends one
 `qa-catalogue-check triggered by ... failed or needs retry` line to the attention file. After catalogue changes, the post-deploy review hook queues a
 durable `ogm-qa-catalogue.service` request after the time-sensitive checks; the web upload also queues an audit after the
 new payload is live. Neither waits for the audit. The retry

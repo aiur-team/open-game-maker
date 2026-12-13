@@ -16,7 +16,7 @@ import { emitterEffect, parseHd2dScene, type Hd2dSceneConfig } from './scene.js'
 
 /**
  * What HD-2D draws into. three.js: the renderer, scene and camera the game renders with, and optionally the group
- * particles draw in (its scale sets the particle units). Phaser: the scene, and the screen pixels per particle unit.
+ * particles draw in (its scale sets the particle units). Phaser: the scene, and the world units per particle unit.
  * Scene objects are found by name: `focus.hero` names a three.js object or a Phaser game object.
  */
 export type Hd2dTarget =

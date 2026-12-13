@@ -51,6 +51,23 @@ def add_collection(pack: Path):
     return card
 
 
+def add_confirmed_cc_intake(root: Path, licence: str) -> tuple[Path, dict, dict]:
+    pid = 'acme-' + licence.lower().replace('.', '-')
+    pack = add_pack(root, pid, 'acme', licence, {'asset.png': png(1, 1)})
+    manifest_path = pack / 'pack.json'
+    manifest = json.loads(manifest_path.read_text())
+    manifest['license_source'] = '1.0/extracted/License.txt'
+    manifest_path.write_text(json.dumps(manifest))
+    card = add_collection(pack)
+    confirmed = card['rights']['basis'][0]
+    confirmed.update(confirmed_by='kevin', attribution='Credit the specific artist')
+    card['rights'] = {**bcc.effective([confirmed]), 'processing': 'local-only', 'basis': [confirmed]}
+    manifest['usage_rights'] = {**card['rights'], 'confirmed_by': 'kevin', 'confirmed': confirmed['date']}
+    manifest_path.write_text(json.dumps(manifest))
+    (pack / 'collection.card.json').write_text(json.dumps(card))
+    return pack, manifest, card
+
+
 def validator_ok(*files: Path) -> bool:
     r = subprocess.run(["node", str(bcc.VALIDATOR), "--no-fixtures", *map(str, files)], capture_output=True, text=True)
     return r.returncode == 0 and "all checks passed" in r.stdout
@@ -103,6 +120,207 @@ class Library(unittest.TestCase):
         nd = card_of(self.root, 'acme-cc-by-nd-4-0')['rights']['uses']
         self.assertNotIn('derive-layout', nd)
         self.assertNotIn('style-reference', nd)
+
+    def test_creative_commons_rebuild_keeps_credit_confirmed_at_intake(self):
+        for licence in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0'):
+            with self.subTest(licence=licence):
+                pack, manifest, card = add_confirmed_cc_intake(self.root, licence)
+                pid = pack.name
+                path = pack / 'collection.card.json'
+                card['status'] = 'tagged'
+                card['describe'] = {'description': 'A dungeon monster', 'objects': ['slime'], 'roles': ['enemy']}
+                card['provenance']['*']['tool'] = 'build_collection_cards@0.1'
+                card['provenance']['describe'].update(by='model', model='claude-opus-5-5', tool='gm-tag-collection@0.1',
+                                                      confidence=0.7)
+                card['collection_info']['counts'].update({'audio': 3, 'audio/music/stinger': 3})
+                card['collection_info']['search_summary'] = '3 stingers for a dungeon encounter'
+                card['collection_info']['family_coverage'] = {'characters': True}
+                (pack / '1.0' / 'extracted' / 'new.png').write_bytes(png(1, 1))
+                path.write_text(json.dumps(card))
+
+                report = bcc.run(self.root, only=pid)
+
+                self.assertEqual(report['failures'], {})
+                rebuilt = card_of(self.root, pid)
+                self.assertEqual(rebuilt['rights'], card['rights'])
+                self.assertEqual(rebuilt['describe'], card['describe'])
+                self.assertEqual(rebuilt['provenance']['describe'], card['provenance']['describe'])
+                self.assertEqual(rebuilt['status'], 'tagged')
+                self.assertEqual(rebuilt['collection_info']['counts'], {'sprite': 2, 'audio': 3, 'audio/music/stinger': 3})
+                self.assertEqual(rebuilt['collection_info']['search_summary'], card['collection_info']['search_summary'])
+                self.assertEqual(rebuilt['collection_info']['family_coverage'], {'characters': True})
+                self.assertTrue(validator_ok(path))
+
+                original = path.read_bytes()
+                self.assertEqual(bcc.run(self.root, only=pid)['vendors']['acme']['unchanged'], 1)
+                self.assertEqual(path.read_bytes(), original)
+                manifest['usage_rights']['basis'][0]['note'] = 'Different intake record'
+                (pack / 'pack.json').write_text(json.dumps(manifest))
+                report = bcc.run(self.root, only=pid)
+                self.assertIn('rebuild would change confirmed rights', report['failures'][pid][0])
+                self.assertEqual(path.read_bytes(), original)
+
+    def test_creative_commons_rebuild_keeps_equivalent_intake_rights(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-ND-4.0')
+        path = pack / 'collection.card.json'
+        rights = card['rights']
+        rights['basis'][0]['uses'].reverse()
+        rights['basis'][0]['forbids'] = []
+        rights['uses'] = rights['uses'][1:] + rights['uses'][:1]
+        manifest['usage_rights'].update(rights)
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertEqual(report['failures'], {})
+        self.assertEqual(card_of(self.root, pack.name)['rights'], rights)
+
+    def test_creative_commons_rebuild_keeps_intake_basis_order(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        basis = card['rights']['basis']
+        basis.insert(0, {'type': 'decision', 'uses': ['vision-input'], 'audience': 'private', 'redistribution': 'none',
+                         'set_by': {'role': 'admin', 'name': 'kevin'}, 'date': '2026-11-28', 'note': 'Local review only'})
+        card['rights'].update(bcc.effective(basis))
+        manifest['usage_rights'].update(card['rights'])
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path = pack / 'collection.card.json'
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertEqual(report['failures'], {})
+        self.assertEqual(card_of(self.root, pack.name)['rights'], card['rights'])
+
+    def test_creative_commons_rebuild_keeps_collection_previews(self):
+        pack, _, card = add_confirmed_cc_intake(self.root, 'CC-BY-SA-4.0')
+        card['previews'] = {'sheet': 'private/previews/aa/audio-sheet.webp', 'clip': 'private/previews/ab/medley.ogg'}
+        card['provenance']['previews.clip'] = {**card['provenance']['*'], 'input': 'Audio medley'}
+        card.pop('flags')
+        (pack / 'icon.png').write_bytes(png(1, 1))
+        path = pack / 'collection.card.json'
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertEqual(report['failures'], {})
+        rebuilt = card_of(self.root, pack.name)
+        self.assertEqual(rebuilt['previews'], {**card['previews'], 'thumb': f'packs/{pack.name}/icon.png'})
+        self.assertEqual(rebuilt['provenance']['previews.clip'], card['provenance']['previews.clip'])
+
+    def test_creative_commons_rebuild_keeps_migrated_drawn_view(self):
+        pack, _, card = add_confirmed_cc_intake(self.root, 'CC-BY-ND-4.0')
+        path = pack / 'collection.card.json'
+        card['describe'].update(style_family='isometric-2d', pov_fit=['iso'])
+        path.write_text(json.dumps(card))
+
+        self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        migrated = card_of(self.root, pack.name)
+        self.assertNotIn('style_family', migrated['describe'])
+        self.assertEqual(migrated['collection_info']['drawn_view'], 'iso')
+        self.assertEqual(migrated['rights'], card['rights'])
+
+        report = bcc.run(self.root, only=pack.name)
+        self.assertEqual(report['failures'], {})
+        self.assertEqual(report['vendors']['acme']['unchanged'], 1)
+        self.assertEqual(card_of(self.root, pack.name), migrated)
+
+    def test_creative_commons_rebuild_keeps_review_status_for_unchanged_tags(self):
+        pack, _, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        card['status'] = 'reviewed'
+        card['describe'].update(objects=['slime'], roles=['enemy'])
+        path = pack / 'collection.card.json'
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        self.assertEqual(card_of(self.root, pack.name)['status'], 'reviewed')
+
+        tags = self.root / 'tags.jsonl'
+        tags.write_text(json.dumps({'id': pack.name, 'd': 'A new description', 'o': ['slime'], 'e': [], 's': [],
+                                    'r': ['enemy'], 'sf': 'pixel-art', 'pov': []}) + '\n')
+        with mock.patch.object(bcc, 'TAGS', tags):
+            self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        self.assertEqual(card_of(self.root, pack.name)['status'], 'tagged')
+
+    def test_creative_commons_rebuild_keeps_rejected_status(self):
+        pack, _, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        path = pack / 'collection.card.json'
+        card['status'] = 'rejected'
+        card['describe'].update(objects=['slime'], roles=['enemy'])
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        builder = mock.Mock(return_value=[])
+        with mock.patch.dict(bcc.ITEM_BUILDERS, {'acme': {pack.name: builder}}):
+            report = bcc.run(self.root, only=pack.name)
+
+        builder.assert_not_called()
+        self.assertEqual(report['failures'], {})
+        rebuilt = card_of(self.root, pack.name)
+        self.assertEqual(rebuilt['status'], 'rejected')
+        self.assertEqual(rebuilt['rights'], card['rights'])
+
+    def test_creative_commons_rebuild_keeps_quarantined_status(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        path = pack / 'collection.card.json'
+        card['status'] = 'quarantined'
+        card['describe'].update(objects=['slime'], roles=['enemy'])
+        basis = card['rights']['basis']
+        basis.append({'type': 'decision', 'uses': ['vision-input'], 'audience': 'private', 'redistribution': 'none',
+                      'set_by': {'role': 'admin', 'name': 'kevin'}, 'date': '2026-11-28', 'note': 'Quarantine this pack'})
+        card['rights'].update(bcc.effective(basis))
+        manifest['usage_rights'].update(card['rights'])
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path.write_text(json.dumps(card))
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertEqual(report['failures'], {})
+        rebuilt = card_of(self.root, pack.name)
+        self.assertEqual(rebuilt['status'], 'quarantined')
+        self.assertEqual(rebuilt['rights'], card['rights'])
+
+    def test_creative_commons_intake_with_malformed_uses_fails_per_pack(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-4.0')
+        self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        path = pack / 'collection.card.json'
+        card['rights']['uses'] = manifest['usage_rights']['uses'] = None
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path.write_text(json.dumps(card))
+        original = path.read_bytes()
+        add_pack(self.root, 'acme-other', 'acme', 'CC-BY-4.0', {'asset.png': png(1, 1)})
+
+        report = bcc.run(self.root, only='acme-*')
+
+        self.assertEqual(list(report['failures']), [pack.name])
+        self.assertIn('rebuild would change confirmed rights', report['failures'][pack.name][0])
+        self.assertEqual(path.read_bytes(), original)
+        self.assertEqual(report['vendors']['acme']['written'], 1)
+
+    def test_creative_commons_intake_credit_cannot_preserve_grants_beyond_ceiling(self):
+        pack, manifest, card = add_confirmed_cc_intake(self.root, 'CC-BY-ND-4.0')
+        self.assertEqual(bcc.run(self.root, only=pack.name)['failures'], {})
+        path = pack / 'collection.card.json'
+        basis = card['rights']['basis']
+        basis.append({'type': 'interpretation', 'uses': ['style-reference'], 'audience': 'public', 'redistribution': 'free',
+                      'set_by': {'role': 'admin', 'name': 'kevin'}, 'date': '2026-11-28',
+                      'note': 'Treat style-reference as a permitted use'})
+        card['rights'].update(bcc.effective(basis))
+        manifest['usage_rights'].update(card['rights'])
+        (pack / 'pack.json').write_text(json.dumps(manifest))
+        path.write_text(json.dumps(card))
+        original = path.read_bytes()
+        self.assertTrue(validator_ok(path))
+
+        report = bcc.run(self.root, only=pack.name)
+
+        self.assertIn('rebuild would change confirmed rights', report['failures'][pack.name][0])
+        self.assertEqual(path.read_bytes(), original)
 
     def test_creative_commons_mismatch_does_not_replace_confirmed_rights(self):
         for licence in ('CC-BY-4.0', 'CC-BY-ND-4.0', 'CC-BY-SA-4.0'):
@@ -359,6 +577,23 @@ class Library(unittest.TestCase):
         self.assertIn(pid, bcc.run(self.root, only=pid, source_backfill=True)['failures'])
         self.assertFalse((pack / 'cards').exists())
 
+    def test_source_reader_checks_version_before_skipping_rejected_collection(self):
+        pid = 'limezu-modern-exteriors'
+        pack = add_pack(self.root, pid, 'limezu', 'limezu-standard', {'wall.png': png(1, 1)})
+        path = pack / 'collection.card.json'
+        collection = add_collection(pack)
+        collection['status'] = 'rejected'
+        path.write_text(json.dumps(collection))
+        self.assertEqual(bcc.run(self.root, only=pid, source_backfill=True)['failures'], {})
+        self.assertFalse((pack / 'cards').exists())
+
+        add_pack(self.root, pid, 'limezu', 'limezu-standard', {'wall.png': png(1, 1)}, ver='2.0')
+        report = bcc.run(self.root, only=pid, source_backfill=True)
+
+        self.assertEqual(report['failures'][pid], ['collection card does not match current pack version'])
+        self.assertEqual(card_of(self.root, pid), collection)
+        self.assertFalse((pack / 'cards').exists())
+
     def test_source_reader_rejects_symlinked_cards_or_source_root(self):
         for target in ('cards', '1.0/extracted'):
             with self.subTest(target=target), tempfile.TemporaryDirectory() as tmp:
@@ -503,16 +738,43 @@ class Library(unittest.TestCase):
         self.assertEqual(rep["failures"], {})
         pack = "smallscaleint-2d-character-knight"
         c = card_of(self.root, pack)
-        self.assertEqual((c["describe"]["style_family"], c["describe"]["set"], c["describe"]["world"]),
-                         ("isometric-2d", "smallscaleint", "fantasy"))
+        self.assertEqual((c["describe"]["set"], c["describe"]["world"]), ("smallscaleint", "fantasy"))
+        self.assertNotIn("style_family", c["describe"])
         cards = list((self.root / "packs" / pack / "cards").rglob("*.card.json"))
         self.assertEqual(len(cards), 1)
         item = json.loads(cards[0].read_text())
+        self.assertEqual(item["sprite"]["drawn_view"], "iso")
         self.assertEqual((item["subkind"], [a["name"] for a in item["sprite"]["animations"]]),
                          ("character", ["attack"]))
         self.assertRegex(item["previews"]["thumb"], r"^private/previews/[0-9a-f]{2}/[0-9a-f]{16}-thumb\.webp$")
         self.assertTrue((self.root / item["previews"]["thumb"]).is_file())
         self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json", cards[0]))
+
+    def test_unambiguous_isometric_tag_becomes_a_drawn_view(self):
+        pack = "kenney-isometric-nature"
+        add_pack(self.root, pack, "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
+        self.assertEqual(bcc.run(self.root, only=pack)["failures"], {})
+        card = card_of(self.root, pack)
+        self.assertNotIn("style_family", card["describe"])
+        self.assertEqual(card["collection_info"]["drawn_view"], "iso")
+        self.assertTrue(validator_ok(self.root / "packs" / pack / "collection.card.json"))
+
+    def test_locked_collection_view_survives_isometric_migration(self):
+        pack = add_pack(self.root, "kenney-view-lock", "kenney", "CC0-1.0", {"Tiles/tree.png": png(16, 16)})
+        table = bcc.load_table()
+        old = bcc.card(pack / "pack.json", {}, table, None)
+        old["describe"]["style_family"] = "isometric-2d"
+        old["collection_info"]["drawn_view"] = "topdown"
+        old["provenance"]["*"]["tool"] = "gm-intake@0.1"
+        old["provenance"]["collection_info.drawn_view"] = {
+            "by": "human", "at": "2026-11-01T00:00:00Z", "locked": True,
+        }
+
+        rebuilt = bcc.card(pack / "pack.json", {}, table, old)
+
+        self.assertNotIn("style_family", rebuilt["describe"])
+        self.assertEqual(rebuilt["collection_info"]["drawn_view"], "topdown")
+        self.assertEqual(old["collection_info"]["drawn_view"], "topdown")
 
     def test_smallscaleint_sheet_thumbnail_crops_the_measured_south_row(self):
         pack = "smallscaleint-2d-character-knight"
