@@ -324,7 +324,6 @@ export type HostToGame = z.infer<typeof hostToGameSchema>;
 const sharedMedia = (extensions: string) => z.string().regex(new RegExp(`^/a/[0-9a-f]{64}\\.(${extensions})$`, 'u'));
 const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
 const readyManifestSchema = builtGameManifestSchema.extend({
-  // Newer games may declare values this host predates. The game checks them in its own frame.
   wasmRuntime: compatibleManifestField(wasmRuntimeSchema),
   ownedData: compatibleManifestField(ownedDataSchema),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.

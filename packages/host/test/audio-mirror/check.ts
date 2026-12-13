@@ -28,9 +28,18 @@ const hostBundle = (
 
 /* Stand-in for iOS: the frame's real context can never resume, whatever the game does. */
 const HOLD_SUSPENDED = `(() => {
+  const NativeAudioContext = window.AudioContext;
+  const suspend = NativeAudioContext.prototype.suspend;
   const realState = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get;
   window.__realState = (context) => realState.call(context);
-  AudioContext.prototype.resume = () => Promise.reject(new DOMException('needs a tap in this frame', 'NotAllowedError'));
+  NativeAudioContext.prototype.resume = () => Promise.reject(new DOMException('needs a tap in this frame', 'NotAllowedError'));
+  // Chromium can automatically start a context when its first source starts. Hold it explicitly for this fixture.
+  window.AudioContext = class extends NativeAudioContext {
+    constructor(options) {
+      super(options);
+      void suspend.call(this);
+    }
+  };
 })();`;
 
 /* An SDK-shaped game: master -> destination, a music bus with setTargetAtTime, a decoded looping track and a synth
@@ -74,12 +83,27 @@ const GAME_SCRIPT = `(async () => {
 const sdkBundle = (
   await build({
     stdin: {
-      contents: `import { createAudio } from './src/audio/index.ts';
+      contents: `import { createAudio, createImportedAudio } from './src/audio/index.ts';
+        import { importedFixtureBackend } from './src/audio/fixture/imported-backend.ts';
+        import { GM_PAUSE_EVENT, GM_PAUSED_FLAG } from './src/audio/unlock.ts';
         const audio = createAudio({ rng: Math.random, resolveUrl: (id) => location.origin + '/' + id + '.wav' });
         window.__context = audio.context;
         window.__status = () => audio.status();
-        audio.music('track', { fade: 0.05 });
-        setTimeout(() => audio.zzfx([1, 0, 440, 0, 0.3]), 300);`,
+        const kind = /^\\/imported-(pcm|media|worklet)\\.html$/.exec(location.pathname)?.[1];
+        if (kind) {
+          const imported = createImportedAudio(audio, importedFixtureBackend(kind, '/track.wav'));
+          window.__importedSources = () => imported.metrics().sources;
+          window.addEventListener('message', (event) => {
+            if (event.source !== window.parent || event.data?.type !== 'mirror-test-pause') return;
+            const paused = event.data.paused === true;
+            Reflect.set(window, GM_PAUSED_FLAG, paused);
+            window.dispatchEvent(new CustomEvent(GM_PAUSE_EVENT, { detail: { paused } }));
+          });
+          void imported.play().catch((error) => { window.__importedError = String(error); });
+        } else {
+          audio.music('track', { fade: 0.05 });
+          setTimeout(() => audio.zzfx([1, 0, 440, 0, 0.3]), 300);
+        }`,
       resolveDir: fileURLToPath(new URL('../../../sdk/', import.meta.url)),
       loader: 'ts',
     },
@@ -120,6 +144,7 @@ const analyser = context.createAnalyser();
 analyser.connect(context.destination);
 window.__appContext = context;
 window.__peak = 0;
+window.__rms = 0;
 window.__started = false;
 document.getElementById('tap').addEventListener('click', () => {
   context.resume();
@@ -131,6 +156,7 @@ document.getElementById('tap').addEventListener('click', () => {
   setInterval(() => {
     analyser.getFloatTimeDomainData(samples);
     for (const value of samples) window.__peak = Math.max(window.__peak, Math.abs(value));
+    window.__rms = Math.sqrt(samples.reduce((sum, value) => sum + value * value, 0) / samples.length);
   }, 20);
 });
 </script>`;
@@ -143,11 +169,12 @@ const serve = (port: number, routes: Record<string, [string | Buffer, string, Re
       response.writeHead(200, { 'content-type': route[1], ...route[2] }).end(route[0]);
     });
     server.once('error', reject);
-    server.listen(port, () => resolve(server));
+    server.listen(port, '127.0.0.1', () => resolve(server));
   });
 
 /* How long one game may take to reach the app's context and finish its short sound. */
 const SETTLE_MS = 30_000;
+const GAMES = ['graph', 'sdk', 'imported-pcm', 'imported-media', 'imported-worklet'] as const;
 
 export type MirrorResult = { name: string; pass: boolean; result: Record<string, unknown> };
 export type Engine = [string, BrowserType, string[]];
@@ -159,9 +186,18 @@ export const ENGINES: Engine[] = [
 export async function checkAudioMirror(engines: Engine[]): Promise<MirrorResult[]> {
   const servers: Server[] = [];
   try {
+    const gameRoutes: Record<string, [string, string, Record<string, string>]> = Object.fromEntries(
+      GAMES.map((game) => [
+        `/${game}.html`,
+        [
+          gamePage(game === 'graph' ? GAME_SCRIPT : sdkBundle),
+          'text/html',
+          { 'content-security-policy': 'sandbox allow-scripts' },
+        ],
+      ]),
+    );
     const gameServer = await serve(0, {
-      '/graph.html': [gamePage(GAME_SCRIPT), 'text/html', { 'content-security-policy': 'sandbox allow-scripts' }],
-      '/sdk.html': [gamePage(sdkBundle), 'text/html', { 'content-security-policy': 'sandbox allow-scripts' }],
+      ...gameRoutes,
       '/track.wav': [wav, 'audio/wav', { 'access-control-allow-origin': '*' }],
       '/shim.js': [AUDIO_OUTPUT, 'text/javascript'],
     });
@@ -176,8 +212,12 @@ export async function checkAudioMirror(engines: Engine[]): Promise<MirrorResult[
     const appUrl = `http://127.0.0.1:${appAddress.port}`;
     const results: MirrorResult[] = [];
     for (const [engineName, engine, args] of engines)
-      for (const game of ['graph', 'sdk']) {
+      for (const game of GAMES) {
         const name = `${engineName} ${game}`;
+        const fromSdk = game !== 'graph';
+        const imported = game.startsWith('imported-');
+        // The existing loading-music signal ignores individual buffers shorter than 50 ms.
+        const expectsOnStart = game !== 'imported-pcm' && game !== 'imported-worklet';
         const browser = await engine.launch({ args });
         try {
           const page = await browser.newPage();
@@ -188,11 +228,11 @@ export async function checkAudioMirror(engines: Engine[]): Promise<MirrorResult[
           const deadline = Date.now() + SETTLE_MS;
           await page
             .waitForFunction(
-              () => {
+              (expectsOnStart) => {
                 const w = window as unknown as { __started: boolean; __peak: number };
-                return w.__started && w.__peak > 0.1;
+                return (!expectsOnStart || w.__started) && w.__peak > 0.1;
               },
-              null,
+              expectsOnStart,
               { timeout: SETTLE_MS },
             )
             .catch(() => undefined);
@@ -203,10 +243,48 @@ export async function checkAudioMirror(engines: Engine[]): Promise<MirrorResult[
                 const w = window as unknown as { __ended?: boolean; __status?: () => string };
                 return sdk ? w.__status?.() === 'on' : w.__ended === true;
               },
-              game === 'sdk',
+              fromSdk,
               { timeout: Math.max(1, deadline - Date.now()) },
             )
             .catch(() => undefined);
+          const frameRealState = await frame.evaluate(() => {
+            const w = window as unknown as { __context: AudioContext; __realState: (c: AudioContext) => string };
+            return w.__realState(w.__context);
+          });
+          let pausePassed = !imported;
+          if (imported) {
+            const setPaused = (paused: boolean) =>
+              page.evaluate((value) => {
+                document
+                  .querySelector('iframe')
+                  ?.contentWindow?.postMessage({ type: 'mirror-test-pause', paused: value }, '*');
+              }, paused);
+            await setPaused(true);
+            const stopped = await frame
+              .waitForFunction(
+                () => (window as unknown as { __importedSources(): number }).__importedSources() === 0,
+                null,
+                { timeout: 5_000 },
+              )
+              .then(
+                () => true,
+                () => false,
+              );
+            const quiet = await page
+              .waitForFunction(() => (window as unknown as { __rms: number }).__rms < 0.001, null, { timeout: 5_000 })
+              .then(
+                () => true,
+                () => false,
+              );
+            await setPaused(false);
+            const resumed = await page
+              .waitForFunction(() => (window as unknown as { __rms: number }).__rms > 0.04, null, { timeout: 5_000 })
+              .then(
+                () => true,
+                () => false,
+              );
+            pausePassed = stopped && quiet && resumed;
+          }
           const result = {
             appState: await page.evaluate(
               () => (window as unknown as { __appContext: AudioContext }).__appContext.state,
@@ -214,23 +292,25 @@ export async function checkAudioMirror(engines: Engine[]): Promise<MirrorResult[
             appPeak: await page.evaluate(() => (window as unknown as { __peak: number }).__peak),
             started: await page.evaluate(() => (window as unknown as { __started: boolean }).__started),
             frameState: await frame.evaluate(() => (window as unknown as { __context: AudioContext }).__context.state),
-            frameRealState: await frame.evaluate(() => {
-              const w = window as unknown as { __context: AudioContext; __realState: (c: AudioContext) => string };
-              return w.__realState(w.__context);
-            }),
+            frameRealState,
             frameTime: await frame.evaluate(
               () => (window as unknown as { __context: AudioContext }).__context.currentTime,
             ),
             ended: await frame.evaluate(() => (window as unknown as { __ended?: boolean }).__ended === true),
             sdkStatus: await frame.evaluate(() => (window as unknown as { __status?: () => string }).__status?.()),
+            importedError: await frame.evaluate(
+              () => (window as unknown as { __importedError?: string }).__importedError,
+            ),
+            pausePassed,
           };
           const pass =
             result.appState === 'running' &&
             result.frameState === 'running' &&
             result.frameRealState !== 'running' &&
             result.appPeak > 0.1 &&
-            result.started &&
-            (game === 'sdk' ? result.sdkStatus === 'on' : result.ended) &&
+            (!expectsOnStart || result.started) &&
+            (fromSdk ? result.sdkStatus === 'on' : result.ended) &&
+            result.pausePassed &&
             result.frameTime > 0;
           results.push({ name, pass, result });
         } finally {
@@ -244,7 +324,8 @@ export async function checkAudioMirror(engines: Engine[]): Promise<MirrorResult[
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const results = await checkAudioMirror(ENGINES);
+  const engines = process.argv.includes('--chromium-only') ? ENGINES.filter(([name]) => name === 'chromium') : ENGINES;
+  const results = await checkAudioMirror(engines);
   for (const { name, pass, result } of results)
     console.log(`${pass ? 'PASS' : 'FAIL'} ${name}`, JSON.stringify(result));
   process.exit(results.every((entry) => entry.pass) ? 0 : 1);

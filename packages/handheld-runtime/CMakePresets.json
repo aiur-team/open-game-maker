@@ -1,0 +1,57 @@
+{
+  "version": 6,
+  "cmakeMinimumRequired": { "major": 3, "minor": 25, "patch": 0 },
+  "configurePresets": [
+    {
+      "name": "x86-release",
+      "binaryDir": "${sourceDir}/build/x86",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "x86-debug",
+      "inherits": "x86-release",
+      "binaryDir": "${sourceDir}/build/x86-debug",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug", "OGM_SANITIZE": "ON" }
+    },
+    {
+      "name": "armhf-gnu13",
+      "inherits": "x86-release",
+      "binaryDir": "${sourceDir}/build/arm-gnu13",
+      "toolchainFile": "${sourceDir}/cmake/toolchain-armhf-gnu13.cmake"
+    },
+    {
+      "name": "armhf-miyoo",
+      "inherits": "x86-release",
+      "binaryDir": "${sourceDir}/build/arm",
+      "toolchainFile": "${sourceDir}/cmake/toolchain-miyoo.cmake"
+    }
+  ],
+  "buildPresets": [
+    { "name": "x86-release", "configurePreset": "x86-release" },
+    { "name": "x86-debug", "configurePreset": "x86-debug" },
+    { "name": "armhf-gnu13", "configurePreset": "armhf-gnu13" },
+    { "name": "armhf-miyoo", "configurePreset": "armhf-miyoo" }
+  ],
+  "testPresets": [
+    {
+      "name": "x86-release",
+      "configurePreset": "x86-release",
+      "output": { "outputOnFailure": true },
+      "execution": { "noTestsAction": "error" }
+    },
+    { "name": "x86", "inherits": "x86-release" },
+    { "name": "x86-debug", "inherits": "x86-release", "configurePreset": "x86-debug" },
+    { "name": "armhf-gnu13", "inherits": "x86-release", "configurePreset": "armhf-gnu13" },
+    { "name": "armhf-miyoo", "inherits": "x86-release", "configurePreset": "armhf-miyoo" }
+  ],
+  "workflowPresets": [
+    {
+      "name": "x86",
+      "steps": [
+        { "type": "configure", "name": "x86-release" },
+        { "type": "build", "name": "x86-release" },
+        { "type": "test", "name": "x86" }
+      ]
+    }
+  ]
+}

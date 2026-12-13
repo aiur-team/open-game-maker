@@ -126,14 +126,18 @@ describe('sprite forge', () => {
   it('promotes only an approved, unchanged round into a searchable shared set', async () => {
     const root = library();
     const dir = round(root);
+    const recipe = makeRecipe();
+    json(join(dir, 'recipe.json'), { ...recipe, derived_from: [] });
     const env = { OGM_ASSETS_ROOT: root };
     const result = await gm(['sprite-forge', 'promote', dir, '--json', '--fields', 'id'], { env });
     expect(result.code, result.err.join('\n')).toBe(0);
     expect(JSON.parse(result.out[0]!)).toEqual({ id: 't1:example-generated/rock@1' });
-    const card = JSON.parse(readFileSync(join(root, 'sets/example-generated/cards/rock.card.json'), 'utf8'));
+    const cardPath = join(root, 'sets/example-generated/cards/rock.card.json');
+    const card = JSON.parse(readFileSync(cardPath, 'utf8'));
     expect(card.generated).toMatchObject({
       made_by: 'ogm',
       verdict_quote: 'Matches',
+      derived_from: recipe.reference_card_ids,
       recipe: { path: 'rock/recipe.json', seed: 3 },
     });
     expect(card.generation.method).toBe('ai');
@@ -146,9 +150,50 @@ describe('sprite forge', () => {
       cwd: game,
     });
     expect(used.code, used.err.join('\n')).toBe(0);
-    const lock = JSON.parse(readFileSync(join(game, 'assets.lock.json'), 'utf8'));
-    expect(lock.assets[0].meta.generated).toMatchObject({ made_by: 'ogm', ticket: 1036 });
+    const lockPath = join(game, 'assets.lock.json');
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
+    expect(lock.assets[0].meta.generated).toMatchObject({
+      made_by: 'ogm',
+      ticket: 1036,
+      derived_from: recipe.reference_card_ids,
+    });
     await expect(gm(['sprite-forge', 'promote', dir], { env })).rejects.toThrow();
+
+    // Simulate a promotion and lock written before reference IDs were recorded on the card.
+    card.generated.derived_from = [];
+    lock.assets[0].meta.generated = card.generated;
+    json(cardPath, card);
+    json(lockPath, lock);
+    const checkExport = () =>
+      gm(['check', 'assets', '--artifact', '--export', 'shareable', '--json'], { cwd: game, env });
+    expect(await checkExport()).toMatchObject({ code: 0 });
+
+    const sourcePath = join(root, 'packs/kenney-mini-dungeon/cards/character-orc.card.json');
+    const source = JSON.parse(readFileSync(sourcePath, 'utf8'));
+    json(sourcePath, { ...source, status: 'rejected' });
+    const refused = await checkExport();
+    expect(refused.code).toBe(1);
+    expect(refused.out[0]).toContain(`Source ${recipe.reference_card_ids[0]} could not be verified`);
+
+    const recipePath = join(root, 'sets/example-generated/1/extracted/rock/recipe.json');
+    json(recipePath, { ...recipe, output_sha256: '0'.repeat(64), derived_from: [], reference_card_ids: [] });
+    const unrelatedRecipe = await checkExport();
+    expect(unrelatedRecipe.code).toBe(1);
+    expect(unrelatedRecipe.out[0]).toContain('Current sprite recipe sources could not be verified');
+
+    json(recipePath, { ...recipe, derived_from: [] });
+    const { generated: _generated, ...cardWithoutGeneration } = card;
+    json(cardPath, cardWithoutGeneration);
+    const missingMetadata = await checkExport();
+    expect(missingMetadata.code).toBe(1);
+    expect(missingMetadata.out[0]).toContain('Current card is missing the generated provenance recorded in the lock');
+
+    json(cardPath, card);
+    json(sourcePath, source);
+    writeFileSync(recipePath, 'unreadable JSON');
+    const invalidRecipe = await checkExport();
+    expect(invalidRecipe.code).toBe(1);
+    expect(invalidRecipe.out[0]).toContain('Current sprite recipe sources could not be verified');
   }, 120000);
   it('refuses missing approval and modified output', async () => {
     const root = library();

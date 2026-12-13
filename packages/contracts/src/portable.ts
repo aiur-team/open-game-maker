@@ -1,6 +1,9 @@
 import { z } from 'zod';
 
 import type { Tier } from './assets.js';
+import { hostButtonSchema, type HostButton } from './input.js';
+
+export { HOST_BUTTONS, hostButtonSchema, type HostButton } from './input.js';
 
 const profileIds = ['web', 'mini', 'handheld-linux', 'handheld-android', 'deck'] as const;
 export const profileSchema = z.enum(profileIds, {
@@ -22,29 +25,6 @@ export const capabilitySchema = z.enum([
   'text-keyboard',
 ]);
 export type PortableCapability = z.infer<typeof capabilitySchema>;
-
-/** W3C standard gamepad indices, including the system buttons the host handles. */
-export const HOST_BUTTONS = [
-  'south',
-  'east',
-  'west',
-  'north',
-  'l1',
-  'r1',
-  'l2',
-  'r2',
-  'select',
-  'start',
-  'l3',
-  'r3',
-  'up',
-  'down',
-  'left',
-  'right',
-  'menu',
-] as const;
-export type HostButton = (typeof HOST_BUTTONS)[number];
-export const hostButtonSchema = z.enum(HOST_BUTTONS);
 
 export const RESERVED_HOST_BUTTONS: readonly HostButton[] = ['start', 'menu'];
 const hostButtonAliases = new Map<string, HostButton>([
