@@ -1,0 +1,19 @@
+{
+  "standard": 1,
+  "id": "portable-signals",
+  "slug": "portable-signals",
+  "title": "Portable Signals",
+  "buildId": "local-a18386b2",
+  "sdk": "^1.0.0",
+  "profile": "mini",
+  "kind": "ogm",
+  "entry": "game/game.js",
+  "requires": ["canvas2d-subset"],
+  "render": { "api": "canvas2d-subset", "logical": { "w": 320, "h": 240 }, "fit": "integer" },
+  "pad": { "confirm": "south" },
+  "budgets": {},
+  "scoreboards": [],
+  "saves": { "enabled": false, "saveSchema": 0, "maxBytes": 65536, "manualSlots": false },
+  "text": [],
+  "offlineModes": ["solo"]
+}
