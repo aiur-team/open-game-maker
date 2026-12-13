@@ -10,7 +10,7 @@ export interface ExternalMemfs {
   unlink(path: string): void;
 }
 
-const unsafeComponent = /[:\\]/u;
+const unsafeComponent = /[<>:"\\|?*]/u;
 
 export function isPortableRelativeFile(path: string): boolean {
   return (

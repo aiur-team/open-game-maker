@@ -65,8 +65,8 @@ imports or storage bindings through that provider. The games host keeps the opaq
 in place, including for published frames.
 For Emscripten, call `context.storage.attachMemfs(FS)` after filesystem initialization and before invoking native main.
 Put the game's native flush in `adapter.storage.beforeCapture` and report unsafe checkpoints with `canCapture()`.
-Scenarios and editor reviews keep their existing host save eligibility. Reopen the selected build to restore native state.
-The adapter declines a same-frame Load after the engine has started.
+The adapter uses one automatic save slot. Reopen the selected build to restore native state before the engine starts.
+Scenarios and editor reviews keep their existing host save eligibility.
 
 Declare IndexedDB names, versions, out-of-line string or number keys and object stores before first open. Stage a
 runtime export adapter for code that needs native upgrades, writable cursors, or structured-clone values outside the

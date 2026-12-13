@@ -95,7 +95,7 @@ async function launch() {
   const pause = vi.fn();
   const resume = vi.fn();
   const runtime = await bootExternalGame({
-    manifest: { ...createCounterGame().module.manifest, inputs: { actions: {} }, saves: true },
+    manifest: { ...createCounterGame().module.manifest, inputs: { actions: {} }, saves: true, manualSaveSlots: true },
     build: 'test',
     hostOrigin: 'https://app.test',
     adapter: {
@@ -130,7 +130,13 @@ async function launch() {
   });
   expect(ready.payload).toMatchObject({
     startupHold: true,
-    manifest: { saves: true, saveSchema: 1, asyncSaves: true, importedSave: storageConfig.compatibility },
+    manifest: {
+      saves: true,
+      manualSaveSlots: false,
+      saveSchema: 1,
+      asyncSaves: true,
+      importedSave: storageConfig.compatibility,
+    },
   });
   return {
     host,
