@@ -161,7 +161,10 @@ it('joins from the matching memory grant and adapts frame messages', async () =>
   });
   const frame = { sendRoomMessage: vi.fn() };
 
-  const { result, unmount } = renderHook(() => useRoomRuntime({ frame, roomId: 'room-1', testMode: false }));
+  const { result, rerender, unmount } = renderHook(
+    ({ currentFrame }) => useRoomRuntime({ frame: currentFrame, roomId: 'room-1', testMode: false }),
+    { initialProps: { currentFrame: frame } },
+  );
 
   await waitFor(() => expect(join).toHaveBeenCalledWith(expect.objectContaining({ roomId: 'room-1' })));
   act(() => store.getState().welcome({ userId: 'owner', playerIndex: 0, sessionId: 'owner-session' }, state));
@@ -171,13 +174,15 @@ it('joins from the matching memory grant and adapts frame messages', async () =>
   result.current.handleGameMessage(envelope);
   expect(forwarding.handleGameMessage).toHaveBeenCalledWith(envelope);
 
+  rerender({ currentFrame: { sendRoomMessage: vi.fn() } });
+  await waitFor(() => expect(destroy).toHaveBeenNthCalledWith(1, false));
   unmount();
-  await waitFor(() => expect(destroy).toHaveBeenCalledOnce());
+  await waitFor(() => expect(destroy).toHaveBeenNthCalledWith(2, true));
 });
 
 it('detaches before acknowledging leave even if the transport is slow', async () => {
   const store = createRoomStore();
-  const leave = vi.fn(() => new Promise<void>(() => {}));
+  const destroy = vi.fn(() => new Promise<void>(() => {}));
   const forwarding = { handleGameMessage: vi.fn(), detach: vi.fn() };
   mocks.roomGrantState.mockReturnValue({
     roomId: 'room-1',
@@ -187,9 +192,9 @@ it('detaches before acknowledging leave even if the transport is slow', async ()
     roomsUrl: 'wss://rooms.test',
   });
   mocks.createRoomConnection.mockReturnValue({
-    client: { store, join: vi.fn(), send: vi.fn(), leave },
+    client: { store, join: vi.fn(), send: vi.fn(), leave: vi.fn() },
     forwarding,
-    destroy: vi.fn().mockResolvedValue(undefined),
+    destroy,
   });
   const frame = { sendRoomMessage: vi.fn<(envelope: Envelope<string, unknown>) => void>() };
   const cancelRoom = vi.fn();
@@ -214,7 +219,7 @@ it('detaches before acknowledging leave even if the transport is slow', async ()
       expect.objectContaining({ t: 'net.room.result', payload: { requestId: 'r1', ok: true } }),
     ),
   );
-  expect(forwarding.detach).toHaveBeenCalledOnce();
+  expect(destroy).toHaveBeenCalledOnce();
   expect(cancelRoom).toHaveBeenCalledOnce();
   expect(frame.sendRoomMessage.mock.calls.map(([envelope]) => envelope.t)).toEqual([
     'net.room.detached',

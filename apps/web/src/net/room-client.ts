@@ -107,6 +107,7 @@ export class RoomClient {
     this.detachRoom();
     this.consentedLeave = false;
     this.credentials = input;
+    this.store.setState({ matchLobby: undefined });
     this.store.getState().connection('connecting');
     if (previousRoom !== undefined) await discardRoom(previousRoom);
     if (!this.isCurrent(operationId)) return;
@@ -139,8 +140,8 @@ export class RoomClient {
     return [...this.receivedMessages];
   }
 
-  async leave(consented = true): Promise<void> {
-    if (!consented) {
+  async leave(consented = true, reconnect = !consented): Promise<void> {
+    if (!consented && reconnect) {
       this.consentedLeave = false;
       if (this.room !== undefined) await this.room.leave(false);
       return;
@@ -152,7 +153,7 @@ export class RoomClient {
     this.refreshInFlight = undefined;
     this.clearTimers();
     try {
-      if (room !== undefined) await room.leave(true);
+      if (room !== undefined) await room.leave(consented);
     } finally {
       if (this.isCurrent(operationId)) {
         if (this.room === room) this.detachRoom();
@@ -265,6 +266,9 @@ export class RoomClient {
       }
       if (message.t.startsWith('net.')) {
         if (!this.welcomed) return;
+        if (message.t === 'net.start') {
+          this.store.setState({ matchLobby: { seats: message.seats, hasStarted: true } });
+        }
         for (const listener of this.netListeners) listener(message as NetServerMessage);
         return;
       }
@@ -313,15 +317,16 @@ export class RoomClient {
   private syncMatchState(raw: unknown): void {
     const parsed = RoomStateV2Schema.safeParse(raw);
     if (!parsed.success) return;
-    const { matchPausedBy, matchPauseName, matchResumeAt } = parsed.data;
+    const { matchPausedBy, matchPauseName, matchResumeAt, seats, spectators, epoch } = parsed.data;
     this.store.setState({
+      // Once the start arrives, the game owns later match and rematch screens.
+      matchLobby: { seats, hasStarted: epoch !== '' || this.store.getState().matchLobby?.hasStarted === true },
       matchPause: matchPausedBy
         ? { by: matchPausedBy, name: matchPauseName || matchPausedBy, resumeAt: matchResumeAt ?? 0 }
         : undefined,
     });
     if (matchPausedBy && matchResumeAt) this.scheduleMatchResume(matchResumeAt);
     else this.cancelMatchResume();
-    const { seats, spectators, epoch } = parsed.data;
     const fingerprint = JSON.stringify({ seats, spectators, epoch });
     if (fingerprint !== this.seatsFingerprint) {
       this.seatsFingerprint = fingerprint;

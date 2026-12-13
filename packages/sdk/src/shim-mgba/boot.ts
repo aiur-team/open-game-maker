@@ -1,5 +1,6 @@
 import { boot } from '../core/boot.js';
 import type { BuildKind } from '../core/runtime.js';
+import { beginWasmStartup } from '../shim-core/startup.js';
 import { observeFirstFrame } from './first-frame.js';
 import { createHostInput } from './host-input.js';
 import { loadReport } from './load-report.js';
@@ -151,26 +152,16 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
     frame = requestAnimationFrame(tick);
   };
   frame = requestAnimationFrame(tick);
-  cleanup = () => {
-    cancelAnimationFrame(frame);
-    input?.dispose();
-    stopViewport();
-    window.removeEventListener('gm-menu-resume', menuResume);
-    touch.removeEventListener('change', resize);
-    window.removeEventListener('resize', resize);
-  };
-  window.addEventListener('pagehide', (event) => {
-    if (!event.persisted) cleanup();
-  });
   runtime.hooks.ready = false;
   startGate.booted(options.restoreWaitMs ?? RESTORE_WAIT_MS);
-  runtime.send('load.progress', { phase: 'boot', loaded: 0, total: 1, cachedBytes: 0 });
+  const startup = beginWasmStartup(runtime);
   let started = false;
   let drawn = false;
   let signaled = false;
   const maybeReady = () => {
     if (!started || !drawn || signaled) return;
     signaled = true;
+    startup.finish();
     playback.firstFrame();
     runtime.hooks.ready = true;
     window.dispatchEvent(new Event('gm-frame-ready'));
@@ -187,7 +178,6 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
     drawn = true;
     maybeReady();
   });
-  window.addEventListener('pagehide', stopObserving, { once: true });
   const dataPath = options.dataPath ?? 'runtime/data/';
   Object.assign(ejs, {
     EJS_player: selector,
@@ -200,6 +190,7 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
     EJS_disableLocalStorage: true,
     EJS_forceLegacyCores: true,
     EJS_noAutoFocus: true,
+    EJS_onRuntimeError: startup.fail,
     EJS_onGameStart: () => {
       resize();
       const canvas = document.querySelector<HTMLCanvasElement>('.ejs_canvas');
@@ -244,8 +235,23 @@ export async function bootMgba<D>(options: MgbaBootOptions<D>): Promise<void> {
   });
   const script = document.createElement('script');
   script.src = new URL(`${dataPath}loader.js`, document.baseURI).toString();
-  script.onerror = () => {
-    throw new Error('Failed to load emulator');
+  script.onerror = () => startup.fail(new Error('Failed to load emulator'));
+  const pagehide = (event: PageTransitionEvent) => {
+    if (!event.persisted) cleanup();
   };
+  cleanup = () => {
+    signaled = true;
+    startup.finish();
+    stopObserving();
+    cancelAnimationFrame(frame);
+    input?.dispose();
+    stopViewport();
+    window.removeEventListener('pagehide', pagehide);
+    window.removeEventListener('gm-menu-resume', menuResume);
+    touch.removeEventListener('change', resize);
+    window.removeEventListener('resize', resize);
+    script.remove();
+  };
+  window.addEventListener('pagehide', pagehide);
   document.body.append(script);
 }

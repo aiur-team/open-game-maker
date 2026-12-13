@@ -48,7 +48,15 @@ it('creates a room with host-controlled build and returns only its invitation', 
     '/games/game/rooms',
     expect.objectContaining({
       method: 'POST',
-      json: { branchId: 'main', buildId: 'build', maxPlayers: 2, protocol: 2, requireMatch: true, mode: 'per-seat' },
+      json: {
+        branchId: 'main',
+        buildId: 'build',
+        maxPlayers: 2,
+        protocol: 2,
+        requireMatch: true,
+        initialPhase: 'playing',
+        mode: 'per-seat',
+      },
     }),
   );
   expect(send).toHaveBeenCalledWith(
@@ -61,15 +69,22 @@ it('creates a room with host-controlled build and returns only its invitation', 
   expect(JSON.stringify(send.mock.calls)).not.toContain('secret');
 });
 
-it('joins an invitation without exposing its grant to the game', async () => {
+it.each([
+  [`${window.location.origin}/join/token`, 'token'],
+  [' 0123 ', '0123'],
+])('joins %s without exposing its grant to the game', async (invite, reference) => {
   mockApi.mockResolvedValueOnce(room);
   const send = vi.fn();
   const activate = vi.fn().mockResolvedValue(undefined);
-  await handleGameRoomRequest(
-    message('net.room.join', { requestId: 'two', invite: `${window.location.origin}/join/token` }),
-    { gameId: 'game', branchId: 'main', buildId: 'build', send, activate, leave },
-  );
-  expect(mockApi).toHaveBeenCalledWith('/join/token?gameId=game&branchId=main&buildId=build', {
+  await handleGameRoomRequest(message('net.room.join', { requestId: 'two', invite }), {
+    gameId: 'game',
+    branchId: 'main',
+    buildId: 'build',
+    send,
+    activate,
+    leave,
+  });
+  expect(mockApi).toHaveBeenCalledWith(`/join/${reference}?gameId=game&branchId=main&buildId=build`, {
     signal: expect.any(AbortSignal),
   });
   expect(send).toHaveBeenCalledWith(expect.objectContaining({ payload: { requestId: 'two', ok: true } }));

@@ -289,18 +289,18 @@
   list-style: none;
 }
 /* Library rows (GlassRow, GlassMenuItem) and folds bring their own surface; the rest join into one grouped card. */
-.mf-rows:has(> :is(.ogm-glass-row, .mf-fold)) {
+.mf-rows:has(> :is(.ogm-glass-row, .mf-fold):not(.mf-row)) {
   gap: 6px;
 }
-.mf-rows > :not(.ogm-glass-row, .mf-fold) {
+.mf-rows > :is(.mf-row, :not(.ogm-glass-row, .mf-fold)) {
   border-radius: 6px;
   background: var(--m-fill-2);
 }
-.mf-rows > :not(.ogm-glass-row, .mf-fold):first-child {
+.mf-rows > :is(.mf-row, :not(.ogm-glass-row, .mf-fold)):first-child {
   border-top-left-radius: 18px;
   border-top-right-radius: 18px;
 }
-.mf-rows > :not(.ogm-glass-row, .mf-fold):last-child {
+.mf-rows > :is(.mf-row, :not(.ogm-glass-row, .mf-fold)):last-child {
   border-bottom-right-radius: 18px;
   border-bottom-left-radius: 18px;
 }
