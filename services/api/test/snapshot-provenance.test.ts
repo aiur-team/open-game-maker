@@ -74,9 +74,11 @@ describe('snapshot provenance', () => {
     insertManualTransaction(deps, { id: ids.tx1, rev: 1, label: 'No design change' });
     deps.db.update(schema.branches).set({ headRev: 1 }).where(eq(schema.branches.id, ids.main)).run();
     const editorHeaders = { ...asUser(ids.user), 'content-type': 'application/json' };
-    const editorDesign = await (
+    const { rev, buildId, doc, branchId } = await (
       await app.request(`/api/v1/games/${ids.game}/branches/main/design`, { headers: editorHeaders })
     ).json();
+    const editorDesign = { rev, buildId, doc };
+    expect(branchId).toBe(ids.main);
     expect(editorDesign).toEqual({ rev: 1, buildId: ids.build, doc: designDoc() });
     const response = await app.request(`/api/v1/games/${ids.game}/snapshots`, {
       method: 'POST',

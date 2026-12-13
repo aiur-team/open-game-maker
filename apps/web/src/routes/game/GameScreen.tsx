@@ -2,7 +2,7 @@ import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport } from '@ogm/contracts/browser';
@@ -29,11 +29,14 @@ import {
   NO_BUILD_ID,
   submitReapply,
   type DesignSnapshot,
+  type PublishedRelease,
 } from '../../features/editor/api';
 import { EditorChrome } from '../../features/editor/EditorChrome';
 import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayViewer } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
+import { parseAchievementUpdate, type GameEventKind } from '../../features/editor/hud/achievements';
+import { persistAchievement } from '../../features/editor/hud/achievements-api';
 import { loadSettings } from '../../features/editor/hud/settings';
 import { SceneStrip } from '../../features/editor/scenes/SceneStrip';
 import { Hd2dPanel } from '../../features/editor/hd2d/Hd2dPanel';
@@ -95,6 +98,7 @@ import { clearRoomGrant, storeRoomGrant } from '../join/grant-store';
 import { LoadingLayer } from './LoadingLayer';
 import { EditPlayBar, GameEditWorkspace } from './EditWorkspace';
 import { useEditConversation } from './useEditConversation';
+import { useCreatorPlayEvents } from './creator-play-events';
 import { gameLoadActivity } from './load-analytics';
 import { readAway, useAwayPause, useEarlyAwayHold } from './away-pause';
 import { PlatformHud } from './PlatformHud';
@@ -110,8 +114,9 @@ import {
   snapshotRestoreOptions,
 } from './play-snapshot';
 import { usePlayTelemetry } from './play-telemetry';
-import { useSnapshotGrant } from './use-snapshot-grant';
+import { getRunningReleaseId } from './published-release';
 import { useReadyBuild } from './use-ready-build';
+import { useSnapshotGrant } from './use-snapshot-grant';
 import { UpdateIndicator } from './UpdateIndicator';
 import { gameExtras, type GameExtraProps } from './extras';
 import './game.css';
@@ -294,7 +299,8 @@ export function GameScreen({
       setCloseLocked(true);
     }
   });
-  const [frameController, setFrameController] = useState<GameFrameController>();
+  const [mountedFrame, setMountedFrame] = useState<{ controller: GameFrameController; recordsPlayEvents: boolean }>();
+  const frameController = mountedFrame?.controller;
   const entryWasHeld = useRef(holdingList);
   const holdingListRef = useRef(holdingList);
   holdingListRef.current = holdingList;
@@ -350,7 +356,7 @@ export function GameScreen({
   const fallbackInFlight = useRef(false);
   const [adopted, setAdopted] = useState<{ gameId: string; branch: string; snapshot: DesignSnapshot }>();
   const [pendingBuild, setPendingBuild] = useState<{ snapshot: DesignSnapshot; report: ReapplyReport }>();
-  const [publishedBuildId, setPublishedBuildId] = useState<string>();
+  const [publishedRelease, setPublishedRelease] = useState<PublishedRelease>();
   const [lastSaveAt, setLastSaveAt] = useState<string>();
   /* Outlives the watcher overlay (unmounted while playing); a new frame starts its game on the default follow camera. */
   const [watcherCamera, setWatcherCamera] = useState<'follow' | 'free'>('follow');
@@ -363,6 +369,7 @@ export function GameScreen({
   if (
     stableSnapshot.current.scope !== launchScope ||
     stableSnapshot.current.value?.buildId !== snapshotCandidate?.buildId ||
+    stableSnapshot.current.value?.branchId !== snapshotCandidate?.branchId ||
     stableSnapshot.current.value?.rev !== snapshotCandidate?.rev ||
     stableSnapshot.current.value?.doc !== snapshotCandidate?.doc ||
     'legacy' in (stableSnapshot.current.value ?? {}) !== 'legacy' in (snapshotCandidate ?? {})
@@ -512,8 +519,15 @@ export function GameScreen({
     : (!canInspect &&
         !('legacy' in (design.data?.snapshot ?? {})) &&
         design.data?.snapshot.buildId === runningBuildId) ||
-      (publishedBuildId !== undefined && publishedBuildId === runningBuildId);
+      (publishedRelease?.buildId !== undefined && publishedRelease.buildId === runningBuildId);
   const build = published ? 'published' : 'draft';
+  const recordAchievement = useEffectEvent((buildId: string, kind: GameEventKind, payload: unknown) => {
+    if (kind !== 'achievement' || mode !== 'play' || !verified || isSlice || snapshotId) return;
+    const releaseId = getRunningReleaseId(gameId, buildId, design.data?.release, publishedRelease);
+    if (!releaseId) return;
+    const update = parseAchievementUpdate(payload);
+    if (update) void persistAchievement(gameId, releaseId, update).catch(() => undefined);
+  });
   const needsGrant =
     !!snapshotId ||
     build === 'draft' ||
@@ -955,6 +969,16 @@ export function GameScreen({
               build,
               onState: setFrameState,
               onSaveWrite: () => setLastSaveAt(new Date().toISOString()),
+              onEvent: (kind, payload) => {
+                if (
+                  build === 'published' &&
+                  !framePreview &&
+                  !isSlice &&
+                  !snapshotId &&
+                  snapshotGeneration.current === generation
+                )
+                  recordAchievement(snapshot.buildId, kind, payload);
+              },
               onFault: reportFault,
               onPauseRequest: () => setMenuOpen(true),
               onRootRequest: () => void returnToRootRef.current(),
@@ -975,7 +999,7 @@ export function GameScreen({
     };
     const reportBuildId = framePreview?.buildId ?? snapshot.buildId;
     setBugContext({ gameId, buildHash: reportBuildId });
-    setFrameController(controller);
+    setMountedFrame({ controller, recordsPlayEvents: !isSlice && !snapshotId && snapshot.buildId !== NO_BUILD_ID });
     setWatcherCamera('follow');
     return () => {
       if (snapshotGeneration.current === generation) {
@@ -987,7 +1011,7 @@ export function GameScreen({
       if (context.gameId === gameId && context.buildHash === reportBuildId) setBugContext({});
       if (frameRef.current === controller) frameRef.current = undefined;
       if (framePermit.current?.frame === controller) framePermit.current = undefined;
-      setFrameController((current) => (current === controller ? undefined : current));
+      setMountedFrame((current) => (current?.controller === controller ? undefined : current));
     };
   }, [
     frameSnapshot,
@@ -1715,6 +1739,17 @@ export function GameScreen({
     frameRef.current !== undefined &&
     frameState.manifest !== undefined &&
     frameSnapshot !== undefined;
+  useCreatorPlayEvents({
+    frame: hudShown && !isSlice && !snapshotId && mountedFrame?.recordsPlayEvents ? frameController : undefined,
+    gameId,
+    branchId: (linkedSnapshot ?? activeSnapshot)?.branchId,
+    releaseId:
+      build === 'published'
+        ? getRunningReleaseId(gameId, runningBuildId, design.data?.release, publishedRelease)
+        : undefined,
+    build,
+    principalScope: verified ? JSON.stringify([session?.user?.id, session?.session?.id]) : undefined,
+  });
   /* The game confirmed the snapshot's payload: the review Play gate reads this from the app window. */
   const snapshotRestored =
     snapshotId !== undefined &&
@@ -2036,7 +2071,7 @@ export function GameScreen({
             initialResult={design.data?.release}
             currentBuildId={activeSnapshot.buildId}
             gameId={gameId}
-            onPublishedBuild={setPublishedBuildId}
+            onPublishedRelease={setPublishedRelease}
             onError={reportUpdateFailure}
             onUpdate={() => window.location.reload()}
           />

@@ -81,7 +81,7 @@ describe('snapshot build access', () => {
       doc: { schemaVersion: number; globals: Record<string, unknown>; entities: object };
       snapshotPermit: string;
     };
-    expect(design.snapshotPermit).toEqual(expect.any(String));
+    expect(design).toMatchObject({ branchId: ids.main, snapshotPermit: expect.any(String) });
     deps.db.update(schema.games).set({ ownerId: ids.user }).where(eq(schema.games.id, ids.game)).run();
     expect((await publish(app, ids.build2)).status).toBe(201);
     deps.db.update(schema.games).set({ ownerId: userId }).where(eq(schema.games.id, ids.game)).run();
@@ -637,6 +637,7 @@ describe('snapshot build access', () => {
       doc: unknown;
       snapshotPermit: string;
     };
+    expect(oldDesign).toMatchObject({ branchId: ids.main, snapshotPermit: expect.any(String) });
     deps.sqlite
       .prepare(
         `INSERT INTO design_transactions

@@ -1,0 +1,60 @@
+{
+  "v": 1,
+  "id": "steam-deck",
+  "name": "Steam Deck",
+  "match": {
+    "gamepadId": [
+      "Steam Deck",
+      "Vendor: 28de Product: 11ff",
+      "Vendor: 28de Product: 1205",
+      "28de:11ff",
+      "28de:1205",
+      "28de-11ff",
+      "28de-1205"
+    ],
+    "exportTarget": "steam-deck"
+  },
+  "source": {
+    "kind": "w3c"
+  },
+  "controls": {
+    "physical": true,
+    "touch": true,
+    "sticks": 2,
+    "analogTriggers": true,
+    "buttons": [
+      "south",
+      "east",
+      "west",
+      "north",
+      "l1",
+      "r1",
+      "l2",
+      "r2",
+      "select",
+      "start",
+      "l3",
+      "r3",
+      "up",
+      "down",
+      "left",
+      "right",
+      "menu"
+    ]
+  },
+  "faceLabels": {
+    "south": "A",
+    "east": "B",
+    "west": "X",
+    "north": "Y"
+  },
+  "confirm": "south",
+  "system": {
+    "pause": "start",
+    "back": "select"
+  },
+  "screen": {
+    "w": 1280,
+    "h": 800
+  }
+}
