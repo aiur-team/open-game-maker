@@ -1,4 +1,4 @@
-import { mkdir, readFile, readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
+import { readFile, readdir, realpath, rename, stat, unlink, utimes } from 'node:fs/promises';
 import { randomUUID } from 'node:crypto';
 import { join, relative } from 'node:path';
 import process from 'node:process';
@@ -20,7 +20,7 @@ import { refreshIndex } from './index-refresh.js';
 import { captureStamps, type LibraryStamps } from './index-stamps.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
 import { newerEquivalent } from './index-equivalent.js';
-import { lockIndex } from './index-lock.js';
+import { ensureIndexDirectory, lockIndex } from './index-lock.js';
 import { resolve } from './resolve.js';
 import { SoundSetCardSchema, type SoundSetCard } from './sound-set.js';
 import type { CardIndex, IndexError, ResolvedCard } from './types.js';
@@ -279,9 +279,8 @@ export async function writeIndex(
   sampledAt?: number,
 ): Promise<string> {
   const path = join(root, INDEX_PATH);
-  const directory = join(root, 'index');
+  const directory = ensureIndexDirectory(root);
   const temporary = join(directory, `.cards.index.${process.pid}.${randomUUID()}.tmp`);
-  await mkdir(directory, { recursive: true });
   try {
     if (started !== undefined && (await newerEquivalent(path, temporary, index, started))) {
       await unlink(temporary);
