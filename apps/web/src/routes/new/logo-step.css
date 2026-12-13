@@ -168,6 +168,11 @@
     margin-top: 2px;
   }
 
+  .new-logo-heading {
+    /* Landscape adds a body inset outside the app chrome and the logo's margins. */
+    translate: calc((max(14px, var(--safe-r)) + var(--safe-r) - max(14px, var(--safe-l)) - var(--safe-l)) / 2) 0;
+  }
+
   .new-logo-layout {
     --ogm-logo-option-height: 64px;
     grid-template-columns: minmax(0, 9fr) minmax(0, 11fr);

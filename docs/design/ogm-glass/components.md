@@ -19,7 +19,7 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Switch | `.switch[role=switch]` | 52×32, gloss knob; on = green. |
 | Select | `GlassSelect` | Field-sized dark glass with the shared rim and a chevron; for more than four fixed choices (core #2422). |
 | Checkbox | `GlassCheckbox` | 24 px rounded square, ticked = chat blue with a dark tick; for items saved later (a live setting is a Switch; core #2422). |
-| Segmented | `.seg` | Pill track; selected = ink with gloss and dark text. Used for mode (Play/Edit), scope, role, text size, admin tabs. |
+| Segmented | `.seg` | Pill track; selected = ink with gloss and dark text. Used for mode (Play/Edit), scope, role, text size, admin tabs. The catalogue variant uses the blue selection. |
 | Slider | `.slider` | 8 px track, green fill, 26 px gloss knob, speaker icon. |
 | Host Back | `.orb` | Orb top left over a game, ← icon, `aria-label` Back (or the game's label). On every game screen but the title and live play (core #2180); a game cannot leave a player without it on a menu. |
 | Leave game | `.orb`, PauseMenu artboards | In every game menu, sign-out icon, `aria-label` Leave game, no visible label. Goes to the games list; in an online match it leaves the room first. |
@@ -29,13 +29,15 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Activity banner | `.banner` | 48 px purple-tinted glass pill with a pulse dot: "N agents working · <ticket> <n>%". Under the corner, never in play view. Opens Activity. |
 | Chat | `.thread`, `.msg.a/.me/.sys`, `.step` | Content is flat (core #2422, Kevin's iOS Messages reference): agent bubbles solid grey, mine solid blue with no gloss, system centred muted. Use shape or icon to distinguish states; media uses object-fit cover. A message that did not send (`GlassChatMessage failed`) keeps its text, outlined in danger with no fill. |
 | Composer | `.composer` | Glass pill: attach, text, dictate and live voice. Chat controls share one blue accent; embedded buttons have no border or shadow. |
+| Composer asset tag | `GlassAssetChip`, `ABChat` | Blue glass chip with a thumbnail when available, asset title and remove orb. The composer displays the chip in the draft and sends the asset ID through its existing message channel. |
 | Live voice | VoiceLive artboard | Blurred game, blue breathing orb with waveform, my words muted above the agent's reply, three orbs: mute, end and show chat. |
 | Choice card | `.choice`, `.pick` | Full-width media with a lettered orb (A, B…); selected = orange ring and glow. Every option has media. |
 | Picture choice | `GlassPictureChoice` | A Command option: media (16:10) over a Fredoka 15 label and an optional orange caps line (Builder's pick); near-clear fill, 1 px `glass.edge` rim, radius 12; pressed = orange rim and glow; read-only while the builder has not asked yet (core #2478). |
 | Note field | `GlassNoteField` | A review note: textarea plus its Re-review checkbox and dictate button in one radius-20 box, field fill, 1 px `glass.edge` rim; the caps label above the text is optional (core #2478). |
 | Option tile | `.opt` | New Game tiles: 92 px, icon in the option's hue, near-clear fill; selected fills 14% of the hue, edge ends in the hue, hue glow. |
 | Game cover | `.cover` | Fixed aspect (16:9 spotlight and desktop, 4:3 phone grid), bottom shade, Fredoka name, badges top left (Coming soon purple, Private tag). |
-| Asset tile | `AssetTile` | Catalogue image, name, pack and licence. Its image loads lazily and releases an in-flight request when the tile or image changes. |
+| Asset tile | `AssetTile` | Catalogue image, name, pack and licence. Its image loads lazily, can select a separate 2x source, and releases either in-flight request when the tile or image changes. |
+| Asset scope tile | `CatalogueScopeTile` | A 4:3 image or mosaic showing the artist or style's own artwork. The check means included, the red minus means excluded, and the empty mark means clear. |
 | New game | `.orb.new` 64 | Round yellow + at bottom right (Kevin 2026-11-13). |
 | Touch controls | PlayView artboard | Translucent glass pads with action icons, never letters (core #1394). |
 | Toast | Components artboard | Strong pane pill: icon, one line, one action. |
@@ -69,3 +71,4 @@ Class names are those in [glass.css](glass.css); the canvas's Components artboar
 | Dev panel controls | `GlassDevControl`, `GlassDevControlGroup`, `GlassDevSwatches`, `GlassDevAction` | Grouped settings with an optional changed marker and reset action, using the library inputs. |
 | Dev panel and actions | `GlassDevPanel`, `GlassDevPanelActions` | Header with an unsaved change count, grouped body and Revert / Save as default footer. |
 | Editor picks rail | `GlassEditorPicks`, `GlassEditorPick` | Labelled icon buttons for the tools a game exposes, in the editor's established order. |
+| Shared asset browser | `ABCatalogue`, `ABCatalogueDesktop`, `ABNewGame`, `ABEditorPicks`, `ABChat`, `ABAllowlist`, `ABSound` | `GlassAssetBrowser` owns the breadcrumb strip, pack and context facets, category and asset tiles, audio rows, dislike details and icon selection bar. Top-level cards show up to four different subcategories. Other categories prefer generated scenes and fall back to asset mosaics. Audio rows use artwork and cached peaks, with a flat line while peaks are unavailable. In game context, Allowed / All assets shows the green allowed marker, muted unallowed state and red dislike state. Selected assets use a blue checkbox. Review circles open an anchored dialog over the entire viewport. The phone selection view shows vote totals in a separate pill, and wide selections show up to four newest thumbnails. |

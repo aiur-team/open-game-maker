@@ -93,7 +93,9 @@ export async function logoLookReferences(assetsRoot: string, lookId: string): Pr
   const referenceCards = new Map<string, CardSource>();
   for (let start = 0; start < packs.length; start += packBatchSize) {
     const sources = new Map<ResolvedCard, CardSource>();
-    const { cards, collections } = await buildPackIndex(assetsRoot, packs.slice(start, start + packBatchSize), sources);
+    const { cards, collections } = await buildPackIndex(assetsRoot, packs.slice(start, start + packBatchSize), {
+      sources,
+    });
     for (const card of [...Object.values(collections), ...cards.filter(({ card_type }) => card_type === 'asset')]) {
       if (!card.resolved.rights.uses.includes('style-reference')) continue;
       const collection = card.collection ? collections[card.collection] : undefined;

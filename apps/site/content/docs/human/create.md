@@ -6,21 +6,25 @@ order: 1
 kicker: Get started
 pair: assets
 ---
+## Set a visibility preference
+
+Connect in **Settings → GitHub**. **New games** sets visibility for asset checks and defaults to **Private**. The operator manages shared repository access.
+
 ## Say what you want
 
-Start a new game and describe it out loud or in writing. Talk through your idea, choose a style and sound, and agree the scope with your agents.
+Start a new game by voice or text. Share your idea, choose a style and sound, and agree on scope with your agents.
 
 ## Pick a style
 
-Choose a style family: pixel, low poly, isometric and more. One style per game keeps everything looking like it belongs together.
+Pick one style family, such as pixel, low poly or isometric, for a consistent look.
 
 ## Choose a logo
 
-Describe your logo in the chat after Sound. Add optional font likes or dislikes from the catalogue. Choose a logo or skip to use the first. It appears on covers, details and loading screens.
+After Sound, describe your logo in chat and optionally share font preferences. Choose a generated logo or skip to use the first on covers, details and loading screens.
 
 ## Bring your own assets
 
-Use art and sound made by people: from asset stores, artists you know, or your own work. Each asset keeps its licence, so private assets never ship and credits stay attached.
+Use human-made art and sound from stores, artists or your own work. Licences preserve credits and keep private assets from shipping.
 
 ## Make changes
 

@@ -46,6 +46,7 @@ export function packMetadata(options: {
     if (/isometric|\biso\b/i.test(spriteText)) spriteCameras.push('isometric');
     if (/top[ -]?down/i.test(spriteText)) spriteCameras.push('top-down');
     if (/\bside\b|platformer/i.test(spriteText)) spriteCameras.push('side');
+    if (family === 'isometric-2d' && spriteCameras.length === 0) spriteCameras.push('isometric');
   }
   const cameras: NonNullable<AssetCard['cameras']> = options.id.startsWith('smallscaleint-')
     ? ['isometric']
@@ -53,7 +54,7 @@ export function packMetadata(options: {
       ? ['isometric', 'top-down', 'third-person', 'first-person', 'side']
       : spriteCameras;
   return {
-    ...(family ? { style_family: family } : {}),
+    ...(family && family !== 'isometric-2d' ? { style_family: family } : {}),
     cameras: options.cameras ?? cameras,
     settings,
     scenes: options.sceneSources.map((path) => ({

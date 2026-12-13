@@ -250,12 +250,15 @@ export async function buildIndex(root: string): Promise<CardIndex> {
 export async function buildPackIndex(
   root: string,
   packIds: readonly string[],
-  sources?: Map<ResolvedCard, CardSource>,
+  {
+    includeInspiration = false,
+    sources,
+  }: { includeInspiration?: boolean; sources?: Map<ResolvedCard, CardSource> } = {},
 ): Promise<CardIndex> {
   const files: string[] = [];
+  const tops = includeInspiration ? TOPS : ['packs', 'sets'];
   for (const id of [...new Set(packIds)].filter((candidate) => PACK_ID.test(candidate)).sort()) {
-    files.push(...(await cardFilesFor(root, 'packs', id)));
-    files.push(...(await cardFilesFor(root, 'sets', id)));
+    for (const top of tops) files.push(...(await cardFilesFor(root, top, id)));
   }
   return buildFromFiles(root, files, undefined, sources);
 }
