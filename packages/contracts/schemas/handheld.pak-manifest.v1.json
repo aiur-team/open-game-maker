@@ -160,22 +160,62 @@
           "const": "game.js"
         },
         "logical": {
-          "type": "object",
-          "properties": {
-            "w": {
-              "type": "number",
-              "const": 320
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "w": {
+                  "type": "number",
+                  "const": 320
+                },
+                "h": {
+                  "type": "number",
+                  "const": 240
+                }
+              },
+              "required": [
+                "w",
+                "h"
+              ],
+              "additionalProperties": false
             },
-            "h": {
-              "type": "number",
-              "const": 240
+            {
+              "type": "object",
+              "properties": {
+                "w": {
+                  "type": "number",
+                  "const": 640
+                },
+                "h": {
+                  "type": "number",
+                  "const": 480
+                }
+              },
+              "required": [
+                "w",
+                "h"
+              ],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "w": {
+                  "type": "number",
+                  "const": 752
+                },
+                "h": {
+                  "type": "number",
+                  "const": 560
+                }
+              },
+              "required": [
+                "w",
+                "h"
+              ],
+              "additionalProperties": false
             }
-          },
-          "required": [
-            "w",
-            "h"
-          ],
-          "additionalProperties": false
+          ]
         }
       },
       "required": [
