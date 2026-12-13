@@ -1,7 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useOutletContext, useParams } from 'react-router';
-import { normalizeAssetScope, resolveAssetScope, type AssetScope } from '@ogm/contracts/browser/assets';
+import { normalizeAssetScope, resolveAssetScope, type AssetScope } from '@ogm/contracts/browser';
 
 import {
   CatalogueChip,
