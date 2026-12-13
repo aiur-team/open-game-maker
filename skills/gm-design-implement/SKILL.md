@@ -13,7 +13,9 @@ Follow `gm-design-loop` for every turn; this skill adds only what the implement 
   is `games/<slug>/design/ui-library.json`, which `gm context` prints for UI tickets); keep game-specific styles out of
   the app's design system. Keep the game gallery and its local dependencies in a dedicated gallery directory inside
   the game. It ships with the build and is accessible to anyone who can access the build; include only redistributable
-  files and assets; register gallery media in `assets.lock.json` and do not embed it in HTML, CSS or scripts.
+  files and assets. Register gallery media in `assets.lock.json` and restore the locked files to their gallery paths
+  before Vite runs. In standalone forks, remove the temporary copies when Vite finishes, even on failure. Keep media
+  separate from HTML, CSS and scripts.
 - **A component the export lacks** goes into the library first, in the same PR: add it with a gallery or preview entry
   in the export's own classes and tokens, then use it, and list it in the PR as "ahead of canvas" so the design source
   catches up. Never stop for a missing design tool or canvas access: build from the export you have.

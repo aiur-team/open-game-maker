@@ -34,8 +34,9 @@ hash and path from `assets.lock.json` so a clean checkout produces the same gall
 game's `.gitignore` so the publish source-integrity check accepts the build. Set `--phase lazy:ui-gallery` when
 registering gallery-only assets so their generated copies stay out of gameplay startup.
 
-For a standalone fork, copy locked library assets from the staged asset directory into the gallery during the build,
-or make the gallery with HTML and CSS alone.
+For a standalone fork, copy locked library assets from the staged asset directory into the gallery before each Vite build,
+including the test-mode build. Remove the temporary source copies when Vite finishes, even on failure, so the publish
+source-integrity check can pass. A gallery made with HTML and CSS alone needs no asset staging.
 
 Use relative URLs for local fonts and other dependencies, and keep media and JavaScript in separate files. The build
 warns and omits galleries with missing locked media, unverified media or content flagged by the game's static content
