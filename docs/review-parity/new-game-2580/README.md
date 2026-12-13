@@ -1,9 +1,9 @@
 # New Game canvas comparisons
 
 The first panel is the released artboard from canvas `1797066771-e729` at
-`af962e010dac2c9d02e6b68c4a7ccc63da078017`. The second panel is the app at the same viewport in headless Chromium.
-The third shows the absolute RGB differences. The local app uses the real route components with controlled catalogue,
-account and draft responses so each capture can reproduce a known state. [Approved export][export]
+`af962e010dac2c9d02e6b68c4a7ccc63da078017`. The second panel is the app at implementation commit `49d0af2b1`, at the
+same viewport in headless Chromium. The third shows the absolute RGB differences. The app used the real route components
+with controlled catalogue, account and draft responses to reproduce each state. [Approved export][export]
 
 | Viewport | Artboards |
 | --- | --- |
@@ -22,8 +22,9 @@ account and draft responses so each capture can reproduce a known state. [Approv
   current Genre state with the released wizard frame.
 - **Look.** The illustrated cards show catalogue art and usage counts, and open the actual set and camera selection.
   The app follows `ai-asset-controls` for the AI-generated toggle shown on the artboard.
-- **Adjust and Summary.** Set and pack names, available filters, usage, and inventory counts come from the catalogue.
-  Asset drill-in uses the existing picker pending [#2538][assets]. The desktop rail reflects the current answers.
+- **Assets and Summary.** The four Adjust and Packs sheets show the legacy picker before the shared Asset Browser
+  landed. The Assets step now uses the approved ABNewGame artboard from [#2538][assets]. Summary counts come from the
+  catalogue. [Shared Asset Browser evidence][asset-evidence]
 - **Fonts.** The preview title, subtitle, available fonts, and style controls reflect the creator's picks and available
   typefaces. The selected font changes the sample immediately.
 - **Interview.** The transcript and suggested replies come from the draft. The shared composer supplies the live
@@ -32,4 +33,5 @@ account and draft responses so each capture can reproduce a known state. [Approv
 [export]: https://github.com/its-everdred/open-game-maker/pull/2716
 [genre]: https://github.com/its-everdred/open-game-maker/issues/2551
 [assets]: https://github.com/its-everdred/open-game-maker/issues/2538
+[asset-evidence]: ../asset-browser-2538/README.md
 [logo]: https://github.com/its-everdred/open-game-maker/issues/2590

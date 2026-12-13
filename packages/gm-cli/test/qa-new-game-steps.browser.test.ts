@@ -48,8 +48,8 @@ function talk() {
 function sound() { screen('Sound'); button('Skip', talk); }
 function fonts() { screen('Fonts'); button('Skip', sound).className = 'skip-fonts'; button('Next', sound); }
 function summary() { screen('Start with'); button('Next', fonts); }
-function adjust() { screen('Adjust'); button('Next', summary); }
-function players() { pick('Players', 'Solo', adjust); }
+function assets() { screen('Assets'); button('Skip', summary); }
+function players() { pick('Players', 'Solo', assets); }
 function world() { pick('World', 'Forest', players); }
 function art() { screen('Look'); button('Pixel art', () => { screen('Look'); button('Kenney 1-Bit', () => { screen('Look'); button('Select Kenney 1-Bit', () => { screen('Look'); button('Next', world); }); }); }); }
 function vibe() { pick('Vibe', 'Cozy', art); }

@@ -188,7 +188,9 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
   if (command === null || command.decision_id === '' || command.version === undefined || job.aiur === null) {
     return { kind: 'not_linked' };
   }
-  if (input.expectedVersion !== undefined && input.expectedVersion !== command.version) {
+  const draft = job.jobId.startsWith('draft:');
+  const answerVersion = draft && command.status === 'answered' ? command.answer_version : undefined;
+  if (input.expectedVersion !== undefined && input.expectedVersion !== (answerVersion ?? command.version)) {
     return { kind: 'conflict', status: command.status === 'open' ? 'open' : 'answered' };
   }
   const option = command.options.find(({ id }) => id === optionId);
@@ -200,7 +202,6 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
   }
   const fields = review === undefined ? undefined : reviewDecisionFields(command.options, review, optionId);
 
-  const draft = job.jobId.startsWith('draft:');
   const design = isDesignJob(job.kind);
   const previous = design ? latestForCommand(deps.db, job.gameId, command.command_id ?? row.id) : null;
   if (command.status === 'answered') {
@@ -290,6 +291,7 @@ async function answerCommandLocked(input: AnswerInput): Promise<AnswerOutcome> {
       status: 'answered' as const,
       option_id: optionId,
       answer_origin: input.source,
+      ...(draft ? { answer_version: command.version } : {}),
       ...(review === undefined ? {} : { review }),
     };
     await writeInbox(deps, job, command, row, optionId);

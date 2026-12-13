@@ -604,6 +604,11 @@ describe('command routes and inbox', () => {
       });
       expect(afterEnrichment?.choice_kind).toBeUndefined();
       expect(afterEnrichment?.corrected_option_id).toBeUndefined();
+      const callsAfterEnrichment = requests.length;
+      expect((await answer('iron', open.version)).status).toBe(200);
+      expect((await answer('iron', open.version - 1)).status).toBe(409);
+      expect((await answer('wood', open.version)).status).toBe(409);
+      expect(requests).toHaveLength(callsAfterEnrichment);
     }
     const inbox = join(workspace, '.gm/inbox/commands', `${DECISION_ID}.json`);
     if (example.status === 'open') {

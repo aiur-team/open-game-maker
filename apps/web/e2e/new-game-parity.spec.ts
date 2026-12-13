@@ -10,60 +10,44 @@ import { attachComparison, prototypeThresholds } from './support/visual-compare'
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
-test('Adjust preserves set and pack preferences from phone to desktop and Summary', async ({ page }, testInfo) => {
+test('Assets preserves a selection from phone to desktop and Summary', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'this test sets each viewport');
   await page.setViewportSize({ width: 390, height: 844 });
   await installAuthRoutes(page, { signedIn: true, github: 'kim' });
   await installNewRoutes(page);
   await page.goto('/new?step=adjust');
 
-  const sets = page.locator('.adjust-groups');
+  const assets = page.getByRole('heading', { name: 'Assets', exact: true });
   const next = page.getByRole('button', { name: 'Next', exact: true });
-  const wantSet = sets.getByRole('button', { name: 'Want SmallScaleInt', exact: true });
-  await expect(wantSet).toBeInViewport();
-  await wantSet.click();
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect(wantSet).toBeInViewport();
-  expect((await next.boundingBox())!.y).toBeLessThan(80);
+  const knight = page.getByRole('button', { name: 'Knight', exact: true });
+  await expect(assets).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Skip', exact: true })).toBeInViewport();
+  await page.getByRole('button', { name: /^SSI \(SmallScaleInt\),/ }).click();
+  await page.getByRole('button', { name: /^Characters,/ }).click();
+  await knight.click();
 
-  await page.setViewportSize({ width: 1440, height: 900 });
-  await sets.getByRole('button', { name: 'Open SmallScaleInt', exact: true }).click();
-  const detail = page.getByRole('region', { name: 'SmallScaleInt', exact: true });
-  await expect(page.getByRole('region', { name: 'Your answers' })).toBeVisible();
-  await expect(detail.getByRole('button', { name: 'Want SmallScaleInt', exact: true })).toHaveAttribute(
-    'aria-pressed',
-    'true',
-  );
-  await detail.getByRole('button', { name: "Don't want Knight" }).click();
+  const selection = page.getByRole('group', { name: 'Asset selection' });
+  for (const viewport of [
+    { width: 390, height: 844 },
+    { width: 480, height: 320 },
+    { width: 844, height: 390 },
+    { width: 1440, height: 900 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect(assets).toBeInViewport();
+    await expect(next).toBeInViewport();
+    await expect(selection).toBeInViewport();
+    await expect(selection).toContainText('1 selected');
+    await expect(knight).toHaveAttribute('aria-pressed', 'true');
+  }
 
-  const header = page.locator('.new-game-head');
-  const wantFromHeader = header.getByRole('button', { name: 'Want SmallScaleInt', exact: true });
-  const avoidFromHeader = header.getByRole('button', { name: "Don't want SmallScaleInt", exact: true });
-  const setHeading = header.getByRole('heading', { name: 'SmallScaleInt', exact: true, level: 1 });
-  await page.setViewportSize({ width: 480, height: 320 });
-  await expect(setHeading).toBeInViewport();
-  await avoidFromHeader.click();
-  await expect(avoidFromHeader).toHaveAttribute('aria-pressed', 'true');
-  await wantFromHeader.click();
-  await expect(next).toBeInViewport();
-
-  await page.setViewportSize({ width: 844, height: 390 });
-  await expect(setHeading).toBeInViewport();
-  await expect(wantFromHeader).toBeInViewport();
-
-  await page.setViewportSize({ width: 390, height: 500 });
-  await expect(wantFromHeader).toBeInViewport();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(detail).toBeHidden();
-  await expect(setHeading).toBeVisible();
-  await expect(page.getByRole('button', { name: "Don't want Knight" })).toHaveAttribute('aria-pressed', 'true');
   await next.click();
   await expect(page).toHaveURL(/step=summary/);
-  await expect(page.getByLabel('Sprites: 0')).toBeVisible();
-  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toContainText('SmallScaleInt');
-  await expect(page.getByRole('region', { name: 'Not wanted' })).toContainText('Knight');
+  await expect(page.getByLabel('Sprites: 1')).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Wanted', exact: true })).toContainText('Knight');
   await page.getByRole('button', { name: 'Adjust', exact: true }).click();
-  await expect(wantSet).toHaveAttribute('aria-pressed', 'true');
+  await expect(assets).toBeInViewport();
+  await expect(selection).toContainText('1 selected');
 });
 
 async function openFonts(page: Page) {

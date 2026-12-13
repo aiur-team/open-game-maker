@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useMemo, useRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { GlassOrb } from './Glass';
 import { PreviewIcon } from './catalogue/PreviewIcon';
 import { CatalogueIcon } from './CatalogueIcon';
@@ -38,15 +38,45 @@ export function UsedInBadge({ count, unit = 'game' }: { count: number; unit?: 'g
   );
 }
 
-function TileImage({ src }: { src: string }) {
+export function CatalogueTileImage({
+  src,
+  srcSet,
+  className,
+  onError,
+}: {
+  src: string;
+  srcSet?: string;
+  className?: string;
+  onError?: () => void;
+}) {
   const ref = useRef<HTMLImageElement>(null);
   useLayoutEffect(() => {
     const image = ref.current;
     if (!image) return;
+    if (srcSet && image.getAttribute('srcset') !== srcSet) image.setAttribute('srcset', srcSet);
     if (image.getAttribute('src') !== src) image.setAttribute('src', src);
-    return () => image.removeAttribute('src');
-  }, [src]);
-  return <img ref={ref} src={src} alt="" loading="lazy" />;
+    return () => {
+      image.removeAttribute('srcset');
+      image.removeAttribute('src');
+    };
+  }, [src, srcSet]);
+  return <img ref={ref} srcSet={srcSet} src={src} alt="" loading="lazy" className={className} onError={onError} />;
+}
+
+export function CatalogueTileFrame({
+  title,
+  subtitle,
+  media,
+  className,
+  ...button
+}: ButtonHTMLAttributes<HTMLButtonElement> & { title: string; subtitle?: string; media: ReactNode }) {
+  return (
+    <button {...button} type="button" className={['catalogue-tile', className].filter(Boolean).join(' ')}>
+      <span className="catalogue-image">{media}</span>
+      <span className="catalogue-name">{title}</span>
+      {subtitle !== undefined && <span className="catalogue-pack">{subtitle}</span>}
+    </button>
+  );
 }
 
 export function AssetTile({
@@ -74,66 +104,80 @@ export function AssetTile({
   waveform?: { peaks: readonly number[]; progress: number };
 } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
-    <button
-      type="button"
+    <CatalogueTileFrame
       {...button}
-      className={`catalogue-tile${selected ? ' is-selected' : ''}`}
+      className={selected ? 'is-selected' : undefined}
       data-kind={kind ?? undefined}
       aria-pressed={selected}
       aria-label={`${title}, ${pack}`}
-    >
-      <span className="catalogue-image">
-        {waveform ? (
-          <Waveform peaks={waveform.peaks} progress={waveform.progress} />
-        ) : image ? (
-          <TileImage key={image} src={image} />
-        ) : (
-          kind && (
-            <span className="catalogue-image-fallback">
-              <CatalogueIcon name={kind} size={40} />
+      title={title}
+      subtitle={pack}
+      media={
+        <>
+          {waveform ? (
+            <CatalogueWaveform peaks={waveform.peaks} progress={waveform.progress} />
+          ) : image ? (
+            <CatalogueTileImage key={image} src={image} />
+          ) : (
+            kind && (
+              <span className="catalogue-image-fallback">
+                <CatalogueIcon name={kind} size={40} />
+              </span>
+            )
+          )}
+          <LicenceBadge kind={licence} />
+          {usedInCount !== undefined && <UsedInBadge count={usedInCount} unit={usedInUnit} />}
+          {selectionMarker && (
+            <span
+              className={`catalogue-selection is-${selectionMarker}`}
+              aria-label={
+                selectionMarker === 'allowed'
+                  ? 'Already allowed'
+                  : selectionMarker === 'selected'
+                    ? 'Selected'
+                    : undefined
+              }
+            >
+              {selectionMarker !== 'empty' && <CatalogueIcon name="check" size={16} />}
             </span>
-          )
-        )}
-        <LicenceBadge kind={licence} />
-
-        {usedInCount !== undefined && <UsedInBadge count={usedInCount} unit={usedInUnit} />}
-        {selectionMarker && (
-          <span
-            className={`catalogue-selection is-${selectionMarker}`}
-            aria-label={
-              selectionMarker === 'allowed'
-                ? 'Already allowed'
-                : selectionMarker === 'selected'
-                  ? 'Selected'
-                  : undefined
-            }
-          >
-            {selectionMarker !== 'empty' && <CatalogueIcon name="check" size={16} />}
-          </span>
-        )}
-      </span>
-      <span className="catalogue-name">{title}</span>
-      <span className="catalogue-pack">{pack}</span>
-    </button>
+          )}
+        </>
+      }
+    />
   );
 }
 
 /** Preview a cached envelope without ever decoding the audio in the browser. */
-function Waveform({ peaks, progress }: { peaks: readonly number[]; progress: number }) {
+export function CatalogueWaveform({
+  peaks,
+  progress = 0,
+  className,
+}: {
+  peaks: readonly number[];
+  progress?: number;
+  className?: string;
+}) {
   const clipId = useId();
-  const bars = 50;
-  const path = Array.from({ length: bars }, (_, index) => {
-    const start = Math.floor((index * peaks.length) / bars);
-    const end = Math.max(start + 1, Math.floor(((index + 1) * peaks.length) / bars));
-    const peak = Math.max(0, ...peaks.slice(start, end).filter(Number.isFinite));
-    const height = Math.max(0.7, Math.min(1, peak) * 20);
-    const x = index * 2 + 1;
-    return `M${x} ${25 - height}V${25 + height}`;
-  }).join(' ');
-  const waveformPath = peaks.some((peak) => Number.isFinite(peak) && peak > 0) ? path : 'M0 25H100';
+  const waveformPath = useMemo(() => {
+    if (!peaks.some((peak) => Number.isFinite(peak) && peak > 0)) return 'M0 25H100';
+    const bars = 50;
+    return Array.from({ length: bars }, (_, index) => {
+      const start = Math.floor((index * peaks.length) / bars);
+      const end = Math.max(start + 1, Math.floor(((index + 1) * peaks.length) / bars));
+      const peak = Math.max(0, ...peaks.slice(start, end).filter(Number.isFinite));
+      const height = Math.max(0.7, Math.min(1, peak) * 20);
+      const x = index * 2 + 1;
+      return `M${x} ${25 - height}V${25 + height}`;
+    }).join(' ');
+  }, [peaks]);
   const played = Number.isFinite(progress) ? Math.max(0, Math.min(1, progress)) : 0;
   return (
-    <svg className="catalogue-waveform" viewBox="0 0 100 50" preserveAspectRatio="none" aria-hidden="true">
+    <svg
+      className={['catalogue-waveform', className].filter(Boolean).join(' ')}
+      viewBox="0 0 100 50"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
       <defs>
         <clipPath id={clipId}>
           <rect width={played * 100} height="50" />

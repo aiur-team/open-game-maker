@@ -27,7 +27,7 @@ export type Asset = {
   license: string;
   rights: { uses: string[]; attribution: string | null };
   aiGenerated: boolean;
-  usedIn: { game: string }[];
+  usedIn: { game: string; file?: string; line?: number }[];
   previews: {
     thumb?: string;
     specimen?: string;

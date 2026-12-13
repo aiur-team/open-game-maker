@@ -55,9 +55,9 @@ export async function newGameSteps(
   await still('world');
   await select('Forest', 'Players');
   await still('players');
-  await select('Solo', 'Adjust');
+  await select('Solo', 'Assets');
   await still('adjust');
-  await button('Next').click(timeout);
+  await button('Skip').click(timeout);
   await heading('Start with').waitFor(timeout);
   await still('summary');
   await button('Next').click(timeout);

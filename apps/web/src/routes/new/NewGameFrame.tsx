@@ -1,57 +1,71 @@
 import type { ReactNode } from 'react';
 
-import { CatalogueIcon, GlassButton, GlassOrb, GlassStepDots } from '../../components/glass';
+import { CatalogueIcon, GlassOrb, GlassStepDots } from '../../components/glass';
 import type { StepKey } from './options';
 
 export function NewGameFrame({
   step,
   index,
   title,
-  drillTitle,
   back,
   finishing,
-  headerAction,
+  assetAdvance,
   footer,
   children,
 }: {
   step: StepKey;
   index: number;
   title: string;
-  drillTitle?: string;
   back(): void;
   finishing: boolean;
-  headerAction?: ReactNode;
+  assetAdvance?: { label: 'Next' | 'Skip'; onClick(): void; disabled: boolean };
   footer?: ReactNode;
   children: ReactNode;
 }) {
-  const canvas = step !== 'sound';
   // The released sequence reserves step 10 for the Logo screen (#2590).
   const stepNumber = step === 'talk' ? 11 : index + 1;
+  const dots = (
+    <GlassStepDots
+      appearance={assetAdvance ? 'new-game' : 'canvas'}
+      step={stepNumber}
+      total={11}
+      tone={step === 'talk' ? 'create' : undefined}
+    />
+  );
+  if (assetAdvance) {
+    return (
+      <section className="new-game-screen new-game-asset-step" data-step={step}>
+        <header className="new-asset-head">
+          <GlassOrb aria-label="Back" onClick={back}>
+            <CatalogueIcon name="back" size={20} />
+          </GlassOrb>
+          <div>
+            <h1>{title}</h1>
+            {dots}
+          </div>
+          <GlassOrb
+            aria-label={assetAdvance.label}
+            tone="info"
+            onClick={assetAdvance.onClick}
+            disabled={assetAdvance.disabled}
+          >
+            <CatalogueIcon name="chevronRight" size={20} />
+          </GlassOrb>
+        </header>
+        {children}
+      </section>
+    );
+  }
   return (
-    <section className="new-game-screen" data-frame={canvas ? 'canvas' : undefined} data-step={step}>
+    <section className="new-game-screen" data-frame="canvas" data-step={step}>
       <header className="new-game-head">
         <div className="new-head-back">
-          {canvas ? (
-            <GlassOrb className="new-back" aria-label="Back" onClick={back} disabled={finishing}>
-              <CatalogueIcon name="back" size={20} />
-            </GlassOrb>
-          ) : (
-            <GlassButton className="new-back" size="sm" onClick={back} disabled={finishing}>
-              Back
-            </GlassButton>
-          )}
+          <GlassOrb className="new-back" aria-label="Back" onClick={back} disabled={finishing}>
+            <CatalogueIcon name="back" size={20} />
+          </GlassOrb>
         </div>
-        <h1>
-          <span className={drillTitle ? 'new-head-root-title' : undefined}>{title}</span>
-          {drillTitle && <span className="new-head-drill-title">{drillTitle}</span>}
-        </h1>
-        <GlassStepDots
-          appearance={canvas ? 'canvas' : 'new-game'}
-          step={stepNumber}
-          total={11}
-          tone={step === 'talk' ? 'create' : undefined}
-        />
-        {headerAction && <div className="new-head-action">{headerAction}</div>}
+        <h1>{title}</h1>
+        {dots}
       </header>
       {children}
       {footer && <footer className="new-game-foot">{footer}</footer>}

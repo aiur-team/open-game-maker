@@ -55,6 +55,8 @@ export type StoredCommand = ChatCommand & {
   // many changes there were. Kept apart from `option_id`, which the poller keeps equal to aiur's answer.
   corrected_option_id?: string;
   corrections?: number;
+  // The draft answer's displayed revision remains stable if Aiur later enriches the request.
+  answer_version?: number;
   answer_origin?: 'player' | 'skip' | 'default' | 'unknown';
 };
 
