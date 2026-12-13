@@ -327,6 +327,12 @@ export const OGM_ENV_NAMES: readonly EnvName[] = [
     doc: 'internal app preview origins (space-separated) that may sign in (optional)',
   },
   { name: 'OGM_ASSETS_ROOT', unit: 'shared', kind: 'path', doc: 'assets-local library root for gm and intake' },
+  {
+    name: 'OGM_FORK_ASSET_HISTORY_DIR',
+    unit: 'gm',
+    kind: 'path',
+    doc: 'private persistent backup directory for fork builds',
+  },
   { name: 'OGM_STATE_DIR', unit: 'intake', kind: 'path', doc: '~/.local/state/ogm (intake status root)' },
   { name: 'GM_SKILLS_DIR', unit: 'gm', kind: 'path', doc: 'platform skill-pack root used by gm skills sync' },
   { name: 'GM_EVENTS_FILE', unit: 'gm', kind: 'path', doc: 'JSONL file gm appends activity events to' },

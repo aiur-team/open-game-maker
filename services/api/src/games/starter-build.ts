@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { cp, mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
-import { creditsDocumentSchema, DesignDocSchema, gameManifestSchema } from '@ogm/contracts';
+import { builtGameManifestSchema, creditsDocumentSchema, DesignDocSchema } from '@ogm/contracts';
 import { AssetsLockSchema } from '@ogm/contracts/assets';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete } from '@ogm/games-host/layout';
@@ -21,7 +21,7 @@ export async function installStarterBuild(
 ): Promise<void> {
   if (!/^[0-9a-f]{40}$/.test(gitSha)) throw new Error('starter_sha_invalid');
   const readJson = async (...path: string[]) => JSON.parse(await readFile(join(source, ...path), 'utf8')) as unknown;
-  const manifest = gameManifestSchema.parse(await readJson('manifest.json'));
+  const manifest = builtGameManifestSchema.parse(await readJson('manifest.json'));
   DesignDocSchema.parse(await readJson('design', 'design.json'));
   creditsDocumentSchema.parse(await readJson('credits.json'));
   // Starter assets must remain relative to their build so the isolated frame can resolve them.
