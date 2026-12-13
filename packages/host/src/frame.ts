@@ -2,18 +2,21 @@ import type { Tier } from '@ogm/contracts/assets';
 import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameManifest } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
+import type { InputProfile } from '@ogm/contracts/input-profile';
 
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
+import { bindControlSet } from './binding.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import {
-  DEFAULT_GAMEPAD_BUTTONS,
   GamepadPoller,
   externalPadBinding,
   externalPadOverride,
   type ExternalGamepadMapping,
-  type GamepadMapping,
+  type GamepadSystemButton,
+  type GamepadSystemInput,
 } from './gamepad.js';
+import { profileFor } from './input-profile.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { ViewportTracker } from './viewport.js';
@@ -52,6 +55,8 @@ export interface GameFrameOptions {
   tier?: Tier;
   capabilities: string[];
   inputMapping?: Partial<RigInputMapping>;
+  inputProfile?: InputProfile;
+  onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
   role: () => Role;
   onReady?: (manifest: GameManifest, marks: [string, number][], startupHold?: boolean) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
@@ -76,6 +81,7 @@ export interface GameFrame {
   iframe: HTMLIFrameElement;
   bridge: HostBridge;
   gamepads: GamepadPoller;
+  inputProfile(): InputProfile;
   overlay: TouchOverlay;
   viewport: ViewportTracker;
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
@@ -301,21 +307,37 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
   });
   overlay.setLoading(true);
-  const gamepads = new GamepadPoller({ onActivity: (at) => overlay.noteGamepadInput(at) });
+  let activeProfile = options.inputProfile ?? profileFor('');
+  const onSystemButton = options.onSystemButton;
+  const gamepads = new GamepadPoller({
+    onActivity: (at) => overlay.noteGamepadInput(at),
+    onSystemButton: onSystemButton && ((button, _playerIndex, input) => onSystemButton(button, input)),
+    onConnection: (pads) => {
+      const next = options.inputProfile ?? profileFor(pads[0]?.id ?? '');
+      if (next.id !== activeProfile.id) {
+        activeProfile = next;
+        updateGamepad(true);
+      }
+    },
+  });
   let controlInputs: GameManifest['inputs'] | undefined;
   let legacySelfControls = false;
   let frameMode = options.mode;
   let controlLayout = 'gameplay';
-  const updateGamepad = (contextChanged = false) => {
-    if (!controlInputs) return;
-    const controls = controlInputs.controls;
-    const selected = controls && Object.hasOwn(controls, controlLayout) ? controls[controlLayout] : undefined;
-    const declaredPause = controlInputs.externalPauseAction;
+  const hostPauseMenu = options.capabilities.includes('host.pause') && options.capabilities.includes('host.menuResume');
+  const updateGamepad = (contextChanged = false): void => {
+    const declaredPause = controlInputs?.externalPauseAction;
     const pauseAction =
-      typeof declaredPause === 'string' && controlInputs.actions[declaredPause] === 'button'
+      typeof declaredPause === 'string' && controlInputs?.actions[declaredPause] === 'button'
         ? declaredPause
         : undefined;
-    const externalMappings = controlInputs.externalGamepadMappings;
+    const externalMappings = controlInputs?.externalGamepadMappings;
+    // An external game can use Start directly when its embedding surface lacks pause and resume.
+    const pause: GamepadSystemInput['button'][] =
+      !hostPauseMenu && (pauseAction || externalMappings) ? [] : [activeProfile.system.pause];
+    if (activeProfile.system.home === 'menu') pause.push('menu');
+    gamepads.setSystemButtons({ pause, back: activeProfile.system.back });
+    if (!controlInputs) return;
     if (externalMappings && typeof externalMappings === 'object' && !Array.isArray(externalMappings)) {
       const layout = (externalMappings as Record<string, unknown>)[controlLayout];
       const actions: GameManifest['inputs']['actions'] = Object.create(null) as GameManifest['inputs']['actions'];
@@ -332,8 +354,9 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
           actions[action] = kind;
           const override =
             overrides && Object.hasOwn(overrides, action) ? externalPadOverride(kind, overrides[action]) : undefined;
-          mapping[action] =
-            pauseAction && action !== pauseAction && override === 'start' ? binding : (override ?? binding);
+          const reserved =
+            (pauseAction && override === 'start') || (onSystemButton && pause.some((key) => key === override));
+          mapping[action] = override && !reserved ? override : binding;
         }
       }
       if (pauseAction) {
@@ -349,44 +372,20 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         if (action !== pauseAction && binding === 'start') delete gamepadMapping[action];
       gamepadMapping[pauseAction] = 'start';
     }
+    const controls = controlInputs.controls;
+    const selected = controls && Object.hasOwn(controls, controlLayout) ? controls[controlLayout] : undefined;
     if (!selected) return gamepads.setMapping(gamepadMapping, controlInputs.actions, contextChanged);
-    const actions: GameManifest['inputs']['actions'] = Object.create(null) as GameManifest['inputs']['actions'];
-    const sticks =
-      selected.layout === 'tap'
-        ? []
-        : [selected.stick, ...(selected.layout === 'two-stick' ? [selected.secondStick] : [])];
-    for (const action of sticks) {
-      if (action && controlInputs.actions[action] === 'stick') actions[action] = 'stick';
+    const { actions, mapping } = bindControlSet({
+      set: selected,
+      actions: controlInputs.actions,
+      profile: activeProfile,
+      explicit: gamepadMapping,
+    });
+    if (pauseAction) {
+      actions[pauseAction] = 'button';
+      mapping[pauseAction] = 'start';
     }
-    /* A floating aim stick's tap action has no on-screen button; a pad still gets a face button for it (#1590). */
-    const tap = selected.layout === 'two-stick' ? selected.secondStickTap : undefined;
-    const buttons: { action: string; icon?: string }[] = [
-      ...selected.buttons,
-      ...(tap && !selected.buttons.some((button) => button.action === tap) ? [{ action: tap }] : []),
-    ];
-    for (const button of buttons) {
-      if (controlInputs.actions[button.action] === 'button') actions[button.action] = 'button';
-    }
-    if (pauseAction) actions[pauseAction] = 'button';
-    const explicit = gamepadMapping ?? {};
-    const bindings = Object.create(null) as GamepadMapping;
-    const used = new Set(buttons.flatMap(({ action }) => (Object.hasOwn(explicit, action) ? [explicit[action]!] : [])));
-    for (const { action, icon } of buttons) {
-      const preferred = icon === 'confirm' ? 'south' : icon === 'back' ? 'east' : undefined;
-      if (!Object.hasOwn(explicit, action) && preferred && !used.has(preferred)) {
-        bindings[action] = preferred;
-        used.add(preferred);
-      }
-    }
-    for (const { action } of buttons) {
-      if (Object.hasOwn(explicit, action) || Object.hasOwn(bindings, action)) continue;
-      const available = DEFAULT_GAMEPAD_BUTTONS.find((button) => !used.has(button));
-      if (available) {
-        bindings[action] = available;
-        used.add(available);
-      }
-    }
-    gamepads.setMapping({ ...bindings, ...explicit }, actions, contextChanged);
+    gamepads.setMapping(mapping, actions, contextChanged, false);
   };
   gamepads.onFrame(sendInputFrame);
   const viewport = new ViewportTracker({
@@ -448,6 +447,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.noteKeyboardInput();
     options.onRawKey?.(code, down);
   });
+  updateGamepad();
   gamepads.setMode(options.mode === 'edit' ? 'edit' : 'play');
   overlay.setEnabled(options.mode === 'play');
   gamepads.start();
@@ -456,6 +456,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     iframe,
     bridge,
     gamepads,
+    inputProfile: () => activeProfile,
     overlay,
     viewport,
     send<T extends HostType>(type: T, payload: HostPayload<T>) {
