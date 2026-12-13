@@ -636,6 +636,15 @@ change stops cleanup for inspection. `--out` selects another
 evidence directory, and `--origin` and `--api` select the app and loopback API origins. The internal QA routes accept
 only the internal token.
 
+## Register an existing game and read mail
+
+Use **Admin → Import a game** to register a game folder in an existing GitHub repository. Enter the folder as
+`games/<slug>` and give the port and absolute checkout path on the server for its daemon. Game listing and repository visibility
+are separate settings. The result shows the game link and the saved daemon details.
+
+Use **Admin → Mail** to read outbox messages visible to your account. **Unopened** filters the list. Open a message
+to read its recipient, sent and opened times, and body. **Mark opened** updates its status.
+
 ## Check interim weekly limits on prod
 
 Admin > Users sets each account’s weekly new-game and edit limits; a blank limit is unlimited. Defaults are two new
