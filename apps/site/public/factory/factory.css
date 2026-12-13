@@ -12,35 +12,6 @@
   font-weight: 100 900;
   font-display: swap;
 }
-.pending-art {
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-weight: 700;
-  overflow: hidden;
-  position: relative;
-}
-.pending-art span {
-  position: relative;
-  z-index: 1;
-}
-.pending-art:before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(110deg, transparent 20%, rgba(255, 255, 255, 0.13) 50%, transparent 80%);
-  animation: pending-sweep 5s ease-in-out infinite;
-}
-@keyframes pending-sweep {
-  0%,
-  20% {
-    transform: translateX(-100%);
-  }
-  70%,
-  100% {
-    transform: translateX(100%);
-  }
-}
 .mold.sel .icon {
   animation: assembly 3s ease-in-out infinite;
 }
