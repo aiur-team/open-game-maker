@@ -648,16 +648,24 @@ async function runViewport(
       if (!observation.stopped) await page.waitForTimeout(3_000);
       const frame = observation.stopped ? null : await page.locator('.game-frame').boundingBox();
       const canTryInput = frame && observation.tapFailed === undefined;
-      const visibleControlBox = async (control: ReturnType<PlayPage['locator']>) => {
-        if (!(await control.isVisible())) return null;
+      const visibleControlBox = async (control: ReturnType<PlayPage['locator']>, required = false) => {
+        if (required) {
+          // The frame sends its gameplay controls to the shell after the play tap.
+          try {
+            await control.waitFor({ state: 'visible', timeout: left(10_000) });
+          } catch (error) {
+            if (!(error instanceof Error) || error.name !== 'TimeoutError') throw error;
+            const starvation = observation.stopped ? undefined : await starved();
+            observation.stopped ??= starvation ?? 'the required mobile move stick is missing';
+            return null;
+          }
+        } else if (!(await control.isVisible())) return null;
         const box = await control.boundingBox({ timeout: left(5_000) });
         if (!box) throw new Error('a mobile control disappeared before input');
         return box;
       };
       const moveStick = page.locator('[data-stick="move"]').first();
-      const stick = canTryInput ? await visibleControlBox(moveStick) : null;
-      if (canTryInput && releaseCheck && observation.expectsStick && !stick)
-        observation.stopped = 'the required mobile move stick is missing';
+      const stick = canTryInput ? await visibleControlBox(moveStick, releaseCheck && observation.expectsStick) : null;
       if (frame && canTryInput && !observation.stopped) {
         const shot = () => page.screenshot({ clip: frame, scale: 'css', timeout: left(20_000 * factor) });
         // The stick moves with the input: measure the game's drawn area only.

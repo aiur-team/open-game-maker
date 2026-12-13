@@ -150,8 +150,8 @@ function facts(deps: AppDeps, game: ReturnType<typeof gameFor>) {
       title: game.title,
       repo: { owner: game.githubOwner, name: game.githubRepo, path: game.githubPath },
       repoVisibility: game.repoVisibility,
-      visibility: game.visibility,
     },
+    visibility: game.visibility,
     daemon: daemon
       ? {
           port: daemon.port,

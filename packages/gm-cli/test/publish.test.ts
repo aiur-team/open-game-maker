@@ -369,7 +369,7 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
         response.end(body);
       };
       if (request.headers['x-ogm-internal'] !== TOKEN) return json(401, '{"error":{"code":"unauthenticated"}}');
-      if (request.method === 'GET' && request.url === '/internal/operator/release-checks')
+      if (request.method === 'GET' && request.url === '/internal/operator/release-checks?rejectedBuildId=build_held')
         return json(
           200,
           JSON.stringify({
@@ -402,9 +402,9 @@ node -e 'const body = process.env.GH_EXECUTOR_PR === process.argv[1] ? "Automati
               id: 'g_blobs',
               slug: 'blobs',
               title: 'Blobs',
-              visibility: gameVisibility,
               repo: { owner: 'o', name: 'games', path: 'games/blobs' },
             },
+            visibility: gameVisibility,
             daemon: { port: 4011, checkoutPath: checkout, unit: 'ogm-aiur@blobs.service', status: 'running' },
             branch: { id: 'b_main', name: 'main', latestBuildId: null },
             build: null,

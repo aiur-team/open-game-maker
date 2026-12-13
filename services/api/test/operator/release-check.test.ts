@@ -1,6 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
@@ -119,6 +119,17 @@ it('serves the last release while a broken build is checked, then restores it if
   expect(await (await app.request(`${operator}/release-checks`, { headers })).json()).toMatchObject({
     candidates: [{ buildId: next.buildId }],
   });
+  const entry = join(deps.config.gamesRoot, ids.game, next.buildId, 'index.html');
+  const savedEntry = `${entry}.saved`;
+  renameSync(entry, savedEntry);
+  const lostArtifact = await verdict(next.buildId, 'passed');
+  expect(lostArtifact.status).toBe(200);
+  expect(await lostArtifact.json()).toMatchObject({ publishResult: 'pending' });
+  expect(await (await app.request(`${operator}/release-checks`, { headers })).json()).toMatchObject({
+    candidates: [{ buildId: next.buildId, designRev: headRev(), playPassed: false }],
+    rejected: [{ buildId: bad.buildId }],
+  });
+  renameSync(savedEntry, entry);
   expect(await live()).toEqual(first);
   expect(await (await verdict(next.buildId, 'passed')).json()).toMatchObject({ publishResult: 'published' });
   expect(await reviewGaps()).toContain(next.buildId);

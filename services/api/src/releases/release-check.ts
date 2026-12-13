@@ -12,6 +12,7 @@ import {
   candidateRevisionFailed,
   failedCandidateRevisionPrefix,
   failedReleasePrefix,
+  invalidateReleasePass,
   passedReleaseRevision,
   promotionRefused,
   failedReleaseSnapshotPrefix,
@@ -382,6 +383,25 @@ export async function applyReleaseCheck(
     updatePublishResult(deps, buildId, 'published');
     return { publishResult: 'published', buildId, releaseId: released.id };
   } catch (error) {
+    if (error instanceof ReleaseError && error.code === 'artifact_missing') {
+      return deps.sqlite
+        .transaction((): Outcome => {
+          const nowLive = currentRelease(deps, gameId);
+          if (nowLive?.buildId === buildId && nowLive.designRev === designRev) {
+            updatePublishResult(deps, buildId, 'published');
+            return { publishResult: 'published', buildId, releaseId: nowLive.id };
+          }
+          const currentBranch = requireGameBranch(deps, gameId, build.branchId);
+          if (currentBranch.latestBuildId !== buildId) {
+            updatePublishResult(deps, buildId, 'skipped');
+            return { publishResult: 'skipped', buildId };
+          }
+          // Let scoped play verify the missing file before rejecting the candidate.
+          if (currentBranch.headRev === designRev) invalidateReleasePass(deps, buildId, designRev);
+          return { publishResult: 'pending', buildId };
+        })
+        .immediate();
+    }
     if (error instanceof ReleaseError && error.code === 'pointer_moved') {
       const nowLive = currentRelease(deps, gameId);
       if (nowLive?.buildId === buildId && nowLive.designRev === designRev) {

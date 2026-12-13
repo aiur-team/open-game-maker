@@ -219,9 +219,9 @@ async function readFacts(api: string, token: string, slug: string): Promise<Fact
       id?: string;
       slug?: string | null;
       repoVisibility?: 'public' | 'private' | null;
-      visibility?: 'listed' | 'private' | null;
       repo?: { path?: string | null; owner?: string | null; name?: string | null };
     };
+    visibility?: 'listed' | 'private';
     daemon?: { checkoutPath?: string | null } | null;
     latestPrototypeReview?: { sha?: string } | null;
     build?: { gitSha?: string } | null;
@@ -242,7 +242,7 @@ async function readFacts(api: string, token: string, slug: string): Promise<Fact
     slug: answer.game?.slug || slug,
     repoPath,
     repoVisibility: answer.game?.repoVisibility === 'private' ? 'private' : 'public',
-    listed: answer.game?.visibility === 'listed',
+    listed: answer.visibility === 'listed',
     checkout: answer.daemon?.checkoutPath ?? '',
     repo: { owner: answer.game?.repo?.owner ?? '', name: answer.game?.repo?.name ?? '' },
     lastReviewedSha: answer.latestPrototypeReview?.sha ?? null,

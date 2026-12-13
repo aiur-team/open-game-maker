@@ -273,7 +273,8 @@ describe('operator publish', () => {
     });
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({
-      game: { id: ids.game, slug: 'castle-game', visibility: 'listed', repo: { path: 'games/castle-game' } },
+      game: { id: ids.game, slug: 'castle-game', repo: { path: 'games/castle-game' } },
+      visibility: 'listed',
       daemon: null,
       branch: { name: 'main', latestBuildId: null },
       build: null,

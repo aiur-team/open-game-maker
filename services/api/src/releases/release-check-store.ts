@@ -49,6 +49,13 @@ export function recordReleasePass(deps: AppDeps, buildId: string, designRev: num
     .immediate();
 }
 
+export function invalidateReleasePass(deps: AppDeps, buildId: string, designRev: number): void {
+  const cleared = deps.sqlite
+    .prepare('DELETE FROM app_meta WHERE key = ? AND value = ?')
+    .run(passedRevisionPrefix + buildId, String(designRev));
+  if (cleared.changes > 0) recordReleaseCheck(deps, buildId, 'pending');
+}
+
 export function promotionRefused(deps: AppDeps, buildId: string, designRev: number): boolean {
   return !!deps.sqlite
     .prepare('SELECT 1 FROM app_meta WHERE key = ?')
