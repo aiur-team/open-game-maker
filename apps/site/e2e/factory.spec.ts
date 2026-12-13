@@ -93,9 +93,9 @@ test('built factory loads artwork, switches orientation, and loops the conveyor'
   expect(offset).toBeLessThan(1);
 });
 
-for (const { width, height, editorWidth } of [
-  { width: 390, height: 844, editorWidth: 156 },
-  { width: 1440, height: 900, editorWidth: 195 },
+for (const { width, height, editorWidth, reviewDefault } of [
+  { width: 390, height: 844, editorWidth: 156, reviewDefault: 'v' },
+  { width: 1440, height: 900, editorWidth: 195, reviewDefault: 'h' },
 ]) {
   test(`the approved canvas sections and artwork render at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -128,6 +128,43 @@ for (const { width, height, editorWidth } of [
       for (const image of await images.all()) {
         await image.scrollIntoViewIfNeeded();
         await expect.poll(() => image.evaluate((img) => (img as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+      }
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+  });
+
+  test(`continuous review shows both capture orientations at ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`${origin}/?still`, { waitUntil: 'domcontentloaded' });
+    const review = page.locator('#review');
+    await expect(review.locator('button[aria-pressed="true"]')).toHaveAttribute('data-set', reviewDefault);
+    await expect(review.locator('.set:visible')).toHaveAttribute('id', `set-${reviewDefault}`);
+    for (const { set, name, ratio } of [
+      { set: 'h', name: 'Horizontal', ratio: 16 / 9 },
+      { set: 'v', name: 'Vertical', ratio: 9 / 16 },
+    ]) {
+      const toggle = review.getByRole('button', { name });
+      await toggle.click();
+      await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+      const images = review.locator(`#set-${set}:visible .art img`);
+      await expect(images).toHaveCount(3);
+      const captures = await images.evaluateAll(async (elements: HTMLImageElement[]) => {
+        const loaded = [];
+        for (const image of elements) {
+          image.scrollIntoView({ block: 'center', behavior: 'instant' });
+          await image.decode();
+          loaded.push({
+            alt: image.alt,
+            source: image.naturalWidth / image.naturalHeight,
+            rendered: image.clientWidth / image.clientHeight,
+          });
+        }
+        return loaded;
+      });
+      for (const capture of captures) {
+        expect(capture.alt).toMatch(/\S/);
+        expect(capture.source).toBeCloseTo(ratio, 2);
+        expect(Math.abs(capture.rendered - ratio)).toBeLessThan(0.02);
       }
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);

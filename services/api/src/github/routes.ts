@@ -34,11 +34,10 @@ const routes = new Hono<ApiBindings>()
   .get('/github/connection', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     const deps = c.get('deps');
-    const connection = deps.db
-      .select({ login: schema.githubConnections.login, installationId: schema.githubConnections.installationId })
-      .from(schema.githubConnections)
-      .where(eq(schema.githubConnections.userId, principal.userId))
-      .get();
+    const connections = schema.githubConnections;
+    const forUser = eq(connections.userId, principal.userId);
+    const readConnection = () => deps.db.select().from(connections).where(forUser).get();
+    const connection = readConnection();
     if (!connection) return c.json({ connected: false });
 
     // A stored row goes stale when the App is uninstalled or access is revoked, and a renamed account keeps the
@@ -46,30 +45,39 @@ const routes = new Hono<ApiBindings>()
     const lookup = deps.registry.githubInstallations;
     if (!lookup) return c.json({ connected: true, login: connection.login });
 
-    let login: string | null;
+    let login: string | null | undefined;
     try {
       login = await lookup.revalidate(connection.installationId);
     } catch (error) {
       // A GitHub or commit-service outage must not read as "you disconnected": report the stored connection.
       deps.log({ event: 'github-connection-revalidate-failed', error: (error as Error).message });
-      return c.json({ connected: true, login: connection.login });
     }
-    if (login === null) {
-      deps.db.delete(schema.githubConnections).where(eq(schema.githubConnections.userId, principal.userId)).run();
-      return c.json({ connected: false });
+    if (login !== undefined && login !== connection.login) {
+      // The creator may have reconnected while GitHub checked the old installation.
+      const checkedConnection = and(
+        forUser,
+        eq(connections.installationId, connection.installationId),
+        eq(connections.connectedAt, connection.connectedAt),
+      );
+      if (login === null) deps.db.delete(connections).where(checkedConnection).run();
+      else
+        deps.db
+          .update(connections)
+          .set({ login })
+          .where(and(checkedConnection, eq(connections.login, connection.login)))
+          .run();
     }
-    if (login !== connection.login) {
-      deps.db
-        .update(schema.githubConnections)
-        .set({ login })
-        .where(eq(schema.githubConnections.userId, principal.userId))
-        .run();
-    }
-    return c.json({ connected: true, login });
+    const current = readConnection();
+    return c.json(current ? { connected: true, login: current.login } : { connected: false });
   })
   .post('/github/connect', async (c) => {
     const principal = requirePrincipal(c, ['user']);
     requireAuthorization(authorize(actorFromPrincipal(principal), 'game.create', {}));
+    // Check the client session against the authenticated principal before spending the OAuth code.
+    const expectedUserId = c.req.header('x-ogm-expected-user-id');
+    if (expectedUserId !== undefined && expectedUserId !== principal.userId) {
+      throw new HttpError(409, 'github_account_changed');
+    }
     const { installationId, code } = await parseBody(c, connectBody);
     const deps = c.get('deps');
     const lookup = deps.registry.githubInstallations;

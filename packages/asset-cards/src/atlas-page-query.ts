@@ -12,7 +12,36 @@ export function queryAtlasPage(
   includeTotal: boolean,
   allowedRows?: number[],
   excludedRows: number[] = [],
+  sort?: 'az' | 'za',
 ): { rows: AtlasRow[]; total: number } {
+  if (sort) {
+    const where = [
+      ...(match ? ['s.row_id IN (SELECT rowid FROM sprites_fts WHERE sprites_fts MATCH ?)'] : []),
+      ...(allowedRows ? ['s.row_id IN (SELECT value FROM json_each(?))'] : []),
+      ...(excludedRows.length ? ['s.row_id NOT IN (SELECT value FROM json_each(?))'] : []),
+    ];
+    const args = [
+      ...(match ? [match] : []),
+      ...(allowedRows ? [JSON.stringify(allowedRows)] : []),
+      ...(excludedRows.length ? [JSON.stringify(excludedRows)] : []),
+    ];
+    const filter = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const direction = sort === 'az' ? 'ASC' : 'DESC';
+    const rows = db
+      .prepare(
+        `SELECT s.row_id AS rowId, s.caption, s.subject FROM sprites s ${filter}
+       ORDER BY s.caption COLLATE NOCASE ${direction}, s.row_id LIMIT ? OFFSET ?`,
+      )
+      .all(...args, limit, Math.max(0, after)) as AtlasRow[];
+    const total = includeTotal
+      ? allowedRows || excludedRows.length
+        ? Number(
+            (db.prepare(`SELECT count(*) AS count FROM sprites s ${filter}`).get(...args) as { count: number }).count,
+          )
+        : countAtlasMatches(db, realpathSync(databasePath), match)
+      : 0;
+    return { rows, total };
+  }
   if (allowedRows !== undefined && excludedRows.length) {
     const excluded = new Set(excludedRows);
     allowedRows = allowedRows.filter((row) => !excluded.has(row));

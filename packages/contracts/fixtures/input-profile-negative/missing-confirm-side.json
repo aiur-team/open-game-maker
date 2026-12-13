@@ -1,0 +1,66 @@
+{
+  "v": 1,
+  "id": "miyoo-mini-flip",
+  "name": "Miyoo Mini Flip",
+  "match": {
+    "exportTarget": "miyoo-mini"
+  },
+  "source": {
+    "kind": "evdev",
+    "device": "/dev/input/event0",
+    "keys": {
+      "103": "up",
+      "108": "down",
+      "105": "left",
+      "106": "right",
+      "57": "east",
+      "42": "north",
+      "56": "west",
+      "18": "l1",
+      "20": "r1",
+      "15": "l2",
+      "14": "r2",
+      "97": "select",
+      "28": "start",
+      "1": "menu"
+    }
+  },
+  "controls": {
+    "physical": true,
+    "touch": false,
+    "sticks": 0,
+    "analogTriggers": false,
+    "buttons": [
+      "east",
+      "west",
+      "north",
+      "l1",
+      "r1",
+      "l2",
+      "r2",
+      "select",
+      "start",
+      "up",
+      "down",
+      "left",
+      "right",
+      "menu"
+    ]
+  },
+  "faceLabels": {
+    "south": "B",
+    "east": "A",
+    "west": "Y",
+    "north": "X"
+  },
+  "confirm": "east",
+  "system": {
+    "pause": "start",
+    "home": "menu",
+    "back": "select"
+  },
+  "screen": {
+    "w": 752,
+    "h": 560
+  }
+}

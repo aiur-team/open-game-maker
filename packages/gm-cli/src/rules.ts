@@ -15,7 +15,8 @@ export type RefusalRule =
   | 'sha-mismatch'
   | 'name-collision'
   | 'unknown-id'
-  | 'unlisted';
+  | 'unlisted'
+  | 'export';
 
 export type Refusal = { code: 'rights'; rule: RefusalRule; id: string; detail: string; path?: string };
 export type LockRights = LockEntry['rights'];

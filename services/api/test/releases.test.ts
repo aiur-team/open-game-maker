@@ -18,9 +18,37 @@ import {
   sha,
 } from './release-fixtures.js';
 import { insertBranch } from '../src/design/store.js';
+import { X } from './admin-fixture.js';
 import { asUser, installUsers, JOB_SECRET, makeApp } from './helpers.js';
 
 describe('release routes', () => {
+  it('includes the live release and version in admin oversight after publishing', async () => {
+    const { deps, source } = setup();
+    insertBuild(deps, source);
+    deps.sqlite.prepare('UPDATE branches SET latest_build_id = ? WHERE id = ?').run(ids.build, ids.main);
+    installUsers(deps, [X.admin]);
+    const { app } = await makeApp(deps);
+    const adminGames = async () => {
+      const response = await app.request('/api/v1/admin/games?includeDelisted=1', {
+        headers: asUser(X.admin.userId),
+      });
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+
+    expect(await adminGames()).toMatchObject({
+      games: [{ id: ids.game, publishedReleaseId: null, publishedVersion: null }],
+    });
+
+    const response = await publish(app);
+    expect(response.status).toBe(201);
+    const release = (await response.json()) as { id: string; version: string };
+    expect(release).toMatchObject({ id: expect.any(String), version: expect.any(String) });
+    expect(await adminGames()).toMatchObject({
+      games: [{ id: ids.game, publishedReleaseId: release.id, publishedVersion: release.version }],
+    });
+  });
+
   it('lets another account retrieve the published build but not an unpublished design', async () => {
     const { deps, source } = setup();
     insertBuild(deps, source);

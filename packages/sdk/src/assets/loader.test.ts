@@ -464,6 +464,26 @@ describe('AssetLoader', () => {
     expect(() => loader.resolve('castle/tower-alt')).toThrow('low → mobile → desktop → *');
   });
 
+  it('uses Mini or shared files on the Mini tier', async () => {
+    const miniManifest = structuredClone(manifest);
+    miniManifest.tiers.push('mini');
+    miniManifest.files['sound-mini.mp3'] = { bytes: 4, decoders: [] };
+    miniManifest.assets['audio/mini-theme'] = {
+      file: { mini: 'sound-mini.mp3', '*': 'sound.ogg' },
+      license: { id: 'CC0-1.0', use: 'any' },
+    };
+    const loader = new AssetLoader({
+      manifestUrl: 'https://game.test/assets/manifest.json',
+      tier: 'mini',
+      fetch: fetchFor(miniManifest),
+    });
+    await loader.load();
+
+    expect(loader.resolve('audio/mini-theme').file).toBe('sound-mini.mp3');
+    expect(loader.resolve('audio/theme').file).toBe('sound.ogg');
+    expect(() => loader.resolve('monsters/yeti')).toThrow(AssetUnavailable);
+  });
+
   it('returns independent hierarchies for named and whole-model assets', async () => {
     const root = new Group();
     const child = new Mesh();

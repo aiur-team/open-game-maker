@@ -1,0 +1,20 @@
+{
+  "exportId": "exp_01JF8Z9C3E5G7J9K1M3N5P7Q9R",
+  "gameId": "g_3f8a2c1e-9b4d-4e7a-8c21-5d6e7f8a9b0c",
+  "buildId": "build_01JF8Z6Q3W5Y7A9C1E3G5J7K9M",
+  "releaseId": "rel_01JF8Z7B2D4F6H8K0M2P4R6T8V",
+  "releaseSeq": 3,
+  "version": "1.2.0",
+  "target": "miyoo-mini",
+  "mode": "shareable",
+  "firmware": "spruce",
+  "playerVersion": "0.3.1",
+  "url": "http://127.0.0.1:43180/api/v1/games/g_3f8a2c1e-9b4d-4e7a-8c21-5d6e7f8a9b0c/exports/exp_01JF8Z9C3E5G7J9K1M3N5P7Q9R/download",
+  "fileName": "pocket-dash-1.2.0-spruce-personal.zip",
+  "sha256": "e7f6c011776e8db7cd330b54174fd76f7d0216b612387a5ffcfb81e6f0919683",
+  "sizeBytes": 3729408,
+  "includesPairing": true,
+  "reused": false,
+  "createdAt": "2026-12-14T18:00:03Z",
+  "expiresAt": "2026-12-15T18:00:03Z"
+}
