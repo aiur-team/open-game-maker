@@ -1,18 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 
-import type {
-  CreditsDocument,
-  GameManifest,
-  PlayerSettings,
-  SaveData,
-  SaveListQuery,
-  SaveSlot,
+import {
+  isSaveBytes,
+  type CreditsDocument,
+  type GameManifest,
+  type PlayerSettings,
+  type SaveData,
+  type SaveListQuery,
+  type SaveSlot,
 } from '@ogm/contracts/browser';
 
 import {
   getOptionalSaves,
   getSave,
   putSave,
+  saveReason,
   type OptionalCapability,
   type SaveContext,
 } from '../../features/editor/api';
@@ -232,6 +234,7 @@ export function PlatformHud({
   const saveContextRef = useRef(saveContext);
   const saveQueueRef = useRef(Promise.resolve());
   const deferSaveWriteRef = useRef<((persist: () => Promise<void>) => Promise<void>) | undefined>(undefined);
+  const manualRestoreFrame = useRef<GameFrameController>(undefined);
   const saveRefreshRef = useRef(0);
   slotsRef.current = slots;
   selectedSlotRef.current = selectedSlot;
@@ -285,6 +288,13 @@ export function PlatformHud({
     const stopSave =
       (savesAvailable || (saves && saveApi.localFirst)) && !saveWritesDisabled
         ? frame.onSaveWrite((payload) => {
+            // The correlated manual restore persists migrations. A standalone receipt can arrive afterward.
+            if (
+              manualRestoreFrame.current === frame &&
+              isSaveBytes(payload.data) &&
+              saveReason(payload) === 'migration'
+            )
+              return;
             const selected = selectedSlotRef.current;
             const context = saveContextRef.current;
             const persist = () =>
@@ -425,6 +435,7 @@ export function PlatformHud({
     const transaction = saveQueueRef.current.then(async () => {
       const save = await saveApi.read(gameId, selectedSlot);
       restoreAttempted = true;
+      manualRestoreFrame.current = frame;
       const restored = await frame.restoreSave(save);
       restoreCompleted = true;
       await saveApi.confirmRead?.(selectedSlot);
@@ -432,7 +443,11 @@ export function PlatformHud({
       if (!latest.available) throw new Error('saves unavailable');
       const migrated = restored.saveSchemaVersion !== save.saveSchemaVersion || slot?.status === 'needs_migration';
       const restoredWrite = migrated ? { ...restored, reason: 'migration' } : restored;
-      await storeSaveWrite(gameId, 'auto', restoredWrite, latest.value.slots, saveApi.write, saveContextRef.current);
+      const autoWrite =
+        migrated && selectedSlot !== 'auto' && isSaveBytes(restored.data)
+          ? { ...restored, reason: 'checkpoint' }
+          : restoredWrite;
+      await storeSaveWrite(gameId, 'auto', autoWrite, latest.value.slots, saveApi.write, saveContextRef.current);
       if (migrated && selectedSlot !== 'auto')
         await storeSaveWrite(
           gameId,

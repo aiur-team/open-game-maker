@@ -758,58 +758,57 @@ export class SaveClient<S> {
   /** Read a retained revision without changing the head or authorizing an overwrite. */
   async loadRevision(slotId: SaveSlotId, revision: number): Promise<SaveData<S>> {
     if (!Number.isSafeInteger(revision) || revision <= 0) throw new Error('invalid save revision');
+    return (await this.readCloudSave(slotId, revision)).save;
+  }
+
+  private async readCloudSave(
+    slotId: SaveSlotId,
+    revision?: number,
+  ): Promise<{ save: SaveData<S>; revisionHeader: string | null }> {
+    const { options, fetcher } = this.cloud;
+    const query = revision === undefined ? '' : `?revision=${revision}`;
     const { response, bytes } = await this.withDeadline(async (signal) => {
-      const response = await this.cloud.fetcher(
-        `${this.cloud.options.baseUrl}${savesPath(this.cloud.options.gameId, slotId)}?revision=${revision}`,
-        { headers: { 'x-save-user': this.cloud.options.userId, 'x-save-branch': this.cloud.options.branchId }, signal },
-      );
+      const response = await fetcher(`${options.baseUrl}${savesPath(options.gameId, slotId)}${query}`, {
+        headers: { 'x-save-user': options.userId, 'x-save-branch': options.branchId },
+        signal,
+      });
       if (!response.ok) throw new Error(`save load failed with ${response.status}`);
       return { response, bytes: new Uint8Array(await response.arrayBuffer()) };
     }, SAVE_TRANSFER_TIMEOUT_MS);
-    if (response.headers.get('x-save-format') !== 'ogm-imported-v1') return decodeJson<S>(bytes);
-    const bundle = await unpackImportedSave(bytes);
-    if (String(bundle.saveSchemaVersion) !== response.headers.get('x-save-schema'))
-      throw new Error('save schema mismatch');
-    return { saveSchemaVersion: bundle.saveSchemaVersion, data: bytes as S };
+    let save: SaveData<S>;
+    if (response.headers.get('x-save-format') === 'ogm-imported-v1') {
+      const bundle = await unpackImportedSave(bytes);
+      if (String(bundle.saveSchemaVersion) !== response.headers.get('x-save-schema'))
+        throw new Error('save schema mismatch');
+      save = { saveSchemaVersion: bundle.saveSchemaVersion, data: bytes as S };
+    } else save = decodeJson<S>(bytes);
+    return { save, revisionHeader: response.headers.get('x-save-revision') };
   }
 
   async load(slotId: SaveSlotId, context: LoadContext<S>): Promise<LoadResult<S>> {
     if (this.settings.mode === 'local') return this.loadPortable(this.settings, slotId, context);
+    const { options, fetcher } = this.cloud;
     const query = new URLSearchParams({ schema: String(context.schema) });
     if (context.migratesFrom !== undefined) query.set('migratesFrom', String(context.migratesFrom));
-    const listResponse = await this.cloud.fetcher(
-      `${this.cloud.options.baseUrl}${savesPath(this.cloud.options.gameId)}?${query}`,
-      {
-        headers: { 'x-save-user': this.cloud.options.userId },
-      },
-    );
-    if (!listResponse.ok) throw new Error(`save list failed with ${listResponse.status}`);
-    const listed = (await listResponse.json()) as { slots: ListedSlot[] };
+    const listed = await this.withDeadline(async (signal) => {
+      const response = await fetcher(`${options.baseUrl}${savesPath(options.gameId)}?${query}`, {
+        headers: { 'x-save-user': options.userId },
+        signal,
+      });
+      if (!response.ok) throw new Error(`save list failed with ${response.status}`);
+      return (await response.json()) as { slots: ListedSlot[] };
+    });
     const slot = listed.slots.find((candidate) => candidate.slotId === slotId);
     if (!slot) return { status: 'empty' };
     if (slot.status === 'unsupported_old' || slot.status === 'incompatible_after_rollback') {
       return { status: slot.status, olderCompatible: slot.olderCompatible };
     }
 
-    const saveResponse = await this.cloud.fetcher(
-      `${this.cloud.options.baseUrl}${savesPath(this.cloud.options.gameId, slotId)}`,
-      {
-        headers: { 'x-save-user': this.cloud.options.userId, 'x-save-branch': this.cloud.options.branchId },
-      },
-    );
-    if (!saveResponse.ok) throw new Error(`save load failed with ${saveResponse.status}`);
-    const bytes = new Uint8Array(await saveResponse.arrayBuffer());
-    const revision = Number(saveResponse.headers.get('x-save-revision') ?? slot.headRevision);
+    const { save, revisionHeader } = await this.readCloudSave(slotId);
+    const revision = Number(revisionHeader ?? slot.headRevision);
     if (!Number.isSafeInteger(revision) || revision <= 0) throw new Error('invalid save revision');
-    let save: SaveData<unknown>;
-    if (saveResponse.headers.get('x-save-format') === 'ogm-imported-v1') {
-      const bundle = await unpackImportedSave(bytes);
-      if (String(bundle.saveSchemaVersion) !== saveResponse.headers.get('x-save-schema'))
-        throw new Error('save schema mismatch');
-      save = { saveSchemaVersion: bundle.saveSchemaVersion, data: bytes };
-    } else save = decodeJson<unknown>(bytes);
     if (save.saveSchemaVersion === context.schema) {
-      return { status: 'ok', save: save as SaveData<S>, revision };
+      return { status: 'ok', save, revision };
     }
     if (save.saveSchemaVersion !== context.migratesFrom || !context.migrate) {
       return {

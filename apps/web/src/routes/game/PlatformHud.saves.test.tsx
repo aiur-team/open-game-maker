@@ -104,43 +104,52 @@ describe('PlatformHud manual saves', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it.each(['needs_migration', 'ok'])('persists a manually migrated save when the slot status is %s', async (status) => {
-    const test = frameHarness();
-    const old = { saveSchemaVersion: 1, data: { level: 2 } };
-    const migrated = { saveSchemaVersion: 2, data: { level: 2 } };
-    vi.mocked(test.frame.restoreSave).mockResolvedValue(migrated);
-    const write = vi.fn().mockResolvedValue(undefined);
-    const slots = [
-      { slotId: 'auto', headRevision: 3, status },
-      { slotId: '1', headRevision: 7, status },
-    ] as SaveSlot[];
-    render(
-      <PlatformHud
-        build="draft"
-        frame={test.frame}
-        gameId="game"
-        paused
-        saveContext={saveContext}
-        saves
-        manualSaveSlots
-        onResume={vi.fn()}
-        saveApi={{
-          list: vi.fn().mockResolvedValue({ available: true, value: { slots } }),
-          read: vi.fn().mockResolvedValue(old),
-          write,
-        }}
-      />,
-    );
-    await openSettingsSection('Saves');
-    fireEvent.click(await screen.findByRole('button', { name: /Save slot 1/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Load' }));
-    await waitFor(() =>
-      expect(write).toHaveBeenCalledWith('game', 'auto', { ...migrated, reason: 'migration' }, 3, saveContext),
-    );
-    await waitFor(() =>
-      expect(write).toHaveBeenCalledWith('game', '1', { ...migrated, reason: 'migration' }, 7, saveContext),
-    );
-  });
+  it.each([
+    { kind: 'JSON', status: 'needs_migration', data: { level: 2 }, autoReason: 'migration' },
+    { kind: 'JSON', status: 'ok', data: { level: 2 }, autoReason: 'migration' },
+    { kind: 'imported', status: 'needs_migration', data: new Uint8Array([2]), autoReason: 'checkpoint' },
+  ])(
+    'persists a manually migrated $kind save when the slot status is $status',
+    async ({ kind, status, data, autoReason }) => {
+      const test = frameHarness();
+      const old = { saveSchemaVersion: 1, data };
+      const migrated = { saveSchemaVersion: 2, data };
+      vi.mocked(test.frame.restoreSave).mockResolvedValue(migrated);
+      const write = vi.fn().mockResolvedValue(undefined);
+      const onResume = vi.fn();
+      const slots = [
+        { slotId: 'auto', headRevision: 3, status },
+        { slotId: '1', headRevision: 7, status },
+      ] as SaveSlot[];
+      render(
+        <PlatformHud
+          build="draft"
+          frame={test.frame}
+          gameId="game"
+          paused
+          saveContext={saveContext}
+          saves
+          manualSaveSlots
+          onResume={onResume}
+          saveApi={{
+            list: vi.fn().mockResolvedValue({ available: true, value: { slots } }),
+            read: vi.fn().mockResolvedValue(old),
+            write,
+          }}
+        />,
+      );
+      await openSettingsSection('Saves');
+      fireEvent.click(await screen.findByRole('button', { name: /Save slot 1/ }));
+      fireEvent.click(screen.getByRole('button', { name: 'Load' }));
+      await waitFor(() => expect(onResume).toHaveBeenCalledOnce());
+      expect(write).toHaveBeenCalledWith('game', 'auto', { ...migrated, reason: autoReason }, 3, saveContext);
+      expect(write).toHaveBeenCalledWith('game', '1', { ...migrated, reason: 'migration' }, 7, saveContext);
+      if (kind === 'imported') {
+        await act(async () => test.saveWrite({ ...migrated, reason: 'migration' }));
+        expect(write).toHaveBeenCalledTimes(2);
+      }
+    },
+  );
 
   it('discards a migration emitted while manual restore confirmation fails', async () => {
     const test = frameHarness();

@@ -40,6 +40,59 @@ it.each(['request', 'body'] as const)('bounds a stalled retained-revision %s', a
   }
 });
 
+it.each([
+  ['list', 'request', 'timeout'],
+  ['list', 'body', 'timeout'],
+  ['head', 'request', 'timeout'],
+  ['head', 'body', 'timeout'],
+  ['head', 'body', 'dispose'],
+] as const)('interrupts a stalled current save %s %s on %s', async (stage, stall, interrupt) => {
+  const name = `save-head-deadline-${crypto.randomUUID()}`;
+  const outbox = await Outbox.open(name);
+  let notifyStarted!: (signal: AbortSignal | undefined) => void;
+  const started = new Promise<AbortSignal | undefined>((resolve) => {
+    notifyStarted = resolve;
+  });
+  const client = new SaveClient({
+    baseUrl: '/api/v1',
+    userId: 'u_one',
+    gameId: 'g_one',
+    deviceId: 'device_one',
+    tabId: 'tab_one',
+    branchId: 'main',
+    buildId: 'build_one',
+    outbox,
+    onlineTarget: new EventTarget(),
+    requestTimeoutMs: 20,
+    fetch: async (path, init) => {
+      if (stage === 'head' && String(path).includes('?schema=')) {
+        return Response.json({ slots: [{ slotId: 'auto', headRevision: 1, status: 'ok', olderCompatible: [] }] });
+      }
+      notifyStarted(init?.signal ?? undefined);
+      if (stall === 'request') return new Promise<Response>(() => undefined);
+      return new Response(new ReadableStream({ start: () => undefined }));
+    },
+  });
+  vi.useFakeTimers();
+  try {
+    let outcome = 'pending';
+    void client.load('auto', { schema: 1 }).then(
+      () => (outcome = 'resolved'),
+      (error: Error) => (outcome = error.message),
+    );
+    const signal = await started;
+    if (interrupt === 'dispose') client.dispose();
+    await vi.advanceTimersByTimeAsync(interrupt === 'timeout' ? 30 : 0);
+    expect(outcome).toBe(`save request ${interrupt === 'timeout' ? 'timed out' : 'aborted'}`);
+    expect(signal?.aborted).toBe(true);
+  } finally {
+    client.dispose();
+    vi.useRealTimers();
+    outbox.close();
+    await Outbox.deleteDatabase(name);
+  }
+});
+
 it.each(['upload', 'retained revision'] as const)(
   'allows an imported %s to finish after the JSON deadline',
   async (kind) => {
