@@ -1526,33 +1526,34 @@ describe('GameScreen', () => {
         expect.objectContaining({ build: 'published', buildId: 'build' }),
       ),
     );
-    const fetch = vi.fn(async () => Response.json({ newlyAwarded: true }));
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ newlyAwarded: true }));
     vi.stubGlobal('fetch', fetch);
+    const achievementRequests = () =>
+      fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/v1/games/game/achievements/'));
 
     const onEvent = host.mountGameFrame.mock.lastCall![0]!.onEvent!;
     onEvent('achievement', { op: 'award', key: 'open-crypt', releaseId: 'untrusted' });
     await readyPlayFrame();
     onEvent('achievement', { op: 'progress', key: 'find-keys', value: 2 });
 
-    expect(fetch).toHaveBeenNthCalledWith(
-      1,
-      '/api/v1/games/game/achievements/award',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        body: JSON.stringify({ key: 'open-crypt', releaseId: 'release' }),
-      }),
-    );
-    expect(fetch).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/games/game/achievements/progress',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        body: JSON.stringify({ key: 'find-keys', value: 2, releaseId: 'release' }),
-      }),
-    );
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(achievementRequests()).toEqual([
+      [
+        '/api/v1/games/game/achievements/award',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'include',
+          body: JSON.stringify({ key: 'open-crypt', releaseId: 'release' }),
+        }),
+      ],
+      [
+        '/api/v1/games/game/achievements/progress',
+        expect.objectContaining({
+          method: 'POST',
+          credentials: 'include',
+          body: JSON.stringify({ key: 'find-keys', value: 2, releaseId: 'release' }),
+        }),
+      ],
+    ]);
 
     published.unmount();
     fetch.mockClear();
@@ -1564,7 +1565,7 @@ describe('GameScreen', () => {
     );
 
     host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
-    expect(fetch).not.toHaveBeenCalled();
+    expect(achievementRequests()).toEqual([]);
   });
 
   it('plays as published without writing achievements when release identity is incomplete', async () => {

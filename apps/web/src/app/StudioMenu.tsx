@@ -332,6 +332,7 @@ export function StudioMenu() {
     };
     const escape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
       setOpen(false);
     };
     document.addEventListener('pointerdown', outside);
@@ -956,7 +957,10 @@ export function StudioMenu() {
             aria-modal="true"
             aria-label="Menu"
             onKeyDown={(event) => {
-              if (event.key === 'Escape') close();
+              if (event.key === 'Escape' && !event.defaultPrevented) {
+                event.preventDefault();
+                close();
+              }
               if (event.key !== 'Tab') return;
               const items = [
                 ...event.currentTarget.querySelectorAll<HTMLElement>(
