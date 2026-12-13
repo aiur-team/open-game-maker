@@ -1,0 +1,63 @@
+import { expect, test } from '@playwright/test';
+import { installAuthRoutes } from './fixtures/auth-routes';
+import { mockGamesRoutes } from './fixtures/games-routes';
+
+test.use({ serviceWorkers: 'block' });
+
+test('keeps both Activity board columns in view and pages through the other pair', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop', 'this case sets its own viewport widths');
+  await page.setViewportSize({ width: 320, height: 720 });
+  await installAuthRoutes(page, { signedIn: true });
+  await mockGamesRoutes(page);
+  await page.route('**/api/v1/games', (route) =>
+    route.fulfill({ json: { games: [{ id: 'dusk-helm', title: 'Dusk Helm', ownerId: 'u1' }] } }),
+  );
+  await page.route('**/api/v1/jobs?*', (route) => route.fulfill({ json: { jobs: [] } }));
+  await page.route('**/api/v1/games/dusk-helm/workers?activity=1', (route) =>
+    route.fulfill({
+      json: {
+        workers: [
+          { ticket: '969', title: 'Dusk and torch', state: 'human-review', percent: 80 },
+          { ticket: '41', title: 'Forest road', state: 'in-progress', percent: 55 },
+          { ticket: '51', title: 'Cave entrance', state: 'todo' },
+        ],
+      },
+    }),
+  );
+  await page.route('**/api/v1/games/dusk-helm/tickets/completed', (route) => route.fulfill({ json: { tickets: [] } }));
+  await page.route('**/api/v1/games/dusk-helm/tickets/*/detail?activity=1', (route) =>
+    route.fulfill({ json: { media: [] } }),
+  );
+  await page.route('**/api/v1/games/dusk-helm/review-rounds?*', (route) => route.fulfill({ json: { rounds: [] } }));
+
+  await page.goto('/all/activity?game=dusk-helm');
+  await expect(page.getByRole('button', { name: /Forest road/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Board', exact: true }).click();
+  const board = page.getByRole('region', { name: 'Activity board' });
+  const columns = board.getByRole('region');
+  await expect(columns).toHaveCount(2);
+
+  async function expectPairInView(names: [string, string]) {
+    const boxes = await Promise.all(
+      names.map((name) => columns.and(page.getByLabel(name, { exact: true })).boundingBox()),
+    );
+    const [first, second] = boxes;
+    expect(first).not.toBeNull();
+    expect(second).not.toBeNull();
+    expect(first!.y).toBe(second!.y);
+    expect(first!.x + first!.width).toBeLessThan(second!.x);
+    expect(second!.x + second!.width).toBeLessThanOrEqual(page.viewportSize()!.width);
+  }
+
+  await expectPairInView(['Needs you', 'Working']);
+  const pager = board.getByRole('group', { name: 'Columns' });
+  await pager.getByRole('button', { name: 'Next and Completed' }).press('Enter');
+  await expect(pager.getByRole('button', { name: 'Next and Completed' })).toHaveAttribute('aria-pressed', 'true');
+  await expect(columns).toHaveCount(2);
+  await expectPairInView(['Next', 'Completed']);
+  await expect(board.getByRole('button', { name: /Cave entrance/ })).toBeVisible();
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(pager).toBeHidden();
+  await expect(columns).toHaveCount(4);
+});

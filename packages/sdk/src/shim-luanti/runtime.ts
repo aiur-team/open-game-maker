@@ -1,7 +1,7 @@
 import { missingLuantiFeatures, type LuantiFeatures } from './features.js';
 
 type Native = (...args: (number | string)[]) => void;
-type PendingKind = 'fs' | 'pack' | 'check' | 'install' | 'frame' | 'zip';
+type PendingKind = 'fs' | 'pack' | 'check' | 'install' | 'frame' | 'zip' | 'exit-zip';
 
 const identifier = /^[a-zA-Z0-9_-]{1,80}$/u;
 
@@ -57,6 +57,8 @@ export interface LuantiAdapter {
   readonly callbacks: LuantiCallbacks;
   launch(memory: LuantiMemory, features: LuantiFeatures, packs: LuantiPack[], save?: LuantiSave): Promise<void>;
   capture(withQuiescentWorld: WithQuiescentWorld): Promise<LuantiSave>;
+  /** End the session and export after the engine shuts down its single-player server. */
+  exitAndCapture(): Promise<LuantiSave>;
   requestExit(): void;
 }
 
@@ -69,11 +71,14 @@ type Pending = {
   chunks?: Uint8Array[];
   size?: number;
   failure?: Error;
+  archiveDone?: boolean;
+  archive?: Uint8Array;
 };
 
 function checkedConfig(config: LuantiConfig): LuantiConfig {
   if (!identifier.test(config.gameId) || !identifier.test(config.worldName))
     throw new Error('Invalid game or world id');
+  if (config.worldName === '__MACOSX') throw new Error('Luanti reserves that world name for archive metadata');
   if (!config.gameRevision.trim() || !config.engineRevision.trim())
     throw new Error('Game and engine revisions are required');
   if (!Number.isSafeInteger(config.maxWorldBytes) || config.maxWorldBytes < 1) throw new Error('Invalid save limit');
@@ -104,7 +109,7 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
     if (pending) return Promise.reject(new Error('Another Luanti operation is in progress'));
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
-        if (kind === 'zip') state = 'failed';
+        if (kind === 'zip' || kind === 'exit-zip') state = 'failed';
         finish(kind, key, new Error(`Luanti ${kind} timed out`));
       }, config.timeoutMs);
       pending = { kind, key, timer, resolve: (value) => resolve(value as T), reject };
@@ -173,6 +178,26 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
 
   const hasExited = (): boolean => state === 'exited';
 
+  function saveResult(bytes: Uint8Array): LuantiSave {
+    const { gameId, gameRevision, engineRevision, worldName } = config;
+    return { format: 1, gameId, gameRevision, engineRevision, worldName, bytes };
+  }
+
+  function pendingZip(id: number): Pending | undefined {
+    if (pending?.key === id && (pending.kind === 'zip' || pending.kind === 'exit-zip') && !pending.archiveDone)
+      return pending;
+    return undefined;
+  }
+
+  function completeZip(zip: Pending, error: Error | undefined, bytes?: Uint8Array): void {
+    if (zip.kind === 'zip') return finish('zip', zip.key, error, bytes);
+    // main2() returned before export; wait for the port's final exit status as well.
+    zip.archiveDone = true;
+    delete zip.chunks;
+    if (error) zip.failure = error;
+    if (bytes) zip.archive = bytes;
+  }
+
   const callbacks: LuantiCallbacks = {
     emloop_fs_ready: (persistent) =>
       finish('fs', undefined, persistent === 0 ? undefined : new Error('Luanti did not use memory storage')),
@@ -195,8 +220,8 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
     emloop_upload_world_done: (id, error) =>
       finish('install', id, error ? new Error(`Luanti world restore failed: ${error}`) : undefined),
     emloop_world_zip_chunk: (id, pointer, length) => {
-      if (!pending || pending.kind !== 'zip' || pending.key !== id) return;
-      if (pending.failure) return;
+      const zip = pendingZip(id);
+      if (!zip || zip.failure) return;
       const heap = memory!.heapU8();
       if (
         !Number.isSafeInteger(pointer) ||
@@ -205,48 +230,53 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
         length < 0 ||
         pointer + length > heap.length
       ) {
-        pending.failure = new Error('Invalid Luanti world chunk');
-        pending.chunks = [];
+        zip.failure = new Error('Invalid Luanti world chunk');
+        delete zip.chunks;
         return;
       }
-      const size = (pending.size ?? 0) + length;
+      if (!length) return;
+      const size = (zip.size ?? 0) + length;
       if (size > config.maxWorldBytes) {
-        pending.failure = new Error('Luanti world exceeds the save limit');
-        pending.chunks = [];
+        zip.failure = new Error('Luanti world exceeds the save limit');
+        delete zip.chunks;
         return;
       }
       try {
-        (pending.chunks ??= []).push(heap.slice(pointer, pointer + length));
-        pending.size = size;
+        (zip.chunks ??= []).push(heap.slice(pointer, pointer + length));
+        zip.size = size;
       } catch (error) {
-        pending.failure = error instanceof Error ? error : new Error(String(error));
-        pending.chunks = [];
+        zip.failure = error instanceof Error ? error : new Error(String(error));
+        delete zip.chunks;
       }
     },
     emloop_world_zip_done: (id, error) => {
-      if (!pending || pending.kind !== 'zip' || pending.key !== id) return;
-      if (pending.failure) return finish('zip', id, pending.failure);
-      if (error) return finish('zip', id, new Error(`Luanti world export failed: ${error}`));
-      if (pending.chunks?.length === 1 && pending.chunks[0]!.length > 0) {
-        return finish('zip', id, undefined, pending.chunks[0]);
-      }
+      const zip = pendingZip(id);
+      if (!zip) return;
+      if (zip.failure) return completeZip(zip, zip.failure);
+      if (error) return completeZip(zip, new Error(`Luanti world export failed: ${error}`));
+      if (!zip.size) return completeZip(zip, new Error('Luanti world export was empty'));
+      if (zip.chunks?.length === 1) return completeZip(zip, undefined, zip.chunks[0]);
       try {
-        const bytes = new Uint8Array(pending.size ?? 0);
+        const bytes = new Uint8Array(zip.size);
         let offset = 0;
-        for (const chunk of pending.chunks ?? []) {
+        for (const chunk of zip.chunks ?? []) {
           bytes.set(chunk, offset);
           offset += chunk.length;
         }
-        if (!bytes.length) return finish('zip', id, new Error('Luanti world export was empty'));
-        finish('zip', id, undefined, bytes);
+        completeZip(zip, undefined, bytes);
       } catch (cause) {
-        finish('zip', id, cause instanceof Error ? cause : new Error(String(cause)));
+        completeZip(zip, cause instanceof Error ? cause : new Error(String(cause)));
       }
     },
     irrlicht_first_frame: () => finish('frame', undefined),
     emloop_exited: (status) => {
       state = 'exited';
-      if (pending) finish(pending.kind, pending.key, new Error(`Luanti exited (${status})`));
+      if (status === 0 && pending?.kind === 'exit-zip') {
+        const error = pending.failure ?? (pending.archive ? undefined : new Error('Luanti exited without an archive'));
+        finish('exit-zip', pending.key, error, pending.archive);
+      } else if (pending) {
+        finish(pending.kind, pending.key, new Error(`Luanti exited (${status})`));
+      }
       releaseArgv();
     },
   };
@@ -335,14 +365,7 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
           return operation;
         });
         if (!invoked || !captured) throw new Error('Luanti snapshot was not captured');
-        return {
-          format: 1,
-          gameId: config.gameId,
-          gameRevision: config.gameRevision,
-          engineRevision: config.engineRevision,
-          worldName: config.worldName,
-          bytes: captured,
-        };
+        return saveResult(captured);
       } catch (error) {
         if (pending?.kind === 'zip') {
           state = 'failed';
@@ -352,6 +375,18 @@ export function createLuantiAdapter(input: LuantiConfig): LuantiAdapter {
       } finally {
         active = false;
         capturing = false;
+      }
+    },
+    async exitAndCapture() {
+      if (state !== 'running' || capturing) throw new Error('Luanti is not available for exit and capture');
+      const exitAndZip = memory!.cwrap('emloop_request_exit_and_zip_world', null, ['number', 'string']);
+      const id = nextId++;
+      state = 'exiting';
+      try {
+        return saveResult(await wait<Uint8Array>('exit-zip', id, () => exitAndZip(id, config.worldName)));
+      } catch (error) {
+        if (!hasExited()) state = 'failed';
+        throw error;
       }
     },
     requestExit() {

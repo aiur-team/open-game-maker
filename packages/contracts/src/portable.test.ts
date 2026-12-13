@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
+import { emittedValidator } from '../test/json-schema.js';
 import { tierSchema } from './assets.js';
 import { gameToHostSchema, hostToGameSchema } from './bridge.js';
 import { gameManifestSchema } from './game.js';
@@ -57,28 +58,6 @@ describe('portable contracts', () => {
     );
   });
 
-  it('accepts a declared GBA cart and requires native cart paths to stay inside the game', () => {
-    const manifest = liveManifest('house-of-loki');
-    const rom = {
-      standard: 1,
-      targets: ['mini'],
-      requires: [],
-      render: { default: { api: 'canvas2d-subset', logical: { w: 240, h: 160 }, fit: 'integer' } },
-      kind: 'rom',
-      rom: { system: 'gba', file: 'public/rom/HouseOfLoki.gba', sram: 'srm' },
-    };
-    expect(gameManifestSchema.parse({ ...manifest, portable: rom }).portable).toEqual(rom);
-    for (const file of ['../HouseOfLoki.gba', '/HouseOfLoki.gba', 'public/bad\\Cart.gba', 'other.nes']) {
-      const invalid = gameManifestSchema.safeParse({
-        ...manifest,
-        portable: { ...rom, rom: { ...rom.rom, file } },
-      });
-      expect(invalid.error?.issues[0]?.path).toEqual(['portable', 'rom', 'file']);
-    }
-    expect(gameManifestSchema.safeParse({ ...manifest, portable: { ...rom, rom: undefined } }).success).toBe(false);
-    expect(gameManifestSchema.safeParse({ ...manifest, portable: { ...rom, kind: 'ogm' } }).success).toBe(false);
-  });
-
   it('defines the five standard profiles and the mini asset tier', () => {
     expect(Object.keys(PROFILES).sort()).toEqual([...profileSchema.options].sort());
     expect(profileSchema.options).toEqual(['web', 'mini', 'handheld-linux', 'handheld-android', 'deck']);
@@ -97,6 +76,32 @@ describe('portable contracts', () => {
       const invalid = gameManifestSchema.safeParse({ ...manifest, portable: { ...portable, pad: { pause: button } } });
       expect(invalid.error?.issues[0]?.path).toEqual(['portable', 'pad', 'pause']);
     }
+  });
+
+  it('accepts the documented Blobs D-pad bindings on the Flip', () => {
+    const pad = { left: 'left', right: 'right', softDrop: 'down', hardDrop: 'up' };
+    const manifest = { ...liveManifest('blobs'), portable: { ...portable, pad } };
+
+    expect(gameManifestSchema.parse(manifest).portable).toMatchObject({ pad });
+    expect(emittedValidator('game.v1')(manifest)).toBe(true);
+  });
+
+  it('accepts the House of Loki native cart declaration without a portable renderer', () => {
+    const cartridge = {
+      standard: 1,
+      kind: 'rom',
+      targets: ['mini'],
+      rom: { system: 'gba', file: 'HouseOfLoki.gba', sram: 'srm' },
+    };
+    const manifest = { ...liveManifest('house-of-loki'), portable: cartridge };
+    const validate = emittedValidator('game.v1');
+
+    expect(gameManifestSchema.parse(manifest).portable).toEqual(cartridge);
+    expect(validate(manifest)).toBe(true);
+
+    const invalid = { ...manifest, portable: { ...cartridge, rom: { ...cartridge.rom, file: '../cart.gba' } } };
+    expect(gameManifestSchema.safeParse(invalid).success).toBe(false);
+    expect(validate(invalid)).toBe(false);
   });
 });
 

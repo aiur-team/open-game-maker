@@ -21,8 +21,16 @@
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"
     },
+    "./shims/conformance": {
+      "types": "./dist/shims/conformance.d.ts",
+      "default": "./dist/shims/conformance.js"
+    },
     "./app-capture": "./dist/app-capture/runner.js",
     "./app-capture/playtest": "./dist/app-capture/playtest.js",
+    "./handheld/fake-api": {
+      "types": "./dist/handheld/fake-api.d.ts",
+      "default": "./dist/handheld/fake-api.js"
+    },
     "./schemas/*": "./schemas/*"
   },
   "scripts": {

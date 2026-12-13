@@ -84,9 +84,9 @@ export OGM_QA_EXECUTOR_NOTIFY=$scratch/notify
 printf '#!/usr/bin/env bash\necho phone-performance >> "$OGM_TEST_PHONE"\nexit "${OGM_TEST_RC_PHONE:-0}"\n' > "$scratch/phone"
 chmod +x "$scratch/phone"
 export OGM_QA_PHONE_PERFORMANCE=$scratch/phone OGM_TEST_PHONE=$scratch/phone-calls
-printf '#!/usr/bin/env bash\nexit 0\n' > "$scratch/app-routes"
+printf '#!/usr/bin/env bash\necho app-routes >> "$OGM_TEST_ROUTES"\nexit "${OGM_TEST_RC_ROUTES:-0}"\n' > "$scratch/app-routes"
 chmod +x "$scratch/app-routes"
-export OGM_QA_APP_ROUTES=$scratch/app-routes
+export OGM_QA_APP_ROUTES=$scratch/app-routes OGM_TEST_ROUTES=$scratch/routes-calls
 attention=$scratch/attention
 
 # Bad usage.
@@ -470,6 +470,26 @@ OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "
 assert_grep 'catalogue-queue' "$scratch/calls"
 assert_eq 'exit=0 qa-paid-apis
 exit=0 qa-catalogue-queued' "$(cat "$scratch/out")" 'catalogue is queued after the fast check'
+
+# The web publisher handles game health and catalogue separately. Its synchronous checks still decide the QA verdict.
+web_to=$(commit packages/voice-client/src/session.ts)
+: > "$OGM_TEST_CALLS"
+: > "$OGM_TEST_HEALTH"
+: > "$OGM_TEST_PHONE"
+: > "$OGM_TEST_ROUTES"
+: > "$attention"
+OGM_TEST_RC=0 OGM_TEST_RC_HEALTH=1 OGM_TEST_RC_QUEUE=1 "$hook" "$from" "$web_to" --web --repo "$stack" --attention "$attention" > "$scratch/out"
+[[ ! -s $OGM_TEST_HEALTH ]] || fail 'the web hook repeated game health'
+assert_not_grep 'catalogue-queue' "$OGM_TEST_CALLS"
+assert_not_grep 'voice-e2e' "$OGM_TEST_CALLS"
+assert_eq phone-performance "$(cat "$OGM_TEST_PHONE")" 'the web hook checks phone performance'
+assert_eq app-routes "$(cat "$OGM_TEST_ROUTES")" 'the web hook checks app routes'
+[[ ! -s $attention ]] || fail 'a passing web hook woke the Executor'
+rc=0
+OGM_TEST_RC=0 OGM_TEST_RC_ROUTES=1 "$hook" "$from" "$web_to" --web --repo "$stack" --attention "$attention" > "$scratch/out" || rc=$?
+assert_eq 1 "$rc" 'an app route failure fails the web hook'
+assert_grep 'qa-app-routes failed on' "$attention"
+
 OGM_QA_GM=$scratch/hang timeout 10 "$hook" "$from" "$to" --repo "$stack" > "$scratch/out" ||
   fail 'a long catalogue audit must not hold the deployment hook'
 assert_grep 'exit=0 qa-catalogue-queued' "$scratch/out"
@@ -478,5 +498,17 @@ OGM_TEST_RC=0 OGM_TEST_RC_QUEUE=1 "$hook" "$from" "$to" --repo "$stack" --attent
 rc=$?
 set -e
 assert_eq 1 "$rc" 'a failed catalogue queue fails the hook'
+
+for path in \
+  apps/web/src/components/glass/asset-browser/GlassAssetBrowser.tsx \
+  packages/asset-cards/data/style-families.json \
+  services/api/src/app/principal.ts; do
+  from=$to
+  to=$(commit "$path")
+  : > "$scratch/calls"
+  OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+  assert_grep 'catalogue-queue' "$scratch/calls"
+  assert_grep 'exit=0 qa-catalogue-queued' "$scratch/out"
+done
 
 echo 'qa-review-hook: ok'

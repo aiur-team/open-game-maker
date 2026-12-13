@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { schema } from '@ogm/db';
+import { createApp, requirePrincipal } from '../src/app/app.js';
 import { createGameRow } from '../src/games/games.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
@@ -21,6 +22,28 @@ const owner: TestUser = {
 };
 
 describe('QA read-only access', () => {
+  it('allows the read-only catalogue query POST without allowing other catalogue writes', async () => {
+    const deps = makeDeps();
+    installUsers(deps, [qa]);
+    const app = createApp(deps).post('/api/catalog/browser', (c) => {
+      requirePrincipal(c, ['user']);
+      return c.json({ assets: [] });
+    });
+    const headers = asUser(qa.userId);
+
+    expect((await app.request('/api/catalog/browser', { method: 'POST', headers })).status).toBe(200);
+    expect((await app.request('/api/catalog/browser', { method: 'POST' })).status).toBe(401);
+    for (const [method, path] of [
+      ['PATCH', '/api/catalog/browser'],
+      ['POST', '/api/catalog/browser/other'],
+      ['POST', '/api/catalog/assets'],
+    ] as const) {
+      const response = await app.request(path, { method, headers });
+      expect(response.status, `${method} ${path}`).toBe(403);
+      expect(await response.json()).toMatchObject({ error: 'qa_read_only' });
+    }
+  });
+
   it('lists and opens another family’s game while refusing mutations', async () => {
     const deps = makeDeps();
     installUsers(deps, [qa, owner]);
