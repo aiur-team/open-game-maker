@@ -389,6 +389,7 @@ export const gameToHostSchema = z
         marks: z.array(z.tuple([z.string(), z.number()])),
         firstFrameSignal: z.boolean().optional(),
         reportCaptureAsync: z.boolean().optional(),
+        manualAutoSave: z.boolean().optional(),
         startupHold: z.boolean().optional(),
       }),
     ),

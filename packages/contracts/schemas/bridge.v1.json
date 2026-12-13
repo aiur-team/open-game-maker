@@ -4931,6 +4931,9 @@
                 "reportCaptureAsync": {
                   "type": "boolean"
                 },
+                "manualAutoSave": {
+                  "type": "boolean"
+                },
                 "startupHold": {
                   "type": "boolean"
                 }

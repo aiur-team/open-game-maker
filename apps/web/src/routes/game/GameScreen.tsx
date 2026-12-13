@@ -2,7 +2,7 @@ import { Icon } from '../../components/Icon';
 import { GlassButton, GlassOrb } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport } from '@ogm/contracts/browser';
@@ -269,6 +269,11 @@ export function GameScreen({
   const containerRef = useRef<HTMLDivElement>(null);
   const [stageElement, setStageElement] = useState<HTMLDivElement | null>(null);
   const frameRef = useRef<GameFrameController | undefined>(undefined);
+  const frameReleaseId = useRef<string | undefined>(undefined);
+  const releaseIdAtLaunch = useEffectEvent((buildId: string) => {
+    const release = design.data?.release;
+    return release?.available && release.modified && release.value.buildId === buildId ? release.value.id : undefined;
+  });
   useEffect(
     () => registerReportCapture(gameId, () => frameRef.current?.captureReport?.() ?? Promise.resolve(undefined)),
     [gameId],
@@ -867,6 +872,7 @@ export function GameScreen({
     }
     if (mode === 'edit') controller.setEditorMusicMuted?.(true, loadSettings());
     frameRef.current = controller;
+    frameReleaseId.current = framePreview || linkedSnapshot ? undefined : releaseIdAtLaunch(snapshot.buildId);
     const reportBuildId = framePreview?.buildId ?? snapshot.buildId;
     setBugContext({ gameId, buildHash: reportBuildId });
     setFrameController(controller);
@@ -1690,7 +1696,12 @@ export function GameScreen({
             pauseName={room.snapshot?.matchPause?.name}
             resumeAt={room.snapshot?.matchPause?.resumeAt}
             serverOffsetMs={room.snapshot?.serverOffsetMs}
-            saveContext={{ branch, buildId: runningBuildId ?? activeSnapshot.buildId, expectedUserId: playerId }}
+            saveContext={{
+              branch,
+              buildId: runningBuildId ?? activeSnapshot.buildId,
+              ...(frameReleaseId.current === undefined ? {} : { releaseId: frameReleaseId.current }),
+              expectedUserId: playerId,
+            }}
             saves={!isSlice && !snapshotId && frameState.manifest.saves}
             saveWritesDisabled={frameState.startupSaveError}
             manualLoadDisabled={frameState.startupRecoveryUnavailable}
@@ -1698,6 +1709,7 @@ export function GameScreen({
             onSaveSnapshot={onSaveSnapshot}
             onSavePersisted={onSavePersisted}
             manualSaveSlots={frameState.manifest.manualSaveSlots}
+            manualAutoSave={frameState.manualAutoSave}
             saveSchema={frameState.manifest.saveSchema}
             migratesFrom={frameState.manifest.migratesFrom}
             onLeave={() => void leaveRoom()}

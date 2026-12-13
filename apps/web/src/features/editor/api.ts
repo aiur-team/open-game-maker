@@ -323,6 +323,7 @@ export type SaveContext = {
   /** The branch (`main` or a branch id) and build the player is running. */
   branch: string;
   buildId: string;
+  releaseId?: string;
   /** The account that started play, which can differ from the current browser session. */
   expectedUserId?: string;
   migratedFromRevision?: number;
@@ -381,6 +382,7 @@ export async function putSave(
         'x-save-schema': String(payload.saveSchemaVersion),
         'x-save-branch': context.branch,
         'x-save-build': context.buildId,
+        ...(context.releaseId === undefined ? {} : { 'x-save-release': context.releaseId }),
         'x-save-reason': saveReason(payload),
         ...(context.migratedFromRevision === undefined
           ? {}

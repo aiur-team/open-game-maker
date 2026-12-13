@@ -46,7 +46,12 @@ export interface GameFrameOptions {
   capabilities: string[];
   inputMapping?: Partial<RigInputMapping>;
   role: () => Role;
-  onReady?: (manifest: GameManifest, marks: [string, number][], startupHold?: boolean) => void;
+  onReady?: (
+    manifest: GameManifest,
+    marks: [string, number][],
+    startupHold?: boolean,
+    manualAutoSave?: boolean,
+  ) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
   onEvent?: (kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown) => void;
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
@@ -352,7 +357,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const haptics = new HapticsController();
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
-  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold }) => {
+  bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold, manualAutoSave }) => {
     if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
     void recordKeyframe();
     if (recorder && !keyframeTimer) keyframeTimer = setInterval(() => void recordKeyframe(), 10_000);
@@ -375,7 +380,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.setEnabled(frameMode === 'play' && !legacySelfControls);
     viewport.sendNow();
     settings.resend();
-    options.onReady?.(normalizedManifest, marks, startupHold === true);
+    options.onReady?.(normalizedManifest, marks, startupHold === true, manualAutoSave === true);
   });
   bridge.on('haptics.pulse', ({ pattern }) => haptics.pulse(pattern));
   bridge.on('save.write', (payload) => options.onSaveWrite?.(payload));

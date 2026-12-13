@@ -78,6 +78,7 @@ export function SaveSlotsSheet({
   busy,
   loadDisabled,
   saveDisabled,
+  manualAutoSave,
   onOpenSlot,
   onLoad,
   onSave,
@@ -91,6 +92,7 @@ export function SaveSlotsSheet({
   busy?: boolean;
   loadDisabled?: boolean;
   saveDisabled?: boolean;
+  manualAutoSave: boolean;
   onOpenSlot(id: SaveSlotId): void;
   onLoad(id: SaveSlotId, revision: number): void;
   onSave(id: SaveSlotId): void;
@@ -100,7 +102,7 @@ export function SaveSlotsSheet({
 }) {
   const now = new Date();
   const selected = slots.find((slot) => slot.slotId === detailSlot);
-  const canWrite = !busy && !saveDisabled;
+  const cannotWrite = (id: SaveSlotId) => busy || saveDisabled || (id === 'auto' && !manualAutoSave);
 
   function loadAction(id: SaveSlotId, slot: SaveSlot | undefined) {
     if (!slot) return undefined;
@@ -145,7 +147,7 @@ export function SaveSlotsSheet({
                 state={state}
                 status={slot ? statusLabels[slot.status] : undefined}
                 open={{ label: `Open ${name}`, disabled: busy, run: () => onOpenSlot(id) }}
-                save={{ label: `Save to ${name}`, disabled: !canWrite, run: () => onSave(id) }}
+                save={{ label: `Save to ${name}`, disabled: cannotWrite(id), run: () => onSave(id) }}
                 load={loadAction(id, slot)}
                 spatial
               />
@@ -171,7 +173,7 @@ export function SaveSlotsSheet({
             }
             status={selected ? statusLabels[selected.status] : undefined}
             state={!selected ? 'empty' : saveSlotLoadable(selected) ? undefined : 'unavailable'}
-            save={{ label: 'Save here', disabled: !canWrite, run: () => onSave(detailSlot) }}
+            save={{ label: 'Save here', disabled: cannotWrite(detailSlot), run: () => onSave(detailSlot) }}
             load={loadAction(detailSlot, selected)}
             expanded
             spatial

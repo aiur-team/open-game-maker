@@ -611,6 +611,41 @@ describe('PlatformHud', () => {
     expect(read).not.toHaveBeenCalled();
   });
 
+  it('allows older builds to load and save to numbered slots while disabling Save to Auto', async () => {
+    const { frame } = frameHarness();
+    const slots = [
+      { slotId: 'auto', headRevision: 3, status: 'ok' },
+      { slotId: '1', headRevision: 4, status: 'ok' },
+    ] as SaveSlot[];
+    render(
+      <PlatformHud
+        build="draft"
+        frame={frame}
+        gameId="game"
+        paused
+        saveContext={saveContext}
+        saves
+        manualSaveSlots
+        saveApi={{
+          list: vi.fn().mockResolvedValue({ available: true, value: { slots } }),
+          read: vi.fn(),
+          write: vi.fn(),
+        }}
+        onResume={vi.fn()}
+      />,
+    );
+    await openSettingsSection('Saves');
+    expect(await screen.findByRole('button', { name: 'Save to Auto save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Load Auto save' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Save to Slot 1' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Load Slot 1' })).toBeEnabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open Auto save' }));
+    expect(screen.getByRole('button', { name: 'Save here' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Load Auto save' })).toBeEnabled();
+    expect(frame.captureSave).not.toHaveBeenCalled();
+  });
+
   it('uses the saved time and screenshot for each row and requests previews only in the selected history', async () => {
     const { frame } = frameHarness();
     const currentShot = 'data:image/webp;base64,YWJj';
@@ -981,6 +1016,7 @@ describe('PlatformHud', () => {
         saveContext={saveContext}
         saves
         manualSaveSlots
+        manualAutoSave
         saveApi={{ list, read: vi.fn(), write }}
         toast={toast}
         onResume={vi.fn()}

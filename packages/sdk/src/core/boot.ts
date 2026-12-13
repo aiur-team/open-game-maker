@@ -106,8 +106,12 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   let roomAttached = false;
   let roomDisconnecting = false;
   const deferredRoomMessages: HostToGame[] = [];
-  let lastArenaCloseAt: number | undefined;
-  let awaitingArenaRestoreFrame = false;
+  let lastSaveRestoreAt: number | undefined;
+  let awaitingSaveFrame = false;
+  const invalidateSaveThumbnail = () => {
+    lastSaveRestoreAt = performance.now();
+    awaitingSaveFrame = true;
+  };
   let reportScreenshot: ((after?: number) => string | undefined) | undefined;
   let eventCursor = 0;
   let lifecyclePaused = false;
@@ -239,11 +243,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       announcePause(false);
       if (!cancelPausePreparation) deliverMenuResume();
     },
-    onRestored: () => {
-      // Save thumbnails must come from frames rendered after rollback.
-      lastArenaCloseAt = performance.now();
-      awaitingArenaRestoreFrame = true;
-    },
+    onRestored: invalidateSaveThumbnail,
   });
   try {
     host.setCapabilities(hello.payload.capabilities);
@@ -319,7 +319,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     const reports = createReportFrameRing({
       onFrame: (callback) =>
         onFrame(() => {
-          if (!arena.active) awaitingArenaRestoreFrame = false;
+          // The game can leave its pre-restore canvas pixels in place while paused.
+          if (!arena.active && !lifecyclePaused && !networkPaused) awaitingSaveFrame = false;
           callback();
         }),
       snapshot: snapshotReportFrame,
@@ -336,8 +337,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       },
     };
     const screenshot = (after?: number) => {
-      // The canvas can still show the arena until the restored game renders.
-      if (after !== undefined && awaitingArenaRestoreFrame) return undefined;
+      // A save only uses frames after the restored game has rendered.
+      if (after !== undefined && awaitingSaveFrame) return undefined;
       try {
         const cached = thumbnails?.current(after);
         if (cached) return cached;
@@ -359,7 +360,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       onSaveWritten: (save) => {
         if (!scenario) instance.onSaveWritten?.(save);
       },
-      captureThumbnail: thumbnails ? () => screenshot(lastArenaCloseAt) : undefined,
+      captureThumbnail: thumbnails ? () => screenshot(lastSaveRestoreAt) : undefined,
       isSuspended: () => arena.active,
     });
     saveMachineState.current = saveMachine;
@@ -410,6 +411,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       marks,
       firstFrameSignal: true,
       reportCaptureAsync: true,
+      manualAutoSave: true,
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -734,7 +736,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             return;
           }
           const { thumbnail: suppliedThumbnail, ...save } = structuredClone(active.instance.serialize());
-          const thumbnail = suppliedThumbnail ?? reportScreenshot?.(lastArenaCloseAt);
+          const thumbnail = suppliedThumbnail ?? reportScreenshot?.(lastSaveRestoreAt);
           const autoSaveMachine =
             envelope.payload.forAutoSave &&
             active.mode === 'play' &&
@@ -776,6 +778,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
               save = { ...save, thumbnail: envelope.payload.thumbnail };
           }
           active.instance.restore(save as SaveData<S>);
+          invalidateSaveThumbnail();
           saveMachineState.current?.restored(save as SaveData<S>);
           if (envelope.payload.saveSchemaVersion !== currentVersion) {
             saveMachineState.current?.migrated(save as SaveData<S>);

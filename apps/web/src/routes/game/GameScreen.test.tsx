@@ -2242,6 +2242,37 @@ describe('GameScreen', () => {
     );
   });
 
+  it('saves under the launch release even after publication changes for the same build', async () => {
+    session.capability = 'player';
+    const launchRelease = { available: true, modified: true, value: { id: 'launch-release', buildId: 'build' } };
+    editorApi.getOptionalPublished.mockResolvedValue(launchRelease);
+    editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
+    editorApi.putSave.mockResolvedValue({ revision: 1 });
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderGame('/g/game', client);
+    await readyPlayFrame(undefined, true);
+    await waitFor(() => expect(host.controller.onSaveWrite).toHaveBeenCalled());
+
+    editorApi.getOptionalPublished.mockResolvedValue({
+      ...launchRelease,
+      value: { ...launchRelease.value, id: 'next-release' },
+    });
+    const mountedFrames = host.mountGameFrame.mock.calls.length;
+    await act(async () => client.invalidateQueries({ queryKey: ['design', 'game'] }));
+    expect(host.mountGameFrame).toHaveBeenCalledTimes(mountedFrames);
+
+    const save = { saveSchemaVersion: 1, data: { room: 'crypt' } };
+    host.controller.onSaveWrite.mock.calls.at(-1)![0](save);
+    await waitFor(() =>
+      expect(editorApi.putSave).toHaveBeenCalledWith('game', 'auto', save, undefined, {
+        branch: 'main',
+        buildId: 'build',
+        releaseId: 'launch-release',
+        expectedUserId: session.userId,
+      }),
+    );
+  });
+
   it('keeps the mounted game container when returning from edit to play', async () => {
     const { container } = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());

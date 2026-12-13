@@ -54,6 +54,8 @@ export type GameFrameState = {
   bridgeState: 'connecting' | 'ready' | 'error';
   dropped: number;
   manifest?: GameManifest;
+  /** The SDK can update its fallback checkpoint when capturing a manual Auto save. */
+  manualAutoSave?: boolean;
   error?: string;
   errorCode?: string;
   /** Do not write over an existing save after startup restore failed. */
@@ -367,7 +369,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
        * have their own 20 s stall timer, so this only guards a frame that never answers.
        */
       readyTimeoutMs: 30_000,
-      onReady: (manifest, marks, startupHold) => {
+      onReady: (manifest, marks, startupHold, manualAutoSave) => {
         if (current.bridgeState === 'error') return;
         /* A game built on a newer core than this app: it plays with today's controls; the note rides with any crash. */
         const ignored = unknownControlKeys(manifest.inputs.controls);
@@ -385,6 +387,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
             ...current,
             bridgeState: 'ready',
             manifest,
+            manualAutoSave,
             load: loadObserved ? current.load : { phase: 'ready', loaded: 0, total: 0, done: true },
           };
           armFirstFrameTimer(loadObserved && current.load?.done ? 60_000 : 20_000);

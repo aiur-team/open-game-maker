@@ -438,6 +438,57 @@ describe('boot', () => {
     },
   );
 
+  it('keeps pre-restore images out of saves until the restored game renders', async () => {
+    const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+    const previousImage = 'data:image/webp;base64,YWJj';
+    const restoredImage = 'data:image/webp;base64,ZGVm';
+    const fallback = vi.spyOn(thumbnail, 'captureSaveThumbnail').mockReturnValue(previousImage);
+    const sample = vi.fn(() => previousImage);
+    const createCache = thumbnail.createSaveThumbnailCache;
+    vi.spyOn(thumbnail, 'createSaveThumbnailCache').mockImplementation((options) =>
+      createCache({ ...options, capture: sample }),
+    );
+    vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue({ close: vi.fn() } as unknown as ImageBitmap);
+    vi.spyOn(thumbnail, 'thumbnailFromFrame').mockReturnValue(previousImage);
+    const { runtime } = await start({ manualSaveSlots: true });
+    const render = () => (runtime as RuntimeImpl<unknown, unknown>).render();
+    const captureSave = () => {
+      const request = message('save.capture', {});
+      bridge.onMessage!(request);
+      return bridge.send.mock.calls.find(([reply]) => reply.replyTo === request.id)?.[0];
+    };
+
+    try {
+      bridge.onMessage!(message('mode.set', { mode: 'play' }));
+      render();
+      await vi.waitFor(() => expect(sample).toHaveBeenCalledOnce());
+      const previous = runtime.instance.serialize();
+      expect(captureSave()).toMatchObject({ payload: { save: { ...previous, thumbnail: previousImage } } });
+
+      now.mockReturnValue(1_100);
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      const restored = { ...previous, data: { ...previous.data, counter: 42 } };
+      bridge.onMessage!(message('save.restore', restored));
+      expect(captureSave()?.payload).toEqual({ save: restored });
+      render();
+      expect(captureSave()?.payload).toEqual({ save: restored });
+      expect(fallback).not.toHaveBeenCalled();
+
+      bridge.onMessage!(message('report.capture', {}));
+      expect(bridge.send).toHaveBeenLastCalledWith(
+        expect.objectContaining({ t: 'report.captured', payload: { screenshot: previousImage } }),
+      );
+
+      now.mockReturnValue(1_200);
+      fallback.mockReturnValue(restoredImage);
+      bridge.onMessage!(message('lifecycle.resume', {}));
+      render();
+      expect(captureSave()?.payload).toEqual({ save: { ...restored, thumbnail: restoredImage } });
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('answers a screenshot request even when no canvas is available', async () => {
     const { runtime } = await start({ helloBuild: 'published' });
     const request = message('report.capture', {});
@@ -748,6 +799,7 @@ describe('boot', () => {
           marks: expect.any(Array),
           firstFrameSignal: true,
           reportCaptureAsync: true,
+          manualAutoSave: true,
         }),
       }),
     );

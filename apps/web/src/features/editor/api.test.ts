@@ -278,6 +278,17 @@ describe('editor API classifications', () => {
     expect(new Headers(write.headers).get('x-save-migrated-from')).toBe('1');
   });
 
+  it('sends the release that the save was made under', async () => {
+    const fetch = vi.fn().mockImplementation(async () => response(200, { revision: 1 }));
+    vi.stubGlobal('fetch', fetch);
+    const releaseId = 'release_01BX5ZZKBKACTAV9WEVGEMMVRZ';
+
+    await putSave(gameId, 'auto', { saveSchemaVersion: 1, data: {} }, 0, { branch: 'main', buildId, releaseId });
+
+    const [, write] = fetch.mock.calls[1] as [string, RequestInit];
+    expect(new Headers(write.headers).get('x-save-release')).toBe(releaseId);
+  });
+
   // The API keeps the reason in each revision's history; the SDK sends it on every save.write.
   it('records the reason the game saved for, and checkpoint when it sent none the API accepts', async () => {
     const fetch = vi.fn().mockImplementation(async () => response(200, { revision: 1 }));

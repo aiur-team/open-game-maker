@@ -52,6 +52,7 @@ type PlatformHudProps = {
   saveContext: SaveContext;
   saves: boolean;
   manualSaveSlots?: boolean;
+  manualAutoSave?: boolean;
   /** A failed startup restore must not overwrite the existing automatic save. */
   saveWritesDisabled?: boolean;
   manualLoadDisabled?: boolean;
@@ -131,6 +132,7 @@ export function PlatformHud({
   saveContext,
   saves,
   manualSaveSlots = false,
+  manualAutoSave = false,
   saveWritesDisabled = false,
   manualLoadDisabled = false,
   setCloseLocked,
@@ -446,6 +448,7 @@ export function PlatformHud({
           busy={saveBusy}
           loadDisabled={manualLoadDisabled}
           saveDisabled={saveWritesDisabled || !frame.captureSave}
+          manualAutoSave={manualAutoSave}
           onOpenSlot={setDetailSlot}
           onLoad={(id, revision) => {
             void load(id, revision).then((loaded) => {
