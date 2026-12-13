@@ -122,6 +122,42 @@ describe('games-host server', () => {
     expect((await unavailable.request('/g/demo/b1/')).status).toBe(404);
   });
 
+  it('identifies a missing artifact only after authorizing a complete build', async () => {
+    let allowed = false;
+    const host = createApp({
+      root,
+      appOrigin: 'https://app.example.test',
+      version: 'test',
+      workerScript,
+      releaseGate: true,
+      authorizationReuseMs: 0,
+      authorize: async () => allowed,
+    });
+    const header = 'x-ogm-artifact-status';
+    const missing = `/d/demo/b1/${'a'.repeat(43)}/assets/missing.js`;
+    const assertMissing = async (path: string, evidence: string | null) => {
+      const response = await host.request(path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get(header)).toBe(evidence);
+    };
+    await assertMissing(missing, null);
+    allowed = true;
+    await assertMissing('/d/demo/b1/invalid/assets/missing.js', null);
+    await assertMissing(missing, 'missing');
+    await unlink(join(build, '.complete'));
+    await assertMissing(missing, null);
+  });
+
+  it('keeps a filesystem lookup error distinct from a missing artifact', async () => {
+    const name = 'unresolved.js';
+    await symlink(name, join(build, name));
+
+    const response = await app().request(`/d/demo/b1/${'a'.repeat(43)}/${name}`);
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('x-ogm-artifact-status')).toBeNull();
+  });
+
   it('accepts one request-bound proof and never caches the response', async () => {
     const secret = 'test-internal-secret';
     const authorize = vi.fn(async () => true);
@@ -830,10 +866,15 @@ describe('games-host server', () => {
     const blob = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
     expect(blob.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect((await privateHost.request(`/d/fork/b2/${token}/index.html`)).headers.get('cache-control')).toBe('no-store');
+    await unlink(join(root, '_a', `${validSha}.webp`));
+    const missing = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('x-ogm-artifact-status')).toBe('missing');
     allowed = false;
     const revoked = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
     expect(revoked.status).toBe(404);
     expect(revoked.headers.get('cache-control')).toBe('no-store');
+    expect(revoked.headers.has('x-ogm-artifact-status')).toBe(false);
     expect(await (await app().request('/g/fork/b2/game.js')).text()).toContain('/g/fork/b2/other.js');
     expect(await (await app().request('/g/fork/b2/')).text()).toContain('src=/g/fork/b2/game.js');
   });

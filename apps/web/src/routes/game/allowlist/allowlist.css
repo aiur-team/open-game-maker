@@ -1,3 +1,7 @@
+.app-chrome:has(.allowlist-screen) > :is(.studio-logo, .studio-menu-control) {
+  display: none;
+}
+
 .allowlist-screen {
   position: fixed;
   inset: 0;
@@ -9,15 +13,10 @@
   --muted: var(--text-muted);
   --body: 'Nunito', system-ui, sans-serif;
   --display: 'Fredoka', sans-serif;
-  --allowlist-offset: calc(var(--safe-t) + 64px);
+  --allowlist-offset: var(--safe-t, 0px);
 }
 .allowlist-screen * {
   box-sizing: border-box;
-}
-@media (orientation: landscape) and (max-height: 540px) {
-  .allowlist-screen {
-    --allowlist-offset: calc(var(--safe-t) + 52px);
-  }
 }
 .allowlist-screen .glows {
   position: absolute;
@@ -73,86 +72,26 @@
   font: 700 24px/1.1 var(--display);
   margin: 0;
 }
-.allowlist-screen .corner {
-  width: 26px;
-  height: 26px;
-  border-radius: 13px;
-  display: grid;
-  place-items: center;
-  background: var(--blue-b);
-  color: var(--catalogue-on-blue);
+.allowlist-head .ogm-glass-orb {
+  width: 44px;
+  height: 44px;
 }
-.allowlist-tabs,
+.allowlist-browser {
+  position: absolute;
+  inset: calc(var(--allowlist-offset) + 80px) 0 0;
+}
 .allowlist-filters {
   position: absolute;
-  left: 14px;
-  right: 0;
   top: calc(var(--allowlist-offset) + 80px);
-}
-.allowlist-filters {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.allowlist-filters .catalogue-search {
-  margin-right: 14px;
+  inset-inline: 14px;
+  display: grid;
+  gap: 8px;
 }
 .allowlist-chips {
   display: flex;
   gap: 8px;
-  overflow-x: auto;
-}
-.allowlist-kind-tabs {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-}
-.allowlist-kind-tabs .catalogue-chip {
-  flex: none;
-}
-.allowlist-tiles {
-  position: absolute;
-  left: 14px;
-  right: 14px;
-  top: calc(var(--allowlist-offset) + 138px);
-  bottom: 0;
-  overflow: auto;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  align-content: start;
-  display: grid;
-  gap: 10px;
-}
-.allowlist-tiles.is-adding {
-  top: calc(var(--allowlist-offset) + 212px);
-}
-.allowlist-screen .allowlist-add {
-  position: absolute;
-  right: 18px;
-  bottom: 280px;
-}
-.allowlist-screen .allowlist-add-selected {
-  position: absolute;
-  left: 50%;
-  bottom: 26px;
-  translate: -50% 0;
-}
-.allowlist-screen .allowlist-detail {
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  bottom: 10px;
-  height: 252px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
   overflow: auto;
 }
-.allowlist-detail h2 {
-  font: 600 18px var(--display);
-  margin: 0;
-}
-.allowlist-detail .catalogue-used {
-  position: static;
-  align-self: flex-end;
+.allowlist-filters + .allowlist-browser {
+  top: calc(var(--allowlist-offset) + 184px);
 }

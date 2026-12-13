@@ -47,26 +47,20 @@ export interface GamepadPollerOptions {
 
 export const DEFAULT_GAMEPAD_BUTTONS = ['south', 'west', 'east', 'north', 'l1', 'r1'] as const;
 
-const DPAD_BUTTONS = {
-  up: 'up',
-  down: 'down',
-  left: 'left',
-  right: 'right',
-} satisfies DirectionalButtons;
-const FACE_BUTTONS = {
-  up: 'north',
-  down: 'south',
-  left: 'west',
-  right: 'east',
-} satisfies DirectionalButtons;
-
 type DirectionalButtons = { up: HostButton; down: HostButton; left: HostButton; right: HostButton };
-type StickVector = { x: number; y: number };
-type HeldDirections = { dpad: HostButton[]; faceDiamond: HostButton[]; leftStick: StickVector };
+const DPAD_BUTTONS = { up: 'up', down: 'down', left: 'left', right: 'right' } as const;
+const FACE_BUTTONS = { up: 'north', down: 'south', left: 'west', right: 'east' } as const;
+const DPAD_DIRECTIONS: readonly HostButton[] = Object.values(DPAD_BUTTONS);
+const FACE_DIRECTIONS = Object.values(FACE_BUTTONS);
 
-function normalizeDiagonal(vector: StickVector): StickVector {
-  const { x, y } = vector;
-  return x && y ? { x: x * Math.SQRT1_2, y: y * Math.SQRT1_2 } : vector;
+// Track each physical axis so a horizontal-only binding can recover independently.
+const STICK_AXES = { leftStick: 0, leftStickY: 1, rightStick: 2, rightStickY: 3 } as const;
+type StickAxis = keyof typeof STICK_AXES;
+type PhysicalBinding = HostButton | StickAxis;
+const PHYSICAL_BINDINGS: PhysicalBinding[] = [...(Object.keys(STICK_AXES) as StickAxis[]), ...HOST_BUTTONS];
+
+function normalizeDiagonal({ x, y }: { x: number; y: number }): { x: number; y: number } {
+  return x && y ? { x: x * Math.SQRT1_2, y: y * Math.SQRT1_2 } : { x, y };
 }
 
 export function defaultGamepadMapping(actions: ActionKinds): GamepadMapping {
@@ -89,11 +83,8 @@ export class GamepadPoller {
   private readonly snapshotCallbacks = new Set<SnapshotCallback>();
   private readonly claims = new Map<number, ClaimedPad>();
   private readonly systemHeld = new Map<number, Set<HostButton>>();
-  private readonly blocked = new Map<number, Map<HostBinding, Set<ActionKinds[string]>>>();
-  private readonly previous = new Map<
-    number,
-    { actions: Record<string, ActionValue>; sentAt: number; held: HeldDirections }
-  >();
+  private readonly blocked = new Map<number, Set<PhysicalBinding>>();
+  private readonly previous = new Map<number, { actions: Record<string, ActionValue>; sentAt: number }>();
   private readonly getGamepads: () => readonly (StandardPad | null)[];
   private readonly raf: (callback: FrameRequestCallback) => number;
   private readonly cancelRaf: (handle: number) => void;
@@ -126,6 +117,26 @@ export class GamepadPoller {
       JSON.stringify(this.mapping) === JSON.stringify(nextMapping)
     )
       return;
+    if (contextChanged || this.claims.size > 0) {
+      const physicalInputs: PhysicalBinding[] = [...DPAD_DIRECTIONS];
+      if (Object.values(this.mapping).includes('faceDiamond') || Object.values(nextMapping).includes('faceDiamond')) {
+        physicalInputs.push(...FACE_DIRECTIONS);
+      }
+      if (this.compositeDpad) {
+        // The last action frame may contain D-pad motion instead of the physical stick position.
+        for (const [action, kind] of Object.entries(this.actions)) {
+          if (this.mapping[action] !== 'leftStick') continue;
+          physicalInputs.push('leftStick');
+          if (kind !== 'axis') physicalInputs.push('leftStickY');
+        }
+      }
+      // A layout can change between polls. Sample the physical inputs at the transition.
+      for (const pad of this.getGamepads()) {
+        if (pad?.connected && (contextChanged || this.claims.has(pad.index))) {
+          this.updatePhysicalBlocks(pad, physicalInputs);
+        }
+      }
+    }
     this.releasePrevious();
     this.actions = actions;
     this.mapping = nextMapping;
@@ -145,15 +156,23 @@ export class GamepadPoller {
 
   /** Release the previous context before a physical button can acquire a new meaning. */
   private releasePrevious(): void {
-    for (const [playerIndex, previous] of this.previous) {
+    for (const { deviceIndex, playerIndex } of this.claims.values()) {
+      const previous = this.previous.get(playerIndex);
+      if (!previous) continue;
       const neutral = this.neutralActions(previous.actions);
-      this.blockButtons(playerIndex, previous.held.dpad);
+      const blocked = this.blocked.get(deviceIndex) ?? new Set<PhysicalBinding>();
       for (const [action, value] of Object.entries(previous.actions)) {
         const binding = this.mapping[action];
-        const kind = this.actions[action];
-        if (!binding || !kind) continue;
-        this.blockHeld(playerIndex, binding, kind, previous.held, this.active(value));
+        if (!binding || binding === 'dpad' || binding === 'faceDiamond' || Object.hasOwn(DPAD_BUTTONS, binding)) {
+          continue;
+        }
+        if (binding === 'leftStick' && this.compositeDpad) continue;
+        if ((binding === 'leftStick' || binding === 'rightStick') && typeof value === 'object') {
+          if (value.x !== 0) blocked.add(binding);
+          if (value.y !== 0) blocked.add(`${binding}Y`);
+        } else if (this.active(value)) blocked.add(binding);
       }
+      if (blocked.size) this.blocked.set(deviceIndex, blocked);
       if (this.mode === 'play') {
         const frame: ActionFrame = {
           playerIndex,
@@ -169,30 +188,33 @@ export class GamepadPoller {
   }
 
   setMode(mode: 'play' | 'edit'): void {
-    if (this.mode === 'play' && mode === 'edit') this.releasePrevious();
-    if (this.mode === 'edit' && mode === 'play') {
+    if (mode === this.mode) return;
+    if (this.mode === 'play') this.releasePrevious();
+    else {
       const pads = Array.from(this.getGamepads());
       let connectionsChanged = false;
+      // The game can publish a new layout after Play, so sample even unmapped and unclaimed controls.
       for (const pad of pads) {
-        if (!pad?.connected || this.claims.has(pad.index)) continue;
-        const held = Object.entries(this.actions).some(([action, kind]) => {
-          const binding = this.mapping[action];
-          return binding && this.bindingActive(pad, binding, kind);
-        });
-        if ((held || this.anyButtonPressed(pad)) && this.claim(pad)) connectionsChanged = true;
+        if (!pad?.connected) continue;
+        this.releaseInactiveBindings(pad);
+        if (!this.claims.has(pad.index)) {
+          const held = Object.entries(this.actions).some(([action, kind]) => {
+            const binding = this.mapping[action];
+            return binding && this.mappedBindingActive(pad, binding, kind);
+          });
+          if ((held || this.anyButtonPressed(pad)) && this.claim(pad)) connectionsChanged = true;
+        }
+        const blocked = this.blocked.get(pad.index) ?? new Set<PhysicalBinding>();
+        for (const binding of PHYSICAL_BINDINGS) {
+          if (this.bindingActive(pad, binding)) blocked.add(binding);
+        }
+        if (blocked.size) this.blocked.set(pad.index, blocked);
       }
       if (connectionsChanged) this.reportConnections();
-      for (const { deviceIndex, playerIndex } of this.claims.values()) {
-        const pad = pads.find((item) => item?.connected && item.index === deviceIndex);
-        if (!pad) continue;
-        this.readSystemEdges(pad, playerIndex);
-        this.releaseInactiveBindings(pad, playerIndex);
-        const held = this.heldDirections(pad);
-        this.blockButtons(playerIndex, held.dpad);
-        for (const [action, kind] of Object.entries(this.actions)) {
-          const binding = this.mapping[action];
-          if (binding) this.blockHeld(playerIndex, binding, kind, held, this.bindingActive(pad, binding, kind));
-        }
+      for (const pad of pads) {
+        if (!pad?.connected) continue;
+        const claim = this.claims.get(pad.index);
+        if (claim) this.readSystemEdges(pad, claim.playerIndex);
       }
     }
     this.mode = mode;
@@ -215,17 +237,34 @@ export class GamepadPoller {
       this.rafHandle = this.raf(loop);
     };
     this.rafHandle = this.raf(loop);
+    document.addEventListener('visibilitychange', this.rescanVisible);
+    document.addEventListener('resume', this.rescanVisible);
+    window.addEventListener('pageshow', this.onPageShow);
   }
 
   stop(): void {
     if (this.rafHandle === undefined) return;
     this.cancelRaf(this.rafHandle);
     this.rafHandle = undefined;
+    document.removeEventListener('visibilitychange', this.rescanVisible);
+    document.removeEventListener('resume', this.rescanVisible);
+    window.removeEventListener('pageshow', this.onPageShow);
   }
+
+  private readonly rescanVisible = (): void => {
+    if (document.visibilityState === 'visible') this.poll();
+  };
+
+  private readonly onPageShow = (event: PageTransitionEvent): void => {
+    if (event.persisted) this.rescanVisible();
+  };
 
   poll(at = this.now()): void {
     const pads = Array.from(this.getGamepads());
     const connected = new Map(pads.flatMap((pad) => (pad?.connected ? [[pad.index, pad.id] as const] : [])));
+    for (const deviceIndex of this.blocked.keys()) {
+      if (!connected.has(deviceIndex)) this.blocked.delete(deviceIndex);
+    }
     let connectionsChanged = false;
     for (const { deviceIndex, playerIndex, id } of this.claims.values()) {
       if (connected.get(deviceIndex) === id) continue;
@@ -238,15 +277,15 @@ export class GamepadPoller {
         }
       }
       this.claims.delete(deviceIndex);
+      this.blocked.delete(deviceIndex);
       this.systemHeld.delete(deviceIndex);
       this.previous.delete(playerIndex);
-      this.blocked.delete(playerIndex);
       connectionsChanged = true;
     }
     for (const pad of pads) {
-      if (pad?.connected && !this.claims.has(pad.index) && this.anyButtonPressed(pad) && this.claim(pad)) {
-        connectionsChanged = true;
-      }
+      if (!pad?.connected) continue;
+      this.releaseInactiveBindings(pad);
+      if (!this.claims.has(pad.index) && this.anyButtonPressed(pad) && this.claim(pad)) connectionsChanged = true;
     }
     if (connectionsChanged) this.reportConnections();
     for (const pad of pads) {
@@ -264,15 +303,10 @@ export class GamepadPoller {
         for (const callback of this.snapshotCallbacks) callback(snapshot);
         continue;
       }
-      const actions = this.mapActions(pad, playerIndex);
+      const actions = this.mapActions(pad);
       const previous = this.previous.get(playerIndex);
-      // Opposing directions can leave the action vector unchanged while the held buttons change.
-      const held = this.heldDirections(pad);
-      if (previous && this.sameActions(previous.actions, actions) && at - previous.sentAt < 250) {
-        previous.held = held;
-        continue;
-      }
-      this.previous.set(playerIndex, { actions, sentAt: at, held });
+      if (previous && this.sameActions(previous.actions, actions) && at - previous.sentAt < 250) continue;
+      this.previous.set(playerIndex, { actions, sentAt: at });
       const frame: ActionFrame = { playerIndex, tick: Math.max(0, Math.floor(at)), source: 'gamepad', actions };
       for (const callback of this.frameCallbacks) callback(frame);
     }
@@ -304,90 +338,54 @@ export class GamepadPoller {
     );
     this.systemHeld.set(pad.index, held);
     if (this.mode !== 'play') return;
-    if (pause.some((button) => held.has(button) && !previous?.has(button))) {
-      receive('pause', playerIndex);
-    }
-    if (systemBack && held.has(systemBack) && !previous?.has(systemBack)) {
-      receive('back', playerIndex);
-    }
+    if (pause.some((button) => held.has(button) && !previous?.has(button))) receive('pause', playerIndex);
+    if (systemBack && held.has(systemBack) && !previous?.has(systemBack)) receive('back', playerIndex);
   }
 
-  private mapActions(pad: StandardPad, playerIndex: number): Record<string, ActionValue> {
+  private mapActions(pad: StandardPad): Record<string, ActionValue> {
     const values: Record<string, ActionValue> = Object.create(null) as Record<string, ActionValue>;
-    this.releaseInactiveBindings(pad, playerIndex);
-    const blocked = this.blocked.get(playerIndex);
+    const blocked = this.blocked.get(pad.index);
     for (const [action, kind] of Object.entries(this.actions)) {
       const binding = this.mapping[action];
       if (!binding) continue;
       if (this.options.onSystemButton && this.systemButtons.pause.some((button) => button === binding)) continue;
-      const value = this.readBinding(pad, binding, kind, blocked);
-      if (binding !== 'leftStick' && blocked?.has(binding)) {
-        values[action] = this.neutralActions({ [action]: value })[action]!;
-      } else values[action] = value;
+      values[action] = this.readBinding(pad, binding, kind, blocked);
     }
     return values;
   }
 
-  private releaseInactiveBindings(pad: StandardPad, playerIndex: number): void {
-    const blocked = this.blocked.get(playerIndex);
-    for (const [binding, kinds] of blocked ?? []) {
-      const previousActive = [...kinds].some((kind) => this.bindingActive(pad, binding, kind));
-      const currentActive = Object.entries(this.actions).some(
-        ([action, kind]) => this.mapping[action] === binding && this.bindingActive(pad, binding, kind),
-      );
-      if (!previousActive && !currentActive) blocked!.delete(binding);
+  private releaseInactiveBindings(pad: StandardPad): void {
+    const blocked = this.blocked.get(pad.index);
+    if (!blocked) return;
+    for (const binding of blocked) {
+      if (!this.bindingActive(pad, binding)) blocked.delete(binding);
     }
+    if (!blocked.size) this.blocked.delete(pad.index);
   }
 
-  private blockBinding(playerIndex: number, binding: HostBinding, kind: ActionKinds[string]): void {
-    const blocked = this.blocked.get(playerIndex) ?? new Map<HostBinding, Set<ActionKinds[string]>>();
-    const kinds = blocked.get(binding) ?? new Set<ActionKinds[string]>();
-    kinds.add(kind);
-    blocked.set(binding, kinds);
-    this.blocked.set(playerIndex, blocked);
-  }
-
-  private blockButtons(playerIndex: number, buttons: readonly HostButton[]): void {
-    for (const button of buttons) this.blockBinding(playerIndex, button, 'button');
-  }
-
-  private blockHeld(
-    playerIndex: number,
-    binding: HostBinding,
-    kind: ActionKinds[string],
-    held: HeldDirections,
-    active: boolean,
-  ): void {
-    if (binding === 'faceDiamond') {
-      if (held.faceDiamond.length) this.blockBinding(playerIndex, binding, kind);
-      this.blockButtons(playerIndex, held.faceDiamond);
-    } else if (binding === 'leftStick') {
-      if (this.stickActive(held.leftStick, kind)) this.blockBinding(playerIndex, binding, kind);
-    } else if (binding !== 'dpad' && active) this.blockBinding(playerIndex, binding, kind);
-  }
-
-  private heldDirections(pad: StandardPad): HeldDirections {
-    return {
-      dpad: Object.values(DPAD_BUTTONS).filter((button) => this.buttonActive(pad, button)),
-      faceDiamond: Object.values(FACE_BUTTONS).filter((button) => this.buttonActive(pad, button)),
-      leftStick: this.stick(pad, 0),
-    };
-  }
-
-  private bindingActive(pad: StandardPad, binding: HostBinding, kind: ActionKinds[string]): boolean {
-    if (binding === 'dpad' || binding === 'faceDiamond') {
-      const directions = binding === 'dpad' ? DPAD_BUTTONS : FACE_BUTTONS;
-      return Object.values(directions).some((button) => this.buttonActive(pad, button));
+  private updatePhysicalBlocks(pad: StandardPad, bindings: readonly PhysicalBinding[]): void {
+    const blocked = this.blocked.get(pad.index) ?? new Set<PhysicalBinding>();
+    for (const binding of bindings) {
+      if (this.bindingActive(pad, binding)) blocked.add(binding);
+      else blocked.delete(binding);
     }
-    if (binding === 'leftStick') return this.stickActive(this.stick(pad, 0), kind);
-    if (Object.hasOwn(DPAD_BUTTONS, binding) || Object.values(FACE_BUTTONS).some((button) => button === binding)) {
-      return this.buttonActive(pad, binding as HostButton);
-    }
+    if (blocked.size) this.blocked.set(pad.index, blocked);
+    else this.blocked.delete(pad.index);
+  }
+
+  private mappedBindingActive(pad: StandardPad, binding: HostBinding, kind: ActionKinds[string]): boolean {
+    if (binding === 'dpad') return DPAD_DIRECTIONS.some((direction) => this.bindingActive(pad, direction));
+    if (binding === 'faceDiamond') return FACE_DIRECTIONS.some((direction) => this.bindingActive(pad, direction));
+    if (Object.hasOwn(DPAD_BUTTONS, binding)) return this.bindingActive(pad, binding);
     return this.active(this.readBinding(pad, binding, kind));
   }
 
-  private buttonActive(pad: StandardPad, binding: HostButton): boolean {
-    const button = pad.buttons[HOST_BUTTONS.indexOf(binding)];
+  private bindingActive(pad: StandardPad, binding: PhysicalBinding): boolean {
+    if (Object.hasOwn(STICK_AXES, binding)) {
+      const axis = STICK_AXES[binding as StickAxis];
+      return this.deadZone(pad.axes[axis] ?? 0) !== 0;
+    }
+    const button = pad.buttons[HOST_BUTTONS.indexOf(binding as HostButton)];
     return button !== undefined && (button.pressed || button.value !== 0);
   }
 
@@ -403,11 +401,14 @@ export class GamepadPoller {
     pad: StandardPad,
     binding: HostBinding,
     kind: ActionKinds[string],
-    blocked?: ReadonlyMap<HostBinding, unknown>,
+    blocked?: ReadonlySet<PhysicalBinding>,
   ): ActionValue {
     if (binding === 'leftStick' || binding === 'rightStick') {
-      const offset = binding === 'leftStick' ? 0 : 2;
-      let vector = blocked?.has(binding) ? { x: 0, y: 0 } : this.stick(pad, offset);
+      const offset = STICK_AXES[binding];
+      const analogBlocked = blocked?.has(binding) || (kind !== 'axis' && blocked?.has(`${binding}Y`));
+      let vector = analogBlocked
+        ? { x: 0, y: 0 }
+        : { x: this.deadZone(pad.axes[offset] ?? 0), y: this.deadZone(pad.axes[offset + 1] ?? 0) };
       if (binding === 'leftStick' && this.compositeDpad) {
         const dpad = normalizeDiagonal(this.directionalVector(pad, DPAD_BUTTONS, blocked));
         if (Math.hypot(dpad.x, dpad.y) > Math.hypot(vector.x, vector.y)) vector = dpad;
@@ -416,23 +417,15 @@ export class GamepadPoller {
     }
     if (binding === 'dpad') return this.directionalVector(pad, DPAD_BUTTONS, blocked);
     if (binding === 'faceDiamond') return normalizeDiagonal(this.directionalVector(pad, FACE_BUTTONS, blocked));
-    const button = pad.buttons[HOST_BUTTONS.indexOf(binding)];
+    const button = blocked?.has(binding) ? undefined : pad.buttons[HOST_BUTTONS.indexOf(binding)];
     return kind === 'axis' ? (button?.value ?? 0) : (button?.pressed ?? false);
-  }
-
-  private stickActive(stick: StickVector, kind: ActionKinds[string]): boolean {
-    return stick.x !== 0 || (kind !== 'axis' && stick.y !== 0);
-  }
-
-  private stick(pad: StandardPad, offset: 0 | 2): StickVector {
-    return { x: this.deadZone(pad.axes[offset] ?? 0), y: this.deadZone(pad.axes[offset + 1] ?? 0) };
   }
 
   private directionalVector(
     pad: StandardPad,
     { up, down, left, right }: DirectionalButtons,
-    blocked?: ReadonlyMap<HostBinding, unknown>,
-  ): StickVector {
+    blocked?: ReadonlySet<PhysicalBinding>,
+  ): { x: number; y: number } {
     const pressed = (button: HostButton) =>
       Number(!blocked?.has(button) && (pad.buttons[HOST_BUTTONS.indexOf(button)]?.pressed ?? false));
     return { x: pressed(right) - pressed(left), y: pressed(down) - pressed(up) };

@@ -1,7 +1,13 @@
 import { readFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 
-import { DesignDocSchema, gameManifestSchema, type Build, type DesignDoc, type GameManifest } from '@ogm/contracts';
+import {
+  builtGameManifestSchema,
+  DesignDocSchema,
+  type Build,
+  type DesignDoc,
+  type GameManifest,
+} from '@ogm/contracts';
 
 const pathSegment = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/;
 
@@ -27,7 +33,7 @@ export class FsBaseDocSource implements BaseDocSource {
   }
 
   async manifest(gameId: string, buildId: string): Promise<GameManifest> {
-    return gameManifestSchema.parse(await this.#readJson(gameId, buildId, 'manifest.json'));
+    return builtGameManifestSchema.parse(await this.#readJson(gameId, buildId, 'manifest.json'));
   }
 
   async status(gameId: string, buildId: string): Promise<Build['status']> {

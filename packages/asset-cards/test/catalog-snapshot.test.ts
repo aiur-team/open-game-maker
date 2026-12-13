@@ -75,6 +75,17 @@ function library(): string {
 
 const QUERIES: CatalogQuery[] = [
   { words: 'orc' },
+  {
+    words: 'orc',
+    allowedIds: ['t1:kenney-mini-dungeon/character-orc@2.0'],
+    allowedPacks: ['loose-music'],
+  },
+  {
+    words: 'orc',
+    allowedPacks: ['kenney-mini-dungeon'],
+    excludedIds: ['t1:kenney-mini-dungeon/character-orc@2.0'],
+  },
+  { words: 'orc', allowedIds: [], allowedPacks: [] },
   { words: 'wall', use: 'in-game' },
   { words: 'zanzibar theme' },
   { kind: 'music' },

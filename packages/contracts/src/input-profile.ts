@@ -86,30 +86,56 @@ export const inputProfileSchema = z
       profile.source.kind === 'evdev'
         ? (['keys', profile.source.keys] as const)
         : (['buttons', profile.source.buttons] as const);
-    const nativeCodes = new Map<HostButton, string>();
-    for (const [code, button] of Object.entries(table ?? {})) {
-      const path = ['source', field, code];
-      const firstCode = nativeCodes.get(button);
-      if (firstCode === undefined) {
-        nativeCodes.set(button, code);
+    const nativeCodes = new Map<HostButton | z.infer<typeof axisNameSchema>, string>();
+    const recordPosition = (position: HostButton | z.infer<typeof axisNameSchema>, path: string[]) => {
+      const firstMapping = nativeCodes.get(position);
+      if (firstMapping === undefined) {
+        nativeCodes.set(position, path.join('.'));
       } else {
-        ctx.addIssue({ code: 'custom', path, message: `duplicate position ${button} (also code ${firstCode})` });
+        ctx.addIssue({ code: 'custom', path, message: `duplicate position ${position} (also ${firstMapping})` });
       }
+    };
+    const recordButton = (button: HostButton, path: string[]) => {
+      recordPosition(button, path);
       if (!buttons.has(button)) {
         ctx.addIssue({ code: 'custom', path, message: `${button} is not in controls.buttons` });
       }
+    };
+    for (const [code, button] of Object.entries(table ?? {})) {
+      recordButton(button, ['source', field, code]);
     }
 
-    const mappedButtons = new Set(nativeCodes.keys());
-    if (profile.source.kind === 'sdl-joystick') {
-      if (profile.source.hat) {
-        for (const direction of ['up', 'down', 'left', 'right'] as const) mappedButtons.add(direction);
+    if (profile.source.kind === 'sdl-joystick' && profile.source.hat) {
+      for (const direction of ['up', 'down', 'left', 'right'] as const) {
+        recordButton(direction, ['source', 'hat']);
       }
-      for (const axis of Object.values(profile.source.axes ?? {})) {
-        if (axis === 'l2' || axis === 'r2') mappedButtons.add(axis);
+    }
+    if (profile.source.kind !== 'evdev' && profile.source.axes !== undefined) {
+      if (!table) {
+        ctx.addIssue({ code: 'custom', path: ['source', 'axes'], message: 'W3C axes need an explicit button table' });
+      }
+      for (const [code, axis] of Object.entries(profile.source.axes)) {
+        const path = ['source', 'axes', code];
+        if (axis === 'l2' || axis === 'r2') recordButton(axis, path);
+        else recordPosition(axis, path);
       }
     }
 
+    const standardAxes = profile.source.kind === 'w3c' && profile.source.axes === undefined;
+    const { sticks } = profile.controls;
+    if (
+      !standardAxes &&
+      ((sticks >= 1 && (!nativeCodes.has('leftX') || !nativeCodes.has('leftY'))) ||
+        (sticks === 2 && (!nativeCodes.has('rightX') || !nativeCodes.has('rightY'))))
+    ) {
+      ctx.addIssue({ code: 'custom', path: ['controls', 'sticks'], message: 'each advertised stick needs both axes' });
+    }
+
+    if (profile.system.back !== undefined && profile.system.back === profile.system.home) {
+      ctx.addIssue({ code: 'custom', path: ['system', 'back'], message: 'Back and Home need separate buttons' });
+    }
+
+    const unmapped = new Set(table ? profile.controls.buttons.filter((button) => !nativeCodes.has(button)) : []);
     const back = profile.confirm === 'east' ? 'south' : 'east';
     const required: [string[], HostButton | undefined][] = [
       [['confirm'], profile.confirm],
@@ -122,10 +148,19 @@ export const inputProfileSchema = z
       if (button === undefined) continue;
       if (!buttons.has(button)) {
         ctx.addIssue({ code: 'custom', path, message: `${button} is not in controls.buttons` });
-      } else if (table && !mappedButtons.has(button)) {
-        ctx.addIssue({ code: 'custom', path, message: `${button} is not mapped in source.${field}` });
+      } else if (unmapped.delete(button)) {
+        ctx.addIssue({ code: 'custom', path, message: `${button} has no native mapping` });
       }
     }
+    profile.controls.buttons.forEach((button, index) => {
+      if (unmapped.delete(button)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['controls', 'buttons', index],
+          message: `${button} has no native mapping`,
+        });
+      }
+    });
   });
 export type InputProfile = z.infer<typeof inputProfileSchema>;
 

@@ -40,6 +40,18 @@ describe('input profiles', () => {
     expect(result.error?.issues[0]?.path).toEqual(['system', 'back']);
   });
 
+  it('rejects a Back shortcut that shares the system menu button', () => {
+    const profile = inputProfileSchema.parse(loadJson('fixtures/input-profile/profile/miyoo-mini-flip.json'));
+    const result = inputProfileSchema.safeParse({ ...profile, system: { ...profile.system, back: 'menu' } });
+    expect(result.error?.issues[0]?.path).toEqual(['system', 'back']);
+  });
+
+  it('rejects an advertised stick on a key-only evdev source', () => {
+    const profile = inputProfileSchema.parse(loadJson('fixtures/input-profile/profile/miyoo-mini-flip.json'));
+    const result = inputProfileSchema.safeParse({ ...profile, controls: { ...profile.controls, sticks: 1 } });
+    expect(result.error?.issues[0]?.path).toEqual(['controls', 'sticks']);
+  });
+
   it.each([
     ['28', ['system', 'pause']],
     ['57', ['confirm']],
@@ -56,6 +68,7 @@ describe('input profiles', () => {
     const profile = loadJson<InputProfile>('fixtures/input-profile/profile/miyoo-mini-flip.json');
     const sdlProfile = {
       ...profile,
+      controls: { ...profile.controls, buttons: ['south', 'east', 'start', 'up', 'down', 'left', 'right', 'l2'] },
       source: {
         kind: 'sdl-joystick',
         buttons: { '0': 'south', '1': 'east', '2': 'start' },
@@ -68,6 +81,93 @@ describe('input profiles', () => {
 
     const result = inputProfileSchema.safeParse({ ...sdlProfile, source: { ...sdlProfile.source, hat: false } });
     expect(result.error?.issues[0]?.path).toEqual(['system', 'home']);
+  });
+
+  it('rejects an SDL trigger axis that would override a mapped button', () => {
+    const profile = loadJson<InputProfile>('fixtures/input-profile/profile/miyoo-mini-flip.json');
+    const sdlProfile = {
+      ...profile,
+      controls: { ...profile.controls, buttons: ['south', 'east', 'start', 'l2'] },
+      source: {
+        kind: 'sdl-joystick',
+        buttons: { '0': 'south', '1': 'east', '2': 'start', '3': 'l2' },
+        axes: { '0': 'l2' },
+      },
+      system: { pause: 'start' },
+    } satisfies InputProfile;
+
+    const result = inputProfileSchema.safeParse(sdlProfile);
+    expect(result.error?.issues[0]?.path).toEqual(['source', 'axes', '0']);
+  });
+
+  it('rejects an advertised gameplay button that has no native input', () => {
+    const profile = loadJson<InputProfile>('fixtures/input-profile/profile/miyoo-mini-flip.json');
+    if (profile.source.kind !== 'evdev') throw new Error('expected an evdev profile');
+    delete profile.source.keys['56'];
+
+    const result = inputProfileSchema.safeParse(profile);
+    const westIndex = profile.controls.buttons.indexOf('west');
+    expect(result.error?.issues[0]?.path).toEqual(['controls', 'buttons', westIndex]);
+  });
+
+  it('accepts an explicit browser mapping that reads triggers from axes', () => {
+    const profile = loadJson<InputProfile>('fixtures/input-profile/profile/steam-deck.json');
+    const browserProfile = {
+      ...profile,
+      controls: { ...profile.controls, sticks: 0, buttons: ['south', 'east', 'start', 'l2'] },
+      source: {
+        kind: 'w3c',
+        buttons: { '0': 'south', '1': 'east', '2': 'start' },
+        axes: { '0': 'l2' },
+      },
+      system: { pause: 'start', back: 'l2' },
+    } satisfies InputProfile;
+
+    expect(inputProfileSchema.parse(browserProfile)).toEqual(browserProfile);
+  });
+
+  it.each(['sdl-joystick', 'w3c'] as const)(
+    'requires both axes for each advertised stick on a custom %s source',
+    (kind) => {
+      const profile = inputProfileSchema.parse(loadJson('fixtures/input-profile/profile/steam-deck.json'));
+      const mappedProfile = {
+        ...profile,
+        controls: { ...profile.controls, buttons: ['south', 'east', 'start'] },
+        source: {
+          kind,
+          buttons: { '0': 'south', '1': 'east', '2': 'start' },
+          axes: { '0': 'leftX', '1': 'leftY', '2': 'rightX' },
+        },
+        system: { pause: 'start' },
+      } satisfies InputProfile;
+
+      expect(inputProfileSchema.safeParse(mappedProfile).error?.issues[0]?.path).toEqual(['controls', 'sticks']);
+      const controls = { ...mappedProfile.controls, sticks: 1 };
+      expect(inputProfileSchema.safeParse({ ...mappedProfile, controls }).success).toBe(true);
+    },
+  );
+
+  it.each(['sdl-joystick', 'w3c'] as const)('rejects duplicate stick axes in an explicit %s mapping', (kind) => {
+    const profile = loadJson<InputProfile>('fixtures/input-profile/profile/steam-deck.json');
+    const mappedProfile = {
+      ...profile,
+      controls: { ...profile.controls, sticks: 1, buttons: ['south', 'east', 'start'] },
+      source: {
+        kind,
+        buttons: { '0': 'south', '1': 'east', '2': 'start' },
+        axes: { '0': 'leftX', '1': 'leftY', '2': 'leftX' },
+      },
+      system: { pause: 'start' },
+    } satisfies InputProfile;
+
+    const result = inputProfileSchema.safeParse(mappedProfile);
+    expect(result.error?.issues[0]?.path).toEqual(['source', 'axes', '2']);
+  });
+
+  it('requires explicit browser buttons when declaring native axes', () => {
+    const profile = loadJson<InputProfile>('fixtures/input-profile/profile/steam-deck.json');
+    const result = inputProfileSchema.safeParse({ ...profile, source: { kind: 'w3c', axes: { '0': 'leftX' } } });
+    expect(result.error?.issues[0]?.path).toEqual(['source', 'axes']);
   });
 
   it('registers the profile schema and keeps its emitted file current', () => {

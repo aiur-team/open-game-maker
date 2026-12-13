@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import {
   chmodSync,
@@ -23,7 +23,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import previewRoutes from '../../src/previews/routes.js';
 import roundRoutes from '../../src/review-rounds/routes.js';
-import { answerPreview, previewDirectory } from '../../src/previews/store.js';
+import { answerPreview, listPreviewHistory, previewDirectory } from '../../src/previews/store.js';
 import { getRound, postRound, submitRound } from '../../src/review-rounds/store.js';
 import { createReviewSync } from '../../src/review-rounds/runner.js';
 import type { AiurClient } from '@ogm/aiur-client';
@@ -35,7 +35,7 @@ import { buildRoutes } from '../../src/builds/routes.js';
 import { mintPreviewToken } from '../../src/builds/preview-token.js';
 import { hookPreviewToken } from '../../src/internal/bundle.js';
 import { asUser, seedAccounts } from '../helpers.js';
-import { validPreview } from '../../src/artifacts/grants.js';
+import { bindPreview, validPreview } from '../../src/artifacts/grants.js';
 import { builtFiles, ids, REPO, SECRET, SHA, world } from '../builds/fixtures.js';
 
 const archive = () => execFileSync('tar', ['--format=ustar', '-czf', '-', '-C', builtFiles(), '.']);
@@ -129,7 +129,7 @@ function enableTracks(deps: ReturnType<typeof setup>['deps']) {
 
 describe('review round previews', () => {
   it('keeps an existing preview reachable while refusing a new preview for a held ticket', async () => {
-    const { deps, app, upload, list } = setup();
+    const { deps, upload, list } = setup();
     expect((await upload()).status).toBe(201);
     const before = await (await list()).json();
     deps.registry.reviewHold = async () => true;
@@ -139,10 +139,7 @@ describe('review round previews', () => {
     deps.registry.reviewHold = async () => ++checks > 1;
     expect((await upload()).status).toBe(409);
     expect(await (await list()).json()).toEqual(before);
-    const history = await app.request(`http://example.test/api/v1/games/${ids.game}/editor/preview-history`, {
-      headers: { ...asUser(ids.user), cookie: 'session=test' },
-    });
-    expect(await history.json()).toMatchObject({ previews: [] });
+    expect(await listPreviewHistory(deps, ids.game)).toEqual([]);
     deps.registry.reviewHold = async () => {
       throw new Error('offline');
     };
@@ -919,14 +916,16 @@ describe('review round previews', () => {
     ).json()) as { previews: { accessId: string }[] };
     expect((await upload()).status).toBe(201);
     expect(existsSync(join(previewDirectory(deps, ids.game, first.buildId), 'index.html'))).toBe(true);
-    const history = (await (
-      await app.request(`http://example.test/api/v1/games/${ids.game}/editor/preview-history`, {
-        headers: { ...asUser(ids.user), cookie: 'session=test' },
-      })
-    ).json()) as { previews: { buildId: string; accessId: string }[] };
-    expect(history.previews).toHaveLength(1);
-    expect(history.previews[0]?.buildId).toBe(first.buildId);
-    expect(history.previews[0]?.accessId).not.toBe(before.previews[0]?.accessId);
+    const history = await listPreviewHistory(deps, ids.game);
+    expect(history.map(({ buildId }) => buildId)).toEqual([first.buildId]);
+    const historyAccessId = bindPreview(
+      deps,
+      ids.game,
+      history[0]!.accessId,
+      ids.user,
+      new Headers({ cookie: 'session=test' }),
+    );
+    expect(historyAccessId).not.toBe(before.previews[0]?.accessId);
     const host = createGamesHost({
       root: deps.config.gamesRoot,
       appOrigin: 'https://app.example.test',
@@ -935,11 +934,112 @@ describe('review round previews', () => {
       resolvePreview: (game, accessId) => validPreview(deps, game, accessId),
     });
     expect((await host.request(`/p/${ids.game}/${before.previews[0]!.accessId}/index.html`)).status).toBe(404);
-    expect((await host.request(`/p/${ids.game}/${history.previews[0]!.accessId}/index.html`)).status).toBe(200);
+    expect((await host.request(`/p/${ids.game}/${historyAccessId}/index.html`)).status).toBe(200);
   });
 });
 
 describe('preview builds', () => {
+  it.each(['https://', 'ssh://git@'])('seeds only the granted fork game cache via %s', (origin) => {
+    const home = mkdtempSync(join(tmpdir(), 'fork-cache-grant-'));
+    try {
+      const workspace = join(home, 'workspace');
+      const store = join(home, 'store');
+      const bin = join(home, 'bin');
+      const repoHash = createHash('sha256').update(REPO.toLowerCase()).digest('hex');
+      const otherHash = createHash('sha256').update('other-org/other-repo').digest('hex');
+      const seed = join(home, '.config', 'ogm', 'npm-cache');
+      const ownCache = join(seed, repoHash, 'castle-game');
+      const otherCache = join(seed, otherHash, 'castle-game');
+      const unscopedCache = join(seed, 'castle-game');
+      const sharedCache = join(store, 'npm-cache', repoHash, 'castle-game');
+      mkdirSync(workspace);
+      mkdirSync(bin);
+      mkdirSync(ownCache, { recursive: true });
+      mkdirSync(otherCache, { recursive: true });
+      mkdirSync(unscopedCache, { recursive: true });
+      mkdirSync(sharedCache, { recursive: true });
+      writeFileSync(join(ownCache, 'package'), 'own-cache');
+      writeFileSync(join(sharedCache, 'package'), 'shared-cache');
+      writeFileSync(join(otherCache, 'private'), 'other-repository-cache');
+      writeFileSync(join(unscopedCache, 'private'), 'unscoped-cache');
+      symlinkSync(join(otherCache, 'private'), join(ownCache, 'link'));
+      writeFileSync(join(workspace, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+      writeFileSync(join(bin, 'gh'), '#!/bin/sh\necho \'{"state":"open","labels":[{"name":"game:castle-game"}]}\'\n', {
+        mode: 0o755,
+      });
+      writeFileSync(join(bin, 'pnpm'), `#!/bin/sh\nprintf '%s\\n' ${JSON.stringify(store)}\n`, { mode: 0o755 });
+      const hook = fileURLToPath(new URL('../../../../scripts/preview/repository-hook.ts', import.meta.url));
+      const options = {
+        cwd: workspace,
+        env: {
+          HOME: home,
+          PATH: `${bin}:/usr/bin:/bin`,
+          AIUR_HOOK_TICKET_IDENTIFIER: '12',
+          THIS_REPOSITORY_URL: `${origin}github.com/${REPO.toUpperCase()}.git`,
+        },
+      };
+      execFileSync(process.execPath, [hook, 'create'], options);
+      expect(readFileSync(join(workspace, '.gm/cache/npm/package'), 'utf8')).toBe('own-cache');
+      expect(existsSync(join(workspace, '.gm/cache/npm/link'))).toBe(false);
+      expect(existsSync(join(workspace, '.gm/cache/npm/private'))).toBe(false);
+
+      const simulateRenameFailure = join(home, 'rename-error.mjs');
+      writeFileSync(
+        simulateRenameFailure,
+        `import fs from 'node:fs';
+import { syncBuiltinESMExports } from 'node:module';
+import { basename } from 'node:path';
+const rename = fs.renameSync;
+fs.renameSync = (from, to) => {
+  if (basename(to) === 'npm' && !basename(from).startsWith('.npm-old-')) {
+    throw new Error('simulated cache promotion failure');
+  }
+  rename(from, to);
+};
+syncBuiltinESMExports();
+`,
+      );
+      writeFileSync(join(ownCache, 'package'), 'updated-cache');
+      const failedRefresh = spawnSync(process.execPath, ['--import', simulateRenameFailure, hook, 'create'], {
+        ...options,
+        encoding: 'utf8',
+      });
+      expect(failedRefresh.status).toBe(1);
+      expect(failedRefresh.stderr).toContain('simulated cache promotion failure');
+      expect(readFileSync(join(workspace, '.gm/cache/npm/package'), 'utf8')).toBe('own-cache');
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  });
+
+  it('puts a standalone job preview on the branch that owns the ticket', async () => {
+    const { deps, upload, editorList } = setup();
+    deps.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, ids.game)).run();
+    deps.db
+      .update(schema.jobs)
+      .set({ branchId: 'b_side', aiurRepo: REPO, aiurIssueNumber: 12 })
+      .where(eq(schema.jobs.id, ids.job))
+      .run();
+    expect((await upload()).status).toBe(201);
+    expect(await (await editorList()).json()).toMatchObject({ previews: [{ branchId: 'b_side' }] });
+  });
+
+  it('finds the job branch for an additional ticket in a standalone repository', async () => {
+    const { deps, upload, editorList } = setup();
+    deps.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, ids.game)).run();
+    deps.db
+      .update(schema.jobs)
+      .set({ branchId: 'b_side', aiurRepo: REPO, aiurIssueNumber: 11 })
+      .where(eq(schema.jobs.id, ids.job))
+      .run();
+    deps.db
+      .insert(schema.jobTickets)
+      .values({ jobId: ids.job, key: 'second', issueNumber: 12, repo: REPO, sig: 'sig' })
+      .run();
+    expect((await upload()).status).toBe(201);
+    expect(await (await editorList()).json()).toMatchObject({ previews: [{ branchId: 'b_side' }] });
+  });
+
   it('requires a signed-in user before issuing live access', async () => {
     const { app } = setup();
     expect((await app.request(`http://example.test/api/v1/games/${ids.game}/live/12`)).status).toBe(401);

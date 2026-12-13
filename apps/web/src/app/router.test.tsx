@@ -1,4 +1,5 @@
 vi.mock('../routes/games/useGames', () => ({ useGames: () => ({ data: [] }) }));
+vi.mock('../routes/signin/SignInScreen', () => ({ SignInScreen: () => <h1>Sign in</h1> }));
 
 import { useState } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
@@ -13,6 +14,7 @@ import { collectScreenRoutes, screenRouteObjects } from './router';
 import type { ScreenRoute } from './screen';
 
 const captureError = vi.hoisted(() => vi.fn());
+const renderToasts = vi.hoisted(() => vi.fn<(props: { playActions: boolean }) => null>(() => null));
 const capability = vi.hoisted(() => ({
   current: 'creator' as 'creator' | 'player',
   needsName: false,
@@ -79,7 +81,7 @@ vi.mock('../routes/admin/api', () => ({
 }));
 
 vi.mock('../lib/notify', () => ({
-  Toasts: () => null,
+  Toasts: renderToasts,
   useNotificationFeed: () => undefined,
 }));
 
@@ -215,6 +217,29 @@ describe('screen route collection', () => {
 
   it.each(routeTable)('resolves %s through a screen module', (path) => {
     expect(matchRoutes(screenRouteObjects, path)).not.toBeNull();
+  });
+
+  it('redirects retired showcase bookmarks through sign-in and preserves game subroutes', async () => {
+    for (const [path, expected] of [
+      ['assets', 'assets'],
+      ['merge', 'merge/:planId?'],
+      ['play', '/g/:gameId/play'],
+      ['releases', 'releases'],
+      ['review-play-test', '/g/:gameId/review-play-test'],
+      ['versions', 'versions'],
+    ]) {
+      expect(matchRoutes(screenRouteObjects, `/g/showcase/${path}`)?.at(-1)?.route.path).toBe(expected);
+    }
+    const router = createMemoryRouter(screenRouteObjects, {
+      initialEntries: ['/G/%73howcase/blobs//?mode=edit'],
+    });
+    render(<RouterProvider router={router} />);
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/signin');
+      expect(router.state.location.search).toBe('?next=%2Fall');
+      expect(router.state.historyAction).toBe('REPLACE');
+    });
   });
 
   // A game's short link sits at the top of the path (#591). Every screen's first segment must be a slug the API never
@@ -371,6 +396,26 @@ describe('screen route collection', () => {
     await router.navigate('/g/game/versions');
     await waitFor(() => expect(document.querySelector('.app-chrome')).not.toHaveClass('is-game-playing'));
   });
+
+  it.each(['/g/game', '/g/game?mode=play', '/play/game'])(
+    'suppresses Play toast actions during gameplay at %s',
+    async (path) => {
+      const routes = collectScreenRoutes({
+        '../routes/game/route.tsx': {
+          route: { path: '/g/:gameId', element: <h1>Game</h1>, chrome: 'app', auth: 'none' },
+        },
+        '../routes/play/route.tsx': {
+          route: { path: '/play/:ref', element: <h1>Play</h1>, chrome: 'app', auth: 'none' },
+        },
+      });
+      const router = createMemoryRouter(routes, { initialEntries: ['/g/game?mode=edit'] });
+      render(<RouterProvider router={router} />);
+      expect(renderToasts.mock.lastCall?.[0].playActions).toBe(true);
+
+      await router.navigate(path);
+      await waitFor(() => expect(renderToasts.mock.lastCall?.[0].playActions).toBe(false));
+    },
+  );
 
   it('retries a crashed screen', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
