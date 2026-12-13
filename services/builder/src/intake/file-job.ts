@@ -3,11 +3,12 @@ import { CompleteTriage, JobPlan, Reservation, type TriageResult } from '@ogm/co
 import { schema } from '@ogm/db';
 import { and, eq, exists, inArray, isNotNull, isNull, lte, notExists, or, sql } from 'drizzle-orm';
 
-import { isDaemonLabel } from '@ogm/game-repo-template';
+import { isDaemonLabel, STATE_SUFFIXES } from '@ogm/game-repo-template';
 
 import { OutcomeUnknownError } from '../github/issues.js';
 import { scopeTicketForJob } from '../scope/file.js';
 import { PARENT_LABEL, PARENT_TICKET_KEY, parentIssueFor, type ParentIssue } from './parent.js';
+import { createFeatureRoleRouter } from './feature-role-routing.js';
 import { PLANNER_TICKET_KEY, plannerIssue } from './planner-issue.js';
 import { withJobDispatchLock } from './job-lock.js';
 import { renderIssue, renderRepairIssue, usdFromMicro } from './render.js';
@@ -21,6 +22,8 @@ export function createIntake(deps: IntakeDeps) {
   const now = deps.now ?? (() => new Date());
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const sweepMs = deps.sweepMs ?? DEFAULT_SWEEP_MS;
+  const shippedSkills = deps.skillPack.discovery.map(({ name }) => name);
+  const routedRoles = createFeatureRoleRouter(deps.skillPack);
   const inFlight = new Map<string, Promise<FileResult>>();
   let unsubscribe: (() => void) | undefined;
   let timer: ReturnType<typeof setInterval> | undefined;
@@ -168,9 +171,17 @@ export function createIntake(deps: IntakeDeps) {
     // daemon or each other's labels.
     const gameSlug = found.game.slug;
     if (!gameSlug) return failPreflight(found.job, ['game slug is missing']);
+    const standalone = found.game.githubPath === '';
+    const gameLabel = `game:${gameSlug}`;
+    const ensureGameLabel = async (issue: number, labels: string[]) => {
+      if (!standalone) return;
+      if (labels.some((label) => label.startsWith('game:') && label !== gameLabel))
+        throw new Error('ticket belongs to a different game');
+      if (!labels.includes(gameLabel)) await deps.issues.addLabel(repo, issue, gameLabel);
+    };
 
     if (found.job.kind === 'feature') {
-      if (!deps.shippedSkills.includes('gm-design-loop')) {
+      if (!shippedSkills.includes('gm-design-loop')) {
         await notify({
           code: 'preflight_failed',
           jobId,
@@ -178,8 +189,9 @@ export function createIntake(deps: IntakeDeps) {
         });
         return { deferred: 'aiur' };
       }
+      // Standalone daemons install the deployed skills through their trusted hooks.
       try {
-        if (!(await deps.issues.hasDesignLoopSkill(repo, deps.coreRepo))) {
+        if (!standalone && !(await deps.issues.hasDesignLoopSkill(repo, deps.coreRepo))) {
           await notify({ code: 'preflight_failed', jobId, reasons: ['game core does not yet contain gm-design-loop'] });
           return { deferred: 'github' };
         }
@@ -194,10 +206,14 @@ export function createIntake(deps: IntakeDeps) {
     if (fleetResult.status === 'stopped') return failPreflight(found.job, fleetResult.reasons);
     // A game sharing its repository's registered daemon is worked by that daemon, which reads its own label prefix.
     const daemonSlug = fleetResult.daemon.slug;
-    const todo = `${fleetResult.labelPrefix ?? gameSlug}:todo`;
+    const labelPrefix = fleetResult.labelPrefix ?? gameSlug;
+    if (standalone && labelPrefix.toLowerCase() === 'game')
+      return failPreflight(found.job, ['standalone daemon tracker label prefix must not be game']);
+    const todo = `${labelPrefix}:todo`;
+    const statePrefix = `${labelPrefix.toLowerCase()}:`;
 
     if (found.job.kind === 'new_game') {
-      if (!deps.shippedSkills.includes('gm-new-game')) {
+      if (!shippedSkills.includes('gm-new-game')) {
         await notify({
           code: 'preflight_failed',
           jobId,
@@ -251,13 +267,14 @@ export function createIntake(deps: IntakeDeps) {
     try {
       await deps.issues.ensureLabel(repo, `feature:gm-${jobId}`, '0e8a16', 'OGM job');
       await deps.issues.ensureLabel(repo, todo, '6f42c1', 'ready to be worked');
+      if (standalone) await deps.issues.ensureLabel(repo, gameLabel);
       for (const label of CREATOR_LANE_LABELS) await deps.issues.ensureLabel(repo, label, 'ededed', 'creator job');
       if (found.job.kind === 'feature') {
         await deps.issues.ensureLabel(repo, 'phase:mock', 'bfd4f2', 'creator review mock phase');
         await deps.issues.ensureLabel(repo, 'model:low', 'ededed', 'low reasoning effort');
       }
       if (planner)
-        for (const label of [`game:${gameSlug}`, planner.role, 'priority:1', 'ogm:planner-child'])
+        for (const label of [...(standalone ? [] : [gameLabel]), planner.role, 'priority:1', 'ogm:planner-child'])
           await deps.issues.ensureLabel(repo, label);
     } catch (error) {
       await notify({ code: 'github_failed', jobId, reasons: [message(error)] });
@@ -282,11 +299,46 @@ export function createIntake(deps: IntakeDeps) {
         .map((row) => [row.key, row]),
     );
     const issueNumbers: number[] = [];
+    const ensuredRoutingLabels = new Set<string>();
+    // `gm context` resolves the label against the repository folder, which can outlive a renamed public slug.
+    const folderSlug = found.game.githubPath?.match(/^games\/([^/]+)$/)?.[1];
+    const contextGameLabel = `game:${folderSlug ?? gameSlug}`;
+    const registered = fleetResult.labelPrefix !== undefined;
+    // Managed preview grants use the daemon's game slug and accept tickets without a game label.
+    const canLabelGame = contextGameLabel.length <= 50 && (registered || !folderSlug || folderSlug === gameSlug);
+    const routingLabelsFor = (ticket: JobPlan['tickets'][number], labels: readonly string[] = []) => {
+      if (found.job.kind !== 'feature' || planner) return [];
+      const includeGameSkills = canLabelGame && registered;
+      const criteria = ticket.acceptanceCriteria;
+      let roles: string[];
+      if (tickets.length === 1) {
+        roles = routedRoles(plan.title, [plan.summary, ...criteria], ticket.skills, includeGameSkills);
+      } else {
+        // A multi-ticket plan shares its title, but each issue should carry the roles for its own work.
+        roles = routedRoles('', criteria, ticket.skills, includeGameSkills);
+        if (!roles.length) roles = routedRoles(plan.title, [], ticket.skills, includeGameSkills);
+      }
+      if (
+        !standalone &&
+        canLabelGame &&
+        roles.length &&
+        !labels.some((label) => label.toLowerCase().startsWith('game:'))
+      )
+        return [...roles, contextGameLabel];
+      return roles;
+    };
+    const ensureRoutingLabels = async (labels: string[]) => {
+      for (const label of labels) {
+        if (ensuredRoutingLabels.has(label)) continue;
+        await deps.issues.ensureLabel(repo, label);
+        ensuredRoutingLabels.add(label);
+      }
+    };
 
     // Create and durably record the complete job before making any ticket runnable.
     for (const ticket of tickets) {
       const blockedBy = ticket.dependsOn.map((key) => rows.get(key)!.issueNumber);
-      const rendered =
+      let rendered =
         scopeTicket ??
         (repairTriage?.ticket
           ? renderRepairIssue({ jobId, complexity: found.job.complexity, ticket: repairTriage.ticket })
@@ -296,9 +348,15 @@ export function createIntake(deps: IntakeDeps) {
               plan,
               ticket,
               blockedBy,
-              shippedSkills: deps.shippedSkills,
+              shippedSkills,
               planner,
+              standalone,
             }));
+      if (standalone)
+        rendered = {
+          ...rendered,
+          labels: [...rendered.labels.filter((label) => !label.startsWith('game:')), gameLabel],
+        };
       let row = rows.get(ticket.key);
 
       if (!row) {
@@ -306,12 +364,15 @@ export function createIntake(deps: IntakeDeps) {
         try {
           issue = await deps.issues.findByMarkers(repo, jobId, ticket.key);
           if (!issue) {
+            const labels = routingLabelsFor(ticket);
+            await ensureRoutingLabels(labels);
+            rendered.labels.push(...labels);
             try {
               issue = await deps.issues.create(repo, {
                 ...rendered,
                 labels:
                   found.job.kind === 'scope'
-                    ? rendered.labels.filter((label) => !isDaemonLabel(label))
+                    ? rendered.labels.filter((label) => label === gameLabel || !isDaemonLabel(label))
                     : rendered.labels,
               });
             } catch (error) {
@@ -433,9 +494,16 @@ export function createIntake(deps: IntakeDeps) {
               .get()?.state;
             if (stateAfterLabels !== 'queued' || cancellationRequested(jobId))
               return { skipped: 'cancellation_requested' };
+            await ensureGameLabel(row.issueNumber, labels);
             for (const label of CREATOR_LANE_LABELS) {
               if (!labels.includes(label)) await deps.issues.addLabel(repo, row.issueNumber, label);
             }
+            const beforeTodo = deps.db
+              .select({ state: schema.jobs.state })
+              .from(schema.jobs)
+              .where(eq(schema.jobs.id, jobId))
+              .get()?.state;
+            if (beforeTodo !== 'queued' || cancellationRequested(jobId)) return { skipped: 'cancellation_requested' };
             const statePrefix = todo.slice(0, -'todo'.length);
             if (labels.some((label) => label.startsWith(statePrefix) && label !== todo))
               throw new Error('planner child state changed before queueing');
@@ -486,26 +554,37 @@ export function createIntake(deps: IntakeDeps) {
       if (row.todoAt === null) {
         try {
           const labels = await deps.issues.labels(repo, row.issueNumber);
-          const stateAfterLabels = deps.db
-            .select({ state: schema.jobs.state })
-            .from(schema.jobs)
-            .where(eq(schema.jobs.id, jobId))
-            .get()?.state;
-          if (
-            (queuedPlannerChild ? stateAfterLabels !== 'queued' : stateAfterLabels !== 'admitted') ||
-            cancellationRequested(jobId)
-          )
-            return { skipped: 'cancellation_requested' };
+          const hasState = labels.some((label) => {
+            const lower = label.trim().toLowerCase();
+            if (!lower.startsWith(statePrefix)) return false;
+            const suffix = lower.slice(statePrefix.length).trim().replace(/\s+/g, '-');
+            return suffix === 'closed' || STATE_SUFFIXES.includes(suffix);
+          });
+          const stillAdmitted = () =>
+            deps.db.select({ state: schema.jobs.state }).from(schema.jobs).where(eq(schema.jobs.id, jobId)).get()
+              ?.state === 'admitted' && !cancellationRequested(jobId);
+          if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
+          if (standalone) {
+            await ensureGameLabel(row.issueNumber, labels);
+            if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
+          }
+          if (!hasState && !labels.some((label) => label.toLowerCase().startsWith('role:'))) {
+            const routingLabels = routingLabelsFor(ticket, labels);
+            if (routingLabels.length > 0) {
+              await ensureRoutingLabels(routingLabels);
+              if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
+              await deps.issues.addLabels(repo, row.issueNumber, routingLabels);
+            }
+          }
           for (const label of CREATOR_LANE_LABELS) {
             if (!labels.includes(label)) await deps.issues.addLabel(repo, row.issueNumber, label);
           }
-          if (!labels.includes(todo)) await deps.issues.addLabel(repo, row.issueNumber, todo);
+          if (!stillAdmitted()) return { skipped: 'cancellation_requested' };
+          if (!hasState) await deps.issues.addLabel(repo, row.issueNumber, todo);
         } catch (error) {
           await notify({ code: 'github_failed', jobId, reasons: [message(error)] });
           return { deferred: 'github' };
         }
-      }
-      if (row.todoAt === null) {
         const todoAt = now().toISOString();
         deps.db
           .update(schema.jobTickets)
@@ -520,7 +599,7 @@ export function createIntake(deps: IntakeDeps) {
 
     if (cancellationRequested(jobId)) return { skipped: 'cancellation_requested' };
     try {
-      await aiur.nudgeTodo(issueNumbers.map(String));
+      await aiur.refresh();
     } catch (error) {
       await notify({ code: 'nudge_failed', jobId, reasons: [message(error)] });
     }
@@ -747,7 +826,7 @@ export function createIntake(deps: IntakeDeps) {
       return { deferred: 'github' };
     }
     try {
-      await aiur.nudgeTodo([String(planner.issueNumber)]);
+      await aiur.refresh();
     } catch (error) {
       await notify({ code: 'nudge_failed', jobId: job.id, reasons: [message(error)] });
     }

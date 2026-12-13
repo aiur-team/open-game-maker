@@ -40,6 +40,7 @@ type InputSet = { name: string; actions: Inputs['actions']; buttons?: ControlBut
 type ProfileFinding = (code: string, message: string, profile?: Profile) => void;
 
 const MANIFEST = 'gm.manifest.json';
+const DPAD_DIRECTIONS = ['up', 'down', 'left', 'right'] as const;
 const DEFAULT_POSITIONAL_BUTTONS = [
   ...new Set(
     Object.values(defaultGamepadMapping(Object.fromEntries(HOST_BUTTONS.map((name) => [name, 'button'] as const)))),
@@ -120,6 +121,8 @@ function checkPad(
       }
     }
     const assigned = new Map<HostButton, string[]>();
+    const dpadStick = device.sticks.length === 0 ? sticks[0] : undefined;
+    if (dpadStick) for (const direction of DPAD_DIRECTIONS) assigned.set(direction, [dpadStick]);
     for (const action of buttons) {
       // The host fills remaining positions in a named set; its full-vocabulary fallback keeps the legacy mapping.
       const automatic = set.buttons ? DEFAULT_POSITIONAL_BUTTONS.find((position) => !used.has(position)) : undefined;

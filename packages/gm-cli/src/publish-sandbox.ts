@@ -1,12 +1,89 @@
-import { writeFileSync } from 'node:fs';
-import { isAbsolute, join, relative, sep } from 'node:path';
+import { accessSync, constants, existsSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
+import { delimiter, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { CommandError } from './command.js';
+
+function workspaceRoots(workspaces: string[]): string[] {
+  const roots = new Set<string>();
+  for (const workspace of workspaces) {
+    let current = realpathSync(workspace);
+    roots.add(current);
+    while (true) {
+      const marker = join(current, '.git');
+      try {
+        const stat = statSync(marker);
+        if (
+          (stat.isDirectory() && existsSync(join(marker, 'HEAD'))) ||
+          (stat.isFile() && stat.size <= 4096 && readFileSync(marker, 'utf8').startsWith('gitdir: '))
+        )
+          roots.add(current);
+      } catch {
+        // Not a Git repository root.
+      }
+      const parent = dirname(current);
+      if (parent === current) break;
+      current = parent;
+    }
+  }
+  return [...roots];
+}
+
+/** Resolve the host launcher without trusting any writable game checkout or its symlinks. */
+export function sandboxPath(workspaces: string[], searchPath: string): string {
+  const roots = workspaceRoots(workspaces);
+  const insideWorkspace = (path: string) =>
+    roots.some((root) => {
+      const local = relative(root, path);
+      return local === '' || (local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local));
+    });
+  const safe: string[] = [];
+  for (const directory of searchPath.split(delimiter)) {
+    if (!isAbsolute(directory)) continue;
+    try {
+      const actual = realpathSync(directory);
+      if (insideWorkspace(resolve(directory)) || insideWorkspace(actual) || !statSync(actual).isDirectory()) continue;
+      safe.push(actual);
+    } catch {
+      // Try the next host PATH entry.
+    }
+  }
+  return safe.join(delimiter);
+}
+
+/** Resolve the host launcher before running any workspace code. */
+export function trustedExecutable(name: string, workspaces: string[], searchPath: string): string {
+  for (const directory of sandboxPath(workspaces, searchPath).split(delimiter)) {
+    if (!directory) continue;
+    try {
+      const actual = realpathSync(join(directory, name));
+      const roots = workspaceRoots(workspaces);
+      if (
+        roots.some((root) => {
+          const local = relative(root, actual);
+          return local === '' || (local !== '..' && !local.startsWith(`..${sep}`) && !isAbsolute(local));
+        }) ||
+        !statSync(actual).isFile()
+      )
+        continue;
+      accessSync(actual, constants.X_OK);
+      return actual;
+    } catch {
+      // Try the next host PATH entry.
+    }
+  }
+  throw new CommandError(`no trusted ${name} executable outside the game workspaces`);
+}
+
+export function sandboxExecutable(workspaces: string[], searchPath: string): string {
+  return trustedExecutable('codex', workspaces, searchPath);
+}
 
 /**
  * Create network-off check profiles which hide host credentials and other daemon workspaces.
  * `gamebuilder` (builds and tests) may write only the pnpm store's `projects` registry, where pnpm links each project.
  * `gameinstall` (the dependency install alone) may write the whole store: adding a local `file:` tarball, as every game
  * vendors core, writes `index/`, `files/` and a `file+<path>` folder named after the tarball (#1570).
- * `gametest` (the game's own tests) is `gamebuilder` with the sandbox's socket filter lifted, because a test may serve
+ * `npminstall` permits writes only to the job's private npm cache, not the pnpm store. `gametest` (the game's own tests)
+ * is `gamebuilder` with the sandbox's socket filter lifted, because a test may serve
  * a fake route on 127.0.0.1 (Blobs' voice renderer). It stays offline because publish runs it in a fresh network
  * namespace that holds only loopback (`unshare -rn`), so no host or outside address is reachable.
  */
@@ -18,6 +95,7 @@ export function writePublishSandbox(
   assetRoots: string[] = [],
   stagedRoots: string[] = [],
   pnpmStore?: string,
+  npmCache?: string,
 ): void {
   const denied = [
     '.config/gh',
@@ -46,20 +124,47 @@ export function writePublishSandbox(
   if (profileFromWorkRoot === '..' || profileFromWorkRoot.startsWith(`..${sep}`) || isAbsolute(profileFromWorkRoot))
     denied.push(profileDir);
   denied.push(workRoot);
-  const rules = [...new Set(denied)].map((path) => `${JSON.stringify(path)} = "deny"`).join('\n');
-  const profile = (name: string, storeWrite: string | undefined, network = false) => [
-    `[permissions.${name}]`,
-    'extends = ":workspace"',
-    `[permissions.${name}.filesystem]`,
-    '":slash_tmp" = "deny"',
-    rules,
-    `${JSON.stringify(checkout)} = "write"`,
-    ...(storeWrite ? [`${JSON.stringify(storeWrite)} = "write"`] : []),
+  const insideCheckout = (path: string) => {
+    const fromCheckout = relative(checkout, path);
+    return (
+      fromCheckout !== '' && fromCheckout !== '..' && !fromCheckout.startsWith(`..${sep}`) && !isAbsolute(fromCheckout)
+    );
+  };
+  const nestedDenies = [...denied, profileDir].filter(insideCheckout);
+  const profile = (name: string, storeWrite: string | undefined, network = false) => {
+    // Some paths coincide for a root preview (workRoot === checkout) or an npm install
+    // (the staged cache is also storeWrite). TOML rejects repeated keys.
+    const permissions = new Map<string, string>([[':slash_tmp', 'deny']]);
+    for (const path of denied) permissions.set(path, 'deny');
+    permissions.set(checkout, 'write');
+    // Build scripts may write outputs, but must not change metadata used by later host-side Git commands.
+    if (existsSync(join(checkout, '.git'))) permissions.set(join(checkout, '.git'), 'read');
+    for (const path of nestedDenies) permissions.set(path, 'deny');
+    if (storeWrite) permissions.set(storeWrite, 'write');
     // The staged copies sit under the denied work root, and codex mounts only "write" carve-outs there: a "read"
     // carve-out left them missing, so every game build failed to find its blobs (#1548).
-    ...stagedRoots.map((path) => `${JSON.stringify(path)} = "write"`),
-    ...(network ? [`[permissions.${name}.network]`, 'enabled = true'] : []),
-  ];
+    for (const path of stagedRoots) permissions.set(path, 'write');
+    // Bubblewrap cannot mount a child inside an already masked directory. Keep a child mask if a more
+    // specific permission reopens its parent, such as a protected file under the staged asset directory.
+    for (const [path, permission] of permissions) {
+      if (permission !== 'deny' || !isAbsolute(path)) continue;
+      let ancestor = path;
+      while (dirname(ancestor) !== ancestor) {
+        ancestor = dirname(ancestor);
+        const inherited = permissions.get(ancestor);
+        if (!inherited) continue;
+        if (inherited === 'deny') permissions.delete(path);
+        break;
+      }
+    }
+    return [
+      `[permissions.${name}]`,
+      'extends = ":workspace"',
+      `[permissions.${name}.filesystem]`,
+      ...[...permissions].map(([path, permission]) => `${JSON.stringify(path)} = ${JSON.stringify(permission)}`),
+      ...(network ? [`[permissions.${name}.network]`, 'enabled = true'] : []),
+    ];
+  };
   writeFileSync(
     join(profileDir, 'config.toml'),
     [
@@ -68,6 +173,7 @@ export function writePublishSandbox(
       'inherit = "all"',
       ...profile('gamebuilder', pnpmStore ? join(pnpmStore, 'projects') : undefined),
       ...profile('gameinstall', pnpmStore),
+      ...profile('npminstall', npmCache),
       ...profile('gametest', pnpmStore ? join(pnpmStore, 'projects') : undefined, true),
       '',
     ].join('\n'),
@@ -84,9 +190,12 @@ export function publishSandboxEnv(env: Record<string, string | undefined>, profi
     'COREPACK_HOME',
     'PNPM_HOME',
     'npm_config_store_dir',
+    'npm_config_cache',
+    'npm_config_logs_max',
     'TMPDIR',
     'CI',
     'NODE_ENV',
+    'OGM_BUILD_OUTPUT_DIR',
     'OGM_ASSETS_ROOT',
     'OGM_BLOB_ROOT',
     'GM_ASSET_CACHE_DIR',

@@ -123,6 +123,13 @@ if(CMAKE_CROSSCOMPILING AND CMAKE_SYSROOT AND CMAKE_CROSSCOMPILING_EMULATOR)
     set_tests_properties(platform-miyoo-package PROPERTIES TIMEOUT 120)
   endif()
 endif()
+add_executable(ogmrt-launch-manifest launch_manifest.c)
+target_compile_options(ogmrt-launch-manifest PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(ogmrt-launch-manifest PRIVATE ogmcore)
+add_test(
+    NAME launch-manifest
+    COMMAND ogmrt-launch-manifest "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/launch/game"
+)
 
 ogm_state_case(structured-clone 1 [=[{"structuredClone":"passed"}]=])
 ogm_test(worker-sync run_worker_sync)

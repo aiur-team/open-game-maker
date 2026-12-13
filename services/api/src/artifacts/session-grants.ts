@@ -14,6 +14,7 @@ type Payload = {
   gameEpoch: string;
   expires: number;
   release?: string | null;
+  snapshot?: string;
 };
 /* A session grant is a URL credential: an opaque game frame sends no cookie, so the URL alone authorizes each file.
  * Without an expiry a leaked /d/ URL stayed usable for as long as its owner's session kept renewing (#1902). Grants
@@ -52,6 +53,7 @@ export function issueSessionGrant(
   game: string,
   build: string,
   kind: 'owner' | 'player',
+  snapshotId?: string,
 ): string {
   const release =
     kind === 'player'
@@ -71,6 +73,7 @@ export function issueSessionGrant(
     gameEpoch: artifactEpoch(deps.db, 'game', game),
     expires: sessionGrantExpiry(Date.now()),
     ...(kind === 'player' ? { release } : {}),
+    ...(kind === 'player' && snapshotId ? { snapshot: snapshotId } : {}),
   };
   return seal(deps, payload);
 }
@@ -144,7 +147,7 @@ export function readSessionGrant(
   token: string,
   game: string,
   build: string,
-): { userId: string; headers: Headers; kind?: 'player' } | null {
+): { userId: string; headers: Headers; kind?: 'player'; snapshotId?: string } | null {
   try {
     const payload = unseal(deps, token) as Payload | null;
     if (
@@ -176,6 +179,7 @@ export function readSessionGrant(
       userId: payload.user,
       headers: new Headers({ authorization: `Bearer ${session.token}` }),
       ...(payload.kind === 'player' ? { kind: 'player' as const } : {}),
+      ...(payload.kind === 'player' && typeof payload.snapshot === 'string' ? { snapshotId: payload.snapshot } : {}),
     };
   } catch {
     return null;

@@ -63,8 +63,6 @@ describe('portable contracts', () => {
     const rom = {
       standard: 1,
       targets: ['mini'],
-      requires: [],
-      render: { default: { api: 'canvas2d-subset', logical: { w: 240, h: 160 }, fit: 'integer' } },
       kind: 'rom',
       rom: { system: 'gba', file: 'public/rom/HouseOfLoki.gba', sram: 'srm' },
     };

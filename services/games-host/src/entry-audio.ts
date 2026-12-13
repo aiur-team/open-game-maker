@@ -40,7 +40,9 @@ export const ENTRY_AUDIO = `(() => {
       return disconnect.apply(this, args);
     };
   }
-  const proto = window.HTMLMediaElement && HTMLMediaElement.prototype;
+  // The Mini game realm guards the global after these host hooks are installed.
+  const MediaElement = window.HTMLMediaElement;
+  const proto = MediaElement && MediaElement.prototype;
   const mute = proto && Object.getOwnPropertyDescriptor(proto, 'muted');
   const volume = proto && Object.getOwnPropertyDescriptor(proto, 'volume');
   const play = proto && proto.play;
@@ -86,21 +88,21 @@ export const ENTRY_AUDIO = `(() => {
     }
     const setAttribute = Element.prototype.setAttribute;
     Element.prototype.setAttribute = function(name, value) {
-      if (this instanceof HTMLMediaElement && /^(?:src|autoplay)$/i.test(name)) track(this);
+      if (this instanceof MediaElement && /^(?:src|autoplay)$/i.test(name)) track(this);
       return setAttribute.call(this, name, value);
     };
     for (const name of ['createElement', 'createElementNS']) {
       const create = Document.prototype[name];
       Document.prototype[name] = function(...args) {
         const element = create.apply(this, args);
-        if (element instanceof HTMLMediaElement) track(element);
+        if (element instanceof MediaElement) track(element);
         return element;
       };
     }
     const clone = Node.prototype.cloneNode;
     Node.prototype.cloneNode = function(...args) {
       const result = clone.apply(this, args);
-      if (result instanceof HTMLMediaElement) track(result);
+      if (result instanceof MediaElement) track(result);
       if (result.querySelectorAll) result.querySelectorAll('audio,video').forEach(track);
       return result;
     };
@@ -158,7 +160,7 @@ export const ENTRY_AUDIO = `(() => {
   }
   const observer = new MutationObserver((records) => {
     for (const record of records) for (const item of record.addedNodes) {
-      if (item instanceof HTMLMediaElement) track(item);
+      if (MediaElement && item instanceof MediaElement) track(item);
       if (item.querySelectorAll) item.querySelectorAll('audio,video').forEach(track);
     }
   });

@@ -232,13 +232,10 @@ const portableGameManifestSchema = z.strictObject({
   offlineModes: z.array(z.string().min(1)).optional(),
 });
 
-/** Source path to a cart under the game root, using names the portable pack can carry. */
+/** Source path to a cart under the game root. */
 export const portableRomSchema = z.strictObject({
   system: z.literal('gba'),
-  file: z
-    .string()
-    .max(240)
-    .regex(/^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.gba$/u),
+  file: z.string().regex(/^(?!(?:[^/]+\/)*\.{1,2}\/)(?:[A-Za-z0-9._ -]+\/)*[A-Za-z0-9._ -]+\.gba$/u),
   sram: z.literal('srm'),
 });
 
@@ -246,11 +243,7 @@ const portableRomManifestSchema = z.strictObject({
   ...portableTargets,
   ...portableGameManifestSchema.omit({ standard: true, targets: true, kind: true }).partial().shape,
   kind: z.literal('rom'),
-  rom: z.strictObject({
-    system: z.literal('gba'),
-    file: z.string().regex(/^(?!(?:[^/]+\/)*\.{1,2}\/)(?:[A-Za-z0-9._ -]+\/)*[A-Za-z0-9._ -]+\.gba$/u),
-    sram: z.literal('srm'),
-  }),
+  rom: portableRomSchema,
 });
 
 /** Portable game standard §3.2 and the ROM descriptor in §6. */

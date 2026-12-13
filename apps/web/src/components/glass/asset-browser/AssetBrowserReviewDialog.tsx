@@ -54,7 +54,7 @@ export function AssetBrowserReviewDialog({
     };
   }, [anchor]);
   const toggle = (next: AssetBrowserVote) => setVote((current) => (current === next ? undefined : next));
-  const complete = async (apply: () => void | Promise<boolean>, onSuccess = onClose) => {
+  const complete = async (apply: () => void | boolean | Promise<boolean>, onSuccess = onClose) => {
     if (busy) return;
     const dialog = form.current?.closest<HTMLElement>('.asset-browser-review-dialog');
     const control = document.activeElement;

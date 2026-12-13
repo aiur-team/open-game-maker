@@ -569,7 +569,7 @@ it('rejects inline images embedded in visible SVG artwork', async () => {
 
 const realRoot = fileURLToPath(new URL('../../..', import.meta.url));
 it.skipIf(!cleanHead(realRoot))(
-  'captures the registered app route and records its pending approved design update (requires a clean checkout)',
+  'captures the registered app route against its approved offline canvas (requires a clean checkout)',
   async () => {
     const root = realRoot;
     const out = mkdtempSync(join(tmpdir(), 'gm-real-app-parity-'));
@@ -579,15 +579,36 @@ it.skipIf(!cleanHead(realRoot))(
       const result = await gm(['design', 'parity', '--app', '--screen', 'new-game', '--out', out], { cwd: root });
       const report = JSON.parse(readFileSync(join(out, 'parity.json'), 'utf8'));
       expect(result.code).toBe(report.pass ? 0 : 1);
+      expect(report.errors, result.out.join('\n')).toEqual([]);
       expect(report).toMatchObject({
         app: true,
         screen: 'new-game',
         route: '/new',
+        source: 'docs/design/ux-canvas/project/NgGenre.dc.html',
+        dirty: false,
         buildVerified: true,
-        errors: [
-          'app design source needs an approved update: The approved genre selection indicator and label are not in this export; see #2551.',
+        notDesigned: ['844x390'],
+        assets: {
+          '/docs/design/ux-canvas/project/support.js': expect.stringMatching(/^[a-f0-9]{64}$/),
+          '/docs/design/ux-canvas/project/glass.css': expect.stringMatching(/^[a-f0-9]{64}$/),
+          '/docs/design/ux-canvas/project/catalogue.css': expect.stringMatching(/^[a-f0-9]{64}$/),
+          '/apps/web/design-parity/fonts/Fredoka.ttf': expect.stringMatching(/^[a-f0-9]{64}$/),
+          '/apps/web/design-parity/fonts/Nunito.ttf': expect.stringMatching(/^[a-f0-9]{64}$/),
+        },
+        frames: [
+          {
+            width: 390,
+            height: 844,
+            parts: {
+              capacity: { expected: { w: expect.any(Number) }, actual: { w: expect.any(Number) } },
+            },
+            sheet: 'parity-new-game-390x844.png',
+          },
         ],
-        frames: [{ width: 390, height: 844 }],
+      });
+      await expect(sharp(join(out, report.frames[0].sheet)).metadata()).resolves.toMatchObject({
+        width: 780,
+        height: 874,
       });
     } finally {
       rmSync(out, { recursive: true, force: true });

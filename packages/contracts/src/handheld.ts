@@ -117,7 +117,11 @@ export const ogmPakManifestSchema = z
       ...pakShape,
       kind: z.literal('ogm'),
       entry: z.literal('game.js'),
-      logical: z.strictObject({ w: z.literal(320), h: z.literal(240) }),
+      logical: z.discriminatedUnion('h', [
+        z.strictObject({ w: z.literal(320), h: z.literal(240) }),
+        z.strictObject({ w: z.literal(640), h: z.literal(480) }),
+        z.strictObject({ w: z.literal(752), h: z.literal(560) }),
+      ]),
     }),
     z.strictObject({
       ...pakShape,
