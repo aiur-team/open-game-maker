@@ -52,6 +52,7 @@ it('keeps the returning cover flat until its glide finishes when switching portr
   const view = render(<GameCell game={game} selected tile={tile} spotlight={spotlight} />);
   const host = view.container.querySelector<HTMLElement>('.game-cover-host')!;
   const wrapper = view.container.querySelector('.game-cell-tile')!;
+  vi.spyOn(wrapper, 'getClientRects').mockReturnValue({ length: 1 } as DOMRectList);
   let finish!: (animation: Animation) => void;
   const finished = new Promise<Animation>((resolve) => {
     finish = resolve;
