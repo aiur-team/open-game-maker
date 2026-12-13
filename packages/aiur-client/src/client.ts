@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { AgentConversationSchema, type AgentConversation, type AgentConversationStart } from './agent-conversation.js';
+import { ConfiguredModelRoutesSchema, type ConfiguredModelRoutes } from './configured-models.js';
 import { AiurConfigError, AiurHttpError, AiurUnavailableError } from './errors.js';
 import {
   CancelResultSchema,
@@ -96,7 +97,9 @@ export type DecisionMediaFile = { mime: string; body: ReadableStream<Uint8Array>
 export interface AiurClient {
   readonly baseUrl: string;
   startAgentConversation(request: AgentConversationStart, signal?: AbortSignal): Promise<AgentConversation>;
+  configuredModelRoutes(signal?: AbortSignal): Promise<ConfiguredModelRoutes>;
   state(signal?: AbortSignal): Promise<AiurState>;
+  refresh(signal?: AbortSignal): Promise<void>;
   issue(id: string): Promise<IssueEntry>;
   usage(id: string): Promise<TicketUsage>;
   progress(id: string, limit?: number, signal?: AbortSignal): Promise<TicketProgress>;
@@ -259,6 +262,9 @@ export function createAiurClient(
 
   return {
     baseUrl,
+    async refresh(signal = AbortSignal.timeout(15000)) {
+      await fetchResponse('POST', '/api/v1/refresh', { write: true, signal });
+    },
     async startAgentConversation(request, signal) {
       const { text, owner, client_request_id, path, skills, complexity, title } = request;
       const { body } = await fetchResponse('POST', '/api/v1/agent-conversations', {
@@ -267,6 +273,10 @@ export function createAiurClient(
         signal,
       });
       return parseContract(AgentConversationSchema, body);
+    },
+    async configuredModelRoutes(signal) {
+      const { body } = await fetchResponse('GET', '/api/v1/models', { signal: signal ?? AbortSignal.timeout(15_000) });
+      return parseContract(ConfiguredModelRoutesSchema, body);
     },
     async buildOrderFeatures(signal) {
       const { body } = await fetchResponse('POST', '/api/v1/control', {

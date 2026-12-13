@@ -32,6 +32,41 @@ describe('web shell authorization', () => {
     expect(isolated.headers.get('cross-origin-opener-policy')).toBe('same-origin');
     expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
     expect(isolated.headers.get('cache-control')).toBe('no-store');
+    expect(isolated.headers.get('vary')).toBe('Cookie, Accept');
+  });
+
+  it('authorizes the preview shell without fetching production HTML', async () => {
+    const deps = makeDeps();
+    installUsers(deps, [player, creator]);
+    const { app } = await makeApp(deps);
+    const getShell = vi.fn().mockResolvedValue(new Response('<html>production</html>'));
+    vi.stubGlobal('fetch', getShell);
+    const accept = 'application/vnd.ogm.web-shell-authorization';
+    const path = '/api/v1/web-shell/new';
+
+    const denied = await app.request(path, { headers: { ...asUser(player.userId), accept } });
+    expect(denied.status).toBe(403);
+    expect(denied.headers.get('cache-control')).toBe('no-store');
+
+    const allowed = await app.request(path, { headers: { ...asUser(creator.userId), accept } });
+    expect(allowed.status).toBe(204);
+    expect(allowed.headers.get('cache-control')).toBe('no-store');
+    expect(allowed.headers.has('cross-origin-embedder-policy')).toBe(false);
+    expect(await allowed.text()).toBe('');
+
+    const isolated = await app.request('/api/v1/web-shell/g/game?wasmThreads=1&mode=edit', {
+      headers: { ...asUser(creator.userId), accept },
+    });
+    expect(isolated.status).toBe(204);
+    expect(isolated.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+    expect(await isolated.text()).toBe('');
+    expect(getShell).not.toHaveBeenCalled();
+
+    const production = await app.request(path, { headers: asUser(creator.userId) });
+    expect(production.status).toBe(200);
+    expect(await production.text()).toBe('<html>production</html>');
+    expect(getShell).toHaveBeenCalledOnce();
   });
 
   it('refuses direct Player requests for creator pages before fetching the shell', async () => {

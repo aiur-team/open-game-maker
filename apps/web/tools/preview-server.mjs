@@ -2,10 +2,10 @@
 // Internal app preview (#1660): serve a build staged by `deploy.sh --stage <dir>` the way Netlify serves the deployed
 // app (the same _redirects rules from redirects.mjs and the build's _headers), with /api, /auth and the web shell
 // proxied to this host's API. Binds 127.0.0.1 only; `ogm-ingress.sh` puts a tailnet-only `tailscale serve` in front.
-import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { createServer, request as httpRequest } from 'node:http';
 import { request as httpsRequest } from 'node:https';
-import { extname, join, resolve, sep } from 'node:path';
+import { dirname, extname, join, resolve, sep } from 'node:path';
 import process from 'node:process';
 import { parseArgs } from 'node:util';
 import { pathToFileURL, URL } from 'node:url';
@@ -96,53 +96,107 @@ const TYPES = {
 };
 
 export function createPreviewServer({ dir, api, origin }) {
-  const root = resolve(dir);
-  const rules = parseRedirects(renderRedirects(api, origin));
-  const headerFile = join(root, '_headers');
-  const headerBlocks = existsSync(headerFile) ? parseHeaders(readFileSync(headerFile, 'utf8')) : [];
-  const fileFor = (path) => {
-    let decoded;
+  const current = resolve(dir);
+  const apiTarget = new URL(api);
+  let releaseRoot;
+  let rules = [];
+  let headerBlocks = [];
+  const staticFile = (root, path) => {
     try {
-      decoded = decodeURIComponent(path);
+      const file = resolve(root, `.${decodeURIComponent(path)}`);
+      if (file !== root && !file.startsWith(root + sep)) return undefined;
+      const stat = statSync(file, { throwIfNoEntry: false });
+      if (stat?.isFile()) return file;
+      const index = join(file, 'index.html');
+      return stat?.isDirectory() && existsSync(index) ? index : undefined;
     } catch {
-      return undefined; // a malformed escape is a 404, never a crash of the preview
+      // Invalid paths and files the server cannot inspect are static misses.
+      return undefined;
     }
-    const file = resolve(root, `.${decoded}`);
-    if (file !== root && !file.startsWith(root + sep)) return undefined;
-    const stat = statSync(file, { throwIfNoEntry: false });
-    if (stat?.isFile()) return file;
-    const index = join(file, 'index.html');
-    return stat?.isDirectory() && existsSync(index) ? index : undefined;
+  };
+  const retainedAsset = (root, path) => {
+    if (root === current || !/^\/assets\/[\w.-]+-[\w-]{8}\.[\w.]+$/u.test(path)) return undefined;
+    const releases = dirname(current);
+    let entries;
+    try {
+      entries = readdirSync(releases, { withFileTypes: true });
+    } catch {
+      return undefined;
+    }
+    for (const entry of entries) {
+      // Include the earlier manual preview directory names. Pending stages start with .pending.
+      if (!entry.isDirectory() || !/^(?:build\.[0-9a-f]{12}\.[\w]+|[0-9a-f]{12})$/u.test(entry.name)) continue;
+      const prior = join(releases, entry.name);
+      if (prior === root) continue;
+      const asset = staticFile(prior, path);
+      if (asset) return asset;
+    }
+    return undefined;
   };
 
   return createServer((req, res) => {
+    // The publisher swaps the current symlink. Use one release for routing, headers, and files in this response.
+    let root;
+    try {
+      root = realpathSync(current);
+    } catch {
+      return res.writeHead(503, { 'cache-control': 'no-store' }).end('preview: no build available\n');
+    }
+    if (root !== releaseRoot) {
+      try {
+        const headerFile = join(root, '_headers');
+        const headers = existsSync(headerFile) ? parseHeaders(readFileSync(headerFile, 'utf8')) : [];
+        const redirectsFile = join(root, '_redirects');
+        rules = parseRedirects(
+          existsSync(redirectsFile) ? readFileSync(redirectsFile, 'utf8') : renderRedirects(api, origin),
+        );
+        headerBlocks = headers;
+      } catch {
+        return res.writeHead(503, { 'cache-control': 'no-store' }).end('preview: build routing unavailable\n');
+      }
+      releaseRoot = root;
+    }
     const url = new URL(req.url ?? '/', 'http://preview.invalid');
-    const target = resolveRequest(rules, url.pathname, (path) => fileFor(path) !== undefined && path !== '/');
+    let requestedFile;
+    const findRequestedFile = () => {
+      if (requestedFile === undefined) {
+        requestedFile = staticFile(root, url.pathname) ?? retainedAsset(root, url.pathname) ?? null;
+      }
+      return requestedFile;
+    };
+    const target = resolveRequest(rules, url.pathname, (path) => path !== '/' && findRequestedFile() !== null);
     if (target.kind === 'redirect') {
       res.writeHead(target.status, { location: target.to });
       return res.end();
     }
     if (target.kind === 'proxy') {
-      const upstream = new URL(target.to);
+      const upstream = new URL(apiTarget);
+      upstream.pathname = new URL(target.to).pathname;
       upstream.search = url.search;
       const forward = { ...req.headers, host: upstream.host };
       forward['x-forwarded-for'] = req.socket.remoteAddress ?? '127.0.0.1';
       // Netlify sets this one itself on prod; a client-sent copy would pick the API's rate-limit key.
       delete forward['x-nf-client-connection-ip'];
       if (req.headers.host) forward['x-forwarded-host'] = req.headers.host;
+      const webShell = upstream.pathname.startsWith('/api/v1/web-shell/');
+      if (webShell) forward.accept = 'application/vnd.ogm.web-shell-authorization';
       const send = upstream.protocol === 'https:' ? httpsRequest : httpRequest;
       const proxied = send(upstream, { method: req.method, headers: forward }, (answer) => {
-        // The web shell checks access, then answers with the production app's index.html, whose hashed assets this
-        // build does not have: an allowed page gets this build's own index.html instead.
-        const index = fileFor('/index.html');
-        if (upstream.pathname.startsWith('/api/v1/web-shell/') && answer.statusCode === 200 && index) {
+        // A web-shell 204 confirms access without loading HTML from Netlify.
+        if (webShell && answer.statusCode >= 200 && answer.statusCode < 300) {
           answer.resume();
+          const index = staticFile(root, '/index.html');
+          if (answer.statusCode !== 204 || !index)
+            return res.writeHead(502, { 'cache-control': 'no-store' }).end('preview: web shell unavailable\n');
           const headers = { 'content-type': TYPES['.html'], 'cache-control': 'no-store', vary: 'Cookie' };
           for (const name of ['cross-origin-opener-policy', 'cross-origin-embedder-policy']) {
             if (typeof answer.headers[name] === 'string') headers[name] = answer.headers[name];
           }
           res.writeHead(200, headers);
-          return void createReadStream(index).pipe(res);
+          if (req.method === 'HEAD') return res.end();
+          return void createReadStream(index)
+            .on('error', () => res.destroy())
+            .pipe(res);
         }
         res.writeHead(answer.statusCode ?? 502, answer.headers);
         answer.pipe(res);
@@ -153,7 +207,9 @@ export function createPreviewServer({ dir, api, origin }) {
       });
       return void req.pipe(proxied);
     }
-    const file = fileFor(target.path) ?? (target.status === 404 ? fileFor('/404.html') : undefined);
+    const file =
+      (target.path === url.pathname ? findRequestedFile() : staticFile(root, target.path)) ??
+      (target.status === 404 ? staticFile(root, '/404.html') : undefined);
     if (!file) {
       res.writeHead(404, { 'content-type': 'text/plain' });
       return res.end('Not found\n');
@@ -162,9 +218,12 @@ export function createPreviewServer({ dir, api, origin }) {
     for (const block of headerBlocks)
       if (matchRule(block.pattern, url.pathname) || block.pattern === url.pathname)
         Object.assign(headers, block.headers);
+    if (url.pathname === '/ogm-build.json') headers['cache-control'] = 'no-store';
     res.writeHead(target.status, headers);
     if (req.method === 'HEAD') return res.end();
-    createReadStream(file).pipe(res);
+    createReadStream(file)
+      .on('error', () => res.destroy())
+      .pipe(res);
   });
 }
 

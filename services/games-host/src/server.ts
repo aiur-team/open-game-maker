@@ -9,7 +9,7 @@ import { cachePlanSchema, crossOriginIsolationHeaders, WASM_THREADS_PARAM } from
 
 import { gameHeaders, healthHeaders } from './headers.js';
 import { FRAME_OBSERVER, FRAME_OBSERVER_FILE, observeFrameHtml } from './frame-observer.js';
-import { BadBlobName, BadId, blobPath, buildDir, isComplete, isServableId, resolveFile } from './layout.js';
+import { BadBlobName, BadId, blobPath, buildDir, isComplete, isServableId, lookupBuildFile } from './layout.js';
 import { isCompressiblePath, mimeForPath } from './mime.js';
 import { liveAsset, liveEntry } from './live-route.js';
 import { bootstrapPreviewHtml, PREVIEW_BOOTSTRAP, PREVIEW_BOOTSTRAP_FILE } from './preview-bootstrap.js';
@@ -345,13 +345,17 @@ export function createApp(options: GamesHostOptions): Hono {
       return context.body(ENTRY_AUDIO, 200, { 'content-type': 'text/javascript; charset=utf-8' });
     if ((isPreview || isDraft) && urlPath === PREVIEW_BOOTSTRAP_FILE)
       return context.body(PREVIEW_BOOTSTRAP, 200, { 'content-type': 'text/javascript; charset=utf-8' });
-    let file = await resolveFile(directory, urlPath);
+    const lookup = await lookupBuildFile(directory, urlPath).catch(() => undefined);
+    if (!lookup) return context.text('Service Unavailable', 503);
+    let file = 'path' in lookup ? lookup.path : null;
     if (isDraft && /^a\/[0-9a-f]{64}\.[a-z0-9]{1,12}$/u.test(urlPath)) {
       const name = urlPath.slice(2);
       if (draftIndex?.names.has(name) || draftIndex?.privateNames.has(name)) {
         const binary = !isCompressiblePath(name) && !name.endsWith('.svg');
         if (file === null && draftIndex.names.has(name)) {
           file = blobPath(options.root, name);
+          if (!(await regularFileStat(file)))
+            return context.text('Not Found', 404, { 'x-ogm-artifact-status': 'missing' });
         }
         if (
           file &&
@@ -365,7 +369,12 @@ export function createApp(options: GamesHostOptions): Hono {
       }
     }
     if (file === null) {
-      return context.text('Not Found', 404);
+      // Only a complete build whose request passed authorization can attest that a file is missing.
+      return context.text(
+        'Not Found',
+        404,
+        'missing' in lookup && lookup.missing ? { 'x-ogm-artifact-status': 'missing' } : {},
+      );
     }
 
     // resolveFile returns a real path, which may be inside a fork's source

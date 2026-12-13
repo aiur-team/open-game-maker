@@ -85,6 +85,7 @@ const games = [
     id: 'g_2',
     canEdit: true,
     title: 'Goblin Cellar',
+    tagline: 'Build a dungeon full of goblins.',
     ownerId: 'u_1',
     repo: { owner: 'its-everdred', name: 'goblin-cellar', url: 'https://example.test/goblin-cellar' },
     coverUrl: 'https://example.test/goblin.png',

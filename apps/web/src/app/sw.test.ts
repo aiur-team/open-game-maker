@@ -47,6 +47,21 @@ describe('service worker shell', () => {
     expect(worker).toContain('event.waitUntil(network.catch');
   });
 
+  it('leaves build marker requests on the network', () => {
+    const handlers = new Map<string, (event: unknown) => void>();
+    runInNewContext(worker, {
+      URL,
+      location: { origin: 'https://preview.example.test:8444' },
+      self: { addEventListener: (name: string, handler: (event: unknown) => void) => handlers.set(name, handler) },
+    });
+    const respondWith = vi.fn();
+    handlers.get('fetch')!({
+      request: { method: 'GET', url: 'https://preview.example.test:8444/ogm-build.json' },
+      respondWith,
+    });
+    expect(respondWith).not.toHaveBeenCalled();
+  });
+
   it('uses a stable notification tag for retries of the same push', () => {
     const handlers = new Map<string, (event: unknown) => void>();
     const showNotification = vi.fn().mockResolvedValue(undefined);
