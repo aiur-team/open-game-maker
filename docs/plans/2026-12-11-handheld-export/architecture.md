@@ -172,6 +172,7 @@ flowchart LR
 | Export and import sheets in `apps/web` | **New** | HX-22, HX-26, HX-31 |
 | Harness (`gm verify profile`, fake pads, ARM lane, perf gate, fake API, parity) | **New** | PGS-09, HX-35–HX-39 |
 | Deck installer, Deck input fixes, offline cache | **New**, later | HX-41–HX-44 |
+| [Mini Canvas2D subset and browser shim](../../../packages/sdk/src/mini/SUBSET.md) | **New** | PGS-10, HX-09 |
 | Runtime additions for Blobs: native `structuredClone`, CPU worker on core 2 | **New** | HX-57 |
 | Blobs mini entry, renderer, baked art, audio tier, input map, scores (`games/blobs/src/main.mini.ts`, `src/mini/**`, `tools/mini-bake.mjs`) | **New** (open-games) | HX-50–HX-55 |
 | Blobs perf budget; review card of Flip stills | **New** | HX-58, HX-56 |

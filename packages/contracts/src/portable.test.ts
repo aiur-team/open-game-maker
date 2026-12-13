@@ -58,6 +58,26 @@ describe('portable contracts', () => {
     );
   });
 
+  it('accepts a declared GBA cart and requires native cart paths to stay inside the game', () => {
+    const manifest = liveManifest('house-of-loki');
+    const rom = {
+      standard: 1,
+      targets: ['mini'],
+      kind: 'rom',
+      rom: { system: 'gba', file: 'public/rom/HouseOfLoki.gba', sram: 'srm' },
+    };
+    expect(gameManifestSchema.parse({ ...manifest, portable: rom }).portable).toEqual(rom);
+    for (const file of ['../HouseOfLoki.gba', '/HouseOfLoki.gba', 'public/bad\\Cart.gba', 'other.nes']) {
+      const invalid = gameManifestSchema.safeParse({
+        ...manifest,
+        portable: { ...rom, rom: { ...rom.rom, file } },
+      });
+      expect(invalid.error?.issues[0]?.path).toEqual(['portable', 'rom', 'file']);
+    }
+    expect(gameManifestSchema.safeParse({ ...manifest, portable: { ...rom, rom: undefined } }).success).toBe(false);
+    expect(gameManifestSchema.safeParse({ ...manifest, portable: { ...rom, kind: 'ogm' } }).success).toBe(false);
+  });
+
   it('defines the five standard profiles and the mini asset tier', () => {
     expect(Object.keys(PROFILES).sort()).toEqual([...profileSchema.options].sort());
     expect(profileSchema.options).toEqual(['web', 'mini', 'handheld-linux', 'handheld-android', 'deck']);

@@ -127,7 +127,10 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
-games are automatically released after a passing build; private games remain private.
+games are eligible for automatic release, and private games keep their existing access. On a host with the release
+gate enabled, the command stages the build and runs the production shell check before it advances the live pointer.
+A confirmed game failure returns 1 and keeps the previous release live. An incomplete check returns 75 with the
+candidate held for the host's retry timer. A staged candidate has no public Play link until it passes.
 For `gm test`, the publisher retains the production artifact while building a separate test-mode smoke build; the test
 script must use the default `dist` directory. Release numbers can skip after a failed or interrupted publication so an orphaned
 tag cannot block the next release.
@@ -200,6 +203,18 @@ For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
 waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
 
+## Export a game for a handheld
+
+```sh
+gm export handheld --fw spruce --player ./player --pak ./game.ogmpak --stamp ./game.json --out ./sd --zip ./sd.zip
+gm export handheld validate --fw spruce ./sd.zip
+```
+
+Choose `spruce`, `onion`, `minui`, or `allium`. Supply either `--out` or `--zip`, or both. The Player directory
+and matching game stamp are required for OGM games. Repeat `--pak` for each game and `--stamp` in the same order
+for OGM games. A ROM-only export takes the ROM pak and writes the cartridge and SRAM to the firmware's native folders.
+Copy the contents of the exported directory or ZIP to the SD-card root. The validator accepts either format.
+
 ## Verify a game
 
 Measure the second games-list load in a phone-sized browser with the QA account. The command reports the named game's
@@ -220,6 +235,7 @@ gm check [--body <file>] [--base <ref>] [--work-bundle <file>] [--pr <number>] [
 gm check static [--json]
 gm check hooks [--json]
 gm check controls [--json]
+gm check portable [--profile <profile>] [--json]
 gm check images [--json]
 gm check manifests [--json]
 gm check audio --file <audio-file> [--json]
@@ -301,6 +317,11 @@ inventory continue with a reported gate line.
 `gm check controls` validates the host control sets in `gm.manifest.json` and flags recognizable game-owned controller
 markup and lettered prompts. `gm check` runs it for games with a manifest. Source scanning cannot prove that arbitrary
 canvas drawing contains no controller; inspect the game as part of visual review.
+
+`gm check portable` statically checks a game's declared portable targets. Use `--profile` to select `web`, `mini`,
+`handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
+source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
+`ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
 
 `gm check` also rejects game descriptions longer than 30 characters or containing a line break. The CLI and internal
 operator registration check the local game manifest when present. Creator registration validates a supplied
@@ -589,6 +610,12 @@ of work it read as, with its labels and the words that matched. A filer adds tho
 without anyone remembering them. It matches whole words only, and exits 1 when no kind matches; then pick roles from
 `roles.md` by hand. `--json` prints `{ labels, routes }`.
 
+The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
+supplied and otherwise reads the title and the individual ticket's acceptance text. It includes the plan summary
+when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
+preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
+limit.
+
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.
 
@@ -831,12 +858,19 @@ fails or writes an empty file is retried once, with its stderr in the build log,
 ## Find a map or a tileset
 
 ```text
+gm maps import <layout.json> [--json]
 gm maps index [--json]
 gm maps search [<words...>] [--rooms 3-5] [--loops N] [--secret] [--levels N] [--size <class>]
                [--type <map type|set>] [--biome <env>] [--feature <name>] [--scale <class>]
                [--grid <type>] [--flow <flow>] [--tilesets|--maps]
 gm maps info <map-card-id> [--json]
 ```
+
+`gm maps import` adds one reviewed C3 layout graph to the private library. The JSON must identify the source map
+card and its content hash. The command verifies the current primary file and the card's effective `derive-layout`
+right, computes room areas and graph counts, then writes the graph and links its card. Repeating the same import
+is safe. A different graph for an already linked card requires an operator to review the existing link.
+Run `gm maps index` after importing to make the graph searchable.
 
 `gm maps index` writes `assets-local/index/maps.index.json`: one row per inspiration map and tileset card an agent may
 use, with the layout as columns (biome, features, scale, grid, rooms, loops, secrets, levels, size, flow). A map

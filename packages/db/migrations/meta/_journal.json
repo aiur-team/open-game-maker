@@ -544,6 +544,13 @@
     {
       "idx": 77,
       "version": "6",
+      "when": 1797127697735,
+      "tag": "20261213020817_snapshot_playable_build",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "6",
       "when": 1797134173745,
       "tag": "20261213035613_room_share_codes",
       "breakpoints": true

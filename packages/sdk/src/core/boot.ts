@@ -1,6 +1,7 @@
 import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, Viewport } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import { openGameBridge } from '@ogm/iframe-bridge';
 
 import { createArenaSession } from './arena-session.js';
@@ -98,6 +99,8 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   const events = new EventRing();
   const runtimeState: { current?: RuntimeImpl<D, S> } = {};
   const saveMachineState: { current?: SaveMachine<S> } = {};
+  let flushSuspend: SaveMachine<S>['suspend'] | undefined;
+  let awaitingStartupSave = false;
   let captureCache: { pause(): void; resume(): void } | undefined;
   let reportCache: ReturnType<typeof createReportFrameRing> | undefined;
   let reportCapturesPending = 0;
@@ -151,8 +154,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       resolveHello(envelope);
       return;
     }
-    if (!runtimeState.current) queued.push(envelope);
-    else dispatchRuntime(envelope);
+    if (runtimeState.current) dispatchRuntime(envelope);
+    // Mounting may outlast the suspend deadline. Preserve the stored slot until a runtime can save.
+    else if (envelope.t === 'lifecycle.suspend') send('lifecycle.suspend.ack', {}, envelope.id);
+    else queued.push(envelope);
   };
 
   const bridge = openGameBridge({
@@ -178,6 +183,16 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     throw new Error(`unsupported host protocol ${hello.payload.protocol}`);
   }
 
+  const isMini = hello.payload.tier === 'mini';
+  const ownedData = hello.payload.capabilities.includes(OWNED_DATA_PLAY);
+  const canCaptureFrames = !isMini && !ownedData;
+  const saveForHost = <T extends SaveData<unknown>>(save: T): T => {
+    if (!ownedData || save.thumbnail === undefined) return save;
+    const nativeSave = { ...save };
+    delete nativeSave.thumbnail;
+    return nativeSave;
+  };
+
   const build: BuildKind = compiledBuild() === 'published' ? 'published' : (options.build ?? compiledBuild());
   const replayEnabled = new URLSearchParams(location.search).get('replay') === '1';
   const replayMode = replayEnabled && new URLSearchParams(location.search).get('replayMode') === '1';
@@ -188,7 +203,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   }
 
   if (module.manifest.wasmRuntime) {
-    const missing = missingWasmRequirement(module.manifest.wasmRuntime);
+    const missing = isMini ? 'WebAssembly' : missingWasmRequirement(module.manifest.wasmRuntime);
     if (missing) {
       const message = `Required browser feature is unavailable: ${missing}`;
       try {
@@ -313,40 +328,42 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     };
     // Only manual save slots show a thumbnail; other games must not pay for one every second.
     const thumbnails =
-      !scenario && module.manifest.saves && module.manifest.manualSaveSlots
+      canCaptureFrames && !scenario && module.manifest.saves && module.manifest.manualSaveSlots
         ? createSaveThumbnailCache({ onFrame })
         : undefined;
-    const reports = createReportFrameRing({
-      onFrame: (callback) =>
-        onFrame(() => {
-          if (!arena.active) awaitingArenaRestoreFrame = false;
-          callback();
-        }),
-      snapshot: snapshotReportFrame,
-    });
-    reportCache = reports;
-    captureCache = {
-      pause: () => {
-        thumbnails?.pause();
-        reports.pause();
-      },
-      resume: () => {
-        thumbnails?.resume();
-        if (reportCapturesPending === 0) reports.resume();
-      },
-    };
-    reportScreenshot = (after) => {
-      if (thumbnails) return thumbnails.current(after);
-      const frame = reports.atOffset(0);
-      if (frame && (after === undefined || frame.at > after)) return thumbnailFromFrame(frame.image);
-      return after === undefined || !awaitingArenaRestoreFrame ? captureSaveThumbnail() : undefined;
-    };
-    if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
-    runtime.addCleanup(() => reports.dispose());
+    if (canCaptureFrames) {
+      const reports = createReportFrameRing({
+        onFrame: (callback) =>
+          onFrame(() => {
+            if (!arena.active) awaitingArenaRestoreFrame = false;
+            callback();
+          }),
+        snapshot: snapshotReportFrame,
+      });
+      reportCache = reports;
+      captureCache = {
+        pause: () => {
+          thumbnails?.pause();
+          reports.pause();
+        },
+        resume: () => {
+          thumbnails?.resume();
+          if (reportCapturesPending === 0) reports.resume();
+        },
+      };
+      reportScreenshot = (after) => {
+        if (thumbnails) return thumbnails.current(after);
+        const frame = reports.atOffset(0);
+        if (frame && (after === undefined || frame.at > after)) return thumbnailFromFrame(frame.image);
+        return after === undefined || !awaitingArenaRestoreFrame ? captureSaveThumbnail() : undefined;
+      };
+      if (thumbnails) runtime.addCleanup(() => thumbnails.dispose());
+      runtime.addCleanup(() => reports.dispose());
+    }
     const saveMachine = createSaveMachine({
       instance,
       // A scenario run never writes the player's save.
-      send: scenario ? () => undefined : send,
+      send: scenario ? () => undefined : (type, save) => send(type, saveForHost(save)),
       onSaveWritten: (save) => {
         if (!scenario) instance.onSaveWritten?.(save);
       },
@@ -354,15 +371,18 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       isSuspended: () => arena.active,
     });
     saveMachineState.current = saveMachine;
+    if (!scenario && module.manifest.saves) flushSuspend = saveMachine.suspend;
     runtime.addCleanup(() => saveMachine.dispose());
     runtime.onStep(() => saveMachine.markDirty());
     host.setSaveHandler(() => {
+      if (awaitingStartupSave) return;
       saveMachine.markDirty();
       saveMachine.checkpoint();
     });
 
     // Hold before announcing readiness, so no simulation step can race an initial restore.
     if (hello.payload.startupHold) {
+      awaitingStartupSave = true;
       lifecyclePaused = true;
       announcePause(true);
       captureCache?.pause();
@@ -400,7 +420,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      reportCaptureAsync: true,
+      ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -560,7 +580,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           active.instance.pause();
           events.push(++eventCursor, 'pause');
           return;
+        case 'lifecycle.suspend': {
+          const acknowledge = () => send('lifecycle.suspend.ack', {}, envelope.id);
+          // The host may still be loading the slot. Leave it intact until startup restores or resumes.
+          if (awaitingStartupSave || !flushSuspend) acknowledge();
+          else flushSuspend(acknowledge);
+          return;
+        }
         case 'lifecycle.resume':
+          awaitingStartupSave = false;
           if (lifecyclePaused && !arena.needsRecovery) announcePause(false);
           lifecyclePaused = false;
           if (networkPaused || arena.needsRecovery) return;
@@ -724,7 +752,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             send('error', { code: 'save_unavailable', message: 'the game cannot save at this moment' }, envelope.id);
             return;
           }
-          const save = structuredClone(active.instance.serialize());
+          const save = saveForHost(structuredClone(active.instance.serialize()));
           const thumbnail = save.thumbnail ?? reportScreenshot?.(lastArenaCloseAt);
           send('save.captured', { save: thumbnail ? { ...save, thumbnail } : save }, envelope.id);
           return;
@@ -740,21 +768,26 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           }
           let save = envelope.payload as SaveData<unknown>;
           const currentVersion = active.instance.serialize().saveSchemaVersion;
-          if (save.saveSchemaVersion !== currentVersion) {
+          const requiresMigration = save.saveSchemaVersion !== currentVersion;
+          if (requiresMigration) {
             if (save.saveSchemaVersion !== currentVersion - 1 || !active.instance.migrate) {
               send('error', { code: 'save_unsupported', message: 'save version is not supported' }, envelope.id);
               return;
             }
             save = active.instance.migrate(save);
+            if (save.saveSchemaVersion !== currentVersion) {
+              throw new Error(`Save migration returned schema ${save.saveSchemaVersion}, expected ${currentVersion}`);
+            }
             if (!save.thumbnail && envelope.payload.thumbnail)
               save = { ...save, thumbnail: envelope.payload.thumbnail };
           }
           active.instance.restore(save as SaveData<S>);
           saveMachineState.current?.restored(save as SaveData<S>);
-          if (envelope.payload.saveSchemaVersion !== currentVersion) {
+          if (requiresMigration) {
             saveMachineState.current?.migrated(save as SaveData<S>);
           }
-          send('save.restored', { save }, envelope.id);
+          awaitingStartupSave = false;
+          send('save.restored', { save: saveForHost(save) }, envelope.id);
           return;
         }
         case 'net.room.detached': {

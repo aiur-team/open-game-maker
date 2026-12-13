@@ -41,6 +41,7 @@ it('drops member invitations and keeps play and room invitations with their gran
       '20261210221222_variant_offers.sql',
       '20261211004418_play_snapshots.sql',
       '20261212122110_devices.sql',
+      '20261213020817_snapshot_playable_build.sql',
       '20261213035613_room_share_codes.sql',
     ]);
 
