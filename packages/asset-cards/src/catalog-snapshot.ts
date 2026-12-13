@@ -4,7 +4,6 @@ import {
   accessSync,
   constants,
   existsSync,
-  mkdirSync,
   readFileSync,
   renameSync,
   rmSync,
@@ -20,6 +19,7 @@ import { fileURLToPath } from 'node:url';
 import { ATLAS_COLLECTION_ID, cardById } from './atlas.js';
 import { CATALOG_SEARCH_BUSY_EXIT, CatalogSearchBusyError, withFullCatalogSearchLock } from './catalog-search-lock.js';
 import { INDEX_PATH } from './index-constants.js';
+import { ensureIndexDirectory } from './index-lock.js';
 import { legacyInputsUnchanged } from './catalog-inputs.js';
 import { cardsUnchanged, indexedCardSources, indexStampsCurrent } from './id-index.js';
 import { catalogSearchState as state, searchCatalog, searchCatalogPage, searchTokens } from './catalog.js';
@@ -141,8 +141,7 @@ export function writeCatalogSnapshot(root: string, catalogue: CatalogIndex, inde
   const deps = [...dependencies(root, catalogue, index)].map((path) => stamp(root, path));
   const changed = deps.find(([path, mtimeMs]) => path !== INDEX_PATH && Math.floor(mtimeMs) > built);
   if (changed) throw new Error(`${changed[0]} changed while the catalogue snapshot was being built`);
-  const directory = join(root, 'index');
-  mkdirSync(directory, { recursive: true });
+  const directory = ensureIndexDirectory(root);
   const target = join(root, CATALOG_SNAPSHOT_PATH);
   const temporary = join(directory, `.catalog-search.${process.pid}.${randomUUID()}.tmp`);
   const db = new DatabaseSync(temporary);

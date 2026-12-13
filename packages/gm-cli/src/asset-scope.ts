@@ -6,9 +6,22 @@ import { readToolsPack, scopeTags, TOOLS_PACK } from '@ogm/asset-cards/catalogue
 import { AssetScope, serializeAssetScope, type AssetScopePack } from '@ogm/contracts';
 
 import { CommandError, UsageError } from './command.js';
-import { gameDir, workspaceRoot } from './outbox.js';
+import { AmbiguousGameError, gameDir, workspaceRoot } from './outbox.js';
 
 const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
+
+function namedGameFolder(cwd: string, root: string, slug: string): string {
+  const named = join(root, 'games', slug);
+  if (existsSync(named)) return named;
+  if (basename(root) === slug && existsSync(join(root, 'gm.manifest.json'))) return root;
+  try {
+    const current = gameDir(cwd, root);
+    if (basename(current) === slug && existsSync(join(current, 'gm.manifest.json'))) return current;
+  } catch (error) {
+    if (!(error instanceof AmbiguousGameError)) throw error;
+  }
+  return cwd;
+}
 
 /**
  * A game's asset scope file, `docs/<slug>/assets.scope.json` beside its allowlist (#2382). `game` names the game
@@ -16,9 +29,8 @@ const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
  */
 export function assetScopeLocation(cwd: string, game?: string): { file: string; slug: string; folder: string } {
   const root = workspaceRoot(cwd);
-  const current = gameDir(cwd, root);
-  const currentSlug = existsSync(join(current, 'gm.manifest.json')) ? basename(current) : undefined;
-  const slug = game ?? currentSlug;
+  const current = game === undefined ? gameDir(cwd, root) : undefined;
+  const slug = game ?? (current && existsSync(join(current, 'gm.manifest.json')) ? basename(current) : undefined);
   if (slug === undefined)
     throw new UsageError('not inside a game workspace', 'run gm from a game folder or pass --game <slug>');
   if (!SLUG.test(slug)) throw new UsageError('invalid game slug', 'pass --game <slug>, e.g. --game goblin-cellar');
@@ -30,8 +42,7 @@ export function assetScopeLocation(cwd: string, game?: string): { file: string; 
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
     }
   }
-  const named = join(root, 'games', slug);
-  return { file, slug, folder: slug === currentSlug ? current : existsSync(named) ? named : cwd };
+  return { file, slug, folder: current ?? namedGameFolder(cwd, root, slug) };
 }
 
 /** The scope inside the current game, or undefined outside a game workspace. */
