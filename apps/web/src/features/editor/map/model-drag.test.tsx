@@ -83,6 +83,30 @@ it('shows model assets immediately when returning from a sprite scene', async ()
   expect(screen.getByRole('tab', { name: 'Objects', selected: true })).toBeInTheDocument();
 });
 
+it.each([
+  { packAdapter: 'smallscaleint', preview: { facings: { E: '/ground.png' } } },
+  { packAdapter: 'models-3d', preview: { facings: {}, model: '/ground.glb' } },
+])('uses the $packAdapter preview for an asset with both formats', async ({ packAdapter, preview }) => {
+  const doc: SceneDoc = {
+    ...scene,
+    scene: `dual-format-${packAdapter}`,
+    packAdapter,
+    layers: { floor: { kind: 'tiles', order: 0 }, objects: { kind: 'objects', order: 1 } },
+    objects: {},
+  };
+  vi.mocked(getEditorScene).mockResolvedValueOnce({
+    rev: 1,
+    doc,
+    author: null,
+    sprites: { 'ground-a1': { facings: { E: '/ground.png' } } },
+    models: { 'ground-a1': '/ground.glb' },
+  });
+
+  render(<MapEditor gameId={doc.game} scene={doc.scene} />);
+  expect(await screen.findByRole('option', { name: 'Ground a1' })).toBeInTheDocument();
+  expect(canvas.current.sprites['ground-a1']).toEqual(preview);
+});
+
 it('selects a tall model without moving it, and drags from the point where it was grabbed', async () => {
   render(<MapEditor gameId="game" scene="drag-test" />);
   await screen.findByRole('button', { name: 'Saved' });

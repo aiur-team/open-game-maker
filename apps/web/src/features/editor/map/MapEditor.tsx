@@ -37,9 +37,11 @@ type Draft = { rev: number; saved: SceneDoc; history: History; sprites: Sprites 
  */
 const drafts = new Map<string, Draft>();
 
-function sceneSprites(opened: EditorScene): Sprites {
+function sceneSprites(opened: EditorScene, packAdapter = opened.doc.packAdapter): Sprites {
   const sprites: Sprites = { ...opened.sprites };
-  for (const [id, model] of Object.entries(opened.models ?? {})) sprites[id] = { facings: {}, model };
+  for (const [id, model] of Object.entries(opened.models ?? {})) {
+    if (packAdapter === SCENE_MODEL_PACK_ADAPTER || !sprites[id]) sprites[id] = { facings: {}, model };
+  }
   return sprites;
 }
 
@@ -81,7 +83,7 @@ function MapEditorScene({ gameId, scene, onOpen }: MapEditorProps) {
         const held = drafts.get(key);
         /* Unsaved edits stay; otherwise the head (perhaps an agent's newer revision) is what opens. */
         if (held && held.history.present !== held.saved) {
-          setDraft({ ...held, sprites: sceneSprites(opened) });
+          setDraft({ ...held, sprites: sceneSprites(opened, held.history.present.packAdapter) });
           return;
         }
         setDraft({ rev: opened.rev, saved: opened.doc, history: historyOf(opened.doc), sprites: sceneSprites(opened) });
