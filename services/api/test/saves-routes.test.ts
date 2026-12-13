@@ -5,6 +5,9 @@ import { IMPORTED_SAVE_MAX_BYTES, packImportedSave, savesPath } from '@ogm/contr
 import { schema } from '@ogm/db';
 import { describe, expect, it } from 'vitest';
 
+import { createApp } from '../src/app/app.js';
+import { encodeImportedGzip } from '../src/saves/imported-gzip.js';
+import savesRoutes, { prefix as savesPrefix } from '../src/saves/routes.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const now = '2026-11-01T16:00:00.000Z';
@@ -26,7 +29,7 @@ const user: TestUser = {
   capability: 'player',
 };
 
-async function setup() {
+function gameDeps() {
   const deps = makeDeps();
   installUsers(deps, [user]);
   deps.db
@@ -40,9 +43,10 @@ async function setup() {
       createdAt: now,
     })
     .run();
-  return makeApp(deps);
+  return deps;
 }
 
+const setup = () => makeApp(gameDeps());
 const jsonHeaders = { ...asUser(ids.user), 'content-type': 'application/json' };
 const base = `/api/v1${savesPath(ids.game)}`;
 
@@ -69,6 +73,19 @@ function saveHeaders(sequence: number, ifMatch: number, deviceId = ids.device): 
 }
 
 describe('save routes', () => {
+  it('rejects the reserved imported-save marker on a legacy upload', async () => {
+    const app = createApp(gameDeps()).route(savesPrefix, savesRoutes);
+    await lease(app);
+    const legacySave = await encodeImportedGzip(Buffer.from(JSON.stringify({ saveSchemaVersion: 3, data: {} })));
+    const response = await app.request(`${base}/auto`, {
+      method: 'PUT',
+      headers: saveHeaders(1, 0),
+      body: legacySave,
+    });
+    expect(response.status).toBe(422);
+    expect((await app.request(`${base}/auto`, { headers: asUser(ids.user) })).status).toBe(404);
+  });
+
   it('round-trips an incompressible imported save near the supported decoded limit', async () => {
     const { app } = await setup();
     await lease(app);

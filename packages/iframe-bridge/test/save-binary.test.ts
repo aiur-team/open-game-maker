@@ -1,3 +1,4 @@
+import { BRIDGE_MAX_MSGS_PER_S } from '@ogm/contracts/bridge';
 import { expect, it, vi } from 'vitest';
 
 import { attachPort } from '../src/port.js';
@@ -134,6 +135,22 @@ it('delivers every correlated binary reply in a capture burst', async () => {
   host.close();
   game.close();
   closePorts(left, right);
+});
+
+it('applies the receive budget to unsolicited binary replies', async () => {
+  const [left, right] = ports();
+  const received = vi.fn();
+  const receiver = attachPort(right, { validate, onMessage: received, now: () => 0 });
+  try {
+    for (let n = 0; n <= BRIDGE_MAX_MSGS_PER_S; n++) {
+      left.postMessage({ kind: 'ogm.save.binary.v1', type: 'save.captured', metadata: '{}', bytes: bundle(16) });
+    }
+    await vi.waitFor(() => expect(receiver.stats().dropped.rateLimited).toBe(1));
+    expect(received).not.toHaveBeenCalled();
+  } finally {
+    receiver.close();
+    closePorts(left, right);
+  }
 });
 
 it('keeps a migration ahead of later checkpoints in a transfer burst', async () => {

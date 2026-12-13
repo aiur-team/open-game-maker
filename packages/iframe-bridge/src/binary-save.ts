@@ -42,6 +42,7 @@ export function isBinarySaveWire(raw: unknown): raw is WireSave {
     !!wire &&
     wire.kind === KIND &&
     typeof wire.type === 'string' &&
+    (DIRECT.has(wire.type) || REPLIES.has(wire.type)) &&
     (wire.reason === undefined || (typeof wire.reason === 'string' && REASONS.has(wire.reason))) &&
     typeof wire.metadata === 'string' &&
     wire.metadata.length <= BRIDGE_MAX_BYTES &&

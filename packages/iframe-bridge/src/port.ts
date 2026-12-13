@@ -32,7 +32,8 @@ export class PortBridge implements Bridge {
   private readonly bucket = new TokenBucket(BRIDGE_MAX_MSGS_PER_S, BRIDGE_MAX_MSGS_PER_S);
   private readonly captureBucket = new TokenBucket(6, 6);
   private readonly saveBucket = new TokenBucket(4, 4);
-  private readonly saveReplyBucket = new TokenBucket(4, 4);
+  private readonly saveRestoreBucket = new TokenBucket(4, 4);
+  private readonly saveReplyBucket = new TokenBucket(BRIDGE_MAX_MSGS_PER_S, BRIDGE_MAX_MSGS_PER_S);
   private readonly outgoingSaveBucket = new TokenBucket(4, 4);
   private readonly pending = new Map<string, Pending>();
   private readonly deferredSaves: DeferredSave[] = [];
@@ -157,7 +158,10 @@ export class PortBridge implements Bridge {
         this.scheduleInboundSave();
         return;
       }
-    } else if (data.type === 'save.restore' && !this.saveReplyBucket.take(this.now())) return this.drop('rateLimited');
+    } else {
+      const budget = data.type === 'save.restore' ? this.saveRestoreBucket : this.saveReplyBucket;
+      if (!budget.take(this.now())) return this.drop('rateLimited');
+    }
     this.dispatchBinary(data);
   }
   private dispatchBinary(data: unknown): void {
