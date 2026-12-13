@@ -41,7 +41,6 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
       )}
       <FocusZone id="title-menu" className="title-menu">
         <MenuButton
-          className="title-start"
           onClick={() => {
             if (session) {
               enteringGames.current = true;
@@ -58,10 +57,10 @@ export function TitleScreen({ townSrc }: { townSrc?: string }) {
 }
 
 // a real or gamepad Enter on the focused button clicks it, so Norigin only moves focus here
-function MenuButton({ className, onClick, children }: { className: string; onClick: () => void; children: string }) {
+function MenuButton({ onClick, children }: { onClick: () => void; children: string }) {
   const { ref } = useFocusable();
   return (
-    <GlassButton ref={ref} tone="go" size="lg" block className={className} onClick={onClick}>
+    <GlassButton ref={ref} tone="go" size="lg" block compactLandscape onClick={onClick}>
       {children}
     </GlassButton>
   );

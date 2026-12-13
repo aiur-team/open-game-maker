@@ -27,6 +27,7 @@ export function Cover({ game, hero = false, eager = false }: { game: CoverGame; 
         priority={hero || eager}
         placeholder
         keepShown
+        parallaxArt
       />
     );
   }

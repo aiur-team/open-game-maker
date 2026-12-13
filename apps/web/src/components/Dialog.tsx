@@ -21,6 +21,7 @@ export function Dialog({
   children,
   closeOnBackdrop = false,
   role = 'dialog',
+  isolateEvents = false,
 }: {
   inert?: boolean;
   title: ReactNode;
@@ -38,6 +39,8 @@ export function Dialog({
   closeOnBackdrop?: boolean;
   /** `alertdialog` for a question that interrupts (a destructive confirm). */
   role?: 'dialog' | 'alertdialog';
+  /** Keep portalled pointer events from reaching the screen underneath. */
+  isolateEvents?: boolean;
 }) {
   const titleId = useId();
   const dialogRef = useRef<HTMLElement>(null);
@@ -59,6 +62,8 @@ export function Dialog({
       event.stopPropagation();
       return;
     }
+    // A child dialog can be portalled outside this one while its events still bubble through React.
+    if (!event.currentTarget.contains(event.target as Node)) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       // Portals bubble through React: Escape must not also close whatever opened this dialog.
@@ -101,14 +106,16 @@ export function Dialog({
       data-gm-overlay-allowed={gameOverlay || inline ? '' : undefined}
       onPointerDown={(event) => {
         if (inline && event.target === event.currentTarget) event.preventDefault();
+        if (isolateEvents) event.stopPropagation();
       }}
       onMouseDown={(event) => {
         if (!closeOnBackdrop && event.target === event.currentTarget) event.preventDefault();
       }}
       onClick={
-        closeOnBackdrop
+        closeOnBackdrop || isolateEvents
           ? (event) => {
-              if (event.target === event.currentTarget) onClose();
+              if (isolateEvents) event.stopPropagation();
+              if (closeOnBackdrop && event.target === event.currentTarget) onClose();
             }
           : undefined
       }

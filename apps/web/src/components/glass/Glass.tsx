@@ -19,6 +19,8 @@ const classes = (...items: (string | undefined | false)[]) => items.filter(Boole
 type ButtonProps = ComponentPropsWithRef<'button'> & {
   tone?: Tone;
   size?: Size | 'sheet';
+  /** Size a large button like the default pill on short landscape screens. */
+  compactLandscape?: boolean;
   block?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
@@ -33,6 +35,7 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
 export function GlassButton({
   tone = 'glass',
   size = 'md',
+  compactLandscape,
   block,
   embedded,
   accent,
@@ -55,6 +58,7 @@ export function GlassButton({
         'ogm-glass-button',
         `ogm-tone-${tone}`,
         `ogm-size-${size}`,
+        compactLandscape && 'ogm-landscape-compact',
         block && 'ogm-block',
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
