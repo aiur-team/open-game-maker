@@ -157,10 +157,14 @@ it('uses the type filter without treating it as a genre on an older music link',
   expect(requests).toContainEqual(expect.objectContaining({ path: ['audio', 'music'], types: ['loop'] }));
 });
 
-it.each(['breadcrumbs', 'browser history'])('clears the Low poly pack at Assets via %s', async (via) => {
+it.each([
+  { category: 'visual', label: 'Visual', via: 'breadcrumbs' },
+  { category: 'visual', label: 'Visual', via: 'browser history' },
+  { category: 'animation', label: 'Animation', via: 'breadcrumbs' },
+])('keeps the $label pack while browsing and clears it at Assets via $via', async ({ category, label, via }) => {
   const pack = 'mini-dungeon';
   const path = [
-    { id: 'visual', label: 'Visual' },
+    { id: category, label },
     { id: 'lowpoly', label: 'Low poly' },
   ];
   const family = { id: 'kenney-3d', label: 'Kenney 3D', packs: 2, samples: [] };
@@ -181,7 +185,7 @@ it.each(['breadcrumbs', 'browser history'])('clears the Low poly pack at Assets 
       return page({ trail: path, packs, categories: [{ ...family, count: narrowed ? 1 : 2 }] });
     }),
   );
-  const router = renderAt('/all/catalogue?browse=visual&browse=lowpoly', ['/all/catalogue']);
+  const router = renderAt(`/all/catalogue?browse=${category}&browse=lowpoly`, ['/all/catalogue']);
   expect(await screen.findByRole('button', { name: 'Kenney 3D, 2 assets' })).toBeVisible();
   fireEvent.click(screen.getByRole('button', { name: 'Filter by pack' }));
   fireEvent.click(screen.getByRole('button', { name: /mini-dungeon/ }));
@@ -195,6 +199,28 @@ it.each(['breadcrumbs', 'browser history'])('clears the Low poly pack at Assets 
   expect(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' })).toBeVisible();
   await returnTo('Assets');
   expect(await screen.findByRole('button', { name: 'Audio, 1 assets' })).toBeVisible();
+});
+
+it('keeps the selected Pixel view when opening a family', async () => {
+  const path = [
+    { id: 'visual', label: 'Visual' },
+    { id: 'pixel', label: 'Pixel' },
+  ];
+  const family = { id: 'pixel-family', label: 'Pixel family', count: 1, packs: 1, samples: [] };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/browser')) return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
+      const body = JSON.parse(String(init?.body)) as { path: string[]; view?: string };
+      if (body.path.length < 3) return page({ trail: path.slice(0, body.path.length), categories: [family] });
+      return page({ trail: [...path, family], assets: body.view === 'iso' ? [asset('iso', 'Isometric tree')] : [] });
+    }),
+  );
+  renderAt('/all/catalogue?browse=visual&browse=pixel');
+  const view = await screen.findByRole('group', { name: 'View' });
+  fireEvent.click(within(view).getByRole('button', { name: 'Isometric' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Pixel family, 1 assets' }));
+  expect(await screen.findByRole('button', { name: 'Isometric tree' })).toBeVisible();
 });
 
 it('uses game approvals by default, exposes all three states and reallows a disliked asset', async () => {

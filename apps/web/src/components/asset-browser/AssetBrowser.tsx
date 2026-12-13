@@ -145,23 +145,20 @@ export function AssetBrowser({
   const [packs, setPacks] = useState(initialPacks);
   const pathKey = JSON.stringify(path);
   const packsKey = JSON.stringify(initialPacks);
-  const [previousFilters, setPreviousFilters] = useState({ pathKey, packsKey, tag: initialTag });
-  if (
-    onPathChange &&
-    (previousFilters.pathKey !== pathKey || previousFilters.packsKey !== packsKey || previousFilters.tag !== initialTag)
-  ) {
-    // Public visual browsing keeps the active pack facet while drilling through categories.
+  const look = path[1];
+  const [previousFilters, setPreviousFilters] = useState({ pathKey, packsKey, look, tag: initialTag });
+  const pathChanged = previousFilters.pathKey !== pathKey;
+  if (onPathChange && (pathChanged || previousFilters.packsKey !== packsKey || previousFilters.tag !== initialTag)) {
+    // Audio links seed their own pack filters. Other public categories keep local picks while browsing.
     const keepPacks =
-      surface === 'catalogue' &&
-      !game &&
-      path[0] === 'visual' &&
-      previousFilters.pathKey !== pathKey &&
-      !initialPacks.length;
+      surface === 'catalogue' && !game && path.length > 0 && path[0] !== 'audio' && pathChanged && !initialPacks.length;
     if (!keepPacks) setPacks(initialPacks);
-    setPreviousFilters({ pathKey, packsKey, tag: initialTag });
+    setPreviousFilters({ pathKey, packsKey, look, tag: initialTag });
     setTag(initialTag);
-    setView(undefined);
-    setCamera(undefined);
+    if (previousFilters.look !== look) {
+      setView(undefined);
+      setCamera(undefined);
+    }
   }
   const [selected, setSelected] = useState(initialSelection);
   const selectedRef = useRef(selected);
