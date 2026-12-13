@@ -77,6 +77,18 @@ it('marks a restricted coming soon game for its viewer', () => {
   const tile = screen.getByRole('button', { name: 'Soon: Coming soon' });
   expect(tile).toBeInTheDocument();
   expect(tile).not.toHaveAccessibleDescription();
+  // Kevin 2026-12-13: a coming-soon game's art shows desaturated so it reads as not yet playable.
+  expect(tile.querySelector('.game-cover')).toHaveAttribute('data-coming-soon');
+  rerender(
+    <Tile
+      game={{ ...game, releaseState: 'released' }}
+      selected={false}
+      tabIndex={0}
+      onClick={vi.fn()}
+      onFocus={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('button').querySelector('.game-cover')).not.toHaveAttribute('data-coming-soon');
   rerender(
     <Tile game={{ ...game, canPlay: true }} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
   );

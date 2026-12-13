@@ -140,7 +140,7 @@ export function GameDetail({
     >
       <Ambient game={game} />
       <div className="games-spotlight-media">
-        <span className="game-cover">
+        <span className="game-cover" data-coming-soon={game.releaseState === 'coming_soon' || undefined}>
           {sharedCover ? (
             <span data-cover-slot />
           ) : game.trailerUrl ? (

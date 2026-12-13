@@ -1,4 +1,5 @@
-import { useState, type ComponentProps, type ReactNode } from 'react';
+import { mountTextEntry } from '@gm/host';
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react';
 
 import { Icon } from '../../../components/Icon';
 import { Pill } from '../../../components/Pill';
@@ -13,6 +14,7 @@ import {
   GlassAssetChip,
   GlassButton,
   GlassChatMessage,
+  GlassComposerCost,
   GlassCheckbox,
   GlassCover,
   GlassDialog,
@@ -249,6 +251,27 @@ function ActivityColumnsDemo() {
   );
 }
 
+function TextEntryDemo() {
+  const container = useRef<HTMLDivElement>(null);
+  const session = useRef<ReturnType<typeof mountTextEntry>>(null);
+  useEffect(() => () => session.current?.dispose(), []);
+
+  return (
+    <div ref={container}>
+      <GlassButton
+        onClick={() => {
+          if (!container.current || session.current) return;
+          session.current = mountTextEntry(container.current, { kind: 'initials', maxLength: 3, initial: 'KE' }, () => {
+            session.current = null;
+          });
+        }}
+      >
+        Open text entry
+      </GlassButton>
+    </div>
+  );
+}
+
 function NoteFieldDemo() {
   const [note, setNote] = useState('');
   const [again, setAgain] = useState(false);
@@ -471,6 +494,16 @@ export const COLLECTIONS: Collection[] = [
         exports: ['GlassTextarea'],
         material: 'glass',
         demo: () => <GlassTextarea aria-label="Notes" rows={3} placeholder="Notes" />,
+      },
+      {
+        id: 'handheld-text-entry',
+        name: 'Handheld text entry',
+        status: 'use',
+        rule: 'Host-owned entry for initials, names and codes with a controller, keyboard or touch.',
+        importLine: "import { mountTextEntry } from '@gm/host';",
+        exports: [],
+        material: 'glass',
+        demo: () => <TextEntryDemo />,
       },
       {
         id: 'glass-note-field',
@@ -773,6 +806,21 @@ export const COLLECTIONS: Collection[] = [
         importLine: lib('GlassComposerChrome'),
         exports: ['GlassComposerChrome'],
         material: 'glass',
+      },
+      {
+        id: 'glass-composer-cost',
+        name: 'GlassComposerCost',
+        status: 'use',
+        rule: 'Show the estimate at the top right of an edit chat card and highlight the remaining allowance when it is too low.',
+        importLine: lib('GlassComposerCost'),
+        exports: ['GlassComposerCost'],
+        material: 'flat',
+        demo: () => (
+          <div className="ui-demo-stack">
+            <GlassComposerCost quote={{ cost: '2–4%' }} />
+            <GlassComposerCost quote={{ cost: '12%', left: '8%' }} />
+          </div>
+        ),
       },
       {
         id: 'glass-asset-chip',

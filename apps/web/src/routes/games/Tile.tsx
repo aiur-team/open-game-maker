@@ -48,7 +48,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
         onFocus={onFocus}
         {...tiltHandlers}
       >
-        <span className="game-cover">
+        <span className="game-cover" data-coming-soon={comingSoon || undefined}>
           {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
           {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
           {unavailable && (
@@ -117,7 +117,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       onFocus={onFocus}
       {...tiltHandlers}
     >
-      <span className="game-cover">
+      <span className="game-cover" data-coming-soon={comingSoon || undefined}>
         {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
         {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
         {unavailable && (

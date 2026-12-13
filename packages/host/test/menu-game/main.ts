@@ -14,6 +14,15 @@ declare global {
 const params = new URLSearchParams(location.search);
 const titleControls = params.get('controls') as 'none' | 'menu' | 'gameplay' | null;
 let host: HostApi | undefined;
+const initials = document.createElement('output');
+initials.id = 'initials-result';
+if (params.has('textEntry')) document.body.append(initials);
+
+async function enterInitials() {
+  initials.textContent = '';
+  const value = await host?.textEntry?.open({ kind: 'initials', maxLength: 3 });
+  initials.textContent = value === null ? 'Cancelled' : (value ?? 'Text entry unavailable');
+}
 
 // Dusk Helm's action shape: one stick, then the buttons the host draws and binds to a pad's a, x, b.
 const manifest: GameManifest = {
@@ -39,6 +48,12 @@ const game: GameModule<Record<string, never>, Record<string, never>> = {
   async mount(mounted) {
     host = mounted;
     if (titleControls) host.controls?.set({ layout: titleControls });
+    if (params.has('textEntry')) {
+      host.input.on('attack', (value) => {
+        if (value === true) initials.dataset.attacked = 'true';
+      });
+    }
+    if (params.get('textEntry') === 'mount') await enterInitials();
     return {
       pause() {},
       resume() {},
@@ -67,6 +82,11 @@ title.querySelector('#play')!.addEventListener('click', () => {
   title.hidden = true;
   if (titleControls) host?.controls?.set({ layout: 'gameplay' });
 });
+if (params.get('textEntry') === '1') {
+  const entry = title.querySelector<HTMLButtonElement>('#settings')!;
+  entry.textContent = 'Enter initials';
+  entry.addEventListener('click', enterInitials);
+}
 /* A DOM title has no canvas for the games host to observe, so the game reports its first frame itself. */
 window.__drawFirstFrame = () => window.dispatchEvent(new Event('gm-frame-ready'));
 if (!params.has('hold')) window.__drawFirstFrame();

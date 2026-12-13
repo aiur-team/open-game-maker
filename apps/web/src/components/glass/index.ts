@@ -25,6 +25,7 @@ export {
   GlassToast,
 } from './GlassChrome';
 export { GlassDialog } from './GlassDialog';
+export { GlassComposerCost } from './GlassComposerCost';
 export { GlassSelectionDots } from './GlassSelectionDots';
 export { GlassCheckbox, GlassField, GlassNoteField, GlassSegmented, GlassSelect, GlassSlider } from './GlassForms';
 export { GlassChoice, GlassCover, GlassOption, GlassPictureChoice } from './GlassMedia';
