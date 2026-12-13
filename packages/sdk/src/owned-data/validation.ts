@@ -1,7 +1,6 @@
-export interface OwnedDataFile {
-  path: string;
-  blob: Blob;
-}
+import type { OwnedDataFile } from '@ogm/contracts/owned-data';
+
+export type { OwnedDataFile } from '@ogm/contracts/owned-data';
 
 const canonical = (path: string) => path.normalize('NFC').toLowerCase().normalize('NFC');
 const reservedParts = new Set([...Object.getOwnPropertyNames(Object.prototype), 'prototype'].map(canonical));

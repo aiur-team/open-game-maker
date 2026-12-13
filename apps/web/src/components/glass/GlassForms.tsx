@@ -22,6 +22,7 @@ export function GlassSegmented({
   options,
   onValueChange,
   disabled = false,
+  rim = 'line',
   appearance = 'default',
   spatialFocus,
   variant,
@@ -31,6 +32,7 @@ export function GlassSegmented({
   options: readonly Segment[];
   onValueChange(value: string): void;
   disabled?: boolean;
+  rim?: 'line' | 'glass';
   appearance?: 'default' | 'glossy' | 'icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
   variant?: 'catalogue';
@@ -38,7 +40,7 @@ export function GlassSegmented({
   const initialOption = spatialFocus === 'initial' ? options.find((option) => !option.disabled) : undefined;
   return (
     <div
-      className={`ogm-glass-segmented ogm-segment-${appearance}`}
+      className={`ogm-glass-segmented ogm-segment-${appearance}${rim === 'glass' ? ' ogm-segment-glass-rim' : ''}`}
       data-variant={variant}
       role="group"
       aria-label={label}
@@ -156,25 +158,61 @@ export function GlassControlReset({
   );
 }
 
-export function GlassField({ id, label, children }: { id: string; label: ReactNode; children: ReactNode }) {
+export function GlassField({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string;
+  label: ReactNode;
+  error?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="ogm-glass-field">
       <label htmlFor={id}>{label}</label>
       {children}
+      {error && (
+        <span id={`${id}-error`} className="ogm-glass-field-error" role="alert">
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7.5v5.5M12 16.5h.01" />
+          </svg>
+          {error}
+        </span>
+      )}
     </div>
   );
 }
 
-export function GlassSelect({
-  className,
-  children,
-  appearance,
-  image,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { appearance?: 'scope'; image?: string | null }) {
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> &
+  (
+    | { appearance: 'scope'; image?: string | null; avatar?: never }
+    | { appearance?: never; image?: never; avatar?: { initial: string; tone: 'go' | 'info' | 'live' } }
+  );
+
+export function GlassSelect({ avatar, className, children, appearance, image, ...props }: SelectProps) {
   return (
-    <span className={['ogm-glass-select', className].filter(Boolean).join(' ')} data-appearance={appearance}>
+    <span
+      className={['ogm-glass-select', avatar && 'ogm-select-with-avatar', className].filter(Boolean).join(' ')}
+      data-appearance={appearance}
+    >
       {appearance === 'scope' && image && <img className="ogm-glass-select-image" src={image} alt="" />}
+      {avatar && (
+        <span className={`ogm-glass-select-avatar ogm-tone-${avatar.tone}`} aria-hidden="true">
+          {avatar.initial}
+        </span>
+      )}
       <select {...props}>{children}</select>
     </span>
   );

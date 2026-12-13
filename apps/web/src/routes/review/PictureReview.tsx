@@ -198,12 +198,12 @@ export function PictureReview({
         {dictation.error && <p role="alert">{dictation.error}</p>}
         {answer.isError && <p role="alert">The review did not send. Try again.</p>}
         <div className="picture-review-actions">
-          <GlassButton tone="ghost" textStyle="body" disabled={answer.isPending} onClick={onSkip}>
+          <GlassButton tone="ghost" labelStyle="body" disabled={answer.isPending} onClick={onSkip}>
             Skip
           </GlassButton>
           <GlassButton
             tone="warn"
-            textStyle="body"
+            labelStyle="body"
             disabled={!chosen || editingDisabled || dictation.phase !== 'idle'}
             onClick={() => {
               if (chosen) answer.mutate(chosen.id);

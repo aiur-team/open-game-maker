@@ -194,11 +194,12 @@ function ScopeTileDemo() {
   );
 }
 
-function SegmentedDemo({ label }: { label: string }) {
+function SegmentedDemo({ label, rim }: { label: string; rim?: 'line' | 'glass' }) {
   const [value, setValue] = useState('a');
   return (
     <GlassSegmented
       label={label}
+      rim={rim}
       value={value}
       onValueChange={setValue}
       options={[
@@ -331,7 +332,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-button',
         name: 'GlassButton',
         status: 'preferred',
-        rule: 'A pill can show words or an icon with an accessible label. Use role colour on the main action, light for the passkey option, and glass otherwise. Use the compact-orb shape for an icon pill that becomes round in short landscape. A toggle takes pressed (on is solid).',
+        rule: 'A pill can show words or an icon with an accessible label. Use role colour on the main action, light for the passkey option, and glass otherwise. Use rim="tone" for the tone’s border and elevation, or labelStyle="body" for a body-text label. The compact-orb shape turns an icon pill round in short landscape. A toggle takes pressed (on is solid).',
         importLine: lib('GlassButton'),
         exports: ['GlassButton'],
         material: 'glass',
@@ -339,7 +340,10 @@ export const COLLECTIONS: Collection[] = [
           <>
             <Row>
               <GlassButton>Edit</GlassButton>
-              <GlassButton tone="go">Play</GlassButton>
+              <GlassButton labelStyle="body">Mark opened</GlassButton>
+              <GlassButton tone="go" rim="tone">
+                Play
+              </GlassButton>
               <GlassButton tone="create">Create</GlassButton>
               <GlassButton tone="danger">Delete</GlassButton>
             </Row>
@@ -352,7 +356,9 @@ export const COLLECTIONS: Collection[] = [
               <GlassButton tone="glassy" accent="info">
                 Glassy
               </GlassButton>
-              <GlassButton tone="ghost">Ghost</GlassButton>
+              <GlassButton tone="ghost" rim="tone">
+                Ghost
+              </GlassButton>
               <GlassButton tone="light">Use a passkey</GlassButton>
               <GlassButton shape="card">Card</GlassButton>
               <GlassButton tone="info" shape="compact-orb" aria-label="Next">
@@ -584,28 +590,34 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-menu',
         name: 'GlassMenu + GlassMenuItem',
         status: 'preferred',
-        rule: 'Menus of actions. Studio menus use the flat Glass row with a hairline edge.',
+        rule: 'Each action is a row button. Studio menus use the flat Glass row with a hairline edge. Use layout="list" to group divided rows inside a single list card.',
         importLine: lib('GlassMenu', 'GlassMenuItem'),
         exports: ['GlassMenu', 'GlassMenuItem'],
         material: 'glass',
         demo: () => (
-          <GlassMenu label="Game" className="ui-demo-menu">
-            <GlassMenuItem className="ogm-studio-menu-item">
-              <Icon name="menuActivity" className="ogm-menu-activity-icon" /> Activity
-              <GlassTag className="ogm-menu-count" aria-hidden="true">
-                3
-              </GlassTag>
-            </GlassMenuItem>
-            <GlassMenuItem className="ogm-studio-menu-item">
-              <Icon name="menuSettings" /> Settings
-            </GlassMenuItem>
-            <GlassMenuItem className="ogm-studio-menu-item">
-              <Icon name="menuAdmin" /> Admin
-            </GlassMenuItem>
-            <GlassMenuItem className="ogm-studio-menu-item ogm-menu-danger">
-              <Icon name="menuSignOut" /> Sign out
-            </GlassMenuItem>
-          </GlassMenu>
+          <div className="ui-demo-stack">
+            <GlassMenu label="Game" className="ui-demo-menu">
+              <GlassMenuItem className="ogm-studio-menu-item">
+                <Icon name="menuActivity" className="ogm-menu-activity-icon" /> Activity
+                <GlassTag className="ogm-menu-count" aria-hidden="true">
+                  3
+                </GlassTag>
+              </GlassMenuItem>
+              <GlassMenuItem className="ogm-studio-menu-item">
+                <Icon name="menuSettings" /> Settings
+              </GlassMenuItem>
+              <GlassMenuItem className="ogm-studio-menu-item">
+                <Icon name="menuAdmin" /> Admin
+              </GlassMenuItem>
+              <GlassMenuItem className="ogm-studio-menu-item ogm-menu-danger">
+                <Icon name="menuSignOut" /> Sign out
+              </GlassMenuItem>
+            </GlassMenu>
+            <GlassMenu label="Users" layout="list">
+              <GlassMenuItem>Alexis</GlassMenuItem>
+              <GlassMenuItem>Kim</GlassMenuItem>
+            </GlassMenu>
+          </div>
         ),
       },
     ],
@@ -653,17 +665,25 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-select',
         name: 'GlassSelect',
         status: 'preferred',
-        rule: 'More than four fixed choices.',
+        rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error. Use appearance="scope" for game scope with an optional cover.',
         importLine: lib('GlassSelect'),
         exports: ['GlassSelect'],
         material: 'glass',
         demo: () => (
           <div className="ui-demo-stack">
-            <GlassSelect aria-label="Role" defaultValue="maker">
-              <option value="player">Player</option>
-              <option value="maker">Maker</option>
-              <option value="admin">Admin</option>
-            </GlassSelect>
+            <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
+              <GlassSelect
+                id="ui-demo-owner"
+                defaultValue="player"
+                avatar={{ initial: 'P', tone: 'go' }}
+                aria-invalid="true"
+                aria-describedby="ui-demo-owner-error"
+              >
+                <option value="player">Player</option>
+                <option value="maker">Maker</option>
+                <option value="admin">Admin</option>
+              </GlassSelect>
+            </GlassField>
             <GlassSelect appearance="scope" image="/proto/art/goblin-play.webp" aria-label="Game" defaultValue="goblin">
               <option value="all">All my games</option>
               <option value="goblin">Goblin Cellar</option>
@@ -675,13 +695,13 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-segmented',
         name: 'GlassSegmented',
         status: 'preferred',
-        rule: 'Two to four visible choices. The catalogue variant uses the blue track selection.',
+        rule: 'Two to four visible choices. rim="glass" uses the shared glass edge. The catalogue variant uses the blue track selection.',
         importLine: lib('GlassSegmented'),
         exports: ['GlassSegmented'],
         material: 'glass',
         demo: () => (
           <div className="ui-demo-stack">
-            <SegmentedDemo label="Sections" />
+            <SegmentedDemo label="Sections" rim="glass" />
             <ActivityViewsDemo />
             <BoardPageDemo />
           </div>
@@ -752,7 +772,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-status',
         name: 'GlassStatus',
         status: 'preferred',
-        rule: 'One state word on a row (working, needs you, done, failed).',
+        rule: 'One state word on a row, or an emblem next to a completion heading.',
         importLine: lib('GlassStatus'),
         exports: ['GlassStatus'],
         material: 'glass',
@@ -763,6 +783,9 @@ export const COLLECTIONS: Collection[] = [
             <GlassStatus tone="done">Done</GlassStatus>
             <GlassStatus tone="fail">Failed</GlassStatus>
             <GlassStatus tone="wait">Waiting</GlassStatus>
+            <GlassStatus tone="done" emblem aria-label="Completed">
+              <Icon name="check" />
+            </GlassStatus>
           </Row>
         ),
       },
