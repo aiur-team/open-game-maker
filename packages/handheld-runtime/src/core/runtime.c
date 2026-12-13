@@ -7,7 +7,9 @@
 #include <string.h>
 #include <unistd.h>
 
+#include "clone.h"
 #include "runtime.h"
+#include "worker.h"
 
 #define DEFAULT_MEM_KB 65536u
 #define DEFAULT_EPOCH_MS 1767225600000.0
@@ -55,7 +57,7 @@ bool ogm_error_is(ogm_rt_t *rt, JSValueConst error, const char *property,
   return equal;
 }
 
-static bool is_oom(ogm_rt_t *rt, JSValueConst error) {
+bool ogm_error_is_oom(ogm_rt_t *rt, JSValueConst error) {
   if (JS_IsError(error))
     return ogm_error_is(rt, error, "name", rt->internal_error_name) &&
            ogm_error_is(rt, error, "message", rt->oom_message);
@@ -82,8 +84,25 @@ static const char *property_text(JSContext *ctx, JSValueConst error,
   return text;
 }
 
+bool ogm_init_error_strings(ogm_rt_t *rt) {
+  JSContext *ctx = rt->ctx;
+  rt->oom_message = JS_NewString(ctx, "out of memory");
+  rt->internal_error_name = JS_NewString(ctx, "InternalError");
+  rt->syntax_error_name = JS_NewString(ctx, "SyntaxError");
+  return !JS_IsException(rt->oom_message) &&
+         !JS_IsException(rt->internal_error_name) &&
+         !JS_IsException(rt->syntax_error_name);
+}
+
+void ogm_free_error_strings(ogm_rt_t *rt) {
+  JSContext *ctx = rt->ctx;
+  JS_FreeValue(ctx, rt->oom_message);
+  JS_FreeValue(ctx, rt->internal_error_name);
+  JS_FreeValue(ctx, rt->syntax_error_name);
+}
+
 int ogm_report_error(ogm_rt_t *rt, JSValueConst error) {
-  if (is_oom(rt, error))
+  if (ogm_error_is_oom(rt, error))
     return ogm_oom(rt, false);
   JSContext *ctx = rt->ctx;
   const char *name = NULL;
@@ -211,7 +230,9 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
   rt->bundle_fd = -1;
   rt->epoch_ms = epoch_ms;
   rt->mem_kb = mem_kb;
+  rt->seed = opts->seed;
   rt->real_time = opts->real_time;
+  rt->worker_sync = opts->worker_sync;
   rt->measuring_work = true;
   rt->wall_origin_ms = ogm_monotonic_ms();
 
@@ -227,12 +248,7 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
   JS_SetContextOpaque(rt->ctx, rt);
   JS_SetRuntimeOpaque(rt->js, rt);
 
-  rt->oom_message = JS_NewString(rt->ctx, "out of memory");
-  rt->internal_error_name = JS_NewString(rt->ctx, "InternalError");
-  rt->syntax_error_name = JS_NewString(rt->ctx, "SyntaxError");
-  if (JS_IsException(rt->oom_message) ||
-      JS_IsException(rt->internal_error_name) ||
-      JS_IsException(rt->syntax_error_name))
+  if (!ogm_init_error_strings(rt))
     goto startup_oom;
   if (opts->bundle_dir) {
     int status = ogm_set_bundle_dir(rt, opts->bundle_dir);
@@ -240,15 +256,16 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
       return startup_failure(rt, status, opts->startup_status);
     rt->bundle_dir_fixed = true;
   }
-  if (ogm_install_bindings(rt, opts) < 0 ||
+  if (ogm_install_bindings(rt, opts) < 0 || ogm_install_clone(rt->ctx) < 0 ||
+      ogm_install_worker(rt) < 0 ||
       install_script(rt, ogm_prelude_js, ogm_prelude_js_len, "ogm:prelude") <
           0 ||
       install_script(rt, ogm_fingerprint_js, ogm_fingerprint_js_len,
                      "ogm:fingerprint") < 0 ||
       capture_functions(rt) < 0) {
     JSValue error = JS_GetException(rt->ctx);
-    int status =
-        is_oom(rt, error) ? ogm_oom(rt, true) : ogm_report_error(rt, error);
+    int status = ogm_error_is_oom(rt, error) ? ogm_oom(rt, true)
+                                            : ogm_report_error(rt, error);
     JS_FreeValue(rt->ctx, error);
     return startup_failure(rt, status, opts->startup_status);
   }
@@ -340,7 +357,7 @@ int ogm_rt_load_replay_record(ogm_rt_t *rt, const char *path) {
   js_free(rt->ctx, source);
   if (JS_IsException(record)) {
     JSValue error = JS_GetException(rt->ctx);
-    bool oom = is_oom(rt, error);
+    bool oom = ogm_error_is_oom(rt, error);
     JS_FreeValue(rt->ctx, error);
     if (oom)
       return ogm_oom(rt, false);
@@ -415,6 +432,7 @@ bool ogm_rt_exit_requested(const ogm_rt_t *rt, int *code) {
 void ogm_rt_free(ogm_rt_t *rt) {
   if (!rt)
     return;
+  ogm_worker_free(rt);
   if (rt->ctx) {
     JSContext *ctx = rt->ctx;
     JS_SetHostPromiseRejectionTracker(rt->js, NULL, NULL);
@@ -428,9 +446,7 @@ void ogm_rt_free(ogm_rt_t *rt) {
     JS_FreeValue(ctx, rt->api);
     JS_FreeValue(ctx, rt->run_frame);
     JS_FreeValue(ctx, rt->state_json);
-    JS_FreeValue(ctx, rt->oom_message);
-    JS_FreeValue(ctx, rt->internal_error_name);
-    JS_FreeValue(ctx, rt->syntax_error_name);
+    ogm_free_error_strings(rt);
     JS_FreeContext(ctx);
   }
   if (rt->js)

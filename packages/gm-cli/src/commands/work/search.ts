@@ -5,8 +5,8 @@ import { loadIndex, search, searchCatalogue } from '@ogm/asset-cards';
 import { CatalogSearchBusyError, withFullCatalogSearchLock } from '@ogm/asset-cards/catalogue-search';
 
 import { CommandError, EXIT, UsageError, type GmCommand } from '../../command.js';
-import { inventoryRecords } from '../../decision-inventory.js';
-import { workspaceRoot } from '../../outbox.js';
+import { inventoryCandidates, inventoryFile, inventoryRecords } from '../../decision-inventory.js';
+import { AmbiguousGameError, hasRootGame, workspaceRoot } from '../../outbox.js';
 import { readPreferences, validatePreferences, type Preference } from '../../preferences.js';
 import { terms } from '../../related-work.js';
 import { matchesWorkTicket, pullFiles, workRead as run } from '../../work-io.js';
@@ -44,15 +44,37 @@ export function matchesFeature(feature: Feature, query: string): boolean {
 
 function readDecisions(root: string, words: Set<string>): unknown[] {
   const slugs = new Set<string>();
-  for (const directory of [join(root, 'docs'), join(root, 'games')]) {
-    if (!existsSync(directory)) continue;
-    for (const entry of readdirSync(directory, { withFileTypes: true })) {
-      if (entry.isDirectory()) slugs.add(entry.name);
+  const standalone = join(root, 'docs', 'decisions.json');
+  const hasStandalone = hasRootGame(root) && existsSync(standalone);
+  if (hasStandalone) slugs.add('');
+  if (
+    hasStandalone &&
+    existsSync(join(root, 'package.json')) &&
+    !existsSync(join(root, '.ogm-build.json')) &&
+    existsSync(join(root, 'games'))
+  ) {
+    for (const entry of readdirSync(join(root, 'games'), { withFileTypes: true })) {
+      if (
+        entry.isDirectory() &&
+        (existsSync(join(root, 'games', entry.name, 'docs', 'decisions.json')) ||
+          existsSync(join(root, 'docs', entry.name, 'decisions.json')))
+      )
+        throw new AmbiguousGameError();
+    }
+  }
+  if (!hasStandalone || !existsSync(join(root, 'package.json'))) {
+    for (const directory of [join(root, 'docs'), join(root, 'games')]) {
+      if (!existsSync(directory)) continue;
+      for (const entry of readdirSync(directory, { withFileTypes: true })) {
+        if (entry.isDirectory()) slugs.add(entry.name);
+      }
     }
   }
   const found: unknown[] = [];
   for (const slug of slugs) {
-    for (const { entry: decision, path } of inventoryRecords(root, slug)) {
+    if (slug && !inventoryCandidates(slug).some((file) => existsSync(join(root, file)))) continue;
+    if (slug && hasStandalone && inventoryFile(root, slug) === standalone) continue;
+    for (const { entry: decision, path } of inventoryRecords(root, slug, slug === '' ? true : undefined)) {
       const text = JSON.stringify(decision).toLowerCase();
       if ([...words].some((word) => text.includes(word))) found.push({ path: join(root, path), decision });
     }

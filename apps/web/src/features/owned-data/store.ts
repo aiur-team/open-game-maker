@@ -43,7 +43,7 @@ export class OwnedDataDamagedError extends Error {
 
 export class OwnedDataSignOutPendingError extends Error {
   constructor() {
-    super('The signed-in session changed or is waiting to finish signing out');
+    super('Finish signing out, then sign in again to use Game files.');
     this.name = 'OwnedDataSignOutPendingError';
   }
 }

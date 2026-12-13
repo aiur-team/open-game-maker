@@ -49,7 +49,7 @@ static void usage(void) {
         "  --dump <T>:<path.png|.ppm>  --state-json  --trace <file.jsonl>  "
         "--stats-json <file>\n"
         "  --logical <W>x<H>  --seed <u32>  --pad-id <profile>\n"
-        "  --test-api  --real-time  --quiet  --version\n",
+        "  --test-api  --real-time  --worker-sync  --quiet  --version\n",
         stderr);
 }
 
@@ -109,6 +109,7 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
       {"--quiet", &cli->quiet},
       {"--test-api", &cli->runtime.test_api},
       {"--real-time", &cli->runtime.real_time},
+      {"--worker-sync", &cli->runtime.worker_sync},
       {"--version", &cli->version},
   };
   const struct {

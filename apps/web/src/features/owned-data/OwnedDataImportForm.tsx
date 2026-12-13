@@ -3,6 +3,7 @@ import type { OwnedDataDeclaration } from '@ogm/contracts/game';
 
 import { GlassButton, GlassField, GlassInput, GlassSegmented } from '../../components/glass';
 import { OwnedDataSessionChangedError, type createOwnedDataSession } from './session-store';
+import { OwnedDataSignOutPendingError } from './store';
 import { OwnedDataSelectionError, validateOwnedData } from './validate';
 import { importOwnedDataZip, OwnedDataZipError } from './zip';
 
@@ -63,7 +64,8 @@ export function OwnedDataImportForm({
       setError(
         issue instanceof OwnedDataSelectionError ||
           issue instanceof OwnedDataZipError ||
-          issue instanceof OwnedDataSessionChangedError
+          issue instanceof OwnedDataSessionChangedError ||
+          issue instanceof OwnedDataSignOutPendingError
           ? issue.message
           : 'Could not store the game files on this device. Check the available storage and try again.',
       );

@@ -58,6 +58,7 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
     queryFn: async () => (await session!.store.listPacks()).map(packSummary),
   });
   const showPackList = packs.isSuccess && !packs.isFetching;
+  const pendingSignOut = packs.error instanceof OwnedDataSignOutPendingError ? packs.error : undefined;
 
   const show = (next?: Panel) => {
     setError(undefined);
@@ -145,11 +146,7 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
                   <>
                     {packs.isFetching && <p role="status">Checking this device…</p>}
                     {!packs.isFetching && packs.isError && (
-                      <p role="alert">
-                        {packs.error instanceof OwnedDataSignOutPendingError
-                          ? 'Finish signing out, then sign in again to use Game files.'
-                          : 'Could not read game files on this device.'}
-                      </p>
+                      <p role="alert">{pendingSignOut?.message ?? 'Could not read game files on this device.'}</p>
                     )}
                     {showPackList && packs.data.length === 0 && <p>No game files stored on this device.</p>}
                     {showPackList &&
@@ -170,7 +167,11 @@ function DeviceActions({ userId, sessionId }: { userId?: string; sessionId?: str
                       ))}
                     <div className="settings-files-actions">
                       <GlassButton onClick={close}>Close</GlassButton>
-                      <GlassButton tone="go" onClick={() => show({ kind: 'import' })}>
+                      <GlassButton
+                        tone="go"
+                        disabled={Boolean(pendingSignOut)}
+                        onClick={() => show({ kind: 'import' })}
+                      >
                         Import {rct2OwnedData.title}
                       </GlassButton>
                     </div>

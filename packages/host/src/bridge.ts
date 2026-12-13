@@ -114,7 +114,11 @@ export class HostBridge {
 
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
     if (
-      (type === 'design.apply' || type === 'hd2d.apply' || type === 'mode.set' || type === 'editor.action') &&
+      (type === 'design.apply' ||
+        type === 'hd2d.apply' ||
+        type === 'mode.set' ||
+        type === 'editor.action' ||
+        type === 'editor.arena') &&
       !canApply(this.options.role())
     ) {
       this.report(this.failureForHost({ code: 'forbidden', message: `${type} is not allowed for the current role` }));
@@ -289,7 +293,8 @@ export class HostBridge {
           (queued.t === 'design.apply' ||
             queued.t === 'hd2d.apply' ||
             queued.t === 'mode.set' ||
-            queued.t === 'editor.action') &&
+            queued.t === 'editor.action' ||
+            queued.t === 'editor.arena') &&
           !canApply(this.options.role())
         ) {
           this.report(

@@ -30,6 +30,7 @@ vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: local.accou
 vi.mock('./SettingsAccount', () => ({ SettingsAccount: () => null }));
 vi.mock('./SettingsResources', () => ({ SettingsResources: () => null }));
 vi.mock('./SettingsActivity', () => ({ SettingsActivity: () => null }));
+vi.mock('./SettingsDevices', () => ({ SettingsDevicesRow: () => null }));
 vi.mock('../../features/owned-data/store', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../features/owned-data/store')>()),
   createOwnedDataStore: (dependencies: OwnedDataStoreDependencies) => ({
@@ -177,6 +178,17 @@ it('explains how to finish an interrupted sign-out when Game files are fenced', 
   open();
   fireEvent.click(screen.getByRole('button', { name: 'Game files' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Finish signing out, then sign in again');
+  expect(screen.getByRole('button', { name: /import rollercoaster tycoon 2/i })).toBeDisabled();
+});
+
+it('shows sign-out recovery if another tab fences the session while the import form is open', async () => {
+  local.store.mockRejectedValueOnce(new OwnedDataSignOutPendingError());
+  open();
+  const dialog = await importForm();
+  chooseFolder(dialog);
+  fireEvent.click(within(dialog).getByRole('button', { name: 'Import files' }));
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Finish signing out, then sign in again');
 });
 
 it('offers an explicit device cleanup choice before signing out with stored files', async () => {

@@ -3,7 +3,7 @@ import { webcrypto } from 'node:crypto';
 import { BlobWriter, TextReader, ZipWriter } from '@zip.js/zip.js/lib/zip-core-native.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createOwnedDataStore, type OwnedDataStoreDependencies } from './store';
+import { createOwnedDataStore, OwnedDataSignOutPendingError, type OwnedDataStoreDependencies } from './store';
 import { importOwnedDataZip } from './zip';
 
 type Node = Directory | FileEntry;
@@ -202,7 +202,7 @@ describe('player-owned data store', () => {
 
     const queued = deferred();
     f.lockRequested.mockImplementationOnce(queued.resolve);
-    const imported = expect(f.otherTab.importPack(pack())).rejects.toThrow('The signed-in session changed');
+    const imported = expect(f.otherTab.importPack(pack())).rejects.toThrow(OwnedDataSignOutPendingError);
     await queued.promise;
     signOutFinished.resolve();
 
@@ -226,7 +226,7 @@ describe('player-owned data store', () => {
     ).rejects.toThrow('Sign-out response lost');
 
     expect(await f.store.hasCachedFiles()).toBe(true);
-    await expect(f.otherTab.importPack(pack())).rejects.toThrow('waiting to finish signing out');
+    await expect(f.otherTab.importPack(pack())).rejects.toThrow(OwnedDataSignOutPendingError);
 
     f.renewSession();
     expect(await f.store.listPacks()).toEqual([]);
@@ -237,7 +237,7 @@ describe('player-owned data store', () => {
     await f.store.deleteAll(retry);
     expect(retry.checkCurrent).not.toHaveBeenCalled();
     expect(retry.finish).toHaveBeenCalledOnce();
-    await expect(f.otherTab.getPack('example')).rejects.toThrow('waiting to finish signing out');
+    await expect(f.otherTab.getPack('example')).rejects.toThrow(OwnedDataSignOutPendingError);
     f.renewSession();
     expect(await (await f.store.getPack('example'))!.files[0]!.blob.text()).toBe('new session');
   });
@@ -265,7 +265,7 @@ describe('player-owned data store', () => {
     await expect(f.store.deleteAll(cleanup)).rejects.toThrow('Cleanup interrupted');
     expect(cleanup.finish).not.toHaveBeenCalled();
     expect(await f.store.hasCachedFiles()).toBe(true);
-    await expect(f.otherTab.importPack(pack())).rejects.toThrow('waiting to finish signing out');
+    await expect(f.otherTab.importPack(pack())).rejects.toThrow(OwnedDataSignOutPendingError);
 
     f.failures.onRemove = undefined;
     await f.store.deleteAll(cleanup);

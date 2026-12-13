@@ -14,14 +14,38 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { DesignDocSchema } from '@ogm/contracts';
+import { sandboxPath } from './publish-sandbox.js';
+import {
+  assertForkBuildOutput,
+  assertRegularBuildFiles,
+  buildForkSnapshot,
+  ensureForkDirectory,
+  forkLockCommand,
+  readGamePackage,
+} from './fork-build.js';
 
 /** Build into a private directory, then switch the live pointer after it succeeds. */
-export async function buildLiveSnapshot(game: string, env: NodeJS.ProcessEnv): Promise<string> {
+export async function buildLiveSnapshot(
+  game: string,
+  env: NodeJS.ProcessEnv,
+  recipe: { packageManager: 'npm' } | null = null,
+  standalone = false,
+  notice?: (message: string) => void,
+): Promise<string> {
   const live = join(game, '.gm', 'live');
   const versions = join(live, 'versions');
-  mkdirSync(versions, { recursive: true });
-  const child = spawn('flock', ['-n', join(live, 'build.lock'), 'sh', '-c', 'printf locked; cat >/dev/null'], {
+  const fork = recipe !== null || standalone;
+  if (fork) ensureForkDirectory(game, versions);
+  else mkdirSync(versions, { recursive: true });
+  const lockPath = join(live, 'build.lock');
+  const hostPath = fork ? sandboxPath([game], env.PATH ?? '/usr/bin:/bin') : undefined;
+  const [lock, lockArgs] =
+    hostPath === undefined
+      ? ['flock', ['-n', lockPath, 'sh', '-c', 'printf locked; cat >/dev/null']]
+      : forkLockCommand(lockPath, [game], hostPath);
+  const child = spawn(lock, lockArgs, {
     stdio: ['pipe', 'pipe', 'pipe'],
+    ...(hostPath === undefined ? {} : { detached: true, env: { PATH: hostPath } }),
   });
   const done = new Promise<void>((resolve) => {
     child.once('close', () => resolve());
@@ -53,21 +77,28 @@ export async function buildLiveSnapshot(game: string, env: NodeJS.ProcessEnv): P
     const childEnv: NodeJS.ProcessEnv = { ...env, NODE_ENV: 'production' };
     delete childEnv.OGM_INTERNAL_TOKEN;
     delete childEnv.OGM_HOOK_SECRET_FILE;
-    const pkg = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as { scripts?: { build?: string } };
+    const pkg = readGamePackage(game, fork);
     const script = pkg.scripts?.build ?? '';
     if (!script) throw new Error('the game has no build script');
-    if (script.includes('--outDir')) throw new Error('the build script must allow the live output directory');
+    if (!recipe && script.includes('--outDir'))
+      throw new Error('the build script must allow the live output directory');
     const extra = [
       '--outDir',
       target,
       ...(script.includes('--base') ? [] : ['--base=./']),
       ...(script.includes('--mode') ? [] : ['--mode=published']),
     ];
-    const result = spawnSync('pnpm', ['run', 'build', ...extra], { cwd: game, env: childEnv, encoding: 'utf8' });
-    if (result.status !== 0)
-      throw new Error(`build failed: ${result.stderr || result.stdout || result.error?.message || ''}`);
+    if (fork) {
+      const history = await buildForkSnapshot(game, childEnv, target, undefined, recipe?.packageManager ?? 'pnpm');
+      if (history) notice?.(`previous generated assets kept at ${history}`);
+    } else {
+      const result = spawnSync('pnpm', ['run', 'build', ...extra], { cwd: game, env: childEnv, encoding: 'utf8' });
+      if (result.status !== 0)
+        throw new Error(`build failed: ${result.stderr || result.stdout || result.error?.message || ''}`);
+    }
+    if (fork) assertForkBuildOutput(game, target);
     if (!existsSync(join(target, 'index.html'))) throw new Error('build did not write its live output directory');
-    rejectLinks(target);
+    assertRegularBuildFiles(target, 'live builds');
     if (readFileSync(join(target, 'index.html'), 'utf8').includes('="/assets/'))
       throw new Error('live build loads assets from the origin root; set a relative base');
     try {
@@ -94,15 +125,5 @@ export async function buildLiveSnapshot(game: string, env: NodeJS.ProcessEnv): P
     rmSync(pointer, { force: true });
     child.stdin.end();
     await done;
-  }
-}
-
-function rejectLinks(directory: string): void {
-  for (const entry of readdirSync(directory, { withFileTypes: true })) {
-    if (entry.isSymbolicLink()) throw new Error('live builds cannot contain symbolic links');
-    if (entry.isDirectory()) rejectLinks(join(directory, entry.name));
-    else if (!entry.isFile()) throw new Error('live builds may contain only regular files');
-    else if (statSync(join(directory, entry.name)).nlink !== 1)
-      throw new Error('live builds cannot contain hard links');
   }
 }

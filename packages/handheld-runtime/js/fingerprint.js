@@ -19,6 +19,22 @@
     return value;
   }
 
+  function stateJson(value) {
+    if (Array.isArray(value)) {
+      const items = Array.from({ length: value.length }, (_, index) => stateJson(value[index]) ?? 'null');
+      return `[${items.join(',')}]`;
+    }
+    if (value && typeof value === 'object') {
+      const fields = [];
+      for (const [key, item] of orderedEntries(value)) {
+        const text = stateJson(item);
+        if (text !== undefined) fields.push(`${JSON.stringify(key)}:${text}`);
+      }
+      return `{${fields.join(',')}}`;
+    }
+    if (typeof value !== 'function') return JSON.stringify(value);
+  }
+
   function fingerprintText(input) {
     const words = [0x811c9dc5, 0x9e3779b9, 0x85ebca6b, 0xc2b2ae35, 0x27d4eb2f, 0x165667b1, 0xd3a2646c, 0xfd7046c5];
     for (let index = 0; index < input.length; index += 1) {
@@ -37,17 +53,11 @@
   globalThis.__ogmStateJson = (tick, trace) => {
     const state = readState();
     if (trace) return `{"tick":${tick},"fingerprint":"${fingerprintText(canonical(state))}"}`;
-    // The JSON fallback must serialize the same values the fingerprint saw.
     const snapshot = snapshotState(state);
-    let json = canonical(snapshot);
-    const hash = fingerprintText(json);
-    // Replay fingerprints also cover JavaScript-only values. Keep their hashes
-    // while using JSON's normal representation when the canonical text is not JSON.
-    try {
-      JSON.parse(json);
-    } catch {
-      json = canonical(JSON.parse(JSON.stringify(snapshot) ?? 'null'));
-    }
+    const hash = fingerprintText(canonical(snapshot));
+    // Fingerprints can include JavaScript-only values. Project the captured
+    // data into JSON without invoking custom serializers on the snapshot.
+    const json = stateJson(snapshot) ?? 'null';
     return `{"tick":${tick},"state":${json},"fingerprint":"${hash}"}`;
   };
 })();
