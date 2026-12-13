@@ -254,11 +254,12 @@ export async function tileSource(
   }
   const recovered = catalogue.recovered.get(id);
   if (!recovered?.rights.uses.length) return;
-  const role = (['thumb', 'specimen', 'diorama', 'sheet'] as const).find((name) => recovered.previews[name]);
-  if (!role) return;
-  const file = await resolveCatalogMediaFile(root, catalogue, id, role);
-  if (!file || !['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.mime)) return;
-  return { input: file.path, role };
+  for (const role of ['thumb', 'specimen', 'diorama', 'sheet'] as const) {
+    if (!recovered.previews[role]) continue;
+    const file = await resolveCatalogMediaFile(root, catalogue, id, role);
+    if (file && ['image/png', 'image/jpeg', 'image/webp', 'image/gif'].includes(file.mime))
+      return { input: file.path, role };
+  }
 }
 
 export function catalogMediaRoutes(

@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./input-profile": {
+      "types": "./dist/input-profile.d.ts",
+      "default": "./dist/input-profile.js"
+    },
     "./sw": {
       "types": "./dist/sw/register.d.ts",
       "default": "./dist/sw/register.js"

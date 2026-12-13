@@ -75,8 +75,10 @@ export function principalMiddleware(): MiddlewareHandler<ApiBindings> {
           c.req.path === '/api/v1/artifacts/frame-bindings' ||
           c.req.path === '/api/v1/artifacts/frame-bindings/renew' ||
           (deps.config.allowLegacyFrameAssets === true && c.req.path === '/api/v1/artifacts/grant'));
+      // Catalogue browse uses a POST body for its read-only filters.
+      const catalogueBrowse = c.req.method === 'POST' && c.req.path === '/api/catalog/browser';
       const ownName = c.req.method === 'PATCH' && c.req.path === '/api/v1/me/name';
-      if (!read && !grant && !ownName) throw new HttpError(403, 'qa_read_only');
+      if (!read && !grant && !catalogueBrowse && !ownName) throw new HttpError(403, 'qa_read_only');
     }
     await next();
     if (principal?.kind === 'user') {

@@ -162,6 +162,39 @@ it('keeps thumbnails available without writing through a symlinked cache directo
   }
 }, 30_000);
 
+it('serves the intact model render when the preferred thumbnail is missing', async () => {
+  const f = await fixture(true, false, true);
+  try {
+    const sheet = join(f.root, f.card.previews!.sheet!);
+    mkdirSync(dirname(sheet), { recursive: true });
+    cpSync(f.image, sheet);
+    rmSync(f.image);
+
+    const page = await f.app.request('/api/catalog/browser', {
+      method: 'POST',
+      headers: { ...f.headers, 'content-type': 'application/json' },
+      body: JSON.stringify({ path: [], kinds: ['model'], results: true }),
+    });
+    expect(page.status).toBe(200);
+    const { assets } = (await page.json()) as { assets: { id: string; previews: { thumb: string } }[] };
+    const url = assets.find(({ id }) => id === f.card.id)!.previews.thumb;
+    expect((await f.app.request(url)).status).toBe(401);
+    const image = await f.app.request(url, { headers: f.headers });
+    expect(image.status).toBe(200);
+    expect(await sharp(Buffer.from(await image.arrayBuffer())).metadata()).toMatchObject({
+      format: 'webp',
+      width: 256,
+    });
+
+    f.setCapability(false);
+    const fallback = await f.app.request(url, { headers: f.headers });
+    expect(fallback.status).toBe(302);
+    expect(fallback.headers.get('location')).toBe(url.replace(/\/tile$/, '/sheet'));
+  } finally {
+    rmSync(f.root, { recursive: true, force: true });
+  }
+}, 30_000);
+
 it('prewarms available previews and reuses them on subsequent runs', async () => {
   const f = await fixture();
   try {

@@ -130,6 +130,21 @@ it('lists only all-game and requested scope entries', async () => {
   expect(entries.some((item) => item.id === 'pixel-finish')).toBe(false);
 });
 
+it('lists both the single-field and keyboard visibility preferences for a game', async () => {
+  const { command } = await import('../src/commands/prefs/list.js');
+  const output: string[] = [];
+  const errors: string[] = [];
+  const ctx = { json: true, out: (line: string) => output.push(line), err: (line: string) => errors.push(line) };
+  expect(await command.run(ctx as never, [], { scope: 'game:restorebound' })).toBe(0);
+  expect(errors).toEqual([]);
+  const entries = JSON.parse(output[0]!) as Preference[];
+  expect(entries.find((item) => item.id === 'single-text-field')).toMatchObject({ status: 'active' });
+  expect(entries.find((item) => item.id === 'keyboard-never-covers')).toMatchObject({
+    status: 'active',
+    compatible_with: ['single-text-field'],
+  });
+});
+
 it('rejects a rule that gm check does not implement', () => {
   const unknown = { ...entry('unknown', '2026-01-01', 'value'), check: { kind: 'rule' as const, id: 'missing' } };
   expect(validatePreferences([unknown]).errors.join(' ')).toContain('unregistered gm check rule missing');
