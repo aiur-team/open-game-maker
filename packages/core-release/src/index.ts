@@ -48,6 +48,9 @@ export {
   releasedSpecifier,
 } from './release-set.js';
 export type { CoreReleaseSet, ReleaseSetRead } from './release-set.js';
+export { latestRegistryRelease, standaloneRegistryPackages } from './registry-release.js';
+export type { VerifiedRegistryBump, VerifiedRegistryRelease } from './registry-release.js';
+export { assertStandaloneFiles, verifyStandaloneVendoredLock } from './standalone-lock.js';
 export { unifiedDiff } from './diff.js';
 export { DEFAULT_ROOTS } from './roots.js';
 export { runCommand } from './run.js';
