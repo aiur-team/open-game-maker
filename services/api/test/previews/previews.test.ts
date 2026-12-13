@@ -1178,6 +1178,24 @@ syncBuiltinESMExports();
       execFileSync(process.execPath, [hook, 'create'], hookOptions);
       const token = (JSON.parse(readFileSync(join(workspace, '.gm/context/preview.json'), 'utf8')) as { token: string })
         .token;
+      const logo = await deps.blobStore.put(Buffer.from('selected logo'), 'image/png');
+      const logoRequest = randomUUID();
+      deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue');
+      deps.db
+        .insert(schema.newGameLogoRequests)
+        .values({
+          id: logoRequest,
+          ownerId: ids.user,
+          title: 'Castle Game',
+          status: 'pending',
+          createdAt: new Date().toISOString(),
+        })
+        .run();
+      deps.db
+        .update(schema.games)
+        .set({ newGameLogo: { requestId: logoRequest, index: null } })
+        .where(eq(schema.games.id, ids.game))
+        .run();
       // The planner's creator is a signed-up maker (core#2272: no family membership to check).
       seedAccounts(deps, [
         { kind: 'user', userId: ids.user, platformRole: 'none', capability: 'creator', email: 'owner@example.test' },
@@ -1231,7 +1249,7 @@ syncBuiltinESMExports();
       await scanPreviewRelay(deps, home, async () => true);
       expect(JSON.parse(readFileSync(join(dir, `${contextRequest}.response`), 'utf8'))).toMatchObject({
         state: 'done',
-        result: expect.objectContaining({ request: 'j_planner' }),
+        result: expect.objectContaining({ request: 'j_planner', logoStatus: 'pending' }),
       });
       deps.registry.plannerBaseVerifier = vi.fn().mockResolvedValue(true);
       const submitChild = async (key: string) => {
@@ -1317,6 +1335,41 @@ syncBuiltinESMExports();
         state: 'done',
         result: { plannerChild: true, base: { branch: `ogm/planner-checkpoints/${SHA}`, sha: SHA }, answers: [] },
       });
+      const readLogo = async (ticket: string) => {
+        const id = randomUUID();
+        writeFileSync(
+          join(childDir, `${id}.json`),
+          JSON.stringify({
+            state: 'pending',
+            token: childToken,
+            ticket,
+            slug: 'castle-game',
+            sha: SHA,
+            branch: 'main',
+            kind: 'game-logo',
+          }),
+        );
+        await scanPreviewRelay(deps, home, async () => true);
+        return JSON.parse(readFileSync(join(childDir, `${id}.response`), 'utf8'));
+      };
+      expect(await readLogo('13')).toEqual({ state: 'done', result: { status: 'pending' } });
+      const setLogo = (status: 'failed' | 'ready') =>
+        deps.db
+          .update(schema.newGameLogoRequests)
+          .set({
+            status,
+            generated: status === 'ready' ? { hashes: [logo.hash], source: 'mock-broker/codex-cli' } : null,
+          })
+          .where(eq(schema.newGameLogoRequests.id, logoRequest))
+          .run();
+      setLogo('failed');
+      expect(await readLogo('13')).toEqual({ state: 'done', result: { status: 'failed' } });
+      setLogo('ready');
+      expect(await readLogo('13')).toEqual({
+        state: 'done',
+        result: { data: Buffer.from('selected logo').toString('base64') },
+      });
+      expect(await readLogo('12')).toEqual({ state: 'failed', error: 'preview upload refused' });
       const wrongTicket = randomUUID();
       writeFileSync(
         join(dir, `${wrongTicket}.json`),

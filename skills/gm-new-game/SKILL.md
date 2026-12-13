@@ -87,7 +87,8 @@ Before any option set reaches the player, apply `gm-core`'s rejection ledger rul
 - **No filler.** No repeated "checking…", no reading back long summaries, no "last question" while important items
   remain. Track deferred topics (naming, logo) and come back to them before you finish.
 - **Naming and logo are real steps.** Offer short names drawn from the conversation; only claim a name was searched if
-  you actually searched; a web search is not clearance. Logo options come from the design skills after the build.
+  you actually searched; a web search is not clearance. Reuse the logo chosen in New Game when planning cover and
+  loading artwork. See [Game media](references/game-media.md).
 - Ask questions as aiur Commands (`gm decide` wraps them) so the Executor, the app inbox and voice all see the
   same open questions. A new game has no Command cap (the three-Command cap is `gm-editor`'s).
 

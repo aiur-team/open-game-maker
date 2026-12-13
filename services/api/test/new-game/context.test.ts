@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { schema } from '@ogm/db';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
@@ -167,7 +168,7 @@ describe('GET /internal/new-game/requests/:requestId', () => {
       })
       .run();
     deps.db.update(schema.jobs).set({ aiurIssueNumber: 99 }).where(eq(schema.jobs.id, REQUEST)).run();
-    expect(newGameContext(deps.db, deps.sqlite, REQUEST)?.parent).toEqual({ repo: 'owner/game', number: 12 });
+    expect((await newGameContext(deps, REQUEST))?.context.parent).toEqual({ repo: 'owner/game', number: 12 });
   });
   it('refuses a request without an authorised token', async () => {
     const { get } = await setup();
@@ -175,6 +176,83 @@ describe('GET /internal/new-game/requests/:requestId', () => {
     expect((await get(`/internal/new-game/requests/${REQUEST}`, { authorization: 'Bearer nope' })).status).toBe(401);
     // A signed-in creator's session is not an authorised agent: the raw scope chat stays behind the internal token.
     expect((await get(`/internal/new-game/requests/${REQUEST}`, asUser(CREATOR))).status).toBe(401);
+  });
+
+  it('provides the selected logo through the scoped attachment route', async () => {
+    const { deps, get, scoped } = await setup();
+    const logoRequestId = '47500000-0000-4000-8000-000000000010';
+    const first = await deps.blobStore.put(Buffer.from('first logo'), 'image/png');
+    const second = await deps.blobStore.put(Buffer.from('selected logo'), 'image/png');
+    deps.db
+      .insert(schema.newGameLogoRequests)
+      .values({
+        id: logoRequestId,
+        ownerId: CREATOR,
+        title: 'Lantern Bay',
+        createdAt: NOW,
+        status: 'ready',
+        generated: { hashes: [first.hash, second.hash], source: 'mock-broker/codex-cli' },
+      })
+      .run();
+    deps.db
+      .update(schema.games)
+      .set({ newGameLogo: { requestId: logoRequestId, index: 1 } })
+      .where(eq(schema.games.id, GAME))
+      .run();
+
+    const path = `/internal/new-game/requests/${REQUEST}`;
+    const headers = { authorization: `Bearer ${scoped()}` };
+    const { logo } = await (await get(path, headers)).json();
+    expect(logo).toMatchObject({
+      name: 'game-logo.png',
+      mime: 'image/png',
+      aiGenerated: true,
+      source: 'mock-broker/codex-cli',
+    });
+    const attachment = `${path}/attachments/${logo.id}`;
+    expect((await get(attachment, { authorization: `Bearer ${scoped(OTHER_REQUEST)}` })).status).toBe(403);
+    expect((await get(attachment, asUser(CREATOR))).status).toBe(401);
+    const response = await get(attachment, headers);
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Content-Type')).toBe('image/png');
+    expect(await response.text()).toBe('selected logo');
+    expect((await get(`${path}/attachments/${logo.id.replace(/1$/u, '0')}`, headers)).status).toBe(404);
+  });
+
+  it('distinguishes a pending logo from a failed one in the private plan', async () => {
+    const { deps, get, scoped } = await setup();
+    deps.config.newGameLogoWorkspace = join(deps.config.gamesRoot, 'logo-queue');
+    const path = `/internal/new-game/requests/${REQUEST}`;
+    const headers = { authorization: `Bearer ${scoped()}` };
+    const context = async () => (await get(path, headers)).json();
+    expect(await context()).not.toHaveProperty('logoStatus');
+    const requestId = '47500000-0000-4000-8000-000000000011';
+    deps.db
+      .insert(schema.newGameLogoRequests)
+      .values({
+        id: requestId,
+        ownerId: CREATOR,
+        title: 'Lantern Bay',
+        createdAt: new Date().toISOString(),
+        status: 'pending',
+      })
+      .run();
+    deps.db
+      .update(schema.games)
+      .set({ newGameLogo: { requestId, index: null } })
+      .where(eq(schema.games.id, GAME))
+      .run();
+    const pending = await context();
+    expect(pending.logoStatus).toBe('pending');
+    expect(pending).not.toHaveProperty('logo');
+    deps.db
+      .update(schema.newGameLogoRequests)
+      .set({ status: 'failed' })
+      .where(eq(schema.newGameLogoRequests.id, requestId))
+      .run();
+    const failed = await context();
+    expect(failed.logoStatus).toBe('failed');
+    expect(failed).not.toHaveProperty('logo');
   });
 
   it('returns the private context to a scoped token for this request only', async () => {
@@ -311,7 +389,7 @@ describe('POST /internal/new-game/requests/:requestId/token', () => {
 
     await sweepExpiredDrafts(deps, new Date('2026-11-06T18:00:00.000Z'));
 
-    const context = newGameContext(deps.db, deps.sqlite, REQUEST);
+    const context = (await newGameContext(deps, REQUEST))?.context;
 
     expect(context).toMatchObject({ choices: { genre: 'platformer' }, spec: { session_id: draftId } });
     expect(context?.messages).toContainEqual(expect.objectContaining({ text: 'A lighthouse too.' }));
