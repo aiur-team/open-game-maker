@@ -7,6 +7,33 @@ import { Tile } from './Tile';
 
 afterEach(cleanup);
 
+it.each([
+  [undefined, 'New', 'New'],
+  [4.2, '★ 4.2', 'Rating 4.2'],
+])('uses the real tile data when a showcase slug matches and the server rating is %s', (rating, label, description) => {
+  const game = {
+    id: 'g-goblin',
+    slug: 'goblin-cellar',
+    ownerId: 'o',
+    repo: null,
+    title: 'Goblin Cellar',
+    createdAt: '',
+    publishedReleaseId: 'release',
+    tagline: 'A published dungeon adventure',
+    stats: { rating, plays: 42, version: '2.0' },
+  };
+  const [listedGame] = mergeShowcase([game]);
+  const { container } = render(
+    <Tile game={listedGame!} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
+  );
+
+  expect(container.querySelector('.game-new-badge')).toHaveTextContent(label);
+  const tile = screen.getByRole('button', { name: `${game.title}: ${game.tagline}` });
+  expect(tile).toBeVisible();
+  expect(tile).toHaveAccessibleDescription(description);
+  expect(listedGame).toBe(game);
+});
+
 it.each([false, true])('shows one centered fallback title with demo badge %s', (demo) => {
   const game = {
     id: 'g',
@@ -25,7 +52,7 @@ it.each([false, true])('shows one centered fallback title with demo badge %s', (
 const curatedFixtures = () =>
   mergeShowcase(
     records.map((record) => ({
-      id: `fixture:${record.id}`,
+      id: `showcase:${record.id}`,
       slug: record.id,
       title: record.title,
       ownerId: 'o',
@@ -43,10 +70,13 @@ it('marks a restricted coming soon game for its viewer', () => {
     createdAt: '',
     releaseState: 'coming_soon' as const,
     canPlay: false,
+    stats: { rating: 4.2 },
   };
   const { rerender } = render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
   expect(screen.getByText('Coming soon')).toBeVisible();
-  expect(screen.getByRole('button', { name: 'Soon: Coming soon' })).toBeInTheDocument();
+  const tile = screen.getByRole('button', { name: 'Soon: Coming soon' });
+  expect(tile).toBeInTheDocument();
+  expect(tile).not.toHaveAccessibleDescription();
   rerender(
     <Tile game={{ ...game, canPlay: true }} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
   );
