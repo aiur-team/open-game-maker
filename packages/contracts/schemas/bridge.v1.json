@@ -4250,6 +4250,11 @@
                         }
                       ]
                     },
+                    "uiLibrary": {
+                      "type": "string",
+                      "maxLength": 1024,
+                      "pattern": "^ui-library\\/(?!\\.)[^/\\\\?#%\\p{Cc}]+\\.html$"
+                    },
                     "logoInArt": {
                       "type": "boolean"
                     },

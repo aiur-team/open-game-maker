@@ -28,3 +28,5 @@ export * from './play-area.js';
 export * from './probe-trace.js';
 export * from './sim.js';
 export * from './review-play.js';
+export * from './profile/config.js';
+export * from './profile/run.js';

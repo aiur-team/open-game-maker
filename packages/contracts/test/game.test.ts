@@ -96,6 +96,22 @@ describe('game contract', () => {
     expect(gameJson({ ...manifest(), inputs: bad })).toBe(false);
   });
 
+  it('limits a build gallery to its published HTML entry', () => {
+    for (const uiLibrary of ['ui-library/States.dc.html', 'ui-library/index.html']) {
+      expect(gameManifestSchema.safeParse({ ...manifest(), uiLibrary }).success).toBe(true);
+      expect(gameJson({ ...manifest(), uiLibrary })).toBe(true);
+    }
+    for (const uiLibrary of [
+      '../index.html',
+      'ui-library/../index.html',
+      'https://example.test/index.html',
+      'ui-library/index.js',
+    ]) {
+      expect(gameManifestSchema.safeParse({ ...manifest(), uiLibrary }).success).toBe(false);
+      expect(gameJson({ ...manifest(), uiLibrary })).toBe(false);
+    }
+  });
+
   it('validates both optional loading image paths', () => {
     const loading = { portrait: 'media/loading-portrait.png', landscape: 'media/loading-landscape.png' };
     expect(gameManifestSchema.safeParse({ ...manifest(), loading }).success).toBe(true);
