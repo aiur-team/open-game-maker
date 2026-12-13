@@ -3,7 +3,7 @@ import { GlassButton, GlassOrb } from '../../components/glass';
 import { applicableOverrideKeys, useEditorBaseline } from '../../features/editor/useEditorBaseline';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Outlet, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
+import { Outlet, useLocation, useMatch, useNavigate, useParams, useSearchParams } from 'react-router';
 
 import type { CreateJobRequest, EditorCommand, Entity, ReapplyReport } from '@ogm/contracts/browser';
 import type { ReplayRecord } from '@gm/host';
@@ -31,6 +31,7 @@ import {
   type DesignSnapshot,
 } from '../../features/editor/api';
 import { EditorChrome } from '../../features/editor/EditorChrome';
+import { ArenaSurface, useArena } from '../../features/editor/arena';
 import { ReplayViewer } from '../../features/editor/ReplayViewer';
 import { defaultSaveInstruction } from '../../features/editor/default-save';
 import { loadSettings } from '../../features/editor/hud/settings';
@@ -313,11 +314,17 @@ export function GameScreen({
   const [audioStartedAttempt, setAudioStartedAttempt] = useState<number | null>(null);
   const skipRestore = useRef(false);
   const menuOpenRef = useRef(menuOpen);
+  const editMenuOpen = menuOpen || globalOpen;
+  const editMenuOpenRef = useRef(editMenuOpen);
+  editMenuOpenRef.current = editMenuOpen;
   const previousMenuOpen = useRef(menuOpen);
   const menuNeedsStart = useRef(false);
   const suppressMenuStart = useRef(false);
   const roomIdRef = useRef(roomId);
   const [editorPlaying, setEditorPlaying] = useState(true);
+  const arena = useArena(frameController, gameId, setEditorPlaying, editMenuOpen || !isGameRoute, roomId === undefined);
+  const arenaRef = useRef(arena);
+  arenaRef.current = arena;
   const [replayViewerOpen, setReplayViewerOpen] = useState(false);
   menuOpenRef.current = menuOpen;
   useEffect(() => {
@@ -732,6 +739,7 @@ export function GameScreen({
     checkpointing,
     inProgress: checkpointInProgress,
   } = useFinalNativeCheckpoint({
+    routeKey: useLocation().key,
     frame: frameRef,
     frameState,
     saves: playerSaves,
@@ -1015,26 +1023,39 @@ export function GameScreen({
     frameController.setEditorMusicMuted?.(true, loadSettings());
     return () => frameController.setEditorMusicMuted?.(false, loadSettings());
   }, [frameController, mode]);
+  const arenaMenuHeld = arena.playing && editMenuOpen && roomId === undefined;
   useEffect(() => {
-    frameController?.setMode(mode === 'edit' && editorPlaying && isGameRoute ? 'play' : mode);
-  }, [frameController, mode, editorPlaying, isGameRoute]);
+    frameController?.setMode(mode === 'edit' && editorPlaying && isGameRoute && !arenaMenuHeld ? 'play' : mode);
+  }, [frameController, mode, editorPlaying, isGameRoute, arenaMenuHeld]);
+
+  const resumeEditorFrame = useCallback((frame: GameFrameController) => {
+    frame.resume();
+    if (
+      isGameRouteRef.current &&
+      !editMenuOpenRef.current &&
+      roomIdRef.current === undefined &&
+      frameRef.current === frame &&
+      arenaRef.current.playing
+    )
+      frame.focusGame?.();
+  }, []);
 
   useEffect(() => {
     if (mode !== 'edit' || isGameRoute || !frameController || roomId !== undefined) return;
     frameController.pause();
     return () => {
-      if (!menuOpenRef.current && !awayHold.current) frameController.resume();
+      if (!editMenuOpenRef.current && !awayHold.current) resumeEditorFrame(frameController);
     };
-  }, [frameController, isGameRoute, mode, roomId]);
+  }, [frameController, isGameRoute, mode, roomId, resumeEditorFrame]);
 
-  // The editor's menu pauses a solo game like the play menu does (#1326); a room pauses through the match instead.
+  // Both editor menus pause a solo game; a room pauses through the match instead.
   useEffect(() => {
-    if (mode !== 'edit' || !menuOpen || !frameController || roomId !== undefined) return;
+    if (mode !== 'edit' || !editMenuOpen || !frameController || roomId !== undefined) return;
     frameController.pause();
     return () => {
-      if (isGameRouteRef.current) frameController.resume();
+      if (isGameRouteRef.current && !awayHold.current) resumeEditorFrame(frameController);
     };
-  }, [frameController, menuOpen, mode, roomId]);
+  }, [frameController, editMenuOpen, mode, roomId, resumeEditorFrame]);
 
   useEffect(() => {
     if (mode !== 'play' || !globalOpen || !frameController || roomId !== undefined) return;
@@ -1111,13 +1132,15 @@ export function GameScreen({
   const freezeUnscopedPlay = useCallback(() => {
     if (playScope.freeze) freezeSaveScope();
   }, [playScope.freeze, freezeSaveScope]);
-  const { setMode, requestMode } = useSaveAwareMode({
+  const { requestMode, requestRoomMode } = useSaveAwareMode({
     mode,
     canCreate,
     canEdit,
     roomPeer,
     role: room.snapshot?.role,
+    phase: room.snapshot?.phase,
     session: room.session,
+    arena,
     checkpoint: persistNativeBeforeClose,
     searchParams,
     setSearchParams,
@@ -1305,9 +1328,12 @@ export function GameScreen({
                       id: 'play',
                       label: 'Play',
                       icon: 'play',
-                      disabled: room.snapshot?.role === 'peer',
+                      disabled: room.snapshot?.role === 'peer' || arena.pending > 0 || arena.recoveryRequired,
                       onSelect: (): void => {
-                        if (editorPlaying) void requestMode('play');
+                        const currentArena = arenaRef.current;
+                        if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
+                        if (currentArena.active && !currentArena.playing) currentArena.play();
+                        else if (editorPlaying) void requestMode('play');
                         else setEditorPlaying(true);
                       },
                     },
@@ -1364,9 +1390,12 @@ export function GameScreen({
                 id: 'play',
                 label: 'Play',
                 icon: 'play',
-                disabled: room.snapshot?.role === 'peer',
+                disabled: room.snapshot?.role === 'peer' || arena.pending > 0 || arena.recoveryRequired,
                 onSelect: (): void => {
-                  if (editorPlaying) void requestMode('play');
+                  const currentArena = arenaRef.current;
+                  if (currentArena.pending > 0 || currentArena.recoveryRequired) return;
+                  if (currentArena.active && !currentArena.playing) currentArena.play();
+                  else if (editorPlaying) void requestMode('play');
                   else setEditorPlaying(true);
                 },
               },
@@ -1396,6 +1425,8 @@ export function GameScreen({
           },
     [
       askForChange,
+      arena.pending,
+      arena.recoveryRequired,
       canCreate,
       canEdit,
       captureBugStills,
@@ -1579,8 +1610,12 @@ export function GameScreen({
             firstFrame={frameState.firstFrame}
           />
         ) : null}
+        {mode === 'edit' && !editorPlaying && !sessionView?.readOnly && arena.selected && !arena.playing ? (
+          <ArenaSurface arena={arena} />
+        ) : null}
         {mode === 'edit' &&
         !editorPlaying &&
+        !arena.selected &&
         frameRef.current !== undefined &&
         editorManifest !== undefined &&
         sessionStore !== undefined &&
@@ -1735,7 +1770,7 @@ export function GameScreen({
             setWatcherCamera(cameraMode);
           }}
           onLeave={() => void leaveRoom()}
-          onMode={setMode}
+          onMode={requestRoomMode}
           onSelection={(ids) => frameRef.current?.select(ids)}
           snapshot={room.snapshot}
         />
@@ -1784,6 +1819,7 @@ export function GameScreen({
             ? 'Could not load editor defaults. Try reopening the editor.'
             : undefined
         }
+        arena={arena}
         onPanelAction={(id) => {
           frameRef.current?.setMode('edit');
           frameRef.current?.editorAction?.(id);
@@ -1843,6 +1879,7 @@ export function GameScreen({
           );
         }}
         onTool={(tool) => {
+          arena.close();
           setEditorPlaying(false);
           sessionStore.getState().setTool(tool);
         }}
@@ -1915,8 +1952,15 @@ export function GameScreen({
       >
         {mode === 'edit' ? (
           <EditPlayBar
-            disabled={room.snapshot?.role === 'peer'}
-            onPlay={() => (editorPlaying ? requestMode('play') : setEditorPlaying(true))}
+            disabled={arena.pending > 0 || (!arena.recoveryRequired && room.snapshot?.role === 'peer')}
+            onRetryArenaClose={arena.recoveryRequired ? () => arena.close(true) : undefined}
+            onPlay={() =>
+              arena.active && !arena.playing
+                ? arena.play()
+                : editorPlaying
+                  ? requestMode('play')
+                  : setEditorPlaying(true)
+            }
             saved={savedLabel(editStartup ?? sessionView?.saved)}
           />
         ) : null}

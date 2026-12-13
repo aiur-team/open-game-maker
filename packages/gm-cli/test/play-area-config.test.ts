@@ -1,4 +1,4 @@
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { findPlayAreaGame } from '../src/play-area-config.js';
@@ -23,6 +23,18 @@ it('finds an SDK game nested in a workspace without a source manifest', () => {
     rmSync(join(game, 'index.html'));
     expect(findPlayAreaGame(join(game, 'src'), root)).toBeUndefined();
     expect(findPlayAreaGame(root, root)).toBeUndefined();
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+it('refuses linked package metadata during standalone play-area discovery', () => {
+  const root = tempDir();
+  try {
+    writeFileSync(join(root, 'index.html'), '');
+    writeFileSync(join(root, 'package-metadata.json'), JSON.stringify({ dependencies: { '@gm/sdk': '*' } }));
+    symlinkSync('package-metadata.json', join(root, 'package.json'));
+    expect(() => findPlayAreaGame(root, root, true)).toThrow('standalone package.json must be a regular JSON file');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

@@ -16,13 +16,21 @@ it('transports a bounded binary save without serializing the bytes to JSON', asy
   const received = vi.fn();
   const sender = attachPort(left, { validate, onMessage: vi.fn() });
   const receiver = attachPort(right, { validate, onMessage: received });
-  const bytes = bundle(1024 * 1024);
-  sender.send({ v: 1, id: 's1', t: 'save.write', payload: { saveSchemaVersion: 1, data: bytes } });
-  await vi.waitFor(() => expect(received).toHaveBeenCalledOnce());
-  expect(Buffer.compare(Buffer.from(received.mock.calls[0]?.[0].payload.data), Buffer.from(bytes))).toBe(0);
-  sender.close();
-  receiver.close();
-  closePorts(left, right);
+  const backing = new Uint8Array(2 * 1024 * 1024);
+  const bytes = backing.subarray(1, 1 + 1024 * 1024);
+  bytes.set(bundle(bytes.byteLength));
+  try {
+    sender.send({ v: 1, id: 's1', t: 'save.write', payload: { saveSchemaVersion: 1, data: bytes } });
+    await vi.waitFor(() => expect(received).toHaveBeenCalledOnce());
+    const delivered: Uint8Array = received.mock.calls[0]?.[0].payload.data;
+    expect(Buffer.compare(Buffer.from(delivered), Buffer.from(bytes))).toBe(0);
+    expect(delivered.buffer.byteLength).toBe(bytes.byteLength);
+    expect(delivered.byteOffset).toBe(0);
+  } finally {
+    sender.close();
+    receiver.close();
+    closePorts(left, right);
+  }
 });
 
 it('refuses oversized binary saves and binary data on unrelated messages', () => {
@@ -240,4 +248,26 @@ it('rejects an oversized untrusted reason before retaining a binary transfer', a
   expect(received).not.toHaveBeenCalled();
   receiver.close();
   closePorts(left, right);
+});
+
+it('rejects a received save view that does not cover its buffer', async () => {
+  const [left, right] = ports();
+  const received = vi.fn();
+  const receiver = attachPort(right, { validate, onMessage: received });
+  try {
+    const bytes = new Uint8Array(32).subarray(1, 17);
+    bytes.set(bundle(bytes.byteLength));
+    left.postMessage({
+      kind: 'ogm.save.binary.v1',
+      type: 'save.write',
+      metadata: JSON.stringify({ v: 1, id: 'save', t: 'save.write', payload: { saveSchemaVersion: 1, data: null } }),
+      bytes,
+    });
+    await vi.waitFor(() => expect(receiver.stats().received + receiver.stats().dropped.invalid).toBe(1));
+    expect(received).not.toHaveBeenCalled();
+    expect(receiver.stats().dropped.invalid).toBe(1);
+  } finally {
+    receiver.close();
+    closePorts(left, right);
+  }
 });

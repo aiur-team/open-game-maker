@@ -49457,8 +49457,9 @@ static JSValue js_compile_regexp(JSContext *ctx, JSValueConst pattern,
                                   sizeof(error_msg), str, len, re_flags, ctx);
     JS_FreeCString(ctx, str);
     if (!re_bytecode_buf) {
-        JS_ThrowSyntaxError(ctx, "%s", error_msg);
-        return JS_EXCEPTION;
+        if (!strcmp(error_msg, "out of memory"))
+            return JS_ThrowOutOfMemory(ctx);
+        return JS_ThrowSyntaxError(ctx, "%s", error_msg);
     }
 
     ret = js_new_string8_len(ctx, (void *)&re_bytecode_buf,
@@ -50201,7 +50202,7 @@ static JSValue JS_RegExpDelete(JSContext *ctx, JSValueConst this_val, JSValue ar
                     JS_ThrowInterrupted(ctx);
                     break;
                 case LRE_RET_MEMORY_ERROR:
-                    JS_ThrowInternalError(ctx, "out of memory in regexp execution");
+                    JS_ThrowOutOfMemory(ctx);
                     break;
                 case LRE_RET_BYTECODE_ERROR:
                     JS_ThrowInternalError(ctx, "corrupted bytecode in regexp execution");

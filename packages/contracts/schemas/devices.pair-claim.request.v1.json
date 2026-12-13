@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "claimToken": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 131072
+    },
+    "deviceId": {
+      "type": "string",
+      "allOf": [
+        {
+          "pattern": "^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$"
+        },
+        {
+          "pattern": "^dev_"
+        }
+      ]
+    },
+    "publicKey": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 60
+    },
+    "kind": {
+      "type": "string",
+      "enum": [
+        "miyoo",
+        "steamdeck",
+        "other"
+      ]
+    },
+    "runtime": {
+      "type": "string",
+      "maxLength": 60
+    }
+  },
+  "required": [
+    "claimToken",
+    "deviceId",
+    "publicKey",
+    "name",
+    "kind",
+    "runtime"
+  ],
+  "additionalProperties": false,
+  "$id": "https://open-game-maker-2000.local/schemas/devices.pair-claim.request.v1.json"
+}

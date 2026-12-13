@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type Dispatch, type RefObject, type SetStateAction } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Dispatch,
+  type RefObject,
+  type SetStateAction,
+} from 'react';
 import type { NavigateFunction, SetURLSearchParams } from 'react-router';
 import type { GameFrameController, GameFrameState } from '../../features/editor/frame';
 import type { RoomSession } from '../../features/room/session';
@@ -29,6 +38,7 @@ export async function tryPersistBeforeLeave(
 }
 
 export function useFinalNativeCheckpoint(options: {
+  routeKey: string;
   frame: RefObject<GameFrameController | undefined>;
   frameState: GameFrameState;
   saves: PlayerSaves | undefined;
@@ -41,12 +51,33 @@ export function useFinalNativeCheckpoint(options: {
   openMenu: (open: boolean) => void;
   lockMenu: (locked: boolean) => void;
 }): { checkpoint: () => Promise<boolean>; checkpointing: boolean; inProgress: RefObject<boolean> } {
-  const { frame, frameState, saves, mode, roomId, isSlice, snapshotId, scenario, freshStart, openMenu, lockMenu } =
-    options;
+  const {
+    routeKey,
+    frame,
+    frameState,
+    saves,
+    mode,
+    roomId,
+    isSlice,
+    snapshotId,
+    scenario,
+    freshStart,
+    openMenu,
+    lockMenu,
+  } = options;
+  const currentRoute = useRef<{ key: string } | undefined>(undefined);
+  useLayoutEffect(() => {
+    currentRoute.current = { key: routeKey };
+    return () => {
+      currentRoute.current = undefined;
+    };
+  }, [routeKey]);
   const inProgress = useRef(false);
   const [checkpointing, setCheckpointing] = useState(false);
   const checkpoint = useCallback(async () => {
-    if (inProgress.current) return false;
+    const route = currentRoute.current;
+    if (inProgress.current || route?.key !== routeKey) return false;
+    const activeFrame = frame.current;
     if (
       roomId !== undefined ||
       mode !== 'play' ||
@@ -58,7 +89,7 @@ export function useFinalNativeCheckpoint(options: {
       frameState.startupSaveError ||
       !frameState.manifest?.saves ||
       !frameState.manifest.asyncSaves ||
-      !frame.current ||
+      !activeFrame ||
       !saves
     )
       return true;
@@ -67,13 +98,14 @@ export function useFinalNativeCheckpoint(options: {
     lockMenu(true);
     setCheckpointing(true);
     try {
-      return await tryPersistBeforeLeave(frame.current, saves, () => pushToast('Could not save before leaving'));
+      const saved = await tryPersistBeforeLeave(activeFrame, saves, () => pushToast('Could not save before leaving'));
+      return saved && currentRoute.current === route && frame.current === activeFrame;
     } finally {
       inProgress.current = false;
       lockMenu(false);
       setCheckpointing(false);
     }
-  }, [roomId, mode, isSlice, snapshotId, scenario, freshStart, frameState, frame, saves, openMenu, lockMenu]);
+  }, [routeKey, roomId, mode, isSlice, snapshotId, scenario, freshStart, frameState, frame, saves, openMenu, lockMenu]);
   return { checkpoint, checkpointing, inProgress };
 }
 

@@ -74,6 +74,7 @@ const sdkExports = {
     setSelection: 1,
     setCamera: 1,
     editorAction: 1,
+    editorArena: 1,
     net: 1,
     qa: 1,
     canSaveNow: 1,

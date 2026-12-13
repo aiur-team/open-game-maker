@@ -96,6 +96,48 @@ describe('gm check ticket lanes', () => {
     expect(result.err.join('\n')).toContain('phase:build needs an approved prototype');
   });
 
+  it('accepts a scoped standalone approval from the registered slug inventory', async () => {
+    const { cwd, git } = repo();
+    const slug = 'registered-game';
+    const token = `${Buffer.from(JSON.stringify({ game: slug })).toString('base64url')}.signature`;
+    rmSync(join(cwd, 'gm.manifest.json'));
+    writeFileSync(join(cwd, '.ogm-build.json'), '{"version":1,"packageManager":"npm"}');
+    writeFileSync(join(cwd, 'package.json'), '{}');
+    mkdirSync(join(cwd, 'docs', slug), { recursive: true });
+    writeFileSync(
+      join(cwd, 'docs', slug, 'decisions.json'),
+      JSON.stringify([
+        {
+          id: 'look-hero',
+          area: 'look',
+          question: 'Which hero?',
+          why: 'The hero is on screen all game.',
+          options: [{ label: 'Knight', media: 'review/knight.png' }],
+          recommendation: 'Knight',
+          sources: ['#7'],
+          phase: 'prototype',
+          ticket: 7,
+          status: 'answered',
+          answer: 'Knight',
+          answered_at: '2026-12-01',
+        },
+      ]),
+    );
+    git('add', '-A');
+    git('commit', '-qm', 'add standalone approval');
+    mkdirSync(join(cwd, '.gm/context'), { recursive: true });
+    writeFileSync(join(cwd, '.gm/context/preview.json'), JSON.stringify({ token }));
+    writeFileSync(
+      join(cwd, 'pr.md'),
+      'Closes #7\nLabels: lane:creative phase:build\n\n## Creator decisions\n- look-hero\n\n## Related work\nReused: the existing hero.\nOverlap: none found.\nVerdict: build.',
+    );
+    const result = await gm(
+      ['check', '--body', 'pr.md', '--base', 'origin/main', '--lane', 'creative', '--phase', 'build', '--json'],
+      { cwd },
+    );
+    expect(JSON.parse(result.out.join('\n')).prototypeReview.problems).toEqual([]);
+  });
+
   it('accepts an answered prototype decision from the game-local inventory over a stale root one', async () => {
     const { cwd, git } = repo();
     mkdirSync(join(cwd, 'games/demo/src'), { recursive: true });

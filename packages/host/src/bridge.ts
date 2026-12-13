@@ -110,7 +110,11 @@ export class HostBridge {
 
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
     if (
-      (type === 'design.apply' || type === 'hd2d.apply' || type === 'mode.set' || type === 'editor.action') &&
+      (type === 'design.apply' ||
+        type === 'hd2d.apply' ||
+        type === 'mode.set' ||
+        type === 'editor.action' ||
+        type === 'editor.arena') &&
       !canApply(this.options.role())
     ) {
       this.report({ code: 'forbidden', message: `${type} is not allowed for the current role` });
@@ -157,7 +161,10 @@ export class HostBridge {
     }
   }
 
-  async restoreSave(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>> {
+  async restoreSave(
+    payload: HostPayload<'save.restore'>,
+    options?: { allowLegacyAck?: boolean },
+  ): Promise<HostPayload<'save.restore'>> {
     if (!this.readyPayload) throw new BridgeError('not_ready');
     const parsed = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.restore', payload });
     let reply: Envelope<string, unknown>;
@@ -176,9 +183,11 @@ export class HostBridge {
       this.report(result.data.payload);
       throw new Error(result.data.payload.message);
     }
-    if (!result.success || result.data.t !== 'save.restored' || !result.data.payload.save)
-      throw new Error('Save restore was not confirmed');
-    return result.data.payload.save;
+    if (!result.success || result.data.t !== 'save.restored') throw new Error('Save restore was not confirmed');
+    if (result.data.payload.save) return result.data.payload.save;
+    // Startup needs the receipt alone. Manual loads use the returned state after any migration.
+    if (options?.allowLegacyAck) return payload;
+    throw new Error('Save restore was not confirmed');
   }
 
   /** Serialize the running game now, for a named snapshot (#2330). Games built before it time out. */
@@ -276,7 +285,8 @@ export class HostBridge {
           (queued.t === 'design.apply' ||
             queued.t === 'hd2d.apply' ||
             queued.t === 'mode.set' ||
-            queued.t === 'editor.action') &&
+            queued.t === 'editor.action' ||
+            queued.t === 'editor.arena') &&
           !canApply(this.options.role())
         ) {
           this.report({ code: 'forbidden', message: `${queued.t} is not allowed for the current role` });

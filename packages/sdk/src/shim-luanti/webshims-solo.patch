@@ -1,0 +1,456 @@
+diff --git a/src/emsocket/CMakeLists.txt b/src/emsocket/CMakeLists.txt
+index d7ce17f..1d4572f 100644
+--- a/src/emsocket/CMakeLists.txt
++++ b/src/emsocket/CMakeLists.txt
+@@ -1,19 +1,9 @@
+-add_custom_command(
+-  OUTPUT proxyjs.gen.h
+-  COMMAND ${CMAKE_CURRENT_SOURCE_DIR}/gen.sh
+-  ARGS ${CMAKE_CURRENT_SOURCE_DIR}/proxy.js proxyjs.gen.h
+-  MAIN_DEPENDENCY ${CMAKE_CURRENT_SOURCE_DIR}/proxy.js
+-  DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/gen.sh
+-)
+-add_custom_target(proxyjs ALL DEPENDS proxyjs.gen.h)
+-
+-add_library(emsocket emsocket.cpp emsocketctl.cpp ProxyLink.cpp VirtualSocket.cpp)
+-set_target_properties(emsocket PROPERTIES PUBLIC_HEADER "emsocket.h;emsocketctl.h")
+-target_include_directories(emsocket PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+-add_dependencies(emsocket proxyjs)
++# Luanti single-player still exchanges datagrams over an in-process loopback.
++add_library(emsocket_loopback STATIC emsocket.cpp VirtualSocket.cpp)
++set_target_properties(emsocket_loopback PROPERTIES PUBLIC_HEADER "emsocket.h;emsocketctl.h")
+
+ INSTALL(
+-  TARGETS emsocket
+-  LIBRARY DESTINATION lib
++  TARGETS emsocket_loopback
++  ARCHIVE DESTINATION lib
+   PUBLIC_HEADER DESTINATION include
+ )
+diff --git a/src/emsocket/VirtualSocket.cpp b/src/emsocket/VirtualSocket.cpp
+index d0242e9..66beeec 100644
+--- a/src/emsocket/VirtualSocket.cpp
++++ b/src/emsocket/VirtualSocket.cpp
+@@ -28,10 +28,7 @@ SOFTWARE.
+ #include <unordered_map>
+ #include <random>
+ #include <cassert>
+-#include <emscripten/threading.h>
+-#include "emsocketctl.h"
+ #include "VirtualSocket.h"
+-#include "ProxyLink.h"
+ #include "WaitList.h"
+
+ namespace emsocket {
+@@ -72,17 +69,12 @@ void VirtualSocket::reset() {
+     is_blocking = true;
+     bindAddr.clear();
+     remoteAddr.clear();
+-    link = nullptr;
+     RECVBUFLOCK();
+     recvbuf.clear();
+ }
+
+
+ void VirtualSocket::close() {
+-    if (link) {
+-        delete link;
+-        link = nullptr;
+-    }
+     VSLOCK();
+     uint16_t port = bindAddr.getPort();
+     if (port != 0) {
+@@ -91,16 +83,6 @@ void VirtualSocket::close() {
+     reset();
+ }
+
+-void VirtualSocket::linkConnected() {
+-    is_connected = true;
+-    wait_list.notify(this);
+-}
+-
+-void VirtualSocket::linkShutdown() {
+-    is_shutdown = true;
+-    wait_list.notify(this);
+-}
+-
+ void VirtualSocket::linkReceived(const SocketAddr& addr, const void *buf, size_t n) {
+     // The peer is handed over in this socket's own family. A server bound
+     // for IPv6 reads the address it is given as one, so an IPv4 peer that
+@@ -158,7 +140,6 @@ bool VirtualSocket::bind(const SocketAddr& addr) {
+         }
+         bindAddr.setPort(port);
+     }
+-    link = make_proxy_link(this, port, is_udp);
+     return true;
+ }
+
+@@ -178,12 +159,6 @@ void VirtualSocket::waitForData() {
+     }, -1);
+ }
+
+-void VirtualSocket::waitForConnect() {
+-    VirtualSocket::waitFor({this}, [&]() {
+-        return isConnected() || isShutdown();
+-    }, -1);
+-}
+-
+ void VirtualSocket::waitFor(
+         const std::vector<VirtualSocket*> &vslist,
+         const std::function<bool(void)>& predicate,
+@@ -191,26 +166,6 @@ void VirtualSocket::waitFor(
+     wait_list.waitFor(vslist, predicate, timeout);
+ }
+
+-bool VirtualSocket::startConnect(const SocketAddr &dest) {
+-    if (dest.isLocalHost()) {
+-        std::cerr << "emsocket local TCP not yet supported" << std::endl;
+-        return false;
+-    } else {
+-        assert(!is_udp);
+-        assert(!is_connected);
+-        assert(!is_shutdown);
+-        if (!isBound()) {
+-            bind(SocketAddr()); // bind to random port
+-        }
+-        remoteAddr = dest;
+-        link->connect(dest);
+-        return true;
+-    }
+-    std::cerr << "emsocket no proxy set" << std::endl;
+-    return false;
+-}
+-
+-
+ // Stream read/write. Always non-blocking.
+ ssize_t VirtualSocket::read(void *buf, size_t n) {
+     assert(!is_udp);
+@@ -234,9 +189,6 @@ ssize_t VirtualSocket::read(void *buf, size_t n) {
+ void VirtualSocket::write(const void *buf, size_t n) {
+     assert(!is_udp);
+     assert(is_connected);
+-    if (link) {
+-        link->send(buf, n);
+-    }
+ }
+
+ // Datagram read/write. Always non-blocking
+@@ -281,7 +233,6 @@ void VirtualSocket::sendto(const void *buf, size_t n, const SocketAddr& to) {
+         }
+         return;
+     }
+-    link->sendto(buf, n, to);
+ }
+
+ } // namespace
+diff --git a/src/emsocket/VirtualSocket.h b/src/emsocket/VirtualSocket.h
+index 5b2e897..1eaee08 100644
+--- a/src/emsocket/VirtualSocket.h
++++ b/src/emsocket/VirtualSocket.h
+@@ -28,8 +28,8 @@ SOFTWARE.
+ #include <string>
+ #include <mutex>
+ #include <atomic>
++#include <functional>
+ #include "SocketAddr.h"
+-#include "Link.h"
+ #include "Packet.h"
+
+ // This must match the same defines in emsocket.h
+@@ -62,14 +62,11 @@ public:
+
+     bool canBlock() const;
+     void waitForData();
+-    void waitForConnect();
+     static void waitFor(
+         const std::vector<VirtualSocket*> &waitlist,
+         const std::function<bool(void)>& predicate,
+         int64_t timeout);
+
+-    bool startConnect(const SocketAddr &dest);
+-
+     // Stream read/write. Always non-blocking.
+     ssize_t read(void *buf, size_t n);
+     void write(const void *buf, size_t n);
+@@ -80,8 +77,6 @@ public:
+
+     void close();
+
+-    void linkConnected();
+-    void linkShutdown();
+     void linkReceived(const SocketAddr &addr, const void *buf, size_t n);
+
+ private:
+@@ -101,7 +96,6 @@ private:
+     std::atomic<bool> is_shutdown;
+     SocketAddr bindAddr;
+     SocketAddr remoteAddr;
+-    Link *link;
+
+     mutable std::mutex recvbufMutex; // only protects recvbuf
+     std::list<Packet> recvbuf;
+diff --git a/src/emsocket/emsocket.cpp b/src/emsocket/emsocket.cpp
+index aa26938..4ff8bd3 100644
+--- a/src/emsocket/emsocket.cpp
++++ b/src/emsocket/emsocket.cpp
+@@ -24,6 +24,7 @@ SOFTWARE.
+
+ #define EMSOCKET_INTERNAL
+
++#include <cstdarg>
+ #include <list>
+ #include <vector>
+ #include <string>
+@@ -75,27 +76,11 @@ int emsocket_socket(int domain, int type, int protocol) {
+ 		errno = EINVAL;
+ 		return -1;
+ 	}
+-	if (type != SOCK_STREAM && type != SOCK_DGRAM) {
+-		DBG(std::cerr << "emsocket_socket bad type: " << type << std::endl;);
+-		errno = EINVAL;
++	if (type != SOCK_DGRAM || (protocol != 0 && protocol != IPPROTO_UDP)) {
++		errno = EPROTONOSUPPORT;
+ 		return -1;
+ 	}
+-	if (protocol == 0) {
+-            if (type == SOCK_STREAM) protocol = IPPROTO_TCP;
+-            if (type == SOCK_DGRAM) protocol = IPPROTO_UDP;
+-        }
+-        if (type == SOCK_DGRAM && protocol != IPPROTO_UDP) {
+-		DBG(std::cerr << "emsocket_socket bad dgram protocol: " << protocol << std::endl;);
+-		errno = EINVAL;
+-		return -1;
+-	}
+-        if (type == SOCK_STREAM && protocol != IPPROTO_TCP) {
+-		DBG(std::cerr << "emsocket_socket bad stream protocol: " << protocol << std::endl;);
+-		errno = EINVAL;
+-		return -1;
+-        }
+-        bool is_udp = (type == SOCK_DGRAM);
+-	auto vs = VirtualSocket::allocate(is_udp, domain == AF_INET6);
++	auto vs = VirtualSocket::allocate(true, domain == AF_INET6);
+ 	if (!vs) {
+ 		errno = EMFILE;
+ 		return -1;
+@@ -125,42 +110,9 @@ int emsocket_getsockname(int fd, struct sockaddr *addr, socklen_t *len) {
+ 	return 0;
+ }
+
+-int emsocket_connect(int fd, const struct sockaddr *addr, socklen_t len) {
+-	SocketAddr dest(addr, len);
+-        DBG(std::cerr << "emsocket_connect: fd=" << fd << ", " << dest << std::endl;);
+-	auto vs = VirtualSocket::get(fd);
+-	if (vs->isUDP()) {
+-		// connect() on a UDP socket actually has a particular meaning...
+-		// but this is not implemented here.
+-                DBG(std::cerr << "emsocket_connect: Unexpected UDP" << std::endl;);
+-		errno = EPROTOTYPE;
+-		return -1;
+-	}
+-	if (vs->isConnected() || vs->isShutdown()) {
+-                DBG(std::cerr << "emsocket_connect: Already connected or shutdown" << std::endl;);
+-		errno = EISCONN;
+-		return -1;
+-	}
+-        if (!vs->startConnect(dest)) {
+-		DBG(std::cerr << "emsocket_connect: startConnect failed" << std::endl;);
+-		errno = ECONNREFUSED;
+-		return -1;
+-	}
+-        if (vs->isConnected() && !vs->isShutdown()) {
+-            return 0;
+-        }
+-        if (!vs->canBlock()) {
+-                DBG(std::cerr << "emsocket_connect: Connection in progress" << std::endl;);
+-		errno = EINPROGRESS;
+-		return -1;
+-        }
+-	vs->waitForConnect();
+-	if (!vs->isConnected() || vs->isShutdown()) {
+-                DBG(std::cerr << "emsocket_connect: Connection failed after wait" << std::endl;);
+-		errno = ECONNREFUSED;
+-		return -1;
+-	}
+-	return 0;
++int emsocket_connect(int, const struct sockaddr *, socklen_t) {
++    errno = EOPNOTSUPP;
++    return -1;
+ }
+
+ int emsocket_getpeername(int fd, struct sockaddr *addr, socklen_t *len) {
+@@ -230,6 +182,10 @@ ssize_t emsocket_sendto(int fd, const void *buf, size_t n, int flags, const stru
+         return -1;
+     }
+     SocketAddr dest(addr, addr_len);
++    if (!dest.isLocalHost()) {
++        errno = ENETUNREACH;
++        return -1;
++    }
+     auto vs = VirtualSocket::get(fd);
+     if (flags != 0) {
+         DBG(std::cerr << "    --> EOPNOTSUPP" << std::endl;);
+@@ -352,125 +308,6 @@ int emsocket_sockatmark(int fd);
+
+ int emsocket_isfdtype(int fd, int fdtype);
+
+-// The proxy's own address on its private network. Its resolver and its HTTP
+-// CONNECT proxy answer here, over TCP.
+-static const char *PROXY_SERVICE_ADDRESS = "fd00::1";
+-
+-// DNS record type tags used by the extended resolver protocol.
+-static const uint8_t DNS_TAG_IPV4 = 4;
+-static const uint8_t DNS_TAG_IPV6 = 6;
+-
+-// Reads exactly n bytes, or returns false.
+-static bool _read_full(int fd, void *buf, size_t n) {
+-    uint8_t *out = (uint8_t*)buf;
+-    size_t have = 0;
+-    while (have < n) {
+-        ssize_t got = emsocket_read(fd, out + have, n - have);
+-        if (got <= 0) {
+-            return false;
+-        }
+-        have += (size_t)got;
+-    }
+-    return true;
+-}
+-
+-static SocketAddr _addr_from_bytes(int family, const uint8_t *bytes) {
+-    if (family == AF_INET6) {
+-        struct sockaddr_in6 sin6;
+-        memset(&sin6, 0, sizeof(sin6));
+-        sin6.sin6_family = AF_INET6;
+-        memcpy(&sin6.sin6_addr, bytes, 16);
+-        return SocketAddr((struct sockaddr*)&sin6, sizeof(sin6));
+-    }
+-    struct sockaddr_in sin;
+-    memset(&sin, 0, sizeof(sin));
+-    sin.sin_family = AF_INET;
+-    memcpy(&sin.sin_addr, bytes, 4);
+-    return SocketAddr((struct sockaddr*)&sin, sizeof(sin));
+-}
+-
+-static bool _is_unspecified(const SocketAddr &addr) {
+-    static const uint8_t zeros[16] = {0};
+-    if (addr.isIPv6()) {
+-        return 0 == memcmp(&addr.addr128(), zeros, 16);
+-    }
+-    return addr.addr32() == 0;
+-}
+-
+-// Reads one resolver reply: a 1 byte record count followed by that many
+-// records, each a 1 byte family tag (4 or 6) and 4 or 16 bytes of address.
+-static bool _proxy_dns_read_reply(int fd, std::vector<SocketAddr> &out) {
+-    uint8_t count;
+-    if (!_read_full(fd, &count, 1)) {
+-        std::cerr << "emsocket_getaddrinfo: short reply from resolver" << std::endl;
+-        return false;
+-    }
+-    for (uint8_t i = 0; i < count; i++) {
+-        uint8_t tag;
+-        if (!_read_full(fd, &tag, 1)) {
+-            std::cerr << "emsocket_getaddrinfo: truncated resolver record" << std::endl;
+-            return false;
+-        }
+-        uint8_t bytes[16];
+-        int family;
+-        size_t len;
+-        if (tag == DNS_TAG_IPV4) {
+-            family = AF_INET;
+-            len = 4;
+-        } else if (tag == DNS_TAG_IPV6) {
+-            family = AF_INET6;
+-            len = 16;
+-        } else {
+-            std::cerr << "emsocket_getaddrinfo: bad resolver record tag " << (int)tag << std::endl;
+-            return false;
+-        }
+-        if (!_read_full(fd, bytes, len)) {
+-            std::cerr << "emsocket_getaddrinfo: truncated resolver record" << std::endl;
+-            return false;
+-        }
+-        SocketAddr addr = _addr_from_bytes(family, bytes);
+-        if (!_is_unspecified(addr)) {
+-            out.push_back(addr);
+-        }
+-    }
+-    return true;
+-}
+-
+-// Resolves `name` through the proxy, appending the addresses found to `out`
+-// in the order the proxy prefers them.
+-//
+-// A request is a hostname and the kind of address wanted, "A", "AAAA" or
+-// "ANY", sent to the proxy's resolver. Another player is reached by their
+-// address rather than by name, so nothing on the private network is resolved
+-// here; this is only for names out on the internet.
+-static void _proxy_dns_query(const char *name, int family, std::vector<SocketAddr> &out) {
+-    std::string request(name);
+-    if (family == AF_INET) {
+-        request += " A";
+-    } else if (family == AF_INET6) {
+-        request += " AAAA";
+-    } else {
+-        request += " ANY";
+-    }
+-    SocketAddr dnsAddr(PROXY_SERVICE_ADDRESS, 53);
+-    int fd = emsocket_socket(AF_INET6, SOCK_STREAM, 0);
+-    if (fd < 0) {
+-        std::cerr << "emsocket_getaddrinfo: emsocket_socket failed, errno = " << errno << std::endl;
+-        return;
+-    }
+-    DBG(std::cerr << "CONNECTING TO DNS=" << dnsAddr << std::endl;);
+-    if (emsocket_connect(fd, dnsAddr.sockaddr_ptr(), dnsAddr.sockaddr_len()) != 0) {
+-        std::cerr << "emsocket_getaddrinfo: emsocket_connect failed, errno = " << errno << std::endl;
+-    } else if (emsocket_send(fd, request.data(), request.size(), 0) != (ssize_t)request.size()) {
+-        std::cerr << "emsocket_getaddrinfo: emsocket_send failed, errno = " << errno << std::endl;
+-    } else {
+-        _proxy_dns_read_reply(fd, out);
+-    }
+-    if (emsocket_close(fd) != 0) {
+-        std::cerr << "emsocket_getaddrinfo: emsocket_close failed, errno = " << errno << std::endl;
+-    }
+-}
+-
+ int emsocket_getaddrinfo(const char *node, const char *service, const struct addrinfo *hints, struct addrinfo **res) {
+     DBG(std::cerr << "emsocket_getaddrinfo: node=" << (node ? node : "NULL") << ", service=" << (service ? service : "NULL") << std::endl;);
+     if (service != NULL) {
+@@ -497,12 +334,16 @@ int emsocket_getaddrinfo(const char *node, const char *service, const struct add
+     }
+
+     std::vector<SocketAddr> addrs;
+-    // Check for an address literal before asking the proxy to resolve it.
+     SocketAddr simpleAddr;
+-    if (simpleAddr.setIP(node)) {
++    if (strcmp(node, "localhost") == 0) {
++        if (family != AF_INET)
++            addrs.push_back(SocketAddr::localHost(true, 0));
++        if (family != AF_INET6)
++            addrs.push_back(SocketAddr::localHost(false, 0));
++    } else if (simpleAddr.setIP(node) && simpleAddr.isLocalHost()) {
+         addrs.push_back(simpleAddr);
+     } else {
+-        _proxy_dns_query(node, family, addrs);
++        return EAI_NONAME;
+     }
+
+     struct addrinfo *head = NULL;
+diff --git a/src/emsocket/emsocket.h b/src/emsocket/emsocket.h
+index e46a365..4bc8e8e 100644
+--- a/src/emsocket/emsocket.h
++++ b/src/emsocket/emsocket.h
+@@ -32,11 +32,10 @@ SOFTWARE.
+ #include <fcntl.h>
+ #include <sys/ioctl.h>
+
+-// No idea what this is (it appears emscripten or musl specific)
+-// but it redeclares ioctl(), so it needs to be here.
++#ifdef __EMSCRIPTEN__
++// Include this declaration of ioctl() before the wrapper macro below.
+ #include <stropts.h>
+-
+-#include <emscripten/threading.h>
++#endif
+
+ // This must match the same defines in VirtualSocket.h
+ #define EMSOCKET_BASE_FD   512

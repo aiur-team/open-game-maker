@@ -31,6 +31,7 @@ export function createSaveMachine<S>(options: {
   onState?: (state: SaveState) => void;
   onSaveWritten?: (save: SaveData<S>) => void;
   intervalMs?: number;
+  isSuspended?: () => boolean;
   visibilityDocument?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
   captureThumbnail?: () => string | undefined;
   onError?: (error: unknown) => void;
@@ -72,7 +73,7 @@ export function createSaveMachine<S>(options: {
     if (pendingRestores > 0) pendingRestores -= 1;
   };
   const write = (reason: SaveWriteReason, supplied?: SaveData<S>) => {
-    if (disposed || (supplied === undefined && (pendingRestores > 0 || !dirty))) return;
+    if (disposed || options.isSuspended?.() || (supplied === undefined && (pendingRestores > 0 || !dirty))) return;
     if (!inFlight && failedMigration && supplied === undefined) {
       const retry = failedMigration;
       const wasDirty = dirty;
@@ -179,6 +180,7 @@ export function createSaveMachine<S>(options: {
 
   return {
     markDirty: () => {
+      if (options.isSuspended?.()) return;
       dirty = true;
       dirtyVersion += 1;
     },
@@ -195,6 +197,10 @@ export function createSaveMachine<S>(options: {
       pendingRestores += 1;
     },
     restored: (save) => {
+      if (options.isSuspended?.()) {
+        finishRestore();
+        return;
+      }
       const snapshot = structuredClone(save);
       captureId += 1;
       inFlight = false;

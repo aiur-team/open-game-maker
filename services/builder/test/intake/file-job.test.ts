@@ -173,6 +173,77 @@ function close(input: Harness) {
 }
 
 describe('fileJob', () => {
+  it('files a standalone job without a vendor pin with root instructions and a game label before dispatch', async () => {
+    const input = harness();
+    input.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+    vi.mocked(input.issues.hasDesignLoopSkill).mockResolvedValue(false);
+    try {
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({ filed: true, issues: [1] });
+      expect(input.issues.hasDesignLoopSkill).not.toHaveBeenCalled();
+      expect(input.fleet.ensureDaemon).toHaveBeenCalledWith({ slug: 'castle-run', repo: 'owner/game' }, 'feature');
+      expect(input.issues.create).toHaveBeenCalledWith(
+        'owner/game',
+        expect.objectContaining({
+          body: expect.stringContaining('`review/tracks/<track>.json`'),
+          labels: expect.arrayContaining(['game:castle-run']),
+        }),
+      );
+      expect(input.calls).toContain('label:1:game:castle-run');
+      expect(input.calls.indexOf('label:1:game:castle-run')).toBeLessThan(
+        input.calls.indexOf('label:1:castle-run:todo'),
+      );
+    } finally {
+      close(input);
+    }
+  });
+
+  it('refuses a standalone daemon that uses the game label prefix before filing', async () => {
+    const input = harness();
+    input.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+    const running = await input.fleet.ensureDaemon();
+    input.fleet.ensureDaemon.mockResolvedValue({ ...running, labelPrefix: 'game' });
+    try {
+      await expect(input.intake.fileJob('j_1')).resolves.toEqual({
+        failed: 'preflight',
+        reasons: ['standalone daemon tracker label prefix must not be game'],
+      });
+      expect(input.issues.create).not.toHaveBeenCalled();
+      expect(input.aiur.setSpendCap).not.toHaveBeenCalled();
+      expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+    } finally {
+      close(input);
+    }
+  });
+
+  it('does not dispatch a recovered standalone ticket labeled for another game', async () => {
+    const input = harness();
+    input.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+    vi.mocked(input.issues.labels).mockResolvedValue(['game:other']);
+    try {
+      expect(await input.intake.fileJob('j_1')).toEqual({ deferred: 'github' });
+      expect(input.calls).not.toContain('label:1:castle-run:todo');
+      expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+    } finally {
+      close(input);
+    }
+  });
+
+  it('does not queue a standalone ticket cancelled while adding its game label', async () => {
+    const input = harness();
+    input.db.update(schema.games).set({ githubPath: '' }).where(eq(schema.games.id, 'g_1')).run();
+    vi.mocked(input.issues.addLabel).mockImplementation(async (_repo, _issue, label) => {
+      if (label === 'game:castle-run')
+        input.db.update(schema.jobs).set({ state: 'cancelled' }).where(eq(schema.jobs.id, 'j_1')).run();
+    });
+    try {
+      await input.intake.fileJob('j_1');
+      expect(input.issues.addLabel).not.toHaveBeenCalledWith('owner/game', 1, 'castle-run:todo');
+      expect(input.aiur.nudgeTodo).not.toHaveBeenCalled();
+    } finally {
+      close(input);
+    }
+  });
+
   it('does not finalize filing if cancellation arrives during the nudge', async () => {
     const input = harness();
     vi.mocked(input.aiur.nudgeTodo).mockImplementation(async () => {

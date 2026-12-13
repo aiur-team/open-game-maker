@@ -22,6 +22,14 @@ function saveOf(env: Envelope<string, unknown>): Record<string, unknown> | undef
   return undefined;
 }
 
+function usesWholeArrayBuffer(bytes: Uint8Array): boolean {
+  return (
+    bytes.byteOffset === 0 &&
+    bytes.byteLength === bytes.buffer.byteLength &&
+    Object.prototype.toString.call(bytes.buffer) === '[object ArrayBuffer]'
+  );
+}
+
 export function encodeBinarySave(env: Envelope<string, unknown>): WireSave | undefined {
   const save = saveOf(env);
   if (!isSaveBytes(save?.data)) return undefined;
@@ -33,7 +41,9 @@ export function encodeBinarySave(env: Envelope<string, unknown>): WireSave | und
   const metadata = JSON.stringify(clean);
   if (metadata.length > BRIDGE_MAX_BYTES) throw new BridgeError('too_large');
   const reason = env.t === 'save.write' && typeof save.reason === 'string' ? save.reason : undefined;
-  return { kind: KIND, type: env.t, ...(reason ? { reason } : {}), metadata, bytes: save.data };
+  // MessagePort clones the whole backing buffer, including bytes outside the view.
+  const bytes = usesWholeArrayBuffer(save.data) ? save.data : new Uint8Array(save.data);
+  return { kind: KIND, type: env.t, ...(reason ? { reason } : {}), metadata, bytes };
 }
 
 export function isBinarySaveWire(raw: unknown): raw is WireSave {
@@ -48,6 +58,7 @@ export function isBinarySaveWire(raw: unknown): raw is WireSave {
     wire.metadata.length <= BRIDGE_MAX_BYTES &&
     isSaveBytes(wire.bytes) &&
     wire.bytes.byteLength <= IMPORTED_SAVE_MAX_BYTES &&
+    usesWholeArrayBuffer(wire.bytes) &&
     isImportedSave(wire.bytes)
   );
 }
