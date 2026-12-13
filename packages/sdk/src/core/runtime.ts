@@ -4,7 +4,7 @@ import { FixedClock, type Clock, type StepListener } from './clock.js';
 import { EventRing } from './events.js';
 import type { SdkHostApi, SendEnvelope } from './host-api.js';
 import { SeededRng, type Rng } from './rng.js';
-import type { LoadMessage } from '../assets/cache.js';
+import type { LoadSender } from '../assets/cache.js';
 import type { RuntimeHooks } from '../test/hooks.js';
 import { InputMerger, type InputMergerOptions } from '../input/merger.js';
 import type { GmNet, NetController, NetDiagnostics, NetPlayer } from '../net/index.js';
@@ -13,11 +13,8 @@ export type BuildKind = 'draft' | 'test' | 'published';
 export type GameMode = 'play' | 'edit';
 export type RenderInfo = ReturnType<GmTestHooks['renderInfo']>;
 export type RuntimeRenderInfo = RenderInfo & { net: NetDiagnostics };
-type RuntimeMessage = Extract<GameToHost, { t: LoadMessage['t'] | 'error' }>;
-type RuntimeSender = <T extends RuntimeMessage['t']>(
-  type: T,
-  payload: Extract<RuntimeMessage, { t: T }>['payload'],
-) => void;
+type ErrorPayload = Extract<GameToHost, { t: 'error' }>['payload'];
+type RuntimeSender = LoadSender & ((type: 'error', payload: ErrorPayload) => void);
 
 export interface Runtime<D, S> {
   readonly instance: GameInstance<D, S>;
@@ -82,7 +79,7 @@ export class RuntimeImpl<D, S> implements Runtime<D, S> {
   private netController: NetController | undefined;
   private sender: SendEnvelope | undefined;
   private disposed = false;
-  readonly send: RuntimeSender = (type, payload) => {
+  readonly send: RuntimeSender = (type: string, payload: unknown) => {
     if (!this.sender) throw new Error('runtime sender is unavailable');
     this.sender(type, payload);
   };

@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import type { Envelope, HostToGame } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import type { Bridge, BridgeStats, HostBridgeOptions as TransportOptions } from '@ogm/iframe-bridge';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -46,12 +47,15 @@ function ready(id = 'ready-1'): Envelope<'ready', unknown> {
 
 function harness(
   role: () => 'owner' | 'editor' | 'player' | 'watcher',
-  options: Partial<Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'readyTimeoutMs'>> = {},
+  options: Partial<
+    Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'ownedData' | 'readyTimeoutMs'>
+  > = {},
   captureUnavailable = false,
   captureResponse?: unknown,
 ) {
   let inbound!: TransportOptions['onMessage'];
   let validator!: TransportOptions['validate'];
+  let sentHello!: TransportOptions['hello'];
   const sent: Envelope<string, unknown>[] = [];
   const requests: Envelope<string, unknown>[] = [];
   const requestTimeouts: (number | undefined)[] = [];
@@ -138,6 +142,7 @@ function harness(
     transportFactory: (_iframe, options) => {
       inbound = options.onMessage;
       validator = options.validate;
+      sentHello = options.hello;
       return transport;
     },
   });
@@ -146,6 +151,7 @@ function harness(
     close,
     inbound: (value: unknown) => inbound(value as Envelope<string, unknown>),
     validator,
+    sentHello,
     sent,
     requests,
     requestTimeouts,
@@ -399,6 +405,59 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
+  it('keeps private play restrictions when called through the low-level bridge', async () => {
+    const { bridge, inbound, requests, sent, sentHello } = harness(() => 'owner', { ownedData: true });
+    expect(sentHello.payload).toMatchObject({ capabilities: [OWNED_DATA_PLAY] });
+    inbound(ready());
+    await bridge.whenReady;
+
+    await expect(bridge.captureReport()).resolves.toBeUndefined();
+    await expect(bridge.captureStill(0)).resolves.toBeUndefined();
+    await expect(bridge.request('test.renderGameToText', {})).rejects.toThrow();
+    expect(bridge.send('report.capture', {})).toBe(false);
+    expect(bridge.send('capture.still', { offsetMs: 0 })).toBe(false);
+    expect(bridge.send('mode.set', { mode: 'edit' })).toBe(false);
+    expect(bridge.send('net.room.detached', {})).toBe(false);
+    expect(requests).toHaveLength(0);
+    expect(sent).toHaveLength(0);
+
+    await expect(bridge.captureSave()).resolves.toEqual({ saveSchemaVersion: 2, data: { room: 4 } });
+    bridge.close();
+  });
+
+  it('uses a generic error for correlated private save failures', async () => {
+    const { bridge, inbound } = harness(() => 'player', { ownedData: true }, false, {
+      v: 1,
+      id: 'error-1',
+      t: 'error',
+      payload: { code: 'save_unavailable', message: 'synthetic game error detail' },
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    await expect(bridge.captureSave()).rejects.toThrow('The game could not communicate with the app.');
+    bridge.close();
+  });
+
+  it.each([false, true])('filters saved thumbnails only in private play (%s)', async (ownedData) => {
+    const save = { saveSchemaVersion: 2, data: { room: 4 }, thumbnail: 'data:image/webp;base64,YWJj' };
+    const { bridge, inbound } = harness(() => 'player', { ownedData }, false, {
+      v: 1,
+      id: 'capture',
+      t: 'save.captured',
+      payload: { save },
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    const onSave = vi.fn();
+    bridge.on('save.write', onSave);
+    inbound({ v: 1, id: 'write', t: 'save.write', payload: { ...save, reason: 'checkpoint' } });
+
+    const expected = ownedData ? { saveSchemaVersion: 2, data: { room: 4 } } : save;
+    expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...expected, reason: 'checkpoint' });
+    await expect(bridge.captureSave()).resolves.toEqual(expected);
+    bridge.close();
+  });
+
   it('asks the running game to serialize now for a snapshot', async () => {
     const { bridge, inbound, requests } = harness(() => 'player');
     inbound(ready());
@@ -472,14 +531,23 @@ describe('HostBridge', () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
-  it.each(['runtime-unsupported', 'runtime-out-of-memory'])('disposes a frame after %s', async (code) => {
+  it.each([
+    { code: 'runtime-unsupported', ownedData: false },
+    { code: 'runtime-out-of-memory', ownedData: false },
+    { code: 'runtime-unsupported', ownedData: true },
+    { code: 'runtime-out-of-memory', ownedData: true },
+  ])('disposes a frame after $code (private play: $ownedData)', async ({ code, ownedData }) => {
     const onFatal = vi.fn();
-    const { bridge, close, inbound } = harness(() => 'owner', { onFatal });
+    const { bridge, close, inbound } = harness(() => 'owner', { onFatal, ownedData });
     const onError = vi.fn();
     bridge.onError(onError);
-    inbound({ v: 1, id: 'runtime-failure', t: 'error', payload: { code, message: 'missing capability' } });
-    expect(onError).toHaveBeenCalledWith({ code, message: 'missing capability' });
-    expect(onFatal).toHaveBeenCalledOnce();
+    const failure = { code, message: 'runtime failure detail' };
+    inbound({ v: 1, id: 'runtime-failure', t: 'error', payload: failure });
+    const reported = ownedData
+      ? { code: 'owned-data-frame', message: 'The game could not communicate with the app.' }
+      : failure;
+    expect(onError).toHaveBeenCalledExactlyOnceWith(reported);
+    expect(onFatal).toHaveBeenCalledExactlyOnceWith(reported);
     expect(close).toHaveBeenCalledOnce();
     await expect(bridge.whenReady).rejects.toMatchObject({ code: 'closed' });
   });

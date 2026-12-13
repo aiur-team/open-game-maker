@@ -3,15 +3,19 @@ import { SDK_PROTOCOL, type GameToHost, type HostToGame } from '@ogm/contracts/b
 import { WASM_THREADS_PARAM } from '@ogm/contracts/browser';
 import type { GameManifest } from '@ogm/contracts/game';
 import type { ActionFrame, RigInputMapping } from '@ogm/contracts/input';
+import type { InputProfile } from '@ogm/contracts/input-profile';
 
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
+import { bindControlSet } from './binding.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
-import { DEFAULT_GAMEPAD_BUTTONS, GamepadPoller, type GamepadMapping } from './gamepad.js';
+import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
+import { profileFor } from './input-profile.js';
 import { TouchOverlay } from './overlay.js';
 import { SettingsController, type Settings } from './settings.js';
 import { ViewportTracker } from './viewport.js';
 import { ReplayRecorder, type ReplayRecord } from './replay.js';
+import { configureOwnedDataFrame, ownedDataBuildApproved, type OwnedDataFrameLaunch } from './owned-data.js';
 
 type HostType = Exclude<HostToGame['t'], 'hello'>;
 type GameType = GameToHost['t'];
@@ -36,6 +40,8 @@ export interface GameFrameOptions {
   liveVersion?: string;
   /** Revocable owner access to a draft build. */
   draftGrant?: string;
+  /** Host approval for private files needed by the exact archived, grant-backed build. */
+  ownedData?: OwnedDataFrameLaunch;
   build: 'draft' | 'test' | 'published';
   /** Extra query parameters the game reads at boot, such as a review deck's scenario (`speed=slow`). */
   params?: Readonly<Record<string, string>>;
@@ -48,6 +54,8 @@ export interface GameFrameOptions {
   tier?: Tier;
   capabilities: string[];
   inputMapping?: Partial<RigInputMapping>;
+  inputProfile?: InputProfile;
+  onSystemButton?: (button: GamepadSystemButton, input: GamepadSystemInput) => void;
   role: () => Role;
   onReady?: (manifest: GameManifest, marks: [string, number][], startupHold?: boolean) => void;
   onSaveWrite?: (payload: { saveSchemaVersion: number; data: unknown }) => void;
@@ -72,6 +80,7 @@ export interface GameFrame {
   iframe: HTMLIFrameElement;
   bridge: HostBridge;
   gamepads: GamepadPoller;
+  inputProfile(): InputProfile;
   overlay: TouchOverlay;
   viewport: ViewportTracker;
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
@@ -92,7 +101,7 @@ export interface GameFrame {
   dispose(): void;
 }
 
-export type HostErrorCode = 'same-origin' | 'invalid-origin';
+export type HostErrorCode = 'same-origin' | 'invalid-origin' | 'owned-data-build';
 
 export class HostError extends Error {
   constructor(readonly code: HostErrorCode) {
@@ -102,6 +111,20 @@ export class HostError extends Error {
 }
 
 export function createGameFrame(options: GameFrameOptions): GameFrame {
+  const { ownedData } = options;
+  if (
+    ownedData &&
+    (options.preview ||
+      options.live ||
+      options.mode !== 'play' ||
+      options.build !== 'published' ||
+      options.replay ||
+      options.audioOutput ||
+      options.gateEntryAudio ||
+      Object.keys(options.params ?? {}).length > 0 ||
+      !ownedDataBuildApproved(ownedData, options.gameId, options.buildId, options.draftGrant))
+  )
+    throw new HostError('owned-data-build');
   const isPreview = !!(options.preview || options.live || options.draftGrant);
   let gamesOrigin: URL;
   let appOrigin: URL;
@@ -160,7 +183,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   else source.searchParams.delete('audioOutput');
   if (options.gateEntryAudio) source.searchParams.set('entryAudio', 'hold');
   else source.searchParams.delete('entryAudio');
-  iframe.src = source.href;
+  const stopOwnedData = ownedData ? configureOwnedDataFrame(iframe, source, appOrigin.origin, ownedData) : undefined;
+  if (!ownedData) iframe.src = source.href;
   const audioOutput = options.audioOutput
     ? hostAudioOutput(iframe, { ...options.audioOutput, held: !!options.gateEntryAudio })
     : undefined;
@@ -196,6 +220,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     disposed = true;
     if (keyframeTimer) clearInterval(keyframeTimer);
     window.removeEventListener('message', observeFirstFrame);
+    stopOwnedData?.();
     audioOutput?.stop();
     gamepads.stop();
     overlay.dispose();
@@ -207,6 +232,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     iframe,
     origin: gamesOrigin.origin,
     ...(isPreview ? { opaqueOrigin: true } : {}),
+    ...(ownedData ? { ownedData: true } : {}),
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
     onFatal: dispose,
@@ -300,52 +326,40 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
   });
   overlay.setLoading(true);
-  const gamepads = new GamepadPoller({ onActivity: (at) => overlay.noteGamepadInput(at) });
+  let activeProfile = options.inputProfile ?? profileFor('');
+  const onSystemButton = options.onSystemButton;
+  const gamepads = new GamepadPoller({
+    onActivity: (at) => overlay.noteGamepadInput(at),
+    onSystemButton: onSystemButton && ((button, _playerIndex, input) => onSystemButton(button, input)),
+    onConnection: (pads) => {
+      const next = options.inputProfile ?? profileFor(pads[0]?.id ?? '');
+      if (next.id !== activeProfile.id) {
+        activeProfile = next;
+        updateGamepad(true);
+      }
+    },
+  });
   let controlInputs: GameManifest['inputs'] | undefined;
   let legacySelfControls = false;
   let frameMode = options.mode;
   let controlLayout = 'gameplay';
-  const updateGamepad = (contextChanged = false) => {
+  const updateGamepad = (contextChanged = false): void => {
+    gamepads.setSystemButtons({
+      // HX-01 calls a handheld's dedicated Menu its home button and reserves Start for pause on every profile.
+      pause: activeProfile.system.home === 'menu' ? [activeProfile.system.pause, 'menu'] : [activeProfile.system.pause],
+      back: activeProfile.system.back,
+    });
     if (!controlInputs) return;
     const controls = controlInputs.controls;
     const selected = controls && Object.hasOwn(controls, controlLayout) ? controls[controlLayout] : undefined;
     if (!selected) return gamepads.setMapping(options.inputMapping?.gamepad, controlInputs.actions, contextChanged);
-    const actions: GameManifest['inputs']['actions'] = Object.create(null) as GameManifest['inputs']['actions'];
-    const sticks =
-      selected.layout === 'tap'
-        ? []
-        : [selected.stick, ...(selected.layout === 'two-stick' ? [selected.secondStick] : [])];
-    for (const action of sticks) {
-      if (action && controlInputs.actions[action] === 'stick') actions[action] = 'stick';
-    }
-    /* A floating aim stick's tap action has no on-screen button; a pad still gets a face button for it (#1590). */
-    const tap = selected.layout === 'two-stick' ? selected.secondStickTap : undefined;
-    const buttons: { action: string; icon?: string }[] = [
-      ...selected.buttons,
-      ...(tap && !selected.buttons.some((button) => button.action === tap) ? [{ action: tap }] : []),
-    ];
-    for (const button of buttons) {
-      if (controlInputs.actions[button.action] === 'button') actions[button.action] = 'button';
-    }
-    const explicit = options.inputMapping?.gamepad ?? {};
-    const bindings = Object.create(null) as GamepadMapping;
-    const used = new Set(buttons.flatMap(({ action }) => (Object.hasOwn(explicit, action) ? [explicit[action]!] : [])));
-    for (const { action, icon } of buttons) {
-      const preferred = icon === 'confirm' ? 'south' : icon === 'back' ? 'east' : undefined;
-      if (!Object.hasOwn(explicit, action) && preferred && !used.has(preferred)) {
-        bindings[action] = preferred;
-        used.add(preferred);
-      }
-    }
-    for (const { action } of buttons) {
-      if (Object.hasOwn(explicit, action) || Object.hasOwn(bindings, action)) continue;
-      const available = DEFAULT_GAMEPAD_BUTTONS.find((button) => !used.has(button));
-      if (available) {
-        bindings[action] = available;
-        used.add(available);
-      }
-    }
-    gamepads.setMapping({ ...bindings, ...explicit }, actions, contextChanged);
+    const { actions, mapping } = bindControlSet({
+      set: selected,
+      actions: controlInputs.actions,
+      profile: activeProfile,
+      explicit: options.inputMapping?.gamepad,
+    });
+    gamepads.setMapping(mapping, actions, contextChanged, false);
   };
   gamepads.onFrame(sendInputFrame);
   const viewport = new ViewportTracker({
@@ -407,6 +421,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     overlay.noteKeyboardInput();
     options.onRawKey?.(code, down);
   });
+  updateGamepad();
   gamepads.setMode(options.mode === 'edit' ? 'edit' : 'play');
   overlay.setEnabled(options.mode === 'play');
   gamepads.start();
@@ -415,6 +430,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     iframe,
     bridge,
     gamepads,
+    inputProfile: () => activeProfile,
     overlay,
     viewport,
     send<T extends HostType>(type: T, payload: HostPayload<T>) {
