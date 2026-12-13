@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AIUR_CONVERSATION_TAG } from '../aiur/embed';
 import { JobConversationModal } from './JobConversationModal';
 import { useConversation } from './conversation';
+import type { MemberJob } from '@ogm/contracts';
 
 const state = vi.hoisted(() => ({
   canAdmin: true,
@@ -13,7 +14,8 @@ const state = vi.hoisted(() => ({
     gameId: string;
     creatorId?: string;
     aiurIssueNumber: number | null;
-    state: 'running';
+    state: MemberJob['state'];
+    pausedReason?: MemberJob['pausedReason'];
     plan: { title: string };
   }>,
 }));
@@ -82,6 +84,17 @@ describe('JobConversationModal', () => {
     renderModal();
     expect(screen.getByRole('dialog', { name: 'Moon gate' })).toBeVisible();
     expect(document.querySelector('aiur-composer')).not.toBeNull();
+  });
+
+  it.each([
+    ['budget_exhausted', 'Paused: budget used up'],
+    ['over_reservation', 'Paused: over reservation'],
+  ] as const)('shows the %s status when opening a paused build', (pausedReason, label) => {
+    state.jobs = [{ ...state.jobs[0]!, state: 'paused_budget', pausedReason }];
+    useConversation.getState().open('j_1');
+    renderModal();
+
+    expect(screen.getByRole('status')).toHaveTextContent(label);
   });
 
   it('draws the conversation as a glass dialog with an orb close and segmented tabs (core 2423)', () => {
