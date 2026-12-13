@@ -193,12 +193,14 @@ export async function exportPortable(
 
     const fingerprint = createHash('sha256').update(JSON.stringify(game));
     for (const [path, bytes] of files) fingerprint.update(path).update(createHash('sha256').update(bytes).digest());
+    const script = portable.kind === 'rom' ? undefined : portable;
     const render = portable.render?.[profile] ??
       portable.render?.default ?? {
         api: 'canvas2d-subset',
         logical: { w: 240, h: 160 },
         fit: 'integer',
       };
+    const budgets = portable.budgets ?? {};
     const manifest = portableBundleSchema.parse({
       standard: portable.standard,
       id: game.id,
@@ -213,7 +215,7 @@ export async function exportPortable(
       requires: portable.entries?.[profile]?.requires ?? portable.requires ?? [],
       render: { ...render, logical: render.logical ?? PROFILES[profile].logical },
       pad: portable.pad ?? {},
-      budgets: portable.budgets ?? {},
+      budgets,
       scoreboards: game.scoreboards ?? [],
       saves: {
         enabled: game.saves,
@@ -222,8 +224,8 @@ export async function exportPortable(
         maxBytes: MINI_SAVE_MAX_BYTES,
         manualSlots: game.manualSaveSlots ?? false,
       },
-      text: script?.text ?? [],
-      offlineModes: script?.offlineModes ?? [],
+      text: portable.text ?? [],
+      offlineModes: portable.offlineModes ?? [],
     });
 
     const outputDir = resolve(cwd, options.out ?? `export/${manifest.slug}-${manifest.buildId}-${profile}`);

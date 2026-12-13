@@ -5,7 +5,7 @@ import { expect, it } from 'vitest';
 const preludeSource = readFileSync(new URL('../js/prelude.js', import.meta.url), 'utf8');
 
 it('ignores the value returned by a queued microtask', async () => {
-  const realm = { ogm: { __realTime: true }, queueMicrotask };
+  const realm = { ogm: { __realTime: true, __now: () => 0 }, queueMicrotask };
   runInNewContext(preludeSource, realm, { filename: 'prelude.js' });
   const calls = (await runInNewContext(
     `new Promise((resolve) => {
@@ -23,7 +23,7 @@ it('ignores the value returned by a queued microtask', async () => {
 });
 
 it('queues a microtask independently of Promise.resolve', async () => {
-  const realm = { ogm: { __realTime: true }, queueMicrotask };
+  const realm = { ogm: { __realTime: true, __now: () => 0 }, queueMicrotask };
   runInNewContext(preludeSource, realm, { filename: 'prelude.js' });
 
   const receiver = runInNewContext(
