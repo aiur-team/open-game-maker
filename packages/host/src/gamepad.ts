@@ -75,6 +75,7 @@ export class GamepadPoller {
   private readonly blocked = new Map<number, Set<PhysicalBinding>>();
   private readonly previous = new Map<number, { actions: Record<string, ActionValue>; sentAt: number }>();
   private readonly captureGroup: CaptureGroup;
+  private readonly ownerDocument: Document | undefined;
   private readonly getGamepads: () => readonly (Gamepad | null)[];
   private readonly raf: (callback: FrameRequestCallback) => number;
   private readonly cancelRaf: (handle: number) => void;
@@ -86,6 +87,7 @@ export class GamepadPoller {
 
   constructor(private readonly options: GamepadPollerOptions = {}) {
     const document = options.document ?? globalThis.document;
+    this.ownerDocument = document;
     this.captureGroup = (document && documentCaptures.get(document)) ?? { pollers: new Set() };
     if (document) documentCaptures.set(document, this.captureGroup);
     const view = document?.defaultView ?? globalThis.window;
@@ -223,6 +225,9 @@ export class GamepadPoller {
       if (current !== undefined && this.rafHandle === current) this.rafHandle = this.raf(loop);
     };
     this.rafHandle = this.raf(loop);
+    this.ownerDocument?.addEventListener('visibilitychange', this.rescanVisible);
+    this.ownerDocument?.addEventListener('resume', this.rescanVisible);
+    this.ownerDocument?.defaultView?.addEventListener('pageshow', this.onPageShow);
   }
 
   stop(): void {
@@ -232,7 +237,18 @@ export class GamepadPoller {
     if (this.rafHandle === undefined) return;
     this.cancelRaf(this.rafHandle);
     this.rafHandle = undefined;
+    this.ownerDocument?.removeEventListener('visibilitychange', this.rescanVisible);
+    this.ownerDocument?.removeEventListener('resume', this.rescanVisible);
+    this.ownerDocument?.defaultView?.removeEventListener('pageshow', this.onPageShow);
   }
+
+  private readonly rescanVisible = (): void => {
+    if (this.ownerDocument?.visibilityState === 'visible') this.poll();
+  };
+
+  private readonly onPageShow = (event: PageTransitionEvent): void => {
+    if (event.persisted) this.rescanVisible();
+  };
 
   poll(at = this.now()): void {
     const capture = this.captureGroup.capture;
