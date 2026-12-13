@@ -318,6 +318,11 @@
       "type": "string",
       "pattern": "^media\\/[a-zA-Z0-9_-]+\\.(png|webp|svg)$"
     },
+    "uiLibrary": {
+      "type": "string",
+      "maxLength": 1024,
+      "pattern": "^ui-library\\/(?!\\.)[^/\\\\?#%\\p{Cc}]+\\.html$"
+    },
     "logoInArt": {
       "type": "boolean"
     },

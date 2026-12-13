@@ -7,6 +7,7 @@ description: Load for any game HUD, menu, title/won/lost screen, prompt, toast o
 
 Design and build screens or reusable UI through `gm-design-loop` (mock → prototype → implement). OGM's own app chrome
 is `gm-glass`, not this skill.
+Follow the [gallery packaging and asset rules](../gm-design-implement/SKILL.md).
 
 ## Two HUDs
 

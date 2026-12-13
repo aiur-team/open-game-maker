@@ -50,6 +50,12 @@ import { gameAccesses, playGrants } from './access-batch.js';
 
 export const prefix = '/api/v1';
 
+function editorGallery(media: { uiLibrary?: string; uiLibraryBuildId?: string } | undefined) {
+  return media?.uiLibrary && media.uiLibraryBuildId
+    ? { uiLibrary: media.uiLibrary, uiLibraryBuildId: media.uiLibraryBuildId }
+    : {};
+}
+
 async function commitAuditIds(deps: AppDeps): Promise<string[]> {
   try {
     const response = await fetch(
@@ -319,6 +325,7 @@ const routes = new Hono<ApiBindings>()
           ? {
               ...publicCardMedia(game.id, card),
               ...(trailerUrl ? { trailerUrl } : {}),
+              ...editorGallery(viewerMedia),
             }
           : viewerMedia),
         stats: stats.get(game.id),
@@ -359,6 +366,7 @@ const routes = new Hono<ApiBindings>()
         ? {
             ...publicCardMedia(game.id, card),
             ...(trailerUrl ? { trailerUrl } : {}),
+            ...editorGallery(viewerMedia),
           }
         : viewerMedia;
     const stats = gameStats(c.get('deps').db, [game]);
