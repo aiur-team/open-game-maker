@@ -1,0 +1,11 @@
+{
+  "id": "web_01JF0000000000000000000000",
+  "board": "high",
+  "value": 48200,
+  "releaseId": "rel_01J00000000000000000000000",
+  "buildId": "bld_01J00000000000000000000000",
+  "run": {
+    "durationMs": 312000,
+    "mode": "classic"
+  }
+}

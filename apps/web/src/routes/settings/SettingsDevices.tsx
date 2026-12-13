@@ -64,7 +64,8 @@ function DeviceRow({
   const name = draft ?? device.name;
   const rename = useMutation({
     mutationFn: () => renameDevice(device.deviceId, name.trim()),
-    onSuccess: (updated) => {
+    onSuccess: async (updated) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData<DeviceListResponse>(
         queryKey,
         (current) =>
@@ -129,7 +130,8 @@ export function SettingsDevices() {
   const listRef = useRef<HTMLDivElement>(null);
   const remove = useMutation({
     mutationFn: removeDevice,
-    onSuccess: (_result, deviceId) => {
+    onSuccess: async (_result, deviceId) => {
+      await queryClient.cancelQueries({ queryKey, exact: true });
       queryClient.setQueryData<DeviceListResponse>(
         queryKey,
         (current) => current && { devices: current.devices.filter((item) => item.deviceId !== deviceId) },

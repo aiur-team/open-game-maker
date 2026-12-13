@@ -29,6 +29,7 @@ const ClaimSchema = z.strictObject({
   games: PairGameIdsSchema,
 });
 const BoundDeviceSchema = z.strictObject({ deviceId: DeviceIdSchema, publicKey: DevicePublicKeySchema });
+const BoundPairTokenRequestSchema = PairTokenRequestSchema.extend({ gameIds: PairGameIdsSchema });
 
 type Claim = z.infer<typeof ClaimSchema>;
 type BoundDevice = z.infer<typeof BoundDeviceSchema>;
@@ -75,12 +76,13 @@ export function mintClaimToken(
   nowMs = Date.now(),
 ): { claimToken: string; expiresAt: string; pairJson: PairJson } {
   const { userId, device } = input;
-  const request = PairTokenRequestSchema.parse({
+  const binding = device ? BoundDeviceSchema.parse(device) : undefined;
+  // A file link can pair a specific device without granting a game.
+  const request = (binding ? BoundPairTokenRequestSchema : PairTokenRequestSchema).parse({
     gameIds: input.gameIds,
     exportId: input.exportId,
     ttlDays: input.ttlDays,
   });
-  const binding = device ? BoundDeviceSchema.parse(device) : undefined;
   const account = deviceDisplayName(deps.db, userId);
   const now = new Date(nowMs);
   const claims = ClaimSchema.parse({
@@ -183,6 +185,14 @@ export function claimDevice(
       }
       if (device && device.revokedAt === null && device.userId !== claims.sub) {
         throw new HttpError(409, 'device_paired_elsewhere');
+      }
+      if (device && device.userId !== claims.sub) {
+        // A device's profile mappings may only grant access to its current account's saves.
+        deps.db
+          .update(schema.deviceProfiles)
+          .set({ userId: null })
+          .where(eq(schema.deviceProfiles.deviceId, deviceId))
+          .run();
       }
 
       const current = {

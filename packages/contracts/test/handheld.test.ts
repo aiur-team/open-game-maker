@@ -5,6 +5,7 @@ import addFormats from 'ajv-formats';
 import { describe, expect, it } from 'vitest';
 import { toJSONSchema } from 'zod';
 
+import { DevicePatchSchema } from '../src/devices.js';
 import {
   comparePlayerVersions,
   deviceLibraryPath,
@@ -106,6 +107,13 @@ describe('handheld fixtures', () => {
 });
 
 describe('handheld contract', () => {
+  it('accepts game-manifest board keys in the export', () => {
+    const manifest = loadJson<OgmPakManifest>('fixtures/handheld/pak-manifest/ogm.json');
+    const key = `high_score_${'x'.repeat(53)}`;
+    const scoreboards = [{ key, title: 'High score', order: 'desc', unit: 'points' }];
+    expect(ogmPakManifestSchema.parse({ ...manifest, scoreboards }).scoreboards).toEqual(scoreboards);
+  });
+
   it('accepts an installed game before it has a release', () => {
     const unreleased = loadJson<HandheldGameStamp>('fixtures/handheld/game-stamp.json');
     delete unreleased.releaseId;
@@ -117,6 +125,13 @@ describe('handheld contract', () => {
   it('keeps the library readable when no Player release is available', () => {
     const fixture = loadJson<HandheldLibrary>('fixtures/handheld/library.json');
     const library = { ...fixture, runtime: null };
+    expect(handheldLibrarySchema.parse(library)).toEqual(library);
+  });
+
+  it('accepts device names allowed by pairing and Settings in the library', () => {
+    const fixture = loadJson<HandheldLibrary>('fixtures/handheld/library.json');
+    const { name } = DevicePatchSchema.parse({ name: 'M'.repeat(60) });
+    const library = { ...fixture, device: { ...fixture.device, name } };
     expect(handheldLibrarySchema.parse(library)).toEqual(library);
   });
 

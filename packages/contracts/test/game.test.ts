@@ -173,6 +173,24 @@ describe('game contract', () => {
     expect(gameJson(manifest())).toBe(true);
   });
 
+  it('accepts advertised scoreboards and limits a manifest to eight boards', () => {
+    const board = { key: 'endless-blobs', title: 'Endless (Blobs)', order: 'desc', unit: 'points' };
+    const doc = { ...manifest(), scoreboards: [board] };
+    expect(gameManifestSchema.parse(doc).scoreboards).toEqual([board]);
+    expect(gameJson(doc)).toBe(true);
+
+    const overLimit = { ...doc, scoreboards: Array.from({ length: 9 }, (_, i) => ({ ...board, key: `board-${i}` })) };
+    const result = gameManifestSchema.safeParse(overLimit);
+    expect(result.error?.issues[0]?.path).toEqual(['scoreboards']);
+    expect(gameJson(overLimit)).toBe(false);
+  });
+
+  it('rejects repeated scoreboard keys even when the titles differ', () => {
+    const board = { key: 'high', title: 'High score', order: 'desc', unit: 'points' };
+    const result = gameManifestSchema.safeParse({ ...manifest(), scoreboards: [board, { ...board, title: 'Other' }] });
+    expect(result.error?.issues).toMatchObject([{ path: ['scoreboards'], message: 'Scoreboard keys must be unique' }]);
+  });
+
   it('accepts an optional trusted host origin and rejects non-origin URLs', () => {
     const trusted = { ...manifest(), hostOrigin: 'https://host-a.example.test:8443' };
     expect(gameManifestSchema.safeParse(trusted).success).toBe(true);

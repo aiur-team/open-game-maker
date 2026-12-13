@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
 import { IsoTime } from './api.js';
-import { patchSchema } from './bridge.js';
-export { patchSchema, type Patch } from './bridge.js';
+import { patchSchema } from './patch.js';
+export { patchSchema, type Patch } from './patch.js';
 
 export const StableIdSchema = z.string().regex(/^(?:[a-z][a-z0-9]*_)?[0-7][0-9A-HJKMNP-TV-Z]{25}$/);
 export const RevisionSchema = z.number().int().nonnegative();
