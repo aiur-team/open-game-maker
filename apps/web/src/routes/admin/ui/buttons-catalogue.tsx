@@ -1,7 +1,14 @@
 import { useState } from 'react';
 
 import { Icon } from '../../../components/Icon';
-import { GlassButton, GlassChoice, GlassOption, GlassOrb, GlassPictureChoice } from '../../../components/glass';
+import {
+  GlassButton,
+  GlassChoice,
+  GlassOption,
+  GlassOrb,
+  GlassPictureChoice,
+  GlassStatus,
+} from '../../../components/glass';
 import type { Collection } from './catalogue';
 import { EDIT_PENCIL_ENTRY } from './edit-pencil-entry';
 
@@ -87,6 +94,7 @@ export const BUTTONS_COLLECTION: Collection = {
           <div className="ui-demo-row">
             <GlassButton size="sm">Small</GlassButton>
             <GlassButton size="lg">Large</GlassButton>
+            <GlassButton size="sheet">Sheet</GlassButton>
             <GlassButton disabled>Disabled</GlassButton>
           </div>
           <div className="ui-demo-row">
@@ -162,11 +170,26 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-option',
       name: 'GlassOption',
       status: 'use',
-      rule: 'A pick among a few named options with an icon (New Game style, genre).',
+      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices.',
       importLine: "import { GlassOption } from '../components/glass';",
       exports: ['GlassOption'],
       material: 'glass',
-      demo: () => <OptionDemo />,
+      demo: () => (
+        <div className="ui-demo-stack">
+          <OptionDemo />
+          <div className="ui-demo-row">
+            <GlassOption label="Steam Deck" icon={<Icon name="versus" />} accent="go" material="device" />
+            <GlassOption
+              label="Other handhelds"
+              icon={<Icon name="versus" />}
+              accent="go"
+              material="device"
+              aria-disabled="true"
+              badge={<GlassStatus tone="wait">Soon</GlassStatus>}
+            />
+          </div>
+        </div>
+      ),
     },
     {
       id: 'glass-choice',

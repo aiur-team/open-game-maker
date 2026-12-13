@@ -402,7 +402,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-sheet',
         name: 'GlassSheet',
         status: 'preferred',
-        rule: 'Non-blocking panel; placement="bottom" for phone trays.',
+        rule: 'Inset panel or phone tray (placement="bottom"). Supply modalTitleId when the sheet manages its own modal keyboard navigation.',
         importLine: lib('GlassSheet'),
         exports: ['GlassSheet'],
         material: 'glass',
@@ -724,7 +724,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-row',
         name: 'GlassRow',
         status: 'preferred',
-        rule: 'A row in a list (settings, versions). Use the card surface for dark, glossy rows.',
+        rule: 'A row in a list (settings, users, versions). Use the card surface for dark, glossy rows, or the card material for a rimmed guide or file row.',
         importLine: lib('GlassRow'),
         exports: ['GlassRow'],
         material: 'glass',
@@ -737,6 +737,10 @@ export const COLLECTIONS: Collection[] = [
             <GlassRow className="ogm-surface-card">
               <span>Effects</span>
               <GlassTag>Off</GlassTag>
+            </GlassRow>
+            <GlassRow material="card">
+              <Icon name="download" />
+              <span>ogm-deck-install.desktop</span>
             </GlassRow>
           </div>
         ),

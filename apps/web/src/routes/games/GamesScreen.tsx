@@ -242,8 +242,8 @@ export function GamesScreen({
       (mode === 'edit' && game.canEdit === false)
     )
       return;
-    // Opens at once; the game screen resolves main itself and shows the loading screen until the build is ready.
-    const version = branch?.latestBuildId ? `v=${encodeURIComponent(branch.id)}&` : '';
+    // The ordinary Play entry follows the release. Edit opens the selected working branch.
+    const version = mode === 'edit' && branch?.latestBuildId ? `v=${encodeURIComponent(branch.id)}&` : '';
     const transition =
       mode === 'edit' && session?.user.id
         ? rememberEditTransition({
