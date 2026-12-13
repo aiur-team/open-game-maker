@@ -1,7 +1,7 @@
 # Canvas sign-off
 
-Kevin's verdict on each page and artboard of the canvas export (version 1797106518-ab7f), as of 2026-12-12. Sources:
-his wave 11 Needs-changes note on the cost estimate (#2622, 2026-12-12, applied as r11), his wave 10 Needs-changes note on two-way voice (#2617, 2026-12-12, applied as r10), his wave 8 Needs-changes notes (2026-12-12, applied as r9), his wave 7 Needs-changes notes (2026-12-12, applied as r8), his review notes on the handheld and held screens (2026-12-12, relayed by the Executor; applied as r7), his Settings wave 4 approval (#2583, 2026-12-12), the Executor's held-screens and handheld passes (2026-12-12), his wave review of 2026-12-12 (relayed by the coordinator),
+Kevin's verdict on each page and artboard of the canvas export (version 1797112244-8cb2), as of 2026-12-12. Sources:
+the Editor v2 design pass (#2871, 2026-12-12, r12), his wave 11 Needs-changes note on the cost estimate (#2622, 2026-12-12, applied as r11), his wave 10 Needs-changes note on two-way voice (#2617, 2026-12-12, applied as r10), his wave 8 Needs-changes notes (2026-12-12, applied as r9), his wave 7 Needs-changes notes (2026-12-12, applied as r8), his review notes on the handheld and held screens (2026-12-12, relayed by the Executor; applied as r7), his Settings wave 4 approval (#2583, 2026-12-12), the Executor's held-screens and handheld passes (2026-12-12), his wave review of 2026-12-12 (relayed by the coordinator),
 his picks on the review page (relayed on #2502), his approvals of the menu rows (flat, like prod), Toast, orbs and
 pills, the New Game sound phone views and the effects view (relayed by the coordinator, 2026-12-11), the asset browser review (#2538), the Resources review (#2539),
 themes (#2489), the chat bar (#2490) and the UI library cards (#2422, #2423). The canvas had no comments.
@@ -33,6 +33,7 @@ The "design pass" column names the pass that last changed the artboard. All four
 - **held** (2026-12-12, Executor): the held-screens pass, listed under the state above.
 - **handheld** (2026-12-12, Executor): the Handheld page (#2664, #2657, #2691, #2701, #2640, #2668, #2683, #2667,
   #2670, #2671, #2672, #2711).
+- **r12** (2026-12-12): Editor v2 (#2871), a new page; every artboard on it is "new (r12); awaiting his look".
 - **r11** (2026-12-12): Kevin's wave 11 note on the cost estimate over the balance (#2622). ComposerCostOver is
   "changes requested, applied (r11)" and waits for his look.
 - **r10** (2026-12-12): Kevin's wave 10 note on two-way voice (#2617). Every artboard it changed is "changes
@@ -133,6 +134,22 @@ The sound browser also follows the one asset browser (ABSound, below).
 | EditMenu | no verdict yet; menu rows signed off (flat, like prod) | — | gas icon | A r2, C |
 | Editor, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic | no verdict yet | — | Editor: ChatComposer and gas icon | C (Editor) |
 | Prod* (7) | no verdict yet | — | prod stills | — |
+
+## Editor v2
+
+| artboard | state | Kevin's words | canvas change | design pass |
+|---|---|---|---|---|
+| V2CellarArena, V2CellarArenaLandscape, V2CellarArenaDesktop | new (r12); awaiting his look | — | new: Goblin Cellar · Arena (portrait, landscape, desktop with the inspector) | r12 |
+| V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop | new (r12); awaiting his look | — | new: Goblin Cellar · Sound › Music: Floors pool, Boss floor, Menus | r12 |
+| V2BlobsStage, V2BlobsStageLandscape, V2BlobsStageDesktop | new (r12); awaiting his look | — | new: Blobs VS Blocks · Stage › Trees | r12 |
+| V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop | new (r12); awaiting his look | — | new: Blobs VS Blocks · Sound › Music: Battle pool, Match, Menus | r12 |
+| V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop | new (r12); awaiting his look | — | new: Dusk Helm · Arena › Monsters | r12 |
+| V2LokiTuning, V2LokiTuningLandscape, V2LokiTuningDesktop | new (r12); awaiting his look | — | new: The House of Loki · Tuning (no tool nav) | r12 |
+| V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop | new (r12); awaiting his look | — | new: RestoreBound · Sound › Music (Arena, Map, Sound tiles) | r12 |
+| V2PlaceDrag, V2PlaceDrop, V2PlaceEdit, V2PlacePlay | new (r12); awaiting his look | — | new: flow: place a monster in the Arena | r12 |
+| V2SceneNew, V2SceneFloors, V2SceneCrypt, V2SceneSettings, V2ScenePool, V2SceneTry | new (r12); awaiting his look | — | new: flow: build a scene for the dungeon pool | r12 |
+| V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape | new (r12); awaiting his look | — | new: flow: Settings per category | r12 |
+| V2NavCollapsed, V2NavCollapsedLandscape | new (r12); awaiting his look | — | new: every nav collapsed | r12 |
 
 ## Play / Edit test
 

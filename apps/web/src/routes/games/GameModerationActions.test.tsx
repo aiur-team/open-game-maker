@@ -537,7 +537,7 @@ it.each([
   expect(screen.getByRole('button', { name: 'Flag abuse' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Delist' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeDisabled();
-  expect(screen.queryByRole('button', { name: 'Edit Moon Garden' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Coming Soon' }));
   fireEvent.click(
@@ -545,7 +545,7 @@ it.each([
   );
   expect(await screen.findByRole('button', { name: 'Grant access' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Play Moon Garden' })).toBeDisabled();
-  expect(screen.queryByRole('button', { name: 'Edit Moon Garden' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole('grid', { name: 'Your games' }), { key: 'Enter' });
   expect(screen.getByRole('region', { name: 'Moon Garden spotlight' })).toBeVisible();
 });
