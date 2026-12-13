@@ -3,9 +3,9 @@
 This is an export of the Claude Design canvas "OGM app: full UX":
 https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr
 
-- Re-exported 2026-12-12 from version 1797105522-ea0c (earlier exports: 1797016371-0661, 1797031595-de98,
+- Re-exported 2026-12-12 from version 1797106518-ab7f (earlier exports: 1797016371-0661, 1797031595-de98,
   1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1, 1797091876-5469,
-  1797098160-6b22, 1797100681-57cc, 1797104574-ff92).
+  1797098160-6b22, 1797100681-57cc, 1797104574-ff92, 1797105522-ea0c).
 - 16 pages and 280 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
   holds the layout, notes and page order.
 
@@ -74,7 +74,14 @@ Copy them in to see those images and hear those tracks.
 - **System** (6): Tokens, Components, CatKit, ChatComposer, Themes, ThemeOptions
 - **Handheld** (51): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged, ExportPersonal, ExportMorePlayer, GameMore, PlayerScoreQR, PlayerScoreQR640, CursorPC
 
-## Changes in 1797105522-ea0c (this export)
+## Changes in 1797106518-ab7f (this export)
+
+Kevin's wave 11 Needs-changes note of 2026-12-12 (r11) on the cost estimate over the balance (#2622, "~12 stays while,
+only warning is highlighted", "while" read as "white"). On ComposerCostOver the "~12%" Minerals pill is the plain pill of ComposerCost (`.cost`,
+no `.over`), and only the "8% left" warning pill keeps the orange highlight. ComposerCost is signed off and unchanged;
+`chat.css` is unchanged. ComposerCostOver waits for his look (see `signoff.md`). No other file changed.
+
+## Changes in 1797105522-ea0c
 
 Kevin's wave 10 Needs-changes note of 2026-12-12 (r10) on two-way voice (#2617, "still show text appearing in left and
 right chat bubbles like regular chat to show who is saying what"). VoiceLiveFull's live transcript is the regular chat

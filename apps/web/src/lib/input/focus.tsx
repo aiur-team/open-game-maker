@@ -25,21 +25,24 @@ export function FocusZone({
   children,
   className,
   boundary,
+  focusable = true,
 }: {
   id: string;
   children: ReactNode;
   className?: string;
   boundary?: boolean;
+  focusable?: boolean;
 }) {
   const { ref, focusKey } = useFocusable({
     focusKey: id,
+    focusable,
     trackChildren: true,
     saveLastFocusedChild: true,
     isFocusBoundary: boundary,
   });
   return (
     <FocusContext.Provider value={focusKey}>
-      <div ref={ref} className={className} data-focus-zone={id}>
+      <div ref={ref} className={className} data-focus-zone={focusable ? id : undefined} tabIndex={-1}>
         {children}
       </div>
     </FocusContext.Provider>
@@ -54,7 +57,9 @@ export function useInitialFocus(id: string): void {
 }
 
 function cycleZone(dir: 'prev' | 'next'): void {
-  const zones = [...document.querySelectorAll<HTMLElement>('[data-focus-zone]')];
+  const zones = [...document.querySelectorAll<HTMLElement>('[data-focus-zone]')].filter(
+    (zone) => !zone.closest('[hidden], [inert]'),
+  );
   if (zones.length === 0) return;
   const current = zones.findIndex((z) => z.contains(document.activeElement));
   const step = dir === 'next' ? 1 : -1;

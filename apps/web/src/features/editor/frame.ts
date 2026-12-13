@@ -10,6 +10,7 @@ import {
   type ReplayRunnerResult,
 } from '@gm/host';
 import type {
+  ArenaUpdate,
   DesignDoc,
   Envelope,
   GameFault,
@@ -71,6 +72,8 @@ export type GameFrameState = {
   editorPanels?: Record<string, { visible: boolean; values?: Record<string, unknown> }>;
 };
 
+export type ArenaFailure = { phase: ArenaUpdate['phase']; operationId?: string; message: string };
+
 /** The game hides the host Pause control only in play, while its bridge is up; any failure shows it again. */
 export function hidesHostPause(
   mode: 'play' | 'edit',
@@ -83,10 +86,17 @@ export type GameFrameController = {
   state(): GameFrameState;
   releaseEntryAudio?(): void;
   setMode(mode: 'play' | 'edit'): void;
+  focusGame?(): void;
   setSettings(settings: PlayerSettings): void;
   setEditorMusicMuted?(muted: boolean, defaults: PlayerSettings): void;
   applyDesign(rev: number, doc: DesignDoc, patches: readonly Patch[]): void;
   editorAction?(id: string): void;
+  editorArena?(update: ArenaUpdate): string | undefined;
+  onArenaError?(callback: (failure: ArenaFailure) => void): () => void;
+  onArenaApplied?(callback: (result: Extract<GameToHost, { t: 'editor.arenaApplied' }>['payload']) => void): () => void;
+  onArenaInterrupted?(
+    callback: (result: Extract<GameToHost, { t: 'editor.arenaInterrupted' }>['payload']) => void,
+  ): () => void;
   pick(x: number, y: number): void;
   pickAt(x: number, y: number): Promise<TargetRef[]>;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
@@ -207,6 +217,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   let activePlacement: (PlacementRequest & { timer: ReturnType<typeof setTimeout>; settled: boolean }) | undefined;
   let stopPlacement: () => void = () => undefined;
   const saveLoadErrors = new Set<(message: string) => void>();
+  const arenaErrors = new Set<(failure: ArenaFailure) => void>();
+  let arenaOperation = 0;
   let pendingStartupRestore: { resolve(): void; reject(error: Error): void } | undefined;
   const startupWrites: SaveData<unknown>[] = [];
   let saveWriteSubscribers = 0;
@@ -427,6 +439,23 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       onError: (failure) => {
         /* The game declined an optional command (a camera mode, selection) or an HD-2D edit, and keeps running. */
         if (failure.code === 'unsupported' || failure.code === 'hd2d_rejected') return;
+        const arenaFailure = /^editor_arena_(edit|play|reset|close)_failed$/u.exec(failure.code);
+        if (arenaFailure) {
+          const operationId = 'operationId' in failure ? failure.operationId : undefined;
+          if (
+            operationId !== undefined &&
+            (typeof operationId !== 'string' || operationId.length === 0 || operationId.length > 64)
+          )
+            return;
+          for (const callback of arenaErrors) {
+            callback({
+              phase: arenaFailure[1] as ArenaUpdate['phase'],
+              message: failure.message,
+              ...(typeof operationId === 'string' ? { operationId } : {}),
+            });
+          }
+          return;
+        }
         /*
          * Only a `save.restore` dispatch answers `save_unsupported`, so this is a Load the build cannot read, not a
          * broken frame: report it to the pause dialog and leave the game running.
@@ -631,6 +660,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       }
       frame.setMode(mode);
     },
+    focusGame: () => frame.iframe?.focus(),
     setSettings: (settings) => {
       currentSettings = settings;
       sendSettings();
@@ -646,6 +676,17 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     editorAction: (id) => {
       frame.send('editor.action', { id });
     },
+    editorArena: (update) => {
+      const operationId = `arena-${++arenaOperation}`;
+      frame.send('editor.arena', { ...update, operationId });
+      return operationId;
+    },
+    onArenaError: (callback) => {
+      arenaErrors.add(callback);
+      return () => arenaErrors.delete(callback);
+    },
+    onArenaApplied: (callback) => frame.on('editor.arenaApplied', callback),
+    onArenaInterrupted: (callback) => frame.on('editor.arenaInterrupted', callback),
     pick: (x, y) => {
       frame.send('editor.pick', { x, y });
     },
@@ -757,6 +798,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       clearLoadStall();
       clearFirstFrameTimer();
       saveLoadErrors.clear();
+      arenaErrors.clear();
       window.removeEventListener('message', observeOrigin);
       stopStartupRestore();
       stopStartupWrites();

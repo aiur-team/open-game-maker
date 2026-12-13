@@ -228,6 +228,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         options.replay.maxEntries,
       )
     : undefined;
+  const sendBridgeMessage = bridge.send.bind(bridge) as (type: HostType, payload: HostToGame['payload']) => boolean;
+  let arenaChanged = false;
   let pendingReplayInputs = 0;
   const replayInputWaiters = new Set<() => void>();
   const sendInputFrame = (frame: ActionFrame) => {
@@ -351,7 +353,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
   bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold }) => {
-    if (manifest.deterministic) recorder?.declareDeterministic();
+    if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
     void recordKeyframe();
     if (recorder && !keyframeTimer) keyframeTimer = setInterval(() => void recordKeyframe(), 10_000);
     sdkSignalsFrame = firstFrameSignal === true;
@@ -410,7 +412,12 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     gamepads,
     overlay,
     viewport,
-    send: bridge.send.bind(bridge) as GameFrame['send'],
+    send<T extends HostType>(type: T, payload: HostPayload<T>) {
+      if (sendBridgeMessage(type, payload) && type === 'editor.arena') {
+        arenaChanged = true;
+        recorder?.markNonReplayable();
+      }
+    },
     request: bridge.request.bind(bridge) as GameFrame['request'],
     captureStill: bridge.captureStill.bind(bridge),
     restoreSave: bridge.restoreSave.bind(bridge),
@@ -435,8 +442,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     on: bridge.on.bind(bridge) as GameFrame['on'],
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;
-      frameMode = mode;
       gamepads.setMode(mode);
+      frameMode = mode;
       overlay.setEnabled(mode === 'play' && !legacySelfControls);
     },
     setSettings: (value) => {
