@@ -166,7 +166,10 @@ export class Player {
         const game = await this.hostedGameFrame(Math.max(1, deadline - Date.now()));
         const bodies = await Promise.all(
           (game ? [game] : this.target === this.page ? this.page.frames() : [this.target]).map((target) =>
-            target.evaluate(() => document.body?.innerText ?? '').catch(() => ''),
+            target
+              .locator('body')
+              .innerText({ timeout: Math.max(1, deadline - Date.now()) })
+              .catch(() => ''),
           ),
         );
         if (!bodies.some((body) => body.includes(text))) missing = `text "${text}"`;

@@ -90,9 +90,11 @@ export const command: GmCommand = {
         for (const step of lane.steps)
           ctx.out(`${step.ok ? 'pass' : 'FAIL'} ${step.step}${step.error ? ` — ${step.error}` : ''}`);
         for (const error of lane.errors) ctx.err(error);
+        for (const warning of lane.warnings) ctx.err(`warning ${warning}`);
         for (const note of lane.unchecked) ctx.out(`unchecked ${note}`);
       }
       for (const error of result.errors) ctx.err(error);
+      for (const warning of result.warnings) ctx.err(`warning ${warning}`);
       ctx.out(`${result.verdict} ${join(outDir, verify.PROFILE_REPORT)}`);
     }
     return result.verdict === 'pass' ? EXIT.ok : EXIT.failed;

@@ -128,7 +128,7 @@ export type AppFrame = {
   localUrl?: string;
 };
 
-/** The capture shell for a local web or portable build; the shell passes the game's URL query on to the frame. */
+/** The capture shell forwards query parameters to the frame of a local web or portable build. */
 export function hostFrameUrl(shellUrl: string, gamesUrl: string, tier: Tier, title: string): string {
   const url = new URL('host-shell.html', shellUrl);
   url.searchParams.set('games', gamesUrl);

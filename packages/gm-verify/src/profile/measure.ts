@@ -12,6 +12,7 @@ declare global {
 export function installProfileProbe(): void {
   let canvasGlyphPx: number | null = null;
   const textContext = document.createElement('canvas').getContext('2d');
+  const ImageElement = HTMLImageElement;
   const measured = new Set<string>();
   const buffers: WeakRef<AudioBuffer>[] = [];
   const seen = new WeakSet<AudioBuffer>();
@@ -59,7 +60,7 @@ export function installProfileProbe(): void {
     const drawImage = CanvasRenderingContext2D.prototype.drawImage;
     CanvasRenderingContext2D.prototype.drawImage = function (this: CanvasRenderingContext2D, ...args: unknown[]) {
       const [image] = args;
-      if (image instanceof HTMLImageElement || (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)) {
+      if (image instanceof ImageElement || (typeof ImageBitmap !== 'undefined' && image instanceof ImageBitmap)) {
         trackImage(image);
       }
       Reflect.apply(drawImage, this, args);
@@ -86,7 +87,9 @@ export function installProfileProbe(): void {
   }
 
   window.__ogmProfileSample = () => {
-    if (textContext && document.body) {
+    // The Mini shim shadows DOM properties on this document. Its media and canvas probes still apply.
+    const hasDom = !Object.hasOwn(document, 'body');
+    if (hasDom && textContext && document.body) {
       const nodes = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       const range = document.createRange();
       while (nodes.nextNode()) {
@@ -125,13 +128,13 @@ export function installProfileProbe(): void {
       if (!buffer) buffers.splice(index, 1);
       else decodedAudioBytes += buffer.length * buffer.numberOfChannels * 4;
     }
-    for (const image of document.images) trackImage(image);
+    if (hasDom) for (const image of document.images) trackImage(image);
     const decoded = new Map<string, number>();
     let bitmapBytes = 0;
     for (let index = images.length - 1; index >= 0; index--) {
       const image = images[index]?.deref();
       if (!image) images.splice(index, 1);
-      else if (image instanceof HTMLImageElement) {
+      else if (image instanceof ImageElement) {
         if (image.complete && image.currentSrc && image.naturalWidth > 0) {
           decoded.set(image.currentSrc, image.naturalWidth * image.naturalHeight * 4);
         }
@@ -154,7 +157,15 @@ export async function measureProfile(cdp: CDPSession, page: Page, game: Page | F
     cdp
       .send('Performance.getMetrics')
       .then(({ metrics }) => metrics.find(({ name }) => name === 'JSHeapUsedSize')?.value ?? null),
-    Promise.all(frames.map((frame) => frame.evaluate(() => window.__ogmProfileSample?.() ?? null).catch(() => null))),
+    Promise.all(
+      frames.map((frame) =>
+        frame
+          // Playwright probes guarded DOM constructors when serializing objects from the game realm.
+          .evaluate(() => JSON.stringify(window.__ogmProfileSample?.() ?? null))
+          .then((sample) => JSON.parse(sample) as RealmSample | null)
+          .catch(() => null),
+      ),
+    ),
   ]);
   const glyphs = realms[frames.findIndex((frame) => frame === gameFrame)]?.glyphPx ?? null;
   const { decodedImagesBytes, decodedAudioBytes } = realms.reduce(

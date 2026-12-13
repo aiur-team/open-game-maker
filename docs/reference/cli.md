@@ -224,6 +224,7 @@ gm check static [--json]
 gm check hooks [--json]
 gm check controls [--json]
 gm check portable [--profile <profile>] [--json]
+gm verify profile <mini|handheld-linux|handheld-android|deck> [--game <slug>] [--dist <dir>] [--out <dir>] [--json]
 gm check images [--json]
 gm check manifests [--json]
 gm check audio --file <audio-file> [--json]
@@ -310,6 +311,18 @@ canvas drawing contains no controller; inspect the game as part of visual review
 `handheld-linux`, `handheld-android`, or `deck`. It checks profile capabilities, input bindings,
 source, saves, scores, and any available `gm build assets` budget reports. Errors exit 1. Use `--json` for the
 `ok`, `profiles`, and `findings` fields, including diagnostic codes and source locations.
+
+`gm verify profile deck --game blobs` runs `qa/journeys/profile-deck.json` from the local game checkout against its built
+`dist/`. Author a solo QA journey with gamepad input and assertions about what happens after the input. The profile
+sets the viewports, pad mapping, CPU rate, and network state. Deck runs in both Chromium network states, with access
+limited to the installed build and its capture shell. Use `--dist <dir>` to verify a profile-specific build and
+`--standalone` for a self-contained build. Mini disables WebGL and loads `gm-mini-prelude.js` from the build when
+present. Use `--mini-shim <file>` to supply the browser prelude explicitly.
+
+The command writes screenshots and `profile-report.json` under `shots/profile/<profile>/`, or in `--out`. The report
+records each step, the smallest observed glyph, the sampled peak working set, and the bundle size. Provisional profile
+budgets warn at their nominal limit and fail at 1.25 times that limit. A stricter budget declared by the game is a hard
+cap. Use `--json` to return the report on stdout.
 
 `gm check` also rejects game descriptions longer than 30 characters or containing a line break. The CLI and internal
 operator registration check the local game manifest when present. Creator registration validates a supplied

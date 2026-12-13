@@ -8,7 +8,9 @@ export const c13Offline: Check = {
     const manifest = ctx.game.manifest;
     if (!manifest.portable?.targets.some((profile) => profile !== 'web'))
       return unchecked('no handheld target declared');
-    const capabilities = manifest.capabilities.filter((capability) => capability !== 'multiplayer');
+    const capabilities = manifest.capabilities.filter(
+      (capability) => capability !== 'multiplayer' && capability !== 'rooms',
+    );
     try {
       return await withSession(ctx, { capabilities }, async (session) => {
         const before = (await session.text()).tick;

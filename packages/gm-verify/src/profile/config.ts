@@ -21,6 +21,7 @@ export function profileLaunchConfig(profile: Profile, manifest: GameManifest) {
   const portable = manifest.portable;
   const standard = PROFILES[profile];
   if (!portable?.targets.includes(profile)) throw new Error(`${manifest.id} does not declare the ${profile} target`);
+  if (portable.kind === 'rom') throw new Error(`${manifest.id} is a ROM. Verify it in a native emulator.`);
   const render = portable.render[profile] ?? portable.render.default;
   const requires = new Set([...(portable.entries?.[profile]?.requires ?? portable.requires), render.api]);
   for (const requirement of requires) {
@@ -44,6 +45,7 @@ export function profileLaunchConfig(profile: Profile, manifest: GameManifest) {
     pad: fakePadSpec(input),
     inputProfile: input.id,
     faceLabels: input.faceLabels,
+    declaredLimits: { bundle: limit?.bundle, peak: limit?.peak, decodedAudio: limit?.decodedAudio },
     limits: {
       bundle: Math.min(standard.budgets.bundle ?? Infinity, limit?.bundle ?? Infinity),
       peak: Math.min(standard.budgets.peak ?? Infinity, limit?.peak ?? Infinity),
@@ -59,6 +61,8 @@ export function validateProfileJourney(journey: SoloJourney, config: ProfileLaun
     throw new Error(`journey profile ${journey.profile} does not match the ${config.profile} device`);
   }
   let needsButton = true;
+  let hasPad = false;
+  let hasOutcome = false;
   for (const step of journey.steps) {
     if (!padJourneySteps.has(step.do)) throw new Error(`${config.profile} journeys use pad input, found ${step.do}`);
     if (step.do === 'goto') needsButton = true;
@@ -66,8 +70,10 @@ export function validateProfileJourney(journey: SoloJourney, config: ProfileLaun
       const { buttons } = resolvePadStep(step, config.pad);
       if (needsButton && !buttons.length) throw new Error('the first pad step after navigation must press a button');
       needsButton = false;
+      hasPad = true;
     }
+    if (!needsButton && step.do === 'expect' && (step.text || step.pixels)) hasOutcome = true;
   }
-  if (!journey.steps.some((step) => step.do === 'pad')) throw new Error('a profile journey must include a pad step');
-  if (!journey.steps.some((step) => step.do === 'expect')) throw new Error('a profile journey must assert an outcome');
+  if (!hasPad) throw new Error('a profile journey must include a pad step');
+  if (!hasOutcome) throw new Error('a profile journey must assert an outcome after pad input');
 }

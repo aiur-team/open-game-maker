@@ -7,6 +7,7 @@ import { profileManifest } from './profile-fixture.js';
 describe('portable Playwright launch config', () => {
   it('pins the two Mini screens, disabled WebGL and pad-min input', () => {
     expect(profileLaunchConfig('mini', profileManifest())).toMatchObject({
+      tier: 'mini',
       inputProfile: 'miyoo-mini-flip',
       screens: [
         { width: 752, height: 560 },
@@ -24,6 +25,7 @@ describe('portable Playwright launch config', () => {
 
   it('selects both Deck network lanes and the other handheld screen matrices', () => {
     expect(profileLaunchConfig('deck', profileManifest())).toMatchObject({
+      tier: 'desktop',
       screens: [{ width: 1280, height: 800 }],
       context: { hasTouch: true, deviceScaleFactor: 1 },
       networks: ['offline', 'online'],
@@ -45,10 +47,24 @@ describe('portable Playwright launch config', () => {
     const manifest = profileManifest('webgl2');
     expect(() => profileLaunchConfig('mini', manifest)).toThrow('orbit-console requires webgl2, unavailable on mini');
     expect(profileLaunchConfig('deck', manifest).flags).toEqual([]);
-    const portable = manifest.portable!;
+    const portable = manifest.portable;
+    if (!portable || portable.kind === 'rom') throw new Error('expected an OGM fixture');
     portable.entries = { mini: { entry: 'src/main.mini.ts', requires: ['canvas2d-subset'] } };
     portable.render.mini = { api: 'canvas2d-subset', fit: 'integer' };
     expect(profileLaunchConfig('mini', manifest).inputProfile).toBe('miyoo-mini-flip');
+  });
+
+  it('directs ROMs to the native emulator instead of trying to boot them in Chromium', () => {
+    const manifest = profileManifest();
+    manifest.portable = {
+      standard: 1,
+      kind: 'rom',
+      targets: ['mini'],
+      rom: { system: 'gba', file: 'game.gba', sram: 'srm' },
+    };
+    expect(() => profileLaunchConfig('mini', manifest)).toThrow(
+      'orbit-console is a ROM. Verify it in a native emulator.',
+    );
   });
 
   it('rejects keyboard actions, missing pad actions, unsupported buttons and mismatched profiles', () => {
@@ -61,6 +77,15 @@ describe('portable Playwright launch config', () => {
     expect(() => validateProfileJourney(journey([{ do: 'pad', buttons: ['east'] }]), config)).toThrow(
       'assert an outcome',
     );
+    expect(() =>
+      validateProfileJourney(
+        journey([
+          { do: 'pad', buttons: ['east'] },
+          { do: 'expect', look: 'Title reads clearly' },
+        ]),
+        config,
+      ),
+    ).toThrow('assert an outcome');
     expect(() => validateProfileJourney(journey([{ do: 'pad', buttons: ['r3'] }]), config)).toThrow('has no r3');
     expect(() => validateProfileJourney(journey([{ do: 'pad', buttons: ['east'] }], 'steam-deck'), config)).toThrow(
       'does not match the mini device',

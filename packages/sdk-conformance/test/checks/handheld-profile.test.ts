@@ -13,8 +13,8 @@ const portable = {
 } satisfies NonNullable<GameManifest['portable']>;
 
 describe('handheld conformance', () => {
-  it('boots and advances while withholding multiplayer', async () => {
-    const context = fakeContext({ manifest: { portable, capabilities: ['audio', 'multiplayer'] } });
+  it('boots and advances while withholding multiplayer and rooms', async () => {
+    const context = fakeContext({ manifest: { portable, capabilities: ['audio', 'multiplayer', 'rooms'] } });
     expect(await c13Offline.run(context)).toMatchObject({ status: 'pass' });
     expect(context.sessions[0]?.options.capabilities).toEqual(['audio']);
     expect(context.sessions[0]?.closed).toBe(true);

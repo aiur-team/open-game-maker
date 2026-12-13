@@ -1,7 +1,9 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 
+import { build } from 'esbuild';
 import { expect, it } from 'vitest';
 
 import { launch } from '../src/browser.js';
@@ -176,31 +178,62 @@ it('loads a Mini prelude before the game, and fails closed on an unbundled reque
   }
 });
 
-it('drives a game through the existing host frame before and after an offline reload', async () => {
+it('measures and drives a guarded Mini game through the host before and after an offline reload', async () => {
   const root = mkdtempSync(join(tmpdir(), 'ogm-profile-host-'));
-  const browser = await launch(true);
   const manifest = profileManifest();
+  if (manifest.portable && manifest.portable.kind !== 'rom') delete manifest.portable.budgets;
+  const config = profileLaunchConfig('mini', manifest);
+  const browser = await launch(true, false, true, config.flags);
   try {
     const dist = buildFixture(root);
-    const config = profileLaunchConfig('handheld-linux', manifest);
+    const prelude = await build({
+      entryPoints: [fileURLToPath(new URL('../../sdk/src/mini/index.ts', import.meta.url))],
+      bundle: true,
+      format: 'iife',
+      globalName: 'fixtureMini',
+      write: false,
+    });
+    writeFileSync(
+      join(dist, 'sprite.png'),
+      Buffer.from(
+        'iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAJUlEQVR4nGP4DwEMSh2h/8nBDFADyNJMHQPI1ThqwKgBowagYgBU0gkUvIfrXAAAAABJRU5ErkJggg==',
+        'base64',
+      ),
+    );
     writeFileSync(
       join(dist, 'game.js'),
       `const host = new URL(document.referrer).origin;
 const transmit = (port, id, t, payload) => port.postMessage(JSON.stringify({v:1,id,t,payload}));
 const network = () => navigator.onLine ? 'Online' : 'Offline';
-const score = document.getElementById('score');
-score.textContent = 'Waiting for a host action';
+const canvas = document.createElement('canvas');
+canvas.width = 320;
+canvas.height = 240;
+document.body.append(canvas);
+const title = canvas.getContext('2d');
+title.font = '40px sans-serif';
+title.fillStyle = '#fff';
+title.fillText('Orbit Console', 0, 48);
+const realm = fixtureMini.installMiniRealm(canvas);
+const context = realm.canvas.getContext('2d');
 console.warn(network() + ' game frame boot');
 if (window.__ogmPad) throw new Error('the host fake pad leaked into the game');
-addEventListener('message', (event) => {
+addEventListener('message', async (event) => {
   if (event.origin !== host || event.source !== parent || event.ports.length === 0) return;
   const incoming = JSON.parse(event.data);
   if (incoming.t !== 'hello') return;
+  if (incoming.payload.tier !== 'mini') throw new Error('expected Mini host tier');
+  const sprite = await realm.loadImage('sprite.png');
+  context.drawImage(sprite, 40, 64);
+  if ((window.__ogmProfileSample?.().decodedImagesBytes ?? 0) < 1024)
+    throw new Error('the guarded game bitmap was not measured');
   const port = event.ports[0];
+  let drewAction = false;
   port.onmessage = ({data}) => {
     const frame = JSON.parse(data);
-    if (frame.t === 'input.frame' && frame.payload.actions.select === true && score.textContent !== 'Host pad action') {
-      score.textContent = 'Host pad action';
+    if (frame.t === 'input.frame' && frame.payload.actions.select === true && !drewAction) {
+      drewAction = true;
+      context.fillStyle = '#fff';
+      context.fillRect(40, 96, 160, 120);
       console.warn(network() + ' game frame action');
     }
   };
@@ -214,16 +247,17 @@ parent.postMessage(JSON.stringify({v:1,id:'profile-hello',t:'hello',payload:{pro
       outDir: join(root, 'report'),
       title: manifest.title,
       game: manifest.id,
+      miniPrelude: prelude.outputFiles[0]!.text,
       journey: soloJourneySchema.parse({
         name: 'host-profile',
         steps: [
-          { do: 'expect', text: 'Waiting for a host action' },
+          { do: 'expect', pixels: 'nonblank', text: 'Orbit Console' },
           { do: 'pad', buttons: ['south'], holdMs: 350 },
-          { do: 'expect', text: 'Host pad action' },
+          { do: 'expect', pixels: 'changed' },
           { do: 'goto', url: '{url}' },
-          { do: 'expect', text: 'Waiting for a host action' },
+          { do: 'expect', pixels: 'nonblank' },
           { do: 'pad', buttons: ['south'], holdMs: 350 },
-          { do: 'expect', text: 'Host pad action' },
+          { do: 'expect', pixels: 'changed' },
         ],
       }),
     });
@@ -231,6 +265,7 @@ parent.postMessage(JSON.stringify({v:1,id:'profile-hello',t:'hello',payload:{pro
     for (const lane of report.lanes) {
       expect(lane.network).toBe('offline');
       expect(lane.steps).toHaveLength(7);
+      expect(lane.smallestGlyphPx).toBeGreaterThanOrEqual(16);
       expect(lane.console).toContainEqual({ level: 'warning', text: 'Offline game frame boot', count: 1 });
       expect(lane.console).toContainEqual({ level: 'warning', text: 'Offline game frame action', count: 2 });
     }

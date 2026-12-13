@@ -12,6 +12,7 @@ import { errorText, gotoBuild, OPEN_TIMEOUT_MS, watchConsole } from '../qa/open.
 import { Player, type StepResult } from '../qa/player.js';
 import { redactCapabilities } from '../qa/redact.js';
 import { serveStatic } from '../server.js';
+import { profileBudgetResults } from './budget.js';
 import { validateProfileJourney, type ProfileLaunchConfig } from './config.js';
 import { installProfileProbe, measureProfile } from './measure.js';
 
@@ -39,6 +40,7 @@ type ProfileLane = {
   still: string | null;
   console: ReturnType<ConsoleCollector['list']>;
   errors: string[];
+  warnings: string[];
   unchecked: string[];
   smallestGlyphPx: number | null;
   peak: Geometry | null;
@@ -58,6 +60,7 @@ export type ProfileReport = {
   peakBytes: number | null;
   lanes: ProfileLane[];
   errors: string[];
+  warnings: string[];
 };
 
 type ProfileOptions = {
@@ -157,6 +160,7 @@ async function runLane(
   let peak: Geometry | null = null;
   let smallestGlyphPx: number | null = null;
   let lastBytes: number | null = null;
+  let peakDecodedAudioBytes = 0;
   try {
     const gameOrigin = new URL(gameUrl).origin;
     const hostOrigin = new URL(shellUrl ?? gameUrl).origin;
@@ -209,10 +213,7 @@ async function runLane(
         peak = measured;
         lastBytes = measured.workingSetBytes;
       }
-      if (measured.decodedAudioBytes > config.limits.decodedAudio) {
-        const failure = `decoded audio uses ${measured.decodedAudioBytes} bytes (limit ${config.limits.decodedAudio})`;
-        if (!errors.includes(failure)) errors.push(failure);
-      }
+      peakDecodedAudioBytes = Math.max(peakDecodedAudioBytes, measured.decodedAudioBytes);
     };
     await sample();
     for (const [index, step] of journey.steps.entries()) {
@@ -242,8 +243,11 @@ async function runLane(
   else if (smallestGlyphPx < glyphFloor)
     errors.push(`smallest glyph is ${smallestGlyphPx}px (minimum ${glyphFloor}px)`);
   if (lastBytes === null) unchecked.push('Chromium heap measurement unavailable');
-  else if (lastBytes > config.limits.peak)
-    errors.push(`peak working set is ${lastBytes} bytes (limit ${config.limits.peak})`);
+  const budget = profileBudgetResults(config, {
+    peak: lastBytes ?? undefined,
+    decodedAudio: peakDecodedAudioBytes,
+  });
+  errors.push(...budget.errors);
   for (const origin of blocked) errors.push(`blocked request outside the installed build: ${origin}`);
   const consoleEntries = collector.list();
   const passed =
@@ -262,6 +266,7 @@ async function runLane(
     still,
     console: consoleEntries,
     errors,
+    warnings: budget.warnings,
     unchecked,
     smallestGlyphPx,
     peak,
@@ -276,7 +281,7 @@ export async function verifyProfile(browser: Browser, options: ProfileOptions): 
   if (!out || (!isAbsolute(out) && out !== '..' && !out.startsWith(`..${sep}`)))
     throw new Error('profile output must be outside the build');
   const bytes = await bundleBytes(dist);
-  const errors = bytes > config.limits.bundle ? [`bundle is ${bytes} bytes (limit ${config.limits.bundle})`] : [];
+  const { errors, warnings } = profileBudgetResults(config, { bundle: bytes });
   const lanes: ProfileLane[] = [];
   const game = await serveStatic(dist, { game: !options.standalone });
   let shell: Awaited<ReturnType<typeof serveStatic>> | undefined;
@@ -311,6 +316,7 @@ export async function verifyProfile(browser: Browser, options: ProfileOptions): 
     peakBytes: peaks.length ? Math.max(...peaks) : null,
     lanes,
     errors,
+    warnings,
   });
   await mkdir(options.outDir, { recursive: true });
   await writeFile(join(options.outDir, PROFILE_REPORT), `${JSON.stringify(report, null, 2)}\n`);
