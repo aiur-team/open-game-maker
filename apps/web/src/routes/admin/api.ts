@@ -8,6 +8,7 @@ import { api, ApiError, type ApiInit } from '../../lib/api/client';
 import { withDeadline } from '../../lib/api/deadline';
 import { useSession } from '../../lib/api/session';
 import { applyViewAs, useViewAs } from '../../lib/api/view-as';
+import { adminAccountChanged } from './AdminError';
 import type {
   AdminAllowedUser,
   AdminBudget,
@@ -150,10 +151,11 @@ export function useAdminBudget(refetchOnMount?: 'always') {
   });
 }
 
-export async function importAdminGame(input: AdminImportGameInput): Promise<AdminImportGameResult> {
+export async function importAdminGame(input: AdminImportGameInput, userId: string): Promise<AdminImportGameResult> {
   const game = await withDeadline(undefined, (signal) =>
     adminRequest<AdminImportGameResult>('/admin/games/import', {
       method: 'POST',
+      headers: { 'x-ogm-expected-user-id': userId },
       json: input,
       signal,
       reauthenticate: false,
@@ -169,15 +171,23 @@ async function readAdminMail<T>(
   outboxKey: ReturnType<typeof adminKeys.mailSession>,
   missingIsDenial = false,
 ): Promise<T> {
+  const [, , userId] = outboxKey;
   try {
     return await withDeadline(signal, (requestSignal) =>
-      adminRequest<T>(path, { signal: requestSignal, cache: 'no-store' }),
+      adminRequest<T>(path, {
+        signal: requestSignal,
+        cache: 'no-store',
+        headers: userId ? { 'x-ogm-expected-user-id': userId } : undefined,
+      }),
     );
   } catch (error) {
     if (
       !signal.aborted &&
       error instanceof ApiError &&
-      (error.status === 401 || error.status === 403 || (missingIsDenial && error.status === 404))
+      (error.status === 401 ||
+        error.status === 403 ||
+        (missingIsDenial && error.status === 404) ||
+        adminAccountChanged(error))
     ) {
       // Drop old data and pending reads. Mark the failed read before resetting siblings so it keeps its error.
       client.getQueryCache().find({ queryKey })?.setState({ data: undefined, error, status: 'error' });
@@ -247,9 +257,13 @@ export function useAdminUnopenedMailCount() {
   });
 }
 
-export function markAdminMailOpened(id: string): Promise<void> {
+export function markAdminMailOpened(id: string, userId: string): Promise<void> {
   return withDeadline(undefined, (signal) =>
-    adminRequest(`/admin/mail/${encodeURIComponent(id)}/opened`, { method: 'POST', signal }),
+    adminRequest(`/admin/mail/${encodeURIComponent(id)}/opened`, {
+      method: 'POST',
+      headers: { 'x-ogm-expected-user-id': userId },
+      signal,
+    }),
   );
 }
 

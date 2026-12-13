@@ -110,6 +110,7 @@ it('imports a GitHub URL with the selected owner and visibility and opens the re
   expect(request).toHaveBeenCalledTimes(1);
   const [init] = request.mock.calls[0]!;
   expect(init).toMatchObject({ method: 'POST', credentials: 'include' });
+  expect(new Headers(init.headers).get('x-ogm-expected-user-id')).toBe('u_admin');
   expect(JSON.parse(String(init.body))).toEqual({
     title: 'Test Game',
     ownerId: 'u_artist',
@@ -242,4 +243,14 @@ it('keeps the draft and offers sign-in when submit reports expired proof', async
   expect(screen.getByLabelText('Repository')).toHaveValue('example/source');
   expect(dispatch).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'ogm:fresh-sign-in-required' }));
   expect(request).toHaveBeenCalledTimes(1);
+});
+
+it('keeps the draft when registration detects a different signed-in account', async () => {
+  renderImport(() => Response.json({ error: 'admin_account_changed' }, { status: 409 }));
+  await fillImport('example/source');
+  fireEvent.click(screen.getByRole('button', { name: 'Import' }));
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Your account changed. Reload this page to continue.');
+  expect(screen.getByLabelText('Title')).toHaveValue('Test Game');
+  expect(screen.getByLabelText('Repository')).toHaveValue('example/source');
 });

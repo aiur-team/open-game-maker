@@ -8,7 +8,7 @@ import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import kit from '../glass-kit.module.css';
 import { SettingsPage } from '../settings/SettingsPage';
-import { AdminError, isTransientAdminError } from './AdminError';
+import { AdminError, adminAccountChanged, isTransientAdminError } from './AdminError';
 import { adminKeys, markAdminMailOpened, useAdminMail, useAdminMailMessage } from './api';
 import type { AdminMailMessage } from './types';
 import './admin-mail.css';
@@ -19,7 +19,7 @@ const calendar = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'shor
 const dated = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
 function isMessageAccessDenied(error: unknown) {
-  return error instanceof ApiError && [401, 403, 404].includes(error.status);
+  return error instanceof ApiError && ([401, 403, 404].includes(error.status) || adminAccountChanged(error));
 }
 
 function localDay(date: Date) {
@@ -97,21 +97,26 @@ function MailMessage({
 }) {
   const client = useQueryClient();
   const { data: session } = useSession();
-  const outbox = { queryKey: adminKeys.mailSession(session?.user.id, session?.session?.id) };
+  const userId = session?.user.id;
+  const sessionId = session?.session?.id;
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus(), []);
   const mark = useMutation({
-    mutationFn: markAdminMailOpened,
+    mutationFn: ({ id, userId }: { id: string; userId: string; sessionId: string | undefined }) =>
+      markAdminMailOpened(id, userId),
     networkMode: 'always',
-    onSuccess: async (_, id) => {
+    onSuccess: async (_, { id, userId, sessionId }) => {
+      const outbox = { queryKey: adminKeys.mailSession(userId, sessionId) };
       onConfirmed(id);
       await client.cancelQueries(outbox);
       void client.invalidateQueries(outbox);
     },
-    onError: (error) => {
-      if (isMessageAccessDenied(error)) void client.resetQueries(outbox);
+    onError: (error, { userId, sessionId }) => {
+      if (isMessageAccessDenied(error))
+        void client.resetQueries({ queryKey: adminKeys.mailSession(userId, sessionId) });
     },
   });
+  if (adminAccountChanged(mark.error)) return <AdminError errors={[mark.error]} />;
   if (isMessageAccessDenied(mark.error)) return <p role="alert">This message is no longer available.</p>;
 
   return (
@@ -137,8 +142,10 @@ function MailMessage({
         <GlassButton
           block
           labelStyle="body"
-          disabled={mark.isPending}
-          onClick={() => mark.mutate(message.id, { onSuccess: onMarked })}
+          disabled={!userId || mark.isPending}
+          onClick={() => {
+            if (userId) mark.mutate({ id: message.id, userId, sessionId }, { onSuccess: onMarked });
+          }}
         >
           {mark.isPending ? 'Marking opened…' : 'Mark opened'}
         </GlassButton>
@@ -178,7 +185,7 @@ export function AdminMail() {
   if (current.isPending) {
     content = <p role="status">{current.isPaused ? 'Waiting for a connection to load mail…' : 'Loading mail…'}</p>;
   } else if (current.isError && !refreshFailed) {
-    if (status === 401 || status === 403) {
+    if (status === 401 || status === 403 || adminAccountChanged(current.error)) {
       content = <AdminError errors={[current.error]} />;
     } else if (messageId && status === 404) {
       content = <p role="status">This message is no longer available.</p>;

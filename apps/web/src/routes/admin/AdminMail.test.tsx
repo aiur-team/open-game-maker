@@ -99,6 +99,15 @@ describe('admin mail', () => {
       '/api/v1/admin/mail/m_1/opened',
       expect.objectContaining({ method: 'POST' }),
     );
+    for (const path of [
+      '/api/v1/admin/mail',
+      '/api/v1/admin/mail?unopened=1',
+      '/api/v1/admin/mail/m_1',
+      '/api/v1/admin/mail/m_1/opened',
+    ]) {
+      const request = fetchMail.mock.calls.find(([url]) => url === path)?.[1];
+      expect(new Headers(request?.headers).get('x-ogm-expected-user-id')).toBe('u1');
+    }
 
     fireEvent.click(screen.getByRole('button', { name: 'All' }));
     const opened = await screen.findByRole('button', { name: /Game invitation/ });
@@ -447,6 +456,28 @@ describe('admin mail', () => {
     restored = true;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: /Game invitation/ })).toBeVisible();
+  });
+
+  it('hides mail and clears both filters when a refresh detects a different signed-in account', async () => {
+    let accountChanged = false;
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (!accountChanged) return Response.json({ mail: [message] });
+      if (path === '/api/v1/admin/mail') return Response.json({ error: 'admin_account_changed' }, { status: 409 });
+      return Response.json({ error: 'unavailable' }, { status: 503 });
+    });
+    const client = renderMail();
+    expect(await screen.findByRole('button', { name: /Game invitation/ })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Unopened 1' })).toBeVisible();
+
+    accountChanged = true;
+    const allKey = adminKeys.mailList(false, 'u1', 's1');
+    act(() => void client.invalidateQueries({ queryKey: allKey, exact: true }));
+
+    expect(await screen.findByText('Your account changed. Reload this page to continue.')).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Game invitation/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Unopened' })).toBeVisible();
+    expect(client.getQueryData(allKey)).toBeUndefined();
+    expect(client.getQueryData(adminKeys.mailList(true, 'u1', 's1'))).toBeUndefined();
   });
 
   it('discards a pending outbox response that started before access was denied', async () => {

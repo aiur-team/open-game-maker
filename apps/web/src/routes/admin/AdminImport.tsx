@@ -16,7 +16,7 @@ import { ApiError } from '../../lib/api/client';
 import { useSession } from '../../lib/api/session';
 import { SettingsPage } from '../settings/SettingsPage';
 import { importAdminGame, useAdminBudget, useAllowedUsers } from './api';
-import { FreshSignIn, needsFreshSignIn } from './AdminError';
+import { AdminError, adminAccountChanged, FreshSignIn, needsFreshSignIn } from './AdminError';
 import type { AdminImportGameInput, AdminImportGameResult, AllowListRole } from './types';
 import './admin-import.css';
 
@@ -32,7 +32,7 @@ const repoOptions = [
 ];
 
 type Owner = { id: string; label: string; role: AllowListRole };
-type Submission = { input: AdminImportGameInput; ownerLabel: string };
+type Submission = { input: AdminImportGameInput; ownerLabel: string; userId: string };
 
 function parseRepository(value: string): { owner: string; name: string } | null {
   const path = /^https:\/\/github\.com\/([^?#]+)(?:[?#].*)?$/iu.exec(value)?.[1] ?? value;
@@ -84,13 +84,14 @@ export function AdminImport() {
   }, [directoryChecked, directoryNeedsSignIn]);
 
   const mutation = useMutation({
-    mutationFn: ({ input }: Submission) => importAdminGame(input),
+    mutationFn: ({ input, userId }: Submission) => importAdminGame(input, userId),
     networkMode: 'always',
     onSettled: () => {
       submitting.current = false;
     },
   });
   const signInRequired = directoryNeedsSignIn || needsFreshSignIn(mutation.error);
+  const accountChanged = adminAccountChanged(mutation.error);
   const code = apiCode(mutation.error);
   const ownerError = code === 'account_not_found' ? "Players can't own a game. Pick a maker or admin." : undefined;
   const outcomeUncertain = !(mutation.error instanceof ApiError) || mutation.error.status >= 500;
@@ -118,7 +119,7 @@ export function AdminImport() {
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (submitting.current || signInRequired) return;
+    if (!currentUser || submitting.current || signInRequired || accountChanged) return;
     mutation.reset();
     setValidation(undefined);
     const form = new FormData(event.currentTarget);
@@ -156,6 +157,7 @@ export function AdminImport() {
         repoVisibility,
       },
       ownerLabel,
+      userId: currentUser.id,
     });
   }
 
@@ -303,7 +305,9 @@ export function AdminImport() {
             disabled={mutation.isPending}
           />
         </div>
-        {signInRequired ? (
+        {accountChanged ? (
+          <AdminError errors={[mutation.error]} />
+        ) : signInRequired ? (
           <div role="alert">
             <FreshSignIn />
           </div>
@@ -320,7 +324,7 @@ export function AdminImport() {
           block
           tone="go"
           rim="tone"
-          disabled={mutation.isPending || signInRequired}
+          disabled={!currentUser || mutation.isPending || signInRequired || accountChanged}
         >
           {mutation.isPending ? 'Importing…' : 'Import'}
         </GlassButton>

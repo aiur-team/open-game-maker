@@ -31,14 +31,17 @@ describe('admin requests', () => {
     vi.useFakeTimers();
     const fetch = vi.fn(() => new Promise<Response>(() => {}));
     vi.stubGlobal('fetch', fetch);
-    const importGame = importAdminGame({
-      title: 'Example',
-      repo: { owner: 'example', name: 'games', path: 'games/example' },
-      daemon: { port: 4031, checkoutPath: '/srv/games' },
-      visibility: 'listed',
-      repoVisibility: 'private',
-    });
-    const markOpened = markAdminMailOpened('message');
+    const importGame = importAdminGame(
+      {
+        title: 'Example',
+        repo: { owner: 'example', name: 'games', path: 'games/example' },
+        daemon: { port: 4031, checkoutPath: '/srv/games' },
+        visibility: 'listed',
+        repoVisibility: 'private',
+      },
+      'u1',
+    );
+    const markOpened = markAdminMailOpened('message', 'u1');
     const settled = Promise.allSettled([importGame, markOpened]);
 
     await vi.advanceTimersByTimeAsync(10_000);

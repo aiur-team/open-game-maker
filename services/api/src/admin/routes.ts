@@ -54,6 +54,11 @@ function mailToRecipient(recipients: string[]) {
 function admin(c: Context<ApiBindings>, action: Action): Actor {
   const actor = actorFromPrincipal(requirePrincipal(c, ['user']));
   requireAuthorization(authorize(actor, action));
+  // The browser's session state can lag behind the credentials sent with this request.
+  const expectedUserId = c.req.header('x-ogm-expected-user-id');
+  if (expectedUserId !== undefined && expectedUserId !== actor.userId) {
+    throw new HttpError(409, 'admin_account_changed');
+  }
   return actor;
 }
 
@@ -342,8 +347,8 @@ const routes = new Hono<ApiBindings>()
     return c.json(readIntake(c.get('deps').config.intakeDir));
   })
   .get('/mail', async (c) => {
-    const actor = admin(c, 'admin.members.manage');
     c.header('Cache-Control', 'private, no-store');
+    const actor = admin(c, 'admin.members.manage');
     const query = parseQuery(c, z.object({ unopened: flag }));
     const recipients = await mailRecipients(c.get('deps'), actor);
     if (recipients.length === 0) return c.json({ mail: [] });

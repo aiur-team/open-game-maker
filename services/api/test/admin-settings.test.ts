@@ -345,6 +345,33 @@ describe('admin games and mail', () => {
     expect(await detail.json()).toEqual({ message });
   });
 
+  it('refuses mail reads and writes when the signed-in admin has changed', async () => {
+    const { app, call, deps } = await seededApp();
+    const message = {
+      id: 'm-other-admin',
+      to: X.admin2.email,
+      subject: 'Account mail',
+      text: 'Private message',
+      createdAt: NOW,
+    };
+    deps.db.insert(schema.mailOutbox).values(message).run();
+    const headers = { ...asUser(X.admin2.userId), 'x-ogm-expected-user-id': X.admin.userId };
+
+    for (const [method, path] of [
+      ['GET', '/mail'],
+      ['GET', `/mail/${message.id}`],
+      ['POST', `/mail/${message.id}/opened`],
+    ] as const) {
+      const response = await app.request(`/api/v1/admin${path}`, { method, headers });
+      expect(response.status, path).toBe(409);
+      expect(await response.json()).toEqual({ error: 'admin_account_changed' });
+      if (method === 'GET') expect(response.headers.get('Cache-Control')).toBe('private, no-store');
+    }
+
+    const detail = await call(X.admin2, 'GET', `/mail/${message.id}`);
+    expect(await detail.json()).toEqual({ message: { ...message, openedAt: null } });
+  });
+
   // An admin reads mail by address (core#2272): their own, non-admin accounts' and unclaimed invitees', never another
   // admin's sign-in links or those of an account someone merely invited.
   it('never shows sign-in mail an admin may not read', async () => {
