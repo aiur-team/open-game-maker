@@ -3,6 +3,7 @@ import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, 
 import type { ActionFrame } from '@ogm/contracts/input';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import { BridgeError, openGameBridge } from '@ogm/iframe-bridge';
+import { readOfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { createArenaSession } from './arena-session.js';
 import { EventRing } from './events.js';
@@ -92,12 +93,14 @@ function readyManifest<D, S>(
 
 export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions = {}): Promise<Runtime<D, S>> {
   const configuredHostOrigin = options.hostOrigin ?? module.manifest.hostOrigin;
+  const offline = readOfflineFrameIdentity();
   setMenuControlInputs(module.manifest.inputs);
-  const hostOrigin = configuredHostOrigin ? canonicalOrigin(configuredHostOrigin) : originFromDocument();
+  const hostOrigin =
+    offline?.hostOrigin ?? (configuredHostOrigin ? canonicalOrigin(configuredHostOrigin) : originFromDocument());
   const marks: [string, number][] = [['start', markNow()]];
   const queued: HostToGame[] = [];
   const events = new EventRing();
-  const runtimeState: { current?: RuntimeImpl<D, S> } = {};
+  const runtimeState: { current?: RuntimeImpl<D, S>; host?: SdkHostApi } = {};
   const saveMachineState: { current?: SaveMachine<S> } = {};
   let flushSuspend: SaveMachine<S>['suspend'] | undefined;
   let awaitingStartupSave = false;
@@ -138,15 +141,16 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     rejectHello = reject;
   });
 
-  const send: SendEnvelope = (type, payload, replyTo) => {
+  const send: SendEnvelope = (type, payload, replyTo, id) => {
     const envelope: Envelope<string, unknown> = {
       v: 1,
-      id: `sdk-${++nextId}`,
+      id: id ?? `sdk-${++nextId}`,
       t: type,
       payload,
       ...(replyTo ? { replyTo } : {}),
     };
     bridge.send(envelope);
+    return envelope.id;
   };
 
   const handleIncoming = (raw: Envelope<string, unknown>) => {
@@ -158,6 +162,11 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       resolveHello(envelope);
       return;
     }
+    // A game can choose its player name during mount, before it has a runtime or sends ready.
+    if (envelope.t === 'host.textEntry.result') {
+      runtimeState.host?.closeTextEntry(envelope.replyTo, envelope.payload.value);
+      return;
+    }
     if (runtimeState.current) dispatchRuntime(envelope);
     // Mounting may outlast the suspend deadline. Preserve the stored slot until a runtime can save.
     else if (envelope.t === 'lifecycle.suspend') send('lifecycle.suspend.ack', {}, envelope.id);
@@ -166,6 +175,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
 
   const bridge = openGameBridge({
     hostOrigin,
+    ...(offline ? { offlineNonce: offline.nonce } : {}),
     validate: (raw) => {
       const parsed = hostToGameSchema.safeParse(raw);
       return parsed.success ? parsed.data : null;
@@ -224,10 +234,20 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       ? installFaultRelay(window, (fault) => send('fault', fault))
       : () => undefined;
   const rng = runtimeRng();
-  const host = new SdkHostApi(send, (kind, payload) => events.push(++eventCursor, kind, payload), rng);
+  const refreshLocalInputHold = (): void => {
+    if (runtimeState.current) syncLocalInputHold(runtimeState.current);
+  };
+  const host = new SdkHostApi(
+    send,
+    (kind, payload) => events.push(++eventCursor, kind, payload),
+    rng,
+    refreshLocalInputHold,
+  );
+  runtimeState.host = host;
   const designState: { current?: D } = {};
   const syncLocalInputHold = (runtime: RuntimeImpl<D, S>) => {
-    runtime.setLocalInputHeld(arena.inputHeld || reportInputHeld, arena.inputHeld);
+    const holdAllPlayers = arena.inputHeld || host.textEntryActive;
+    runtime.setLocalInputHeld(reportInputHeld || holdAllPlayers, holdAllPlayers);
   };
   const arena = createArenaSession<D, S>({
     getManifest: () => module.manifest,
@@ -261,7 +281,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     onRestored: invalidateSaveThumbnail,
   });
   try {
-    host.setCapabilities(hello.payload.capabilities);
+    const capabilities = hello.payload.capabilities;
+    host.setCapabilities(
+      replayMode ? capabilities.filter((capability) => capability !== 'host.textEntry') : capabilities,
+    );
     const initialDesign = module.designSchema.parse({});
     designState.current = structuredClone(initialDesign);
     const scenario = startScenario(module, typeof location === 'undefined' ? '' : location.search);
@@ -292,6 +315,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     runtime.addCleanup(installQa(instance));
     runtime.setLocalPlayerIndex(hello.payload.playerIndex);
     runtimeState.current = runtime;
+    if (host.textEntryActive) refreshLocalInputHold();
     runtime.addCleanup(() => {
       cancelPausePreparation?.();
       if (networkResumeTimer !== undefined) clearTimeout(networkResumeTimer);
@@ -471,7 +495,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     }
     try {
       if (runtimeState.current) runtimeState.current.dispose();
-      else bridge.close();
+      else {
+        host.dispose();
+        bridge.close();
+      }
     } catch {
       // Teardown is best-effort on a failed boot; preserve the boot error.
     }
@@ -576,6 +603,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
           host.closeRunOptions(envelope.payload.play);
           return;
         case 'navigation.menuResume':
+          if (host.textEntryActive) return;
           menuResumePending = true;
           if (!lifecyclePaused && !networkPaused && !arena.needsRecovery && !cancelPausePreparation)
             deliverMenuResume();
@@ -719,29 +747,25 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             envelope.id,
           );
           return;
-        case 'input.frame':
-          if (
-            (arena.inputHeld || (reportInputHeld && envelope.payload.playerIndex === active.localPlayerIndex)) &&
-            envelope.payload.source !== 'network'
-          ) {
-            if (replayEnabled && !replayMode)
-              send('replay.input', {
-                tick: active.clock.tick,
-                frame: { ...(envelope.payload as ActionFrame), tick: active.clock.tick },
-                applied: false,
-              });
-            return;
-          }
+        case 'input.frame': {
+          const frame = envelope.payload as ActionFrame;
+          const local = frame.source !== 'network';
+          const heldForEditor =
+            local && (arena.inputHeld || (reportInputHeld && frame.playerIndex === active.localPlayerIndex));
           // Paused means the host's own dialog has the controls: game menus only note what is held.
-          deliverMenuFrame(envelope.payload as ActionFrame, !active.clock.paused);
-          if (replayEnabled && !replayMode && active.clock.paused)
+          if (!heldForEditor || host.textEntryActive)
+            deliverMenuFrame(frame, !active.clock.paused && !host.textEntryActive);
+          // A menu action can open text entry synchronously while handling this very frame.
+          const held = heldForEditor || (local && host.textEntryActive);
+          if (replayEnabled && !replayMode && (held || active.clock.paused))
             send('replay.input', {
               tick: active.clock.tick,
-              frame: { ...(envelope.payload as ActionFrame), tick: active.clock.tick },
+              frame: { ...frame, tick: active.clock.tick },
               applied: false,
             });
-          active.acceptHostFrame(envelope.payload as ActionFrame);
+          if (!held) active.acceptHostFrame(frame);
           return;
+        }
         case 'viewport':
           host.updateViewport(envelope.payload as Viewport);
           return;

@@ -5,9 +5,10 @@ description: Load for any game HUD, menu, title/won/lost screen, prompt, toast o
 
 # Game Maker UI and HUD
 
-Design and build screens or reusable UI through `gm-design-loop` (mock → prototype → implement). OGM's own app chrome
-is `gm-glass`, not this skill.
+Use `gm-design-loop` (mock → prototype → implement) for game screens and reusable UI, and `gm-glass` for OGM app chrome.
 Follow the [gallery packaging and asset rules](../gm-design-implement/SKILL.md).
+
+For core UI, the [source size gate](https://github.com/its-everdred/open-game-maker/blob/main/scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
 
 ## Two HUDs
 
@@ -98,7 +99,6 @@ frozen game; the others are the game's, and each needs a clear way forward (star
 Look at every still: no clipped text, nothing under a notch, the centre clear, and the reserved corners empty.
 `gm run` and `gm test` stills show the game alone, so an empty corner is the check. Host stills are off: after publish,
 capture prod's buttons with `gm qa play-check`; on exit 75 twice, post the Play link and design image. Then gm-verify.
-
 On the hosted build, the gm-qa journey `games/<name>/qa/journeys/hud-clear.json` reaches title, play, and a round end on
 a phone with the on-screen buttons showing, and asks at each step whether a button covers the HUD, the player, or a goal
 (Blobs' is in gm-qa's `journeys/blobs/`). Name the devices and screens it passed on; a won or lost screen it did not reach

@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const repo = join(dirname(fileURLToPath(import.meta.url)), '../../..');
 const out = join(repo, 'docs/design/ui-library-audit.md');
-const LIBRARY_DIR = 'apps/web/src/components/glass/';
+export const LIBRARY_DIRECTORIES = ['apps/web/src/components/glass/', 'packages/host/src/components/glass/'];
 
 export const SURFACES = [
   { name: 'Web app', root: 'apps/web/src', ext: /\.tsx$/ },
@@ -99,7 +99,7 @@ export function scan() {
     for (const path of walk(join(repo, surface.root)).sort()) {
       const file = relative(repo, path);
       if (!surface.ext.test(file) || /\.(test|spec)\.|\/test\/|\.d\.ts$/.test(file)) continue;
-      if (file.startsWith(LIBRARY_DIR)) continue;
+      if (LIBRARY_DIRECTORIES.some((directory) => file.startsWith(directory))) continue;
       readFileSync(path, 'utf8')
         .split('\n')
         .forEach((text, index) => {

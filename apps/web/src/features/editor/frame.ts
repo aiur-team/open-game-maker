@@ -210,6 +210,36 @@ export type MountGameFrameOptions = {
   onAudioStart?(): void;
 };
 
+function startupTimer(isPaused: () => boolean) {
+  let pending: { callback: () => void; timeout: number } | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const stop = () => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+  };
+  const refresh = () => {
+    stop();
+    if (!pending || isPaused()) return;
+    const { callback, timeout } = pending;
+    timer = setTimeout(() => {
+      timer = undefined;
+      pending = undefined;
+      callback();
+    }, timeout);
+  };
+  return {
+    refresh,
+    arm(callback: () => void, timeout: number) {
+      pending = { callback, timeout };
+      refresh();
+    },
+    clear() {
+      pending = undefined;
+      stop();
+    },
+  };
+}
+
 export function mountGameFrame(options: MountGameFrameOptions): GameFrameController {
   const trustedOrigin = new URL(options.gamesOrigin).origin;
   const hostAudio = hostOwnsGameAudio();
@@ -255,8 +285,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   };
   let loadObserved = false;
   let loadTerminal = false;
-  let loadStallTimer: ReturnType<typeof setTimeout> | undefined;
-  let firstFrameTimer: ReturnType<typeof setTimeout> | undefined;
+  let textEntryOpen = false;
+  const loadStallTimer = startupTimer(() => textEntryOpen);
+  const firstFrameTimer = startupTimer(() => textEntryOpen);
   let expectsFirstFrame = false;
   let lastLoadProgress: GameLoadProgress | undefined;
   const mountedAt = performance.now();
@@ -288,20 +319,18 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
 
   const snapshot = (): GameFrameState => ({ ...current, dropped: frame.bridge.dropped + wrongOriginDrops });
   const publish = () => options.onState?.(snapshot());
-  const clearLoadStall = () => {
-    if (loadStallTimer !== undefined) clearTimeout(loadStallTimer);
-    loadStallTimer = undefined;
-  };
-  const clearFirstFrameTimer = () => {
-    if (firstFrameTimer !== undefined) clearTimeout(firstFrameTimer);
-    firstFrameTimer = undefined;
+  const handleTextEntryChange = (open: boolean) => {
+    if (disposed || textEntryOpen === open) return;
+    textEntryOpen = open;
+    loadStallTimer.refresh();
+    firstFrameTimer.refresh();
   };
   const armFirstFrameTimer = (timeoutMs = 20_000) => {
-    clearFirstFrameTimer();
+    firstFrameTimer.clear();
     if (!expectsFirstFrame || current.firstFrame || disposed) return;
-    firstFrameTimer = setTimeout(() => {
+    firstFrameTimer.arm(() => {
       if (disposed || current.firstFrame || current.bridgeState === 'error') return;
-      clearLoadStall();
+      loadStallTimer.clear();
       current = { ...current, bridgeState: 'error', error: 'first-frame-stalled', errorCode: 'first-frame-stalled' };
       publish();
     }, timeoutMs);
@@ -309,7 +338,6 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
   const stallLoad = () => {
     if (disposed || loadTerminal || lastLoadProgress === undefined) return;
     loadTerminal = true;
-    clearLoadStall();
     current = { ...current, bridgeState: 'error', error: 'load-stalled', errorCode: 'load-stalled' };
     publish();
     options.onLoadStalled?.({
@@ -330,7 +358,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       current = { ...current, bridgeState: 'ready', error: undefined, errorCode: undefined };
     }
     if (event.t === 'load.frame') {
-      clearFirstFrameTimer();
+      firstFrameTimer.clear();
       current = { ...current, firstFrame: true };
       publish();
       return;
@@ -338,9 +366,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     if (loadTerminal) return;
     if (event.t === 'load.done') {
       loadObserved = true;
-      clearFirstFrameTimer();
+      firstFrameTimer.clear();
       loadTerminal = true;
-      clearLoadStall();
+      loadStallTimer.clear();
       const load = current.load ?? { phase: 'ready' as const, loaded: 0, total: 0, done: false };
       current = {
         ...current,
@@ -355,10 +383,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     }
     if (event.payload.phase === 'stream') return;
     loadObserved = true;
-    clearFirstFrameTimer();
+    firstFrameTimer.clear();
     lastLoadProgress = event.payload;
-    clearLoadStall();
-    loadStallTimer = setTimeout(stallLoad, 20_000);
+    loadStallTimer.arm(stallLoad, 20_000);
     current = {
       ...current,
       load: {
@@ -510,8 +537,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
               startupWrites.length = 0;
               startupWriteWindow = false;
               if (options.failStartupOnRestoreError) {
-                clearLoadStall();
-                clearFirstFrameTimer();
+                loadStallTimer.clear();
+                firstFrameTimer.clear();
                 publish();
               }
               options.onStartupRestoreError?.(error);
@@ -525,6 +552,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           });
       },
       onLoad: handleLoad,
+      onTextEntryChange: handleTextEntryChange,
       onSaveWrite: options.onSaveWrite,
       onEvent: options.onEvent,
       onFault: options.onFault,
@@ -567,8 +595,8 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
           for (const callback of saveLoadErrors) callback(failure.message);
           return;
         }
-        clearLoadStall();
-        clearFirstFrameTimer();
+        loadStallTimer.clear();
+        firstFrameTimer.clear();
         current = { ...current, bridgeState: 'error', error: failure.message, errorCode: failure.code };
         publish();
       },
@@ -919,9 +947,9 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
     dispose: () => {
       if (disposed) return;
       disposed = true;
+      loadStallTimer.clear();
+      firstFrameTimer.clear();
       stopGamepadStart?.();
-      clearLoadStall();
-      clearFirstFrameTimer();
       saveLoadErrors.clear();
       arenaErrors.clear();
       window.removeEventListener('message', observeOrigin);
