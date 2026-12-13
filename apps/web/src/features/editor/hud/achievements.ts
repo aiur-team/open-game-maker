@@ -7,14 +7,11 @@ export function handleGameEvent(
   payload: unknown,
   build: 'draft' | 'published',
   toast: (message: string) => void,
-  persist?: (update: AchievementUpdate) => void,
 ): void {
   if (kind !== 'achievement') return;
   const title = achievementTitle(payload);
-  if (title !== undefined) toast(build === 'draft' ? `${title} (test)` : title);
-  if (build !== 'published' || !persist) return;
-  const update = achievementUpdate(payload);
-  if (update !== undefined) persist(update);
+  if (title === undefined) return;
+  toast(build === 'draft' ? `${title} (test)` : title);
 }
 
 function achievementTitle(payload: unknown): string | undefined {
@@ -25,7 +22,7 @@ function achievementTitle(payload: unknown): string | undefined {
   return typeof value === 'string' && value.trim() !== '' ? value.trim() : undefined;
 }
 
-function achievementUpdate(payload: unknown): AchievementUpdate | undefined {
+export function parseAchievementUpdate(payload: unknown): AchievementUpdate | undefined {
   const event = typeof payload === 'string' ? { key: payload } : payload;
   if (typeof event !== 'object' || event === null || Array.isArray(event)) return undefined;
   const { op, key, value } = event as Record<string, unknown>;

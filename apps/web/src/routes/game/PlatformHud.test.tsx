@@ -49,7 +49,6 @@ async function openSettingsSection(name: string) {
 afterEach(() => {
   cleanup();
   document.body.replaceChildren();
-  vi.unstubAllGlobals();
 });
 
 describe('PlatformHud', () => {
@@ -851,14 +850,11 @@ describe('PlatformHud', () => {
   it('forwards safe settings and emits draft-only achievement copy', () => {
     const test = frameHarness();
     const toast = vi.fn();
-    const fetch = vi.fn();
-    vi.stubGlobal('fetch', fetch);
     render(
       <PlatformHud
         build="draft"
         frame={test.frame}
         gameId="game"
-        achievementReleaseId="release-1"
         paused={false}
         saveContext={saveContext}
         saves={false}
@@ -878,50 +874,8 @@ describe('PlatformHud', () => {
       shakeStrength: 1,
       effectIntensity: 1,
     });
-    test.event('achievement', { op: 'award', key: 'open-crypt', title: 'Opened the crypt' });
+    test.event('achievement', { title: 'Opened the crypt' });
     expect(toast).toHaveBeenCalledWith('Opened the crypt (test)');
-    expect(fetch).not.toHaveBeenCalled();
-  });
-
-  it('posts published award and progress events with the host release id', () => {
-    const test = frameHarness();
-    const fetch = vi.fn().mockImplementation(() => Promise.resolve(Response.json({ newlyAwarded: true })));
-    vi.stubGlobal('fetch', fetch);
-    render(
-      <PlatformHud
-        build="published"
-        frame={test.frame}
-        gameId="game/id"
-        achievementReleaseId="release-1"
-        paused={false}
-        saveContext={saveContext}
-        saves={false}
-        toast={vi.fn()}
-        onResume={vi.fn()}
-      />,
-    );
-
-    test.event('achievement', { op: 'award', key: 'open-crypt', releaseId: 'untrusted-release' });
-    test.event('achievement', { op: 'progress', key: 'find-keys', value: 2 });
-
-    expect(fetch).toHaveBeenNthCalledWith(
-      1,
-      '/api/v1/games/game%2Fid/achievements/award',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        body: JSON.stringify({ key: 'open-crypt', releaseId: 'release-1' }),
-      }),
-    );
-    expect(fetch).toHaveBeenNthCalledWith(
-      2,
-      '/api/v1/games/game%2Fid/achievements/progress',
-      expect.objectContaining({
-        method: 'POST',
-        credentials: 'include',
-        body: JSON.stringify({ key: 'find-keys', value: 2, releaseId: 'release-1' }),
-      }),
-    );
   });
 
   it('shows exact-build credits from pause settings, including private packs without a download action', async () => {

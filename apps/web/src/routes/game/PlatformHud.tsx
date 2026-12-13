@@ -18,7 +18,6 @@ import {
 } from '../../features/editor/api';
 import type { GameFrameController } from '../../features/editor/frame';
 import { handleGameEvent } from '../../features/editor/hud/achievements';
-import { persistAchievement, type AchievementUpdate } from '../../features/editor/hud/achievements-api';
 import {
   saveSlotLabel,
   saveSlotLoadable,
@@ -58,7 +57,6 @@ type PlatformHudProps = {
   build: 'draft' | 'published';
   frame: GameFrameController;
   gameId: string;
-  achievementReleaseId?: string;
   gameTitle?: string;
   actions?: GameManifest['inputs']['actions'];
   controlBindings?: GameManifest['controlBindings'];
@@ -147,7 +145,6 @@ export function PlatformHud({
   build,
   frame,
   gameId,
-  achievementReleaseId,
   gameTitle,
   actions,
   controlBindings,
@@ -305,12 +302,7 @@ export function PlatformHud({
               .catch(() => toast('Save failed'));
           })
         : () => undefined;
-    const persist = achievementReleaseId
-      ? (update: AchievementUpdate) => {
-          void persistAchievement(gameId, achievementReleaseId, update).catch(() => undefined);
-        }
-      : undefined;
-    const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast, persist));
+    const stopEvent = frame.onEvent((kind, payload) => handleGameEvent(kind, payload, build, toast));
     const stopLoadError = frame.onSaveLoadError(() => toast('Load failed'));
     return () => {
       active = false;
@@ -319,7 +311,6 @@ export function PlatformHud({
       stopLoadError();
     };
   }, [
-    achievementReleaseId,
     build,
     frame,
     gameId,
