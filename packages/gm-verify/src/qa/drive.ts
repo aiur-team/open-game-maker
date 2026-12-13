@@ -35,6 +35,12 @@ export type DriveResult = {
 
 export const DRIVE_RESULT = 'journey-result.json';
 
+function writeDriveResult(dir: string, result: DriveResult): DriveResult {
+  const safe = redactCapabilities(result);
+  writeFileSync(join(dir, DRIVE_RESULT), `${JSON.stringify(safe, null, 2)}\n`);
+  return safe;
+}
+
 /**
  * Plays a journey against the build in real time with real input, recording the page. Writes stills, `journey.mp4`,
  * `journey.gif` and `journey-result.json` into `<outDir>/<journey name>/`; any failed step fails the journey.
@@ -58,7 +64,29 @@ export async function driveJourney(
   const videoDir = join(dir, '.video');
   rmSync(join(dir, DRIVE_RESULT), { force: true });
   const profile = journey.profile ? profileById(journey.profile) : undefined;
-  if (journey.profile && !profile) throw new Error(`unknown input profile ${journey.profile}`);
+  if (journey.profile && !profile) {
+    mkdirSync(dir, { recursive: true });
+    return writeDriveResult(dir, {
+      journey: journey.name,
+      url,
+      viewport,
+      profile: journey.profile,
+      verdict: 'fail',
+      steps: [
+        {
+          index: 0,
+          step: 'resolve input profile',
+          ok: false,
+          ms: 0,
+          error: `unknown input profile ${journey.profile}`,
+        },
+      ],
+      skipped: journey.steps.length,
+      console: [],
+      clip: null,
+      unchecked: [],
+    });
+  }
   const contextOptions = { ...VIEWPORTS[viewport], ...(profile ? profileContext(profile) : {}) };
   mkdirSync(videoDir, { recursive: true });
   const size = recordSize(contextOptions.viewport);
@@ -168,7 +196,5 @@ export async function driveJourney(
     unchecked,
     ...(roundTrip ? { saveRoundTrip: roundTrip } : {}),
   };
-  const safe = redactCapabilities(result);
-  writeFileSync(join(dir, DRIVE_RESULT), `${JSON.stringify(safe, null, 2)}\n`);
-  return safe;
+  return writeDriveResult(dir, result);
 }

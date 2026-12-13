@@ -12,7 +12,7 @@
 .chat-thread{flex:1;min-height:0;overflow:hidden;padding:4px 14px 10px;justify-content:flex-end}
 .chat-foot{position:relative;padding:0 10px 12px}
 .chat .msg.me,.chat-sheet .msg.me{background:var(--gloss),var(--blue);color:var(--dark)}
-.chat .msg.a,.chat-sheet .msg.a{background:var(--gloss),rgba(57,54,67,.85)}
+.chat .msg.a,.chat-sheet .msg.a{background:var(--gloss),var(--card-fill-strong)}
 
 /* composer */
 .cwrap{position:relative;font:600 15px/1.35 var(--body);color:var(--ink)}
@@ -41,8 +41,8 @@
 .cwrap .orb.sm.vx:not(.on){width:0}
 .cwrap .vx.on{width:40px;margin-left:0;opacity:1;transform:none;pointer-events:auto;border-width:1px}
 .cwrap .orb.mic.on{background:var(--gloss),var(--blue);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 18px -2px var(--blue)}
-.cwrap .orb.mic.muted{background:var(--gloss),rgba(57,54,67,.7);color:var(--red)}
-.cwrap .orb.live[aria-pressed="false"]{background:var(--gloss),color-mix(in srgb,var(--purple) 26%,rgba(57,54,67,.7));color:var(--purple)}
+.cwrap .orb.mic.muted{background:var(--gloss),var(--card-fill-strong);color:var(--red)}
+.cwrap .orb.live[aria-pressed="false"]{background:var(--gloss),color-mix(in srgb,var(--purple) 26%,var(--card-fill-strong));color:var(--purple)}
 .cwrap .orb.live[aria-pressed="true"]{background:var(--gloss),var(--purple);color:var(--dark);box-shadow:inset 0 1px 0 rgba(255,255,255,.6),0 0 20px -2px var(--purple)}
 .ctext{min-height:66px;max-height:110px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;padding:8px 10px 2px;
   font:600 16px/1.4 var(--body);color:var(--ink)}
@@ -59,9 +59,22 @@
 /* asset chips above the input */
 .chips{display:flex;flex-wrap:wrap;gap:6px;padding:4px 4px 0}
 .chip{position:relative;display:inline-flex;align-items:center;gap:6px;height:32px;padding:0 4px;border-radius:16px;max-width:100%;
-  background:var(--gloss),color-mix(in srgb,var(--blue) 18%,rgba(57,54,67,.85));box-shadow:0 2px 8px rgba(0,0,0,.2);font:700 13px/1 var(--body);color:var(--ink)}
+  background:var(--gloss),color-mix(in srgb,var(--blue) 18%,var(--card-fill-strong));box-shadow:0 2px 8px rgba(0,0,0,.2);font:700 13px/1 var(--body);color:var(--ink)}
 .chip::after{content:'';position:absolute;inset:-1px;padding:1px;border-radius:inherit;pointer-events:none;background:var(--rim-grad,rgba(116,200,237,.5));
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0)}
 .chip img{width:24px;height:24px;border-radius:7px;object-fit:contain;background:#1a1824}
 .chip span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .chip button{width:24px;height:24px;border:0;border-radius:12px;background:transparent;color:var(--muted);display:grid;place-items:center;padding:0}
+
+/* cost estimate (core #2622): Minerals range beside Send once there is text; orange with a line above the field when it
+   is more than what is left. Wave 9 (Kevin 2026-12-12): on a card the estimate is pills at its top right, in line with the
+   card's title (.ask-hd, .cost-pills); over the balance a warning pill with what is left sits left of the estimate. */
+.crow .cost,.cost-pills .cost{flex:none;display:inline-flex;align-items:center;gap:4px;height:32px;padding:0 10px 0 6px;border-radius:16px;background:rgba(15,14,22,.45);
+  font:800 13px/1 var(--body);font-variant-numeric:tabular-nums;color:var(--ink-2);white-space:nowrap}
+.crow .cost img,.cost-over img,.cost-pills .cost img{width:18px;height:18px;object-fit:contain}
+.crow .cost.over,.cost-pills .cost.over,.cost-pills .cost.warn{color:var(--orange);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--orange) 60%,transparent)}
+.cost-over{display:flex;align-items:center;gap:6px;padding:6px 10px 2px;font:700 13px/1.3 var(--body);color:var(--orange)}
+.ask-hd{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:28px;margin-right:-6px}
+.cost-pills{display:flex;align-items:center;gap:6px;flex:none}
+.cost-pills .cost{height:28px}
+.cost-pills .cost.warn{padding:0 10px 0 8px}
