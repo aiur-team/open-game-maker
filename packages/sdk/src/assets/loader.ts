@@ -57,6 +57,7 @@ const TIER_CHAINS = {
   desktop: ['desktop', '*'],
   mobile: ['mobile', 'desktop', '*'],
   low: ['low', 'mobile', 'desktop', '*'],
+  mini: ['mini', '*'],
 } as const satisfies Record<Tier, readonly (Tier | '*')[]>;
 
 function absoluteUrl(url: string): string {
