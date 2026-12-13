@@ -13,7 +13,14 @@ import {
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
 import { buildIndex, INDEX_PATH, loadIdIndex, writeIndex } from '../src/index.js';
-import { buildInfo, identityOf, publishedCardStamp, readPublishedCards, writeIdIndex } from '../src/id-index.js';
+import {
+  buildInfo,
+  identityOf,
+  PUBLISHED_CARD_FORMAT,
+  publishedCardStamp,
+  readPublishedCards,
+  writeIdIndex,
+} from '../src/id-index.js';
 import { writeIndexJson } from '../src/index-json.js';
 import { libraryCopy } from './helpers.js';
 
@@ -46,7 +53,7 @@ describe('ID index', () => {
       const incomplete = join(root, 'index/incomplete.sqlite');
       const partial = new DatabaseSync(incomplete);
       partial.exec(
-        "CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES ('publishedFormat', '2')",
+        `CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT); INSERT INTO meta VALUES ('publishedFormat', '${PUBLISHED_CARD_FORMAT}')`,
       );
       partial.close();
       renameSync(incomplete, join(root, 'index/cards.ids.sqlite'));

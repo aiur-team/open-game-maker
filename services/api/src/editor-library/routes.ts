@@ -4,10 +4,9 @@ import { extname } from 'node:path';
 import { Hono, type Context } from 'hono';
 import sharp from 'sharp';
 
-import { editorLibrary, packOf, type LibrarySource } from '@ogm/asset-cards';
-import { publishedCardStamp, readPublishedCards } from '@ogm/asset-cards/id-lookup';
+import { packOf, type LibrarySource } from '@ogm/asset-cards';
+import { publishedCardStamp, readPublishedLibrary } from '@ogm/asset-cards/id-lookup';
 import { loadEnv } from '@ogm/config';
-import type { EditorLibrary } from '@ogm/contracts';
 
 import { HttpError } from '../app/errors.js';
 import type { ApiBindings } from '../app/types.js';
@@ -26,7 +25,7 @@ const THUMB_CACHE = 4000;
 /** Pieces are at most a few hundred pixels a side; anything far bigger is not a thumbnail. */
 const MAX_THUMB_PIXELS = 4096 * 4096;
 
-type Built = { library: EditorLibrary; thumbs: Map<string, string> };
+type Built = { json: string; thumbs: Map<string, string> };
 
 /**
  * The map maker's asset library (#1210): the game's style set and the packs it uses, read from the card catalog.
@@ -63,9 +62,9 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
         } catch {
           throw new HttpError(404, 'editor_library_unavailable');
         }
-        const index = await readPublishedCards(assetsRoot, { editor: source });
-        if (!index) throw new HttpError(503, 'editor_library_unavailable');
-        return editorLibrary(index, source);
+        const built = await readPublishedLibrary(assetsRoot, source);
+        if (!built) throw new HttpError(503, 'editor_library_unavailable');
+        return { json: JSON.stringify(built.library), thumbs: built.thumbs };
       })(),
     };
     cache.set(key, next);
@@ -77,9 +76,8 @@ export function editorLibraryRoutes(assetsRoot?: string): Hono<ApiBindings> {
 
   return new Hono<ApiBindings>()
     .get('/games/:gameId/editor/library', async (c) => {
-      const { library } = await libraryFor(c);
-      c.header('Cache-Control', 'private, max-age=300');
-      return c.json(library);
+      const { json } = await libraryFor(c);
+      return c.body(json, 200, { 'Cache-Control': 'private, max-age=300', 'Content-Type': 'application/json' });
     })
     .get('/games/:gameId/editor/library/thumb', async (c) => {
       const { thumbs } = await libraryFor(c);

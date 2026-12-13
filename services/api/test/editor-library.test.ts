@@ -1,10 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import sharp from 'sharp';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildIndex, cardFiles, INDEX_PATH, loadIndex, readIndexJson, writeIndex } from '@ogm/asset-cards';
+import { ID_INDEX_PATH } from '@ogm/asset-cards/id-lookup';
 import { schema } from '@ogm/db';
 
 import { createApp } from '../src/app/app.js';
@@ -256,6 +258,34 @@ describe('map maker asset library', () => {
     expect.soft(cardFiles).not.toHaveBeenCalled();
     expect.soft(loadIndex).not.toHaveBeenCalled();
     expect.soft(readIndexJson).not.toHaveBeenCalled();
+  });
+
+  it('builds a fresh style-set and pack library without hydrating full card payloads', async () => {
+    const { checkout, assets } = await fixture();
+    const db = new DatabaseSync(join(assets, ID_INDEX_PATH));
+    try {
+      db.exec('DELETE FROM payloads');
+    } finally {
+      db.close();
+    }
+    const app = appWith(checkout, assets);
+    const headers = asUser(ids.creator);
+
+    const response = await app.request(libraryUrl, { headers });
+    expect(response.status).toBe(200);
+    const library = await response.json();
+    expect(library.set).toBe('iso-set');
+    expect(library.items.map((item: { id: string }) => item.id)).toEqual([
+      fenceId,
+      't1:rural/tiles/escape@1',
+      't1:rural/tiles/tree-z1@1',
+      't1:farm/props/crate@1',
+    ]);
+    expect(library.packs).toEqual([
+      { id: 'farm', label: 'Farm Décor' },
+      { id: 'rural', label: 'Rural' },
+    ]);
+    expect((await app.request(thumbUrl(fenceId), { headers })).status).toBe(200);
   });
 
   it('serves a thumbnail only by a card id in the library, and never a file outside the asset root', async () => {

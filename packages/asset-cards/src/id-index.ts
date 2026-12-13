@@ -8,7 +8,7 @@ import { isAtlasSpriteId } from './atlas-identity.js';
 import { packOf } from './families.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
 import { changedPacks, packChanged, type LibraryStamps } from './index-stamps.js';
-import { statusAllowed } from './search.js';
+import { editorPiece } from './library.js';
 import type { CardIndex, ResolvedCard } from './types.js';
 
 /**
@@ -18,7 +18,7 @@ import type { CardIndex, ResolvedCard } from './types.js';
  */
 export const ID_INDEX_PATH = join('index', 'cards.ids.sqlite');
 const FORMAT = '2';
-export const PUBLISHED_CARD_FORMAT = '2';
+export const PUBLISHED_CARD_FORMAT = '3';
 
 export type Identity = { dev: number; ino: number; size: number; mtimeMs: number; ctimeMs: number };
 export type CardSource = { path: string; digest: string };
@@ -55,10 +55,9 @@ type SidecarRow = [
   offset: number,
   length: number,
   path: string,
-  editorPack: string | null,
-  editorSet: string | null,
   collectionPack: string | null,
   sourceDigest: string,
+  editor: [pack: string, set: string | null, data: string] | null,
 ];
 
 /** Self-contained so the writer worker can run its source text. */
@@ -82,19 +81,21 @@ function writeSidecarFile(
     db.exec(`PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;
       CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT NOT NULL) WITHOUT ROWID;
       CREATE TABLE cards (position INTEGER PRIMARY KEY, id TEXT NOT NULL, offset INTEGER NOT NULL,
-        length INTEGER NOT NULL, path TEXT NOT NULL, editor_pack TEXT, editor_set TEXT, collection_pack TEXT,
+        length INTEGER NOT NULL, path TEXT NOT NULL, collection_pack TEXT,
         source_digest TEXT NOT NULL);
       CREATE TABLE payloads (position INTEGER PRIMARY KEY, data BLOB NOT NULL);
+      CREATE TABLE editor_pieces (position INTEGER PRIMARY KEY, pack TEXT NOT NULL, style_set TEXT, data TEXT NOT NULL);
       CREATE TABLE public_thumbs (hash TEXT PRIMARY KEY) WITHOUT ROWID;
       BEGIN;`);
-    const card = db.prepare('INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const card = db.prepare('INSERT INTO cards VALUES (?, ?, ?, ?, ?, ?, ?)');
     const payload = db.prepare('INSERT INTO payloads VALUES (?, ?)');
+    const editorPiece = db.prepare('INSERT INTO editor_pieces VALUES (?, ?, ?, ?)');
     const bytes = Buffer.allocUnsafe(128 * 1024);
     let start = 0;
     let end = 0;
-    rows.forEach((row, position) => {
-      const [, offset, length] = row;
-      card.run(position, ...row);
+    rows.forEach(([id, offset, length, path, collectionPack, digest, editor], position) => {
+      card.run(position, id, offset, length, path, collectionPack, digest);
+      if (editor) editorPiece.run(position, ...editor);
       if (length > bytes.length) {
         const large = Buffer.allocUnsafe(length);
         if (fs.readSync(file, large, 0, length, offset) !== length) throw new Error('short card index read');
@@ -113,8 +114,8 @@ function writeSidecarFile(
     const thumb = db.prepare('INSERT OR IGNORE INTO public_thumbs VALUES (?)');
     for (const hash of publicThumbs) thumb.run(hash);
     db.exec(`CREATE INDEX cards_id ON cards (id, position);
-      CREATE INDEX cards_editor_pack ON cards (editor_pack) WHERE editor_pack IS NOT NULL;
-      CREATE INDEX cards_editor_set ON cards (editor_set) WHERE editor_set IS NOT NULL;
+      CREATE INDEX editor_pieces_pack ON editor_pieces (pack);
+      CREATE INDEX editor_pieces_set ON editor_pieces (style_set) WHERE style_set IS NOT NULL;
       CREATE INDEX cards_collection_pack ON cards (collection_pack) WHERE collection_pack IS NOT NULL;
       COMMIT;`);
     db.close();
@@ -203,21 +204,15 @@ export async function writeIdIndex(
         const rows = index.cards.slice(at, at + 4096).map((card, offset): SidecarRow => {
           const position = at + offset;
           const source = info.sources[position]!;
-          const pack = packOf(card.id) ?? null;
-          const editorCard =
-            card.card_type === 'asset' &&
-            (card.kind === 'sprite' || card.kind === 'model') &&
-            statusAllowed(card.kind, card.status) &&
-            card.resolved.rights.uses.includes('in-game');
+          const piece = editorPiece(card, index.collections);
           return [
             card.id,
             offsets[position]!.offset,
             offsets[position]!.length,
             source.path,
-            editorCard ? pack : null,
-            editorCard ? (card.resolved.set ?? null) : null,
-            card.card_type === 'collection' ? pack : null,
+            card.card_type === 'collection' ? (packOf(card.id) ?? null) : null,
             source.digest,
+            piece ? [piece.item.pack, piece.set ?? null, JSON.stringify(piece)] : null,
           ];
         });
         worker.postMessage({ rows });
@@ -240,8 +235,9 @@ export function openPublishedCardIndex(root: string): DatabaseSync | undefined {
     const header = JSON.parse(String(get.get('published')?.value)) as Partial<CardIndex>;
     if (header.version !== CARD_INDEX_VERSION || typeof header.built !== 'string' || typeof header.vocab !== 'string')
       throw new Error('Invalid card publication header');
-    db.prepare(`SELECT c.position, c.id, c.editor_pack, c.editor_set, c.collection_pack, c.path, c.source_digest, p.data
+    db.prepare(`SELECT c.position, c.id, c.collection_pack, c.path, c.source_digest, p.data
       FROM cards c JOIN payloads p USING (position) LIMIT 0`);
+    db.prepare('SELECT position, pack, style_set, data FROM editor_pieces LIMIT 0');
     db.prepare('SELECT hash FROM public_thumbs LIMIT 0');
     return db;
   } catch {
@@ -477,4 +473,9 @@ export async function loadIdIndex(root: string, ids: readonly string[]): Promise
   }
 }
 
-export { isPublishedPublicThumbnail, publishedCardStamp, readPublishedCards } from './published-cards.js';
+export {
+  isPublishedPublicThumbnail,
+  publishedCardStamp,
+  readPublishedCards,
+  readPublishedLibrary,
+} from './published-cards.js';

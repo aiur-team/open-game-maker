@@ -46,7 +46,7 @@ lock=${OGM_INDEX_LOCK:-$HOME/.local/state/ogm/index-rebuild.lock}
 publication_checker=$repo/packages/asset-cards/dist/check-index-publication.js
 
 # index | rebuild step | builder paths. Rebuild order follows the table: the card index's search snapshot reads catalog.json.
-card_builders='packages/asset-cards/src/build.ts packages/asset-cards/src/id-index.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-load.ts packages/asset-cards/src/catalog-scope.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs packages/gm-cli/src/commands/packs/index.ts'
+card_builders='packages/asset-cards/src/build.ts packages/asset-cards/src/id-index.ts packages/asset-cards/src/library.ts packages/asset-cards/src/catalog.ts packages/asset-cards/src/catalog-load.ts packages/asset-cards/src/catalog-scope.ts packages/asset-cards/src/catalog-snapshot.ts packages/asset-cards/scripts/build-index.mjs packages/gm-cli/src/commands/packs/index.ts'
 specs=(
   'catalog.json|catalog|scripts/assets/build_catalog.py'
   "index/cards.index.json|cards|$card_builders"

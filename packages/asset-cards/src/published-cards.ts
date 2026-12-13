@@ -5,7 +5,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { ATLAS_COLLECTION_ID, isAtlasSpriteId } from './atlas-identity.js';
 import { ID_INDEX_PATH, identityOf, openPublishedCardIndex, publishedSourcesMatch } from './id-index.js';
 import { CARD_INDEX_VERSION, INDEX_PATH } from './index-constants.js';
-import type { LibrarySource } from './library.js';
+import { libraryFromPieces, type EditorPiece, type LibrarySource } from './library.js';
 import type { CardIndex, ResolvedCard } from './types.js';
 
 type Publication = { db: DatabaseSync; stamp: string };
@@ -42,13 +42,12 @@ export async function publishedCardStamp(root: string): Promise<string | undefin
 
 type PublishedSelection = {
   ids?: readonly string[];
-  editor?: LibrarySource;
   collectionPacks?: readonly string[];
   /** Lock writes check the selected source files against this same generation. */
   requireCurrentSources?: boolean;
 };
 
-type Payload = { position: number; data: Uint8Array };
+type Payload = { data: Uint8Array };
 
 function parsePayload({ data }: Payload): ResolvedCard {
   return JSON.parse(Buffer.from(data.buffer, data.byteOffset, data.byteLength).toString('utf8')) as ResolvedCard;
@@ -87,26 +86,6 @@ export async function readPublishedCards(root: string, selection: PublishedSelec
       const card = byId(id);
       if (card) index.cards.push(card);
     }
-    if (selection.editor) {
-      const pieces = new Map<number, ResolvedCard>();
-      const add = async (rows: Iterable<unknown>) => {
-        for (const value of rows) {
-          const row = value as Payload;
-          if (pieces.has(row.position)) continue;
-          pieces.set(row.position, parsePayload(row));
-          if (pieces.size % 128 === 0) await new Promise<void>((next) => setImmediate(next));
-        }
-      };
-      if (selection.editor.set !== undefined) {
-        const rows = db.prepare(`SELECT c.position, p.data FROM cards c JOIN payloads p USING (position)
-          WHERE c.editor_set = ?`);
-        await add(rows.iterate(selection.editor.set));
-      }
-      const rows = db.prepare(`SELECT c.position, p.data FROM cards c JOIN payloads p USING (position)
-        WHERE c.editor_pack = ?`);
-      for (const pack of new Set(selection.editor.packs)) await add(rows.iterate(pack));
-      for (const [, card] of [...pieces].sort(([a], [b]) => a - b)) index.cards.push(card);
-    }
     for (const card of index.cards) {
       if (card.card_type === 'collection') collections.set(card.id, card);
       if (card.card_type !== 'asset' || !card.collection || collections.has(card.collection)) continue;
@@ -136,6 +115,29 @@ export async function readPublishedCards(root: string, selection: PublishedSelec
     if (selection.requireCurrentSources && (error as NodeJS.ErrnoException).code === 'ENOENT') return undefined;
     throw error;
   }
+}
+
+/** Editor requests read only preprojected, placeable pieces. Full card payloads can be much larger. */
+export async function readPublishedLibrary(root: string, source: LibrarySource) {
+  const db = (await publishedCards(root))?.db;
+  if (!db) return undefined;
+  const pieces = new Map<number, EditorPiece>();
+  const add = async (rows: Iterable<unknown>) => {
+    for (const value of rows) {
+      const { position, data } = value as { position: number; data: string };
+      if (pieces.has(position)) continue;
+      pieces.set(position, JSON.parse(data) as EditorPiece);
+      if (pieces.size % 512 === 0) await new Promise<void>((next) => setImmediate(next));
+    }
+  };
+  if (source.set !== undefined) {
+    const rows = db.prepare('SELECT position, data FROM editor_pieces WHERE style_set = ?');
+    await add(rows.iterate(source.set));
+  }
+  const rows = db.prepare('SELECT position, data FROM editor_pieces WHERE pack = ?');
+  for (const pack of new Set(source.packs)) await add(rows.iterate(pack));
+  const ordered = [...pieces].sort(([a], [b]) => a - b).map(([, piece]) => piece);
+  return libraryFromPieces(ordered, source.set);
 }
 
 export async function isPublishedPublicThumbnail(root: string, hash: string): Promise<boolean> {

@@ -77,8 +77,9 @@ require a sidecar for the current card JSON. Slot locks also verify the selected
 the publication. Run the updated `gm packs index` once when upgrading from older SQLite formats,
 before starting the API. Include `--import-previews` if the library serves imported thumbnail blobs. The host's
 `ogm-index-freshness rebuild` also updates both publications and preserves unchanged preview hashes.
-The ID sidecar stores card payloads alongside the existing offsets, so allow disk space for the
-previous database and its replacement during the rebuild.
+The ID sidecar stores card payloads alongside the existing offsets and preprojects placeable pieces
+for editor browsing by style set or pack. Allow disk space for the previous database and its replacement
+during the rebuild. The host rebuild gives the card index process a 4096 MiB Node old-space budget.
 
 - **Pack ids** are `<vendor>-<name>` in kebab case, e.g. `synty-polygon-viking-realm` or `kenney-racing-kit`. Kenney's `Archive` and `Early access` copies add `-archive` and `-early-access` suffixes, because their names clash with current packs.
 - **Versions** come from the vendor: the archive name for Synty (`v3`, `1.0.4`), and the pack's `License.txt` for Kenney (`2.0`), falling back to the bundle version. A new version goes in a new folder next to the old one, and `current` in `pack.json` moves to it.
