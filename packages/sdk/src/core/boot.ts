@@ -1,6 +1,7 @@
 import { SDK_PROTOCOL, hostToGameSchema, type Envelope, type HostToGame } from '@ogm/contracts/bridge';
 import type { GameInstance, GameManifest, GameModule, PlayerSettings, SaveData, Viewport } from '@ogm/contracts/game';
 import type { ActionFrame } from '@ogm/contracts/input';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import { openGameBridge } from '@ogm/iframe-bridge';
 
 import { createArenaSession } from './arena-session.js';
@@ -200,6 +201,15 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   }
 
   const isMini = hello.payload.tier === 'mini';
+  const ownedData = hello.payload.capabilities.includes(OWNED_DATA_PLAY);
+  const canCaptureFrames = !isMini && !ownedData;
+  const saveForHost = <T extends SaveData<unknown>>(save: T): T => {
+    if (!ownedData || save.thumbnail === undefined) return save;
+    const nativeSave = { ...save };
+    delete nativeSave.thumbnail;
+    return nativeSave;
+  };
+
   const build: BuildKind = compiledBuild() === 'published' ? 'published' : (options.build ?? compiledBuild());
   const replayEnabled = new URLSearchParams(location.search).get('replay') === '1';
   const replayMode = replayEnabled && new URLSearchParams(location.search).get('replayMode') === '1';
@@ -335,10 +345,10 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
     };
     // Only manual save slots show a thumbnail; other games must not pay for one every second.
     const thumbnails =
-      !isMini && !scenario && module.manifest.saves && module.manifest.manualSaveSlots
+      canCaptureFrames && !scenario && module.manifest.saves && module.manifest.manualSaveSlots
         ? createSaveThumbnailCache({ onFrame })
         : undefined;
-    if (!isMini) {
+    if (canCaptureFrames) {
       const reports = createReportFrameRing({
         onFrame: (callback) =>
           onFrame(() => {
@@ -376,7 +386,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
         },
         canSaveNow: () => instance.canSaveNow?.() !== false,
       },
-      send: savesEnabled ? send : () => undefined,
+      send: savesEnabled ? (type, save) => send(type, saveForHost(save)) : () => undefined,
       onSaveWritten: savesEnabled ? (save) => instance.onSaveWritten?.(save) : undefined,
       captureThumbnail: () => thumbnails?.current(lastArenaCloseAt),
       isSuspended: () => arena.active,
@@ -432,7 +442,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
       manifest: readyManifest(module, instance, scenario !== undefined),
       marks,
       firstFrameSignal: true,
-      ...(!isMini ? { reportCaptureAsync: true } : {}),
+      ...(!isMini ? { reportCaptureAsync: canCaptureFrames } : {}),
       ...(hello.payload.startupHold ? { startupHold: true } : {}),
     });
     // A game may draw during mount. Check only after its startup continuation can mark itself unready.
@@ -781,7 +791,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             return;
           }
           const reply = (snapshot: SaveData<S>) => {
-            const save = structuredClone(snapshot);
+            const save = saveForHost(structuredClone(snapshot));
             const thumbnail = save.thumbnail ?? reportScreenshot?.(lastArenaCloseAt);
             send('save.captured', { save: thumbnail ? { ...save, thumbnail } : save }, envelope.id);
           };
@@ -813,6 +823,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
             nativeWorkPending: pendingNativeOperations > 0,
             serializeNative,
             send,
+            saveForHost,
             finished: () => {
               awaitingStartupSave = false;
             },

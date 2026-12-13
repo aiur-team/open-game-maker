@@ -10,9 +10,10 @@ export function restoreGameSave<D, S>(options: {
   nativeWorkPending: boolean;
   serializeNative: <T>(work: () => Promise<T> | T) => Promise<T>;
   send: (type: string, payload: unknown, replyTo: string) => unknown;
+  saveForHost: (save: SaveData<S>) => SaveData<S>;
   finished: () => void;
 }): void {
-  const { envelope, instance, machine, nativeWorkPending, serializeNative, send, finished } = options;
+  const { envelope, instance, machine, nativeWorkPending, serializeNative, send, saveForHost, finished } = options;
   const save = envelope.payload as SaveData<unknown>;
   const currentVersion = instance.serialize().saveSchemaVersion;
   const requiresMigration = save.saveSchemaVersion !== currentVersion;
@@ -32,7 +33,7 @@ export function restoreGameSave<D, S>(options: {
   const reply = (restored: SaveData<S>) => {
     if (requiresMigration) machine?.migrated(restored);
     finished();
-    send('save.restored', { save: restored }, envelope.id);
+    send('save.restored', { save: saveForHost(restored) }, envelope.id);
   };
   if (
     nativeWorkPending ||
