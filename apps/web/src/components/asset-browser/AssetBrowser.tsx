@@ -143,7 +143,26 @@ export function AssetBrowser({
   const [camera, setCamera] = useState<Camera>();
   const [tag, setTag] = useState(initialTag);
   const [packs, setPacks] = useState(initialPacks);
-  const [pathFilterKey, setPathFilterKey] = useState('');
+  const pathKey = JSON.stringify(path);
+  const packsKey = JSON.stringify(initialPacks);
+  const [previousFilters, setPreviousFilters] = useState({ pathKey, packsKey, tag: initialTag });
+  if (
+    onPathChange &&
+    (previousFilters.pathKey !== pathKey || previousFilters.packsKey !== packsKey || previousFilters.tag !== initialTag)
+  ) {
+    // Public visual browsing keeps the active pack facet while drilling through categories.
+    const keepPacks =
+      surface === 'catalogue' &&
+      !game &&
+      path[0] === 'visual' &&
+      previousFilters.pathKey !== pathKey &&
+      !initialPacks.length;
+    if (!keepPacks) setPacks(initialPacks);
+    setPreviousFilters({ pathKey, packsKey, tag: initialTag });
+    setTag(initialTag);
+    setView(undefined);
+    setCamera(undefined);
+  }
   const [selected, setSelected] = useState(initialSelection);
   const selectedRef = useRef(selected);
   const selectionOrigins = useRef(new Map<string, string>());
@@ -163,14 +182,6 @@ export function AssetBrowser({
     retry: false,
   });
   const approved = allowlist.data && browserAllowed(allowlist.data);
-  const controlledFilterKey = onPathChange ? JSON.stringify([path, initialPacks, initialTag]) : '';
-  if (pathFilterKey !== controlledFilterKey) {
-    setPathFilterKey(controlledFilterKey);
-    setPacks(initialPacks);
-    setTag(initialTag);
-    setView(undefined);
-    setCamera(undefined);
-  }
   const localReviewEnabled = !!onAttach && !onSoundRate && !readOnly;
   const withAudioLayout = audioLayout ?? path[0] === 'audio';
   const showAlbums =
@@ -321,7 +332,7 @@ export function AssetBrowser({
   function open(next: readonly string[]) {
     if (onPathChange) onPathChange(next);
     else setPath(next);
-    setPacks([]);
+    if (surface !== 'catalogue' || game || next.length === 0) setPacks([]);
     setTag(undefined);
     if (next[1] !== path[1]) {
       setView(undefined);

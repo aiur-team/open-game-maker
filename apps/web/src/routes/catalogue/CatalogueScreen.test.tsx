@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useLocation } from 'react-router';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts } from '../../features/build-chat/asset-draft';
 import { useDock } from '../../features/build-chat/dock';
@@ -21,7 +21,7 @@ const asset = (id: string, title: string) => ({
   rights: { uses: ['in-game', 'style-reference'] },
   previews: {},
 });
-function renderAt(url: string | { pathname: string; state: unknown }) {
+function renderAt(url: string | { pathname: string; state: unknown }, history: string[] = []) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   function View() {
     const location = useLocation();
@@ -31,13 +31,13 @@ function renderAt(url: string | { pathname: string; state: unknown }) {
       <div>{location.pathname + location.search}</div>
     );
   }
+  const router = createMemoryRouter([{ path: '*', element: <View /> }], { initialEntries: [...history, url] });
   render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[url]}>
-        <View />
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 const page = (value: object = {}) =>
   Response.json({ categories: [], assets: [], trail: [], packs: {}, nextCursor: null, ...value });
@@ -155,6 +155,46 @@ it('uses the type filter without treating it as a genre on an older music link',
   renderAt('/all/catalogue?at=music&sub=loop');
   expect(await screen.findByRole('group', { name: 'Loops' })).toBeVisible();
   expect(requests).toContainEqual(expect.objectContaining({ path: ['audio', 'music'], types: ['loop'] }));
+});
+
+it.each(['breadcrumbs', 'browser history'])('clears the Low poly pack at Assets via %s', async (via) => {
+  const pack = 'mini-dungeon';
+  const path = [
+    { id: 'visual', label: 'Visual' },
+    { id: 'lowpoly', label: 'Low poly' },
+  ];
+  const family = { id: 'kenney-3d', label: 'Kenney 3D', packs: 2, samples: [] };
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (!url.endsWith('/browser')) return Response.json(url.endsWith('/packs') ? { packs: [] } : []);
+      const body = JSON.parse(String(init?.body)) as { path: string[]; packs?: string[]; facetsOnly?: boolean };
+      const narrowed = body.packs?.includes(pack);
+      const packs = { [pack]: 1, 'mini-farm': 1 };
+      if (body.facetsOnly) return page({ packs });
+      if (!body.path.length)
+        return page({
+          categories: narrowed ? [] : [{ id: 'audio', label: 'Audio', count: 1, packs: 1, samples: [] }],
+        });
+      if (body.path.length === 3)
+        return page({ trail: [...path, family], assets: narrowed ? [asset('orc', 'Orc')] : [asset('pig', 'Pig')] });
+      return page({ trail: path, packs, categories: [{ ...family, count: narrowed ? 1 : 2 }] });
+    }),
+  );
+  const router = renderAt('/all/catalogue?browse=visual&browse=lowpoly', ['/all/catalogue']);
+  expect(await screen.findByRole('button', { name: 'Kenney 3D, 2 assets' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Filter by pack' }));
+  fireEvent.click(screen.getByRole('button', { name: /mini-dungeon/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' }));
+  expect(await screen.findByRole('button', { name: 'Orc' })).toBeVisible();
+  const returnTo = async (name: string) => {
+    if (via === 'browser history') await act(() => router.navigate(-1));
+    else fireEvent.click(within(screen.getByRole('navigation', { name: 'Breadcrumbs' })).getByRole('button', { name }));
+  };
+  await returnTo('Low poly');
+  expect(await screen.findByRole('button', { name: 'Kenney 3D, 1 assets' })).toBeVisible();
+  await returnTo('Assets');
+  expect(await screen.findByRole('button', { name: 'Audio, 1 assets' })).toBeVisible();
 });
 
 it('uses game approvals by default, exposes all three states and reallows a disliked asset', async () => {

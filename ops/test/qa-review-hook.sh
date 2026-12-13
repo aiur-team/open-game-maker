@@ -479,4 +479,16 @@ rc=$?
 set -e
 assert_eq 1 "$rc" 'a failed catalogue queue fails the hook'
 
+for path in \
+  apps/web/src/components/glass/asset-browser/GlassAssetBrowser.tsx \
+  packages/asset-cards/data/style-families.json \
+  services/api/src/app/principal.ts; do
+  from=$to
+  to=$(commit "$path")
+  : > "$scratch/calls"
+  OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+  assert_grep 'catalogue-queue' "$scratch/calls"
+  assert_grep 'exit=0 qa-catalogue-queued' "$scratch/out"
+done
+
 echo 'qa-review-hook: ok'
