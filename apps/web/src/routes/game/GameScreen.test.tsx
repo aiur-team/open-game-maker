@@ -236,6 +236,7 @@ const preview = vi.hoisted(() => ({ mountSceneryPreview: vi.fn() }));
 vi.mock('../../features/editor/scenery-preview', () => preview);
 const fallbackAdmission = vi.hoisted(() => ({ admitJob: vi.fn() }));
 vi.mock('../../features/scope-chat/admit', () => fallbackAdmission);
+// The serialized transport has its own tests. Calls from other routes must stay out of this suite's fetch assertions.
 vi.mock('./recordPlay', () => ({ recordPlay: vi.fn().mockResolvedValue(undefined) }));
 
 import { useDock } from '../../features/build-chat/dock';
@@ -472,11 +473,14 @@ describe('GameScreen', () => {
       window.dispatchEvent(new Event('pagehide'));
     });
 
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(
-      '/api/v1/games/game/play-events',
-      expect.objectContaining({ method: 'POST', keepalive: true, credentials: 'include' }),
-    );
-    const { events } = JSON.parse(fetch.mock.lastCall?.[1].body);
+    const playEvents = fetch.mock.calls.filter(([url]) => url === '/api/v1/games/game/play-events');
+    expect(playEvents).toEqual([
+      [
+        '/api/v1/games/game/play-events',
+        expect.objectContaining({ method: 'POST', keepalive: true, credentials: 'include' }),
+      ],
+    ]);
+    const { events } = JSON.parse(playEvents[0]![1].body);
     expect(events).toContainEqual(
       expect.objectContaining({ name: 'marker', marker: 'checkpoint', branchId, releaseId }),
     );
@@ -909,6 +913,25 @@ describe('GameScreen', () => {
     await act(async () => resolveGame({ id: 'game', title: 'Goblin Cellar', ownerId: 'owner', canEdit: true }));
     await waitFor(() => expect(container.querySelector('.game-screen.is-editing')).toBeVisible());
     expect(screen.getByRole('button', { name: 'Play' })).toBeVisible();
+  });
+
+  it('does not poll the edit access query while a logo is pending', async () => {
+    editorApi.getGame
+      .mockResolvedValueOnce({ id: 'game', title: 'Goblin Cellar', canEdit: true, logoStatus: 'pending' })
+      .mockRejectedValueOnce(new Error('offline'));
+    vi.useFakeTimers();
+    const view = renderGame('/g/game?mode=edit');
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(10));
+      expect(view.container.querySelector('.game-screen.is-editing')).toBeVisible();
+
+      await act(async () => vi.advanceTimersByTimeAsync(5000));
+      expect(editorApi.getGame).toHaveBeenCalledTimes(1);
+      expect(view.container.querySelector('.game-screen.is-editing')).toBeVisible();
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
   });
 
   it('reconnects with a replacement draft grant after authorization changes', async () => {
@@ -2664,6 +2687,59 @@ describe('GameScreen', () => {
     renderGame();
     await waitFor(() => expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeInTheDocument());
     expect(host.mountGameFrame).not.toHaveBeenCalled();
+  });
+
+  it('refreshes a pending logo until the game shows its first frame', async () => {
+    editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', canEdit: true, logoStatus: 'pending' });
+    vi.useFakeTimers();
+    const view = renderGame();
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(10));
+      expect(screen.getByRole('progressbar', { name: 'Loading' })).toBeVisible();
+      await act(async () => vi.advanceTimersByTimeAsync(5500));
+      expect(editorApi.getGame).toHaveBeenCalledTimes(2);
+
+      expect(host.mountGameFrame).toHaveBeenCalled();
+      act(() => {
+        host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.({
+          bridgeState: 'ready',
+          dropped: 0,
+          firstFrame: true,
+          load: { phase: 'ready', loaded: 1, total: 1, done: true },
+        });
+      });
+
+      await act(async () => vi.advanceTimersByTimeAsync(5000));
+      expect(editorApi.getGame).toHaveBeenCalledTimes(2);
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
+  });
+
+  it('keeps the draft frame loading when a logo refresh fails', async () => {
+    editorApi.getGame
+      .mockResolvedValueOnce({ id: 'game', title: 'Goblin Cellar', canEdit: true, logoStatus: 'pending' })
+      .mockRejectedValueOnce(new Error('offline'))
+      .mockResolvedValueOnce({ id: 'game', title: 'Goblin Cellar', canEdit: true, logoUrl: '/generated-logo.png' });
+    vi.useFakeTimers();
+    const view = renderGame();
+    try {
+      await act(async () => vi.advanceTimersByTimeAsync(10));
+      expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
+      const publishedReads = editorApi.getOptionalPublished.mock.calls.length;
+
+      await act(async () => vi.advanceTimersByTimeAsync(5500));
+      expect(editorApi.getGame).toHaveBeenCalledTimes(2);
+      expect(editorApi.getOptionalPublished).toHaveBeenCalledTimes(publishedReads);
+      expect(host.controller.dispose).not.toHaveBeenCalled();
+
+      await act(async () => vi.advanceTimersByTimeAsync(5500));
+      expect(view.container.querySelector('.game-loading-logo')).toHaveAttribute('src', '/generated-logo.png');
+    } finally {
+      view.unmount();
+      vi.useRealTimers();
+    }
   });
 
   // Kevin: the loading screen must show the game's own art and logo, never a grey placeholder.

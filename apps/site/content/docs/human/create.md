@@ -8,7 +8,7 @@ pair: assets
 ---
 ## Set a visibility preference
 
-Connect in **Settings → GitHub** and set **New games** visibility for asset checks. The default is **Private**. The operator controls access to the shared repository.
+Connect in **Settings → GitHub** and set **New games** visibility for asset checks. The default is **Private**; the operator controls shared repository access.
 
 ## Say what you want
 
@@ -16,7 +16,7 @@ Describe your new game out loud or in writing. Choose a style and sound, and agr
 
 ## Pick a style
 
-Pick one style, such as pixel, low poly or isometric, to give your game a consistent look.
+Pick one style, such as pixel, low poly or isometric, for a consistent look. After Sound, describe your logo and fonts in chat, then pick a logo or skip.
 
 ## Bring your own assets
 

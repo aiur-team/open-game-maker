@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
 describe('planner context relay', () => {
-  it('retrieves context and attachments without network and keeps them private', async () => {
+  it('retrieves context, attachments and the selected logo without network and keeps them private', async () => {
     const root = mkdtempSync(join(tmpdir(), 'planner-context-'));
     try {
       execFileSync('git', ['-C', root, 'init', '-q']);
@@ -29,7 +29,7 @@ describe('planner context relay', () => {
       const script = fileURLToPath(new URL('./scripts/context.mjs', import.meta.url));
       const child = spawn(process.execPath, [script, '12', 'castle-game'], {
         cwd: root,
-        env: { ...process.env, TMPDIR: join(root, 'scratch') },
+        env: { TMPDIR: join(root, 'scratch') },
         stdio: ['ignore', 'pipe', 'pipe'],
       });
       let output = '';
@@ -40,11 +40,17 @@ describe('planner context relay', () => {
       child.stderr.on('data', (part) => {
         stderr += String(part);
       });
-      const completed = new Promise<number | null>((resolve) => child.on('close', resolve));
+      let exited = false;
+      const completed = new Promise<number | null>((resolve) =>
+        child.on('close', (code) => {
+          exited = true;
+          resolve(code);
+        }),
+      );
       const directory = join(root, '.gm/preview');
       const seen = new Set<string>();
       const deadline = Date.now() + 30_000;
-      while (seen.size < 2 && Date.now() < deadline) {
+      while (!exited && seen.size < 3 && Date.now() < deadline) {
         for (const name of readdirSync(directory).filter((item) => item.endsWith('.json') && !seen.has(item))) {
           const request = JSON.parse(readFileSync(join(directory, name), 'utf8')) as {
             kind: string;
@@ -53,8 +59,13 @@ describe('planner context relay', () => {
           seen.add(name);
           const result =
             request.kind === 'new-game-context'
-              ? { request: 'j_1', attachments: [{ id: 'a_1', messageId: 'm_1' }] }
-              : { id: request.attachment, data: Buffer.from('private attachment').toString('base64') };
+              ? { request: 'j_1', attachments: [{ id: 'a_1', messageId: 'm_1' }], logo: { id: 'selected-logo' } }
+              : {
+                  id: request.attachment,
+                  data: Buffer.from(
+                    request.attachment === 'selected-logo' ? 'logo bytes' : 'private attachment',
+                  ).toString('base64'),
+                };
           writeFileSync(
             join(directory, name.replace(/\.json$/, '.response')),
             JSON.stringify({ state: 'done', result }),
@@ -66,10 +77,13 @@ describe('planner context relay', () => {
       const contextPath = output.trim();
       const context = JSON.parse(readFileSync(contextPath, 'utf8')) as {
         attachments: { localPath: string; messageId: string }[];
+        logo: { localPath: string };
       };
       expect(context.attachments[0]?.messageId).toBe('m_1');
       expect(readFileSync(context.attachments[0]!.localPath, 'utf8')).toBe('private attachment');
       expect(statSync(contextPath).mode & 0o777).toBe(0o600);
+      expect(readFileSync(context.logo.localPath, 'utf8')).toBe('logo bytes');
+      expect(statSync(context.logo.localPath).mode & 0o777).toBe(0o600);
       expect(readdirSync(directory)).toEqual([]);
     } finally {
       rmSync(root, { recursive: true, force: true });

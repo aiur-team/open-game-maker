@@ -154,7 +154,7 @@ describe('NewGameScreen', () => {
     expect(button('Next')).toHaveClass('ogm-glass-button', 'ogm-tone-info');
     expect(button('Next')).toHaveTextContent(/^$/);
     expect(container.querySelector('.new-game-head > h1')).toHaveTextContent('Genre');
-    expect(container.querySelector('.new-game-head > .new-dots')).toHaveAttribute('aria-label', 'Step 1 of 10');
+    expect(container.querySelector('.new-game-head > .new-dots')).toHaveAttribute('aria-label', 'Step 1 of 11');
     expect(screen.queryByText(/Create your game|Game setup|Choose a template/)).toBeNull();
 
     fireEvent.click(button('Adventure'));
@@ -299,6 +299,8 @@ describe('NewGameScreen', () => {
     expect(await screen.findByRole('heading', { name: 'Fonts' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Sound' })).toBeVisible();
+    fireEvent.click(button('Skip'));
+    expect(screen.getByRole('heading', { name: 'Logo' })).toBeVisible();
     fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
   });
@@ -522,12 +524,18 @@ describe('NewGameScreen', () => {
       waveform: { url: '/api/catalog/wilder.json', peaks: [0.3, 0.7] },
       durationSeconds: 111,
     };
-    const draftContexts: string[] = [];
+    const draftChoices: { title?: string; other?: string }[] = [];
     const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const path = String(input);
       if (path.endsWith('/api/v1/game-drafts') && init?.method === 'POST') {
-        draftContexts.push(JSON.parse(String(init.body)).choices.other);
+        draftChoices.push(JSON.parse(String(init.body)).choices);
         return new Response(null, { status: 503 });
+      }
+      if (path.endsWith('/api/v1/new-game/logos')) {
+        return Response.json({ id: 'default-logo', status: 'pending', options: [] }, { status: 202 });
+      }
+      if (path.endsWith('/api/v1/new-game/logos/default-logo')) {
+        return Response.json({ id: 'default-logo', status: 'pending', options: [] });
       }
       if (path.endsWith('/api/catalog/packs')) {
         return Response.json({ packs: [{ id: 'sidetrax-42', title: 'Serenity' }] });
@@ -556,7 +564,7 @@ describe('NewGameScreen', () => {
     const { container } = renderScreen('/new?step=sound');
 
     expect(screen.getByRole('heading', { name: 'Sound' })).toBeVisible();
-    expect(document.querySelector('.new-dots')).toHaveAttribute('aria-label', 'Step 9 of 10');
+    expect(document.querySelector('.new-dots')).toHaveAttribute('aria-label', 'Step 9 of 11');
     fireEvent.click(await screen.findByRole('button', { name: 'Music, 2 assets' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Chiptune, 1 assets' }));
     const preview = await screen.findByRole('button', { name: 'Play Wilder' });
@@ -609,7 +617,17 @@ describe('NewGameScreen', () => {
       ),
     );
     fireEvent.click(button('Next'));
+    expect(await screen.findByRole('heading', { name: 'Logo' })).toBeVisible();
+    expect(await screen.findByText('Generating logos…')).toBeVisible();
+    fireEvent.click(button('Skip'));
     expect(await screen.findByRole('heading', { name: 'Talk it through' })).toBeVisible();
-    await waitFor(() => expect(draftContexts).toContain('Sound (Wilder [t1:wilder]): Use for the hub.'));
+    await waitFor(() =>
+      expect(draftChoices).toContainEqual(
+        expect.objectContaining({
+          title: 'New game',
+          other: 'Sound (Wilder [t1:wilder]): Use for the hub.',
+        }),
+      ),
+    );
   });
 });
