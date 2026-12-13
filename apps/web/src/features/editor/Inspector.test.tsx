@@ -67,8 +67,9 @@ describe('Inspector', () => {
         onPickAsset={onPickAsset}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Attack' }));
-    expect(onPickAsset).toHaveBeenCalledWith(expect.objectContaining({ value, targets: [skeletonA] }));
+    const opener = screen.getByRole('button', { name: 'Attack' });
+    fireEvent.click(opener);
+    expect(onPickAsset).toHaveBeenCalledWith(expect.objectContaining({ value, targets: [skeletonA] }), opener);
   });
   it('labels instance and prefab scopes and targets the correct entities', () => {
     const onCommand = vi.fn();
