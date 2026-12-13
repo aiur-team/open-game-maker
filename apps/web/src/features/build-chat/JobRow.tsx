@@ -2,6 +2,7 @@ import type { MemberJob } from '@ogm/contracts';
 
 import { GlassButton, GlassMenuItem, GlassProgress, GlassTag } from '../../components/glass';
 
+import { budgetPauseLabel } from './job-status';
 import { formatUsage } from './units';
 
 const KIND_LABELS: Record<MemberJob['kind'], string> = {
@@ -38,7 +39,7 @@ export function JobRow({
       <GlassMenuItem className="build-chat-job-main" onClick={onOpen}>
         <GlassTag className={`build-chat-kind ${job.kind}`}>{KIND_LABELS[job.kind]}</GlassTag>
         <strong>{job.plan.title}</strong>
-        <span className="build-chat-job-phase">{phase}</span>
+        <span className="build-chat-job-phase">{budgetPauseLabel(job) ?? phase}</span>
         <span className="build-chat-job-progress">{progress}%</span>
         <GlassProgress className="build-chat-bar" aria-hidden="true" label={job.plan.title} value={progress} />
         <small>{formatUsage(job.usageUnits, job.reservationUnits, unitLabel)}</small>

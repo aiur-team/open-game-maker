@@ -7,6 +7,7 @@ import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { queryClient } from '../../app/query';
 import { AIUR_CONVERSATION_TAG } from '../aiur/embed';
 import { BuildChatDock } from './BuildChatDock';
+import { editorAssetDraftKey, readChatAssets, resetChatAssetDrafts, stageChatAssets } from './asset-draft';
 import { useDock } from './dock';
 import { agentsStartText } from '../energy/LimitReached';
 import { readSavedRequest, saveRefusedRequest } from '../energy/saved-request';
@@ -43,6 +44,7 @@ vi.mock('./stream', async (importOriginal) => {
 
 beforeEach(() => {
   useDock.getState().reset();
+  resetChatAssetDrafts();
   localStorage.clear();
   api.mockReset();
   jobState.jobs = [];
@@ -339,6 +341,43 @@ describe('BuildChatDock', () => {
     expect(api.mock.calls[1]![1]).toMatchObject({
       json: { start: 'at_reset', plan: { summary: 'Make the door glow' } },
     });
+  });
+
+  it.each([true, false])('clears only delivered tags when a queue retry matches its plan (%s)', async (samePlan) => {
+    const draftKey = editorAssetDraftKey('g_1', 'main');
+    const pine = { id: 't1:ssi/pine@1.0', name: 'Pine' };
+    const oak = { id: 't1:ssi/oak@1.0', name: 'Oak' };
+    const birch = { id: 't1:ssi/birch@1.0', name: 'Birch' };
+    stageChatAssets(draftKey, [pine, oak]);
+    api
+      .mockRejectedValueOnce({
+        status: 402,
+        body: {
+          error: 'allowance_exceeded',
+          remainingUnits: 0,
+          resetsAt: '2026-11-03T07:00:00.000Z',
+          offers: ['queue'],
+        },
+      })
+      .mockResolvedValueOnce({ jobId: 'j_queued', state: 'queued', reused: true, samePlan });
+    renderDock();
+    act(() => useDock.getState().startEdit({ gameId: 'g_1', branchId: 'main', title: 'Goblin Cellar' }));
+    await send('Plant these trees');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Oak' }));
+    act(() => stageChatAssets(draftKey, [oak, birch]));
+    fireEvent.click(await screen.findByRole('button', { name: 'Queue for the reset' }));
+
+    await waitFor(() => expect(chatListeners.has('j_queued')).toBe(true));
+    expect(api.mock.calls[1]![1]).toMatchObject({
+      json: {
+        start: 'at_reset',
+        plan: { summary: `Plant these trees\n\nAsset IDs: ${JSON.stringify([pine.id, oak.id])}` },
+      },
+    });
+    expect(readChatAssets(draftKey).map(({ id }) => id)).toEqual(
+      samePlan ? [oak.id, birch.id] : [pine.id, oak.id, birch.id],
+    );
   });
 
   it('reuses the admission key when the same message is sent again after a lost response', async () => {

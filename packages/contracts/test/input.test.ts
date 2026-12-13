@@ -33,6 +33,14 @@ describe('input contract', () => {
     expect(rigInputMappingSchema.safeParse(mapping).success).toBe(true);
   });
 
+  it('accepts positional gamepad bindings and rejects legacy labels at the action path', () => {
+    const mapping = { keyboard: {}, touch: 'stick', gamepad: { jump: 'south', move: 'dpad' }, pointerLock: false };
+    expect(rigInputMappingSchema.parse(mapping).gamepad).toEqual(mapping.gamepad);
+
+    const legacy = rigInputMappingSchema.safeParse({ ...mapping, gamepad: { jump: 'a' } });
+    expect(legacy.error?.issues[0]?.path).toEqual(['gamepad', 'jump']);
+  });
+
   it('rejects unknown sources and views', () => {
     expect(actionFrameSchema.safeParse({ ...frame(), source: 'voice' }).success).toBe(false);
     expect(viewIdSchema.options).toEqual(['iso', 'topdown', 'side', 'follow', 'fps', 'orbit', 'fixed']);

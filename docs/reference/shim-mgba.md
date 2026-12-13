@@ -49,6 +49,11 @@ await stageMgbaRuntime({
 - **Saves:** battery SRAM is the OGM save (`saveSchemaVersion` 1, base64 bytes or null). A restored save is written
   before the ROM boots (the start waits up to `RESTORE_WAIT_MS` for the host's restore); a ROM save is noticed within
   `SRAM_POLL_MS` or on pause and checkpointed at once. The browser's IndexedDB is never used.
+- **Editor:** a save observed while reading the panels or taking a design rollback snapshot remains available for
+  checkpointing. The shim reannounces panels during the startup hold and on resume. A game can call
+  `context.reannouncePanels?.()` after a live control change to show its current value without forcing a save.
+- **Playback speed:** a game with a speed setting can supply `onPlaybackStarted` to acquire the emulator's
+  fast-forward controls and reapply its selected speed after startup or a save restart.
 - **Viewport:** scaling in whole device pixels inside the host's safe area, with a row kept clear for touch controls on
   a coarse pointer. In landscape it can use the space between the resting sticks and above the shorter action row
   when that gives a larger picture and all declared control sets use compatible stick or d-pad layouts. Other layouts

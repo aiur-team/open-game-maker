@@ -66,3 +66,15 @@ ogm_test(audio-mix run_audio "-DWAVCMP=$<TARGET_FILE:ogmrt-wavcmp>")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" AND NOT CMAKE_CROSSCOMPILING AND NOT OGM_SANITIZE)
   ogm_test(audio-rss run_audio)
 endif()
+
+ogm_state_case(structured-clone 1 [=[{"structuredClone":"passed"}]=])
+ogm_test(worker-sync run_worker_sync)
+
+add_executable(ogmrt-worker-latency worker_latency.c)
+target_compile_options(ogmrt-worker-latency PRIVATE -Wall -Wextra -Werror)
+target_link_libraries(ogmrt-worker-latency PRIVATE ogmcore)
+add_test(
+    NAME worker-latency
+    COMMAND ogmrt-worker-latency "${CMAKE_CURRENT_SOURCE_DIR}/fixtures/worker-async.js"
+)
+set_tests_properties(worker-latency PROPERTIES TIMEOUT 15)

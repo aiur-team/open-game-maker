@@ -16,6 +16,22 @@ describe('measureBudgets', () => {
     expect(measureBudgets('low', { drawCalls: TIER_BUDGETS.low.drawCalls }).drawCalls[2]).toBe('ok');
   });
 
+  it('leaves Mini capture metrics unchecked until configured', () => {
+    const budgets = measureBudgets('mini', {
+      downloadBytes: 3_000_000,
+      drawCalls: 24,
+      triangles: 1,
+      textureBytes: 1,
+    });
+    expect(budgets).toEqual({
+      downloadBytes: [3_000_000, 0, 'unknown'],
+      drawCalls: [24, 0, 'unknown'],
+      triangles: [1, 0, 'unknown'],
+      textureBytes: [1, 0, 'unknown'],
+    });
+    expect(measureBudgets('mini', { drawCalls: 24 }, { mini: { drawCalls: 20 } }).drawCalls).toEqual([24, 20, 'over']);
+  });
+
   it('reports unknown, not ok, for anything it could not measure', () => {
     const budgets = measureBudgets('mobile', { drawCalls: 10 });
     expect(budgets.downloadBytes).toEqual([0, 6_000_000, 'unknown']);

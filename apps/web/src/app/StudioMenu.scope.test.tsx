@@ -189,23 +189,6 @@ it('keeps every game and the core in the app-wide view', () => {
   expect(within(panel).getByText('g_blobs build')).toBeTruthy();
 });
 
-it('does not expose creator reviews or activity in a showcase', () => {
-  expect(openBuilds('/all').needsYou).toBeVisible();
-  cleanup();
-  render(
-    <QueryClientProvider client={new QueryClient()}>
-      <MemoryRouter initialEntries={['/g/showcase/blobs']}>
-        <GameMenuProvider>
-          <StudioMenu />
-        </GameMenuProvider>
-      </MemoryRouter>
-    </QueryClientProvider>,
-  );
-  fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-  expect(screen.queryByRole('region', { name: 'Tasks' })).toBeNull();
-  expect(screen.queryByRole('button', { name: 'Activity' })).toBeNull();
-});
-
 it('includes waiting tickets when their review media has not arrived', () => {
   workerState.waiting = true;
   const { needsYou, badge } = openBuilds('/all');

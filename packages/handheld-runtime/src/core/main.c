@@ -54,7 +54,7 @@ static void usage(void) {
         "--stats-json <file>\n"
         "  --audio-dump <file.wav>  --rss\n"
         "  --logical <W>x<H>  --seed <u32>  --pad-id <profile>\n"
-        "  --test-api  --real-time  --quiet  --version\n",
+        "  --test-api  --real-time  --worker-sync  --quiet  --version\n",
         stderr);
 }
 
@@ -115,6 +115,7 @@ static const char *parse_args(cli_t *cli, int argc, char **argv) {
       {"--rss", &cli->rss},
       {"--test-api", &cli->runtime.test_api},
       {"--real-time", &cli->runtime.real_time},
+      {"--worker-sync", &cli->runtime.worker_sync},
       {"--version", &cli->version},
   };
   const struct {

@@ -238,7 +238,7 @@ type TestJob = {
   id: string;
   gameId: string;
   branchId: string;
-  state: 'queued' | 'running' | 'done';
+  state: 'queued' | 'running' | 'paused_budget' | 'done';
   stage?: 'queued_ogm' | 'building' | 'paused' | 'parked' | 'done';
   stageText?: string;
   progressPercent?: number;
@@ -776,6 +776,100 @@ describe('StudioMenu', () => {
     expect(onEdit).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('keeps the game iframe focused when an editor menu action starts arena play', async () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    function ArenaControls() {
+      const controls = useMemo(
+        () => ({
+          actions: [
+            {
+              id: 'play',
+              label: 'Play',
+              icon: 'play',
+              onSelect: () => screen.getByTitle('Game frame').focus(),
+            },
+          ],
+          extras: [],
+          editorGameId: 'game-1',
+        }),
+        [],
+      );
+      useGameMenuControls(controls);
+      return <iframe title="Game frame" />;
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <ArenaControls />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Menu' });
+    await waitFor(() => expect(trigger).toHaveAttribute('data-game-play', 'true'));
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(screen.getByTitle('Game frame')).toHaveFocus();
+  });
+
+  it('opens and closes the editor menu when the game requests a pause', async () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    function GamePauseRequest() {
+      const { setOpen } = useGameMenu();
+      const controls = useMemo(() => ({ actions: [], extras: [], editorGameId: 'game-1' }), []);
+      useGameMenuControls(controls);
+      return <button onClick={() => setOpen(true)}>Request pause</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <GamePauseRequest />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Request pause' }));
+    expect(await screen.findByRole('dialog', { name: 'Menu' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument());
+  });
+
+  it('keeps the game iframe focused when a pause action closes its panel', () => {
+    function PausePanel() {
+      const { setPausePanelVisible } = useGameMenu();
+      return (
+        <>
+          <iframe title="Game frame" />
+          <button onClick={() => setPausePanelVisible(true)}>Open pause</button>
+          <button
+            onClick={() => {
+              setPausePanelVisible(false);
+              screen.getByTitle('Game frame').focus();
+            }}
+          >
+            Play
+          </button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <GameMenuProvider>
+          <StudioMenu />
+          <PausePanel />
+        </GameMenuProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open pause' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.getByTitle('Game frame')).toHaveFocus();
   });
 
   it('keeps an in-flight game extra mounted while the menu is folded', async () => {
@@ -1466,14 +1560,23 @@ describe('StudioMenu', () => {
       id: 'job-budget',
       aiurRepo: 'acme/games',
       aiurIssueNumber: 213,
+      state: 'paused_budget',
       pausedReason: 'budget_exhausted',
       plan: { title: 'Light the beacon' },
+    });
+    const reservation = runningJob({
+      id: 'job-reservation',
+      aiurRepo: 'acme/games',
+      aiurIssueNumber: 214,
+      state: 'paused_budget',
+      pausedReason: 'over_reservation',
+      plan: { title: 'Open the dam' },
     });
     const unfiled = runningJob({ id: 'job-unfiled', aiurIssueNumber: null, plan: { title: 'Dig the moat' } });
     state.session = { data: { user: { id: 'user-1' } } };
     state.jobs = {
-      jobs: [building, held, budget, unfiled],
-      active: [building, held, budget, unfiled],
+      jobs: [building, held, budget, reservation, unfiled],
+      active: [building, held, budget, reservation, unfiled],
       games: [{ id: 'game-1', title: 'Moon Vault' }],
     };
     jobControls.setJobPaused.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('daemon down'));
@@ -1481,6 +1584,14 @@ describe('StudioMenu', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
     fireEvent.click(screen.getByRole('button', { name: 'Activity' }));
 
+    expect(screen.getByRole('button', { name: /Light the beacon.*Paused: budget used up/ })).toHaveAttribute(
+      'data-status',
+      'paused',
+    );
+    expect(screen.getByRole('button', { name: /Open the dam.*Paused: over reservation/ })).toHaveAttribute(
+      'data-status',
+      'paused',
+    );
     expect(screen.queryByRole('button', { name: 'Pause Light the beacon' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Resume Light the beacon' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Pause Dig the moat' })).not.toBeInTheDocument();

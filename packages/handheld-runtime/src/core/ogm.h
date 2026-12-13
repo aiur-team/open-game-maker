@@ -27,6 +27,7 @@ typedef struct {
   bool test_api;
   bool real_time;
   int *startup_status;
+  bool worker_sync;
   uint32_t audio_hz; // 0 selects the default handheld rate.
   ogm_audio_sink_fn audio_sink;
   void *audio_user;
