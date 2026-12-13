@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { assetCardMetaDefs, type AssetCard } from './card.generated.js';
 import { assetCreditSchema } from './credits.js';
 
-export const tierSchema = z.enum(['desktop', 'mobile', 'low', 'mini']);
+export const webTierSchema = z.enum(['desktop', 'mobile', 'low']);
+export type WebTier = z.infer<typeof webTierSchema>;
+export const tierSchema = z.enum([...webTierSchema.options, 'mini']);
 export type Tier = z.infer<typeof tierSchema>;
 
 /**
@@ -215,7 +217,7 @@ export const assetManifestSchema = z
 export type AssetManifest = z.infer<typeof assetManifestSchema>;
 
 /** C4 §3.2 signals plus a `?tier=` override; implemented by OGM-026. */
-export type PickTier = () => Tier;
+export type PickTier = () => WebTier;
 
 /** Implemented by OGM-026; the engine supplies the concrete mesh and texture types. */
 export interface AssetLoader<Mesh = unknown, Texture = unknown> {

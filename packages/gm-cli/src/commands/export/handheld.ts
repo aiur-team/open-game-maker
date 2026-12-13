@@ -1,5 +1,3 @@
-import { createHash } from 'node:crypto';
-import { createReadStream } from 'node:fs';
 import { chmod, link, readFile, rename, rm, stat, unlink } from 'node:fs/promises';
 import { isAbsolute, join, relative, resolve, sep } from 'node:path';
 
@@ -12,18 +10,6 @@ import { unpackPak } from '../../handheld/pack.js';
 import { validateLayout } from '../../handheld/validate.js';
 
 const USAGE = 'gm export handheld --fw <firmware> --pak <file> [--player <dir> --stamp <file>] --out <root>';
-
-async function pairing(path: string | undefined): Promise<Buffer | undefined> {
-  if (!path) return undefined;
-  const bytes = await readFile(path);
-  try {
-    const data = JSON.parse(bytes.toString('utf8')) as unknown;
-    if (data && typeof data === 'object' && !Array.isArray(data)) return bytes;
-  } catch {
-    // Do not include personal pairing contents in the error output.
-  }
-  throw new Error('The pairing file must contain a JSON object');
-}
 
 export const command: GmCommand = {
   name: 'export handheld',
@@ -49,6 +35,7 @@ export const command: GmCommand = {
     const output = flagPath('out');
     const archive = flagPath('zip');
     const player = flagPath('player');
+    const pair = flagPath('pair');
     const paths = (flags.pak ?? []) as string[];
     const stamps = (flags.stamp ?? []) as string[];
     if (common ? paths.length || player || stamps.length : !paths.length) {
@@ -61,11 +48,12 @@ export const command: GmCommand = {
         throw new UsageError('The ZIP must be outside the SD directory', USAGE);
     }
 
-    const work = await stageHandheld(output ?? archive);
+    let work: string | undefined;
     let zipWork: string | undefined;
     let linkedArchive = false;
     try {
-      const pairJson = await pairing(flagPath('pair'));
+      work = await stageHandheld(output ?? archive);
+      const pairJson = pair ? await readFile(pair) : undefined;
       const root = join(work, 'sd');
       let files: string[];
       if (common) {
@@ -79,7 +67,7 @@ export const command: GmCommand = {
         for (const [index, path] of paths.entries()) {
           const file = resolve(ctx.cwd, path);
           const dir = join(work, `pak-${index}`);
-          const manifest = await unpackPak(file, dir);
+          const { manifest, pakSha256, pakBytes } = await unpackPak(file, dir);
           if (manifest.kind === 'rom') {
             paks.push({ dir, manifest });
             continue;
@@ -87,13 +75,7 @@ export const command: GmCommand = {
           const stampPath = stamps[nextStamp++];
           if (!stampPath) throw new Error(`Missing game stamp for ${manifest.slug}`);
           const stamp = handheldGameStampSchema.parse(JSON.parse(await readFile(resolve(ctx.cwd, stampPath), 'utf8')));
-          const digest = createHash('sha256');
-          let bytes = 0;
-          for await (const chunk of createReadStream(file)) {
-            digest.update(chunk);
-            bytes += chunk.length;
-          }
-          if (stamp.pakSha256 !== digest.digest('hex') || stamp.pakSizeBytes !== bytes)
+          if (stamp.pakSha256 !== pakSha256 || stamp.pakSizeBytes !== pakBytes)
             throw new Error(`Game stamp does not match ${manifest.slug} pak`);
           paks.push({ dir, manifest, stamp });
         }
@@ -124,7 +106,7 @@ export const command: GmCommand = {
     } catch (error) {
       return reportLayout(ctx, [], [{ code: 'export', path: '.', detail: (error as Error).message }]);
     } finally {
-      await rm(work, { recursive: true, force: true });
+      if (work) await rm(work, { recursive: true, force: true });
       if (zipWork) await rm(zipWork, { recursive: true, force: true });
     }
   },

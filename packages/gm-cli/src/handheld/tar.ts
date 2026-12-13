@@ -74,20 +74,29 @@ async function readExact(handle: FileHandle, length: number, position: number): 
 }
 
 /** Read one checked regular ustar member at a time. The caller supplies the total data budget. */
-export async function* readTar(file: string, dataLimit: number): AsyncGenerator<TarMember> {
+export async function* readTar(
+  file: string,
+  dataLimit: number,
+  onBytes?: (bytes: Buffer) => void,
+): AsyncGenerator<TarMember> {
   const handle = await open(file, 'r');
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) throw new Error('Pak archive must be a regular file');
     let position = 0;
+    const next = async (length: number) => {
+      const bytes = await readExact(handle, length, position);
+      position += length;
+      onBytes?.(bytes);
+      return bytes;
+    };
     let remaining = dataLimit;
     while (position < stat.size) {
-      const block = await readExact(handle, BLOCK, position);
-      position += BLOCK;
+      const block = await next(BLOCK);
       const header = new Header(block);
       if (header.nullBlock) {
-        const last = await readExact(handle, BLOCK, position);
-        if (last.some((value) => value !== 0) || position + BLOCK !== stat.size) {
+        const last = await next(BLOCK);
+        if (last.some((value) => value !== 0) || position !== stat.size) {
           throw new Error('Pak archive has an invalid end record');
         }
         return;
@@ -102,10 +111,9 @@ export async function* readTar(file: string, dataLimit: number): AsyncGenerator<
       validatePath(path);
       const pad = padding(size);
       if (position + size + pad > stat.size) throw new Error(`Truncated pak member: ${path}`);
-      const bytes = await readExact(handle, size, position);
-      const paddingBytes = await readExact(handle, pad, position + size);
+      const bytes = await next(size);
+      const paddingBytes = await next(pad);
       if (paddingBytes.some((value) => value !== 0)) throw new Error(`Nonzero pak padding: ${path}`);
-      position += size + pad;
       remaining -= size;
       yield { path, bytes };
     }

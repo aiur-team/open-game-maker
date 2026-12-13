@@ -5,10 +5,17 @@ import { unifiedDiff } from './diff.js';
 import { ReleaseError } from './graph.js';
 import type { RegistryProfile } from './profile.js';
 import { npmrcLines } from './profile.js';
-import { CORE_RELEASE_SET_PATH, coreReleaseSetText, releasedSpecifier } from './release-set.js';
+import {
+  CORE_RELEASE_SET_PATH,
+  coreReleaseSetText,
+  isCorePackageName,
+  readCoreReleaseSet,
+  releasedSpecifier,
+  type CoreReleaseSet,
+} from './release-set.js';
 import { readCorePin } from './version.js';
 
-const DEPENDENCY_SECTIONS = ['dependencies', 'devDependencies', 'peerDependencies'] as const;
+const DEPENDENCY_SECTIONS = ['dependencies', 'devDependencies', 'optionalDependencies', 'peerDependencies'] as const;
 export const MANAGED_START = '# >>> core packages registry — managed by core-release switch';
 export const MANAGED_END = '# <<< core packages registry';
 const LOCAL_PROTOCOLS = ['file:', 'workspace:'];
@@ -86,7 +93,7 @@ export async function manifestPaths(dir: string): Promise<string[]> {
 function rewrittenManifest(
   text: string,
   path: string,
-  args: { profile: RegistryProfile; versions: ReadonlyMap<string, string>; dir: string },
+  args: { profile: RegistryProfile; versions: ReadonlyMap<string, string>; dir: string; previous?: CoreReleaseSet },
 ): { after: string; edits: ManifestEdit[]; tarballs: string[]; local: string[] } {
   const parsed: unknown = JSON.parse(text);
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -106,13 +113,20 @@ function rewrittenManifest(
       if (typeof spec !== 'string') continue;
       const file = spec.startsWith('file:') ? resolve(path, '..', spec.slice('file:'.length)) : null;
       const localTarball = file !== null && file.endsWith('.tgz') && file.startsWith(`${args.dir}${sep}`);
-      if (version === undefined || !LOCAL_PROTOCOLS.some((protocol) => spec.startsWith(protocol))) {
+      const prior = args.previous?.packages[dependency];
+      if (args.previous && isCorePackageName(dependency) && (prior !== spec || version === undefined)) {
+        throw new ReleaseError(
+          `${relative(args.dir, path)}: ${dependency} does not match the previous core release set`,
+        );
+      }
+      if (version === undefined || (prior !== spec && !LOCAL_PROTOCOLS.some((protocol) => spec.startsWith(protocol)))) {
         // A tarball another dependency still points at stays on disk.
         if (localTarball) local.push(file);
         continue;
       }
       if (localTarball) tarballs.push(file);
       const next = releasedSpecifier(dependency, version, args.profile);
+      if (next === spec) continue;
       dependencies[dependency] = next;
       edits.push({ manifest: relative(args.dir, path), dependency, from: spec, to: next });
     }
@@ -172,10 +186,23 @@ export async function planSwitch(input: SwitchPlanInput): Promise<SwitchPlan> {
   const { dir, profile, versions, coreSha } = input;
   const notes: string[] = [];
   const pinText = await readText(join(dir, 'vendor', 'core.json'));
+  const releaseSetPath = join(dir, CORE_RELEASE_SET_PATH);
+  const releaseSetBefore = await readText(releaseSetPath);
+  const standalone = (await readText(join(dir, 'gm.manifest.json'))) !== null;
+  let previous: CoreReleaseSet | undefined;
   let pin = coreSha.toLowerCase();
   if (pinText === null) {
     notes.push(`no vendor/core.json: ${CORE_RELEASE_SET_PATH} records the core commit ${pin.slice(0, 12)} instead`);
+    if (releaseSetBefore !== null) {
+      const read = readCoreReleaseSet(releaseSetBefore);
+      if (!read.ok) throw new ReleaseError(read.reason);
+      if (read.set.registry !== profile.registry || read.set.scope !== profile.scope) {
+        throw new ReleaseError('the target registry does not match the recorded core release set');
+      }
+      previous = read.set;
+    }
   } else {
+    if (standalone && releaseSetBefore !== null) throw new ReleaseError('a standalone game has two core pins');
     const read = readCorePin(pinText);
     if (!read.ok) throw new ReleaseError(read.reason);
     if (read.pin.sha !== pin) {
@@ -194,7 +221,7 @@ export async function planSwitch(input: SwitchPlanInput): Promise<SwitchPlan> {
   for (const path of await manifestPaths(dir)) {
     const before = await readText(path);
     if (before === null) continue;
-    const rewritten = rewrittenManifest(before, path, { profile, versions, dir });
+    const rewritten = rewrittenManifest(before, path, { profile, versions, dir, previous });
     for (const tarball of rewritten.local) stillReferenced.add(tarball);
     if (rewritten.after === before) continue;
     edits.push({ path: relative(dir, path), before, after: rewritten.after });
@@ -207,8 +234,6 @@ export async function planSwitch(input: SwitchPlanInput): Promise<SwitchPlan> {
   const npmrc = mergedNpmrc(npmrcBefore, profile);
   notes.push(...npmrc.notes);
 
-  const releaseSetPath = join(dir, CORE_RELEASE_SET_PATH);
-  const releaseSetBefore = await readText(releaseSetPath);
   const releaseSetAfter = coreReleaseSetText({ sha: pin, profile, versions });
 
   const deletions: string[] = [];
@@ -221,6 +246,7 @@ export async function planSwitch(input: SwitchPlanInput): Promise<SwitchPlan> {
     deletions.push(relative(dir, tarball));
     if (!exists) notes.push(`${relative(dir, tarball)} was already absent`);
   }
+  if (standalone && pinText !== null) deletions.push('vendor/core.json');
   if (dependencies.length === 0 && npmrc.after === (npmrcBefore ?? '') && releaseSetBefore === releaseSetAfter) {
     notes.push('nothing to switch: no core dependency uses a local protocol and .npmrc already names the registry');
   }

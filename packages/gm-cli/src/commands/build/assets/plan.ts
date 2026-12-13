@@ -3,17 +3,19 @@ import { extname, dirname } from 'node:path';
 import { collectionParts } from '@ogm/asset-cards/lock-entry';
 import type { AssetsLock, CacheEntryKind, Tier } from '@ogm/contracts';
 
+import { MODEL_EXTENSIONS } from '../../../packs/identify.js';
 import { entrySource, resolveEntry, type Locations } from '../../../resolve.js';
 import { inspectGltf } from './gltf.js';
 import { slugFromId } from './files.js';
 import type { BuildFailure, BuildItem, BuildJob } from './types.js';
 
-const MODEL = new Set(['.glb']);
 const IMAGE = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif']);
 const AUDIO = new Set(['.wav', '.mp3', '.ogg', '.flac', '.m4a', '.aac']);
 const FONT = new Set(['.ttf', '.otf', '.woff', '.woff2']);
 
 function recipe(kind: BuildJob['kind'], tiers: Tier[], items: BuildItem[]): Record<string, unknown> {
+  // Mini resolves sprite sheets by lock path even when the primary is the only input file.
+  const miniImage = kind === 'image' && tiers.includes('mini');
   return {
     version: 2,
     kind,
@@ -22,6 +24,7 @@ function recipe(kind: BuildJob['kind'], tiers: Tier[], items: BuildItem[]): Reco
       id: item.entry.id,
       license: item.entry.license,
       rights: item.entry.rights,
+      ...(miniImage ? { path: item.entry.path } : {}),
       ...(item.meta === undefined ? {} : { meta: item.meta }),
     })),
     tools: { gltfTransform: '4.5.1', meshoptimizer: '1.3.0', sharp: '0.35.5', ffmpeg: 'libmp3lame-q4' },
@@ -75,7 +78,7 @@ export async function planBuild(
 
   for (const entry of lock.assets) {
     const extension = extname(entry.path).toLowerCase();
-    if (MODEL.has(extension) && modelTiers.length === 0) continue;
+    if (modelTiers.length === 0 && MODEL_EXTENSIONS.has(extension.slice(1))) continue;
     const resolution = await resolveEntry(entry, locations);
     if (!resolution.ok) {
       failures.push({ id: entry.id, message: `${resolution.detail}. Try: ${resolution.fix}` });
@@ -84,7 +87,7 @@ export async function planBuild(
     const source = resolution.primary;
     const meta = entry.meta;
     const item: BuildItem = { entry, source, ...(meta === undefined ? {} : { meta }) };
-    if (MODEL.has(extension)) {
+    if (extension === '.glb') {
       try {
         const inspected = await inspectGltf(source, cacheDir);
         modelItems.push({ ...item, facts: inspected.facts, sourceHash: inspected.sourceHash });

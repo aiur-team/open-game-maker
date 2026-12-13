@@ -127,7 +127,11 @@
               "r1",
               "l2",
               "r2",
-              "select"
+              "select",
+              "up",
+              "down",
+              "left",
+              "right"
             ]
           }
         },
@@ -188,7 +192,7 @@
             "properties": {
               "key": {
                 "type": "string",
-                "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                "pattern": "^[a-z][a-z0-9_-]{0,63}$"
               },
               "title": {
                 "type": "string",
@@ -437,7 +441,11 @@
               "r1",
               "l2",
               "r2",
-              "select"
+              "select",
+              "up",
+              "down",
+              "left",
+              "right"
             ]
           }
         },
@@ -498,7 +506,7 @@
             "properties": {
               "key": {
                 "type": "string",
-                "pattern": "^[a-z][a-z0-9-]{0,31}$"
+                "pattern": "^[a-z][a-z0-9_-]{0,63}$"
               },
               "title": {
                 "type": "string",
@@ -608,8 +616,7 @@
             },
             "file": {
               "type": "string",
-              "maxLength": 240,
-              "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.gba$"
+              "pattern": "^(?!(?:[^/]+\\/)*\\.{1,2}\\/)(?:[A-Za-z0-9._ -]+\\/)*[A-Za-z0-9._ -]+\\.gba$"
             },
             "sram": {
               "type": "string",

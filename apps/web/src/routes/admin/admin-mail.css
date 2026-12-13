@@ -1,0 +1,84 @@
+.ogm-menu-list > .admin-mail-row {
+  min-height: 68px;
+  padding-inline-end: 10px;
+}
+.admin-mail-envelope {
+  display: grid;
+  flex: none;
+  width: 38px;
+  height: 38px;
+  place-items: center;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-component-row-edge);
+}
+.admin-mail-envelope .icon {
+  width: 20px;
+  height: 20px;
+}
+.admin-mail-row-content {
+  flex: 1;
+  min-width: 0;
+}
+.admin-mail-row-content > * {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.admin-mail-subject {
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+}
+.admin-mail-subject[data-unopened] {
+  color: var(--ogm-component-white);
+}
+.admin-mail-row-content small {
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-component-row-detail-font);
+}
+.admin-mail-row-meta {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  color: var(--ogm-ink-muted);
+  font: 700 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  font-variant-numeric: tabular-nums;
+}
+.admin-mail-unopened {
+  width: 10px;
+  height: 10px;
+  border-radius: var(--ogm-radius-pill);
+  background: var(--ogm-role-working);
+}
+.admin-mail-message {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.admin-mail-message h2 {
+  font: 700 calc(20px * var(--ogm-text-scale, 1)) / 1.15 var(--ogm-font-display);
+}
+.admin-mail-details {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 16px;
+  margin: 15px 0 14px;
+  font: 700 calc(14px * var(--ogm-text-scale, 1)) / 1.3 var(--ogm-font-body);
+}
+.admin-mail-details dt {
+  color: var(--ogm-ink-muted);
+}
+.admin-mail-details dd {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.admin-mail-text {
+  padding: 14px 2px 2px;
+  border-block-start: 1px solid var(--ogm-ink-rule);
+  color: var(--ogm-ink-ink-2);
+  font: 600 calc(15px * var(--ogm-text-scale, 1)) / 1.5 var(--ogm-font-body);
+  white-space: pre-wrap;
+}

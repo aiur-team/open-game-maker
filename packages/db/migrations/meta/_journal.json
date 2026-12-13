@@ -544,15 +544,22 @@
     {
       "idx": 77,
       "version": "6",
-      "when": 1797083276612,
-      "tag": "20261212134756_handheld_scores",
+      "when": 1797127697735,
+      "tag": "20261213020817_snapshot_playable_build",
       "breakpoints": true
     },
     {
       "idx": 78,
       "version": "6",
-      "when": 1797088698207,
-      "tag": "20261212151818_device_record_receipts",
+      "when": 1797176772765,
+      "tag": "20261213154612_handheld_scores",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "6",
+      "when": 1797180000000,
+      "tag": "20261213164000_device_record_receipts",
       "breakpoints": true
     }
   ]

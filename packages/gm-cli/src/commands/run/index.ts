@@ -15,7 +15,7 @@ import {
   prepareVerifiedSource,
   recordRunProvenance,
 } from '../../look/run-provenance.js';
-import { gameDir } from '../../outbox.js';
+import { gameDir, rethrowAmbiguousGame } from '../../outbox.js';
 import { readEnvFile } from '../publish/index.js';
 
 const VIEWPORTS = [
@@ -140,7 +140,8 @@ function manifestField(ctx: GmContext, field: 'id' | 'title'): string | undefine
       JSON.parse(readFileSync(join(gameDir(ctx.cwd), 'gm.manifest.json'), 'utf8')) as Record<string, unknown>
     )[field];
     return typeof value === 'string' && value !== '' ? value : undefined;
-  } catch {
+  } catch (error) {
+    rethrowAmbiguousGame(error);
     return undefined;
   }
 }

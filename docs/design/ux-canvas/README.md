@@ -3,9 +3,10 @@
 This is an export of the Claude Design canvas "OGM app: full UX":
 https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr
 
-- Re-exported 2026-12-12 from version 1797068688-cfe1 (earlier exports: 1797016371-0661, 1797031595-de98,
-  1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729).
-- 16 pages and 270 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
+- Re-exported 2026-12-12 from version 1797138793-33e7 (earlier exports: 1797112244-8cb2, 1797016371-0661, 1797031595-de98,
+  1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1, 1797091876-5469,
+  1797098160-6b22, 1797100681-57cc, 1797104574-ff92, 1797105522-ea0c, 1797106518-ab7f).
+- 17 pages and 316 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
   holds the layout, notes and page order.
 
 Other files in this folder:
@@ -14,6 +15,9 @@ Other files in this folder:
 - `components.md`: the canvas components against the UI library.
 - `consolidation.md`: purposes that more than one UI serves.
 - `signoff.md`: Kevin's verdict on each page and artboard.
+
+Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
+stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
 
 ## Viewing offline
 
@@ -62,18 +66,160 @@ Copy them in to see those images and hear those tracks.
 - **New Game: sound** (13): round 2 (latest): NgSoundA, NgSoundALandscape, NgSoundAEffects, NgSoundAEffectsLandscape, NgSoundB, NgSoundBLandscape, NgSoundFilters; round 1, superseded: NgMusicA, NgMusicALandscape, NgMusicB, NgMusicBLandscape, NgMusicC, NgMusicCLandscape
 - **Play** (13): PlayView, PauseMenuPlayer, PauseMenu, BugReport, LimitReached, ProdPlayGc, ProdPlayGcMenu, ProdSliceGc, ProdPlayRef, ProdShowcase, ProdLive, ProdNotFound, ProdPlayGcBug
 - **Edit** (20): Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver
+- **Editor v2** (36): V2CellarArena, V2CellarArenaLandscape, V2CellarArenaDesktop, V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop, V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop, V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop, V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop, V2LokiTuning, V2LokiTuningLandscape, V2LokiTuningDesktop, V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop, V2PlaceDrag, V2PlaceDrop, V2PlaceEdit, V2PlacePlay, V2SceneNew, V2SceneFloors, V2SceneCrypt, V2SceneSettings, V2ScenePool, V2SceneTry, V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape, V2NavCollapsed, V2NavCollapsedLandscape
 - **Play / Edit test** (14): CellarLinks, CellarPlay, CellarPlayLandscape, CellarPlayTablet, CellarVictoryPortrait, CellarDefeatPortrait, CellarVictoryLandscape, CellarDefeatLandscape, CellarVictoryTablet, CellarDefeatTablet, CellarStates, ProdPlayGcPe, ProdPlayGcMenuPe, ProdSliceGcPe
 - **Review & activity** (12): Review, Activity ("Activity · list"), ActivityBoard, TicketChat, BuildOrder ("Activity · timeline"), ActivityBuildOrder, ActivityListDesktop, ActivityBoardDesktop, BuildOrderDesktop ("Activity · timeline, desktop"), ActivityBuildOrderDesktop, ProdReviewQa, ProdReviewBlobs
-- **Catalogue** (19): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters, AssetBrowser, ABCatalogue, ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop
+- **Catalogue** (23): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters, AssetBrowser, ABCatalogue, ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop, AssetScope, AssetScopeStyles, AssetScopeLandscape, AssetScopeStylesLandscape
 - **Settings & admin** (31): Settings, Resources, Admin, Users, UsersInvite, UserType, ProdSettings, ProdSettingsCredits, ProdSettingsEnergy, ProdAdmin, ProdAdminMembers, ProdAdminInvites, ProdAdminUsers, ProdAdminBudgets, ProdAdminEnergy, ProdAdminBuilds, ProdAdminBuildDetail, ProdAdminIntake, ResourcesGames, ResourcesAdmin, ResourcesDesktop, ResourcesGamesDesktop, ResourcesAdminDesktop, SettingsGithubOff, AdminImport, AdminImportError, AdminImportDone, AdminMail, AdminMailOpen, AdminImportDesktop, AdminMailDesktop
 - **Future** (8): Saves, Forks, MapBrowse, ExternalGames, ModelSettings, SavesSlot, SavesLandscape, SavesDesktop
 - **Landscape & desktop** (31): TitleSoundLandscape, GamesLandscape, PauseLandscape, EditorLandscape, ArenaLandscape, AccessLandscape, UsersLandscape, CatHomeLandscape, NgAdjustLandscape, NgFontsLandscape, EditorDesktop, CatHomeDesktop, NgAdjustDesktop, NgFontsDesktop, DevPanelKit, ProdGamesLandscape, ProdPlayGcLandscape, ProdEditGcLandscape, ProdCatalogueLandscape, ProdSettingsLandscape, ProdGamesDesktop, ProdPlayGcDesktop, ProdEditGcDesktop, ProdCatalogueDesktop, ProdSettingsDesktop, ProdAdminDesktop, ProdAdminMembersDesktop, ProdAdminInvitesDesktop, ProdAdminBudgetsDesktop, ProdAdminBuildsDesktop, ProdAdminBuildDetailDesktop
 - **Open choices** (9): BannerA, BannerB, BannerC, ChatA, ChatB, StartA, StartB, PicksTabs, PanelDrawer
 - **Coverage** (1): Coverage
 - **System** (6): Tokens, Components, CatKit, ChatComposer, Themes, ThemeOptions
-- **Handheld** (45, new): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged
+- **Handheld** (51): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged, ExportPersonal, ExportMorePlayer, GameMore, PlayerScoreQR, PlayerScoreQR640, CursorPC
 
-## Changes in 1797068688-cfe1 (this export)
+## Changes in 1797138793-33e7 (this export)
+
+Kevin's review of the r12 Editor v2 cards (#2871, 2026-12-12), applied as r13. Only his notes changed the canvas:
+
+1. **Goblin Cellar flows** ("no background once you drag off the card, make item start to animate if it has an idle
+   animation. some of the chosen settings aren't needed like "placement" and some should be sliders not buttons"):
+   a dragged item is the item alone, with a drop shadow and no card (`.held` in `editor-v2.css`; Place 1 and Scene 3).
+   The Goblin Brute has an idle clip in the game, so once off the card it plays an idle loop (`.idle`, a CSS stand-in
+   for the clip; Place 1 to 3). The gravestone has no idle and stays still. Settings: Placement is gone; Quick spawn,
+   Floor shown, Scenes and How often are sliders.
+2. **The House of Loki** ("add top level arena to choose between all enemies and stats to test"): a new Arena category
+   before Tuning, with three new artboards (V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop): Enemies or Bosses,
+   one picked, its health, damage, speed and how many, then Test. Enemy and boss names come from the game's ROM; the
+   cards use line art because the live build gave no enemy capture. The background (`assets/ev2/loki-floor.jpg`) is the
+   live build's intro art. The Tuning artboards gain the Arena tile.
+3. **Blobs VS Blocks** ("map now makes no sense with new redesign and background, remove that tab"): the Stage tab is
+   gone from the category nav, and V2BlobsStage, V2BlobsStageLandscape and V2BlobsStageDesktop are removed (the artifact
+   also had to stay within its 512-file limit).
+
+Approved and unchanged: RestoreBound, Dusk Helm, Goblin Cellar Arena desktop, Sound and the collapsed navs, Blobs Sound
+(apart from the Stage tile). Goblin Cellar Arena phone and landscape were left unpicked and are unchanged.
+
+The repo export keeps its own preview fixes (#2917 and earlier), which were never published to the artifact: chat
+composes in place, the catalogue card opens ABCatalogue, Loki has a Sound category, drafts are listed apart from the
+dungeon pool. The r13 changes are applied on top of them here.
+
+## Changes in 1797112244-8cb2
+
+Design wave 12: Editor v2 (#2871, in hold:design), a new page beside Edit. The v1 Edit artboards are unchanged. It
+draws the brainstorm (research ebe70e4aa) and the per-game hierarchies (issuecomment-7660014845) with Kevin's notes
+relayed on the ticket: a category nav in the top bar (screenshot tiles where a capture exists, line art otherwise), the
+four-tool nav on the left (Select, Hand, Trash, Edit) that collapses to one orb, a bottom drawer in portrait or a right
+panel in landscape and desktop (never both), the chat pinned at the bottom, Sound as a top-level category with Music and
+Effects and slots by where they play, and +/− as the one list control for song and scene pools. Rows: Goblin Cellar,
+Blobs VS Blocks, Dusk Helm, The House of Loki and RestoreBound in phone portrait, phone landscape and desktop; three
+Goblin Cellar flows (place a monster in the Arena, build a scene for the dungeon pool, Settings per category); the
+collapsed navs. Each game's outline is a sticky beside its row. New files: `V2*.dc.html` (36), `editor-v2.css`
+(layout only, on `glass.css`, `catalogue.css` and `asset-browser.css`) and `assets/ev2/` (pack thumbnails and game
+captures). Every new artboard waits for his look (see `signoff.md`).
+
+## Changes in 1797106518-ab7f
+
+Kevin's wave 11 Needs-changes note of 2026-12-12 (r11) on the cost estimate over the balance (#2622, "~12 stays while,
+only warning is highlighted", "while" read as "white"). On ComposerCostOver the "~12%" Minerals pill is the plain pill of ComposerCost (`.cost`,
+no `.over`), and only the "8% left" warning pill keeps the orange highlight. ComposerCost is signed off and unchanged;
+`chat.css` is unchanged. ComposerCostOver waits for his look (see `signoff.md`). No other file changed.
+
+## Changes in 1797105522-ea0c
+
+Kevin's wave 10 Needs-changes note of 2026-12-12 (r10) on two-way voice (#2617, "still show text appearing in left and
+right chat bubbles like regular chat to show who is saying what"). VoiceLiveFull's live transcript is the regular chat
+thread (`.thread` and `.msg` from `glass.css`, `.chat .msg.me` and `.msg.a` from `chat.css`): the creator's words in
+blue bubbles on the right, the agent's in dark bubbles on the left, its reply appearing as it speaks; older turns fade
+out at the top. The orb, timer and controls are unchanged. VoiceLiveFullLandscape and VoiceLiveFullDesktop import it
+and follow. It waits for his look (see `signoff.md`). No other file changed.
+
+## Changes in 1797104574-ff92
+
+Kevin's wave 8 Needs-changes notes of 2026-12-12 (r9). Every changed artboard waits for his look (see `signoff.md`):
+
+1. **Work card gradients** (#2539, "make colors gradient prettier, sometimes two colors in random patterns"):
+   `workcard.css` has twelve placeholder gradients (`.wk-ph` g0-g11), each two token colours as a linear at one of
+   several angles, a radial glow or a two-blob mesh, still fixed per item id. Activity and Resources pick from twelve.
+2. **Asset scope** (#2382, "players will not know these names, they should be cards with thumbnails"): four new
+   artboards on the Catalogue page, AssetScope, AssetScopeStyles, AssetScopeLandscape and AssetScopeStylesLandscape.
+   Each artist or style is a catalogue tile showing its own assets with the name under it; tap to include, exclude,
+   clear. The approved Packs list is not drawn.
+3. **Cost estimate** (#2622): out of the composer input and into pills at the top right of the "Which one?" card
+   (ComposerCost); over the balance, a warning "8% left" pill sits left of the orange "~12%" pill (ComposerCostOver).
+   `chat.css` gains `.ask-hd` and `.cost-pills`.
+4. **Saves** (#2618): every save row, auto and manual, shows a game screenshot on the left fading behind the date and
+   time; no number circles or slot names (Saves, SavesSlot, now "History", and the copy-from-device view in Sync).
+
+`canvas.json` gained the four AssetScope frames. The Saves preview test expects the new open-link label.
+
+## Changes in 1797100681-57cc
+
+Kevin's wave 7 Needs-changes notes of 2026-12-12 (r8):
+
+1. **Play nearby match** (#2691): Play, Play online and Play nearby share the game logo's row; logos sit centred in a
+   fixed logo box, so Dusk Helm's narrower logo no longer hugs the left (PlayerMatch, PlayerMatch640).
+2. **Player library** (#2657): the GM logo replaces the red OGM badge, also on the install guide's launcher tile.
+3. **Export** (#2664): personal use is a licence status, not a choice: a warning triangle with "Personal use only" and
+   "Some assets are not licensed for publishing or resale" (ExportBlocked, ExportPersonal), or a tick with "Licensed
+   for publishing". No checkbox and no "Who it's for" choice; Download is always open.
+4. **Work cards** (#2539): tickets without a screenshot get a per-id gradient from a six-token palette at the image
+   card height (`workcard.css` `.wk-ph`), in Activity and Resources.
+5. **Activity** (#2584): board columns Backlog, Todo, In progress, In review, Done; the build order is drawn like the
+   aiur dashboard (top-down S-curves with arrowheads, green cleared, red blocking) without needs/blocks tags; the
+   desktop list is a table with a still column and a 10px bar; ActivityBoardDesktop shows the board.
+
+The preview tests check the licence status instead of the flag.
+
+## Changes in 1797098160-6b22
+
+The on-screen keyboard is QWERTY (#2711, missed in r7): PlayerName and PlayerName640 show Q-P / A-L / Z-M rows with
+Shift, Delete, Space and Done on the dark card keys, keeping the aqua d-pad focus ring.
+
+## Changes in 1797091876-5469
+
+Kevin's review notes of 2026-12-12 on the handheld and held screens. Every changed artboard waits for his look (see
+`signoff.md`):
+
+1. **No light grey cards** ("remove that light gray card style from UI library and canvas and in app completely. darker
+   and more transparent"): `glass.css` adds `--card-fill-strong` (rgba(14,13,20,.58)). Every grey `rgba(57,54,67,…)`
+   fill (buttons, pills, tags, switches, controls, the agent chat bubble) now uses `--card-fill-hi` or
+   `--card-fill-strong`, in `glass.css`, `chat.css`, `asset-browser.css`, `resources.css` and the artboards that set it
+   inline (Access, AccessLandscape, Activity, Editor, EditorDesktop, Games, GamesLandscape, GamesOpen, GamesOpenPlayer,
+   Users, UsersInvite, UsersLandscape, UserType, VoiceLiveFull). The handheld focus state is the aqua ring on a dark
+   row, not a light grey card.
+2. **Card lists** ("always use card lists when listing in UI vs individual cards with rounded corners and gaps for
+   each"): `glass.css` joins rows that follow each other into one card with divided rows: automatically in a `.sec`, and
+   with `.rows` on other columns of rows (`--lgap` is that column's gap). The segmented `.grp` lists (AccessEntry,
+   Settings, SettingsControls, Versions, ExternalGames, GameControls) lost their 2 px gaps. Applied in Activity (list,
+   build order), Resources, Saves, NgSummary, CatKit, CatAllowlist, NgAdjustDesktop, PauseLandscape, the install
+   guides in Export, and every Player list. Grids of tiles (menus, device pickers, sprites) are unchanged.
+3. **Player library** (#2657, "use lists cards for games list and logos instead of text"): one list with game logos in
+   the rows (Blobs VS Blocks, Goblin Cellar, Dusk Helm, RestoreBound) and Settings / Sync scores as one two-part list.
+4. **Play nearby** (#2691): the list is headed "Wi-Fi · Home-5G" and the Play nearby chip uses the Wi-Fi icon.
+5. **Export** (#2664, "all the game export menus should be from the root game select settings cog"): Download moved
+   to the game's settings sheet (AccessEntry, and ExportMore, now "Game settings"), and players get a cog with
+   Download only (GamesOpenPlayer, ExportMorePlayer). The in-game More page has no Download (GameMore; GameControls
+   goes back to it). A rights conflict shows a "Personal use only" flag; Download stays locked until it is set
+   (ExportBlocked, ExportPersonal). Closing and Done go back to the games list.
+6. **PC controls** (#2701): CursorPC, 1440×900: WASD walk, mouse look, left click attack, right click block, no
+   on-screen controls and no virtual cursor (`Cursor` gains `layout="desktop"` and `mode="pc"`).
+7. **Score claim QR** (#2671, "there's no QR"): PlayerScoreQR and PlayerScoreQR640, the Mini after a high score with
+   the QR a phone scans to claim it. The offline preview uses the sample payload `https://example.invalid/s#mock-score`
+   and links the caption to the phone's claim artboard.
+8. **Logo step** (#2590): NgLogo, NgLogoLandscape and NgLogoDesktop are a logo chat: the generated logo on a
+   transparent (checkerboard) ground, marked AI-generated; a message with fonts liked and disliked from the catalogue
+   (the Aa button opens an in-chat preview of the font picker); the generated options in the reply; the shared composer.
+
+Six artboards are new and `canvas.json` gained their frames and new titles. The repository's local corrections to
+`Export.dc.html` and `Saves.dc.html` are now on the canvas too. The offline Player preview includes a lossless WebP copy
+of the Goblin Cellar logo at `project/previews/goblin-cellar-logo.webp`. The same 17 logo alt texts read
+"Open Game Maker".
+
+The repository preview also carries local review corrections to the shared list spacing, export navigation and
+personal-use toggle, score claim link, PC control labels, and logo composer.
+
+## Changes in 1797068688-cfe1
 
 The handheld design pass adds a new **Handheld** page with 45 artboards. The Executor designed them on 2026-12-12, and
 Kevin has not looked at them yet (see `signoff.md`):

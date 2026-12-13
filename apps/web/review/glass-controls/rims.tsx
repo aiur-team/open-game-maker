@@ -11,7 +11,7 @@ import './rims.css';
 const query = new URLSearchParams(window.location.search);
 const kind = query.get('kind');
 const backdrop = query.get('backdrop') === 'light' ? 'light' : 'dark';
-document.documentElement.dataset.backdrop = backdrop;
+document.documentElement.dataset.ogmTheme = backdrop;
 
 const noop = () => {};
 

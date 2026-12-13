@@ -218,7 +218,7 @@ function ScoreClaim({ payload, userId }: { payload: string; userId: string }) {
     setSaving(true);
     const pending = storePendingClaim(payload);
     try {
-      await signOut(signInForClaim(pending, 'switch-account'));
+      await signOut(undefined, signInForClaim(pending, 'switch-account'));
     } catch {
       if (pending) consumePendingClaim(pending);
       setFailure({ message: 'Could not sign out. Try again.', action: 'switch-account' });

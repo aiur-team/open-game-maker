@@ -30,7 +30,7 @@ const ffmpeg =
         gainDb === null ? 'loudnorm=I=-16:TP=-1.5' : `volume=${gainDb.toFixed(3)}dB`,
         '-codec:a',
         'libmp3lame',
-        ...(mini ? ['-ac', '1', '-ar', '22050', '-b:a', '64k'] : ['-q:a', '4']),
+        ...(mini ? ['-vn', '-ac', '1', '-ar', '22050', '-b:a', '64k'] : ['-q:a', '4']),
         target,
       ],
       { maxBuffer: 4 * 1024 * 1024, timeout: 900_000, killSignal: 'SIGKILL' },

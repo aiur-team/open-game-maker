@@ -25,7 +25,7 @@ type InspectorProps = {
   onDuplicate?(entityId: string): void;
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
   onSelect?(ids: string[]): void;
-  onPickAsset?(context: ControlContext): void;
+  onPickAsset?(context: ControlContext, opener: HTMLButtonElement): void;
 };
 
 export type ControlContext = {
@@ -126,7 +126,7 @@ export function ControlWidget({
   context: ControlContext;
   onCommand(command: EditorCommand): void;
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
-  onPickAsset?(context: ControlContext): void;
+  onPickAsset?(context: ControlContext, opener: HTMLButtonElement): void;
   sliderState?: Pick<ComponentProps<typeof GlassSlider>, 'changed' | 'reset'>;
 }) {
   const { control, targets } = context;
@@ -136,7 +136,7 @@ export function ControlWidget({
   switch (control.widget.kind) {
     case 'asset':
       return (
-        <GlassButton size="sm" disabled={!onPickAsset} onClick={() => onPickAsset?.(context)}>
+        <GlassButton size="sm" disabled={!onPickAsset} onClick={(event) => onPickAsset?.(context, event.currentTarget)}>
           {control.label}
         </GlassButton>
       );
