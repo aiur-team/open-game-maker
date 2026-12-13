@@ -8,10 +8,31 @@ import {
   search,
   searchCatalog,
   searchCatalogPage,
+  type CatalogQuery,
 } from '../src/index.js';
 import { FIXTURE } from './helpers.js';
 
 describe('asset catalogue projection', () => {
+  it('sorts numbered audio titles before paging and binds the cursor to the browser sort', async () => {
+    const catalogue = buildCatalog(await buildIndex(FIXTURE), [{ id: 'kenney-music-loops' }]);
+    const template = catalogue.assets.find((asset) => asset.kind === 'music' && !asset.cardType)!;
+    catalogue.assets = [
+      { ...template, id: 'a', title: 'Track 10' },
+      { ...template, id: 'b', title: 'Track 2' },
+      { ...template, id: 'c', title: 'Track 2' },
+    ];
+    const ascending: CatalogQuery = { browse: { path: ['audio', 'music'], mode: 'results', sort: 'az' } };
+    const descending: CatalogQuery = { browse: { path: ['audio', 'music'], mode: 'results', sort: 'za' } };
+    const first = searchCatalogPage(catalogue, ascending, 1);
+    expect(first.assets.map(({ id }) => id)).toEqual(['b']);
+    expect(searchCatalogPage(catalogue, ascending, 2, first.nextCursor!, false).assets.map(({ id }) => id)).toEqual([
+      'c',
+      'a',
+    ]);
+    expect(searchCatalogPage(catalogue, descending, 3).assets.map(({ id }) => id)).toEqual(['a', 'b', 'c']);
+    expect(() => searchCatalogPage(catalogue, descending, 2, first.nextCursor!, false)).toThrow(/another query/);
+  });
+
   it('retains item-level taxonomy facts when projecting a card', async () => {
     const cards = await buildIndex(FIXTURE);
     const card = cards.cards.find((entry) => entry.id.includes('character-orc'))!;

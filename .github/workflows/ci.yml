@@ -218,6 +218,27 @@ jobs:
       - name: Enable pnpm
         run: corepack enable || npm i -g pnpm@10.33.0
       - run: pnpm install --frozen-lockfile
+      - name: Source size gate
+        env:
+          SOURCE_SIZE_BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha || github.event.before }}
+          SOURCE_SIZE_PR_HEAD: ${{ github.event.pull_request.head.sha }}
+          SOURCE_SIZE_PR_BRANCH: ${{ github.head_ref }}
+          MAIN_CI_BASE: ${{ needs.changes.outputs.main_base }}
+        run: |
+          args=()
+          if [[ -n "$SOURCE_SIZE_BASE" && ! "$SOURCE_SIZE_BASE" =~ ^0+$ ]]; then
+            args=(--base "$SOURCE_SIZE_BASE")
+          fi
+          if [[ "$GITHUB_EVENT_NAME" == "push" ]]; then
+            # Pending main runs can be superseded.
+            args+=(--baseline-since "$MAIN_CI_BASE")
+          elif [[ "$GITHUB_EVENT_NAME" == "merge_group" && ${#args[@]} -gt 0 ]]; then
+            args+=(--baseline-since "$SOURCE_SIZE_BASE")
+          elif [[ "$SOURCE_SIZE_PR_BRANCH" == executor/core-batch/* && ${#args[@]} -gt 0 ]]; then
+            # The synthetic PR merge's first parent skips the batch's individual merges.
+            args+=(--baseline-since "$SOURCE_SIZE_BASE" --history-head "$SOURCE_SIZE_PR_HEAD")
+          fi
+          node scripts/source-size.mjs "${args[@]}"
       - run: pnpm --filter '!ogm' --filter '!@ogm/voice-host' -r --if-present run lint
       - run: pnpm exec prettier --check .
       - run: node .github/scripts/check-ignore.mjs
@@ -432,7 +453,8 @@ jobs:
   required:
     name: required
     needs: [changes, pr_body, workspace, browser, ops, voice_host, handheld_runtime]
-    if: always()
+    # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Require successful checks

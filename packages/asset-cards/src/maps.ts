@@ -286,10 +286,15 @@ function mapLayoutPath(root: string, cardId: string): string {
 
 /** Write one rights-gated derived graph per indexed map, keyed without exposing a source-library path. */
 export async function writeMapLayouts(root: string, maps: MapIndex, specs: MapLayoutSpec[]): Promise<number> {
-  const byId = new Map(specs.map((spec) => [spec.id, spec]));
+  const byBinding = new Map<string, MapLayoutSpec>();
+  for (const spec of specs) {
+    const binding = JSON.stringify([spec.source.card_id, spec.id]);
+    // Match buildMapIndex's first matching spec for this binding.
+    if (!byBinding.has(binding)) byBinding.set(binding, spec);
+  }
   const selected = maps.rows.flatMap((row) => {
     if (row.resource !== 'map' || row.layout_id === null) return [];
-    const spec = byId.get(row.layout_id);
+    const spec = byBinding.get(JSON.stringify([row.id, row.layout_id]));
     return spec ? [{ cardId: row.id, spec }] : [];
   });
   await mkdir(join(root, MAP_LAYOUTS_DIR), { recursive: true });

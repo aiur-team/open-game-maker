@@ -1,8 +1,12 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { useRef } from 'react';
 import { expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
+import { GlassComposerCost } from '../../components/glass';
+import * as apiClient from '../../lib/api/client';
 import { AiurComposer } from './AiurComposer';
 import { resetChatAssetDrafts, stageChatAssets } from './asset-draft';
+import { useEditComposerEstimate } from './useEditComposerEstimate';
 
 const fake = vi.hoisted(() => ({
   listeners: new Map<string, (value: unknown) => void>(),
@@ -699,6 +703,67 @@ it('keeps the microphone as a mute control and shows both live voice transcripts
   const lines = Array.from(transcript.querySelectorAll('.build-chat-row'));
   expect(lines.map((line) => line.classList.contains('creator'))).toEqual([true, false]);
   expect(lines.map((line) => line.classList.contains('agent'))).toEqual([false, true]);
+});
+
+it.each(['dictation', 'live voice'])('quotes an edit before sending during %s', async (mode) => {
+  const estimateApi = vi.spyOn(apiClient, 'api').mockResolvedValue({
+    sizeClass: 'medium',
+    confidence: 'low',
+    fits: false,
+    rangeUnits: [15, 40],
+    allowance: { rangePercent: [8, 12], remainingPercent: 8, overBalance: true },
+  });
+  const startJob = vi.fn().mockResolvedValue('job-1');
+  function Draft() {
+    const draftRef = useRef<ComposerElement>(null);
+    const estimate = useEditComposerEstimate(draftRef, 'game');
+    return (
+      <>
+        <GlassComposerCost {...estimate} />
+        <AiurComposer
+          jobId="draft"
+          draftRef={draftRef}
+          voiceTarget={voiceTarget}
+          startJob={startJob}
+          postText={vi.fn()}
+        />
+      </>
+    );
+  }
+  try {
+    const { container } = render(<Draft />);
+    const composer = container.querySelector<ComposerElement>('aiur-composer')!;
+    const shadow = composer.shadowRoot!;
+    const mic = shadow.querySelector<HTMLButtonElement>('[part="mic"]')!;
+    const send = shadow.querySelector<HTMLButtonElement>('[part="send"]')!;
+    const text = 'Make the sky purple';
+    fireEvent.click(mic);
+    await waitFor(() => expect(composer).toHaveAttribute('data-recording'));
+    expect(estimateApi).not.toHaveBeenCalled();
+
+    if (mode === 'live voice') {
+      fireEvent.click(shadow.querySelector('[part="voice"]')!);
+      act(() => fake.listeners.get('transcript')!({ kind: 'final', text: '' }));
+      await waitFor(() => expect(composer).toHaveAttribute('data-voice-live'));
+      fireEvent.input(shadow.querySelector('textarea')!, { target: { value: text } });
+    } else {
+      act(() => fake.listeners.get('transcript')!({ kind: 'partial', text }));
+    }
+
+    await waitFor(() => {
+      expect(estimateApi).toHaveBeenCalledWith('/budget/estimate', expect.anything());
+      expect(container.querySelector('.glass-composer-cost-pills')).toHaveTextContent('8% left~12%');
+      expect(container.querySelector('.glass-composer-cost-status')).toHaveTextContent('Estimated 12%, 8% left');
+    });
+    expect(startJob).not.toHaveBeenCalled();
+    await act(async () => {
+      fireEvent.click(send);
+      if (mode === 'dictation') fake.listeners.get('transcript')!({ kind: 'final', text });
+    });
+    expect(startJob).toHaveBeenCalledWith(text);
+  } finally {
+    estimateApi.mockRestore();
+  }
 });
 
 it.each(['Enter', 'Space'])('starts dictation on idle microphone %s and mutes on the next activation', async (code) => {

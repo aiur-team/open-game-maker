@@ -313,12 +313,14 @@ async function prepareCreationOption(app: Page, reference: Page): Promise<Masks>
   await Promise.all([neutralizeAppAssets(app), neutralizeReferenceAssets(reference)]);
   await installAuthRoutes(app, { signedIn: true });
   await installNewRoutes(app);
+  // Genre follows the newer #2551 artboard. Keep comparing the unchanged Vibe step with the archived shell.
   await Promise.all([
-    app.goto('/new?test&step=genre', { waitUntil: 'domcontentloaded' }),
+    app.goto('/new?test&step=vibe', { waitUntil: 'domcontentloaded' }),
     reference.goto(`${referenceOrigin}/studio/index.html#new`, { waitUntil: 'domcontentloaded' }),
   ]);
-  const appChoice = app.getByRole('button', { name: 'Adventure' });
-  const referenceChoice = reference.getByRole('button', { name: 'Adventure' });
+  await reference.getByRole('button', { name: 'Skip' }).click();
+  const appChoice = app.getByRole('button', { name: 'Cozy' });
+  const referenceChoice = reference.getByRole('button', { name: 'Cozy' });
   await appChoice.click();
   await referenceChoice.click();
   await Promise.all([

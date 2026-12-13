@@ -10,6 +10,7 @@ static void usage(void) {
         "  --host <host.js>  --replay <r.bin|record.json>  --ticks <N>\n"
         "  --dump <T>:<path.png|.ppm>  --state-json  --trace <file.jsonl>  "
         "--stats-json <file>\n"
+        "  --audio-dump <file.wav>  --rss\n"
         "  --logical <W>x<H>  --seed <u32>  --pad-id <profile>\n"
         "  --test-api  --real-time  --worker-sync  --quiet  --version\n",
         stderr);
@@ -69,6 +70,7 @@ static const char *parse_args(ogm_cli_t *cli, int argc, char **argv) {
   } switches[] = {
       {"--state-json", &cli->state_json},
       {"--quiet", &cli->quiet},
+      {"--rss", &cli->rss},
       {"--test-api", &cli->runtime.test_api},
       {"--real-time", &cli->runtime.real_time},
       {"--worker-sync", &cli->runtime.worker_sync},
@@ -81,6 +83,7 @@ static const char *parse_args(ogm_cli_t *cli, int argc, char **argv) {
       {"--game", &cli->game_dir},    {"--host", &cli->host},
       {"--replay", &cli->replay},    {"--trace", &cli->trace},
       {"--stats-json", &cli->stats}, {"--pad-id", &cli->runtime.pad_id},
+      {"--audio-dump", &cli->audio_dump},
   };
   for (int arg = 1; arg < argc; arg++) {
     const char *flag = argv[arg];

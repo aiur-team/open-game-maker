@@ -1,6 +1,8 @@
 #define _POSIX_C_SOURCE 200809L
 
 #include "cli.h"
+#include "mix.h"
+#include "wav.h"
 
 #include <errno.h>
 #include <inttypes.h>
@@ -53,6 +55,19 @@ static bool pace_tick(const struct timespec *start, uint32_t tick) {
   return status == 0;
 }
 
+static unsigned long rss_kb(void) {
+  FILE *file = fopen("/proc/self/status", "r");
+  if (!file)
+    return 0;
+  char line[128];
+  unsigned long kb = 0;
+  while (fgets(line, sizeof(line), file))
+    if (sscanf(line, "VmRSS: %lu", &kb) == 1)
+      break;
+  fclose(file);
+  return kb;
+}
+
 static int run_ticks(const ogm_cli_t *cli, stats_t *stats, ogm_rt_t *rt,
                      ogm_replay_t *replay, FILE *trace) {
   uint32_t limit = cli->ticks ? cli->ticks : UINT32_MAX;
@@ -97,9 +112,13 @@ static int run_ticks(const ogm_cli_t *cli, stats_t *stats, ogm_rt_t *rt,
       if (window > stats->max_per60)
         stats->max_per60 = window;
       last_window = stats->work;
-      if (!cli->quiet)
-        printf("perf t=%" PRIu32 " work_units=%" PRIu64 " heap_kb=%zu\n",
+      if (!cli->quiet) {
+        printf("perf t=%" PRIu32 " work_units=%" PRIu64 " heap_kb=%zu",
                stats->ticks, window, ogm_rt_heap_bytes(rt) / 1024);
+        if (cli->rss)
+          printf(" rss_kb=%lu", rss_kb());
+        putchar('\n');
+      }
     }
   }
   return 0;
@@ -160,12 +179,29 @@ int main(int argc, char **argv) {
   status = ogm_cli_resolve(&cli, &game);
   if (!status) {
     cli.runtime.startup_status = &status;
-    ogm_rt_t *rt = ogm_rt_new(&cli.runtime);
+    ogm_wav_t wav = {0};
+    if (cli.audio_dump) {
+      if (ogm_wav_open(&wav, cli.audio_dump, OGM_AUDIO_HZ)) {
+        cli.runtime.audio_sink = ogm_wav_write;
+        cli.runtime.audio_user = &wav;
+      } else {
+        fprintf(stderr, "ogmrt: could not open audio dump: %s\n", cli.audio_dump);
+        status = OGM_ERROR;
+      }
+    }
+    ogm_rt_t *rt = !status ? ogm_rt_new(&cli.runtime) : NULL;
     if (rt) {
       status = run_game(&cli, &stats, rt, game.entry);
       ogm_rt_free(rt);
     } else {
       stats.outcome = status == OGM_OOM ? "oom" : "error";
+    }
+    if (wav.file && !ogm_wav_close(&wav)) {
+      fprintf(stderr, "ogmrt: could not write audio dump: %s\n", cli.audio_dump);
+      if (!status) {
+        stats.outcome = "error";
+        status = OGM_ERROR;
+      }
     }
   }
   ogm_cli_game_free(&game);

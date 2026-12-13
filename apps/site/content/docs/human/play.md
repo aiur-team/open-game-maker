@@ -12,6 +12,11 @@ Games run in the browser on phones, tablets and computers. Touch controls are bu
 
 The game host provides on-screen controls where needed, along with the menu and settings.
 
+## Bring your own game files
+
+In **Settings → Game files**, import your RollerCoaster Tycoon 2 ZIP or installation folder. Files stay on this device
+and can be deleted here or when signing out from Settings. Playing requires a supported OpenRCT2 build.
+
 ## Share
 
 Invite people to play with a link. Each game gets its own short address.
@@ -26,4 +31,4 @@ For games that support it, open a session replay in the editor to revisit a run 
 
 ## Handheld export
 
-Coming soon: exporting games to handheld devices is planned, not yet available.
+[Install Open Game Maker on Steam Deck and set up its controls](/docs/steam-deck/).

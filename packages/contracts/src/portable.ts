@@ -43,7 +43,7 @@ export function resolveHostButton(button: string): HostButton | undefined {
   return hostButtonAliases.get(button) ?? hostButtonSchema.safeParse(button).data;
 }
 
-const portablePadButtonSchema = hostButtonSchema.extract([
+export const portablePadButtonSchema = hostButtonSchema.extract([
   'south',
   'east',
   'west',
@@ -197,13 +197,32 @@ export const PROFILES: Readonly<Record<Profile, PortableProfile>> = {
 };
 
 export const textEntryKindSchema = z.enum(['initials', 'name', 'code']);
+export const MAX_TEXT_ENTRY_LENGTH = 256;
+// JSON Schema maxLength counts code points. Zod's string.max counts UTF-16 code units.
+const textEntryStringSchema = z
+  .string()
+  .refine((value) => value.length <= 2 * MAX_TEXT_ENTRY_LENGTH && [...value].length <= MAX_TEXT_ENTRY_LENGTH, {
+    message: `Text entry accepts at most ${MAX_TEXT_ENTRY_LENGTH} characters`,
+  });
+const textEntryLength = { maxLength: MAX_TEXT_ENTRY_LENGTH };
+export const textEntryValueSchema = textEntryStringSchema.meta(textEntryLength);
+export const textEntryOptionsSchema = z.looseObject({
+  kind: textEntryKindSchema,
+  maxLength: z.number().int().min(1).max(MAX_TEXT_ENTRY_LENGTH),
+  charset: textEntryStringSchema.min(1).meta(textEntryLength).optional(),
+  initial: textEntryValueSchema.optional(),
+});
+export type TextEntryOptions = Pick<
+  z.infer<typeof textEntryOptionsSchema>,
+  'kind' | 'maxLength' | 'charset' | 'initial'
+>;
 const capabilitiesSchema = z.array(capabilitySchema);
-const renderSchema = z.strictObject({
+export const portableRenderSchema = z.strictObject({
   api: portableRenderApiSchema,
   logical: screenSizeSchema.optional(),
   fit: z.enum(['responsive', 'fixed', 'integer']),
 });
-const optionalRender = renderSchema.optional();
+const optionalRender = portableRenderSchema.optional();
 const perProfileRender = {
   web: optionalRender,
   mini: optionalRender,
@@ -224,7 +243,7 @@ const portableGameManifestSchema = z.strictObject({
   entries: z
     .partialRecord(profileSchema, z.strictObject({ entry: z.string().min(1), requires: capabilitiesSchema }))
     .optional(),
-  render: z.strictObject({ default: renderSchema, ...perProfileRender }),
+  render: z.strictObject({ default: portableRenderSchema, ...perProfileRender }),
   sim: z.array(z.string().min(1)).optional(),
   pad: z.record(z.string().min(1).max(32), portablePadButtonSchema).optional(),
   budgets: z.partialRecord(profileSchema, portableBudgetsSchema).optional(),
@@ -232,14 +251,17 @@ const portableGameManifestSchema = z.strictObject({
   offlineModes: z.array(z.string().min(1)).optional(),
 });
 
+/** Source path to a cart under the game root. */
+export const portableRomSchema = z.strictObject({
+  system: z.literal('gba'),
+  file: z.string().regex(/^(?!(?:[^/]+\/)*\.{1,2}\/)(?:[A-Za-z0-9._ -]+\/)*[A-Za-z0-9._ -]+\.gba$/u),
+  sram: z.literal('srm'),
+});
+
 const portableRomManifestSchema = z.strictObject({
   ...portableTargets,
   kind: z.literal('rom'),
-  rom: z.strictObject({
-    system: z.literal('gba'),
-    file: z.string().regex(/^(?!(?:[^/]+\/)*\.{1,2}\/)(?:[A-Za-z0-9._ -]+\/)*[A-Za-z0-9._ -]+\.gba$/u),
-    sram: z.literal('srm'),
-  }),
+  rom: portableRomSchema,
 });
 
 /** Portable game standard §3.2 and the ROM descriptor in §6. */

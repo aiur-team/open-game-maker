@@ -12,6 +12,8 @@
 
 typedef struct JSContext JSContext;
 typedef struct ogm_rt ogm_rt_t;
+// Signed 16-bit interleaved stereo. The block is valid only during the call.
+typedef void (*ogm_audio_sink_fn)(void *user, const int16_t *pcm, int frames);
 
 enum { OGM_OK = 0, OGM_ERROR = 1, OGM_UNCAUGHT = 2, OGM_OOM = 3 };
 
@@ -26,6 +28,9 @@ typedef struct {
   bool real_time;
   int *startup_status;
   bool worker_sync;
+  uint32_t audio_hz; // 0 selects the default handheld rate.
+  ogm_audio_sink_fn audio_sink;
+  void *audio_user;
 } ogm_opts_t;
 
 // A binding runs immediately after registration. Return -1 with a pending JS

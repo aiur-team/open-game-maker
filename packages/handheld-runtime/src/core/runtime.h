@@ -4,6 +4,8 @@
 #include "ogm.h"
 #include "quickjs.h"
 
+typedef struct ogm_mix ogm_mix_t;
+
 typedef struct ogm_rejection {
   struct ogm_rejection *next;
   JSValue promise;
@@ -51,11 +53,16 @@ struct ogm_rt {
   int binding_status;
   ogm_tick_hook_t *hooks;
   size_t hook_count;
+  ogm_mix_t *mix;
+  uint32_t audio_hz;
+  ogm_audio_sink_fn audio_sink;
+  void *audio_user;
 };
 
 extern const JSMallocFunctions ogm_heap_allocator;
 
 int ogm_install_bindings(ogm_rt_t *rt, const ogm_opts_t *opts);
+int ogm_bind_audio(ogm_rt_t *rt);
 int ogm_set_js_prop(JSContext *ctx, JSValueConst obj, const char *name,
                     JSValue value);
 double ogm_monotonic_ms(void);
@@ -66,12 +73,16 @@ int ogm_oom(ogm_rt_t *rt, bool startup);
 int ogm_report_exception(ogm_rt_t *rt);
 int ogm_report_error(ogm_rt_t *rt, JSValueConst error);
 bool ogm_error_is_oom(ogm_rt_t *rt, JSValueConst error);
+bool ogm_init_error_strings(ogm_rt_t *rt);
+void ogm_free_error_strings(ogm_rt_t *rt);
 bool ogm_error_is(ogm_rt_t *rt, JSValueConst error, const char *property,
                   JSValueConst expected);
 
 int ogm_set_bundle_dir(ogm_rt_t *rt, const char *path);
 int ogm_read_source(ogm_rt_t *rt, const char *path, char **source,
                     size_t *length);
+int ogm_open_bundle_asset(JSContext *ctx, JSValueConst path,
+                          const char *operation, size_t *length);
 JSValue ogm_read_asset(JSContext *ctx, JSValueConst this_val, int argc,
                        JSValueConst *argv);
 JSValue ogm_decode_text(JSContext *ctx, JSValueConst this_val, int argc,

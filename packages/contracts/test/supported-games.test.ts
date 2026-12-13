@@ -12,6 +12,7 @@ const release = {
     repository: 'https://example.test/integrations/game',
     revision: 'b'.repeat(40),
     path: 'integration/recipe.json',
+    sha256: 'c'.repeat(64),
     patches: ['integration/fix.patch'],
   },
   shims: [
@@ -92,6 +93,18 @@ describe('supported games catalog', () => {
     const invalid = catalog();
     invalid.games[0]!.releases[0]!.shims[0]!.coreRevision = '['.repeat(40);
     expect(SupportedGamesCatalog.safeParse(invalid).success).toBe(false);
+  });
+
+  it.each([undefined, 'c'.repeat(63), 'x'.repeat(64)])('rejects an invalid recipe digest %s', (sha256) => {
+    const input = catalog();
+    const selected = input.games[0]!.releases[0]!;
+    const parsed = SupportedGamesCatalog.safeParse({
+      ...input,
+      games: [{ ...input.games[0]!, releases: [{ ...selected, recipe: { ...selected.recipe, sha256 } }] }],
+    });
+    expect(parsed.error?.issues).toEqual(
+      expect.arrayContaining([expect.objectContaining({ path: ['games', 0, 'releases', 0, 'recipe', 'sha256'] })]),
+    );
   });
 
   it.each(['0.0.0-..core.aaaaaaaaaaaa', '0.0.0-01.core.aaaaaaaaaaaa'])(

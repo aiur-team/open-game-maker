@@ -53,7 +53,7 @@ export function useActivityJobs(
 export type Bucket = 'you' | 'work' | 'next';
 
 export const workerBucket = ({ state }: Pick<WorkerBuild, 'state'>): Bucket =>
-  state === 'human-review' ? 'you' : state === 'todo' || state === 'parked' ? 'next' : 'work';
+  state === 'human-review' ? 'you' : state === 'todo' || state === 'parked' || state === 'error' ? 'next' : 'work';
 
 export const jobBucket = (job: MemberJob): Bucket =>
   ['queued', 'admitted', 'filed'].includes(job.state) ||

@@ -277,7 +277,7 @@ it('does not leave the editor for the catalogue while design changes are unsaved
   expect(screen.getByRole('button', { name: 'Add from the catalogue' })).toBeEnabled();
 });
 
-it('closes a suspended asset picker if the editor loses its write lease', () => {
+it('restores focus after a catalogue round trip and closes if the editor loses its write lease', () => {
   const manifest = {
     palette: { categories: [], items: [] },
     tools: [],
@@ -293,8 +293,12 @@ it('closes a suspended asset picker if the editor loses its write lease', () => 
     ],
   } as unknown as GameManifest;
   const session = {
-    doc: { schemaVersion: 1, globals: {}, entities: {} },
-    selection: [],
+    doc: {
+      schemaVersion: 1,
+      globals: {},
+      entities: { hero: { id: 'hero', prefab: 'knight', level: 'main', origin: 'creator', props: {} } },
+    },
+    selection: ['hero'],
     readOnly: false,
     saved: 'saved',
     tool: 'select',
@@ -314,7 +318,15 @@ it('closes a suspended asset picker if the editor loses its write lease', () => 
     onInstanceCount: vi.fn(),
   };
   const view = render(<EditorChrome {...props} session={session} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Music' }));
+  const opener = screen.getByRole('button', { name: 'Music' });
+  fireEvent.click(opener);
+  view.rerender(<EditorChrome {...props} session={session} suspendEditorPortals />);
+  screen.getByRole('checkbox', { name: 'Snap' }).focus();
+  view.rerender(<EditorChrome {...props} session={session} requestedAssetSlot={{ controlId: 'scene.music' }} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Back to the editor' }));
+  expect(opener).toHaveFocus();
+
+  fireEvent.click(opener);
   expect(screen.getByRole('region', { name: 'Restored picker' })).toBeVisible();
   view.rerender(<EditorChrome {...props} session={session} suspendEditorPortals />);
   view.rerender(<EditorChrome {...props} session={{ ...session, readOnly: true }} suspendEditorPortals />);

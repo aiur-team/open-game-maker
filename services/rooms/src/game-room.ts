@@ -66,6 +66,7 @@ export type GameRoomOptions = {
   buildId: string;
   ownerId: string;
   maxPlayers: number;
+  initialPhase?: 'editing' | 'playing';
   /** `1` = the v1 editor relay; `2` = seats, teams, epochs and routing (#497 §4.2). Default 1. */
   protocol?: 1 | 2;
   /** Teams: `'none'` (every seat team 0) or `'alternate'` (seat n → team n % 2). */
@@ -127,6 +128,12 @@ function clientGrant(client: Client): RoomGrant {
 export class GameRoom extends Room<{ state: GameRoomState }> {
   /** Internal API: compare a reused room without granting additional access. */
   optionsForReuse() {
+    if (this.ending) return null;
+    const ownerSeat = this.isV2 ? seatOfUser(this.state, this.state.ownerId) : undefined;
+    const ownerCannotRejoin =
+      this.isV2 &&
+      (this.matchLateUsers.has(this.state.ownerId) ||
+        (ownerSeat ? ownerSeat.forfeited : lowestFreeSeat(this.state) === undefined));
     return {
       protocol: this.state.protocol,
       mode: this.authorityMode,
@@ -134,6 +141,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
       spectators: this.spectatorsPolicy,
       pauseOnDisconnect: this.pauseOnDisconnect,
       rulesetHash: this.state.rulesetHash,
+      ...(ownerCannotRejoin ? { ownerCanRejoin: false } : {}),
     };
   }
   readonly droppedCounts: Record<string, number> = Object.create(null) as Record<string, number>;
@@ -149,6 +157,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
   private readonly lastSeenRev = new Map<string, number>();
   private readonly readyUsers = new Set<string>();
   private previousPhase: GameRoomState['phase'] = 'editing';
+  private initialPhase: 'editing' | 'playing' = 'editing';
   private idleTimer?: { clear(): void };
   private ending = false;
   private teamsPolicy: TeamPolicy = 'none';
@@ -188,6 +197,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     }
     if (options.data.protocol !== this.state.protocol) rejection({ code: 'PROTOCOL_MISMATCH' }, 409);
     if (this.isRevoked(grant)) rejection({ code: 'GRANT_REVOKED' }, 403);
+    if (this.ending) rejection({ code: 'ROOM_ENDED' }, 410);
     if (options.data.buildId !== this.state.pin.buildId && options.data.buildId !== this.state.draft?.buildId) {
       rejection(
         {
@@ -243,6 +253,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.spectatorsPolicy = options.spectators ?? 'off';
     this.pauseOnDisconnect = options.pauseOnDisconnect ?? true;
     this.authorityMode = options.mode ?? 'host';
+    this.initialPhase = options.initialPhase ?? 'editing';
     const lead = options.startLeadMs;
     this.startLeadMs = lead === undefined ? LIMITS_V2.startLeadMs : Math.min(Math.max(lead, 500), 5_000);
     this.setState(
@@ -250,6 +261,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
         pin: { gameId: options.gameId, branchId: options.branchId, buildId: options.buildId },
         ownerId: options.ownerId,
         maxPlayers,
+        initialPhase: this.initialPhase,
         protocol: options.protocol ?? PROTOCOL_VERSION_V1,
         teams: this.teamsPolicy,
         rulesetHash: options.rulesetHash ?? '',
@@ -1033,7 +1045,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.state.pausedAt = 0;
     this.state.seed = 0;
     this.clearTickTimer();
-    this.setPhase('editing');
+    this.setPhase(this.initialPhase);
     this.broadcast('net.start.cancel', { reason });
   }
 
@@ -1060,7 +1072,7 @@ export class GameRoom extends Room<{ state: GameRoomState }> {
     this.rejoinTimers.clear();
     releaseForfeited(this.state, this.teamsPolicy);
     syncMembersFromSeats(this.state);
-    this.setPhase('editing');
+    this.setPhase(this.initialPhase);
     this.broadcastSeats();
   }
 

@@ -17,12 +17,14 @@ typedef struct {
   const char *replay;
   const char *trace;
   const char *stats;
+  const char *audio_dump;
   uint32_t ticks;
   ogm_cli_dump_t *dumps;
   size_t dump_count;
   bool state_json;
   bool explicit_size;
   bool quiet;
+  bool rss;
   bool version;
   ogm_opts_t runtime;
 } ogm_cli_t;

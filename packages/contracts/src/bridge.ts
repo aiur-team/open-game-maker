@@ -4,7 +4,16 @@ import { loadPhaseSchema, tierSchema } from './assets.js';
 import { GameFault } from './telemetry.js';
 import { REPORT_CAPTURE_MAX_CHARS } from './reports.js';
 export { REPORT_CAPTURE_MAX_CHARS, REPORT_CAPTURE_MAX_DIMENSION } from './reports.js';
-import { gameManifestSchema, ownedDataSchema, poseSchema, targetRefSchema, wasmRuntimeSchema } from './game.js';
+import {
+  arenaPlacementSchema,
+  builtGameManifestSchema,
+  compatibleManifestField,
+  gameManifestSchema,
+  ownedDataSchema,
+  poseSchema,
+  targetRefSchema,
+  wasmRuntimeSchema,
+} from './game.js';
 import {
   actionFrameSchema,
   controlsLayoutSchema,
@@ -24,7 +33,8 @@ import {
   netStartSchema,
   netStatePayloadSchema,
 } from './net.js';
-import { textEntryKindSchema } from './portable.js';
+import { textEntryOptionsSchema, textEntryValueSchema } from './portable.js';
+export { textEntryOptionsSchema } from './portable.js';
 
 /** Wire-protocol major; separate from the npm version. */
 export const SDK_PROTOCOL = 1;
@@ -78,7 +88,6 @@ export const phaseSchema = z.enum(['editing', 'migrating', 'playing', 'pausedFor
 export type Phase = z.infer<typeof phaseSchema>;
 
 const empty = z.looseObject({});
-const textEntryLength = 256;
 const webpData = z
   .string()
   .max(32_768)
@@ -124,7 +133,7 @@ export const hostToGameSchema = z
     envelope('lifecycle.resume', empty),
     envelope('lifecycle.suspend', empty),
     envelope('host.quit', empty),
-    envelope('host.textEntry.result', z.looseObject({ value: z.string().max(textEntryLength).nullable() })).extend({
+    envelope('host.textEntry.result', z.looseObject({ value: textEntryValueSchema.nullable() })).extend({
       replyTo: messageId,
     }),
     envelope(
@@ -151,6 +160,14 @@ export const hostToGameSchema = z
       z.looseObject({ rev: z.number().int().min(0), doc: z.unknown(), patches: z.array(patchSchema) }),
     ),
     envelope('editor.action', z.looseObject({ id: z.string().min(1).max(64) })),
+    envelope(
+      'editor.arena',
+      z.looseObject({
+        phase: z.enum(['edit', 'play', 'reset', 'close']),
+        layout: z.array(arenaPlacementSchema).max(500),
+        operationId: messageId.optional(),
+      }),
+    ),
     envelope('editor.select', z.looseObject({ ids: z.array(z.string()) })),
     /** Normalized 0..1 of the frame. */
     envelope('editor.pick', z.looseObject({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) })),
@@ -315,19 +332,9 @@ export type HostToGame = z.infer<typeof hostToGameSchema>;
  */
 const sharedMedia = (extensions: string) => z.string().regex(new RegExp(`^/a/[0-9a-f]{64}\\.(${extensions})$`, 'u'));
 const buildLoading = gameManifestSchema.shape.loading.unwrap().shape;
-// Published bundles can send older values or declarations this host predates. Keep the wire fields loose.
-function hostManifestField<T extends z.ZodType>(schema: T) {
-  const field = z.unknown().transform((value) => schema.safeParse(value).data);
-  field._zod.toJSONSchema = () => ({});
-  return field.optional();
-}
-
-const readyManifestSchema = gameManifestSchema.extend({
-  wasmRuntime: hostManifestField(wasmRuntimeSchema),
-  ownedData: hostManifestField(ownedDataSchema),
-  maxPlayers: hostManifestField(gameManifestSchema.shape.maxPlayers),
-  assetBudgets: hostManifestField(gameManifestSchema.shape.assetBudgets),
-  portable: hostManifestField(gameManifestSchema.shape.portable),
+const readyManifestSchema = builtGameManifestSchema.extend({
+  wasmRuntime: compatibleManifestField(wasmRuntimeSchema),
+  ownedData: compatibleManifestField(ownedDataSchema),
   // Published builds embed their original manifest and cannot be rewritten. New manifests still reject this field.
   inputs: gameManifestSchema.shape.inputs.extend({
     touch: z.literal('self').optional(),
@@ -348,15 +355,7 @@ const readyManifestSchema = gameManifestSchema.extend({
 export const gameToHostSchema = z
   .discriminatedUnion('t', [
     envelope('lifecycle.suspend.ack', empty).extend({ replyTo: messageId }),
-    envelope(
-      'host.textEntry.open',
-      z.looseObject({
-        kind: textEntryKindSchema,
-        maxLength: z.number().int().min(1).max(textEntryLength),
-        charset: z.string().min(1).max(textEntryLength).optional(),
-        initial: z.string().max(textEntryLength).optional(),
-      }),
-    ),
+    envelope('host.textEntry.open', textEntryOptionsSchema),
     envelope(
       'haptics.pulse',
       z.looseObject({
@@ -423,6 +422,8 @@ export const gameToHostSchema = z
           .max(6),
       }),
     ),
+    envelope('editor.arenaApplied', z.looseObject({ phase: z.enum(['reset', 'close']), operationId: messageId })),
+    envelope('editor.arenaInterrupted', z.looseObject({ recovered: z.boolean() })),
     envelope('editor.projected', z.looseObject({ position: z.tuple([z.number(), z.number(), z.number()]).nullable() })),
     envelope('editor.placement', placementResult),
     envelope(
@@ -469,6 +470,8 @@ export const gameToHostSchema = z
          * ignores its touch presses (#2395).
          */
         badges: z.record(z.string().min(1).max(32), z.number().int().min(0).max(999)).optional(),
+        /** Disables named on-screen buttons even when their count is positive or absent. */
+        disabled: z.record(z.string().min(1).max(32), z.boolean()).optional(),
       }),
     ),
     envelope('host.back', z.looseObject({ enabled: z.boolean(), label: z.string().min(1).max(80).optional() })),

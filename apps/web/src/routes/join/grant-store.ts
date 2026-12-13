@@ -6,6 +6,7 @@ export type RoomGrant = {
   grant: string;
   pin: RoomPin;
   roomsUrl: string;
+  initialPhase?: 'editing' | 'playing';
   expiresAt: number;
 };
 

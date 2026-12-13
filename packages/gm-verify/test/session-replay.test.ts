@@ -1,7 +1,8 @@
 import { ReplayRecorder, replayFingerprint } from '@gm/host';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
-import { replaySession, type SessionReplayHooks } from '../src/session-replay.js';
+import * as server from '../src/server.js';
+import { replaySession, replaySessionBuild, type SessionReplayHooks } from '../src/session-replay.js';
 
 function harness() {
   let tick = 0;
@@ -26,6 +27,29 @@ function harness() {
 }
 
 describe('replaySession', () => {
+  it('rejects a non-replayable record before starting the game server', async () => {
+    const serve = vi.spyOn(server, 'serveStatic').mockRejectedValue(new Error('unexpected game startup'));
+    try {
+      const recorder = new ReplayRecorder(
+        {
+          game: 'demo',
+          buildId: 'build-1',
+          seed: 42,
+          mode: 'play',
+          device: { w: 390, h: 844, dpr: 2 },
+          replayable: false,
+        },
+        { w: 390, h: 844, dpr: 2 },
+      );
+      await expect(replaySessionBuild(recorder.capture(), { dist: 'unused' })).rejects.toThrow(
+        'replay is marked non-replayable',
+      );
+      expect(serve).not.toHaveBeenCalled();
+    } finally {
+      serve.mockRestore();
+    }
+  });
+
   it('replays ticked frames from a keyframe and verifies state fingerprints', async () => {
     const recorder = new ReplayRecorder(
       {
