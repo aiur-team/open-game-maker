@@ -58,6 +58,12 @@ import {
 
 export const prefix = '/api/v1';
 
+function editorGallery(media: { uiLibrary?: string; uiLibraryBuildId?: string } | undefined) {
+  return media?.uiLibrary && media.uiLibraryBuildId
+    ? { uiLibrary: media.uiLibrary, uiLibraryBuildId: media.uiLibraryBuildId }
+    : {};
+}
+
 async function commitAuditIds(deps: AppDeps): Promise<string[]> {
   try {
     const response = await fetch(
@@ -320,7 +326,10 @@ const routes = new Hono<ApiBindings>()
         const viewerMedia = media.get(game.id);
         const card = cardMedia.get(game.id);
         const trailerUrl = trailers.get(game.id);
-        const artwork = game.releaseState === 'coming_soon' ? publicCardMedia(game.id, card) : viewerMedia;
+        const artwork =
+          game.releaseState === 'coming_soon'
+            ? { ...publicCardMedia(game.id, card), ...editorGallery(viewerMedia) }
+            : viewerMedia;
         return {
           ...gameResponse(game),
           creatorName: creatorNames.get(game.id),
@@ -374,7 +383,10 @@ const routes = new Hono<ApiBindings>()
           viewerTrailerUrl(c.get('deps'), game.id, viewerMedia) ??
           (await mainTrailer(c.get('deps'), game.id))?.url)
         : undefined;
-    const artwork = game.releaseState === 'coming_soon' ? publicCardMedia(game.id, card) : viewerMedia;
+    const artwork =
+      game.releaseState === 'coming_soon'
+        ? { ...publicCardMedia(game.id, card), ...editorGallery(viewerMedia) }
+        : viewerMedia;
     const stats = gameStats(c.get('deps').db, [game]);
     return c.json({
       ...gameResponse(game),

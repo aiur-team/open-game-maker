@@ -231,10 +231,31 @@ describe('games routes', () => {
       })
       .run();
     const directory = join(deps.config.gamesRoot, game.id, 'build1');
+    deps.db
+      .insert(schema.builds)
+      .values({
+        id: 'build1',
+        gameId: game.id,
+        branchId: 'branch-card',
+        gitSha: 'a'.repeat(40),
+        sdkVersion: '1.0.0',
+        saveSchemaVersion: 1,
+        achievementCatalogHash: 'b'.repeat(64),
+        status: 'tested',
+        artifact: 'present',
+        artifactPath: directory,
+        createdAt: now,
+      })
+      .run();
     mkdirSync(join(directory, 'media'), { recursive: true });
     writeFileSync(join(directory, 'media', 'thumbnail.png'), 'card image');
     writeFileSync(join(directory, 'media', 'secret.png'), 'secret');
-    writeFileSync(join(directory, 'manifest.json'), JSON.stringify({ logoInArt: true }));
+    mkdirSync(join(directory, 'ui-library'));
+    writeFileSync(join(directory, 'ui-library', 'index.html'), 'gallery');
+    writeFileSync(
+      join(directory, 'manifest.json'),
+      JSON.stringify({ logoInArt: true, uiLibrary: 'ui-library/index.html' }),
+    );
     writeFileSync(join(directory, '.complete'), '');
     deps.db.insert(schema.gameEarlyAccess).values({ gameId: game.id, userId: player.userId }).run();
     const { app } = await makeApp(deps);
@@ -242,6 +263,7 @@ describe('games routes', () => {
       games: Array<{ coverUrl: string; logoInArt?: boolean }>;
     };
     expect(body.games[0]!.logoInArt).toBe(true);
+    expect(body.games[0]).not.toHaveProperty('uiLibrary');
     const card = await app.request(body.games[0]!.coverUrl);
     expect(card.status).toBe(200);
     expect(card.headers.get('content-security-policy')).toContain('sandbox');
@@ -250,12 +272,18 @@ describe('games routes', () => {
       games: Array<{ coverUrl: string }>;
     };
     expect((await app.request(ownerList.games[0]!.coverUrl)).status).toBe(200);
+    expect(ownerList.games[0]).toMatchObject({ uiLibrary: 'ui-library/index.html', uiLibraryBuildId: 'build1' });
     const detail = (await (
       await app.request(`/api/v1/games/${game.id}`, { headers: asUser(creator.userId) })
     ).json()) as {
       coverUrl: string;
     };
     expect((await app.request(detail.coverUrl)).status).toBe(200);
+    expect(detail).toMatchObject({ uiLibrary: 'ui-library/index.html', uiLibraryBuildId: 'build1' });
+    const playerDetail = await (
+      await app.request(`/api/v1/games/${game.id}`, { headers: asUser(player.userId) })
+    ).json();
+    expect(playerDetail).not.toHaveProperty('uiLibrary');
     const secret = `https://games.example.test/g/${game.id}/build1/media/secret.png`;
     const token = Buffer.from(secret).toString('base64url');
     expect((await app.request(`/api/v1/games/${game.id}/card-image/${token}`)).status).toBe(404);

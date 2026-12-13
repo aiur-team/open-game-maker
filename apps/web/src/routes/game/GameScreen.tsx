@@ -237,6 +237,8 @@ export function GameScreen({
   /* A room peer follows the host into a read-only edit view, so it needs no edit access; set once the room is known. */
   const [roomPeer, setRoomPeer] = useState(false);
   const mode: 'play' | 'edit' = canCreate && wantsEdit && (canEdit || roomPeer) ? 'edit' : 'play';
+  const modeRef = useRef(mode);
+  modeRef.current = mode;
   useEffect(() => {
     if (holdingList || accessFailed) return;
     if (!wantsEdit || !game.data || accessPending || canEdit || roomPeer) return;
@@ -997,8 +999,12 @@ export function GameScreen({
                   recordAchievement(snapshot.buildId, kind, payload);
               },
               onFault: reportFault,
+              canHandleGamepadStart: () => modeRef.current === 'play',
+              isHostMenuOpen: () => editMenuOpenRef.current,
               onPauseRequest: () => {
-                if (!editMenuOpenRef.current && !roomPausedRef.current) setMenuOpen(true);
+                if (editMenuOpenRef.current || roomPausedRef.current) return;
+                editMenuOpenRef.current = true;
+                setMenuOpen(true);
               },
               allowGamepadBack: () => !editMenuOpenRef.current && !roomPausedRef.current,
               onRootRequest: () => void returnToRootRef.current(),

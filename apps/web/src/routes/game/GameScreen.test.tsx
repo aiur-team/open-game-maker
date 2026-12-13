@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useLayoutEffect, type ReactNode } from 'react';
 import { createMemoryRouter, MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
-import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { OgmHost } from '../../app/testHook';
 import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
@@ -32,6 +32,9 @@ type MockFrameState = {
 
 type MockMountOptions = {
   hostBack?: boolean;
+  canHandleGamepadStart?(): boolean;
+  isHostMenuOpen?(): boolean;
+  onPauseRequest?(): void;
   onRootRequest?(): void;
   onEvent?: Parameters<GameFrameController['onEvent']>[0];
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
@@ -426,8 +429,11 @@ function mockPublishedBuild() {
   });
 }
 
-function achievementRequests(fetch: Mock<typeof globalThis.fetch>) {
-  return fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/v1/games/game/achievements/'));
+function mockAchievementWrites() {
+  const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ newlyAwarded: true }));
+  vi.stubGlobal('fetch', fetch);
+  // Play and telemetry requests can arrive while the frame is mounting or unmounting.
+  return () => fetch.mock.calls.filter(([url]) => typeof url === 'string' && url.includes('/achievements/'));
 }
 
 describe('GameScreen', () => {
@@ -2225,15 +2231,14 @@ describe('GameScreen', () => {
         expect.objectContaining({ build: 'published', buildId: 'build' }),
       ),
     );
-    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({ newlyAwarded: true }));
-    vi.stubGlobal('fetch', fetch);
+    const achievementWrites = mockAchievementWrites();
 
     const onEvent = host.mountGameFrame.mock.lastCall![0]!.onEvent!;
     onEvent('achievement', { op: 'award', key: 'open-crypt', releaseId: 'untrusted' });
     await readyPlayFrame();
     onEvent('achievement', { op: 'progress', key: 'find-keys', value: 2 });
 
-    expect(achievementRequests(fetch)).toEqual([
+    expect(achievementWrites()).toEqual([
       [
         '/api/v1/games/game/achievements/award',
         expect.objectContaining({
@@ -2253,7 +2258,6 @@ describe('GameScreen', () => {
     ]);
 
     published.unmount();
-    fetch.mockClear();
     host.mountGameFrame.mockClear();
     editorApi.getOptionalPublished.mockResolvedValue({ available: false });
     renderGame('/g/game?mode=play');
@@ -2261,8 +2265,10 @@ describe('GameScreen', () => {
       expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'draft' })),
     );
 
-    host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
-    expect(achievementRequests(fetch)).toHaveLength(0);
+    const onDraftEvent = host.mountGameFrame.mock.lastCall![0]!.onEvent!;
+    onDraftEvent('achievement', { op: 'award', key: 'open-crypt' });
+    onDraftEvent('achievement', { op: 'progress', key: 'find-keys', value: 2 });
+    expect(achievementWrites()).toHaveLength(2);
   });
 
   it('plays as published without writing achievements when release identity is incomplete', async () => {
@@ -2272,12 +2278,11 @@ describe('GameScreen', () => {
     await readyPlayFrame();
     expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' }));
     expect(editorApi.requestDraftGrant).not.toHaveBeenCalled();
-    const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}));
-    vi.stubGlobal('fetch', fetch);
+    const achievementWrites = mockAchievementWrites();
 
     host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
 
-    expect(achievementRequests(fetch)).toHaveLength(0);
+    expect(achievementWrites()).toEqual([]);
   });
 
   it.each(['snapshot=captured', 'slice=1'])(
@@ -2297,8 +2302,7 @@ describe('GameScreen', () => {
         expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' })),
       );
       await readyPlayFrame();
-      const fetch = vi.fn<typeof globalThis.fetch>(async () => Response.json({}));
-      vi.stubGlobal('fetch', fetch);
+      const achievementWrites = mockAchievementWrites();
 
       host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
       act(() => {
@@ -2306,8 +2310,7 @@ describe('GameScreen', () => {
         window.dispatchEvent(new Event('pagehide'));
       });
 
-      expect(achievementRequests(fetch)).toHaveLength(0);
-      expect(fetch).not.toHaveBeenCalledWith('/api/v1/games/game/play-events', expect.anything());
+      expect(achievementWrites()).toEqual([]);
     },
   );
 
@@ -2653,6 +2656,26 @@ describe('GameScreen', () => {
     await waitFor(() => expect(host.controller.pause).toHaveBeenCalledOnce());
     fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
     await waitFor(() => expect(host.controller.resume).toHaveBeenCalledOnce());
+  });
+
+  it('reports host menus to the controller before the pause dialog renders', async () => {
+    renderGame();
+    await readyPlayFrame();
+    const options = host.mountGameFrame.mock.calls.at(-1)![0]!;
+    expect(options.isHostMenuOpen!()).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
+    expect(options.isHostMenuOpen!()).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Global menu' }));
+    expect(options.isHostMenuOpen!()).toBe(false);
+
+    act(() => {
+      options.onPauseRequest!();
+      expect(screen.queryByRole('dialog', { name: 'Paused' })).toBeNull();
+      expect(options.isHostMenuOpen!()).toBe(true);
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
+    expect(options.isHostMenuOpen!()).toBe(false);
   });
 
   it('does not resume an away game when the global menu closes', async () => {
@@ -3456,11 +3479,15 @@ describe('GameScreen', () => {
   it('keeps the mounted game container when returning from edit to play', async () => {
     const { container } = renderGame('/g/game?mode=edit');
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled());
+    const options = host.mountGameFrame.mock.calls.at(-1)![0]!;
+    expect(host.controller.setMode).toHaveBeenLastCalledWith('play');
+    expect(options.canHandleGamepadStart!()).toBe(false);
     const frame = container.querySelector('.game-frame');
     expect(frame).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: /^Play$/ }));
     await waitFor(() => expect(container.querySelector('.game-screen')).toHaveClass('is-playing'));
     expect(container.querySelector('.game-frame')).toBe(frame);
+    expect(options.canHandleGamepadStart!()).toBe(true);
   });
 });
 

@@ -153,7 +153,10 @@ the first round offers the creator a few very different options, later rounds na
 game's component library built up front: the components in the game's code, a gallery page that shows every
 component with its states and variants, and `games/<slug>/design/ui-library.json` pointing at both, so `gm context`
 hands it to every later UI ticket and agents reuse components instead of recreating them. Screen and HUD tickets
-build from that library; a component they need and it lacks is added to the library first.
+build from that library; a component they need and it lacks is added to the library first. Keep its HTML and local
+dependencies in a dedicated gallery directory inside the game. The gallery ships in the game build and is accessible
+to anyone who can access the build. Register gallery media in `assets.lock.json` with matching bytes, credits and
+public-audience, redistributable in-game rights; do not embed media in HTML, CSS or scripts.
 
 ## Always a thumbnail, loading image and trailer
 
