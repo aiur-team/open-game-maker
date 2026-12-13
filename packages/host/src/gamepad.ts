@@ -57,8 +57,37 @@ type PhysicalBinding = Exclude<PollBinding, 'dpad'>;
 // The regular player handoff tracks each physical axis independently.
 const PHYSICAL_BINDINGS: PhysicalBinding[] = [...(Object.keys(EXTERNAL_AXES) as ExternalAxis[]), ...HOST_BUTTONS];
 
-export function isExternalAxis(binding: string): binding is ExternalAxis {
+const EXTERNAL_BUTTONS = {
+  a: 'south',
+  b: 'east',
+  x: 'west',
+  y: 'north',
+  lb: 'l1',
+  rb: 'r1',
+  lt: 'l2',
+  rt: 'r2',
+  select: 'select',
+  start: 'start',
+} as const;
+
+function isExternalAxis(binding: string): binding is ExternalAxis {
   return Object.hasOwn(EXTERNAL_AXES, binding);
+}
+
+/** External integrations use historical button aliases on their capability-scoped manifest field. */
+export function externalPadBinding(kind: ActionKinds[string], alias: unknown): PollBinding | undefined {
+  if (typeof alias !== 'string') return undefined;
+  if (kind === 'stick') return alias === 'leftStick' || alias === 'rightStick' || alias === 'dpad' ? alias : undefined;
+  if (kind === 'axis' && isExternalAxis(alias)) return alias;
+  if (Object.hasOwn(EXTERNAL_BUTTONS, alias)) return EXTERNAL_BUTTONS[alias as keyof typeof EXTERNAL_BUTTONS];
+  return undefined;
+}
+
+/** Rig overrides use positional bindings, and may bind a scalar axis to a stick's horizontal component. */
+export function externalPadOverride(kind: ActionKinds[string], binding?: HostBinding): HostBinding | undefined {
+  if (binding === 'leftStick' || binding === 'rightStick') return kind === 'button' ? undefined : binding;
+  if (binding === 'dpad') return kind === 'stick' ? binding : undefined;
+  return kind === 'stick' ? undefined : binding;
 }
 
 /** Left/right stick bindings are also used as whole-stick guards during an external remap. */
@@ -148,8 +177,10 @@ export class GamepadPoller {
       for (const stick of STICKS) {
         const oldKinds = stickActionKinds(stick, this.mapping, this.actions);
         const newKinds = stickActionKinds(stick, nextMapping, actions);
-        if ((oldKinds.has('axis') && newKinds.has('stick')) || (oldKinds.has('stick') && newKinds.has('axis')))
-          remappedSticks.push(stick);
+        const changedKind =
+          (oldKinds.has('axis') && newKinds.has('stick')) || (oldKinds.has('stick') && newKinds.has('axis'));
+        const becameActive = contextChanged && this.externalMapping && oldKinds.size === 0 && newKinds.size > 0;
+        if (changedKind || becameActive) remappedSticks.push(stick);
       }
     }
     if (contextChanged || this.claims.size > 0 || remappedSticks.length > 0) {
