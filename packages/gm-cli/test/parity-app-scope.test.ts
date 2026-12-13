@@ -106,7 +106,9 @@ it('selects the real app screen when its canvas, offline resources or visible ap
     'prototypes/ogm-glass/NgGenre.html': 'old export',
     'docs/design/ux-canvas/project/SignIn.dc.html': 'unregistered artboard',
   });
-  expect((await gm(['design', 'changed', before, '--app'], { cwd: root })).out).toEqual([]);
+  const result = await gm(['design', 'changed', before, '--app'], { cwd: root });
+  expect(result.code, result.err.join('\n')).toBe(0);
+  expect(result.out).toEqual([]);
 });
 
 it('rejects app routes that could escape the local app origin', async () => {
