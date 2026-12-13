@@ -777,6 +777,25 @@ that both match the `@ogm/contracts` schemas the publisher and API read. It also
 that carries one still builds. Exits 1 naming each missing or invalid file. Warns, without failing, for each host-drawn
 touch button with no icon in the manifest's `inputs.icons` (stderr `warning ...` lines; `warnings` in `--json`).
 
+## Export a browser game
+
+```text
+gm export html [--dist <directory>] [--mode personal|shareable] [--out <file>] [--single-file]
+```
+
+Packages a built game for offline Chromium play. Use the unpacked build directory with its `assets.lock.json` and
+`credits.json`. Build it with an SDK version that supports offline exports. The default input is `dist` and the default
+rights mode is `shareable`. Choose `personal` for your devices only when the asset export gate permits it. Missing rights,
+missing assets and mismatched asset digests stop the export before a file is created. Reference media through the build's
+asset inventory and place CSS resource URLs in the bundled stylesheets, so their inputs can be checked before export.
+
+Extract the ZIP and open `index.html` directly or serve the extracted directory over HTTP. The page includes the game,
+browser host controls and approved resources. `--single-file` writes an HTML file with embedded credits up to 24 MiB.
+The ZIP includes `credits.json` and `offline-export.json` and prints the output size.
+
+Custom game entrypoints signal the first rendered frame through `runtime.hooks.ready`. The offline host uses that signal
+to dismiss loading and show touch controls.
+
 ## Pause, resume and inspect build tickets
 
 ```text

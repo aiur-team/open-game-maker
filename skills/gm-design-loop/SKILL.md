@@ -34,6 +34,9 @@ gm-core's one index ([Load when…](../gm-core/SKILL.md#load-when)); your labels
 
 OGM app UI (any step) is built from the UI library (`docs/design/ui-library.md`, catalogue `/admin/ui`); a missing
 component is added to the library with its catalogue entry in the same PR, and CI's UI library gate fails inline styles.
+
+For core UI, the [source size gate](https://github.com/its-everdred/open-game-maker/blob/main/scripts/source-size.mjs) caps files at 500 lines, JS and TS functions at 100, and React components at 250.
+
 ## The system moves the steps
 - **Approval advances the step.** When the creator approves a round, the review relay (`tools/review-page/src/phase.ts`)
   and the API's advance command (`services/api/src/commands/advance.ts`) swap `phase:*` and `model:<effort>` to the next

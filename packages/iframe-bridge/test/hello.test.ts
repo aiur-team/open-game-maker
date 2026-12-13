@@ -11,6 +11,32 @@ afterEach(() => {
 });
 
 describe('host handshake', () => {
+  it('requires the export nonce and owning opaque frame before transferring a port', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const nonce = 'a'.repeat(32);
+    const post = vi.spyOn(iframe.contentWindow!, 'postMessage').mockImplementation(() => undefined);
+    const bridge = openHostBridge(iframe, {
+      gameOrigin: 'null',
+      opaqueOrigin: true,
+      offlineNonce: nonce,
+      validate,
+      onMessage: vi.fn(),
+      hello: hello(),
+    });
+    const announce = (id: string, source: Window) => {
+      window.dispatchEvent(new MessageEvent('message', { data: JSON.stringify(hello(id)), origin: 'null', source }));
+    };
+    announce('uncorrelated', iframe.contentWindow!);
+    announce(`offline-game-${nonce}`, window);
+    expect(post).not.toHaveBeenCalled();
+    announce(`offline-game-${nonce}`, iframe.contentWindow!);
+    await bridge.ready;
+    expect(post).toHaveBeenCalledWith(JSON.stringify(hello(`offline-host-${nonce}`)), '*', [expect.anything()]);
+    bridge.close();
+    closePorts(post.mock.calls[0]![2]![0] as MessagePort);
+  });
+
   it('accepts an opaque preview only from its exact iframe and transfers to the opaque target', async () => {
     const iframe = document.createElement('iframe');
     document.body.append(iframe);
@@ -117,6 +143,31 @@ describe('host handshake', () => {
 });
 
 describe('game handshake', () => {
+  it('accepts an offline hello only from the parent with its export nonce', async () => {
+    const iframe = document.createElement('iframe');
+    document.body.append(iframe);
+    const nonce = 'b'.repeat(32);
+    const post = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => undefined);
+    const onMessage = vi.fn();
+    const bridge = openGameBridge({ hostOrigin: 'null', offlineNonce: nonce, validate, onMessage, helloPayload: {} });
+    const [gamePort, hostPort] = ports();
+    const announce = (id: string, source: Window) => {
+      window.dispatchEvent(
+        new MessageEvent('message', { data: JSON.stringify(hello(id)), origin: 'null', source, ports: [gamePort] }),
+      );
+    };
+    expect(post).toHaveBeenCalledWith(expect.stringContaining(`offline-game-${nonce}`), '*');
+    announce('uncorrelated', window.parent);
+    announce(`offline-host-${nonce}`, iframe.contentWindow!);
+    await Promise.resolve();
+    expect(onMessage).not.toHaveBeenCalled();
+    announce(`offline-host-${nonce}`, window.parent);
+    await bridge.ready;
+    await vi.waitFor(() => expect(onMessage).toHaveBeenCalledWith(hello(`offline-host-${nonce}`)));
+    bridge.close();
+    closePorts(hostPort);
+  });
+
   it('posts hello to the exact host origin and uses the transferred port', async () => {
     const post = vi.spyOn(window.parent, 'postMessage').mockImplementation(() => undefined);
     const [gamePort, hostPort] = ports();

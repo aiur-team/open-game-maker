@@ -31,4 +31,4 @@ For games that support it, open a session replay in the editor to revisit a run 
 
 ## Handheld export
 
-Coming soon: exporting games to handheld devices is planned, not yet available.
+[Install Open Game Maker on Steam Deck and set up its controls](/docs/steam-deck/).
