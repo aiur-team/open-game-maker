@@ -1,8 +1,6 @@
 import {
   IMPORTED_SAVE_MAX_BYTES,
-  isImportedSave,
   isSaveBytes,
-  sameImportedSaveCompatibility,
   savesPath,
   unpackImportedSave,
   type ImportedSaveCompatibility,
@@ -13,7 +11,7 @@ import {
 
 import { cachedSaveKey, Outbox, type LocalSaveCopy, type OutboxEntry, type SaveSlotId } from './outbox.js';
 import type { SaveState } from './machine.js';
-import { decodeJson, gzipJson, sameSave } from './codec.js';
+import { decodeJson, gzipJson, sameSave, validateImportedSave } from './codec.js';
 import { withSaveDeadline } from './deadline.js';
 import type { LocalSaveStore, PortableSaveRecord } from './local-store.js';
 
@@ -304,16 +302,8 @@ export class SaveClient<S> {
     if (!['conflict', 'read_only', 'quota', 'invalid'].includes(this.state(slotId)))
       this.transition(slotId, 'pending_local');
     const sequence = this.nextSequence();
-    if (isSaveBytes(save.data)) {
-      if (!isImportedSave(save.data)) throw new Error('invalid imported save');
-      const imported = await unpackImportedSave(save.data);
-      if (imported.saveSchemaVersion !== save.saveSchemaVersion) throw new Error('save schema mismatch');
-      if (
-        options.expectedCompatibility &&
-        !sameImportedSaveCompatibility(imported.compatibility, options.expectedCompatibility)
-      )
-        throw new Error('imported save incompatible');
-    }
+    if (isSaveBytes(save.data))
+      await validateImportedSave(save.data, save.saveSchemaVersion, options.expectedCompatibility);
     const body = await this.cloud.encode({
       saveSchemaVersion: save.saveSchemaVersion,
       data: save.data,

@@ -1,4 +1,24 @@
-import { isSaveBytes, type SaveData } from '@ogm/contracts/browser';
+import {
+  isImportedSave,
+  isSaveBytes,
+  sameImportedSaveCompatibility,
+  unpackImportedSave,
+  type ImportedSaveCompatibility,
+  type SaveData,
+} from '@ogm/contracts/browser';
+
+export async function validateImportedSave(
+  bytes: Uint8Array,
+  schema: number,
+  expectedCompatibility?: ImportedSaveCompatibility,
+): Promise<void> {
+  if (!isImportedSave(bytes)) throw new Error('invalid imported save');
+  const imported = await unpackImportedSave(bytes);
+  if (imported.saveSchemaVersion !== schema) throw new Error('save schema mismatch');
+  if (expectedCompatibility && !sameImportedSaveCompatibility(imported.compatibility, expectedCompatibility)) {
+    throw new Error('imported save incompatible');
+  }
+}
 
 export async function gzipJson(value: unknown): Promise<Uint8Array> {
   const data = (value as SaveData<unknown>).data;
