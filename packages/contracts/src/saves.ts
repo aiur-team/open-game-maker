@@ -2,6 +2,24 @@ import { z } from 'zod';
 
 import { DesignDocSchema, IsoTimeSchema, RevisionSchema, Sha256Schema, StableIdSchema } from './design-log.js';
 
+const saveStatusSchema = z.enum(['ok', 'needs_migration', 'unsupported_old', 'incompatible_after_rollback']);
+const saveThumbnailSchema = z
+  .string()
+  .max(32768)
+  .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/u)
+  .optional();
+const saveReleaseVersionSchema = z.string().min(1).max(48).optional();
+
+const saveRevisionSummarySchema = z.looseObject({
+  revision: RevisionSchema,
+  buildId: StableIdSchema,
+  releaseVersion: saveReleaseVersionSchema,
+  savedAt: IsoTimeSchema,
+  status: saveStatusSchema,
+  thumbnail: saveThumbnailSchema,
+});
+export type SaveRevisionSummary = z.infer<typeof saveRevisionSummarySchema>;
+
 export const SaveSlotSchema = z.looseObject({
   userId: StableIdSchema,
   gameId: StableIdSchema,
@@ -10,12 +28,11 @@ export const SaveSlotSchema = z.looseObject({
   label: z.string().optional(),
   headRevision: RevisionSchema,
   savedAt: IsoTimeSchema.optional(),
-  thumbnail: z
-    .string()
-    .max(32768)
-    .regex(/^data:image\/webp;base64,[A-Za-z0-9+/]+={0,2}$/u)
-    .optional(),
-  status: z.enum(['ok', 'needs_migration', 'unsupported_old', 'incompatible_after_rollback']),
+  buildId: StableIdSchema.optional(),
+  releaseVersion: saveReleaseVersionSchema,
+  earlierRevisions: z.array(saveRevisionSummarySchema).optional(),
+  thumbnail: saveThumbnailSchema,
+  status: saveStatusSchema,
 });
 export type SaveSlot = z.infer<typeof SaveSlotSchema>;
 
@@ -100,18 +117,20 @@ export const SAVES_ROUTE = '/games/:gameId/saves';
  * The running build's save facts. The API judges each stored slot against the build that is playing, so a slot the
  * build cannot read is reported as such instead of comparing the slot with its own head schema.
  */
-export type SaveListQuery = { schema: number; migratesFrom?: number };
+export type SaveListQuery = { schema?: number; migratesFrom?: number; historyFor?: SaveSlot['slotId'] };
 
 export function savesPath(gameId: string, slotId?: SaveSlot['slotId']): string {
   const base = `/games/${encodeURIComponent(gameId)}/saves`;
   return slotId === undefined ? base : `${base}/${encodeURIComponent(slotId)}`;
 }
 
-/** `savesPath` plus the build's schema, as the list route reads it. */
+/** List metadata for the running build and, on request, previews for one slot's history. */
 export function savesListPath(gameId: string, query: SaveListQuery): string {
-  const params = new URLSearchParams({ schema: String(query.schema) });
+  const params = new URLSearchParams();
+  if (query.schema !== undefined) params.set('schema', String(query.schema));
   if (query.migratesFrom !== undefined) params.set('migratesFrom', String(query.migratesFrom));
-  return `${savesPath(gameId)}?${params.toString()}`;
+  if (query.historyFor !== undefined) params.set('historyFor', query.historyFor);
+  return params.size === 0 ? savesPath(gameId) : `${savesPath(gameId)}?${params.toString()}`;
 }
 
 /** A named snapshot's id (#2330): `snap_` plus a UUID. */

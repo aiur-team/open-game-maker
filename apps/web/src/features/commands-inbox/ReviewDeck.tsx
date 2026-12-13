@@ -53,7 +53,7 @@ export function ReviewDeck({
 
   // Each vote, reason and undo is saved as it happens, so leaving midway keeps the votes.
   useEffect(() => {
-    saveDraft(gameId, command, state);
+    saveDraft(gameId, command);
   }, [command, gameId, state]);
 
   // The card's voice starts when it appears. A browser that wants a gesture first refuses this play; the vote that

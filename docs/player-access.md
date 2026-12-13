@@ -13,3 +13,9 @@ An owner can explicitly hide a catalogue game from a Player using the game's acc
 Game grants are required by default in both the API and games host; the games host refuses to start with `OGM_REQUIRE_GAME_GRANTS=false`. Configure `OGM_API_INTERNAL_URL` for the games host and keep grants enabled in the API. This disables public `/g/` build and `/a/` blob URLs; the app uses session-bound `/d/` URLs instead. Deploy the API, web app and games host together and verify both games, their media and creator previews before inviting Players. The existing release gate is separate and is not a substitute for this setting.
 
 With the release gate enabled, Players receive the published build and its saved design snapshot. Until a legacy game has releases enabled, its tested main build and current main-branch overrides remain its live version.
+
+## Cloud saves
+
+In a game that enables manual save slots, open **Menu → More → Saves** to see Auto save and Slots 1–3. Pick a slot to see its current save and earlier compatible revisions. **Load** restores that revision in the running game. **Save here** keeps the current position in that slot, and routine autosaves go to Auto save.
+
+Saves marked **Updates on load** are upgraded when loaded. The running build cannot load saves marked **Too old** or **Newer version**.

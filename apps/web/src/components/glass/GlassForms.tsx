@@ -11,6 +11,7 @@ import { useFocusable } from '../../lib/input/focus';
 import { GlassOrb } from './Glass';
 import { activateGlassOnEnter } from './activation';
 import './glass.css';
+import './glass-review.css';
 import './glass-slider.css';
 import './glass-segmented-dots.css';
 
@@ -194,14 +195,19 @@ export function GlassField({
   );
 }
 
-export function GlassSelect({
-  avatar,
-  className,
-  children,
-  ...props
-}: SelectHTMLAttributes<HTMLSelectElement> & { avatar?: { initial: string; tone: 'go' | 'info' | 'live' } }) {
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> &
+  (
+    | { appearance: 'scope'; image?: string | null; avatar?: never }
+    | { appearance?: never; image?: never; avatar?: { initial: string; tone: 'go' | 'info' | 'live' } }
+  );
+
+export function GlassSelect({ avatar, className, children, appearance, image, ...props }: SelectProps) {
   return (
-    <span className={['ogm-glass-select', avatar && 'ogm-select-with-avatar', className].filter(Boolean).join(' ')}>
+    <span
+      className={['ogm-glass-select', avatar && 'ogm-select-with-avatar', className].filter(Boolean).join(' ')}
+      data-appearance={appearance}
+    >
+      {appearance === 'scope' && image && <img className="ogm-glass-select-image" src={image} alt="" />}
       {avatar && (
         <span className={`ogm-glass-select-avatar ogm-tone-${avatar.tone}`} aria-hidden="true">
           {avatar.initial}
@@ -226,14 +232,26 @@ type NoteFieldProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, 'childre
   label: string;
   /** Show the label above the text; otherwise it is the textarea's accessible name only. */
   labelVisible?: boolean;
+  presentation?: 'review';
   /** Controls beside the text inside the same box, such as a Re-review checkbox or a dictate button. */
   children?: ReactNode;
 };
 /** A note textarea and its companion controls in one rounded glass box. */
-export function GlassNoteField({ label, labelVisible = false, children, className, ...props }: NoteFieldProps) {
+export function GlassNoteField({
+  label,
+  labelVisible = false,
+  presentation,
+  children,
+  className,
+  ...props
+}: NoteFieldProps) {
   const input = <textarea {...props} className="ogm-note-input" aria-label={labelVisible ? undefined : label} />;
   return (
-    <div className={['ogm-glass-note-field', className].filter(Boolean).join(' ')}>
+    <div
+      className={['ogm-glass-note-field', presentation === 'review' && 'ogm-note-review', className]
+        .filter(Boolean)
+        .join(' ')}
+    >
       {labelVisible ? (
         <label className="ogm-note-text">
           <span className="ogm-note-label">{label}</span>
