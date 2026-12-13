@@ -1,4 +1,5 @@
 import { execFile as exec } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
@@ -15,6 +16,9 @@ import { verifyStandaloneVendoredLock } from '../src/standalone-lock.js';
 import { applySwitch, planSwitch } from '../src/switch.js';
 
 const execFile = promisify(exec);
+const { packageManager } = JSON.parse(readFileSync(new URL('../../../package.json', import.meta.url), 'utf8')) as {
+  packageManager: string;
+};
 const sources = ['@gm/sdk', '@ogm/contracts'];
 const old = '1'.repeat(40);
 const next = '2'.repeat(40);
@@ -46,6 +50,8 @@ async function writeGame(dir: string, dependencies: Record<string, string>): Pro
     name: 'standalone-fixture',
     private: true,
     type: 'module',
+    // The temporary game is outside the workspace, so Corepack needs its own pin.
+    packageManager,
     dependencies,
     scripts: { build: 'node build.mjs' },
   });
