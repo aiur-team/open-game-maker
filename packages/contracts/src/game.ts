@@ -151,9 +151,36 @@ export const editorActionSchema = z.looseObject({
 });
 export type EditorAction = z.infer<typeof editorActionSchema>;
 
+/** A transient arena layout. `data` belongs to the game and is never interpreted by the host. */
+export const arenaEnemySchema = z.looseObject({
+  id: z.string().min(1).max(64),
+  label,
+  data: z.unknown().optional(),
+});
+export const arenaPlacementSchema = z.looseObject({
+  id: z.string().min(1).max(64),
+  enemy: z.string().min(1).max(64),
+  position: z.tuple([z.number().finite(), z.number().finite(), z.number().finite()]),
+  data: z.unknown().optional(),
+});
+export type ArenaPlacement = z.infer<typeof arenaPlacementSchema>;
+export type ArenaUpdate = { phase: 'edit' | 'play' | 'reset' | 'close'; layout: ArenaPlacement[] };
+
 export const editorPanelSchema = z.looseObject({
   id: z.enum(['map', 'arena', 'visuals', 'characters', 'tuning', 'audio']),
   controls: z.array(z.string().regex(CONTROL_ID_PATTERN)).max(100),
+  arena: z
+    .object({
+      enemies: z
+        .array(arenaEnemySchema)
+        .min(1)
+        .max(100)
+        .refine(
+          (enemies) => new Set(enemies.map((enemy) => enemy.id)).size === enemies.length,
+          'Enemy IDs must be unique',
+        ),
+    })
+    .optional(),
   actions: z.array(editorActionSchema).max(100).optional(),
 });
 
@@ -417,6 +444,9 @@ export interface GameInstance<D, S> {
     setMode(mode: 'play' | 'edit'): void | Promise<void>;
     applyScene(doc: SceneDoc): void | Promise<void>;
   };
+
+  /** Synchronously apply an authored arena layout or begin/reset a transient combat test. */
+  editorArena?(update: ArenaUpdate): void;
   /** Deterministic given `next` (E04-15). */
   applyDesign(next: D, patches: Patch[]): 'live' | 'restart-scene';
   /** Also the `renderGameToText` source (A9 §3.1). */

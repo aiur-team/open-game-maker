@@ -92,6 +92,59 @@ it('does not resume an ordinary pause when switching back to play', async () => 
   runtime.dispose();
 });
 
+it('runs the transient arena without releasing the retained live-edit session', async () => {
+  const game = createCounterGame().module;
+  game.manifest = {
+    ...game.manifest,
+    capabilities: ['live-edit'],
+    editorPanels: [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }],
+  };
+  const setMode = vi.fn();
+  const mount = game.mount;
+  game.mount = async (...args) => ({
+    ...(await mount(...args)),
+    editorArena: vi.fn(),
+    liveEdit: { setMode, applyScene: vi.fn() },
+  });
+  const pending = boot(game, { hostOrigin: 'https://app.test', headless: true });
+  await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+  bridge.onMessage!(
+    message('hello', 'hello', { protocol: 1, capabilities: [], mode: 'play', build: 'draft', playerIndex: 0 }),
+  );
+  const runtime = await pending;
+  try {
+    runtime.clock.advance(100);
+    const originalTick = runtime.clock.tick;
+    bridge.onMessage!(message('edit', 'mode:edit'));
+    bridge.onMessage!(message('arena-edit', 'editor.arena', { phase: 'edit', layout: [] }));
+    expect(runtime.clock.advance(100)).toBe(0);
+
+    bridge.onMessage!(message('arena-play', 'editor.arena', { phase: 'play', layout: [] }));
+    bridge.onMessage!(message('arena-mode', 'mode.set', { mode: 'play' }));
+    runtime.clock.advance(100);
+    expect(runtime.clock.tick).toBeGreaterThan(originalTick);
+
+    bridge.onMessage!(message('too-early', 'mode:play'));
+    expect(bridge.send).toHaveBeenCalledWith(
+      expect.objectContaining({
+        t: 'mode.changed',
+        replyTo: 'too-early',
+        payload: expect.objectContaining({ ok: false }),
+      }),
+    );
+    expect(setMode.mock.calls).toEqual([['edit']]);
+
+    bridge.onMessage!(message('arena-close', 'editor.arena', { phase: 'close', layout: [] }));
+    expect(runtime.clock.tick).toBe(originalTick);
+    expect(runtime.clock.advance(100)).toBe(0);
+    bridge.onMessage!(message('play', 'mode:play'));
+    expect(runtime.clock.advance(100)).toBeGreaterThan(0);
+    expect(setMode.mock.calls).toEqual([['edit'], ['play']]);
+  } finally {
+    runtime.dispose();
+  }
+});
+
 it('rejects scene updates until the live edit hold is active', async () => {
   const game = createCounterGame().module;
   game.manifest = { ...game.manifest, capabilities: ['live-edit'] };

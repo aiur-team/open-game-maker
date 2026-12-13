@@ -8,10 +8,11 @@ import {
   type ReactNode,
 } from 'react';
 import { FocusZone } from '../../lib/input';
+import { useArenaButtonFocus } from '../../features/editor/arena';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { Icon } from '../../components/Icon';
-import { GlassEditorMode, GlassOrb } from '../../components/glass';
+import { GlassButton, GlassEditorMode, GlassOrb } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation } from './EditConversation';
 import './edit-workspace.css';
@@ -213,18 +214,25 @@ export function EditPlayBar({
   onPlay,
   onEdit,
   mode = 'edit',
+  onRetryArenaClose,
   saved,
 }: {
   disabled: boolean;
   onPlay(): void;
   onEdit?(): void;
   mode?: 'play' | 'edit';
+  onRetryArenaClose?(): void;
   saved: string;
 }) {
   return (
     <>
-      <FocusZone id={EDITOR_FOCUS_ZONES.bar} className={onEdit ? 'editor-play-zone is-live' : 'editor-play-zone'}>
-        {onEdit ? (
+      <FocusZone
+        id={EDITOR_FOCUS_ZONES.bar}
+        className={onEdit && !onRetryArenaClose ? 'editor-play-zone is-live' : 'editor-play-zone'}
+      >
+        {onRetryArenaClose ? (
+          <ArenaCloseRetry disabled={disabled} onRetry={onRetryArenaClose} />
+        ) : onEdit ? (
           <GlassEditorMode
             mode={mode}
             disabled={disabled}
@@ -242,5 +250,14 @@ export function EditPlayBar({
         {saved}
       </output>
     </>
+  );
+}
+
+function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
+  const focus = useArenaButtonFocus(!disabled, true);
+  return (
+    <GlassButton {...focus} disabled={disabled} onClick={onRetry}>
+      Retry arena close
+    </GlassButton>
   );
 }

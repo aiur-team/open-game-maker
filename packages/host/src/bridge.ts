@@ -46,9 +46,16 @@ export function canApply(role: Role): boolean {
 }
 
 function isEditorMutation(type: string): boolean {
-  return ['design.apply', 'hd2d.apply', 'mode.set', 'editor.action', 'mode:edit', 'mode:play', 'scene.apply'].includes(
-    type,
-  );
+  return [
+    'design.apply',
+    'hd2d.apply',
+    'mode.set',
+    'editor.action',
+    'editor.arena',
+    'mode:edit',
+    'mode:play',
+    'scene.apply',
+  ].includes(type);
 }
 
 function parseInbound(raw: unknown): Envelope<string, unknown> | null {
