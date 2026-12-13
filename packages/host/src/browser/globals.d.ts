@@ -5,6 +5,7 @@ interface Window {
     ready: { id: string }[];
     relays: unknown[];
     loads: string[];
+    system: string[];
     forge(): void;
   };
   __frames: { source?: string }[];

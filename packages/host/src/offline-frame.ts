@@ -18,7 +18,13 @@ export function installOfflineResources(files: OfflineFiles): void {
     // Decoders can turn packaged bytes into object URLs. The browser checks their storage partition.
     if (url.protocol === 'blob:' && url.origin === 'null') return fetchBlob(input, init);
     if (url.origin !== OFFLINE_CONTENT_ORIGIN) throw new TypeError(`Offline export cannot load ${url.href}`);
-    const file = Object.hasOwn(files, url.pathname) ? files[url.pathname] : undefined;
+    let path: string | undefined;
+    try {
+      path = decodeURIComponent(url.pathname);
+    } catch {
+      // Malformed URL escapes cannot name a packaged file.
+    }
+    const file = path !== undefined && Object.hasOwn(files, path) ? files[path] : undefined;
     if (!file) return new Response(null, { status: 404, statusText: 'File is not in this export' });
     const bytes = method === 'HEAD' ? null : Uint8Array.from(atob(file.base64), (byte) => byte.charCodeAt(0));
     return new Response(bytes, { headers: { 'Content-Type': file.contentType } });
