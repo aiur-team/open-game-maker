@@ -86,6 +86,14 @@ function harness(
               }
             : { ...(captureResponse as object), replyTo: message.id }
         ) as R;
+      if (message.t === 'lifecycle.suspend')
+        return (captureResponse ?? {
+          v: 1,
+          id: 'suspend-1',
+          t: 'lifecycle.suspend.ack',
+          payload: {},
+          replyTo: message.id,
+        }) as R;
       if (message.t === 'report.capture')
         return {
           v: 1,
@@ -466,6 +474,36 @@ describe('HostBridge', () => {
     await expect(bridge.restoreSave(save)).resolves.toEqual(save);
     expect(requests.at(-1)).toMatchObject({ t: 'save.restore', payload: save });
     bridge.close();
+  });
+
+  it('waits for the matching suspend acknowledgement within the portable flush budget', async () => {
+    const { bridge, inbound, requests, requestTimeouts } = harness(() => 'player');
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).resolves.toBeUndefined();
+      expect(requests.at(-1)).toMatchObject({ t: 'lifecycle.suspend', payload: {} });
+      expect(requestTimeouts.at(-1)).toBe(250);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  it('rejects an acknowledgement for a different suspend request', async () => {
+    const { bridge, inbound } = harness(() => 'player', {}, false, {
+      v: 1,
+      id: 'other-ack',
+      replyTo: 'another-request',
+      t: 'lifecycle.suspend.ack',
+      payload: {},
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).rejects.toThrow('Suspend was not acknowledged');
+    } finally {
+      bridge.close();
+    }
   });
 
   it('requests a screenshot from the running game', async () => {
