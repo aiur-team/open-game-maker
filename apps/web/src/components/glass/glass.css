@@ -881,7 +881,7 @@ textarea.ogm-glass-input {
   overflow: hidden;
   padding: 0;
   border: 1px solid transparent;
-  background: var(--ogm-component-list-fill);
+  background: var(--ogm-glass-card-gloss), var(--ogm-glass-card-fill);
   box-shadow: none;
   -webkit-backdrop-filter: none;
   backdrop-filter: none;

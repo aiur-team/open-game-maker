@@ -58,9 +58,6 @@
   --ogm-component-border-light-tb: rgba(255, 255, 255, 0.38);
   --ogm-component-border-dark-lr: rgba(0, 0, 0, 0.28);
   --ogm-component-shadow-soft: 0 2px 8px rgba(0, 0, 0, 0.16);
-  --ogm-component-list-fill:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0) 80%),
-    rgba(14, 13, 20, 0.3);
   --ogm-component-rim: linear-gradient(
     180deg,
     rgba(255, 255, 255, 0.55),
