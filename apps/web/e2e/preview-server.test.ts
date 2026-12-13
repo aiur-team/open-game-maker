@@ -1,13 +1,19 @@
 // @vitest-environment node
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { statSync } from 'node:fs';
+import { mkdir, mkdtemp, rename, rm, symlink, writeFile } from 'node:fs/promises';
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { createPreviewServer } from '../tools/preview-server.mjs';
+
+vi.mock('node:fs', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs')>();
+  return { ...fs, statSync: vi.fn(fs.statSync) };
+});
 
 const listen = (server: Server) =>
   new Promise<string>((done) =>
@@ -21,35 +27,49 @@ describe('internal app preview server', () => {
   let api: Server;
   let preview: Server;
   let base = '';
+  let scratch: string;
+  let dir: string;
 
   beforeAll(async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'ogm-preview-'));
+    scratch = await mkdtemp(join(tmpdir(), 'ogm-preview-'));
+    dir = join(scratch, 'build.aaaaaaaaaaaa.first');
+    await mkdir(dir);
+    await symlink(dir, join(scratch, 'current'));
     await mkdir(join(dir, 'assets'));
     await mkdir(join(dir, 'town'));
     await mkdir(join(dir, 'g'));
     await writeFile(join(dir, 'index.html'), '<!doctype html><title>app</title>');
     await writeFile(join(dir, 'assets', 'app-1.js'), 'export {};');
+    await writeFile(join(dir, 'assets', 'old-Abc123xy.js'), 'console.log("retained");');
+    await writeFile(join(dir, 'assets', 'old.txt'), 'unversioned');
     await writeFile(join(dir, 'town', 'models.bin.gz'), 'raw');
     await writeFile(join(dir, 'g', 'abc'), 'a static file the forced web-shell rule must shadow');
     await writeFile(join(dir, '_headers'), '/*\n  X-Robots-Tag: noindex\n/assets/*\n  Cache-Control: immutable\n');
+    await writeFile(join(dir, 'ogm-build.json'), JSON.stringify({ sha: 'a'.repeat(40) }));
     api = createServer((req, res) => {
       let body = '';
       req.on('data', (chunk: Buffer) => (body += chunk.toString()));
       req.on('end', () => {
         seen.push({ method: req.method, url: req.url, headers: req.headers, body });
         if (req.url === '/api/v1/web-shell/g/forbidden') return void res.writeHead(403).end('Forbidden');
+        if (req.headers.accept === 'application/vnd.ogm.web-shell-authorization') return void res.writeHead(204).end();
         res.writeHead(200, { 'content-type': 'text/plain', 'set-cookie': 'session=1; Secure; HttpOnly' });
         res.end(`api ${req.url}`);
       });
     });
     const apiBase = await listen(api);
-    preview = createPreviewServer({ dir, api: apiBase, origin: 'https://preview.example.test:8444' });
+    preview = createPreviewServer({
+      dir: join(scratch, 'current'),
+      api: apiBase,
+      origin: 'https://preview.example.test:8444',
+    });
     base = await listen(preview);
   });
 
-  afterAll(() => {
+  afterAll(async () => {
     api.close();
     preview.close();
+    await rm(scratch, { recursive: true, force: true });
   });
 
   it('serves the SPA and static files with their _headers', async () => {
@@ -63,6 +83,15 @@ describe('internal app preview server', () => {
     expect(await (await fetch(`${base}/town/models.bin.gz`)).text()).toBe('raw');
     expect((await fetch(`${base}/assets/%E0%A4%A`)).status).toBe(404);
     expect((await fetch(`${base}/`)).status).toBe(200);
+  });
+
+  it('treats a failed static file lookup as a miss', async () => {
+    vi.mocked(statSync).mockImplementationOnce(() => {
+      throw new Error('fixture file lookup failed');
+    });
+
+    expect((await fetch(`${base}/assets/app-1.js`)).status).toBe(404);
+    expect((await fetch(`${base}/assets/app-1.js`)).status).toBe(200);
   });
 
   it('proxies the API, auth and web shell with method, body, query, origin and cookies intact', async () => {
@@ -87,8 +116,11 @@ describe('internal app preview server', () => {
 
     expect(await (await fetch(`${base}/api/v1/me`)).text()).toBe('api /api/v1/me');
     // The web shell decides access; an allowed page is this build's index.html, not the API's (prod's) copy.
+    vi.mocked(statSync).mockClear();
     expect(await (await fetch(`${base}/g/abc`)).text()).toContain('<title>app</title>');
+    expect(statSync).not.toHaveBeenCalledWith(join(dir, 'g', 'abc'), expect.anything());
     expect(seen.at(-1)!.url).toBe('/api/v1/web-shell/g/abc');
+    expect(seen.at(-1)!.headers.accept).toBe('application/vnd.ogm.web-shell-authorization');
     expect(await (await fetch(`${base}/blobs/edit`)).text()).toContain('<title>app</title>');
     expect(seen.at(-1)!.url).toBe('/api/v1/web-shell/blobs/edit');
     await fetch(`${base}/signin`);
@@ -96,5 +128,42 @@ describe('internal app preview server', () => {
     const refused = await fetch(`${base}/g/forbidden`);
     expect(refused.status).toBe(403);
     expect(await refused.text()).toBe('Forbidden');
+  });
+
+  it('serves the new build marker and headers after an atomic release switch', async () => {
+    const first = await fetch(`${base}/ogm-build.json`);
+    expect(first.headers.get('cache-control')).toBe('no-store');
+    expect(await first.json()).toEqual({ sha: 'a'.repeat(40) });
+
+    const release = join(scratch, 'build.bbbbbbbbbbbb.second');
+    await mkdir(release);
+    await writeFile(join(release, 'index.html'), '<title>second</title>');
+    await writeFile(join(release, '_headers'), '/*\n  X-Robots-Tag: noindex, nofollow\n');
+    await mkdir(join(release, '_redirects'));
+    await writeFile(join(release, 'ogm-build.json'), JSON.stringify({ sha: 'b'.repeat(40) }));
+    await symlink(release, join(scratch, 'next'));
+    await rename(join(scratch, 'next'), join(scratch, 'current'));
+
+    const unavailable = await fetch(`${base}/ogm-build.json`);
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get('cache-control')).toBe('no-store');
+
+    await rm(join(release, '_redirects'), { recursive: true });
+    await writeFile(
+      join(release, '_redirects'),
+      '/moved https://api.example.test/api/v1/me 200\n/assets/* /404 404\n/* /index.html 200\n',
+    );
+
+    const marker = await fetch(`${base}/ogm-build.json`);
+    expect(marker.headers.get('cache-control')).toBe('no-store');
+    expect(await marker.json()).toEqual({ sha: 'b'.repeat(40) });
+    const home = await fetch(`${base}/`);
+    expect(home.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect(await home.text()).toContain('<title>second</title>');
+    const asset = await fetch(`${base}/assets/old-Abc123xy.js`);
+    expect(asset.status).toBe(200);
+    expect(await asset.text()).toContain('retained');
+    expect((await fetch(`${base}/assets/old.txt`)).status).toBe(404);
+    expect(await (await fetch(`${base}/moved?x=1`)).text()).toBe('api /api/v1/me?x=1');
   });
 });

@@ -1,0 +1,98 @@
+import { readCapabilities, readRoles, routeAsk, routeLabels, skillPack, skillsConfig } from '@ogm/game-repo-template';
+import { describe, expect, it } from 'vitest';
+
+import { createFeatureRoleRouter } from '../../src/intake/feature-role-routing.js';
+
+const pack = skillPack();
+const route = createFeatureRoleRouter(pack);
+
+describe('feature role routing', () => {
+  it('selects roles for the title and acceptance criteria together', () => {
+    expect(route('Adjust attack timing', ['Add a pause menu'], [])).toEqual(['role:ui', 'role:combat']);
+    expect(route('Add sound to the settings sheet', [], [])).toEqual(['role:ui', 'role:audio']);
+  });
+
+  it('only considers explicit mapped roles when a plan supplies them', () => {
+    expect(
+      route('Add a pause menu', ['Play music'], ['role:combat', 'role:combat', 'role:unknown', 'gm-core']),
+    ).toEqual(['role:combat']);
+  });
+
+  it('routes using the capability and role tables from the supplied skill pack', () => {
+    const supplied = {
+      ...pack,
+      files: pack.files.map((file) => {
+        if (file.path === 'gm-core/references/roles.md') {
+          return { ...file, content: `${file.content}\n| \`role:fixture\` | fixture work | gm-core |\n` };
+        }
+        if (file.path === 'gm-core/references/capabilities.json') {
+          return {
+            ...file,
+            content: JSON.stringify({
+              v: 1,
+              kinds: [{ kind: 'fixture', labels: ['role:fixture'], match: ['inventory screen'] }],
+            }),
+          };
+        }
+        return file;
+      }),
+    };
+
+    expect(createFeatureRoleRouter(supplied)('Add an inventory screen', [], [])).toEqual(['role:fixture']);
+  });
+
+  it('retains gameplay and sprite roles when they fit every fidelity phase individually', () => {
+    expect(route('Improve movement and update the sprite sheet', [], [])).toEqual(['role:sprite', 'role:gameplay']);
+  });
+
+  it('reserves room for set skills only when the daemon may preload them', () => {
+    const title = 'Add a pause menu, smooth movement, and adjust attack timing';
+    const sizes = new Map([
+      ['gm-map-inspiration/SKILL.md', 130 * 1024],
+      ['gm-set-kaykit/SKILL.md', 40 * 1024],
+    ]);
+    const sizedPack = {
+      ...pack,
+      files: pack.files.map((file) =>
+        file.path.endsWith('/SKILL.md') ? { ...file, content: 'x'.repeat(sizes.get(file.path) ?? 1) } : file,
+      ),
+    };
+    const sizedRoute = createFeatureRoleRouter(sizedPack);
+
+    expect(sizedRoute(title, [], [])).toEqual(['role:ui', 'role:combat', 'role:gameplay']);
+    expect(sizedRoute(title, [], [], true)).toEqual(['role:ui', 'role:combat']);
+  });
+
+  it('keeps UI and design roles when the full candidate set exceeds the real preload budget', () => {
+    const title = 'Tune attack damage, enemies, bosses, sword, shield and hit feedback';
+    const criteria = [
+      'Build the HUD from the approved design export',
+      'Add sound, particles, sprite sheets, mesh, dungeon lighting, movement, unlocks and multiplayer',
+      'Add playtests, asset variants and visual polish to that concept',
+    ];
+    const roles = readRoles();
+    const config = skillsConfig(roles);
+    const available = new Set(roles.map(({ label }) => label));
+    const all = routeLabels(routeAsk([title, ...criteria].join('\n'), readCapabilities())).filter((label) =>
+      available.has(label),
+    );
+    const selected = route(title, criteria, []);
+    const files = new Map(pack.files.map(({ path, content }) => [path, content]));
+    const sizes = new Map(
+      pack.discovery.map(({ name, target }) => [name, Buffer.byteLength(files.get(`${target}/SKILL.md`)!)]),
+    );
+    const preloadBytes = (labels: string[]) =>
+      Math.max(
+        ...['phase:mock', 'phase:prototype', 'phase:build', 'phase:polish'].map((phase) => {
+          const skills = new Set([phase, ...labels].flatMap((label) => config.by_label[label]!));
+          return [...skills].reduce((total, skill) => total + sizes.get(skill)!, 0);
+        }),
+      );
+
+    expect(all[0]).toBe('role:combat');
+    expect(preloadBytes(all)).toBeGreaterThan(config.preload_max_bytes);
+    expect(selected.slice(0, 2)).toEqual(['role:ui', 'role:design']);
+    expect(all).toEqual(expect.arrayContaining(selected));
+    expect(preloadBytes(selected)).toBeLessThanOrEqual(config.preload_max_bytes);
+  });
+});

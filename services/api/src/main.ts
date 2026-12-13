@@ -254,7 +254,7 @@ const intake = createIntake({
     if (!running) throw new Error(`Aiur daemon ${daemonSlug} is unavailable`);
     return running.client;
   },
-  shippedSkills: skillPack().discovery.map(({ name }) => name),
+  skillPack: skillPack(),
   plannerTicketLimit: env.OGM_NEW_GAME_PLAN_TICKET_LIMIT,
   coreRepo: env.OGM_CORE_BUMP_CORE_REPO || undefined,
   failJob: (jobId) => markJobTerminal(lifecycleDeps, jobId, 'failed'),
