@@ -8,6 +8,7 @@ const calls = vi.hoisted(() => ({
   inventory: vi.fn().mockResolvedValue([]),
   save: vi.fn().mockResolvedValue(undefined),
   admit: vi.fn().mockResolvedValue({ kind: 'accepted' }),
+  stage: vi.fn(),
 }));
 vi.mock('../../lib/api/session', () => ({ useSession: () => ({ data: null }) }));
 vi.mock('../../lib/api/client', () => ({ api: vi.fn().mockResolvedValue({}), ApiError: class extends Error {} }));
@@ -18,13 +19,27 @@ vi.mock('./adjust-save', () => ({
   emptyAdjustSaveState: () => ({ added: new Set(), removed: new Set() }),
 }));
 vi.mock('./FontsStep', () => ({ FontsStep: () => <div>Fonts</div> }));
-vi.mock('./SoundStep', () => ({ SoundStep: () => <div>Sound</div> }));
-vi.mock('./AdjustAssetGrid', () => ({
-  AdjustAssetGrid: ({ onPreview }: { onPreview(asset: { id: string }): void }) => (
-    <button onClick={() => onPreview({ id: 'hero' })}>Preview hero</button>
+vi.mock('../../components/asset-browser/AssetBrowser', () => ({
+  AssetBrowser: ({
+    initialPath,
+    onAttach,
+    onOpenAsset,
+    onSelectionChange,
+  }: {
+    initialPath: string[];
+    onAttach(items: { id: string; name: string }[]): void;
+    onOpenAsset(asset: { id: string }): void;
+    onSelectionChange(items: { id: string; name: string }[]): void;
+  }) => (
+    <>
+      <output aria-label="Browser location">{initialPath.join('/')}</output>
+      <button onClick={() => onSelectionChange([{ id: 'hero', name: 'Hero' }])}>Select hero</button>
+      <button onClick={() => onAttach([{ id: 'hero', name: 'Hero' }])}>Attach hero</button>
+      <button onClick={() => onOpenAsset({ id: 'hero' })}>Preview hero</button>
+    </>
   ),
 }));
-vi.mock('./adjust-catalog', () => ({ fetchAdjustUsage: async () => 0, fetchAdjustMatches: async () => ['pack'] }));
+vi.mock('../../features/build-chat/asset-draft', () => ({ newGameAssetDraftKey: 'new', stageChatAssets: calls.stage }));
 vi.mock('../catalogue/api', () => ({ cataloguePacks: async () => ({ packs: [] }) }));
 vi.mock('../catalogue-detail/CatalogueDetailScreen', () => ({
   CatalogueDetailScreen: ({ onBack }: { onBack(): void }) => <button onClick={onBack}>Close preview</button>,
@@ -63,7 +78,7 @@ vi.mock('../../features/scope-chat', () => ({
   ),
 }));
 
-it('carries Adjust choices to the allowlist before admitting the game', async () => {
+it('carries checked browser assets to the allowlist before admitting the game', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/new?step=adjust']}>
@@ -73,7 +88,8 @@ it('carries Adjust choices to the allowlist before admitting the game', async ()
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Want Set' }, { timeout: 10_000 }));
+  expect(screen.getByRole('heading', { name: 'Assets' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Select hero' }));
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled());
   fireEvent.click(screen.getByRole('button', { name: 'Next' }));
@@ -82,17 +98,17 @@ it('carries Adjust choices to the allowlist before admitting the game', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Skip' }));
   fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
   await waitFor(() => expect(calls.save).toHaveBeenCalled());
-  expect(calls.inventory.mock.calls[0]?.[0].set).toEqual({ set: 'want' });
+  expect(calls.inventory.mock.calls[0]?.[0].asset).toEqual({ hero: 'want' });
   expect(calls.save.mock.calls[0]?.slice(0, 3)).toEqual([
     'game',
-    expect.objectContaining({ set: { set: 'want' } }),
+    expect.objectContaining({ asset: { hero: 'want' } }),
     [],
   ]);
   await waitFor(() => expect(calls.admit).toHaveBeenCalled());
   expect(calls.save.mock.invocationCallOrder[0]).toBeLessThan(calls.admit.mock.invocationCallOrder[0]!);
 });
 
-it('returns from a preview and from each drill-down without losing choices', async () => {
+it('returns from a preview and stages selected IDs for scope chat', async () => {
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={['/new?step=adjust']}>
@@ -102,17 +118,11 @@ it('returns from a preview and from each drill-down without losing choices', asy
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'Models' }, { timeout: 10_000 }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Want Set' }, { timeout: 10_000 }));
-  fireEvent.click(screen.getByRole('button', { name: 'Set' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Pack' }));
   fireEvent.click(screen.getByRole('button', { name: 'Preview hero' }));
   fireEvent.click(screen.getByRole('button', { name: 'Close preview' }));
-  expect(screen.getByRole('button', { name: 'Models' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Preview hero' })).toBeVisible();
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Back' }));
-  expect(screen.getByRole('button', { name: 'Want Set' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Attach hero' }));
+  expect(calls.stage).toHaveBeenCalledWith('new', [{ id: 'hero', name: 'Hero' }]);
 });
 
 it('blocks navigation and duplicate finishes until the save is complete', async () => {

@@ -53,7 +53,32 @@ afterEach(() => {
 });
 
 describe('PlatformHud', () => {
-  it('shows the pauser and holds the game during the resume countdown', () => {
+  it('keeps the game paused when its HUD remounts on the same controller', async () => {
+    const { frame } = frameHarness();
+    const hud = (key: string, paused: boolean) => (
+      <PlatformHud
+        key={key}
+        build="draft"
+        frame={frame}
+        gameId="game"
+        paused={paused}
+        saveContext={saveContext}
+        saves={false}
+        onResume={vi.fn()}
+      />
+    );
+    const view = render(hud('original', true));
+    view.rerender(hud('remounted', true));
+    await Promise.resolve();
+
+    expect(frame.pause).toHaveBeenCalled();
+    expect(frame.resume).not.toHaveBeenCalled();
+
+    view.rerender(hud('remounted', false));
+    await waitFor(() => expect(frame.resume).toHaveBeenCalledOnce());
+  });
+
+  it('shows the pauser and holds the game during the resume countdown', async () => {
     const test = frameHarness();
     const view = render(
       <MemoryRouter>
@@ -75,7 +100,7 @@ describe('PlatformHud', () => {
     expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled();
     expect(test.frame.pause).toHaveBeenCalledOnce();
     view.unmount();
-    expect(test.frame.resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(test.frame.resume).toHaveBeenCalledOnce());
   });
   /* A run starts with the options the game asked for; Play must answer only after the picked values reach the game. */
   it('shows the run-start sheet, sends picks before Play, and answers Play', async () => {
@@ -299,11 +324,11 @@ describe('PlatformHud', () => {
         onResume={onResume}
       />,
     );
-    expect(test.frame.resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(test.frame.resume).toHaveBeenCalledOnce());
     expect(screen.queryByRole('dialog', { name: 'Paused' })).not.toBeInTheDocument();
   });
 
-  it('keeps a replacement game frame paused while the menu remains open', () => {
+  it('keeps a replacement game frame paused while the menu remains open', async () => {
     const first = frameHarness();
     const replacement = frameHarness();
     const view = render(
@@ -331,10 +356,10 @@ describe('PlatformHud', () => {
       />,
     );
 
-    expect(first.frame.resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(first.frame.resume).toHaveBeenCalledOnce());
     expect(replacement.frame.pause).toHaveBeenCalledOnce();
     view.unmount();
-    expect(replacement.frame.resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(replacement.frame.resume).toHaveBeenCalledOnce());
   });
 
   it('leaves through the screen-owned navigation action', () => {

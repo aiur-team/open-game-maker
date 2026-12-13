@@ -4,6 +4,7 @@ import type { ChatAttachment, CreatorCommand } from '@ogm/contracts/browser';
 
 import { GlassDialog, GlassOrb, GlassPictureChoice } from '../../components/glass';
 import { AiurComposer } from '../build-chat/AiurComposer';
+import { executorAssetDraftKey } from '../build-chat/asset-draft';
 import { useExecutorReplyReader } from './useExecutorReplyReader';
 import {
   closeThread,
@@ -79,7 +80,8 @@ export function ExecutorThread({
       if ('upload_id' in item) attachments.push(item);
       else pasted.push(`${item.name}:\n${item.text}`);
     }
-    const body = fit([text, ...pasted].filter(Boolean).join('\n\n')) || 'See attached.';
+    const body =
+      (text.length === MAX_THREAD_TEXT ? text : fit([text, ...pasted].filter(Boolean).join('\n\n'))) || 'See attached.';
     // A retry of the same message keeps its id, so a send whose reply was lost is not delivered twice.
     const key = JSON.stringify([body, attachments]);
     if (retry.current?.key !== key) retry.current = { key, id: crypto.randomUUID() };
@@ -116,7 +118,15 @@ export function ExecutorThread({
             <CommandCard key={command.decision_id} command={command} onOpen={() => onOpenCommand(command)} />
           ))}
         </div>
-        <AiurComposer readAloud jobId="executor-thread" postText={post} uploadAttachment={upload} />
+        <AiurComposer
+          readAloud
+          jobId="executor-thread"
+          assetDraftKey={executorAssetDraftKey}
+          assetGame={context.game_id ? { id: context.game_id, name: title } : undefined}
+          taggedMessageLimit={MAX_THREAD_TEXT}
+          postText={post}
+          uploadAttachment={upload}
+        />
       </section>
     </GlassDialog>
   );

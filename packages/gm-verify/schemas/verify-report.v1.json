@@ -47,7 +47,8 @@
       "enum": [
         "desktop",
         "mobile",
-        "low"
+        "low",
+        "mini"
       ]
     },
     "rig": {

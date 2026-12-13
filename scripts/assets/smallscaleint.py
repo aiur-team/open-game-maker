@@ -75,8 +75,11 @@ def decorate_collection(card: dict, pack_id: str, pack_dir: Path | None = None) 
     """Add the canonical set, world, and local illustration references to one collection card."""
     if pack_id not in PACKS:
         return card
-    card["describe"].update(style_family="isometric-2d", set="smallscaleint", world=world_for(pack_id))
-    for field, value in (("style_family", "canonical family"), ("set", "curated set"), ("world", "ticket taxonomy")):
+    if card["describe"].get("style_family") == "isometric-2d":
+        card["describe"].pop("style_family")
+        card["provenance"].pop("describe.style_family", None)
+    card["describe"].update(set="smallscaleint", world=world_for(pack_id))
+    for field, value in (("set", "curated set"), ("world", "ticket taxonomy")):
         card["provenance"][f"describe.{field}"] = {
             "by": "code", "tool": TOOL, "at": NOW, "input": value,
         }
@@ -158,6 +161,10 @@ def measured_card(collection: dict, ext: Path, rel_id: str, title: str, subkind:
     width, height, alpha = png_info(unique[0])
     describe = {key: collection.get("describe", {}).get(key) for key in ("style_family", "set", "world")}
     describe = {key: value for key, value in describe.items() if value}
+    if describe.get("style_family") == "isometric-2d":
+        describe.pop("style_family")
+    pack_id = collection["id"].split(":", 1)[1].split("@", 1)[0]
+    view = "topdown" if re.search(r"(?:^|-)top-?down(?:-|$)", pack_id) else "iso"
     return {
         "schema": collection["schema"], "vocab": collection["vocab"],
         "id": f"t1:{collection['id'].split(':', 1)[1].split('@', 1)[0]}/{rel_id}@{collection['id'].rsplit('@', 1)[1]}",
@@ -166,7 +173,7 @@ def measured_card(collection: dict, ext: Path, rel_id: str, title: str, subkind:
         "source": {"files": files, "content_hash": files[0]["sha256"]},
         **({"describe": describe} if describe else {}),
         "image": {"width_px": width, "height_px": height, "has_alpha": alpha, "pixel_art": True},
-        "sprite": {"drawn_view": "iso", **sprite},
+        "sprite": {"drawn_view": view, **sprite},
         "provenance": {"*": {"by": "code", "tool": TOOL, "at": NOW, "input": "vendor folders, PNG IHDR, and Unity animation metadata"}},
     }
 
