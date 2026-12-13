@@ -1,7 +1,6 @@
-import { tierSchema, type Tier } from '@ogm/contracts/assets';
+import { webTierSchema, type Tier, type WebTier } from '@ogm/contracts/assets';
 
 export const TIER_STORAGE_KEY = 'gm.tier';
-const browserTierSchema = tierSchema.exclude(['mini']);
 
 export const DPR_CAP = {
   desktop: 2,
@@ -16,18 +15,17 @@ export interface TierSignals {
   deviceMemory?: number;
   hardwareConcurrency?: number;
   dpr: number;
-  override?: Tier | null;
-  remembered?: Tier | null;
+  override?: WebTier | null;
+  remembered?: WebTier | null;
 }
 
 type NavigatorWithDeviceMemory = Navigator & { readonly deviceMemory?: number };
 
-function parseTier(value: string | null): Tier | null {
-  const result = browserTierSchema.safeParse(value);
-  return result.success ? result.data : null;
+function parseTier(value: string | null | undefined): WebTier | null {
+  return value == null ? null : (webTierSchema.safeParse(value).data ?? null);
 }
 
-function readRememberedTier(win: Window): Tier | null {
+function readRememberedTier(win: Window): WebTier | null {
   try {
     return parseTier(win.localStorage.getItem(TIER_STORAGE_KEY));
   } catch {
@@ -50,7 +48,7 @@ export function readSignals(win: Window = window): TierSignals {
   };
 }
 
-export function rememberTier(tier: Tier, override: Tier | null = null, storage?: Storage): void {
+export function rememberTier(tier: WebTier, override: WebTier | null = null, storage?: Storage): void {
   if (override) return;
 
   try {
@@ -60,14 +58,15 @@ export function rememberTier(tier: Tier, override: Tier | null = null, storage?:
   }
 }
 
-export function pickTier(signals?: TierSignals): Tier {
+export function pickTier(signals?: TierSignals): WebTier {
   const current = signals ?? readSignals();
   const memory = current.deviceMemory ?? (current.coarse ? 4 : 8);
   const cores = current.hardwareConcurrency ?? 4;
   const computed =
     !current.coarse && memory >= 8 ? 'desktop' : memory <= 2 || (cores <= 2 && !current.iOS) ? 'low' : 'mobile';
-  const tier = current.override ?? current.remembered ?? computed;
+  const override = parseTier(current.override);
+  const tier = override ?? parseTier(current.remembered) ?? computed;
 
-  if (signals === undefined) rememberTier(tier, current.override);
+  if (signals === undefined) rememberTier(tier, override);
   return tier;
 }

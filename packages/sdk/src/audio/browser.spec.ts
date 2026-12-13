@@ -46,3 +46,37 @@ test('plays SpokenText through the unlocked voice bus', async ({ page }) => {
   expect(audioMs).toBeGreaterThanOrEqual(alignment.alignment.at(-1)!.end_ms - 50);
   expect(audioMs).toBeLessThanOrEqual(alignment.duration_ms + 500);
 });
+
+for (const kind of ['pcm', 'media', 'worklet'] as const) {
+  test(`imported ${kind} scales, suspends, resumes, and releases its sound`, async ({ page }) => {
+    await page.goto(`/audio/imported.html?kind=${kind}`);
+    await page.getByRole('button', { name: 'Start imported audio' }).click();
+    const rms = () => page.evaluate(() => window.__imported.rms());
+    const metrics = () => page.evaluate(() => window.__imported.metrics());
+    await expect.poll(rms).toBeGreaterThan(0.04);
+    const baseline = await rms();
+
+    await page.evaluate(() => window.__imported.settings(false, 0.5));
+    await expect.poll(async () => (await rms()) / baseline).toBeCloseTo(0.5, 1);
+    await page.evaluate(() => window.__imported.settings(true, 0.5));
+    await expect.poll(rms).toBeLessThan(0.001);
+    await page.evaluate(() => window.__imported.settings(false, 1));
+    await expect.poll(rms).toBeGreaterThan(baseline * 0.8);
+
+    await page.evaluate(() => window.__imported.pause(true));
+    expect(await metrics()).toMatchObject({ sources: 0, producerActive: false });
+    await expect.poll(rms).toBeLessThan(0.001);
+    await page.evaluate(() => window.__imported.pause(false));
+    await expect.poll(rms).toBeGreaterThan(baseline * 0.8);
+
+    await page.evaluate(() => window.__imported.hidden(true));
+    expect(await metrics()).toMatchObject({ sources: 0, producerActive: false });
+    await expect.poll(rms).toBeLessThan(0.001);
+    await page.evaluate(() => window.__imported.hidden(false));
+    await expect.poll(rms).toBeGreaterThan(baseline * 0.8);
+
+    await page.evaluate(() => window.__imported.exit());
+    expect(await metrics()).toMatchObject({ sources: 0, producerActive: false });
+    await expect.poll(rms).toBeLessThan(0.001);
+  });
+}

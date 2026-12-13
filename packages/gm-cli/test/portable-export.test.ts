@@ -118,10 +118,12 @@ globalThis.tick = () => Object.keys(assets.files).length;`,
     const manifest = portableBundleSchema.parse(JSON.parse(await readFile(join(out, 'portable.json'), 'utf8')));
     expect(manifest).toMatchObject({
       kind: 'rom',
-      entry: 'game/fixture.gba',
-      rom: { file: 'fixture.gba', sram: 'srm' },
+      entry: 'game/fixture-cart.gba',
+      rom: { file: 'fixture-cart.gba', sram: 'srm' },
+      requires: [],
+      render: { api: 'canvas2d-subset', logical: { w: 240, h: 160 }, fit: 'integer' },
     });
-    expect(await readFile(join(out, 'game/fixture.gba'))).toEqual(fixture.cart);
-    expect(await readFile(join(out, 'game/fixture.srm'))).toEqual(fixture.save);
+    expect(await readFile(join(out, 'game/fixture-cart.gba'))).toEqual(fixture.cart);
+    expect(await readFile(join(out, 'game/fixture-cart.srm'))).toEqual(fixture.save);
   });
 });

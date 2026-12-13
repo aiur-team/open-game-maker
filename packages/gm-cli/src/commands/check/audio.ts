@@ -1,9 +1,10 @@
 import { execFile } from 'node:child_process';
-import { access, readFile, realpath, stat } from 'node:fs/promises';
-import { dirname, resolve, sep } from 'node:path';
+import { access, readFile, stat } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { promisify } from 'node:util';
 
 import { EXIT, UsageError, type GmCommand } from '../../command.js';
+import { resolveContainedPath } from '../../context.js';
 
 const execFileAsync = promisify(execFile);
 
@@ -42,28 +43,35 @@ export async function measureAudioFile(path: string): Promise<AudioLoudness> {
 }
 
 export async function measureCuePeaks(ctx: Parameters<GmCommand['run']>[0]): Promise<CuePeak[]> {
+  const publicDir = resolve(ctx.cwd, 'public');
+  const manifestDir = resolve(publicDir, 'assets');
   let manifest: { assets?: Record<string, { file?: Record<string, string> }>; tiers?: string[] };
   try {
-    manifest = JSON.parse(await readFile(resolve(ctx.cwd, 'public/assets/manifest.json'), 'utf8')) as typeof manifest;
+    manifest = JSON.parse(await readFile(resolve(manifestDir, 'manifest.json'), 'utf8')) as typeof manifest;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw error;
   }
+  const miniOnly = manifest.tiers?.length === 1 && manifest.tiers[0] === 'mini';
   const audio = Object.entries(manifest.assets ?? {}).flatMap(([id, item]) => {
-    const file = item.file?.['*'] ?? item.file?.desktop ?? item.file?.mobile ?? '';
+    const files = item.file;
+    const fallback = files?.['*'];
+    const file = miniOnly
+      ? (files?.mini ?? fallback ?? '')
+      : (fallback ?? files?.desktop ?? files?.mobile ?? files?.mini ?? '');
     return /\.(mp3|wav|m4a|aac|ogg|opus)$/iu.test(file) ? [[id, file] as const] : [];
   });
   const peaks: CuePeak[] = [];
   for (const [id, file] of audio) {
-    const manifestDir = dirname(resolve(ctx.cwd, 'public/assets/manifest.json'));
-    const path = resolve(manifestDir, file.replace(/^\/+/, '').replace(/^a\//u, ''));
-    const realManifestDir = await realpath(manifestDir);
-    const realCue = await realpath(path);
-    if (!realCue.startsWith(`${realManifestDir}${sep}`) || !(await stat(realCue)).isFile())
-      throw new Error(`audio cue ${id} is outside public/assets or is not a file`);
+    const contentAddressed = /^\/a\/[a-f0-9]{64}\.[a-z0-9]+$/u.test(file);
+    const root = contentAddressed ? publicDir : manifestDir;
+    const relativePath = contentAddressed ? file.slice(1) : file.replace(/^\/+/, '').replace(/^a\//u, '');
+    const realCue = await resolveContainedPath(root, resolve(root, relativePath));
+    if (!realCue || !(await stat(realCue)).isFile())
+      throw new Error(`audio cue ${id} is outside ${contentAddressed ? 'public' : 'public/assets'} or is not a file`);
     const { stderr } = await execFileAsync(
       'ffmpeg',
-      ['-hide_banner', '-nostats', '-i', path, '-af', 'volumedetect', '-f', 'null', '-'],
+      ['-hide_banner', '-nostats', '-i', realCue, '-af', 'volumedetect', '-f', 'null', '-'],
       { maxBuffer: 2 * 1024 * 1024, timeout: 120_000, killSignal: 'SIGKILL' },
     );
     const match = /max_volume:\s*(-?(?:\d+(?:\.\d+)?|inf))\s*dB/i.exec(stderr);

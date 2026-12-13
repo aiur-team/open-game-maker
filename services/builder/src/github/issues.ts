@@ -20,6 +20,7 @@ export interface IssuesClient {
   ensureLabel(repo: string, name: string, color?: string, description?: string): Promise<void>;
   labels(repo: string, issueNumber: number): Promise<string[]>;
   addLabel(repo: string, issueNumber: number, name: string): Promise<void>;
+  addLabels(repo: string, issueNumber: number, names: string[]): Promise<void>;
   removeLabel(repo: string, issueNumber: number, name: string): Promise<void>;
   blockBy?(repo: string, issueNumber: number, blockerNumber: number): Promise<void>;
   unblockBy?(repo: string, issueNumber: number, blockerNumber: number): Promise<void>;
@@ -223,12 +224,16 @@ export function createIssuesClient(deps: IssuesClientDeps): IssuesClient {
     },
 
     async addLabel(repo, issueNumber, name) {
+      await this.addLabels(repo, issueNumber, [name]);
+    },
+
+    async addLabels(repo, issueNumber, names) {
       const parts = splitRepo(repo);
       await call('POST /repos/{owner}/{repo}/issues/{issue_number}/labels', {
         owner: parts.owner,
         repo: parts.name,
         issue_number: issueNumber,
-        labels: [name],
+        labels: names,
       });
     },
 

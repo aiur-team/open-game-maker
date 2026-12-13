@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -189,23 +189,50 @@ function expectContentAddresses(cwd: string, assetManifest: AssetManifest, cache
 }
 
 describe('gm build assets content addresses', () => {
-  it('builds a Mini-only fixture and budgets its boot files without resolving models', async () => {
-    const cwd = await game();
-    addFixtureAsset(cwd, { id: 't3:fixture/model', path: 'assets/model/missing.glb' });
+  it.each(['glb', 'gltf', 'fbx', 'obj', 'blend', 'dae', '3ds', 'stl', 'ply', 'usd', 'usdz', 'vox'])(
+    'builds a Mini-only fixture and budgets its boot files without resolving a %s model',
+    async (format) => {
+      const cwd = await game();
+      addFixtureAsset(cwd, { id: 't3:fixture/model', path: `assets/model/missing.${format}` });
 
-    const result = await gm(['build', 'assets', '--tier', 'mini', '--no-cache', '--json'], { cwd });
-    expect(result, JSON.stringify(result.err)).toMatchObject({ code: 0 });
-    const built = manifest(cwd);
-    expect(built.tiers).toEqual(['mini']);
-    expect(built.assets['t3:fixture/model']).toBeUndefined();
-    const file = built.assets['t3:fixture/sprite/hero']!.file.mini!;
-    expect(file).toMatch(/\.png$/);
-    const bytes = built.files[file]!.bytes;
-    expectContentAddresses(cwd, built, plan(cwd));
-    const profileReports = JSON.parse(readFileSync(join(cwd, 'public/assets/budget-report.json'), 'utf8'));
-    expect(profileReports).toEqual(JSON.parse(result.out[0]!).profileReports);
-    expect(profileReports).toMatchObject([{ profile: 'mini', tier: 'mini', bundleBytes: bytes, bootBytes: bytes }]);
-    expect(plan(cwd).totals.mini?.ready).toEqual({ bytes, files: 1 });
+      const result = await gm(['build', 'assets', '--tier', 'mini', '--no-cache', '--json'], { cwd });
+      expect(result.code, result.out.join('\n')).toBe(0);
+      const built = manifest(cwd);
+      expect(built.tiers).toEqual(['mini']);
+      expect(built.assets['t3:fixture/model']).toBeUndefined();
+      const file = built.assets['t3:fixture/sprite/hero']!.file.mini!;
+      expect(file).toMatch(/\.png$/);
+      const bytes = built.files[file]!.bytes;
+      const cachePlan = plan(cwd);
+      expectContentAddresses(cwd, built, cachePlan);
+      const profileReports = JSON.parse(readFileSync(join(cwd, 'public/assets/budget-report.json'), 'utf8'));
+      expect(profileReports).toEqual(JSON.parse(result.out[0]!).profileReports);
+      expect(profileReports).toMatchObject([{ profile: 'mini', tier: 'mini', bundleBytes: bytes, bootBytes: bytes }]);
+      expect(cachePlan.totals.mini?.ready).toEqual({ bytes, files: 1 });
+    },
+  );
+
+  it('rechecks Mini sprite sheet references when the locked source is renamed', async () => {
+    const cwd = await game();
+    const args = ['build', 'assets', '--tier', 'mini', '--json'];
+    const first = await gm(args, { cwd });
+    expect(first.code).toBe(0);
+    expect(JSON.parse(first.out[0]!).cache).toEqual({ hits: 0, misses: 1 });
+    const cached = await gm(args, { cwd });
+    expect(cached.code).toBe(0);
+    expect(JSON.parse(cached.out[0]!).cache).toEqual({ hits: 1, misses: 0 });
+
+    const lockPath = join(cwd, 'assets.lock.json');
+    const lock = JSON.parse(readFileSync(lockPath, 'utf8')) as { assets: LockEntry[] };
+    const sprite = lock.assets[0]!;
+    const renamed = 'assets/sprite/renamed.png';
+    renameSync(join(cwd, sprite.path), join(cwd, renamed));
+    sprite.path = renamed;
+    writeFileSync(lockPath, JSON.stringify(lock));
+
+    const result = await gm(args, { cwd });
+    expect(result.code).toBe(1);
+    expect(result.out[0]).toContain('Mini sprite sheet hero.png needs an encodable image in the asset lock');
   });
 
   it('warns above the Mini boot budget without failing below 1.25 times the limit', async () => {

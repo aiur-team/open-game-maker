@@ -174,7 +174,9 @@ export async function exportPortable(
     if (portable.kind === 'rom') {
       const path = childPath(source, portable.rom.file);
       await assertNoSymlinks(source, path);
-      cart = { ...portable.rom, file: basename(path) };
+      // Leave a terminator in the 100-byte ustar name field after adding the extension.
+      const stem = basename(path, '.gba').replace(/ /gu, '-').replace(/^\.+/u, '').slice(0, 95);
+      cart = { ...portable.rom, file: `${stem || 'game'}.gba` };
       entry = `game/${cart.file}`;
       const adjacent = `${path.slice(0, -4)}.srm`;
       if (!options.save) await assertNoSymlinks(source, adjacent);
@@ -191,7 +193,9 @@ export async function exportPortable(
 
     const fingerprint = createHash('sha256').update(JSON.stringify(game));
     for (const [path, bytes] of files) fingerprint.update(path).update(createHash('sha256').update(bytes).digest());
-    const render = portable.render[profile] ?? portable.render.default;
+    const script = portable.kind === 'rom' ? undefined : portable;
+    const render = script ? (script.render[profile] ?? script.render.default) : undefined;
+    const budgets = script?.budgets ?? {};
     const manifest = portableBundleSchema.parse({
       standard: portable.standard,
       id: game.id,
@@ -203,10 +207,12 @@ export async function exportPortable(
       kind: cart ? 'rom' : 'ogm',
       entry,
       ...(cart ? { rom: cart } : {}),
-      requires: portable.entries?.[profile]?.requires ?? portable.requires,
-      render: { ...render, logical: render.logical ?? PROFILES[profile].logical },
-      pad: portable.pad ?? {},
-      budgets: portable.budgets ?? {},
+      requires: script?.entries?.[profile]?.requires ?? script?.requires ?? [],
+      render: render
+        ? { ...render, logical: render.logical ?? PROFILES[profile].logical }
+        : { api: 'canvas2d-subset', logical: { w: 240, h: 160 }, fit: 'integer' },
+      pad: script?.pad ?? {},
+      budgets,
       scoreboards: game.scoreboards ?? [],
       saves: {
         enabled: game.saves,
@@ -215,8 +221,8 @@ export async function exportPortable(
         maxBytes: MINI_SAVE_MAX_BYTES,
         manualSlots: game.manualSaveSlots ?? false,
       },
-      text: portable.text ?? [],
-      offlineModes: portable.offlineModes ?? [],
+      text: script?.text ?? [],
+      offlineModes: script?.offlineModes ?? [],
     });
 
     const outputDir = resolve(cwd, options.out ?? `export/${manifest.slug}-${manifest.buildId}-${profile}`);
@@ -224,7 +230,7 @@ export async function exportPortable(
     const assetsBudget =
       assets && profileBudgetReports(assets.plan).find((row) => row.profile === profile && row.tier === tier);
     const defaults = PROFILES[profile].budgets;
-    const requested = portable.budgets?.[profile];
+    const requested = budgets[profile];
     const limits = {
       ...defaults,
       ...Object.fromEntries(

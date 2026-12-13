@@ -34,6 +34,9 @@ set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
 ## Import an external game
 
 `gm games import --recipe <file> --owner <github-owner> --checkout <new-path>` forks a pinned external repository.
+`gm games supported [<game-id>] --catalog <file>` lists or inspects supported releases from an authenticated catalog
+export. Add `--catalog <file> --entry <game-id> --release <version>` to `gm games import` to check the selected
+release's recipe digest and upstream pin before forking. See [the catalog reference](supported-games.md).
 `gm games import-build --checkout <path> --sandbox <native-codex-binary>` runs the reviewed install/build recipe, and `gm games import-status
 --checkout <path> --json` reports provenance and status. See [the import recipe reference](external-game-import.md)
 for the schema, isolation and rights requirements, and registration steps.
@@ -58,23 +61,33 @@ the live pointer only after the build succeeds. A signed-in reviewer can open
 ## Preview an unmerged build
 
 ```text
-gm preview [--ticket <number>] [--branch <id>] [--json]
+gm preview [--ticket <number>] [--branch <id>] [--game <slug>] [--json]
 ```
 
-From the game folder (or a sparse workspace with one game), build the current workspace, including uncommitted edits,
-and send it to the game's review queue without changing the live build. The ticket defaults to the current agent ticket
+From the game folder (or a sparse workspace with one game), build the current workspace and send it to the game's
+review queue without changing the live build. Folder-game previews can include uncommitted edits; standalone fork
+previews require a clean committed source so their recorded SHA identifies the reviewed work. Use `gm live-build` for
+an uncommitted live iteration. The ticket defaults to the current agent ticket
 or `aiur/<number>` branch; pass `--ticket` when neither is available. Worker preview uploads use a short-lived, ticket-and-game-scoped credential and the host relay; see the `gm-verify` skill for daemon hook setup. On the daemon host, `OGM_INTERNAL_URL` and
 `OGM_HOOK_SECRET_FILE` provide the upload connection. A new upload for the same game and ticket replaces the review
 request; the creator's verdict and optional note go back to that ticket. The game branch defaults to `main`; pass
-`--branch <id>` for another game branch so the editor shows the preview on the correct version.
+`--branch <id>` for another game branch. For a standalone ticket filed by a game job, the server uses that job's
+recorded branch. The conversation review card opens that exact draft; the editor canvas uses a preview when the branch
+has no build yet.
+For a standalone game, the worker credential supplies the registered slug; without one, pass `--game <slug>`.
+If the repository root and a nested folder both appear to be games, the CLI refuses ambiguous folder-scoped commands;
+run standalone preview and live-build from the repository root. `gm context` and `gm plan check --game` also refuse an
+ambiguous named folder, and `gm work search` refuses when both root and folder decision inventories exist.
+Standalone npm build recipes are described in the [operator runbook](../ops/runbook.md#standalone-npm-builds).
 
 ## Post a review round
 
 ```text
-gm review post <submission.json> [--allow-long-clip]
+gm review post <submission.json> [--allow-long-clip] [--game <slug>]
 ```
 
-In a configured worker workspace, the submission uses that ticket's scoped relay credential.
+In a configured worker workspace, the submission uses that ticket's scoped relay credential. For a standalone host
+checkout without that credential, pass `--game <slug>` when the registered slug differs from the checkout directory.
 For a live gameplay round, run `gm live-build` first and use a build media item with `"ref": "live"` and its
 `"scenario"`. The round links to the workspace's current completed generation without uploading a preview.
 
@@ -114,7 +127,10 @@ gm publish <slug> [--sha <ref>] [--checkout <path>] [--api <url>]
 
 The game must provide a `test` script. The publisher runs it against the candidate build in the game's checkout;
 a failed check prevents the upload. It records the source commit and check results for the Releases screen. Listed
-games are automatically released after a passing build; private games remain private.
+games are eligible for automatic release, and private games keep their existing access. On a host with the release
+gate enabled, the command stages the build and runs the production shell check before it advances the live pointer.
+A confirmed game failure returns 1 and keeps the previous release live. An incomplete check returns 75 with the
+candidate held for the host's retry timer. A staged candidate has no public Play link until it passes.
 For `gm test`, the publisher retains the production artifact while building a separate test-mode smoke build; the test
 script must use the default `dist` directory. Release numbers can skip after a failed or interrupted publication so an orphaned
 tag cannot block the next release.
@@ -178,11 +194,26 @@ drawing 10 or more callbacks reports `inconclusive: host capture starvation` (ex
 call the game blank (#2260). Save writes (anything but `GET`/`HEAD`) are aborted so a check never overwrites a save, so the shell's
 "Save failed" toast in `menu.png` is expected. See the ops
 runbook for session provisioning and the hourly matrix.
-`gm qa catalogue-check [--app <origin>]` checks each catalogue tab and samples audio playback in WebKit, including items changed since the last successful audit,
-using the QA session. The post-deploy review hook queues it after catalogue changes on the configured app origin.
+`gm qa catalogue-check [--app <origin>] [--browse-only]` verifies catalogue thumbnails and the Low poly pack filter in
+phone-sized WebKit with the QA owner session. Both modes require decoded images from the generated taxonomy
+thumbnail route. The full audit records fallback covers as failures, checks the signed-in listings and samples audio
+playback, including items changed since the last successful audit. The post-deploy review hook queues the full audit
+after catalogue changes on the configured app origin.
 For review reconciliation, use
 `gm qa publish-review-check <slug> <build-id>`; `gm qa publish-review-check --all` lists any published builds still
 waiting for a round. The host timer runs the sweep every ten minutes and records gaps in the configured QA attention file.
+
+## Export a game for a handheld
+
+```sh
+gm export handheld --fw spruce --player ./player --pak ./game.ogmpak --stamp ./game.json --out ./sd --zip ./sd.zip
+gm export handheld validate --fw spruce ./sd.zip
+```
+
+Choose `spruce`, `onion`, `minui`, or `allium`. Supply either `--out` or `--zip`, or both. The Player directory
+and matching game stamp are required for OGM games. Repeat `--pak` for each game and `--stamp` in the same order
+for OGM games. A ROM-only export takes the ROM pak and writes the cartridge and SRAM to the firmware's native folders.
+Copy the contents of the exported directory or ZIP to the SD-card root. The validator accepts either format.
 
 ## Verify a game
 
@@ -441,6 +472,8 @@ the animation because the metrics do not assess readability or motion quality. T
 
 `gm design parity` compares a screen's approved mock, HTML design source, and game at matching WebKit viewport sizes. Record `target`, `source`, and an optional `scenario` under the screen in `review/decisions.json`, mark the design's parts with unique `data-part` names, and expose matching game-frame CSS bounds with `reportParts` from the SDK. The live page runs on a paused clock that the command advances until the game's first frame, then by the screen's optional `settleMs` (whole milliseconds, at most 60000), so a screen designed after a countdown records how long the countdown takes; a slow renderer cannot hold the game's clock back. The design renders on the same paused clock, advanced by the same `settleMs`, and both sides freeze their CSS and Web Animations there (looping ones at `settleMs` of their own time, finite ones at their end), so sprites show the same frame. An artboard drawn at a fixed width names it in its viewport meta (`<meta name="viewport" content="width=390">`), one file per orientation; requested sizes of another width are listed under `notDesigned` in `parity.json`, printed as `skipped, not-designed` and are never captured or failed, and a run where no requested size matches fails. A failed comparison prints each off-design size with its failing parts (`off design: 390x844 next, board-p2`; `frame` is the whole-image score). A source without a fixed width is compared at every size. Design sources must mark their drawing of the OGM host layer (menu button, back button, touch pads) with `data-host` on each element or on a wrapper around them: image scores compare the design with those elements and everything inside them hidden against the live game frame with everything the host draws outside it hidden, `data-part` names inside the host layer are not asked of the game, and the sheets show both whole. Host-owned screens (pause, settings, save, bug report, leave) are never game screens: a `review/decisions.json` that lists one fails here, in the `gm look` commands and in `gm decisions check`. The command writes labelled sheets and `parity.json` under `look/parity/<screen>/`; `--out` also copies them to the requested directory. A part may differ by at most 2 CSS pixels; image scores require SSIM of at least 0.99 and mean per-channel colour difference at most 3. `gm look check` warns, without failing, on a screen with a source that has no passing report for the current clean Git head and unchanged design assets. Artboards can load workspace files and `assets-local`; external requests are blocked. Published capture checks the build's source revision using the configured app origin and signed-in QA storage, through `GET /api/v1/games/<gameId>/builds/<buildId>/provenance`, which answers anyone who can play that build, not only its owner. For a local dist, the command rebuilds from an isolated source archive using offline dependencies and requires matching build bytes; unverifiable evidence fails.
 
+Standalone forks use `--game <registered-slug> --build <id>` from the fork checkout, and `gm look check` matches the report to the scoped game or the checkout's directory name.
+
 `gm design gate <ticket>` is the dispatch half of the mock-to-prototype gates. A ticket labelled `design:approved`, or a `role:ui` or `role:design` ticket at `phase:build` or `phase:polish`, passes only with a `Design:` line and a named exported source (`games/<slug>/design/<screen>/...` or `docs/design/<feature>/...`) that exists, non-empty, in the current repository; otherwise it exits 1 with the reason. Every other ticket exits 0 as not gated. `--issue` reads `{labels, body}` from a file instead of `gh`. `gm design changed <base>` prints `<game> <screen>` for each screen with a `source` in `review/decisions.json` that the change since `<base>` touches: its decisions entry, target or design export directory changed, or a changed game file has the screen's name as a directory or file stem. Open-Games CI runs `gm design parity` for exactly those screens and reports differences without failing.
 
 For app screens, `gm design changed <base> --app` lists `app <screen>` for changed entries in
@@ -570,6 +603,12 @@ of a game's set, so the `game:<slug>` label is not in a daemon's config.
 of work it read as, with its labels and the words that matched. A filer adds those labels so the role's skills load
 without anyone remembering them. It matches whole words only, and exits 1 when no kind matches; then pick roles from
 `roles.md` by hand. `--json` prints `{ labels, routes }`.
+
+The game builder uses the same table when it files a creator feature. It uses explicitly selected game roles when
+supplied and otherwise reads the title and the individual ticket's acceptance text. It includes the plan summary
+when the feature has one ticket. The builder applies the roles before dispatch. If the combined skills exceed the
+preload limit, it gives UI and approved-source roles priority and leaves out roles whose skills would push it over the
+limit.
 
 The optional `GM_SKILLS_DIR` path selects a platform skill-pack root. Normal installed use locates the pack beside
 `gm-cli`; tests and source checkouts can use the override without network access.
@@ -772,8 +811,8 @@ combined into a single kit GLB. Sprite and pixel-art images keep their source di
 encoding.
 
 Run `gm build assets --tier mini` separately for Miyoo Mini assets. This tier writes lossless PNGs at source
-dimensions, requires art and sprite sheets at most 512 px on each side, emits mono 22.05 kHz MP3 at 64 kbps, and skips
-models. Build Mini in a fresh copy of the game with the default output paths. Title and loading slots accept
+dimensions, requires static art and sprite sheets at most 512 px on each side, emits mono 22.05 kHz MP3 at 64 kbps,
+and skips models. Build Mini in a fresh copy of the game with the default output paths. Title and loading slots accept
 an optional `handheld-4x3` variant with 4:3 artwork.
 
 The profile budget report lists bundle and boot bytes for each built profile and tier. Bundle counts all files
@@ -813,12 +852,19 @@ fails or writes an empty file is retried once, with its stderr in the build log,
 ## Find a map or a tileset
 
 ```text
+gm maps import <layout.json> [--json]
 gm maps index [--json]
 gm maps search [<words...>] [--rooms 3-5] [--loops N] [--secret] [--levels N] [--size <class>]
                [--type <map type|set>] [--biome <env>] [--feature <name>] [--scale <class>]
                [--grid <type>] [--flow <flow>] [--tilesets|--maps]
 gm maps info <map-card-id> [--json]
 ```
+
+`gm maps import` adds one reviewed C3 layout graph to the private library. The JSON must identify the source map
+card and its content hash. The command verifies the current primary file and the card's effective `derive-layout`
+right, computes room areas and graph counts, then writes the graph and links its card. Repeating the same import
+is safe. A different graph for an already linked card requires an operator to review the existing link.
+Run `gm maps index` after importing to make the graph searchable.
 
 `gm maps index` writes `assets-local/index/maps.index.json`: one row per inspiration map and tileset card an agent may
 use, with the layout as columns (biome, features, scale, grid, rooms, loops, secrets, levels, size, flow). A map
@@ -853,6 +899,14 @@ gm packs scenes [--setting <setting>] [--json]
 ```
 
 Pack search matches all supplied filters against non-quarantined collection cards with effective `in-game` rights. Cameras are `isometric`, `top-down`, `third-person`, `first-person` and `side`; settings use the controlled pack settings in the asset-card schema. A card without pack-level `cameras` or `settings` falls back to its tagged `pov_fit` and settings, the same values the New Game form offers. Scene search lists matching pre-assembled sources and their preview paths; `null` means no scene preview has been made. Unknown metadata does not match a filter. Intake preserves Unity scenes, prefabs and metadata sidecars and proposes settings from their names; these tags should be reviewed against the content. Supply `--style <family>` and `--cameras <comma-separated cameras>` to `gm packs import` when the pack's style or views are known and are not in the registry. Mixed-license imports discard scene and prefab sources until those sources can carry individual rights.
+
+## Rebuild taxonomy thumbnails
+
+```text
+gm packs thumbnails [--json]
+```
+
+Builds 256 px and 512 px WebP images for catalogue taxonomy nodes and reports scenes, grids, reused output and nodes without usable media. Confirmed pack imports, mirror syncs and licence confirmations also refresh the thumbnails. Use the full backfill after registering a capture or updating existing pack previews. See [the local asset library reference](local-asset-library.md#taxonomy-thumbnails) for capture registration.
 
 ## Assemble a Unity building
 
@@ -919,6 +973,9 @@ Measured audio cards are searchable before model tagging and their text rows sho
 `--exclude-ai-generated` removes every card with that typed marker.
 
 `--allowed` restricts results to the current game's allowlist, before applying the result limit.
+
+Searches can read the saved catalogue in parallel. If a search needs to load or rebuild the full catalogue and
+another search is already doing so, retry after it finishes.
 
 ## Catalogue a tool
 

@@ -11,6 +11,7 @@ export const markerPack = 'original-signals-fixture';
 
 export async function portableFixture(options: { privateAsset?: boolean; rom?: boolean } = {}) {
   const cwd = tempDir('gm-portable-fixture-');
+  const rom = { system: 'gba', file: 'rom/fixture cart.gba', sram: 'srm' };
   const write = async (path: string, bytes: string | Buffer) => {
     const target = join(cwd, path);
     await mkdir(dirname(target), { recursive: true });
@@ -52,12 +53,15 @@ export async function portableFixture(options: { privateAsset?: boolean; rom?: b
     portable: {
       standard: 1,
       targets: ['mini'],
-      requires: options.rom ? [] : ['canvas2d-subset'],
-      entries: options.rom ? undefined : { mini: { entry: 'src/main.mini.js', requires: ['canvas2d-subset'] } },
-      render: { default: { api: 'canvas2d-subset', logical: { w: 320, h: 240 }, fit: 'integer' } },
-      pad: { confirm: 'south' },
-      offlineModes: ['solo'],
-      ...(options.rom ? { kind: 'rom', rom: { system: 'gba', file: 'rom/fixture.gba', sram: 'srm' } } : {}),
+      ...(options.rom
+        ? { kind: 'rom', rom }
+        : {
+            requires: ['canvas2d-subset'],
+            entries: { mini: { entry: 'src/main.mini.js', requires: ['canvas2d-subset'] } },
+            render: { default: { api: 'canvas2d-subset', logical: { w: 320, h: 240 }, fit: 'integer' } },
+            pad: { confirm: 'south' },
+            offlineModes: ['solo'],
+          }),
     },
   };
   await json('gm.manifest.json', manifest);
@@ -95,8 +99,8 @@ export async function portableFixture(options: { privateAsset?: boolean; rom?: b
   const cart = Buffer.from('synthetic cart fixture');
   const save = Buffer.alloc(32_768, 0x7b);
   if (options.rom) {
-    await write('rom/fixture.gba', cart);
-    await write('rom/fixture.srm', save);
+    await write(rom.file, cart);
+    await write(`${rom.file.slice(0, -4)}.srm`, save);
   } else {
     await write(assetPath, icon);
     await write(`public/a/${miniName}`, staleMini);

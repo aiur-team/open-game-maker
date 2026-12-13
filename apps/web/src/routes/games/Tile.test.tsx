@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { ICONS } from '../../icons';
 import { mergeShowcase } from './showcase';
 import records from './showcase-data.json';
 import { Tile } from './Tile';
@@ -71,6 +72,25 @@ describe('showcase tile', () => {
     expect(screen.getAllByText('Mossy Leap').length).toBeGreaterThan(0);
     expect(screen.getByText('★ 4.5')).toBeVisible();
     expect(screen.getByLabelText('Platformer, Cute, Retro')).toBeInTheDocument();
+  });
+
+  it('draws the shared pencil for both showcase tag keys without changing their labels', () => {
+    const entry = curatedFixtures()[0]!;
+    const game = {
+      ...entry,
+      showcase: {
+        ...entry.showcase!,
+        displayTags: [
+          { key: 'sketch', label: 'Sketch', kind: 'vibe', color: 'var(--orange-b)' },
+          { key: 'pencil', label: 'Pencil', kind: 'vibe', color: 'var(--purple-b)' },
+        ],
+      },
+    };
+    render(<Tile game={game} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />);
+
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
+    const icons = screen.getByLabelText('Sketch, Pencil').querySelectorAll('svg');
+    expect([...icons].map((icon) => icon.outerHTML)).toEqual([pencil, pencil]);
   });
 });
 
