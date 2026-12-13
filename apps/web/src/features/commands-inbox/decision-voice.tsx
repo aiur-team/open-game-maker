@@ -26,7 +26,7 @@ type DecisionVoiceProps = {
   onSpeaking(speaking: boolean): void;
   onHeard(): void;
   autoStart?: boolean;
-  probe?: (target: VoiceTarget, signal?: AbortSignal) => Promise<VoiceAvailability>;
+  probe?: typeof probeVoice;
   createVoiceClient?: (options: VoiceClientOptions) => VoiceClient;
 };
 
