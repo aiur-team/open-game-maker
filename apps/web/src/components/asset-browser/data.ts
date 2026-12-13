@@ -25,6 +25,7 @@ export type BrowseParams = {
   editorRig?: string;
   editorStyle?: string;
   results?: boolean;
+  includeWaveforms?: false;
   facetsOnly?: boolean;
 };
 export type BrowserNode = { id: string; label: string };
@@ -35,6 +36,7 @@ export type BrowserPage = {
   packs: Record<string, number>;
   tags?: Record<string, number>;
   assets: Asset[];
+  generation?: string;
   nextCursor: string | null;
   editorFilterApplied?: boolean;
 };
@@ -87,6 +89,7 @@ export function asBrowserItem(
     name: asset.title,
     kind: asset.kind ?? undefined,
     pack: asset.pack.title,
+    packId: asset.pack.id,
     image: previewUrl(asset),
     imageMode: audio ? 'cover' : ['sprite', 'sheet', 'tile'].includes(asset.kind ?? '') ? 'pixel' : 'contain',
     license: license === 'In-game' ? undefined : license,

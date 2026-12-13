@@ -8,6 +8,7 @@ import { GameMenuProvider, useGameMenu } from '../../app/GameMenu';
 import { App } from '../../app/App';
 import { queryClient } from '../../app/query';
 import { bugContext } from '../../features/bug-report';
+import type { GameFrameController } from '../../features/editor/frame';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
 import { route as gameRoute } from './route';
@@ -28,6 +29,7 @@ type MockFrameState = {
 type MockMountOptions = {
   hostBack?: boolean;
   onRootRequest?(): void;
+  onEvent?: Parameters<GameFrameController['onEvent']>[0];
   onSaveWrite?(payload: { saveSchemaVersion: number; data: unknown }): void;
   onState?(state: MockFrameState): void;
   onLoadDone?(measurement: { ms: number; fetchedBytes: number; cachedBytes: number }): void;
@@ -83,7 +85,7 @@ const host = vi.hoisted(() => {
     camera: vi.fn(),
     captureReplay: vi.fn().mockResolvedValue(undefined),
     dispose: vi.fn(),
-    onEvent: vi.fn(() => vi.fn()),
+    onEvent: vi.fn<GameFrameController['onEvent']>(() => vi.fn()),
     onArenaError: vi.fn(
       (
         callback: (failure: {
@@ -385,10 +387,49 @@ afterEach(() => {
 });
 
 function mockPublishedBuild() {
-  editorApi.getOptionalPublished.mockResolvedValue({ available: true, modified: true, value: { buildId: 'build' } });
+  editorApi.getOptionalPublished.mockResolvedValue({
+    available: true,
+    modified: true,
+    value: { gameId: 'game', buildId: 'build', id: 'release' },
+  });
 }
 
 describe('GameScreen', () => {
+  it('sends play events with the registered branch and release from the authorized player launch', async () => {
+    session.capability = 'player';
+    const branchId = 'b_01K8Z6Y7X8P9Q0R1S2T3V4W5X7';
+    const releaseId = 'release_01K8Z6Y7X8P9Q0R1S2T3V4W5XA';
+    editorApi.getOptionalPublished.mockResolvedValue({
+      available: true,
+      modified: true,
+      value: { gameId: 'game', buildId: 'build', id: releaseId },
+    });
+    editorApi.getBuildDesign.mockResolvedValue({
+      rev: 0,
+      buildId: 'build',
+      branchId,
+      doc: { schemaVersion: 1, globals: {}, entities: {} },
+    });
+    renderGame('/g/game?v=untrusted-alias');
+    await readyPlayFrame();
+    const fetch = vi.fn().mockResolvedValue(Response.json({ accepted: 3, rejected: 0, reasons: [] }));
+    vi.stubGlobal('fetch', fetch);
+
+    act(() => {
+      for (const [callback] of host.controller.onEvent.mock.calls) callback('checkpoint', {});
+      window.dispatchEvent(new Event('pagehide'));
+    });
+
+    expect(fetch).toHaveBeenCalledExactlyOnceWith(
+      '/api/v1/games/game/play-events',
+      expect.objectContaining({ method: 'POST', keepalive: true, credentials: 'include' }),
+    );
+    const { events } = JSON.parse(fetch.mock.lastCall?.[1].body);
+    expect(events).toContainEqual(
+      expect.objectContaining({ name: 'marker', marker: 'checkpoint', branchId, releaseId }),
+    );
+  });
+
   it('sets the menu report context for the mounted build and clears it on exit', async () => {
     const view = renderGame();
     await waitFor(() => expect(bugContext()).toMatchObject({ gameId: 'game', buildHash: 'build' }));
@@ -497,7 +538,7 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished.mockResolvedValue({
       available: true,
       modified: true,
-      value: { buildId: 'published' },
+      value: { gameId: 'game', buildId: 'published', id: 'release' },
     });
     editorApi.getBuildDesign.mockResolvedValue({
       rev: 0,
@@ -556,7 +597,7 @@ describe('GameScreen', () => {
     editorApi.getOptionalPublished.mockResolvedValue({
       available: true,
       modified: true,
-      value: { buildId: 'published' },
+      value: { gameId: 'game', buildId: 'published', id: 'release' },
     });
     editorApi.getBuildDesign.mockResolvedValue({
       rev: 0,
@@ -1169,7 +1210,7 @@ describe('GameScreen', () => {
       available: true,
       modified: true,
       etag: '"release"',
-      value: { buildId: 'build' },
+      value: { gameId: 'game', buildId: 'build', id: 'release' },
     });
 
     renderGame('/g/game?mode=edit');
@@ -1178,6 +1219,88 @@ describe('GameScreen', () => {
       expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' })),
     );
   });
+
+  it('saves startup awards and progress for the published frame only', async () => {
+    mockPublishedBuild();
+    const published = renderGame('/g/game?mode=play');
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenLastCalledWith(
+        expect.objectContaining({ build: 'published', buildId: 'build' }),
+      ),
+    );
+    const fetch = vi.fn(async () => Response.json({ newlyAwarded: true }));
+    vi.stubGlobal('fetch', fetch);
+
+    const onEvent = host.mountGameFrame.mock.lastCall![0]!.onEvent!;
+    onEvent('achievement', { op: 'award', key: 'open-crypt', releaseId: 'untrusted' });
+    await readyPlayFrame();
+    onEvent('achievement', { op: 'progress', key: 'find-keys', value: 2 });
+
+    expect(fetch).toHaveBeenNthCalledWith(
+      1,
+      '/api/v1/games/game/achievements/award',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ key: 'open-crypt', releaseId: 'release' }),
+      }),
+    );
+    expect(fetch).toHaveBeenNthCalledWith(
+      2,
+      '/api/v1/games/game/achievements/progress',
+      expect.objectContaining({
+        method: 'POST',
+        credentials: 'include',
+        body: JSON.stringify({ key: 'find-keys', value: 2, releaseId: 'release' }),
+      }),
+    );
+    expect(fetch).toHaveBeenCalledTimes(2);
+
+    published.unmount();
+    fetch.mockClear();
+    host.mountGameFrame.mockClear();
+    editorApi.getOptionalPublished.mockResolvedValue({ available: false });
+    renderGame('/g/game?mode=play');
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'draft' })),
+    );
+
+    host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it('plays as published without writing achievements when release identity is incomplete', async () => {
+    session.capability = 'player';
+    editorApi.getOptionalPublished.mockResolvedValue({ available: true, modified: true, value: { buildId: 'build' } });
+    renderGame('/g/game?mode=play');
+    await readyPlayFrame();
+    expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' }));
+    expect(editorApi.requestDraftGrant).not.toHaveBeenCalled();
+    const fetch = vi.fn();
+    vi.stubGlobal('fetch', fetch);
+
+    host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
+
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it.each(['/g/game?snapshot=captured', '/g/game?slice=1&build=build'])(
+    'keeps preview achievements local for %s',
+    async (path) => {
+      mockPublishedBuild();
+      renderGame(path);
+      await waitFor(() =>
+        expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' })),
+      );
+      await readyPlayFrame();
+      const fetch = vi.fn();
+      vi.stubGlobal('fetch', fetch);
+
+      host.mountGameFrame.mock.lastCall![0]!.onEvent!('achievement', { op: 'award', key: 'open-crypt' });
+
+      expect(fetch).not.toHaveBeenCalled();
+    },
+  );
 
   it('disposes the frame before returning to Games', async () => {
     renderGame();
@@ -2242,14 +2365,21 @@ describe('GameScreen', () => {
     );
   });
 
-  it('saves under the launch release even after publication changes for the same build', async () => {
-    session.capability = 'player';
-    const launchRelease = { available: true, modified: true, value: { id: 'launch-release', buildId: 'build' } };
+  it.each(['player', 'creator'] as const)('pins the release a %s started even after republication', async (role) => {
+    session.capability = role;
+    const launchRelease = {
+      available: true,
+      modified: true,
+      value: { id: 'launch-release', gameId: 'game', buildId: 'build' },
+    };
     editorApi.getOptionalPublished.mockResolvedValue(launchRelease);
     editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
     editorApi.putSave.mockResolvedValue({ revision: 1 });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     renderGame('/g/game', client);
+    await waitFor(() =>
+      expect(host.mountGameFrame).toHaveBeenLastCalledWith(expect.objectContaining({ build: 'published' })),
+    );
     await readyPlayFrame(undefined, true);
     await waitFor(() => expect(host.controller.onSaveWrite).toHaveBeenCalled());
 
@@ -2258,7 +2388,15 @@ describe('GameScreen', () => {
       value: { ...launchRelease.value, id: 'next-release' },
     });
     const mountedFrames = host.mountGameFrame.mock.calls.length;
-    await act(async () => client.invalidateQueries({ queryKey: ['design', 'game'] }));
+    if (role === 'creator') {
+      await act(async () => {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+        document.dispatchEvent(new Event('visibilitychange'));
+      });
+      expect(editorApi.getOptionalPublished).toHaveBeenCalledTimes(2);
+    } else {
+      await act(async () => client.invalidateQueries({ queryKey: ['design', 'game'] }));
+    }
     expect(host.mountGameFrame).toHaveBeenCalledTimes(mountedFrames);
 
     const save = { saveSchemaVersion: 1, data: { room: 'crypt' } };
@@ -2394,14 +2532,14 @@ describe('loading music', () => {
         <App router={router} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Goblin Cellar' }, { timeout: 10_000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }, { timeout: 10_000 }));
     expect(router.state.location).toMatchObject({ pathname: '/g/game', search: '?mode=edit' });
     await waitFor(() => expect(editorApi.getGame).toHaveBeenCalledWith('game'));
     await waitFor(() => expect(host.mountGameFrame).toHaveBeenCalled(), { timeout: 10_000 });
-    expect(screen.getByRole('button', { name: 'Edit Goblin Cellar' })).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('button', { name: 'Edit' })).toHaveAttribute('aria-busy', 'true');
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
     act(() => host.mountGameFrame.mock.calls.at(-1)?.[0]?.onState?.(shown));
-    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit Goblin Cellar' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull());
     expect(screen.getByRole('region', { name: 'Play and edit' })).toHaveClass('is-editing');
     expect(screen.queryByText('Title screen')).toBeNull();
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);
@@ -2441,7 +2579,7 @@ describe('loading music', () => {
         <App router={router} />
       </QueryClientProvider>,
     );
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit Goblin Cellar' }, { timeout: 10_000 }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }, { timeout: 10_000 }));
     fireEvent.click(await screen.findByRole('button', { name: 'Try again' }, { timeout: 10_000 }));
     await waitFor(() => expect(editorApi.getGame).toHaveBeenCalledTimes(2));
     expect(music.set.mock.calls.some(([name]) => name === 'loading' || name === 'title')).toBe(false);

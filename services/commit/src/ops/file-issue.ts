@@ -14,11 +14,18 @@ const inFlight = new Map<string, Promise<CommitResult>>();
  * platform write access.
  */
 export async function fileIssue(op: ExtractCommitOp<'file_issue'>, context: OperationContext): Promise<CommitResult> {
+  if (op.updateExisting && (!op.gameId || !op.reconcile || !op.idempotencyKey)) {
+    return refused('denylist', 'issue updates require reconciled game issue identity');
+  }
   if (!op.idempotencyKey) return fileIssueOnce(op, context);
   const key = JSON.stringify([op.gameId ?? null, op.idempotencyKey]);
   const existing = inFlight.get(key);
-  if (existing) return existing;
-  const pending = fileIssueOnce(op, context).finally(() => inFlight.delete(key));
+  if (existing && !op.updateExisting) return existing;
+  // Game repair updates can carry different builds. Serialize them and reconcile each one.
+  const run = () => fileIssueOnce(op, context);
+  const pending = (existing ? existing.then(run, run) : run()).finally(() => {
+    if (inFlight.get(key) === pending) inFlight.delete(key);
+  });
   inFlight.set(key, pending);
   return pending;
 }
@@ -61,14 +68,52 @@ async function fileIssueOnce(op: ExtractCommitOp<'file_issue'>, context: Operati
     }
   }
   const marker = op.idempotencyKey ? `<!-- ogm-report:${op.idempotencyKey} -->` : undefined;
+  const body = marker ? `${op.body}\n\n${marker}` : op.body;
   if (op.reconcile && marker) {
+    // Only the App's own repair issues are eligible for updates. A report body can quote another issue's marker.
+    const creator = op.updateExisting ? (await context.app.identity()).name : undefined;
     for (let page = 1; ; page += 1) {
-      const existing = await github.request<{ number: number; body: string | null; pull_request?: unknown }[]>(
-        'GET /repos/{owner}/{repo}/issues',
-        { owner: target.owner, repo: target.name, state: 'all', per_page: 100, page },
+      const existing = await github.request<
+        {
+          number: number;
+          title: string;
+          body: string | null;
+          state: string;
+          pull_request?: unknown;
+          user?: { login: string };
+        }[]
+      >('GET /repos/{owner}/{repo}/issues', {
+        owner: target.owner,
+        repo: target.name,
+        state: 'all',
+        per_page: 100,
+        page,
+        ...(creator ? { creator } : {}),
+      });
+      const found = existing.data.find(
+        (issue) =>
+          !issue.pull_request &&
+          (creator
+            ? issue.user?.login === creator &&
+              issue.body?.match(/^<!-- ogm-report:[A-Za-z0-9_-]+ -->$/gmu)?.at(-1) === marker
+            : issue.body?.includes(marker)),
       );
-      const found = existing.data.find((issue) => !issue.pull_request && issue.body?.includes(marker));
-      if (found) return { ok: true, sha: `issue:${found.number}` };
+      if (found) {
+        if (op.updateExisting && found.body) {
+          const bodyWithNotes = body + found.body.slice(found.body.lastIndexOf(marker) + marker.length);
+          if (found.state !== 'open' || found.body !== bodyWithNotes || found.title !== op.title) {
+            await github.request('PATCH /repos/{owner}/{repo}/issues/{issue_number}', {
+              owner: target.owner,
+              repo: target.name,
+              issue_number: found.number,
+              state: 'open',
+              title: op.title,
+              body: bodyWithNotes,
+            });
+          }
+        }
+        return { ok: true, sha: `issue:${found.number}` };
+      }
       if (existing.data.length < 100) break;
     }
   }
@@ -76,7 +121,7 @@ async function fileIssueOnce(op: ExtractCommitOp<'file_issue'>, context: Operati
     owner: target.owner,
     repo: target.name,
     title: op.title,
-    body: marker ? `${op.body}\n\n${marker}` : op.body,
+    body,
     labels,
   });
   return { ok: true, sha: `issue:${response.data.number}` };

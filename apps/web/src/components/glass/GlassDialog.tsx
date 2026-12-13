@@ -8,6 +8,7 @@ import './glass.css';
  * stays the library's. `role` is `alertdialog` for a question that interrupts (a destructive confirm).
  */
 export function GlassDialog({
+  inert,
   title,
   onClose,
   className,
@@ -20,6 +21,7 @@ export function GlassDialog({
   part,
   children,
 }: {
+  inert?: boolean;
   title: ReactNode;
   onClose(): void;
   className?: string;
@@ -34,6 +36,7 @@ export function GlassDialog({
 }) {
   return (
     <Dialog
+      inert={inert}
       title={title}
       onClose={onClose}
       className={[
