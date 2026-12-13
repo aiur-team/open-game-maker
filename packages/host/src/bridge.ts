@@ -7,6 +7,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
+import { gameManifestSchema } from '@ogm/contracts/game';
 import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
@@ -14,6 +15,7 @@ import {
   type Bridge,
   type HostBridgeOptions as TransportOptions,
 } from '@ogm/iframe-bridge';
+import { z } from 'zod';
 
 export type Role = 'owner' | 'editor' | 'player' | 'watcher';
 export type HostFailure = { code: string; message: string };
@@ -46,8 +48,43 @@ export function canApply(role: Role): boolean {
   return role === 'owner' || role === 'editor';
 }
 
-function parseInbound(raw: unknown): Envelope<string, unknown> | null {
+const readyPadEnvelope = z.looseObject({
+  t: z.literal('ready'),
+  payload: z.looseObject({
+    manifest: z.looseObject({
+      portable: z.looseObject({ pad: z.record(z.string(), z.unknown()) }),
+    }),
+  }),
+});
+const ignoredStartBindings = Symbol('ignoredStartBindings');
+type InboundEnvelope = Envelope<string, unknown> & { [ignoredStartBindings]?: string[] };
+
+function parseInbound(raw: unknown): InboundEnvelope | null {
   const message = gameToHostSchema.safeParse(raw);
+  if (message.success && (message.data.t !== 'ready' || message.data.payload.manifest.portable)) {
+    return message.data;
+  }
+  // The wire schema drops invalid optional fields. Inspect the original pad before losing its valid bindings.
+  const ready = readyPadEnvelope.safeParse(raw);
+  if (ready.success) {
+    const { payload } = ready.data;
+    const { manifest } = payload;
+    const { portable } = manifest;
+    const startActions = Object.keys(portable.pad).filter((action) => portable.pad[action] === 'start');
+    if (startActions.length) {
+      const pad = { ...portable.pad };
+      // Validate the action names and other values with a legal placeholder before removing Start.
+      for (const action of startActions) pad[action] = 'south';
+      if (gameManifestSchema.shape.portable.safeParse({ ...portable, pad }).success) {
+        for (const action of startActions) delete pad[action];
+        const recovered = gameToHostSchema.safeParse({
+          ...ready.data,
+          payload: { ...payload, manifest: { ...manifest, portable: { ...portable, pad } } },
+        });
+        if (recovered.success) return { ...recovered.data, [ignoredStartBindings]: startActions };
+      }
+    }
+  }
   if (message.success) return message.data;
   const hello = gameHelloSchema.safeParse(raw);
   return hello.success ? hello.data : null;
@@ -57,7 +94,7 @@ export class HostBridge {
   readonly whenReady: Promise<ReadyPayload>;
 
   private readonly transport: Bridge;
-  private readonly handlers = new Map<string, Set<(payload: unknown) => void>>();
+  private readonly handlers = new Map<string, Set<(payload: unknown, replyTo?: string) => void>>();
   private readonly errors = new Set<(failure: HostFailure) => void>();
   private readonly queued: HostToGame[] = [];
   private readonly recentDrops: number[] = [];
@@ -113,6 +150,11 @@ export class HostBridge {
   }
 
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
+    return this.sendTracked(type, payload) !== undefined;
+  }
+
+  /** Return the envelope id so callers can match an acknowledgment to this particular update. */
+  sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined {
     if (
       (type === 'design.apply' ||
         type === 'hd2d.apply' ||
@@ -122,7 +164,7 @@ export class HostBridge {
       !canApply(this.options.role())
     ) {
       this.report(this.failureForHost({ code: 'forbidden', message: `${type} is not allowed for the current role` }));
-      return false;
+      return undefined;
     }
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: type, payload });
     if (!parsed.success) throw new TypeError(`invalid ${type} payload`);
@@ -134,13 +176,13 @@ export class HostBridge {
         type === 'capture.still' ||
         (parsed.data.t === 'mode.set' && parsed.data.payload.mode === 'edit'))
     )
-      return false;
+      return undefined;
     if (!this.readyPayload) {
       this.queued.push(parsed.data);
-      return true;
+      return parsed.data.id;
     }
     this.transport.send(parsed.data);
-    return true;
+    return parsed.data.id;
   }
 
   async request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown> {
@@ -240,11 +282,11 @@ export class HostBridge {
     return result.data.payload.targets;
   }
 
-  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void): () => void {
+  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void {
     const callbacks = this.handlers.get(type) ?? new Set();
-    callbacks.add(callback as (payload: unknown) => void);
+    callbacks.add(callback as (payload: unknown, replyTo?: string) => void);
     this.handlers.set(type, callbacks);
-    return () => callbacks.delete(callback as (payload: unknown) => void);
+    return () => callbacks.delete(callback as (payload: unknown, replyTo?: string) => void);
   }
 
   onError(callback: (failure: HostFailure) => void): () => void {
@@ -264,7 +306,7 @@ export class HostBridge {
     this.queued.length = 0;
   }
 
-  private receive(message: Envelope<string, unknown>): void {
+  private receive(message: InboundEnvelope): void {
     if (this.closed || message.t === 'hello') return;
     const parsed = gameToHostSchema.safeParse(message);
     if (!parsed.success) return;
@@ -285,6 +327,11 @@ export class HostBridge {
         return this.fatal('protocol-mismatch', `expected protocol ${SDK_PROTOCOL}`);
       }
       if (this.readyPayload) return;
+      const ignored = message[ignoredStartBindings];
+      if (ignored) {
+        const details = this.options.ownedData ? '' : ` ${JSON.stringify(ignored)}`;
+        console.error(`Ignoring portable.pad actions${details} bound to reserved start`);
+      }
       this.readyPayload = parsed.data.payload;
       if (this.readyTimer) clearTimeout(this.readyTimer);
       this.resolveReady(parsed.data.payload);
@@ -326,7 +373,10 @@ export class HostBridge {
     ) {
       payload = { ...parsed.data.payload, save: this.saveForHost(parsed.data.payload.save) };
     }
-    for (const callback of this.handlers.get(type) ?? []) callback(payload);
+    for (const callback of this.handlers.get(type) ?? []) {
+      if (parsed.data.replyTo) callback(payload, parsed.data.replyTo);
+      else callback(payload);
+    }
   }
 
   private armReadyTimer(): void {

@@ -31,6 +31,7 @@ export function PlayBugReportForm({
   captureStills,
   captureReplay,
   onBack,
+  dismissedRef,
 }: {
   gameTitle?: string;
   version?: string;
@@ -42,6 +43,8 @@ export function PlayBugReportForm({
   captureStills?(): Promise<BugCapture[]>;
   captureReplay?(): Promise<BugReplay | undefined>;
   onBack(): void;
+  /** When given, the sheet leaving stops a report in flight only after an explicit dismissal, not a remount. */
+  dismissedRef?: { current: boolean };
 }) {
   const [draft, setDraft] = useState('');
   const [typing, setTyping] = useState(false);
@@ -75,7 +78,12 @@ export function PlayBugReportForm({
     };
   }, []);
 
-  useLayoutEffect(() => () => submission.current?.abort(), []);
+  useLayoutEffect(
+    () => () => {
+      if (!dismissedRef || dismissedRef.current) submission.current?.abort();
+    },
+    [dismissedRef],
+  );
 
   useEffect(() => {
     replayRequest.current = captureReplay?.().catch(() => undefined);

@@ -1,16 +1,21 @@
-import type { ComponentProps } from 'react';
+import { useRef, type ComponentProps } from 'react';
 
 import { GlassDialog, GlassOrb } from '../../components/glass';
 import { Icon } from '../../components/Icon';
 import { PlayBugReportForm } from './PlayBugReportForm';
 
 export function BugReportSheet(props: ComponentProps<typeof PlayBugReportForm>) {
+  const dismissed = useRef(false);
+  const back = () => {
+    dismissed.current = true;
+    props.onBack();
+  };
   return (
     <GlassDialog
       title="Report a bug"
       className="platform-pause-dialog play-bug-sheet"
       backdropClassName="play-bug-scrim"
-      onClose={props.onBack}
+      onClose={back}
       gameOverlay
       renderHeading={(title, id) => (
         <header className="play-bug-heading">
@@ -30,13 +35,13 @@ export function BugReportSheet(props: ComponentProps<typeof PlayBugReportForm>) 
             </svg>
           </span>
           <h2 id={id}>{title}</h2>
-          <GlassOrb size="sm" aria-label="Cancel" onClick={props.onBack}>
+          <GlassOrb size="sm" aria-label="Cancel" onClick={back}>
             <Icon name="close" />
           </GlassOrb>
         </header>
       )}
     >
-      <PlayBugReportForm {...props} />
+      <PlayBugReportForm {...props} dismissedRef={dismissed} />
     </GlassDialog>
   );
 }
