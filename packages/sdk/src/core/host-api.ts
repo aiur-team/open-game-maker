@@ -1,5 +1,15 @@
-import type { ActionFrame, ActionValue, GmTestHooks, HostApi, PlayerSettings, Viewport } from '@ogm/contracts';
+import type {
+  ActionFrame,
+  ActionValue,
+  GmTestHooks,
+  HostApi,
+  PlayerSettings,
+  SceneHead,
+  SceneRef,
+  Viewport,
+} from '@ogm/contracts';
 import { textEntryOptionsSchema } from '@ogm/contracts/bridge';
+import { SceneRefSchema } from '@ogm/contracts/browser';
 import {
   controlGlyph,
   currentBackScreen,
@@ -11,6 +21,13 @@ import { SeededRng } from './rng.js';
 
 /** The live bridge returns the sent envelope ID for requests which await a reply. */
 export type SendEnvelope = (type: string, payload: unknown, replyTo?: string, id?: string) => unknown;
+type SceneAnswer = { kind: 'list'; scenes: SceneRef[] } | { kind: 'read'; head: SceneHead };
+type SceneRequest = {
+  requestId: string;
+  payload: { kind: 'list' } | { kind: 'read'; ref: SceneRef };
+  resolve: (answer: SceneAnswer) => void;
+  reject: (error: unknown) => void;
+};
 
 const TEXT_ENTRY_RETRY_MS = 2_000;
 
@@ -35,6 +52,13 @@ export class SdkHostApi implements HostApi {
   private readonly viewportListeners = new Set<(viewport: Viewport) => void>();
   // Checkpoints delegate to the save machine so it can persist before transport.
   private saveHandler: (() => void) | undefined;
+  private nextSceneRequest = 0;
+  private sceneServiceClosed = false;
+  private readonly sceneQueue: SceneRequest[] = [];
+  private readonly sceneRequests = new Map<
+    string,
+    { resolve: (answer: SceneAnswer) => void; reject: (error: Error) => void; timer: ReturnType<typeof setTimeout> }
+  >();
   private disposed = false;
   private textEntryRequest: { id: string; finish(value: string | null): void } | undefined;
 
@@ -68,6 +92,71 @@ export class SdkHostApi implements HostApi {
     this.disposed = true;
     this.textEntryRequest?.finish(null);
     this.stopBackScreen();
+    this.sceneServiceClosed = true;
+    for (const request of this.sceneQueue.splice(0)) request.reject(new Error('Scene service closed'));
+    for (const request of this.sceneRequests.values()) {
+      clearTimeout(request.timer);
+      request.reject(new Error('Scene service closed'));
+    }
+    this.sceneRequests.clear();
+  }
+
+  readonly scenes: NonNullable<HostApi['scenes']> = {
+    list: async () => {
+      const answer = await this.requestScenes({ kind: 'list' });
+      if (answer.kind !== 'list') throw new Error('Invalid scene response');
+      return answer.scenes;
+    },
+    read: async (ref) => {
+      const parsed = SceneRefSchema.safeParse(ref);
+      if (!parsed.success) throw new Error('Invalid scene reference');
+      const target = parsed.data;
+      const answer = await this.requestScenes({ kind: 'read', ref: target });
+      if (answer.kind !== 'read' || answer.head.rev !== target.rev || answer.head.doc.scene !== target.scene)
+        throw new Error('Invalid scene response');
+      return answer.head;
+    },
+  };
+
+  private requestScenes(payload: { kind: 'list' } | { kind: 'read'; ref: SceneRef }): Promise<SceneAnswer> {
+    if (this.sceneServiceClosed || !this.capabilities.has('scenes'))
+      return Promise.reject(new Error('Scene service unavailable'));
+    const requestId = `scene-${++this.nextSceneRequest}`;
+    return new Promise((resolve, reject) => {
+      this.sceneQueue.push({ requestId, payload, resolve, reject });
+      this.drainSceneQueue();
+    });
+  }
+
+  /** Keep concurrent pool reads within the host's per-frame request limit. */
+  private drainSceneQueue(): void {
+    if (this.sceneServiceClosed) return;
+    while (this.sceneQueue.length && this.sceneRequests.size < 4) {
+      const { requestId, payload, resolve, reject } = this.sceneQueue.shift()!;
+      const timer = setTimeout(() => {
+        this.sceneRequests.delete(requestId);
+        reject(new Error('Scene service timed out'));
+        this.drainSceneQueue();
+      }, 10_000);
+      this.sceneRequests.set(requestId, { resolve, reject, timer });
+      try {
+        this.send('scenes.request', { requestId, ...payload });
+      } catch (error) {
+        clearTimeout(timer);
+        this.sceneRequests.delete(requestId);
+        reject(error);
+      }
+    }
+  }
+
+  receiveScenes(result: ({ requestId: string; ok: true } & SceneAnswer) | { requestId: string; ok: false }): void {
+    const request = this.sceneRequests.get(result.requestId);
+    if (!request) return;
+    this.sceneRequests.delete(result.requestId);
+    clearTimeout(request.timer);
+    if (result.ok) request.resolve(result);
+    else request.reject(new Error('Scene service unavailable'));
+    this.drainSceneQueue();
   }
 
   readonly haptics: HostApi['haptics'] = {

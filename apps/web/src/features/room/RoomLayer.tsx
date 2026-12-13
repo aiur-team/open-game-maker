@@ -1,35 +1,41 @@
 import { useQuery } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { useEffect, useId } from 'react';
 
+import { GlassButton, GlassPane, GlassRow } from '../../components/glass';
 import { api } from '../../lib/api/client';
 import { PhaseScreens } from './PhaseScreens';
 import { RoomEntry } from './RoomEntry';
-import type { RoomSessionSnapshot } from './session';
+import type { RoomSession, RoomSessionSnapshot } from './session';
 import { WatcherOverlay } from './WatcherOverlay';
 
 type BranchLabel = { name: string; version: string };
 
 type RoomLayerProps = {
   camera: 'follow' | 'free';
+  directEntry?: boolean;
   gameTitle: string;
   lastSaveAt?: string;
   onCamera(mode: 'follow' | 'free'): void;
   onLeave(): void;
   onMode(mode: 'play' | 'edit'): void;
   onSelection(ids: readonly string[]): void;
+  session?: RoomSession;
   snapshot?: RoomSessionSnapshot;
 };
 
 export function RoomLayer({
   camera,
+  directEntry,
   gameTitle,
   lastSaveAt,
   onCamera,
   onLeave,
   onMode,
   onSelection,
+  session,
   snapshot,
 }: RoomLayerProps) {
+  const titleId = useId();
   const watcher = snapshot?.role === 'peer' && snapshot.phase === 'editing';
   const pin = snapshot?.pin;
   const branch = useQuery({
@@ -48,6 +54,59 @@ export function RoomLayer({
   }, [onMode, snapshot?.phase]);
 
   if (snapshot === undefined) return null;
+  const lobby = snapshot.matchLobby;
+  const localSeat = lobby?.seats.find((seat) => seat.userId === snapshot.you?.userId && !seat.spectator);
+  if (
+    directEntry &&
+    session &&
+    snapshot.status === 'connected' &&
+    snapshot.phase === 'playing' &&
+    lobby &&
+    !lobby.hasStarted &&
+    localSeat?.connected &&
+    !localSeat.forfeited
+  ) {
+    const players = lobby.seats.filter((seat) => seat.userId && !seat.spectator);
+    const live = players.filter((seat) => seat.connected && !seat.forfeited);
+    // The relay elects the first live seat and requires every live seat to be ready.
+    const canHost = snapshot.role === 'host' && live[0]?.seat === localSeat.seat;
+    return (
+      <section className="room-entry room-lobby" aria-labelledby={titleId}>
+        <GlassPane strong className="room-phase-card">
+          <h2 id={titleId}>{gameTitle} room</h2>
+          <div className="room-lobby-players" role="list" aria-label="Players" aria-live="polite">
+            {players.map((seat) => (
+              <GlassRow key={seat.seat} role="listitem">
+                <span>{seat.name}</span>
+                <span>{!seat.connected ? 'Disconnected' : seat.ready ? 'Ready' : 'Waiting'}</span>
+              </GlassRow>
+            ))}
+          </div>
+          <div className="room-lobby-actions">
+            <GlassButton
+              tone="go"
+              size="lg"
+              pressed={localSeat.ready}
+              onClick={() => session.send({ t: 'net.ready', ready: !localSeat.ready })}
+            >
+              Ready
+            </GlassButton>
+            {canHost ? (
+              <GlassButton
+                tone="go"
+                size="lg"
+                disabled={!live.every((seat) => seat.ready)}
+                onClick={() => session.send({ t: 'net.start.request' })}
+              >
+                Start
+              </GlassButton>
+            ) : null}
+            <GlassButton onClick={onLeave}>Leave room</GlassButton>
+          </div>
+        </GlassPane>
+      </section>
+    );
+  }
   const ownerName =
     (snapshot.ownerId === undefined ? undefined : snapshot.members[snapshot.ownerId]?.name) ?? 'The host';
 

@@ -45,6 +45,7 @@ const editorApi = vi.hoisted(() => ({
   putSave: vi.fn(),
   releaseLease: vi.fn(),
   requestDraftGrant: vi.fn(),
+  requestSceneGrant: vi.fn(),
   submitReapply: vi.fn(),
 }));
 
@@ -156,6 +157,7 @@ beforeEach(() => {
   useDock.getState().reset();
   editorApi.getGame.mockResolvedValue({ id: 'game', title: 'Goblin Cellar', canEdit: true, ownerId: 'owner' });
   editorApi.requestDraftGrant.mockResolvedValue({ grant: 'test-grant' });
+  editorApi.requestSceneGrant.mockResolvedValue({ grant: 'scene-grant' });
   editorApi.getFallbackPalette.mockResolvedValue({ mode: 'request', palette: { categories: [], items: [] } });
   editorApi.getEditorPreviews.mockResolvedValue({ previews: [] });
   editorApi.getEditorStage.mockResolvedValue({ stage: null });

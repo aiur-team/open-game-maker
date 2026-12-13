@@ -18,6 +18,9 @@ export function GlassDialog({
   placement,
   role,
   variant = 'sheet',
+  heading,
+  inline,
+  part,
   children,
 }: {
   inert?: boolean;
@@ -29,6 +32,9 @@ export function GlassDialog({
   placement?: 'bottom';
   role?: 'dialog' | 'alertdialog';
   variant?: 'sheet' | 'live-voice';
+  heading?(titleId: string): ReactNode;
+  inline?: boolean;
+  part?: string;
   children?: ReactNode;
 }) {
   return (
@@ -49,6 +55,9 @@ export function GlassDialog({
       closeOnBackdrop={closeOnBackdrop}
       role={role}
       isolateEvents={variant === 'live-voice'}
+      heading={heading}
+      inline={inline}
+      part={part}
     >
       {children}
     </Dialog>

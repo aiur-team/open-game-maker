@@ -12,6 +12,7 @@ export function saveOptions(
   away?: AwaySnapshot,
   awayHold?: { current: boolean },
   onRestoreError?: (error: unknown) => void,
+  expectedUserId?: string,
 ) {
   return {
     startupRestore: async (manifest: GameManifest) => {
@@ -24,12 +25,12 @@ export function saveOptions(
               schema: manifest.saveSchema,
               ...(manifest.migratesFrom === undefined ? {} : { migratesFrom: manifest.migratesFrom }),
             };
-      const result = await getOptionalSaves(gameId, query);
+      const result = await getOptionalSaves(gameId, query, expectedUserId);
       if (!result.available) throw new Error('saves unavailable');
       const slot = result.value.slots.find((candidate) => candidate.slotId === 'auto');
       if (!slot) return undefined;
       if (!saveSlotLoadable(slot)) throw new Error('save incompatible');
-      const save = await getSave(gameId, 'auto');
+      const save = await getSave(gameId, 'auto', undefined, expectedUserId);
       return room.current === undefined ? save : undefined;
     },
     onStartupRestoreError: (error: unknown) => {

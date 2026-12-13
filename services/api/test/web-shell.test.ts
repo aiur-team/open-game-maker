@@ -18,6 +18,23 @@ const creator: TestUser = { ...player, userId: 'creator', email: 'creator@exampl
 afterEach(() => vi.unstubAllGlobals());
 
 describe('web shell authorization', () => {
+  it('opts only the requested game document into cross-origin isolation', async () => {
+    const { app } = await makeApp(makeDeps());
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>app</html>')),
+    );
+    const normal = await app.request('/api/v1/web-shell/g/game');
+    const isolated = await app.request('/api/v1/web-shell/g/game?wasmThreads=1&mode=edit');
+    const nonGame = await app.request('/api/v1/web-shell/g/game/versions?wasmThreads=1');
+    expect(normal.headers.has('cross-origin-embedder-policy')).toBe(false);
+    expect(nonGame.headers.has('cross-origin-embedder-policy')).toBe(false);
+    expect(isolated.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+    expect(isolated.headers.get('cache-control')).toBe('no-store');
+    expect(isolated.headers.get('vary')).toBe('Cookie, Accept');
+  });
+
   it('authorizes the preview shell without fetching production HTML', async () => {
     const deps = makeDeps();
     installUsers(deps, [player, creator]);
@@ -34,7 +51,16 @@ describe('web shell authorization', () => {
     const allowed = await app.request(path, { headers: { ...asUser(creator.userId), accept } });
     expect(allowed.status).toBe(204);
     expect(allowed.headers.get('cache-control')).toBe('no-store');
+    expect(allowed.headers.has('cross-origin-embedder-policy')).toBe(false);
     expect(await allowed.text()).toBe('');
+
+    const isolated = await app.request('/api/v1/web-shell/g/game?wasmThreads=1&mode=edit', {
+      headers: { ...asUser(creator.userId), accept },
+    });
+    expect(isolated.status).toBe(204);
+    expect(isolated.headers.get('cross-origin-opener-policy')).toBe('same-origin');
+    expect(isolated.headers.get('cross-origin-embedder-policy')).toBe('require-corp');
+    expect(await isolated.text()).toBe('');
     expect(getShell).not.toHaveBeenCalled();
 
     const production = await app.request(path, { headers: asUser(creator.userId) });

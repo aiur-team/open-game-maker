@@ -35,4 +35,24 @@ describe('ticket discussion', () => {
     );
     expect(fetcher).toHaveBeenCalledTimes(3);
   });
+
+  it('distinguishes unavailable ticket scope from an outage reading confirmed ticket comments', async () => {
+    const fetcher = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(new Response('', { status: 503 }))
+      .mockResolvedValueOnce(Response.json({ labels: [{ name: 'game:forest' }] }))
+      .mockResolvedValueOnce(new Response('', { status: 503 }));
+    const read = createTicketConversationReader('token', fetcher);
+    const repo = { owner: 'owner', name: 'shared' };
+
+    await expect(read(repo, '12', ['forest'], true)).rejects.toMatchObject({
+      status: 503,
+      code: 'ticket_scope_unavailable',
+    });
+    await expect(read(repo, '12', ['forest'], true)).rejects.toMatchObject({
+      status: 503,
+      code: 'ticket_conversation_unavailable',
+    });
+    expect(fetcher).toHaveBeenCalledTimes(3);
+  });
 });

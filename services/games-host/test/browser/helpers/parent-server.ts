@@ -1,4 +1,4 @@
-import { createServer, type Server } from 'node:http';
+import { createServer, type RequestListener, type Server } from 'node:http';
 import { once } from 'node:events';
 
 export interface TestServer {
@@ -6,7 +6,7 @@ export interface TestServer {
   origin: string;
 }
 
-export async function startTestServer(handler: Parameters<typeof createServer>[0]): Promise<TestServer> {
+export async function startTestServer(handler: RequestListener): Promise<TestServer> {
   const server = createServer(handler);
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
