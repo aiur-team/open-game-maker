@@ -3,7 +3,7 @@ import { HOST_BUTTONS, type HostBinding, type HostButton } from '@ogm/contracts/
 
 export type GamepadMapping = Record<string, HostBinding>;
 export type ActionKinds = GameManifest['inputs']['actions'];
-export const DEFAULT_GAMEPAD_BUTTONS = ['south', 'west', 'east', 'north', 'l1', 'r1'] as const;
+export const DEFAULT_GAMEPAD_BUTTONS = ['south', 'west', 'east', 'north', 'l1', 'r1', 'l2', 'r2', 'select'] as const;
 
 export type DirectionalButtons = { up: HostButton; down: HostButton; left: HostButton; right: HostButton };
 export const DPAD_BUTTONS = { up: 'up', down: 'down', left: 'left', right: 'right' } as const;
@@ -21,15 +21,27 @@ export function normalizeDiagonal({ x, y }: { x: number; y: number }): { x: numb
   return x && y ? { x: x * Math.SQRT1_2, y: y * Math.SQRT1_2 } : { x, y };
 }
 
-export function defaultGamepadMapping(actions: ActionKinds): GamepadMapping {
+export function defaultGamepadMapping(actions: ActionKinds, explicit?: GamepadMapping): GamepadMapping {
   const mapping: GamepadMapping = Object.create(null) as GamepadMapping;
+  for (const [action, binding] of Object.entries(explicit ?? {})) {
+    if (Object.hasOwn(actions, action)) mapping[action] = binding;
+  }
   const sticks = ['leftStick', 'rightStick'] as const;
-  const buttons = DEFAULT_GAMEPAD_BUTTONS;
+  const reserved = new Set(Object.values(mapping));
+  if (Object.entries(mapping).some(([action, binding]) => actions[action] === 'stick' && binding === 'faceDiamond')) {
+    for (const position of FACE_DIRECTIONS) reserved.add(position);
+  }
+  const buttons = DEFAULT_GAMEPAD_BUTTONS.filter((position) => !reserved.has(position));
   let stick = 0;
   let button = 0;
   for (const [action, kind] of Object.entries(actions)) {
-    if (kind === 'stick') mapping[action] = sticks[Math.min(stick++, sticks.length - 1)]!;
-    else if (kind === 'button') mapping[action] = buttons[Math.min(button++, buttons.length - 1)]!;
+    if (kind === 'stick') {
+      const position = sticks[Math.min(stick++, sticks.length - 1)]!;
+      mapping[action] ??= position;
+    } else if (kind === 'button' && !mapping[action]) {
+      const position = buttons[button++];
+      if (position) mapping[action] = position;
+    }
   }
   return mapping;
 }
