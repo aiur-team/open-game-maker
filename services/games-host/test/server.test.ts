@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { main } from '../src/index.js';
@@ -68,6 +69,26 @@ describe('games-host server', () => {
     expect(policy).not.toMatch(/'self'(?! https:\/\/games\.example\.test:10000)/u);
   });
 
+  it('leaves draft storage fallbacks configurable for the Mini realm', async () => {
+    const script = await app().request(`/d/demo/b1/${'a'.repeat(43)}/__ogm_preview_bootstrap.js`);
+    expect(script.status).toBe(200);
+    const frame = { fetch: vi.fn() };
+    runInNewContext(await script.text(), { window: frame, navigator: {} });
+
+    const storage = Reflect.get(frame, 'localStorage');
+    storage.setItem('player', 'test');
+    expect(storage.getItem('player')).toBe('test');
+    expect(Reflect.get(frame, 'caches')).toBeUndefined();
+    expect(Reflect.get(frame, 'indexedDB')).toBeUndefined();
+    for (const name of ['localStorage', 'caches', 'indexedDB']) {
+      const get = () => {
+        throw new TypeError(`mini subset: ${name} is not available`);
+      };
+      Object.defineProperty(frame, name, { get });
+      expect(() => Reflect.get(frame, name)).toThrow(name);
+    }
+  });
+
   // The /audio-debug page compares a game-like (CSP-sandboxed, opaque-origin) frame with an open one on the phone; the
   // sandboxed copy is only a fair stand-in if its policy is exactly what a game's /d/ document gets.
   it('serves the audio diagnostic frames sandboxed like a game draft and open', async () => {
@@ -120,6 +141,42 @@ describe('games-host server', () => {
       releaseGate: true,
     });
     expect((await unavailable.request('/g/demo/b1/')).status).toBe(404);
+  });
+
+  it('identifies a missing artifact only after authorizing a complete build', async () => {
+    let allowed = false;
+    const host = createApp({
+      root,
+      appOrigin: 'https://app.example.test',
+      version: 'test',
+      workerScript,
+      releaseGate: true,
+      authorizationReuseMs: 0,
+      authorize: async () => allowed,
+    });
+    const header = 'x-ogm-artifact-status';
+    const missing = `/d/demo/b1/${'a'.repeat(43)}/assets/missing.js`;
+    const assertMissing = async (path: string, evidence: string | null) => {
+      const response = await host.request(path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get(header)).toBe(evidence);
+    };
+    await assertMissing(missing, null);
+    allowed = true;
+    await assertMissing('/d/demo/b1/invalid/assets/missing.js', null);
+    await assertMissing(missing, 'missing');
+    await unlink(join(build, '.complete'));
+    await assertMissing(missing, null);
+  });
+
+  it('keeps a filesystem lookup error distinct from a missing artifact', async () => {
+    const name = 'unresolved.js';
+    await symlink(name, join(build, name));
+
+    const response = await app().request(`/d/demo/b1/${'a'.repeat(43)}/${name}`);
+
+    expect(response.status).toBe(503);
+    expect(response.headers.get('x-ogm-artifact-status')).toBeNull();
   });
 
   it('accepts one request-bound proof and never caches the response', async () => {
@@ -830,10 +887,15 @@ describe('games-host server', () => {
     const blob = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
     expect(blob.headers.get('cache-control')).toBe('private, max-age=31536000, immutable');
     expect((await privateHost.request(`/d/fork/b2/${token}/index.html`)).headers.get('cache-control')).toBe('no-store');
+    await unlink(join(root, '_a', `${validSha}.webp`));
+    const missing = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
+    expect(missing.status).toBe(404);
+    expect(missing.headers.get('x-ogm-artifact-status')).toBe('missing');
     allowed = false;
     const revoked = await privateHost.request(`/d/fork/b2/${token}/a/${validSha}.webp`);
     expect(revoked.status).toBe(404);
     expect(revoked.headers.get('cache-control')).toBe('no-store');
+    expect(revoked.headers.has('x-ogm-artifact-status')).toBe(false);
     expect(await (await app().request('/g/fork/b2/game.js')).text()).toContain('/g/fork/b2/other.js');
     expect(await (await app().request('/g/fork/b2/')).text()).toContain('src=/g/fork/b2/game.js');
   });

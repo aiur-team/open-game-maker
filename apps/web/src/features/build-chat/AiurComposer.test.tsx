@@ -1,7 +1,8 @@
-import { act, render, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { AiurComposer } from './AiurComposer';
+import { resetChatAssetDrafts, stageChatAssets } from './asset-draft';
 
 const fake = vi.hoisted(() => ({
   listeners: new Map<string, (value: unknown) => void>(),
@@ -60,6 +61,28 @@ vi.mock('./voice', () => ({
   connectDictation: vi.fn(),
   voiceProbeFailure: (error: unknown) => ({ available: false, code: String(error) }),
   probeVoice: vi.fn().mockResolvedValue({ available: true, url: 'wss://example.test', token: 'token' }),
+}));
+vi.mock('../../components/asset-browser/AssetBrowser', () => ({
+  AssetBrowser: ({
+    game,
+    surface,
+    onAttach,
+  }: {
+    game?: { id: string };
+    surface: string;
+    onAttach(items: { id: string; name: string }[]): void;
+  }) => (
+    <button
+      onClick={() =>
+        onAttach([
+          { id: 't1:ssi/pine@1.0', name: 'Pine' },
+          { id: 't1:ssi/birch@1.0', name: 'Birch' },
+        ])
+      }
+    >
+      {`Tag assets in ${surface} for ${game?.id}`}
+    </button>
+  ),
 }));
 
 const voiceTarget = {
@@ -126,6 +149,162 @@ it('sends a draft through the host job adapter', async () => {
   expect(onOptimistic.mock.calls[0][0].job_id).toMatch(/^pending:/);
   expect(onOptimistic.mock.calls.at(-1)![0]).toMatchObject({ job_id: 'job-1', awaitingAdmission: true });
   expect(onOptimistic.mock.calls[0][0].id).toBe(onOptimistic.mock.calls.at(-1)![0].id);
+});
+
+it('preserves failed asset tags and sends only their IDs to the agent', async () => {
+  const assetDraftKey = 'asset-test';
+  const postText = vi.fn().mockRejectedValueOnce(new Error('Unavailable')).mockResolvedValueOnce(undefined);
+  const uploadAttachment = vi.fn();
+  const pine = { id: 't1:ssi/pine@1.0', name: 'Pine', image: '/thumbnail/pine' };
+  const birch = { id: 't1:ssi/birch@1.0', name: 'Birch', image: '/thumbnail/birch' };
+  stageChatAssets(assetDraftKey, [pine, birch, birch]);
+  try {
+    const { container } = render(
+      <AiurComposer
+        jobId="draft"
+        assetDraftKey={assetDraftKey}
+        postText={postText}
+        uploadAttachment={uploadAttachment}
+      />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    expect(screen.getAllByRole('button', { name: 'Remove Birch' })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Pine' }));
+    composer.value = 'Add this beside the house';
+    await act(async () => expect(await composer.send()).toBe(false));
+    expect(screen.getByRole('button', { name: 'Remove Birch' })).toBeInTheDocument();
+    await act(async () => expect(await composer.send()).toBe(true));
+    expect(screen.queryByRole('button', { name: 'Remove Birch' })).toBeNull();
+    expect(postText).toHaveBeenLastCalledWith(
+      'draft',
+      'Asset IDs: ["t1:ssi/birch@1.0"]\n\nAdd this beside the house',
+      undefined,
+    );
+    expect(uploadAttachment).not.toHaveBeenCalled();
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('keeps an oversized tagged edit in the composer before admitting a job', async () => {
+  const assetDraftKey = 'long-edit';
+  const asset = { id: 't1:ssi/pine@1.0', name: 'Pine' };
+  const startJob = vi.fn().mockResolvedValue('job-1');
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const onOptimistic = vi.fn();
+  stageChatAssets(assetDraftKey, [asset]);
+  try {
+    const { container } = render(
+      <AiurComposer
+        jobId="draft"
+        assetDraftKey={assetDraftKey}
+        startJob={startJob}
+        postText={postText}
+        onOptimistic={onOptimistic}
+      />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    const references = `\n\nAsset IDs: ${JSON.stringify([asset.id])}`;
+    const fitting = 'a'.repeat(8_000 - references.length);
+    const oversized = `${fitting}a`;
+    composer.value = oversized;
+
+    await act(async () => expect(await composer.send()).toBe(false));
+    expect(screen.getByRole('alert')).toHaveTextContent('Shorten the message, remove tags');
+    expect(screen.getByRole('button', { name: 'Remove Pine' })).toBeVisible();
+    expect(composer.value).toBe(oversized);
+    expect(startJob).not.toHaveBeenCalled();
+    expect(postText).not.toHaveBeenCalled();
+    expect(onOptimistic).not.toHaveBeenCalled();
+
+    composer.value = fitting;
+    await act(async () => expect(await composer.send()).toBe(true));
+    expect(startJob).toHaveBeenCalledWith(fitting + references, [expect.objectContaining(asset)]);
+    expect(screen.queryByRole('button', { name: 'Remove Pine' })).toBeNull();
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('counts inline text attachments before uploading or sending a tagged ticket message', async () => {
+  const assetDraftKey = 'long-ticket';
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const uploadAttachment = vi.fn();
+  const lines = 'a'.repeat(10_000);
+  const file = Object.assign(new File([lines], 'note.txt', { type: 'text/plain' }), { text: async () => lines });
+  stageChatAssets(assetDraftKey, [{ id: 't1:ssi/pine@1.0', name: 'Pine' }]);
+  try {
+    const { container } = render(
+      <AiurComposer
+        jobId="ticket"
+        assetDraftKey={assetDraftKey}
+        taggedMessageLimit={10_000}
+        inlineTextAttachments
+        postText={postText}
+        uploadAttachment={uploadAttachment}
+      />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    await expect(composer.onSend!('Keep this draft', [{ name: file.name, file }])).rejects.toMatchObject({
+      code: 'tagged_message_too_long',
+    });
+    expect(uploadAttachment).not.toHaveBeenCalled();
+    expect(postText).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Remove Pine' })).toBeVisible();
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('preserves the oversized tagged opening when switching from dictation to live voice', async () => {
+  fake.start.mockClear();
+  fake.sendText.mockClear();
+  const assetDraftKey = 'long-voice';
+  const words = 'a'.repeat(8_000);
+  stageChatAssets(assetDraftKey, [{ id: 't1:ssi/pine@1.0', name: 'Pine' }]);
+  try {
+    const { container } = render(
+      <AiurComposer jobId="draft" assetDraftKey={assetDraftKey} voiceTarget={voiceTarget} postText={vi.fn()} />,
+    );
+    const composer = container.querySelector('aiur-composer') as ComposerElement;
+    composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="mic"]')!.click();
+    await waitFor(() => expect(fake.listeners.has('transcript')).toBe(true));
+    composer.shadowRoot!.querySelector<HTMLButtonElement>('[part="voice"]')!.click();
+    fake.listeners.get('transcript')!({ kind: 'final', text: words });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Message too long with tagged assets');
+    expect(composer.value).toBe(words);
+    expect(screen.getByRole('button', { name: 'Remove Pine' })).toBeVisible();
+    expect(fake.start).not.toHaveBeenCalled();
+    expect(fake.sendText).not.toHaveBeenCalled();
+  } finally {
+    resetChatAssetDrafts();
+  }
+});
+
+it('opens the game drawer from the composer and can send checked assets without typed text', async () => {
+  const postText = vi.fn().mockResolvedValue(undefined);
+  const { container } = render(
+    <AiurComposer
+      jobId="draft"
+      assetGame={{ id: 'forest', name: 'Forest' }}
+      attachmentsEnabled={false}
+      postText={postText}
+    />,
+  );
+  const composer = container.querySelector('aiur-composer') as ComposerElement;
+  fireEvent.click(composer.shadowRoot!.querySelector('[aria-label="Add assets"]')!);
+  expect(screen.getByRole('dialog', { name: 'Add assets' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Attach files' })).toBeNull();
+  fireEvent.click(await screen.findByRole('button', { name: 'Tag assets in drawer for forest' }));
+  expect(screen.queryByRole('dialog', { name: 'Add assets' })).toBeNull();
+  expect(screen.getByRole('button', { name: 'Remove Pine' })).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Remove Birch' })).toBeInTheDocument();
+  fireEvent.keyDown(composer.shadowRoot!.querySelector('textarea')!, { key: 'Enter', composed: true });
+  await waitFor(() =>
+    expect(postText).toHaveBeenCalledWith('draft', 'Asset IDs: ["t1:ssi/pine@1.0","t1:ssi/birch@1.0"]', undefined),
+  );
+  expect(screen.queryByRole('button', { name: 'Remove Pine' })).toBeNull();
 });
 
 it('shows the first draft message while admission is pending and removes it on failure', async () => {

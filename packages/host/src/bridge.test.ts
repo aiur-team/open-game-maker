@@ -161,40 +161,52 @@ function harness(
 afterEach(() => vi.useRealTimers());
 
 describe('HostBridge', () => {
-  it('correlates a binary startup restore over actual message ports', async () => {
-    const ports = new MessageChannel();
-    const host = new HostBridge({
-      iframe: document.createElement('iframe'),
-      origin: 'https://games.test',
-      hello,
-      role: () => 'owner',
-      monitorIntervalMs: 0,
-      transportFactory: (_iframe, options) => attachPort(ports.port1 as unknown as MessagePort, options),
-    });
-    const game = attachPort(ports.port2 as unknown as MessagePort, {
-      validate: (raw) => raw as Envelope<string, unknown>,
-      onMessage: (request) => {
-        if (request.t === 'save.restore')
-          game.send({
-            v: 1,
-            id: 'restored',
-            t: 'save.restored',
-            replyTo: request.id,
-            payload: { save: request.payload },
-          });
-      },
-    });
-    game.send(ready());
-    await host.whenReady;
-    const bytes = new Uint8Array(16);
-    bytes.set(new TextEncoder().encode('OGMSAV01'));
-    const restored = await host.restoreSave({ saveSchemaVersion: 1, data: bytes });
-    expect(Array.from(restored.data as Uint8Array)).toEqual(Array.from(bytes));
-    host.close();
-    game.close();
-    ports.port1.close();
-    ports.port2.close();
-  });
+  it.each(['binary', 'legacy'] as const)(
+    'correlates a %s startup restore over actual message ports',
+    async (format) => {
+      const ports = new MessageChannel();
+      const host = new HostBridge({
+        iframe: document.createElement('iframe'),
+        origin: 'https://games.test',
+        hello,
+        role: () => 'owner',
+        monitorIntervalMs: 0,
+        transportFactory: (_iframe, options) => attachPort(ports.port1 as unknown as MessagePort, options),
+      });
+      const game = attachPort(ports.port2 as unknown as MessagePort, {
+        validate: (raw) => raw as Envelope<string, unknown>,
+        onMessage: (request) => {
+          if (request.t === 'save.restore')
+            game.send({
+              v: 1,
+              id: 'restored',
+              t: 'save.restored',
+              replyTo: request.id,
+              payload: format === 'legacy' ? {} : { save: request.payload },
+            });
+        },
+      });
+      try {
+        game.send(ready());
+        await host.whenReady;
+        if (format === 'legacy') {
+          const save = { saveSchemaVersion: 1, data: { room: 4 } };
+          await expect(host.restoreSave(save, { allowLegacyAck: true })).resolves.toEqual(save);
+          await expect(host.restoreSave(save)).rejects.toThrow('Save restore was not confirmed');
+        } else {
+          const bytes = new Uint8Array(16);
+          bytes.set(new TextEncoder().encode('OGMSAV01'));
+          const restored = await host.restoreSave({ saveSchemaVersion: 1, data: bytes });
+          expect(Array.from(restored.data as Uint8Array)).toEqual(Array.from(bytes));
+        }
+      } finally {
+        host.close();
+        game.close();
+        ports.port1.close();
+        ports.port2.close();
+      }
+    },
+  );
   it('allows mutations only for owner and editor roles', () => {
     expect(canApply('owner')).toBe(true);
     expect(canApply('editor')).toBe(true);
@@ -240,6 +252,34 @@ describe('HostBridge', () => {
     let role: 'editor' | 'watcher' = 'editor';
     const test = harness(() => role);
     test.bridge.send('editor.action', { id: 'enemy.clear' });
+    role = 'watcher';
+    test.inbound(ready());
+    await test.bridge.whenReady;
+    expect(test.sent).toHaveLength(0);
+    test.bridge.close();
+  });
+
+  it('restricts arena updates to editors', async () => {
+    const update = { phase: 'play' as const, layout: [] };
+    const watcher = harness(() => 'watcher');
+    watcher.inbound(ready());
+    await watcher.bridge.whenReady;
+    expect(watcher.bridge.send('editor.arena', update)).toBe(false);
+    expect(watcher.sent).toHaveLength(0);
+    watcher.bridge.close();
+
+    const editor = harness(() => 'editor');
+    editor.inbound(ready());
+    await editor.bridge.whenReady;
+    expect(editor.bridge.send('editor.arena', update)).toBe(true);
+    expect(editor.sent).toEqual([expect.objectContaining({ t: 'editor.arena', payload: update })]);
+    editor.bridge.close();
+  });
+
+  it('drops an arena update queued before a role is revoked', async () => {
+    let role: 'editor' | 'watcher' = 'editor';
+    const test = harness(() => role);
+    expect(test.bridge.send('editor.arena', { phase: 'edit', layout: [] })).toBe(true);
     role = 'watcher';
     test.inbound(ready());
     await test.bridge.whenReady;

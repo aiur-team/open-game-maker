@@ -4,7 +4,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 
 import { installAuthRoutes } from './fixtures/auth-routes';
-import { installGameApi } from './support/mock-game-api';
+import { buildId, installGameApi } from './support/mock-game-api';
 import { bridgeOrigin, bridgeState, gameFrame, setHidden } from './support/visibility';
 
 type SdkState = { tick: number; paused: boolean; counter: number };
@@ -29,6 +29,19 @@ test.beforeAll(async () => {
 
 test.beforeEach(async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'the shell lifecycle is the same at every size');
+  // Keep outgoing telemetry out of Playwright's request interception while the document is being replaced.
+  // The pause, reload and restore still use the real shell and game frame.
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    const sendBeacon = navigator.sendBeacon.bind(navigator);
+    navigator.sendBeacon = (url, data) => {
+      const target = new URL(url, location.href);
+      return (
+        (target.origin === location.origin && target.pathname === '/api/v1/telemetry/client-events') ||
+        sendBeacon(url, data)
+      );
+    };
+  });
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
   // Headless browsers may suspend animation frames in the cross-origin fixture iframe.
@@ -64,6 +77,7 @@ test('a pause made before switching apps is still there, with the game untouched
 
   // The next switch away ends with the tab evicted: the reload keeps that same pause and game.
   await setHidden(page, true);
+  await expectAwaySnapshot(page, before.counter);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await expect(page.getByRole('dialog', { name: 'Paused' })).toBeVisible();
@@ -130,7 +144,7 @@ test('a tab reloaded in the background comes back paused where the player left i
   await expect.poll(async () => (await sdkState(page))?.paused).toBe(true);
   const left = (await sdkState(page))!;
   // The SDK's save from the pause reaches the shell before the tab goes.
-  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('ogm.away.game'))).toContain('"counter"');
+  await expectAwaySnapshot(page, left.counter);
 
   // The browser recreates an evicted tab while it is still in the background; the player opens it after.
   await page.addInitScript(() => {
@@ -148,6 +162,7 @@ test('a tab reloaded in the background comes back paused where the player left i
 
   // Evicted again before the player resumes: the same game comes back once more.
   await setHidden(page, true);
+  await expectAwaySnapshot(page, left.counter);
   await page.reload({ waitUntil: 'domcontentloaded' });
   await expect.poll(() => bridgeState(page), { timeout: 60_000 }).toBe('ready');
   await expect.poll(async () => (await sdkState(page))?.counter).toBe(left.counter);
@@ -159,6 +174,13 @@ test('a tab reloaded in the background comes back paused where the player left i
   // The mock save service is unavailable, so retain the snapshot until a later save is durable.
   expect(await page.evaluate(() => sessionStorage.getItem('ogm.away.game'))).toContain('"counter"');
 });
+
+async function expectAwaySnapshot(page: Page, counter: number): Promise<void> {
+  // An older save or empty pause marker can be present before the SDK's current save reaches the shell.
+  await expect
+    .poll(() => page.evaluate(() => JSON.parse(sessionStorage.getItem('ogm.away.game') ?? 'null')), { timeout: 15_000 })
+    .toMatchObject({ buildId, save: { saveSchemaVersion: 1, data: { counter } } });
+}
 
 async function openPlaying(page: Page): Promise<void> {
   await page.goto('/g/game?test');
