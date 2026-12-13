@@ -1,0 +1,27 @@
+{
+  "results": [
+    {
+      "id": "dev_01JF0000000000000000000000:1042",
+      "status": "accepted",
+      "flags": []
+    },
+    {
+      "status": "rejected",
+      "reason": "invalid"
+    },
+    {
+      "id": "dev_01JF0000000000000000000000:1043",
+      "status": "save_conflict",
+      "importId": "imp_01JF0000000000000000000000",
+      "headRevision": 9
+    },
+    {
+      "id": "dev_01JF0000000000000000000000:1044",
+      "status": "duplicate"
+    },
+    {
+      "status": "unsupported"
+    }
+  ],
+  "syncedThrough": 1044
+}

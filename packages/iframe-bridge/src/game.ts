@@ -3,7 +3,7 @@ import { BridgeError } from './errors.js';
 import { waitForHello } from './port.js';
 import type { Bridge, Validator } from './types.js';
 // prettier-ignore
-export interface GameBridgeOptions { hostOrigin: string; validate: Validator; onMessage: (env: Envelope<string, unknown>) => void; helloPayload: unknown; }
+export interface GameBridgeOptions { hostOrigin: string; validate: Validator; onMessage: (env: Envelope<string, unknown>) => void; helloPayload: unknown; allowLargeScene?: boolean; }
 let nextHelloId = 0;
 // prettier-ignore
 export function openGameBridge(opts: GameBridgeOptions): Bridge {

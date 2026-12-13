@@ -1,16 +1,17 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactElement } from 'react';
 import { Link } from 'react-router';
 
-import type { CreatorCommand, QuestionSession } from '@ogm/contracts/browser';
+import type { CreatorCommand, MemberJob, QuestionSession } from '@ogm/contracts/browser';
 
 import { GlassButton, GlassMenuItem, GlassOrb, GlassRow } from '../../components/glass';
 import { Icon } from '../../components/Icon';
-import { useEnergy } from '../energy/api';
 import type { WorkerBuild } from '../worker-builds/BuildTracker';
 import type { ReviewCommand, ReviewTarget } from '../worker-builds/review-command';
 import { ReadAloudToggle } from '../voice-preferences/ReadAloudToggle';
 import { ReviewInbox } from '../worker-builds/ReviewInbox';
 import type { WorkerReview } from '../worker-builds/useWorkerReviews';
+import { EditMenuOrbs, EditMenuPlaces, EnergySection, ROW_LINK } from './EditMenuPlaces';
+import { EditMenuWork } from './EditMenuWork';
 import { GameTool, GameToolTiles, toolLabel, type ToolGame, type ToolName } from './family/GameTools';
 import { MenuPanel } from './family/MenuPanel';
 import { Switch } from './family/SettingsPages';
@@ -18,9 +19,8 @@ import { SoundBlock } from './family/Sound';
 import { decisionSub, type ReviewCard } from './model';
 import './game-menu.css';
 
-/** Links take the library's look: a full-width button, or a list row. */
+/** Links take the library's full-width button look. */
 const BUTTON_LINK = 'ogm-glass-button ogm-tone-glass ogm-size-md ogm-block';
-const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item';
 
 export type EditMenuAction = {
   id: string;
@@ -33,12 +33,16 @@ export type EditMenuAction = {
 
 type EditMenuProps = {
   open: boolean;
+  openActivity?: boolean;
+  showAllActivity?: boolean;
   onClose(): void;
+  editorLayout?: boolean;
   cards: readonly ReviewCard[];
   reviewsEntry?: ReactElement;
   sessions: readonly QuestionSession[];
   /** This game's open decisions that are not review requests; each opens the decision deck. */
   decisions: readonly CreatorCommand[];
+  jobs?: readonly MemberJob[];
   /** What the review inbox needs beyond the opened card. */
   inbox: {
     workers: WorkerBuild[];
@@ -55,7 +59,7 @@ type EditMenuProps = {
   onBug?(): void;
   onActivity?(): void;
   /** The game's list entry, for the tool tiles. */
-  game?: ToolGame;
+  game?: ToolGame & { coverUrl?: string | null };
   sound?: { volume: number; muted: boolean; onVolume(volume: number): void; onMute(muted: boolean): void };
   utility?: ReactElement;
   sheet?: ReactElement | null;
@@ -78,11 +82,15 @@ type EditMenuProps = {
  */
 export function EditMenu({
   open,
+  openActivity,
+  showAllActivity,
   onClose,
+  editorLayout = false,
   cards,
   reviewsEntry,
   sessions,
   decisions,
+  jobs = [],
   inbox,
   creatorId,
   gamePath,
@@ -118,6 +126,7 @@ export function EditMenu({
   );
   const gameId = gamePath ? decodeURIComponent(gamePath.slice(3)) : undefined;
   const toolGame = gameId && canCreate ? (game ?? { id: gameId, ownerId: '' }) : undefined;
+  const gameSettings = Boolean(toolGame && switches.length);
   const tools: ToolName[] = [
     'activity',
     'versions',
@@ -125,6 +134,10 @@ export function EditMenu({
     ...(toolGame?.canManageAccess ? (['access'] as const) : []),
     ...(switches.length ? (['settings'] as const) : []),
   ];
+
+  useEffect(() => {
+    if (open && openActivity) setView('activity');
+  }, [open, openActivity]);
 
   useEffect(() => {
     if (open) {
@@ -172,7 +185,7 @@ export function EditMenu({
 
   return (
     <div
-      className="mf mf-shade game-menu-shade"
+      className={`mf mf-shade game-menu-shade${editorLayout ? ' ogm-edit-menu-shade' : ''}`}
       data-gm-overlay-allowed
       hidden={!open}
       onPointerDown={(event) => {
@@ -184,43 +197,59 @@ export function EditMenu({
         label="Menu"
         title={view ? (view === 'more' ? 'More' : toolLabel(view)) : title}
         onBack={view && !sheet ? () => setView(undefined) : undefined}
+        editorClose={editorLayout && !view && !sheet ? onClose : undefined}
+        closeRef={first}
+        editorLayout={editorLayout}
+        className={editorLayout ? 'ogm-edit-menu-sheet' : undefined}
         bare={Boolean(sheet)}
         wide
         backRef={back}
         onKeyDown={trapFocus}
       >
         {sheet ? <div className="mf-body">{sheet}</div> : null}
-        <div className="mf-root" hidden={Boolean(sheet || view)}>
-          <GlassOrb ref={first} size="sm" className="mf-close" aria-label="Close menu" onClick={onClose}>
-            <Icon name="close" />
-          </GlassOrb>
-          {play ? (
-            <GlassButton
-              tone="go"
-              size="lg"
-              block
-              disabled={play.disabled}
-              onClick={() => {
-                onClose();
-                play.onSelect();
-              }}
-            >
-              <Icon name="play" />
-              Play
-            </GlassButton>
-          ) : null}
-          <div className="mf-pair">
-            {games ? (
-              <GlassButton block aria-label="Leave game" disabled={games.disabled} onClick={leave}>
-                <Icon name="signOut" />
-              </GlassButton>
-            ) : (
-              <Link className={BUTTON_LINK} to="/all" onClick={onClose}>
-                <Icon name="games" />
-                Games
-              </Link>
-            )}
-          </div>
+        <div className={`mf-root${editorLayout ? ' ogm-edit-menu-root' : ''}`} hidden={Boolean(sheet || view)}>
+          {editorLayout ? (
+            <EditMenuOrbs
+              onClose={onClose}
+              play={play}
+              ask={ask}
+              onVersions={toolGame ? () => setView('versions') : undefined}
+              onBug={onBug}
+            />
+          ) : (
+            <>
+              <GlassOrb ref={first} size="sm" className="mf-close" aria-label="Close menu" onClick={onClose}>
+                <Icon name="close" />
+              </GlassOrb>
+              {play ? (
+                <GlassButton
+                  tone="go"
+                  size="lg"
+                  block
+                  disabled={play.disabled}
+                  onClick={() => {
+                    onClose();
+                    play.onSelect();
+                  }}
+                >
+                  <Icon name="play" />
+                  Play
+                </GlassButton>
+              ) : null}
+              <div className="mf-pair">
+                {games ? (
+                  <GlassButton block aria-label="Leave game" disabled={games.disabled} onClick={leave}>
+                    <Icon name="signOut" />
+                  </GlassButton>
+                ) : (
+                  <Link className={BUTTON_LINK} to="/all" onClick={onClose}>
+                    <Icon name="games" />
+                    Games
+                  </Link>
+                )}
+              </div>
+            </>
+          )}
           {reviewsEntry ??
             (reviewCount > 0 ? (
               <section className="game-menu-sec" aria-label="Review">
@@ -274,14 +303,41 @@ export function EditMenu({
                 ))}
               </section>
             ) : null)}
-          {open && toolGame ? <GameToolTiles game={toolGame} tools={tools} onOpen={setView} /> : null}
+          {editorLayout ? (
+            <>
+              {open && toolGame ? (
+                <EditMenuWork
+                  key={toolGame.id}
+                  gameId={toolGame.id}
+                  creatorId={creatorId}
+                  workers={inbox.workers}
+                  jobs={jobs}
+                  requests={[...decisions, ...inbox.commands]}
+                  reviews={inbox.reviews}
+                  cover={game?.coverUrl}
+                  onClose={onClose}
+                />
+              ) : null}
+              <EditMenuPlaces
+                onClose={onClose}
+                onActivity={toolGame ? () => setView('activity') : onActivity}
+                onVersions={toolGame ? () => setView('versions') : undefined}
+                onSettings={gameSettings ? () => setView('settings') : undefined}
+                leave={games ? { disabled: games.disabled, onSelect: leave } : undefined}
+                admin={admin}
+                resources={signedIn && open}
+              />
+            </>
+          ) : open && toolGame ? (
+            <GameToolTiles game={toolGame} tools={tools} onOpen={setView} />
+          ) : null}
           <div className="mf-quiet">
             {sound ? (
               <GlassOrb aria-label="Sound" aria-expanded={soundOpen} onClick={() => setSoundOpen((value) => !value)}>
                 <Icon name={sound.muted ? 'volumeOff' : 'volume'} />
               </GlassOrb>
             ) : null}
-            {ask ? (
+            {!editorLayout && ask ? (
               <GlassOrb
                 aria-label={ask.label}
                 disabled={ask.disabled}
@@ -293,7 +349,7 @@ export function EditMenu({
                 <Icon name="chat" />
               </GlassOrb>
             ) : null}
-            {onBug ? (
+            {!editorLayout && onBug ? (
               <GlassOrb aria-label="Report a bug" onClick={onBug}>
                 <Icon name="bug" />
               </GlassOrb>
@@ -316,6 +372,7 @@ export function EditMenu({
           <GameTool
             tool={view}
             game={toolGame}
+            showAllActivity={showAllActivity}
             onNavigate={onClose}
             settings={
               <div className="mf-rows">
@@ -341,7 +398,7 @@ export function EditMenu({
         ) : null}
         <div className="mf-more" hidden={view !== 'more' || Boolean(sheet)}>
           <div className="mf-rows">
-            {onActivity && !toolGame ? (
+            {!editorLayout && onActivity && !toolGame ? (
               <GlassMenuItem onClick={onActivity}>
                 <Icon name="activity" />
                 Activity
@@ -371,17 +428,31 @@ export function EditMenu({
                 Ask
               </GlassMenuItem>
             ) : null}
-            <Link className={ROW_LINK} to="/settings" onClick={onClose}>
-              <Icon name="settings" />
-              Settings
-            </Link>
-            {admin ? (
+            {editorLayout && toolGame ? (
+              <>
+                <GlassMenuItem onClick={() => setView('variants')}>
+                  <Icon name="fork" /> Variants
+                </GlassMenuItem>
+                {toolGame.canManageAccess ? (
+                  <GlassMenuItem onClick={() => setView('access')}>
+                    <Icon name="person" /> Access
+                  </GlassMenuItem>
+                ) : null}
+              </>
+            ) : null}
+            {!editorLayout || gameSettings ? (
+              <Link className={ROW_LINK} to="/settings" onClick={onClose}>
+                <Icon name="settings" />
+                Settings
+              </Link>
+            ) : null}
+            {admin && !editorLayout ? (
               <Link className={ROW_LINK} to="/admin" onClick={onClose}>
                 <Icon name="admin" />
                 Admin
               </Link>
             ) : null}
-            {signedIn && open ? <EnergySection onClose={onClose} /> : null}
+            {signedIn && open && !editorLayout ? <EnergySection onClose={onClose} /> : null}
             {signedIn ? (
               <GlassMenuItem disabled={signingOut} onClick={onSignOut}>
                 <Icon name="signOut" />
@@ -411,27 +482,5 @@ export function EditMenu({
         />
       ) : null}
     </div>
-  );
-}
-
-// Resource readings use the same data as the resource screen.
-function EnergySection({ onClose }: { onClose(): void }) {
-  const energy = useEnergy();
-  const sources = energy.data?.sources ?? [];
-  const remaining = (match: (id: string) => boolean) => {
-    const values = sources
-      .filter((source) => match(source.id) && !source.stale && source.usedPercent !== null)
-      .map((source) => source.usedPercent as number);
-    return values.length ? `${Math.round(Math.max(0, Math.min(100, 100 - Math.max(...values))))}%` : '–';
-  };
-  const minerals = remaining((id) => /^(claude|codex):/.test(id));
-  const gas = remaining((id) => id === 'fal');
-  return (
-    <Link to="/settings/energy" className={ROW_LINK} aria-label={`Minerals ${minerals}, Gas ${gas}`} onClick={onClose}>
-      <img src="/resources/minerals.svg" alt="" width="20" height="20" />
-      <span>{minerals}</span>
-      <img src="/resources/gas.svg" alt="" width="20" height="20" />
-      <span>{gas}</span>
-    </Link>
   );
 }

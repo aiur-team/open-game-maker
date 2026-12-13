@@ -269,6 +269,44 @@ describe('TouchOverlay', () => {
     overlay.dispose();
   });
 
+  it('requires a fresh touch on a fixed stick after leaving gameplay', () => {
+    const layer = document.createElement('div');
+    const onFrame = vi.fn();
+    const overlay = new TouchOverlay({
+      layer,
+      inputs: {
+        actions: { move: 'stick' },
+        controls: { gameplay: { layout: 'stick', stick: 'move', stickMode: 'fixed', buttons: [] } },
+      },
+      touch: 'stick',
+      playerIndex: 0,
+      onFrame,
+      coarsePointer: () => true,
+    });
+    try {
+      const stick = layer.querySelector<HTMLElement>('[data-stick="move"]')!;
+      stick.dispatchEvent(pointer('pointerdown', { pointerId: 1, clientX: 10, clientY: 10 }));
+      stick.dispatchEvent(pointer('pointermove', { pointerId: 1, clientX: 40, clientY: 10 }));
+      expect(onFrame).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { move: { x: 0.6, y: 0 } } }));
+
+      overlay.setEnabled(false);
+      expect(onFrame).toHaveBeenLastCalledWith(
+        expect.objectContaining({ cancelPending: true, actions: { move: { x: 0, y: 0 } } }),
+      );
+      overlay.setEnabled(true);
+      onFrame.mockClear();
+      stick.dispatchEvent(pointer('pointermove', { pointerId: 1, clientX: 50, clientY: 10 }));
+      expect(onFrame).not.toHaveBeenCalled();
+
+      stick.dispatchEvent(pointer('pointerup', { pointerId: 1, clientX: 50, clientY: 10 }));
+      stick.dispatchEvent(pointer('pointerdown', { pointerId: 2, clientX: 10, clientY: 10 }));
+      stick.dispatchEvent(pointer('pointermove', { pointerId: 2, clientX: 30, clientY: 10 }));
+      expect(onFrame).toHaveBeenLastCalledWith(expect.objectContaining({ actions: { move: { x: 0.4, y: 0 } } }));
+    } finally {
+      overlay.dispose();
+    }
+  });
+
   it('hides for two seconds after keyboard input', () => {
     vi.useFakeTimers();
     const layer = document.createElement('div');

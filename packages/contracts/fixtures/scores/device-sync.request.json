@@ -1,0 +1,98 @@
+{
+  "header": {
+    "v": 1,
+    "type": "header",
+    "device": "dev_01JF0000000000000000000000",
+    "publicKey": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo",
+    "runtime": "ogm-miyoo/0.3.0",
+    "profiles": [
+      {
+        "profileId": "prf_01JF0000000000000000000000",
+        "name": "Mia"
+      }
+    ],
+    "fromSeq": 1040,
+    "toSeq": 1044,
+    "sig": "270wRHWhT5T7OVBzdfx-cUTzCGo9fVjV_UoQ-uPVjDlDDhb9ow9SgeuxkExcWu4Q7L2C6Q3aj2eU-Vd8K0oJAg"
+  },
+  "records": [
+    {
+      "v": 1,
+      "type": "score",
+      "id": "dev_01JF0000000000000000000000:1042",
+      "device": "dev_01JF0000000000000000000000",
+      "seq": 1042,
+      "game": "g-rr",
+      "release": "rel_01J00000000000000000000000",
+      "build": "bld_01J00000000000000000000000",
+      "profile": "prf_01JF0000000000000000000000",
+      "player": "Mia",
+      "board": "high",
+      "value": 48200,
+      "run": {
+        "durationMs": 312000,
+        "mode": "classic",
+        "seed": 91233
+      },
+      "at": "2026-12-11T14:03:22Z",
+      "clock": "untrusted",
+      "prev": "",
+      "sig": "OF3qw-bWuovFmrEkHlSLNCKt1c0xBU_yuSrXcxbAmwrc3GfoEHhh43txBpwZKbrW-oEvwY9bsMkUIj2oFsDcAQ"
+    },
+    {
+      "hello": 1
+    },
+    {
+      "v": 1,
+      "type": "save",
+      "id": "dev_01JF0000000000000000000000:1043",
+      "device": "dev_01JF0000000000000000000000",
+      "seq": 1043,
+      "game": "g-rr",
+      "release": "rel_01J00000000000000000000000",
+      "build": "bld_01J00000000000000000000000",
+      "profile": "prf_01JF0000000000000000000000",
+      "slot": "auto",
+      "reason": "pause",
+      "baseRevision": 7,
+      "saveSchemaVersion": 3,
+      "data": {
+        "stage": 4,
+        "ship": {
+          "fuel": 2,
+          "shield": true
+        }
+      },
+      "at": "2026-12-11T14:05:00Z",
+      "clock": "untrusted"
+    },
+    {
+      "v": 1,
+      "type": "score",
+      "id": "dev_01JF0000000000000000000000:1044",
+      "device": "dev_01JF0000000000000000000000",
+      "seq": 1044,
+      "game": "g-rr",
+      "release": "rel_01J00000000000000000000000",
+      "build": "bld_01J00000000000000000000000",
+      "profile": "prf_01JF0000000000000000000000",
+      "player": "Mia",
+      "board": "high",
+      "value": 51000,
+      "run": {
+        "durationMs": 312000,
+        "mode": "classic",
+        "seed": 91233
+      },
+      "at": "2026-12-11T14:11:25Z",
+      "clock": "untrusted",
+      "prev": "mzZp7sSP4vOQfDHQHAvzEyTYuwJsbuDXvNvG3YQCMB4",
+      "sig": "aBU9M19CClvzXSd6gMJ3yNiQU0SIF3uq2Ih9cvVC3riojOi7hjpZyEKI3LazBLcpAXDSaASPC-C9Jp14lJVQDg"
+    },
+    {
+      "v": 2,
+      "type": "score",
+      "foo": 1
+    }
+  ]
+}

@@ -22,6 +22,8 @@ import { Icon } from '../components/Icon';
 import {
   GlassActivityBanner,
   GlassButton,
+  GlassEditorActivityBanner,
+  GlassEditorTopBar,
   GlassMenuItem,
   GlassOrb,
   GlassProgress,
@@ -57,7 +59,9 @@ import {
 import { signOut } from '../lib/api/auth';
 import { readUpdates } from '../lib/notify/slice';
 import { useSession } from '../lib/api/session';
+import { FocusZone } from '../lib/input';
 import { getVolume, onChange, setMuted, setVolume, status } from '../lib/sound';
+import { EDITOR_FOCUS_ZONES } from '../features/editor/focus';
 import { useAdminMe } from '../routes/admin/api';
 import { requireAdmin } from '../routes/admin/guard';
 import { useGames } from '../routes/games/useGames';
@@ -82,7 +86,7 @@ const MAX_TRACKED_BUILDS = 100;
 const activeBuildsByCreator = new Map<string, Set<string>>();
 
 // The circle whose detail shows in the sheet under the row; one at a time.
-type Sheet = 'volume' | 'bug' | 'builds' | 'energy';
+type Sheet = 'volume' | 'bug' | 'builds' | 'energy' | 'game-activity';
 
 export function StudioMenu() {
   const root = useRef<HTMLDivElement>(null);
@@ -103,6 +107,7 @@ export function StudioMenu() {
   });
   const location = useLocation();
   const menu = useGameMenu();
+  const previousGameMenuOpen = useRef(menu.open);
   const { controls, setOpen: setGameMenuOpen, setGlobalOpen, moreHost, pausePanelVisible, hostsPlayMenu } = menu;
   const [open, setOpen] = useState(false);
   const lastPathname = useRef(location.pathname);
@@ -165,6 +170,7 @@ export function StudioMenu() {
   // The catalogue's close button returns here.
   const catalogueState = { from: `${location.pathname}${location.search}` };
   const gameId = game?.params.gameId;
+  const editor = matchPath('/g/:gameId', location.pathname) ? controls?.editor : undefined;
   useEffect(() => {
     setGlobalOpen(
       Boolean(isGameView && controls && new URLSearchParams(location.search).get('mode') !== 'edit' && open),
@@ -182,6 +188,28 @@ export function StudioMenu() {
   } = useWorkers(trackedGames, undefined, reviewPrincipal);
   const workers = reviewPrincipal ? workerRows : [];
   const feeds = reviewPrincipal ? workerFeeds : [];
+  const activityPrincipal = admin.attested && admin.data?.capability === 'creator' ? actionPrincipal : undefined;
+  const adminActivityGame =
+    editor && activityPrincipal && !trackedGames.length
+      ? adminReviewGames.data?.games.find((item) => item.id === gameId)
+      : undefined;
+  const collaboratorGame =
+    editor &&
+    activityPrincipal &&
+    gameId &&
+    controls?.editorGameId === gameId &&
+    !trackedGames.length &&
+    !adminActivityGame
+      ? { id: gameId }
+      : undefined;
+  const additionalActivityGame = adminActivityGame ?? collaboratorGame;
+  const { workers: additionalEditorWorkers } = useWorkers(
+    additionalActivityGame ? [additionalActivityGame] : [],
+    undefined,
+    activityPrincipal,
+    !collaboratorGame,
+  );
+  const editorWorkers = additionalActivityGame ? additionalEditorWorkers : workers;
   const reviewGames =
     admin.data?.capability === 'player' && !adminReviewGames.data ? [] : (adminReviewGames.data?.games ?? trackedGames);
   const readOnlyReviewGames = readOnlyGameIds(adminReviewGames.data?.games ?? [], creatorId, admin.data?.capability);
@@ -272,6 +300,10 @@ export function StudioMenu() {
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
   useEffect(() => {
+    if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
+    previousGameMenuOpen.current = menu.open;
+  }, [isEdit, menu.open]);
+  useEffect(() => {
     if (isEdit) setGameMenuOpen(open);
   }, [isEdit, open, setGameMenuOpen]);
   useEffect(() => {
@@ -341,7 +373,8 @@ export function StudioMenu() {
       wasPaused.current = true;
       setOpen(false);
     } else if (wasPaused.current) {
-      trigger.current?.focus();
+      // An action can transfer focus into the game while closing the pause panel.
+      if (!(document.activeElement instanceof HTMLIFrameElement)) trigger.current?.focus();
       wasPaused.current = false;
     }
   }, [pausePanelVisible]);
@@ -354,7 +387,7 @@ export function StudioMenu() {
           hasStudioHeader && !openedFromButton.current
             ? root.current?.querySelector<HTMLButtonElement>('.studio-library-volume button')
             : null;
-        (soundTrigger ?? trigger.current)?.focus();
+        if (!(document.activeElement instanceof HTMLIFrameElement)) (soundTrigger ?? trigger.current)?.focus();
         wasOpen.current = false;
         openedFromButton.current = false;
       }
@@ -424,6 +457,12 @@ export function StudioMenu() {
     }
   };
   const close = () => setOpen(false);
+  const toggleMenu = () => {
+    if (hostsPlayMenu) return setGameMenuOpen(true);
+    openedFromButton.current = true;
+    setOpen((current) => !current);
+    setSheet(undefined);
+  };
   const gamePath = gameId === undefined ? undefined : `/g/${encodeURIComponent(gameId)}`;
   const toggleSheet = (next: Sheet) => setSheet((current) => (current === next ? undefined : next));
   // Nearest the menu button first; the row runs right to left.
@@ -704,6 +743,7 @@ export function StudioMenu() {
     <NeedsYou
       key={reviewPrincipal ? `${reviewViewKey}:${gameId ?? 'all'}` : 'no-review'}
       creatorId={reviewPrincipal}
+      inline={isEdit}
       initialOpen={Boolean(tasksLink && tasksLink.creatorId === reviewPrincipal)}
       initialCard={tasksLink && tasksLink.creatorId === reviewPrincipal ? tasksLink.card : undefined}
       onOpenChange={(next) => {
@@ -855,10 +895,10 @@ export function StudioMenu() {
         </span>
       )}
       <GlassOrb
-        ref={trigger}
+        ref={editor ? undefined : trigger}
         type="button"
         className="studio-menu-button"
-        hidden={pausePanelVisible}
+        hidden={pausePanelVisible || Boolean(editor)}
         aria-hidden={open || undefined}
         tabIndex={open ? -1 : undefined}
         data-game-play={Boolean(isGameView && controls)}
@@ -869,13 +909,7 @@ export function StudioMenu() {
         aria-describedby={badge > 0 || menuProgress !== undefined ? 'studio-menu-requests' : undefined}
         aria-expanded={open}
         aria-controls="studio-menu-panel"
-        onClick={() => {
-          // In play, every game opens the same play menu (ticket 2155).
-          if (hostsPlayMenu) return setGameMenuOpen(true);
-          openedFromButton.current = true;
-          setOpen((current) => !current);
-          setSheet(undefined);
-        }}
+        onClick={toggleMenu}
       >
         <MenuRing percent={menuProgress} />
         <Icon name="menu" />
@@ -885,6 +919,34 @@ export function StudioMenu() {
           </span>
         ) : null}
       </GlassOrb>
+      {editor && (
+        <div data-studio-menu-boundary hidden={pausePanelVisible}>
+          <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="studio-editor-bar" domNavigation="horizontal">
+            <GlassEditorTopBar
+              {...editor}
+              menuOpen={open}
+              menuRef={trigger}
+              attentionCount={open ? 0 : badge}
+              onMenu={toggleMenu}
+              resources={canCreate && <ResourceChip onToggle={() => editor.onNavigate('/settings/energy')} />}
+            />
+            {!open && gameId && editor.mode === 'edit' && (
+              <GlassEditorActivityBanner
+                className="studio-editor-activity"
+                count={editorWorkers.filter((worker) => worker.running).length}
+                onOpen={() => {
+                  if (collaboratorGame) {
+                    setSheet('game-activity');
+                    setOpen(true);
+                  } else {
+                    editor.onNavigate(`/all/activity?game=${encodeURIComponent(gameId)}`);
+                  }
+                }}
+              />
+            )}
+          </FocusZone>
+        </div>
+      )}
       {libraryMenu &&
         !open &&
         canCreate &&
@@ -983,7 +1045,14 @@ export function StudioMenu() {
         <EditMenu
           key={reviewPrincipal ? reviewViewKey : 'no-review'}
           open={open}
-          onClose={close}
+          openActivity={sheet === 'game-activity'}
+          showAllActivity={!collaboratorGame}
+          onClose={() => {
+            trigger.current?.focus();
+            close();
+          }}
+          editorLayout={isEdit}
+          jobs={visibleJobs}
           reviewsEntry={open && canCreate ? reviewEntry : undefined}
           cards={editCards}
           sessions={editSessions}

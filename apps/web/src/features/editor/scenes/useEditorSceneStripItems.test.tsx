@@ -9,13 +9,19 @@ import { useEditorSceneStripItems } from './useEditorSceneStripItems';
 const getEditorScenes = vi.hoisted(() => vi.fn());
 vi.mock('../api', () => ({ getEditorScenes }));
 
-type Props = { gameId?: string; build?: string; scenarios?: readonly string[]; enabled?: boolean };
+type Props = {
+  gameId?: string;
+  build?: string;
+  scenarios?: readonly string[];
+  enabled?: boolean;
+  sceneOptions?: Parameters<typeof useEditorSceneStripItems>[4];
+};
 
 const defaults = { gameId: 'goblin-cellar', build: 'first-build' };
 const cavernScenarios = ['crypt'];
 
-function EditTiles({ gameId = defaults.gameId, build = defaults.build, scenarios, enabled }: Props) {
-  const scenes = useEditorSceneStripItems(gameId, build, scenarios, enabled);
+function EditTiles({ gameId = defaults.gameId, build = defaults.build, scenarios, enabled, sceneOptions }: Props) {
+  const scenes = useEditorSceneStripItems(gameId, build, scenarios, enabled, sceneOptions);
   const { search } = useLocation();
   return (
     <>
@@ -118,4 +124,50 @@ it('keeps search accessible when scene documents are unavailable', async () => {
 it('links to the scene and revision an agent pushed', () => {
   expect(sceneEditorPath('dusk-helm', 'goblin-cave', 3)).toBe('/g/dusk-helm?mode=edit&scene=goblin-cave&rev=3');
   expect(sceneEditorPath('dusk helm', 'goblin-cave')).toBe('/g/dusk%20helm?mode=edit&scene=goblin-cave');
+});
+
+it('waits for saving and distinguishes a named map from a same-name running scenario', async () => {
+  getEditorScenes.mockResolvedValue({ scenes: [{ id: 'crypt', name: 'Crypt', rev: 2, author: 'owner' }] });
+  const beforeOpen = vi.fn().mockResolvedValueOnce(false).mockResolvedValue(true);
+  const onOpen = vi.fn();
+  render(
+    view(
+      { scenarios: cavernScenarios, sceneOptions: { beforeOpen, onOpen, preserveRun: true } },
+      '?mode=edit&scene=cave&scenario=crypt&rev=7',
+    ),
+  );
+  const saved = await screen.findByRole('button', { name: 'Crypt, changed by you, revision 2' });
+  const runtime = screen.getByRole('button', { name: 'Crypt, changed by an agent' });
+
+  await act(async () => fireEvent.click(saved));
+  expect(screen.getByRole('status')).toHaveTextContent('scene=cave&scenario=crypt&rev=7');
+  expect(onOpen).not.toHaveBeenCalled();
+
+  await act(async () => fireEvent.click(saved));
+  expect(screen.getByRole('status')).toHaveTextContent('scene=crypt&scenario=crypt');
+  expect(screen.getByRole('status')).not.toHaveTextContent('rev=');
+  expect(saved).toHaveAttribute('aria-pressed', 'true');
+  expect(runtime).toHaveAttribute('aria-pressed', 'false');
+
+  await act(async () => fireEvent.click(runtime));
+  expect(screen.getByRole('status')).not.toHaveTextContent('scene=');
+  expect(screen.getByRole('status')).toHaveTextContent('scenario=crypt');
+  expect(saved).toHaveAttribute('aria-pressed', 'false');
+  expect(runtime).toHaveAttribute('aria-pressed', 'true');
+  expect(onOpen).toHaveBeenCalledTimes(2);
+});
+
+it('reopens the selected saved scene without changing the URL or flushing the map', async () => {
+  getEditorScenes.mockResolvedValue({ scenes: [{ id: 'cave', rev: 1, author: 'owner' }] });
+  const beforeOpen = vi.fn();
+  const onOpen = vi.fn();
+  const query = '?mode=edit&scene=cave&scenario=crypt';
+  render(view({ sceneOptions: { beforeOpen, onOpen, preserveRun: true } }, query));
+
+  const cave = await screen.findByRole('button', { name: 'Cave, changed by you, revision 1' });
+  expect(cave).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(cave);
+  expect(onOpen).toHaveBeenCalledOnce();
+  expect(beforeOpen).not.toHaveBeenCalled();
+  expect(screen.getByRole('status')).toHaveTextContent(query);
 });

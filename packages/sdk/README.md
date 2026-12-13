@@ -161,6 +161,36 @@ For a camera-based editable surface, add `editor.project` to manifest capabiliti
 or `null` when the ray misses. The editor uses the result for placement and translation, preserving negative world
 coordinates. Games without the capability retain the legacy logical-coordinate mapping.
 
+### Live play and edit
+
+To keep the same running world while editing, declare `live-edit` in the manifest's `capabilities` and provide both
+`GameInstance.liveEdit.setMode(mode)` and `GameInstance.liveEdit.applyScene(doc)`. The SDK advertises the capability
+only when both hooks exist. The host enables it for a creator's solo session; games without it keep the existing editor
+behavior. The host keeps the iframe and game instance mounted when switching modes.
+
+The bridge uses the normal versioned envelope and correlates each acknowledgement with the request's `id` in
+`replyTo`:
+
+- Host → game `mode:edit {}` or `mode:play {}`; game → host `mode.changed { mode: 'edit' | 'play', ok, error? }`.
+- Host → game `scene.apply { doc: SceneDoc }`; game → host `scene.applied { ok, error? }`. The full versioned scene
+  document includes tile layers and objects keyed by their stable ids. Updates are accepted only while edit-held. A
+  live-edit game accepts a scene envelope up to 16,777,216 JSON characters; other bridge messages retain their usual cap.
+
+Both hooks may return a promise. The SDK processes mode and scene requests in order and acknowledges each only after its
+hook completes; a rejected hook produces an acknowledgement with `ok: false`. The host coalesces successive snapshots
+of each scene and waits for their latest acknowledgements before resuming play.
+
+On edit, the SDK holds its fixed-step clock, discards pending input and keeps rendering. It does not open the pause menu
+or call the game's lifecycle `pause` hook. Use `setMode` to stop any game-owned simulation that does not use the SDK
+clock; rendering and chosen ambient animations can continue. Returning to play releases only the edit hold, so a
+separate lifecycle or network pause still applies. Apply each scene snapshot in place without restarting the run;
+validate game-specific assets and make a rejected update atomic. A hook that throws produces a negative acknowledgement.
+The host orders scene updates before the play acknowledgement, saves map edits through the scene revision API, and
+reports a failed update rather than silently treating it as applied. The existing `design.apply` transaction path
+continues to persist and deliver entity edits. Before resuming play, the host checks `design.applied { rev, result }`
+for those updates. Apply supported entity edits in place and return `live`. Structural settings that rebuild a scene
+retain the `restart-scene` result.
+
 ## Editor camera
 
 The host sends `editor.camera { mode: 'follow' | 'free', target?: entityId }` (a room watcher's Follow/Free toggle).

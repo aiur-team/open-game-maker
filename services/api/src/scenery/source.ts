@@ -145,6 +145,7 @@ export async function readScenerySource(
 
 export type SceneSummary = {
   id: string;
+  name?: string;
   rev: number;
   /** Who wrote the head revision. */
   author: string;
@@ -156,7 +157,7 @@ export type SceneSummary = {
 };
 
 /** A scene's list entry from its committed log (revisions 1..rev in order). */
-export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSummary {
+export function sceneSummary(id: string, log: readonly SceneRevision[], name?: string): SceneSummary {
   const last = log.at(-1)!;
   const agents: Record<string, number> = {};
   for (const revision of log) {
@@ -165,6 +166,7 @@ export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSu
   const first = log[0]!.author;
   return {
     id,
+    name,
     rev: last.rev,
     author: last.author,
     updatedAt: last.createdAt,
@@ -175,7 +177,11 @@ export function sceneSummary(id: string, log: readonly SceneRevision[]): SceneSu
 export type SceneFiles = { head: SceneHead; log: SceneRevision[] };
 
 /** One scene's committed head and log, read the way `gm scene pull` reads them; undefined when pull would refuse it. */
-async function readSceneIn(dir: string, id: string, game?: string): Promise<SceneFiles | undefined> {
+async function readSceneIn(
+  dir: string,
+  id: string,
+  game?: string | ReadonlySet<string>,
+): Promise<SceneFiles | undefined> {
   if (!SceneIdSchema.safeParse(id).success) return undefined;
   try {
     const head = JSON.parse(await readFile(await contained(dir, `${id}.scene.json`), 'utf8')) as {
@@ -185,7 +191,8 @@ async function readSceneIn(dir: string, id: string, game?: string): Promise<Scen
     const rev = head.rev;
     if (typeof rev !== 'number' || !Number.isInteger(rev) || rev < 1) return undefined;
     const doc = migrateScene(head.doc).doc;
-    if (doc.scene !== id || (game !== undefined && doc.game !== game)) return undefined;
+    const gameMatches = game === undefined || (typeof game === 'string' ? doc.game === game : game.has(doc.game));
+    if (doc.scene !== id || !gameMatches) return undefined;
     const lines = (await readFile(await contained(dir, `${id}.revs.jsonl`), 'utf8'))
       .split('\n')
       .filter((line) => line.trim())
@@ -219,7 +226,11 @@ export async function readSceneFiles(checkout: string, gamePath: string, id: str
  * read the way `gm scene pull` reads it: the head holds a valid document for that scene, and its log holds revisions
  * 1..rev in order (lines after `rev` never committed). A scene that `gm scene pull` would refuse is left out.
  */
-export async function listSceneDocs(checkout: string, gamePath: string, game?: string): Promise<SceneSummary[]> {
+export async function listSceneDocs(
+  checkout: string,
+  gamePath: string,
+  game?: string | ReadonlySet<string>,
+): Promise<SceneSummary[]> {
   const dir = await scenesDir(checkout, gamePath);
   if (!dir) return [];
   const scenes: SceneSummary[] = [];

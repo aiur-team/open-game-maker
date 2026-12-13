@@ -3,6 +3,7 @@ import {
   type CSSProperties,
   type InputHTMLAttributes,
   type ReactNode,
+  type Ref,
   type SelectHTMLAttributes,
   type TextareaHTMLAttributes,
 } from 'react';
@@ -10,13 +11,20 @@ import { GlassOrb } from './Glass';
 import './glass.css';
 import './glass-slider.css';
 
-type Segment = { value: string; label: ReactNode; ariaLabel?: string; disabled?: boolean };
+type Segment = {
+  value: string;
+  label: ReactNode;
+  ariaLabel?: string;
+  disabled?: boolean;
+  ref?: Ref<HTMLButtonElement>;
+};
 export function GlassSegmented({
   label,
   value,
   options,
   onValueChange,
   disabled = false,
+  density,
   variant,
 }: {
   label: string;
@@ -24,13 +32,20 @@ export function GlassSegmented({
   options: readonly Segment[];
   onValueChange(value: string): void;
   disabled?: boolean;
+  density?: 'compact' | 'tight';
   variant?: 'catalogue';
 }) {
   return (
-    <div className="ogm-glass-segmented" data-variant={variant} role="group" aria-label={label}>
+    <div
+      className={density ? `ogm-glass-segmented ogm-segmented-${density}` : 'ogm-glass-segmented'}
+      data-variant={variant}
+      role="group"
+      aria-label={label}
+    >
       {options.map((option) => (
         <button
           key={option.value}
+          ref={option.ref}
           type="button"
           disabled={disabled || option.disabled}
           aria-label={option.ariaLabel}

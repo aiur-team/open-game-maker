@@ -1,0 +1,22 @@
+{
+  "board": {
+    "key": "high",
+    "title": "High score",
+    "order": "desc",
+    "unit": "points"
+  },
+  "entries": [
+    {
+      "rank": 1,
+      "player": "Mia",
+      "value": 48200,
+      "at": "2026-12-11T14:03:22Z",
+      "source": "device",
+      "deviceName": "Test handheld"
+    }
+  ],
+  "mine": {
+    "value": 48200,
+    "rank": 1
+  }
+}

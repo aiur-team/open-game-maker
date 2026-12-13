@@ -1,3 +1,10 @@
+/* The developer panel controls use the same anchors from their body portal. */
+:root {
+  --edit-rail-left: calc(var(--safe-l) + 10px);
+  --edit-rail-top: calc(var(--safe-t) + 150px);
+  --edit-rail-clear: calc(var(--edit-rail-left) + 64px);
+}
+
 /* Editor, EditorLandscape and EditorDesktop from the approved wave 3 canvas. */
 .edit-workspace {
   --edit-bar: calc(var(--safe-t) + 70px);
@@ -5,6 +12,8 @@
   --edit-dock-width: 320px;
   --edit-active-dock-width: 0px;
   --edit-bottom-controls: 0px;
+  --edit-game-back-top: calc(var(--safe-t) + 128px);
+  --edit-panel-left: var(--edit-rail-clear);
   position: relative;
   display: grid;
   grid-template: 'game' minmax(0, 1fr) / minmax(0, 1fr);
@@ -34,7 +43,7 @@
 
 .edit-workspace-actions {
   position: absolute;
-  z-index: 4;
+  z-index: 5;
   right: 0;
   bottom: 0;
   left: 0;
@@ -177,6 +186,11 @@
     padding: max(12px, var(--safe-t)) calc(max(16px, var(--safe-r)) + 58px) 6px 14px;
   }
 
+  .edit-workspace[data-chat-docked] .edit-chat-header > [data-edit-chat-toggle] {
+    order: -1;
+    flex: none;
+  }
+
   .edit-workspace[data-chat-docked] .edit-chat-game-title {
     display: none;
   }
@@ -231,40 +245,106 @@
   }
 }
 
-/* Not positioned: the editor's chrome anchors to the workspace, not to this button. */
+.edit-workspace-rail {
+  position: absolute;
+  z-index: 4;
+  top: var(--edit-rail-top);
+  left: var(--edit-rail-left);
+  max-height: calc(100% - var(--edit-rail-top) - var(--safe-b));
+  overflow-y: auto;
+}
+
+/* Dock the legacy tray below the canvas work area even when its inspector has more to scroll. */
 .edit-workspace-editor {
-  grid-area: game;
-  z-index: 2;
-  justify-self: end;
-  align-self: start;
-  margin-top: calc(var(--safe-t) + 15px);
-  margin-right: var(--edit-fixed-controls);
-  max-width: 100%;
-  max-height: 100%;
-}
-
-.edit-workspace-editor > summary {
-  display: grid;
-  place-items: center;
-  min-width: 44px;
-  min-height: 44px;
-  border: 1px solid var(--border);
-  border-radius: 50%;
-  background: var(--surface-card);
-  color: var(--text);
-  cursor: pointer;
-  list-style: none;
-}
-
-.edit-workspace-editor > summary::-webkit-details-marker {
-  display: none;
-}
-
-.edit-workspace-editor-content {
-  max-height: min(70vh, 100%);
+  --edit-tool-tray-bottom: max(calc(var(--safe-b) + 12px), calc(var(--edit-bottom-controls) + 8px));
+  position: absolute;
+  z-index: 3;
+  bottom: var(--edit-tool-tray-bottom);
+  left: var(--edit-panel-left);
+  width: min(480px, calc(100% - var(--edit-active-dock-width) - var(--edit-panel-left) - var(--safe-r) - 74px));
+  max-height: min(180px, 25dvh, calc(100% - var(--edit-rail-top) - var(--edit-tool-tray-bottom)));
   overflow: auto;
-  background: var(--surface-card);
-  color: var(--text);
+  pointer-events: none;
+}
+
+.edit-workspace .scene-strip-layer > .scene-strip {
+  top: calc(var(--edit-rail-top) + 54px);
+  left: var(--edit-panel-left);
+  right: calc(var(--safe-r) + 12px);
+  max-width: calc(100% - var(--edit-panel-left) - var(--safe-r) - 12px);
+}
+
+body:has(> :not([hidden]) > .dev-panel-host) .edit-workspace {
+  --edit-panel-left: calc(var(--edit-rail-clear) + 66px);
+}
+
+body:has(.edit-workspace:not(.is-playing)) > :not([hidden]) > .dev-panel-host .dev-panel-picks {
+  top: calc(var(--edit-rail-top) + 54px);
+  left: var(--edit-rail-clear);
+  max-height: calc(100% - var(--edit-rail-top) - 54px - var(--safe-b));
+  overflow-y: auto;
+}
+
+.edit-workspace .hd2d-layer > .hd2d-toggle {
+  left: var(--edit-rail-clear);
+  top: calc(var(--safe-t) + 128px);
+}
+
+.edit-workspace .hd2d-layer > .hd2d-panel {
+  left: var(--edit-panel-left);
+  max-width: calc(100% - var(--edit-panel-left) - var(--safe-r) - 8px);
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .editor-panel-portal .ogm-glass-pane.ogm-dev-panel-visuals[data-expanded='true'] {
+    bottom: var(--edit-bottom-controls, 0px);
+    max-height: min(51.42%, calc(100% - var(--edit-bottom-controls, 0px) - var(--safe-t)));
+  }
+}
+
+.edit-workspace .edit-game-back {
+  top: var(--edit-game-back-top);
+  left: auto;
+  right: calc(var(--safe-r) + 12px);
+}
+
+@media (orientation: landscape) {
+  .edit-workspace .map-editor > .map-tray {
+    left: var(--edit-rail-clear);
+  }
+}
+
+@media (min-width: 1100px) and (min-height: 501px) {
+  :root {
+    --edit-rail-left: calc(var(--safe-l) + 20px);
+    --edit-rail-top: calc(var(--safe-t) + 110px);
+    --edit-rail-clear: calc(var(--edit-rail-left) + 68px);
+  }
+
+  .edit-workspace .hd2d-layer > .hd2d-toggle {
+    top: calc(var(--edit-rail-top) - 44px);
+  }
+
+  .edit-workspace {
+    --edit-game-back-top: calc(var(--edit-rail-top) - 44px);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 500px) {
+  :root {
+    --edit-rail-top: calc(var(--safe-t) + 64px);
+    --edit-rail-clear: calc(var(--edit-rail-left) + 58px);
+  }
+
+  .edit-workspace .hd2d-layer > .hd2d-toggle {
+    top: var(--edit-rail-top);
+  }
+
+  .edit-workspace .edit-game-back {
+    top: calc(var(--safe-t) + 10px);
+    right: auto;
+    left: calc(var(--safe-l) + 172px);
+  }
 }
 
 .game-screen.is-editing:has(.edit-workspace) {
@@ -285,18 +365,47 @@
   }
 }
 
+/* The tray owns the positioning for its children, which need to contribute to its scroll area. */
 .edit-workspace-editor .editor-chrome {
-  inset: auto var(--edit-active-dock-width) var(--edit-bottom-controls) 0;
+  position: static;
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
   gap: 8px;
-  max-width: min(70vw, 480px);
 }
 
-.edit-workspace-editor .editor-rail,
-.edit-workspace-editor .editor-palette,
-.edit-workspace-editor .editor-inspector-stack {
+.game-screen.is-editing .edit-workspace-editor :is(.editor-rail, .editor-palette, .editor-inspector-stack) {
+  position: static;
+  width: auto;
+  min-width: 0;
   max-width: 100%;
-  max-height: 35vh;
+}
+
+.game-screen.is-editing .edit-workspace-editor .editor-chrome > .editor-rail {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  padding: 6px;
+  overflow-x: auto;
+}
+
+.game-screen.is-editing .edit-workspace-editor .editor-chrome > .editor-rail > button {
+  min-height: 44px;
+  height: auto;
+  flex: none;
+  flex-direction: row;
+  min-width: max-content;
+}
+
+.game-screen.is-editing .edit-workspace-editor .editor-rail :is(img, .scenery-thumbnail) {
+  width: 24px;
+  height: 24px;
+}
+
+.game-screen.is-editing .edit-workspace-editor .editor-palette {
+  max-height: 110px;
   overflow: auto;
+}
+
+.edit-workspace-editor :is(.editor-inspector, .editor-tools, .editor-hint) {
+  position: static;
 }

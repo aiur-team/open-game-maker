@@ -73,7 +73,10 @@ export interface GameFrame {
   viewport: ViewportTracker;
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
-  captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
+  captureStill(
+    offsetMs: 0 | 5_000 | 10_000,
+    fresh?: boolean,
+  ): Promise<{ image: string; fallback?: boolean; capturedAt?: number } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
   captureReport(): Promise<string | undefined>;
   captureSave(): Promise<HostPayload<'save.restore'>>;
@@ -83,6 +86,9 @@ export interface GameFrame {
   pick(x: number, y: number): ReturnType<HostBridge['pick']>;
   on<T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void): () => void;
   setMode(mode: 'play' | 'edit'): void;
+  changeLiveMode: HostBridge['changeLiveMode'];
+  applyScene: HostBridge['applyScene'];
+  applyLiveDesign: HostBridge['applyLiveDesign'];
   setSettings(settings: Settings): void;
   /** Connect host-owned game audio held by `gateEntryAudio`. */
   releaseAudio(): void;
@@ -228,6 +234,8 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         options.replay.maxEntries,
       )
     : undefined;
+  const sendBridgeMessage = bridge.send.bind(bridge) as (type: HostType, payload: HostToGame['payload']) => boolean;
+  let arenaChanged = false;
   let pendingReplayInputs = 0;
   const replayInputWaiters = new Set<() => void>();
   const sendInputFrame = (frame: ActionFrame) => {
@@ -351,7 +359,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
   const settings = new SettingsController((value) => bridge.send('settings', value));
 
   bridge.on('ready', ({ manifest, marks, firstFrameSignal, startupHold }) => {
-    if (manifest.deterministic) recorder?.declareDeterministic();
+    if (manifest.deterministic && !arenaChanged) recorder?.declareDeterministic();
     void recordKeyframe();
     if (recorder && !keyframeTimer) keyframeTimer = setInterval(() => void recordKeyframe(), 10_000);
     sdkSignalsFrame = firstFrameSignal === true;
@@ -410,7 +418,12 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     gamepads,
     overlay,
     viewport,
-    send: bridge.send.bind(bridge) as GameFrame['send'],
+    send<T extends HostType>(type: T, payload: HostPayload<T>) {
+      if (sendBridgeMessage(type, payload) && type === 'editor.arena') {
+        arenaChanged = true;
+        recorder?.markNonReplayable();
+      }
+    },
     request: bridge.request.bind(bridge) as GameFrame['request'],
     captureStill: bridge.captureStill.bind(bridge),
     restoreSave: bridge.restoreSave.bind(bridge),
@@ -433,10 +446,17 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     project: bridge.project.bind(bridge),
     pick: bridge.pick.bind(bridge),
     on: bridge.on.bind(bridge) as GameFrame['on'],
+    changeLiveMode: async (mode) => {
+      await bridge.changeLiveMode(mode);
+      // The input recording cannot reproduce edits inside the running world.
+      if (mode === 'edit') recorder?.markNonReplayable();
+    },
+    applyScene: bridge.applyScene.bind(bridge),
+    applyLiveDesign: bridge.applyLiveDesign.bind(bridge),
     setMode: (mode) => {
       if (!bridge.send('mode.set', { mode })) return;
-      frameMode = mode;
       gamepads.setMode(mode);
+      frameMode = mode;
       overlay.setEnabled(mode === 'play' && !legacySelfControls);
     },
     setSettings: (value) => {

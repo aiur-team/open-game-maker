@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
 
 import {
@@ -14,10 +14,12 @@ import { AssetBrowser } from '../../components/asset-browser/AssetBrowser';
 import { CatalogueIcon, GlassButton, GlassOrb, GlassSheet, type AssetBrowserItem } from '../../components/glass';
 import type { EditorSessionState } from './session';
 import { DevPanelHost, type PanelChange } from './DevPanelHost';
+import type { ArenaControls } from './arena';
 import { HintStrip } from './HintStrip';
 import { Inspector, controlContext, type ControlContext } from './Inspector';
 import { EditorAssetPicker } from './EditorAssetPicker';
 import { editorAssetCatalogueUrl } from './asset-picker-navigation';
+import type { LightingPanelOptions } from './hd2d/Hd2dPanel';
 import type { InstanceCountChange } from './instanceCount';
 import { Palette } from './Palette';
 import { usePanelNavigation } from './panel-navigation';
@@ -41,13 +43,16 @@ type EditorChromeProps = {
   overrideKeys?: string[];
   baselineError?: string;
   onPanelAction?(id: string): void;
+  arena?: ArenaControls;
   onPanelRevert?(changes: readonly PanelChange[]): void;
   onPanelSave?(changes: readonly PanelChange[]): void;
   panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
-  captureLook?(): Promise<string | undefined>;
+  captureLook?(fresh?: boolean, signal?: AbortSignal): Promise<string | undefined>;
   compareRoot?: HTMLElement | null;
+  lighting?: LightingPanelOptions;
   onCommand(command: EditorCommand): void;
   onTool(tool: string): void;
+  canChangeTool?(): boolean;
   onUndo(): void;
   onRedo(): void;
   onDelete(entityId: string): void;
@@ -80,12 +85,15 @@ export function EditorChrome({
   overrideKeys,
   baselineError,
   onPanelAction,
+  arena,
   onPanelRevert,
   onPanelSave,
   panelState,
   captureLook,
   compareRoot,
+  lighting,
   onTool,
+  canChangeTool,
   onUndo,
   onRedo,
   onDelete,
@@ -116,7 +124,7 @@ export function EditorChrome({
   const [assetSlot, setAssetSlot] = useState<{ context: ControlContext; entityId?: string }>();
   const restoredAssetSlot = useRef<string | undefined>(undefined);
   const [addingAssets, setAddingAssets] = useState(false);
-  const { openChat } = usePanelNavigation();
+  const { openChat, bottomControlsHeight = 0 } = usePanelNavigation();
   const allControls = useMemo(() => manifestControls(manifest), [manifest]);
   const controls = useMemo(
     () =>
@@ -185,6 +193,9 @@ export function EditorChrome({
   useLayoutEffect(() => {
     if (pickedPrefab !== undefined && picked === undefined) setPickedPrefab(undefined);
   }, [picked, pickedPrefab, setPickedPrefab]);
+  useLayoutEffect(() => {
+    if (session.tool !== 'place') setPickedPrefab(undefined);
+  }, [session.tool, setPickedPrefab]);
   // Layout, not passive: the canvas must hold the pick in the same commit the palette shows it, or a quick tap
   // after picking lands as a select and places nothing (issue 297).
   useLayoutEffect(() => onCanvasChange?.({ prefab: picked?.prefab, snap }), [onCanvasChange, picked?.prefab, snap]);
@@ -196,17 +207,16 @@ export function EditorChrome({
 
   const tools = (
     <Tools
-      tools={manifest.tools}
+      tools={manifest.tools.filter((tool) => tool === 'sculpt' || tool === 'path')}
       active={session.tool}
       snap={snap}
-      canUndo={session.canUndo}
       canRedo={session.canRedo}
       onTool={(tool) => {
+        if (canChangeTool?.() === false) return;
         if (tool !== 'place') setPickedPrefab(undefined);
         onTool(tool);
       }}
       onSnap={updateSnap}
-      onUndo={onUndo}
       onRedo={onRedo}
     />
   );
@@ -308,11 +318,17 @@ export function EditorChrome({
             document.body,
           )
         : null}
-      {manifest.editorPanels && defaults && onPanelAction && onPanelRevert && onPanelSave
+      {(manifest.editorPanels?.length || lighting) && defaults && onPanelAction && onPanelRevert && onPanelSave
         ? createPortal(
-            <div hidden={suspendEditorPortals}>
+            <div
+              className="editor-panel-portal"
+              hidden={suspendEditorPortals}
+              style={{ '--edit-bottom-controls': `${bottomControlsHeight}px` } as CSSProperties}
+            >
               <DevPanelHost
-                panels={manifest.editorPanels}
+                panels={manifest.editorPanels ?? []}
+                palette={palette.items}
+                lighting={lighting}
                 panelState={panelState}
                 controls={allControls}
                 doc={session.doc}
@@ -332,6 +348,7 @@ export function EditorChrome({
                 onCommand={onCommand}
                 onInstanceCount={onInstanceCount}
                 onAction={onPanelAction}
+                arena={arena}
                 onRevert={onPanelRevert}
                 onSave={onPanelSave}
                 captureLook={captureLook}
@@ -359,6 +376,7 @@ export function EditorChrome({
           buildPinnedAssets={buildPinnedAssets}
           onCategory={setCategory}
           onPick={(prefab) => {
+            if (canChangeTool?.() === false) return false;
             if (prefab.startsWith('scenery-backdrop:')) {
               setPickedPrefab(undefined);
               onTool('select');

@@ -17,7 +17,15 @@ const STATE_TONE: Record<WorkState, 'you' | 'work' | 'done'> = { wait: 'you', wo
 const ROW_LINK = 'ogm-glass-row ogm-glass-menu-item';
 
 /** Reviews, what is being worked on, what is next and what has closed. */
-export function ActivityTool({ gameId, onNavigate }: { gameId: string; onNavigate?(): void }) {
+export function ActivityTool({
+  gameId,
+  showAllActivity = true,
+  onNavigate,
+}: {
+  gameId: string;
+  showAllActivity?: boolean;
+  onNavigate?(): void;
+}) {
   const { rows, queued, loading, error, creatorId } = useActivity(gameId);
   const { jobs } = useMyJobs();
   const past = usePastTickets([{ id: gameId }], creatorId);
@@ -105,10 +113,12 @@ export function ActivityTool({ gameId, onNavigate }: { gameId: string; onNavigat
             ))}
           </Fold>
         ) : null}
-        <Link className={ROW_LINK} to={`/all/activity?game=${encodeURIComponent(gameId)}`} onClick={onNavigate}>
-          <span className="mf-grow">All activity</span>
-          <Icon name="caretRight" />
-        </Link>
+        {showAllActivity ? (
+          <Link className={ROW_LINK} to={`/all/activity?game=${encodeURIComponent(gameId)}`} onClick={onNavigate}>
+            <span className="mf-grow">All activity</span>
+            <Icon name="caretRight" />
+          </Link>
+        ) : null}
       </div>
       {detail ? (
         <TicketDetail

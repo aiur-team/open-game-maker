@@ -13,6 +13,7 @@ import { swipeReviewMedia } from '../../../packages/gm-cli/src/qa-review-touch';
 import { installAuthRoutes } from './fixtures/auth-routes';
 import { installNewRoutes } from './fixtures/new-routes';
 import { installGameApi } from './support/mock-game-api';
+import { bridgeState } from './support/visibility';
 
 const gameId = 'g_8f1c2a4e-5b6d-4c7e-9f00-1a2b3c4d5e6f';
 const runningJob = {
@@ -546,8 +547,12 @@ for (const [orientation, viewport] of [
 test('opens game tools from the editor menu', async ({ page }) => {
   await installAuthRoutes(page, { signedIn: true });
   await installGameApi(page);
-  await page.goto('/g/game?mode=edit');
-  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.goto('/g/game?mode=edit&test');
+  await expect.poll(() => bridgeState(page), { timeout: 30_000 }).toBe('ready');
+  await page
+    .locator('.ogm-editor-top-bar')
+    .getByRole('button', { name: /^Menu\b/ })
+    .click();
   const menu = page.getByRole('dialog', { name: 'Menu' });
   await menu.getByRole('button', { name: /^Versions/ }).click();
   await menu.getByRole('button', { name: /^Other versions/ }).click();

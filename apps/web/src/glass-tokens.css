@@ -16,6 +16,9 @@
     rgba(255, 255, 255, 0.02) 45%,
     rgba(255, 255, 255, 0) 80%
   );
+  --ogm-editor-tint-warm: #ffb36b;
+  --ogm-editor-tint-cool: #7fb3ff;
+  --ogm-editor-tint-night: #5a4f9c;
   --ogm-role-go: #94d742;
   --ogm-role-create: #ffbf32;
   --ogm-role-needs-you: #ff9133;
@@ -76,8 +79,21 @@
   --ogm-component-button-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 18px rgba(0, 0, 0, 0.25);
   --ogm-component-action-edge: rgba(255, 255, 255, 0.55);
   --ogm-component-pane-shadow: 0 18px 44px rgba(0, 0, 0, 0.32);
+  --ogm-component-card-fill: rgba(14, 13, 20, 0.3);
+  --ogm-component-card-fill-hi: rgba(14, 13, 20, 0.42);
+  --ogm-component-card-gloss: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(255, 255, 255, 0) 80%
+  );
   --ogm-component-row-fill: rgba(57, 54, 67, 0.5);
   --ogm-component-row-edge: rgba(242, 234, 214, 0.08);
+  --ogm-component-edit-menu-review-fill: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--ogm-role-needs-you) 16%, transparent),
+    color-mix(in srgb, var(--ogm-role-needs-you) 6%, transparent)
+  );
   --ogm-component-field-fill: rgba(15, 14, 22, 0.45);
   --ogm-component-placeholder: rgba(242, 234, 214, 0.45);
   --ogm-component-switch-fill: rgba(57, 54, 67, 0.8);
@@ -159,10 +175,21 @@
   --ogm-component-motion-visible: 1;
   --ogm-component-segment-fill: rgba(15, 14, 22, 0.5);
   --ogm-component-segment-font: 700 calc(15px * var(--ogm-text-scale, 1)) var(--ogm-font-body);
+  --ogm-component-segment-mode-fill: rgba(24, 22, 32, 0.6);
+  --ogm-component-segment-mode-gloss: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24),
+    rgba(255, 255, 255, 0.04) 50%,
+    rgba(255, 255, 255, 0) 51%
+  );
   --ogm-component-slider-height: 26px;
   --ogm-component-slider-track-height: 8px;
   --ogm-component-slider-knob-offset: -9px;
   --ogm-component-slider-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --ogm-component-dev-action-fill: rgba(57, 54, 67, 0.6);
+  --ogm-component-dev-action-edge: rgba(255, 255, 255, 0.26);
+  --ogm-component-dev-compare-line-shadow: 0 0 12px rgba(0, 0, 0, 0.5);
+  --ogm-component-dev-compare-label-fill: rgba(15, 14, 22, 0.7);
   --ogm-component-dev-swatch-spectrum: conic-gradient(
     var(--ogm-role-danger),
     var(--ogm-role-create),

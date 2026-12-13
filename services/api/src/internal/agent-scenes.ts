@@ -57,7 +57,8 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
       const store = await sharedScene(c, found.game, found.scene);
       c.header('cache-control', 'no-store');
       if (!store) return c.json({ error: { code: 'not_found' } }, 404);
-      return c.json(store);
+      const { head, log } = store;
+      return c.json({ head, log });
     })
     .post('/jobs/by-ticket/:identifier/scenes/:scene/seed', async (c) => {
       const found = await target(c);
@@ -68,7 +69,8 @@ export function agentSceneRoutes(opts: { identityForSecret: HookIdentityResolver
       if (refused)
         return c.json({ error: { code: 'invalid_request', message: `cannot start the scene: ${refused}` } }, 400);
       c.header('cache-control', 'no-store');
-      return c.json(seedScene(c.get('deps').db, found.game.id, body.data, new Date()));
+      const { head, log } = seedScene(c.get('deps').db, found.game.id, body.data, new Date());
+      return c.json({ head, log });
     })
     .post('/jobs/by-ticket/:identifier/scenes/:scene', async (c) => {
       const found = await target(c);

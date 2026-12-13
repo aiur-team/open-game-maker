@@ -1,0 +1,286 @@
+/* EditMenu artboard variants of the sheet, row, orb, and activity row. */
+.mf-shade.ogm-edit-menu-shade {
+  background: var(--ogm-component-scrim-fill);
+  backdrop-filter: var(--ogm-component-scrim-blur);
+}
+
+.mf.mf-panel.ogm-edit-menu-sheet {
+  position: absolute;
+  inset: calc(var(--safe-t, 0px) + 10px) max(10px, var(--safe-r, 0px)) calc(var(--safe-b, 0px) + 10px)
+    max(10px, var(--safe-l, 0px));
+  width: auto;
+  max-width: 560px;
+  max-height: 860px;
+  margin: auto;
+}
+
+.ogm-edit-menu-sheet .mf-head.is-editor-root {
+  display: flex;
+  gap: 10px;
+  padding: 16px 14px 10px 20px;
+}
+
+.ogm-edit-menu-sheet .mf-head.is-editor-root h2 {
+  flex: 1;
+  min-width: 0;
+  font: var(--ogm-type-h1);
+  text-align: left;
+}
+
+.ogm-edit-menu-sheet .mf-head.is-editor-root .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.ogm-edit-menu-sheet:has(.is-editor-root) > .mf-body {
+  padding: 0 14px 14px;
+}
+
+.mf-root.ogm-edit-menu-root {
+  gap: 18px;
+}
+
+.ogm-edit-menu-orbs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  justify-items: center;
+  margin-block-end: -2px;
+}
+
+.ogm-edit-menu-orbs .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.ogm-edit-menu-orbs .ogm-glass-orb.ogm-tone-go {
+  box-shadow: var(--ogm-component-action-shadow);
+}
+
+.ogm-edit-menu-places {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.ogm-edit-menu-place {
+  min-width: 0;
+  min-height: 52px;
+  background: var(--card-fill);
+  font: 600 calc(16px * var(--ogm-text-scale, 1)) / 1.2 var(--ogm-font-display);
+  text-decoration: none;
+}
+
+.ogm-edit-menu-place .icon,
+.ogm-edit-menu-place img {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}
+
+.ogm-edit-menu-place[data-place='activity'] .icon {
+  color: var(--ogm-role-agents);
+}
+
+.ogm-edit-menu-place[data-resources] {
+  gap: 8px;
+}
+
+.ogm-edit-menu-place[data-resources] > span:first-of-type {
+  flex: 1;
+}
+
+.ogm-glass-orb.ogm-edit-menu-report {
+  color: var(--ogm-role-danger-ink);
+}
+
+.ogm-edit-menu-review {
+  padding: 8px 8px 8px 12px;
+  border-color: color-mix(in srgb, var(--ogm-role-needs-you) 55%, transparent);
+  background: var(--card-gloss), var(--ogm-component-edit-menu-review-fill);
+}
+
+.ogm-edit-menu-review-media {
+  display: flex;
+  flex: none;
+  padding-left: 20px;
+}
+
+.ogm-edit-menu-review-media img {
+  display: block;
+  width: 44px;
+  height: 44px;
+  margin-left: -20px;
+  border-radius: 12px;
+  box-shadow:
+    0 0 0 2px var(--ogm-ground-night-2),
+    var(--editor-review-media-shadow);
+  object-fit: cover;
+}
+
+.ogm-edit-menu-review-copy {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font: var(--ogm-component-row-title-font);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ogm-glass-button.ogm-edit-menu-section-action {
+  min-height: 24px;
+  padding: 0;
+  border: none;
+  color: var(--ogm-role-working);
+  font: 800 calc(12px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-body);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ogm-glass-button.ogm-edit-menu-section-action[data-needs-you] {
+  gap: 8px;
+  color: var(--ogm-ink-muted);
+  font: var(--ogm-type-cap);
+  letter-spacing: var(--ogm-type-cap-spacing);
+}
+
+.ogm-edit-menu-section-action[data-all] {
+  margin-block: -2px;
+  margin-inline-start: auto;
+  text-decoration: none;
+}
+
+.ogm-edit-menu-review > .ogm-glass-button {
+  flex: none;
+  height: var(--ogm-pill-sm);
+}
+
+.ogm-activity-actionable {
+  position: relative;
+}
+
+.ogm-glass-button.ogm-activity-action {
+  position: absolute;
+  inset: 0;
+  height: auto;
+  min-height: 0;
+  border-radius: inherit;
+  padding: 0;
+  border: none;
+  box-shadow: none;
+}
+
+.ogm-activity-actionable .ogm-activity-content {
+  gap: 8px;
+}
+
+.ogm-activity-actionable .ogm-activity-heading {
+  align-items: baseline;
+}
+
+.ogm-activity-actionable .ogm-activity-heading > :first-child {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ogm-ink-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ogm-activity-actionable .ogm-activity-percent {
+  font: 700 calc(20px * var(--ogm-text-scale, 1)) / 1 var(--ogm-font-display);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Wave 3 work cards pair the real still and its title with progress along the bottom edge. */
+.ogm-activity-compact {
+  position: relative;
+  isolation: isolate;
+  min-height: 52px;
+  padding-block: 6px;
+  overflow: hidden;
+  background: var(--card-fill);
+}
+
+.ogm-activity-compact:has(.ogm-activity-still) {
+  --ogm-activity-still-width: 46%;
+  --ogm-activity-still-rim: var(--ogm-component-rim);
+  padding-left: calc(var(--ogm-activity-still-width) * 0.4);
+  border: 0;
+}
+
+.ogm-activity-compact[data-state='you'] {
+  --ogm-activity-still-rim: var(--editor-activity-needs-rim);
+  border-color: color-mix(in srgb, var(--ogm-role-needs-you) 45%, transparent);
+}
+
+.ogm-activity-compact:has(.ogm-activity-still)::before,
+.ogm-activity-compact:has(.ogm-activity-still)::after {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  content: '';
+}
+
+.ogm-activity-compact:has(.ogm-activity-still)::before {
+  z-index: -1;
+  background: var(--card-gloss);
+}
+
+.ogm-activity-compact:has(.ogm-activity-still)::after {
+  padding: var(--ogm-component-rim-width);
+  background: var(--ogm-activity-still-rim);
+  mask:
+    var(--ogm-component-mask-gradient) content-box exclude,
+    var(--ogm-component-mask-gradient);
+}
+
+.ogm-activity-still {
+  position: absolute;
+  inset: 0 auto 0 0;
+  z-index: -2;
+  width: var(--ogm-activity-still-width);
+  height: 100%;
+  pointer-events: none;
+  object-fit: cover;
+  mask-image: var(--editor-activity-still-mask);
+}
+
+.ogm-activity-compact .ogm-activity-heading {
+  gap: 10px;
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+
+.ogm-activity-compact .ogm-activity-content .ogm-activity-heading > :first-child {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ogm-ink-ink);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ogm-activity-compact:has(.ogm-activity-still) .ogm-activity-heading > :first-child {
+  text-align: center;
+}
+
+.ogm-activity-compact:has(.ogm-activity-still) .ogm-activity-heading {
+  text-shadow: var(--editor-activity-title-shadow);
+}
+
+.ogm-activity-compact .ogm-activity-percent {
+  font-size: calc(16px * var(--ogm-text-scale, 1));
+}
+
+.ogm-activity-compact .ogm-glass-progress {
+  position: absolute;
+  inset: auto 0 0;
+  height: 3px;
+  border-radius: 0;
+  background: var(--ogm-component-row-edge);
+}
+
+.ogm-activity-compact:has(> .ogm-activity-action:focus-visible) {
+  outline: var(--ogm-component-focus-width) solid var(--ogm-role-focus);
+  outline-offset: var(--ogm-component-focus-offset);
+}

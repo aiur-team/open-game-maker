@@ -10,6 +10,7 @@ import {
   GlassDevPanel,
   GlassDevSwatches,
   GlassDrillTally,
+  GlassEditorMode,
   GlassEditorPick,
   GlassEditorPicks,
   GlassEmptyState,
@@ -23,6 +24,8 @@ import {
   GlassWantButtons,
 } from '../../../components/glass';
 import type { Collection, Entry } from './catalogue';
+import { EDITOR_ASSET_ENTRIES } from './editor-catalogue';
+import { editorMenuCatalogueItem } from './editor-menu-catalogue';
 
 const sampleAssets = {
   landscape: '/proto/art/town.png',
@@ -454,6 +457,14 @@ export const EDITOR_COLLECTION: Collection = {
   rule: 'Controls and actions for tuning a game live.',
   entries: [
     entry(
+      'glass-editor-mode',
+      ['GlassEditorMode'],
+      'Switch a running game between Play and Edit. Short landscape shows the next action as a single orb.',
+      'glass',
+      () => <EditorModeDemo />,
+      'preferred',
+    ),
+    entry(
       'glass-dev-controls',
       ['GlassDevControl', 'GlassDevSwatches', 'GlassDevAction'],
       'Pair a labelled setting with an input and show changes from its default.',
@@ -475,8 +486,15 @@ export const EDITOR_COLLECTION: Collection = {
       'glass',
       () => <PicksDemo />,
     ),
+    ...EDITOR_ASSET_ENTRIES,
+    editorMenuCatalogueItem,
   ],
 };
+
+function EditorModeDemo() {
+  const [mode, setMode] = useState<'play' | 'edit'>('edit');
+  return <GlassEditorMode mode={mode} onModeChange={setMode} />;
+}
 
 export const CHAT_STEP_ENTRY = entry(
   'glass-chat-step',

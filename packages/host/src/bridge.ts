@@ -7,6 +7,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
+import { SceneDocSchema, type SceneDoc } from '@ogm/contracts/browser';
 import {
   BridgeError,
   openHostBridge,
@@ -42,6 +43,19 @@ export interface HostBridgeOptions {
 
 export function canApply(role: Role): boolean {
   return role === 'owner' || role === 'editor';
+}
+
+function isEditorMutation(type: string): boolean {
+  return [
+    'design.apply',
+    'hd2d.apply',
+    'mode.set',
+    'editor.action',
+    'editor.arena',
+    'mode:edit',
+    'mode:play',
+    'scene.apply',
+  ].includes(type);
 }
 
 function parseInbound(raw: unknown): Envelope<string, unknown> | null {
@@ -108,11 +122,12 @@ export class HostBridge {
     return dropped.invalid + dropped.rateLimited + dropped.tooLarge;
   }
 
+  get supportsFreshStill(): boolean {
+    return this.readyPayload?.reportCaptureFresh === true;
+  }
+
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
-    if (
-      (type === 'design.apply' || type === 'hd2d.apply' || type === 'mode.set' || type === 'editor.action') &&
-      !canApply(this.options.role())
-    ) {
+    if (isEditorMutation(type) && !canApply(this.options.role())) {
       this.report({ code: 'forbidden', message: `${type} is not allowed for the current role` });
       return false;
     }
@@ -124,6 +139,58 @@ export class HostBridge {
     }
     this.transport.send(parsed.data);
     return true;
+  }
+
+  async changeLiveMode(mode: 'play' | 'edit'): Promise<void> {
+    if (!this.readyPayload) throw new BridgeError('not_ready');
+    if (!canApply(this.options.role())) throw new Error('forbidden');
+    if (!this.readyPayload.manifest.capabilities.includes('live-edit')) throw new Error('live edit is unavailable');
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: `mode:${mode}`, payload: {} });
+    const reply = await this.transport.request<Envelope<string, unknown>>(
+      request,
+      this.options.requestTimeoutMs ?? 10_000,
+    );
+    const result = gameToHostSchema.safeParse(reply);
+    if (
+      !result.success ||
+      result.data.t !== 'mode.changed' ||
+      result.data.payload.mode !== mode ||
+      !result.data.payload.ok
+    )
+      throw new Error('live edit mode was not confirmed');
+  }
+
+  async applyScene(doc: SceneDoc): Promise<void> {
+    if (!this.readyPayload) throw new BridgeError('not_ready');
+    if (!canApply(this.options.role())) throw new Error('forbidden');
+    if (!this.readyPayload.manifest.capabilities.includes('live-edit')) throw new Error('live edit is unavailable');
+    const request = hostToGameSchema.parse({
+      v: 1,
+      id: this.nextId(),
+      t: 'scene.apply',
+      payload: { doc: SceneDocSchema.parse(doc) },
+    });
+    const reply = await this.transport.request<Envelope<string, unknown>>(
+      request,
+      this.options.requestTimeoutMs ?? 10_000,
+    );
+    const result = gameToHostSchema.safeParse(reply);
+    if (!result.success || result.data.t !== 'scene.applied' || !result.data.payload.ok)
+      throw new Error('live scene edit was not confirmed');
+  }
+
+  async applyLiveDesign(payload: HostPayload<'design.apply'>): Promise<void> {
+    if (!this.readyPayload) throw new BridgeError('not_ready');
+    if (!canApply(this.options.role())) throw new Error('forbidden');
+    if (!this.readyPayload.manifest.capabilities.includes('live-edit')) throw new Error('live edit is unavailable');
+    const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'design.apply', payload });
+    const reply = await this.transport.request<Envelope<string, unknown>>(
+      request,
+      this.options.requestTimeoutMs ?? 10_000,
+    );
+    const result = gameToHostSchema.safeParse(reply);
+    if (!result.success || result.data.t !== 'design.applied' || result.data.payload.rev !== payload.rev)
+      throw new Error('live design edit was not confirmed');
   }
 
   async request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown> {
@@ -141,17 +208,28 @@ export class HostBridge {
   }
 
   /** Older and non-SDK games simply produce no still; bug reporting continues with diagnostics only. */
-  async captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined> {
+  async captureStill(
+    offsetMs: 0 | 5_000 | 10_000,
+    fresh = false,
+  ): Promise<{ image: string; fallback?: boolean; capturedAt?: number } | undefined> {
     if (!this.readyPayload) return undefined;
-    const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: 'capture.still', payload: { offsetMs } });
+    if (fresh && (offsetMs !== 0 || !this.supportsFreshStill)) return undefined;
+    const parsed = hostToGameSchema.safeParse({
+      v: 1,
+      id: this.nextId(),
+      t: 'capture.still',
+      payload: fresh ? { offsetMs, fresh: true } : { offsetMs },
+    });
     if (!parsed.success) throw new TypeError('invalid capture.still payload');
     try {
-      const timeout = this.readyPayload.reportCaptureAsync === true ? 55_000 : 500;
+      const timeout = fresh ? 15_000 : this.readyPayload.reportCaptureAsync === true ? 55_000 : 500;
       const reply = await this.transport.request<Envelope<string, unknown>>(parsed.data, timeout);
       const result = gameToHostSchema.safeParse(reply);
       if (!result.success || result.data.t !== 'capture.frame') return undefined;
-      const { image, fallback } = result.data.payload;
-      return image ? { image, ...(fallback ? { fallback: true } : {}) } : undefined;
+      const { image, fallback, capturedAt } = result.data.payload;
+      return image
+        ? { image, ...(fallback ? { fallback: true } : {}), ...(capturedAt !== undefined ? { capturedAt } : {}) }
+        : undefined;
     } catch {
       return undefined;
     }
@@ -258,13 +336,7 @@ export class HostBridge {
       if (this.readyTimer) clearTimeout(this.readyTimer);
       this.resolveReady(parsed.data.payload);
       for (const queued of this.queued.splice(0)) {
-        if (
-          (queued.t === 'design.apply' ||
-            queued.t === 'hd2d.apply' ||
-            queued.t === 'mode.set' ||
-            queued.t === 'editor.action') &&
-          !canApply(this.options.role())
-        ) {
+        if (isEditorMutation(queued.t) && !canApply(this.options.role())) {
           this.report({ code: 'forbidden', message: `${queued.t} is not allowed for the current role` });
           continue;
         }

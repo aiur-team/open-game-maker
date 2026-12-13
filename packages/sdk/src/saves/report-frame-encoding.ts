@@ -30,6 +30,13 @@ function asDataUrl(blob: Blob): Promise<string | undefined> {
   });
 }
 
+let activeReportViews = 0;
+
+/** A frozen incident view must never be sampled as a new game frame. */
+export function reportViewHeld(): boolean {
+  return activeReportViews > 0;
+}
+
 /** Share one incident-time overlay across concurrent fallback encodes. */
 export function createReportViewHold(
   bitmap: ImageBitmap,
@@ -38,6 +45,10 @@ export function createReportViewHold(
 ): () => () => void {
   let overlay: HTMLCanvasElement | undefined;
   let holds = 0;
+  const blockInput = (event: Event) => {
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  };
   return () => {
     if (!overlay) {
       const canvas = document.createElement('canvas');
@@ -59,18 +70,20 @@ export function createReportViewHold(
       canvas.setAttribute('aria-label', 'Capturing screenshots');
       document.body.append(canvas);
       overlay = canvas;
-      window.addEventListener('keydown', blockKey, true);
-      window.addEventListener('keyup', blockKey, true);
+      activeReportViews += 1;
+      window.addEventListener('keydown', blockInput, true);
+      window.addEventListener('keyup', blockInput, true);
       for (const type of blockedPointerEvents)
-        window.addEventListener(type, blockPointer, { capture: true, passive: false });
+        window.addEventListener(type, blockInput, { capture: true, passive: false });
       try {
         onStart();
       } catch (error) {
         canvas.remove();
         overlay = undefined;
-        window.removeEventListener('keydown', blockKey, true);
-        window.removeEventListener('keyup', blockKey, true);
-        for (const type of blockedPointerEvents) window.removeEventListener(type, blockPointer, true);
+        activeReportViews -= 1;
+        window.removeEventListener('keydown', blockInput, true);
+        window.removeEventListener('keyup', blockInput, true);
+        for (const type of blockedPointerEvents) window.removeEventListener(type, blockInput, true);
         throw error;
       }
     }
@@ -83,18 +96,14 @@ export function createReportViewHold(
       if (holds === 0) {
         overlay?.remove();
         overlay = undefined;
-        window.removeEventListener('keydown', blockKey, true);
-        window.removeEventListener('keyup', blockKey, true);
-        for (const type of blockedPointerEvents) window.removeEventListener(type, blockPointer, true);
+        activeReportViews -= 1;
+        window.removeEventListener('keydown', blockInput, true);
+        window.removeEventListener('keyup', blockInput, true);
+        for (const type of blockedPointerEvents) window.removeEventListener(type, blockInput, true);
         onEnd();
       }
     };
   };
-}
-
-function blockKey(event: KeyboardEvent): void {
-  event.preventDefault();
-  event.stopImmediatePropagation();
 }
 
 const blockedPointerEvents = [
@@ -111,10 +120,6 @@ const blockedPointerEvents = [
   'touchend',
   'touchcancel',
 ] as const;
-function blockPointer(event: Event): void {
-  event.preventDefault();
-  event.stopImmediatePropagation();
-}
 
 /** The input must already contain all privacy masks. */
 export async function encodeReportFrame(

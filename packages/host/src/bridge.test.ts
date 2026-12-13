@@ -17,7 +17,7 @@ const hello: Extract<HostToGame, { t: 'hello' }>['payload'] = {
 
 const liveHandshakes = join(process.cwd(), '../contracts/fixtures/live-builds/bridge');
 
-function ready(id = 'ready-1'): Envelope<'ready', unknown> {
+function ready(id = 'ready-1', capabilities: string[] = []): Envelope<'ready', unknown> {
   return {
     v: 1,
     id,
@@ -32,7 +32,7 @@ function ready(id = 'ready-1'): Envelope<'ready', unknown> {
         presentation: { orientation: 'landscape', minLogical: { w: 640, h: 360 }, fit: 'responsive' },
         view: 'iso',
         dimension: '3d',
-        capabilities: [],
+        capabilities,
         palette: { categories: [], items: [] },
         tools: [],
         gizmos: {},
@@ -55,6 +55,7 @@ function harness(
   const sent: Envelope<string, unknown>[] = [];
   const requests: Envelope<string, unknown>[] = [];
   const requestTimeouts: (number | undefined)[] = [];
+  const designAck = vi.fn((rev: number) => ({ t: 'design.applied', payload: { rev, result: 'live' } }));
   const stats: BridgeStats = { dropped: { tooLarge: 0, rateLimited: 0, invalid: 0 }, sent: 0, received: 0 };
   const close = vi.fn();
   const transport: Bridge = {
@@ -66,6 +67,20 @@ function harness(
     request: async <R>(message: Envelope<string, unknown>, timeout?: number) => {
       requests.push(message);
       requestTimeouts.push(timeout);
+      if (message.t === 'mode:edit' || message.t === 'mode:play')
+        return {
+          v: 1,
+          id: 'mode-ack',
+          replyTo: message.id,
+          t: 'mode.changed',
+          payload: { mode: message.t === 'mode:edit' ? 'edit' : 'play', ok: true },
+        } as R;
+      if (message.t === 'scene.apply')
+        return { v: 1, id: 'scene-ack', replyTo: message.id, t: 'scene.applied', payload: { ok: true } } as R;
+      if (message.t === 'design.apply') {
+        const { rev } = message.payload as Extract<HostToGame, { t: 'design.apply' }>['payload'];
+        return { v: 1, id: 'design-ack', replyTo: message.id, ...designAck(rev) } as R;
+      }
       if (message.t === 'capture.still' && captureUnavailable) throw new Error('capture unavailable');
       if (message.t === 'capture.still' && captureResponse !== undefined)
         return { ...(captureResponse as object), replyTo: message.id } as R;
@@ -149,6 +164,7 @@ function harness(
     sent,
     requests,
     requestTimeouts,
+    designAck,
     stats,
   };
 }
@@ -156,6 +172,47 @@ function harness(
 afterEach(() => vi.useRealTimers());
 
 describe('HostBridge', () => {
+  it('correlates live edit acknowledgements and restricts mutations to editors', async () => {
+    const design = { rev: 3, doc: {}, patches: [] };
+    const watcher = harness(() => 'watcher');
+    watcher.inbound(ready());
+    await watcher.bridge.whenReady;
+    await expect(watcher.bridge.changeLiveMode('edit')).rejects.toThrow('forbidden');
+    await expect(watcher.bridge.applyScene({} as never)).rejects.toThrow('forbidden');
+    await expect(watcher.bridge.applyLiveDesign(design)).rejects.toThrow('forbidden');
+    expect(watcher.requests).toHaveLength(0);
+    expect(watcher.bridge.send('mode:edit', {})).toBe(false);
+    expect(watcher.bridge.send('scene.apply', { doc: {} })).toBe(false);
+    watcher.bridge.close();
+
+    const owner = harness(() => 'owner');
+    owner.inbound(ready('ready-1', ['live-edit']));
+    await owner.bridge.whenReady;
+    await owner.bridge.changeLiveMode('edit');
+    await owner.bridge.applyScene({
+      schemaVersion: 1,
+      game: 'game',
+      scene: 'room',
+      packAdapter: 'test',
+      layers: {},
+      objects: {},
+      hd2d: {},
+    });
+    await expect(owner.bridge.applyLiveDesign(design)).resolves.toBeUndefined();
+    expect(owner.requests.map(({ t }) => t)).toEqual(['mode:edit', 'scene.apply', 'design.apply']);
+    owner.designAck.mockReturnValueOnce({ t: 'design.applied', payload: { rev: 2, result: 'live' } });
+    await expect(owner.bridge.applyLiveDesign(design)).rejects.toThrow('live design edit was not confirmed');
+    owner.bridge.close();
+  });
+  it('refuses live requests without sending them to a legacy game', async () => {
+    const owner = harness(() => 'owner');
+    owner.inbound(ready());
+    await owner.bridge.whenReady;
+    await expect(owner.bridge.changeLiveMode('edit')).rejects.toThrow('live edit is unavailable');
+    await expect(owner.bridge.applyScene({} as never)).rejects.toThrow('live edit is unavailable');
+    expect(owner.requests).toHaveLength(0);
+    owner.bridge.close();
+  });
   it('allows mutations only for owner and editor roles', () => {
     expect(canApply('owner')).toBe(true);
     expect(canApply('editor')).toBe(true);
@@ -201,6 +258,34 @@ describe('HostBridge', () => {
     let role: 'editor' | 'watcher' = 'editor';
     const test = harness(() => role);
     test.bridge.send('editor.action', { id: 'enemy.clear' });
+    role = 'watcher';
+    test.inbound(ready());
+    await test.bridge.whenReady;
+    expect(test.sent).toHaveLength(0);
+    test.bridge.close();
+  });
+
+  it('restricts arena updates to editors', async () => {
+    const update = { phase: 'play' as const, layout: [] };
+    const watcher = harness(() => 'watcher');
+    watcher.inbound(ready());
+    await watcher.bridge.whenReady;
+    expect(watcher.bridge.send('editor.arena', update)).toBe(false);
+    expect(watcher.sent).toHaveLength(0);
+    watcher.bridge.close();
+
+    const editor = harness(() => 'editor');
+    editor.inbound(ready());
+    await editor.bridge.whenReady;
+    expect(editor.bridge.send('editor.arena', update)).toBe(true);
+    expect(editor.sent).toEqual([expect.objectContaining({ t: 'editor.arena', payload: update })]);
+    editor.bridge.close();
+  });
+
+  it('drops an arena update queued before a role is revoked', async () => {
+    let role: 'editor' | 'watcher' = 'editor';
+    const test = harness(() => role);
+    expect(test.bridge.send('editor.arena', { phase: 'edit', layout: [] })).toBe(true);
     role = 'watcher';
     test.inbound(ready());
     await test.bridge.whenReady;
@@ -273,7 +358,10 @@ describe('HostBridge', () => {
     const { bridge, inbound, requests } = harness(() => 'owner');
     inbound(ready());
     await bridge.whenReady;
-    await expect(bridge.captureStill(5_000)).resolves.toEqual({ image: 'data:image/webp;base64,YWJj' });
+    await expect(bridge.captureStill(5_000)).resolves.toEqual({
+      image: 'data:image/webp;base64,YWJj',
+      capturedAt: 1_000,
+    });
     expect(requests.at(-1)).toMatchObject({ t: 'capture.still', payload: { offsetMs: 5_000 } });
     bridge.close();
   });
@@ -292,6 +380,33 @@ describe('HostBridge', () => {
     await modern.bridge.whenReady;
     await modern.bridge.captureStill(0);
     expect(modern.requestTimeouts.at(-1)).toBe(55_000);
+    modern.bridge.close();
+  });
+
+  it('requests a fresh frame only from games that advertise it', async () => {
+    const legacy = harness(() => 'owner');
+    expect(legacy.bridge.supportsFreshStill).toBe(false);
+    legacy.inbound(ready());
+    await legacy.bridge.whenReady;
+    expect(legacy.bridge.supportsFreshStill).toBe(false);
+    await expect(legacy.bridge.captureStill(0, true)).resolves.toBeUndefined();
+    expect(legacy.requests).toHaveLength(0);
+    legacy.bridge.close();
+
+    const modern = harness(() => 'owner');
+    expect(modern.bridge.supportsFreshStill).toBe(false);
+    const message = ready();
+    modern.inbound({ ...message, payload: { ...(message.payload as object), reportCaptureFresh: true } });
+    await modern.bridge.whenReady;
+    expect(modern.bridge.supportsFreshStill).toBe(true);
+    await expect(modern.bridge.captureStill(0, true)).resolves.toEqual({
+      image: 'data:image/webp;base64,YWJj',
+      capturedAt: 1_000,
+    });
+    expect(modern.requests.at(-1)).toMatchObject({ t: 'capture.still', payload: { offsetMs: 0, fresh: true } });
+    expect(modern.requestTimeouts.at(-1)).toBe(15_000);
+    await expect(modern.bridge.captureStill(5_000, true)).resolves.toBeUndefined();
+    expect(modern.requests).toHaveLength(1);
     modern.bridge.close();
   });
 

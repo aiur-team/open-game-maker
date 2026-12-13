@@ -2,7 +2,9 @@ import { z } from 'zod';
 
 import { Id } from './api.js';
 import { IsoTimeSchema, Sha256Schema, StableIdSchema } from './design-log.js';
+import { DeviceSummarySchema } from './devices.js';
 import { exportTargetSchema, type ExportTarget } from './input-profile.js';
+import { ScoreboardDefSchema } from './scores.js';
 
 /*
  * Handheld export family (docs/plans/2026-12-11-handheld-export). Device profiles, the manifest `portable` block
@@ -56,15 +58,8 @@ export const pakPathSchema = z
   .max(240)
   .regex(/^(?!__proto__$)(?!.*\.(?:\/|$))[A-Za-z0-9_-][A-Za-z0-9._-]*(?:\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/u);
 
-/** A manifest score board (research/saves-scores-sync.md §7). HX-27 imports this for game.ts `scoreboards`. */
-export const scoreboardDeclSchema = z.strictObject({
-  key: z.string().regex(/^[a-z][a-z0-9-]{0,31}$/u),
-  title: z.string().min(1).max(40),
-  order: z.enum(['desc', 'asc']),
-  unit: z.enum(['points', 'ms', 'count']),
-  max: z.number().int().positive().optional(),
-  minRunMs: z.number().int().nonnegative().optional(),
-});
+/** Accept the same scoreboard definitions in an export as in its game manifest. */
+export const scoreboardDeclSchema = ScoreboardDefSchema;
 export type ScoreboardDecl = z.infer<typeof scoreboardDeclSchema>;
 
 export const pakSavesSchema = z.strictObject({
@@ -115,7 +110,11 @@ export const ogmPakManifestSchema = z
       ...pakShape,
       kind: z.literal('ogm'),
       entry: z.literal('game.js'),
-      logical: z.strictObject({ w: z.literal(320), h: z.literal(240) }),
+      logical: z.discriminatedUnion('h', [
+        z.strictObject({ w: z.literal(320), h: z.literal(240) }),
+        z.strictObject({ w: z.literal(640), h: z.literal(480) }),
+        z.strictObject({ w: z.literal(752), h: z.literal(560) }),
+      ]),
     }),
     z.strictObject({
       ...pakShape,
@@ -253,7 +252,7 @@ export const handheldLibrarySchema = z
     v: z.literal(1),
     generatedAt: IsoTimeSchema,
     target: exportTargetSchema,
-    device: z.strictObject({ deviceId: StableIdSchema, name: z.string().min(1).max(40) }),
+    device: z.strictObject({ deviceId: StableIdSchema, name: DeviceSummarySchema.shape.name }),
     /** Shown as "Paired to <displayName>"; no user id leaves the server. */
     account: z.strictObject({ displayName: z.string().min(1).max(80) }),
     runtime: playerRuntimeSchema.nullable(),

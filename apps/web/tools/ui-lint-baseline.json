@@ -76,9 +76,6 @@
   "apps/web/src/features/editor/ReplayViewer.tsx": {
     "own-input": 1
   },
-  "apps/web/src/features/editor/dev-panel.css": {
-    "box-shadow": 1
-  },
   "apps/web/src/features/editor/editor.css": {
     "backdrop-filter": 2,
     "box-shadow": 2
@@ -86,9 +83,11 @@
   "apps/web/src/features/editor/library/AssetLibrary.tsx": {
     "own-button": 1
   },
-  "apps/web/src/features/editor/map/MapEditor.tsx": {
-    "own-button": 2,
-    "own-tabs": 2
+  "apps/web/src/features/editor/scenes/SceneStrip.tsx": {
+    "own-button": 1
+  },
+  "apps/web/src/features/editor/scenes/scene-strip.css": {
+    "box-shadow": 1
   },
   "apps/web/src/features/energy/EnergyButton.tsx": {
     "own-progress-bar": 1

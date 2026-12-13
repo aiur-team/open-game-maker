@@ -45,3 +45,5 @@ export * from './release-tag-reservations.js';
 export * from './game-health-events.js';
 export * from './variant-offers.js';
 export * from './play-snapshots.js';
+export * from './devices.js';
+export * from './scores.js';

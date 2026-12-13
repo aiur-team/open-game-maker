@@ -25,6 +25,7 @@ export function useTerrainStroke(
 ) {
   const ref = useRef<Stroke | undefined>(undefined);
   const queue = useRef<Promise<void>>(Promise.resolve());
+  const pending = useRef(0);
   const generation = useRef(0);
   useEffect(
     () =>
@@ -61,6 +62,13 @@ export function useTerrainStroke(
     stroke.y = event.clientY;
   };
   return {
+    hasPendingEdit: () => ref.current !== undefined || pending.current > 0,
+    cancelUnreleased(): void {
+      if (ref.current && !ref.current.released) {
+        ref.current.cancelled = true;
+        ref.current = undefined;
+      }
+    },
     down(event: Pointer): boolean {
       if (!activePrefab?.startsWith('scenery-band:')) return false;
       const kind = activePrefab.slice('scenery-band:'.length);
@@ -95,6 +103,7 @@ export function useTerrainStroke(
       stroke.released = true;
       const currentGeneration = generation.current;
       const projected = Promise.all(stroke.points);
+      pending.current++;
       queue.current = queue.current
         .then(async () => {
           const results = await projected;
@@ -121,7 +130,11 @@ export function useTerrainStroke(
             ),
           );
         })
-        .catch(() => undefined);
+        .catch(() => undefined)
+        .finally(() => {
+          pending.current--;
+        });
+      session.getState().trackGesture?.(queue.current);
       return true;
     },
     cancel(event: Pointer): void {

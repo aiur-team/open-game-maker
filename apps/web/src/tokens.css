@@ -1,4 +1,11 @@
 :root {
+  --editor-review-media-shadow: 0 4px 10px rgba(0, 0, 0, 0.35);
+  --editor-activity-needs-rim: linear-gradient(
+    var(--ogm-role-needs-you),
+    color-mix(in srgb, var(--ogm-role-needs-you) 45%, transparent)
+  );
+  --editor-activity-still-mask: linear-gradient(90deg, #000 0 34%, rgba(0, 0, 0, 0.5) 66%, transparent 100%);
+  --editor-activity-title-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 0 14px rgba(15, 14, 22, 0.85);
   /* UI library catalogue backdrops (/admin/ui, core #2422): Kevin's iOS references show glass over a colourful wallpaper,
      a flat dark and a flat light grey. */
   --ui-specimen-colour:
@@ -353,7 +360,8 @@ select {
   font: inherit;
 }
 
-:root:not([data-focus-input='pointer']) :focus-visible {
+:root:not([data-focus-input='pointer']) :focus-visible,
+:root[data-focus-input='keyboard'] [data-dom-navigation] :focus {
   outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
 }
@@ -384,8 +392,7 @@ select {
   min-height: var(--tap-secondary);
 }
 
-button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set),
-button.editor-play-button {
+button.tap-primary:not(.new-option):not(.palette-item):not(.game-tile):not(.new-style-set) {
   background-image: var(--button-sheen);
 }
 

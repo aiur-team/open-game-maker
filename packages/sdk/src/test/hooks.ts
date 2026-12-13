@@ -38,6 +38,7 @@ export interface RuntimeHooks extends GmTestHooks {
   renderInfo(): RuntimeRenderInfo;
   bundle(): BugBundle;
   restore(save: SaveData<unknown>, tick?: number): void;
+  resetHistory(): void;
 }
 
 export class SdkHooks<D, S> implements RuntimeHooks {
@@ -107,6 +108,11 @@ export class SdkHooks<D, S> implements RuntimeHooks {
   renderAt(ms: number): void {
     if (!Number.isFinite(ms) || ms < 0) throw new RangeError('render time must be a non-negative finite number');
     const targetTick = Math.floor((ms + 1e-9) / STEP_MS);
+    if (this.runtime.clock.isEditHeld) {
+      if (targetTick !== this.runtime.clock.tick) throw new Error('Cannot seek while live edit holds the clock');
+      this.runtime.render();
+      return;
+    }
     const oldestKeyframe = this.keyframes[0];
     if (targetTick < this.runtime.clock.tick && oldestKeyframe && targetTick < oldestKeyframe.tick) {
       throw new RangeError('render time predates retained rewind history');
@@ -188,6 +194,10 @@ export class SdkHooks<D, S> implements RuntimeHooks {
   restore(save: SaveData<unknown>, tick?: number): void {
     this.runtime.instance.restore(structuredClone(save) as SaveData<S>);
     if (tick !== undefined) this.runtime.clock.reset(tick);
+    this.resetHistory();
+  }
+
+  resetHistory(): void {
     // History before the restore no longer leads to this state; rewinding past it must fail rather than replay it.
     for (const history of [this.frames, this.inputHistory, this.keyframes, this.textKeyframes]) history.length = 0;
     this.captureKeyframe();

@@ -3,6 +3,12 @@ import type { EditorLibrary, EditorLibraryItem } from '@ogm/contracts/browser';
 /** The three ways into the library (approved map builder browse sheet): by kind, by pack (set) or by tags. */
 export type BrowseBy = 'type' | 'set' | 'tags';
 
+export const LIBRARY_BROWSE_OPTIONS: { value: BrowseBy; label: string }[] = [
+  { value: 'type', label: 'Type' },
+  { value: 'set', label: 'Set' },
+  { value: 'tags', label: 'Tags' },
+];
+
 /**
  * What the creator narrowed the library to: how they browse, a first chip (a kind, or a pack when browsing by set),
  * at most one finer chip per step, any number of cross-cutting tags, plus search words.

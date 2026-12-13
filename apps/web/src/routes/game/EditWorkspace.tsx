@@ -10,9 +10,10 @@ import {
 } from 'react';
 import { FocusContext } from '@noriginmedia/norigin-spatial-navigation';
 import { FocusZone, useFocusable } from '../../lib/input';
+import { useArenaButtonFocus } from '../../features/editor/arena';
 import { EDITOR_FOCUS_ZONES } from '../../features/editor/focus';
 import type { StreamedChatMessage } from '../../features/build-chat/stream';
-import { GlassOrb, GlassPane } from '../../components/glass';
+import { GlassButton, GlassPane } from '../../components/glass';
 import { PanelNavigationContext } from '../../features/editor/panel-navigation';
 import { EditConversation, type ConversationView } from './EditConversation';
 import './edit-workspace.css';
@@ -20,8 +21,11 @@ import './edit-workspace.css';
 type EditWorkspaceProps = {
   game: ReactNode;
   chat(view: ConversationView): ReactNode;
+  toolRail?: ReactNode;
   editor?: ReactNode;
   strip?(visible: boolean): ReactNode;
+  editorOpen?: boolean;
+  panelMapOpen?: boolean;
   editing?: boolean;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
@@ -55,8 +59,11 @@ function useDockedChat() {
 export function EditWorkspace({
   game,
   chat,
+  toolRail,
   editor,
   strip,
+  editorOpen = false,
+  panelMapOpen = false,
   editing = true,
   onPanelMap,
   onPanelMapClose,
@@ -66,6 +73,7 @@ export function EditWorkspace({
   const [override, setOverride] = useState<boolean>();
   const open = override ?? docked;
   const stripVisible = !open || wide;
+  const [bottomControlsHeight, setBottomControlsHeight] = useState(0);
   const [seen, setSeen] = useState(lastReply);
   const threadId = useId();
   const workspaceRef = useRef<HTMLDivElement>(null);
@@ -92,8 +100,11 @@ export function EditWorkspace({
     const controls = open ? stripRef.current : controlsRef.current;
     if (!workspace || !controls || !editing || !stripVisible) return;
     const property = open ? '--edit-measured-strip-height' : '--edit-bottom-controls';
-    const measure = () =>
-      workspace.style.setProperty(property, `${Math.ceil(controls.getBoundingClientRect().height)}px`);
+    const measure = () => {
+      const height = Math.ceil(controls.getBoundingClientRect().height);
+      workspace.style.setProperty(property, `${height}px`);
+      if (!open) setBottomControlsHeight(height);
+    };
     measure();
     const observer = typeof ResizeObserver === 'undefined' ? undefined : new ResizeObserver(measure);
     observer?.observe(controls);
@@ -123,6 +134,9 @@ export function EditWorkspace({
         },
         map: () => onPanelMap?.(),
         closeMap: () => onPanelMapClose?.(),
+        mapOpen: panelMapOpen,
+        chatOpen: open,
+        bottomControlsHeight: editing && !open ? bottomControlsHeight : 0,
       }}
     >
       <div
@@ -190,11 +204,11 @@ export function EditWorkspace({
             </FocusContext.Provider>
           </div>
         )}
+        {editing && toolRail}
         {editing && editor != null && (
-          <details className="edit-workspace-editor">
-            <summary aria-label="Game editor">✎</summary>
-            <div className="edit-workspace-editor-content">{editor}</div>
-          </details>
+          <div id="edit-tool-panel" className="edit-workspace-editor" hidden={!editorOpen}>
+            {editor}
+          </div>
         )}
       </div>
     </PanelNavigationContext.Provider>
@@ -203,16 +217,22 @@ export function EditWorkspace({
 
 export function GameEditWorkspace({
   game,
+  toolRail,
   editor,
   strip,
   conversation,
   editing,
+  editorOpen,
+  panelMapOpen,
   onPanelMap,
   onPanelMapClose,
 }: {
   game: ReactNode;
+  toolRail?: ReactNode;
   editor?: ReactNode;
   strip?(visible: boolean): ReactNode;
+  editorOpen?: boolean;
+  panelMapOpen?: boolean;
   onPanelMap?(): void;
   onPanelMapClose?(): void;
   conversation: Omit<ComponentProps<typeof EditConversation>, 'view' | 'onMessages'>;
@@ -234,9 +254,12 @@ export function GameEditWorkspace({
   return (
     <EditWorkspace
       game={game}
+      toolRail={toolRail}
       editor={editor}
       strip={strip}
       editing={editing}
+      editorOpen={editorOpen}
+      panelMapOpen={panelMapOpen}
       onPanelMap={onPanelMap}
       onPanelMapClose={onPanelMapClose}
       lastReply={lastReply}
@@ -245,19 +268,32 @@ export function GameEditWorkspace({
   );
 }
 
-export function EditPlayBar({ disabled, onPlay, saved }: { disabled: boolean; onPlay(): void; saved: string }) {
+export function EditorSaveStatus({
+  saved,
+  arenaRetry,
+}: {
+  saved: string;
+  arenaRetry?: { disabled: boolean; retry(): void };
+}) {
   return (
     <>
-      <FocusZone id={EDITOR_FOCUS_ZONES.bar} className="editor-play-zone">
-        <GlassOrb tone="go" className="editor-play-button" aria-label="Play" disabled={disabled} onClick={onPlay}>
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M7 3v18l14-9z" />
-          </svg>
-        </GlassOrb>
-      </FocusZone>
+      {arenaRetry && (
+        <FocusZone id={`${EDITOR_FOCUS_ZONES.bar}-arena-recovery`} className="editor-play-zone">
+          <ArenaCloseRetry disabled={arenaRetry.disabled} onRetry={arenaRetry.retry} />
+        </FocusZone>
+      )}
       <output className="sr" aria-live="polite">
         {saved}
       </output>
     </>
+  );
+}
+
+function ArenaCloseRetry({ disabled, onRetry }: { disabled: boolean; onRetry(): void }) {
+  const focus = useArenaButtonFocus(!disabled, true);
+  return (
+    <GlassButton {...focus} disabled={disabled} onClick={onRetry}>
+      Retry arena close
+    </GlassButton>
   );
 }

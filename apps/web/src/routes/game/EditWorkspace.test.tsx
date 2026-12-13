@@ -8,7 +8,7 @@ import type { StreamedChatMessage } from '../../features/build-chat/stream';
 import { EditorAssetStrip } from '../../features/editor/library/EditorAssetStrip';
 import { usePanelNavigation } from '../../features/editor/panel-navigation';
 import type { ConversationView } from './EditConversation';
-import { EditPlayBar, EditWorkspace, GameEditWorkspace } from './EditWorkspace';
+import { EditorSaveStatus, EditWorkspace, GameEditWorkspace } from './EditWorkspace';
 
 function renderChat({ open, unread, onOpen, onClose, threadId }: ConversationView) {
   return (
@@ -61,17 +61,25 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-it('keeps the game visible while optional editor tools open', () => {
-  const { rerender } = render(<EditWorkspace game={<div>Game</div>} chat={renderChat} />);
+it('keeps the rail visible with or without an optional open editor panel', () => {
+  const props = {
+    game: <div>Game</div>,
+    chat: renderChat,
+    toolRail: <div role="toolbar" aria-label="Tools" />,
+  };
+  const { rerender } = render(<EditWorkspace {...props} />);
+  const tools = screen.getByRole('toolbar', { name: 'Tools' });
   expect(screen.getByText('Game')).toBeVisible();
-  expect(screen.queryByLabelText('Game editor')).toBeNull();
+  expect(tools).toBeVisible();
 
-  rerender(<EditWorkspace game={<div>Game</div>} chat={renderChat} editor={<button>Paint</button>} />);
-  const editor = screen.getByLabelText('Game editor');
+  rerender(<EditWorkspace {...props} editor={<button>Paint</button>} />);
   expect(screen.getByText('Paint')).not.toBeVisible();
-  fireEvent.click(editor);
+  rerender(<EditWorkspace {...props} editor={<button>Paint</button>} editorOpen />);
   expect(screen.getByText('Paint')).toBeVisible();
+  expect(screen.getByRole('toolbar')).toBe(tools);
   expect(screen.getByText('Game')).toBeVisible();
+  rerender(<EditWorkspace {...props} editing={false} />);
+  expect(screen.queryByRole('toolbar')).toBeNull();
 });
 
 it('keeps the composer visible and preserves the same draft across opening and minimising chat', () => {
@@ -267,8 +275,7 @@ it('closes chat when the panel navigation opens the map chooser', () => {
       </button>
     );
   }
-  render(<EditWorkspace game={<div>Game</div>} chat={renderChat} editor={<Rail />} onPanelMap={map} />);
-  fireEvent.click(screen.getByLabelText('Game editor'));
+  render(<EditWorkspace game={<div>Game</div>} chat={renderChat} editor={<Rail />} editorOpen onPanelMap={map} />);
   fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
   expect(screen.getByText('Conversation')).toBeVisible();
   fireEvent.click(screen.getByText('Panel map'));
@@ -281,22 +288,19 @@ it('opens the existing composer from editor panel navigation', () => {
     const { openChat } = usePanelNavigation();
     return <button onClick={openChat}>Attach assets</button>;
   }
-  render(<EditWorkspace game={<div />} chat={renderChat} editor={<AttachAssets />} />);
+  render(<EditWorkspace game={<div />} chat={renderChat} editor={<AttachAssets />} editorOpen />);
   const composer = screen.getByRole('textbox', { name: 'Ask for a change' });
   expect(screen.getByText('Conversation')).not.toBeVisible();
 
-  fireEvent.click(screen.getByLabelText('Game editor'));
   fireEvent.click(screen.getByRole('button', { name: 'Attach assets' }));
   expect(screen.getByText('Conversation')).toBeVisible();
   expect(screen.getByRole('textbox', { name: 'Ask for a change' })).toBe(composer);
   expect(screen.getByRole('button', { name: 'Minimise' })).toHaveFocus();
 });
 
-it('draws the Play button as a library orb', () => {
-  const play = vi.fn();
-  render(<EditPlayBar disabled={false} onPlay={play} saved="Saved" />);
-  const button = screen.getByRole('button', { name: 'Play' });
-  expect(button).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
-  fireEvent.click(button);
-  expect(play).toHaveBeenCalledOnce();
+it('announces the editor save status after the play control moves to the top bar', () => {
+  const { rerender } = render(<EditorSaveStatus saved="Saving" />);
+  expect(screen.getByRole('status')).toHaveTextContent('Saving');
+  rerender(<EditorSaveStatus saved="Saved" />);
+  expect(screen.getByRole('status')).toHaveTextContent('Saved');
 });

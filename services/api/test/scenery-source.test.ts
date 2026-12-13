@@ -73,6 +73,17 @@ function writeScene(
 }
 
 describe('scene documents for the editor scene strip', () => {
+  it('lists only scenes belonging to the current or a retired game slug', async () => {
+    const { root, game } = fixture();
+    writeScene(game, 'current', 1, [revision(1, 'kevin')], emptyScene('fixture', 'current', 'iso'));
+    writeScene(game, 'old', 1, [revision(1, 'kevin')], emptyScene('fixture-old', 'old', 'iso'));
+    writeScene(game, 'foreign', 1, [revision(1, 'kevin')], emptyScene('other-game', 'foreign', 'iso'));
+    const allowed = await listSceneDocs(root, 'games/fixture', new Set(['fixture', 'fixture-old']));
+    expect(allowed.map(({ id }) => id)).toEqual(['current', 'old']);
+    const currentOnly = await listSceneDocs(root, 'games/fixture', 'fixture');
+    expect(currentOnly.map(({ id }) => id)).toEqual(['current']);
+  });
+
   it('lists each scene with the author of its committed head, not of a write that never committed', async () => {
     const { root, game } = fixture();
     expect(await listSceneDocs(root, 'games/fixture')).toEqual([]);

@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, useNavigate } from 'react-router';
+import { MemoryRouter, useLocation, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
 import type { EnergyView } from '@ogm/contracts/browser';
+import type { WorkerBuild } from '../features/worker-builds/BuildTracker';
 import type { WorkerReview } from '../features/worker-builds/useWorkerReviews';
 import { buildChatJob } from '../features/build-chat/test-fixtures';
 
@@ -123,6 +124,7 @@ const state = vi.hoisted(() => ({
     state?: string;
     running?: boolean;
   }>,
+  activityWorkers: [] as WorkerBuild[],
 }));
 
 const sound = vi.hoisted(() => ({
@@ -135,7 +137,7 @@ const sound = vi.hoisted(() => ({
 const auth = vi.hoisted(() => ({ signOut: vi.fn() }));
 const report = vi.hoisted(() => ({ sendReport: vi.fn() }));
 const jobControls = vi.hoisted(() => ({ setJobPaused: vi.fn() }));
-const workerHooks = vi.hoisted(() => ({ observed: vi.fn() }));
+const workerHooks = vi.hoisted(() => ({ observed: vi.fn(), activity: vi.fn() }));
 const thread = vi.hoisted(() => ({ openThread: vi.fn(), closeThread: vi.fn() }));
 
 vi.mock('../features/build-chat/jobs', () => ({
@@ -144,7 +146,14 @@ vi.mock('../features/build-chat/jobs', () => ({
   setJobPaused: jobControls.setJobPaused,
 }));
 vi.mock('../features/worker-builds/useWorkers', () => ({
-  useWorkers: (games: unknown) => {
+  useWorkers: (games: readonly { id: string }[], _gameId?: string, creatorId?: string, activityMode = false) => {
+    if (activityMode) {
+      if (games.length && creatorId) {
+        workerHooks.activity(games, creatorId);
+        return { workers: state.activityWorkers, feeds: [] };
+      }
+      return { workers: [], feeds: [] };
+    }
     workerHooks.observed(games);
     return { workers: state.workers, feeds: [] };
   },
@@ -282,6 +291,7 @@ afterEach(() => {
   state.sessions = [];
   state.energy = { data: undefined };
   state.workers = [];
+  state.activityWorkers = [];
   state.threadAccess = false;
   state.unreadReplies = 0;
   state.newestThreadText = undefined;
@@ -292,6 +302,7 @@ afterEach(() => {
   report.sendReport.mockReset();
   jobControls.setJobPaused.mockReset();
   workerHooks.observed.mockReset();
+  workerHooks.activity.mockReset();
   vi.useRealTimers();
 });
 
@@ -373,7 +384,7 @@ describe('StudioMenu', () => {
       </MemoryRouter>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
-    expect(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible();
+    expect(screen.getByRole('dialog', { name: 'Menu' })).toHaveClass('ogm-edit-menu-sheet');
   });
 
   it.each([
@@ -555,6 +566,113 @@ describe('StudioMenu', () => {
     renderMenu('/all');
     fireEvent.click(screen.getByRole('button', { name: /1 agent working/ }));
     expect(screen.getByRole('region', { name: 'Activity' })).toBeVisible();
+  });
+
+  it.each(['owner', 'admin', 'collaborator'])('shows running workers and opens game activity for the %s', (viewer) => {
+    const owner = viewer === 'owner';
+    const admin = viewer === 'admin';
+    const game = { id: 'game-1', title: 'Forest', ownerId: owner ? 'user-1' : 'other-creator' };
+    state.session = { data: { user: { id: 'user-1' } } };
+    const otherGame = { id: 'game-2', title: 'Other game', ownerId: 'user-1' };
+    const activeWorkers = [
+      { ticket: '12', title: 'Forest backdrop', percent: 50, etaSeconds: 10, running: true },
+      { ticket: '13', title: 'Completed work', percent: 100, etaSeconds: null, running: false },
+    ];
+    const activityGame = { ...game, slug: 'forest' };
+    if (owner) {
+      state.jobs.games = [game, otherGame];
+      state.workers = activeWorkers;
+    } else if (admin) {
+      state.jobs.games = [otherGame];
+      state.admin = { data: { platformRole: 'admin', capability: 'creator' }, attested: true };
+      state.adminReviewGames = { games: [activityGame, { ...otherGame, slug: 'other' }] };
+      state.activityWorkers = activeWorkers;
+    } else {
+      state.jobs.games = [otherGame];
+      state.workers = activeWorkers.map((worker) => ({ ...worker, ticket: `${game.id}:${worker.ticket}` }));
+    }
+    const onModeChange = vi.fn();
+    const controls: GameMenuControls = {
+      actions: [],
+      extras: [],
+      editorGameId: game.id,
+    };
+    function EditorControls() {
+      const navigate = useNavigate();
+      const editorControls = useMemo<GameMenuControls>(
+        () => ({
+          ...controls,
+          editor: { mode: 'edit', modeDisabled: false, onModeChange, onBack: vi.fn(), onNavigate: navigate },
+        }),
+        [navigate],
+      );
+      useGameMenuControls(editorControls);
+      const location = useLocation();
+      return <output data-testid="editor-location">{location.pathname + location.search}</output>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <EditorControls />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+
+    expect(workerHooks.observed).toHaveBeenLastCalledWith(owner ? [game] : admin ? [] : [{ id: game.id }]);
+    if (admin) expect(workerHooks.activity).toHaveBeenLastCalledWith([activityGame], 'user-1');
+    else expect(workerHooks.activity).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play' }));
+    expect(onModeChange).toHaveBeenCalledExactlyOnceWith('play');
+    fireEvent.click(screen.getByRole('button', { name: '1 agent working on this game' }));
+    if (viewer === 'collaborator') {
+      expect(screen.getByTestId('editor-location')).toHaveTextContent('/g/game-1?mode=edit');
+      const menu = screen.getByRole('dialog', { name: 'Menu' });
+      expect(within(menu).getByRole('heading', { name: 'Activity' })).toBeVisible();
+      expect(within(menu).getByRole('button', { name: /Forest backdrop/ })).toBeVisible();
+      expect(within(menu).queryByRole('link', { name: 'All activity' })).not.toBeInTheDocument();
+      fireEvent.click(within(menu).getByRole('button', { name: 'Back' }));
+      fireEvent.click(within(menu).getByRole('button', { name: 'Close menu' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Menu' }));
+      expect(within(menu).queryByRole('heading', { name: 'Activity' })).not.toBeInTheDocument();
+    } else {
+      expect(screen.getByTestId('editor-location')).toHaveTextContent('/all/activity?game=game-1');
+    }
+  });
+
+  it('hides the live mode bar behind game dialogs and restores it afterward', () => {
+    const controls: GameMenuControls = {
+      actions: [],
+      extras: [],
+      editor: { mode: 'play', modeDisabled: false, onModeChange: vi.fn(), onBack: vi.fn(), onNavigate: vi.fn() },
+    };
+    function GameControls() {
+      const { setPausePanelVisible } = useGameMenu();
+      useGameMenuControls(controls);
+      return (
+        <>
+          <button onClick={() => setPausePanelVisible(true)}>Open game dialog</button>
+          <button onClick={() => setPausePanelVisible(false)}>Close game dialog</button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=play']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <GameControls />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    expect(screen.getByRole('group', { name: 'Mode' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Open game dialog' }));
+    expect(screen.queryByRole('group', { name: 'Mode' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Close game dialog' }));
+    expect(screen.getByRole('group', { name: 'Mode' })).toBeVisible();
   });
 
   it('does not describe build progress while a creator is playing', () => {
@@ -776,6 +894,100 @@ describe('StudioMenu', () => {
     expect(onEdit).toHaveBeenCalledOnce();
     expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
     await waitFor(() => expect(trigger).toHaveFocus());
+  });
+
+  it('keeps the game iframe focused when an editor menu action starts arena play', async () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    function ArenaControls() {
+      const controls = useMemo(
+        () => ({
+          actions: [
+            {
+              id: 'play',
+              label: 'Play',
+              icon: 'play',
+              onSelect: () => screen.getByTitle('Game frame').focus(),
+            },
+          ],
+          extras: [],
+          editorGameId: 'game-1',
+        }),
+        [],
+      );
+      useGameMenuControls(controls);
+      return <iframe title="Game frame" />;
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <ArenaControls />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    const trigger = screen.getByRole('button', { name: 'Menu' });
+    await waitFor(() => expect(trigger).toHaveAttribute('data-game-play', 'true'));
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument();
+    expect(screen.getByTitle('Game frame')).toHaveFocus();
+  });
+
+  it('opens and closes the editor menu when the game requests a pause', async () => {
+    state.session = { data: { user: { id: 'user-1' } } };
+    function GamePauseRequest() {
+      const { setOpen } = useGameMenu();
+      const controls = useMemo(() => ({ actions: [], extras: [], editorGameId: 'game-1' }), []);
+      useGameMenuControls(controls);
+      return <button onClick={() => setOpen(true)}>Request pause</button>;
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <QueryClientProvider client={queryClient}>
+          <GameMenuProvider>
+            <StudioMenu />
+            <GamePauseRequest />
+          </GameMenuProvider>
+        </QueryClientProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Request pause' }));
+    expect(await screen.findByRole('dialog', { name: 'Menu' })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument());
+  });
+
+  it('keeps the game iframe focused when a pause action closes its panel', () => {
+    function PausePanel() {
+      const { setPausePanelVisible } = useGameMenu();
+      return (
+        <>
+          <iframe title="Game frame" />
+          <button onClick={() => setPausePanelVisible(true)}>Open pause</button>
+          <button
+            onClick={() => {
+              setPausePanelVisible(false);
+              screen.getByTitle('Game frame').focus();
+            }}
+          >
+            Play
+          </button>
+        </>
+      );
+    }
+    render(
+      <MemoryRouter initialEntries={['/g/game-1?mode=edit']}>
+        <GameMenuProvider>
+          <StudioMenu />
+          <PausePanel />
+        </GameMenuProvider>
+      </MemoryRouter>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Open pause' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(screen.getByTitle('Game frame')).toHaveFocus();
   });
 
   it('keeps an in-flight game extra mounted while the menu is folded', async () => {

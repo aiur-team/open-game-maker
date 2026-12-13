@@ -142,6 +142,7 @@ export function getScenerySource(gameId: string, branch = 'main', buildId?: stri
 export function getEditorScenes(gameId: string): Promise<{
   scenes: {
     id: string;
+    name?: string;
     rev: number;
     author: string;
     updatedAt: string;
@@ -156,6 +157,7 @@ export function getEditorScenes(gameId: string): Promise<{
 export type EditorScene = {
   rev: number;
   doc: SceneDoc;
+  name?: string;
   author: string | null;
   sprites: Record<string, { facings: Record<string, string> }>;
 };
@@ -168,9 +170,14 @@ export function getEditorScene(gameId: string, scene: string): Promise<EditorSce
 export function saveEditorScene(
   gameId: string,
   scene: string,
-  body: { baseRev: number; doc: SceneDoc; label?: string },
+  body: { baseRev: number; doc: SceneDoc; label?: string; createOnly?: true },
+  signal?: AbortSignal,
 ): Promise<{ rev: number; doc: SceneDoc; saved: boolean }> {
-  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, { method: 'POST', json: body });
+  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}/revisions`, {
+    method: 'POST',
+    json: body,
+    signal,
+  });
 }
 
 export function getFallbackPalette(gameId: string): Promise<FallbackPalette> {
@@ -241,7 +248,7 @@ export async function postTransaction(
     return await api<{ rev: number; inverseCommands?: EditorCommand[] }>(branchPath(gameId, branch, '/transactions'), {
       method: 'POST',
       json: body,
-      signal,
+      ...(signal ? { signal } : {}),
       headers: { 'x-ogm-asset-lock-recovery': 'snapshot-v1' },
     }).then(({ rev, inverseCommands }) => ({
       ok: true as const,
@@ -295,8 +302,13 @@ export function resetInstanceCount(
   gameId: string,
   branch: string,
   body: InstanceResetRequest,
+  signal?: AbortSignal,
 ): Promise<{ transaction: Transaction; doc: DesignDoc; inverseCommands: EditorCommand[] }> {
-  return api(branchPath(gameId, branch, '/editor/instance-count/reset'), { method: 'POST', json: body });
+  return api(branchPath(gameId, branch, '/editor/instance-count/reset'), {
+    method: 'POST',
+    json: body,
+    ...(signal ? { signal } : {}),
+  });
 }
 
 export function openTransactionStream(gameId: string, branch: string, after: number): EventSource {

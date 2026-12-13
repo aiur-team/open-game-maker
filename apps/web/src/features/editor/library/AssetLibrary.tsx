@@ -1,17 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
-import { useQuery } from '@tanstack/react-query';
-
 import type { EditorLibrary, EditorLibraryItem, GameManifest } from '@ogm/contracts/browser';
 
 import { Icon } from '../../../components/Icon';
 import { GlassButton, GlassInput, GlassPane, GlassSegmented } from '../../../components/glass';
-import { api } from '../../../lib/api/client';
 import {
   chooseBrowse,
   chooseGroup,
   choosePack,
   filterLibrary,
   finerChips,
+  LIBRARY_BROWSE_OPTIONS,
   tagChips,
   toggleChip,
   toggleTag,
@@ -19,6 +17,7 @@ import {
   type LibraryFilter,
   type SearchableLibraryItem,
 } from './library-filter';
+import { EMPTY_LIBRARY, libraryThumbUrl, useEditorLibrary } from './use-editor-library';
 import './asset-library.css';
 
 /** Where a piece was dropped or tapped, in page coordinates over the game; the map maker turns it into a cell. */
@@ -35,11 +34,6 @@ const GROUP_ICONS: Record<string, string> = {
   characters: 'person',
   effects: 'sparkle',
 };
-const BROWSE: { value: BrowseBy; label: string }[] = [
-  { value: 'type', label: 'Type' },
-  { value: 'set', label: 'Set' },
-  { value: 'tags', label: 'Tags' },
-];
 /** A press that moves this far is a drag, not a tap. */
 const DRAG_PX = 6;
 const GAP = 8;
@@ -49,30 +43,6 @@ const OVERSCAN_ROWS = 2;
 const SETTLE_MS = 120;
 /** Pictures already shown once appear at once when scrolled back to. */
 const shownPictures = new Set<string>();
-
-const EMPTY: EditorLibrary = { groups: [], packs: [], items: [] };
-
-/** The sheet sits on the edit page: an answer it cannot read hides the sheet instead of breaking the page. */
-function libraryOrEmpty(value: unknown): EditorLibrary {
-  const library = value as Partial<EditorLibrary> | null;
-  return library && [library.groups, library.packs, library.items].every(Array.isArray)
-    ? (library as EditorLibrary)
-    : EMPTY;
-}
-
-export function libraryThumbUrl(gameId: string, card: string): string {
-  return `/api/v1/games/${encodeURIComponent(gameId)}/editor/library/thumb?card=${encodeURIComponent(card)}`;
-}
-
-export function useEditorAssetLibrary(gameId: string, enabled = true) {
-  return useQuery({
-    queryKey: ['editor', 'library', gameId],
-    queryFn: () => api<unknown>(`/games/${encodeURIComponent(gameId)}/editor/library`).then(libraryOrEmpty),
-    enabled,
-    staleTime: 5 * 60_000,
-    retry: false,
-  });
-}
 
 /**
  * The map maker's asset library (Kevin's approved browse sheet, #1191 direction A): search, kind chips, finer chips and
@@ -89,7 +59,7 @@ export function AssetLibrary({
   /** Search is already open and hosted by the editor's picks sheet. */
   picks?: { query: string; palette?: GameManifest['palette']; onPickPrefab?(prefab: string): void };
 }) {
-  const library = useEditorAssetLibrary(gameId);
+  const library = useEditorLibrary(gameId);
   const [expanded, setOpen] = useState(false);
   const open = picks !== undefined || expanded;
   const [filter, setFilter] = useState<LibraryFilter>({ query: picks?.query ?? '' });
@@ -159,7 +129,7 @@ export function AssetLibrary({
 
   if (!picks && (!data || data.items.length === 0)) return null;
 
-  const libraryData = data ?? EMPTY;
+  const libraryData = data ?? EMPTY_LIBRARY;
 
   /** A drop counts only over the game, never over the sheet itself. */
   const overGame = (x: number, y: number) => {
@@ -193,7 +163,7 @@ export function AssetLibrary({
         <GlassSegmented
           label="Browse by"
           value={browse}
-          options={BROWSE}
+          options={LIBRARY_BROWSE_OPTIONS}
           onValueChange={(value) => setFilter(chooseBrowse(filter, value as BrowseBy))}
         />
       ) : null}

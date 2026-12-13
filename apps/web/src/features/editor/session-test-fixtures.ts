@@ -39,7 +39,7 @@ export function assetChoice(source: DesignDoc, id = 't1:music/track@1.0') {
   );
 }
 
-export function setup(results: TransactionPostResult[], authoritative = snapshot()) {
+export function setup(results: TransactionPostResult[], authoritative = snapshot(), liveEdit = false) {
   const postTransaction = vi.fn(async (body: TransactionBody) => {
     const result = results.shift() ?? { ok: true as const, rev: 99 };
     if (result.ok && result.inverseCommands === undefined && body.commands.some((command) => command.op === 'set')) {
@@ -54,6 +54,7 @@ export function setup(results: TransactionPostResult[], authoritative = snapshot
     leaseToken: 8,
     snapshot: snapshot(),
     retryDelayMs: 1,
+    liveEdit,
     api: { postTransaction, getSnapshot },
     applyDesign,
   });

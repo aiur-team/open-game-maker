@@ -4,7 +4,8 @@ import { Icon } from '../../../components/Icon';
 import { GlassDialog, GlassEditorStrip, GlassOrb, type GlassEditorStripItem } from '../../../components/glass';
 import { CatalogueIcon } from '../../../components/glass/CatalogueIcon';
 import { useEditorSceneStripItems } from '../scenes/useEditorSceneStripItems';
-import { AssetLibrary, libraryThumbUrl, useEditorAssetLibrary } from './AssetLibrary';
+import { AssetLibrary } from './AssetLibrary';
+import { libraryThumbUrl, useEditorLibrary } from './use-editor-library';
 
 const QUICK_ASSETS = 12;
 const EMPTY_CARDS: readonly EditorLibraryItem[] = [];
@@ -15,6 +16,10 @@ export function EditorAssetStrip({
   build,
   scenarios,
   scenesVisible,
+  sceneRevision,
+  preserveRun,
+  beforeOpenScene,
+  onOpenScene,
   assetsReady,
   palette,
   selectedPrefab,
@@ -28,6 +33,10 @@ export function EditorAssetStrip({
   build?: string;
   scenarios?: readonly string[];
   scenesVisible: boolean;
+  sceneRevision?: number;
+  preserveRun?: boolean;
+  beforeOpenScene?(): Promise<boolean>;
+  onOpenScene?(): void;
   assetsReady: boolean;
   palette?: GameManifest['palette'];
   selectedPrefab?: string;
@@ -36,7 +45,12 @@ export function EditorAssetStrip({
   onOpenPicks(query: string): void;
   onClosePicks(): void;
 }) {
-  const scenes = useEditorSceneStripItems(gameId, build, scenarios, scenesVisible);
+  const scenes = useEditorSceneStripItems(gameId, build, scenarios, scenesVisible, {
+    revision: sceneRevision,
+    preserveRun,
+    beforeOpen: beforeOpenScene,
+    onOpen: onOpenScene,
+  });
   // Backdrop entries apply scene settings from the Backdrops palette.
   const placeablePalette = useMemo(
     () =>
@@ -46,7 +60,7 @@ export function EditorAssetStrip({
   const placeable = placeablePalette?.items ?? [];
   // A game with four pictured palette items already fills the visible strip.
   const useLibrary = !onPickPrefab || placeable.filter((item) => item.thumbnail).length < 4;
-  const library = useEditorAssetLibrary(gameId, assetsReady && useLibrary);
+  const library = useEditorLibrary(gameId, assetsReady && useLibrary);
   const cards = library.data?.items ?? EMPTY_CARDS;
   const byId = useMemo(() => new Map(cards.map((card) => [card.id, card])), [cards]);
   const shownCards = new Set<string>();

@@ -1,0 +1,37 @@
+.ogm-glass-editor-mode {
+  display: inline-flex;
+}
+
+.ogm-glass-editor-mode > .ogm-glass-segmented {
+  gap: 2px;
+  padding: 3px;
+  background: var(--ogm-component-segment-mode-fill);
+}
+
+.ogm-glass-editor-mode > .ogm-glass-segmented > button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.ogm-glass-editor-mode > .ogm-glass-segmented > button[aria-pressed='true'] {
+  background: var(--ogm-component-segment-mode-gloss), var(--ogm-role-create);
+}
+
+.ogm-glass-editor-mode > .ogm-glass-segmented > button:first-child[aria-pressed='true'] {
+  background: var(--ogm-component-segment-mode-gloss), var(--ogm-role-go);
+}
+
+.ogm-glass-editor-mode > .ogm-glass-segmented svg {
+  width: 20px;
+  height: 20px;
+}
+
+.ogm-glass-editor-mode-compact > svg {
+  width: 18px;
+  height: 18px;
+}

@@ -129,6 +129,11 @@
 .ui-specimen.is-light {
   background: var(--ui-specimen-light);
 }
+
+.ui-demo-stack .ogm-editor-thumbnail {
+  inline-size: 64px;
+}
+
 .ui-demo-row {
   display: flex;
   flex-wrap: wrap;

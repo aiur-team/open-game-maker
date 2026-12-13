@@ -8,25 +8,20 @@ type ToolsProps = {
   tools: GameManifest['tools'];
   active: string;
   snap: SnapPrefs;
-  canUndo: boolean;
   canRedo: boolean;
   onTool(tool: string): void;
   onSnap(prefs: SnapPrefs): void;
-  onUndo(): void;
   onRedo(): void;
 };
 
-export function Tools({ tools, active, snap, canUndo, canRedo, onTool, onSnap, onUndo, onRedo }: ToolsProps) {
+export function Tools({ tools, active, snap, canRedo, onTool, onSnap, onRedo }: ToolsProps) {
   return (
-    <div className="editor-tools" aria-label="Tools">
+    <div className="editor-tools" aria-label="Additional tools">
       {tools.map((tool) => (
         <GlassButton size="sm" key={tool} pressed={tool === active} onClick={() => onTool(tool)}>
           {tool}
         </GlassButton>
       ))}
-      <GlassButton size="sm" disabled={!canUndo} onClick={onUndo}>
-        Undo
-      </GlassButton>
       <GlassButton size="sm" disabled={!canRedo} onClick={onRedo}>
         Redo
       </GlassButton>
