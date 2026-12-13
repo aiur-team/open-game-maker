@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MemoryRouter, Route, Routes } from 'react-router';
 
 import { NewGameScreen } from './NewGameScreen';
+import { ICONS } from '../../icons';
 import { authClient } from '../../lib/api/auth';
 
 // This screen test does not exercise authentication; ScopeChat otherwise mounts the real session atom.
@@ -161,6 +162,13 @@ describe('NewGameScreen', () => {
     expect(button('Adventure')).toHaveClass('ogm-glass-option', 'ogm-tone-info');
     expect(button('Shooter').querySelector('svg')).toHaveAttribute('viewBox', '0 0 256 256');
     expect(button('Shooter').querySelectorAll('circle')).toHaveLength(2);
+  });
+
+  it('renders the shared pencil for the RPG genre', () => {
+    renderScreen();
+
+    const pencil = new DOMParser().parseFromString(ICONS.edit!, 'text/html').querySelector('svg')!.outerHTML;
+    expect(button('RPG').querySelector('.ogm-option-icon svg')?.outerHTML).toBe(pencil);
   });
 
   it('reports an unavailable shared asset catalogue and retries it', async () => {
