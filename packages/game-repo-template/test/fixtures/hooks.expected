@@ -787,7 +787,24 @@ before_remove: |
         snapshot="$stage/dist"
         if cp -PR --preserve=mode dist "$snapshot" && build_output_safe "$snapshot" && production_hash="$(build_hash "$snapshot")"; then
           snapshot_result=passed
-          for file in manifest.json design/design.json achievements.json assets.lock.json; do
+          if [ "$build_manager" != npm ] && [ -f manifest.json ] && [ "$(realpath manifest.json)" = "$root/manifest.json" ]; then
+            # Keep source metadata and use only the gallery path emitted by the build.
+            node -e '
+              const fs = require("node:fs"), target = process.argv[1];
+              const read = (path) => {
+                const value = JSON.parse(fs.readFileSync(path, "utf8"));
+                if (!value || typeof value !== "object" || Array.isArray(value)) throw new Error("invalid manifest");
+                return value;
+              };
+              const source = read("manifest.json"), stat = fs.lstatSync(target, {throwIfNoEntry: false});
+              if (stat && !stat.isFile()) throw new Error("invalid built manifest");
+              const built = stat ? read(target) : {};
+              delete source.uiLibrary;
+              if (typeof built.uiLibrary === "string") source.uiLibrary = built.uiLibrary;
+              fs.writeFileSync(target, JSON.stringify(source, null, 2) + "\n", {flag: stat ? "w" : "wx"});
+            ' "$snapshot/manifest.json" || snapshot_result=failed
+          fi
+          for file in design/design.json achievements.json assets.lock.json; do
             if [ "$build_manager" = npm ] && [ "$file" != assets.lock.json ]; then continue; fi
             if [ -f "$file" ] && [ "$(realpath "$file")" = "$root/$file" ]; then
               mkdir -p "$snapshot/$(dirname "$file")" && cp -P "$file" "$snapshot/$file" || snapshot_result=failed

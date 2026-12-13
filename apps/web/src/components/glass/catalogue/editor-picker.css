@@ -1,4 +1,8 @@
 /* Editor sheet structure from CatEditorAnim.html and CatEditorMusic.html. */
+.ogm-glass-orb.ogm-editor-picker-back {
+  width: var(--ogm-pill-sm);
+  height: var(--ogm-pill-sm);
+}
 .ogm-editor-picker {
   display: flex;
   flex-direction: column;

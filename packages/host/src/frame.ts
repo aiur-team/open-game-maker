@@ -6,7 +6,7 @@ import type { InputProfile } from '@ogm/contracts/input-profile';
 import type { OfflineFrameIdentity } from '@ogm/iframe-bridge/offline';
 
 import { hostAudioOutput, type HostAudioOutputOptions } from './audio-output.js';
-import { bindControlSet } from './binding.js';
+import { bindControlSet, type PortablePad } from './binding.js';
 import { HostBridge, type HostFailure, type Role } from './bridge.js';
 import { HapticsController } from './haptics.js';
 import { GamepadPoller, type GamepadSystemButton, type GamepadSystemInput } from './gamepad.js';
@@ -85,6 +85,7 @@ export interface GameFrame {
   overlay: TouchOverlay;
   viewport: ViewportTracker;
   send<T extends HostType>(type: T, payload: HostPayload<T>): void;
+  sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined;
   request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown>;
   captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined>;
   restoreSave?(payload: HostPayload<'save.restore'>): Promise<HostPayload<'save.restore'>>;
@@ -94,7 +95,7 @@ export interface GameFrame {
   replayInput(frame: ActionFrame): void;
   project(x: number, y: number, prefab?: string): Promise<[number, number, number] | null>;
   pick(x: number, y: number): ReturnType<HostBridge['pick']>;
-  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void): () => void;
+  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void;
   setMode(mode: 'play' | 'edit'): void;
   setSettings(settings: Settings): void;
   /** Connect host-owned game audio held by `gateEntryAudio`. */
@@ -281,8 +282,15 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
         options.replay.maxEntries,
       )
     : undefined;
-  const sendBridgeMessage = bridge.send.bind(bridge) as (type: HostType, payload: HostToGame['payload']) => boolean;
   let arenaChanged = false;
+  const sendTracked = <T extends HostType>(type: T, payload: HostPayload<T>) => {
+    const id = bridge.sendTracked<HostType>(type, payload);
+    if (id !== undefined && type === 'editor.arena') {
+      arenaChanged = true;
+      recorder?.markNonReplayable();
+    }
+    return id;
+  };
   let pendingReplayInputs = 0;
   const replayInputWaiters = new Set<() => void>();
   const sendInputFrame = (frame: ActionFrame) => {
@@ -361,6 +369,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     },
   });
   let controlInputs: GameManifest['inputs'] | undefined;
+  let portablePad: PortablePad;
   let legacySelfControls = false;
   let frameMode = options.mode;
   let controlLayout = 'gameplay';
@@ -373,12 +382,14 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     if (!controlInputs) return;
     const controls = controlInputs.controls;
     const selected = controls && Object.hasOwn(controls, controlLayout) ? controls[controlLayout] : undefined;
-    if (!selected) return gamepads.setMapping(options.inputMapping?.gamepad, controlInputs.actions, contextChanged);
+    const rig = options.inputMapping?.gamepad;
+    if (!selected && !portablePad) return gamepads.setMapping(rig, controlInputs.actions, contextChanged);
     const { actions, mapping } = bindControlSet({
       set: selected,
       actions: controlInputs.actions,
       profile: activeProfile,
-      explicit: options.inputMapping?.gamepad,
+      explicit: rig,
+      portablePad,
     });
     gamepads.setMapping(mapping, actions, contextChanged, false);
   };
@@ -407,6 +418,7 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     legacySelfControls = legacyTouch === 'self';
     const normalizedManifest: GameManifest = { ...manifest, inputs };
     controlInputs = inputs;
+    portablePad = manifest.portable && 'pad' in manifest.portable ? manifest.portable.pad : undefined;
     updateGamepad();
     const sticks = Object.values(inputs.actions).filter((kind) => kind === 'stick').length;
     const touch = options.inputMapping?.touch ?? (sticks > 1 ? 'two-stick' : 'stick');
@@ -454,12 +466,10 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     inputProfile: () => activeProfile,
     overlay,
     viewport,
-    send<T extends HostType>(type: T, payload: HostPayload<T>) {
-      if (sendBridgeMessage(type, payload) && type === 'editor.arena') {
-        arenaChanged = true;
-        recorder?.markNonReplayable();
-      }
+    send: (type, payload) => {
+      sendTracked(type, payload);
     },
+    sendTracked,
     request: bridge.request.bind(bridge) as GameFrame['request'],
     captureStill: bridge.captureStill.bind(bridge),
     restoreSave: bridge.restoreSave.bind(bridge),
