@@ -65,7 +65,7 @@ describe('SignInScreen', { timeout: 10_000 }, () => {
     expect(await screen.findByLabelText('Email')).toHaveClass('ogm-glass-input');
     expect(container.querySelector('.auth-card')).toHaveClass('ogm-glass-pane');
     expect(screen.getByRole('button', { name: 'Send sign-in link' })).toHaveClass('ogm-glass-button', 'ogm-tone-go');
-    expect(screen.getByRole('button', { name: 'Use a passkey' })).toHaveClass('ogm-glass-button', 'ogm-tone-glass');
+    expect(screen.getByRole('button', { name: 'Use a passkey' })).toHaveClass('ogm-glass-button', 'ogm-tone-light');
   });
 
   it('builds Google sign-in and the passkey offer from the UI library (core #2423)', async () => {
