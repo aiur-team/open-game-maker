@@ -1,10 +1,10 @@
-import { renderHook } from '@testing-library/react';
+import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand } from '@ogm/contracts';
 
 import { hydrateDrafts, resetReviewDrafts, saveDraft, useDeckDraft, useReviewDraft } from './drafts';
-import { deckReducer, initialDeck, type DeckState } from './review';
+import type { ReviewVerdict } from './review';
 
 // #631: each vote is saved on the server as it is cast. A save that fails must not leave the server behind for good,
 // saves must land in the order they were cast, and votes coming back from the server must never overwrite a deck this
@@ -16,12 +16,15 @@ const KEY_URL = '/api/v1/games/g_1/review-drafts/cp_1%3A3';
 type Pending = { body: unknown; resolve: (response: Response) => void };
 let pending: Pending[] = [];
 
-function deckOf(...votes: Array<['v1' | 'v2' | 'v3', 'like' | 'dislike']>): DeckState {
-  return votes.reduce(
-    (deck, [optionId, verdict]) =>
-      deckReducer(deckReducer(deck, { type: 'judge', optionId, verdict }), { type: 'close-reason' }),
-    initialDeck(),
-  );
+function recordVote() {
+  const { result } = renderHook(() => useDeckDraft(command));
+  return (optionId: string, verdict: ReviewVerdict) => {
+    const dispatch = result.current[1];
+    act(() => {
+      dispatch({ type: 'judge', optionId, verdict });
+      dispatch({ type: 'close-reason' });
+    });
+  };
 }
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
@@ -48,8 +51,11 @@ afterEach(() => {
 
 describe('saving review drafts', () => {
   it('sends each save only after the one before it, in the order the votes were cast', async () => {
-    saveDraft('g_1', command, deckOf(['v1', 'like']));
-    saveDraft('g_1', command, deckOf(['v1', 'like'], ['v2', 'dislike']));
+    const vote = recordVote();
+    vote('v1', 'like');
+    saveDraft('g_1', command);
+    vote('v2', 'dislike');
+    saveDraft('g_1', command);
     await flush();
 
     expect(pending).toHaveLength(1);
@@ -70,14 +76,15 @@ describe('saving review drafts', () => {
   });
 
   it('sends the same deck again after a save failed', async () => {
-    const deck = deckOf(['v1', 'like']);
-    saveDraft('g_1', command, deck);
+    const vote = recordVote();
+    vote('v1', 'like');
+    saveDraft('g_1', command);
     await flush();
     pending[0]!.resolve(new Response(JSON.stringify({ error: 'down' }), { status: 503 }));
     await flush();
     await flush();
 
-    saveDraft('g_1', command, deck);
+    saveDraft('g_1', command);
     await flush();
     await flush();
 
@@ -86,8 +93,10 @@ describe('saving review drafts', () => {
   });
 
   it('saves nothing when the deck has not changed since the last save', async () => {
-    saveDraft('g_1', command, deckOf(['v1', 'like']));
-    saveDraft('g_1', command, deckOf(['v1', 'like']));
+    const vote = recordVote();
+    vote('v1', 'like');
+    saveDraft('g_1', command);
+    saveDraft('g_1', command);
     await flush();
 
     expect(pending).toHaveLength(1);

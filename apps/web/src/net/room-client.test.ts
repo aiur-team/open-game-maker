@@ -104,6 +104,47 @@ describe('RoomClient', () => {
     expect(store.getState().matchPause).toBeUndefined();
   });
 
+  it('exposes connected lobby seats before start and keeps the game in control after start', async () => {
+    const room = new FakeRoom();
+    const store = createRoomStore();
+    const client = new RoomClient({ roomsUrl: 'ws://rooms.test', store, clientFactory: () => new FakeClient(room) });
+    await client.join({ roomId: 'room-1', grant: 'secret-grant', pin, expiresAt: Date.now() + 120_000 });
+    const seats = [
+      {
+        seat: 0,
+        userId: 'owner-1',
+        name: 'Kevin',
+        team: 0,
+        connected: true,
+        ready: true,
+        forfeited: false,
+        spectator: false,
+      },
+    ];
+    const lobby = {
+      ...state,
+      phase: 'playing',
+      protocol: 2,
+      seats,
+      spectators: [],
+      epoch: '',
+      startAt: 0,
+      pausedAt: 0,
+      primarySeat: 0,
+      seed: 0,
+      rulesetHash: '',
+    };
+    room.emit('welcome', {
+      you: { userId: 'owner-1', playerIndex: 0, sessionId: 'session-1', seat: 0, spectator: false, team: 0 },
+      state: lobby,
+    });
+    expect(store.getState().matchLobby).toEqual({ seats, hasStarted: false });
+    room.emit('net.start', { epoch: 'epoch-1', mode: 'per-seat', startAt: 2_000, seed: 1, primarySeat: 0, seats });
+    expect(store.getState().matchLobby?.hasStarted).toBe(true);
+    room.onStateChange.emit(lobby);
+    expect(store.getState().matchLobby?.hasStarted).toBe(true);
+  });
+
   it.each([
     [{ code: 'BUILD_MISMATCH', expected: pin }, 'BUILD_MISMATCH'],
     [{ code: 'ROOM_FULL', max: 4 }, 'ROOM_FULL'],

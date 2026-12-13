@@ -87,6 +87,9 @@ export OGM_QA_PHONE_PERFORMANCE=$scratch/phone OGM_TEST_PHONE=$scratch/phone-cal
 printf '#!/usr/bin/env bash\necho app-routes >> "$OGM_TEST_ROUTES"\nexit "${OGM_TEST_RC_ROUTES:-0}"\n' > "$scratch/app-routes"
 chmod +x "$scratch/app-routes"
 export OGM_QA_APP_ROUTES=$scratch/app-routes OGM_TEST_ROUTES=$scratch/routes-calls
+printf '#!/usr/bin/env bash\necho rooms >> "$OGM_TEST_CALLS"\nexit "${OGM_TEST_RC_ROOMS:-0}"\n' > "$scratch/rooms"
+chmod +x "$scratch/rooms"
+export OGM_QA_ROOMS=$scratch/rooms
 attention=$scratch/attention
 
 # Bad usage.
@@ -143,6 +146,21 @@ set -e
 assert_eq 1 "$rc" 'a missing executor notification fails the deploy hook'
 assert_grep 'executor-notify' "$scratch/calls"
 assert_grep 'qa-executor-notify failed on' "$attention"
+rm -f "$attention"
+
+from=$to
+to=$(commit services/rooms/src/game-room.ts)
+: > "$scratch/calls"
+OGM_TEST_RC=0 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+assert_eq 1 "$(grep -cx rooms "$scratch/calls")" 'a room deploy runs the rooms check'
+assert_grep 'exit=0 qa-rooms-e2e' "$scratch/out"
+[[ ! -e $attention ]] || fail 'a passing rooms check woke the Executor'
+set +e
+OGM_TEST_RC=0 OGM_TEST_RC_ROOMS=1 "$hook" "$from" "$to" --repo "$stack" --attention "$attention" > "$scratch/out"
+rc=$?
+set -e
+assert_eq 1 "$rc" 'a failed rooms journey fails the deploy hook'
+assert_grep 'qa-rooms-e2e failed on' "$attention"
 rm -f "$attention"
 
 # Each New Game dependency triggers its smoke, and the daily run does so without a change.

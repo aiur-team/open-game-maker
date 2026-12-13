@@ -52,4 +52,4 @@ Every publish is a release. Creators can preview design changes on an editable c
 
 ## Handheld export
 
-Planned: handheld export is research, not a shipped publishing target. The proposed first target is a single game on a handheld device; broader device support comes later. Continue to apply asset rights checks to any future export.
+The Steam Deck installer opens the hosted OGM app and plays published releases. Downloadable game bundles for handhelds are a separate publishing target. Apply the asset rights checks to those bundles.

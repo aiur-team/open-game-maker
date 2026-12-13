@@ -16,6 +16,9 @@ export function GlassDialog({
   closeOnBackdrop,
   placement,
   role,
+  heading,
+  inline,
+  part,
   children,
 }: {
   inert?: boolean;
@@ -26,6 +29,9 @@ export function GlassDialog({
   closeOnBackdrop?: boolean;
   placement?: 'bottom';
   role?: 'dialog' | 'alertdialog';
+  heading?(titleId: string): ReactNode;
+  inline?: boolean;
+  part?: string;
   children?: ReactNode;
 }) {
   return (
@@ -43,6 +49,9 @@ export function GlassDialog({
       backdropClassName={['ogm-glass-scrim', backdropClassName].filter(Boolean).join(' ')}
       closeOnBackdrop={closeOnBackdrop}
       role={role}
+      heading={heading}
+      inline={inline}
+      part={part}
     >
       {children}
     </Dialog>
