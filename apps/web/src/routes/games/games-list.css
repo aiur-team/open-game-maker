@@ -39,6 +39,11 @@
   scroll-margin-top: var(--bar);
 }
 
+/* Coming soon: the art and logo show in grey; the Coming soon badge keeps its colour. */
+.game-cover[data-coming-soon] > :not(.game-new-badge) {
+  filter: grayscale(1);
+}
+
 /* Game card */
 .games-screen .game-tile {
   overflow: hidden;
@@ -225,6 +230,14 @@
 .games-screen .games-title-row h1 {
   flex: 1 1 auto;
   min-width: 0;
+}
+
+.games-screen .games-detail-logo {
+  display: block;
+  width: min(100%, 12rem);
+  height: 3rem;
+  object-fit: contain;
+  object-position: left center;
 }
 
 .games-screen .games-plays-pill {

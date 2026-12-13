@@ -18,6 +18,9 @@ export function GlassDialog({
   placement,
   role,
   renderHeading,
+  heading,
+  inline,
+  part,
   children,
 }: {
   inert?: boolean;
@@ -30,6 +33,9 @@ export function GlassDialog({
   placement?: 'bottom';
   role?: 'dialog' | 'alertdialog';
   renderHeading?(title: ReactNode, id: string): ReactNode;
+  heading?(titleId: string): ReactNode;
+  inline?: boolean;
+  part?: string;
   children?: ReactNode;
 }) {
   return (
@@ -49,6 +55,9 @@ export function GlassDialog({
       closeOnBackdrop={closeOnBackdrop}
       role={role}
       renderHeading={renderHeading}
+      heading={heading}
+      inline={inline}
+      part={part}
     >
       {children}
     </Dialog>

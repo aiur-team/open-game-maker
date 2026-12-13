@@ -77,6 +77,18 @@ it('marks a restricted coming soon game for its viewer', () => {
   const tile = screen.getByRole('button', { name: 'Soon: Coming soon' });
   expect(tile).toBeInTheDocument();
   expect(tile).not.toHaveAccessibleDescription();
+  // Kevin 2026-12-13: a coming-soon game's art shows desaturated so it reads as not yet playable.
+  expect(tile.querySelector('.game-cover')).toHaveAttribute('data-coming-soon');
+  rerender(
+    <Tile
+      game={{ ...game, releaseState: 'released' }}
+      selected={false}
+      tabIndex={0}
+      onClick={vi.fn()}
+      onFocus={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole('button').querySelector('.game-cover')).not.toHaveAttribute('data-coming-soon');
   rerender(
     <Tile game={{ ...game, canPlay: true }} selected={false} tabIndex={0} onClick={vi.fn()} onFocus={vi.fn()} />,
   );
@@ -238,4 +250,19 @@ it('keeps an embedded title accessible without drawing another title or logo', (
   expect(screen.getByRole('button', { name: 'Loki' })).toBeInTheDocument();
   expect(screen.queryByText('Loki')).toBeNull();
   expect(container.querySelector('.game-logo')).toBeNull();
+});
+
+it('keeps a new game accessible while its logo is pending or unavailable', () => {
+  const game = { id: 'g', ownerId: 'o', repo: null, title: 'Lantern Bay', createdAt: '' };
+  const props = { selected: false, tabIndex: 0, onClick: vi.fn(), onFocus: vi.fn() };
+  const { container, rerender } = render(<Tile game={{ ...game, logoStatus: 'pending' }} {...props} />);
+  expect(screen.getByRole('button', { name: 'Lantern Bay' })).toBeInTheDocument();
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+
+  rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoStatus: 'failed' }} {...props} />);
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+
+  rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoUrl: '/selected.png' }} {...props} />);
+  expect(container.querySelector('img.game-logo')).toHaveAttribute('src', '/selected.png');
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
 });

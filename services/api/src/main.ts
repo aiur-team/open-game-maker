@@ -131,6 +131,8 @@ const deps: AppDeps = {
     pcCoreRepo: env.OGM_CORE_PC_REPO ? parseRepositoryName(env.OGM_CORE_PC_REPO) : undefined,
     instanceOwnerId: env.OGM_INSTANCE_OWNER_ID,
     gamesRoot: env.OGM_GAMES_ROOT ?? join(env.OGM_DATA_DIR, '..', 'games'),
+    newGameLogoWorkspace: env.OGM_NEW_GAME_LOGO_WORKSPACE,
+    assetsRoot: env.OGM_ASSETS_ROOT,
     artifactReleaseGate: env.OGM_ARTIFACT_RELEASE_GATE === true,
     gameReleaseCheck: env.OGM_GAME_RELEASE_CHECK === true,
     requireGameGrants: env.OGM_REQUIRE_GAME_GRANTS !== false,

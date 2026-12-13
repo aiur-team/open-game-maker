@@ -3,7 +3,7 @@ import type { CSSProperties } from 'react';
 import { Icon } from '../../components/Icon';
 import { GlassTag } from '../../components/glass';
 import { gameTagColor } from '../../components/glass/game-tag-colors';
-import { Cover } from './Cover';
+import { Cover, hasCoverTitle } from './Cover';
 import { tiltHandlers } from './tilt';
 import { gameGenres, genreIcon, tagArtwork, type GameSummary, type JobView } from './types';
 
@@ -45,7 +45,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
         onFocus={onFocus}
         {...tiltHandlers}
       >
-        <span className="game-cover">
+        <span className="game-cover" data-coming-soon={comingSoon || undefined}>
           {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
           {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
           {unavailable && (
@@ -69,7 +69,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
             />
           )}
           <span className="game-tile-meta">
-            {!game.logoInArt && !game.logoUrl && (
+            {hasCoverTitle(game) && (
               <strong style={{ fontFamily: `'${game.showcase.font}', var(--display)`, color: game.showcase.color }}>
                 {game.title}
               </strong>
@@ -114,7 +114,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
       onFocus={onFocus}
       {...tiltHandlers}
     >
-      <span className="game-cover">
+      <span className="game-cover" data-coming-soon={comingSoon || undefined}>
         {game.demo && <GlassTag className="game-demo-pill">Demo</GlassTag>}
         {sharedCover ? <span data-cover-slot /> : <Cover game={game} eager={eager} />}
         {unavailable && (
@@ -138,7 +138,7 @@ export function Tile({ game, selected, tabIndex, onClick, onFocus, sharedCover, 
           />
         )}
         <span className="game-tile-meta">
-          {!game.logoInArt && !game.logoUrl && game.coverUrl && <strong>{game.title}</strong>}
+          {hasCoverTitle(game) && game.coverUrl && <strong>{game.title}</strong>}
           {tags.length > 0 && (
             <span className="game-tag-icons" aria-label={tags.join(', ')}>
               {tags.map((tag) => (

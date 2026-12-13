@@ -17,6 +17,10 @@ routes.get('/games/:gameId/build-order', async (c) => {
   const game = authorizedReviewGame(c);
   const deps = c.get('deps');
   if (game.ownerId !== principal.userId && !isReviewAdmin(deps, principal)) throw new HttpError(403, 'forbidden');
+  if (!game.githubOwner && !game.githubRepo) {
+    c.header('Cache-Control', 'no-store');
+    return c.json({ features: [] });
+  }
   return withDiscoveryLease(principal.userId, async () => {
     const tickets = await gameBuildOrderTickets(deps, game);
     const repository = `${game.githubOwner}/${game.githubRepo}`;

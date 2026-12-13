@@ -26,7 +26,8 @@ import { latestPublishedPrototypeRound, submitRound } from '../review-rounds/sto
 import { withArtifactMutation } from '../builds/artifact-lock.js';
 import { plannerRequest } from './new-game.js';
 import { newGameContext } from '../new-game/context.js';
-import { getAttachment, readBlob } from '../build-chat/attachments.js';
+import { gameLogoSelection } from '../new-game/logos.js';
+import { readBlob } from '../build-chat/attachments.js';
 import { admitPlannerChild, plannerChildStatus } from './planner-child.js';
 import { HttpError } from '../app/errors.js';
 import { AdmissionRefused } from '../jobs/admission.js';
@@ -214,6 +215,17 @@ async function processRequest(
         !(await verifyTicket(`${game.githubOwner}/${game.githubRepo}`, data.ticket, data.slug, !!repoGrant))
       )
         throw new Error('unauthorized');
+      if (data.kind === 'game-logo') {
+        const logo = await gameLogoSelection(deps, game);
+        const bytes = logo?.status === 'ready' && (await readBlob(deps.blobStore, logo.hash));
+        const result = bytes
+          ? { data: bytes.toString('base64') }
+          : logo
+            ? { status: logo.status === 'pending' ? 'pending' : 'failed' }
+            : null;
+        await response.writeFile(Buffer.from(JSON.stringify({ state: 'done', result })));
+        return;
+      }
       if (data.kind === 'planner-worker-context') {
         const repo = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
         const job = deps.db
@@ -287,16 +299,14 @@ async function processRequest(
           await response.writeFile(Buffer.from(JSON.stringify({ state: 'done', result: childResult })));
           return;
         }
-        const context = newGameContext(deps.db, deps.sqlite, requestId);
-        if (!context) throw new Error('unauthorized');
-        let result: unknown = context;
+        const access = await newGameContext(deps, requestId);
+        if (!access) throw new Error('unauthorized');
+        let result: unknown = access.context;
         if (data.kind === 'new-game-attachment') {
-          const attachment = context.attachments.find((item) => item.id === data.attachment);
-          const row = attachment && getAttachment(deps.sqlite, attachment.id);
-          const bytes = row && (await readBlob(deps.blobStore, row.blobHash));
-          if (!attachment || !bytes || !plannerRequest(deps.db, repo, Number(data.ticket), game.id))
+          const attachment = data.attachment && (await access.readAttachment(data.attachment));
+          if (!attachment || !plannerRequest(deps.db, repo, Number(data.ticket), game.id))
             throw new Error('unauthorized');
-          result = { id: attachment.id, data: Buffer.from(bytes).toString('base64') };
+          result = { id: data.attachment, data: attachment.bytes.toString('base64') };
         }
         await response.writeFile(Buffer.from(JSON.stringify({ state: 'done', result })));
         return;

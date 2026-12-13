@@ -20,10 +20,36 @@ pair: play
 - `CREDITS.md` with every required attribution.
 - No inspiration images, source maps or raw asset files.
 
+## Game UI galleries
+
+A game may declare a component gallery in `design/ui-library.json` with a `gallery` path, for example
+`design/ui/States.dc.html`. Keep the HTML and its dependencies together in a dedicated directory inside the game and
+outside Vite's public directory. A declared gallery requires both directories to be free of symbolic links. The build
+publishes the gallery under `ui-library/`, where anyone with access to the build can open it on demand.
+
+Record gallery media in `assets.lock.json` with matching bytes, credits, and redistributable in-game rights for a
+public audience. In managed `open-games` builds, `gm assets register` moves the original into blob storage. Copy each
+registered gallery asset from `$OGM_BLOB_ROOT/blobs/sha256/<sha256>` back to its locked path before Vite runs. Use the
+hash and path from `assets.lock.json` so a clean checkout produces the same gallery. Add the restored file paths to the
+game's `.gitignore` so the publish source-integrity check accepts the build. Set `--phase lazy:ui-gallery` when
+registering gallery-only assets so their generated copies stay out of gameplay startup.
+
+For a standalone fork, copy locked library assets from the staged asset directory into the gallery before each Vite build,
+including the test-mode build. Remove the temporary source copies when Vite finishes, even on failure, so the publish
+source-integrity check can pass. A gallery made with HTML and CSS alone needs no asset staging.
+
+Use relative URLs for local fonts and other dependencies, and keep media and JavaScript in separate files. The build
+warns and omits galleries with missing locked media, unverified media or content flagged by the game's static content
+security policy checks. It skips hidden files, Markdown and source maps, and fails if the declared gallery is missing
+or it finds a symbolic link. The artifact host generates compressed `.br` sidecars. Leave them out of the gallery
+source. Use mobile-safe assets and manually review the provenance of inline SVG and dynamically constructed content. Automated
+checks cover separate media files and recognizable data URLs. For a starter with registered assets, produce the asset
+manifest with `gm build assets` before running the template's Vite build.
+
 ## Releases
 
 Every publish is a release. Versions are Git branches with their own builds, so a creator can try an idea without touching what players see.
 
 ## Handheld export
 
-Planned: handheld export is research, not a shipped publishing target. The proposed first target is a single game on a handheld device; broader device support comes later. Continue to apply asset rights checks to any future export.
+The Steam Deck installer opens the hosted OGM app and plays published releases. Downloadable game bundles for handhelds are a separate publishing target. Apply the asset rights checks to those bundles.

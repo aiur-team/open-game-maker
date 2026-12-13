@@ -20,6 +20,7 @@ export const AudioDirection = z
 
 export const ScopeChoices = z
   .object({
+    title: z.string().trim().min(1).max(120).optional(),
     genre: shortText,
     vibe: shortText,
     family: shortText,

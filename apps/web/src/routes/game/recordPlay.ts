@@ -3,8 +3,7 @@ import { api } from '../../lib/api/client';
 // Serialize this client's writes so a slow earlier request cannot overtake a newer play.
 let pending: Promise<void> = Promise.resolve();
 
-export function recordPlay(gameId: string, signal?: AbortSignal): Promise<void> {
-  const playId = crypto.randomUUID();
+export function recordPlay(gameId: string, signal?: AbortSignal, playId: string = crypto.randomUUID()): Promise<void> {
   const result = pending.then(() => sendPlay(gameId, playId, signal));
   pending = result.catch(() => {});
   return result;

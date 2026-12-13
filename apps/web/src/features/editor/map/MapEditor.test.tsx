@@ -13,6 +13,7 @@ vi.mock('../api', () => ({
       layers: { floor: { kind: 'tiles', order: 0 }, decor: { kind: 'tiles', order: 1 } },
     },
     sprites: { stone: { facings: { E: '/stone.png' } } },
+    models: { model: '/model.glb' },
   }),
   saveEditorScene: vi.fn(),
 }));
@@ -49,6 +50,8 @@ it('builds the map maker chrome from the UI library', async () => {
   expect(container.querySelector('.map-tray')).toHaveClass('ogm-glass-pane');
   expect(screen.getByRole('button', { name: 'Select and move' })).toHaveAttribute('aria-pressed', 'true');
   expect(screen.getByRole('button', { name: 'Saved' })).not.toHaveClass('ogm-tone-go');
+  expect(screen.getByRole('option', { name: 'stone' })).toBeInTheDocument();
+  expect(screen.queryByRole('option', { name: 'model' })).not.toBeInTheDocument();
 
   fireEvent.click(screen.getByRole('button', { name: 'Layers' }));
   const layers = screen.getByRole('list', { name: 'Layers' });
