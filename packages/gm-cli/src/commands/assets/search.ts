@@ -7,10 +7,13 @@ import {
   CATALOG_RIGHTS,
   CatalogSearchBusyError,
   familyFor,
+  formatCatalogRow,
   formatRow,
   packOf,
+  readToolsPack,
   searchCatalogue,
   setFor,
+  TOOLS_PACK,
   withFullCatalogSearchLock,
   type CatalogKind,
   type CatalogRightsFilter,
@@ -28,12 +31,12 @@ function reportBusySearch(error: unknown): never {
   throw error;
 }
 
-/** Packs listed in catalog.json; zero (or no file) keeps the card search, as before. */
-function catalogPackCount(root: string): number {
+/** An installed tools pack can supply the first pack in an otherwise empty catalogue. */
+async function hasSearchCatalogue(root: string): Promise<boolean> {
   const file = join(root, 'catalog.json');
-  if (!existsSync(file)) return 0;
-  const parsed = JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown };
-  return Array.isArray(parsed.packs) ? parsed.packs.length : 0;
+  if (!existsSync(file)) return false;
+  const parsed = JSON.parse(readFileSync(file, 'utf8')) as { packs?: unknown } | null;
+  return Array.isArray(parsed?.packs) && (parsed.packs.length > 0 || (await readToolsPack(root)) !== undefined);
 }
 
 /** The game's style family and compatibility sets inferred from `./assets.lock.json`. */
@@ -139,10 +142,24 @@ export const command: GmCommand = {
       );
     }
     let scope: ResolvedAssetScope | undefined;
-    if (savedScope && !anyScope && !allowed) scope = resolveAssetScope(savedScope, catalogScopePacks(assetsRoot));
+    let toolScope: ResolvedAssetScope | undefined;
+    if (savedScope && !anyScope && !allowed) {
+      const packs = await catalogScopePacks(assetsRoot);
+      scope = resolveAssetScope(savedScope, packs);
+      // Art-pack inclusions do not prevent discovering tools. Explicit tool selections and exclusions still win.
+      const included = savedScope.include;
+      const hasInclusions = Object.values(included).some((ids) => ids.length > 0);
+      const selectedTools =
+        included.packs.includes(TOOLS_PACK) || included.subpacks.some((id) => id.startsWith(`${TOOLS_PACK}/`));
+      const discoveryScope =
+        hasInclusions && !selectedTools
+          ? { ...savedScope, include: { ...included, packs: [...included.packs, TOOLS_PACK] } }
+          : savedScope;
+      toolScope = resolveAssetScope(discoveryScope, packs);
+    }
     if (savedScope && anyScope)
       ctx.emit('assets.scope_exception', { game: place?.slug, reason, query: args.join(' ') });
-    const lock = lockContext(typeof flags.game === 'string' && place ? place.folder : ctx.cwd);
+    const lock = lockContext(place?.folder ?? ctx.cwd);
     const gameFamily = lock?.family;
     // `--family` picks another family for a lineup; leaving the game's family still needs a logged reason.
     const leaves = gameFamily !== undefined && (anyFamily || (q.family !== undefined && q.family !== gameFamily));
@@ -152,9 +169,9 @@ export const command: GmCommand = {
         `gm assets search <words> --family ${q.family} --reason "<why>"`,
       );
     }
-    if (lock && gameFamily && !anyFamily && !q.family) {
+    if (lock && gameFamily && !leaves) {
       q.gameFamily = gameFamily;
-      if (lock.sets.length > 0) {
+      if (!q.family && lock.sets.length > 0) {
         q.gameSets = lock.sets;
         q.gamePacks = lock.packs;
       }
@@ -165,7 +182,6 @@ export const command: GmCommand = {
       q.gameFamily = undefined;
       q.gameSets = undefined;
       q.gamePacks = undefined;
-      scope = undefined;
     }
     if (leaves) ctx.emit('assets.family_exception', { family: gameFamily, reason, query: args.join(' ') });
     // The catalogue and CLI share one index and ordering; a game lock is a filter on those results.
@@ -195,7 +211,7 @@ export const command: GmCommand = {
       ...(typeof flags.rights === 'string' ? { rightsFilter: flags.rights as CatalogRightsFilter } : {}),
       ...(flags['ai-generated'] === true ? { aiGenerated: true } : q.excludeAiGenerated ? { aiGenerated: false } : {}),
     };
-    if (catalogQuery && catalogPackCount(assetsRoot)) {
+    if (catalogQuery && (await hasSearchCatalogue(assetsRoot))) {
       const query = {
         words: args.join(' '),
         kind: q.kind as CatalogKind | undefined,
@@ -208,25 +224,22 @@ export const command: GmCommand = {
         allowedPacks: allowed ? [...allowedPacks].sort() : undefined,
         excludedIds: allowed ? [...excluded].sort() : undefined,
         scope,
+        toolScope,
       };
       // A persisted snapshot: rebuilding the full projection per call took a minute on the real library (#1771).
       const matches: Record<string, number> = {};
       const hits = (
         await searchCatalogue(assetsRoot, query, offset + ctx.limit, matches).catch(reportBusySearch)
       ).slice(offset);
-      for (const { asset: hit, card } of hits) {
-        if (ctx.json) printJson(ctx, card ?? hit);
-        else
-          ctx.out(
-            card ? formatRow(card) : `${hit.id}  ${hit.kind}  ${hit.title}${hit.aiGenerated ? '  [AI-generated]' : ''}`,
-          );
+      for (const hit of hits) {
+        if (ctx.json) printJson(ctx, hit.card ?? hit.asset);
+        else ctx.out(formatCatalogRow(hit));
       }
       if (!hits.length && !ctx.json && offset === 0)
         ctx.err('no hits. Try: fewer words, --include-draft, or gm assets facets');
       const line = worded && !ctx.json ? matchSummary(matches, offset, hits.length) : undefined;
       if (line) ctx.err(line);
-      // Tools rank below a pack's same-named assets ("snow" has hundreds of models), so name the matching tools
-      // under every worded search; agents look here before building from scratch (#1617).
+      // A crowded first page can hide matching tools below same-named pack assets (#1617).
       if (
         worded &&
         !ctx.json &&
@@ -236,8 +249,7 @@ export const command: GmCommand = {
         !hits.some(({ asset }) => asset.kind === 'tool')
       ) {
         const tools = await searchCatalogue(assetsRoot, { ...query, kind: 'tool' }, 3).catch(reportBusySearch);
-        for (const { asset, card } of tools)
-          if (asset.cardType !== 'collection') ctx.err(`tool: ${card ? formatRow(card) : asset.id}`);
+        for (const hit of tools) if (hit.asset.cardType !== 'collection') ctx.err(`tool: ${formatCatalogRow(hit)}`);
       }
       ctx.emit('assets.search', { args, flags: { ...flags, help: undefined }, hits: hits.length });
       return EXIT.ok;
@@ -252,6 +264,13 @@ export const command: GmCommand = {
       }
       if (flags.rights)
         throw new UsageError('--rights requires an ordinary catalogue search', 'gm assets search --rights cc0');
+      const catalogueOnly = ['pack', 'style', 'license', 'tag'].find((name) => flags[name] !== undefined);
+      const unsupported = catalogueOnly ?? (flags['ai-generated'] === true ? 'ai-generated' : undefined);
+      if (unsupported)
+        throw new UsageError(
+          `--${unsupported} requires an ordinary catalogue search`,
+          `gm assets search <words> --${unsupported}${unsupported === 'ai-generated' ? '' : ' <value>'}`,
+        );
       if (allUses)
         throw new UsageError(
           '--use all requires an ordinary catalogue search (no specialist card filters)',
@@ -271,6 +290,7 @@ export const command: GmCommand = {
               .filter((card): card is ResolvedCard => card !== undefined && packOf(card.id) === ATLAS_PACK)
           : undefined;
       const inScope = scope ? assetScopeMatcher(scope) : () => true;
+      const inToolScope = toolScope ? assetScopeMatcher(toolScope) : inScope;
       const want = offset + ctx.limit;
       const atlasHits = allowedAtlas
         ? search({ ...index, cards: allowedAtlas.filter((card) => !excluded.has(card.id)) }, { ...q, limit: want })
@@ -284,7 +304,7 @@ export const command: GmCommand = {
             (card) =>
               !card.id.startsWith(atlasSubjectPrefix) &&
               !excluded.has(card.id) &&
-              inScope(card.id) &&
+              (card.card_type === 'asset' && card.kind === 'tool' ? inToolScope(card.id) : inScope(card.id)) &&
               (!allowed || allowed.has(card.id) || allowedPacks.has(packOf(card.id) ?? '')),
           ),
         },

@@ -49,7 +49,7 @@ function ready(id = 'ready-1', portable?: unknown): Envelope<'ready', unknown> {
 function harness(
   role: () => 'owner' | 'editor' | 'player' | 'watcher',
   options: Partial<
-    Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'ownedData' | 'readyTimeoutMs'>
+    Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'onTextEntry' | 'ownedData' | 'readyTimeoutMs'>
   > = {},
   captureUnavailable = false,
   captureResponse?: unknown,
@@ -86,6 +86,14 @@ function harness(
               }
             : { ...(captureResponse as object), replyTo: message.id }
         ) as R;
+      if (message.t === 'lifecycle.suspend')
+        return (captureResponse ?? {
+          v: 1,
+          id: 'suspend-1',
+          t: 'lifecycle.suspend.ack',
+          payload: {},
+          replyTo: message.id,
+        }) as R;
       if (message.t === 'report.capture')
         return {
           v: 1,
@@ -161,6 +169,37 @@ function harness(
 }
 
 afterEach(() => vi.useRealTimers());
+
+it('replies to a startup text-entry request immediately and resumes waiting for ready', () => {
+  vi.useFakeTimers();
+  const onTextEntry = vi.fn<NonNullable<HostBridgeOptions['onTextEntry']>>();
+  const onFatal = vi.fn();
+  const { bridge, inbound, sent } = harness(() => 'owner', { onTextEntry, onFatal, readyTimeoutMs: 10 });
+  const pause = vi.fn();
+  bridge.on('host.pause', pause);
+  const request = { v: 1, id: 'name', t: 'host.textEntry.open', payload: { kind: 'name', maxLength: 12 } };
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledWith({ kind: 'name', maxLength: 12 }, expect.any(Function));
+  inbound({ v: 1, id: 'pause-during-entry', t: 'host.pause', payload: {} });
+  expect(pause).not.toHaveBeenCalled();
+
+  vi.advanceTimersByTime(60_000);
+  expect(onFatal).not.toHaveBeenCalled();
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledOnce();
+  onTextEntry.mock.calls[0]![1]('KEV');
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledOnce();
+  const replies = sent.filter((envelope) => envelope.t === 'host.textEntry.result');
+  const result = expect.objectContaining({ replyTo: 'name', payload: { value: 'KEV' } });
+  expect(replies).toEqual([result, result]);
+  inbound({ v: 1, id: 'pause-after-entry', t: 'host.pause', payload: {} });
+  expect(pause).toHaveBeenCalledOnce();
+
+  vi.advanceTimersByTime(10);
+  expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+  bridge.close();
+});
 
 describe('HostBridge', () => {
   it.each([false, true])(
@@ -468,6 +507,36 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
+  it('waits for the matching suspend acknowledgement within the portable flush budget', async () => {
+    const { bridge, inbound, requests, requestTimeouts } = harness(() => 'player');
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).resolves.toBeUndefined();
+      expect(requests.at(-1)).toMatchObject({ t: 'lifecycle.suspend', payload: {} });
+      expect(requestTimeouts.at(-1)).toBe(250);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  it('rejects an acknowledgement for a different suspend request', async () => {
+    const { bridge, inbound } = harness(() => 'player', {}, false, {
+      v: 1,
+      id: 'other-ack',
+      replyTo: 'another-request',
+      t: 'lifecycle.suspend.ack',
+      payload: {},
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).rejects.toThrow('Suspend was not acknowledged');
+    } finally {
+      bridge.close();
+    }
+  });
+
   it('requests a screenshot from the running game', async () => {
     const { bridge, inbound, requests } = harness(() => 'player');
     inbound(ready());
@@ -509,6 +578,31 @@ describe('HostBridge', () => {
     await bridge.whenReady;
     await expect(bridge.captureSave()).rejects.toThrow('The game could not communicate with the app.');
     bridge.close();
+  });
+
+  it('fails private startup safely while a text-entry request is open', async () => {
+    const onTextEntry = vi.fn();
+    const onFatal = vi.fn();
+    const { bridge, inbound } = harness(() => 'player', { ownedData: true, onTextEntry, onFatal });
+    const onError = vi.fn();
+    bridge.onError(onError);
+    try {
+      inbound({ v: 1, id: 'name', t: 'host.textEntry.open', payload: { kind: 'name', maxLength: 12 } });
+      expect(onTextEntry).toHaveBeenCalledOnce();
+      inbound({
+        v: 1,
+        id: 'error-1',
+        t: 'error',
+        payload: { code: 'boot_failed', message: 'synthetic game error detail' },
+      });
+
+      const failure = { code: 'owned-data-frame', message: 'The game could not communicate with the app.' };
+      expect(onFatal).toHaveBeenCalledExactlyOnceWith(failure);
+      expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+      await expect(bridge.whenReady).rejects.toThrow('closed');
+    } finally {
+      bridge.close();
+    }
   });
 
   it.each([false, true])('filters saved thumbnails only in private play (%s)', async (ownedData) => {

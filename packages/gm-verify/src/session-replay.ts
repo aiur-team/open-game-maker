@@ -15,6 +15,7 @@ export async function replaySessionBuild(
   options: { dist: string; software?: boolean },
 ): Promise<SessionReplayResult> {
   const replay = parseReplay(input);
+  if (!replay.meta.replayable) throw new Error('replay is marked non-replayable');
   const server = await serveStatic(options.dist, { game: true });
   const shell = await serveStatic(fileURLToPath(new URL('./shell/', import.meta.url)));
   let browser: Awaited<ReturnType<typeof launch>> | undefined;
