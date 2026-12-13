@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { once } from 'node:events';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { main } from '../src/index.js';
@@ -66,6 +67,26 @@ describe('games-host server', () => {
       expect(policy).toMatch(new RegExp(`${directive} 'self' https://games\\.example\\.test:10000`, 'u'));
     }
     expect(policy).not.toMatch(/'self'(?! https:\/\/games\.example\.test:10000)/u);
+  });
+
+  it('leaves draft storage fallbacks configurable for the Mini realm', async () => {
+    const script = await app().request(`/d/demo/b1/${'a'.repeat(43)}/__ogm_preview_bootstrap.js`);
+    expect(script.status).toBe(200);
+    const frame = { fetch: vi.fn() };
+    runInNewContext(await script.text(), { window: frame, navigator: {} });
+
+    const storage = Reflect.get(frame, 'localStorage');
+    storage.setItem('player', 'test');
+    expect(storage.getItem('player')).toBe('test');
+    expect(Reflect.get(frame, 'caches')).toBeUndefined();
+    expect(Reflect.get(frame, 'indexedDB')).toBeUndefined();
+    for (const name of ['localStorage', 'caches', 'indexedDB']) {
+      const get = () => {
+        throw new TypeError(`mini subset: ${name} is not available`);
+      };
+      Object.defineProperty(frame, name, { get });
+      expect(() => Reflect.get(frame, name)).toThrow(name);
+    }
   });
 
   // The /audio-debug page compares a game-like (CSP-sandboxed, opaque-origin) frame with an open one on the phone; the
