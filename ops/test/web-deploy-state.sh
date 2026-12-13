@@ -130,9 +130,9 @@ if [[ "$contender_status" != 124 && "$contender_status" != 75 ]]; then
 fi
 expect_status 75 locked web_deploy_allowed nightly "$new"
 
-scenario preview_lock
-exec {preview_lock}>>"$OGM_EXECUTOR_DIR/.web-deploy.lock"
-flock "$preview_lock"
+scenario publish_lock
+exec {publish_lock}>>"$OGM_EXECUTOR_DIR/.web-deploy.lock"
+flock "$publish_lock"
 export REAL_FLOCK
 REAL_FLOCK=$(command -v flock)
 cat > "$scratch/bin/flock" <<'FLOCK'
@@ -145,7 +145,7 @@ chmod +x "$scratch/bin/flock"
 hash -r
 export SLEEP_SIGNAL="$scratch/ready"
 (
-  exec {preview_lock}>&-
+  exec {publish_lock}>&-
   source "$root/apps/web/tools/deploy-lib.sh"
   source "$root/apps/web/tools/deploy-state.sh"
   web_deploy_lock nightly
@@ -153,7 +153,7 @@ export SLEEP_SIGNAL="$scratch/ready"
 ) &
 nightly_pid=$!
 IFS= read -r -t 10 <&"$ready"
-"$REAL_FLOCK" -u "$preview_lock"
+"$REAL_FLOCK" -u "$publish_lock"
 wait "$nightly_pid"
 rm "$scratch/bin/flock"
 hash -r
@@ -199,5 +199,14 @@ alternate_dir="$scratch/other-executor"
 expect_status 1 env OGM_EXECUTOR_DIR="$alternate_dir" bash "$checkout/apps/web/tools/deploy.sh"
 expect_status 1 env OGM_EXECUTOR_DIR="$alternate_dir" bash "$checkout/apps/web/tools/deploy.sh" --nightly "$head"
 [[ ! -e "$BUILD_CALLS" && ! -e "$alternate_dir" ]]
+
+# A stale preview override must not make production try to acquire its publish lock twice.
+export OGM_WEB_DEPLOY_LOCK="$OGM_EXECUTOR_DIR/.web-deploy.lock"
+expect_status 99 timeout 3 bash "$checkout/apps/web/tools/deploy.sh"
+[[ $(wc -l < "$BUILD_CALLS") == 1 ]]
+
+# Staging uses its checkout lock and reaches the build even while the publisher lock is held.
+locked expect_status 99 timeout 3 bash "$checkout/apps/web/tools/deploy.sh" --stage "$scratch/staged"
+[[ $(wc -l < "$BUILD_CALLS") == 2 ]]
 
 printf 'web deploy state checks passed\n'

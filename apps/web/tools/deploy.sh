@@ -40,6 +40,13 @@ if [[ "$DRY_RUN" == false && -z "$STAGE_DIR" ]]; then
   if ((status == 75)); then exit 0; fi
   if ((status != 0)); then exit "$status"; fi
 fi
+
+# Staging and publishing share generated directories when they use the same checkout.
+# The publisher acquires its separate, host-wide lock above before reaching this point.
+checkout_git_dir=$(git -C "$ROOT" rev-parse --absolute-git-dir)
+exec {deploy_lock_fd}>>"$checkout_git_dir/ogm-web-deploy.lock"
+flock -w 3600 "$deploy_lock_fd"
+
 DEPLOY_STARTED="$(date +%s)"
 DEPLOY_DIR="$(mktemp -d)"
 PREVIEW_PID=''
@@ -181,8 +188,10 @@ else
   fi
 fi
 # The short version tags telemetry; API calls identify the same build with the full marker SHA.
+WEB_PREVIEW=0
+if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then WEB_PREVIEW=1; fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
-  VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" \
+  VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" VITE_WEB_PREVIEW="$WEB_PREVIEW" \
   pnpm --dir "$ROOT/apps/web" exec vite build; then
   record_check web-build passed
 else

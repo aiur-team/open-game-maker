@@ -3,6 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { HostBridge } from './bridge.js';
 import { createGameFrame, type GameFrameOptions } from './frame.js';
 import { GamepadPoller } from './gamepad.js';
+import { profileById } from './input-profile.js';
 
 afterEach(() => {
   document.body.replaceChildren();
@@ -10,7 +11,9 @@ afterEach(() => {
 });
 
 /** A phone-sized frame whose game declares a stick and three buttons, as Dusk Helm's does. */
-function phoneFrame(inputMapping?: GameFrameOptions['inputMapping']) {
+function phoneFrame(
+  options: Partial<Pick<GameFrameOptions, 'capabilities' | 'inputMapping' | 'inputProfile' | 'onSystemButton'>> = {},
+) {
   vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(pointer: coarse)' }));
   const container = document.createElement('div');
   document.body.append(container);
@@ -26,7 +29,7 @@ function phoneFrame(inputMapping?: GameFrameOptions['inputMapping']) {
     playerIndex: 0,
     capabilities: [],
     role: () => 'owner',
-    ...(inputMapping ? { inputMapping } : {}),
+    ...options,
   });
   const ready = on.mock.calls.find(([type]) => type === 'ready')?.[1] as (payload: unknown) => void;
   on.mockRestore();
@@ -46,6 +49,58 @@ function phoneFrame(inputMapping?: GameFrameOptions['inputMapping']) {
 const manifest = {
   inputs: { actions: { move: 'stick', attack: 'button', use: 'button', cast: 'button', block: 'button' } },
 };
+
+it('uses the first D-pad press on a detected controller and resets the profile after disconnect', () => {
+  const buttons = Array.from({ length: 17 }, (_, index) => ({
+    pressed: index === 12,
+    touched: index === 12,
+    value: Number(index === 12),
+  }));
+  const deck = {
+    index: 0,
+    id: 'Steam Deck (STANDARD GAMEPAD Vendor: 28de Product: 11ff)',
+    connected: true,
+    axes: [0, 0, 0, 0],
+    buttons,
+  };
+  let pads = [deck];
+  vi.stubGlobal('navigator', { getGamepads: () => pads });
+  const { frame, game } = phoneFrame();
+  try {
+    game('ready', { protocol: 1, manifest, marks: [] });
+    const onFrame = vi.fn();
+    frame.gamepads.onFrame(onFrame);
+    expect(frame.inputProfile().id).toBe('generic-standard');
+    frame.gamepads.poll(0);
+    expect(frame.inputProfile().id).toBe('steam-deck');
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        actions: expect.objectContaining({ move: { x: 0, y: -1 } }),
+      }),
+    );
+    pads = [];
+    frame.gamepads.poll(16);
+    expect(frame.inputProfile().id).toBe('generic-standard');
+  } finally {
+    frame.dispose();
+  }
+});
+
+it('uses the shipped Miyoo profile dedicated Menu as another host Pause input', () => {
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 }));
+  const pad = { index: 0, id: 'miyoo-fixture', connected: true, axes: [0, 0, 0, 0], buttons };
+  vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+  const onSystemButton = vi.fn();
+  const { frame } = phoneFrame({ inputProfile: profileById('miyoo-mini-flip')!, onSystemButton });
+  try {
+    buttons[16] = { pressed: true, touched: true, value: 1 };
+    frame.gamepads.poll(16);
+    frame.gamepads.poll(32);
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'menu' });
+  } finally {
+    frame.dispose();
+  }
+});
 
 it('keeps legacy self controls from acquiring a second host overlay', () => {
   const { frame, game, layer } = phoneFrame();
@@ -200,7 +255,12 @@ it('switches named control sets and releases a held action when the context chan
   );
   expect(layer.querySelector('[data-action="attack"]')).toBeNull();
   expect(layer.querySelector('[data-action="talk"] [data-icon="use"]')).not.toBeNull();
-  expect(mappings).toHaveBeenLastCalledWith({ talk: 'south' }, { move: 'stick', talk: 'button' }, true);
+  expect(mappings).toHaveBeenLastCalledWith(
+    { move: 'leftStick', talk: 'south' },
+    { move: 'stick', talk: 'button' },
+    true,
+    false,
+  );
   mappings.mockRestore();
   frame.dispose();
 });
@@ -229,9 +289,10 @@ it('maps a named menu confirm and back to the south and east buttons', () => {
   });
   game('host.controls', { layout: 'menu' });
   expect(mappings).toHaveBeenLastCalledWith(
-    { confirm: 'south', back: 'east' },
+    { move: 'leftStick', confirm: 'south', back: 'east' },
     { move: 'stick', confirm: 'button', back: 'button' },
     true,
+    false,
   );
   mappings.mockRestore();
   frame.dispose();
@@ -282,6 +343,7 @@ it('does not assign the same gamepad button to confirm and another action', () =
   expect(mappings).toHaveBeenLastCalledWith(
     { attack: 'west', interact: 'south' },
     { attack: 'button', interact: 'button' },
+    false,
     false,
   );
   frame.gamepads.poll(100);
@@ -440,8 +502,9 @@ it('binds a floating aim stick and its tap action on a gamepad', () => {
     marks: [],
   });
   expect(mappings).toHaveBeenLastCalledWith(
-    { attack: 'south' },
+    { move: 'leftStick', aim: 'rightStick', attack: 'south' },
     { move: 'stick', aim: 'stick', attack: 'button' },
+    false,
     false,
   );
   mappings.mockRestore();
@@ -461,7 +524,10 @@ it('shows the counts the game sends with its controls, greying a button at 0 (#2
   frame.dispose();
 });
 
-it('routes physical Start to the declared external pause action without a face-button collision', () => {
+it.each([
+  { route: 'the declared external pause action', hostOwnsPause: false },
+  { route: 'the host system handler', hostOwnsPause: true },
+])('routes physical Start to $route without a duplicate pause', ({ hostOwnsPause }) => {
   let pressed = 9;
   vi.stubGlobal('navigator', {
     ...navigator,
@@ -481,7 +547,8 @@ it('routes physical Start to the declared external pause action without a face-b
       },
     ],
   });
-  const { frame, game } = phoneFrame();
+  const onSystemButton = vi.fn();
+  const { frame, game } = phoneFrame({ onSystemButton, capabilities: hostOwnsPause ? ['host.pause'] : [] });
   const send = vi.spyOn(frame.bridge, 'send');
   game('ready', {
     protocol: 1,
@@ -497,15 +564,21 @@ it('routes physical Start to the declared external pause action without a face-b
     marks: [],
   });
   frame.gamepads.poll(100);
+  frame.gamepads.poll(125);
   expect(send).toHaveBeenLastCalledWith(
     'input.frame',
-    expect.objectContaining({ actions: { go: false, start: true } }),
+    expect.objectContaining({ actions: hostOwnsPause ? { go: false } : { go: false, start: true } }),
   );
+  if (hostOwnsPause) {
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'start' });
+  } else {
+    expect(onSystemButton).not.toHaveBeenCalled();
+  }
   pressed = 0;
   frame.gamepads.poll(200);
   expect(send).toHaveBeenLastCalledWith(
     'input.frame',
-    expect.objectContaining({ actions: { go: true, start: false } }),
+    expect.objectContaining({ actions: hostOwnsPause ? { go: true } : { go: true, start: false } }),
   );
   frame.dispose();
 });
@@ -573,7 +646,7 @@ it('uses external per-context gamepad bindings including analog axes without lea
 });
 
 it('accepts external gamepad mappings with unrelated input overrides', () => {
-  const { frame, game } = phoneFrame({ touch: 'tap' });
+  const { frame, game } = phoneFrame({ inputMapping: { touch: 'tap' } });
   expect(() =>
     game('ready', {
       protocol: 1,
@@ -604,7 +677,7 @@ it('keeps an external action on its declared binding when an override tries to u
       },
     ],
   });
-  const { frame, game } = phoneFrame({ gamepad: { fire: 'start' } });
+  const { frame, game } = phoneFrame({ inputMapping: { gamepad: { fire: 'start' } } });
   const send = vi.spyOn(frame.bridge, 'send');
   game('ready', {
     protocol: 1,
