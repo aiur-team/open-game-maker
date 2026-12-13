@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import type { MemberBudgetStatus, MemberJob, VoiceTarget } from '@ogm/contracts';
@@ -39,6 +39,8 @@ export function Chat({
   onAdmitted,
   onMessages,
   heading = true,
+  headerActions,
+  suspendLimitSheet = false,
   composerReading = 'inline',
   dictationTarget,
   conversationVoiceTarget,
@@ -51,6 +53,8 @@ export function Chat({
   onMessages?(jobId: string, messages: StreamedChatMessage[]): void;
   // The dock keeps its own header; the conversation modal already names the job, so it hides this one.
   heading?: boolean;
+  headerActions?: ReactNode;
+  suspendLimitSheet?: boolean;
   composerReading?: 'inline' | 'stacked';
   dictationTarget?: VoiceTarget;
   conversationVoiceTarget?: VoiceTarget;
@@ -211,7 +215,7 @@ export function Chat({
 
   const admissionStatus = (
     <>
-      {limit ? (
+      {limit && !suspendLimitSheet ? (
         <LimitReachedSheet
           resetsAt={limit.resetsAt}
           request={limit.text}
@@ -256,16 +260,20 @@ export function Chat({
             Back
           </GlassButton>
           <h3>{job?.plan.title ?? target.title}</h3>
+          {headerActions}
         </header>
       ) : null}
-      {job?.aiurIssueNumber != null && (
+      {(job?.aiurIssueNumber != null || (!heading && headerActions)) && (
         <div className="build-chat-tabs">
-          <GlassSegmented
-            label="Conversation"
-            value={tab}
-            options={CONVERSATION_TABS}
-            onValueChange={(value) => setTab(value as typeof tab)}
-          />
+          {job?.aiurIssueNumber != null && (
+            <GlassSegmented
+              label="Conversation"
+              value={tab}
+              options={CONVERSATION_TABS}
+              onValueChange={(value) => setTab(value as typeof tab)}
+            />
+          )}
+          {!heading && headerActions}
         </div>
       )}
       {paused && <p role="status">{paused}</p>}

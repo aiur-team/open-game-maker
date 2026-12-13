@@ -91,6 +91,7 @@ describe('pointing at an element', () => {
     ['ogm-glass-chat-step', 'ogm-glass-chat-step-dot', 'GlassChatStep'],
     ['ogm-glass-pane ogm-glass-empty-state', 'ogm-glass-empty-icon', 'GlassEmptyState'],
     ['ogm-glass-orb ogm-glass-reset', '', 'GlassControlReset'],
+    ['ogm-selection-dots', 'filled', 'GlassSelectionDots'],
   ])('points to the library component when its inner control is tapped (%s, %s)', (root, part, component) => {
     const element = document.createElement('div');
     element.className = root;

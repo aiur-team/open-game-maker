@@ -243,10 +243,8 @@ for (const viewport of [
           await peer.getByRole('button', { name: 'Add a passkey' }).tap();
           await expect(peer).not.toHaveURL(/\/signin/, { timeout: 120_000 });
           await completeNameSetup(peer);
-          await peer.evaluate((path) => {
-            history.pushState(null, '', path);
-            dispatchEvent(new PopStateEvent('popstate'));
-          }, invitePath);
+          await expect(peer).toHaveURL(new RegExp(`/g/${game.gameId}`), { timeout: 120_000 });
+          await peer.goto(invitePath, { waitUntil: 'domcontentloaded' });
           await expect(peer).toHaveURL(new RegExp(`/g/${game.gameId}`), { timeout: 120_000 });
           await expect(peer.getByText('Link expired or already used')).toHaveCount(0);
         } finally {

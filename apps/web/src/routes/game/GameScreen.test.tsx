@@ -12,6 +12,7 @@ import { enterComposerText } from '../../features/build-chat/composer.testing';
 import type { GameFrameController } from '../../features/editor/frame';
 import * as gamepad from '../../lib/input/gamepad';
 import { GamesScreen } from '../games/GamesScreen';
+import * as playRecording from './recordPlay';
 import { route as gameRoute } from './route';
 
 type MockFrameState = {
@@ -514,13 +515,11 @@ describe('GameScreen', () => {
     expect(screen.queryByRole('button', { name: 'Ask for a change' })).toBeNull();
   });
   it('does not record play when opening a nested screen', async () => {
-    const fetchSpy = vi.fn().mockResolvedValue(new Response('{}', { headers: { 'content-type': 'application/json' } }));
-    vi.stubGlobal('fetch', fetchSpy);
+    const recordPlay = vi.spyOn(playRecording, 'recordPlay').mockResolvedValue(undefined);
     renderGame('/g/game/versions');
     await screen.findByText('Versions');
     await waitFor(() => expect(editorApi.getGame).toHaveBeenCalled());
-    expect(fetchSpy).not.toHaveBeenCalledWith('/api/v1/games/game/play', expect.anything());
-    vi.unstubAllGlobals();
+    expect(recordPlay).not.toHaveBeenCalled();
   });
 
   it('keeps play-only users out of edit mode and disables edit actions', async () => {

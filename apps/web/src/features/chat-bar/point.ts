@@ -23,6 +23,7 @@ const NAMED = new Map([
   ['ogm-want-buttons', 'GlassWantButtons'],
   ['ogm-adjust-tile', 'GlassAdjustTile'],
   ['ogm-drill-tally', 'GlassDrillTally'],
+  ['ogm-selection-dots', 'GlassSelectionDots'],
   ['new-dots', 'GlassStepDots'],
   ['ogm-summary-row', 'GlassSummaryRow'],
   ['new-font-preview', 'GlassFontPreview'],

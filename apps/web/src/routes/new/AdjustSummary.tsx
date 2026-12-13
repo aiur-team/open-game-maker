@@ -21,19 +21,21 @@ const groups = [
 export function AdjustSummary({
   styles,
   selection,
+  assetPacks,
   allowAiGenerated,
   onEdit,
   onReady,
 }: {
   styles: StyleChoice[];
   selection: AdjustSelection;
+  assetPacks?: ReadonlyMap<string, string>;
   allowAiGenerated: boolean;
   onEdit(): void;
   onReady(ready: boolean): void;
 }) {
   const inventory = useQuery({
     queryKey: ['adjust-inventory', selection, styles, allowAiGenerated],
-    queryFn: ({ signal }) => loadAdjustInventory(selection, styles, allowAiGenerated, signal),
+    queryFn: ({ signal }) => loadAdjustInventory(selection, styles, allowAiGenerated, { signal, assetPacks }),
     retry: false,
   });
   const atlasChoice = atlasGroupChoice(selection, styles);

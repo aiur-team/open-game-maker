@@ -1,7 +1,7 @@
 .ogm-glass-composer {
-  --ogm-chat-card-fill: var(--card-fill, var(--ogm-component-card-fill));
-  --ogm-chat-card-fill-hi: var(--card-fill-hi, var(--ogm-component-card-fill-hi));
-  --ogm-chat-card-gloss: var(--card-gloss, var(--ogm-component-card-gloss));
+  --ogm-chat-card-fill: var(--card-fill, var(--ogm-glass-card-fill));
+  --ogm-chat-card-fill-hi: var(--card-fill-hi, var(--ogm-glass-card-fill-hi));
+  --ogm-chat-card-gloss: var(--card-gloss, var(--ogm-glass-card-gloss));
   --ogm-role-focus: var(--ogm-role-chat);
   --focus-ring: var(--ogm-role-chat);
   --aiur-composer-bg: var(--ogm-chat-card-gloss), var(--ogm-chat-card-fill);

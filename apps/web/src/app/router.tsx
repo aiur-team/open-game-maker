@@ -126,10 +126,11 @@ function AppChrome({ children }: { children: ReactNode }) {
   } catch {
     // An invalid URL cannot name a valid route.
   }
+  const editingGame = new URLSearchParams(location.search).get('mode') === 'edit';
   const creatorPage =
     matchPath('/new', path) !== null ||
     matchPath('/all/activity', path) !== null ||
-    (matchPath('/g/:gameId', path) !== null && new URLSearchParams(location.search).get('mode') === 'edit') ||
+    (matchPath('/g/:gameId', path) !== null && editingGame) ||
     Boolean(
       matchPath('/game/:gameId/review/:commandId', path) ||
       matchPath('/:slug/review/*', path) ||
@@ -147,8 +148,8 @@ function AppChrome({ children }: { children: ReactNode }) {
       <StudioBackdrop />
       {!matchPath('/all/activity', path) && <StudioLogo />}
       <StudioMenu />
+      <Toasts playActions={!gamePlay && !matchPath('/play/:ref', path)} />
       <main>{children}</main>
-      <Toasts />
       <div id="chat-dock-slot">{canCreate && <BuildChatDock />}</div>
     </div>
   );

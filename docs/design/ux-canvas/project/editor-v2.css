@@ -62,8 +62,10 @@
 .ev .gst{position:absolute;z-index:3;pointer-events:none}
 .ev .gst svg,.ev .paint svg{position:absolute;left:0;bottom:0;width:100%;height:auto}
 .ev .gst img{position:absolute;left:50%;bottom:22%;width:70%;translate:-50% 0;opacity:.5}
-.ev .held{position:absolute;z-index:7;width:78px;height:78px;border-radius:16px;overflow:hidden;background:#1a1824;box-shadow:0 0 0 3px var(--acc),0 16px 30px rgba(0,0,0,.5);rotate:-6deg}
-.ev .held img{width:100%;height:100%;object-fit:contain;transform:scale(1.1)}
+.ev .held{position:absolute;z-index:7;width:78px;height:78px;filter:drop-shadow(0 14px 12px rgba(0,0,0,.45))}
+.ev .held img{width:100%;height:100%;object-fit:contain}
+.ev .idle{transform-origin:50% 100%;animation:ev-idle 1.4s ease-in-out infinite}
+@keyframes ev-idle{0%,100%{transform:scale(1,1)}50%{transform:scale(1.04,.95)}}
 .ev .ent{position:absolute;z-index:3}
 .ev .ent img{position:absolute;left:50%;bottom:10px;translate:-50% 0;width:80%}
 .ev .ent .selring{position:absolute;left:8%;right:8%;bottom:0;height:34%;border-radius:50%;border:3px solid var(--acc);box-shadow:0 0 18px color-mix(in srgb,var(--acc) 60%,transparent)}

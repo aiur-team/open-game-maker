@@ -14,6 +14,8 @@ The Reviews list shows how long each item has been waiting. To dismiss a round, 
 
 Instance owners can use the bottom chat bar to talk to the Executor and point at elements for feedback.
 
+Open Activity from the Studio menu. Pick a game and view. Board dots switch columns on phones.
+
 ## Three steps
 
 1. **Mock:** pictures of what the player will see.

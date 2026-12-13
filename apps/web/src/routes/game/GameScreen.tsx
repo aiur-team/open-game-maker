@@ -1983,6 +1983,7 @@ export function GameScreen({
         ) : null}
         <GameEditWorkspace
           editing={mode === 'edit'}
+          suspendEditorPortals={!isGameRoute}
           onPanelMap={() => setPanelMapOpen((value) => !value)}
           onPanelMapClose={() => setPanelMapOpen(false)}
           panelChat={
