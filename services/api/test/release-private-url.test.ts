@@ -5,7 +5,7 @@ import { createApp } from '../src/app/app.js';
 import releaseRoutes from '../src/releases/routes.js';
 import { publish } from '../src/releases/service.js';
 import { signIn } from './auth-helpers.js';
-import { makeApp } from './helpers.js';
+import { asUser, makeApp } from './helpers.js';
 import { ids, insertBuild, now, setup } from './release-fixtures.js';
 
 it.each([
@@ -118,4 +118,25 @@ it('requires a real authenticated session for the release play URL', async () =>
   expect(buildUrl).toBe(new URL(`/g/${ids.game}?build=${buildId}&mode=play&slice=1`, deps.config.appOrigin).href);
   deps.db.delete(schema.session).where(eq(schema.session.userId, user.id)).run();
   expect((await app.request(`/api/v1/games/${ids.game}/published`, { headers: { cookie: session } })).status).toBe(401);
+});
+
+it.each([true, false])('keeps a listed release pinned when main advances (legacy=%s)', async (legacy) => {
+  const { deps, source, runtime } = setup();
+  deps.config.allowLegacyFrameAssets = legacy;
+  deps.config.requireGameGrants = true;
+  deps.db
+    .update(schema.games)
+    .set({ visibility: 'listed', releaseState: 'released' })
+    .where(eq(schema.games.id, ids.game))
+    .run();
+  insertBuild(deps, source, { id: ids.build });
+  insertBuild(deps, source, { id: ids.build2 });
+  deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
+  const release = await publish(deps, runtime, { gameId: ids.game, buildId: ids.build, actor: ids.user });
+  deps.db.update(schema.branches).set({ latestBuildId: ids.build2 }).where(eq(schema.branches.id, ids.main)).run();
+  const app = createApp(deps);
+  app.route('/', releaseRoutes);
+  const response = await app.request(`/api/v1/games/${ids.game}/published`, { headers: asUser(ids.user) });
+  expect(response.status).toBe(200);
+  expect(await response.json()).toMatchObject({ releaseId: release.id, buildId: ids.build });
 });

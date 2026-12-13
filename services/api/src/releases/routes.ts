@@ -262,13 +262,13 @@ const routes = new Hono<ApiBindings>()
     try {
       const release = published(deps, c.req.param('gameId'));
       const legacy = deps.config.allowLegacyFrameAssets === true;
-      const scoped =
-        legacy || deps.config.requireGameGrants || game.visibility !== 'listed' || game.releaseState !== 'released';
+      const listedRelease = game.visibility === 'listed' && game.releaseState === 'released';
+      const scoped = legacy || deps.config.requireGameGrants || !listedRelease;
       if (
         scoped &&
         currentPublishedBuild(deps, game.id) !== release.buildId &&
         !(
-          deps.config.artifactReleaseGate &&
+          (listedRelease || deps.config.artifactReleaseGate) &&
           publishedBuilds(deps).some((build) => build.game_id === game.id && build.build_id === release.buildId)
         )
       )

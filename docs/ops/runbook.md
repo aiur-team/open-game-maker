@@ -150,8 +150,9 @@ The service rollout preserves existing signed-in draft, preview and live links w
 Keep `OGM_REQUIRE_GAME_GRANTS` enabled throughout. After the services update, verify signed-in play in an authorized
 preview of the authenticated web shell. Include builds that load assets on demand and play media. Deploy the
 verified shell and confirm its revision in `ogm-build.json`. Verify a signed-in game, preview and live build request
-bytes through the app. Set `OGM_ENFORCE_FRAME_ASSET_AUTH=true` in both `api.env` and `games.env` and restart both
-services. This disables the legacy grant endpoint and denies the old games-host asset URLs. Reload tabs that still
+bytes through the app. Confirm that no [approved player-owned data adapter](../reference/owned-game-data.md) still
+relies on `/d/` for its integrity-pinned script. Set `OGM_ENFORCE_FRAME_ASSET_AUTH=true` in both `api.env` and
+`games.env` and restart both services. This disables the legacy grant endpoint and denies the old games-host asset URLs. Reload tabs that still
 use the previous shell. Games built with an older SDK can download planned assets twice until they are rebuilt
 with the current SDK.
 Each proof is restricted to one method and path and expires after 30 seconds. Replay tracking is local to a games-host
@@ -517,8 +518,8 @@ takes the gzipped archive with the commit in `x-gm-sha`. The upload writes a `fe
 settles — `done` for a published build, `failed` for a refused archive — so the release history reads like any other
 build's.
 
-Set `OGM_API_INTERNAL_URL=http://127.0.0.1:<api-port>` in the games service environment. The published-release API
-returns a link to the signed-in app. It fetches game and pack bytes through the session-bound frame endpoints and
+Set `OGM_API_INTERNAL_URL=http://127.0.0.1:<api-port>` in the games service environment. After enforcement, the
+published-release API returns a link to the signed-in app. The app fetches game and pack bytes through the session-bound frame endpoints and
 hands them to the sandbox. The API checks the session and entitlement per request. Games-host requires a scoped proof
 for the corresponding host request. Keep request headers and legacy credential paths out of proxy access logs.
 
