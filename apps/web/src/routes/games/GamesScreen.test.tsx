@@ -512,6 +512,16 @@ describe('GamesScreen', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/g/g_1?mode=play'));
   });
 
+  it('opens the published play entry even when the creator has a working branch with a build', async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    renderGames('/all?spotlight=g_2', client);
+
+    const play = await screen.findByRole('button', { name: 'Play Goblin Cellar' }, AUTO_SELECT);
+    await waitFor(() => expect(client.getQueryData(['games', 'g_2', 'branches'])).toEqual(branches));
+    fireEvent.click(play);
+    expect(screen.getByTestId('location')).toHaveTextContent('/g/g_2?mode=play');
+  });
+
   it('carries the selected list location into an edit transition', async () => {
     renderGames('/all?spotlight=g_1');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Midnight Crumbs' }, AUTO_SELECT));
