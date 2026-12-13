@@ -1,11 +1,11 @@
 import { createReadStream, type Stats } from 'node:fs';
-import { readFile, readdir, stat } from 'node:fs/promises';
+import { lstat, readFile, readdir, stat } from 'node:fs/promises';
 import { join, posix } from 'node:path';
 import { Readable } from 'node:stream';
 import { constants as zlib, createBrotliCompress, createGzip } from 'node:zlib';
 
 import { Hono, type Context, type Handler, type MiddlewareHandler } from 'hono';
-import { cachePlanSchema } from '@ogm/contracts';
+import { cachePlanSchema, crossOriginIsolationHeaders, WASM_THREADS_PARAM } from '@ogm/contracts';
 
 import { gameHeaders, healthHeaders } from './headers.js';
 import { FRAME_OBSERVER, FRAME_OBSERVER_FILE, observeFrameHtml } from './frame-observer.js';
@@ -144,16 +144,30 @@ export function createApp(options: GamesHostOptions): Hono {
   });
   const secureResponse: MiddlewareHandler = async (context, next) => {
     await next();
+    const url = new URL(context.req.url);
     for (const [name, value] of gameHeaderEntries) {
       context.res.headers.set(name, value);
     }
+    if (/^\/(?:g|p|d|l)\//u.test(url.pathname) && url.searchParams.get(WASM_THREADS_PARAM) === '1') {
+      const type = context.res.headers.get('Content-Type');
+      const script = type?.startsWith('text/javascript');
+      if (script) context.res.headers.append('Vary', 'Sec-Fetch-Dest');
+      const worker = script && context.req.header('Sec-Fetch-Dest') === 'worker';
+      const isolatedDocument = type?.startsWith('text/html');
+      // A dedicated worker script needs its own COEP when it is fetched from an isolated document.
+      if (worker || isolatedDocument)
+        context.res.headers.set(
+          'Cross-Origin-Embedder-Policy',
+          crossOriginIsolationHeaders['Cross-Origin-Embedder-Policy'],
+        );
+    }
     /* /a/ too: a sandboxed draft frame has an opaque origin, and a game that builds a shared-blob URL at runtime
      * (Goblin Cellar's asset manifest) fetches it cross-origin from there. */
-    if (/^\/a\//u.test(new URL(context.req.url).pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
+    if (/^\/a\//u.test(url.pathname)) context.res.headers.set('Access-Control-Allow-Origin', '*');
     /* A game's loading track: the app fetches and plays it on its own AudioContext while the game loads (#1668). */
-    if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(new URL(context.req.url).pathname))
+    if (/^\/g\/[^/]+\/[^/]+\/media\/[a-zA-Z0-9_-]+\.mp3$/u.test(url.pathname))
       context.res.headers.set('Access-Control-Allow-Origin', '*');
-    if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(new URL(context.req.url).pathname)) {
+    if (/^\/(?:p|d|l)\/|^\/diag\/audio\/sandboxed\.html$/u.test(url.pathname)) {
       context.res.headers.set('Access-Control-Allow-Origin', '*');
       const policy = context.res.headers.get('Content-Security-Policy');
       /* A sandboxed frame has an opaque origin, and WebKit (every iPhone browser) then matches 'self' against nothing:
@@ -164,7 +178,7 @@ export function createApp(options: GamesHostOptions): Hono {
       if (scoped)
         context.res.headers.set('Content-Security-Policy', `${scoped}; sandbox allow-scripts allow-pointer-lock`);
     }
-    if (new URL(context.req.url).pathname.startsWith('/h/')) {
+    if (url.pathname.startsWith('/h/')) {
       context.res.headers.set('Cache-Control', 'no-store');
     } else if (
       context.res.status === 200 &&
@@ -172,12 +186,9 @@ export function createApp(options: GamesHostOptions): Hono {
       immutableFiles.has(context.req.raw)
     ) {
       context.res.headers.set('Cache-Control', 'private, max-age=31536000, immutable');
-    } else if (
-      context.res.status !== 200 ||
-      /^(?:\/p\/|\/d\/|\/l\/|\/g\/|\/a\/|\/diag\/)/u.test(new URL(context.req.url).pathname)
-    ) {
+    } else if (context.res.status !== 200 || /^(?:\/p\/|\/d\/|\/l\/|\/g\/|\/a\/|\/diag\/)/u.test(url.pathname)) {
       context.res.headers.set('Cache-Control', 'no-store');
-    } else if (new URL(context.req.url).pathname === '/game-cache.js') {
+    } else if (url.pathname === '/game-cache.js') {
       context.res.headers.set('Cache-Control', 'no-cache');
     }
     context.res.headers.delete('set-cookie');
@@ -346,7 +357,13 @@ export function createApp(options: GamesHostOptions): Hono {
           if (!(await regularFileStat(file)))
             return context.text('Not Found', 404, { 'x-ogm-artifact-status': 'missing' });
         }
-        if (file && binary && cacheableFiles.has(context.req.raw) && (await isVerifiedAsset(file, name.slice(0, 64)))) {
+        if (
+          file &&
+          binary &&
+          cacheableFiles.has(context.req.raw) &&
+          !(isWasmRuntimeAsset(file) && (await findBrotliSidecar(context, file))) &&
+          (await isVerifiedAsset(file, name.slice(0, 64)))
+        ) {
           immutableFiles.add(context.req.raw);
         }
       }
@@ -368,8 +385,7 @@ export function createApp(options: GamesHostOptions): Hono {
       const hash = draftIndex?.hashedAssets.get(relativePath);
       if (!isDraft || !hash || !cacheableFiles.has(context.req.raw)) return;
       // A precompressed sidecar is served independently and has not been checked against the plan.
-      const sidecar =
-        preferredEncoding(context.req.header('Accept-Encoding')) === 'br' && (await regularFileStat(`${file}.br`));
+      const sidecar = await findBrotliSidecar(context, file!);
       if (!sidecar && (await isVerifiedAsset(file!, hash))) immutableFiles.add(context.req.raw);
     };
     const observeFrame = new URL(context.req.url).searchParams.get('frameObserver') === '2';
@@ -621,20 +637,17 @@ async function serveFile(
   let bodySize: number | undefined = fileStat.size;
   let encoding: 'br' | 'gzip' | null = null;
 
-  if (isCompressiblePath(file)) {
+  const compressible = isCompressiblePath(file);
+  if (compressible || isWasmRuntimeAsset(file)) {
     headers.set('Vary', 'Accept-Encoding');
-    encoding = preferredEncoding(context.req.header('Accept-Encoding'));
-    if (encoding === 'br') {
-      const precompressed = `${file}.br`;
-      const precompressedStat = await regularFileStat(precompressed);
-      if (precompressedStat !== null) {
-        bodyFile = precompressed;
-        bodySize = precompressedStat.size;
-      } else {
-        bodySize = undefined;
-      }
-    } else if (encoding === 'gzip') {
-      bodySize = undefined;
+    const sidecar = await findBrotliSidecar(context, file);
+    if (sidecar) {
+      encoding = 'br';
+      bodyFile = `${file}.br`;
+      bodySize = sidecar.size;
+    } else if (compressible) {
+      encoding = preferredEncoding(context.req.header('Accept-Encoding'));
+      if (encoding) bodySize = undefined;
     }
   }
 
@@ -662,6 +675,27 @@ async function serveFile(
   return new Response(Readable.toWeb(body) as unknown as BodyInit, { headers, status: 200 });
 }
 
+function isWasmRuntimeAsset(file: string): boolean {
+  return /\.(?:wasm|data)$/iu.test(file);
+}
+
+async function findBrotliSidecar(context: Context, file: string): Promise<Stats | null> {
+  const compressible = isCompressiblePath(file);
+  if (
+    (!compressible && !isWasmRuntimeAsset(file)) ||
+    preferredEncoding(context.req.header('Accept-Encoding'), { gzip: compressible }) !== 'br'
+  )
+    return null;
+  try {
+    // A sidecar is adjacent to the resolved build file and must be a regular file itself.
+    const sidecar = await lstat(`${file}.br`);
+    return sidecar.isFile() ? sidecar : null;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
+    throw error;
+  }
+}
+
 async function regularFileStat(file: string): Promise<Stats | null> {
   try {
     const fileStat = await stat(file);
@@ -674,7 +708,7 @@ async function regularFileStat(file: string): Promise<Stats | null> {
   }
 }
 
-function preferredEncoding(header: string | undefined): 'br' | 'gzip' | null {
+function preferredEncoding(header: string | undefined, { gzip: allowGzip = true } = {}): 'br' | 'gzip' | null {
   if (header === undefined) {
     return null;
   }
@@ -696,7 +730,7 @@ function preferredEncoding(header: string | undefined): 'br' | 'gzip' | null {
 
   const wildcard = qualities.get('*') ?? 0;
   const brotli = qualities.get('br') ?? wildcard;
-  const gzip = qualities.get('gzip') ?? wildcard;
+  const gzip = allowGzip ? (qualities.get('gzip') ?? wildcard) : 0;
   if (brotli <= 0 && gzip <= 0) {
     return null;
   }

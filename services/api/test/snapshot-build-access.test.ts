@@ -1,4 +1,9 @@
+import { writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+import type { GameManifest } from '@ogm/contracts';
 import { schema } from '@ogm/db';
+import { emptyScene, sha256Canonical } from '@ogm/design-log';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import * as layout from '@ogm/games-host/layout';
@@ -9,7 +14,7 @@ import { collectBuildArtifact } from '../src/releases/gc.js';
 import { recordFailedRelease, recordReleaseCheck } from '../src/releases/release-check-store.js';
 import { signIn } from './auth-helpers.js';
 import { asUser, INTERNAL_TOKEN, makeApp } from './helpers.js';
-import { ids, insertBuild, publish, setup } from './release-fixtures.js';
+import { designDoc, ids, insertBuild, publish, setup } from './release-fixtures.js';
 
 const save = { saveSchemaVersion: 1, data: { room: 'boss-door', hp: 2 } };
 
@@ -62,6 +67,9 @@ describe('snapshot build access', () => {
     deps.config.artifactReleaseGate = true;
     insertBuild(deps, source, { id: ids.build });
     insertBuild(deps, source, { id: ids.build2 });
+    const wasmRuntime = { family: 'emscripten', threads: true } as const;
+    source.set(ids.game, ids.build, designDoc(), { wasmRuntime } as GameManifest);
+    source.set(ids.game, ids.build2, designDoc(), { wasmRuntime: { ...wasmRuntime, threads: false } } as GameManifest);
     deps.db.update(schema.branches).set({ latestBuildId: ids.build }).where(eq(schema.branches.id, ids.main)).run();
     deps.db.update(schema.games).set({ visibility: 'listed' }).where(eq(schema.games.id, ids.game)).run();
     const { app } = await makeApp(deps);
@@ -111,6 +119,19 @@ describe('snapshot build access', () => {
     expect(
       (await app.request(`/api/v1/games/${ids.game}/snapshots/${privateId}`, { headers: asUser(ids.user) })).status,
     ).toBe(404);
+
+    const designPath = `/api/v1/games/${ids.game}/builds/${ids.build}/design?snapshot=`;
+    const publicDesign = await app.request(`${designPath}${publicId}`, { headers: asUser(ids.user) });
+    expect(publicDesign.status).toBe(200);
+    expect(await publicDesign.json()).toMatchObject({ ...editorDesign, snapshotPublic: true, wasmRuntime });
+    const privateDesign = await app.request(`${designPath}${privateId}`, { headers });
+    expect(privateDesign.status).toBe(200);
+    expect(await privateDesign.json()).toMatchObject({
+      buildId: ids.build,
+      doc: { globals: { 'world.gravity': 77 } },
+      wasmRuntime,
+    });
+    expect((await app.request(`${designPath}${privateId}`, { headers: asUser(ids.user) })).status).toBe(404);
   });
 
   it('keeps a build when cleanup races a snapshot capture', async () => {
@@ -549,8 +570,8 @@ describe('snapshot build access', () => {
     ).toBe(413);
   });
 
-  it('pins a released design and revokes its snapshot grant when that build is rolled back', async () => {
-    const { deps, source } = setup();
+  it('pins a released design and its scenes until the snapshot grant is revoked by rollback', async () => {
+    const { deps, source } = setup({ now: () => new Date(Date.now() - 3 * 60 * 60_000) });
     deps.config.artifactReleaseGate = true;
     insertBuild(deps, source, { id: ids.build });
     insertBuild(deps, source, { id: ids.build2 });
@@ -566,6 +587,18 @@ describe('snapshot build access', () => {
     const { session } = await signIn(app, outbox, 'kevin@example.com');
     setAllowedRole(deps.db, 'kevin@example.com', 'player');
     const headers = { cookie: session, 'content-type': 'application/json' };
+    const head = { rev: 1, doc: emptyScene('castle-game', 'boss-room', 'smallscaleint') };
+    const sceneRef = { scene: head.doc.scene, rev: head.rev, hash: sha256Canonical(head.doc) };
+    writeFileSync(
+      join(deps.config.gamesRoot, ids.game, ids.build, 'scene-pool.v1.json'),
+      JSON.stringify({ version: 1, scenes: [head] }),
+    );
+    const sceneRoot = `/api/v1/games/${ids.game}/scenes`;
+    const buildQuery = `build=${ids.build}`;
+    const sceneRead = `${sceneRoot}/${sceneRef.scene}?${buildQuery}&rev=${sceneRef.rev}&hash=${sceneRef.hash}`;
+    const ordinaryAccess = await app.request(`/api/v1/games/${ids.game}/scene-access?${buildQuery}`, { headers });
+    expect(ordinaryAccess.status).toBe(200);
+    const { grant: ordinaryGrant } = (await ordinaryAccess.json()) as { grant: string };
     const initialDesign = await app.request(`/api/v1/games/${ids.game}/builds/${ids.build}/design`, { headers });
     const { snapshotPermit } = (await initialDesign.json()) as { snapshotPermit: string };
     expect(snapshotPermit).toEqual(expect.any(String));
@@ -595,6 +628,14 @@ describe('snapshot build access', () => {
     });
     expect(grant.status).toBe(200);
     const { grant: token } = (await grant.json()) as { grant: string };
+    expect((await app.request(sceneRead, { headers: { ...headers, 'x-ogm-scene-grant': ordinaryGrant } })).status).toBe(
+      404,
+    );
+    const sceneHeaders = { ...headers, 'x-ogm-scene-grant': token };
+    const sceneList = await app.request(`${sceneRoot}?${buildQuery}`, { headers: sceneHeaders });
+    expect(sceneList.status).toBe(200);
+    expect(await sceneList.json()).toEqual({ scenes: [sceneRef] });
+    expect(await (await app.request(sceneRead, { headers: sceneHeaders })).json()).toEqual({ head });
     const authorized = async () =>
       (await (
         await app.request('/api/v1/artifacts/authorize', {
@@ -613,6 +654,7 @@ describe('snapshot build access', () => {
     expect((await rollback(release1)).status).toBe(201);
     expect((await rollback(release2)).status).toBe(201);
     expect(await authorized()).toMatchObject({ allowed: false });
+    expect((await app.request(sceneRead, { headers: sceneHeaders })).status).toBe(404);
     expect(
       (
         await app.request(`/api/v1/games/${ids.game}/snapshots`, {

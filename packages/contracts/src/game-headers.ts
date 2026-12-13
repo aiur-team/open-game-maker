@@ -1,5 +1,17 @@
 const IMMUTABLE_CACHE = 'public, max-age=31536000, immutable';
 
+export const WASM_THREADS_PARAM = 'wasmThreads';
+
+export const crossOriginIsolationHeaders = {
+  'Cross-Origin-Opener-Policy': 'same-origin',
+  'Cross-Origin-Embedder-Policy': 'require-corp',
+} as const;
+
+/** The play shell is isolated only when a game launches in its own top-level document. */
+export function requestsIsolatedGameShell(path: string, query: URLSearchParams): boolean {
+  return /^\/g\/[^/]+\/?$/iu.test(path) && query.get(WASM_THREADS_PARAM) === '1';
+}
+
 /**
  * The response headers the games host sends with every game file. Local servers and captures use the same headers, so
  * a build the production CSP refuses also fails locally.

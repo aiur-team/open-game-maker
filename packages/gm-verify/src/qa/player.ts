@@ -36,7 +36,7 @@ export class Player {
   readonly label: string;
   private readonly touch: boolean;
   private readonly startedAt: number;
-  private readonly target: Page | Frame;
+  private target: Page | Frame;
   private readonly autoGameFrame: boolean;
   private readonly padSpec: FakePadSpec;
 
@@ -60,6 +60,11 @@ export class Player {
     this.target = options.target ?? page;
     this.autoGameFrame = options.autoGameFrame ?? false;
     this.padSpec = options.padSpec ?? fakePadSpec();
+  }
+
+  /** Keep the same journey and still sequence when a local shell remounts its frame. */
+  retarget(frame: Frame): void {
+    this.target = frame;
   }
 
   private point([fx, fy]: readonly [number, number]): { x: number; y: number } {
@@ -161,7 +166,10 @@ export class Player {
         const game = await this.hostedGameFrame(Math.max(1, deadline - Date.now()));
         const bodies = await Promise.all(
           (game ? [game] : this.target === this.page ? this.page.frames() : [this.target]).map((target) =>
-            target.evaluate(() => document.body?.innerText ?? '').catch(() => ''),
+            target
+              .locator('body')
+              .innerText({ timeout: Math.max(1, deadline - Date.now()) })
+              .catch(() => ''),
           ),
         );
         if (!bodies.some((body) => body.includes(text))) missing = `text "${text}"`;

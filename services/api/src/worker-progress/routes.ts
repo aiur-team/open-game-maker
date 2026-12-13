@@ -308,7 +308,7 @@ export async function gameTicketChat(deps: AppDeps, game: GameRow, ticket: strin
   }
   const repo = game.githubOwner && game.githubRepo ? { owner: game.githubOwner, name: game.githubRepo } : undefined;
   if (!repo || !game.slug || !deps.registry.trackerTickets || !deps.registry.ticketConversation)
-    throw new HttpError(503, 'ticket_conversation_unavailable');
+    throw new HttpError(503, 'ticket_scope_unavailable');
   const read = deps.registry.ticketConversation;
   const scope = ticketScope(deps.db, game.id, game.slug, `${repo.owner}/${repo.name}`);
   const owned = await ownsTicket(deps, repo, scope, ticket).catch(() => {

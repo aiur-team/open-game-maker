@@ -13,6 +13,7 @@ const ids = {
   tab: 'tab_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   branch: 'b_01ARZ3NDEKTSV4RRFFQ69G5FAV',
   build: 'build_01ARZ3NDEKTSV4RRFFQ69G5FAV',
+  nextBuild: 'build_01BX5ZZKBKACTAV9WEVGEMMVRZ',
 } as const;
 
 const user: TestUser = {
@@ -136,6 +137,51 @@ describe('save routes', () => {
     expect(await listed.json()).toEqual({
       slots: [expect.objectContaining({ slotId: 'auto', headRevision: 1, status: 'needs_migration' })],
     });
+  });
+
+  it('lists only loadable earlier revisions with build and time and reads the selected revision', async () => {
+    const { app } = await setup();
+    await lease(app);
+    for (const [index, schemaVersion] of [1, 4, 2, 3, 4].entries()) {
+      const revision = index + 1;
+      const response = await app.request(`${base}/1`, {
+        method: 'PUT',
+        headers: {
+          ...saveHeaders(revision, index),
+          'x-save-schema': String(schemaVersion),
+          'x-save-build': revision === 5 ? ids.nextBuild : ids.build,
+        },
+        body: new Uint8Array([revision]),
+      });
+      expect(response.status).toBe(200);
+    }
+
+    const headers = asUser(ids.user);
+    const listed = await app.request(`${base}?schema=3&migratesFrom=2`, { headers });
+    expect(await listed.json()).toEqual({
+      slots: [
+        expect.objectContaining({
+          slotId: '1',
+          headRevision: 5,
+          buildId: ids.nextBuild,
+          savedAt: expect.any(String),
+          status: 'incompatible_after_rollback',
+          olderCompatible: [4, 3, 1],
+          earlierRevisions: [
+            { revision: 4, buildId: ids.build, savedAt: expect.any(String), status: 'ok' },
+            { revision: 3, buildId: ids.build, savedAt: expect.any(String), status: 'needs_migration' },
+          ],
+        }),
+      ],
+    });
+
+    const withoutMigration = await app.request(`${base}?schema=3`, { headers });
+    expect(await withoutMigration.json()).toMatchObject({ slots: [{ earlierRevisions: [{ revision: 4 }] }] });
+
+    const earlier = await app.request(`${base}/1?revision=3`, { headers });
+    expect(earlier.status).toBe(200);
+    expect(earlier.headers.get('x-save-revision')).toBe('3');
+    expect(new Uint8Array(await earlier.arrayBuffer())).toEqual(new Uint8Array([3]));
   });
 
   it('rejects integer headers outside the safe JavaScript range', async () => {

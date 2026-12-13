@@ -134,9 +134,14 @@ export function patchEmulator(source: string): string {
         this.coreName = "mgba";
         this.repository = "https://github.com/EmulatorJS/mgba";
         this.saveFileExt = "srm";
-        const response = await fetch(this.config.dataPath + "cores/mgba_libretro.wasm");
-        if (!response.ok) throw new Error("Failed to load mGBA core");
-        this.initGameCore(null, new Uint8Array(await response.arrayBuffer()), null);
+        try {
+            const response = await fetch(this.config.dataPath + "cores/mgba_libretro.wasm");
+            if (!response.ok) throw new Error("Failed to load mGBA core");
+            this.initGameCore(null, new Uint8Array(await response.arrayBuffer()), null);
+        } catch (error) {
+            window.EJS_onRuntimeError?.(error);
+            this.startGameError(this.localization("Failed to start game"));
+        }
     }
 ` +
     source.slice(end);
@@ -144,8 +149,29 @@ export function patchEmulator(source: string): string {
   patched = replaceOnce(
     patched,
     'script.src = URL.createObjectURL(new Blob([js], { type: "application/javascript" }));',
-    'script.src = this.config.dataPath + "cores/mgba_libretro.js";',
+    'script.src = this.config.dataPath + "cores/mgba_libretro.js";\n' +
+      '        script.addEventListener("error", () => window.EJS_onRuntimeError?.(new Error("Failed to load mGBA glue")));',
     'script loader',
+  );
+  // The pinned launcher catches rejected imports but misses synchronous allocation failures.
+  patched = replaceOnce(
+    patched,
+    '        window.EJS_Runtime({',
+    '        Promise.resolve().then(() => window.EJS_Runtime({',
+    'runtime factory',
+  );
+  patched = replaceOnce(patched, '        }).then(module => {', '        })).then(module => {', 'runtime promise');
+  patched = replaceOnce(
+    patched,
+    '        }).catch(e => {\n            console.warn(e);',
+    '        }).catch(e => {\n            window.EJS_onRuntimeError?.(e);\n            console.warn(e);',
+    'runtime error handling',
+  );
+  patched = replaceOnce(
+    patched,
+    '            console.warn("Failed to start game", e);',
+    '            window.EJS_onRuntimeError?.(e);\n            console.warn("Failed to start game", e);',
+    'runtime start handling',
   );
   // The host owns keyboard and gamepad input.
   const keyListener = 'this.addEventListener(this.elements.parent, "keydown keyup", this.keyChange.bind(this));';

@@ -74,6 +74,18 @@ describe('bridge contract', () => {
     expect(SDK_PROTOCOL).toBe(1);
   });
 
+  it('accepts snapshot captures and validates the optional Auto save flag', () => {
+    const request = { v: 1, id: 'save-1', t: 'save.capture', payload: {} };
+    for (const payload of [{}, { forAutoSave: true }]) {
+      const capture = { ...request, payload };
+      expect(hostToGameSchema.parse(capture)).toEqual(capture);
+      expect(bridgeJson(capture)).toBe(true);
+    }
+    const invalid = { ...request, payload: { forAutoSave: 'true' } };
+    expect(hostToGameSchema.safeParse(invalid).success).toBe(false);
+    expect(bridgeJson(invalid)).toBe(false);
+  });
+
   it.each([
     ['bridge.v1.json', hostToGameSchema],
     ['bridge-design-apply.v1.json', hostToGameSchema],
@@ -89,6 +101,38 @@ describe('bridge contract', () => {
   it('carries the hello tier the host picked', () => {
     const hello = hostToGameSchema.parse(loadJson('fixtures/bridge.v1.json'));
     expect(hello.t === 'hello' && hello.payload.tier).toBe('mobile');
+  });
+
+  it('counts code points in text entry requests and results in both validators', () => {
+    const atLimit = '𠮷'.repeat(256);
+    const overLimit = `${atLimit}𠮷`;
+    const request = {
+      v: 1,
+      id: 'text-1',
+      t: 'host.textEntry.open',
+      payload: { kind: 'name', maxLength: 256, charset: atLimit, initial: atLimit },
+    };
+    const result = {
+      v: 1,
+      id: 'result-1',
+      replyTo: request.id,
+      t: 'host.textEntry.result',
+      payload: { value: atLimit },
+    };
+
+    expect(gameToHostSchema.safeParse(request).success).toBe(true);
+    expect(hostToGameSchema.safeParse(result).success).toBe(true);
+    expect(bridgeJson(request)).toBe(true);
+    expect(bridgeJson(result)).toBe(true);
+
+    const overLimitResult = { ...result, payload: { value: overLimit } };
+    expect(hostToGameSchema.safeParse(overLimitResult).success).toBe(false);
+    expect(bridgeJson(overLimitResult)).toBe(false);
+    for (const field of ['charset', 'initial']) {
+      const overLimitRequest = { ...request, payload: { ...request.payload, [field]: overLimit } };
+      expect(gameToHostSchema.safeParse(overLimitRequest).success).toBe(false);
+      expect(bridgeJson(overLimitRequest)).toBe(false);
+    }
   });
 
   it('accepts load progress and completion messages from a game', () => {
