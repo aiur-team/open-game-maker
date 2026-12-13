@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { openRunningTicket, openTicketBuilds } from './qa-review-checks.js';
 import { disableBackdropFilter } from './qa-play-frame-rate.js';
+import { finishVoiceLiveCall } from './qa-voice-live.js';
 
 type Browser = Awaited<ReturnType<(typeof import('@ogm/gm-verify'))['launch']>>;
 type Context = Awaited<ReturnType<Browser['newContext']>>;
@@ -27,7 +28,6 @@ const TITLE = 'QA voice';
 export const LABELS = {
   dictate: 'Dictate',
   startVoice: 'Switch to voice conversation',
-  endVoice: 'End voice conversation',
 } as const;
 
 /** Voice is offered from the active dictation row in the shared composer. */
@@ -38,11 +38,6 @@ export async function startVoiceFromDictation(dialog: ReturnType<Page['getByRole
   const start = dialog.getByRole('button', { name: LABELS.startVoice });
   await start.waitFor({ state: 'visible', timeout: 20_000 });
   await start.click({ timeout: 20_000, force: true });
-}
-
-export async function endVoiceConversation(dialog: ReturnType<Page['getByRole']>): Promise<void> {
-  // The control pulses while the call is live, so WebKit never sees it stable; it is already resolved and visible.
-  await dialog.getByRole('button', { name: LABELS.endVoice }).click({ timeout: 20_000, force: true });
 }
 
 /** Release a failed one-way attempt so it cannot hide the next attempt's microphone. */
@@ -74,6 +69,7 @@ export type VoiceTally = {
   agentText: string[];
   agentAudioFrames: number;
   agentAudioBytes: number;
+  replyAudioFrames: number;
   errors: string[];
 };
 
@@ -132,6 +128,7 @@ export function tallyFrames(frames: readonly string[]): VoiceTally {
     agentText: [],
     agentAudioFrames: 0,
     agentAudioBytes: 0,
+    replyAudioFrames: 0,
     errors: [],
   };
   for (const raw of frames) {
@@ -147,7 +144,7 @@ export function tallyFrames(frames: readonly string[]): VoiceTally {
         if (typeof frame.state === 'string') tally.states.push(frame.state);
         break;
       case 'transcript':
-        if (frame.kind === 'final' && text) tally.finalTranscripts.push(text);
+        if (frame.kind === 'final' && text.trim()) tally.finalTranscripts.push(text);
         break;
       case 'agent_text':
         if (frame.final === true && text) tally.agentText.push(text);
@@ -156,6 +153,8 @@ export function tallyFrames(frames: readonly string[]): VoiceTally {
         if (typeof frame.data_b64 === 'string' && frame.data_b64.length > 0) {
           tally.agentAudioFrames += 1;
           tally.agentAudioBytes += Math.floor((frame.data_b64.length * 3) / 4);
+          // ElevenLabs finalizes the creator's turn immediately before the reply.
+          if (tally.finalTranscripts.length > 0) tally.replyAudioFrames += 1;
         }
         break;
       case 'error':
@@ -166,6 +165,52 @@ export function tallyFrames(frames: readonly string[]): VoiceTally {
   return tally;
 }
 
+/** Match the finalized reply's wire audio to buffers the app actually started. */
+export function playedReplySeconds(frames: readonly string[], played: Readonly<Record<string, number>>): number {
+  let heardCreator = false;
+  let finalizedReply = false;
+  const earlierTurns = new Set<string>();
+  const earlierAudio = new Set<string>();
+  const replyAudio = new Set<string>();
+  for (const raw of frames) {
+    let frame: Record<string, unknown>;
+    try {
+      frame = JSON.parse(raw) as Record<string, unknown>;
+    } catch {
+      continue;
+    }
+    if (!frame) continue;
+    if (frame.type === 'transcript' && frame.kind === 'final' && typeof frame.text === 'string') {
+      if (!['', '…', '...'].includes(frame.text.trim())) heardCreator = true;
+    }
+    const turn = frame.turn_id;
+    if (typeof turn !== 'string') continue;
+    if (!heardCreator && turn) earlierTurns.add(turn);
+    // ElevenLabs can give caption and audio events different IDs. Use their order after the creator's final transcript.
+    const afterCreator = heardCreator && !earlierTurns.has(turn);
+    if (
+      afterCreator &&
+      frame.type === 'agent_text' &&
+      frame.final === true &&
+      typeof frame.text === 'string' &&
+      frame.text.trim()
+    ) {
+      finalizedReply = true;
+    }
+    if (frame.type === 'agent_audio' && typeof frame.format === 'string' && typeof frame.data_b64 === 'string') {
+      const key = `${frame.format}:${frame.data_b64}`;
+      (afterCreator ? replyAudio : earlierAudio).add(key);
+    }
+  }
+  if (!finalizedReply) return 0;
+  let seconds = 0;
+  for (const key of replyAudio) {
+    // A buffer shared with the greeting cannot establish which turn played.
+    if (!earlierAudio.has(key)) seconds += played[key] ?? 0;
+  }
+  return seconds;
+}
+
 /** One-way: the complete clip's words reached the message box in order. */
 export function dictationFailure(box: string): string | null {
   if (!box.trim()) return 'the message box stayed empty after the clip';
@@ -173,19 +218,27 @@ export function dictationFailure(box: string): string | null {
   return null;
 }
 
-/** Two-way: the agent's audio streamed back and played, and the creator's spoken turn is stored in the chat. */
+function storedVoiceFailure(stored: readonly { actor: string; text: string | null }[]): string | null {
+  const creatorTurn = stored.findIndex((message) => message.actor === 'creator' && message.text?.trim());
+  if (creatorTurn < 0) return "no transcript of the creator's turn was stored in the chat";
+  // The voice host delivers turns in order. A greeting before the creator speaks cannot count as the reply.
+  if (!stored.slice(creatorTurn + 1).some((message) => message.actor === 'agent' && message.text?.trim()))
+    return "no transcript of the agent's reply was stored in the chat";
+  return null;
+}
+
+/** Two-way: require reply audio, playback after the prompt, and both sides of the exchange in storage. */
 export function twoWayFailure(
   tally: VoiceTally,
-  playedSeconds: number,
+  playedAfterPrompt: number,
   stored: readonly { actor: string; text: string | null }[],
 ): string | null {
   const failures: string[] = [];
   if (tally.errors.length) failures.push(`the voice socket sent errors: ${tally.errors.join(', ')}`);
-  if (tally.agentAudioFrames === 0) failures.push('no agent audio streamed back');
-  else if (playedSeconds <= 0) failures.push('the agent audio arrived but the app played none of it');
-  // Only the creator's turn proves the clip was heard: an agent greeting alone would be stored without it.
-  if (!stored.some((message) => message.actor === 'creator' && message.text?.trim()))
-    failures.push("no transcript of the creator's turn was stored in the chat");
+  if (tally.replyAudioFrames === 0) failures.push('no agent audio streamed back after the creator spoke');
+  else if (playedAfterPrompt <= 0) failures.push('agent audio arrived but the app played none after the prompt');
+  const storageFailure = storedVoiceFailure(stored);
+  if (storageFailure) failures.push(storageFailure);
   return failures.length ? failures.join('; ') : null;
 }
 
@@ -214,7 +267,7 @@ export function costLine(cost: VoiceCost): string {
 /**
  * Replaces the page's microphone with one that is silent until `__ogmFakeMic.play(name)`, then plays that clip once.
  * The app's own capture code reads it through `getUserMedia`, exactly as it reads a phone's microphone. It also counts
- * the seconds of audio the page itself plays (`playedSeconds`), so a reply passes only once it reached the speaker path.
+ * the PCM buffers the page starts on the speaker connection, so QA can match the output to the reply frames.
  * It keeps Safari's audio-session rule, which Chromium lacks: the microphone is refused while
  * `navigator.audioSession.type` is neither 'auto' nor 'play-and-record' (#1325: 'playback' broke voice on iPhones).
  */
@@ -224,15 +277,44 @@ export function installFakeMic(clips: Record<string, string>): void {
     destination?: MediaStreamAudioDestinationNode;
     played: string[];
     requested: number;
-    playedSeconds: number;
+    playedAudio: Record<string, number>;
   };
-  const mic: Mic = { played: [], requested: 0, playedSeconds: 0 };
-  const ours = new WeakSet<AudioBufferSourceNode>();
-  const start = AudioBufferSourceNode.prototype.start;
-  AudioBufferSourceNode.prototype.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+  const mic: Mic = { played: [], requested: 0, playedAudio: {} };
+  const speakerSources = new WeakSet<AudioBufferSourceNode>();
+  const sourceNode = AudioBufferSourceNode.prototype;
+  const { connect, disconnect, start } = sourceNode;
+  sourceNode.connect = function (
+    this: AudioBufferSourceNode,
+    ...args: [destination: AudioNode | AudioParam, output?: number, input?: number]
+  ) {
+    const result = Reflect.apply(connect, this, args);
+    if (args[0] === this.context.destination) speakerSources.add(this);
+    return result;
+  };
+  sourceNode.disconnect = function (
+    this: AudioBufferSourceNode,
+    ...args: [destination?: AudioNode | AudioParam | number, output?: number, input?: number]
+  ) {
+    Reflect.apply(disconnect, this, args);
+    const [destination] = args;
+    if (destination === undefined || destination === 0 || destination === this.context.destination)
+      speakerSources.delete(this);
+  };
+  sourceNode.start = function (this: AudioBufferSourceNode, ...args: Parameters<typeof start>) {
+    start.apply(this, args);
     // The client's audio unlock starts a one-sample silent buffer; only real audio (10 ms or more) counts.
-    if (!ours.has(this) && this.buffer && this.buffer.duration >= 0.01) mic.playedSeconds += this.buffer.duration;
-    return start.apply(this, args);
+    const buffer = this.buffer;
+    if (!speakerSources.has(this) || !buffer || buffer.duration < 0.01) return;
+    if (buffer.numberOfChannels !== 1 || this.context.state !== 'running') return;
+    const channel = buffer.getChannelData(0);
+    if (!channel.some((sample) => sample !== 0)) return;
+    // VoiceClient maps PCM16 samples into exact Float32 fractions using the same divisor.
+    const pcm = new Uint8Array(channel.length * 2);
+    const samples = new DataView(pcm.buffer);
+    channel.forEach((sample, index) => samples.setInt16(index * 2, Math.round(sample * 32_768), true));
+    const data = btoa(pcm.reduce((binary, byte) => binary + String.fromCharCode(byte), ''));
+    const key = `pcm_${buffer.sampleRate}:${data}`;
+    mic.playedAudio[key] = (mic.playedAudio[key] ?? 0) + buffer.duration;
   };
   const ensure = () => {
     if (!mic.context) {
@@ -247,8 +329,8 @@ export function installFakeMic(clips: Record<string, string>): void {
       get requested() {
         return mic.requested;
       },
-      get playedSeconds() {
-        return mic.playedSeconds;
+      get playedAudio() {
+        return mic.playedAudio;
       },
       async play(name: string) {
         const { context, destination } = ensure();
@@ -256,7 +338,6 @@ export function installFakeMic(clips: Record<string, string>): void {
         const bytes = Uint8Array.from(atob(clips[name]!), (char) => char.charCodeAt(0));
         const buffer = await context.decodeAudioData(bytes.buffer);
         const source = context.createBufferSource();
-        ours.add(source);
         source.buffer = buffer;
         source.connect(destination);
         source.start();
@@ -298,7 +379,12 @@ export function installFakeMic(clips: Record<string, string>): void {
   };
 }
 
-type FakeMic = { requested: number; playedSeconds: number; played: string[]; play(name: string): Promise<void> };
+type FakeMic = {
+  requested: number;
+  playedAudio: Record<string, number>;
+  played: string[];
+  play(name: string): Promise<void>;
+};
 // Page functions are serialized on their own, so each reaches the fake microphone through `window` itself.
 type MicWindow = { __ogmFakeMic: FakeMic };
 
@@ -518,6 +604,8 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
       frames.length = 0;
       callStarted = Date.now();
       await startVoiceFromDictation(dialog);
+      const live = page.getByRole('dialog', { name: 'Live voice', exact: true });
+      await live.waitFor({ timeout: wait });
       const listening = await until(() => tallyFrames(frames).states.includes('listening'), wait);
       if (!listening)
         throw new StepFailed(
@@ -525,30 +613,30 @@ export async function voiceE2e(browser: Browser, config: VoiceE2eConfig): Promis
         );
       await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.play('talk'));
       cost.audioSentSeconds += CLIP_SECONDS.talk;
-      const played = () => page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.playedSeconds);
-      await until(async () => tallyFrames(frames).agentAudioFrames > 0 && (await played()) > 0, wait);
-      // Let the first reply finish arriving, so its caption and stored turn have landed.
-      await until(() => tallyFrames(frames).agentText.length > 0, 5_000);
-      const playedSeconds = await played();
-      await still('voice');
-      // Hang up as soon as the reply is in: the call is billed by the minute.
-      await endVoiceConversation(dialog);
+      let replyPlayed = 0;
+      const heardReply = await until(async () => {
+        const played = await page.evaluate(() => (window as unknown as MicWindow).__ogmFakeMic.playedAudio);
+        replyPlayed = playedReplySeconds(frames, played);
+        return replyPlayed > 0;
+      }, wait);
+      if (!heardReply) throw new StepFailed('no finalized reply with matching audio playback after the prompt');
+      await finishVoiceLiveCall(live, dialog, wait, () => still('voice'));
       cost.callSeconds = (Date.now() - callStarted) / 1000;
       callStarted = undefined;
       let stored: { actor: string; text: string | null }[] = [];
       await until(async () => {
         const report = await internal(config, `/voice-fixtures/${run}`);
         stored = (report.messages as typeof stored) ?? [];
-        return stored.some((message) => message.actor === 'creator' && message.text?.trim());
+        return storedVoiceFailure(stored) === null;
       }, 15_000);
       const tally = tallyFrames(frames);
-      const failure = twoWayFailure(tally, playedSeconds, stored);
+      const failure = twoWayFailure(tally, replyPlayed, stored);
       if (failure) await failed('two-way', new StepFailed(failure));
       else
         steps.push({
           name: 'two-way',
           ok: true,
-          detail: `agent audio ${tally.agentAudioFrames} frames, ${playedSeconds.toFixed(1)} s played; stored ${stored.length} turns`,
+          detail: `reply audio ${tally.replyAudioFrames} frames, ${replyPlayed.toFixed(1)} s played; stored ${stored.length} turns`,
         });
     } catch (error) {
       await failed('two-way', error);

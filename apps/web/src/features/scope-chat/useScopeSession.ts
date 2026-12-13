@@ -241,5 +241,5 @@ export function useScopeSession(gameId: string, choices: ScopeChoices, transport
     setAttempt((current) => current + 1);
   }, [messages]);
 
-  return { sessionId, jobId, scope, turns, status, error, send, addMessage, retain, tryAgain };
+  return { sessionId, jobId, scope, turns, messages, status, error, send, addMessage, retain, tryAgain };
 }

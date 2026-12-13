@@ -56,6 +56,7 @@ import {
   WORK_CARD_ENTRY,
 } from './canvas-catalogue';
 import { EditorPickerDemo } from './EditorPickerDemo';
+import { VOICE_LIVE_ENTRY } from './voice-catalogue';
 import { SaveSheetDemo } from './SaveSheetDemo';
 
 /*
@@ -1025,6 +1026,7 @@ export const COLLECTIONS: Collection[] = [
         exports: ['GlassComposerChrome'],
         material: 'glass',
       },
+      VOICE_LIVE_ENTRY,
       {
         id: 'glass-composer-cost',
         name: 'GlassComposerCost',

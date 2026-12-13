@@ -783,7 +783,7 @@ test('build composer keeps voice controls at the right through dictation and liv
   await mic.click();
   await expect(mic).toHaveAttribute('aria-label', 'Mute microphone');
   await composer.locator('[part="voice"]').click();
-  await expect(composer).toHaveAttribute('data-voice-live', '');
+  await page.getByRole('dialog', { name: 'Live voice' }).getByRole('button', { name: 'Back to chat' }).click();
   await expect(voice).toHaveAttribute('aria-pressed', 'true');
   await expect(composer.locator('[part="voice"] svg path').first()).toHaveAttribute('stroke-width', '1.5');
   await expect(composer.locator('[part="voice"] svg path').first()).toHaveAttribute('fill', 'var(--blue-b)');
