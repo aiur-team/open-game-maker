@@ -2,7 +2,6 @@
 
 Class names are those in [glass.css](glass.css); the canvas's Components artboard shows each one. Build them once in `apps/web/src/components/` (core #1449) and use them everywhere.
 
-Standalone solid role buttons and orbs have the canvas bottom glow.
 
 | Component | Class | Spec |
 |---|---|---|
