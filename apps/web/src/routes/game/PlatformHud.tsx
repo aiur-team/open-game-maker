@@ -28,6 +28,7 @@ import {
 import '../../features/game-menu/game-menu.css';
 import './pause-menu.css';
 import { BugComposer, type BugCapture, type BugReplay, type FileBug } from '../../features/game-menu/BugComposer';
+import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
 
 type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
 
@@ -194,6 +195,7 @@ export function PlatformHud({
     return () => clearInterval(timer);
   }, [resumeAt]);
   const resumeRef = useRef<HTMLButtonElement>(null);
+  const moreRef = useRef<HTMLButtonElement>(null);
   const playRef = useRef<HTMLButtonElement>(null);
   const backRef = useRef<HTMLButtonElement>(null);
 
@@ -249,7 +251,8 @@ export function PlatformHud({
   useEffect(() => {
     /* The bug and Download pages manage their own focus. */
     if (!visible || page === 'bug' || page === 'download') return;
-    const target = (page !== 'pause' ? backRef : resumeRef).current;
+    const pauseTarget = resumeRef.current?.disabled ? moreRef.current : resumeRef.current;
+    const target = page === 'pause' ? pauseTarget : backRef.current;
     if (!target) return;
     if (page !== 'pause') {
       target.focus();
@@ -328,6 +331,19 @@ export function PlatformHud({
   const back = () => {
     if (saveBusy) return;
     setPage(page === 'pause' || page === 'more' || page === 'bug' ? 'pause' : 'more');
+  };
+  const handleMenuKeyDown = (event: KeyboardEvent | React.KeyboardEvent<HTMLDivElement>) => {
+    if (page === 'pause' || page === 'more') moveMenuFocus(event);
+    if (event.key !== 'Escape' || event.defaultPrevented) return;
+    event.preventDefault();
+    if (page !== 'pause') back();
+    else if (!resumeAt && !resumeDisabled) onResume();
+  };
+  const listenForMoreKeys = (shade: HTMLDivElement | null) => {
+    if (!shade) return;
+    // The game's extras are portaled here from StudioMenu, outside this React subtree.
+    shade.addEventListener('keydown', handleMenuKeyDown);
+    return () => shade.removeEventListener('keydown', handleMenuKeyDown);
   };
   const store = (key: string, value: object | null) => {
     try {
@@ -502,6 +518,7 @@ export function PlatformHud({
         </div>
       ) : visible ? (
         <div
+          ref={page === 'more' ? listenForMoreKeys : undefined}
           className="platform-pause-shade mf mf-shade"
           data-gm-overlay-allowed
           data-gamepad-escape-target
@@ -516,34 +533,7 @@ export function PlatformHud({
             onBack={page === 'pause' || page === 'bug' ? undefined : back}
             backRef={backRef}
             bare={page === 'bug'}
-            onKeyDown={(event) => {
-              if (event.defaultPrevented) return;
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                if (page !== 'pause') back();
-                else if (!resumeAt && !resumeDisabled) onResume();
-                return;
-              }
-              if (page !== 'pause' && page !== 'more') return;
-
-              const { key, target, currentTarget } = event;
-              const selector = 'button:enabled, a[href]';
-              if (!(target instanceof HTMLElement) || !target.matches(selector)) return;
-              if (key === 'Enter') {
-                // These panels use DOM focus. Keep Enter available to the button and gamepad click fallback.
-                event.stopPropagation();
-                return;
-              }
-
-              const previous = key === 'ArrowUp' || key === 'ArrowLeft';
-              if (!previous && key !== 'ArrowDown' && key !== 'ArrowRight') return;
-              const controls = [...currentTarget.querySelectorAll<HTMLElement>(selector)].filter(
-                (control) => !control.closest('[hidden], [inert]'),
-              );
-              event.preventDefault();
-              event.stopPropagation();
-              controls[controls.indexOf(target) + (previous ? -1 : 1)]?.focus();
-            }}
+            onKeyDown={page === 'more' ? undefined : handleMenuKeyDown}
           >
             {page === 'bug' && onFileBug ? (
               <BugComposer
@@ -561,6 +551,7 @@ export function PlatformHud({
                 settings={settings}
                 onSettings={update}
                 resumeRef={resumeRef}
+                moreRef={moreRef}
                 resumeDisabled={resumeDisabled}
                 editDisabled={editDisabled}
                 onResume={onResume}

@@ -120,6 +120,20 @@ describe.skipIf(process.platform !== 'linux')('Deck shortcuts.vdf writer', () =>
     expect(readFileSync(vdf)).toEqual(originalVdf);
   });
 
+  it('updates and removes the shortcut when Steam stores its executable without quotes', () => {
+    writeFileSync(vdf, originalVdf);
+    expect(install()).toMatchObject({ status: 0, stderr: '' });
+    const unquoted = readFileSync(vdf)
+      .toString('latin1')
+      .replace('exe\0"/usr/bin/flatpak"\0', 'exe\0/usr/bin/flatpak\0');
+    writeFileSync(vdf, Buffer.from(unquoted, 'latin1'));
+
+    expect(install('https://other.example.test')).toMatchObject({ status: 0, stderr: '' });
+    expect(readFileSync(vdf)).toEqual(Buffer.from(unquoted.replace(url, 'https://other.example.test'), 'latin1'));
+    expect(uninstall()).toMatchObject({ status: 0, stderr: '' });
+    expect(readFileSync(vdf)).toEqual(originalVdf);
+  });
+
   it('keeps the original backup when Steam loses the live shortcut file', () => {
     writeFileSync(vdf, originalVdf);
     expect(install()).toMatchObject({ status: 0, stderr: '' });
@@ -196,6 +210,31 @@ describe.skipIf(process.platform !== 'linux')('Deck shortcuts.vdf writer', () =>
     expect(readFileSync(portrait, 'utf8')).toBe('portrait');
     expect(uninstall()).toMatchObject({ status: 0, stderr: '' });
     expect(readFileSync(portrait, 'utf8')).toBe('prior portrait');
+  });
+
+  it('restores published artwork even when removing the staged VDF fails', () => {
+    const grid = join(config, 'grid');
+    const portrait = join(grid, `${appId}p.png`);
+    mkdirSync(grid);
+    writeFileSync(portrait, 'prior portrait');
+    writeFileSync(vdf, originalVdf);
+    const tools = join(home, 'bin');
+    mkdirSync(tools);
+    for (const [command, pattern] of [
+      ['mv', '*/shortcuts.vdf'],
+      ['rm', '*/.ogm-shortcuts.*'],
+    ]) {
+      writeFileSync(
+        join(tools, command),
+        `#!/usr/bin/env bash\ncase "\${!#}" in ${pattern}) exit 1;; esac\nexec /usr/bin/${command} "$@"\n`,
+        { mode: 0o700 },
+      );
+    }
+
+    expect(install(url, { PATH: `${tools}:/usr/bin:/bin` })).toMatchObject({ status: 1 });
+    expect(readFileSync(vdf)).toEqual(originalVdf);
+    expect(readFileSync(portrait, 'utf8')).toBe('prior portrait');
+    expect(existsSync(join(grid, `${appId}.png`))).toBe(false);
   });
 
   it('preserves a large library with long emulation shortcut options byte for byte', () => {

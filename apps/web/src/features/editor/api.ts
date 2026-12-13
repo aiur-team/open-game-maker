@@ -67,6 +67,7 @@ export type DesignSnapshot = {
   buildId: string;
   branchId?: string;
   doc: DesignDoc;
+  wasmRuntime?: GameManifest['wasmRuntime'];
   snapshotPermit?: string;
   snapshotPublic?: boolean;
 };
@@ -202,7 +203,7 @@ export function getPreviewDesign(
   gameId: string,
   ticket: string,
   buildId: string,
-): Promise<{ rev: number; doc: DesignDoc }> {
+): Promise<Pick<DesignSnapshot, 'rev' | 'doc' | 'wasmRuntime'>> {
   return api(`/games/${segment(gameId)}/previews/${segment(ticket)}/design?buildId=${encodeURIComponent(buildId)}`);
 }
 

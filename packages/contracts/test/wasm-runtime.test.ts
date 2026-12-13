@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { missingWasmRequirement } from './wasm-runtime.js';
+import { missingWasmRequirement } from '../src/wasm-runtime.js';
 
 describe('WebAssembly runtime requirements', () => {
   it('accepts an available single-thread runtime and checks real feature modules', () => {
