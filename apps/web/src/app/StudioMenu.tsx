@@ -33,6 +33,7 @@ import { BugButton, BugSheet, useBugDraft } from '../features/bug-report';
 import { EnergyButton, EnergyDetail } from '../features/energy/EnergyButton';
 import { ResourceChip } from '../features/energy/ResourceChip';
 import { JobConversationModal } from '../features/build-chat/JobConversationModal';
+import { resetChatAssetDrafts } from '../features/build-chat/asset-draft';
 import { openConversation } from '../features/build-chat/conversation';
 import { resetReviewDrafts } from '../features/commands-inbox/drafts';
 import { isTerminal, setJobPaused, useMyJobs } from '../features/build-chat/jobs';
@@ -105,6 +106,7 @@ export function StudioMenu() {
   });
   const location = useLocation();
   const menu = useGameMenu();
+  const previousGameMenuOpen = useRef(menu.open);
   const { controls, setOpen: setGameMenuOpen, setGlobalOpen, moreHost, pausePanelVisible, hostsPlayMenu } = menu;
   const [open, setOpen] = useState(false);
   const lastPathname = useRef(location.pathname);
@@ -275,6 +277,10 @@ export function StudioMenu() {
     admin.data?.capability === 'creator' &&
     (controls?.editorGameId === gameId || ownedGames.some((game) => game.id === gameId));
   useEffect(() => {
+    if (isEdit && menu.open && !previousGameMenuOpen.current) setOpen(true);
+    previousGameMenuOpen.current = menu.open;
+  }, [isEdit, menu.open]);
+  useEffect(() => {
     if (isEdit) setGameMenuOpen(open);
   }, [isEdit, open, setGameMenuOpen]);
   useEffect(() => {
@@ -344,7 +350,8 @@ export function StudioMenu() {
       wasPaused.current = true;
       setOpen(false);
     } else if (wasPaused.current) {
-      trigger.current?.focus();
+      // An action can transfer focus into the game while closing the pause panel.
+      if (!(document.activeElement instanceof HTMLIFrameElement)) trigger.current?.focus();
       wasPaused.current = false;
     }
   }, [pausePanelVisible]);
@@ -357,7 +364,7 @@ export function StudioMenu() {
           hasStudioHeader && !openedFromButton.current
             ? root.current?.querySelector<HTMLButtonElement>('.studio-library-volume button')
             : null;
-        (soundTrigger ?? trigger.current)?.focus();
+        if (!(document.activeElement instanceof HTMLIFrameElement)) (soundTrigger ?? trigger.current)?.focus();
         wasOpen.current = false;
         openedFromButton.current = false;
       }
@@ -419,6 +426,7 @@ export function StudioMenu() {
     setSigningOut(true);
     try {
       await signOut();
+      resetChatAssetDrafts();
       resetReviewDrafts();
     } catch {
       setAnnouncement('Sign out failed. Try again.');

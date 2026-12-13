@@ -4,6 +4,7 @@ import { MAX_EXECUTOR_THREAD_ATTACHMENTS, type ChatAttachment, type CreatorComma
 
 import { GlassChatMessage, GlassDialog, GlassOrb, GlassPane, GlassPictureChoice } from '../../components/glass';
 import { Conversation } from '../build-chat/Conversation';
+import { executorAssetDraftKey } from '../build-chat/asset-draft';
 import { codedError } from '../build-chat/composer-errors';
 import type { ExecutorVoicePoint, OpenExecutorVoice } from '../build-chat/voice';
 import { useExecutorReplyReader } from './useExecutorReplyReader';
@@ -150,7 +151,8 @@ export function ExecutorThread({
     if (attachments.length > attachmentLimit)
       throw codedError('executor_attachments_full', 'Remove attachments before sending.');
     if (pointed?.crop) attachments.push(await uploadCrop(pointed.crop));
-    const body = fit([text, ...pasted].filter(Boolean).join('\n\n')) || 'See attached.';
+    const body =
+      (text.length === MAX_THREAD_TEXT ? text : fit([text, ...pasted].filter(Boolean).join('\n\n'))) || 'See attached.';
     const sendContext = pointed ? pointContext(pointed) : context;
     // A retry of the same message keeps its id, so a send whose reply was lost is not delivered twice.
     const key = JSON.stringify([body, attachments, sendContext]);
@@ -161,7 +163,7 @@ export function ExecutorThread({
     const voice = activeVoice.current;
     const receipt = await sendThreadMessage(creatorId, body, sendContext, attachments, attempt.id);
     voice?.sent(receipt, attempt.after);
-    retry.current = undefined;
+    if (retry.current === attempt) retry.current = undefined;
     consumePoint(pointed);
   };
 
@@ -201,9 +203,13 @@ export function ExecutorThread({
           composer={{
             readAloud: true,
             jobId: 'executor-thread',
+            assetDraftKey: executorAssetDraftKey,
+            assetGame: context.game_id ? { id: context.game_id, name: title } : undefined,
+            taggedMessageLimit: MAX_THREAD_TEXT,
             voiceTarget,
             openExecutorVoice,
             postText: post,
+            sendDisabled: pendingSends > 0,
             onSendingChange: (sending) => setPendingSends((count) => count + (sending ? 1 : -1)),
             uploadAttachment: upload,
           }}

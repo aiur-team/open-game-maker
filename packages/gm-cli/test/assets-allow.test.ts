@@ -9,6 +9,7 @@ import { gm, tempDir } from './helpers.js';
 import { ORC, WALL, preparedLibrary } from './assets-fixture.js';
 import {
   readAllowlist,
+  readAssetDecisions,
   readPackRules,
   readSelection,
   withAllowlistLock,
@@ -25,12 +26,16 @@ function gameWorkspace(): { root: string; game: string; file: string } {
 }
 
 describe('gm assets allow', () => {
-  it('fails closed and recovers a two-file update after the second write fails', () => {
+  it('fails closed and recovers selection and decision files after a write fails', () => {
     const { file } = gameWorkspace();
     mkdirSync(file, { recursive: true });
     const list = { version: 1 as const, assets: [{ id: ORC, addedBy: 'creator' }] };
     const rules = { version: 1 as const, packs: [{ id: 'kenney-mini-dungeon', addedBy: 'creator' }], excluded: [] };
-    expect(() => writeSelection(file, list, rules)).toThrow();
+    const decisions = {
+      version: 1 as const,
+      assets: [{ id: ORC, state: 'allowed' as const, at: '2026-12-01T00:00:00.000Z', decidedBy: 'creator' }],
+    };
+    expect(() => writeSelection(file, list, rules, decisions)).toThrow();
     expect(() => readPackRules(file)).toThrow('incomplete asset selection update');
     writeFileSync(`${file}.lock`, '');
     expect(() => withAllowlistLock(file, () => {})).toThrow('remove it if no gm assets allow is running');
@@ -38,6 +43,7 @@ describe('gm assets allow', () => {
     rmdirSync(file);
     withAllowlistLock(file, () => expect(readAllowlist(file)).toEqual(list));
     expect(readPackRules(file)).toEqual({ ...rules, revision: expect.any(String) });
+    expect(readAssetDecisions(file)).toEqual(decisions);
   });
 
   it('does not overwrite an existing transaction while staging another', () => {
@@ -103,6 +109,42 @@ describe('gm assets allow', () => {
     expect((await gm(['assets', 'allow', '--remove', ORC], { cwd: game })).code).toBe(0);
     expect((await gm(['assets', 'allow', '--list'], { cwd: game })).out).toEqual([`${WALL}  creator  fits`]);
   });
+
+  it('clears a stale dislike when the CLI removes an allowed asset', async () => {
+    const { game, file } = gameWorkspace();
+    const decisions = join(file, '..', 'assets.decisions.json');
+    mkdirSync(join(file, '..'), { recursive: true });
+    writeFileSync(file, serializeAssetAllowlist({ version: 1, assets: [{ id: ORC, addedBy: 'creator' }] }));
+    writeFileSync(
+      decisions,
+      JSON.stringify({
+        version: 1,
+        assets: [{ id: ORC, state: 'disliked', at: '2026-12-01T00:00:00.000Z', decidedBy: 'creator' }],
+      }),
+    );
+    expect((await gm(['assets', 'allow', '--remove', ORC, '--added-by', 'creator'], { cwd: game })).code).toBe(0);
+    expect(JSON.parse(readFileSync(decisions, 'utf8')).assets[0]).toMatchObject({ id: ORC, state: 'not-yet' });
+  }, 120_000);
+
+  it('preserves an active dislike on a no-op removal and reports its provenance', async () => {
+    const { game, file } = gameWorkspace();
+    mkdirSync(join(file, '..'), { recursive: true });
+    const prior = {
+      id: ORC,
+      state: 'disliked',
+      at: '2026-12-01T00:00:00.000Z',
+      decidedBy: 'creator',
+      note: 'Not the right look',
+      sourceCard: 'review-42',
+    };
+    const path = join(file, '..', 'assets.decisions.json');
+    writeFileSync(path, JSON.stringify({ version: 1, assets: [prior] }));
+    expect((await gm(['assets', 'allow', '--remove', ORC], { cwd: game })).code).toBe(0);
+    expect(JSON.parse(readFileSync(path, 'utf8')).assets).toEqual([prior]);
+    const result = await gm(['assets', 'allow', '--decision', ORC, '--json'], { cwd: game });
+    expect(result.code, result.err.join('\n')).toBe(0);
+    expect(JSON.parse(result.out[0]!)).toEqual(prior);
+  }, 120_000);
 
   it('does not overwrite existing attribution or replace malformed files', async () => {
     const { game, file } = gameWorkspace();

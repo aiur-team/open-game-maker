@@ -5,6 +5,7 @@ import type { CreatorCommand } from '@ogm/contracts/browser';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { VoiceClient } from '@ogm/voice-client';
 
+import { executorAssetDraftKey, resetChatAssetDrafts, stageChatAssets } from '../build-chat/asset-draft';
 import * as speechQueue from '../voice-preferences/speech-queue';
 import { ExecutorThread } from './ExecutorThread';
 import {
@@ -74,6 +75,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  resetChatAssetDrafts();
   vi.unstubAllGlobals();
 });
 
@@ -126,7 +128,7 @@ describe('executor thread', () => {
     expect(useThreadStore.getState().pointed).toBeUndefined();
   });
 
-  it('keeps the point locked while the composer uploads the screenshot', async () => {
+  it('keeps the point and send locked while uploading even if the dialog reopens', async () => {
     vi.stubGlobal(
       'URL',
       class extends URL {
@@ -170,6 +172,12 @@ describe('executor thread', () => {
     try {
       await waitFor(() => expect(uploadStarted).toHaveBeenCalledOnce());
       expect(screen.getByRole('button', { name: 'Remove' })).toBeDisabled();
+      act(() => useThreadStore.getState().setOpen(false));
+      act(() => useThreadStore.getState().setOpen(true));
+      const reopened = document.querySelector('aiur-composer') as ComposerElement;
+      expect(reopened).not.toBe(composer);
+      await expect(reopened.onSend!('Another comment', [])).rejects.toMatchObject({ code: 'starting' });
+      expect(uploadStarted).toHaveBeenCalledOnce();
     } finally {
       await act(async () => {
         finishUpload(json({ upload_id: 'up_1' }, 201));
@@ -359,12 +367,12 @@ describe('executor thread', () => {
     const composer = document.querySelector('aiur-composer') as ComposerElement;
     await waitFor(() => expect(composer.onSend).toBeTypeOf('function'));
     composer.value = 'Ship it';
-    await composer.send();
+    await act(async () => expect(await composer.send()).toBe(false));
     expect(composer.value).toBe('Ship it');
     expect(useThreadStore.getState().pointed).toBe(pointed);
     if (failure === 'unknown delivery')
       expect(await screen.findByText(/message may have arrived.*executor_delivery_unknown/)).toBeVisible();
-    await composer.send();
+    await act(async () => expect(await composer.send()).toBe(true));
     /* The composer also reports the failed send to /voice/client-error; count only thread posts. */
     const posts = () => calls.filter((call) => call.method === 'POST' && call.url.endsWith('/thread/messages'));
     await waitFor(() => expect(posts()).toHaveLength(2));
@@ -407,6 +415,20 @@ describe('executor thread', () => {
     expect(calls.some((call) => call.url.endsWith('/uploads') && call.method === 'POST')).toBe(false);
     expect(calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST')!.body).toMatchObject({
       text: 'Please read\n\nnotes.txt:\nnote text',
+    });
+  });
+
+  it('preserves an exact-limit tagged message when a pasted attachment follows it', async () => {
+    const asset = { id: 't1:ssi/pine@1.0', name: 'Pine' };
+    stageChatAssets(executorAssetDraftKey, [asset]);
+    const references = `Asset IDs: ${JSON.stringify([asset.id])}\n\n`;
+    const text = 'a'.repeat(15_000 - references.length);
+    render(<ExecutorThread creatorId={OWNER} title="Blobs" context={{}} commands={[]} onOpenCommand={vi.fn()} />);
+    const composer = document.querySelector('aiur-composer') as ComposerElement;
+    const file = Object.assign(new File(['note'], 'note.txt', { type: 'text/plain' }), { text: async () => 'note' });
+    await act(async () => composer.onSend!(text, [{ name: file.name, file }]));
+    expect(calls.find((call) => call.url.endsWith('/messages') && call.method === 'POST')?.body).toMatchObject({
+      text: references + text,
     });
   });
 

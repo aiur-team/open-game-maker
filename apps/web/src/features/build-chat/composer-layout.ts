@@ -1,5 +1,5 @@
 /** Layout overrides for the pinned upstream composer's shadow DOM. */
-export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean, attachmentsEnabled: boolean) {
+export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean) {
   return `
     :host { min-width: 0; }
     .card { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: var(--aiur-composer-padding); }
@@ -93,6 +93,6 @@ export function composerLayout(reading: 'inline' | 'stacked', draftOnly: boolean
       }
     }
     ${draftOnly ? '.send { display: none !important; }' : '.stop { display: none; }'}
-    ${!attachmentsEnabled || draftOnly ? '.attach { display: none !important; }' : ''}
+    ${draftOnly ? '.attach { display: none !important; }' : ''}
   `;
 }

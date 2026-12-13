@@ -178,8 +178,11 @@ for (const viewport of [
         expect(created).toBe(201);
         const invitation = system.outbox()[sent]?.text.match(/https?:\/\/\S+/)?.[0];
         if (!invitation) throw new Error('missing play invitation');
-        const invitePath = new URL(invitation).pathname;
-        const shellUrl = new URL(`/api/v1/web-shell${invitePath}`, system.origin);
+        const invite = new URL(invitation);
+        expect(invite.pathname).toBe('/welcome');
+        expect(invite.searchParams.get('invite')).toBeTruthy();
+        const invitePath = `${invite.pathname}${invite.search}`;
+        const shellUrl = new URL(`/api/v1/web-shell${invite.pathname}`, system.origin);
         const originalFetch = globalThis.fetch;
         expect((await originalFetch(shellUrl)).status).toBe(200);
         const context = await browser.newContext({ baseURL: new URL(page.url()).origin, viewport, hasTouch: true });
@@ -211,7 +214,7 @@ for (const viewport of [
             },
           });
           await peer.route(
-            '**/join/*',
+            (url) => url.pathname === invite.pathname,
             async (route) => {
               await route.fulfill({ response: await route.fetch({ url: shellUrl.href }) });
             },
@@ -229,6 +232,7 @@ for (const viewport of [
             globalThis.fetch = originalFetch;
           }
           await expect(peer).toHaveURL(/\/signin\?next=/, { timeout: 60_000 });
+          expect(new URL(peer.url()).searchParams.get('next')).toBe(invitePath);
           await peer.getByLabel('Email').fill('peer@example.test');
           const beforeSignIn = system.outbox().length;
           await peer.getByRole('button', { name: 'Send sign-in link' }).tap();
@@ -250,7 +254,7 @@ for (const viewport of [
         }
       });
 
-      test('an invitee recovers from a failed join page and reopens the invitation', async ({
+      test('an invitee recovers from a failed welcome page and reopens the invitation', async ({
         page,
         system,
         browser,
@@ -276,8 +280,11 @@ for (const viewport of [
         expect(status).toBe(201);
         const inviteUrl = system.outbox()[sent]?.text.match(/https?:\/\/\S+/)?.[0];
         if (!inviteUrl) throw new Error('missing play invitation');
-        const invitePath = new URL(inviteUrl).pathname;
-        const shellUrl = new URL(`/api/v1/web-shell${invitePath}`, system.origin);
+        const invite = new URL(inviteUrl);
+        expect(invite.pathname).toBe('/welcome');
+        expect(invite.searchParams.get('invite')).toBeTruthy();
+        const invitePath = `${invite.pathname}${invite.search}`;
+        const shellUrl = new URL(`/api/v1/web-shell${invite.pathname}`, system.origin);
         const originalFetch = globalThis.fetch;
         expect((await originalFetch(shellUrl)).status).toBe(200);
         try {
@@ -327,11 +334,14 @@ for (const viewport of [
               automaticPresenceSimulation: true,
             },
           });
-          // Model a join page that could not load; the open invitation still lets the invitee sign in by email.
-          await peer.route('**/join/*', (route) => route.fulfill({ status: 503, body: 'Application unavailable' }), {
-            times: 1,
-          });
-          await peer.goto(invitePath, { waitUntil: 'domcontentloaded' });
+          // If Welcome could not load, the open invitation still lets the invitee sign in by email.
+          await peer.route(
+            (url) => url.pathname === invite.pathname,
+            (route) => route.fulfill({ status: 503, body: 'Application unavailable' }),
+            { times: 1 },
+          );
+          const unavailable = await peer.goto(invitePath, { waitUntil: 'domcontentloaded' });
+          expect(unavailable?.status()).toBe(503);
           await peer.goto('/signin', { waitUntil: 'domcontentloaded' });
           await peer.getByLabel('Email').fill('peer@example.test');
           const beforeSignIn = system.outbox().length;

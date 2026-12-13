@@ -1,10 +1,19 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, rmdirSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, renameSync, rmSync, rmdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { GmContext } from './command.js';
 import { command as shell } from './commands/look/shell.js';
 import { readPlayAreaConfig } from './play-area-config.js';
 import { rejectSymlinkDirectories, runChild } from './commands/capture/shell.js';
+import {
+  assertForkBuildOutput,
+  assertRegularBuildFiles,
+  buildForkSnapshot,
+  ensureForkDirectory,
+  forkBuildRecipe,
+  readGamePackage,
+} from './fork-build.js';
+import { workspaceRoot } from './outbox.js';
 
 export function verifyBuildArgs(build: string, verify?: string): string[] {
   if (verify !== undefined && (!verify || /\bgm\s+build\b/u.test(verify)))
@@ -27,7 +36,11 @@ function restoreBuild(dist: string, backup: string, oldDist: string, hadDist: bo
 }
 
 /** Run a fresh shell capture so a previous passing capture cannot mask a layout regression. */
-export async function checkPlayArea(ctx: GmContext, game: string): Promise<{ ok: boolean; output: string[] }> {
+export async function checkPlayArea(
+  ctx: GmContext,
+  game: string,
+  standalone = false,
+): Promise<{ ok: boolean; output: string[] }> {
   const output: string[] = [];
   let scratch: string | undefined;
   let locked = false;
@@ -45,36 +58,65 @@ export async function checkPlayArea(ctx: GmContext, game: string): Promise<{ ok:
         );
       throw error;
     }
-    const pkg = JSON.parse(readFileSync(join(game, 'package.json'), 'utf8')) as {
-      scripts?: { build?: unknown; 'build:verify'?: unknown };
-    };
+    const recipe = lstatSync(join(game, '.ogm-build.json'), { throwIfNoEntry: false })
+      ? forkBuildRecipe(workspaceRoot(game, ctx.env ?? {}), game)
+      : null;
+    const pkg = readGamePackage(game, recipe !== null || standalone);
     const script = pkg.scripts?.build;
     if (typeof script !== 'string' || !script || /\bgm\s+build\b/u.test(script))
       throw new Error('play-area check needs a nonrecursive game build script in package.json');
     const verifyScript = pkg.scripts?.['build:verify'];
-    if (verifyScript !== undefined && typeof verifyScript !== 'string')
+    if (!recipe && verifyScript !== undefined && typeof verifyScript !== 'string')
       throw new Error('build:verify must be a nonrecursive game build script');
-    const buildArgs = verifyBuildArgs(script, verifyScript);
-    // A no-op or partial build must not reuse any older passing files.
-    rejectSymlinkDirectories(join(game, 'dist', 'design'));
-    const dist = join(game, 'dist');
-    const backup = mkdtempSync(join(game, '.gm-play-area-build-'));
-    const oldDist = join(backup, 'dist');
-    const hadDist = existsSync(dist);
-    if (hadDist) renameSync(dist, oldDist);
+    const legacyDist = join(game, 'dist');
+    let dist = legacyDist;
+    let cleanupBuild: (() => void) | undefined;
+    const forkEnv = {
+      ...ctx.env,
+      OGM_ASSETS_ROOT: ctx.assetsRoot ?? undefined,
+      OGM_BLOB_ROOT: ctx.blobRoot ?? undefined,
+    };
     try {
-      const abort = new AbortController();
-      const stop = () => abort.abort();
-      process.once('SIGINT', stop);
-      process.once('SIGTERM', stop);
-      let build: number;
-      try {
-        build = await runChild(game, buildArgs, ctx.env ?? {}, 600_000, abort.signal, 'pnpm', true);
-      } finally {
-        process.removeListener('SIGINT', stop);
-        process.removeListener('SIGTERM', stop);
+      if (recipe || standalone) {
+        const parent = join(game, '.gm', 'tmp');
+        ensureForkDirectory(game, parent);
+        const buildDir = mkdtempSync(join(parent, 'play-area-'));
+        cleanupBuild = () => rmSync(buildDir, { recursive: true, force: true });
+        dist = join(buildDir, 'dist');
+        const history = recipe
+          ? await buildForkSnapshot(game, forkEnv, dist, 600_000, recipe.packageManager)
+          : await buildForkSnapshot(
+              game,
+              forkEnv,
+              dist,
+              600_000,
+              'pnpm',
+              verifyBuildArgs(script, typeof verifyScript === 'string' ? verifyScript : undefined),
+            );
+        if (history) output.push(`previous generated assets kept at ${history}`);
+        assertForkBuildOutput(game, dist);
+        assertRegularBuildFiles(dist, 'play-area builds');
+      } else {
+        const buildArgs = verifyBuildArgs(script, typeof verifyScript === 'string' ? verifyScript : undefined);
+        // A no-op or partial build must not reuse any older passing files.
+        rejectSymlinkDirectories(join(legacyDist, 'design'));
+        const backup = mkdtempSync(join(game, '.gm-play-area-build-'));
+        const oldDist = join(backup, 'dist');
+        const hadDist = existsSync(legacyDist);
+        if (hadDist) renameSync(legacyDist, oldDist);
+        cleanupBuild = () => restoreBuild(legacyDist, backup, oldDist, hadDist);
+        const abort = new AbortController();
+        const stop = () => abort.abort();
+        process.once('SIGINT', stop);
+        process.once('SIGTERM', stop);
+        try {
+          const build = await runChild(game, buildArgs, ctx.env ?? {}, 600_000, abort.signal, 'pnpm', true);
+          if (build !== 0) throw new Error(`game build failed before play-area check (exit ${build})`);
+        } finally {
+          process.removeListener('SIGINT', stop);
+          process.removeListener('SIGTERM', stop);
+        }
       }
-      if (build !== 0) throw new Error(`game build failed before play-area check (exit ${build})`);
       if (!existsSync(join(dist, 'index.html')) || !existsSync(join(dist, 'design/design.json')))
         throw new Error('game build is missing index.html or design/design.json');
       scratch = mkdtempSync(join(tmpdir(), 'gm-play-area-check-'));
@@ -90,7 +132,7 @@ export async function checkPlayArea(ctx: GmContext, game: string): Promise<{ ok:
         },
         [],
         {
-          dist: 'dist',
+          dist,
           out: scratch,
           tap: options === false ? undefined : options.tap,
           timeout: 600,
@@ -156,7 +198,7 @@ export async function checkPlayArea(ctx: GmContext, game: string): Promise<{ ok:
         ],
       };
     } finally {
-      restoreBuild(dist, backup, oldDist, hadDist);
+      cleanupBuild?.();
     }
   } catch (error) {
     output.push(error instanceof Error ? error.message : String(error));

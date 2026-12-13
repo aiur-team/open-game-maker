@@ -9,6 +9,10 @@ const json = (route: Route, body: unknown, status = 200) =>
 
 async function installExecutorRoutes(page: Page) {
   await installAuthRoutes(page, { signedIn: true });
+  await page.route('**/api/catalog/style-families', (route) => json(route, []));
+  await page.route('**/api/catalog/browser', (route) =>
+    json(route, { trail: [], categories: [], packs: {}, assets: [], nextCursor: null }),
+  );
   const sent: Array<Record<string, unknown>> = [];
   const journal: Array<Record<string, unknown>> = [];
   const append = (role: 'operator' | 'executor', text: unknown, requestId?: number) => {
@@ -109,9 +113,12 @@ test('opens the Executor thread and sends text', async ({ page, hasTouch }, test
   await expect(mic).toBeVisible();
   await expect(send).toBeHidden();
   const micBox = await mic.boundingBox();
+  await dialog.getByRole('button', { name: 'Add assets', exact: true }).click();
+  const assets = page.getByRole('dialog', { name: 'Add assets' });
   const fileChooser = page.waitForEvent('filechooser');
-  await dialog.getByRole('button', { name: 'Attach files', exact: true }).click();
+  await assets.getByRole('button', { name: 'Attach files', exact: true }).click();
   await (await fileChooser).setFiles([]);
+  await expect(assets).toBeHidden();
   await dialog.getByRole('textbox').fill('Hello Executor');
   await expect(mic).toBeVisible();
   await expectSendInsideComposer(page);

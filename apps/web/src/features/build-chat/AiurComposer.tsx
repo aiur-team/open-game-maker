@@ -1,4 +1,4 @@
-import { createElement, useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 import {
   captionsReducer,
   Dictation,
@@ -11,14 +11,12 @@ import {
 } from '@ogm/voice-client';
 import type { VoiceTarget } from '@ogm/contracts';
 import type { ChatAttachment } from '@ogm/contracts/browser';
-import {
-  defineComposer,
-  type AiurComposer as ComposerElement,
-  type ComposerAttachment,
-  type ComposerErrorDetail,
-} from '@aiur/conversation';
-import { attachmentType, uploadChatAttachment, type UploadAttachment } from './attachments';
+import type { AiurComposer as ComposerElement, ComposerAttachment, ComposerErrorDetail } from '@aiur/conversation';
+import { attachmentType, inlineTextAttachment, uploadChatAttachment, type UploadAttachment } from './attachments';
+import { readChatAssets, removeChatAssets, withChatAssetIds, type ChatAsset } from './asset-draft';
 import { bindComposerAttachments } from './composer-attachments';
+import type { ComposerAssetGame } from './ComposerAssetDrawer';
+import { ComposerAssetInput } from './ComposerAssetInput';
 import { GlassChatMessage, GlassComposerChrome } from '../../components/glass';
 import { ApiError } from '../../lib/api/client';
 import { composerLayout } from './composer-layout';
@@ -40,7 +38,7 @@ type Props = {
   jobId: string;
   voiceTarget?: VoiceTarget;
   postText: (jobId: string, text: string, attachmentIds?: string[]) => Promise<unknown>;
-  startJob?: (text: string) => Promise<string | undefined>;
+  startJob?: (text: string, assets?: readonly ChatAsset[]) => Promise<string | undefined>;
   onPosted?: (message: StreamedChatMessage) => void;
   onSendingChange?: (sending: boolean) => void;
   reading?: 'inline' | 'stacked';
@@ -56,6 +54,10 @@ type Props = {
   placeholder?: string;
   initialDraft?: string;
   attachmentsEnabled?: boolean;
+  assetDraftKey?: string;
+  assetGame?: ComposerAssetGame;
+  taggedMessageLimit?: number;
+  inlineTextAttachments?: boolean;
   maxLength?: number;
   sendDisabled?: boolean;
   autoFocus?: boolean;
@@ -93,6 +95,10 @@ export function AiurComposer({
   placeholder = 'Message',
   initialDraft = '',
   attachmentsEnabled = true,
+  assetDraftKey,
+  assetGame,
+  taggedMessageLimit = 8_000,
+  inlineTextAttachments = false,
   maxLength,
   sendDisabled = false,
   autoFocus = false,
@@ -100,6 +106,8 @@ export function AiurComposer({
   openExecutorVoice,
 }: Props) {
   const ref = useRef<ComposerElement>(null);
+  const instance = useId();
+  const assetsKey = assetDraftKey ?? instance;
   const voiceRef = useRef<VoiceClient | undefined>(undefined);
   const stopVoiceRef = useRef<(() => Promise<void>) | undefined>(undefined);
   const releaseLiveRef = useRef<(() => void) | undefined>(undefined);
@@ -183,7 +191,6 @@ export function AiurComposer({
     };
   }, [voiceTarget]);
   useEffect(() => {
-    defineComposer();
     const element = ref.current;
     if (!element) return;
     if (draftRef) draftRef.current = element;
@@ -192,7 +199,7 @@ export function AiurComposer({
     else if (initialDraft && !initialDraftApplied.current) element.value = initialDraft;
     initialDraftApplied.current = true;
     const style = document.createElement('style');
-    style.textContent = composerLayout(reading, draftOnly, attachmentsEnabled);
+    style.textContent = composerLayout(reading, draftOnly);
     element.shadowRoot?.append(style);
     const input = element.shadowRoot?.querySelector('textarea');
     const edited = () => {
@@ -399,6 +406,9 @@ export function AiurComposer({
                 }
                 if (!available.available)
                   throw codedError(available.code ?? 'voice_unavailable', 'Voice is unavailable');
+                const openingAssets = readChatAssets(assetsKey);
+                const openingMessage = withChatAssetIds(initialText, openingAssets);
+                if (openingAssets.length) checkTaggedMessageLength(openingMessage.length, 8_000);
                 setError('');
                 const target = executor ? { ...voiceTarget, session_id: crypto.randomUUID() } : voiceTarget;
                 const showVoiceError = (action: 'voice' | 'send', code: string, message: string, guidance?: string) => {
@@ -444,18 +454,21 @@ export function AiurComposer({
                 microphoneMuted.current = false;
                 setVoiceTranscript({ captions: { you: [], builder: [] }, order: [] });
                 setVoiceDropped(false);
-                let openingPending = initialText;
+                let openingPending = Boolean(openingMessage);
                 let openingAttempted = false;
                 let socketStarted = false;
                 let expirationMessage: string | undefined;
                 const restoreOpening = () => {
-                  if (openingPending && element.isConnected) {
-                    element.value = [openingPending, element.value.trim()].filter(Boolean).join(' ');
-                    openingPending = '';
-                  }
+                  if (openingPending && initialText && element.isConnected)
+                    element.value = [initialText, element.value.trim()].filter(Boolean).join(' ');
+                  openingPending = false;
+                };
+                const finishOpening = () => {
+                  openingPending = false;
+                  removeChatAssets(assetsKey, openingAssets);
                 };
                 const openingOutcomeUnknown = (guidance?: string) => {
-                  openingPending = '';
+                  openingPending = false;
                   showVoiceError('send', 'delivery_unknown', 'The first voice turn was not acknowledged.', guidance);
                 };
                 voiceStarting.current = true;
@@ -500,8 +513,7 @@ export function AiurComposer({
                       else showVoiceError('send', 'delivery_unknown', 'The voice turn was not acknowledged.');
                       if (executorSession?.hasPendingPoint()) voice.end();
                     } else {
-                      if (frame.input === 'text' && (frame.status === 'delivered' || frame.status === 'queued'))
-                        openingPending = '';
+                      if (frame.input === 'text' && openingPending && openingAttempted) finishOpening();
                       executorSession?.delivered(frame);
                     }
                   });
@@ -540,9 +552,9 @@ export function AiurComposer({
                   if (!executor || capabilities?.text) sessionReady = true;
                   if (!capabilities?.text) return;
                   if (openingPending && !openingAttempted && voiceRef.current === voice) {
-                    voice.sendText(openingPending);
-                    if (executor) openingAttempted = true;
-                    else openingPending = '';
+                    openingAttempted = true;
+                    voice.sendText(openingMessage);
+                    if (!executor) finishOpening();
                   }
                 });
                 const enableComposer = disableComposer();
@@ -578,8 +590,24 @@ export function AiurComposer({
         callbacks.current;
       const hasPastedText =
         startJob && attachments.some(({ file }) => file instanceof File && pastedText.current.has(file));
-      const instruction = text.trim() || (hasPastedText ? 'Pasted text attached.' : '');
+      const taggedAssets = readChatAssets(assetsKey);
+      const draftInstruction = text.trim() || (hasPastedText ? 'Pasted text attached.' : '');
+      const instruction = withChatAssetIds(draftInstruction, taggedAssets, { instructionFirst: true });
       if (startJob && !instruction) throw codedError('instruction_required', 'Write a message to start the build.');
+      if (taggedAssets.length) {
+        let length = instruction.length;
+        checkTaggedMessageLength(length, taggedMessageLimit);
+        if (inlineTextAttachments) {
+          for (const { file } of attachments) {
+            if (!(file instanceof File)) continue;
+            const type = attachmentType(file);
+            if (!type || type.startsWith('image/')) continue;
+            length += 2 + (await inlineTextAttachment(file)).length;
+            checkTaggedMessageLength(length, taggedMessageLimit);
+          }
+          if (!element.isConnected) throw codedError('cancelled', 'The conversation was closed');
+        }
+      }
       const initial =
         startJob && instruction && attachments.length === 0 ? optimisticMessage(jobId, instruction, []) : undefined;
       const opening = initial ? { ...initial, job_id: `pending:${initial.id}`, awaitingAdmission: true } : undefined;
@@ -591,7 +619,7 @@ export function AiurComposer({
         } else {
           admissionInFlight.current = true;
           try {
-            target = await startJob(instruction);
+            target = await (taggedAssets.length ? startJob(instruction, taggedAssets) : startJob(instruction));
             if (target) lastAdmittedJob.current = target;
           } catch (error) {
             if (opening) onFailed?.(opening.id);
@@ -606,6 +634,7 @@ export function AiurComposer({
         throw codedError('not_sent', 'Message not sent');
       }
       const separateText = !startJob || wasAdmissionReused?.() === true;
+      const message = separateText ? withChatAssetIds(text, taggedAssets) : '';
       if (opening) onOptimistic?.({ ...opening, job_id: target, awaitingAdmission: !separateText });
       if (startJob) pendingAdmission.current = { text: instruction, jobId: target };
       // Keep the draft locked until every upload settles so a retry can reuse the successful uploads.
@@ -626,21 +655,17 @@ export function AiurComposer({
         if (result.status === 'rejected') throw result.reason;
         return result.value;
       });
-      if ((separateText && text.trim()) || uploaded.length) {
+      if (message || uploaded.length) {
         const optimistic =
           opening ??
           optimisticMessage(
             target,
-            separateText ? text.trim() : '',
+            message,
             attachments.map(({ file }) => file as File),
           );
         if (!opening) onOptimistic?.(optimistic);
         try {
-          const posted = await postText(
-            target,
-            separateText ? text.trim() : '',
-            uploaded.length ? uploaded.map(({ id }) => id) : undefined,
-          );
+          const posted = await postText(target, message, uploaded.length ? uploaded.map(({ id }) => id) : undefined);
           if (posted && typeof posted === 'object' && 'id' in posted) {
             onFailed?.(optimistic.id);
             onPosted?.(posted as Parameters<NonNullable<Props['onPosted']>>[0]);
@@ -657,6 +682,7 @@ export function AiurComposer({
           throw error;
         }
       }
+      removeChatAssets(assetsKey, taggedAssets);
       pendingAdmission.current = undefined;
       setError('');
     };
@@ -708,6 +734,9 @@ export function AiurComposer({
     draftOnly,
     initialDraft,
     attachmentsEnabled,
+    assetsKey,
+    inlineTextAttachments,
+    taggedMessageLimit,
   ]);
   useEffect(() => {
     const input = ref.current?.shadowRoot?.querySelector('textarea');
@@ -759,11 +788,15 @@ export function AiurComposer({
           </section>
         )}
         <GlassComposerChrome className="build-chat-composer-chrome" onKeyDown={handleComposerKey}>
-          {createElement('aiur-composer', {
-            ref,
-            placeholder,
-            'data-send-disabled': sendDisabled ? '' : undefined,
-          })}
+          <ComposerAssetInput
+            composer={ref}
+            placeholder={placeholder}
+            draftOnly={draftOnly}
+            attachmentsEnabled={attachmentsEnabled}
+            sendDisabled={sendDisabled}
+            draftKey={assetsKey}
+            game={assetGame}
+          />
         </GlassComposerChrome>
         {readAloud && <ReadAloudToggle />}
         {error && <p role="alert">{error}</p>}
@@ -773,6 +806,10 @@ export function AiurComposer({
 }
 
 let optimisticCount = 0;
+
+function checkTaggedMessageLength(length: number, limit: number): void {
+  if (length > limit) throw codedError('tagged_message_too_long', `Tagged message exceeds ${limit} characters`);
+}
 
 function reduceVoiceTranscript(state: VoiceTranscript, frame: ServerFrame): VoiceTranscript {
   const captions = captionsReducer(state.captions, frame);

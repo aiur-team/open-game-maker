@@ -28,6 +28,10 @@ export function isLargeTextPaste(text: string): boolean {
   return text.length > LARGE_PASTE_CHARACTERS || text.split(/\r\n|\r|\n/).length > LARGE_PASTE_LINES;
 }
 
+export async function inlineTextAttachment(file: File): Promise<string> {
+  return `${file.name}:\n${await file.text()}`;
+}
+
 export async function uploadChatAttachment(
   jobId: string,
   file: File,

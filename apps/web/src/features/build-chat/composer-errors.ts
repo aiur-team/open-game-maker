@@ -46,6 +46,8 @@ function creatorText(action: ComposerErrorDetail['action'], code: string): strin
   if (code === 'executor_delivery_unknown') return 'The message may have arrived. Check the thread before resending.';
   if (code === 'delivery_unknown') return 'The voice message may have arrived. Check the thread before resending.';
   if (code.startsWith('speech_playback_')) return 'Could not play the Executor reply. Read it in the conversation.';
+  if (code === 'tagged_message_too_long')
+    return 'Message too long with tagged assets. Shorten the message, remove tags, or remove a text attachment.';
   if (action === 'send') return 'Message not sent.';
   if (action === 'upload') return 'Attachment not added.';
   if (UNAVAILABLE.has(code)) return 'Voice unavailable.';

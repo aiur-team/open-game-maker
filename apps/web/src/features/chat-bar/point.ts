@@ -35,7 +35,8 @@ const NAMED = new Map([
   ['ogm-dev-action', 'GlassDevAction'],
   ['ogm-editor-picks', 'GlassEditorPicks'],
   ['ogm-editor-pick', 'GlassEditorPick'],
-  ['catalogue-tile', 'AssetTile'],
+  ['glass-asset-browser', 'GlassAssetBrowser'],
+  ['catalogue-scope-tile', 'CatalogueScopeTile'],
   ['catalogue-audio-tile', 'AudioAssetTile'],
   ['catalogue-chip', 'CatalogueChip'],
   ['catalogue-licence', 'LicenceBadge'],
@@ -69,6 +70,7 @@ function glassName(element: Element): string | undefined {
     const component = NAMED.get(name);
     if (component) return component;
   }
+  if (classes.includes('catalogue-tile')) return 'AssetTile';
   const glass = classes.filter((name) => !COMPONENT_PARTS.has(name) && /^ogm-glass-[a-z-]+$/u.test(name));
   const match = glass.find((name) => name !== 'ogm-glass-pane' && name !== 'ogm-glass-row') ?? glass[0];
   if (!match) return undefined;

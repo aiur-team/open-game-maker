@@ -22,6 +22,20 @@ export const AssetAllowlist = z
 export type AssetAllowlist = z.infer<typeof AssetAllowlist>;
 export type AssetAllowlistEntry = z.infer<typeof AssetAllowlistEntry>;
 
+export const AssetDislike = z.strictObject({
+  id: z.string().min(1).max(500),
+  at: z.iso.datetime(),
+  note: z.string().min(1).max(500).optional(),
+  source: z.string().min(1).max(100),
+});
+export type AssetDislike = z.infer<typeof AssetDislike>;
+
+export const AssetDislikes = z
+  .array(AssetDislike)
+  .refine((entries) => new Set(entries.map(({ id }) => id)).size === entries.length, {
+    message: 'duplicate disliked asset id',
+  });
+
 /** Stored separately so older strict readers can continue reading assets.allow.json. */
 export const AssetPackRules = z
   .object({
