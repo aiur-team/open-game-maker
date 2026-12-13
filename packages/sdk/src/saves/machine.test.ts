@@ -65,6 +65,35 @@ describe('save machine', () => {
     machine.dispose();
   });
 
+  it('acknowledges only a freshly serialized save that was sent', () => {
+    const { instance, machine: original, setSafe, setValue } = fixture();
+    original.dispose();
+    const send = vi.fn();
+    const onSaveWritten = vi.fn();
+    const machine = createSaveMachine({ instance, send, onSaveWritten });
+    try {
+      setValue(9);
+      instance.serialize(); // An editor's rollback snapshot has no save transport.
+      machine.pause();
+      expect(send).not.toHaveBeenCalled();
+      expect(onSaveWritten).not.toHaveBeenCalled();
+
+      setSafe(false);
+      machine.markDirty();
+      machine.pause();
+      expect(send).toHaveBeenCalledExactlyOnceWith('save.write', expect.objectContaining({ data: { value: 0 } }));
+      expect(onSaveWritten).not.toHaveBeenCalled();
+
+      setSafe(true);
+      machine.markDirty();
+      machine.pause();
+      expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith({ saveSchemaVersion: 1, data: { value: 9 } });
+      expect(onSaveWritten.mock.invocationCallOrder[0]).toBeGreaterThan(send.mock.invocationCallOrder[1]!);
+    } finally {
+      machine.dispose();
+    }
+  });
+
   it('uses the restored state as the last safe snapshot', () => {
     const { machine, send, setSafe } = fixture();
     machine.restored({ saveSchemaVersion: 1, data: { value: 42 } });

@@ -226,6 +226,23 @@ describe('verify queue', () => {
     expect(report.error).toMatch(/invalid request/);
   });
 
+  it('rejects the Mini tier in a web capture request', async () => {
+    const { workspace } = workspaces();
+    const dir = requestDir(workspace, 'run1');
+    mkdirSync(dir, { recursive: true });
+    const webRequest = request();
+    writeFileSync(
+      join(dir, 'request.json'),
+      JSON.stringify({ ...webRequest, args: { ...webRequest.args, tier: 'mini' } }),
+    );
+
+    const runner = vi.fn(fakeRunner([]));
+    const report = await processRequest(workspace, dir, { runner, software: false });
+    expect(runner).not.toHaveBeenCalled();
+    expect(report.verdict).toBe('error');
+    expect(report.error).toContain('invalid request');
+  });
+
   it('refuses a request directory that is a symlink out of the workspace and writes nothing there', async () => {
     const { workspace } = workspaces();
     const outside = mkdtempSync(join(tmpdir(), 'gm-outside-'));

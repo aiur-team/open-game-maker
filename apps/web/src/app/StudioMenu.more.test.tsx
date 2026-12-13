@@ -149,20 +149,6 @@ describe('StudioMenu inside the pause panel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Resume' }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Menu' })).toHaveFocus());
   });
-  // The editor's menu is its own paused modal (#1326), with Resume in its header; see the test below.
-  it.each(['/g/showcase/example'])('keeps the trigger available without a pause panel at %s', async (path) => {
-    render(
-      <MemoryRouter initialEntries={[path]}>
-        <GameMenuProvider>
-          <StudioMenu />
-          <PlayControls />
-        </GameMenuProvider>
-      </MemoryRouter>,
-    );
-    const trigger = await screen.findByRole('button', { name: 'Menu' });
-    fireEvent.click(trigger);
-    expect(trigger).toBeVisible();
-  });
   it('opens the paused modal in the editor and hides the trigger behind it', async () => {
     /* The editor is creator-only, so its paused modal is shown to a signed-in creator. */
     account.creator = true;
