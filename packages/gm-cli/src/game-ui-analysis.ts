@@ -195,7 +195,7 @@ export function referencesLibrary(
   }
   if (/\.svg$/i.test(file)) {
     for (const { tag, attributes, firstLine, lastLine } of svgTags(clean)) {
-      if (tag !== 'use') continue;
+      if (tag.split(':').at(-1) !== 'use') continue;
       const href =
         attributes.find(({ name }) => name === 'href') ?? attributes.find(({ name }) => name === 'xlink:href');
       if (!href) continue;
@@ -285,11 +285,13 @@ export function hasAddedRawHex(file: string, text: string, diff: string, library
     }
     let line = 1;
     let previousStart = 0;
-    for (const style of clean.matchAll(/(<style(?=[\s>])(?:[^"'<>]|"[^"]*"|'[^']*')*>)([\s\S]*?)<\/style\s*>/gi)) {
+    for (const style of clean.matchAll(
+      /(<((?:[\w.-]+:)?style)(?=[\s>])(?:[^"'<>]|"[^"]*"|'[^']*')*>)([\s\S]*?)<\/\2\s*>/gi,
+    )) {
       const start = style.index + style[1]!.length;
       line += clean.slice(previousStart, start).split('\n').length - 1;
       previousStart = start;
-      if (hasCssHex(style[2]!, line)) return true;
+      if (hasCssHex(style[3]!, line)) return true;
     }
     return false;
   }

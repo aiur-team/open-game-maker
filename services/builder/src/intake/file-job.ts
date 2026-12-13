@@ -303,10 +303,12 @@ export function createIntake(deps: IntakeDeps) {
     // `gm context` resolves the label against the repository folder, which can outlive a renamed public slug.
     const folderSlug = found.game.githubPath?.match(/^games\/([^/]+)$/)?.[1];
     const contextGameLabel = `game:${folderSlug ?? gameSlug}`;
-    const canLabelGame = contextGameLabel.length <= 50;
+    const registered = fleetResult.labelPrefix !== undefined;
+    // Managed preview grants use the daemon's game slug and accept tickets without a game label.
+    const canLabelGame = contextGameLabel.length <= 50 && (registered || !folderSlug || folderSlug === gameSlug);
     const routingLabelsFor = (ticket: JobPlan['tickets'][number], labels: readonly string[] = []) => {
       if (found.job.kind !== 'feature' || planner) return [];
-      const includeGameSkills = canLabelGame && fleetResult.labelPrefix !== undefined;
+      const includeGameSkills = canLabelGame && registered;
       const criteria = ticket.acceptanceCriteria;
       let roles: string[];
       if (tickets.length === 1) {

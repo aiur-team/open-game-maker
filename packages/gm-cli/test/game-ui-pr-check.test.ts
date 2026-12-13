@@ -444,6 +444,10 @@ it('accepts an SVG asset that references a declared library sprite', async () =>
   f.commit();
   expect(await f.check()).toBe(0);
 
+  f.file(icon, '<s:svg xmlns:s="http://www.w3.org/2000/svg"><s:use href="../src/ui/sprite.svg#abc"/></s:svg>\n');
+  f.commit();
+  expect(await f.check()).toBe(0);
+
   f.file(icon, svg('<!-- <use href="../src/ui/sprite.svg#abc"/> --><use href="../src/ui/unrelated.svg#abc"/>'));
   f.commit();
   expect(await f.check()).toBe(1);
@@ -529,6 +533,19 @@ it.each([
   const f = fixture();
   const icon = 'games/cellar/assets/pause.svg';
   f.file(icon, `<svg class="gc-chip">\n${styleTag}\n.gc-chip { fill: ${paint}; }\n</style>\n</svg>\n`);
+  f.commit();
+
+  expect(await f.check()).toBe(1);
+  expect(f.errors.join('\n')).toContain(`raw hex colour added outside UI token definitions in ${icon}`);
+});
+
+it('checks paint in a namespace-qualified SVG stylesheet', async () => {
+  const f = fixture();
+  const icon = 'games/cellar/assets/pause.svg';
+  f.file(
+    icon,
+    '<s:svg xmlns:s="http://www.w3.org/2000/svg" class="gc-chip">\n<s:style>.gc-chip { fill: #123456; }</s:style>\n</s:svg>\n',
+  );
   f.commit();
 
   expect(await f.check()).toBe(1);

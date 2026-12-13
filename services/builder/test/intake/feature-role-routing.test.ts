@@ -47,10 +47,20 @@ describe('feature role routing', () => {
 
   it('reserves room for set skills only when the daemon may preload them', () => {
     const title = 'Add a pause menu, smooth movement, and adjust attack timing';
+    const sizes = new Map([
+      ['gm-map-inspiration/SKILL.md', 130 * 1024],
+      ['gm-set-kaykit/SKILL.md', 40 * 1024],
+    ]);
+    const sizedPack = {
+      ...pack,
+      files: pack.files.map((file) =>
+        file.path.endsWith('/SKILL.md') ? { ...file, content: 'x'.repeat(sizes.get(file.path) ?? 1) } : file,
+      ),
+    };
+    const sizedRoute = createFeatureRoleRouter(sizedPack);
 
-    // With the shipped pack these roles and the largest phase use 162,818 bytes before set skills.
-    expect(route(title, [], [])).toEqual(['role:ui', 'role:combat', 'role:gameplay']);
-    expect(route(title, [], [], true)).toEqual(['role:ui', 'role:combat']);
+    expect(sizedRoute(title, [], [])).toEqual(['role:ui', 'role:combat', 'role:gameplay']);
+    expect(sizedRoute(title, [], [], true)).toEqual(['role:ui', 'role:combat']);
   });
 
   it('keeps UI and design roles when the full candidate set exceeds the real preload budget', () => {
