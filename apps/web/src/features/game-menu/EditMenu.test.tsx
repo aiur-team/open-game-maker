@@ -103,7 +103,7 @@ describe('edit menu (#1326)', () => {
 
   it('closes when the scrim is tapped', () => {
     const { onClose } = renderMenu();
-    fireEvent.pointerDown(screen.getByRole('dialog', { name: 'Menu' }).parentElement!);
+    fireEvent.pointerDown(screen.getByRole('dialog', { name: 'Menu' }));
     expect(onClose).toHaveBeenCalledOnce();
   });
 
@@ -270,8 +270,8 @@ it('builds every control from the UI library', () => {
     ],
     sound: { volume: 0.5, muted: false, onVolume: vi.fn(), onMute: vi.fn() },
   });
-  const panel = screen.getByRole('dialog', { name: 'Menu' });
-  expect(panel).toHaveClass('ogm-glass-sheet');
+  const dialog = screen.getByRole('dialog', { name: 'Menu' });
+  expect(dialog.querySelector('[data-studio-menu-boundary]') ?? dialog).toHaveClass('ogm-glass-sheet');
   const play = screen.getByRole('button', { name: 'Play' });
   expect(play).toHaveClass('ogm-glass-orb', 'ogm-tone-go');
   expect(play).not.toHaveTextContent(/\S/);
@@ -280,10 +280,10 @@ it('builds every control from the UI library', () => {
   fireEvent.click(screen.getByRole('button', { name: 'Sound' }));
   expect(screen.getByRole('slider', { name: 'Volume' })).toHaveClass('ogm-glass-slider');
   expect(screen.getByRole('button', { name: 'Mute' })).toHaveClass('ogm-glass-button');
-  expect(rawControls(panel)).toEqual([]);
+  expect(rawControls(dialog)).toEqual([]);
   fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
   expect(screen.getByRole('switch', { name: 'Grid' })).toHaveClass('ogm-glass-switch');
-  expect(rawControls(panel)).toEqual([]);
+  expect(rawControls(dialog)).toEqual([]);
 });
 
 it('renders a persistent editor setting as a switch', () => {
