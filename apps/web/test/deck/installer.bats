@@ -47,7 +47,7 @@ case "$*" in
     if [[ ! -f "$OVERRIDE" ]]; then
       printf '[Context]\nfilesystems=/run/udev:ro;\n' > "$OVERRIDE"
     else
-      sed -i -E '/^filesystems=/ s@(!?/run/udev(:[a-z]+)?;)?$@/run/udev:ro;@' "$OVERRIDE"
+      sed -i -E '/^filesystems[[:space:]]*=/ { s/^filesystems[[:space:]]*=[[:space:]]*/filesystems=/; s@(!?/run/udev(:[a-z]+)?;)?$@/run/udev:ro;@; }' "$OVERRIDE"
     fi
     ;;
   *) exit 1 ;;
@@ -125,15 +125,98 @@ assert_same_bytes() {
   [ "$status" -eq 0 ]
   wait_for_steam
   grep -Fxq 'filesystems=home;/run/udev:ro;' "$OVERRIDE"
-  printf 'LATER=value\n' >> "$OVERRIDE"
+  printf '[Context]\nfilesystems = /run/udev:ro;home;\n\n[Environment]\nEXISTING=value\nLATER=value\n' > "$OVERRIDE"
 
   run bash "$state/uninstall.sh"
   [ "$status" -eq 0 ]
   wait_for_steam
-  grep -Fxq 'filesystems=home;!/run/udev;' "$OVERRIDE"
+  grep -Fxq 'filesystems = !/run/udev;home;' "$OVERRIDE"
   grep -Fxq 'EXISTING=value' "$OVERRIDE"
   grep -Fxq 'LATER=value' "$OVERRIDE"
   run ! grep -q 'flatpak .*install --noninteractive' "$TOOL_CALLS"
+}
+
+@test "a shadowed permission does not suppress the Deck grant" {
+  mkdir -p -- "${OVERRIDE%/*}"
+  printf '[Context]\nfilesystems=/run/udev:ro;\nfilesystems=home;\n' > "$OVERRIDE"
+  cp "$OVERRIDE" "$BATS_TEST_TMPDIR/original.override"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -eq 0 ]
+  wait_for_steam
+  [ "$(grep -c 'flatpak .*override' "$TOOL_CALLS")" -eq 1 ]
+
+  run bash "$state/uninstall.sh"
+  [ "$status" -eq 0 ]
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$OVERRIDE"
+}
+
+@test "uninstall restores an equivalent prior udev deny alongside later preferences" {
+  mkdir -p -- "${OVERRIDE%/*}"
+  printf '[Context]\nfilesystems=home;!/run//./udev/;\n' > "$OVERRIDE"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -eq 0 ]
+  wait_for_steam
+  # Flatpak writes the canonical path. The user then edits another preference.
+  printf '[Context]\nfilesystems=home;/run/udev:ro;\n\n[Environment]\nLATER=value\n' > "$OVERRIDE"
+
+  run bash "$state/uninstall.sh"
+  [ "$status" -eq 0 ]
+  grep -Fxq 'filesystems=home;!/run//./udev/;' "$OVERRIDE"
+  grep -Fxq 'LATER=value' "$OVERRIDE"
+}
+
+@test "uninstall restores a udev permission in a CRLF override and preserves later preferences" {
+  mkdir -p -- "${OVERRIDE%/*}"
+  printf '[Context]\r\nfilesystems=!/run/udev\r\n' > "$OVERRIDE"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -eq 0 ]
+  wait_for_steam
+  printf '[Context]\r\nfilesystems=/run/udev:ro\r\n\r\n[Environment]\r\nLATER=value\r\n' > "$OVERRIDE"
+
+  run bash "$state/uninstall.sh"
+  [ "$status" -eq 0 ]
+  printf '[Context]\r\nfilesystems=!/run/udev\r\n\r\n[Environment]\r\nLATER=value\r\n' > "$BATS_TEST_TMPDIR/restored.override"
+  assert_same_bytes "$BATS_TEST_TMPDIR/restored.override" "$OVERRIDE"
+}
+
+@test "a failed override scan keeps the saved permission and allows an uninstall retry" {
+  mkdir -p -- "${OVERRIDE%/*}"
+  printf '[Context]\nfilesystems=home;!/run/udev;\n' > "$OVERRIDE"
+  cp "$OVERRIDE" "$BATS_TEST_TMPDIR/original.override"
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -eq 0 ]
+  wait_for_steam
+  cp "$state/flatpak/installed" "$BATS_TEST_TMPDIR/installed.receipt"
+  printf '\n[Environment]\nLATER=value\n' >> "$OVERRIDE"
+  cp "$OVERRIDE" "$BATS_TEST_TMPDIR/edited.override"
+
+  cat > "$BATS_TEST_TMPDIR/bin/awk" <<'EOF'
+#!/usr/bin/env bash
+[[ ${!#} != "$OVERRIDE" ]] || exit 1
+exec /usr/bin/awk "$@"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/awk"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -ne 0 ]
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$state/flatpak/original"
+  assert_same_bytes "$BATS_TEST_TMPDIR/installed.receipt" "$state/flatpak/installed"
+
+  run bash "$state/uninstall.sh"
+  [ "$status" -ne 0 ]
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$state/flatpak/original"
+  assert_same_bytes "$BATS_TEST_TMPDIR/installed.receipt" "$state/flatpak/installed"
+  assert_same_bytes "$BATS_TEST_TMPDIR/edited.override" "$OVERRIDE"
+
+  rm -- "$BATS_TEST_TMPDIR/bin/awk"
+  run bash "$state/uninstall.sh"
+  [ "$status" -eq 0 ]
+  grep -Fxq 'filesystems=home;!/run/udev;' "$OVERRIDE"
+  grep -Fxq 'LATER=value' "$OVERRIDE"
+  [ ! -e "$state/flatpak" ]
 }
 
 @test "rerunning after a Chrome reset repairs the grant and restores the latest user preferences" {
@@ -193,6 +276,54 @@ assert_same_bytes() {
   [ "$(cat "$config/shortcuts.vdf")" = 'invalid VDF' ]
   [ ! -e "$OVERRIDE" ]
   [ ! -e "$config/grid" ]
+}
+
+@test "a failed Flatpak receipt write restores the prior override before exiting" {
+  cat > "$BATS_TEST_TMPDIR/bin/mv" <<'EOF'
+#!/usr/bin/env bash
+case "${!#}" in */flatpak/installed) exit 1 ;; esac
+exec /usr/bin/mv "$@"
+EOF
+  chmod +x "$BATS_TEST_TMPDIR/bin/mv"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -ne 0 ]
+  wait_for_steam
+  [ ! -e "$OVERRIDE" ]
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.vdf" "$config/shortcuts.vdf"
+  [ ! -e "$state/flatpak" ]
+
+  printf '[Context]\nfilesystems = home;!/run/udev;\n\n[Environment]\nEXISTING=value\n' > "$OVERRIDE"
+  cp "$OVERRIDE" "$BATS_TEST_TMPDIR/original.override"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -ne 0 ]
+  wait_for_steam
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$OVERRIDE"
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.vdf" "$config/shortcuts.vdf"
+  [ ! -e "$state/flatpak" ]
+}
+
+@test "a failed Flatpak fingerprint restores the exact prior file state" {
+  printf '#!/usr/bin/env bash\nexit 1\n' > "$BATS_TEST_TMPDIR/bin/sha256sum"
+  chmod +x "$BATS_TEST_TMPDIR/bin/sha256sum"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -ne 0 ]
+  wait_for_steam
+  [ ! -e "$OVERRIDE" ]
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.vdf" "$config/shortcuts.vdf"
+  [ ! -e "$state/flatpak" ]
+
+  printf '[Context]\nfilesystems = home;!/run/udev;\n' > "$OVERRIDE"
+  cp "$OVERRIDE" "$BATS_TEST_TMPDIR/original.override"
+
+  run bash "$deck/install.sh" https://maker.example
+  [ "$status" -ne 0 ]
+  wait_for_steam
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.override" "$OVERRIDE"
+  assert_same_bytes "$BATS_TEST_TMPDIR/original.vdf" "$config/shortcuts.vdf"
+  [ ! -e "$state/flatpak" ]
 }
 
 @test "a failed reinstall after a reset rolls back the grant without losing the Steam backup" {
