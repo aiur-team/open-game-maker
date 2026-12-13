@@ -677,6 +677,24 @@ describe('GameScreen', () => {
     expect(editorApi.getOptionalSaves).not.toHaveBeenCalled();
   });
 
+  it('keeps an imported room out of the solo save slots', async () => {
+    editorApi.getOptionalSaves.mockResolvedValue({ available: true, value: { slots: [] } });
+    roomOverride.enabled = true;
+    renderGame('/g/game?mode=play&room=room-1');
+    await readyPlayFrame(undefined, true, [], true, {
+      upstream: 'upstream',
+      engine: 'engine',
+      game: 'game',
+      mods: [],
+      shim: 'shim',
+      format: 'format',
+      namespace: 'main',
+    });
+    expect(host.mountGameFrame.mock.calls.at(-1)?.[0]).not.toHaveProperty('startupRestore');
+    expect(editorApi.getOptionalSaves).not.toHaveBeenCalled();
+    expect(host.controller.onSaveWrite).not.toHaveBeenCalled();
+  });
+
   it('plays a granted coming-soon game from its main build', async () => {
     session.capability = 'player';
     editorApi.getGame.mockResolvedValue({

@@ -11,11 +11,13 @@ export function usePlayerSaves(options: {
   buildId: string | undefined;
   mode: 'play' | 'edit';
   wantsEdit: boolean;
+  roomId?: string;
   isSlice: boolean;
   snapshotId: string | undefined;
   scenario: string | null;
 }): PlayerSaves | undefined {
-  const { userId, gameId, branch, buildId, mode, wantsEdit, isSlice, snapshotId, scenario } = options;
+  const { userId, gameId, branch, buildId, mode, wantsEdit, roomId, isSlice, snapshotId, scenario } = options;
+  const solo = roomId === undefined;
   const saves = useMemo(
     () =>
       userId && branch && buildId && buildId !== NO_BUILD_ID
@@ -34,9 +36,9 @@ export function usePlayerSaves(options: {
       });
   }, [saves]);
   useEffect(() => {
-    if (!saves || mode !== 'play' || wantsEdit || isSlice || snapshotId || scenario) return;
+    if (!saves || mode !== 'play' || wantsEdit || !solo || isSlice || snapshotId || scenario) return;
     void saves.start().catch(() => pushToast('Saves unavailable'));
     return () => saves.suspend();
-  }, [saves, mode, wantsEdit, isSlice, snapshotId, scenario]);
+  }, [saves, mode, wantsEdit, solo, isSlice, snapshotId, scenario]);
   return saves;
 }

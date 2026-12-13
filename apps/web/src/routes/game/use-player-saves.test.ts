@@ -40,6 +40,40 @@ it('keeps the save client stable across play and edit while stopping its lease',
   view.unmount();
 });
 
+it('stops solo save syncing in rooms and resumes with the same client on exit', () => {
+  lifecycle.start.mockClear();
+  lifecycle.suspend.mockClear();
+  const base: Parameters<typeof usePlayerSaves>[0] = {
+    userId: 'user',
+    gameId: 'game',
+    branch: 'main',
+    buildId: 'build',
+    mode: 'play',
+    wantsEdit: false,
+    isSlice: false,
+    snapshotId: undefined,
+    scenario: null,
+  };
+  const view = renderHook<ReturnType<typeof usePlayerSaves>, Parameters<typeof usePlayerSaves>[0]>(usePlayerSaves, {
+    initialProps: { ...base, roomId: 'room' },
+  });
+  const client = view.result.current;
+  expect(lifecycle.start).not.toHaveBeenCalled();
+
+  view.rerender(base);
+  expect(view.result.current).toBe(client);
+  expect(lifecycle.start).toHaveBeenCalledOnce();
+
+  view.rerender({ ...base, roomId: 'another-room' });
+  expect(view.result.current).toBe(client);
+  expect(lifecycle.suspend).toHaveBeenCalledOnce();
+
+  view.rerender(base);
+  expect(view.result.current).toBe(client);
+  expect(lifecycle.start).toHaveBeenCalledTimes(2);
+  view.unmount();
+});
+
 it('does not dispose the save client during StrictMode effect replay', async () => {
   await act(async () => undefined);
   lifecycle.dispose.mockClear();

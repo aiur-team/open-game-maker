@@ -399,6 +399,7 @@ export function GameScreen({
     buildId: runningBuildId,
     mode,
     wantsEdit,
+    roomId,
     isSlice,
     snapshotId,
     scenario,
@@ -1518,10 +1519,10 @@ export function GameScreen({
   const { onSavePersisted: onAwaySavePersisted, resetAway } = useAwayPause({
     /* Isolated links start from their own payload each time. */
     frame: mode === 'play' && !isSlice && !snapshotId ? frameController : undefined,
-    gameId: awaySaveIsolated || saveUnavailable ? '' : gameId,
+    gameId: roomId !== undefined || awaySaveIsolated || saveUnavailable ? '' : gameId,
     buildId: isSlice || snapshotId ? undefined : runningBuildId,
     solo: roomId === undefined,
-    captureSaves: hudShown && !awaySaveIsolated && !saveUnavailable,
+    captureSaves: roomId === undefined && hudShown && !awaySaveIsolated && !saveUnavailable,
     scope: { userId: session?.user?.id ?? '', branch: saveBranch ?? branch },
     menuOpen,
     requestRoomPause: () => requestRoomPause(true),
@@ -1737,8 +1738,14 @@ export function GameScreen({
             resumeAt={room.snapshot?.matchPause?.resumeAt}
             serverOffsetMs={room.snapshot?.serverOffsetMs}
             saveContext={{ branch: saveBranch ?? branch, buildId: runningBuildId ?? activeSnapshot.buildId }}
-            saveApi={playerSaves?.forManifest(frameState.manifest)}
-            saves={!isSlice && !snapshotId && !scenario && frameState.manifest.saves}
+            saveApi={roomId === undefined ? playerSaves?.forManifest(frameState.manifest) : undefined}
+            saves={
+              !isSlice &&
+              !snapshotId &&
+              !scenario &&
+              frameState.manifest.saves &&
+              (roomId === undefined || !frameState.manifest.importedSave)
+            }
             saveWritesDisabled={frameState.startupSaveError || saveUnavailable}
             manualLoadDisabled={frameState.startupRecoveryUnavailable || saveUnavailable}
             setCloseLocked={setCloseLocked}
