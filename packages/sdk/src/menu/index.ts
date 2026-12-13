@@ -310,6 +310,12 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
     const binding = gamepad?.bindings[action];
     return binding === undefined ? undefined : (LEGACY_PAD_BUTTONS.get(binding) ?? binding);
   };
+  // The host folds D-pad motion into its left stick when no action maps the D-pad explicitly.
+  const compositeDpad = gamepad && !Object.values(gamepad.bindings).includes('dpad');
+  const isCompositeStick = (action: string) =>
+    compositeDpad && kinds[action] === 'stick' && bindingForAction(action) === 'leftStick';
+  const usesBinding = (action: string, binding: string) =>
+    bindingForAction(action) === binding || (binding === 'dpad' && isCompositeStick(action));
   if (!frame.cancelPending) {
     const previous = edges.get(key);
     const actions = Object.entries(frame.actions);
@@ -318,21 +324,24 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
       if (releasedAt !== undefined && (sampledAt === undefined || sampledAt >= releasedAt)) {
         held.presses.delete(binding);
         if (previous && gamepad && sampledAt !== undefined) {
-          if (confirm && bindingForAction(confirm) === binding) previous.confirm = false;
-          if (back && bindingForAction(back) === binding) previous.back = false;
-          if (stick && bindingForAction(stick) === binding) previous.direction = null;
+          if (confirm && usesBinding(confirm, binding)) previous.confirm = false;
+          if (back && usesBinding(back, binding)) previous.back = false;
+          if (stick && usesBinding(stick, binding)) previous.direction = null;
         }
         continue;
       }
       if (sampledAt === undefined && browserGamepad) continue;
       if (gamepad) {
-        const values = actions.filter(([action]) => bindingForAction(action) === binding).map(([, value]) => value);
+        const matches = actions.filter(([action]) => usesBinding(action, binding));
         // A frame from another layout can omit this binding while it is still held.
         if (
-          values.length &&
-          !values.some((value) =>
-            typeof value === 'object' ? directionOf(value.x, value.y) === press : pressed(value),
-          )
+          matches.length &&
+          !matches.some(([action, value]) => {
+            if (typeof value !== 'object') return pressed(value);
+            const direction = directionOf(value.x, value.y);
+            // An active composite sample can still hide another held direction.
+            return isCompositeStick(action) ? direction !== null : direction === press;
+          })
         )
           held.presses.delete(binding);
       } else {
@@ -347,8 +356,12 @@ function onHostFrame(frame: ActionFrame, kinds: ActionKinds, act: boolean, bindi
     if (!gamepad)
       return [...held.presses].some(([binding, state]) => unmappedMenuPress(binding, state.press) === press);
     const action = press === 'confirm' ? confirm : press === 'back' ? back : stick;
-    const rawPress = action === undefined ? undefined : held.presses.get(bindingForAction(action) ?? '')?.press;
-    return rawPress === true || press === rawPress;
+    return (
+      action !== undefined &&
+      [...held.presses].some(
+        ([binding, state]) => usesBinding(action, binding) && (state.press === true || state.press === press),
+      )
+    );
   });
 }
 
@@ -400,12 +413,17 @@ function pollPads(act: boolean): void {
     const dpad = directionOf(dpadX, dpadY);
     const leftStick = directionOf(pad.axes[0] ?? 0, pad.axes[1] ?? 0);
     const rightStick = directionOf(pad.axes[2] ?? 0, pad.axes[3] ?? 0);
+    const faceDiamond = directionOf(
+      Number(button(PAD_BUTTONS.east)) - Number(button(PAD_BUTTONS.west)),
+      Number(button(PAD_BUTTONS.south)) - Number(button(PAD_BUTTONS.north)),
+    );
     for (const [binding, index] of Object.entries(PAD_BUTTONS)) {
       if (button(index)) presses.set(binding, true);
     }
     if (dpad) presses.set('dpad', dpad);
     if (leftStick) presses.set('leftStick', leftStick);
     if (rightStick) presses.set('rightStick', rightStick);
+    if (faceDiamond) presses.set('faceDiamond', faceDiamond);
     if (actedOnDom) {
       // The callback can open Canvas later, even after disposing the last DOM menu.
       // Keep the newest device last for host frames without device metadata.

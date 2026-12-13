@@ -521,6 +521,54 @@ describe('declarative menus', () => {
     },
   );
 
+  it.each([
+    { binding: 'leftStick', buttonIndex: 13 },
+    { binding: 'faceDiamond', buttonIndex: 0 },
+  ])('suppresses opening direction from $binding until released', ({ binding, buttonIndex }) => {
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
+    vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    vi.spyOn(performance, 'now').mockReturnValue(10);
+    const buttons = Array.from({ length: 16 }, () => ({ pressed: false }));
+    const pad = { index: 3, connected: true, buttons, axes: [0, 0] } as unknown as Gamepad;
+    const root = document.createElement('div');
+    const button = document.createElement('button');
+    root.append(button);
+    document.body.append(root);
+    const title = createMenu({ root, getGamepads: () => [pad] });
+    menus.push(title);
+    const { root: canvas } = miniCanvas();
+    const first = { label: 'First', onSelect: vi.fn() };
+    const second = { label: 'Second', onSelect: vi.fn() };
+    let menu: ReturnType<typeof open>;
+    button.addEventListener('click', () => {
+      title.dispose();
+      menu = open({ root: canvas, items: [first, second] });
+    });
+    const sendMove = (tick: number, y: number) =>
+      deliverMenuFrame({
+        source: 'gamepad',
+        playerIndex: 0,
+        tick,
+        browserGamepad: {
+          deviceIndex: 3,
+          bindings: { accept: 'east', menuMove: binding },
+          sampledAt: performance.timeOrigin + tick,
+        },
+        actions: { accept: false, menuMove: { x: 0, y } },
+      });
+
+    buttons[0]!.pressed = buttons[buttonIndex]!.pressed = true;
+    vi.advanceTimersByTime(20);
+    sendMove(15, 1);
+    expect(menu!.focused).toBe(first);
+
+    buttons[0]!.pressed = buttons[buttonIndex]!.pressed = false;
+    sendMove(30, 0);
+    buttons[buttonIndex]!.pressed = true;
+    sendMove(40, 1);
+    expect(menu!.focused).toBe(second);
+  });
+
   it('keeps an opening button held when a frame from the previous mapping does not report it', () => {
     vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame'] });
     vi.spyOn(document, 'hasFocus').mockReturnValue(true);
