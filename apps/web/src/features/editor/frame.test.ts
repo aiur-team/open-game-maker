@@ -424,6 +424,47 @@ describe('game frame adapter', () => {
     controller.dispose();
   });
 
+  it('keeps the latest requested mode when an older request for the same mode fails', async () => {
+    let rejectFirstEdit!: (error: Error) => void;
+    const firstEdit = new Promise<void>((_resolve, reject) => (rejectFirstEdit = reject));
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+      changeLiveMode: vi.fn().mockReturnValueOnce(firstEdit).mockResolvedValue(undefined),
+    };
+    let options: GameFrameOptions | undefined;
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      allowLiveEdit: true,
+      design: { rev: 1, doc: { schemaVersion: 1, globals: {}, entities: {} } },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+    });
+    options!.onReady!({ ...manifest, capabilities: ['live-edit'] }, [], false);
+    const rejectedEdit = expect(controller.switchLiveMode!('edit')).rejects.toThrow('timeout');
+    await vi.waitFor(() => expect(frame.changeLiveMode).toHaveBeenCalledExactlyOnceWith('edit'));
+    const queuedPlay = controller.switchLiveMode!('play');
+    const queuedEdit = controller.switchLiveMode!('edit');
+    rejectFirstEdit(new Error('timeout'));
+    await Promise.all([rejectedEdit, queuedPlay, queuedEdit]);
+
+    expect(frame.setMode).toHaveBeenLastCalledWith('edit');
+    frame.changeLiveMode.mockClear();
+    await controller.switchLiveMode!('play');
+    expect(frame.changeLiveMode).toHaveBeenCalledExactlyOnceWith('play');
+    controller.dispose();
+  });
+
   it('never restores edit after access is revoked and the play acknowledgement is lost', async () => {
     let allowed = true;
     const frame = {

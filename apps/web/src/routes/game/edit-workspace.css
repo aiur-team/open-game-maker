@@ -147,6 +147,12 @@ body:has(.edit-workspace:not(.is-playing)) > :not([hidden]) > .dev-panel-host .d
   right: calc(var(--safe-r) + 12px);
 }
 
+@media (orientation: landscape) {
+  .edit-workspace .map-editor > .map-tray {
+    left: var(--edit-rail-clear);
+  }
+}
+
 @media (min-width: 1100px) and (min-height: 501px) {
   :root {
     --edit-rail-left: calc(var(--safe-l) + 20px);

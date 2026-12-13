@@ -151,7 +151,10 @@ export function GameScreen({
   latestSearchParams.current = searchParams;
   const isSlice = searchParams.get('slice') === '1';
   const navigate = useNavigate();
-  const { key: locationKey } = useLocation();
+  const location = useLocation();
+  const locationKey = location.key;
+  const latestLocation = useRef(location);
+  latestLocation.current = location;
   const { open: menuOpen, globalOpen, setOpen: setMenuOpen, setMoreHost, setCloseLocked } = useGameMenu();
   const branch = searchParams.get('v')?.trim() || 'main';
   const roomId = searchParams.get('room')?.trim() || undefined;
@@ -337,7 +340,7 @@ export function GameScreen({
   });
   const gizmoRef = useRef<GizmoOverlayHandle>(null);
   const modeChanging = useRef(false);
-  const historyPlay = useRef<URLSearchParams | undefined>(undefined);
+  const historyPlay = useRef<typeof location | undefined>(undefined);
   const recoveringPlay = useRef(false);
   const [modePending, setModePending] = useState(false);
   const screenMounted = useRef(true);
@@ -1202,7 +1205,7 @@ export function GameScreen({
     if (open) setEditorPanelTool(undefined);
   };
   useEffect(() => {
-    if (!liveEdit || !frameController?.switchLiveMode || (mode === 'play' && routeMode === 'play')) {
+    if (!liveEdit || !frameController?.switchLiveMode || (mode === 'play' && routeMode === 'play' && !liveEditReady)) {
       setLiveFrameMode(undefined);
       return;
     }
@@ -1231,11 +1234,11 @@ export function GameScreen({
     async (nextMode: 'play' | 'edit', fromHistory = false) => {
       if (leavingRoom.current || room.snapshot?.role === 'peer') return;
       if (nextMode === 'edit' && !canEdit) return;
-      if (mode === nextMode) return;
+      if (mode === nextMode && !fromHistory) return;
       if (modeChanging.current) return;
       if (nextMode === 'play' && !liveEdit && !canLeaveEditor()) return;
       if (liveEdit && frameController?.switchLiveMode) {
-        const startingSearch = latestSearchParams.current;
+        const startingLocation = latestLocation.current;
         modeChanging.current = true;
         setModePending(true);
         let switched = false;
@@ -1271,9 +1274,11 @@ export function GameScreen({
         if (!screenMounted.current || frameRef.current !== frameController || latestRunScope.current !== runScope)
           return;
         if (nextMode === 'play') sceneFlush.current = undefined;
-        if (nextMode === 'play' && (fromHistory || latestSearchParams.current !== startingSearch)) {
-          // Release the acknowledged hold and let the latest URL decide whether to enter Edit again.
-          setLiveFrameMode(undefined);
+        if (fromHistory || latestLocation.current !== startingLocation) {
+          // Keep the new history entry and let it reconcile the frame's acknowledged mode.
+          setLiveFrameMode(
+            nextMode === 'edit' ? { frame: frameController, scope: runScope, mode: nextMode } : undefined,
+          );
           return;
         }
         if (nextMode === 'play') setLiveFrameMode({ frame: frameController, scope: runScope, mode: 'play' });
@@ -1299,11 +1304,14 @@ export function GameScreen({
     ],
   );
   useEffect(() => {
-    if (!liveEditReady || mode !== 'edit' || routeMode !== 'play' || modePending || modeChanging.current) return;
-    if (historyPlay.current === searchParams) return;
-    historyPlay.current = searchParams;
+    if (routeMode === 'edit' || !liveEditReady) {
+      historyPlay.current = undefined;
+      return;
+    }
+    if (modePending || modeChanging.current || historyPlay.current === location) return;
+    historyPlay.current = location;
     void requestMode('play', true);
-  }, [liveEditReady, mode, routeMode, modePending, requestMode, searchParams]);
+  }, [liveEditReady, routeMode, modePending, requestMode, location]);
   const playFromMenu = useCallback(() => {
     if (editorPlaying || liveEdit) void requestMode('play');
     else if (!leavingRoom.current && canLeaveEditor()) setEditorPlaying(true);

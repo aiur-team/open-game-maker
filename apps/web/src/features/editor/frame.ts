@@ -353,7 +353,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       frame.setMode(mode);
     })
       .catch((error: unknown) => {
-        if (requestedLiveMode === mode) requestedLiveMode = liveEditing ? 'edit' : 'play';
+        if (transitionSequence === sequence) requestedLiveMode = liveEditing ? 'edit' : 'play';
         reportLiveFailure();
         throw error;
       })

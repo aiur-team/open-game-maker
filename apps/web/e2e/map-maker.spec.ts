@@ -362,6 +362,20 @@ for (const viewport of [
   });
 }
 
+test('the editor rail leaves the Map Maker tabs clickable in phone landscape', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'desktop' || real, 'one synthetic run covers the landscape layout');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await openEditor(page);
+  await installScene(page, agentScene());
+  await page.goto('/g/game?mode=edit&scene=goblin-cave', { waitUntil: 'domcontentloaded' });
+
+  const tray = page.getByRole('tablist', { name: 'Kinds' });
+  await tray.getByRole('tab', { name: 'Decor' }).click();
+  const floor = tray.getByRole('tab', { name: 'Floor' });
+  await floor.click();
+  await expect(floor).toHaveAttribute('aria-selected', 'true');
+});
+
 test('edits made while a save is on its way are kept for the next save', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop' || real, 'one synthetic run covers the race');
   await page.setViewportSize({ width: 1280, height: 800 });

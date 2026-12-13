@@ -312,6 +312,7 @@ function renderGameHistory(initialEntries: string[]) {
     [
       {
         path: '/g/:gameId',
+        children: [{ path: 'versions', element: <div>Versions</div> }],
         element: (
           <GameMenuProvider>
             <GameMenuProbe />
@@ -1345,6 +1346,30 @@ describe('GameScreen', () => {
         expect(host.controller.switchLiveMode.mock.calls.map(([mode]) => mode)).toEqual(['edit', 'play', 'edit']),
       );
       expect(container.querySelector('.game-screen.is-editing')).toBeVisible();
+      expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
+      expect(host.controller.dispose).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['/g/game', '/g/game/versions'])(
+    'honours Back to %s while an Edit acknowledgement is pending',
+    async (path) => {
+      let acknowledgeEdit!: () => void;
+      host.controller.switchLiveMode.mockImplementation((mode: string) =>
+        mode === 'edit' ? new Promise<void>((resolve) => (acknowledgeEdit = resolve)) : Promise.resolve(),
+      );
+      const { container, router } = renderGameHistory([`${path}?mode=play`, '/g/game?mode=play']);
+      await readyPlayFrame(undefined, false, [], false, ['live-edit']);
+
+      fireEvent.click(within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Edit' }));
+      await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('edit'));
+      await act(async () => router.navigate(-1));
+      const playEntry = router.state.location.key;
+      await act(async () => acknowledgeEdit());
+
+      expect(router.state.location).toMatchObject({ key: playEntry, pathname: path, search: '?mode=play' });
+      await waitFor(() => expect(host.controller.switchLiveMode).toHaveBeenCalledWith('play'));
+      expect(container.querySelector('.game-screen')).toHaveClass('is-playing');
       expect(host.mountGameFrame).toHaveBeenCalledTimes(1);
       expect(host.controller.dispose).not.toHaveBeenCalled();
     },
