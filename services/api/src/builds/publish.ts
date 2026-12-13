@@ -201,6 +201,7 @@ async function publishStagedLocked(deps: AppDeps, jobId: string): Promise<Publis
           logo: manifest.data.logo,
           logoInArt: manifest.data.logoInArt,
           loading: manifest.data.loading,
+          images: manifest.data.images,
           uiLibrary: manifest.data.uiLibrary,
           genres: manifest.data.genres,
           description: manifest.data.description,
@@ -411,7 +412,9 @@ async function writeDisplayImages(target: string, manifest: DisplayManifest): Pr
     manifest.loading
       ? [...(manifest.loading.portrait ? [manifest.loading.portrait] : []), manifest.loading.landscape]
       : [],
-    Object.values(manifest.images ?? {}).flatMap((slot) => Object.values(slot.variants ?? {})),
+    Object.values(manifest.images ?? {}).flatMap((slot) =>
+      Object.entries(slot.variants ?? {}).flatMap(([viewport, path]) => (viewport === 'handheld-4x3' ? [] : [path])),
+    ),
     Object.keys(cards),
   );
   await publishDisplayImages(target, manifest, cards, rest, false);

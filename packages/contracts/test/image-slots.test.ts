@@ -34,6 +34,22 @@ describe('image slots', () => {
     ).toBe(false);
   });
 
+  it('reserves the handheld key for per-ratio art', () => {
+    expect(
+      ImageSlots.safeParse({
+        title: {
+          mode: 'layered',
+          layers: [{ src: 'media/mark.png', anchors: { 'handheld-4x3': { x: 0.5, y: 0.5, width: 0.5 } } }],
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      ImageSlots.safeParse({
+        title: { mode: 'layered', layers: [], variants: { 'handheld-4x3': 'media/title-handheld.png' } },
+      }).success,
+    ).toBe(false);
+  });
+
   it('merges image rule overrides over defaults', () => {
     expect(imageRules({ imageRules: { minTextPx: 18 } })).toEqual({
       ...{ safeMargin: 0.05, minTextPx: 16, minIconPx: 12, minContrastText: 4.5, minContrastLarge: 3 },
