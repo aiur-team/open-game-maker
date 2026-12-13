@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import type { CreatorCommand } from '@ogm/contracts/browser';
+import type { CreatorCommand } from '@ogm/contracts/browser/creation';
 import type { AiurComposer as ComposerElement } from '@aiur/conversation';
 import { VoiceClient } from '@ogm/voice-client';
 

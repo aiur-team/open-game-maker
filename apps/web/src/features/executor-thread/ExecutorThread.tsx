@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { MAX_EXECUTOR_THREAD_ATTACHMENTS, type ChatAttachment, type CreatorCommand } from '@ogm/contracts/browser';
+import {
+  MAX_EXECUTOR_THREAD_ATTACHMENTS,
+  type ChatAttachment,
+  type CreatorCommand,
+} from '@ogm/contracts/browser/creation';
 
 import { GlassChatMessage, GlassDialog, GlassOrb, GlassPane, GlassPictureChoice } from '../../components/glass';
 import { Conversation } from '../build-chat/Conversation';
