@@ -151,17 +151,29 @@ export function checkPortableSource(
   },
 ): PortableFinding[] {
   const issues: PortableFinding[] = [];
-  const files = new Map<string, ts.SourceFile>();
+  const files = new Map<string, ts.SourceFile | undefined>();
   const read = (path: string) => {
-    let source = files.get(path);
-    if (!source) {
-      source = ts.createSourceFile(path, readFileSync(join(root, path), 'utf8'), ts.ScriptTarget.Latest, true);
-      files.set(path, source);
+    if (files.has(path)) return files.get(path);
+    let text: string;
+    try {
+      text = readFileSync(join(root, path), 'utf8');
+    } catch {
+      issues.push({
+        severity: 'error',
+        code: 'source-unreadable',
+        file: path,
+        message: 'Could not read this source file for the portable check.',
+      });
+      files.set(path, undefined);
+      return;
     }
+    const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest, true);
+    files.set(path, source);
     return source;
   };
   const scan = (path: string, inspect: (node: ts.Node, source: ts.SourceFile) => void) => {
     const source = read(path);
+    if (!source) return;
     const visit = (node: ts.Node) => {
       inspect(node, source);
       node.forEachChild(visit);
@@ -190,6 +202,12 @@ export function checkPortableSource(
         ? INPUT.exec(node.text)
         : null;
     if (jsx || text) report('text-input', 'Use host.textEntry for text input instead of an HTML input.');
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken) {
+      const handler = nameOf(node.left);
+      const event = handler?.startsWith('on') ? handler.slice(2) : undefined;
+      if (event && KEY_EVENT.test(event))
+        report('raw-key-listener', `Use host input actions instead of a raw ${event} listener.`);
+    }
     if (!ts.isCallExpression(node)) return;
     const method = nameOf(node.expression);
     const arg = stringValue(node.arguments[0]);
@@ -213,6 +231,7 @@ export function checkPortableSource(
   for (const path of projectSources) {
     if (/\.html$/iu.test(path)) {
       const source = read(path);
+      if (!source) continue;
       const markup = source.text.replace(/<!--[\s\S]*?-->/gu, (comment) => comment.replace(/[^\n]/gu, ' '));
       const input = INPUT.exec(markup);
       if (input)

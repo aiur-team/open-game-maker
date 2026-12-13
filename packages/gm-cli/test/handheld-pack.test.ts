@@ -13,6 +13,7 @@ import { smokePak } from '../src/handheld/smoke.js';
 import { readTar } from '../src/handheld/tar.js';
 
 const fixture = fileURLToPath(new URL('./fixtures/handheld/bundle-mini/', import.meta.url));
+// eslint-disable-next-line no-restricted-properties -- This optional test fixture is outside runtime configuration.
 const ogmrt = process.env.OGMRT_BIN;
 const sdk = '0.0.0-core.531e049a4b80';
 let scratch: string;
@@ -52,8 +53,10 @@ describe('Mini pak', () => {
     const tar = readTar(first, 32 * 1024 * 1024);
     expect((await tar.next()).value?.path).toBe('ogmpak.json');
     await tar.return(undefined);
-    const { manifest, entries } = await readPak(first);
+    const { manifest, entries, pakSha256, pakBytes } = await readPak(first);
     expect(manifest).toEqual(a.manifest);
+    expect(pakSha256).toBe(a.pakSha256);
+    expect(pakBytes).toBe(a.pakBytes);
     for await (const { path, bytes } of entries) {
       if (path === 'portable.json') {
         const portable = JSON.parse(bytes.toString('utf8'));
@@ -66,10 +69,10 @@ describe('Mini pak', () => {
 
   it('unpacks the checked manifest to an empty directory and protects existing files', async () => {
     const pak = join(scratch, 'test.ogmpak');
-    const { manifest } = await packPak(bundle, pak);
+    const { manifest, pakSha256, pakBytes } = await packPak(bundle, pak);
     const out = join(scratch, 'existing');
     await mkdir(out);
-    expect(await unpackPak(pak, out)).toEqual(manifest);
+    expect(await unpackPak(pak, out)).toEqual({ manifest, pakSha256, pakBytes });
     expect(JSON.parse(await readFile(join(out, 'ogmpak.json'), 'utf8'))).toEqual(manifest);
     expect(await readFile(join(out, 'game.js'))).toEqual(await readFile(join(bundle, 'game/game.js')));
     await expect(unpackPak(pak, out)).rejects.toThrow('empty directory');

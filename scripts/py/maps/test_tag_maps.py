@@ -1,7 +1,8 @@
 """Tests for the map card rules added after Kevin's first swipe review; each encodes a judgment he made on a real card."""
-import sys
 import json
+import os
 import subprocess
+import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
@@ -14,6 +15,18 @@ def test_repo_root_tracks_the_worker_layout():
     """Every map worker must resolve repository paths correctly from scripts/py/maps."""
     assert (t.REPO / "scripts/py/maps").is_dir()
     assert t.REPO == h.REPO == d.REPO
+
+
+def test_cards_rejects_an_unrelated_inherited_lock(tmp_path, monkeypatch):
+    import pytest
+
+    monkeypatch.setattr(t, "COLL_DIR", tmp_path)
+    (tmp_path / ".gm-tag.lock").touch()
+    with (tmp_path / "unrelated.lock").open("w+") as unrelated:
+        fd = os.dup(unrelated.fileno())
+        monkeypatch.setattr(sys, "argv", ["tag_maps.py", "cards", "--tag-lock-fd", str(fd)])
+        with pytest.raises(ValueError, match="invalid map collection lock descriptor"):
+            t.main()
 
 
 def test_standees_and_symbol_sheets_are_not_maps():
@@ -79,6 +92,31 @@ def test_existing_card_keeps_protected_and_locked_fields():
     assert result["source"] == previous["source"]
     assert result["describe"]["description"] == "human"
     assert result["provenance"]["describe.description"]["locked"] is True
+
+
+def test_retag_keeps_layout_link_for_unchanged_content():
+    old_hash = "sha256:" + "a" * 64
+    new_hash = "sha256:" + "b" * 64
+    layout = {"id": "layout:example/map@v1#1", "status": "extracted", "confidence": 0.9}
+    provenance = {"by": "code", "tool": "gm maps import"}
+    previous = {"source": {"content_hash": old_hash}, "map": {"layout_spec": layout},
+                "provenance": {"map.layout_spec": provenance}}
+    generated = {"source": {"content_hash": old_hash}, "map": {"layout_spec": {"status": "pending"}},
+                 "provenance": {}}
+
+    unchanged = t.preserve_card(previous, generated)
+    assert unchanged["map"]["layout_spec"] == layout
+    assert unchanged["provenance"]["map.layout_spec"] == provenance
+
+    generated["source"]["content_hash"] = new_hash
+    changed = t.preserve_card(previous, generated)
+    assert changed["map"]["layout_spec"] == {"status": "pending"}
+    assert "map.layout_spec" not in changed["provenance"]
+    previous["provenance"]["map"] = {"by": "human", "locked": True}
+    import pytest
+
+    with pytest.raises(ValueError, match="layout association is locked"):
+        t.preserve_card(previous, generated)
 
 
 def test_map_rights_gate_analysis_and_preexisting_rows(tmp_path, monkeypatch):

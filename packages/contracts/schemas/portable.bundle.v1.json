@@ -127,7 +127,11 @@
               "r1",
               "l2",
               "r2",
-              "select"
+              "select",
+              "up",
+              "down",
+              "left",
+              "right"
             ]
           }
         },
@@ -441,7 +445,11 @@
               "r1",
               "l2",
               "r2",
-              "select"
+              "select",
+              "up",
+              "down",
+              "left",
+              "right"
             ]
           }
         },
@@ -612,8 +620,7 @@
             },
             "file": {
               "type": "string",
-              "maxLength": 240,
-              "pattern": "^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\\.gba$"
+              "pattern": "^(?!(?:[^/]+\\/)*\\.{1,2}\\/)(?:[A-Za-z0-9._ -]+\\/)*[A-Za-z0-9._ -]+\\.gba$"
             },
             "sram": {
               "type": "string",

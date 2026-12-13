@@ -120,7 +120,7 @@ export function recordUsage(input: {
       .all()
       .reduce((total, entry) => total + entry.amountMicroUsd, 0);
     tx.update(schema.jobs)
-      .set({ usageMicroUsd, updatedAt: input.at.toISOString() })
+      .set({ usageMicroUsd: Math.max(row.usageMicroUsd, usageMicroUsd), updatedAt: input.at.toISOString() })
       .where(eq(schema.jobs.id, input.jobId))
       .run();
     return delta;

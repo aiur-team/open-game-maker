@@ -5,6 +5,7 @@ import { MemoryRouter } from 'react-router';
 import type { GameManifest, SaveSlot } from '@ogm/contracts/browser';
 
 import type { GameFrameController } from '../../features/editor/frame';
+import { dispatchGamepadEscape } from '../../lib/input/gamepad';
 import { PlatformHud } from './PlatformHud';
 
 function frameHarness() {
@@ -52,7 +53,32 @@ afterEach(() => {
 });
 
 describe('PlatformHud', () => {
-  it('shows the pauser and holds the game during the resume countdown', () => {
+  it('keeps the game paused when its HUD remounts on the same controller', async () => {
+    const { frame } = frameHarness();
+    const hud = (key: string, paused: boolean) => (
+      <PlatformHud
+        key={key}
+        build="draft"
+        frame={frame}
+        gameId="game"
+        paused={paused}
+        saveContext={saveContext}
+        saves={false}
+        onResume={vi.fn()}
+      />
+    );
+    const view = render(hud('original', true));
+    view.rerender(hud('remounted', true));
+    await Promise.resolve();
+
+    expect(frame.pause).toHaveBeenCalled();
+    expect(frame.resume).not.toHaveBeenCalled();
+
+    view.rerender(hud('remounted', false));
+    await waitFor(() => expect(frame.resume).toHaveBeenCalledOnce());
+  });
+
+  it('shows the pauser and holds the game during the resume countdown', async () => {
     const test = frameHarness();
     const view = render(
       <MemoryRouter>
@@ -74,7 +100,7 @@ describe('PlatformHud', () => {
     expect(screen.getByRole('button', { name: 'Resume' })).toBeDisabled();
     expect(test.frame.pause).toHaveBeenCalledOnce();
     view.unmount();
-    expect(test.frame.resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(test.frame.resume).toHaveBeenCalledOnce());
   });
   /* A run starts with the options the game asked for; Play must answer only after the picked values reach the game. */
   it('shows the run-start sheet, sends picks before Play, and answers Play', async () => {
@@ -149,6 +175,30 @@ describe('PlatformHud', () => {
     );
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(close).toHaveBeenCalledWith(false);
+  });
+  it('lets controller Start cancel Run Options after the Play button loses focus', () => {
+    const { frame } = frameHarness();
+    const close = vi.fn();
+    render(
+      <PlatformHud
+        build="draft"
+        frame={frame}
+        gameId="game"
+        paused={false}
+        saveContext={saveContext}
+        saves={false}
+        gameOptions={[{ id: 'hints', label: 'Hints', kind: 'toggle', default: true }]}
+        runOptions={{ title: 'Endless', options: ['hints'] }}
+        onRunOptionsClose={close}
+        onResume={vi.fn()}
+      />,
+    );
+    screen.getByRole('button', { name: 'Play' }).blur();
+    expect(document.activeElement).toBe(document.body);
+
+    act(() => expect(dispatchGamepadEscape()).toBe(true));
+
+    expect(close).toHaveBeenCalledExactlyOnceWith(false);
   });
   it('shows settings during live room play and persists game switches', async () => {
     localStorage.clear();
@@ -298,11 +348,11 @@ describe('PlatformHud', () => {
         onResume={onResume}
       />,
     );
-    expect(test.frame.resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(test.frame.resume).toHaveBeenCalledOnce());
     expect(screen.queryByRole('dialog', { name: 'Paused' })).not.toBeInTheDocument();
   });
 
-  it('keeps a replacement game frame paused while the menu remains open', () => {
+  it('keeps a replacement game frame paused while the menu remains open', async () => {
     const first = frameHarness();
     const replacement = frameHarness();
     const view = render(
@@ -330,10 +380,10 @@ describe('PlatformHud', () => {
       />,
     );
 
-    expect(first.frame.resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(first.frame.resume).toHaveBeenCalledOnce());
     expect(replacement.frame.pause).toHaveBeenCalledOnce();
     view.unmount();
-    expect(replacement.frame.resume).toHaveBeenCalledOnce();
+    await waitFor(() => expect(replacement.frame.resume).toHaveBeenCalledOnce());
   });
 
   it('leaves through the screen-owned navigation action', () => {

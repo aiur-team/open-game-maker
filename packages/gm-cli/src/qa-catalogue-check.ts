@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 
-/** Validate the filtered response before treating a visible tile as evidence for a tab. */
+/** Require a nonempty listing containing assets of the requested kind. */
 export function cataloguePageProblem(body: unknown, kind: string): string | undefined {
   if (!body || typeof body !== 'object' || !('assets' in body) || !Array.isArray(body.assets) || !body.assets.length)
     return 'no assets returned';

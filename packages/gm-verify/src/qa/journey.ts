@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 
+import { HOST_BUTTONS, hostButtonSchema } from '@ogm/contracts/input';
 import { z } from 'zod';
 
 import { viewportSchema } from '../report.js';
@@ -61,7 +62,19 @@ export const stepSchema = z.union([
   z
     .strictObject({
       do: z.literal('pad'),
-      buttons: z.array(z.number().int().min(0).max(16)).max(17).default([]),
+      buttons: z
+        .array(
+          z.union([
+            z
+              .number()
+              .int()
+              .min(0)
+              .max(HOST_BUTTONS.length - 1),
+            hostButtonSchema,
+          ]),
+        )
+        .max(HOST_BUTTONS.length)
+        .default([]),
       axes: z.array(z.number().min(-1).max(1)).max(4).default([]),
       holdMs: ms.min(50).default(100),
     })
@@ -94,6 +107,10 @@ export const soloJourneySchema = z.strictObject({
   name: z.string().regex(/^[a-z0-9-]{1,40}$/),
   kind: z.literal('solo').default('solo'),
   viewport: viewportSchema.optional(),
+  profile: z
+    .string()
+    .regex(/^[a-z0-9-]{1,48}$/u)
+    .optional(),
   steps: z.array(stepSchema).min(1).max(200),
 });
 

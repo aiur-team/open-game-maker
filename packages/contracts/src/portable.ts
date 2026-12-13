@@ -53,6 +53,10 @@ export const portablePadButtonSchema = hostButtonSchema.extract([
   'l2',
   'r2',
   'select',
+  'up',
+  'down',
+  'left',
+  'right',
 ]);
 
 const padMinButtons = [
@@ -228,11 +232,16 @@ const portableOgmEntries = z.strictObject({
   deck: portableEntry.optional(),
 });
 
-const portableGameFields = z.strictObject({
+const portableTargets = {
   standard: z.literal(1),
   targets: z.array(profileSchema).min(1),
+};
+
+const portableGameManifestSchema = z.strictObject({
+  ...portableTargets,
+  kind: z.literal('ogm').optional(),
   requires: capabilitiesSchema,
-  entries: z.partialRecord(profileSchema, portableEntry).optional(),
+  entries: portableOgmEntries.optional(),
   render: z.strictObject({ default: portableRenderSchema, ...perProfileRender }),
   sim: z.array(z.string().min(1)).optional(),
   pad: z.record(z.string().min(1).max(32), portablePadButtonSchema).optional(),
@@ -241,19 +250,22 @@ const portableGameFields = z.strictObject({
   offlineModes: z.array(z.string().min(1)).optional(),
 });
 
-/** Source path to a cart under the game root, using names the portable pack can carry. */
+/** Source path to a cart under the game root. */
 export const portableRomSchema = z.strictObject({
   system: z.literal('gba'),
-  file: z
-    .string()
-    .max(240)
-    .regex(/^(?:[A-Za-z0-9_-][A-Za-z0-9._-]*\/)*[A-Za-z0-9_-][A-Za-z0-9._-]*\.gba$/u),
+  file: z.string().regex(/^(?!(?:[^/]+\/)*\.{1,2}\/)(?:[A-Za-z0-9._ -]+\/)*[A-Za-z0-9._ -]+\.gba$/u),
   sram: z.literal('srm'),
 });
 
-/** Portable game standard §§3.2 and 6. Existing OGM entries may omit `kind`. */
+const portableRomManifestSchema = z.strictObject({
+  ...portableTargets,
+  kind: z.literal('rom'),
+  rom: portableRomSchema,
+});
+
+/** Portable game standard §3.2 and the ROM descriptor in §6. */
 export const portableManifestSchema = z.discriminatedUnion('kind', [
-  portableGameFields.extend({ kind: z.literal('ogm').optional(), entries: portableOgmEntries.optional() }),
-  portableGameFields.extend({ kind: z.literal('rom'), rom: portableRomSchema }),
+  portableGameManifestSchema,
+  portableRomManifestSchema,
 ]);
 export type PortableManifest = z.infer<typeof portableManifestSchema>;
