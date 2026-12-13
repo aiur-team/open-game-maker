@@ -19,7 +19,7 @@ const game = {
   repoVisibility: 'private',
   repo: null,
   createdAt: '2026-11-01T08:00:00.000Z',
-  delistedAt: null,
+  delistedAt: null as string | null,
 };
 const job = {
   id: ids.job,
@@ -158,6 +158,33 @@ test('persists confirmed admin changes, retries failures, and refetches their vi
   await expect.poll(() => requests.buildGets).toBeGreaterThan(buildsBeforeFlag);
 });
 
+test('relists a delisted game after confirmation and refreshes its visibility', async ({ page }) => {
+  await installAuthRoutes(page, { signedIn: true });
+  const requests = await installAdminRoutes(page, 'admin', { ...game, delistedAt: '2026-11-02T00:00:00.000Z' });
+  await page.goto('/admin?test');
+  const gameRow = page.getByRole('row').filter({ hasText: game.title });
+  const visibility = gameRow.locator('[data-label="Visibility"]');
+  await expect(visibility).toHaveText('delisted');
+  const relist = gameRow.getByRole('button', { name: 'Relist', exact: true });
+  await expect(relist).toBeVisible({ timeout: 5_000 });
+  await activate(relist);
+  const dialog = page.getByRole('alertdialog', { name: 'Relist this game?' });
+  await activate(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(requests.relists).toBe(0);
+  await expect(visibility).toHaveText('delisted');
+
+  await activate(relist);
+  const relistResponse = page.waitForResponse(
+    (response) => response.url().endsWith(`/admin/games/${ids.game}/relist`) && response.request().method() === 'POST',
+  );
+  await activate(dialog.getByRole('button', { name: 'Confirm' }));
+  expect((await relistResponse).ok()).toBe(true);
+  expect(requests.relists).toBe(1);
+  await expect(dialog).not.toBeVisible();
+  await expect(visibility).toHaveText(game.visibility);
+  await expect(gameRow.getByRole('button', { name: 'Delist', exact: true })).toBeVisible();
+});
+
 // Kevin 2026-12-02: the menu button's look changed without his review (glass orb, #1714) and covered the Admin title,
 // and the family name sat under the logo. Kevin 2026-12-03 kept the glass orb with its progress ring ("I kind of like
 // that it has the progress bar"); nothing fixed in the header (logo, menu, its count) may cover the page title.
@@ -228,7 +255,11 @@ test('keeps primary admin actions at least 64 pixels tall', async ({ page }) => 
   expect(box?.height).toBeGreaterThanOrEqual(64);
 });
 
-async function installAdminRoutes(page: Page, platformRole: 'admin' | 'maintainer' | 'none' = 'admin') {
+async function installAdminRoutes(
+  page: Page,
+  platformRole: 'admin' | 'maintainer' | 'none' = 'admin',
+  initialGame = game,
+) {
   const requests = {
     buildGets: 0,
     delists: 0,
@@ -237,9 +268,10 @@ async function installAdminRoutes(page: Page, platformRole: 'admin' | 'maintaine
     holdFlags: false,
     inviteRevokes: 0,
     releaseFlag: undefined as undefined | (() => void),
+    relists: 0,
     settingsPatches: [] as unknown[],
   };
-  let currentGame = { ...game };
+  let currentGame = { ...initialGame };
   let currentSettings = { ...settings, slots: { ...settings.slots } };
   let invitations = [
     {
@@ -307,6 +339,11 @@ async function installAdminRoutes(page: Page, platformRole: 'admin' | 'maintaine
       requests.delists += 1;
       currentGame = { ...currentGame, delistedAt: '2026-11-02T00:00:00.000Z' };
       return route.fulfill({ status: 204, body: '' });
+    }
+    if (path === `/api/v1/admin/games/${ids.game}/relist` && request.method() === 'POST') {
+      requests.relists += 1;
+      currentGame = { ...currentGame, delistedAt: null };
+      return json(route, currentGame);
     }
     if (path === `/api/v1/admin/games/${ids.game}/flag-abuse` && request.method() === 'POST') {
       requests.flags += 1;

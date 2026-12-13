@@ -3,24 +3,55 @@ import { readFileSync } from 'node:fs';
 
 import { describe, expect, it } from 'vitest';
 
+import { pathRule } from '../../src/boundary/rules/path.js';
 import { piiRule } from '../../src/boundary/rules/pii.js';
 import type { BoundaryInput } from '../../src/boundary/types.js';
 
-function reasons(content: string) {
-  const input: BoundaryInput = {
+function boundaryInput(content: string, path = 'AGENTS.md'): BoundaryInput {
+  return {
     mode: 'diff',
     actor: 'agent',
     visibility: 'private',
     draft: true,
-    files: [
-      { path: 'AGENTS.md', status: 'added', bytes: content.length, sha256: '0'.repeat(64), binary: false, content },
-    ],
+    files: [{ path, status: 'added', bytes: content.length, sha256: '0'.repeat(64), binary: false, content }],
     lockfile: null,
     blocklist: new Set(),
     profileNames: [],
   };
-  return piiRule(input);
 }
+
+function reasons(content: string, path?: string) {
+  return piiRule(boundaryInput(content, path));
+}
+
+describe('email detection in asset paths', () => {
+  it('allows a scaled image filename but still checks file names for personal information', () => {
+    const scaled = boundaryInput('', 'assets/sprite@2x.png');
+    expect(pathRule(scaled)).toEqual([]);
+    expect(pathRule({ ...scaled, profileNames: ['sprite'] })).toHaveLength(1);
+    expect(pathRule(boundaryInput('', 'notes/owner@example.com.png'))).toHaveLength(1);
+  });
+
+  it('allows scaled image references while still detecting an explicit email link', () => {
+    expect(reasons('Load sprite@2x.png and assets/poster@12x.webp.')).toEqual([]);
+    expect(reasons('Contact <MAILTO:owner@2x.png>')).toHaveLength(1);
+    expect(reasons('Contact owner@2x.example.com or owner@2x.com.')).toHaveLength(1);
+  });
+
+  it('allows scale-suffixed asset lock companions and still detects adjacent email addresses', () => {
+    const lockPath = 'games/example/assets.lock.json';
+    const content = [
+      '{',
+      '  "assets": [{"files": [{"path": "assets/sprite@2x.png"}, {"path": "assets/sprite@4x.png"}]}],',
+      '  "note": "Use assets/sprite@2x.png. Contact owner@example.com."',
+      '}',
+    ].join('\r\n');
+
+    expect(reasons(content, lockPath)).toEqual([
+      { code: 'pii', path: lockPath, detail: 'personal information (email address) at line 3' },
+    ]);
+  });
+});
 
 describe('phone detection in generated IDs', () => {
   it('accepts 10,000 generated game IDs in the actual template', () => {

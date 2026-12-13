@@ -77,6 +77,8 @@ export type AdminGame = {
   title: string;
   visibility: 'listed' | 'private';
   releaseState?: 'released' | 'coming_soon';
+  publishedReleaseId: string | null;
+  publishedVersion: string | null;
   repoVisibility: 'public' | 'private';
   createdAt: string;
   delistedAt: string | null;
@@ -97,7 +99,18 @@ export type IntakeDrop = {
 export type IntakeStatus = { drops: IntakeDrop[]; parseErrors: number };
 
 export type AdminBuild = {
-  job: Pick<Job, 'id' | 'kind' | 'state' | 'usageMicroUsd' | 'createdAt' | 'updatedAt' | 'terminalAt'>;
+  job: Pick<
+    Job,
+    | 'id'
+    | 'kind'
+    | 'state'
+    | 'pausedReason'
+    | 'hardCapMicroUsd'
+    | 'usageMicroUsd'
+    | 'createdAt'
+    | 'updatedAt'
+    | 'terminalAt'
+  >;
   game: Pick<AdminGame, 'id' | 'title' | 'ownerId' | 'visibility' | 'delistedAt'>;
   member: { userId: string; email: string | null };
   retries: number;

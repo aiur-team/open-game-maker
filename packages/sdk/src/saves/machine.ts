@@ -26,6 +26,7 @@ export function createSaveMachine<S>(options: {
   instance: SaveGameInstance<S>;
   send: (type: 'save.write', payload: SaveWrite<S>) => void;
   onState?: (state: SaveState) => void;
+  onSaveWritten?: (save: SaveData<S>) => void;
   intervalMs?: number;
   visibilityDocument?: Pick<Document, 'addEventListener' | 'removeEventListener' | 'visibilityState'>;
   captureThumbnail?: () => string | undefined;
@@ -45,12 +46,14 @@ export function createSaveMachine<S>(options: {
   ) => {
     if (disposed || (!suspend && !dirty && supplied === undefined)) return;
     let save = supplied;
+    let serialized = false;
     if (save === undefined) {
       if (options.instance.canSaveNow?.() === false) {
         if (lastSafe === undefined) return;
         save = lastSafe;
       } else {
         save = options.instance.serialize();
+        serialized = true;
         const thumbnail = suspend ? undefined : options.captureThumbnail?.();
         if (thumbnail) {
           const pictured = { ...save, thumbnail };
@@ -69,6 +72,13 @@ export function createSaveMachine<S>(options: {
     options.send('save.write', payload);
     dirty = false;
     transition('saved_local');
+    if (serialized) {
+      try {
+        options.onSaveWritten?.(save);
+      } catch (error) {
+        console.warn('The game could not acknowledge its written save', error);
+      }
+    }
   };
 
   const intervalId = setInterval(() => write('interval'), options.intervalMs ?? 30_000);

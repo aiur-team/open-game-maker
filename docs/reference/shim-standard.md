@@ -1,0 +1,27 @@
+# Packaged shim standard
+
+`@gm/sdk/shim-core` provides the browser-side V1 contract for imported engines. Family shims implement the engine-specific lifecycle. Game repositories supply engine and content pins, title and layouts, controls, native patch points, and the save format and migration rules. [Approved research](https://github.com/its-everdred/open-game-maker/blob/56ab84f870daa9abc1d566bd1ce932b8fd03221a/docs/research/2629.md#shim-abi-and-ownership)
+
+## Adapter and runtime
+
+`ShimAdapterV1<Config, Save, Capabilities>` carries a family identifier, `protocolVersion: 1`, and explicit `input`, `audio`, and `saves` capability flags. `configureManifest(manifest, config)` returns the `GameManifest` used by SDK boot. `boot(config, host)` returns the `ShimRuntimeV1` immediately or asynchronously. Call `withShimManifestDefaults` to add action, touch-control and keyboard defaults. The shim's action IDs and kinds stay stable. The game supplies its control labels, presentation and keyboard overrides.
+
+`ShimRuntimeV1` provides `setPaused(paused)` and `dispose()` in every family. Declaring input enables `dispatchInput(frame)` for an existing OGM `ActionFrame`. Declaring audio enables `setVolume(settings)` with the host's `PlayerSettings`, including mute and volume. Declaring saves enables `captureSave()` with a versioned `SaveData<Save>` value or promise. Use explicit `false` capability flags for unsupported hooks. The interface defaults to all three capabilities.
+
+Use the host's single pause and resume lifecycle. Pause native simulation and audio, release held controls on blur, pause and disposal, and reset elapsed-frame accounting before resuming. Route the registered host input to the family once. Suppress native polling and menus at their documented patch points. For a family-specific resume action such as GBA START, use the existing host menu resume boundary. Report unsupported WASM requirements through the SDK `wasmRuntime` preflight before starting the engine. [mGBA reference](shim-mgba.md)
+
+## Host startup, restore and the first frame
+
+`createShimHostV1(runtime, options)` wraps an existing headless SDK runtime before starting the engine. It exposes the negotiated capabilities, viewport and safe insets, `settings.onChange`, and `onInput`. The viewport, settings and input subscriptions are scoped to this instance. Call its `dispose()` with the family runtime teardown to release registrations and the pending restore wait.
+
+1. SDK boot attaches the transport, applies `startupHold` from `hello`, and sends the bridge `ready` envelope. The host can then supply `save.restore` and release the startup hold.
+2. The adapter consumes `host.startupRestore` when available. `{ kind: 'available', save }` supplies a loaded `SaveData`. `{ kind: 'pending', wait }` supplies a promise with the host's configured timeout. `undefined` is an explicit no-save result from the host. The family applies compatible saved state before the engine reads it. A deadline rejects with `TimeoutError`. Keep startup held on that failure and use the host's restore recovery flow. Host disposal rejects a pending wait with `AbortError`, ending the startup path.
+3. Call `loadProgress` during startup. When the engine renders its first actual frame, call `host.ready()`. The helper signals `gm-frame-ready` for the existing SDK to report `load.frame`, then sends the ready progress and `load.done` using the supplied `loadReport()` callback. Completion is sent once and requires a successful startup restore result when a wait was provided.
+
+## Node staging
+
+Import `ShimStageV1<Config>` from `@gm/sdk/shim-core/stage` in staging code. Its `stage(config, pins)` receives the expected upstream version and root-relative paths with SHA-256 hashes. Its result records the upstream version and output paths and hashes. The family stage implementation verifies containment, exact versions and hashes, and any required native patch anchors before exposing build output. Browser shims import their runtime contract from `@gm/sdk/shim-core`. [mGBA staging example](shim-mgba.md#what-a-game-supplies)
+
+## Compatibility and version policy
+
+The shim ABI and family contracts follow semantic versioning. Add optional behavior within the same major and preserve readers for older manifests and saves. Use a new major with an explicit migration and tests for required input changes, incompatible lifecycle behavior, or changed saved bytes. Games pin the exact immutable SDK release providing the shim, using the core release and its dependency lock. Game data versions and published game release IDs remain separate from the shim protocol version.

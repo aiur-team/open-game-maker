@@ -5,7 +5,7 @@ import { createSaveMachine } from './machine.js';
 
 type State = { value: number };
 
-function fixture(captureThumbnail?: () => string | undefined) {
+function fixture(captureThumbnail?: () => string | undefined, onSaveWritten?: (save: SaveData<State>) => void) {
   let value = 0;
   let safe = true;
   const instance = {
@@ -14,7 +14,13 @@ function fixture(captureThumbnail?: () => string | undefined) {
   } as unknown as GameInstance<unknown, State>;
   const send = vi.fn();
   const states: string[] = [];
-  const machine = createSaveMachine({ instance, send, captureThumbnail, onState: (state) => states.push(state) });
+  const machine = createSaveMachine({
+    instance,
+    send,
+    captureThumbnail,
+    onSaveWritten,
+    onState: (state) => states.push(state),
+  });
   return {
     instance,
     machine,
@@ -56,9 +62,14 @@ describe('save machine', () => {
 
   it('writes a fresh snapshot before acknowledging suspend, even with no dirty flag', () => {
     const captureThumbnail = vi.fn();
-    const { instance, machine, send } = fixture(captureThumbnail);
+    const onSaveWritten = vi.fn();
+    const { instance, machine, send } = fixture(captureThumbnail, onSaveWritten);
     const acknowledge = vi.fn(() => {
       expect(send).toHaveBeenCalledWith('save.write', { saveSchemaVersion: 1, data: { value: 7 }, reason: 'hidden' });
+      expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({ saveSchemaVersion: 1, data: { value: 7 } }),
+      );
+      expect(onSaveWritten.mock.invocationCallOrder[0]).toBeGreaterThan(send.mock.invocationCallOrder[0]!);
     });
     vi.mocked(instance.serialize).mockReturnValue({
       saveSchemaVersion: 1,
@@ -134,6 +145,35 @@ describe('save machine', () => {
 
     expect(send).toHaveBeenCalledWith('save.write', expect.objectContaining({ data: { value: 0 }, reason: 'hidden' }));
     machine.dispose();
+  });
+
+  it('acknowledges only a freshly serialized save that was sent', () => {
+    const { instance, machine: original, setSafe, setValue } = fixture();
+    original.dispose();
+    const send = vi.fn();
+    const onSaveWritten = vi.fn();
+    const machine = createSaveMachine({ instance, send, onSaveWritten });
+    try {
+      setValue(9);
+      instance.serialize(); // An editor's rollback snapshot has no save transport.
+      machine.pause();
+      expect(send).not.toHaveBeenCalled();
+      expect(onSaveWritten).not.toHaveBeenCalled();
+
+      setSafe(false);
+      machine.markDirty();
+      machine.pause();
+      expect(send).toHaveBeenCalledExactlyOnceWith('save.write', expect.objectContaining({ data: { value: 0 } }));
+      expect(onSaveWritten).not.toHaveBeenCalled();
+
+      setSafe(true);
+      machine.markDirty();
+      machine.pause();
+      expect(onSaveWritten).toHaveBeenCalledExactlyOnceWith({ saveSchemaVersion: 1, data: { value: 9 } });
+      expect(onSaveWritten.mock.invocationCallOrder[0]).toBeGreaterThan(send.mock.invocationCallOrder[1]!);
+    } finally {
+      machine.dispose();
+    }
   });
 
   it('uses the restored state as the last safe snapshot', () => {
