@@ -7,6 +7,7 @@ import {
   type GameToHost,
   type HostToGame,
 } from '@ogm/contracts/bridge';
+import { OWNED_DATA_PLAY } from '@ogm/contracts/owned-data';
 import {
   BridgeError,
   openHostBridge,
@@ -30,6 +31,7 @@ export interface HostBridgeOptions {
   iframe: HTMLIFrameElement;
   origin: string;
   opaqueOrigin?: boolean;
+  ownedData?: boolean;
   hello: Extract<HostToGame, { t: 'hello' }>['payload'];
   role: () => Role;
   readyTimeoutMs?: number;
@@ -55,7 +57,7 @@ export class HostBridge {
   readonly whenReady: Promise<ReadyPayload>;
 
   private readonly transport: Bridge;
-  private readonly handlers = new Map<string, Set<(payload: unknown) => void>>();
+  private readonly handlers = new Map<string, Set<(payload: unknown, replyTo?: string) => void>>();
   private readonly errors = new Set<(failure: HostFailure) => void>();
   private readonly queued: HostToGame[] = [];
   private readonly recentDrops: number[] = [];
@@ -81,7 +83,9 @@ export class HostBridge {
       v: 1,
       id: this.nextId(),
       t: 'hello',
-      payload: options.hello,
+      payload: options.ownedData
+        ? { ...options.hello, capabilities: [...new Set([...options.hello.capabilities, OWNED_DATA_PLAY])] }
+        : options.hello,
     };
     const factory = options.transportFactory ?? openHostBridge;
     this.transport = factory(options.iframe, {
@@ -109,6 +113,11 @@ export class HostBridge {
   }
 
   send<T extends HostType>(type: T, payload: HostPayload<T>): boolean {
+    return this.sendTracked(type, payload) !== undefined;
+  }
+
+  /** Return the envelope id so callers can match an acknowledgment to this particular update. */
+  sendTracked<T extends HostType>(type: T, payload: HostPayload<T>): string | undefined {
     if (
       (type === 'design.apply' ||
         type === 'hd2d.apply' ||
@@ -117,20 +126,30 @@ export class HostBridge {
         type === 'editor.arena') &&
       !canApply(this.options.role())
     ) {
-      this.report({ code: 'forbidden', message: `${type} is not allowed for the current role` });
-      return false;
+      this.report(this.failureForHost({ code: 'forbidden', message: `${type} is not allowed for the current role` }));
+      return undefined;
     }
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: type, payload });
     if (!parsed.success) throw new TypeError(`invalid ${type} payload`);
+    if (
+      this.options.ownedData &&
+      (type.startsWith('net.') ||
+        type.startsWith('test.') ||
+        type === 'report.capture' ||
+        type === 'capture.still' ||
+        (parsed.data.t === 'mode.set' && parsed.data.payload.mode === 'edit'))
+    )
+      return undefined;
     if (!this.readyPayload) {
       this.queued.push(parsed.data);
-      return true;
+      return parsed.data.id;
     }
     this.transport.send(parsed.data);
-    return true;
+    return parsed.data.id;
   }
 
   async request<T extends Extract<HostType, `test.${string}`>>(type: T, payload: HostPayload<T>): Promise<unknown> {
+    if (this.options.ownedData) throw new Error('Test requests are unavailable in private play.');
     if (!this.readyPayload) throw new BridgeError('not_ready');
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: type, payload });
     if (!parsed.success) throw new TypeError(`invalid ${type} payload`);
@@ -146,7 +165,7 @@ export class HostBridge {
 
   /** Older and non-SDK games simply produce no still; bug reporting continues with diagnostics only. */
   async captureStill(offsetMs: 0 | 5_000 | 10_000): Promise<{ image: string; fallback?: boolean } | undefined> {
-    if (!this.readyPayload) return undefined;
+    if (this.options.ownedData || !this.readyPayload) return undefined;
     const parsed = hostToGameSchema.safeParse({ v: 1, id: this.nextId(), t: 'capture.still', payload: { offsetMs } });
     if (!parsed.success) throw new TypeError('invalid capture.still payload');
     try {
@@ -171,7 +190,7 @@ export class HostBridge {
     const result = gameToHostSchema.safeParse(reply);
     if (!result.success || result.data.t !== 'save.restored' || !result.data.payload.save)
       throw new Error('Save restore was not confirmed');
-    return result.data.payload.save;
+    return this.saveForHost(result.data.payload.save);
   }
 
   /** Serialize the running game now, for a named snapshot (#2330). Games built before it time out. */
@@ -180,12 +199,13 @@ export class HostBridge {
     const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'save.capture', payload: {} });
     const reply = await this.transport.request<Envelope<string, unknown>>(request, 2000);
     const result = gameToHostSchema.safeParse(reply);
-    if (result.success && result.data.t === 'save.captured') return result.data.payload.save;
-    if (result.success && result.data.t === 'error') throw new Error(result.data.payload.message);
+    if (result.success && result.data.t === 'save.captured') return this.saveForHost(result.data.payload.save);
+    if (result.success && result.data.t === 'error') throw new Error(this.failureForHost(result.data.payload).message);
     throw new TypeError('invalid save.captured reply');
   }
 
   async captureReport(): Promise<string | undefined> {
+    if (this.options.ownedData) return undefined;
     if (!this.readyPayload) throw new BridgeError('not_ready');
     const request = hostToGameSchema.parse({ v: 1, id: this.nextId(), t: 'report.capture', payload: {} });
     const reply = await this.transport.request<Envelope<string, unknown>>(request, 1500);
@@ -225,11 +245,11 @@ export class HostBridge {
     return result.data.payload.targets;
   }
 
-  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>) => void): () => void {
+  on<T extends GameType>(type: T, callback: (payload: GamePayload<T>, replyTo?: string) => void): () => void {
     const callbacks = this.handlers.get(type) ?? new Set();
-    callbacks.add(callback as (payload: unknown) => void);
+    callbacks.add(callback as (payload: unknown, replyTo?: string) => void);
     this.handlers.set(type, callbacks);
-    return () => callbacks.delete(callback as (payload: unknown) => void);
+    return () => callbacks.delete(callback as (payload: unknown, replyTo?: string) => void);
   }
 
   onError(callback: (failure: HostFailure) => void): () => void {
@@ -253,6 +273,18 @@ export class HostBridge {
     if (this.closed || message.t === 'hello') return;
     const parsed = gameToHostSchema.safeParse(message);
     if (!parsed.success) return;
+    const { t: type } = parsed.data;
+    if (
+      this.options.ownedData &&
+      (type === 'event' ||
+        type === 'fault' ||
+        type === 'audio.relay' ||
+        type === 'report.captured' ||
+        type === 'capture.frame' ||
+        type === 'test.result' ||
+        type.startsWith('net.'))
+    )
+      return;
     if (parsed.data.t === 'ready') {
       if (parsed.data.payload.protocol !== SDK_PROTOCOL) {
         return this.fatal('protocol-mismatch', `expected protocol ${SDK_PROTOCOL}`);
@@ -270,7 +302,9 @@ export class HostBridge {
             queued.t === 'editor.arena') &&
           !canApply(this.options.role())
         ) {
-          this.report({ code: 'forbidden', message: `${queued.t} is not allowed for the current role` });
+          this.report(
+            this.failureForHost({ code: 'forbidden', message: `${queued.t} is not allowed for the current role` }),
+          );
           continue;
         }
         this.transport.send(queued);
@@ -281,12 +315,26 @@ export class HostBridge {
      * deadline, so a slow phone link only fails when the frame goes silent (Dusk Helm on iPhone, 2026-11-24).
      */
     if (parsed.data.t === 'load.progress' && !this.readyPayload) this.armReadyTimer();
+    let payload: unknown = parsed.data.payload;
     if (parsed.data.t === 'error') {
       const { code, message } = parsed.data.payload;
       if (code === 'runtime-unsupported') return this.fatal(code, message);
-      this.report(parsed.data.payload);
+      const failure = this.failureForHost(parsed.data.payload);
+      this.report(failure);
+      payload = failure;
+    } else if (parsed.data.t === 'save.write') {
+      payload = this.saveForHost(parsed.data.payload);
+    } else if (
+      this.options.ownedData &&
+      (parsed.data.t === 'save.captured' || parsed.data.t === 'save.restored') &&
+      parsed.data.payload.save?.thumbnail !== undefined
+    ) {
+      payload = { ...parsed.data.payload, save: this.saveForHost(parsed.data.payload.save) };
     }
-    for (const callback of this.handlers.get(parsed.data.t) ?? []) callback(parsed.data.payload);
+    for (const callback of this.handlers.get(type) ?? []) {
+      if (parsed.data.replyTo) callback(payload, parsed.data.replyTo);
+      else callback(payload);
+    }
   }
 
   private armReadyTimer(): void {
@@ -307,7 +355,7 @@ export class HostBridge {
 
   private fatal(code: string, message: string): void {
     if (this.closed) return;
-    const failure = { code, message };
+    const failure = this.failureForHost({ code, message });
     try {
       this.report(failure);
     } finally {
@@ -321,6 +369,19 @@ export class HostBridge {
 
   private report(failure: HostFailure): void {
     for (const callback of this.errors) callback(failure);
+  }
+
+  private failureForHost(failure: HostFailure): HostFailure {
+    return this.options.ownedData
+      ? { code: 'owned-data-frame', message: 'The game could not communicate with the app.' }
+      : failure;
+  }
+
+  private saveForHost(save: HostPayload<'save.restore'>): HostPayload<'save.restore'> {
+    if (!this.options.ownedData || save.thumbnail === undefined) return save;
+    const nativeSave = { ...save };
+    delete nativeSave.thumbnail;
+    return nativeSave;
   }
 
   private nextId(): string {

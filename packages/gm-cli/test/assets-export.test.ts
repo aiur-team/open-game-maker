@@ -530,6 +530,34 @@ describe('zip writer and reader', () => {
     expect(Buffer.concat(chunks).toString()).toBe('hello '.repeat(100));
   });
 
+  it('preserves optional executable modes while keeping the default archive bytes', async () => {
+    const dir = tempDir();
+    const executable = join(dir, 'ogmrt');
+    writeFileSync(executable, Buffer.from('arm binary'));
+    const path = join(dir, 'handheld.zip');
+    const zip = await ZipWriter.create(path);
+    await zip.addBuffer('launch.sh', Buffer.from('#!/bin/sh\n'), 0o100755);
+    await zip.addFile('bin/ogmrt', executable, 0o100755);
+    await zip.addBuffer('config.json', Buffer.from('{}'));
+    await zip.close();
+
+    const reader = await ZipReader.open(path);
+    try {
+      expect(reader.entries.map(({ mode }) => mode)).toEqual([0o100755, 0o100755, 0o100644]);
+    } finally {
+      await reader.close();
+    }
+
+    for (const mode of [undefined, 0o100644]) {
+      const writer = await ZipWriter.create(join(dir, `default-${mode}.zip`));
+      await writer.addBuffer('config.json', Buffer.from('{}'), mode);
+      await writer.close();
+    }
+    expect(readFileSync(join(dir, 'default-undefined.zip'))).toEqual(
+      readFileSync(join(dir, `default-${0o100644}.zip`)),
+    );
+  });
+
   it('refuses entry names that escape the target directory', async () => {
     const zip = await ZipWriter.create(join(tempDir(), 'bad.zip'));
     await expect(zip.addBuffer('library/../../etc/passwd', Buffer.from('x'))).rejects.toThrow('unsafe zip entry name');

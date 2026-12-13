@@ -155,9 +155,9 @@
     }
   },
   "apps/web/src/app/StudioMenu.tsx": {
-    "lines": 1338,
+    "lines": 1342,
     "spans": {
-      "component StudioMenu": 1035
+      "component StudioMenu": 1039
     }
   },
   "apps/web/src/app/chrome.css": {
@@ -171,7 +171,7 @@
     }
   },
   "apps/web/src/app/router.test.tsx": {
-    "lines": 533,
+    "lines": 536,
     "spans": {
       "function describe('screen route collection')": 387
     }
@@ -217,36 +217,36 @@
     }
   },
   "apps/web/src/components/glass/glass.css": {
-    "lines": 1335,
+    "lines": 1425,
     "spans": {}
   },
   "apps/web/src/features/bug-report/send.test.ts": {
-    "lines": 242,
+    "lines": 255,
     "spans": {
-      "function describe('sendReport')": 139
+      "function describe('sendReport')": 152
     }
   },
   "apps/web/src/features/build-chat/AiurComposer.test.tsx": {
-    "lines": 904,
+    "lines": 969,
     "spans": {}
   },
   "apps/web/src/features/build-chat/AiurComposer.tsx": {
-    "lines": 761,
+    "lines": 763,
     "spans": {
-      "component AiurComposer": 646,
-      "function AiurComposer > useEffect callback 1 (occurrence 3)": 486
+      "component AiurComposer": 648,
+      "function AiurComposer > useEffect callback 1 (occurrence 3)": 488
     }
   },
   "apps/web/src/features/build-chat/BuildChatDock.test.tsx": {
-    "lines": 526,
+    "lines": 969,
     "spans": {
-      "function describe('BuildChatDock')": 450
+      "function describe('BuildChatDock')": 833
     }
   },
   "apps/web/src/features/build-chat/Chat.tsx": {
-    "lines": 331,
+    "lines": 344,
     "spans": {
-      "component Chat": 289
+      "component Chat": 300
     }
   },
   "apps/web/src/features/build-chat/Composer.attachments.test.tsx": {
@@ -379,13 +379,13 @@
     }
   },
   "apps/web/src/features/editor/api.test.ts": {
-    "lines": 340,
+    "lines": 350,
     "spans": {
-      "function describe('editor API classifications')": 293
+      "function describe('editor API classifications')": 302
     }
   },
   "apps/web/src/features/editor/api.ts": {
-    "lines": 504,
+    "lines": 525,
     "spans": {}
   },
   "apps/web/src/features/editor/arena.test.tsx": {
@@ -401,16 +401,16 @@
     }
   },
   "apps/web/src/features/editor/frame.test.ts": {
-    "lines": 1348,
+    "lines": 1653,
     "spans": {
-      "function describe('game frame adapter')": 1328,
-      "function describe('game frame adapter') > it('mounts through @gm/host, forwards mode, and counts rejected origins')": 105
+      "function describe('game frame adapter')": 1633,
+      "function describe('game frame adapter') > it('mounts through @gm/host, forwards mode, and counts rejected origins')": 121
     }
   },
   "apps/web/src/features/editor/frame.ts": {
-    "lines": 848,
+    "lines": 947,
     "spans": {
-      "function mountGameFrame": 642
+      "function mountGameFrame": 727
     }
   },
   "apps/web/src/features/editor/hd2d/Hd2dPanel.test.tsx": {
@@ -537,9 +537,9 @@
     "spans": {}
   },
   "apps/web/src/features/game-menu/file-bug.test.ts": {
-    "lines": 181,
+    "lines": 194,
     "spans": {
-      "function describe('filing a bug from the play menu (#1326)')": 170
+      "function describe('filing a bug from the play menu (#1326)')": 183
     }
   },
   "apps/web/src/features/game-menu/game-menu.css": {
@@ -553,15 +553,15 @@
     }
   },
   "apps/web/src/features/owned-data/store.test.ts": {
-    "lines": 571,
+    "lines": 736,
     "spans": {
-      "function describe('player-owned data store')": 415
+      "function describe('player-owned data store')": 564
     }
   },
   "apps/web/src/features/owned-data/store.ts": {
-    "lines": 569,
+    "lines": 671,
     "spans": {
-      "function createOwnedDataStore": 219
+      "function createOwnedDataStore": 274
     }
   },
   "apps/web/src/features/room/useRoomRuntime.ts": {
@@ -629,9 +629,9 @@
     }
   },
   "apps/web/src/lib/api/auth.test.ts": {
-    "lines": 184,
+    "lines": 197,
     "spans": {
-      "function describe('auth client helpers')": 158
+      "function describe('auth client helpers')": 170
     }
   },
   "apps/web/src/lib/api/client.test.ts": {
@@ -711,6 +711,18 @@
       "component ActivityScreen": 333
     }
   },
+  "apps/web/src/routes/admin/AdminImport.tsx": {
+    "lines": 385,
+    "spans": {
+      "component AdminImport": 270
+    }
+  },
+  "apps/web/src/routes/admin/AdminMail.test.tsx": {
+    "lines": 521,
+    "spans": {
+      "function describe('admin mail')": 467
+    }
+  },
   "apps/web/src/routes/admin/GlassUsers.tsx": {
     "lines": 370,
     "spans": {
@@ -730,7 +742,7 @@
     }
   },
   "apps/web/src/routes/admin/ui/catalogue.tsx": {
-    "lines": 1061,
+    "lines": 1100,
     "spans": {}
   },
   "apps/web/src/routes/connect/ConnectGitHubScreen.test.tsx": {
@@ -752,18 +764,18 @@
     }
   },
   "apps/web/src/routes/game/GameScreen.test.tsx": {
-    "lines": 2629,
+    "lines": 3649,
     "spans": {
-      "function describe('GameScreen')": 1970,
+      "function describe('GameScreen')": 2958,
       "function describe('loading music')": 234
     }
   },
   "apps/web/src/routes/game/GameScreen.tsx": {
-    "lines": 2096,
+    "lines": 2399,
     "spans": {
-      "component GameScreen": 1916,
+      "component GameScreen": 2207,
       "function GameScreen > playMenuControls": 105,
-      "function GameScreen > useEffect callback 1 (occurrence 12)": 122
+      "function GameScreen > useEffect callback 1 (occurrence 12)": 166
     }
   },
   "apps/web/src/routes/game/LoadingLayer.test.tsx": {
@@ -1215,9 +1227,9 @@
     }
   },
   "packages/contracts/test/handheld.test.ts": {
-    "lines": 240,
+    "lines": 249,
     "spans": {
-      "function describe('handheld contract')": 133
+      "function describe('handheld contract')": 141
     }
   },
   "packages/contracts/test/input-profile.test.ts": {
@@ -1312,10 +1324,10 @@
     }
   },
   "packages/db/test/migrate.test.ts": {
-    "lines": 348,
+    "lines": 350,
     "spans": {
-      "function describe('migrate')": 327,
-      "function describe('migrate') > it('applies the shipped migrations once and records them')": 171
+      "function describe('migrate')": 329,
+      "function describe('migrate') > it('applies the shipped migrations once and records them')": 173
     }
   },
   "packages/design-log/src/reapply.ts": {
@@ -1510,9 +1522,9 @@
     }
   },
   "packages/gm-cli/src/commands/publish/index.ts": {
-    "lines": 1486,
+    "lines": 1529,
     "spans": {
-      "function run": 1207
+      "function run": 1249
     }
   },
   "packages/gm-cli/src/commands/qa/cards-check.ts": {
@@ -1656,6 +1668,12 @@
     "lines": 176,
     "spans": {
       "function gameUiPrCheck": 116
+    }
+  },
+  "packages/gm-cli/src/handheld/validate.ts": {
+    "lines": 305,
+    "spans": {
+      "function validateLayout": 200
     }
   },
   "packages/gm-cli/src/image-slots-check.ts": {
@@ -1819,6 +1837,24 @@
       "function checkPlayArea": 172
     }
   },
+  "packages/gm-cli/src/portable-check-source.ts": {
+    "lines": 263,
+    "spans": {
+      "function checkPortableSource": 176
+    }
+  },
+  "packages/gm-cli/src/portable-check.test.ts": {
+    "lines": 285,
+    "spans": {
+      "function describe('profile selection and inputs')": 104
+    }
+  },
+  "packages/gm-cli/src/portable-export/bundle.ts": {
+    "lines": 298,
+    "spans": {
+      "function exportPortable": 158
+    }
+  },
   "packages/gm-cli/src/pr-review-check.ts": {
     "lines": 149,
     "spans": {
@@ -1931,7 +1967,7 @@
     }
   },
   "packages/gm-cli/test/assets-export.test.ts": {
-    "lines": 1112,
+    "lines": 1140,
     "spans": {
       "function describe('gm assets export --used')": 140,
       "function describe('gm assets import refusals')": 109,
@@ -2138,6 +2174,18 @@
       "function describe('gm asset showcase workflow')": 105
     }
   },
+  "packages/gm-cli/test/handheld-layout.test.ts": {
+    "lines": 556,
+    "spans": {
+      "function describe('handheld SD layouts')": 429
+    }
+  },
+  "packages/gm-cli/test/handheld-pack.test.ts": {
+    "lines": 243,
+    "spans": {
+      "function describe('Mini pak')": 149
+    }
+  },
   "packages/gm-cli/test/image-compose.test.ts": {
     "lines": 264,
     "spans": {
@@ -2332,6 +2380,18 @@
     "lines": 227,
     "spans": {
       "function describe('gm plan premises')": 131
+    }
+  },
+  "packages/gm-cli/test/portable-export-fixture.ts": {
+    "lines": 186,
+    "spans": {
+      "function portableFixture": 175
+    }
+  },
+  "packages/gm-cli/test/portable-export.test.ts": {
+    "lines": 129,
+    "spans": {
+      "function describe('gm export --profile')": 117
     }
   },
   "packages/gm-cli/test/preview.test.ts": {
@@ -2567,9 +2627,9 @@
     }
   },
   "packages/gm-verify/src/qa/drive.ts": {
-    "lines": 166,
+    "lines": 200,
     "spans": {
-      "function driveJourney": 128
+      "function driveJourney": 153
     }
   },
   "packages/gm-verify/src/qa/room.ts": {
@@ -2626,6 +2686,12 @@
       "function describe('fake handheld HTTP API')": 487
     }
   },
+  "packages/gm-verify/test/handheld-pad.browser.test.ts": {
+    "lines": 203,
+    "spans": {
+      "function describe('handheld QA journeys')": 170
+    }
+  },
   "packages/gm-verify/test/image-distortion.browser.test.ts": {
     "lines": 652,
     "spans": {
@@ -2671,9 +2737,9 @@
     }
   },
   "packages/gm-verify/test/qa.test.ts": {
-    "lines": 267,
+    "lines": 288,
     "spans": {
-      "function describe('qa report')": 119
+      "function describe('qa report')": 129
     }
   },
   "packages/gm-verify/test/queue.test.ts": {
@@ -2731,34 +2797,38 @@
     }
   },
   "packages/host/src/bridge.test.ts": {
-    "lines": 548,
+    "lines": 625,
     "spans": {
-      "function describe('HostBridge')": 391,
-      "function harness": 108
+      "function describe('HostBridge')": 462,
+      "function harness": 113
     }
   },
   "packages/host/src/browser/controls.spec.ts": {
-    "lines": 305,
+    "lines": 345,
     "spans": {
-      "function test callback 2 (occurrence 2)": 111
+      "function test callback 2 (occurrence 3)": 111
     }
   },
+  "packages/host/src/frame.controls.test.ts": {
+    "lines": 552,
+    "spans": {}
+  },
   "packages/host/src/frame.test.ts": {
-    "lines": 696,
+    "lines": 700,
     "spans": {
-      "function describe('createGameFrame')": 689
+      "function describe('createGameFrame')": 693
     }
   },
   "packages/host/src/frame.ts": {
-    "lines": 456,
+    "lines": 478,
     "spans": {
-      "function createGameFrame": 356
+      "function createGameFrame": 368
     }
   },
   "packages/host/src/gamepad.test.ts": {
-    "lines": 897,
+    "lines": 1091,
     "spans": {
-      "function describe('GamepadPoller')": 867
+      "function describe('GamepadPoller')": 1061
     }
   },
   "packages/host/src/input-profile.test.ts": {
@@ -2786,6 +2856,12 @@
       "function TouchOverlay > createButton": 184,
       "function TouchOverlay > createStick": 216,
       "function TouchOverlay > render": 143
+    }
+  },
+  "packages/host/src/owned-data.test.ts": {
+    "lines": 248,
+    "spans": {
+      "function describe('approved owned-data frames')": 164
     }
   },
   "packages/host/src/replay.test.ts": {
@@ -2944,15 +3020,15 @@
     }
   },
   "packages/sdk/src/core/boot.test.ts": {
-    "lines": 1568,
+    "lines": 1654,
     "spans": {
-      "function describe('boot')": 1515
+      "function describe('boot')": 1599
     }
   },
   "packages/sdk/src/core/boot.ts": {
-    "lines": 946,
+    "lines": 956,
     "spans": {
-      "function boot": 855,
+      "function boot": 864,
       "function boot > dispatchRuntime": 479
     }
   },
@@ -3441,9 +3517,9 @@
     }
   },
   "services/api/src/auth/auth.ts": {
-    "lines": 201,
+    "lines": 211,
     "spans": {
-      "function createAuth": 123
+      "function createAuth": 133
     }
   },
   "services/api/src/budget/aiur-usage.ts": {
@@ -3534,7 +3610,7 @@
     }
   },
   "services/api/src/design/routes.ts": {
-    "lines": 778,
+    "lines": 860,
     "spans": {
       "function post('/games/:gameId/branches/:branch/transactions')": 154,
       "function validateTransaction": 123
@@ -3609,9 +3685,9 @@
     }
   },
   "services/api/src/jobs/admission.ts": {
-    "lines": 369,
+    "lines": 373,
     "spans": {
-      "function admit": 264,
+      "function admit": 251,
       "function admit > deps.sqlite.transaction callback 1": 234
     }
   },
@@ -3801,15 +3877,15 @@
     }
   },
   "services/api/test/admin-register-game.test.ts": {
-    "lines": 342,
+    "lines": 360,
     "spans": {
-      "function describe('registering a game whose repository already exists')": 294
+      "function describe('registering a game whose repository already exists')": 312
     }
   },
   "services/api/test/admin-settings.test.ts": {
-    "lines": 362,
+    "lines": 440,
     "spans": {
-      "function describe('admin games and mail')": 116,
+      "function describe('admin games and mail')": 194,
       "function describe('admin settings and budget')": 212
     }
   },
@@ -3887,9 +3963,9 @@
     }
   },
   "services/api/test/auth-hooks.test.ts": {
-    "lines": 364,
+    "lines": 393,
     "spans": {
-      "function describe('allow-list enforcement on Better Auth')": 185,
+      "function describe('allow-list enforcement on Better Auth')": 214,
       "function describe('sign-in methods')": 119
     }
   },
@@ -3915,6 +3991,12 @@
     "lines": 594,
     "spans": {
       "function describe('aiur usage reconciliation')": 493
+    }
+  },
+  "services/api/test/budget/routes.test.ts": {
+    "lines": 262,
+    "spans": {
+      "function describe('POST /api/v1/budget/estimate')": 186
     }
   },
   "services/api/test/budget/weekly-admission.test.ts": {
@@ -4530,6 +4612,20 @@
     "lines": 274,
     "spans": {
       "function describe('job scheduler')": 215
+    }
+  },
+  "services/api/test/snapshot-build-access.test.ts": {
+    "lines": 784,
+    "spans": {
+      "function describe('snapshot build access')": 769,
+      "function describe('snapshot build access') > call('reopens legacy captures until %s')": 209,
+      "function describe('snapshot build access') > call('revokes a capture after %s on the same build')": 144
+    }
+  },
+  "services/api/test/snapshot-provenance.test.ts": {
+    "lines": 259,
+    "spans": {
+      "function describe('snapshot provenance')": 227
     }
   },
   "services/api/test/spend-cap.test.ts": {

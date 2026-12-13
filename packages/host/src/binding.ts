@@ -1,0 +1,113 @@
+import type { HostBinding, HostButton, HostControlSet } from '@ogm/contracts/input';
+import type { InputProfile } from '@ogm/contracts/input-profile';
+
+import { DEFAULT_GAMEPAD_BUTTONS, defaultGamepadMapping, type ActionKinds, type GamepadMapping } from './gamepad.js';
+import { profileFor, resolveConfirm } from './input-profile.js';
+
+const SHOULDERS: readonly HostButton[] = ['l1', 'r1', 'l2', 'r2'];
+const FACE: readonly HostButton[] = ['south', 'west', 'east', 'north'];
+
+export interface BoundControls {
+  actions: ActionKinds;
+  mapping: GamepadMapping;
+  confirm?: string;
+  back?: string;
+  degraded: string[];
+}
+
+/** Give declared controls physical positions without depending on the frame or a live pad. */
+export function bindControlSet({
+  set,
+  actions: declared,
+  profile = profileFor(''),
+  confirmSetting,
+  explicit,
+}: {
+  set: HostControlSet | undefined;
+  actions: ActionKinds;
+  profile?: InputProfile;
+  confirmSetting?: 'auto' | 'south' | 'east';
+  explicit?: Partial<Record<string, HostBinding>>;
+}): BoundControls {
+  if (!set) {
+    const mapping = defaultGamepadMapping(declared);
+    for (const [action, binding] of Object.entries(explicit ?? {})) if (binding) mapping[action] = binding;
+    return { actions: declared, mapping, degraded: [] };
+  }
+
+  const actions: ActionKinds = Object.create(null) as ActionKinds;
+  const mapping: GamepadMapping = Object.create(null) as GamepadMapping;
+  const degraded: string[] = [];
+  const first = set.layout !== 'tap' && set.stick && declared[set.stick] === 'stick' ? set.stick : undefined;
+  const second =
+    set.layout === 'two-stick' && set.secondStick && declared[set.secondStick] === 'stick'
+      ? set.secondStick
+      : undefined;
+  const tap =
+    set.layout === 'two-stick' && set.secondStickTap && declared[set.secondStickTap] === 'button'
+      ? set.secondStickTap
+      : undefined;
+  const buttons: { action: string; icon?: string }[] = set.buttons.filter(
+    ({ action }) => declared[action] === 'button',
+  );
+  if (tap && !buttons.some(({ action }) => action === tap)) buttons.push({ action: tap });
+  for (const action of [first, second]) if (action) actions[action] = 'stick';
+  for (const { action } of buttons) actions[action] = 'button';
+  for (const [action, binding] of Object.entries(explicit ?? {})) {
+    if (binding && Object.hasOwn(actions, action)) mapping[action] = binding;
+  }
+
+  const physical = new Set(profile.controls.buttons);
+  const explicitButtons = new Set(buttons.flatMap(({ action }) => (mapping[action] ? [mapping[action]!] : [])));
+  const freeShoulders = SHOULDERS.filter((button) => physical.has(button) && !explicitButtons.has(button));
+  const stickless = profile.controls.sticks === 0;
+  const explicitDiamond = Object.entries(mapping).some(
+    ([action, binding]) => actions[action] === 'stick' && binding === 'faceDiamond',
+  );
+  const assignDiamond =
+    stickless &&
+    second &&
+    !mapping[second] &&
+    !explicitDiamond &&
+    !tap &&
+    buttons.length <= 4 &&
+    buttons.filter(({ action }) => !mapping[action]).length <= freeShoulders.length &&
+    FACE.every((button) => physical.has(button) && !explicitButtons.has(button));
+  if (first) mapping[first] ??= 'leftStick';
+  if (second) {
+    mapping[second] ??= assignDiamond ? 'faceDiamond' : 'rightStick';
+    if (stickless && mapping[second] === 'rightStick') degraded.push(second);
+  }
+
+  const pool = (explicitDiamond || assignDiamond ? SHOULDERS : DEFAULT_GAMEPAD_BUTTONS).filter((button) =>
+    physical.has(button),
+  );
+  const preferredConfirm = resolveConfirm(profile, confirmSetting);
+  const preferredBack = preferredConfirm === 'south' ? 'east' : 'south';
+  for (const { action, icon } of buttons) {
+    const preferred = icon === 'confirm' ? preferredConfirm : icon === 'back' ? preferredBack : undefined;
+    if (preferred && !mapping[action] && pool.includes(preferred) && !explicitButtons.has(preferred)) {
+      mapping[action] = preferred;
+      explicitButtons.add(preferred);
+    }
+  }
+
+  // Leave a face position for the quick tap when the second stick cannot physically move.
+  const reservedTap =
+    stickless && tap && !mapping[tap]
+      ? FACE.filter((position) => physical.has(position) && !explicitButtons.has(position)).at(-1)
+      : undefined;
+  for (const { action } of buttons) {
+    if (mapping[action]) continue;
+    const available = pool.find(
+      (position) => !explicitButtons.has(position) && (action === tap || position !== reservedTap),
+    );
+    if (available) {
+      mapping[action] = available;
+      explicitButtons.add(available);
+    }
+  }
+  const confirm = buttons.find(({ action, icon }) => icon === 'confirm' && mapping[action])?.action;
+  const back = buttons.find(({ action, icon }) => icon === 'back' && mapping[action])?.action;
+  return { actions, mapping, confirm, back, degraded };
+}

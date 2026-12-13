@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 
+import { snapshotPlayLink } from '@ogm/contracts';
 import { describe, expect, it } from 'vitest';
 
 import { normaliseMessage, signature, signatureText, textSignature } from '../src/reports/signature.js';
@@ -56,5 +57,21 @@ describe('report signature', () => {
     expect(textSignature(base)).not.toBe(textSignature({ ...base, gameId: ids.otherGame }));
     expect(textSignature(base)).not.toBe(textSignature({ ...base, releaseId: undefined }));
     expect(textSignature(base)).toMatch(/^[0-9a-f]{64}$/);
+  });
+
+  it('groups the same report across captured moments and retains ordinary description lines', () => {
+    const gameId = ids.game;
+    const log = 'game log';
+    const base = { gameId, releaseId: ids.release, text: `Jumping feels wrong\n\n${log}` };
+    const link = (id: string) =>
+      snapshotPlayLink('https://app.example.test', { gameId, buildId: 'build_01H7KMW81X8QF3B2N5D6V9C0AZ', id });
+    for (const id of ['snap_42b1bc1c-dcba-4a7d-a321-9273babd8d0e', 'snap_99b1bc1c-bacd-4a7d-b321-9273babd8d0e']) {
+      expect(textSignature({ ...base, text: `Jumping feels wrong\n\nSnapshot: ${link(id)}\n${log}` })).toBe(
+        textSignature(base),
+      );
+    }
+    expect(textSignature({ ...base, text: `Jumping feels wrong\n\nSnapshot: Missing preview\n${log}` })).not.toBe(
+      textSignature(base),
+    );
   });
 });
