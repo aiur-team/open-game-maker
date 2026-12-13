@@ -249,7 +249,7 @@ import { useDock } from '../../features/build-chat/dock';
 import { GameScreen } from './GameScreen';
 
 function arenaPlay() {
-  return within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play', exact: true });
+  return within(screen.getByRole('group', { name: 'Mode' })).getByRole('button', { name: 'Play' });
 }
 
 function GameMenuProbe() {

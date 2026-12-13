@@ -130,7 +130,7 @@ it('sends and saves a painted scene even if the editor closes while the save is 
   });
   const apply = vi.fn();
   const mounted = render(<MapEditor gameId="live-game" scene="room" onLiveScene={apply} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'stone', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
   const pointer = { point: { x: 0, y: 0 }, cell: { x: 1, y: 2 } };
   act(() => {
     canvas.current!.onPress(pointer);
@@ -223,7 +223,7 @@ it('preserves a concurrently merged tile through an active stroke and undo', asy
     )
     .mockImplementation(async (_game, _scene, body) => ({ rev: body.baseRev + 1, doc: body.doc, saved: true }));
   render(<MapEditor gameId="merge-game" scene="room" onLiveScene={vi.fn()} />);
-  fireEvent.click(await screen.findByRole('button', { name: 'stone', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
   const a = { point: { x: 0, y: 0 }, cell: { x: 1, y: 2 } };
   const c = { point: { x: 0, y: 0 }, cell: { x: 2, y: 2 } };
   act(() => {
@@ -308,7 +308,7 @@ it('does not save a queued edit after the initiating session loses access', asyn
       onLiveScene={vi.fn()}
     />,
   );
-  fireEvent.click(await screen.findByRole('button', { name: 'stone', exact: true }));
+  fireEvent.click(await screen.findByRole('button', { name: 'stone' }));
   const a = { point: { x: 0, y: 0 }, cell: { x: 1, y: 2 } };
   const b = { point: { x: 0, y: 0 }, cell: { x: 2, y: 2 } };
   act(() => {
