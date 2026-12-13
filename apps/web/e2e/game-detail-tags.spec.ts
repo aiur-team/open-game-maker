@@ -94,7 +94,7 @@ for (const { width, height, wraps } of [
   { width: 844, height: 390, wraps: true },
 ]) {
   for (const game of games) {
-    test(`${game.title} fits distinct tag icons at ${size.width}x${size.height}`, async ({ page }, testInfo) => {
+    test(`${game.title} fits distinct tag icons at ${width}x${height}`, async ({ page }, testInfo) => {
       test.skip(testInfo.project.name !== 'desktop', 'each case sets its own viewport');
       test.setTimeout(120_000);
       await page.setViewportSize({ width, height });
@@ -102,7 +102,7 @@ for (const { width, height, wraps } of [
       const tags = await shownTags(page);
       expect(tags.length).toBeGreaterThan(0);
       const rows = new Set(tags.map(({ top }) => top)).size;
-      if (size.width < size.height) {
+      if (!wraps) {
         expect(rows, JSON.stringify(tags)).toBe(1);
       } else {
         const list = page.getByRole('list', { name: 'Tags' });
