@@ -1,0 +1,16 @@
+--- a/src/emsocket/proxy.js
++++ b/src/emsocket/proxy.js
+@@ -710,6 +710,12 @@ class ProxyLink {
+         // sent to.
+         this.direct = new Map();
+         if (this.encapsulated) {
+-            this._activate();
++            if (self.proxyUrl || self.proxyWtUrl) {
++                this._activate();
++            } else {
++                // With no proxy, leave the local UDP socket running. Reporting
++                // a proxy close here would make its idle polls return POLLHUP.
++                this.dead = true;
++            }
+         }
+     }
