@@ -24,4 +24,7 @@ export default bundleRoutes({
   },
 })
   .route('/', agentDesignRoutes({ identityForSecret: hookIdentityFiles(homedir()) }))
-  .route('/', agentSceneRoutes({ identityForSecret: hookIdentityFiles(homedir()) }));
+  .route(
+    '/',
+    agentSceneRoutes({ identityForSecret: hookIdentityFiles(homedir()), ticketAccess: managedTicketAccess(homedir()) }),
+  );

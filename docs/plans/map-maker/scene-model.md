@@ -81,6 +81,29 @@ round-trip a sample scene through one).
 facings and placement kind (cell, edge, free), snapping, brushes and an autotile hook. The document only names the
 adapter; #1208 implements SmallScaleInt's.
 
+For model scenes, `packAdapter: "models-3d"` uses an objects layer and the game's locked GLB catalogue. In a 3D
+game, the existing New scene control creates a blank scene at revision 1. The map maker previews models at a shared
+world scale and preserves their rotation on scene objects. Games remain responsible for loading and validating models
+and applying scene content to their generators.
+
+The optional `host.scenes` API lists scene IDs, revisions and content hashes; `read(ref)` returns that exact head.
+A missing, changed, oversized or unavailable head rejects; games may retry the listing or use their own fallback.
+An editor's game receives the current saved heads. Other players receive only the scenes explicitly included in the
+published build they are playing. Neither path grants the game edit authority.
+
+To approve scenes for a published game, include `scene-pool.v1.json` at the root of its built artifact. Its shape is
+`{ "version": 1, "scenes": [{ "rev": 1, "doc": { ... } }] }`, validated by `ScenePoolSchema` from
+`@ogm/contracts/browser`. In the game's daemon context, pull each approved saved scene with
+`gm scene pull <game> <scene>` and use the working copy's `baseRev` as `rev` and its `doc` as `doc`. Pull returns the
+latest head: check that it is the approved revision before packaging it, and do not rewrite the document. Its `game`
+may be the game's current or retired slug, or a verified fork source's slug. Each scene ID must be unique, each
+revision must be positive, and the whole file is limited to 2 MiB and 1,000 scenes. Commit the pool where the game build
+copies it into the artifact (for Vite, `public/scene-pool.v1.json`); adding it only to `dist/` is not enough. Publish a new build
+to change the player pool; later editor saves do not alter an already published pool. A build with no pool file has an
+empty pool. Each individual scene response must also fit within the host bridge's 256 KiB message limit (including
+its envelope); oversized scenes are listed but their reads reject. Games remain responsible for validating scene
+content and handling missing or unavailable pools.
+
 ## Storage
 
 The revision rules live in `@ogm/design-log` as pure functions (`commitScene`, `diffScene`, `migrateScene`) over a

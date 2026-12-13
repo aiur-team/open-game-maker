@@ -68,6 +68,7 @@ export type GameFrameOptions = GameFrameSource & {
   /** Enable a bounded session recording. `seed` must be the host-selected game seed. */
   replay?: { seed: number; maxEntries?: number };
   onLoad?: (event: GameLoadEvent) => void;
+  onSceneStartupProgress?: () => void;
   /** A text prompt may wait for the player while the game is still starting. */
   onTextEntryChange?: (open: boolean) => void;
   onAudioRelay?: (payload: AudioRelayPayload) => void;
@@ -78,6 +79,8 @@ export type GameFrameOptions = GameFrameSource & {
   gateEntryAudio?: boolean;
   onRawKey?: (code: string, down: boolean) => void;
   onError?: (failure: HostFailure) => void;
+  /** The bridge closed the frame after an unrecoverable failure. */
+  onFatal?: (failure: HostFailure) => void;
   /** A non-fatal failure inside the game frame (uncaught error, CSP block, failed asset, lost WebGL context). */
   onFault?: (fault: GamePayload<'fault'>) => void;
   readyTimeoutMs?: number;
@@ -269,7 +272,11 @@ export function createGameFrame(options: GameFrameOptions): GameFrame {
     ...(ownedData ? { ownedData: true } : {}),
     role: options.role,
     readyTimeoutMs: options.readyTimeoutMs,
-    onFatal: dispose,
+    onSceneStartupProgress: options.onSceneStartupProgress,
+    onFatal: (failure) => {
+      dispose();
+      options.onFatal?.(failure);
+    },
     onTextEntry: (request, reply) => {
       // Text entry is external to action-frame replay. The name or code may enter subsequent game state.
       textEntryUsed = true;

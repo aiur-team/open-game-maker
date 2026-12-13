@@ -33,6 +33,27 @@ export function requestDraftGrant(gameId: string, buildId: string, snapshotId?: 
   return api('/artifacts/grant', { method: 'POST', json: { gameId, buildId, ...(snapshotId ? { snapshotId } : {}) } });
 }
 
+export async function requestSceneGrant(gameId: string, buildId: string): Promise<{ grant: string }> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('scene access timed out'));
+    }, 3_000);
+  });
+  try {
+    return await Promise.race([
+      api<{ grant: string }>(`/games/${encodeURIComponent(gameId)}/scene-access?build=${encodeURIComponent(buildId)}`, {
+        signal: controller.signal,
+      }),
+      deadline,
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+
 export type GameMetadata = {
   id: string;
   ownerId: string;
@@ -152,7 +173,10 @@ export function getScenerySource(gameId: string, branch = 'main', buildId?: stri
 }
 
 /** The game's scene documents, each with who wrote its head revision. */
-export function getEditorScenes(gameId: string): Promise<{
+export function getEditorScenes(
+  gameId: string,
+  signal?: AbortSignal,
+): Promise<{
   scenes: {
     id: string;
     rev: number;
@@ -162,7 +186,7 @@ export function getEditorScenes(gameId: string): Promise<{
     agents: Record<string, number>;
   }[];
 }> {
-  return api(`/games/${segment(gameId)}/editor/scenes`);
+  return api(`/games/${segment(gameId)}/editor/scenes`, { signal });
 }
 
 /** A scene document as the map maker opens it (#1209): its head, who wrote it, and the facing images of its sprites. */
@@ -171,10 +195,20 @@ export type EditorScene = {
   doc: SceneDoc;
   author: string | null;
   sprites: Record<string, { facings: Record<string, string> }>;
+  models?: Record<string, string>;
 };
 
 export function getEditorScene(gameId: string, scene: string): Promise<EditorScene> {
   return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}`);
+}
+
+/** Start a blank model scene; the server owns its game identity and first revision. */
+export function createEditorScene(
+  gameId: string,
+  scene: string,
+  signal?: AbortSignal,
+): Promise<{ rev: number; doc: SceneDoc }> {
+  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}`, { method: 'POST', signal });
 }
 
 /** Save the creator's edits as a revision on the shared scene; the head comes back with their units locked. */

@@ -4,6 +4,7 @@ import type { Patch } from './bridge.js';
 import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 } from './input.js';
 import { controlSetSchema, MAX_PLAYERS, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
 import { netManifestSchema } from './net.js';
+import type { SceneHead, SceneRef } from './scene.js';
 import { ownedDataSchema } from './owned-data.js';
 import { portableManifestSchema, type TextEntryOptions } from './portable.js';
 
@@ -15,7 +16,10 @@ const title = z.string().min(1).max(80);
 const label = z.string().min(1).max(200);
 const help = z.string().max(200);
 
-export const poseSchema = z.looseObject({ position: vec3Schema, rotationY: z.number().optional() });
+export const poseSchema = z.looseObject({
+  position: vec3Schema,
+  rotationY: z.number().optional(),
+});
 export type Pose = z.infer<typeof poseSchema>;
 
 export const targetRefSchema = z.looseObject({
@@ -39,9 +43,18 @@ export type Selector = z.infer<typeof selectorSchema>;
 export type Widget =
   | { kind: 'slider'; min: number; max: number; step?: number; unit?: string }
   | { kind: 'toggle' }
-  | { kind: 'choice'; options: { value: string; label: string; icon?: string }[] }
+  | {
+      kind: 'choice';
+      options: { value: string; label: string; icon?: string }[];
+    }
   | { kind: 'color'; palette?: string[] }
-  | { kind: 'count'; min: number; max: number; semantics: 'param' | 'instances'; prefab?: string }
+  | {
+      kind: 'count';
+      min: number;
+      max: number;
+      semantics: 'param' | 'instances';
+      prefab?: string;
+    }
   | { kind: 'text'; maxLength: number }
   | { kind: 'asset'; assetKind: 'animation' | 'music' | 'sfx'; rigId?: string }
   | { kind: 'place'; prefab: string }
@@ -63,9 +76,20 @@ export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
     z.looseObject({ kind: z.literal('toggle') }),
     z.looseObject({
       kind: z.literal('choice'),
-      options: z.array(z.looseObject({ value: z.string(), label, icon: z.string().max(200).optional() })).min(1),
+      options: z
+        .array(
+          z.looseObject({
+            value: z.string(),
+            label,
+            icon: z.string().max(200).optional(),
+          }),
+        )
+        .min(1),
     }),
-    z.looseObject({ kind: z.literal('color'), palette: z.array(z.string()).optional() }),
+    z.looseObject({
+      kind: z.literal('color'),
+      palette: z.array(z.string()).optional(),
+    }),
     z.looseObject({
       kind: z.literal('count'),
       min: z.number().int(),
@@ -73,7 +97,10 @@ export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
       semantics: z.enum(['param', 'instances']),
       prefab: z.string().min(1).max(200).optional(),
     }),
-    z.looseObject({ kind: z.literal('text'), maxLength: z.number().int().positive() }),
+    z.looseObject({
+      kind: z.literal('text'),
+      maxLength: z.number().int().positive(),
+    }),
     z.looseObject({
       kind: z.literal('asset'),
       assetKind: z.enum(['animation', 'music', 'sfx']),
@@ -87,7 +114,11 @@ export const widgetSchema: z.ZodType<Widget> = z.lazy(() =>
       template: z.string().max(200),
       slots: z.record(z.string(), widgetSchema),
     }),
-    z.looseObject({ kind: z.literal('custom'), renderer: z.literal('game-overlay'), id: z.string().min(1) }),
+    z.looseObject({
+      kind: z.literal('custom'),
+      renderer: z.literal('game-overlay'),
+      id: z.string().min(1),
+    }),
   ]),
 );
 
@@ -251,19 +282,31 @@ export const gameManifestSchema = z.looseObject({
     icons: z.record(z.string().min(1).max(32), touchIconSchema).optional(),
     /** Gameplay touch buttons grouped at the left and right edges, in display order. */
     touchGroups: z
-      .object({ left: z.array(z.string().min(1).max(32)).max(2), right: z.array(z.string().min(1).max(32)).max(2) })
+      .object({
+        left: z.array(z.string().min(1).max(32)).max(2),
+        right: z.array(z.string().min(1).max(32)).max(2),
+      })
       .optional(),
   }),
   presentation: z.looseObject({
     orientation: z.enum(['landscape', 'portrait', 'any']),
-    minLogical: z.looseObject({ w: z.number().positive(), h: z.number().positive() }),
+    minLogical: z.looseObject({
+      w: z.number().positive(),
+      h: z.number().positive(),
+    }),
     fit: z.enum(['responsive', 'fixed']),
   }),
   view: viewIdSchema,
   dimension: z.enum(['2d', '3d']),
   capabilities: z.array(z.string()),
   palette: z.looseObject({
-    categories: z.array(z.looseObject({ id: z.string().min(1), label, kind: z.enum(['items', 'tools', 'panel']) })),
+    categories: z.array(
+      z.looseObject({
+        id: z.string().min(1),
+        label,
+        kind: z.enum(['items', 'tools', 'panel']),
+      }),
+    ),
     items: z.array(
       z.looseObject({
         prefab: z.string().min(1),
@@ -517,7 +560,13 @@ export interface GmTestHooks {
     rngState?: { seed: number; state: number };
   };
   /** `calls` is the draw calls of the most recently rendered frame, not a since-boot total (#272). */
-  renderInfo(): { calls: number; triangles: number; frameMs: number; textureBytes: number; backend: string };
+  renderInfo(): {
+    calls: number;
+    triangles: number;
+    frameMs: number;
+    textureBytes: number;
+    backend: string;
+  };
   hitTest(nx: number, ny: number): boolean;
   /** Restore a state keyframe while replay hooks are enabled by the host. */
   restore(save: SaveData<unknown>, tick?: number): void;
@@ -611,13 +660,23 @@ export interface GameWorker {
 /** A4 §6 host surface plus test-hook registration. */
 export interface HostApi {
   capabilities: ReadonlySet<string>;
+  /** Enumerate saved heads and read exactly a listed revision. A changed or unavailable head rejects. */
+  scenes?: {
+    list(): Promise<readonly SceneRef[]>;
+    read(ref: SceneRef): Promise<SceneHead>;
+  };
   /** Available on hosts that provide an isolated worker realm. */
   worker?: GameWorker;
   /** Seeded random source for replayable game logic. The host supplies the seed for the session. */
   rng: { next(): number; int(n: number): number; seed(): number };
   input: { on(action: string, cb: (v: ActionValue) => void): () => void };
-  viewport: { onChange(cb: (v: Viewport) => void): () => void; current(): Viewport };
-  events: { emit(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void };
+  viewport: {
+    onChange(cb: (v: Viewport) => void): () => void;
+    current(): Viewport;
+  };
+  events: {
+    emit(kind: 'achievement' | 'analytics' | 'checkpoint', payload: unknown): void;
+  };
   haptics: { pulse(pattern: 'light' | 'medium' | 'heavy' | number[]): void };
   settings: { onChange(cb: (s: PlayerSettings) => void): () => void };
   test: { register(hooks: GmTestHooks): void };
@@ -638,7 +697,10 @@ export interface HostApi {
    * enable it for any other screen. Back runs these handlers while enabled, else the menu's `onBack`, else the game
    * reloads at its root screen.
    */
-  back?: { set(options: { enabled: boolean; label?: string }): void; on(callback: () => void): () => void };
+  back?: {
+    set(options: { enabled: boolean; label?: string }): void;
+    on(callback: () => void): () => void;
+  };
   /**
    * Choose the host touch controls for the current screen; `gameplay` until set, and again after a reload. `badges`
    * shows a count on each named touch button. At 0 or when `disabled[action]` is true, the button greys and
@@ -655,7 +717,13 @@ export interface HostApi {
   };
   /** Update declared editor panel visibility and current control values for this running session. */
   editor?: {
-    setPanels(panels: readonly { id: string; visible: boolean; values?: Record<string, unknown> }[]): void;
+    setPanels(
+      panels: readonly {
+        id: string;
+        visible: boolean;
+        values?: Record<string, unknown>;
+      }[],
+    ): void;
   };
 }
 
@@ -669,7 +737,10 @@ export function backScreens(manifest: {
   const steps = (tap: string) => tap.split('>').map((text) => text.trim());
   const screens = new Map<string, { id: string; tap: string[] }>();
   for (const screen of manifest.screens ?? [])
-    screens.set(steps(screen.tap).join('>'), { id: screen.id, tap: steps(screen.tap) });
+    screens.set(steps(screen.tap).join('>'), {
+      id: screen.id,
+      tap: steps(screen.tap),
+    });
   for (const mode of manifest.modes ?? []) {
     const path = mode.tap ? steps(mode.tap) : [];
     for (let length = 1; length < path.length; length += 1) {

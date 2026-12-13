@@ -34,6 +34,7 @@ import {
   getScenerySource,
   postAnalyticsEvent,
   requestDraftGrant,
+  requestSceneGrant,
   NO_BUILD_ID,
   submitReapply,
   type DesignSnapshot,
@@ -274,26 +275,28 @@ export function GameScreen({
   }, [queryClient, gameId, verified, me.data?.capability, session?.user?.id]);
   const designAccessReady =
     !accessPending && (!!game.data || game.isError) && !!me.data && me.attested !== false && !me.isError;
+  const designKey = [
+    'design',
+    gameId,
+    branch,
+    session?.user?.id,
+    session?.session?.id,
+    canEdit,
+    isAdmin || (verified && me.data?.platformRole === 'qa'),
+    ...(publicPlay && canInspect ? ['public-play'] : []),
+  ];
+  const loadDesign = async () => {
+    if (canInspect && !publicPlay) return { snapshot: await getDesignSnapshot(gameId, branch), release: undefined };
+    const release = await getOptionalPublished(gameId);
+    if (canInspect && !release.available) return { snapshot: await getDesignSnapshot(gameId, branch), release };
+    if (!release.available)
+      return { snapshot: { ...(await getDesignSnapshot(gameId, 'main')), legacy: true }, release };
+    if (!release.modified || !release.value.buildId) throw new Error('not_published');
+    return { snapshot: await getBuildDesign(gameId, release.value.buildId), release };
+  };
   const design = useQuery({
-    queryKey: [
-      'design',
-      gameId,
-      branch,
-      session?.user?.id,
-      session?.session?.id,
-      canEdit,
-      isAdmin || (verified && me.data?.platformRole === 'qa'),
-      ...(publicPlay && canInspect ? ['public-play'] : []),
-    ],
-    queryFn: async () => {
-      if (canInspect && !publicPlay) return { snapshot: await getDesignSnapshot(gameId, branch), release: undefined };
-      const release = await getOptionalPublished(gameId);
-      if (canInspect && !release.available) return { snapshot: await getDesignSnapshot(gameId, branch), release };
-      if (!release.available)
-        return { snapshot: { ...(await getDesignSnapshot(gameId, 'main')), legacy: true }, release };
-      if (!release.modified || !release.value.buildId) throw new Error('not_published');
-      return { snapshot: await getBuildDesign(gameId, release.value.buildId), release };
-    },
+    queryKey: designKey,
+    queryFn: loadDesign,
     enabled: gameId !== '' && designAccessReady,
   });
   const branches = useBranches(gameId === '' || !canEdit ? null : gameId);
@@ -588,6 +591,50 @@ export function GameScreen({
     build === 'draft' ||
     game.data?.visibility === 'private' ||
     account.data?.requireGameGrants !== false;
+  /* A pinned snapshot uses its build grant. Scene grant preflight can recover to a newer release in regular play. */
+  const needsSceneGrant =
+    !snapshotId &&
+    (build === 'published' || (verified && me.data?.platformRole === 'qa')) &&
+    !!gameId &&
+    !!runningBuildId &&
+    runningBuildId !== NO_BUILD_ID;
+  const sceneGrant = useQuery({
+    queryKey: ['scene-grant', gameId, runningBuildId, session?.user?.id, session?.session?.id, frameAttempt],
+    queryFn: async () => {
+      try {
+        return await requestSceneGrant(gameId, runningBuildId!);
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 404) {
+          const rejectedDesign = queryClient.getQueryData(designKey);
+          let timer: ReturnType<typeof setTimeout> | undefined;
+          try {
+            const refreshed = await Promise.race([
+              loadDesign().catch(() => undefined),
+              new Promise<undefined>((resolve) => {
+                timer = setTimeout(() => resolve(undefined), 3_000);
+              }),
+            ]);
+            if (refreshed)
+              queryClient.setQueryData(designKey, (current: typeof refreshed | undefined) =>
+                current === rejectedDesign && current?.snapshot.buildId === runningBuildId ? refreshed : undefined,
+              );
+          } finally {
+            if (timer !== undefined) clearTimeout(timer);
+          }
+        }
+        throw error;
+      }
+    },
+    enabled: needsSceneGrant,
+    networkMode: 'always',
+    retry: false,
+    staleTime: 0,
+    refetchOnMount: 'always',
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+  });
+  const waitingForSceneGrant = needsSceneGrant && (sceneGrant.isPending || sceneGrant.isFetching);
+  const regularSceneGrant = needsSceneGrant ? sceneGrant.data?.grant : undefined;
   const draftGrant = useQuery({
     queryKey: ['draft-grant', gameId, runningBuildId, launchScope, ...(snapshotId ? [snapshotId] : [])],
     queryFn: async () => {
@@ -933,6 +980,8 @@ export function GameScreen({
     /* A linked build plays as it was built: no request-only preview, stage or scenery stands in for it. */
     const framePreview = linkedSnapshot ? undefined : activePreview;
     const frameStage = linkedSnapshot ? undefined : activeStage;
+    const frameSceneGrant = snapshotId ? frameGrant : regularSceneGrant;
+    if (waitingForSceneGrant) return;
     if (needsGrant && !framePreview && !frameStage && snapshot.buildId !== NO_BUILD_ID) {
       if (grantError) {
         if (snapshotId) failSnapshotOpen(snapshotId);
@@ -1003,6 +1052,8 @@ export function GameScreen({
               buildId: framePreview?.accessId ?? snapshot.buildId,
               ...(framePreview ? { preview: true } : {}),
               ...(needsGrant && !framePreview && frameGrant ? { draftGrant: frameGrant } : {}),
+              ...(frameSceneGrant ? { sceneGrant: frameSceneGrant } : {}),
+              ...(needsSceneGrant && !framePreview ? { refreshSceneGrant: true } : {}),
               mode: mode === 'edit' ? 'play' : mode,
               ...(isolated ? { wasmThreads: true } : {}),
               ...(recordReplay || enableReplay ? { replay: { seed: replaySeed } } : {}),
@@ -1104,6 +1155,9 @@ export function GameScreen({
     branch,
     build,
     needsGrant,
+    needsSceneGrant,
+    waitingForSceneGrant,
+    regularSceneGrant,
     frameAttempt,
     freshStart,
     gameId,
@@ -1962,6 +2016,7 @@ export function GameScreen({
       {mode === 'edit' && frameState.editorPanels?.map?.visible !== false && (
         <SceneStrip
           gameId={gameId}
+          dimension={frameState.manifest?.dimension}
           build={runningBuildId}
           scenarios={frameState.manifest?.scenarios}
           panelOpen={frameState.manifest?.editorPanels?.some((panel) => panel.id === 'map') ? panelMapOpen : undefined}

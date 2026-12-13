@@ -34,6 +34,7 @@ describe('createGameFrame', () => {
   it('removes the game frame on an unsupported runtime failure', () => {
     const container = document.createElement('div');
     const onError = vi.fn();
+    const onFatal = vi.fn();
     const frame = createGameFrame({
       container,
       gamesOrigin: 'https://games.test',
@@ -46,7 +47,17 @@ describe('createGameFrame', () => {
       capabilities: [],
       role: () => 'player',
       onError,
+      onFatal,
     });
+    expect(container.querySelector('iframe')).not.toBeNull();
+    (frame.bridge as unknown as { receive(message: unknown): void }).receive({
+      v: 1,
+      id: 'optional-command',
+      t: 'error',
+      payload: { code: 'unsupported', message: 'camera mode' },
+    });
+    expect(onError).toHaveBeenCalledWith({ code: 'unsupported', message: 'camera mode' });
+    expect(onFatal).not.toHaveBeenCalled();
     expect(container.querySelector('iframe')).not.toBeNull();
     (frame.bridge as unknown as { receive(message: unknown): void }).receive({
       v: 1,
@@ -55,6 +66,8 @@ describe('createGameFrame', () => {
       payload: { code: 'runtime-unsupported', message: 'threads' },
     });
     expect(onError).toHaveBeenCalledWith({ code: 'runtime-unsupported', message: 'threads' });
+    expect(onFatal).toHaveBeenCalledOnce();
+    expect(onFatal).toHaveBeenCalledWith({ code: 'runtime-unsupported', message: 'threads' });
     expect(container.querySelector('iframe')).toBeNull();
   });
 
