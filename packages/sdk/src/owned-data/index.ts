@@ -1,2 +1,3 @@
 export type { OwnedDataFile } from './validation.js';
-export { mountOwnedData, type OwnedDataWorkerFs } from './workerfs.js';
+export { assertOwnedDataSaveIsolation, mountOwnedData, type OwnedDataWorkerFs } from './workerfs.js';
+export { receiveOwnedData } from './receive.js';
