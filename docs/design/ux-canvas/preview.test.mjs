@@ -285,3 +285,83 @@ it('names the PC inputs and hides the virtual cursor and touch controls', () => 
   ).toEqual(['W, A, S, D', 'Move mouse', 'Left click', 'Right click']);
   expect(root.querySelector('.cur, .hb, .zoom')).toBeNull();
 });
+
+it.each([
+  ['V2CellarArenaLandscape', 'Sound', 'V2CellarSoundLandscape'],
+  ['V2CellarArenaDesktop', 'Sound', 'V2CellarSoundDesktop'],
+  ['V2CellarSoundLandscape', 'Arena', 'V2CellarArenaLandscape'],
+  ['V2CellarSoundDesktop', 'Arena', 'V2CellarArenaDesktop'],
+  ['V2SettingsArenaLandscape', 'Sound', 'V2CellarSoundLandscape'],
+])('%s keeps its layout when switching to %s', (file, category, target) => {
+  const nav = preview(file + '.dc.html').querySelector('nav[aria-label="Categories"]');
+  expect(nav.querySelector(`a[aria-label="${category}"]`)?.getAttribute('href')).toBe(target + '.dc.html');
+  const map = nav.querySelector('a[href="V2SceneNew.dc.html"]');
+  expect(map?.getAttribute('aria-label')).toBe('Map, portrait walkthrough');
+  expect(map.target).toBe('_blank');
+});
+
+it.each(['V2LokiTuning', 'V2LokiTuningLandscape', 'V2LokiTuningDesktop'])(
+  'shows Sound beside Tuning on %s',
+  (file) => {
+    const root = preview(file + '.dc.html');
+    const categories = root.querySelectorAll('nav[aria-label="Categories"] .ctile');
+    expect(Array.from(categories, (tile) => tile.getAttribute('aria-label'))).toEqual(['Tuning', 'Sound']);
+    expect(root.querySelector('[aria-label="Subcategories"]').textContent).toContain('Cheats');
+    expect(root.querySelector('[aria-label="Subcategories"]').textContent).not.toContain('Sound');
+    expect(root.querySelector('nav[aria-label="Tools"]')).toBeNull();
+  },
+);
+
+it.each([
+  ['V2SceneNew', ['Torch hall']],
+  ['V2ScenePool', ['Crypt hall', 'Torch hall']],
+])('%s lists only eligible scenes in the dungeon pool', (file, eligible) => {
+  const root = preview(file + '.dc.html');
+  const pool = root.querySelector('[aria-label="Dungeon pool"]');
+  const drafts = root.querySelector('[aria-label="Draft scenes"]');
+  expect(pool.querySelector('.cnt').textContent).toBe(String(eligible.length));
+  expect(Array.from(pool.querySelectorAll('.ab-tname'), (row) => row.textContent)).toEqual(eligible);
+  expect(drafts?.textContent).toContain('Draft: door not connected');
+  expect(drafts.querySelector('[aria-label*="from the pool"]')).toBeNull();
+});
+
+it('keeps controls reachable in the landscape Editor v2 panel', () => {
+  const root = preview('V2SettingsArenaLandscape.dc.html');
+  const body = root.querySelector('.rp .scr');
+  expect(body.textContent).toContain('Save layout');
+  const style = document.createElement('style');
+  style.textContent = readFileSync(resolve(project, 'editor-v2.css'), 'utf8');
+  document.head.append(style);
+  try {
+    const rules = Array.from(style.sheet.cssRules).filter((rule) => rule.selectorText && body.matches(rule.selectorText));
+    expect(rules.some((rule) => rule.style.getPropertyValue('overflow-y') === 'auto')).toBe(true);
+    expect(rules.some((rule) => rule.style.getPropertyValue('mask-image'))).toBe(false);
+  } finally {
+    style.remove();
+  }
+});
+
+it('shows the subcategory row and an expand control in the collapsed portrait drawer', () => {
+  const drawer = preview('V2NavCollapsed.dc.html').querySelector('.drawer');
+  expect(drawer.querySelector('[aria-label="Subcategories"] [aria-pressed="true"]').textContent).toBe('Monsters');
+  expect(drawer.querySelector('[aria-label="Expand the panel"][aria-expanded="false"]')).not.toBeNull();
+  expect(drawer.querySelector('[aria-label="Breadcrumbs"], [aria-label="Search assets"]')).toBeNull();
+});
+
+it.each(['V2CellarArena', 'V2BlobsStageLandscape', 'V2DuskArenaDesktop'])('%s composes chat in place', (file) => {
+  expect(preview(file + '.dc.html').querySelector('input[aria-label="Message"]')).not.toBeNull();
+});
+
+it.each(['V2CellarArena', 'V2BlobsStageLandscape', 'V2DuskArenaDesktop'])('%s opens the full catalogue', (file) => {
+  const catalogue = preview(file + '.dc.html').querySelector('a[aria-label="More from the catalogue"]');
+  expect(catalogue?.getAttribute('href')).toBe('ABCatalogue.dc.html');
+  expect(catalogue.target).toBe('_blank');
+});
+
+it.each([
+  ['V2CellarSound', ['Floors', 'Boss floor', 'Menus']],
+  ['V2BlobsSound', ['Battle', 'Match', 'Menus']],
+])('%s includes each music slot in portrait', (file, slots) => {
+  const albums = preview(file + '.dc.html').querySelectorAll('.drawer .ab-album');
+  expect(Array.from(albums, (album) => album.getAttribute('aria-label'))).toEqual(slots);
+});
