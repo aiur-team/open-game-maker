@@ -141,16 +141,23 @@ describe('external game scaffold', () => {
     expect(bridge.send).toHaveBeenCalledTimes(count);
   });
 
-  it('captures a single real frame drawn during synchronous startup', async () => {
+  it.each([false, true])('captures a single synchronous startup frame with startup hold %s', async (startupHold) => {
     const { engine } = adapter();
     const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(undefined);
     engine.start = (context) => {
       context.firstFrame();
       context.renderedFrame();
     };
-    const runtime = await launch(engine);
-    await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
-    runtime.dispose();
+    const runtime = await launch(engine, startupHold);
+    try {
+      if (startupHold) {
+        expect(snapshot).not.toHaveBeenCalled();
+        message('lifecycle.resume', {});
+      }
+      await vi.waitFor(() => expect(snapshot).toHaveBeenCalledOnce());
+    } finally {
+      runtime.dispose();
+    }
   });
 
   it('redacts draft credentials from an adapter startup failure', async () => {
@@ -381,6 +388,30 @@ describe('external game scaffold', () => {
     runtime.dispose();
   });
 
+  it.each([
+    { build: 'draft', compiledBuild: 'draft' },
+    { build: 'published', compiledBuild: 'published' },
+    { build: 'test', compiledBuild: 'published' },
+  ] as const)('keeps the simulation probe disabled in a $compiledBuild bundle requesting $build', async (builds) => {
+    const { build, compiledBuild } = builds;
+    vi.stubGlobal('__GM_BUILD__', compiledBuild);
+    const { engine } = adapter();
+    const probe = vi.fn(() => ({ tick: 42 }));
+    engine.state = probe;
+    const pending = bootExternalGame({ manifest: manifest(), adapter: engine, build, hostOrigin: 'https://app.test' });
+    await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+    message('hello', { protocol: 1, capabilities: [], mode: 'play', build: compiledBuild, playerIndex: 0 });
+    const runtime = await pending;
+    try {
+      const ready = bridge.send.mock.calls.find(([item]) => item.t === 'ready')?.[0].payload;
+      expect(ready.manifest.capabilities).not.toContain('external-state-probe');
+      expect(runtime.instance.serialize().data).toBeNull();
+      expect(probe).not.toHaveBeenCalled();
+    } finally {
+      runtime.dispose();
+    }
+  });
+
   it('exposes an external simulation that keeps moving while the SDK clock is paused', async () => {
     const { engine } = adapter();
     let simulationTick = 0;
@@ -419,6 +450,30 @@ describe('external game scaffold', () => {
     window.dispatchEvent(new Event('gm-menu-resume'));
     runtime.dispose();
     expect(start).toHaveBeenLastCalledWith(false, 0);
+  });
+
+  it('releases engine input and disposes when the menu resume binding throws', async () => {
+    const { engine, start } = adapter();
+    start.mockImplementation(() => {
+      throw new Error('Start binding failed');
+    });
+    const runtime = await launch(engine);
+    const suppressUnhandledError = (event: ErrorEvent) => event.preventDefault();
+    window.addEventListener('error', suppressUnhandledError);
+    try {
+      window.dispatchEvent(new Event('gm-menu-resume'));
+      expect(engine.input.release).toHaveBeenCalledOnce();
+      expect(engine.dispose).toHaveBeenCalledOnce();
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'error',
+          payload: { code: 'runtime_failed', message: 'Error: Start binding failed' },
+        }),
+      );
+    } finally {
+      window.removeEventListener('error', suppressUnhandledError);
+      runtime.dispose();
+    }
   });
 
   it('passes Start directly when the host cannot signal menu resume', async () => {

@@ -46,8 +46,8 @@ Supply these hooks through `ExternalGameAdapter`.
 - Optional `settings` and `viewport` hooks receive the latest host updates once startup has completed. The initial
   scaffold does not implement saves or snapshots: set `manifest.saves` to false. Imported save integration is separate
   work (#1386); a game requiring persistence needs that integration before use. Do not declare `deterministic` until
-  replay restoration exists. Multiplayer and named scenarios also require game-specific integrations. Optional `state()` returns JSON-safe
-  external simulation state with a finite numeric `tick` that advances during play. The SDK pause conformance check fails closed
+  replay restoration exists. Multiplayer and named scenarios also require game-specific integrations. In test builds, optional `state()` returns
+  JSON-safe external simulation state with a finite numeric `tick` that advances during play. The SDK pause conformance check fails closed
   without this probe and checks that it freezes on pause and advances after resume. An idle probe fails the check as
   inconclusive; arrange an active simulation for the test build when verifying a turn-based game. Do not expose private game data.
 

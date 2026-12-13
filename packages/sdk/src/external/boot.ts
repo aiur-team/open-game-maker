@@ -3,7 +3,7 @@ import type { GameToHost } from '@ogm/contracts/bridge';
 import { MAX_PLAYERS } from '@ogm/contracts/input';
 import { z } from 'zod';
 
-import { boot } from '../core/boot.js';
+import { boot, resolveBuildKind } from '../core/boot.js';
 import type { BuildKind, Runtime } from '../core/runtime.js';
 import { loadReport } from '../shim-mgba/load-report.js';
 import { installStandaloneHost } from '../shim-mgba/standalone.js';
@@ -34,7 +34,7 @@ export interface ExternalGameAdapter {
   input: ExternalInput;
   settings?(settings: PlayerSettings): void;
   viewport?(viewport: Viewport): void;
-  /** JSON-safe simulation state with a monotonic simulation tick, for pause conformance only. */
+  /** JSON-safe simulation state with a monotonic simulation tick, sampled only in test builds. */
   state?(): { tick: number; [key: string]: unknown };
 }
 
@@ -63,6 +63,8 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
   if (options.manifest.deterministic) throw new Error('External replay requires a game-specific restore integration');
   if (options.manifest.net) throw new Error('External multiplayer requires a game-specific network integration');
   if (options.manifest.scenarios?.length) throw new Error('External scenarios require a game-specific integration');
+  const build = resolveBuildKind(options.build);
+  const probeEnabled = build === 'test' && adapter.state !== undefined;
   const manifest: GameManifest = {
     ...options.manifest,
     inputs: {
@@ -75,7 +77,7 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
         ...options.manifest.capabilities.filter((capability) => capability !== 'external-state-probe'),
         'external-game',
         'no-snapshot',
-        ...(adapter.state ? ['external-state-probe'] : []),
+        ...(probeEnabled ? ['external-state-probe'] : []),
       ]),
     ],
     palette: { categories: [], items: [] },
@@ -87,7 +89,7 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
   // Validate the mapping before starting or creating the bridge.
   createExternalInput(manifest, adapter.input, undefined, () => 0);
   const standalonePreview = !options.hostOrigin && window.parent === window;
-  if (standalonePreview) installStandaloneHost(options.build);
+  if (standalonePreview) installStandaloneHost(build);
   const abort = new AbortController();
   const startedAt = performance.now();
   let paused = false;
@@ -161,7 +163,10 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
         },
         applyDesign: () => 'live',
         canSaveNow: () => false,
-        serialize: () => ({ saveSchemaVersion: 1, data: initialized && adapter.state ? adapter.state() : null }),
+        serialize: () => ({
+          saveSchemaVersion: 1,
+          data: initialized && probeEnabled ? (adapter.state?.() ?? null) : null,
+        }),
         restore: () => {
           throw new Error('External snapshots are not supported by this adapter');
         },
@@ -179,7 +184,7 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
   try {
     runtime = await boot(module, {
       hostOrigin: options.hostOrigin ?? (standalonePreview ? location.origin : undefined),
-      build: options.build,
+      build,
       headless: true,
       relayFaults: true,
     });
@@ -281,7 +286,11 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
   flushMenuResume = () => {
     if (!menuResumePending || !initialized || paused) return;
     menuResumePending = false;
-    input.menuResume();
+    try {
+      input.menuResume();
+    } catch (error) {
+      reportFailure(error);
+    }
   };
   const onMenuResume = () => {
     menuResumePending = true;
@@ -369,7 +378,7 @@ export async function bootExternalGame(options: ExternalGameOptions): Promise<Ru
         announceFirstFrame();
       },
       renderedFrame() {
-        if (disposed || !frameObserved || runtime.clock.paused) return;
+        if (disposed || !frameObserved || paused) return;
         try {
           runtime.render();
         } catch (error) {

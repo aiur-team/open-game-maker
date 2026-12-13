@@ -65,8 +65,9 @@ function runtimeRng(): SeededRng {
   return new SeededRng(seed);
 }
 
-function compiledBuild(): BuildKind {
-  return typeof __GM_BUILD__ === 'undefined' ? 'draft' : __GM_BUILD__;
+export function resolveBuildKind(requested?: BuildKind): BuildKind {
+  const compiled = typeof __GM_BUILD__ === 'undefined' ? 'draft' : __GM_BUILD__;
+  return compiled === 'published' ? compiled : (requested ?? compiled);
 }
 
 /**
@@ -193,7 +194,7 @@ export async function boot<D, S>(module: GameModule<D, S>, options: BootOptions 
   }
 
   const isMini = hello.payload.tier === 'mini';
-  const build: BuildKind = compiledBuild() === 'published' ? 'published' : (options.build ?? compiledBuild());
+  const build = resolveBuildKind(options.build);
   const replayEnabled = new URLSearchParams(location.search).get('replay') === '1';
   const replayMode = replayEnabled && new URLSearchParams(location.search).get('replayMode') === '1';
   if (build === 'published' && new URLSearchParams(location.search).get('build') === 'test' && !replayEnabled) {
