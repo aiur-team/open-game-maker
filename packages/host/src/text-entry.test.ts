@@ -168,6 +168,55 @@ describe('text entry', () => {
     }
   });
 
+  it('ignores a held opening key until the dialog sees a fresh press', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const result = vi.fn();
+    const view = mountTextEntry(host, { kind: 'initials', maxLength: 4, initial: 'K' }, result);
+    const press = (repeat: boolean) =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: ' ', code: 'Space', repeat, bubbles: true }),
+      );
+    try {
+      press(true);
+      press(false);
+      press(true);
+      document.activeElement?.dispatchEvent(new KeyboardEvent('keyup', { key: ' ', code: 'Space', bubbles: true }));
+      press(true);
+      host.querySelector<HTMLButtonElement>('button[aria-label="Done"]')!.click();
+
+      expect(result).toHaveBeenCalledExactlyOnceWith('K  ');
+    } finally {
+      view?.dispose();
+      host.remove();
+    }
+  });
+
+  it('requires a fresh Backspace to cancel from an empty value', () => {
+    const host = document.createElement('div');
+    document.body.append(host);
+    const result = vi.fn();
+    const view = mountTextEntry(host, { kind: 'name', maxLength: 3, initial: 'Ke' }, result);
+    const press = (repeat: boolean) =>
+      document.activeElement?.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Backspace', code: 'Backspace', repeat, bubbles: true }),
+      );
+    try {
+      press(true);
+      expect(host.querySelector('[role="status"]')?.textContent).toBe('Entered text: Ke');
+      press(false);
+      press(true);
+      press(true);
+      expect(host.querySelector('[role="status"]')?.textContent).toBe('No characters entered');
+      expect(result).not.toHaveBeenCalled();
+      press(false);
+      expect(result).toHaveBeenCalledExactlyOnceWith(null);
+    } finally {
+      view?.dispose();
+      host.remove();
+    }
+  });
+
   it('lets the player toggle case and type a space with the on-screen keys', () => {
     const host = document.createElement('div');
     document.body.append(host);

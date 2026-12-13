@@ -116,6 +116,25 @@ describe('gamepad poller', () => {
     expect(keys).toEqual(['start:Enter', 'start:ArrowLeft']);
   });
 
+  it('stops app controls in the same poll that opens text entry', () => {
+    const secondPad = { ...structuredClone(pad), index: 1 };
+    Object.defineProperty(navigator, 'getGamepads', { configurable: true, value: () => [pad, secondPad] });
+    const gamepads = new GamepadPoller();
+    const result = vi.fn();
+    const open = () => mountTextEntry(document.body, { kind: 'initials', maxLength: 1 }, result, { gamepads });
+    document.querySelector('#start')!.addEventListener('click', open, { once: true });
+
+    setButton(0, true);
+    setButton(15, true);
+    secondPad.buttons[0] = { pressed: true, value: 1 };
+    frame(16);
+
+    const focusedKey = document.activeElement?.textContent;
+    document.querySelector<HTMLButtonElement>('dialog button[aria-label="Done"]')!.click();
+    expect(focusedKey).toBe('Q');
+    expect(result).toHaveBeenCalledExactlyOnceWith('');
+  });
+
   it('seeds held controls when the host closes text entry before the app polls', () => {
     frame(0);
     const gamepads = new GamepadPoller();

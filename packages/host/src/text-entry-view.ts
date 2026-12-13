@@ -70,11 +70,14 @@ export function mountTextEntry(
   });
   let disposed = false;
   let settled = false;
+  const keysDown = new Set<string>();
 
   function dispose() {
     if (disposed) return;
     disposed = true;
     hostWindow?.removeEventListener('keydown', onKey, true);
+    hostWindow?.removeEventListener('keyup', onKeyUp, true);
+    hostWindow?.removeEventListener('blur', clearKeys);
     releasePad();
     if (!options.gamepads) gamepads.stop();
     view.root.remove();
@@ -109,17 +112,26 @@ export function mountTextEntry(
     const submit = event.ctrlKey && event.key === 'Enter';
     if (event.ctrlKey && !submit) return;
     const button = submit ? 'start' : event.key === ' ' && acceptsSpace ? undefined : KEY_BUTTONS.get(event.key);
-    if (button) {
-      event.preventDefault();
-      if (!event.repeat || (button !== 'confirm' && button !== 'start' && event.key !== 'Escape')) {
-        onButton(button);
-      }
-    } else if (event.key === 'Tab') {
-      event.preventDefault();
-    } else if ([...event.key].length === 1) {
-      event.preventDefault();
-      handle(model.type(event.key));
-    }
+    if (!button && event.key !== 'Tab' && [...event.key].length !== 1) return;
+    event.preventDefault();
+    if (event.key === 'Tab') return;
+
+    const key = event.code || event.key;
+    // A key held in the game can start repeating in the dialog after focus moves.
+    if (event.repeat && !keysDown.has(key)) return;
+    keysDown.add(key);
+    if (!button) return handle(model.type(event.key));
+    // Repeating Backspace can erase the value, but cancellation takes a new press.
+    const cancels = button === 'back' && (event.key === 'Escape' || model.value.length === 0);
+    if (!event.repeat || (!cancels && button !== 'confirm' && button !== 'start')) onButton(button);
+  }
+
+  function onKeyUp(event: KeyboardEvent) {
+    keysDown.delete(event.code || event.key);
+  }
+
+  function clearKeys() {
+    keysDown.clear();
   }
 
   container.append(view.root);
@@ -132,6 +144,8 @@ export function mountTextEntry(
   const releasePad = capturePad(gamepads, confirm, onButton);
   if (!options.gamepads) gamepads.start();
   hostWindow?.addEventListener('keydown', onKey, true);
+  hostWindow?.addEventListener('keyup', onKeyUp, true);
+  hostWindow?.addEventListener('blur', clearKeys);
   view.showValue(model.value, model.full);
   view.focus(model.selected);
   return { dispose };

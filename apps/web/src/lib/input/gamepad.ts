@@ -54,10 +54,11 @@ export function startGamepadPoller(): () => void {
 }
 
 function poll(t: number, seedHeld = false): void {
-  let textEntryOwnsPad: boolean | undefined = seedHeld ? true : undefined;
+  let textEntryOwnsPad = seedHeld;
+  // A menu event can open the dialog synchronously, midway through this poll.
+  const padCaptured = () => (textEntryOwnsPad ||= document.querySelector('dialog[data-gm-text-entry][open]') !== null);
   for (const pad of navigator.getGamepads?.() ?? []) {
     if (!pad) continue;
-    textEntryOwnsPad ??= document.querySelector('dialog[data-gm-text-entry][open]') !== null;
     const snapshot: GamepadSnapshot = {
       index: pad.index,
       axes: [...pad.axes],
@@ -69,20 +70,27 @@ function poll(t: number, seedHeld = false): void {
     const state = pads.get(pad.index) ?? { buttons: [], held: {} };
     pads.set(pad.index, state);
     const pressed = snapshot.buttons.map((b) => b.pressed);
-    if (!playMode && !textEntryOwnsPad) {
-      pressed.forEach((down, i) => {
-        if (!down || state.buttons[i]) return;
+    if (!playMode) {
+      for (const [i, down] of pressed.entries()) {
+        if (!down || state.buttons[i] || (!BUTTON_KEYS[i] && !ZONE_BUTTONS[i])) continue;
+        if (padCaptured()) break;
         if (BUTTON_KEYS[i]) press(BUTTON_KEYS[i]);
-        else if (ZONE_BUTTONS[i]) window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: ZONE_BUTTONS[i] }));
-      });
+        else window.dispatchEvent(new CustomEvent(ZONE_EVENT, { detail: ZONE_BUTTONS[i] }));
+      }
     }
     if (playMode) state.held = {};
-    else directions(snapshot, pressed, state, t, textEntryOwnsPad);
+    else directions(snapshot, pressed, state, t, padCaptured);
     state.buttons = pressed;
   }
 }
 
-function directions(snapshot: GamepadSnapshot, pressed: boolean[], state: PadState, t: number, blocked: boolean): void {
+function directions(
+  snapshot: GamepadSnapshot,
+  pressed: boolean[],
+  state: PadState,
+  t: number,
+  padCaptured: () => boolean,
+): void {
   const [x = 0, y = 0] = snapshot.axes;
   const active: Record<Dir, boolean> = {
     ArrowUp: !!pressed[12] || y < -DEAD_ZONE,
@@ -94,7 +102,7 @@ function directions(snapshot: GamepadSnapshot, pressed: boolean[], state: PadSta
     const held = state.held[dir];
     if (!active[dir]) {
       delete state.held[dir];
-    } else if (blocked) {
+    } else if (padCaptured()) {
       state.held[dir] = { since: t, last: t, blocked: true };
     } else if (!held) {
       state.held[dir] = { since: t, last: t };
