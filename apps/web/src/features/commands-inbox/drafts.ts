@@ -108,9 +108,10 @@ const queues = new Map<string, Promise<unknown>>();
 
 const draftsPath = (gameId: string) => `/games/${encodeURIComponent(gameId)}/review-drafts`;
 
-export function saveDraft(gameId: string, command: GameCommand, deck: DeckState): void {
+export function saveDraft(gameId: string, command: GameCommand): void {
   const key = draftKey(command);
-  const body = serverDeck(deck, useDraftStore.getState().drafts[key]?.picture);
+  const { deck, picture } = useDraftStore.getState().drafts[key] ?? EMPTY;
+  const body = serverDeck(deck, picture);
   const signature = JSON.stringify(body);
   if ((saved.get(key) ?? JSON.stringify(serverDeck(initialDeck()))) === signature) return;
   saved.set(key, signature);

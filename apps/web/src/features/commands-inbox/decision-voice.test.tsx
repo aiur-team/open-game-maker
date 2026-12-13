@@ -250,6 +250,32 @@ describe('voice inside a decision', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
+  it('releases the picture review voice slot when the availability probe stalls', async () => {
+    vi.useFakeTimers();
+    const probe = vi.fn(() => new Promise<never>(() => {}));
+    function ReviewVoice() {
+      const controller = useDecisionVoice({
+        target,
+        onLive: vi.fn(),
+        onSpeaking: vi.fn(),
+        onHeard: vi.fn(),
+        probe,
+      });
+      return <p>{controller.checkingAvailability ? 'Checking voice' : 'Use ticket voice'}</p>;
+    }
+
+    try {
+      render(<ReviewVoice />);
+      expect(screen.getByText('Checking voice')).toBeVisible();
+
+      await act(async () => vi.advanceTimersByTimeAsync(10_001));
+
+      expect(screen.getByText('Use ticket voice')).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   // A spoken choice is saved by the agent; the screen learns of it by reading the Commands again after each turn.
   it('asks the screen to reread the decision after each final turn, and ducks while the agent talks', async () => {
     const { client, emit } = fakeClient();

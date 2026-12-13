@@ -1,11 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { useEffect, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { GameCommand, VoiceTarget } from '@ogm/contracts';
 
+import { answerCommand } from '../../features/commands-inbox/commands';
 import { markSent, resetReviewDrafts } from '../../features/commands-inbox/drafts';
 import { api } from '../../lib/api/client';
 import { ShortReviewScreen } from './ReviewScreen';
@@ -41,6 +42,7 @@ vi.mock('../play/api', () => ({
   playLinkDenial: () => 'missing',
 }));
 vi.mock('../../features/commands-inbox/commands', () => ({
+  answerCommand: vi.fn(),
   gameCommandsQueryKey: (gameId: string) => ['game-commands', gameId],
   useGameCommands: () => ({ commands: state.commands, isPending: false, isFetching: state.isFetching }),
 }));
@@ -103,6 +105,7 @@ vi.mock('../../features/commands-inbox/ReviewDeck', () => ({
 afterEach(() => {
   cleanup();
   resetReviewDrafts();
+  vi.mocked(api).mockClear();
   state.commands = [command];
   state.isFetching = false;
   voice.mounts = 0;
@@ -116,6 +119,7 @@ function screenRoute() {
     <MemoryRouter initialEntries={['/blobs/review/1']}>
       <Routes>
         <Route path="/:slug/review/:number" element={<ShortReviewScreen />} />
+        <Route path="/:slug/review" element={<h1>Review list</h1>} />
       </Routes>
     </MemoryRouter>
   );
@@ -172,6 +176,43 @@ describe('the decision screen with voice', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('restores a saved picture draft without writing it back until edited', async () => {
+    state.commands = [{ ...command, pick: 'one' }];
+    const deck = { picture: 'theme', note: 'Keep the blue tones.', reReview: true, cards: [] };
+    vi.mocked(api).mockResolvedValueOnce({ drafts: [{ key: 'cp_1:1', deck }] });
+    renderScreen();
+
+    const note = await screen.findByDisplayValue(deck.note);
+    expect(screen.getByRole('button', { name: 'B, Theme' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('checkbox', { name: 'Re-review' })).toBeChecked();
+    expect(vi.mocked(api).mock.calls.filter(([, options]) => options?.method === 'PUT')).toEqual([]);
+
+    fireEvent.change(note, { target: { value: 'Keep the lighter blue tones.' } });
+    await waitFor(() =>
+      expect(vi.mocked(api).mock.calls.filter(([, options]) => options?.method === 'PUT')).toEqual([
+        [
+          '/games/g_1/review-drafts/cp_1%3A1',
+          { method: 'PUT', json: { deck: { ...deck, note: 'Keep the lighter blue tones.' } } },
+        ],
+      ]),
+    );
+  });
+
+  it('can close a picture review while sending is pending', async () => {
+    state.commands = [{ ...command, pick: 'one' }];
+    vi.mocked(answerCommand).mockImplementationOnce(() => new Promise(() => {}));
+    renderScreen();
+
+    const choice = screen.getByRole('button', { name: 'B, Theme' });
+    await waitFor(() => expect(choice).toBeEnabled());
+    fireEvent.click(choice);
+    fireEvent.click(screen.getByRole('button', { name: 'Send B' }));
+    expect(await screen.findByRole('button', { name: 'Sending…' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('heading', { name: 'Review list' })).toBeVisible();
   });
 
   // A spoken choice is saved by the agent; the screen sees the decision leave the open list. It must say Saved without

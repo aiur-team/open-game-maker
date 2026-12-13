@@ -290,32 +290,50 @@ it.each([
   { status: 403, error: 'forbidden' },
   { status: 503, error: 'ticket_scope_unavailable' },
 ])('hides cached messages and reviews when conversation returns $error', async ({ status, error }) => {
+  let finishConversation!: (response: Response) => void;
+  const conversation = new Promise<Response>((resolve) => {
+    finishConversation = resolve;
+  });
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: RequestInfo | URL) => {
       const path = String(url);
-      if (path.includes('/conversation')) return Response.json({ error }, { status });
+      if (path.includes('/conversation')) return conversation;
       const body = path.includes('/commands')
         ? { commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }] }
         : { rounds: [], reviews: [], previews: [] };
       return Response.json(body);
     }),
   );
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: 10_000 } } });
   client.setQueryData(['ticket-conversation', 'owner', 'game', '12'], {
     messages: [{ text: 'Private worker message' }],
     workerUnavailable: false,
+  });
+  client.setQueryData(['conversation-commands', 'owner', 'game'], {
+    commands: [{ ticket: '12', decision_id: 'd', opened_at: '2026-01-01T00:00:00Z' }],
+  });
+  client.setQueryData(['activity-ticket-detail', 'owner', 'game', '12'], {
+    media: [{ id: 'still', kind: 'image', blobId: 'still-hash', caption: 'Ticket still' }],
   });
   render(
     <QueryClientProvider client={client}>
       <TicketConversation
         creatorId="owner"
         ticket={{ gameId: 'game', ticket: '12', title: 'Build' }}
+        initialTab="reviews"
+        showArtifacts
         onClose={() => {}}
       />
     </QueryClientProvider>,
   );
+  expect(screen.queryByLabelText('Review note')).not.toBeInTheDocument();
+  expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
+
+  finishConversation(Response.json({ error }, { status }));
   await screen.findByText('Could not load this conversation.', {}, { timeout: 30000 });
+  expect(screen.queryByRole('img', { name: 'Ticket still' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Chat' }));
   expect(screen.queryByText('Private worker message')).not.toBeInTheDocument();
   expect(screen.queryByLabelText('Reviews')).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Reviews' }));

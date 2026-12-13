@@ -82,6 +82,7 @@ export function TicketConversation({
         workerState?: string;
       }>(path),
     retry: false,
+    refetchOnMount: 'always',
     refetchInterval: 15000,
   });
   const chatError = conversation.error instanceof ApiError ? conversation.error : undefined;
@@ -92,14 +93,19 @@ export function TicketConversation({
     typeof errorBody === 'object' &&
     'error' in errorBody &&
     errorBody.error === 'ticket_conversation_unavailable';
-  const showConversationError = conversation.isError && !(tab === 'reviews' && chatUnavailable);
+  const canReviewWithoutChat = tab === 'reviews' && chatUnavailable;
+  const showConversationError = conversation.isError && !canReviewWithoutChat;
+  // A previous visit's cached content must wait for the current ticket scope check.
+  const canReadReviews =
+    !('source' in ticket) && conversation.isFetchedAfterMount && (conversation.isSuccess || canReviewWithoutChat);
   const artifacts = useQuery({
     queryKey: ['activity-ticket-detail', creatorId, gameId, ticket.ticket],
-    enabled: showArtifacts && tab === 'reviews' && Boolean(creatorId && !('source' in ticket)),
+    enabled: showArtifacts && tab === 'reviews' && canReadReviews && Boolean(creatorId),
     queryFn: () =>
       api<TicketDetailView>(
         `/games/${encodeURIComponent(gameId)}/tickets/${encodeURIComponent(ticket.ticket)}/detail?activity=1`,
       ),
+    staleTime: 0,
     refetchInterval: (query) => (query.state.data?.running || query.state.data?.mediaPending ? 15_000 : 300_000),
     retry: false,
   });
@@ -243,13 +249,15 @@ export function TicketConversation({
               )}
             </p>
           ))}
-        {tab === 'chat' && conversation.isLoading && <p>Loading conversation…</p>}
+        {(tab === 'chat' ? conversation.isLoading : !conversation.isFetchedAfterMount) && (
+          <p role="status">Loading conversation…</p>
+        )}
         {showConversationError && <p role="alert">Could not load this conversation.</p>}
         {tab === 'chat' && !conversation.isError && conversation.data?.workerUnavailable && (
           <p role="alert">Worker updates are unavailable.</p>
         )}
         {tab === 'chat' && !conversation.isError && conversation.data?.messages.length === 0 && <p>No messages yet.</p>}
-        {!showConversationError && !('source' in ticket) && (
+        {canReadReviews && (
           <ConversationReviews
             gameId={ticket.gameId}
             ticket={ticket.ticket}
@@ -264,10 +272,9 @@ export function TicketConversation({
         )}
         {showArtifacts &&
           tab === 'reviews' &&
-          !showConversationError &&
-          !artifacts.isError &&
-          !('source' in ticket) &&
-          artifacts.data && <TicketMedia media={artifacts.data.media} />}
+          canReadReviews &&
+          artifacts.isFetchedAfterMount &&
+          artifacts.isSuccess && <TicketMedia media={artifacts.data.media} />}
       </div>
       {tab === 'chat' && !conversation.isError && (
         <>

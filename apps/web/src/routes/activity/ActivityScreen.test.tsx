@@ -442,20 +442,25 @@ describe('Activity', () => {
     expect(openConversation).toHaveBeenCalledWith('other-job');
     state.adminJobs = false;
   });
-  it('shows one work card when a job and a worker refer to the same ticket', () => {
+  it('opens the filed job conversation from the deduplicated work card', () => {
     state.capability = 'creator';
     state.admin = true;
     state.adminJobs = true;
     state.adminJobTicket = 12;
-    render(
-      <MemoryRouter>
-        <ActivityScreen />
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole('button', { name: /other ticket/i })).toBeVisible();
-    expect(screen.queryByRole('button', { name: /other conversation/i })).not.toBeInTheDocument();
-    state.adminJobs = false;
-    state.adminJobTicket = 13;
+    vi.mocked(openConversation).mockClear();
+    try {
+      render(
+        <MemoryRouter>
+          <ActivityScreen />
+        </MemoryRouter>,
+      );
+      expect(screen.queryByRole('button', { name: /other conversation/i })).not.toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: /other ticket/i }));
+      expect(openConversation).toHaveBeenCalledExactlyOnceWith('other-job');
+    } finally {
+      state.adminJobs = false;
+      state.adminJobTicket = 13;
+    }
   });
   it('loads ticket artifacts in bounded batches', () => {
     state.capability = 'creator';

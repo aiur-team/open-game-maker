@@ -4,6 +4,7 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { VoiceClient, type VoiceClientOptions } from '@ogm/voice-client';
 
 import { Icon } from '../../components/Icon';
+import { withDeadline } from '../../lib/api/deadline';
 import { probeVoice, voiceReconnectToken, type VoiceAvailability } from '../build-chat/voice';
 import { beginLiveVoice } from '../voice-preferences/live';
 import { loadVoicePreferences } from '../voice-preferences/settings';
@@ -25,7 +26,7 @@ type DecisionVoiceProps = {
   onSpeaking(speaking: boolean): void;
   onHeard(): void;
   autoStart?: boolean;
-  probe?: (target: VoiceTarget) => Promise<VoiceAvailability>;
+  probe?: (target: VoiceTarget, signal?: AbortSignal) => Promise<VoiceAvailability>;
   createVoiceClient?: (options: VoiceClientOptions) => VoiceClient;
 };
 
@@ -54,22 +55,20 @@ export function useDecisionVoice({
   const available = availability?.targetKey === targetKey && availability?.available === true;
   const checkingAvailability = targetKey !== undefined && availability?.targetKey !== targetKey;
   useEffect(() => {
-    let current = true;
     if (!targetKey) {
       setAvailability(undefined);
       return;
     }
-    probe(JSON.parse(targetKey) as DecisionVoiceTarget).then(
+    const check = new AbortController();
+    withDeadline(check.signal, (signal) => probe(JSON.parse(targetKey) as DecisionVoiceTarget, signal)).then(
       (voice) => {
-        if (current) setAvailability({ targetKey, available: voice.available });
+        if (!check.signal.aborted) setAvailability({ targetKey, available: voice.available });
       },
       () => {
-        if (current) setAvailability({ targetKey, available: false });
+        if (!check.signal.aborted) setAvailability({ targetKey, available: false });
       },
     );
-    return () => {
-      current = false;
-    };
+    return () => check.abort();
   }, [probe, targetKey]);
 
   // Leaving the decision ends the call, including one still starting: a press whose token or microphone arrives after

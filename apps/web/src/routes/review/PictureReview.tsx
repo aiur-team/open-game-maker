@@ -86,14 +86,14 @@ export function PictureReview({
   });
 
   useEffect(() => {
-    if (!draftLoading) saveDraft(gameId, command, draft);
+    if (!draftLoading) saveDraft(gameId, command);
   }, [command, draft, draftLoading, gameId, picture]);
   const editingDisabled = draftLoading || answer.isPending;
 
   return (
     <div className="picture-review" onKeyDown={activateGlassOnEnter}>
       <header className="picture-review-top">
-        <GlassOrb size="sm" aria-label="Close" onClick={onClose} disabled={answer.isPending}>
+        <GlassOrb size="sm" aria-label="Close" onClick={onClose}>
           <svg
             viewBox="0 0 24 24"
             width="18"

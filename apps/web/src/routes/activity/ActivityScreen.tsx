@@ -128,7 +128,15 @@ export function ActivityScreen() {
     if (link) updateParams((next) => next.delete('ticket'));
   };
   const openTicket = (gameId: string, ticket: string, title: string, initialTab?: 'reviews') => {
-    if (creatorId) setConversation({ owner: creatorId, target: { gameId, ticket, title }, initialTab });
+    if (!creatorId) return;
+    const job =
+      initialTab === 'reviews'
+        ? undefined
+        : scopedJobs.find(
+            (job) => job.gameId === gameId && job.aiurIssueNumber != null && String(job.aiurIssueNumber) === ticket,
+          );
+    if (job) openConversation(job.id);
+    else setConversation({ owner: creatorId, target: { gameId, ticket, title }, initialTab });
   };
   const cardMedia = new Map<
     string,
