@@ -86,6 +86,23 @@ static const char *property_text(JSContext *ctx, JSValueConst error,
   return text;
 }
 
+bool ogm_init_error_strings(ogm_rt_t *rt) {
+  JSContext *ctx = rt->ctx;
+  rt->oom_message = JS_NewString(ctx, "out of memory");
+  rt->internal_error_name = JS_NewString(ctx, "InternalError");
+  rt->syntax_error_name = JS_NewString(ctx, "SyntaxError");
+  return !JS_IsException(rt->oom_message) &&
+         !JS_IsException(rt->internal_error_name) &&
+         !JS_IsException(rt->syntax_error_name);
+}
+
+void ogm_free_error_strings(ogm_rt_t *rt) {
+  JSContext *ctx = rt->ctx;
+  JS_FreeValue(ctx, rt->oom_message);
+  JS_FreeValue(ctx, rt->internal_error_name);
+  JS_FreeValue(ctx, rt->syntax_error_name);
+}
+
 int ogm_report_error(ogm_rt_t *rt, JSValueConst error) {
   if (ogm_error_is_oom(rt, error))
     return ogm_oom(rt, false);
@@ -249,12 +266,7 @@ ogm_rt_t *ogm_rt_new(const ogm_opts_t *opts) {
   JS_SetContextOpaque(rt->ctx, rt);
   JS_SetRuntimeOpaque(rt->js, rt);
 
-  rt->oom_message = JS_NewString(rt->ctx, "out of memory");
-  rt->internal_error_name = JS_NewString(rt->ctx, "InternalError");
-  rt->syntax_error_name = JS_NewString(rt->ctx, "SyntaxError");
-  if (JS_IsException(rt->oom_message) ||
-      JS_IsException(rt->internal_error_name) ||
-      JS_IsException(rt->syntax_error_name))
+  if (!ogm_init_error_strings(rt))
     goto startup_oom;
   if (opts->bundle_dir) {
     int status = ogm_set_bundle_dir(rt, opts->bundle_dir);
@@ -454,9 +466,7 @@ void ogm_rt_free(ogm_rt_t *rt) {
     JS_FreeValue(ctx, rt->api);
     JS_FreeValue(ctx, rt->run_frame);
     JS_FreeValue(ctx, rt->state_json);
-    JS_FreeValue(ctx, rt->oom_message);
-    JS_FreeValue(ctx, rt->internal_error_name);
-    JS_FreeValue(ctx, rt->syntax_error_name);
+    ogm_free_error_strings(rt);
     JS_FreeContext(ctx);
   }
   if (rt->js)

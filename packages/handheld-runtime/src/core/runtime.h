@@ -71,6 +71,8 @@ int ogm_report_error(ogm_rt_t *rt, JSValueConst error);
 JSValue ogm_throw_message(JSContext *ctx, JSValue error, const char *message,
                           size_t length);
 bool ogm_error_is_oom(ogm_rt_t *rt, JSValueConst error);
+bool ogm_init_error_strings(ogm_rt_t *rt);
+void ogm_free_error_strings(ogm_rt_t *rt);
 bool ogm_error_is(ogm_rt_t *rt, JSValueConst error, const char *property,
                   JSValueConst expected);
 

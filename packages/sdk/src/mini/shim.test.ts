@@ -1,20 +1,9 @@
-import { Blob } from 'node:buffer';
-
 import { PROFILES } from '@ogm/contracts/browser';
+import { Blob, Buffer } from 'node:buffer';
 import { describe, expect, it, vi } from 'vitest';
 
 import { createMiniContext, installMiniRealm } from './shim.js';
 import subset from './subset.json' with { type: 'json' };
-
-class TestBitmap implements ImageBitmap {
-  width = 8;
-  height = 6;
-
-  close() {
-    this.width = 0;
-    this.height = 0;
-  }
-}
 
 function setup() {
   const methods = {
@@ -28,14 +17,13 @@ function setup() {
   };
   const raw = {
     ...methods,
-    canvas: { ownerDocument: { defaultView: { ImageBitmap: TestBitmap } } },
     imageSmoothingEnabled: true,
     globalCompositeOperation: 'multiply',
     globalAlpha: 1,
     fillStyle: '#000000',
   };
-  const ctx = createMiniContext(raw as unknown as CanvasRenderingContext2D);
-  const image = new TestBitmap();
+  const image = { width: 8, height: 6 } as ImageBitmap;
+  const ctx = createMiniContext(raw as unknown as CanvasRenderingContext2D, new WeakSet([image]));
   return { ctx, image, methods, raw };
 }
 
@@ -67,17 +55,6 @@ describe('Mini Canvas2D', () => {
     expect(methods.drawImage).toHaveBeenCalledTimes(3);
   });
 
-  it('reports the same closed bitmap error in each sprite overload', () => {
-    const { ctx, image, methods } = setup();
-    image.close();
-    const error = new TypeError('mini subset: drawImage requires an open bitmap');
-    expect(() => ctx.drawImage(image, 0, 0)).toThrow(error);
-    expect(() => ctx.drawImage(image, 0, 0, 8, 6)).toThrow(error);
-    expect(() => ctx.drawImage(image, 0, 0, 8, 6, 0, 0, 8, 6)).toThrow(error);
-    expect(() => Reflect.apply(ctx.drawImage, ctx, [{ width: 8, height: 6 }, 0, 0])).toThrow(error);
-    expect(methods.drawImage).not.toHaveBeenCalled();
-  });
-
   it('forwards integer rectangles and transforms and rejects fractions before drawing', () => {
     const { ctx, methods } = setup();
     ctx.save();
@@ -96,6 +73,36 @@ describe('Mini Canvas2D', () => {
     expect(() => ctx.scale(1, Number.NaN)).toThrow(/scale.*integer/);
     expect(() => ctx.fillRect(0, 0, 1.5, 1)).toThrow(/fillRect.*integer/);
     expect(() => ctx.clearRect(0, 0, 1, 0.5)).toThrow(/clearRect.*integer/);
+  });
+
+  it('rejects a closed bitmap consistently in all three sprite overloads', () => {
+    const { ctx, image, methods } = setup();
+    Object.assign(image, { width: 0, height: 0 });
+    methods.drawImage.mockImplementationOnce(() => {
+      throw new DOMException('The image source is detached', 'InvalidStateError');
+    });
+    const error = new TypeError('mini subset: drawImage requires an open bitmap');
+    expect(() => ctx.drawImage(image, 0, 0)).toThrow(error);
+    expect(() => ctx.drawImage(image, 0, 0, 8, 6)).toThrow(error);
+    expect(() => ctx.drawImage(image, 0, 0, 8, 6, 0, 0, 8, 6)).toThrow(error);
+    expect(() => ctx.drawImage(image, 0.5, 0)).toThrow(error);
+    expect(() => Reflect.apply(ctx.drawImage, ctx, [image, 0, 0, undefined])).toThrow(error);
+    expect(methods.drawImage).toHaveBeenCalledExactlyOnceWith(image, 0, 0);
+  });
+
+  it('only reads bitmap dimensions on the three-argument path if native drawing fails', () => {
+    const { ctx, image, methods } = setup();
+    const width = vi.fn(() => 8);
+    Object.defineProperty(image, 'width', { get: width });
+    ctx.drawImage(image, 0, 0);
+    expect(width).not.toHaveBeenCalled();
+
+    const error = new DOMException('Other draw error', 'InvalidStateError');
+    methods.drawImage.mockImplementationOnce(() => {
+      throw error;
+    });
+    expect(() => ctx.drawImage(image, 0, 0)).toThrow(error);
+    expect(width).toHaveBeenCalledOnce();
   });
 
   it('rejects the 33rd save without changing either stack and reuses space after restoring', () => {
@@ -137,53 +144,147 @@ describe('Mini Canvas2D', () => {
   });
 });
 
-function setupRealm(origin: string) {
-  const { raw } = setup();
-  const navigator = {};
-  const fetch = vi.fn();
-  const createImageBitmap = vi.fn();
+function setupRealm(origin = 'https://game.test', bundleUrl?: string) {
+  const bitmap = { width: 8, height: 8, close: vi.fn() };
+  const drawImage = vi.fn();
+  const navigator = { getGamepads: vi.fn(() => [{ id: 'test controller' }]), gpu: {} };
+  // The decoder is mocked, so only the PNG signature and dimensions are needed.
+  const header = Uint8Array.from(Buffer.from('89504e470d0a1a0a0000000d494844520000000800000008', 'hex'));
+  const fetch = vi.fn(async () => ({ ok: true, blob: async () => new Blob([header]) }));
+  const decode = vi.fn<(blob: Blob, options: ImageBitmapOptions) => Promise<typeof bitmap>>(async () => bitmap);
   const view = {
     origin,
-    HTMLCanvasElement: { prototype: { getContext: () => raw } },
-    navigator,
-    performance,
+    location: { origin: 'https://game.test' },
+    HTMLCanvasElement: { prototype: { getContext: () => ({ drawImage }) } },
+    GPUBufferUsage: { COPY_SRC: 4 },
     fetch,
-    createImageBitmap,
+    createImageBitmap: decode,
+    performance: { timeOrigin: 0, now: () => 0 },
+    navigator,
   };
   const canvas = {
     width: 320,
     height: 240,
-    ownerDocument: { baseURI: `${origin}/`, defaultView: view, createElement: vi.fn() },
+    ownerDocument: {
+      baseURI: 'https://game.test/',
+      createElement: vi.fn(),
+      defaultView: view,
+    },
   } as unknown as HTMLCanvasElement;
-  return { mini: installMiniRealm(canvas), view, navigator, fetch, createImageBitmap };
+  return { realm: installMiniRealm(canvas, { bundleUrl }), bitmap, drawImage, fetch, decode, navigator, view };
 }
 
-it('guards explicitly blocked globals even when the browser lacks them', () => {
-  const { view } = setupRealm('http://games.test');
-  expect(() => Reflect.get(view, 'ImageBitmap')).toThrow(new TypeError('mini subset: ImageBitmap is not available'));
-  for (const member of subset.blockedGlobals) {
-    const expected = new TypeError(`mini subset: ${member} is not available`);
-    expect(() => Reflect.get(view, member)).toThrow(expected);
-    expect(() => Reflect.set(view, member, undefined)).toThrow(expected);
-  }
+it('rejects bitmaps loaded in another Mini realm', async () => {
+  const local = setupRealm();
+  const foreign = setupRealm();
+  const bitmap = await foreign.realm.loadImage('sprite.png');
+  expect(() => local.realm.canvas.getContext('2d').drawImage(bitmap, 0, 0)).toThrow(
+    new TypeError('mini subset: drawImage needs a bitmap from loadImage()'),
+  );
+  expect(local.drawImage).not.toHaveBeenCalled();
 });
 
-it('guards blocked navigator members even when the browser lacks them', () => {
-  const { navigator } = setupRealm('http://games.test');
-  for (const member of ['sendBeacon', 'serviceWorker']) {
-    const expected = new TypeError(`mini subset: navigator.${member} is not available`);
-    expect(() => Reflect.get(navigator, member)).toThrow(expected);
-    expect(() => Reflect.set(navigator, member, undefined)).toThrow(expected);
-  }
+it('requires SDK bitmaps for drawing and before registering a font family', async () => {
+  const { realm, bitmap, drawImage } = setupRealm();
+  const context = realm.canvas.getContext('2d');
+  const definition = { family: 'test-font', size: 8, lineHeight: 8, ascent: 8, atlas: 'font.png', glyphs: {} };
+  const unsupported = { width: 8, height: 8 };
+
+  expect(() => Reflect.apply(context.drawImage, context, [unsupported, 0, 0])).toThrow(
+    'mini subset: drawImage needs a bitmap from loadImage()',
+  );
+  expect(drawImage).not.toHaveBeenCalled();
+  expect(() => Reflect.apply(realm.registerBitmapFont, realm, [definition, unsupported])).toThrow(
+    'mini subset: registerBitmapFont() needs a bitmap from loadImage()',
+  );
+
+  const loaded = await realm.loadImage('font.png');
+  context.drawImage(loaded, 0, 0);
+  expect(drawImage).toHaveBeenCalledExactlyOnceWith(bitmap, 0, 0);
+  realm.registerBitmapFont(definition, loaded);
+  expect(context.font).toBe('8px test-font');
 });
 
-it('reports a PNG with invalid pixel data as a Mini TypeError', async () => {
-  const { mini, fetch, createImageBitmap } = setupRealm('https://games.test');
-  const header = Uint8Array.of(137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1);
-  fetch.mockResolvedValue({ ok: true, blob: async () => new Blob([header]) });
-  createImageBitmap.mockRejectedValue(new DOMException('Could not decode PNG', 'InvalidStateError'));
-  await expect(mini.loadImage('truncated.png')).rejects.toMatchObject({
-    name: 'TypeError',
-    message: 'mini subset: loadImage truncated.png has invalid PNG pixels',
+it('keeps browser controller polling on the host', () => {
+  const { navigator } = setupRealm();
+  expect(navigator.getGamepads()).toEqual([]);
+});
+
+it('rejects WebGPU entry points by name in Mini frames', () => {
+  const { navigator, view } = setupRealm();
+  expect(() => navigator.gpu).toThrow('mini subset: navigator.gpu is not available');
+  expect(() => view.GPUBufferUsage).toThrow('mini subset: GPUBufferUsage is not available');
+});
+
+it.each(['https://reader@game.test/bundle/', 'https://:password@game.test/bundle/'])(
+  'rejects a bundle URL with credentials before installing the realm (%s)',
+  (bundleUrl) => {
+    expect(() => setupRealm('https://game.test', bundleUrl)).toThrow(/bundle URL.*credentials/);
+  },
+);
+
+it('reads PNGs in opaque game frames from the document origin with anonymous CORS', async () => {
+  const { realm, bitmap, fetch } = setupRealm('null', 'https://game.test/bundle/');
+
+  expect(() => setupRealm('null', 'https://other.test/bundle/')).toThrow('bundle URL must be a same-origin');
+  await expect(realm.loadImage('sprites/player.png')).resolves.toBe(bitmap);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(new URL('https://game.test/bundle/sprites/player.png'), {
+    mode: 'cors',
+    credentials: 'omit',
+    redirect: 'error',
   });
+});
+
+it('decodes Mini PNGs without applying embedded color profiles', async () => {
+  const { realm, decode } = setupRealm();
+
+  await realm.loadImage('sprite.png');
+
+  expect(decode).toHaveBeenCalledExactlyOnceWith(expect.any(Blob), { colorSpaceConversion: 'none' });
+});
+
+it('keeps the encoded PNG pixels and dimensions when the image declares EXIF rotation', async () => {
+  const { realm, fetch, decode } = setupRealm();
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAADklEQVR4nGP4z8DwHwQBEPgD/U6VwW8AAAAASUVORK5CYII=',
+    'base64',
+  );
+  const exif = Buffer.from('0000001a6558496649492a0008000000010012010300010000000600000000000000b7481129', 'hex');
+  // A 2×1 PNG with orientation 6 (90 degrees clockwise) after the IHDR chunk.
+  const oriented = new Blob([png.subarray(0, 33), exif, png.subarray(33)]);
+  fetch.mockResolvedValueOnce({ ok: true, blob: async () => oriented });
+
+  vi.stubGlobal('Blob', Blob);
+  try {
+    await realm.loadImage('sprite.png');
+    expect(Buffer.from(await decode.mock.calls[0]![0].arrayBuffer())).toEqual(png);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
+it('names the bundle PNG when its pixels cannot be decoded', async () => {
+  const { realm, decode } = setupRealm();
+  const cause = new DOMException('The source image could not be decoded.', 'InvalidStateError');
+  decode.mockRejectedValueOnce(cause);
+
+  await expect(realm.loadImage('sprites/broken.png')).rejects.toMatchObject({
+    name: 'TypeError',
+    message: 'mini subset: loadImage sprites/broken.png has invalid PNG pixels',
+    cause,
+  });
+});
+
+it('encodes bundle PNG file names containing spaces and punctuation', async () => {
+  const { realm, bitmap, fetch } = setupRealm('https://game.test', 'https://game.test/bundle/');
+
+  await expect(realm.loadImage('./ sprite art/player #1.PNG')).resolves.toBe(bitmap);
+  expect(fetch).toHaveBeenCalledExactlyOnceWith(new URL('https://game.test/bundle/%20sprite%20art/player%20%231.PNG'), {
+    mode: 'same-origin',
+    redirect: 'error',
+  });
+  for (const path of ['../sprite.png', '/sprite.png', 'sprites\\player.png', 'sprite.png\n']) {
+    await expect(realm.loadImage(path)).rejects.toThrow('loadImage requires a bundle-relative PNG path');
+  }
+  expect(fetch).toHaveBeenCalledOnce();
 });
