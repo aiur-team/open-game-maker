@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Link, useLocation, useNavigate } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 
 import { StudioPageHeader } from '../../app/StudioChrome';
 import { Icon } from '../../components/Icon';
@@ -92,6 +92,7 @@ export function GlassUsers({
   people = false,
   embedded = false,
   budget,
+  tools,
   onInvite,
   onChange,
   onRemove,
@@ -106,6 +107,7 @@ export function GlassUsers({
   people?: boolean;
   embedded?: boolean;
   budget?: AdminBudget;
+  tools?: ReactNode;
   onInvite(email: string, role: AllowListRole): Promise<unknown>;
   onChange(user: AdminAllowedUser, role: AllowListRole): Promise<unknown>;
   onRemove(user: AdminAllowedUser, returnFocus?: () => void): void;
@@ -304,17 +306,7 @@ export function GlassUsers({
               </section>
             )}
             {users.length === 0 && !inviteError && <p role="status">No users yet.</p>}
-            {people && (
-              <Link
-                className="ogm-glass-row ogm-glass-pane ogm-surface-card glass-users-agents"
-                to="/all/activity"
-                state={{ fromAdmin: true }}
-              >
-                <Icon name="activity" />
-                <strong>All agents</strong>
-                {budget && <span className="glass-users-count">{budget.inUse.new_game + budget.inUse.edit}</span>}
-              </Link>
-            )}
+            {tools}
             {inviteError && !inlineInvite && !selected && <p role="alert">{inviteError}</p>}
             {resendError && !selected && <p role="alert">{resendError}</p>}
           </div>

@@ -4,6 +4,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 
 import { StudioPageHeader, useApprovedDesktopLayout } from '../../app/StudioChrome';
+import { AdminTools } from './AdminTools';
 import { adminKeys, adminRequest, invalidateAdmin, useAllowedUsers, useAdminBudget, useAdminMe } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
 import { AdminDirectorySections, GlassUsers, userRoleLabel } from './GlassUsers';
@@ -30,6 +31,8 @@ export function Users({ people = false }: { people?: boolean }) {
   const me = useAdminMe();
   const users = useAllowedUsers();
   const budget = useAdminBudget(people);
+  const inUse = budget.data?.inUse;
+  const tools = people && <AdminTools activeAgents={inUse && inUse.new_game + inUse.edit} />;
   const [pending, setPending] = useState<Pending | null>(null);
   const add = useMutation({
     mutationFn: (value: { email: string; role: AllowListRole }) =>
@@ -57,9 +60,10 @@ export function Users({ people = false }: { people?: boolean }) {
     return (
       <>
         {!embedded && <StudioPageHeader title="Admin" onBack={() => navigate(people ? '/all' : '/admin')} />}
-        {people && !embedded && (
+        {people && (
           <div className="glass-users-layout">
-            <AdminDirectorySections people />
+            {!embedded && <AdminDirectorySections people />}
+            {tools}
           </div>
         )}
         {users.isPending || me.isPending ? (
@@ -76,6 +80,7 @@ export function Users({ people = false }: { people?: boolean }) {
         people={people}
         embedded={embedded}
         budget={people ? budget.data : undefined}
+        tools={tools}
         users={users.data.users}
         currentEmail={me.data.user.email.toLowerCase()}
         busy={add.isPending || changeRole.isPending || remove.isPending || invite.isPending}

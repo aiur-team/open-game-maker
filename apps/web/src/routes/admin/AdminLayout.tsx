@@ -1,8 +1,8 @@
-import { AdminError, FreshSignIn } from './AdminError';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { matchPath, Navigate, NavLink, Outlet, useLocation, useNavigate } from 'react-router';
 
 import { StudioPageHeader, useApprovedDesktopLayout } from '../../app/StudioChrome';
+import { AdminError, FreshSignIn, isTransientAdminError } from './AdminError';
 import { useAdminMe } from './api';
 import { requireAdmin } from './guard';
 import { registerAdminTestApi } from './test-state';
@@ -26,6 +26,11 @@ export function AdminLayout() {
   const navigate = useNavigate();
   const desktop = useApprovedDesktopLayout();
   const [needsSignIn, setNeedsSignIn] = useState(false);
+  const tool = matchPath('/admin/mail/*', pathname) ? 'mail' : matchPath('/admin/import', pathname) ? 'import' : null;
+  const { data, error, isError, isPending, isRefetchError } = me;
+  const authorized = requireAdmin(data ?? null) === 'ok';
+  const transientRefetchError = isRefetchError && isTransientAdminError(error);
+  const lastAuthorizedTool = useRef<{ tool: NonNullable<typeof tool>; data: typeof data } | null>(null);
 
   useEffect(registerAdminTestApi, []);
   useEffect(() => {
@@ -34,25 +39,39 @@ export function AdminLayout() {
     return () => window.removeEventListener('ogm:fresh-sign-in-required', onFreshSignIn);
   }, []);
 
+  useEffect(() => {
+    // Retain only the tool that was visible before the transient error.
+    if (!tool || !authorized || needsSignIn || (isError && !transientRefetchError)) {
+      lastAuthorizedTool.current = null;
+    } else if (!isPending && !isError) {
+      lastAuthorizedTool.current = { tool, data };
+    } else if (lastAuthorizedTool.current?.tool !== tool || lastAuthorizedTool.current?.data !== data) {
+      lastAuthorizedTool.current = null;
+    }
+  }, [authorized, data, isError, isPending, needsSignIn, tool, transientRefetchError]);
+
   const people = Boolean(matchPath('/admin', pathname));
   const approvedDesktop = desktop && people;
   const backPath = people ? '/all' : '/admin';
-  if (needsSignIn || me.isPending || me.isError) {
+  const previousTool = lastAuthorizedTool.current;
+  const keepOpenTool = transientRefetchError && previousTool?.tool === tool && previousTool.data === data;
+  if (needsSignIn || isPending || (isError && !keepOpenTool)) {
     return (
       <>
         <StudioPageHeader title="Admin" onBack={() => navigate(backPath)} />
         {needsSignIn ? (
           <FreshSignIn />
-        ) : me.isPending ? (
+        ) : isPending ? (
           <p className="admin-state">Loading admin…</p>
         ) : (
-          <AdminError errors={[me.error]} />
+          <AdminError errors={[error]} />
         )}
       </>
     );
   }
-  if (requireAdmin(me.data) === 'redirect') return <Navigate replace to="/all" />;
-  /* The compact directory screens and the catalogue lay out their own full-width page. */
+  if (!authorized) return <Navigate replace to="/all" />;
+  /* The tools, compact directory and catalogue lay out their own full-width pages. */
+  if (tool) return <Outlet />;
   const standalone = (people && !desktop) || matchPath('/admin/users', pathname) || matchPath('/admin/ui', pathname);
   const shell = approvedDesktop ? 'admin-shell admin-shell-desktop' : 'admin-shell';
 

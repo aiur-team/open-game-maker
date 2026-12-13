@@ -24,6 +24,9 @@ type ButtonProps = ComponentPropsWithRef<'button'> & {
   glow?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
+  /** Use the selected tone's border and elevation instead of the default glass rim. */
+  rim?: 'glass' | 'tone';
+  labelStyle?: 'display' | 'body';
   /** A pressable card, or an icon pill that becomes round in short landscape viewports. */
   shape?: 'pill' | 'card' | 'compact-orb';
   /** An on/off toggle: sets aria-pressed, and the on state is solid. */
@@ -36,6 +39,8 @@ export function GlassButton({
   glow,
   embedded,
   accent,
+  rim = 'glass',
+  labelStyle = 'display',
   shape = 'pill',
   pressed,
   className,
@@ -58,6 +63,8 @@ export function GlassButton({
         embedded && 'ogm-embedded',
         shape !== 'pill' && `ogm-shape-${shape}`,
         (tone === 'glassy' || (tone === 'ghost' && accent === 'danger')) && accent && `ogm-accent-${accent}`,
+        rim === 'tone' && 'ogm-rim-tone',
+        labelStyle === 'body' && 'ogm-button-label-body',
         pressed !== undefined && 'ogm-toggle',
         className,
       )}
@@ -152,13 +159,20 @@ export function GlassSheet({
 type StatusProps = Omit<HTMLAttributes<HTMLSpanElement>, 'children'> & {
   children: ReactNode;
   tone: 'work' | 'you' | 'done' | 'fail' | 'wait' | 'soon';
+  emblem?: boolean;
   size?: 'sm';
 };
-export function GlassStatus({ tone, size, className, ...props }: StatusProps) {
+export function GlassStatus({ tone, emblem, size, className, ...props }: StatusProps) {
   return (
     <span
       {...props}
-      className={classes('ogm-glass-status', `ogm-status-${tone}`, size === 'sm' && 'ogm-size-sm', className)}
+      className={classes(
+        'ogm-glass-status',
+        `ogm-status-${tone}`,
+        size === 'sm' && 'ogm-size-sm',
+        emblem && 'ogm-status-emblem',
+        className,
+      )}
     />
   );
 }

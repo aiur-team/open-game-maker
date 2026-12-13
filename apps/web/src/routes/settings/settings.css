@@ -278,6 +278,69 @@
   width: 100%;
   height: 100%;
 }
+
+/* The import and outbox artboards put the shared header in the app's menu row. */
+.settings-glass.settings-admin-tool {
+  position: relative;
+  padding-block-start: calc(var(--safe-t) + var(--admin-tool-top));
+  padding-inline: max(var(--admin-tool-inset), var(--safe-l)) max(var(--admin-tool-inset), var(--safe-r));
+}
+.settings-admin-tool > .settings-glass-header {
+  min-height: var(--ogm-pill-sm);
+  grid-template-columns: var(--ogm-pill-sm) minmax(0, 1fr) var(--ogm-pill-sm);
+}
+.settings-admin-tool .settings-glass-header h1 {
+  position: absolute;
+  inset-inline: calc(72px - var(--admin-tool-inset));
+  top: var(--admin-tool-title-offset, 0px);
+  overflow: hidden;
+  line-height: var(--ogm-pill-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-admin-tool .settings-glass-content {
+  display: flex;
+  align-items: stretch;
+  gap: 14px;
+  max-width: 640px;
+  margin-block-start: var(--admin-tool-body-gap);
+}
+.app-chrome:has(.settings-admin-tool) {
+  --admin-tool-top: 20px;
+  --admin-tool-inset: 14px;
+  --admin-tool-body-gap: 16px;
+}
+.app-chrome:has(.settings-admin-tool) > .studio-logo {
+  display: none;
+}
+.app-chrome:has(.settings-admin-tool) > .studio-menu-control {
+  top: calc(var(--safe-t) + var(--admin-tool-top));
+  right: max(var(--admin-tool-inset), var(--safe-r));
+  width: var(--ogm-pill-sm);
+  height: var(--ogm-pill-sm);
+}
+.app-chrome:has(.settings-admin-tool) > .studio-menu-control > .studio-menu-button {
+  width: var(--ogm-pill-sm);
+  height: var(--ogm-pill-sm);
+}
+.app-chrome:has(.settings-admin-tool)
+  > .studio-menu-control
+  > .studio-menu-button
+  .menu-circle-ring:has(circle:only-child) {
+  display: none;
+}
+@media (min-width: 900px) {
+  .app-chrome:has(.settings-admin-tool) {
+    --admin-tool-top: 38px;
+    --admin-tool-inset: 40px;
+    --admin-tool-body-gap: 30px;
+    --admin-tool-title-offset: -6px;
+  }
+  .settings-admin-tool > [data-settings-glow] > i {
+    width: 900px;
+    height: 900px;
+  }
+}
 /* Account: Role tags and "View the app as" (Account artboard). */
 .settings-section {
   display: flex;

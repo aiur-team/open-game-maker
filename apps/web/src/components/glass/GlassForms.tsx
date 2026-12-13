@@ -23,6 +23,7 @@ export function GlassSegmented({
   disabled = false,
   tone,
   block,
+  rim = 'line',
   appearance = 'default',
   spatialFocus,
   variant,
@@ -34,6 +35,7 @@ export function GlassSegmented({
   disabled?: boolean;
   tone?: 'info';
   block?: boolean;
+  rim?: 'line' | 'glass';
   appearance?: 'default' | 'glossy' | 'icons' | 'dots';
   spatialFocus?: 'enabled' | 'initial';
   variant?: 'flat' | 'catalogue';
@@ -46,6 +48,7 @@ export function GlassSegmented({
         `ogm-segment-${appearance}`,
         block && 'ogm-block',
         variant === 'flat' && 'ogm-segment-flat',
+        rim === 'glass' && 'ogm-segment-glass-rim',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -167,18 +170,56 @@ export function GlassControlReset({
   );
 }
 
-export function GlassField({ id, label, children }: { id: string; label: ReactNode; children: ReactNode }) {
+export function GlassField({
+  id,
+  label,
+  error,
+  children,
+}: {
+  id: string;
+  label: ReactNode;
+  error?: string;
+  children: ReactNode;
+}) {
   return (
     <div className="ogm-glass-field">
       <label htmlFor={id}>{label}</label>
       {children}
+      {error && (
+        <span id={`${id}-error`} className="ogm-glass-field-error" role="alert">
+          <svg
+            viewBox="0 0 24 24"
+            width="16"
+            height="16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.2"
+            strokeLinecap="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7.5v5.5M12 16.5h.01" />
+          </svg>
+          {error}
+        </span>
+      )}
     </div>
   );
 }
 
-export function GlassSelect({ className, children, ...props }: SelectHTMLAttributes<HTMLSelectElement>) {
+export function GlassSelect({
+  avatar,
+  className,
+  children,
+  ...props
+}: SelectHTMLAttributes<HTMLSelectElement> & { avatar?: { initial: string; tone: 'go' | 'info' | 'live' } }) {
   return (
-    <span className={['ogm-glass-select', className].filter(Boolean).join(' ')}>
+    <span className={['ogm-glass-select', avatar && 'ogm-select-with-avatar', className].filter(Boolean).join(' ')}>
+      {avatar && (
+        <span className={`ogm-glass-select-avatar ogm-tone-${avatar.tone}`} aria-hidden="true">
+          {avatar.initial}
+        </span>
+      )}
       <select {...props}>{children}</select>
     </span>
   );

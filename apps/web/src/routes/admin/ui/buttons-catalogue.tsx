@@ -69,7 +69,7 @@ export const BUTTONS_COLLECTION: Collection = {
       id: 'glass-button',
       name: 'GlassButton',
       status: 'preferred',
-      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
+      rule: 'A pill can show words or an icon with an accessible label. Use role colour for the illuminated main action and light for the passkey option. Set glow to false for a secondary coloured action. Use rim="tone" for the tone’s border and elevation, and labelStyle="body" for a body-text label. The compact-orb shape becomes round in short landscape. A toggle takes pressed (on is solid).',
       importLine: "import { GlassButton } from '../components/glass';",
       exports: ['GlassButton'],
       material: 'glass',
@@ -77,7 +77,10 @@ export const BUTTONS_COLLECTION: Collection = {
         <>
           <div className="ui-demo-row">
             <GlassButton>Edit</GlassButton>
-            <GlassButton tone="go">Play</GlassButton>
+            <GlassButton labelStyle="body">Mark opened</GlassButton>
+            <GlassButton tone="go" rim="tone">
+              Play
+            </GlassButton>
             <GlassButton tone="create">Create</GlassButton>
             <GlassButton tone="danger">Delete</GlassButton>
           </div>
@@ -90,7 +93,9 @@ export const BUTTONS_COLLECTION: Collection = {
             <GlassButton tone="glassy" accent="info">
               Glassy
             </GlassButton>
-            <GlassButton tone="ghost">Ghost</GlassButton>
+            <GlassButton tone="ghost" rim="tone">
+              Ghost
+            </GlassButton>
             <GlassButton tone="ghost" accent="danger">
               Remove
             </GlassButton>

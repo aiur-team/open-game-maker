@@ -1,21 +1,31 @@
+import { destroy, init } from '@noriginmedia/norigin-spatial-navigation';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
+import { createMemoryRouter, Link, MemoryRouter, Route, RouterProvider, Routes } from 'react-router';
 import { afterEach, expect, it, vi } from 'vitest';
 
+import { ApiError } from '../../lib/api/client';
+import { startGamepadPoller } from '../../lib/input';
 import { AdminLayout } from './AdminLayout';
 import { adminRequest } from './api';
 import { route } from './route';
 
 const directory = vi.hoisted(() => ({ failed: false }));
 
+const access = vi.hoisted(() => ({ error: undefined as Error | undefined }));
+
 vi.mock('./api', () => ({
   adminRequest: vi.fn(),
-  useAdminMe: () => ({
-    isPending: false,
-    isError: false,
-    data: { platformRole: 'admin', capability: 'creator', user: { email: 'admin@example.test' } },
-  }),
+  useAdminMe: (() => {
+    const data = { platformRole: 'admin', capability: 'creator', user: { email: 'admin@example.test' } };
+    return () => ({
+      isPending: false,
+      isError: Boolean(access.error),
+      isRefetchError: Boolean(access.error),
+      error: access.error,
+      data,
+    });
+  })(),
   useAllowedUsers: () => ({
     isError: directory.failed,
     data: {
@@ -29,7 +39,10 @@ vi.mock('./api', () => ({
   useAdminBudget: () => ({}),
   useAdminBuilds: () => ({ isPending: true }),
   useAdminSettings: () => ({ isPending: true }),
+  useAdminUnopenedMailCount: () => ({ data: 2, isError: false }),
 }));
+vi.mock('./AdminImport', () => ({ AdminImport: () => <h1>Import a game</h1> }));
+vi.mock('./AdminMail', () => ({ AdminMail: () => <h1>Outbox</h1> }));
 vi.mock('./test-state', () => ({ registerAdminTestApi: () => undefined }));
 
 afterEach(() => {
@@ -236,4 +249,134 @@ it('returns focus to the portrait invite after canceling removal across rotation
   expect(confirm).not.toBeInTheDocument();
   expect(screen.getByRole('textbox', { name: 'Email' })).toHaveValue('new@example.test');
   expect(screen.getByRole('button', { name: 'Back' })).toHaveFocus();
+});
+
+it('keeps an import draft during a temporary role check failure and hides it after a denial', () => {
+  function importRoute() {
+    return (
+      <MemoryRouter initialEntries={['/admin/import']}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route path="import" element={<input aria-label="Title" />} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  const { rerender } = render(importRoute());
+  const title = screen.getByRole('textbox', { name: 'Title' });
+  fireEvent.change(title, { target: { value: 'Draft title' } });
+  title.focus();
+
+  try {
+    access.error = new ApiError(503, {});
+    rerender(importRoute());
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('Draft title');
+    expect(title).toHaveFocus();
+
+    access.error = new ApiError(403, {});
+    rerender(importRoute());
+    expect(screen.getByText('Not allowed')).toBeVisible();
+    expect(title).not.toBeInTheDocument();
+
+    access.error = new Error('Request timed out');
+    rerender(importRoute());
+    expect(screen.queryByRole('textbox', { name: 'Title' })).not.toBeInTheDocument();
+
+    access.error = undefined;
+    rerender(importRoute());
+    expect(screen.getByRole('textbox', { name: 'Title' })).toHaveValue('');
+  } finally {
+    access.error = undefined;
+  }
+});
+
+it('lets an open outbox navigate between its list and detail during a temporary role check failure', () => {
+  function mailRoute() {
+    return (
+      <MemoryRouter initialEntries={['/admin/mail']}>
+        <Routes>
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route
+              path="mail"
+              element={
+                <>
+                  <Link to="/admin/mail/m_1">Read message</Link>
+                  <Link to="/admin/import">Import a game</Link>
+                </>
+              }
+            />
+            <Route path="mail/:messageId" element={<Link to="/admin/mail">Back to outbox</Link>} />
+            <Route path="import" element={<h1>Import form</h1>} />
+          </Route>
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  const { rerender } = render(mailRoute());
+
+  try {
+    access.error = new ApiError(503, {});
+    rerender(mailRoute());
+    fireEvent.click(screen.getByRole('link', { name: 'Read message' }));
+    fireEvent.click(screen.getByRole('link', { name: 'Back to outbox' }));
+    expect(screen.getByRole('link', { name: 'Read message' })).toBeVisible();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Import a game' }));
+    expect(screen.getByText('Not allowed')).toBeVisible();
+    expect(screen.queryByRole('heading', { name: 'Import form' })).not.toBeInTheDocument();
+  } finally {
+    access.error = undefined;
+  }
+});
+
+it('links to mail and repository imports below All agents on People', async () => {
+  const router = renderAdmin();
+  const tools = screen.getByRole('navigation', { name: 'Admin tools' });
+  expect(Array.from(tools.querySelectorAll('a'), (link) => link.getAttribute('href'))).toEqual([
+    '/all/activity',
+    '/admin/mail',
+    '/admin/import',
+  ]);
+  expect(screen.getAllByRole('link', { name: 'All agents' })).toHaveLength(1);
+  expect(screen.getByRole('link', { name: 'Mail, 2 unopened' })).toBeVisible();
+  fireEvent.click(screen.getByRole('link', { name: 'Import a game' }));
+  expect(router.state.location.pathname).toBe('/admin/import');
+  expect(await screen.findByRole('heading', { name: 'Import a game' })).toBeVisible();
+});
+
+it('moves controller focus into Admin tools and activates the focused link', async () => {
+  renderAdmin();
+
+  let frame: FrameRequestCallback;
+  const buttons = Array.from({ length: 17 }, () => ({ pressed: false, value: 0 }));
+  const pad = { index: 0, axes: [0, 0], buttons };
+  vi.stubGlobal('navigator', { getGamepads: () => [pad] });
+  vi.stubGlobal('requestAnimationFrame', (callback: FrameRequestCallback) => {
+    frame = callback;
+    return 1;
+  });
+  vi.stubGlobal('cancelAnimationFrame', vi.fn());
+  init({ shouldFocusDOMNode: true });
+  const stop = startGamepadPoller();
+
+  try {
+    buttons[13]!.pressed = true;
+    act(() => frame(0));
+    expect(screen.getByRole('link', { name: 'All agents' })).toHaveFocus();
+
+    act(() => frame(410));
+    expect(screen.getByRole('link', { name: 'Mail, 2 unopened' })).toHaveFocus();
+
+    buttons[13]!.pressed = false;
+    buttons[0]!.pressed = true;
+    act(() => frame(420));
+    expect(await screen.findByRole('heading', { name: 'Outbox' })).toBeVisible();
+  } finally {
+    stop();
+    destroy();
+    vi.unstubAllGlobals();
+  }
 });
