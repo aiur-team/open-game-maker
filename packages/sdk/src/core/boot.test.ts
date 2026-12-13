@@ -437,6 +437,88 @@ describe('boot', () => {
     runtime.dispose();
   });
 
+  it.each([false, true])(
+    'keeps arena images out of saves after close (manual save slots: %s)',
+    async (manualSaveSlots) => {
+      const now = vi.spyOn(performance, 'now').mockReturnValue(1_000);
+      const bitmap = { width: 320, height: 180, close: vi.fn() } as unknown as ImageBitmap;
+      const screenshot = 'data:image/webp;base64,YWJj';
+      const snapshot = vi.spyOn(thumbnail, 'snapshotReportFrame').mockResolvedValue(bitmap);
+      vi.spyOn(thumbnail, 'thumbnailFromFrame').mockReturnValue(screenshot);
+      const capture = vi.fn(() => screenshot);
+      const createCache = thumbnail.createSaveThumbnailCache;
+      vi.spyOn(thumbnail, 'createSaveThumbnailCache').mockImplementation((options) =>
+        createCache({ ...options, capture }),
+      );
+      const { module } = createCounterGame();
+      const mount = module.mount;
+      module.manifest = {
+        ...module.manifest,
+        saves: true,
+        manualSaveSlots,
+        editorPanels: [{ id: 'arena', controls: [], arena: { enemies: [{ id: 'slime', label: 'Slime' }] } }],
+      };
+      module.mount = async (...args) => ({ ...(await mount(...args)), editorArena: vi.fn() });
+      const pending = boot(module, { hostOrigin: 'https://app.test', headless: true });
+      await vi.waitFor(() => expect(bridge.onMessage).toBeTypeOf('function'));
+      bridge.onMessage!(hello());
+      const runtime = (await pending) as RuntimeImpl<unknown, unknown>;
+      const sampled = manualSaveSlots ? capture : snapshot;
+
+      bridge.onMessage!(message('editor.arena', { phase: 'play', layout: [] }));
+      runtime.render();
+      await vi.waitFor(() => expect(sampled).toHaveBeenCalledOnce());
+      now.mockReturnValue(1_100);
+      bridge.onMessage!(message('editor.arena', { phase: 'close', layout: [] }));
+
+      const saved = message('save.capture', {});
+      bridge.onMessage!(saved);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          replyTo: saved.id,
+          payload: { save: runtime.instance.serialize() },
+        }),
+      );
+      runtime.hooks.advanceTime(17);
+      bridge.onMessage!(message('lifecycle.pause', {}));
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({ t: 'save.write', payload: { ...runtime.instance.serialize(), reason: 'pause' } }),
+      );
+      bridge.onMessage!(message('lifecycle.resume', {}));
+
+      if (!manualSaveSlots) {
+        const currentScreenshot = 'data:image/webp;base64,ZGVm';
+        vi.spyOn(thumbnail, 'captureSaveThumbnail').mockReturnValue(currentScreenshot);
+        now.mockReturnValue(1_200);
+        runtime.render();
+        const currentSave = message('save.capture', {});
+        bridge.onMessage!(currentSave);
+        expect(bridge.send).toHaveBeenCalledWith(
+          expect.objectContaining({
+            t: 'save.captured',
+            replyTo: currentSave.id,
+            payload: { save: { ...runtime.instance.serialize(), thumbnail: currentScreenshot } },
+          }),
+        );
+      }
+
+      now.mockReturnValue(7_000);
+      runtime.render();
+      await vi.waitFor(() => expect(sampled).toHaveBeenCalledTimes(2));
+      const nextSave = message('save.capture', {});
+      bridge.onMessage!(nextSave);
+      expect(bridge.send).toHaveBeenCalledWith(
+        expect.objectContaining({
+          t: 'save.captured',
+          replyTo: nextSave.id,
+          payload: { save: { ...runtime.instance.serialize(), thumbnail: screenshot } },
+        }),
+      );
+      runtime.dispose();
+    },
+  );
+
   it('answers a screenshot request even when no canvas is available', async () => {
     const { runtime } = await start({ helloBuild: 'published' });
     const request = message('report.capture', {});

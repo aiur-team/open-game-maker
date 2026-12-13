@@ -36,7 +36,7 @@ export function GlassDevPanelActions({
 type DevPanelProps = Partial<Omit<DevPanelActionsProps, 'revertDisabled'>> & {
   title: string;
   changed?: number;
-  children: ReactNode;
+  children: ReactNode | ((expanded: boolean) => ReactNode);
   saving?: boolean;
   error?: string;
   headerControls?: ReactNode;
@@ -46,6 +46,7 @@ type DevPanelProps = Partial<Omit<DevPanelActionsProps, 'revertDisabled'>> & {
   showCollapse?: boolean;
   className?: string;
   ref?: Ref<HTMLDivElement>;
+  onCollapse?(): void;
 };
 
 export function GlassDevPanel({
@@ -64,6 +65,7 @@ export function GlassDevPanel({
   saveDisabled,
   onRevert,
   onSave,
+  onCollapse,
   ...actions
 }: DevPanelProps) {
   const [open, setOpen] = useState(true);
@@ -95,7 +97,10 @@ export function GlassDevPanel({
               aria-label={expanded ? 'Collapse panel' : 'Expand panel'}
               aria-expanded={expanded}
               aria-controls={bodyId}
-              onClick={() => setOpen((previous) => !previous)}
+              onClick={() => {
+                if (expanded) onCollapse?.();
+                setOpen((previous) => !previous);
+              }}
             >
               <Chevron up={!expanded} />
             </GlassOrb>
@@ -104,7 +109,7 @@ export function GlassDevPanel({
         <div id={bodyId} className="ogm-dev-panel-content" hidden={!expanded}>
           <div className="ogm-dev-panel-body">
             {error && <p role="alert">{error}</p>}
-            {children}
+            {typeof children === 'function' ? children(expanded) : children}
           </div>
           {footer != null ? (
             <footer className="ogm-dev-panel-actions">{footer}</footer>
@@ -149,17 +154,21 @@ export function GlassDevControlGroup({
   label,
   children,
   showChevron = true,
+  showLabel = true,
 }: {
   label: string;
   children: ReactNode;
   showChevron?: boolean;
+  showLabel?: boolean;
 }) {
   return (
     <section className="ogm-dev-control-group" aria-label={label}>
-      <h3>
-        {label}
-        {showChevron && <Chevron size={16} />}
-      </h3>
+      {showLabel ? (
+        <h3>
+          {label}
+          {showChevron && <Chevron size={16} />}
+        </h3>
+      ) : null}
       {children}
     </section>
   );

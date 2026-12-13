@@ -491,3 +491,61 @@ it('compares scenery depth with the baseline pose while keeping the raw reset va
     expect.objectContaining({ baseValues: { [`scenery.depth@${entity.id}`]: undefined } }),
   ]);
 });
+
+it('closes the active arena when collapsed, hidden by the game, or made read-only', () => {
+  const close = vi.fn();
+  const arena = {
+    selected: 'slime',
+    layout: [],
+    active: true,
+    playing: false,
+    pending: 0,
+    available: true,
+    recoveryRequired: false,
+    select: vi.fn(),
+    remove: vi.fn(),
+    play: vi.fn(),
+    reset: vi.fn(),
+    close,
+    place: vi.fn(),
+  };
+  const props = {
+    panels: [
+      {
+        id: 'arena' as const,
+        controls: [],
+        arena: { enemies: [{ id: 'slime', label: 'Slime' }] },
+        actions: [{ id: 'toggle-ai', label: 'Toggle Enemy AI', group: 'Enemies' }],
+      },
+    ],
+    controls: [],
+    doc: { schemaVersion: 1, globals: {}, entities: {} },
+    shipped: { schemaVersion: 1, globals: {}, entities: {} },
+    selectedIds: [],
+    readOnly: false,
+    onCommand: vi.fn(),
+    onAction: vi.fn(),
+    onRevert: vi.fn(),
+    onSave: vi.fn(),
+    arena,
+  };
+  const view = render(<DevPanelHost {...props} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Arena' }));
+  expect(screen.getByRole('button', { name: 'Slime' })).toBeVisible();
+  fireEvent.click(screen.getByRole('button', { name: 'Toggle Enemy AI' }));
+  expect(props.onAction).toHaveBeenCalledWith('toggle-ai');
+  fireEvent.click(screen.getByRole('button', { name: 'Collapse panel' }));
+  expect(close).toHaveBeenCalledExactlyOnceWith();
+  expect(screen.queryByRole('button', { name: 'Slime' })).not.toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Expand panel' }));
+  expect(close).toHaveBeenCalledExactlyOnceWith();
+  close.mockClear();
+  view.rerender(<DevPanelHost {...props} panelState={{ arena: { visible: false } }} />);
+  expect(close).toHaveBeenCalled();
+  close.mockClear();
+  view.rerender(<DevPanelHost {...props} readOnly />);
+  expect(close).toHaveBeenCalled();
+  close.mockClear();
+  view.rerender(<DevPanelHost {...props} readOnly arena={{ ...arena, recoveryRequired: true }} />);
+  expect(close).not.toHaveBeenCalled();
+});

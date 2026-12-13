@@ -398,16 +398,14 @@ export class TouchOverlay {
       nub.style.transform = `translate(${x}px, ${y}px)`;
       this.emit();
     };
-    /* One thumb owns a floating stick; a second finger in its wide zone must not take it over. */
-    if (zone)
-      this.buttonResets.push(() => {
-        pointerId = undefined;
-        if (tapTimer) clearTimeout(tapTimer);
-        tapTimer = undefined;
-        endHold();
-        nub.style.transform = '';
-        rest();
-      });
+    this.buttonResets.push(() => {
+      pointerId = undefined;
+      if (tapTimer) clearTimeout(tapTimer);
+      tapTimer = undefined;
+      endHold();
+      nub.style.transform = '';
+      if (zone) rest();
+    });
     const start = (event: PointerEvent, target: HTMLElement) => {
       if (!this.shown(stick) || (zone && pointerId !== undefined)) return;
       pointerId = event.pointerId;

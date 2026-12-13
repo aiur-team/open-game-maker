@@ -1,18 +1,23 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import type { ControlDecl, DesignDoc, EditorCommand, GameManifest } from '@ogm/contracts/browser';
+import { Icon } from '../../components/Icon';
+import { GlassOrb } from '../../components/glass';
 import {
   GlassDevAction,
   GlassDevControlGroup,
   GlassEditorPick,
   GlassEditorPicks,
 } from '../../components/glass/GlassDevPanel';
+import { FocusZone } from '../../lib/input';
+import { ArenaPanel, useArenaButtonFocus, type ArenaControls } from './arena';
 import { ArenaPalette, isPaletteAction, useArenaLandscape } from './ArenaPalette';
+import { DevPanel } from './DevPanel';
+import { DevPanelControl, DevPanelControls } from './DevPanelControls';
+import { EDITOR_FOCUS_ZONES } from './focus';
 import { Hd2dDetails, type LightingPanelOptions } from './hd2d/Hd2dPanel';
 import { useHd2dDraft } from './hd2d/useHd2dDraft';
 import { changedVisuals } from './hd2d/visuals-controls';
 import { VisualsControls } from './hd2d/VisualsControls';
-import { DevPanel } from './DevPanel';
-import { DevPanelControl, DevPanelControls } from './DevPanelControls';
 import { SplitCompare } from './SplitCompare';
 import { usePanelCompare } from './usePanelCompare';
 import { usePanelNavigation } from './panel-navigation';
@@ -46,6 +51,7 @@ type Props = {
   onCommand(command: EditorCommand): void;
   onInstanceCount?(change: InstanceCountChange): Promise<PlacementResult>;
   onAction(id: string): void;
+  arena?: ArenaControls;
   onRevert(changes: readonly PanelChange[]): void;
   onSave(changes: readonly PanelChange[]): void;
   panelState?: Readonly<Record<string, { visible: boolean; values?: Record<string, unknown> }>>;
@@ -64,6 +70,11 @@ const labels: Record<Panel['id'], string> = {
 };
 const order: Panel['id'][] = ['map', 'arena', 'visuals', 'characters', 'tuning', 'audio'];
 
+function ArenaPick({ focusable, ...props }: ComponentProps<typeof GlassEditorPick> & { focusable: boolean }) {
+  const focus = useArenaButtonFocus(focusable, true);
+  return <GlassEditorPick {...props} {...focus} />;
+}
+
 export function DevPanelHost({
   panels,
   palette = [],
@@ -81,6 +92,7 @@ export function DevPanelHost({
   onCommand,
   onInstanceCount,
   onAction,
+  arena,
   onRevert,
   onSave,
   panelState = {},
@@ -93,6 +105,9 @@ export function DevPanelHost({
     lighting,
     compareRoot && captureLook ? { root: compareRoot, capture: captureLook } : undefined,
   );
+  const arenaRef = useRef(arena);
+  arenaRef.current = arena;
+  useEffect(() => () => arenaRef.current?.close(), []);
   const available = order.flatMap((id) => {
     if (panelState[id]?.visible === false) return [];
     const panel = panels.find((candidate) => candidate.id === id);
@@ -100,10 +115,17 @@ export function DevPanelHost({
     return id === 'visuals' && runtimeLighting ? [{ id, controls: [] }] : [];
   });
   const [selected, setSelected] = useState<Panel['id']>();
+  const [railOpen, setRailOpen] = useState(true);
   useEffect(() => {
-    if (selected && !available.some((candidate) => candidate.id === selected)) setSelected(undefined);
-  }, [available, selected]);
+    const arenaObscured = selected === 'arena' && (navigation.mapOpen || navigation.chatOpen);
+    if (selected && (arenaObscured || !available.some((candidate) => candidate.id === selected))) {
+      if (selected === 'arena') arena?.close(readOnly);
+      setSelected(undefined);
+    }
+    if (readOnly && !arena?.recoveryRequired) arena?.close(true);
+  }, [available, selected, readOnly, arena, navigation.mapOpen, navigation.chatOpen]);
   const panel = navigation.mapOpen || navigation.chatOpen ? undefined : available.find(({ id }) => id === selected);
+  const managedArena = panel?.id === 'arena' ? panel.arena : undefined;
   const visuals = panel?.id === 'visuals' ? runtimeLighting : undefined;
   const panelRef = useRef<HTMLDivElement>(null);
   const selectedEntity = selectedIds.map((id) => doc.entities[id]).find((entity) => entity !== undefined);
@@ -206,7 +228,7 @@ export function DevPanelHost({
   for (const action of panel?.actions ?? []) {
     if (seenActions.has(action.id)) continue;
     seenActions.add(action.id);
-    if (panel?.id === 'arena' && isPaletteAction(action)) {
+    if (panel?.id === 'arena' && !(managedArena && arena) && isPaletteAction(action)) {
       paletteActions.push(action);
     } else {
       const group = action.group || 'Actions';
@@ -261,35 +283,59 @@ export function DevPanelHost({
       onAction={onAction}
     />
   );
-  return (
-    <div className="dev-panel-host">
+  const content = (
+    <>
       <GlassEditorPicks className="dev-panel-picks">
-        {available.map(({ id }) => (
-          <GlassEditorPick
-            key={id}
-            id={id}
-            selected={id === 'map' ? navigation.mapOpen : id === panel?.id}
-            onClick={() => {
+        <GlassOrb
+          aria-label={railOpen ? 'Minimize editor panels' : 'Show editor panels'}
+          aria-expanded={railOpen}
+          onClick={() => {
+            setRailOpen(!railOpen);
+            if (railOpen) {
+              arena?.close();
+              setSelected(undefined);
+              navigation.closeMap();
               navigation.closeChat();
-              if (id === 'map') {
-                setSelected(undefined);
-                navigation.map();
-              } else {
-                navigation.closeMap();
-                setSelected(id === panel?.id ? undefined : id);
-              }
+            }
+          }}
+        >
+          <Icon name={railOpen ? 'caretLeft' : 'caretRight'} />
+        </GlassOrb>
+        {railOpen &&
+          available.map(({ id, arena: arenaDeclaration }) => {
+            const pick = {
+              id,
+              selected: id === 'map' ? navigation.mapOpen : id === panel?.id,
+              onClick: () => {
+                if (id !== 'arena' || selected === 'arena') arena?.close();
+                navigation.closeChat();
+                if (id === 'map') {
+                  setSelected(undefined);
+                  navigation.map();
+                } else {
+                  navigation.closeMap();
+                  setSelected(id === panel?.id ? undefined : id);
+                }
+              },
+            };
+            return id === 'arena' && arenaDeclaration && arena ? (
+              <ArenaPick key={id} {...pick} focusable={!arena.focusSuspended} />
+            ) : (
+              <GlassEditorPick key={id} {...pick} />
+            );
+          })}
+        {railOpen && (
+          <GlassEditorPick
+            id="chat"
+            selected={navigation.chatOpen}
+            onClick={() => {
+              arena?.close();
+              setSelected(undefined);
+              navigation.closeMap();
+              navigation.chat();
             }}
           />
-        ))}
-        <GlassEditorPick
-          id="chat"
-          selected={navigation.chatOpen}
-          onClick={() => {
-            setSelected(undefined);
-            navigation.closeMap();
-            navigation.chat();
-          }}
-        />
+        )}
       </GlassEditorPicks>
       {details}
       {panel && (
@@ -299,6 +345,7 @@ export function DevPanelHost({
           title={labels[panel.id]}
           layout={panel.id === 'arena' || panel.id === 'visuals' ? panel.id : undefined}
           showCollapse={panel.id !== 'visuals' && !(panel.id === 'arena' && arenaLandscape)}
+          onCollapse={managedArena ? arena?.close : undefined}
           changed={changed.length + visualChanges}
           saving={busy}
           saveDisabled={saveDisabled || (!!visualChanges && !lighting?.onSave)}
@@ -314,36 +361,54 @@ export function DevPanelHost({
           compare={savedLook && compareRoot ? { on: split, onChange: setSplit } : undefined}
           sideControls={arenaLandscape ? arenaPalette : undefined}
         >
-          <fieldset className="dev-panel-fields" disabled={busy}>
-            {!arenaLandscape && arenaPalette}
-            {visuals && <VisualsControls lighting={visuals} />}
-            <DevPanelControls
-              contexts={
-                arenaPalette
-                  ? contexts.filter((context) => context !== enemyAi && !arenaChoices.includes(context))
-                  : contexts
-              }
-              {...controlActions}
-              layout={panel.id === 'arena' ? 'arena' : undefined}
-            />
-          </fieldset>
-          {[...actionGroups].map(([group, actions]) => (
-            <GlassDevControlGroup label={group} key={group} showChevron={panel.id !== 'arena'}>
-              <div className="dev-panel-action-row">
-                {actions.map((action) => (
-                  <GlassDevAction key={action.id} disabled={readOnly} onClick={() => onAction(action.id)}>
-                    {action.label}
-                  </GlassDevAction>
-                ))}
-              </div>
-            </GlassDevControlGroup>
-          ))}
+          {(expanded) => (
+            <>
+              <fieldset className="dev-panel-fields" disabled={busy}>
+                {!arenaLandscape && arenaPalette}
+                {visuals && <VisualsControls lighting={visuals} />}
+                <DevPanelControls
+                  contexts={
+                    arenaPalette
+                      ? contexts.filter((context) => context !== enemyAi && !arenaChoices.includes(context))
+                      : contexts
+                  }
+                  {...controlActions}
+                  layout={panel.id === 'arena' ? 'arena' : undefined}
+                />
+              </fieldset>
+              {managedArena && arena ? (
+                <ArenaPanel
+                  enemies={managedArena.enemies}
+                  arena={arena}
+                  disabled={!expanded || readOnly || Boolean(arena.focusSuspended)}
+                />
+              ) : null}
+              {[...actionGroups].map(([group, actions]) => (
+                <GlassDevControlGroup label={group} key={group} showChevron={panel.id !== 'arena'}>
+                  <div className="dev-panel-action-row">
+                    {actions.map((action) => (
+                      <GlassDevAction key={action.id} disabled={readOnly} onClick={() => onAction(action.id)}>
+                        {action.label}
+                      </GlassDevAction>
+                    ))}
+                  </div>
+                </GlassDevControlGroup>
+              ))}
+            </>
+          )}
         </DevPanel>
       )}
       {split && unsaved && savedLook && compareRoot ? (
         <SplitCompare before={savedLook} root={compareRoot} panelRef={panelRef} />
       ) : null}
-    </div>
+    </>
+  );
+  return arena && panels.some((candidate) => candidate.id === 'arena' && candidate.arena) ? (
+    <FocusZone id={EDITOR_FOCUS_ZONES.arena} className="dev-panel-host" focusable={!arena.focusSuspended}>
+      {content}
+    </FocusZone>
+  ) : (
+    <div className="dev-panel-host">{content}</div>
   );
 }
 
