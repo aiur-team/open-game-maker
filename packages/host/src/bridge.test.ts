@@ -18,7 +18,7 @@ const hello: Extract<HostToGame, { t: 'hello' }>['payload'] = {
 
 const liveHandshakes = join(process.cwd(), '../contracts/fixtures/live-builds/bridge');
 
-function ready(id = 'ready-1'): Envelope<'ready', unknown> {
+function ready(id = 'ready-1', portable?: unknown): Envelope<'ready', unknown> {
   return {
     v: 1,
     id,
@@ -39,6 +39,7 @@ function ready(id = 'ready-1'): Envelope<'ready', unknown> {
         gizmos: {},
         saves: false,
         overrides: { aliases: {}, retired: [] },
+        ...(portable === undefined ? {} : { portable }),
       },
       marks: [['boot', 1]],
     },
@@ -48,7 +49,7 @@ function ready(id = 'ready-1'): Envelope<'ready', unknown> {
 function harness(
   role: () => 'owner' | 'editor' | 'player' | 'watcher',
   options: Partial<
-    Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'ownedData' | 'readyTimeoutMs'>
+    Pick<HostBridgeOptions, 'monitorIntervalMs' | 'now' | 'onFatal' | 'onTextEntry' | 'ownedData' | 'readyTimeoutMs'>
   > = {},
   captureUnavailable = false,
   captureResponse?: unknown,
@@ -85,6 +86,14 @@ function harness(
               }
             : { ...(captureResponse as object), replyTo: message.id }
         ) as R;
+      if (message.t === 'lifecycle.suspend')
+        return (captureResponse ?? {
+          v: 1,
+          id: 'suspend-1',
+          t: 'lifecycle.suspend.ack',
+          payload: {},
+          replyTo: message.id,
+        }) as R;
       if (message.t === 'report.capture')
         return {
           v: 1,
@@ -161,7 +170,109 @@ function harness(
 
 afterEach(() => vi.useRealTimers());
 
+it('replies to a startup text-entry request immediately and resumes waiting for ready', () => {
+  vi.useFakeTimers();
+  const onTextEntry = vi.fn<NonNullable<HostBridgeOptions['onTextEntry']>>();
+  const onFatal = vi.fn();
+  const { bridge, inbound, sent } = harness(() => 'owner', { onTextEntry, onFatal, readyTimeoutMs: 10 });
+  const pause = vi.fn();
+  bridge.on('host.pause', pause);
+  const request = { v: 1, id: 'name', t: 'host.textEntry.open', payload: { kind: 'name', maxLength: 12 } };
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledWith({ kind: 'name', maxLength: 12 }, expect.any(Function));
+  inbound({ v: 1, id: 'pause-during-entry', t: 'host.pause', payload: {} });
+  expect(pause).not.toHaveBeenCalled();
+
+  vi.advanceTimersByTime(60_000);
+  expect(onFatal).not.toHaveBeenCalled();
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledOnce();
+  onTextEntry.mock.calls[0]![1]('KEV');
+  inbound(request);
+  expect(onTextEntry).toHaveBeenCalledOnce();
+  const replies = sent.filter((envelope) => envelope.t === 'host.textEntry.result');
+  const result = expect.objectContaining({ replyTo: 'name', payload: { value: 'KEV' } });
+  expect(replies).toEqual([result, result]);
+  inbound({ v: 1, id: 'pause-after-entry', t: 'host.pause', payload: {} });
+  expect(pause).toHaveBeenCalledOnce();
+
+  vi.advanceTimersByTime(10);
+  expect(onFatal).toHaveBeenCalledWith(expect.objectContaining({ code: 'ready-timeout' }));
+  bridge.close();
+});
+
 describe('HostBridge', () => {
+  it.each([false, true])(
+    'drops reserved Start and keeps valid pad bindings with private play %s',
+    async (ownedData) => {
+      const { bridge, inbound, validator } = harness(() => 'owner', { ownedData });
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+      };
+      try {
+        const message = validator(ready('valid', portable));
+        expect(message).not.toBeNull();
+        expect(error).not.toHaveBeenCalled();
+        inbound(message);
+        const { manifest } = await bridge.whenReady;
+        expect(manifest.portable).toHaveProperty('pad', { jump: 'select' });
+        inbound(validator(ready('duplicate', portable)));
+        expect(error).toHaveBeenCalledExactlyOnceWith(
+          ownedData
+            ? 'Ignoring portable.pad actions bound to reserved start'
+            : 'Ignoring portable.pad actions ["pause"] bound to reserved start',
+        );
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
+
+  it.each([{ pad: { jump: 'unknown', pause: 'start' } }, { pad: { jump: 'select', '': 'start' } }, { standard: 2 }])(
+    'keeps READY compatible when the portable block with Start is unsupported (%o)',
+    async (override) => {
+      const { bridge, inbound, validator } = harness(() => 'owner');
+      const error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+      const portable = {
+        standard: 1,
+        targets: ['web'],
+        requires: [],
+        render: { default: { api: 'canvas2d', fit: 'responsive' } },
+        pad: { jump: 'select', pause: 'start' },
+        ...override,
+      };
+      try {
+        const message = validator(ready('unsupported', portable));
+        expect(message).not.toBeNull();
+        inbound(message);
+        expect((await bridge.whenReady).manifest.portable).toBeUndefined();
+        expect(error).not.toHaveBeenCalled();
+      } finally {
+        bridge.close();
+        error.mockRestore();
+      }
+    },
+  );
+
+  it('correlates design acknowledgments with the sent update', async () => {
+    const test = harness(() => 'owner');
+    const applied = vi.fn();
+    test.bridge.on('design.applied', applied);
+    test.inbound(ready());
+    await test.bridge.whenReady;
+    const id = test.bridge.sendTracked('design.apply', { rev: 3, doc: {}, patches: [] });
+    expect(id).toBe(test.sent[0]?.id);
+    test.inbound({ v: 1, id: 'reply', replyTo: id, t: 'design.applied', payload: { rev: 3, result: 'live' } });
+    expect(applied).toHaveBeenCalledWith({ rev: 3, result: 'live' }, id);
+    test.bridge.close();
+  });
+
   it('allows mutations only for owner and editor roles', () => {
     expect(canApply('owner')).toBe(true);
     expect(canApply('editor')).toBe(true);
@@ -396,6 +507,36 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
+  it('waits for the matching suspend acknowledgement within the portable flush budget', async () => {
+    const { bridge, inbound, requests, requestTimeouts } = harness(() => 'player');
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).resolves.toBeUndefined();
+      expect(requests.at(-1)).toMatchObject({ t: 'lifecycle.suspend', payload: {} });
+      expect(requestTimeouts.at(-1)).toBe(250);
+    } finally {
+      bridge.close();
+    }
+  });
+
+  it('rejects an acknowledgement for a different suspend request', async () => {
+    const { bridge, inbound } = harness(() => 'player', {}, false, {
+      v: 1,
+      id: 'other-ack',
+      replyTo: 'another-request',
+      t: 'lifecycle.suspend.ack',
+      payload: {},
+    });
+    inbound(ready());
+    await bridge.whenReady;
+    try {
+      await expect(bridge.suspend()).rejects.toThrow('Suspend was not acknowledged');
+    } finally {
+      bridge.close();
+    }
+  });
+
   it('requests a screenshot from the running game', async () => {
     const { bridge, inbound, requests } = harness(() => 'player');
     inbound(ready());
@@ -414,6 +555,7 @@ describe('HostBridge', () => {
     await expect(bridge.captureReport()).resolves.toBeUndefined();
     await expect(bridge.captureStill(0)).resolves.toBeUndefined();
     await expect(bridge.request('test.renderGameToText', {})).rejects.toThrow();
+    expect(bridge.sendTracked('report.capture', {})).toBeUndefined();
     expect(bridge.send('report.capture', {})).toBe(false);
     expect(bridge.send('capture.still', { offsetMs: 0 })).toBe(false);
     expect(bridge.send('mode.set', { mode: 'edit' })).toBe(false);
@@ -438,6 +580,31 @@ describe('HostBridge', () => {
     bridge.close();
   });
 
+  it('fails private startup safely while a text-entry request is open', async () => {
+    const onTextEntry = vi.fn();
+    const onFatal = vi.fn();
+    const { bridge, inbound } = harness(() => 'player', { ownedData: true, onTextEntry, onFatal });
+    const onError = vi.fn();
+    bridge.onError(onError);
+    try {
+      inbound({ v: 1, id: 'name', t: 'host.textEntry.open', payload: { kind: 'name', maxLength: 12 } });
+      expect(onTextEntry).toHaveBeenCalledOnce();
+      inbound({
+        v: 1,
+        id: 'error-1',
+        t: 'error',
+        payload: { code: 'boot_failed', message: 'synthetic game error detail' },
+      });
+
+      const failure = { code: 'owned-data-frame', message: 'The game could not communicate with the app.' };
+      expect(onFatal).toHaveBeenCalledExactlyOnceWith(failure);
+      expect(onError).toHaveBeenCalledExactlyOnceWith(failure);
+      await expect(bridge.whenReady).rejects.toThrow('closed');
+    } finally {
+      bridge.close();
+    }
+  });
+
   it.each([false, true])('filters saved thumbnails only in private play (%s)', async (ownedData) => {
     const save = { saveSchemaVersion: 2, data: { room: 4 }, thumbnail: 'data:image/webp;base64,YWJj' };
     const { bridge, inbound } = harness(() => 'player', { ownedData }, false, {
@@ -449,11 +616,15 @@ describe('HostBridge', () => {
     inbound(ready());
     await bridge.whenReady;
     const onSave = vi.fn();
+    const onCapture = vi.fn();
     bridge.on('save.write', onSave);
+    bridge.on('save.captured', onCapture);
     inbound({ v: 1, id: 'write', t: 'save.write', payload: { ...save, reason: 'checkpoint' } });
+    inbound({ v: 1, id: 'captured', replyTo: 'capture-request', t: 'save.captured', payload: { save } });
 
     const expected = ownedData ? { saveSchemaVersion: 2, data: { room: 4 } } : save;
     expect(onSave).toHaveBeenCalledExactlyOnceWith({ ...expected, reason: 'checkpoint' });
+    expect(onCapture).toHaveBeenCalledExactlyOnceWith({ save: expected }, 'capture-request');
     await expect(bridge.captureSave()).resolves.toEqual(expected);
     bridge.close();
   });

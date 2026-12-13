@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, HTMLAttributes, ReactNode } from 'react';
+import type { ButtonHTMLAttributes, ComponentPropsWithRef, HTMLAttributes, ReactNode } from 'react';
 import { glassActivation } from './activation';
 import './glass.css';
 import './glass-review.css';
@@ -6,12 +6,12 @@ import './glass-review.css';
 const classes = (...items: (string | undefined | false)[]) => items.filter(Boolean).join(' ');
 type Accent = 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
 
-type OptionProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'children' | 'aria-pressed'> & {
+type OptionProps = Omit<ComponentPropsWithRef<'button'>, 'children' | 'aria-pressed'> & {
   label: string;
   icon: ReactNode;
-  selected: boolean;
+  selected?: boolean;
   accent: Accent;
-  material?: 'catalogue';
+  material?: 'catalogue' | 'device';
   glossy?: boolean;
   /** A marker the caller places over the tile, such as a suggestion badge. */
   badge?: ReactNode;

@@ -375,6 +375,8 @@ export function AiurComposer({
                     if (value.kind !== 'final') {
                       hadDictationText = Boolean(value.text.trim());
                       onPartial(value.text);
+                      // The vendor updates the textarea value without firing an input event.
+                      element.dispatchEvent(new Event('input'));
                       return;
                     }
                     cleanup();

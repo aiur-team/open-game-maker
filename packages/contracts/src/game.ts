@@ -5,9 +5,10 @@ import type { ActionFrame, ActionValue, ControlsLayout, Insets, TouchIcon, Vec3 
 import { controlSetSchema, MAX_PLAYERS, touchIconSchema, vec3Schema, viewIdSchema } from './input.js';
 import { netManifestSchema } from './net.js';
 import { ownedDataSchema } from './owned-data.js';
-import { portableManifestSchema } from './portable.js';
+import { portableManifestSchema, type TextEntryOptions } from './portable.js';
 
 export { ownedDataPathSchema, ownedDataSchema, type OwnedDataDeclaration } from './owned-data.js';
+export type { TextEntryOptions } from './portable.js';
 
 /* Manifest strings are rendered as text by consumers (A4 §4 rule 3); caps keep them bounded. */
 const title = z.string().min(1).max(80);
@@ -183,6 +184,13 @@ export const editorPanelSchema = z.looseObject({
   actions: z.array(editorActionSchema).max(100).optional(),
 });
 
+export const uiLibraryPathSchema = z
+  .string()
+  .max(1024)
+  .regex(/^ui-library\/(?!\.)[^/\\?#%\p{Cc}]+\.html$/u);
+
+export const GAME_BUILD_MAX_ARCHIVE_ENTRIES = 20_000;
+
 export const gameManifestSchema = z.looseObject({
   /** Omit for games that do not declare WebAssembly requirements. */
   wasmRuntime: wasmRuntimeSchema.optional(),
@@ -205,6 +213,8 @@ export const gameManifestSchema = z.looseObject({
     .string()
     .regex(/^media\/[a-zA-Z0-9_-]+\.(png|webp|svg)$/u)
     .optional(),
+  /** Build-relative entry for the game's component gallery, emitted from design/ui-library.json. */
+  uiLibrary: uiLibraryPathSchema.optional(),
   /** Artwork already contains the game title; no separate logo is needed. */
   logoInArt: z.boolean().optional(),
   menus: gameMenusSchema.optional(),
@@ -621,6 +631,8 @@ export interface HostApi {
    * has no sheet (`capabilities.has('host.runOptions')` is false).
    */
   runOptions?(options: { title: string; options: readonly string[] }): Promise<boolean>;
+  /** Open the host's text grid. Resolves with the accepted text, or null on cancellation. */
+  textEntry?: { open(options: TextEntryOptions): Promise<string | null> };
   /**
    * The host Back button. An open `createMenu` menu shows it without being asked, unless it is the `rootScreen`;
    * enable it for any other screen. Back runs these handlers while enabled, else the menu's `onBack`, else the game

@@ -29,12 +29,15 @@ import {
 import { loadSettings, saveSettings } from '../../features/editor/hud/settings';
 import { pushToast } from '../../lib/notify/slice';
 import { Icon } from '../../components/Icon';
+import { GlassMenuItem } from '../../components/glass';
 import { useOptionalGameMenu } from '../../app/GameMenu';
 import { CreditsList } from './CreditsList';
 import { getCredits } from './credits';
 import { loadBindings } from './control-bindings';
 import { MenuPanel } from '../../features/game-menu/family/MenuPanel';
 import { PlayRoot } from '../../features/game-menu/family/PlayRoot';
+import { moveMenuFocus } from '../../features/game-menu/family/menu-focus';
+import { DeckExportSheet } from '../../features/handheld-export/DeckExportSheet';
 import {
   AccessibilityPage,
   ControlsPage,
@@ -51,7 +54,7 @@ export type PlatformSaveApi = {
   write: SaveWrite;
 };
 
-type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug';
+type Page = 'pause' | 'more' | 'controls' | 'a11y' | 'options' | 'saves' | 'credits' | 'bug' | 'download';
 
 type PlatformHudProps = {
   build: 'draft' | 'published';
@@ -94,6 +97,7 @@ type PlatformHudProps = {
   onEdit?(): void;
   editDisabled?: boolean;
   playerOnly?: boolean;
+  hideDownload?: boolean;
   /** Receives the More page's container, where the studio menu shows the rest of the actions. */
   onMoreHost?(host: HTMLElement | null): void;
   /** Files a bug from the play menu; without it the menu offers none. */
@@ -175,6 +179,7 @@ export function PlatformHud({
   onEdit,
   editDisabled,
   playerOnly = false,
+  hideDownload = false,
   onMoreHost,
   onFileBug,
   captureBugStills,
@@ -324,8 +329,8 @@ export function PlatformHud({
   ]);
 
   useEffect(() => {
-    /* The bug page focuses its own text box. */
-    if (!visible || page === 'bug') return;
+    /* The bug and Download pages manage their own focus. */
+    if (!visible || page === 'bug' || page === 'download') return;
     const target = (page !== 'pause' ? backRef : resumeRef).current;
     if (!target) return;
     if (page !== 'pause') {
@@ -446,6 +451,12 @@ export function PlatformHud({
     }
   };
   const update = (patch: Partial<PlayerSettings>) => setSettings((current) => ({ ...current, ...patch }));
+  const openBug = onFileBug
+    ? () => {
+        setLog(bugLog?.() ?? '');
+        setPage('bug');
+      }
+    : undefined;
   const label = paused ? 'Paused' : 'Game menu';
   const pages: Array<{ page: Page; title: string; icon: string; color: string; shown: boolean }> = [
     { page: 'controls', title: 'Controls', icon: 'versus', color: 'var(--blue-b)', shown: true },
@@ -464,6 +475,13 @@ export function PlatformHud({
       color: 'var(--green-b)',
       shown: manualSaveSlots && savesAvailable && slots !== undefined,
     },
+    {
+      page: 'download',
+      title: 'Download',
+      icon: 'download',
+      color: 'var(--green-b)',
+      shown: build === 'published' && !!saveContext.buildId && !hideDownload,
+    },
     { page: 'credits', title: 'Credits', icon: 'credits', color: 'var(--yellow-b)', shown: true },
   ];
   const title = page === 'more' ? 'More' : pages.find((item) => item.page === page)?.title;
@@ -474,15 +492,18 @@ export function PlatformHud({
         <div className="mf-rows">
           {pages
             .filter((item) => item.shown)
-            .map((item) => (
-              <button key={item.page} type="button" className="mf-row" onClick={() => setPage(item.page)}>
-                <span className="mf-tint" style={{ '--k': item.color } as React.CSSProperties}>
-                  <Icon name={item.icon} />
-                </span>
-                <span className="mf-grow">{item.title}</span>
-                <Icon name="caretRight" />
-              </button>
-            ))}
+            .map((item) => {
+              const Row = item.page === 'download' ? GlassMenuItem : 'button';
+              return (
+                <Row key={item.page} type="button" className="mf-row" onClick={() => setPage(item.page)}>
+                  <span className="mf-tint" style={{ '--k': item.color } as React.CSSProperties}>
+                    <Icon name={item.icon} />
+                  </span>
+                  <span className="mf-grow">{item.title}</span>
+                  <Icon name="caretRight" />
+                </Row>
+              );
+            })}
         </div>
         {hasExtras ? <div ref={onMoreHost} className="pause-more-host" /> : null}
       </>
@@ -565,7 +586,7 @@ export function PlatformHud({
   return (
     <div className="platform-hud">
       {runSheet ? (
-        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed>
+        <div className="platform-pause-shade mf mf-shade" data-gm-overlay-allowed data-gamepad-escape-target>
           <MenuPanel
             className="platform-pause-dialog"
             label={runOptions.title}
@@ -589,10 +610,28 @@ export function PlatformHud({
           </MenuPanel>
         </div>
       ) : null}
-      {visible ? (
+      {visible && page === 'download' ? (
+        <div
+          className="platform-pause-shade ogm-glass-scrim deck-export-scrim"
+          data-gm-overlay-allowed
+          onMouseDown={(event) => {
+            if (event.target instanceof Element && !event.target.closest('button:not(:disabled), a[href]')) {
+              event.preventDefault();
+            }
+          }}
+        >
+          <DeckExportSheet
+            onBack={back}
+            onClose={onResume}
+            resumeDisabled={!!(resumeAt || resumeDisabled)}
+            onReport={openBug}
+          />
+        </div>
+      ) : visible ? (
         <div
           className="platform-pause-shade mf mf-shade"
           data-gm-overlay-allowed
+          data-gamepad-escape-target
           onPointerDown={(event) => {
             if (event.target === event.currentTarget && page === 'pause' && !resumeAt && !resumeDisabled) onResume();
           }}
@@ -605,6 +644,7 @@ export function PlatformHud({
             backRef={backRef}
             bare={page === 'bug'}
             onKeyDown={(event) => {
+              if (page === 'pause' || page === 'more') moveMenuFocus(event);
               if (event.key !== 'Escape' || event.defaultPrevented) return;
               event.preventDefault();
               if (page !== 'pause') back();
@@ -633,14 +673,7 @@ export function PlatformHud({
                 onRestart={onRestart}
                 onLeave={onLeave}
                 onEdit={playerOnly ? undefined : onEdit}
-                onBug={
-                  onFileBug
-                    ? () => {
-                        setLog(bugLog?.() ?? '');
-                        setPage('bug');
-                      }
-                    : undefined
-                }
+                onBug={openBug}
                 onMore={() => setPage('more')}
               />
             ) : (

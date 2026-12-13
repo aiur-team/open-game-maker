@@ -18,7 +18,7 @@ const classes = (...items: (string | undefined | false)[]) => items.filter(Boole
 
 type ButtonProps = ComponentPropsWithRef<'button'> & {
   tone?: Tone;
-  size?: Size;
+  size?: Size | 'sheet';
   block?: boolean;
   embedded?: boolean;
   accent?: 'go' | 'create' | 'warn' | 'info' | 'danger' | 'live';
@@ -137,11 +137,17 @@ export function GlassPane({ strong, tint, surface, className, ...props }: PanePr
 export function GlassSheet({
   className,
   placement = 'inset',
+  modalTitleId,
   ...props
-}: ComponentPropsWithRef<'div'> & { placement?: 'inset' | 'bottom' }) {
+}: ComponentPropsWithRef<'div'> & {
+  placement?: 'inset' | 'bottom';
+  /** Mark a sheet with its own keyboard navigation as modal, using the visible title. */
+  modalTitleId?: string;
+}) {
   return (
     <GlassPane
       {...props}
+      {...(modalTitleId ? { role: 'dialog', 'aria-modal': true, 'aria-labelledby': modalTitleId } : {})}
       strong
       className={classes('ogm-glass-sheet', placement === 'bottom' && 'ogm-bottom', className)}
     />
@@ -169,8 +175,23 @@ export function GlassStatus({ tone, emblem, size, className, ...props }: StatusP
   );
 }
 
-export function GlassRow({ className, size, ...props }: HTMLAttributes<HTMLDivElement> & { size?: 'sm' }) {
-  return <div {...props} className={classes('ogm-glass-row', size === 'sm' && 'ogm-row-sm', className)} />;
+export function GlassRow({
+  className,
+  size,
+  material,
+  ...props
+}: HTMLAttributes<HTMLDivElement> & { size?: 'sm'; material?: 'card' }) {
+  return (
+    <div
+      {...props}
+      className={classes(
+        'ogm-glass-row',
+        size === 'sm' && 'ogm-row-sm',
+        material === 'card' && 'ogm-row-card',
+        className,
+      )}
+    />
+  );
 }
 
 type SwitchProps = Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'role' | 'aria-checked' | 'onChange'> & {

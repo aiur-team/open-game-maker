@@ -13,6 +13,7 @@ import {
   revokeRoomAccess,
 } from '../src/rooms/rooms.js';
 import { hashOf } from '../src/invites/tokens.js';
+import { ensureMainBranch } from '../src/design/store.js';
 import { asUser, installUsers, makeApp, makeDeps, type TestUser } from './helpers.js';
 
 const now = '2026-11-01T00:00:00.000Z';
@@ -232,6 +233,76 @@ describe('room lifecycle service', () => {
     expect(rows.find((row) => row.id === 'room-2')).toMatchObject({ endedAt: null });
   });
 
+  it('hosts a fresh play room after the host forfeits, while the remaining players retain their room', async () => {
+    const deps = setup();
+    const relay = vi.fn<typeof fetch>().mockResolvedValueOnce(createdRoomResponse('editor-room'));
+    const pin = { gameId: 'g-1', branchId: 'branch-1', buildId: 'build-1' };
+    await createRoom(deps, owner, pin, nowMs, relay);
+
+    const play = { ...pin, initialPhase: 'playing' as const };
+    relay.mockResolvedValueOnce(createdRoomResponse('first-play'));
+    await expect(createRoom(deps, owner, play, nowMs, relay)).resolves.toMatchObject({ roomId: 'first-play' });
+    expect(JSON.parse(String(relay.mock.calls[1]?.[1]?.body))).toMatchObject({ initialPhase: 'playing' });
+
+    const options = await liveRoomOptions().json();
+    relay
+      .mockResolvedValueOnce(Response.json({ ...options, ownerCanRejoin: false }))
+      .mockResolvedValueOnce(createdRoomResponse('next-play'));
+    await expect(createRoom(deps, owner, play, nowMs + 1, relay)).resolves.toMatchObject({ roomId: 'next-play' });
+    expect(deps.db.select().from(schema.rooms).where(eq(schema.rooms.id, 'first-play')).get()?.endedAt).toBeNull();
+    relay.mockResolvedValueOnce(liveRoomOptions());
+    await expect(createRoom(deps, owner, play, nowMs + 1, relay)).resolves.toMatchObject({ roomId: 'next-play' });
+  });
+
+  it('uses the playable build for a play room and leaves explicit editing rooms available for drafts', async () => {
+    const deps = setup();
+    deps.config.artifactReleaseGate = false;
+    ensureMainBranch(deps.sqlite, 'g-1', { id: 'branch-1', now: new Date(now) });
+    deps.db
+      .insert(schema.builds)
+      .values({
+        id: 'published',
+        gameId: 'g-1',
+        branchId: 'branch-1',
+        gitSha: 'a'.repeat(40),
+        sdkVersion: '1.0.0',
+        saveSchemaVersion: 1,
+        achievementCatalogHash: 'b'.repeat(64),
+        status: 'tested',
+        artifact: 'present',
+        artifactPath: '/artifacts/published',
+        createdAt: now,
+      })
+      .run();
+    deps.db.update(schema.branches).set({ latestBuildId: 'published' }).run();
+    const relay = vi.fn<typeof fetch>().mockResolvedValueOnce(createdRoomResponse('draft-room'));
+    const draft = { gameId: 'g-1', branchId: 'branch-1', buildId: 'draft' };
+    await expect(createRoom(deps, owner, { ...draft, initialPhase: 'playing' }, nowMs, relay)).rejects.toMatchObject({
+      status: 409,
+      code: 'room_build_unavailable',
+    });
+    expect(relay).not.toHaveBeenCalled();
+    await expect(createRoom(deps, owner, { ...draft, initialPhase: 'editing' }, nowMs, relay)).resolves.toMatchObject({
+      roomId: 'draft-room',
+      initialPhase: 'editing',
+    });
+  });
+
+  it('creates a matching SDK room after a shell room chose different play options', async () => {
+    const deps = setup();
+    const relay = vi.fn<typeof fetch>().mockResolvedValueOnce(createdRoomResponse('shell-room'));
+    const pin = { gameId: 'g-1', branchId: 'branch-1', buildId: 'build-1', initialPhase: 'playing' as const };
+    await createRoom(deps, owner, pin, nowMs, relay);
+
+    relay.mockResolvedValueOnce(liveRoomOptions()).mockResolvedValueOnce(createdRoomResponse('sdk-room'));
+    const requested = { ...pin, rulesetHash: 'sdk-rules', requireMatch: true };
+    await expect(createRoom(deps, owner, requested, nowMs, relay)).resolves.toMatchObject({ roomId: 'sdk-room' });
+
+    relay.mockResolvedValueOnce(liveRoomOptions('sdk-rules'));
+    await expect(createRoom(deps, owner, requested, nowMs, relay)).resolves.toMatchObject({ roomId: 'sdk-room' });
+    expect(deps.db.select().from(schema.rooms).where(eq(schema.rooms.id, 'shell-room')).get()?.endedAt).toBeNull();
+  });
+
   it('lets any family player host their own room, invite, and get an owner grant only for it', async () => {
     /* Kevin, 2026-12-09: "any player can host and any other player can join". */
     const deps = setup();
@@ -444,6 +515,32 @@ describe('room lifecycle service', () => {
     });
   });
 
+  it('shares the daily mint limit across room links while reusing an existing share at the limit', async () => {
+    const deps = setup();
+    deps.db
+      .insert(schema.rooms)
+      .values(
+        ['room-1', 'room-2'].map((id) => ({
+          id,
+          gameId: 'g-1',
+          branchId: 'branch-1',
+          buildId: 'build-1',
+          ownerId: owner.userId,
+          createdAt: now,
+        })),
+      )
+      .run();
+    const existing = await createRoomInvitation(deps, owner, 'room-1', {}, nowMs);
+    for (let invite = 0; invite < 9; invite += 1) {
+      await createRoomInvitation(deps, owner, 'room-1', { email: member.email }, nowMs);
+    }
+    await expect(createRoomInvitation(deps, owner, 'room-1', {}, nowMs)).resolves.toEqual(existing);
+    await expect(createRoomInvitation(deps, owner, 'room-2', {}, nowMs)).rejects.toMatchObject({
+      status: 429,
+      code: 'invite_rate_limited',
+    });
+  });
+
   it('refreshes grants, revokes access downstream-first, and records room end callbacks idempotently', async () => {
     const deps = setup();
     deps.db
@@ -566,8 +663,9 @@ describe('room lifecycle service', () => {
         headers: { ...asUser(owner.userId), 'content-type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const invite = (await inviteResponse.json()) as { url: string };
+      const invite = (await inviteResponse.json()) as { url: string; code: string };
       expect(inviteResponse.headers.get('cache-control')).toBe('no-store');
+      expect(invite.code).toMatch(/^\d{4}$/);
       const token = invite.url.split('/').at(-1) ?? '';
 
       for (const query of [
@@ -587,6 +685,14 @@ describe('room lifecycle service', () => {
       expect(joined.status).toBe(200);
       expect(joined.headers.get('cache-control')).toBe('no-store');
       expect(await joined.json()).toMatchObject({ roomId: 'room-1', grant: expect.any(String) });
+
+      const byCode = await app.request(`/api/v1/join/${invite.code}`, { headers: asUser(other.userId) });
+      expect(byCode.status).toBe(200);
+      expect(await byCode.json()).toMatchObject({ roomId: 'room-1', grant: expect.any(String) });
+      expect(await createRoomInvitation(deps, owner, 'room-1', {})).toEqual(invite);
+
+      const byLinkAgain = await app.request(`/api/v1/join/${token}`, { headers: asUser(friend.userId) });
+      expect(byLinkAgain.status).toBe(200);
 
       const refreshed = await app.request('/api/v1/rooms/room-1/grant', {
         headers: asUser(member.userId),
@@ -617,6 +723,17 @@ describe('room lifecycle service', () => {
     const throttled = await app.request('/api/v1/join/unknown-10', { headers });
     expect(throttled.status).toBe(429);
     expect(await throttled.json()).toEqual({ error: 'rate_limited' });
+  });
+
+  it('rate-limits code lookup per account across IP changes', async () => {
+    const deps = setup();
+    const { app } = await makeApp(deps);
+    const joinByCode = (attempt: number) =>
+      app.request('/api/v1/join/0123', {
+        headers: { ...asUser(member.userId), 'x-forwarded-for': `198.51.100.${attempt + 1}` },
+      });
+    for (let attempt = 0; attempt < 10; attempt += 1) expect((await joinByCode(attempt)).status).toBe(410);
+    expect((await joinByCode(10)).status).toBe(429);
   });
 
   it('mounts owner invite/revoke routes and authenticates the room-ended callback separately', async () => {

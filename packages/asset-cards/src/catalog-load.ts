@@ -19,6 +19,7 @@ import { loadCatalogLinks } from './catalog-links.js';
 import { recoverCatalogCards } from './catalog-recover.js';
 import { indexUncardedPacks } from './catalog-uncarded.js';
 import { packOf } from './families.js';
+import { readToolsPack, TOOLS_PACK } from './tools-pack.js';
 import type { CardIndex } from './types.js';
 import { NO_USAGE, readUsedIn, usedInByAsset } from './used-in.js';
 
@@ -78,6 +79,10 @@ async function readProjection(
     }),
   ]);
   const parsed = catalogueSchema.parse(JSON.parse(raw));
+  if (!parsed.packs.some((pack) => pack.id === TOOLS_PACK)) {
+    const tools = await readToolsPack(root);
+    if (tools) parsed.packs.push(tools);
+  }
   if (thumbnailPacks) {
     // Intake can finish before catalog.json has been republished.
     const packs = new Map(parsed.packs.map((pack) => [pack.id, pack]));

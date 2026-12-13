@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { mountTextEntry } from '@gm/host';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { Icon } from '../../../components/Icon';
 import { Pill } from '../../../components/Pill';
@@ -13,6 +14,7 @@ import {
   GlassAssetChip,
   GlassButton,
   GlassChatMessage,
+  GlassComposerCost,
   GlassCheckbox,
   GlassChoice,
   GlassCover,
@@ -246,6 +248,27 @@ function OptionDemo() {
   );
 }
 
+function TextEntryDemo() {
+  const container = useRef<HTMLDivElement>(null);
+  const session = useRef<ReturnType<typeof mountTextEntry>>(null);
+  useEffect(() => () => session.current?.dispose(), []);
+
+  return (
+    <div ref={container}>
+      <GlassButton
+        onClick={() => {
+          if (!container.current || session.current) return;
+          session.current = mountTextEntry(container.current, { kind: 'initials', maxLength: 3, initial: 'KE' }, () => {
+            session.current = null;
+          });
+        }}
+      >
+        Open text entry
+      </GlassButton>
+    </div>
+  );
+}
+
 function ChoiceDemo() {
   const [picked, setPicked] = useState('A');
   return (
@@ -350,6 +373,7 @@ export const COLLECTIONS: Collection[] = [
             <Row>
               <GlassButton size="sm">Small</GlassButton>
               <GlassButton size="lg">Large</GlassButton>
+              <GlassButton size="sheet">Sheet</GlassButton>
               <GlassButton disabled>Disabled</GlassButton>
             </Row>
             <Row>
@@ -430,11 +454,26 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-option',
         name: 'GlassOption',
         status: 'use',
-        rule: 'A pick among a few named options with an icon (New Game style, genre).',
+        rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices.',
         importLine: lib('GlassOption'),
         exports: ['GlassOption'],
         material: 'glass',
-        demo: () => <OptionDemo />,
+        demo: () => (
+          <div className="ui-demo-stack">
+            <OptionDemo />
+            <Row>
+              <GlassOption label="Steam Deck" icon={<Icon name="versus" />} accent="go" material="device" />
+              <GlassOption
+                label="Other handhelds"
+                icon={<Icon name="versus" />}
+                accent="go"
+                material="device"
+                aria-disabled="true"
+                badge={<GlassStatus tone="wait">Soon</GlassStatus>}
+              />
+            </Row>
+          </div>
+        ),
       },
       {
         id: 'glass-choice',
@@ -574,7 +613,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-sheet',
         name: 'GlassSheet',
         status: 'preferred',
-        rule: 'Non-blocking panel; placement="bottom" for phone trays.',
+        rule: 'Inset panel or phone tray (placement="bottom"). Supply modalTitleId when the sheet manages its own modal keyboard navigation.',
         importLine: lib('GlassSheet'),
         exports: ['GlassSheet'],
         material: 'glass',
@@ -650,6 +689,16 @@ export const COLLECTIONS: Collection[] = [
         exports: ['GlassTextarea'],
         material: 'glass',
         demo: () => <GlassTextarea aria-label="Notes" rows={3} placeholder="Notes" />,
+      },
+      {
+        id: 'handheld-text-entry',
+        name: 'Handheld text entry',
+        status: 'use',
+        rule: 'Host-owned entry for initials, names and codes with a controller, keyboard or touch.',
+        importLine: "import { mountTextEntry } from '@gm/host';",
+        exports: [],
+        material: 'glass',
+        demo: () => <TextEntryDemo />,
       },
       {
         id: 'glass-note-field',
@@ -876,7 +925,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-row',
         name: 'GlassRow',
         status: 'preferred',
-        rule: 'A row in a list (settings, users, versions).',
+        rule: 'A row in a list (settings, users, versions). Use the card material for a rimmed guide or file row.',
         importLine: lib('GlassRow'),
         exports: ['GlassRow'],
         material: 'glass',
@@ -889,6 +938,10 @@ export const COLLECTIONS: Collection[] = [
             <GlassRow>
               <span>Effects</span>
               <GlassTag>Off</GlassTag>
+            </GlassRow>
+            <GlassRow material="card">
+              <Icon name="download" />
+              <span>ogm-deck-install.desktop</span>
             </GlassRow>
           </div>
         ),
@@ -957,6 +1010,21 @@ export const COLLECTIONS: Collection[] = [
         importLine: lib('GlassComposerChrome'),
         exports: ['GlassComposerChrome'],
         material: 'glass',
+      },
+      {
+        id: 'glass-composer-cost',
+        name: 'GlassComposerCost',
+        status: 'use',
+        rule: 'Show the estimate at the top right of an edit chat card and highlight the remaining allowance when it is too low.',
+        importLine: lib('GlassComposerCost'),
+        exports: ['GlassComposerCost'],
+        material: 'flat',
+        demo: () => (
+          <div className="ui-demo-stack">
+            <GlassComposerCost quote={{ cost: '2–4%' }} />
+            <GlassComposerCost quote={{ cost: '12%', left: '8%' }} />
+          </div>
+        ),
       },
       {
         id: 'glass-asset-chip',
