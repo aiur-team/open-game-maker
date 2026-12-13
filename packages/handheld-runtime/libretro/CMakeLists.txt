@@ -1,0 +1,30 @@
+cmake_minimum_required(VERSION 3.25)
+project(ogm_libretro LANGUAGES C)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_C_EXTENSIONS OFF)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+include(CTest)
+
+option(OGM_LIBRETRO_TEST_API "Enable the runtime's synthetic framebuffer fixture API" OFF)
+add_subdirectory(.. runtime)
+
+add_library(ogm_libretro SHARED core.c)
+set_target_properties(ogm_libretro PROPERTIES PREFIX "" C_VISIBILITY_PRESET hidden)
+target_include_directories(ogm_libretro SYSTEM PRIVATE vendor)
+target_compile_options(ogm_libretro PRIVATE -Wall -Wextra -Werror)
+target_compile_definitions(ogm_libretro PRIVATE OGM_LIBRETRO_TEST_API=$<BOOL:${OGM_LIBRETRO_TEST_API}>)
+target_link_options(ogm_libretro PRIVATE "LINKER:--exclude-libs,ALL")
+target_link_libraries(ogm_libretro PRIVATE ogmcore)
+
+if(NOT CMAKE_CROSSCOMPILING)
+    add_executable(ogm-retro-run retro-run.c)
+    target_include_directories(ogm-retro-run SYSTEM PRIVATE vendor)
+    target_compile_options(ogm-retro-run PRIVATE -Wall -Wextra -Werror)
+    target_link_libraries(ogm-retro-run PRIVATE ogmcore ${CMAKE_DL_LIBS})
+
+    if(BUILD_TESTING)
+        add_subdirectory(test)
+    endif()
+endif()

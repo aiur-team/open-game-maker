@@ -291,6 +291,22 @@ describe('editor API classifications', () => {
     expect(leaseDevice(6)).toBe(leaseDevice(4));
   });
 
+  it('maps the published endpoint response to release identity for the requested game', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          response(200, { releaseId: 'release-2', buildId, version: '1.0.0', buildUrl: 'https://games.example.test/' }),
+        ),
+    );
+    await expect(getOptionalPublished(gameId)).resolves.toMatchObject({
+      available: true,
+      modified: true,
+      value: { gameId, buildId, id: 'release-2', version: '1.0.0' },
+    });
+  });
+
   it('uses a conditional published request and preserves the ETag on 304', async () => {
     const fetch = vi.fn().mockResolvedValue(
       new Response(undefined, {

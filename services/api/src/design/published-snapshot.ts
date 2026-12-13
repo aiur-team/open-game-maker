@@ -35,7 +35,7 @@ export async function publishedSnapshot(deps: AppDeps, source: BaseDocSource, ga
     };
     const result = fold(await source.load(gameId, buildId), workingSet);
     if (result.sha256 !== row.sha256) throw new Error('snapshot_hash_mismatch');
-    return { rev: row.head_rev, buildId, doc: result.doc };
+    return { rev: row.head_rev, buildId, branchId: row.branch_id, doc: result.doc };
   } catch {
     throw new HttpError(404, 'build_not_found');
   }

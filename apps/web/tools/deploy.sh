@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build, inspect, and manually deploy the public app site.
+# Build, inspect, and deploy the public app site.
 # Host-local inputs (all gitignored) are the origins and OGM_INSTANCE_ALL_ASSETS in web.env, assets-local/,
 # scripts/audio/.venv/,
 # prototypes/ui-v0/site/assets/, prototypes/studio-v0/{town,demo}/, and
@@ -8,6 +8,8 @@ set -euo pipefail
 
 ROOT="$(realpath "$(dirname "${BASH_SOURCE[0]}")/../../..")"
 DRY_RUN=false
+NIGHTLY_SHA=''
+WEB_PREVIOUS_SHA=''
 # --stage <dir>: build and stage exactly as a deploy, copy the payload to <dir> for the internal preview (#1660,
 # ops/bin/ogm-web-preview), and stop: no load check, no upload, no publish record, no Netlify credit.
 STAGE_DIR=''
@@ -15,11 +17,36 @@ case "${1:-}" in
   '') ;;
   --dry-run) DRY_RUN=true ;;
   --stage) STAGE_DIR="${2:?usage: $0 --stage <dir>}" ;;
+  --nightly) NIGHTLY_SHA="${2:?usage: $0 --nightly <core main SHA>}" ;;
   *) printf 'usage: %s [--dry-run | --stage <dir>]\n' "$0" >&2; exit 2 ;;
 esac
 
 # shellcheck source=deploy-lib.sh
 source "$ROOT/apps/web/tools/deploy-lib.sh"
+BUILD_GIT_SHA="$(git -C "$ROOT" rev-parse HEAD)"
+if [[ "$DRY_RUN" == false && -z "$STAGE_DIR" ]]; then
+  DEPLOY_MODE=manual
+  if [[ -n "$NIGHTLY_SHA" ]]; then
+    if [[ "$BUILD_GIT_SHA" != "$NIGHTLY_SHA" ]]; then
+      printf 'deploy: the main checkout moved before the nightly deploy started\n' >&2
+      exit 1
+    fi
+    DEPLOY_MODE=nightly
+  fi
+  # shellcheck source=deploy-state.sh
+  source "$ROOT/apps/web/tools/deploy-state.sh"
+  status=0
+  web_deploy_lock "$DEPLOY_MODE" && web_deploy_allowed "$DEPLOY_MODE" "$BUILD_GIT_SHA" || status=$?
+  if ((status == 75)); then exit 0; fi
+  if ((status != 0)); then exit "$status"; fi
+fi
+
+# Staging and publishing share generated directories when they use the same checkout.
+# The publisher acquires its separate, host-wide lock above before reaching this point.
+checkout_git_dir=$(git -C "$ROOT" rev-parse --absolute-git-dir)
+exec {deploy_lock_fd}>>"$checkout_git_dir/ogm-web-deploy.lock"
+flock -w 3600 "$deploy_lock_fd"
+
 DEPLOY_STARTED="$(date +%s)"
 DEPLOY_DIR="$(mktemp -d)"
 PREVIEW_PID=''
@@ -30,10 +57,11 @@ CHECKS_SHA=''
 CHECKS_SIZES=''
 PUBLISH_RESULT=skipped
 RECORD_DEPLOY=false
-BUILD_GIT_SHA="$(git -C "$ROOT" rev-parse HEAD)"
 BUILD_GIT_SHORT="$(git -C "$ROOT" rev-parse --short "$BUILD_GIT_SHA")"
+WEB_QA_RESULT=passed
 record_check() {
   printf '{"name":"%s","result":"%s"}\n' "$1" "$2" >>"$CHECKS_FILE"
+  if [[ "$PUBLISH_RESULT" == published && "$2" == failed ]]; then WEB_QA_RESULT=failed; fi
 }
 cleanup() {
   local deploy_status=$?
@@ -160,8 +188,10 @@ else
   fi
 fi
 # The short version tags telemetry; API calls identify the same build with the full marker SHA.
+WEB_PREVIEW=0
+if [[ -n $STAGE_DIR && ${VITE_WEB_PREVIEW:-} == 1 ]]; then WEB_PREVIEW=1; fi
 if timed web-build env VITE_GAMES_ORIGIN="$GAMES_ORIGIN" VITE_INSTANCE_LOGO_URL="$INSTANCE_LOGO_URL" \
-  VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" \
+  VITE_APP_VERSION="$BUILD_GIT_SHORT" VITE_WEB_BUILD_SHA="$BUILD_GIT_SHA" VITE_WEB_PREVIEW="$WEB_PREVIEW" \
   pnpm --dir "$ROOT/apps/web" exec vite build; then
   record_check web-build passed
 else
@@ -293,19 +323,42 @@ DEPLOY_LOG="${OGM_NETLIFY_DEPLOY_LOG:-$HOME/.local/share/ogm/netlify-deploys.log
 mkdir -p "$(dirname "$DEPLOY_LOG")"
 
 SITE_ID="$(<"$ROOT/apps/web/.netlify-site-id")"
-# The deploy serving now; a red load check below restores it (core #1659). Empty when it can't be read.
-PREVIOUS_DEPLOY="$(netlify_published_deploy "$SITE_ID")" || PREVIOUS_DEPLOY=
+if [[ -z "$SITE_ID" ]] || ! command -v netlify >/dev/null; then
+  printf 'deploy: set the app site ID and put the Netlify CLI on PATH\n' >&2
+  exit 1
+fi
+# Confirm Netlify can see the site before reserving the slot. A red load check can restore its published deploy.
+PREVIOUS_DEPLOY="$(netlify_published_deploy "$SITE_ID")" || {
+  if (($? == 2)); then
+    report_attention 'Netlify production publishing is locked; check the app site before retrying'
+  else
+    report_attention 'could not read the app site from Netlify; check the site ID and host credentials'
+  fi
+  exit 1
+}
+if ! source_unchanged "$ROOT" "$BUILD_GIT_SHA"; then
+  record_check 'source integrity' failed
+  printf 'deploy: commit or source files changed during staging\n' >&2
+  exit 1
+fi
+# Reserve before contacting Netlify so an interrupted upload cannot leave the daily slot open.
+web_deploy_record "$BUILD_GIT_SHA" uploading
 PUBLISH_RESULT=failed
 if timed upload netlify deploy --prod --no-build --filter @ogm/web --dir "$DEPLOY_DIR" \
   --site "$SITE_ID"; then
   PUBLISH_RESULT=published
 else
+  report_attention 'app upload did not complete cleanly; check Netlify history before the next deploy (see the deploy log)'
   exit 1
 fi
 
+UPLOAD_AT=$(date +%s)
 date -u +%Y-%m-%dT%H:%M:%SZ >>"$DEPLOY_LOG" ||
   printf 'deploy: succeeded, but could not record it in %s\n' "$DEPLOY_LOG" >&2
+web_deploy_record "$BUILD_GIT_SHA" pending "$UPLOAD_AT"
 total uploaded
+OGM_QA_ATTENTION=$(web_deploy_attention_path)
+export OGM_QA_ATTENTION
 # Post-deploy QA: the payload is live, so a failed load check wakes the Executor instead of holding the upload back.
 if timed load-check load_check; then
   record_check load-check passed
@@ -341,14 +394,26 @@ if timed game-health "$ROOT/ops/bin/ogm-qa-game-health" --repo "$ROOT"; then
   record_check game-health passed
 else
   health_rc=$?
-  record_check game-health failed
-  if ((health_rc == 1)); then
-    report_attention 'P0 game health check failed after web deploy (see the deploy log and game-health evidence)'
-  else
-    report_attention 'Game health check incomplete after web deploy (see the deploy log and game-health evidence)'
+  # Exit 3 is the runner's reported skip for an uninvited QA account, as in the stack release hook.
+  if ((health_rc != 3)); then
+    record_check game-health failed
+    if ((health_rc == 1)); then
+      report_attention 'P0 game health check failed after web deploy (see the deploy log and game-health evidence)'
+    else
+      report_attention 'Game health check incomplete after web deploy (see the deploy log and game-health evidence)'
+    fi
   fi
 fi
-# The review hook can run before this upload. Queue again after the web payload is live so
+# Run the same route and phone checks used by the Executor's release hook against the freshly deployed app.
+if timed app-review "$ROOT/ops/bin/ogm-qa-review-hook" \
+  "${WEB_PREVIOUS_SHA:-$BUILD_GIT_SHA}" "$BUILD_GIT_SHA" --repo "$ROOT" --web; then
+  record_check app-review passed
+else
+  record_check app-review failed
+  report_attention 'App review QA failed after web deploy (see the deploy log and review hook evidence)'
+fi
+web_deploy_record "$BUILD_GIT_SHA" "$WEB_QA_RESULT" "$UPLOAD_AT"
+# The API release hook can run before this upload. Queue after the web payload is live so
 # the audit observes the deployed build; the worker records its actual web and API identities.
 if "$ROOT/ops/bin/ogm-qa-catalogue-queue" --repo "$ROOT" --sha "$BUILD_GIT_SHA" --event web; then
   record_check catalogue-queued passed

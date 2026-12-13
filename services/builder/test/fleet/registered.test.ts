@@ -38,6 +38,43 @@ describe('a registered daemon', () => {
     expect(alerts).toEqual([]);
   });
 
+  it('routes a moved game to the target daemon while preserving its shared source daemon', async () => {
+    const home = await tempHome();
+    const source = liveRow(1, 'running', { slug: 'blobs', repo: 'owner/open-games', checkoutPath: join(home, 'og') });
+    const target = liveRow(2, 'running', {
+      slug: 'repo-standalone',
+      repo: 'owner/standalone',
+      checkoutPath: join(home, 'standalone'),
+    });
+    for (const [daemon, label] of [
+      [source, 'source-agent'],
+      [target, 'target-agent'],
+    ] as const) {
+      await mkdir(join(daemon.checkoutPath, '.aiur'), { recursive: true });
+      await writeFile(join(daemon.checkoutPath, '.aiur/config'), `tracker:\n  github:\n    label_prefix: ${label}\n`);
+    }
+    const store = memoryStore([source]);
+    const { fleet, runner } = buildFleet(home, { store, preflight: okPreflight });
+    const moved = { slug: source.slug, repo: target.repo };
+
+    await expect(fleet.ensureDaemon(moved, 'feature')).resolves.toMatchObject({ status: 'stopped' });
+    expect([...store.rows.values()]).toEqual([source]);
+
+    await store.insert(target);
+    await expect(fleet.ensureDaemon(moved, 'feature')).resolves.toMatchObject({
+      status: 'running',
+      daemon: { slug: target.slug, port: target.port },
+      labelPrefix: 'target-agent',
+    });
+    await expect(fleet.ensureDaemon({ slug: 'dusk-helm', repo: source.repo }, 'feature')).resolves.toMatchObject({
+      status: 'running',
+      daemon: { slug: source.slug, port: source.port },
+      labelPrefix: 'source-agent',
+    });
+    expect([...store.rows.values()]).toEqual([source, target]);
+    expect(runner.calls).toEqual([]);
+  });
+
   // Without its own label prefix the fleet cannot know which `<prefix>:todo` label the daemon picks up.
   it('is refused, not guessed, when its config names no label prefix', async () => {
     const home = await tempHome();

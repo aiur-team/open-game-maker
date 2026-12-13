@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from 'react';
 
 import { GlassOrb, GlassSheet } from '../../../components/glass';
-import { glassEnterActivation } from '../../../components/glass/activation';
+import { activateGlassOnEnter } from '../../../components/glass/activation';
 import { Icon } from '../../../components/Icon';
 import './menu-family.css';
 
@@ -81,7 +81,7 @@ export function MenuPanel({
                 size="sm"
                 aria-label="Back"
                 onClick={onBack}
-                onKeyDown={fullHeight ? glassEnterActivation : undefined}
+                onKeyDown={fullHeight ? activateGlassOnEnter : undefined}
               >
                 <Icon name="caretLeft" />
               </GlassOrb>
@@ -93,7 +93,7 @@ export function MenuPanel({
                 size="sm"
                 aria-label="Close"
                 onClick={onClose}
-                onKeyDown={glassEnterActivation}
+                onKeyDown={activateGlassOnEnter}
               >
                 <Icon name="close" />
               </GlassOrb>

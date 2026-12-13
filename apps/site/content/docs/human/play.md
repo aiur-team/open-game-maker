@@ -10,7 +10,9 @@ pair: publishing
 
 Games run in the browser on phones, tablets and computers. Touch controls are built in, and saves follow you between devices.
 
-The game host provides on-screen controls where needed, along with the menu and settings.
+Choose **Auto**, **Show**, or **Hide** for on-screen controls in Settings or the game's **Controls** menu. Auto hides
+them after keyboard or controller input. Touch brings them back on supported devices. The game pauses when the last
+controller disconnects. Your choice is saved on this device.
 
 ## Share
 

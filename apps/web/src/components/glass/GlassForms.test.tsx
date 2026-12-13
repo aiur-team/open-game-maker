@@ -37,6 +37,8 @@ it('handles shell confirm once, including when the browser supplies no default b
     />,
   );
   const hide = screen.getByRole('button', { name: 'Hide' });
+  expect(fireEvent.keyDown(hide, { key: 'Enter', isComposing: true, cancelable: true })).toBe(true);
+  expect(change).not.toHaveBeenCalled();
   expect(fireEvent.keyDown(hide, { key: 'Enter', cancelable: true })).toBe(false);
   fireEvent.keyDown(hide, { key: 'Enter', repeat: true });
   expect(change).toHaveBeenCalledExactlyOnceWith('hide');

@@ -104,21 +104,34 @@ it.each(['play', 'edit'] as const)('uses the claimed Deck facts on the last pad 
   }
 });
 
-it('tracks the claimed controller profile and resets the binding profile after disconnect', () => {
+it('uses the first D-pad press on a detected controller and resets the profile after disconnect', () => {
+  const buttons = Array.from({ length: 17 }, (_, index) => ({
+    pressed: index === 12,
+    touched: index === 12,
+    value: Number(index === 12),
+  }));
   const deck = {
     index: 0,
     id: 'Steam Deck (STANDARD GAMEPAD Vendor: 28de Product: 11ff)',
     connected: true,
     axes: [0, 0, 0, 0],
-    buttons: [{ pressed: true, touched: true, value: 1 }],
+    buttons,
   };
   let pads = [deck];
   vi.stubGlobal('navigator', { getGamepads: () => pads });
-  const { frame } = phoneFrame();
+  const { frame, game } = phoneFrame();
   try {
+    game('ready', { protocol: 1, manifest, marks: [] });
+    const onFrame = vi.fn();
+    frame.gamepads.onFrame(onFrame);
     expect(frame.inputProfile().id).toBe('generic-standard');
     frame.gamepads.poll(0);
     expect(frame.inputProfile().id).toBe('steam-deck');
+    expect(onFrame).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        actions: expect.objectContaining({ move: { x: 0, y: -1 } }),
+      }),
+    );
     pads = [];
     frame.gamepads.poll(16);
     expect(frame.inputProfile().id).toBe('generic-standard');
@@ -137,7 +150,7 @@ it('uses the shipped Miyoo profile dedicated Menu as another host Pause input', 
     buttons[16] = { pressed: true, touched: true, value: 1 };
     frame.gamepads.poll(16);
     frame.gamepads.poll(32);
-    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause');
+    expect(onSystemButton).toHaveBeenCalledExactlyOnceWith('pause', { deviceIndex: 0, button: 'menu' });
   } finally {
     frame.dispose();
   }
@@ -564,10 +577,34 @@ it('shows the counts the game sends with its controls, greying a button at 0 (#2
   expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.getAttribute('aria-disabled')).toBe('true');
   game('host.controls', { layout: 'gameplay' });
   expect(badge('cast')).toBeUndefined();
-  /* A reload starts without the last run's counts. */
-  game('host.controls', { layout: 'gameplay', badges: { cast: 0 } });
-  game('ready', { protocol: 1, manifest, marks: [], firstFrameSignal: true });
-  expect(badge('cast')).toBeUndefined();
-  expect(layer.querySelector<HTMLElement>('[data-action="cast"]')!.style.opacity).toBe('');
   frame.dispose();
+});
+
+it('keeps controls sent during mount and updates availability independently of counts', () => {
+  const { frame, game, layer } = phoneFrame();
+  const ready = { protocol: 1, manifest, marks: [], firstFrameSignal: true };
+  const controls = { layout: 'gameplay', badges: { use: 2, cast: 0 } };
+  const button = (action: string) => layer.querySelector<HTMLElement>(`[data-action="${action}"]`)!;
+  game('host.controls', { ...controls, disabled: { use: true } });
+  game('ready', ready);
+  game('load.frame', {});
+  expect(button('use').getAttribute('aria-disabled')).toBe('true');
+  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
+  game('host.controls', { ...controls, disabled: { cast: false } });
+  expect(button('use').hasAttribute('aria-disabled')).toBe(false);
+  expect(button('use').querySelector('[data-badge]')?.textContent).toBe('2');
+  expect(button('cast').getAttribute('aria-disabled')).toBe('true');
+  game('host.controls', { layout: 'gameplay', disabled: { use: true } });
+  expect(button('use').getAttribute('aria-disabled')).toBe('true');
+  expect(button('use').querySelector('[data-badge]')).toBeNull();
+  game('host.controls', { ...controls, disabled: { use: true } });
+  frame.dispose();
+
+  /* The shell replaces the frame on reload. */
+  const replacement = phoneFrame();
+  replacement.game('ready', ready);
+  const reloadedButton = replacement.layer.querySelector('[data-action="use"]')!;
+  expect(reloadedButton.hasAttribute('aria-disabled')).toBe(false);
+  expect(reloadedButton.querySelector('[data-badge]')).toBeNull();
+  replacement.frame.dispose();
 });
