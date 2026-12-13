@@ -152,6 +152,71 @@ describe('createGameFrame', () => {
     frame.dispose();
   });
 
+  it.each(['before', 'after'])(
+    'marks a recording non-replayable when an arena changes game state %s ready',
+    async (when) => {
+      const request = vi
+        .spyOn(HostBridge.prototype, 'request')
+        .mockResolvedValue({ tick: 1, state: { score: 0 } } as never);
+      const frame = createGameFrame({
+        container: document.createElement('div'),
+        gamesOrigin: 'https://games.test',
+        appOrigin: 'https://app.test',
+        gameId: 'g1',
+        buildId: 'b1',
+        build: 'draft',
+        mode: 'edit',
+        playerIndex: 0,
+        capabilities: [],
+        role: () => 'owner',
+        replay: { seed: 42 },
+      });
+      const bridge = frame.bridge as unknown as { receive(message: unknown): void; transport: { send: () => void } };
+      const send = vi.spyOn(bridge.transport, 'send').mockImplementation(() => undefined);
+      try {
+        if (when === 'before') {
+          frame.send('editor.arena', { phase: 'edit', layout: [] });
+          expect(send).not.toHaveBeenCalled();
+        }
+        bridge.receive({
+          v: 1,
+          id: 'ready-1',
+          t: 'ready',
+          payload: {
+            protocol: 1,
+            manifest: {
+              id: 'host-test',
+              sdk: '^1.0.0',
+              title: 'Host Test',
+              deterministic: true,
+              inputs: { actions: {} },
+              presentation: { orientation: 'landscape', minLogical: { w: 640, h: 360 }, fit: 'responsive' },
+              view: 'iso',
+              dimension: '3d',
+              capabilities: [],
+              palette: { categories: [], items: [] },
+              tools: [],
+              gizmos: {},
+              saves: false,
+              overrides: { aliases: {}, retired: [] },
+            },
+            marks: [],
+          },
+        });
+        if (when === 'after') {
+          expect((await frame.captureReplay())?.meta.replayable).toBe(true);
+          frame.send('editor.arena', { phase: 'edit', layout: [] });
+        }
+        expect(send).toHaveBeenCalledWith(expect.objectContaining({ t: 'editor.arena' }));
+        expect((await frame.captureReplay())?.meta.replayable).toBe(false);
+      } finally {
+        frame.dispose();
+        request.mockRestore();
+        send.mockRestore();
+      }
+    },
+  );
+
   it('keeps a live build in an opaque frame pinned to its generation', () => {
     const frame = createGameFrame({
       container: document.createElement('div'),

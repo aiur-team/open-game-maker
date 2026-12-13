@@ -300,7 +300,7 @@ export const command: GmCommand = {
     const generated = {
       made_by: 'ogm' as const,
       method: '3d-render' as const,
-      derived_from: recipe.derived_from,
+      derived_from: sourceIds,
       agent: recipe.agent,
       skills: recipe.skills,
       tools: recipe.tools,
