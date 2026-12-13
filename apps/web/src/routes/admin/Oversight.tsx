@@ -4,6 +4,12 @@ import { useMutation } from '@tanstack/react-query';
 
 import { adminKeys, adminRequest, invalidateAdmin, useAdminBuilds } from './api';
 import { ConfirmDialog } from './ConfirmDialog';
+import {
+  earlyAccessQueryKey,
+  EarlyAccessTesters,
+  RemoveEarlyAccessTesterDialog,
+  type EarlyAccessTester,
+} from './EarlyAccessTesters';
 import type { AdminGame } from './types';
 import { GlassButton, GlassInput } from '../../components/glass/Glass';
 import { GlassSelect } from '../../components/glass/GlassForms';
@@ -21,6 +27,7 @@ const actionTitles: Record<Action['kind'], string> = {
 
 export function Oversight() {
   const data = useAdminBuilds();
+  const [testerToRemove, setTesterToRemove] = useState<EarlyAccessTester | null>(null);
   const [action, setAction] = useState<Action | null>(null);
   const [reason, setReason] = useState<'spam' | 'harmful' | 'other'>('harmful');
   const [email, setEmail] = useState('');
@@ -57,7 +64,8 @@ export function Oversight() {
         method: 'POST',
         json: { email },
       }),
-    onSuccess: () => {
+    onSuccess: async (_, gameId) => {
+      await invalidateAdmin(earlyAccessQueryKey(gameId));
       setAction(null);
       setEmail('');
     },
@@ -109,7 +117,7 @@ export function Oversight() {
                 <td data-label="Game">{game.title}</td>
                 <td data-label="Owner">{owners.get(game.ownerId) ?? 'Unknown'}</td>
                 <td data-label="Visibility">{game.delistedAt ? 'delisted' : game.visibility}</td>
-                <td data-label="Published version">Unknown</td>
+                <td data-label="Published version">{game.publishedVersion ?? 'Not published'}</td>
                 <td data-label="Last build">{latest.get(game.id)?.job.state ?? 'No builds'}</td>
                 <td data-label="Actions">
                   <div className="admin-row-actions">
@@ -147,7 +155,9 @@ export function Oversight() {
           </tbody>
         </table>
       </div>
-      {action ? (
+      {testerToRemove ? (
+        <RemoveEarlyAccessTesterDialog tester={testerToRemove} onClose={() => setTesterToRemove(null)} />
+      ) : action ? (
         <ConfirmDialog
           busy={activeMutation.isPending}
           error={activeMutation.isError ? 'Change could not be saved. Try again.' : undefined}
@@ -157,10 +167,18 @@ export function Oversight() {
         >
           <p>{action.game.title}</p>
           {action.kind === 'grant' && (
-            <label>
-              Tester email
-              <GlassInput type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
-            </label>
+            <>
+              <label>
+                Tester email
+                <GlassInput type="email" value={email} onChange={(event) => setEmail(event.target.value)} />
+              </label>
+              <EarlyAccessTesters
+                gameId={action.game.id}
+                accounts={owners}
+                disabled={grant.isPending}
+                onRemove={setTesterToRemove}
+              />
+            </>
           )}
           {action.kind === 'flag' ? (
             <label>

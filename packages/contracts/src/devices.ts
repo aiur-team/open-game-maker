@@ -9,7 +9,7 @@ export const MAX_PAIR_CLAIM_TOKEN_LENGTH = 128 * 1024;
 export const DeviceIdSchema = StableIdSchema.regex(/^dev_/u);
 export const DeviceKindSchema = z.enum(['miyoo', 'steamdeck', 'other']);
 export const DevicePublicKeySchema = z.string().regex(/^[A-Za-z0-9_-]{42}[AEIMQUYcgkosw048]$/u);
-export const PairGameIdsSchema = z.array(z.string().min(1).max(200)).min(1).max(64);
+export const PairGameIdsSchema = z.array(z.string().min(1).max(200)).max(64);
 
 const DeviceNameSchema = z.string().trim().min(1).max(60);
 const ClaimTokenSchema = z
@@ -19,7 +19,7 @@ const ClaimTokenSchema = z
 const DeviceApiBaseSchema = z.url({ protocol: /^https?$/u });
 
 export const PairTokenRequestSchema = z.strictObject({
-  gameIds: PairGameIdsSchema,
+  gameIds: PairGameIdsSchema.min(1),
   exportId: z.string().max(200).optional(),
   ttlDays: z.number().int().min(1).max(30).default(30),
 });

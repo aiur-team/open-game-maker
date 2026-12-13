@@ -21,6 +21,7 @@ PY
 cat > "$scratch/health" <<'SH'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$CALLS"
+if [[ $4 == "${HEALTH_PENDING_GAME:-}" ]]; then exit 75; fi
 exit "${HEALTH_RC:-0}"
 SH
 chmod +x "$scratch/health"
@@ -114,4 +115,32 @@ PY
 "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout"
 assert_grep '--game g2 --build b3' "$CALLS"
 assert_eq 7 "$(cursor release)" 'new release is checked after the newest release row is deleted'
+
+python3 - "$scratch/data/ogm.sqlite3" <<'PY'
+import sqlite3, sys
+c = sqlite3.connect(sys.argv[1])
+c.execute("update games set published_release_id='r7' where id='g1'")
+c.execute("update games set published_release_id='r8' where id='g2'")
+c.executemany('insert into game_health_release_events (game_id,release_id,build_id,created_at,game_slug) values (?,?,?,?,?)', [
+    ('g1','r7','b4','2026-06-01T00:00:11.000Z','blobs'), ('g2','r8','b5','2026-06-01T00:00:12.000Z','other')])
+c.execute("insert into game_health_events values (5,'g2','2026-06-01T00:00:13.000Z','other')")
+c.commit()
+PY
+: > "$CALLS"
+rc=0
+HEALTH_PENDING_GAME=g1 "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout" || rc=$?
+assert_eq 75 "$rc" 'one title has a pending confirmation'
+assert_eq 7 "$(cursor release)" 'the pending release is retained'
+assert_eq 5 "$(cursor activation)" 'an independent activation runs while a release is pending'
+assert_eq 3 "$(wc -l < "$CALLS")" 'the pending release, later release and activation all run'
+assert_grep '--game g2 --build b5' "$CALLS"
+
+: > "$CALLS"
+rc=0
+HEALTH_PENDING_GAME=g1 "$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout" || rc=$?
+assert_eq 75 "$rc" 'the first release stays pending on the next sweep'
+assert_eq "--repo $scratch/checkout --game g1 --build b4" "$(cat "$CALLS")" 'completed independent checks do not rerun'
+"$repo/ops/bin/ogm-qa-release-health" --repo "$scratch/checkout"
+assert_eq 9 "$(cursor release)" 'the cursor includes the already completed event once the gap closes'
+assert_eq '' "$(cursor release:completed:9)" 'completed event markers are removed after the cursor advances'
 printf 'qa-release-health: ok\n'

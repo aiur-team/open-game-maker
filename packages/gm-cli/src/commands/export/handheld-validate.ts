@@ -20,12 +20,16 @@ export const command: GmCommand = {
     const path = resolve(ctx.cwd, args[0]!);
     const problems = await validateLayout(path, fw);
     if (problems.length) return reportLayout(ctx, [], problems);
-    if ((await stat(path)).isDirectory()) return reportLayout(ctx, await listLayoutFiles(path), []);
-    const zip = await ZipReader.open(path);
     try {
-      return reportLayout(ctx, zip.entries.map(({ name }) => name).sort(), []);
-    } finally {
-      await zip.close();
+      if ((await stat(path)).isDirectory()) return reportLayout(ctx, await listLayoutFiles(path), []);
+      const zip = await ZipReader.open(path);
+      try {
+        return reportLayout(ctx, zip.entries.map(({ name }) => name).sort(), []);
+      } finally {
+        await zip.close();
+      }
+    } catch (error) {
+      return reportLayout(ctx, [], [{ code: 'source', path: '.', detail: (error as Error).message }]);
     }
   },
 };

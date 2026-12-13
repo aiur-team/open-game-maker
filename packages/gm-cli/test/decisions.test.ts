@@ -1,10 +1,17 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 import { afterEach, vi } from 'vitest';
 import { gm, tempDir } from './helpers.js';
 import { syncInventory } from '../src/commands/decisions/sync.js';
+import {
+  answeredOverlap,
+  inventoryFile,
+  inventoryRecords,
+  readInventory,
+  withSharedEntries,
+} from '../src/decision-inventory.js';
 
 const data = [
   {
@@ -39,6 +46,165 @@ function game() {
 
 describe('gm decisions', () => {
   afterEach(() => vi.unstubAllGlobals());
+  it('keeps a nested game inventory separate from a root game inventory', async () => {
+    const root = game();
+    const nested = join(root, 'games', 'demo');
+    mkdirSync(join(nested, 'docs'), { recursive: true });
+    writeFileSync(join(nested, 'gm.manifest.json'), '{}');
+    writeFileSync(join(root, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'root-only' }]));
+    writeFileSync(join(nested, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'nested-only' }]));
+    const result = await gm(['decisions', 'next', '--ticket', '71', '--json'], { cwd: nested });
+    expect(result.code).toBe(0);
+    expect(result.out.join('\n')).toContain('nested-only');
+    expect(result.out.join('\n')).not.toContain('root-only');
+
+    rmSync(join(nested, 'docs', 'decisions.json'));
+    expect(inventoryFile(root, 'demo')).toBe(join(root, 'docs', 'demo', 'decisions.json'));
+    expect(inventoryRecords(root, 'demo')).toEqual([]);
+  });
+  it('uses named inventories even when the folder has no gm manifest', () => {
+    const root = game();
+    const nested = join(root, 'games', 'demo');
+    mkdirSync(join(nested, 'docs'), { recursive: true });
+    mkdirSync(join(root, 'docs', 'shared-game'), { recursive: true });
+    writeFileSync(join(root, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'root-only' }]));
+    writeFileSync(join(nested, 'package.json'), '{}');
+    writeFileSync(join(nested, 'manifest.json'), '{}');
+    writeFileSync(join(nested, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'nested-only' }]));
+    writeFileSync(
+      join(root, 'docs', 'shared-game', 'decisions.json'),
+      JSON.stringify([{ ...data[0], id: 'shared-only' }]),
+    );
+    expect(inventoryRecords(root, 'demo').map(({ entry }) => (entry as { id: string }).id)).toEqual(['nested-only']);
+    expect(inventoryRecords(root, 'shared-game').map(({ entry }) => (entry as { id: string }).id)).toEqual([
+      'shared-only',
+    ]);
+    rmSync(join(nested, 'docs', 'decisions.json'));
+    expect(inventoryRecords(root, 'demo')).toEqual([]);
+  });
+  it('keeps a root inventory when a nested folder shares the checkout name', async () => {
+    const root = game();
+    const nested = join(root, 'games', basename(root));
+    mkdirSync(join(nested, 'docs'), { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'root-only' }]));
+    writeFileSync(join(nested, 'gm.manifest.json'), '{}');
+    writeFileSync(join(nested, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'nested-only' }]));
+    const result = await gm(['decisions', 'next', '--ticket', '71', '--json'], { cwd: root });
+    expect(result.code).toBe(0);
+    expect(result.out.join('\n')).toContain('root-only');
+    expect(result.out.join('\n')).not.toContain('nested-only');
+    expect((await gm(['decisions', 'render'], { cwd: root })).code).toBe(0);
+    expect((await gm(['decisions', 'check'], { cwd: root })).code).toBe(0);
+  });
+
+  it('keeps answered and PR-review lookups on the resolved root inventory', () => {
+    const root = game();
+    const slug = basename(root);
+    const nested = join(root, 'games', slug);
+    mkdirSync(join(nested, 'docs'), { recursive: true });
+    writeFileSync(join(nested, 'gm.manifest.json'), '{}');
+    writeFileSync(join(nested, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'nested-only' }]));
+    const rootFile = join(root, 'docs', 'decisions.json');
+    writeFileSync(
+      rootFile,
+      JSON.stringify([
+        { ...data[0], id: 'root-answer', status: 'answered', answer: 'Slimes', answered_at: '2026-12-01' },
+      ]),
+    );
+    expect(answeredOverlap(root, { id: 'root-answer', topic: 'Enemies', question: 'Which enemies?' }).repeats).toEqual([
+      expect.objectContaining({ id: 'root-answer', answer_source: 'docs/decisions.json' }),
+    ]);
+    expect(withSharedEntries(root, slug, readInventory(rootFile), true).map((decision) => decision.id)).toEqual([
+      'root-answer',
+    ]);
+    rmSync(rootFile);
+    rmSync(join(root, 'docs', slug, 'decisions.json'));
+    expect(inventoryFile(root, slug, true)).toBe(rootFile);
+    expect(inventoryRecords(root, slug, true)).toEqual([]);
+  });
+
+  it('uses the standalone inventory for a registered slug different from the checkout name', () => {
+    const root = game();
+    mkdirSync(join(root, 'docs', 'registered-game'), { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'root-only' }]));
+    writeFileSync(
+      join(root, 'docs', 'registered-game', 'decisions.json'),
+      JSON.stringify([{ ...data[0], id: 'legacy-only' }]),
+    );
+    expect(inventoryRecords(root, 'registered-game').map(({ entry }) => (entry as { id: string }).id)).toEqual([
+      'root-only',
+    ]);
+  });
+
+  it('uses the registered slug for a scoped standalone legacy inventory', async () => {
+    const root = game();
+    const slug = 'registered-game';
+    const token = `${Buffer.from(JSON.stringify({ game: slug })).toString('base64url')}.signature`;
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, '.gm/context/preview.json'), JSON.stringify({ token }));
+    const legacy = join(root, 'docs', slug);
+    mkdirSync(legacy);
+    writeFileSync(join(legacy, 'decisions.json'), JSON.stringify([{ ...data[0], id: 'registered-enemies' }]));
+
+    const result = await gm(['decisions', 'next', '--ticket', '71'], { cwd: root });
+    expect(result.code).toBe(0);
+    expect(JSON.parse(result.out.join('\n')).decisions).toEqual([
+      expect.objectContaining({ id: 'registered-enemies' }),
+    ]);
+    expect((await gm(['decisions', 'render'], { cwd: root })).code).toBe(0);
+    expect(readFileSync(join(legacy, 'decisions.md'), 'utf8')).toContain('registered-enemies');
+  });
+
+  it('refuses an ambiguous named game inventory when root and folder are both game candidates', () => {
+    const root = game();
+    const nested = join(root, 'games', 'demo');
+    mkdirSync(join(nested, 'docs'), { recursive: true });
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(join(root, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'root-only' }]));
+    writeFileSync(join(nested, 'gm.manifest.json'), '{}');
+    writeFileSync(join(nested, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'nested-only' }]));
+    expect(() => inventoryRecords(root, 'demo')).toThrow('ambiguous game location');
+  });
+  it('uses a standalone fork inventory at its root regardless of checkout name', async () => {
+    const root = game();
+    writeFileSync(join(root, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'fork-enemies' }]));
+    const result = await gm(['decisions', 'next', '--ticket', '71', '--json'], { cwd: root });
+    expect(result.code).toBe(0);
+    expect(result.out.join('\n')).toContain('fork-enemies');
+    expect(result.out.join('\n')).not.toContain('enemy-style');
+  });
+  it('uses the root inventory for a validated manifest-only game', async () => {
+    const root = game();
+    rmSync(join(root, 'gm.manifest.json'));
+    writeFileSync(join(root, 'package.json'), '{}');
+    writeFileSync(
+      join(root, 'manifest.json'),
+      JSON.stringify({
+        id: 'fixture',
+        sdk: '^1.0.0',
+        title: 'Fixture',
+        inputs: { actions: {} },
+        presentation: { orientation: 'any', minLogical: { w: 320, h: 180 }, fit: 'responsive' },
+        view: 'topdown',
+        dimension: '2d',
+        capabilities: [],
+        palette: { categories: [], items: [] },
+        tools: [],
+        gizmos: {},
+        saves: false,
+        overrides: { aliases: {}, retired: [] },
+      }),
+    );
+    writeFileSync(join(root, 'docs', 'decisions.json'), JSON.stringify([{ ...data[0], id: 'fork-enemies' }]));
+    const result = await gm(['decisions', 'next', '--ticket', '71', '--json'], { cwd: root });
+    expect(result.code).toBe(0);
+    expect(result.out.join('\n')).toContain('fork-enemies');
+    expect(result.out.join('\n')).not.toContain('enemy-style');
+    expect((await gm(['decisions', 'render'], { cwd: root })).code).toBe(0);
+    expect(readFileSync(join(root, 'docs', 'decisions.md'), 'utf8')).toContain('fork-enemies');
+  });
   it('warns with invalid entry ids and renders the valid entries', async () => {
     const root = game();
     const file = join(root, 'docs', basename(root), 'decisions.json');

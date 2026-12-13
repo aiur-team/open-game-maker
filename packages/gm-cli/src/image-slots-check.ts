@@ -1,7 +1,15 @@
 import { readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, resolve, sep } from 'node:path';
 
-import { IMAGE_SLOTS, ImageSlots, contrastRatio, imageRules, type SlotId, type ImageVariantId } from '@ogm/contracts';
+import {
+  IMAGE_SLOTS,
+  ImageSlots,
+  contrastRatio,
+  imageRules,
+  type ImageVariantId,
+  type SlotId,
+  type ViewportId,
+} from '@ogm/contracts';
 import sharp from 'sharp';
 
 type Variant = {
@@ -13,7 +21,7 @@ type Variant = {
 type LayerSource = {
   slot: SlotId;
   path: string;
-  anchors: Partial<Record<ImageVariantId, { x: number; y: number; width: number }>>;
+  anchors: Partial<Record<ViewportId, { x: number; y: number; width: number }>>;
 };
 const NUMERIC_EPSILON = 1e-12;
 
@@ -91,12 +99,13 @@ export async function checkImageSlots(game: string): Promise<string[]> {
   const layerSources: LayerSource[] = [];
   for (const slot of Object.keys(required) as SlotId[]) {
     const entry = required[slot]!;
-    const declaredViewports = Object.keys(entry.variants ?? {}) as ImageVariantId[];
+    const declaredVariants: Partial<Record<ImageVariantId, string>> | undefined = entry.variants;
+    const declaredViewports = Object.keys(declaredVariants ?? {}) as ImageVariantId[];
     const viewports = [...new Set([...IMAGE_SLOTS[slot].viewports, ...declaredViewports])];
-    const hasDefaultOutputs = entry.mode === 'layered' && entry.variants === undefined;
+    const hasDefaultOutputs = entry.mode === 'layered' && declaredVariants === undefined;
     for (const viewport of viewports) {
       const path =
-        entry.variants?.[viewport] ?? (hasDefaultOutputs ? `media/slots/${slot}-${viewport}.png` : undefined);
+        declaredVariants?.[viewport] ?? (hasDefaultOutputs ? `media/slots/${slot}-${viewport}.png` : undefined);
       if (!path) errors.push(`images.${slot}: missing variant for ${viewport}`);
       else
         variants.push({
@@ -174,13 +183,13 @@ export async function checkImageSlots(game: string): Promise<string[]> {
   }
 
   for (const layer of layerSources) {
-    const layerViewports = Object.keys(layer.anchors) as ImageVariantId[];
+    const layerViewports = Object.keys(layer.anchors) as ViewportId[];
     const sourceViewport = layerViewports[0] ?? IMAGE_SLOTS[layer.slot].viewports[0];
     const dimensions = await metadata(layer.path, layer.slot, sourceViewport);
     if (!dimensions) continue;
     for (const [viewport, anchor] of Object.entries(layer.anchors) as [
-      ImageVariantId,
-      NonNullable<LayerSource['anchors'][ImageVariantId]>,
+      ViewportId,
+      NonNullable<LayerSource['anchors'][ViewportId]>,
     ][]) {
       const display = IMAGE_SLOTS[layer.slot].display[viewport];
       const halfWidth = anchor.width / 2;
