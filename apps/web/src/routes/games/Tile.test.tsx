@@ -251,3 +251,18 @@ it('keeps an embedded title accessible without drawing another title or logo', (
   expect(screen.queryByText('Loki')).toBeNull();
   expect(container.querySelector('.game-logo')).toBeNull();
 });
+
+it('keeps a new game accessible while its logo is pending or unavailable', () => {
+  const game = { id: 'g', ownerId: 'o', repo: null, title: 'Lantern Bay', createdAt: '' };
+  const props = { selected: false, tabIndex: 0, onClick: vi.fn(), onFocus: vi.fn() };
+  const { container, rerender } = render(<Tile game={{ ...game, logoStatus: 'pending' }} {...props} />);
+  expect(screen.getByRole('button', { name: 'Lantern Bay' })).toBeInTheDocument();
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+
+  rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoStatus: 'failed' }} {...props} />);
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+
+  rerender(<Tile game={{ ...game, coverUrl: '/cover.png', logoUrl: '/selected.png' }} {...props} />);
+  expect(container.querySelector('img.game-logo')).toHaveAttribute('src', '/selected.png');
+  expect(screen.queryByText('Lantern Bay')).toBeNull();
+});

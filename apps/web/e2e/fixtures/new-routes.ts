@@ -21,6 +21,8 @@ const knight = {
 export type NewRouteState = {
   admissions: Array<Record<string, unknown>>;
   gameCreations: number;
+  gameRequests: Array<Record<string, unknown>>;
+  logoRequests: Array<Record<string, unknown>>;
   draftAttachments: Array<Record<string, unknown>>;
   draftCompletions: number;
   scopeMessages: string[];
@@ -32,6 +34,8 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
   const state: NewRouteState = {
     admissions: [],
     gameCreations: 0,
+    gameRequests: [],
+    logoRequests: [],
     draftAttachments: [],
     draftCompletions: 0,
     scopeMessages: [],
@@ -108,9 +112,22 @@ export async function installNewRoutes(page: Page): Promise<NewRouteState> {
   await page.route('**/api/v1/games', async (route) => {
     if (route.request().method() === 'POST') {
       state.gameCreations += 1;
+      state.gameRequests.push(route.request().postDataJSON() as Record<string, unknown>);
       return json(route, { id: gameId }, 201);
     }
     return json(route, { games: [] });
+  });
+  await page.route('**/api/v1/new-game/logos', (route) => {
+    state.logoRequests.push(route.request().postDataJSON() as Record<string, unknown>);
+    return json(route, {
+      id: `logo-batch-${state.logoRequests.length}`,
+      status: 'ready',
+      options: [0, 1].map((index) => ({
+        index,
+        url: `/e2e/logo-${state.logoRequests.length}-${index}.svg`,
+        meta: { aiGenerated: true, source: 'browser fixture' },
+      })),
+    });
   });
   await page.route('**/api/v1/games/*/assets/allowlist', (route) => {
     const method = route.request().method();
@@ -213,7 +230,7 @@ function agreedScope() {
   return {
     session_id: sessionId,
     revision: 1,
-    title: 'Moonlit Delivery',
+    title: 'Adventure',
     summary: 'Deliver bread between three floating islands.',
     scope: { included: ['three islands'], excluded: ['online multiplayer'] },
     tickets: [

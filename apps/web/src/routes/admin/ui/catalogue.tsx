@@ -47,13 +47,17 @@ import {
   type AssetBrowserItem,
 } from '../../../components/glass';
 import {
+  BoardPageDemo,
   CHAT_STEP_ENTRY,
   EDITOR_COLLECTION,
   EMPTY_STATE_ENTRY,
   NEW_GAME_COLLECTION,
   SLIDER_ENTRY,
+  TIMELINE_SPAN_ENTRY,
+  WORK_CARD_ENTRY,
 } from './canvas-catalogue';
 import { EditorPickerDemo } from './EditorPickerDemo';
+import { SaveSheetDemo } from './SaveSheetDemo';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
@@ -233,22 +237,6 @@ function ActivityViewsDemo() {
   );
 }
 
-function ActivityColumnsDemo() {
-  const [value, setValue] = useState('active');
-  return (
-    <GlassSegmented
-      label="Columns"
-      appearance="dots"
-      value={value}
-      onValueChange={setValue}
-      options={[
-        { value: 'active', label: null, ariaLabel: 'Needs you and Working' },
-        { value: 'later', label: null, ariaLabel: 'Next and Completed' },
-      ]}
-    />
-  );
-}
-
 function OptionDemo() {
   const [picked, setPicked] = useState('rpg');
   return (
@@ -309,11 +297,12 @@ function ChoiceDemo() {
   const [picked, setPicked] = useState('A');
   return (
     <div className="ui-demo-stack">
-      {['A', 'B', 'C'].map((letter) => (
+      {['A', 'B'].map((letter) => (
         <GlassChoice
           key={letter}
           aria-label={`Option ${letter}`}
           letter={letter}
+          presentation="review"
           selected={picked === letter}
           onClick={() => setPicked(letter)}
         >
@@ -346,7 +335,14 @@ function NoteFieldDemo() {
   const [note, setNote] = useState('');
   const [again, setAgain] = useState(false);
   return (
-    <GlassNoteField label="Note (optional)" labelVisible value={note} onChange={(event) => setNote(event.target.value)}>
+    <GlassNoteField
+      label="Note (optional)"
+      presentation="review"
+      placeholder="Add a note"
+      rows={1}
+      value={note}
+      onChange={(event) => setNote(event.target.value)}
+    >
       <GlassCheckbox label="Re-review" checked={again} onChange={(event) => setAgain(event.target.checked)} />
     </GlassNoteField>
   );
@@ -577,6 +573,7 @@ export const COLLECTIONS: Collection[] = [
           </Row>
         ),
       },
+      WORK_CARD_ENTRY,
       {
         id: 'glass-menu-card',
         name: 'GlassMenuItem as card',
@@ -651,6 +648,16 @@ export const COLLECTIONS: Collection[] = [
             </GlassSheet>
           </div>
         ),
+      },
+      {
+        id: 'glass-save-slots',
+        name: 'GlassSaveSheet + GlassSaveSlot + GlassSaveHistory',
+        status: 'use',
+        rule: 'Show the current save slots over a playing game. A slot opens its current save and earlier revisions.',
+        importLine: lib('GlassSaveSheet', 'GlassSaveSlot', 'GlassSaveHistory'),
+        exports: ['GlassSaveSheet', 'GlassSaveSlot', 'GlassSaveHistory'],
+        material: 'glass',
+        demo: () => <SaveSheetDemo />,
       },
       {
         id: 'glass-menu',
@@ -741,24 +748,30 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-select',
         name: 'GlassSelect',
         status: 'preferred',
-        rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error.',
+        rule: 'More than four fixed choices. Account selects can show an avatar and an inline field error. Use appearance="scope" for game scope with an optional cover.',
         importLine: lib('GlassSelect'),
         exports: ['GlassSelect'],
         material: 'glass',
         demo: () => (
-          <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
-            <GlassSelect
-              id="ui-demo-owner"
-              defaultValue="player"
-              avatar={{ initial: 'P', tone: 'go' }}
-              aria-invalid="true"
-              aria-describedby="ui-demo-owner-error"
-            >
-              <option value="player">Player</option>
-              <option value="maker">Maker</option>
-              <option value="admin">Admin</option>
+          <div className="ui-demo-stack">
+            <GlassField id="ui-demo-owner" label="Owner" error="Pick a maker or admin.">
+              <GlassSelect
+                id="ui-demo-owner"
+                defaultValue="player"
+                avatar={{ initial: 'P', tone: 'go' }}
+                aria-invalid="true"
+                aria-describedby="ui-demo-owner-error"
+              >
+                <option value="player">Player</option>
+                <option value="maker">Maker</option>
+                <option value="admin">Admin</option>
+              </GlassSelect>
+            </GlassField>
+            <GlassSelect appearance="scope" image="/proto/art/goblin-play.webp" aria-label="Game" defaultValue="goblin">
+              <option value="all">All my games</option>
+              <option value="goblin">Goblin Cellar</option>
             </GlassSelect>
-          </GlassField>
+          </div>
         ),
       },
       {
@@ -773,7 +786,7 @@ export const COLLECTIONS: Collection[] = [
           <div className="ui-demo-stack">
             <SegmentedDemo label="Sections" rim="glass" />
             <ActivityViewsDemo />
-            <ActivityColumnsDemo />
+            <BoardPageDemo />
           </div>
         ),
       },
@@ -821,11 +834,13 @@ export const COLLECTIONS: Collection[] = [
         demo: () => (
           <div className="ui-demo-stack">
             <GlassProgress label="Building" value={62} />
+            <GlassProgress label="Table progress" value={62} size="lg" />
             <GlassProgress label="Done" value={100} tone="done" />
             <GlassProgress label="Needs you" value={35} tone="you" />
           </div>
         ),
       },
+      TIMELINE_SPAN_ENTRY,
       {
         id: 'glass-selection-dots',
         name: 'GlassSelectionDots',
@@ -869,6 +884,7 @@ export const COLLECTIONS: Collection[] = [
           <Row>
             <GlassTag>Roguelike</GlassTag>
             <GlassTag>Co-op</GlassTag>
+            <GlassTag size="sm">3</GlassTag>
           </Row>
         ),
       },

@@ -27,10 +27,32 @@ import {
 import { PatchTooLargeError, validatePatches } from '@ogm/design-log/browser';
 
 import { api, ApiError, apiFetch, sse } from '../../lib/api/client';
+import { withDeadline } from '../../lib/api/deadline';
 import { createStableId } from './transactions';
 
 export function requestDraftGrant(gameId: string, buildId: string, snapshotId?: string): Promise<{ grant: string }> {
   return api('/artifacts/grant', { method: 'POST', json: { gameId, buildId, ...(snapshotId ? { snapshotId } : {}) } });
+}
+
+export async function requestSceneGrant(gameId: string, buildId: string): Promise<{ grant: string }> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error('scene access timed out'));
+    }, 3_000);
+  });
+  try {
+    return await Promise.race([
+      api<{ grant: string }>(`/games/${encodeURIComponent(gameId)}/scene-access?build=${encodeURIComponent(buildId)}`, {
+        signal: controller.signal,
+      }),
+      deadline,
+    ]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 export type GameMetadata = {
@@ -46,6 +68,7 @@ export type GameMetadata = {
   demo?: boolean;
   logoUrl?: string;
   logoInArt?: boolean;
+  logoStatus?: import('../../routes/games/types').GameSummary['logoStatus'];
   coverUrl?: string;
   loadingUrls?: { portrait?: string; landscape: string };
   loadingMusicUrl?: string;
@@ -66,6 +89,7 @@ export type DesignSnapshot = {
   buildId: string;
   branchId?: string;
   doc: DesignDoc;
+  wasmRuntime?: GameManifest['wasmRuntime'];
   snapshotPermit?: string;
   snapshotPublic?: boolean;
 };
@@ -151,7 +175,10 @@ export function getScenerySource(gameId: string, branch = 'main', buildId?: stri
 }
 
 /** The game's scene documents, each with who wrote its head revision. */
-export function getEditorScenes(gameId: string): Promise<{
+export function getEditorScenes(
+  gameId: string,
+  signal?: AbortSignal,
+): Promise<{
   scenes: {
     id: string;
     rev: number;
@@ -161,7 +188,7 @@ export function getEditorScenes(gameId: string): Promise<{
     agents: Record<string, number>;
   }[];
 }> {
-  return api(`/games/${segment(gameId)}/editor/scenes`);
+  return api(`/games/${segment(gameId)}/editor/scenes`, { signal });
 }
 
 /** A scene document as the map maker opens it (#1209): its head, who wrote it, and the facing images of its sprites. */
@@ -170,10 +197,20 @@ export type EditorScene = {
   doc: SceneDoc;
   author: string | null;
   sprites: Record<string, { facings: Record<string, string> }>;
+  models?: Record<string, string>;
 };
 
 export function getEditorScene(gameId: string, scene: string): Promise<EditorScene> {
   return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}`);
+}
+
+/** Start a blank model scene; the server owns its game identity and first revision. */
+export function createEditorScene(
+  gameId: string,
+  scene: string,
+  signal?: AbortSignal,
+): Promise<{ rev: number; doc: SceneDoc }> {
+  return api(`/games/${segment(gameId)}/editor/scenes/${segment(scene)}`, { method: 'POST', signal });
 }
 
 /** Save the creator's edits as a revision on the shared scene; the head comes back with their units locked. */
@@ -201,7 +238,7 @@ export function getPreviewDesign(
   gameId: string,
   ticket: string,
   buildId: string,
-): Promise<{ rev: number; doc: DesignDoc }> {
+): Promise<Pick<DesignSnapshot, 'rev' | 'doc' | 'wasmRuntime'>> {
   return api(`/games/${segment(gameId)}/previews/${segment(ticket)}/design?buildId=${encodeURIComponent(buildId)}`);
 }
 
@@ -322,18 +359,49 @@ export function listJobs(gameId: string): Promise<{ jobs: MemberJob[] }> {
 export function getOptionalSaves(
   gameId: string,
   query?: SaveListQuery,
+  expectedUserId?: string,
 ): Promise<OptionalCapability<{ slots: SaveSlot[] }>> {
-  return optionalApi(query === undefined ? savesPath(gameId) : savesListPath(gameId, query));
+  const path = query === undefined ? savesPath(gameId) : savesListPath(gameId, query);
+  return saveRequest((signal) =>
+    optionalApi(path, { signal, cache: 'no-store', headers: saveAccountHeaders(expectedUserId) }),
+  );
 }
 
-/** The branch (`main` or a branch id) and build the player is running; the API records both on each save. */
-export type SaveContext = { branch: string; buildId: string };
+export type SaveContext = {
+  /** The branch (`main` or a branch id) and build the player is running. */
+  branch: string;
+  buildId: string;
+  releaseId?: string;
+  /** The account that started play, which can differ from the current browser session. */
+  expectedUserId?: string;
+  migratedFromRevision?: number;
+};
+
+function saveAccountHeaders(expectedUserId: string | undefined): Record<string, string> {
+  return expectedUserId === undefined ? {} : { 'x-ogm-expected-user-id': expectedUserId };
+}
+
+function saveRequest<T>(request: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  return withDeadline(new AbortController().signal, request);
+}
 
 /** The browser has already gunzipped the body: the API serves the bytes with `content-encoding: gzip`. */
-export async function getSave(gameId: string, slotId: SaveSlot['slotId']): Promise<SaveData<unknown>> {
-  const response = await apiFetch(savesPath(gameId, slotId));
-  if (!response.ok) throw new ApiError(response.status, undefined);
-  return JSON.parse(await response.text()) as SaveData<unknown>;
+export async function getSave(
+  gameId: string,
+  slotId: SaveSlot['slotId'],
+  revision?: number,
+  expectedUserId?: string,
+): Promise<SaveData<unknown>> {
+  const path = savesPath(gameId, slotId);
+  return saveRequest(async (signal) => {
+    const response = await apiFetch(revision === undefined ? path : `${path}?revision=${revision}`, {
+      signal,
+      cache: 'no-store',
+      headers: saveAccountHeaders(expectedUserId),
+    });
+    if (!response.ok) throw new ApiError(response.status, undefined);
+    return JSON.parse(await response.text()) as SaveData<unknown>;
+  });
 }
 
 /** Takes this device's play lease, then writes one gzipped revision; `headRevision` 0 creates the slot. */
@@ -345,25 +413,36 @@ export async function putSave(
   context: SaveContext,
 ): Promise<{ revision: number }> {
   const deviceId = saveDeviceId();
-  await api(`${savesPath(gameId)}/lease`, { method: 'POST', json: { deviceId, tabId } });
-  return api(savesPath(gameId, slotId), {
-    method: 'PUT',
-    headers: {
-      'content-type': 'application/octet-stream',
-      'content-encoding': 'gzip',
-      'if-match': String(headRevision ?? 0),
-      'idempotency-key': `${deviceId}:${randomSequence()}`,
-      'x-save-schema': String(payload.saveSchemaVersion),
-      'x-save-branch': context.branch,
-      'x-save-build': context.buildId,
-      'x-save-reason': saveReason(payload),
-    },
-    body: await gzipJson({
-      saveSchemaVersion: payload.saveSchemaVersion,
-      data: payload.data,
-      thumbnail: payload.thumbnail,
+  const headers = saveAccountHeaders(context.expectedUserId);
+  await saveRequest((signal) =>
+    api(`${savesPath(gameId)}/lease`, { method: 'POST', json: { deviceId, tabId }, signal, headers }),
+  );
+  return saveRequest(async (signal) =>
+    api(savesPath(gameId, slotId), {
+      method: 'PUT',
+      signal,
+      headers: {
+        ...headers,
+        'content-type': 'application/octet-stream',
+        'content-encoding': 'gzip',
+        'if-match': String(headRevision ?? 0),
+        'idempotency-key': `${deviceId}:${randomSequence()}`,
+        'x-save-schema': String(payload.saveSchemaVersion),
+        'x-save-branch': context.branch,
+        'x-save-build': context.buildId,
+        ...(context.releaseId === undefined ? {} : { 'x-save-release': context.releaseId }),
+        'x-save-reason': saveReason(payload),
+        ...(context.migratedFromRevision === undefined
+          ? {}
+          : { 'x-save-migrated-from': String(context.migratedFromRevision) }),
+      },
+      body: await gzipJson({
+        saveSchemaVersion: payload.saveSchemaVersion,
+        data: payload.data,
+        thumbnail: payload.thumbnail,
+      }),
     }),
-  });
+  );
 }
 
 /** Keeps one named moment of play (#2330); never a save slot. */

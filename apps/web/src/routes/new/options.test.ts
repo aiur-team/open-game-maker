@@ -16,6 +16,7 @@ describe('new game options', () => {
       'summary',
       'fonts',
       'sound',
+      'logo',
       'talk',
     ]);
     expect(STATIC_STEPS.genre.options).toHaveLength(15);

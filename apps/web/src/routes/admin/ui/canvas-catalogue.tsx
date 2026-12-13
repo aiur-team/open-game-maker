@@ -18,13 +18,19 @@ import {
   GlassFontPreview,
   GlassFontStyles,
   GlassFontTile,
+  GlassLogoOption,
+  GlassLogoPreview,
+  GlassLogoFontChip,
   GlassSegmented,
   GlassSlider,
   GlassPickCapacity,
   GlassStepDots,
   GlassSummaryRow,
   GlassSwitch,
+  GlassTimelineSpan,
   GlassWantButtons,
+  GlassWorkCard,
+  GlassStatus,
 } from '../../../components/glass';
 import type { Collection, Entry } from './catalogue';
 
@@ -47,6 +53,23 @@ const fonts = [
   { name: 'Pirata One', detail: 'Display', style: { fontFamily: '"Pirata One", serif', fontSize: 22 } },
   { name: 'Press Start 2P', detail: 'Pixel', style: { fontFamily: '"Press Start 2P", monospace', fontSize: 9 } },
 ];
+
+export function BoardPageDemo() {
+  const [value, setValue] = useState('0');
+  return (
+    <GlassSegmented
+      appearance="dots"
+      label="Board columns"
+      value={value}
+      onValueChange={setValue}
+      options={[
+        { value: '0', ariaLabel: 'Backlog and Todo', label: null },
+        { value: '1', ariaLabel: 'In progress and In review', label: null },
+        { value: '2', ariaLabel: 'Done', label: null },
+      ]}
+    />
+  );
+}
 
 function entry(
   id: string,
@@ -504,6 +527,23 @@ export const NEW_GAME_COLLECTION: Collection = {
     entry('glass-font-styles', ['GlassFontStyles'], 'Toggle bold and italic for a font slot.', 'glass', () => (
       <FontStylesDemo />
     )),
+    entry(
+      'glass-logo-preview',
+      ['GlassLogoPreview'],
+      'Preview the selected logo on a transparency grid.',
+      'flat',
+      () => <GlassLogoPreview title={title} logo="/brand/logo.webp" style={{ aspectRatio: '16 / 9' }} />,
+    ),
+    entry('glass-logo-option', ['GlassLogoOption'], 'Choose an image from a logo chat reply.', 'flat', () => (
+      <GlassLogoOption label="Logo option 1" logo="/brand/logo.webp" selected onSelect={() => undefined} />
+    )),
+    entry(
+      'glass-logo-font-chip',
+      ['GlassLogoFontChip'],
+      'Show font feedback attached to a logo chat message.',
+      'flat',
+      () => <GlassLogoFontChip preference="like" font="Lilita One" />,
+    ),
   ],
 };
 
@@ -537,6 +577,39 @@ export const EDITOR_COLLECTION: Collection = {
   ],
 };
 
+export const WORK_CARD_ENTRY = entry(
+  'glass-work-card',
+  ['GlassWorkCard'],
+  'Show a screenshot or a stable ticket gradient in a work card, timeline title or table preview.',
+  'glass',
+  () => (
+    <div className="ui-demo-stack">
+      <GlassWorkCard
+        variant="activity"
+        title="Combat feel pass"
+        detail="Tuning hit-stop"
+        image={sampleAssets.demons}
+        progress={72}
+      />
+      <GlassWorkCard variant="timeline" title="Village lighting" image={sampleAssets.village} />
+      <GlassWorkCard variant="board" title="Town hall" image={sampleAssets.village} progress={41} />
+      <GlassWorkCard variant="board" title="Road lighting" fallbackKey="92" progress={41} />
+      <GlassWorkCard variant="thumbnail" title="Road lighting" fallbackKey="92" />
+      <GlassWorkCard variant="table-action" title="Road lighting" onSelect={() => {}} />
+      <GlassWorkCard
+        variant="build-order-wave"
+        title="Forest pass"
+        fallbackKey="41"
+        detail="~4 h"
+        critical
+        progress={55}
+        status={<GlassStatus tone="work">Working</GlassStatus>}
+      />
+      <GlassWorkCard variant="build-order-path" title="Forest pass" fallbackKey="41" compact onSelect={() => {}} />
+    </div>
+  ),
+);
+
 export const CHAT_STEP_ENTRY = entry(
   'glass-chat-step',
   ['GlassChatStep'],
@@ -556,4 +629,17 @@ export const EMPTY_STATE_ENTRY = entry(
   'Show an empty view and its next action when available.',
   'glass',
   () => <EmptyDemo />,
+);
+
+export const TIMELINE_SPAN_ENTRY = entry(
+  'timeline-span',
+  ['GlassTimelineSpan'],
+  'Show progress and dependency state within a scheduled interval.',
+  'flat',
+  () => (
+    <>
+      <GlassTimelineSpan start={14} width={62} progress={55} tone="work" />
+      <GlassTimelineSpan start={46} width={42} blocked />
+    </>
+  ),
 );

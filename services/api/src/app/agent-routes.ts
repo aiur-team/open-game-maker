@@ -1,6 +1,7 @@
 // Routes that can read or steer agent work. Playback and report submission are deliberately outside this list.
 const AGENT_ROUTES = [
   /^\/api\/v1\/(?:jobs|game-drafts)(?:\/|$)/u,
+  /^\/api\/v1\/new-game\/logos(?:\/|$)/u,
   /^\/api\/v1\/energy(?:\/|$)/u,
   /^\/api\/v1\/analytics\/(?:builds|rollups)(?:\/|$)/u,
   /^\/api\/v1\/admin\/(?:settings|allowances|budget|users|members|invites)(?:\/|$)/u,

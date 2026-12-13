@@ -25,8 +25,10 @@ import { emptyAdjustSelection } from './adjust-selection';
 import { loadAdjustInventory } from './adjust-inventory';
 import { emptyAdjustSaveState, saveAdjustSelection } from './adjust-save';
 import { FontsStep } from './FontsStep';
+import { LogoStep } from './LogoStep';
 import { adjustStyleChoices, styleChoices, useCatalog } from './catalog';
 import { NewGameFrame } from './NewGameFrame';
+import { useNewGameLogo } from './new-game-logo';
 import { OptionTile } from './OptionTile';
 import { OtherTile } from './OtherTile';
 import { StyleStep } from './StyleStep';
@@ -37,6 +39,7 @@ import {
   choiceLabels,
   customScopeAnswerLimit,
   scopeChoicesFrom,
+  suggestedGameTitle,
   type ChoiceKey,
   type NewGameChoices,
   type StepChoice,
@@ -65,7 +68,13 @@ const testState: { step: StepKey; picks: NewGameChoices; sessionId?: string } = 
 };
 let testApiRegistered = false;
 
-export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands?: boolean }) {
+export function NewGameScreen({
+  visible = true,
+  canAnswerCommands = false,
+}: {
+  visible?: boolean;
+  canAnswerCommands?: boolean;
+}) {
   const navigate = useNavigate();
   const [search, setSearch] = useSearchParams();
   const [choices, setChoices] = useState<NewGameChoices>({});
@@ -109,6 +118,13 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
       ? catalog.data?.find(({ id }) => id === lookPickerFamilyId)?.label
       : undefined;
   const lookLabel = alternateLook ?? selectedFamily?.familyLabel ?? selectedFamily?.label;
+  const vibe = choiceLabels('vibe', choices.vibe)[0] ?? choices.vibe?.other;
+  const logoLook = {
+    lookId: choices.family?.picks[0],
+    vibe: [choices.family?.other, vibe].filter(Boolean).join(', ').slice(0, 200) || undefined,
+  };
+  const titleSuggestion = suggestedGameTitle(choices);
+  const logo = useNewGameLogo(step === 'logo' && visible, titleSuggestion, logoLook);
   const genrePicks = choices.genre?.picks;
   const suggestedTags = useMemo(() => suggestedTagsFor(genrePicks ?? []), [genrePicks]);
   const suggestedBy = STATIC_STEPS.genre.options.find(
@@ -148,8 +164,10 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
   }) => {
     retainDraft();
     let gameId: string;
+    const title = scope.title;
+    const logoSelection = await logo.finishSelection(title);
     try {
-      gameId = await ensureGame(choices);
+      gameId = await ensureGame(choices, { title, logo: logoSelection });
       const inventory = await loadAdjustInventory(adjust, adjustStyles, true, { assetPacks: soundPacks.current });
       await saveAdjustSelection(gameId, adjust, inventory, api, adjustSaveState.current, adjustStyles);
     } catch (error) {
@@ -239,6 +257,19 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
     if (stepIndex === 0) navigate('/all');
     else go(STEP_ORDER[stepIndex - 1]!);
   };
+
+  if (step === 'logo') {
+    return (
+      <LogoStep
+        model={logo}
+        visible={visible}
+        step={stepIndex + 1}
+        total={STEP_ORDER.length}
+        onBack={back}
+        onContinue={() => go('talk')}
+      />
+    );
+  }
 
   const current =
     step === 'talk' || step === 'fonts' || step === 'sound' || step === 'adjust' || step === 'summary'
@@ -361,6 +392,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
             lookLabel={lookLabel}
             camera={camera}
             canAnswerCommands={canAnswerCommands}
+            title={logo.confirmed?.title}
             soundNotes={soundNotes}
             onFinish={finish}
             onSession={(sessionId) => {
@@ -423,11 +455,7 @@ export function NewGameScreen({ canAnswerCommands = false }: { canAnswerCommands
           />
         ) : step === 'fonts' ? (
           <FontsStep
-            title={
-              [choiceLabels('vibe', choices.vibe)[0], choiceLabels('genre', choices.genre)[0]]
-                .filter(Boolean)
-                .join(' ') || 'New game'
-            }
+            title={titleSuggestion}
             subtitle={
               [...choiceLabels('genre', choices.genre), ...choiceLabels('world', choices.world)].join(', ') ||
               'Your game'
@@ -569,6 +597,7 @@ function TalkStep({
   lookLabel,
   camera,
   canAnswerCommands,
+  title,
   soundNotes,
   onFinish,
   onSession,
@@ -578,6 +607,7 @@ function TalkStep({
   lookLabel?: string;
   camera?: string;
   canAnswerCommands: boolean;
+  title?: string;
   soundNotes: readonly string[];
   onFinish(input: {
     gameId: string;
@@ -595,7 +625,7 @@ function TalkStep({
     if (choice?.other) labels.push(`“${choice.other}”`);
     return labels.length > 0 ? [{ key, labels }] : [];
   });
-  const scopeChoices = scopeChoicesFrom(choices, camera, Object.keys(fonts).length ? fonts : undefined);
+  const scopeChoices = scopeChoicesFrom(choices, camera, Object.keys(fonts).length ? fonts : undefined, title);
   const context = [scopeChoices.other, ...soundNotes].filter(Boolean).join('\n');
   if (context.length > 2000) {
     return <p role="alert">Go back and shorten your custom answers to fit everything in the brief.</p>;

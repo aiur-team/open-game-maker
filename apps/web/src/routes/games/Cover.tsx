@@ -4,8 +4,12 @@ import { ShowcaseCover } from './ShowcaseCover';
 
 type CoverGame = Pick<
   GameSummary,
-  'title' | 'logoInArt' | 'coverUrl' | 'coverImage' | 'logoUrl' | 'showcase' | 'slotImages'
+  'title' | 'logoInArt' | 'coverUrl' | 'coverImage' | 'logoUrl' | 'logoStatus' | 'showcase' | 'slotImages'
 >;
+
+export function hasCoverTitle(game: CoverGame): boolean {
+  return !game.logoInArt && !game.logoUrl && !game.logoStatus;
+}
 
 export function Cover({ game, hero = false, eager = false }: { game: CoverGame; hero?: boolean; eager?: boolean }) {
   if (game.coverUrl) {
@@ -28,11 +32,11 @@ export function Cover({ game, hero = false, eager = false }: { game: CoverGame; 
   }
 
   if (game.showcase)
-    return <ShowcaseCover id={game.showcase.id} title={game.logoUrl || game.logoInArt ? '' : game.title} hero={hero} />;
+    return <ShowcaseCover id={game.showcase.id} title={hasCoverTitle(game) ? game.title : ''} hero={hero} />;
 
   return (
     <div className="game-cover-placeholder" aria-hidden="true">
-      {!game.logoInArt && !game.logoUrl && <span>{game.title}</span>}
+      {hasCoverTitle(game) && <span>{game.title}</span>}
     </div>
   );
 }

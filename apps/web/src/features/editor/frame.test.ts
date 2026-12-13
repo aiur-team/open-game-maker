@@ -19,6 +19,34 @@ afterEach(() => {
 });
 
 describe('game frame adapter', () => {
+  it('opts game previews into the parent document’s isolation policy', () => {
+    vi.stubGlobal('crossOriginIsolated', true);
+    const create = vi.fn(() => ({
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    }));
+    try {
+      const controller = mountGameFrame({
+        container: document.createElement('div'),
+        gamesOrigin: 'http://127.0.0.1:10001',
+        gameId: 'game',
+        buildId: 'build',
+        mode: 'play',
+        build: 'test',
+        design: { rev: 1, doc: {} as DesignDoc },
+        create,
+      });
+      expect(create).toHaveBeenCalledWith(expect.objectContaining({ wasmThreads: true }));
+      controller.dispose();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps a timed-out continuation stopped and retryable', async () => {
     vi.useFakeTimers();
     let options: GameFrameOptions | undefined;
@@ -506,6 +534,65 @@ describe('game frame adapter', () => {
     expect(frame.send).toHaveBeenCalledWith('lifecycle.resume', {});
     controller.dispose();
   });
+
+  it.each([false, true])('preserves a terminal runtime failure during startup restore (sent: %s)', async (sent) => {
+    vi.useFakeTimers();
+    let options: GameFrameOptions | undefined;
+    const save = { saveSchemaVersion: 1, data: { room: 'crypt' } };
+    let resolveSave!: (value: typeof save) => void;
+    const restore = new Promise<typeof save>((resolve) => {
+      resolveSave = resolve;
+    });
+    const frame = {
+      bridge: { dropped: 0 },
+      on: vi.fn(() => vi.fn()),
+      setMode: vi.fn(),
+      setSettings: vi.fn(),
+      send: vi.fn(),
+      dispose: vi.fn(),
+    };
+    const onStartupRestored = vi.fn();
+    const onStartupRestoreError = vi.fn();
+    const onRoomMessage = vi.fn();
+    const controller = mountGameFrame({
+      container: document.createElement('div'),
+      gamesOrigin: 'http://127.0.0.1:10001',
+      gameId: 'game',
+      buildId: 'build',
+      mode: 'play',
+      design: { rev: 1, doc: {} as DesignDoc },
+      create: (value) => {
+        options = value;
+        return frame;
+      },
+      startupRestore: () => restore,
+      failStartupOnRestoreError: true,
+      onStartupRestored,
+      onStartupRestoreError,
+      onRoomMessage,
+    });
+    options?.onReady?.(manifest, [], true);
+    if (sent) resolveSave(save);
+    await vi.advanceTimersByTimeAsync(0);
+
+    options?.onError?.({ code: 'runtime-out-of-memory', message: 'Could not allocate memory' });
+    if (!sent) resolveSave(save);
+    await vi.advanceTimersByTimeAsync(35_000);
+
+    expect(controller.state()).toMatchObject({
+      bridgeState: 'error',
+      errorCode: 'runtime-out-of-memory',
+      error: 'Could not allocate memory',
+    });
+    expect(frame.send.mock.calls.map(([type]) => type)).toEqual(
+      sent ? ['design.apply', 'save.restore'] : ['design.apply'],
+    );
+    expect(onStartupRestored).not.toHaveBeenCalled();
+    expect(onStartupRestoreError).not.toHaveBeenCalled();
+    expect(onRoomMessage).not.toHaveBeenCalled();
+    controller.dispose();
+  });
+
   it('protects an existing save when a legacy game cannot hold startup', async () => {
     let options: GameFrameOptions | undefined;
     const restore = vi.fn().mockResolvedValue({ saveSchemaVersion: 1, data: {} });
@@ -1070,7 +1157,7 @@ describe('game frame adapter', () => {
     );
   });
 
-  it('advertises achievement events and forwards them before the game is ready', () => {
+  it('advertises scenes and achievements and forwards awards before the game is ready', () => {
     let frameOptions: GameFrameOptions | undefined;
     const onEvent = vi.fn();
     const controller = mountGameFrame({
@@ -1096,7 +1183,7 @@ describe('game frame adapter', () => {
 
     const award = { op: 'award', key: 'open-crypt' };
     expect(controller.state().bridgeState).toBe('connecting');
-    expect(frameOptions?.capabilities).toEqual(['events.achievement']);
+    expect(frameOptions?.capabilities).toEqual(expect.arrayContaining(['scenes', 'events.achievement']));
     frameOptions?.onEvent?.('achievement', award);
     expect(onEvent).toHaveBeenCalledWith('achievement', award);
     controller.dispose();
