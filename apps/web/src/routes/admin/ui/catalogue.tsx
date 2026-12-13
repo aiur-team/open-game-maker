@@ -6,6 +6,7 @@ import {
   AssetTile,
   AudioAssetTile,
   CatalogueChip,
+  CatalogueScopeTile,
   GlassActivityBanner,
   GlassActivityRow,
   GlassAssetBrowser,
@@ -170,6 +171,22 @@ function SwitchDemo() {
       <GlassSwitch aria-label="Off" checked={off} onCheckedChange={setOff} />
       <GlassSwitch aria-label="Disabled" checked={false} onCheckedChange={() => undefined} disabled />
     </Row>
+  );
+}
+
+function ScopeTileDemo() {
+  const [state, setState] = useState<'included' | 'excluded'>();
+  return (
+    <div className="ui-demo-tile">
+      <CatalogueScopeTile
+        title="Kenney"
+        subtitle="1 pack"
+        description="1 pack"
+        images={[{ src: '/proto/art/dungeon.png' }]}
+        state={state}
+        onClick={() => setState(state === undefined ? 'included' : state === 'included' ? 'excluded' : undefined)}
+      />
+    </div>
   );
 }
 
@@ -572,7 +589,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-segmented',
         name: 'GlassSegmented',
         status: 'preferred',
-        rule: 'Two to four fixed choices, all visible.',
+        rule: 'Two to four visible choices. The catalogue variant uses the blue track selection.',
         importLine: lib('GlassSegmented'),
         exports: ['GlassSegmented'],
         material: 'glass',
@@ -845,6 +862,16 @@ export const COLLECTIONS: Collection[] = [
             </div>
           </Row>
         ),
+      },
+      {
+        id: 'catalogue-scope-tile',
+        name: 'CatalogueScopeTile',
+        status: 'use',
+        rule: 'Choose an artist or style with an artwork card. The check includes it, the minus excludes it, and the empty square clears the choice.',
+        importLine: lib('CatalogueScopeTile'),
+        exports: ['CatalogueScopeTile'],
+        material: 'flat',
+        demo: () => <ScopeTileDemo />,
       },
       {
         id: 'audio-asset-tile',

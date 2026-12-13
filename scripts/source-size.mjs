@@ -26,24 +26,16 @@ function git(...args) {
   return execFileSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 }
 
-// Use name and lexical scope instead of source line numbers. Repeated names, including anonymous
-// callbacks, get separate ceilings ordered by descending size so ordinary moves do not break them.
+// Use names and lexical scopes so unrelated edits cannot shift allowances by line number.
 function oversizedSpans({ spans }) {
-  const groups = new Map();
-  for (const span of spans) {
-    if (span.lines <= limits[span.kind]) continue;
-    const key = `${span.kind} ${span.name}`;
-    if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push(span);
-  }
-  return [...groups]
-    .sort(([a], [b]) => (a < b ? -1 : 1))
-    .map(([key, items]) => [key, items.sort((a, b) => b.lines - a.lines)]);
+  return spans.filter(({ kind, lines }) => lines > limits[kind]).map((span) => [`${span.kind} ${span.name}`, span]);
 }
 
 function snapshotEntry(metrics) {
   const spans = Object.fromEntries(
-    oversizedSpans(metrics).map(([key, group]) => [key, group.map(({ lines }) => lines)]),
+    oversizedSpans(metrics)
+      .sort(([a], [b]) => (a < b ? -1 : 1))
+      .map(([key, { lines }]) => [key, lines]),
   );
   if (metrics.lines > limits.file || Object.keys(spans).length) return { lines: metrics.lines, spans };
 }
@@ -58,11 +50,9 @@ function checkFile(path, metrics, ...allowances) {
   if (metrics.lines > permittedLines) {
     report(`${path} has ${metrics.lines} lines (maximum ${permittedLines})`);
   }
-  for (const [key, spans] of oversizedSpans(metrics)) {
-    for (const [index, { kind, lines, start }] of spans.entries()) {
-      const permittedSpan = Math.min(...allowances.map((allowance) => allowance?.spans[key]?.[index] ?? limits[kind]));
-      if (lines > permittedSpan) report(`${path}:${start} ${key} has ${lines} lines (maximum ${permittedSpan})`);
-    }
+  for (const [key, { kind, lines, start }] of oversizedSpans(metrics)) {
+    const permittedSpan = Math.min(...allowances.map((allowance) => allowance?.spans[key] ?? limits[kind]));
+    if (lines > permittedSpan) report(`${path}:${start} ${key} has ${lines} lines (maximum ${permittedSpan})`);
   }
 }
 
@@ -70,10 +60,8 @@ function checkBaseline(base, baseline) {
   for (const [path, allowance] of Object.entries(baseline)) {
     const previous = base[path];
     if (!previous || allowance.lines > previous.lines) report(`${path} increases the file baseline`);
-    for (const [key, sizes] of Object.entries(allowance.spans)) {
-      if (sizes.some((size, index) => size > (previous?.spans[key]?.[index] ?? 0))) {
-        report(`${path} increases the baseline for ${key}`);
-      }
+    for (const [key, size] of Object.entries(allowance.spans)) {
+      if (size > (previous?.spans[key] ?? 0)) report(`${path} increases the baseline for ${key}`);
     }
   }
 }
@@ -87,11 +75,7 @@ function readBaseline(json) {
     if (!isRecord(entry) || !isSize(entry.lines) || !isRecord(entry.spans)) {
       throw new Error(`Invalid baseline entry for ${path}`);
     }
-    for (const sizes of Object.values(entry.spans)) {
-      if (!Array.isArray(sizes) || sizes.length === 0 || !sizes.every(isSize)) {
-        throw new Error(`Invalid baseline spans for ${path}`);
-      }
-    }
+    if (!Object.values(entry.spans).every(isSize)) throw new Error(`Invalid baseline spans for ${path}`);
   }
   return baseline;
 }

@@ -100,10 +100,10 @@ it('uses component budgets for React wrappers, createElement and classes', () =>
     [componentPath]: {
       lines: 855,
       spans: {
-        'component Programmatic': [251],
-        'component Screen': [251],
-        'component Wrapped': [251],
-        'function Compared > wrap callback 2': [101],
+        'component Programmatic': 251,
+        'component Screen': 251,
+        'component Wrapped': 251,
+        'function Compared > wrap callback 2': 101,
       },
     },
   });
@@ -188,6 +188,7 @@ it('keeps separate size allowances for callbacks to different calls', () => {
 
 it.each([
   ['items.map(FIRST);\ngroups.map(SECOND);', 'groups.map callback 1'],
+  ['items.map(FIRST);\nitems.map(SECOND);', 'items.map callback 1 (occurrence 2)'],
   ['const result = value.then(FIRST, SECOND);', 'result > value.then callback 2'],
   ["router.get('/items', FIRST, SECOND);", "get('/items') callback 3"],
 ])('keeps separate allowances for callbacks in %s', (pattern, secondName) => {
@@ -215,7 +216,7 @@ it('passes existing violations and lets them shrink', () => {
   const cssPath = 'apps/web/src/example.css';
   const root = repo(
     { [sourcePath]: functionOfSize('helper', 121), [cssPath]: '/* detail */\n'.repeat(520) },
-    { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } }, [cssPath]: { lines: 520, spans: {} } },
+    { [sourcePath]: { lines: 121, spans: { 'function helper': 121 } }, [cssPath]: { lines: 520, spans: {} } },
   );
   const original = lint(root, '--base', 'HEAD');
   expect(original.code, original.err).toBe(0);
@@ -228,7 +229,7 @@ it('passes existing violations and lets them shrink', () => {
 
 it('rejects unrelated line growth in a file baselined for a long function', () => {
   const source = functionOfSize('helper', 121);
-  const root = repo({ [sourcePath]: source }, { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } });
+  const root = repo({ [sourcePath]: source }, { [sourcePath]: { lines: 121, spans: { 'function helper': 121 } } });
   write(root, sourcePath, `${source}// unrelated line\n`);
 
   const result = lint(root);
@@ -239,7 +240,7 @@ it('rejects unrelated line growth in a file baselined for a long function', () =
 it('rejects a new long function inside a baselined file whose line count stays flat', () => {
   const root = repo(
     { [sourcePath]: `${functionOfSize('old', 151)}${functionOfSize('newHelper', 90)}` },
-    { [sourcePath]: { lines: 241, spans: { 'function old': [151] } } },
+    { [sourcePath]: { lines: 241, spans: { 'function old': 151 } } },
   );
   write(root, sourcePath, `${functionOfSize('old', 140)}${functionOfSize('newHelper', 101)}`);
 
@@ -251,10 +252,10 @@ it('rejects a new long function inside a baselined file whose line count stays f
 it('rejects newly raised baseline entries against the base revision', () => {
   const root = repo(
     { [sourcePath]: functionOfSize('helper', 121) },
-    { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } },
+    { [sourcePath]: { lines: 121, spans: { 'function helper': 121 } } },
   );
   write(root, sourcePath, functionOfSize('helper', 122));
-  write(root, baselinePath, JSON.stringify({ [sourcePath]: { lines: 122, spans: { 'function helper': [122] } } }));
+  write(root, baselinePath, JSON.stringify({ [sourcePath]: { lines: 122, spans: { 'function helper': 122 } } }));
 
   const result = lint(root, '--base', 'HEAD');
   expect(result.code).toBe(1);
@@ -265,7 +266,7 @@ it('rejects newly raised baseline entries against the base revision', () => {
 it.each([110, 100])('rejects regrowth from a base containing a %i-line shrink', (lines) => {
   const root = repo(
     { [sourcePath]: functionOfSize('helper', lines) },
-    { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } },
+    { [sourcePath]: { lines: 121, spans: { 'function helper': 121 } } },
   );
   write(root, sourcePath, `${functionOfSize('helper', lines)}// unrelated line\n`);
 
@@ -275,7 +276,7 @@ it.each([110, 100])('rejects regrowth from a base containing a %i-line shrink', 
 });
 
 it.each([true, false])('keeps a superseded reduction with a last successful CI ref of %s', (hasLastGood) => {
-  const baseline = { [sourcePath]: { lines: 121, spans: { 'function helper': [121] } } };
+  const baseline = { [sourcePath]: { lines: 121, spans: { 'function helper': 121 } } };
   const root = repo({ [sourcePath]: functionOfSize('helper', 121) }, baseline);
   const lastGood = git(root, 'rev-parse', 'HEAD').trim();
   write(root, sourcePath, functionOfSize('helper', 110));

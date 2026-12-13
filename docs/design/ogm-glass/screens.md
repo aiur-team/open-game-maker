@@ -16,8 +16,8 @@ Canvas: https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM. Each link opens that 
 | Game sheet | [GameSheet](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-GameSheet) | existing | GameDetail | #1419 |
 | New Game steps | [NewGame](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGame) | existing | `/new` NewGameScreen, shared New Game controls in `/admin/ui#new-game` | #1419, #1424, #2537 |
 | New Game interview | [NewGameChat](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-NewGameChat) | Monday | scope-chat | #1424, #1412, #1413 |
-| Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud | #1420, #1394 |
-| Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`) | #1542 |
+| Play view + touch controls | [PlayView](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayView) | existing | `/g/:id` GameScreen, PlatformHud, mid-edge buttons with count and availability | #1420, #1394, #2395 |
+| Play view, floating stick under the thumb | [PlayStick](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PlayStick) | existing | host overlay (`packages/host/src/overlay.ts`), held rings and nubs clear of mid-edge buttons | #1542, #2395 |
 | Pause menu (play) | [PauseMenu](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseMenu) | existing | PlatformHud, game-menu/family | #1420, #2155 |
 | Game credits (pause menu; app Settings has no Credits row) | [PauseCredits](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-PauseCredits) | existing | PlatformHud credits page, CreditsList | #2160 |
 | Editor | [Editor](https://claude.ai/artifact/2R9v9J41qPrtnay5DbbUjM#artboard-Editor) | existing | `/g/:id?mode=edit` EditWorkspace, features/editor | #1420 (chrome), #1449 |
@@ -113,6 +113,7 @@ replaces that row of stills with real artboards on their page.
 | Menu family (play, edit and select menus, light and dark) | `DsMenufamily01`–`06` | approved, building | [prototype](https://claude.ai/artifact/ULfHk9cr6PV9humtkYg9xf), `menu-family-2155/` | #2155 |
 | Settings, cog (Versions, Access), Activity, play controls, run options | `DsSettings01`–`10` | approved, building | [prototype](https://claude.ai/artifact/KBsE67ffRHKjFZiqziNcMe), `settings-2041/` | #2041 |
 | Catalogue | `DsCatalogue01`–`08` | approved, building, with Kevin's changes not yet in the stills: three columns on phone when a level has many assets; Low Poly is one subcategory, sortable by pack; asset tile images release abandoned requests on filter changes | [prototype](https://claude.ai/artifact/EdUFpG2CmzJWuHo5Ki7qCF), `catalog-2157/` | #2157 |
+| Game asset scope | `AssetScope`, `AssetScopeLandscape`, `AssetScopeStyles`, `AssetScopeStylesLandscape` | R10 approved | `docs/design/ux-canvas/project/` | #2382 |
 | Usage (creator and admin, Minerals and Gas) | `DsUsage01`–`07` | pending review | `usage-2158/` | #2158 |
 | Workflow indicator in chat | `DsWorkflowinchat01`–`05` | pending review | [prototype](https://claude.ai/artifact/6Nzcdw1BwVajqb8tCJ311c), `workflow-2159/` | #2159 |
 

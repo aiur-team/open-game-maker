@@ -164,16 +164,19 @@ export function measureSource(path, source) {
 
   const file = ts.createSourceFile(path, source, ts.ScriptTarget.Latest, true);
   const isReact = reactImports(file);
-  function visit(node, scope = []) {
+  function visit(node, scope, names) {
     const callable = ts.isFunctionLike(node) && node.body;
     const classLike = ts.isClassLike(node);
     if (!callable && !classLike) {
-      ts.forEachChild(node, (child) => visit(child, scope));
+      ts.forEachChild(node, (child) => visit(child, scope, names));
       return;
     }
 
     const name = spanName(node);
-    const nextScope = [...scope, name];
+    // Count all occurrences in source order so a smaller sibling cannot claim an allowance.
+    const occurrence = (names.get(name) ?? 0) + 1;
+    names.set(name, occurrence);
+    const nextScope = [...scope, occurrence === 1 ? name : `${name} (occurrence ${occurrence})`];
     const component = isComponent(node, name, isReact);
     // The React class budget covers its render method or field. Nested helpers have a function budget.
     if (component || (callable && !isClassRender(node, isReact))) {
@@ -186,8 +189,9 @@ export function measureSource(path, source) {
         lines: end - start + 1,
       });
     }
-    ts.forEachChild(node, (child) => visit(child, nextScope));
+    const nestedNames = new Map();
+    ts.forEachChild(node, (child) => visit(child, nextScope, nestedNames));
   }
-  visit(file);
+  visit(file, [], new Map());
   return { lines, spans };
 }

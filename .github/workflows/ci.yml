@@ -446,7 +446,8 @@ jobs:
   required:
     name: required
     needs: [changes, pr_body, workspace, browser, ops, voice_host, handheld_runtime]
-    if: always()
+    # Report dependency failures on active runs and let cancelled runs release the concurrency slot.
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     steps:
       - name: Require successful checks
