@@ -1,4 +1,4 @@
-import type { RigInputMapping, ViewId } from '@ogm/contracts';
+import type { HostBinding, RigInputMapping, ViewId } from '@ogm/contracts';
 
 const movementKeys: Readonly<Record<string, string>> = {
   KeyW: 'move.up',
@@ -15,12 +15,12 @@ const movementKeys: Readonly<Record<string, string>> = {
   Escape: 'host.pause',
 };
 
-const gamepad: Readonly<Record<string, string>> = {
-  leftStick: 'move',
-  rightStick: 'look',
-  south: 'jump',
-  west: 'attack',
-  east: 'use',
+const gamepad: Readonly<Record<string, HostBinding>> = {
+  move: 'leftStick',
+  look: 'rightStick',
+  jump: 'south',
+  attack: 'west',
+  use: 'east',
 };
 
 const touchByView: Record<ViewId, RigInputMapping['touch']> = {

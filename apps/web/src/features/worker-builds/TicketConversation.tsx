@@ -5,6 +5,7 @@ import type { VoiceTarget } from '@ogm/contracts';
 import { api } from '../../lib/api/client';
 import { blobUrl } from '../../lib/blob-url';
 import { AiurComposer } from '../build-chat/AiurComposer';
+import { inlineTextAttachment } from '../build-chat/attachments';
 import { createReplyReader } from '../voice-preferences/reply-reader';
 import { ConversationReviews } from './ConversationReviews';
 import '../build-chat/conversation-modal.css';
@@ -139,7 +140,7 @@ export function TicketConversation({
         body: file,
       });
     const id = crypto.randomUUID();
-    pasted.current.set(id, `${file.name}:\n${await file.text()}`);
+    pasted.current.set(id, await inlineTextAttachment(file));
     return { id, kind: 'text', name: file.name, mime: 'text/plain', bytes: Math.max(1, file.size) } as ChatAttachment;
   };
   const post = async (_ticket: string, text: string, ids: string[] = []) => {
@@ -240,6 +241,9 @@ export function TicketConversation({
             readAloud
             jobId={ticket.ticket}
             voiceTarget={voiceTarget}
+            assetGame={'source' in ticket ? undefined : { id: ticket.gameId, name: ticket.gameId }}
+            taggedMessageLimit={10_000}
+            inlineTextAttachments
             postText={post}
             uploadAttachment={upload}
             attachmentsEnabled={!('source' in ticket)}

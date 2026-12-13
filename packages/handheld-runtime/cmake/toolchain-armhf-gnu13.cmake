@@ -1,0 +1,15 @@
+set(CMAKE_SYSTEM_NAME Linux)
+set(CMAKE_SYSTEM_PROCESSOR armv7l)
+
+if(NOT CMAKE_C_COMPILER)
+    find_program(CMAKE_C_COMPILER NAMES arm-linux-gnueabihf-gcc-13 arm-linux-gnueabihf-gcc REQUIRED)
+endif()
+set(CMAKE_C_FLAGS_INIT "-mcpu=cortex-a7 -mfpu=neon-vfpv4 -mfloat-abi=hard")
+set(CMAKE_EXE_LINKER_FLAGS_INIT "-static")
+
+if(NOT CMAKE_CROSSCOMPILING_EMULATOR)
+    find_program(OGM_QEMU_ARM NAMES qemu-arm-static qemu-arm)
+    if(OGM_QEMU_ARM)
+        set(CMAKE_CROSSCOMPILING_EMULATOR "${OGM_QEMU_ARM}")
+    endif()
+endif()

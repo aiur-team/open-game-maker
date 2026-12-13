@@ -15,6 +15,7 @@ export function Dialog({
   renderHeading,
   onClose,
   children,
+  closeOnBackdrop = false,
   role = 'dialog',
 }: {
   title: ReactNode;
@@ -24,6 +25,7 @@ export function Dialog({
   gameOverlay?: boolean;
   onClose(): void;
   children?: ReactNode;
+  closeOnBackdrop?: boolean;
   /** `alertdialog` for a question that interrupts (a destructive confirm). */
   role?: 'dialog' | 'alertdialog';
 }) {
@@ -51,6 +53,7 @@ export function Dialog({
       return;
     }
     if (event.key !== 'Tab') return;
+    event.stopPropagation();
     const focusable = [...(dialogRef.current?.querySelectorAll<HTMLElement>(FOCUSABLE) ?? [])];
     if (focusable.length === 0) {
       event.preventDefault();
@@ -79,7 +82,17 @@ export function Dialog({
   };
 
   return createPortal(
-    <div className={backdropClassName} data-gm-overlay-allowed={gameOverlay ? '' : undefined}>
+    <div
+      className={backdropClassName}
+      data-gm-overlay-allowed={gameOverlay ? '' : undefined}
+      onClick={
+        closeOnBackdrop
+          ? (event) => {
+              if (event.target === event.currentTarget) onClose();
+            }
+          : undefined
+      }
+    >
       <section
         ref={dialogRef}
         aria-labelledby={titleId}

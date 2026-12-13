@@ -249,12 +249,13 @@ for (const viewport of viewports) {
     await installBugCaptureFrame(page);
     const reports: Report[] = [];
     const jobs: CreateJobRequest[] = [];
+    const payloadRejected = viewport.name === 'landscape';
     await page.route('**/api/v1/reports', async (route) => {
       reports.push(route.request().postDataJSON());
       if (reports.length === 1) {
-        await route.fulfill({ status: 500, json: { error: 'report_unavailable' } });
+        await route.fulfill({ status: payloadRejected ? 413 : 500, json: { error: 'report_unavailable' } });
       } else {
-        await route.fulfill({ status: 201, json: { reportId: 'report-1', capturesStored: 2 } });
+        await route.fulfill({ status: 201, json: { reportId: 'report-1', capturesStored: payloadRejected ? 0 : 2 } });
       }
     });
     await page.route('**/api/v1/jobs', (route) => {
@@ -318,22 +319,33 @@ for (const viewport of viewports) {
     } else {
       await send.click();
     }
-    await expect(bug).toContainText('Not sent');
+    await expect(bug).toContainText(payloadRejected ? 'Not sent' : 'Delivery unconfirmed');
     expect(jobs).toEqual([]);
+    if (payloadRejected) {
+      await now.click();
+      await tenSeconds.click();
+    } else {
+      await expect(now).toBeDisabled();
+    }
     await bug.getByRole('button', { name: 'Retry' }).click();
     await expect(bug.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
-    expect(reports).toEqual([
-      expect.objectContaining({
-        text: expect.stringContaining(description),
-        skipRepair: true,
-        requestKey: expect.stringMatching(/^bug-/),
-        captures: [
-          { label: 'Now', image: still },
-          { label: '−10 s', image: still },
-        ],
-      }),
-      reports[0],
-    ]);
+    expect(reports).toHaveLength(2);
+    expect(reports[0]).toMatchObject({
+      text: expect.stringContaining(description),
+      skipRepair: true,
+      requestKey: expect.stringMatching(/^bug-/),
+      captures: [
+        { label: 'Now', image: still },
+        { label: '−10 s', image: still },
+      ],
+    });
+    if (payloadRejected) {
+      expect(reports[1]).toMatchObject({ requestKey: reports[0]?.requestKey });
+      expect(reports[1]).not.toHaveProperty('captures');
+      expect(reports[1]).not.toHaveProperty('screenshot');
+    } else {
+      expect(reports[1]).toEqual(reports[0]);
+    }
     expect(jobs).toEqual([
       expect.objectContaining({
         gameId: 'game',

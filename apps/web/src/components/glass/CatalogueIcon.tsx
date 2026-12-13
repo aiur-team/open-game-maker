@@ -116,10 +116,41 @@ const paths: Record<string, ReactNode> = {
   pack: <path d="M3 4h18v5H3zM5 9v11h14V9M10 13h4" />,
   menu: <path d="M4 7h16M4 12h16M4 17h16" />,
   plus: <path d="M12 5v14M5 12h14" />,
+  minus: <path d="M7 12h10" />,
   check: <path d="M5 12.5l4.5 4.5L19 7" />,
   layers: <path d="M12 3l9 5-9 5-9-5zM3 13l9 5 9-5" />,
+  grid: (
+    <>
+      <rect x="4" y="4" width="7" height="7" rx="1.5" />
+      <rect x="13" y="4" width="7" height="7" rx="1.5" />
+      <rect x="4" y="13" width="7" height="7" rx="1.5" />
+      <rect x="13" y="13" width="7" height="7" rx="1.5" />
+    </>
+  ),
+  chevronRight: <path d="M9 5l7 7-7 7" />,
+  arrowRight: <path d="M5 12h14M13 6l6 6-6 6" />,
   chevronDown: <path d="M6 9l6 6 6-6" />,
   sort: <path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4" />,
+  'pack-order': <path d="M7 4v16M3.5 16.5L7 20l3.5-3.5M14 6h7M14 12h5M14 18h3" />,
+  camera: (
+    <>
+      <path d="M4 8h3l2-3h6l2 3h3v11H4z" />
+      <circle cx="12" cy="13" r="3.5" />
+    </>
+  ),
+  message: <path d="M5 5h14a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H10l-5 4v-4a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" />,
+  calendar: (
+    <>
+      <rect x="4" y="5" width="16" height="15" rx="2" />
+      <path d="M4 10h16M9 3v4M15 3v4" />
+    </>
+  ),
+  info: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 11v5m0-8h.01" />
+    </>
+  ),
   play: <path d="M6.5 5v14l11-7z" fill="currentColor" stroke="none" />,
   pause: <path d="M6.5 5h4v14h-4zM13.5 5h4v14h-4z" fill="currentColor" stroke="none" />,
   like: (
@@ -151,6 +182,9 @@ const centre: Record<string, [number, number]> = {
   'ui-sound': [0.5, 0],
   font: [0.5, 0],
   layers: [0, -1.5],
+  chevronRight: [0.5, 0],
+  message: [0, 0.5],
+  'pack-order': [0.25, 0],
 };
 export function CatalogueIcon({ name, size = 18 }: { name: string; size?: number }) {
   const [x, y] = centre[name] ?? [0, 0];

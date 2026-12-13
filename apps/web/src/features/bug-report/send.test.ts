@@ -100,7 +100,18 @@ describe('sendReport', () => {
       vi.fn(async () => created()),
     );
     const captures = [{ label: 'Now', image: 'data:image/webp;base64,YWJj' }];
-    await expect(bug.sendReport({ text: 'stuck', captures })).rejects.toThrow('report_captures_not_stored');
+    const { ReportCaptureRejected } = await import('./send');
+    const failure = await bug.sendReport({ text: 'stuck', captures }).catch((error: unknown) => error);
+    expect(failure).toMatchObject({ message: 'report_captures_not_stored' });
+    expect(failure).not.toBeInstanceOf(ReportCaptureRejected);
+    expect(queued()).toEqual([]);
+  });
+
+  it('identifies a screenshot payload rejected before storage', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 413 })));
+    const { ReportCaptureRejected } = await import('./send');
+    const captures = [{ label: 'Now', image: 'data:image/webp;base64,YWJj' }];
+    await expect(bug.sendReport({ text: 'stuck', captures })).rejects.toBeInstanceOf(ReportCaptureRejected);
     expect(queued()).toEqual([]);
   });
 

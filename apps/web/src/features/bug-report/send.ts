@@ -24,6 +24,12 @@ export type ReportResult =
     }
   | { queued: true };
 
+export class ReportCaptureRejected extends Error {
+  constructor(options?: ErrorOptions) {
+    super('report_captures_not_stored', options);
+  }
+}
+
 const QUEUE_KEY = 'ogm.reports.queue';
 const FRAMES = 5;
 
@@ -67,10 +73,14 @@ export async function sendReport(input: {
   try {
     const result = await post(report);
     if (report.captures?.length && result.capturesStored !== report.captures.length) {
+      if (result.capturesStored === 0) throw new ReportCaptureRejected();
       throw new Error('report_captures_not_stored');
     }
     return result;
   } catch (e) {
+    if (report.captures?.length && e instanceof ApiError && e.status === 413) {
+      throw new ReportCaptureRejected({ cause: e });
+    }
     if (requireDelivery || !unreachable(e) || report.liveTicket || report.captures?.length) throw e;
     const queuedReport = { ...report };
     delete queuedReport.screenshot;

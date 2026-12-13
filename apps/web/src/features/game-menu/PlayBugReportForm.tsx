@@ -3,13 +3,14 @@ import type { VoiceTarget } from '@ogm/contracts';
 
 import { GlassButton, GlassChatMessage, GlassInput, GlassOrb, GlassTag } from '../../components/glass';
 import { Icon } from '../../components/Icon';
+import { ReportCaptureRejected } from '../bug-report/send';
 import { openConversation } from '../build-chat/conversation';
 import type { BugCapture, BugReplay, FileBug } from './BugComposer';
 import { useBugDictation } from './use-bug-dictation';
 import './game-menu.css';
 import './bug-report-sheet.css';
 
-type Report = { text: string; jobId?: string };
+type Report = { text: string; jobId?: string; retryCaptures?: BugCapture[] };
 type DictationOwner = { gameId: string; creatorId: string };
 
 const CAPTURE_NAMES: Readonly<Record<string, string>> = {
@@ -68,7 +69,7 @@ export function PlayBugReportForm({
     setDraft((current) => [current.trim(), text.trim()].filter(Boolean).join(' ').slice(0, 2000));
     setTyping(true);
   });
-  const focusDialogOnVoiceExit = useCallback((entry: HTMLDivElement | null) => {
+  const focusDialogOnVoiceExit = useCallback((entry: HTMLElement | null) => {
     if (!entry) return;
     return () => {
       if (entry.contains(document.activeElement)) entry.closest<HTMLElement>('.play-bug-sheet')?.focus();
@@ -108,10 +109,10 @@ export function PlayBugReportForm({
     if (state === 'sending') sendingStatus.current?.closest<HTMLElement>('.play-bug-sheet')?.focus();
   }, [state]);
 
-  const send = async (text: string) => {
-    if (submission.current || capturePending) return;
+  const send = async (text: string, retryCaptures?: BugCapture[]) => {
+    if (submission.current || capturePending || (!captureStills && retryCaptures?.length)) return;
     const request = new AbortController();
-    const included = captures.filter(({ label }) => selected.has(label));
+    const included = retryCaptures ?? captures.filter(({ label }) => selected.has(label));
     submission.current = request;
     setSent({ text });
     setState('sending');
@@ -122,8 +123,15 @@ export function PlayBugReportForm({
       if (request.signal.aborted) return;
       setSent({ text, jobId: result.jobId });
       setState('sent');
-    } catch {
-      if (!request.signal.aborted) setState('failed');
+    } catch (error) {
+      if (!request.signal.aborted) {
+        // If a request may have been stored, retry its original payload. The same key cannot change its captures.
+        setSent({
+          text,
+          retryCaptures: retryCaptures ?? (error instanceof ReportCaptureRejected ? undefined : included),
+        });
+        setState('failed');
+      }
     } finally {
       submission.current = null;
     }
@@ -153,7 +161,7 @@ export function PlayBugReportForm({
                 shape="screenshot"
                 aria-pressed={selected.has(label)}
                 aria-label={`Screenshot ${CAPTURE_NAMES[label] ?? label}`}
-                disabled={state === 'sending' || state === 'sent'}
+                disabled={state === 'sending' || state === 'sent' || sent?.retryCaptures !== undefined}
                 onClick={() => toggleCapture(label)}
               >
                 <img src={image} alt={`Game screenshot ${label}`} />
@@ -213,8 +221,14 @@ export function PlayBugReportForm({
         )}
         {state === 'failed' && sent && (
           <div className="game-menu-stat">
-            Not sent
-            <GlassButton tone="ghost" size="sm" autoFocus onClick={() => void send(sent.text)}>
+            {sent.retryCaptures ? 'Delivery unconfirmed' : 'Not sent'}
+            <GlassButton
+              tone="ghost"
+              size="sm"
+              autoFocus
+              disabled={capturePending || (!captureStills && Boolean(sent.retryCaptures?.length))}
+              onClick={() => void send(sent.text, sent.retryCaptures)}
+            >
               Retry
             </GlassButton>
           </div>
@@ -271,7 +285,7 @@ export function PlayBugReportForm({
               onChange={(event) => setDraft(event.target.value)}
             />
             {voice.available && (
-              <GlassOrb aria-label="Dictate" onClick={voice.start}>
+              <GlassOrb ref={focusDialogOnVoiceExit} aria-label="Dictate" onClick={voice.start}>
                 <Icon name="mic" />
               </GlassOrb>
             )}

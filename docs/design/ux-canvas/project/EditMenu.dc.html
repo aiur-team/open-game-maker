@@ -5,6 +5,7 @@
 <title>Edit menu</title>
 <script src="./support.js"></script>
 <link rel="stylesheet" href="glass.css">
+<link rel="stylesheet" href="workcard.css">
 </head>
 <body>
 <x-dc>
@@ -28,25 +29,20 @@
 <a class="orb lg" href="BugReport.dc.html" aria-label="Report a bug" style="color:#ff9b8f"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="8" width="10" height="12" rx="5"></rect><path d="M12 11v9M7 13H3M21 13h-4M7 18l-3 2M17 18l3 2M9.5 8a2.5 2.5 0 0 1 5 0"></path></svg></a>
 </div>
 <div style="flex:1;min-height:0;overflow:hidden;padding:8px 14px 14px;display:flex;flex-direction:column;gap:18px">
-<div class="sec"><div class="cap">Needs you <span class="cnt">1</span></div>
-<a class="row" href="Review.dc.html" style="border-color:rgba(255,145,51,.55);background:linear-gradient(180deg,rgba(255,145,51,.16),rgba(255,145,51,.06));padding:8px">
-<img src="/_blob/24decbf358efbd903edb056b95453376" alt="" style="width:60px;height:60px;border-radius:14px;object-fit:cover">
-<div class="grow"><div class="t">UI kit · liquid orbs</div><div class="s">Round 4</div></div><span class="btn warn sm">Review</span></a>
+<div class="sec"><div class="cap">Needs you <span class="cnt">3</span></div>
+<a class="row" href="Review.dc.html" style="border-color:rgba(255,145,51,.55);background:var(--card-gloss),linear-gradient(180deg,rgba(255,145,51,.16),rgba(255,145,51,.06));padding:8px 8px 8px 12px">
+<span class="rvstack" aria-hidden="true"><img src="/_blob/24decbf358efbd903edb056b95453376" alt=""><img src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><img src="/_blob/846b7bcff6d10e45d6296458c240c867" alt=""></span>
+<div class="t grow">3 need review</div><span class="btn warn sm">Review</span></a>
 </div>
 <div class="sec"><div class="cap">Work <span class="cnt">3</span><a href="Activity.dc.html" style="margin-left:auto;font:800 12px Nunito;letter-spacing:.06em">ALL</a></div>
-<a class="row" href="TicketChat.dc.html" style="flex-direction:column;align-items:stretch;gap:8px">
-<div style="display:flex;align-items:baseline;gap:8px"><span class="t" style="flex:1">Dusk and torch</span><span class="num" style="color:#ff9133">80%</span></div>
-<div class="bar"><b style="width:80%;background:#ff9133"></b></div>
-<div style="display:flex;align-items:center;gap:8px;min-width:0"><span class="pill you">Waiting on you</span><span class="s">Warmer torch or cooler dusk?</span></div></a>
-<a class="row" href="TicketChat.dc.html" style="flex-direction:column;align-items:stretch;gap:8px">
-<div style="display:flex;align-items:baseline;gap:8px"><span class="t" style="flex:1">Forest road</span><span class="num" style="color:#74c8ed">55%</span></div>
-<div class="bar"><b style="width:55%"></b></div>
-<div style="display:flex;align-items:center;gap:8px;min-width:0"><span class="pill work">Working</span><span class="s">Placing tree clusters</span></div></a>
+<a class="row wk pic mini you" href="TicketChat.dc.html"><img class="wk-img" src="/_blob/6542c56dab71e4c9e3fd37eae85f52d4" alt=""><span class="t grow wk-t">Dusk and torch</span><span class="num" style="color:#ff9133">80%</span><i class="mbar"><b style="width:80%;background:#ff9133"></b></i></a>
+<a class="row wk pic mini" href="TicketChat.dc.html"><img class="wk-img" src="/_blob/872297a93885b712cae462724579bd64" alt=""><span class="t grow wk-t">Forest road</span><span class="num" style="color:#74c8ed">55%</span><i class="mbar"><b style="width:55%;background:#74c8ed"></b></i></a>
+<a class="row wk pic mini" href="TicketChat.dc.html"><img class="wk-img" src="/_blob/846b7bcff6d10e45d6296458c240c867" alt=""><span class="t grow wk-t">Warmer torches</span><span class="num" style="color:#74c8ed">30%</span><i class="mbar"><b style="width:30%;background:#74c8ed"></b></i></a>
 </div>
 <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px">
 <a class="row place" href="Activity.dc.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#d795e4" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12h4l3-7 4 14 3-7h4"></path></svg><span class="t grow">Activity</span></a>
 <a class="row place" href="Versions.dc.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"></path><path d="M3 13l9 5 9-5"></path></svg><span class="t grow">Versions</span></a>
-<a class="row place" href="Settings.dc.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"></path></svg><span class="t grow">Settings</span></a>
+<a class="row place" href="Settings.dc.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3h3.4l.5 2.4 1.7 1 2.3-.8 1.7 2.9-1.8 1.6v2l1.8 1.6-1.7 2.9-2.3-.8-1.7 1-.5 2.4h-3.4l-.5-2.4-1.7-1-2.3.8-1.7-2.9 1.8-1.6v-2L3.9 8.5l1.7-2.9 2.3.8 1.7-1z"></path><circle cx="12" cy="12" r="2.6"></circle></svg><span class="t grow">Settings</span></a>
 <a class="row place" href="Admin.dc.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"></path></svg><span class="t grow">Admin</span></a>
 <a class="row place" href="Games.dc.html"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"></rect><rect x="13" y="4" width="7" height="7" rx="1.5"></rect><rect x="4" y="13" width="7" height="7" rx="1.5"></rect><rect x="13" y="13" width="7" height="7" rx="1.5"></rect></svg><span class="t grow">Games</span></a>
 <a class="row place" href="Resources.dc.html"><img src="/_blob/ca209d4739dfed2f354f32f8b0192e23" alt="" style="width:20px;height:20px"><span class="t grow">62%</span><img src="/_blob/3a9e82c641d9e02de22c0de76adb8bde" alt="" width="20" height="20" style="object-fit:contain;flex:none"><span class="t">40%</span></a>

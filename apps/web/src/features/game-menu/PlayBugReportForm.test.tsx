@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { ReportCaptureRejected } from '../bug-report/send';
 import { BugReportSheet } from './BugReportSheet';
 
 type SpeechEvent = { kind: 'partial' | 'final'; text: string };
@@ -127,21 +128,25 @@ describe('Play bug report sheet', () => {
     expect(screen.getByRole('button', { name: 'Dictate' })).toBeVisible();
   });
 
-  it.each(['idle', 'listening'])('keeps the dialog focused when %s dictation becomes unavailable', (voiceState) => {
-    const props = { log: '', fileBug: vi.fn(), onBack: vi.fn() };
-    const sheet = render(<BugReportSheet {...props} dictationOwner={{ gameId: 'g1', creatorId: 'member' }} />);
-    const dictate = screen.getByRole('button', { name: 'Dictate' });
-    act(() => dictate.focus());
-    if (voiceState === 'listening') fireEvent.click(dictate);
+  it.each(['idle', 'listening', 'typing'])(
+    'keeps the dialog focused when %s dictation becomes unavailable',
+    (voiceState) => {
+      const props = { log: '', fileBug: vi.fn(), onBack: vi.fn() };
+      const sheet = render(<BugReportSheet {...props} dictationOwner={{ gameId: 'g1', creatorId: 'member' }} />);
+      if (voiceState === 'typing') fireEvent.click(screen.getByRole('button', { name: 'Type instead' }));
+      const dictate = screen.getByRole('button', { name: 'Dictate' });
+      act(() => dictate.focus());
+      if (voiceState === 'listening') fireEvent.click(dictate);
 
-    sheet.rerender(<BugReportSheet {...props} />);
+      sheet.rerender(<BugReportSheet {...props} />);
 
-    expect(screen.getByRole('textbox', { name: 'Describe the issue' })).toBeVisible();
-    const dialog = screen.getByRole('dialog');
-    expect(dialog).toHaveFocus();
-    fireEvent.keyDown(dialog, { key: 'Escape' });
-    expect(props.onBack).toHaveBeenCalledOnce();
-  });
+      expect(screen.getByRole('textbox', { name: 'Describe the issue' })).toBeVisible();
+      const dialog = screen.getByRole('dialog');
+      expect(dialog).toHaveFocus();
+      fireEvent.keyDown(dialog, { key: 'Escape' });
+      expect(props.onBack).toHaveBeenCalledOnce();
+    },
+  );
 
   it('stops authorized dictation and keeps the final text', () => {
     const { unmount } = render(
@@ -286,7 +291,7 @@ describe('Play bug report sheet', () => {
 
   it('can exclude screenshots before retrying the same report', async () => {
     const screenshot = { label: 'Now', image: 'data:image/webp;base64,screenshot' };
-    const fileBug = vi.fn().mockRejectedValueOnce(new Error('report_captures_not_stored')).mockResolvedValue({});
+    const fileBug = vi.fn().mockRejectedValueOnce(new ReportCaptureRejected()).mockResolvedValue({});
     render(
       <BugReportSheet log="game g1" fileBug={fileBug} onBack={vi.fn()} captureStills={async () => [screenshot]} />,
     );
@@ -309,5 +314,24 @@ describe('Play bug report sheet', () => {
       ['Frozen goblin', 'game g1', attempt, [screenshot]],
       ['Frozen goblin', 'game g1', attempt, []],
     ]);
+  });
+
+  it('retries an uncertain delivery with its original screenshot selection and request key', async () => {
+    const screenshot = { label: 'Now', image: 'data:image/webp;base64,screenshot' };
+    const fileBug = vi.fn().mockRejectedValueOnce(new TypeError('Connection lost')).mockResolvedValue({});
+    const captureStills = async () => [screenshot];
+    render(<BugReportSheet log="" fileBug={fileBug} onBack={vi.fn()} captureStills={captureStills} />);
+    const capture = await screen.findByRole('button', { name: 'Screenshot now', pressed: true });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Describe the issue' }), {
+      target: { value: 'Frozen goblin' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(capture).toBeDisabled();
+    fireEvent.click(retry);
+
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeVisible();
+    expect(fileBug.mock.calls[1]?.slice(0, 4)).toEqual(fileBug.mock.calls[0]?.slice(0, 4));
   });
 });

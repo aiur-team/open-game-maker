@@ -7,8 +7,11 @@ import {
   AudioAssetTile,
   CatalogueChip,
   CatalogueIcon,
+  CatalogueScopeTile,
   GlassActivityBanner,
   GlassActivityRow,
+  GlassAssetBrowser,
+  GlassAssetChip,
   GlassButton,
   GlassChatMessage,
   GlassCheckbox,
@@ -38,6 +41,7 @@ import {
   GlassToast,
   LicenceBadge,
   UsedInBadge,
+  type AssetBrowserItem,
 } from '../../../components/glass';
 import {
   CHAT_STEP_ENTRY,
@@ -46,6 +50,7 @@ import {
   NEW_GAME_COLLECTION,
   SLIDER_ENTRY,
 } from './canvas-catalogue';
+import { EditorPickerDemo } from './EditorPickerDemo';
 
 /*
  * The UI library catalogue (core #2422): every shared component, grouped into collections Kevin and agents can link
@@ -76,6 +81,88 @@ function Row({ children }: { children: ReactNode }) {
   return <div className="ui-demo-row">{children}</div>;
 }
 
+function AssetBrowserDemo() {
+  const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<readonly AssetBrowserItem[]>([]);
+  const [review, setReview] = useState<Pick<AssetBrowserItem, 'review' | 'note'>>({});
+  return (
+    <div className="ui-demo-asset-browser">
+      <GlassAssetBrowser
+        breadcrumbs={[
+          { id: 'assets', label: 'Assets', onClick: () => setOpen(false) },
+          ...(open ? [{ id: 'visual', label: 'Visual', onClick: () => setOpen(true) }] : []),
+        ]}
+        categories={
+          open
+            ? undefined
+            : [
+                {
+                  id: 'visual',
+                  label: 'Visual',
+                  subtitle: 'Kenney Mini Dungeon',
+                  count: 1,
+                  thumb: { src: '/proto/art/dungeon.png' },
+                  onClick: () => setOpen(true),
+                },
+              ]
+        }
+        groups={
+          open
+            ? [
+                {
+                  id: 'dungeon',
+                  label: 'Kenney Mini Dungeon',
+                  items: [{ id: 'dungeon', name: 'Dungeon', image: '/proto/art/dungeon.png', license: 'CC0' }],
+                },
+              ]
+            : undefined
+        }
+        selected={selected}
+        itemReview={(item) => ({
+          title: item.name,
+          vote: review.review ?? undefined,
+          note: review.note,
+          canAllow: true,
+          onApply: (vote, note) =>
+            setReview((prior) => ({
+              review: vote === undefined ? prior.review : vote,
+              note: note === undefined ? prior.note : note,
+            })),
+        })}
+        reviewTotals={{ up: Number(review.review === 'want'), down: Number(review.review === 'avoid') }}
+        onToggle={(item) => setSelected((current) => (current.length ? [] : [item]))}
+        onClear={() => setSelected([])}
+        onAttach={() => setSelected([])}
+      />
+      <AudioBrowserDemo />
+    </div>
+  );
+}
+
+const demoTrack: AssetBrowserItem = {
+  id: 'overworld',
+  name: 'Overworld',
+  kind: 'music',
+  audio: { duration: 98, waveform: [0.3, 0.8, 0.5, 0.6, 0.9, 0.4, 0.7, 0.5, 0.8, 0.3] },
+};
+
+function AudioBrowserDemo() {
+  const [selected, setSelected] = useState(false);
+  const toggle = () => setSelected((current) => !current);
+  return (
+    <GlassAssetBrowser
+      surface="newgame"
+      audioLayout
+      breadcrumbs={[{ id: 'music', label: 'Music', onClick: () => undefined }]}
+      tracks={[demoTrack]}
+      albums={[{ id: 'pixel', title: 'Pixel Soundtrack', count: 1, tracks: [demoTrack], selected, onToggle: toggle }]}
+      selected={selected ? [demoTrack] : []}
+      onToggle={toggle}
+      onClear={() => setSelected(false)}
+    />
+  );
+}
+
 function SwitchDemo() {
   const [on, setOn] = useState(true);
   const [off, setOff] = useState(false);
@@ -85,6 +172,22 @@ function SwitchDemo() {
       <GlassSwitch aria-label="Off" checked={off} onCheckedChange={setOff} />
       <GlassSwitch aria-label="Disabled" checked={false} onCheckedChange={() => undefined} disabled />
     </Row>
+  );
+}
+
+function ScopeTileDemo() {
+  const [state, setState] = useState<'included' | 'excluded'>();
+  return (
+    <div className="ui-demo-tile">
+      <CatalogueScopeTile
+        title="Kenney"
+        subtitle="1 pack"
+        description="1 pack"
+        images={[{ src: '/proto/art/dungeon.png' }]}
+        state={state}
+        onClick={() => setState(state === undefined ? 'included' : state === 'included' ? 'excluded' : undefined)}
+      />
+    </div>
   );
 }
 
@@ -504,7 +607,7 @@ export const COLLECTIONS: Collection[] = [
         id: 'glass-segmented',
         name: 'GlassSegmented',
         status: 'preferred',
-        rule: 'Two to four fixed choices, all visible.',
+        rule: 'Two to four visible choices. The catalogue variant uses the blue track selection.',
         importLine: lib('GlassSegmented'),
         exports: ['GlassSegmented'],
         material: 'glass',
@@ -733,13 +836,33 @@ export const COLLECTIONS: Collection[] = [
         exports: ['GlassComposerChrome'],
         material: 'glass',
       },
+      {
+        id: 'glass-asset-chip',
+        name: 'GlassAssetChip',
+        status: 'use',
+        rule: 'A removable asset tag in a chat draft. The thumbnail stays local to the composer.',
+        importLine: lib('GlassAssetChip'),
+        exports: ['GlassAssetChip'],
+        material: 'glass',
+        demo: () => <GlassAssetChip label="Pine tree" onRemove={() => undefined} />,
+      },
     ],
   },
   {
     id: 'assets',
     title: 'Asset catalogue',
-    rule: 'Asset browsing screens only (catalogue, editor picker). Shown live on /catalogue.',
+    rule: 'Use the shared asset browser for catalogue, New Game, editor and chat. Shown live on /catalogue.',
     entries: [
+      {
+        id: 'asset-browser',
+        name: 'GlassAssetBrowser',
+        status: 'use',
+        rule: 'Breadcrumbs, filters, visual cards, audio rows and selection actions. New Game also supports whole-album selection.',
+        importLine: lib('GlassAssetBrowser'),
+        exports: ['GlassAssetBrowser'],
+        material: 'glass',
+        demo: () => <AssetBrowserDemo />,
+      },
       {
         id: 'asset-tile',
         name: 'AssetTile, CatalogueChip, LicenceBadge, UsedInBadge',
@@ -758,6 +881,16 @@ export const COLLECTIONS: Collection[] = [
             </div>
           </Row>
         ),
+      },
+      {
+        id: 'catalogue-scope-tile',
+        name: 'CatalogueScopeTile',
+        status: 'use',
+        rule: 'Choose an artist or style with an artwork card. The check includes it, the minus excludes it, and the empty square clears the choice.',
+        importLine: lib('CatalogueScopeTile'),
+        exports: ['CatalogueScopeTile'],
+        material: 'flat',
+        demo: () => <ScopeTileDemo />,
       },
       {
         id: 'audio-asset-tile',
@@ -782,12 +915,32 @@ export const COLLECTIONS: Collection[] = [
       },
       {
         id: 'catalogue-tools',
-        name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail, EditorPicker',
+        name: 'CatalogueSearch, CatalogueIcon, CatalogueDetail',
         status: 'use',
-        rule: 'Search, icons, detail page and the editor asset picker. The picker waits for saves before adding assets.',
-        importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail', 'EditorPicker'),
-        exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail', 'EditorPicker'],
+        rule: 'Search, icons and the asset detail page.',
+        importLine: lib('CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'),
+        exports: ['CatalogueSearch', 'CatalogueIcon', 'CatalogueDetail'],
         material: 'glass',
+      },
+      {
+        id: 'editor-picker-animation',
+        name: 'EditorPicker · animation',
+        status: 'use',
+        rule: 'Compare and swap compatible clips in an animation slot.',
+        importLine: lib('EditorPicker'),
+        exports: ['EditorPicker'],
+        material: 'glass',
+        demo: () => <EditorPickerDemo kind="animation" />,
+      },
+      {
+        id: 'editor-picker-music',
+        name: 'EditorPicker · music',
+        status: 'use',
+        rule: 'Preview and swap tracks in a music slot.',
+        importLine: lib('EditorPicker'),
+        exports: [],
+        material: 'glass',
+        demo: () => <EditorPickerDemo kind="music" />,
       },
       {
         id: 'asset-previews',
