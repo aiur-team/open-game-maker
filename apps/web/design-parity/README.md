@@ -13,8 +13,8 @@ The New Game entry uses the approved [Genre canvas](../../../docs/design/ux-canv
 below. The export includes the “Pick up to 3” label and selection circles. [Kevin's Genre approval in #2551](https://github.com/its-everdred/open-game-maker/issues/2551#issuecomment-7647427195)
 
 The fixture signs in a synthetic creator, mocks the app APIs, visits `/new`, and chooses Adventure and RPG as in the
-artboard. Parity compares the header, choices and selection circles. The fixture removes the initial title-screen poster and its preloads from
-the served app shell; those are gone by the time this route is visible and need host-local title-town assets. The app's
+artboard. Parity compares the header, choices and selection circles. The fixture removes the initial title-screen poster
+and its preloads from the served app shell because they require host-local title-town assets and disappear before `/new` is visible. The app's
 JavaScript, CSS and route are otherwise the built app. Unexpected API calls, failed resources, external requests and
 missing parts are errors. Inline image data, including CSS backgrounds, is rejected because it cannot be verified by
 the resource capture.
@@ -40,23 +40,12 @@ The report records the Git head, whether the checkout is dirty, source and desig
 the supplied app build, frame and part scores, errors and `pass`. `app-build` runs the web build and records its HEAD
 and output fingerprint in the build directory. Parity cannot pass if that receipt is absent, stale, or does not match
 the captured build. Design resources must be committed files. A `pendingDesignUpdate`, missing resource or capture error cannot pass. A dirty tree cannot pass either. The command
-returns 1 for visual differences and tool errors; a CI caller must keep both advisory:
+returns 1 for visual differences and tool errors.
 
-```sh
-if screens=$(gm design changed origin/main --app); then
-  if [ -n "$screens" ]; then
-    gm design app-build || echo 'App parity build failed'
-  fi
-  while read -r kind screen; do
-    [ "$kind" = app ] || continue
-    gm design parity --app --screen "$screen" || echo "App parity reported differences or an error: $screen"
-  done <<EOF
-$screens
-EOF
-else
-  echo 'App parity selection failed'
-fi
-```
+Core CI selects app screens against the pull request's base commit. When selection returns at least one screen, the
+**App design parity (advisory)** job builds the app once and compares each selected screen at its declared viewports.
+Look for warnings in the job and download the JSON reports and available comparison sheets from the `app-design-parity` artifact. Parity
+results and job failures are advisory. Pull requests with an empty selection skip the job.
 
 The plain selection format is `app <screen>`; with `--json` it is an array of `{ "app": true, "screen": "..." }`.
 Without `--app`, selection and parity retain the existing game interface and behavior.

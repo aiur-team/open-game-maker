@@ -57,6 +57,20 @@ other ticket dispatches, merges and is carded exactly as before.
 
 Parity advises only (Kevin, 2026-12-08, #2154: "Advise only"); it was blocking before that.
 
+## Core merge batches
+
+The Executor runs [`executor/core-batch.sh`](../executor/core-batch.sh) from a trusted main checkout through
+`ogm-ship-on-green.timer`. It selects ready core PRs with a green or pending `required` check, respects `hold-for-look`
+and PC ownership, and orders the batch by the core queue. PC-owned PRs need an explicit `--include-pc` run.
+
+The runner merges the selected heads in order into a scratch checkout and validates the union of affected packages. It
+bisects failures and reports an isolated failure against the PR head that produced it. The passing set gets one batch
+PR on `executor/core-batch/<id>`. After GitHub's `required` check passes, the runner rechecks the member heads and
+fast-forwards protected `main` to the tested batch head with a lease on the original base. The original PR heads are
+ancestors of that head. The journal ends each invocation with `exit=<n> core-batch <id>`.
+
+The [Executor host instructions](../ops/patches/core-batch.md) cover installation, verification and rollback.
+
 ## Core updates for games
 
 Core fixes reach open-games only on request: run `executor/core-bump-request.sh <ticket> [core-sha] [--game <slug>]...` on the Executor host; the default target is the stack main commit at the first pass. A skipped or unwanted pending request can be cleared with `executor/core-bump-request.sh --cancel`.
