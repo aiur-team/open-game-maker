@@ -11,7 +11,7 @@ export const NAVIGATION_COLLECTION: Collection = {
       id: 'glass-row',
       name: 'GlassRow',
       status: 'preferred',
-      rule: 'A row in a list (settings, users, versions).',
+      rule: 'A row in a list (settings, users, versions). Use the card material for a rimmed guide or file row.',
       importLine: lib('GlassRow'),
       exports: ['GlassRow'],
       material: 'glass',
@@ -24,6 +24,10 @@ export const NAVIGATION_COLLECTION: Collection = {
           <GlassRow>
             <span>Effects</span>
             <GlassTag>Off</GlassTag>
+          </GlassRow>
+          <GlassRow material="card">
+            <Icon name="download" />
+            <span>ogm-deck-install.desktop</span>
           </GlassRow>
         </div>
       ),

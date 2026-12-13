@@ -44,7 +44,7 @@ export const MODALS_COLLECTION: Collection = {
       id: 'glass-sheet',
       name: 'GlassSheet',
       status: 'preferred',
-      rule: 'Non-blocking panel; placement="bottom" for phone trays.',
+      rule: 'Inset panel or phone tray (placement="bottom"). Supply modalTitleId when the sheet manages its own modal keyboard navigation.',
       importLine: lib('GlassSheet'),
       exports: ['GlassSheet'],
       material: 'glass',

@@ -3,6 +3,7 @@ import { Pill } from '../../../components/Pill';
 import {
   GlassActivityRow,
   GlassButton,
+  GlassOption,
   GlassOrb,
   GlassProgress,
   GlassResourceChip,
@@ -54,6 +55,7 @@ const BUTTONS_COLLECTION: Collection = {
           <Row>
             <GlassButton size="sm">Small</GlassButton>
             <GlassButton size="lg">Large</GlassButton>
+            <GlassButton size="sheet">Sheet</GlassButton>
             <GlassButton disabled>Disabled</GlassButton>
           </Row>
           <Row>
@@ -134,11 +136,26 @@ const BUTTONS_COLLECTION: Collection = {
       id: 'glass-option',
       name: 'GlassOption',
       status: 'use',
-      rule: 'A pick among a few named options with an icon (New Game style, genre).',
+      rule: 'A pick among a few named options with an icon. Use the device material for tall handheld choices.',
       importLine: lib('GlassOption'),
       exports: ['GlassOption'],
       material: 'glass',
-      demo: () => <OptionDemo />,
+      demo: () => (
+        <div className="ui-demo-stack">
+          <OptionDemo />
+          <Row>
+            <GlassOption label="Steam Deck" icon={<Icon name="versus" />} accent="go" material="device" />
+            <GlassOption
+              label="Other handhelds"
+              icon={<Icon name="versus" />}
+              accent="go"
+              material="device"
+              aria-disabled="true"
+              badge={<GlassStatus tone="wait">Soon</GlassStatus>}
+            />
+          </Row>
+        </div>
+      ),
     },
     {
       id: 'glass-choice',
