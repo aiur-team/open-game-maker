@@ -5,6 +5,10 @@ import type { Branch } from './types';
 
 type BranchesResponse = Branch[] | { branches: Branch[] };
 
+export function jobBranchName(branchId: string, branches: readonly Branch[] | undefined): string {
+  return branches?.find(({ id }) => id === branchId)?.name === 'main' ? 'main' : branchId;
+}
+
 export function useBranches(gameId: string | null) {
   return useQuery({
     queryKey: ['games', gameId, 'branches'],

@@ -31,6 +31,13 @@ reads. A set id (for example `limezu-modern`) is refused with its family named; 
 `--set` must name a set in that registry and, when `--family` is present, belong to the chosen family. It records the
 set in `gm.lock.json` and pins the exact `@gm/pack-<set>` version.
 
+## Import an external game
+
+`gm games import --recipe <file> --owner <github-owner> --checkout <new-path>` forks a pinned external repository.
+`gm games import-build --checkout <path> --sandbox <native-codex-binary>` runs the reviewed install/build recipe, and `gm games import-status
+--checkout <path> --json` reports provenance and status. See [the import recipe reference](external-game-import.md)
+for the schema, isolation and rights requirements, and registration steps.
+
 ## Prune failed game creates
 
 ```text
@@ -288,6 +295,13 @@ narrowest phone width as well: character count alone cannot guarantee a two-line
 `gm check manifests` parses, offline, every asset manifest `gm publish` stages (`assets.lock.json`,
 `loading-assets.json`, `host-media/assets.lock.json`) with the publish schema and fails with the publish error text
 (`cannot stage game assets: ...`); `gm check assets`, and so `gm check`, runs the same check.
+
+`gm check assets --export shareable` requires every locked asset to have public audience and `in-build` or `free`
+redistribution rights. `--export personal` also allows private assets with recorded permission for personal device
+copies. Both modes require rights for in-game use and apply the tighter rights from the lock, licence registry, and
+available current asset or source cards. Missing rights, unknown licences, and `redistribution: none` block both modes.
+Use `--artifact` in a built release directory with an `assets.lock.json`. A build without assets uses an empty asset
+list. Use `--json` for a structured verdict. A refused check exits with status 1 and identifies blocked assets and packs.
 
 `gm check images` validates creator-visible image slots against `@ogm/contracts`; `gm check` runs the same check for
 games with a manifest. It checks required viewport variants, display aspect ratios, layered safe areas, and phone text
@@ -828,6 +842,14 @@ gm packs scenes [--setting <setting>] [--json]
 
 Pack search matches all supplied filters against non-quarantined collection cards with effective `in-game` rights. Cameras are `isometric`, `top-down`, `third-person`, `first-person` and `side`; settings use the controlled pack settings in the asset-card schema. A card without pack-level `cameras` or `settings` falls back to its tagged `pov_fit` and settings, the same values the New Game form offers. Scene search lists matching pre-assembled sources and their preview paths; `null` means no scene preview has been made. Unknown metadata does not match a filter. Intake preserves Unity scenes, prefabs and metadata sidecars and proposes settings from their names; these tags should be reviewed against the content. Supply `--style <family>` and `--cameras <comma-separated cameras>` to `gm packs import` when the pack's style or views are known and are not in the registry. Mixed-license imports discard scene and prefab sources until those sources can carry individual rights.
 
+## Rebuild taxonomy thumbnails
+
+```text
+gm packs thumbnails [--json]
+```
+
+Builds 256 px and 512 px WebP images for catalogue taxonomy nodes and reports scenes, grids, reused output and nodes without usable media. Confirmed pack imports, mirror syncs and licence confirmations also refresh the thumbnails. Use the full backfill after registering a capture or updating existing pack previews. See [the local asset library reference](local-asset-library.md#taxonomy-thumbnails) for capture registration.
+
 ## Assemble a Unity building
 
 ```text
@@ -893,6 +915,9 @@ Measured audio cards are searchable before model tagging and their text rows sho
 `--exclude-ai-generated` removes every card with that typed marker.
 
 `--allowed` restricts results to the current game's allowlist, before applying the result limit.
+
+Searches can read the saved catalogue in parallel. If a search needs to load or rebuild the full catalogue and
+another search is already doing so, retry after it finishes.
 
 ## Catalogue a tool
 

@@ -1,7 +1,16 @@
 import { effectiveRights } from '@ogm/contracts';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { buildIndex, formatRow, info, passes, search, statusAllowed, type CardIndex } from '../src/index.js';
+import {
+  buildIndex,
+  formatRow,
+  info,
+  passes,
+  search,
+  statusAllowed,
+  type CardIndex,
+  type ResolvedCard,
+} from '../src/index.js';
 import { FIXTURE } from './helpers.js';
 
 const ORC = 't1:kenney-mini-dungeon/character-orc@2.0';
@@ -422,6 +431,35 @@ describe('search', () => {
     expect(rigIds({ words: [], sameRigAs: mannequin.id })).toEqual([shared.id, mannequin.id]);
     expect(rigIds({ words: [], sameRigAs: shared.id })).toEqual([shared.id, mannequin.id]);
     expect(rigIds({ words: [], rigId: 'rig:a83c5e75e523' })).toEqual([mannequin.id]);
+  });
+
+  it('matches standalone animations by their target rig with --rig-id and --same-rig-as', () => {
+    const model = index.cards.find((card) => card.id === ORC);
+    if (!model?.rig) throw new Error('fixture rig missing');
+    const targetRigId = model.rig.rig_id;
+    const library = {
+      ...model,
+      id: 't1:test-animations/matching@1',
+      kind: 'anim',
+      subkind: 'humanoid',
+      rig: undefined,
+      anim: { target_rig_id: targetRigId, clips: [{ name: 'Idle', duration_s: 1 }] },
+    } satisfies ResolvedCard;
+    const otherLibrary = {
+      ...library,
+      id: 't1:test-animations/other@1',
+      rig: model.rig,
+      anim: { ...library.anim, target_rig_id: 'rig:aaaaaaaaaaaa' },
+    };
+    const rigs = { ...index, cards: [model, library, otherLibrary] };
+    const matches = (q: Parameters<typeof search>[1]) => search(rigs, q).map((card) => card.id);
+
+    expect.soft(matches({ kind: 'anim', rigId: targetRigId })).toEqual([library.id]);
+    expect.soft(matches({ kind: 'anim', rigId: otherLibrary.anim.target_rig_id })).toEqual([otherLibrary.id]);
+    expect.soft(matches({ kind: 'anim', sameRigAs: model.id })).toEqual([library.id]);
+    expect.soft(matches({ kind: 'anim', sameRigAs: library.id })).toEqual([library.id]);
+    expect.soft(matches({ kind: 'model', sameRigAs: otherLibrary.id })).toEqual([]);
+    expect(matches({ kind: 'model', sameRigAs: library.id })).toEqual([model.id]);
   });
 
   it('does not scan the index for a rigless source card in a rig-filtered search', () => {

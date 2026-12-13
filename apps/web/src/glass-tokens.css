@@ -120,6 +120,14 @@
   --ogm-component-message-system-font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
   --ogm-component-message-radius: 18px;
   --ogm-component-message-tail-radius: 6px;
+  --ogm-component-card-fill-fallback: rgba(14, 13, 20, 0.3);
+  --ogm-component-card-fill-hi-fallback: rgba(14, 13, 20, 0.42);
+  --ogm-component-card-gloss-fallback: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.1),
+    rgba(255, 255, 255, 0.02) 45%,
+    rgba(255, 255, 255, 0) 80%
+  );
   --ogm-component-row-title-font: 600 calc(17px * var(--ogm-text-scale, 1))/1.2 var(--ogm-font-display);
   --ogm-component-row-detail-font: 700 calc(13px * var(--ogm-text-scale, 1))/1.3 var(--ogm-font-body);
   --ogm-component-composer-placeholder: rgba(242, 234, 214, 0.5);
@@ -178,6 +186,7 @@
   --ogm-component-option-catalogue-font: 700 calc(14px * var(--ogm-text-scale, 1))/1 var(--ogm-font-body);
   --ogm-component-option-catalogue-radius: 20px;
   --ogm-component-option-catalogue-blur: blur(16px) saturate(1.3);
+  --ogm-component-asset-browser-wave-shade: linear-gradient(to top, var(--ogm-ground-night), transparent);
   --ogm-component-font-preview-title-size: 44px;
   --ogm-component-font-preview-subtitle-size: 16px;
   --ogm-component-font-license-size: 10px;

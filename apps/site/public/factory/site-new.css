@@ -1,0 +1,581 @@
+/* Approved makeopen.games canvas, docs/design/site-canvas. */
+.site {
+  --ns-hazard: var(--hazard);
+  --ns-ink: var(--ink);
+  --ns-paper: var(--paper);
+  --ns-cream: #fbf6ea;
+}
+.site .ns {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: var(--ns-paper);
+}
+.site .ns.ns-y {
+  background: var(--ns-hazard);
+}
+.site .ns.ns-y::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.5;
+  background-image:
+    linear-gradient(var(--duo-grid) 1px, transparent 1px), linear-gradient(90deg, var(--duo-grid) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.site .ns-wrap {
+  max-width: 1200px;
+  margin: 0 auto;
+}
+.site .ns-sh {
+  display: grid;
+  gap: 24px;
+  margin-bottom: 64px;
+}
+.site .ns-sh h2 {
+  font-size: 48px;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  font-weight: 700;
+  text-wrap: balance;
+}
+.site .ns-step {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 8px;
+  background: var(--ns-ink);
+  color: var(--ns-hazard);
+  font-size: 24px;
+  line-height: 32px;
+  font-weight: 700;
+}
+.site .ns-bul {
+  list-style: none;
+  display: grid;
+  gap: 12px;
+}
+.site .ns-bul li {
+  display: grid;
+  grid-template-columns: 24px 1fr;
+  gap: 12px;
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--ns-ink);
+  text-wrap: wrap;
+}
+.site .ns-bul svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+/* device frames: the play-together .hand frame, extended to landscape, tablet and laptop */
+.site .ns-row {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.site .ns-dev {
+  flex: none;
+  border: 10px solid var(--ns-ink);
+  border-radius: 36px;
+  background: var(--ns-ink);
+  filter: drop-shadow(0 24px 24px var(--duo-shadow));
+}
+.site .ns-dev .ns-scr {
+  position: relative;
+  overflow: hidden;
+  border-radius: 26px;
+  background: var(--duo-screen);
+}
+.site .ns-dev.ns-tab {
+  border-width: 12px;
+  border-radius: 30px;
+}
+.site .ns-dev.ns-tab .ns-scr {
+  border-radius: 18px;
+}
+.site .ns-scr img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+.site .ns-fit {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  pointer-events: none;
+}
+.site .ns-lap {
+  flex: none;
+  filter: drop-shadow(0 32px 40px var(--duo-shadow));
+}
+.site .ns-lap .ns-scr {
+  position: relative;
+  overflow: hidden;
+  border: 12px solid var(--ns-ink);
+  border-bottom-width: 16px;
+  border-radius: 16px 16px 4px 4px;
+  background: var(--ns-ink);
+  box-sizing: content-box;
+}
+.site .ns-base {
+  height: 16px;
+  margin: 0 -6%;
+  background: #2e2b25;
+  border-radius: 0 0 16px 16px;
+  position: relative;
+}
+.site .ns-base::before {
+  content: '';
+  position: absolute;
+  left: 42%;
+  right: 42%;
+  top: 0;
+  height: 6px;
+  background: #4a463e;
+  border-radius: 0 0 6px 6px;
+}
+/* closing call to action: logo and two buttons (Kevin 12-11) */
+.site .ns-end {
+  background: var(--ns-ink);
+  color: var(--ns-cream);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 40px;
+}
+.site .ns-end .ns-mark {
+  display: block;
+  width: 420px;
+  max-width: 76%;
+  height: auto;
+}
+.site .ns-acts {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.site .ns-btn svg {
+  width: 20px;
+  height: 20px;
+  display: block;
+}
+/* step 7: a physical pad in front of the laptop (Kevin 12-11) */
+.site .ns-lapw {
+  position: relative;
+  flex: none;
+  padding-bottom: 68px;
+}
+.site .ns-pad {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 38%;
+  height: auto;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 10px 10px rgba(29, 27, 22, 0.25));
+}
+/* step 6: play together, both phones (Kevin 12-11: P2's own full screen, controls on both) */
+.site .ns-duo {
+  position: relative;
+  width: min(720px, 100%);
+  aspect-ratio: 1000/1200;
+  margin: 0 auto;
+}
+.site .ns-pipe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  z-index: 1;
+}
+.site .ns-hand {
+  position: absolute;
+  top: 25%;
+  width: 40%;
+}
+.site .ns-hand.p1 {
+  left: 4%;
+}
+.site .ns-hand.p2 {
+  right: 4%;
+}
+.site .ns-hand .ns-scr {
+  aspect-ratio: 390/844;
+}
+/* splash: full screen, large logo and the pitch (Kevin 12-11, aiur.team style) */
+.site .ns-splash {
+  --vw: 1vw;
+  --vh: 1svh;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  background: #0f0e16;
+  color: var(--ns-cream);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 48px;
+  text-align: center;
+}
+.site .ns-splash img {
+  display: block;
+  height: auto;
+}
+.site .ns-splash h1 {
+  margin: 0;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1.05;
+  text-wrap: balance;
+}
+/* splash ground: the app's living glows (GlowBackdrop: tokens.css --glow-*, review-glass.css glow-drift), sized to the section (Kevin 12-11) */
+.site .ns-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+.site .ns-glow::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255/0.07),
+    transparent 38%,
+    rgb(255 255 255/0.025) 62%,
+    transparent 80%
+  );
+}
+.site .ns-glow span {
+  position: absolute;
+  width: calc(84 * var(--vw));
+  height: calc(84 * var(--vw));
+  translate: -50% -50%;
+  will-change: transform;
+  animation: ns-glow-drift var(--period) ease-in-out infinite alternate;
+}
+.site .ns-glow span:nth-child(1) {
+  --period: 41s;
+  top: 10%;
+  left: 10%;
+  background: radial-gradient(closest-side, rgb(214 93 14/0.32), rgb(214 93 14/0.14) 55%, transparent);
+}
+.site .ns-glow span:nth-child(2) {
+  --period: 53s;
+  top: 15%;
+  left: 90%;
+  background: radial-gradient(closest-side, rgb(177 98 134/0.3), rgb(177 98 134/0.14) 55%, transparent);
+  animation-direction: alternate-reverse;
+}
+.site .ns-glow span:nth-child(3) {
+  --period: 47s;
+  top: 95%;
+  left: 35%;
+  background: radial-gradient(closest-side, rgb(69 133 136/0.34), rgb(69 133 136/0.15) 55%, transparent);
+}
+.site .ns-glow span:nth-child(4) {
+  --period: 61s;
+  top: 90%;
+  left: 85%;
+  background: radial-gradient(closest-side, rgb(215 153 33/0.2), rgb(215 153 33/0.09) 55%, transparent);
+  animation-direction: alternate-reverse;
+}
+.site .ns-glow span:nth-child(5) {
+  --period: 37s;
+  top: 45%;
+  left: 55%;
+  background: radial-gradient(closest-side, rgb(104 157 106/0.16), rgb(104 157 106/0.07) 55%, transparent);
+}
+@keyframes ns-glow-drift {
+  0% {
+    transform: translate(0, 0) scale(1);
+  }
+  33% {
+    transform: translate(calc(16 * var(--vw)), calc(9 * var(--vh))) scale(1.15);
+  }
+  66% {
+    transform: translate(calc(-10 * var(--vw)), calc(14 * var(--vh))) scale(0.9);
+  }
+  100% {
+    transform: translate(calc(6 * var(--vw)), calc(-12 * var(--vh))) scale(1.08);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site .ns-glow span {
+    animation: none;
+  }
+}
+/* splash: one line per sentence (Kevin 12-11 r3) */
+.site .ns-splash h1 span {
+  display: block;
+}
+/* light sections: the same living glows on paper, with the app's glass sheen (tokens.css --glow-*, --glow-sheen; Kevin 12-11 r3) */
+.site .ns.ns-lt {
+  background: linear-gradient(160deg, #f7f4ee, #efeef4 55%, #f4f1ea);
+}
+.site .ns.ns-lt .ns-glow::after {
+  background: linear-gradient(
+    135deg,
+    rgb(255 255 255/0.55),
+    transparent 38%,
+    rgb(255 255 255/0.22) 62%,
+    transparent 80%
+  );
+}
+.site .ns.ns-lt .ns-glow span:nth-child(1) {
+  background: radial-gradient(closest-side, rgb(214 93 14/0.42), rgb(214 93 14/0.16) 55%, transparent);
+}
+.site .ns.ns-lt .ns-glow span:nth-child(2) {
+  background: radial-gradient(closest-side, rgb(177 98 134/0.42), rgb(177 98 134/0.16) 55%, transparent);
+}
+.site .ns.ns-lt .ns-glow span:nth-child(3) {
+  background: radial-gradient(closest-side, rgb(69 133 136/0.44), rgb(69 133 136/0.17) 55%, transparent);
+}
+.site .ns.ns-lt .ns-glow span:nth-child(4) {
+  background: radial-gradient(closest-side, rgb(215 153 33/0.42), rgb(215 153 33/0.16) 55%, transparent);
+}
+.site .ns.ns-lt .ns-glow span:nth-child(5) {
+  background: radial-gradient(closest-side, rgb(104 157 106/0.34), rgb(104 157 106/0.13) 55%, transparent);
+}
+.site .ns.ns-lt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  opacity: 0.6;
+  background-image:
+    linear-gradient(rgba(29, 27, 22, 0.05) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(29, 27, 22, 0.05) 1px, transparent 1px);
+  background-size: 48px 48px;
+}
+.site .ns.ns-lt .ns-glow {
+  z-index: -2;
+}
+.site .ns-hand video {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.ns-pipe .edge {
+  fill: none;
+  stroke: var(--duo-edge);
+  stroke-width: 68;
+}
+.ns-pipe .glass {
+  fill: none;
+  stroke: var(--duo-glass);
+  stroke-width: 60;
+}
+.ns-pipe .shine {
+  fill: none;
+  stroke: var(--duo-shine);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.ns-pipe .joint {
+  fill: var(--ink);
+}
+.ns-pipe .rivet {
+  fill: var(--duo-rivet);
+}
+.ns-pipe .goo {
+  fill: url(#goo-g);
+}
+
+@media (width < 900px) {
+  .site .ns {
+    padding: 96px 16px;
+  }
+  .site .ns-row {
+    gap: 16px 12px;
+  }
+  .site .ns-dev {
+    border-width: 5px;
+    border-radius: 20px;
+  }
+  .site .ns-dev .ns-scr {
+    border-radius: 15px;
+  }
+  .site .ns-dev.ns-tab {
+    border-width: 6px;
+    border-radius: 18px;
+  }
+  .site .ns-dev.ns-tab .ns-scr {
+    border-radius: 12px;
+  }
+  .site .ns-lap .ns-scr {
+    border-width: 6px;
+    border-bottom-width: 8px;
+    border-radius: 10px 10px 3px 3px;
+  }
+  .site .ns-base {
+    height: 10px;
+  }
+  .site .ns.ns-end {
+    padding: 112px 16px;
+  }
+  .site .ns-lapw {
+    padding-bottom: 42px;
+  }
+  .site .ns-splash {
+    min-height: 100svh;
+    padding: 16px;
+    gap: 32px;
+  }
+  .site .ns-splash img {
+    width: 100%;
+    max-width: 340px;
+  }
+  .site .ns-splash h1 {
+    font-size: 40px;
+  }
+
+  .site .ns.ns-lt {
+    --vw: 1vw;
+    --vh: 8.44px;
+  }
+}
+@media (min-width: 900px) {
+  .site .ns {
+    padding: 128px 24px;
+  }
+  .site .ns-sh {
+    grid-template-columns: auto 1fr 1fr;
+    align-items: start;
+    gap: 32px;
+  }
+  .site .ns-sh h2 {
+    font-size: 60px;
+  }
+  .site .ns.ns-end {
+    padding: 160px 24px;
+  }
+  .site .ns-splash {
+    min-height: 100svh;
+    padding: 24px;
+  }
+  .site .ns-splash img {
+    width: 760px;
+  }
+  .site .ns-splash h1 {
+    font-size: 64px;
+  }
+
+  .site .ns.ns-lt {
+    --vw: 1vw;
+    --vh: 9px;
+  }
+}
+/* Screen sizes from the 390 px and 1440 px canvas boards. */
+.site .ns-row .ns-scr {
+  width: var(--ns-screen-width);
+  aspect-ratio: var(--ns-screen-ratio);
+}
+
+.site .ns-fit {
+  width: 100%;
+  height: 100%;
+}
+
+.site .ns-row [data-screen='paired-phone'] {
+  --ns-screen-width: min(156px, calc(50vw - 32px));
+  --ns-screen-ratio: 156 / 338;
+}
+
+.site .ns-row [data-screen='wide-laptop'],
+.site .ns-row [data-screen='laptop'] {
+  --ns-screen-width: min(310px, calc(100vw - 64px));
+  --ns-screen-ratio: 310 / 194;
+}
+
+.site .ns-row [data-screen='tablet'] {
+  --ns-screen-width: 156px;
+  --ns-screen-ratio: 156 / 224;
+}
+
+.site .ns-row [data-screen='phone-portrait'] {
+  --ns-screen-width: 74px;
+  --ns-screen-ratio: 74 / 160;
+}
+
+.site .ns-row [data-screen='phone-landscape'] {
+  --ns-screen-width: 160px;
+  --ns-screen-ratio: 160 / 74;
+}
+
+.site .ns-row [data-screen='games-portrait'] {
+  --ns-screen-width: 215px;
+  --ns-screen-ratio: 215 / 464;
+}
+
+.site .ns-row [data-screen='games-landscape'] {
+  --ns-screen-width: min(346px, calc(100vw - 42px));
+  --ns-screen-ratio: 346 / 160;
+}
+
+@media (min-width: 900px) {
+  .site .ns-row [data-screen='paired-phone'] {
+    --ns-screen-width: 195px;
+    --ns-screen-ratio: 195 / 422;
+  }
+
+  .site .ns-row [data-screen='wide-laptop'] {
+    --ns-screen-width: 648px;
+    --ns-screen-ratio: 648 / 405;
+  }
+
+  .site .ns-row [data-screen='laptop'] {
+    --ns-screen-width: 480px;
+    --ns-screen-ratio: 480 / 300;
+  }
+
+  .site .ns-row [data-screen='tablet'] {
+    --ns-screen-width: 221px;
+    --ns-screen-ratio: 221 / 319;
+  }
+
+  .site .ns-row [data-screen='phone-portrait'] {
+    --ns-screen-width: 105px;
+    --ns-screen-ratio: 105 / 228;
+  }
+
+  .site .ns-row [data-screen='phone-landscape'] {
+    --ns-screen-width: 228px;
+    --ns-screen-ratio: 228 / 105;
+  }
+
+  .site .ns-row [data-screen='games-portrait'] {
+    --ns-screen-width: 234px;
+    --ns-screen-ratio: 234 / 506;
+  }
+
+  .site .ns-row [data-screen='games-landscape'] {
+    --ns-screen-width: 591px;
+    --ns-screen-ratio: 591 / 273;
+  }
+
+  .site .ns-portrait {
+    order: 1;
+  }
+
+  .site #s8 .ns-row {
+    gap: 48px;
+  }
+}

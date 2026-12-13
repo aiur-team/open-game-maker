@@ -37,3 +37,4 @@ export * from './editor-library.js';
 export * from './image-slots.js';
 export * from './asset-scope.js';
 export * from './supported-games.js';
+export * from './portable.js';

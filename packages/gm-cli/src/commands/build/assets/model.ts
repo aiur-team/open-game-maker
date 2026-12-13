@@ -7,7 +7,7 @@ import { outputName } from './files.js';
 import { licenseFor, manifestAsset, type BuildJob, type BuiltFileInfo, type FreshJobResult } from './types.js';
 import type { Tier } from '@ogm/contracts';
 
-const RECIPES: Record<Tier, { ratio: number; error: number; texture: number }> = {
+const RECIPES: Record<Exclude<Tier, 'mini'>, Level> = {
   desktop: { ratio: 1, error: 0.0001, texture: 2_048 },
   mobile: { ratio: 0.5, error: 0.001, texture: 1_024 },
   low: { ratio: 0.25, error: 0.01, texture: 512 },
@@ -65,6 +65,9 @@ async function buildLevel(
 }
 
 export async function buildModel(job: BuildJob): Promise<FreshJobResult> {
+  const tiers = job.tiers.filter((tier) => tier !== 'mini');
+  if (tiers.length !== job.tiers.length) throw new Error('The mini tier does not support models');
+
   await readyMeshopt();
   const item = job.items[0]!;
   const files: Record<string, BuiltFileInfo> = {};
@@ -81,7 +84,7 @@ export async function buildModel(job: BuildJob): Promise<FreshJobResult> {
     buffers[name] = built.bytes;
     return name;
   };
-  for (const tier of job.tiers) {
+  for (const tier of tiers) {
     const recipe = RECIPES[tier];
     const base = await buildLevel(job, recipe);
     assetFiles[tier] = add(base);
