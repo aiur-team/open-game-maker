@@ -1,10 +1,15 @@
-import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
 import { randomUUID } from 'node:crypto';
 import { access as fileAccess, mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 
-import { creditsDocumentSchema, DesignDocSchema, gameManifestSchema, type ReviewSubmission } from '@ogm/contracts';
+import {
+  builtGameManifestSchema,
+  creditsDocumentSchema,
+  DesignDocSchema,
+  UI_LIBRARY_PREVIEW_LOCK_FILE,
+  type ReviewSubmission,
+} from '@ogm/contracts';
 import { schema } from '@ogm/db';
 import { buildDir, markComplete } from '@ogm/games-host/layout';
 
@@ -12,8 +17,10 @@ import type { AppDeps } from '../app/types.js';
 import { withArtifactMutation } from '../builds/artifact-lock.js';
 import { completeBuildCache } from '../builds/cache-plan.js';
 import { BadArchive, untarGz } from '../builds/untar.js';
+import { hasDeclaredUiLibrary, verifyUiLibraryContents } from '../builds/ui-library.js';
 import { scanBuild } from '../gameplay/paid-integrations.js';
 import { paidApisDuringGameplay } from '../gameplay/policy.js';
+import { dismissalDeadline } from '../review-rounds/dismissal-deadline.js';
 import { answerRound, getRound, latestRoundForTicket, roundForBuild, submitRound } from '../review-rounds/store.js';
 import { markReviewAnswered } from '../review-rounds/answer-guard.js';
 import { queueReviewDelivery, deliverReview, type ReviewDelivery } from '../commands/review-delivery.js';
@@ -92,6 +99,38 @@ export async function createPreview(
   const game = deps.db.select().from(schema.games).where(eq(schema.games.id, gameId)).get();
   if (!game?.githubOwner || !game.githubRepo || !deps.registry.reviewHold)
     throw new BadArchive('review_hold_unavailable');
+  let targetBranch = branchId;
+  if (game.githubPath === '') {
+    const repo = `${game.githubOwner}/${game.githubRepo}`.toLowerCase();
+    const issue = Number(ticket);
+    if (!Number.isSafeInteger(issue)) throw new BadArchive('invalid_ticket');
+    const linked = deps.db
+      .select({ branchId: schema.jobs.branchId })
+      .from(schema.jobTickets)
+      .innerJoin(schema.jobs, eq(schema.jobs.id, schema.jobTickets.jobId))
+      .where(
+        and(
+          sql`lower(${schema.jobTickets.repo}) = ${repo}`,
+          eq(schema.jobTickets.issueNumber, issue),
+          eq(schema.jobs.gameId, gameId),
+        ),
+      )
+      .get();
+    const direct =
+      linked ??
+      deps.db
+        .select({ branchId: schema.jobs.branchId })
+        .from(schema.jobs)
+        .where(
+          and(
+            sql`lower(${schema.jobs.aiurRepo}) = ${repo}`,
+            eq(schema.jobs.aiurIssueNumber, issue),
+            eq(schema.jobs.gameId, gameId),
+          ),
+        )
+        .get();
+    if (direct) targetBranch = direct.branchId;
+  }
   const assertAllowed = async () => {
     try {
       if (await deps.registry.reviewHold!(`${game.githubOwner}/${game.githubRepo}`, ticket))
@@ -127,12 +166,17 @@ export async function createPreview(
       await untarGz(archive, temporary);
       const index = await readFile(join(temporary, 'index.html'), 'utf8').catch(() => null);
       if (index === null || index.includes('="/assets/')) throw new BadArchive('index_invalid');
-      const manifest = gameManifestSchema.safeParse(await json(join(temporary, 'manifest.json')));
-      if (!manifest.success) throw new BadArchive('manifest_invalid');
+      const manifest = builtGameManifestSchema.safeParse(await json(join(temporary, 'manifest.json')));
+      if (!manifest.success || !(await hasDeclaredUiLibrary(temporary, manifest.data.uiLibrary)))
+        throw new BadArchive('manifest_invalid');
       if (!DesignDocSchema.safeParse(await json(join(temporary, 'design', 'design.json'))).success)
         throw new BadArchive('design_invalid');
       if (!creditsDocumentSchema.safeParse(await json(join(temporary, 'credits.json'))).success)
         throw new BadArchive('credits_invalid');
+      const previewLock = join(temporary, UI_LIBRARY_PREVIEW_LOCK_FILE);
+      if (!(await verifyUiLibraryContents(temporary, manifest.data.uiLibrary, previewLock)))
+        throw new BadArchive('manifest_invalid');
+      if (manifest.data.uiLibrary !== undefined) await rm(previewLock, { force: true });
       const integrations = await scanBuild(temporary);
       if (integrations.credentials.length) throw new BadArchive('provider_credential');
       if (integrations.paid.length && !paidApisDuringGameplay(deps.db)) throw new BadArchive('paid_integration');
@@ -144,6 +188,7 @@ export async function createPreview(
         previousBuildId: null,
         sdkVersion: manifest.data.sdk,
         privateAssets: true,
+        uiLibrary: manifest.data.uiLibrary,
       });
       await mkdir(join(directory, '.builds'), { recursive: true });
       await rename(temporary, target);
@@ -152,7 +197,7 @@ export async function createPreview(
       const preview: Preview = {
         gameId,
         ticket,
-        branchId,
+        branchId: targetBranch,
         buildId,
         sha,
         createdAt: new Date().toISOString(),

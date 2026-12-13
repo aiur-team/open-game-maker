@@ -3,10 +3,10 @@
 This is an export of the Claude Design canvas "OGM app: full UX":
 https://claude.ai/artifact/2ekq1AipAUJgJveNDJxRRr
 
-- Re-exported 2026-12-12 from version 1797106518-ab7f (earlier exports: 1797016371-0661, 1797031595-de98,
+- Re-exported 2026-12-12 from version 1797138793-33e7 (earlier exports: 1797112244-8cb2, 1797016371-0661, 1797031595-de98,
   1797047536-afb5, 1797062506-120d, 1797064806-1ffe, 1797066771-e729, 1797068688-cfe1, 1797091876-5469,
-  1797098160-6b22, 1797100681-57cc, 1797104574-ff92, 1797105522-ea0c).
-- 16 pages and 280 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
+  1797098160-6b22, 1797100681-57cc, 1797104574-ff92, 1797105522-ea0c, 1797106518-ab7f).
+- 17 pages and 316 artboards. Paths are as in the artifact (`project/…`, `_blob/<id>`), and `project/canvas.json`
   holds the layout, notes and page order.
 
 Other files in this folder:
@@ -15,6 +15,9 @@ Other files in this folder:
 - `components.md`: the canvas components against the UI library.
 - `consolidation.md`: purposes that more than one UI serves.
 - `signoff.md`: Kevin's verdict on each page and artboard.
+
+Design-wave rule: game images on the canvas are captured fresh from the current live build at wave time (app-shell
+stills, `executor/shell-local`), never reused from older captures in `assets-local/review` or earlier canvas assets.
 
 ## Viewing offline
 
@@ -63,6 +66,7 @@ Copy them in to see those images and hear those tracks.
 - **New Game: sound** (13): round 2 (latest): NgSoundA, NgSoundALandscape, NgSoundAEffects, NgSoundAEffectsLandscape, NgSoundB, NgSoundBLandscape, NgSoundFilters; round 1, superseded: NgMusicA, NgMusicALandscape, NgMusicB, NgMusicBLandscape, NgMusicC, NgMusicCLandscape
 - **Play** (13): PlayView, PauseMenuPlayer, PauseMenu, BugReport, LimitReached, ProdPlayGc, ProdPlayGcMenu, ProdSliceGc, ProdPlayRef, ProdShowcase, ProdLive, ProdNotFound, ProdPlayGcBug
 - **Edit** (20): Editor, EditMenu, EditorPicks, Visuals, Arena, CatEditorAnim, CatEditorMusic, AgentChat, VoiceLive, ProdEditGc, ProdAssetsGc, ProdEditShell, ProdEditShell844x390, ProdEditShell820x1180, ProdEditShell1180x820, VoiceLiveFull, VoiceLiveFullLandscape, VoiceLiveFullDesktop, ComposerCost, ComposerCostOver
+- **Editor v2** (36): V2CellarArena, V2CellarArenaLandscape, V2CellarArenaDesktop, V2CellarSound, V2CellarSoundLandscape, V2CellarSoundDesktop, V2BlobsSound, V2BlobsSoundLandscape, V2BlobsSoundDesktop, V2DuskArena, V2DuskArenaLandscape, V2DuskArenaDesktop, V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop, V2LokiTuning, V2LokiTuningLandscape, V2LokiTuningDesktop, V2RestoreBound, V2RestoreBoundLandscape, V2RestoreBoundDesktop, V2PlaceDrag, V2PlaceDrop, V2PlaceEdit, V2PlacePlay, V2SceneNew, V2SceneFloors, V2SceneCrypt, V2SceneSettings, V2ScenePool, V2SceneTry, V2SettingsArena, V2SettingsMap, V2SettingsArenaLandscape, V2NavCollapsed, V2NavCollapsedLandscape
 - **Play / Edit test** (14): CellarLinks, CellarPlay, CellarPlayLandscape, CellarPlayTablet, CellarVictoryPortrait, CellarDefeatPortrait, CellarVictoryLandscape, CellarDefeatLandscape, CellarVictoryTablet, CellarDefeatTablet, CellarStates, ProdPlayGcPe, ProdPlayGcMenuPe, ProdSliceGcPe
 - **Review & activity** (12): Review, Activity ("Activity · list"), ActivityBoard, TicketChat, BuildOrder ("Activity · timeline"), ActivityBuildOrder, ActivityListDesktop, ActivityBoardDesktop, BuildOrderDesktop ("Activity · timeline, desktop"), ActivityBuildOrderDesktop, ProdReviewQa, ProdReviewBlobs
 - **Catalogue** (23): CatHome, CatAnim, CatAnimCompare, CatAudio, CatModel, CatMap, CatFlag, CatAllowlist, CatAllowAdd, ProdCatalogue, ProdCatalogueFilters, AssetBrowser, ABCatalogue, ABNewGame, ABEditorPicks, ABChat, ABAllowlist, ABSound, ABCatalogueDesktop, AssetScope, AssetScopeStyles, AssetScopeLandscape, AssetScopeStylesLandscape
@@ -74,7 +78,47 @@ Copy them in to see those images and hear those tracks.
 - **System** (6): Tokens, Components, CatKit, ChatComposer, Themes, ThemeOptions
 - **Handheld** (51): ExportMore, ExportDevice, ExportChecking, Export, ExportBlocked, ExportIncompatible, ExportDone, ExportDeviceLandscape, ExportCheckLandscape, ExportDoneLandscape, ExportCheckDesktop, ExportDoneDesktop, Player, PlayerSettings, PlayerMatch, PlayerOnline, PlayerNearby, PlayerWaiting, PlayerName, PlayerLibrary640, PlayerSettings640, PlayerMatch640, PlayerOnline640, PlayerNearby640, PlayerWaiting640, PlayerName640, Cursor, CursorDrag, CursorPad, CursorPortrait, SettingsControls, SettingsControlsHide, GameControls, ExportSdWriting, ExportSdWritten, ExportDeck, ExportDeckDone, ImportDrop, Sync, ImportUnknown, ImportNothing, SavesFromDevice, ScoreClaim, ScoreClaimed, ScoresFlagged, ExportPersonal, ExportMorePlayer, GameMore, PlayerScoreQR, PlayerScoreQR640, CursorPC
 
-## Changes in 1797106518-ab7f (this export)
+## Changes in 1797138793-33e7 (this export)
+
+Kevin's review of the r12 Editor v2 cards (#2871, 2026-12-12), applied as r13. Only his notes changed the canvas:
+
+1. **Goblin Cellar flows** ("no background once you drag off the card, make item start to animate if it has an idle
+   animation. some of the chosen settings aren't needed like "placement" and some should be sliders not buttons"):
+   a dragged item is the item alone, with a drop shadow and no card (`.held` in `editor-v2.css`; Place 1 and Scene 3).
+   The Goblin Brute has an idle clip in the game, so once off the card it plays an idle loop (`.idle`, a CSS stand-in
+   for the clip; Place 1 to 3). The gravestone has no idle and stays still. Settings: Placement is gone; Quick spawn,
+   Floor shown, Scenes and How often are sliders.
+2. **The House of Loki** ("add top level arena to choose between all enemies and stats to test"): a new Arena category
+   before Tuning, with three new artboards (V2LokiArena, V2LokiArenaLandscape, V2LokiArenaDesktop): Enemies or Bosses,
+   one picked, its health, damage, speed and how many, then Test. Enemy and boss names come from the game's ROM; the
+   cards use line art because the live build gave no enemy capture. The background (`assets/ev2/loki-floor.jpg`) is the
+   live build's intro art. The Tuning artboards gain the Arena tile.
+3. **Blobs VS Blocks** ("map now makes no sense with new redesign and background, remove that tab"): the Stage tab is
+   gone from the category nav, and V2BlobsStage, V2BlobsStageLandscape and V2BlobsStageDesktop are removed (the artifact
+   also had to stay within its 512-file limit).
+
+Approved and unchanged: RestoreBound, Dusk Helm, Goblin Cellar Arena desktop, Sound and the collapsed navs, Blobs Sound
+(apart from the Stage tile). Goblin Cellar Arena phone and landscape were left unpicked and are unchanged.
+
+The repo export keeps its own preview fixes (#2917 and earlier), which were never published to the artifact: chat
+composes in place, the catalogue card opens ABCatalogue, Loki has a Sound category, drafts are listed apart from the
+dungeon pool. The r13 changes are applied on top of them here.
+
+## Changes in 1797112244-8cb2
+
+Design wave 12: Editor v2 (#2871, in hold:design), a new page beside Edit. The v1 Edit artboards are unchanged. It
+draws the brainstorm (research ebe70e4aa) and the per-game hierarchies (issuecomment-7660014845) with Kevin's notes
+relayed on the ticket: a category nav in the top bar (screenshot tiles where a capture exists, line art otherwise), the
+four-tool nav on the left (Select, Hand, Trash, Edit) that collapses to one orb, a bottom drawer in portrait or a right
+panel in landscape and desktop (never both), the chat pinned at the bottom, Sound as a top-level category with Music and
+Effects and slots by where they play, and +/− as the one list control for song and scene pools. Rows: Goblin Cellar,
+Blobs VS Blocks, Dusk Helm, The House of Loki and RestoreBound in phone portrait, phone landscape and desktop; three
+Goblin Cellar flows (place a monster in the Arena, build a scene for the dungeon pool, Settings per category); the
+collapsed navs. Each game's outline is a sticky beside its row. New files: `V2*.dc.html` (36), `editor-v2.css`
+(layout only, on `glass.css`, `catalogue.css` and `asset-browser.css`) and `assets/ev2/` (pack thumbnails and game
+captures). Every new artboard waits for his look (see `signoff.md`).
+
+## Changes in 1797106518-ab7f
 
 Kevin's wave 11 Needs-changes note of 2026-12-12 (r11) on the cost estimate over the balance (#2622, "~12 stays while,
 only warning is highlighted", "while" read as "white"). On ComposerCostOver the "~12%" Minerals pill is the plain pill of ComposerCost (`.cost`,

@@ -61,8 +61,9 @@ export function checkPrReview(cwd: string, bodyFile: string, base: string, workB
   }
   let file: string;
   let slug = '';
+  let rootGame = false;
   try {
-    ({ file, slug } = inventoryPath(cwd));
+    ({ file, slug, rootGame } = inventoryPath(cwd));
   } catch (error) {
     problems.push(
       `cannot locate the game decision inventory: ${error instanceof Error ? error.message : String(error)}`,
@@ -73,7 +74,7 @@ export function checkPrReview(cwd: string, bodyFile: string, base: string, workB
   if (existsSync(file)) {
     try {
       const own = readInventory(file);
-      inventory = withSharedEntries(workspaceRoot(cwd), slug, own);
+      inventory = withSharedEntries(workspaceRoot(cwd), slug, own, rootGame);
       /* Only the writable file's entries block: `gm decisions raise` cannot act on a root-only one. */
       for (const id of ids)
         if (own.some((decision) => decision.id === id && decision.status === 'open'))

@@ -96,8 +96,14 @@ export function createAudio(options: CreateAudioOptions): GmAudio {
   const graph = createAudioGraph(win, options.AudioContextCtor);
   const rng = options.rng;
   const random = typeof rng === 'function' ? rng : () => rng.next();
-  const fetcher = options.fetch ?? win.fetch?.bind(win) ?? globalThis.fetch;
-  if (!fetcher) throw new Error('createAudio requires fetch when no audio loader is supplied');
+  // Mini frames guard fetch. Synthesized audio and supplied loaders do not need it.
+  const fetcher: typeof globalThis.fetch =
+    options.fetch ??
+    ((...args) => {
+      const fetchSample = win.fetch?.bind(win) ?? globalThis.fetch;
+      if (!fetchSample) throw new Error('createAudio requires fetch when no audio loader is supplied');
+      return fetchSample(...args);
+    });
 
   let settings = normalizeSettings(options.settings ?? { mute: false, volume: 1 });
   graph.master.gain.value = settings.mute ? 0 : 1;

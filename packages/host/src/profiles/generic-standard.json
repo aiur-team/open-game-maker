@@ -1,0 +1,47 @@
+{
+  "v": 1,
+  "id": "generic-standard",
+  "name": "Standard Gamepad",
+  "match": {
+    "gamepadId": ["OGM profile generic-standard"]
+  },
+  "source": {
+    "kind": "w3c"
+  },
+  "controls": {
+    "physical": false,
+    "touch": false,
+    "sticks": 2,
+    "analogTriggers": true,
+    "buttons": [
+      "south",
+      "east",
+      "west",
+      "north",
+      "l1",
+      "r1",
+      "l2",
+      "r2",
+      "select",
+      "start",
+      "l3",
+      "r3",
+      "up",
+      "down",
+      "left",
+      "right",
+      "menu"
+    ]
+  },
+  "faceLabels": {
+    "south": "A",
+    "east": "B",
+    "west": "X",
+    "north": "Y"
+  },
+  "confirm": "south",
+  "system": {
+    "pause": "start",
+    "back": "select"
+  }
+}

@@ -1,0 +1,56 @@
+--- a/src/mainloop.cpp
++++ b/src/mainloop.cpp
+@@ -78,6 +78,10 @@
+     EMSCRIPTEN_KEEPALIVE
+     void emloop_request_exit();
+ 
++    // Export after a successful shutdown, while the WASM filesystem is alive.
++    EMSCRIPTEN_KEEPALIVE
++    void emloop_request_exit_and_zip_world(int id, const char *name);
++
+     // Merge settings into minetest.conf. Keys in `defaults` are only written
+     // when the file does not have them yet, so that what the player changed
+     // in-game survives; keys in `overrides` replace whatever is there.
+@@ -1374,6 +1378,24 @@
+     *porting::signal_handler_killstatus() = true;
+ }
+ 
++struct ExitSave {
++    int id = 0;
++    std::string world;
++};
++
++static std::mutex exit_save_mutex;
++static ExitSave exit_save;
++static bool exit_save_closed = false;
++
++// Called from the browser thread. Copy cwrap's temporary string before returning.
++void emloop_request_exit_and_zip_world(int id, const char *name) {
++    std::lock_guard<std::mutex> lock(exit_save_mutex);
++    if (id <= 0 || !name || exit_save_closed || exit_save.id)
++        return;
++    exit_save = {id, name};
++    emloop_request_exit();
++}
++
+ // Run queued filesystem work until the launcher asks for main().
+ static void emloop_main_loop() {
+     while (!main_requested) {
+@@ -1409,6 +1431,17 @@
+ 
+     int retval = main2(main_argc, main_argv);
+ 
++    ExitSave save;
++    {
++        std::lock_guard<std::mutex> lock(exit_save_mutex);
++        exit_save_closed = true;
++        save = std::move(exit_save);
++    }
++    // The single-player server has shut down. Export before returning from
++    // main(), when Emscripten shuts down the runtime and its filesystem.
++    if (retval == 0 && save.id)
++        do_zip_world(save.id, save.world);
++
+     // The player quit. Nothing draws to the canvas after this, so tell the
+     // launcher rather than leaving the last frame frozen on the screen.
+     std::cout << "main() returning " << retval << std::endl;

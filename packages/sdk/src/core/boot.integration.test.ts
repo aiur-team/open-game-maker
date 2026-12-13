@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { JSDOM } from 'jsdom';
 import { envelope, gameManifestSchema, gameToHostSchema, type Envelope } from '@ogm/contracts';
 import { openHostBridge } from '@ogm/iframe-bridge';
@@ -5,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { boot } from './boot.js';
+import { IndexedDbSaveStore, SaveClient, type SaveInput } from '../saves/index.js';
 import { createCounterGame } from '../test/fixtures/counter-game.js';
 
 const gameHelloSchema = envelope(
@@ -18,7 +20,7 @@ describe('boot bridge integration', () => {
     vi.unstubAllGlobals();
   });
 
-  it('boots across host and game windows and serves test requests', async () => {
+  it('boots across host and game windows, serves test requests and flushes on suspend', async () => {
     const hostDom = new JSDOM('', { url: 'https://app.test' });
     const gameDom = new JSDOM('', { url: 'https://games.test' });
     const hostWindow = hostDom.window;
@@ -45,13 +47,26 @@ describe('boot bridge integration', () => {
     }) as typeof gameWindow.postMessage;
 
     vi.stubGlobal('window', hostWindow);
+    const databaseName = `boot-suspend-${crypto.randomUUID()}`;
+    const client = new SaveClient({
+      mode: 'local',
+      store: await IndexedDbSaveStore.open(databaseName),
+      gameId: 'counter',
+      buildId: 'test',
+      releaseId: 'test',
+      deviceId: 'browser',
+      profileId: 'player',
+    });
+    let writing: ReturnType<typeof client.put> | undefined;
     const host = openHostBridge({ contentWindow: gameWindow } as unknown as HTMLIFrameElement, {
       gameOrigin: 'https://games.test',
       validate: (raw) => {
         const parsed = gameBridgeInboundSchema.safeParse(raw);
         return parsed.success ? parsed.data : null;
       },
-      onMessage: vi.fn(),
+      onMessage(message) {
+        if (message.t === 'save.write') writing = client.put('auto', message.payload as SaveInput<unknown>);
+      },
       hello: {
         v: 1,
         id: 'host-hello',
@@ -91,6 +106,20 @@ describe('boot bridge integration', () => {
       payload: { x: 0.5, y: 0.5 },
     });
     expect(missed.payload.position).toBeNull();
+    const started = performance.now();
+    const suspend = await host.request<Envelope<'lifecycle.suspend.ack', object>>(
+      { v: 1, id: 'suspend-1', t: 'lifecycle.suspend', payload: {} },
+      250,
+    );
+    expect(suspend).toMatchObject({ t: 'lifecycle.suspend.ack', replyTo: 'suspend-1' });
+    expect(await writing).toEqual({ state: 'saved_local', revision: 0 });
+    expect(performance.now() - started).toBeLessThan(250);
+    expect(await client.load('auto', { schema: 1 })).toMatchObject({
+      status: 'ok',
+      save: runtime.instance.serialize(),
+    });
+    client.dispose();
+    indexedDB.deleteDatabase(databaseName);
     runtime.dispose();
     host.close();
     hostDom.window.close();

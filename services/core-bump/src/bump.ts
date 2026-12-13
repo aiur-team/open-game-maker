@@ -3,6 +3,7 @@ import { join } from 'node:path';
 
 import type { CommitIdentity } from './github.js';
 import { branchFor, readCorePin, shortSha } from './pin.js';
+import { updateStandalone, type StandaloneBump } from './standalone.js';
 
 export type CommandResult = { readonly code: number; readonly stdout: string; readonly stderr: string };
 
@@ -23,6 +24,7 @@ export type BumpInput = {
   readonly token: string;
   readonly identity: CommitIdentity;
   readonly run: RunCommand;
+  readonly standalone?: StandaloneBump;
 };
 
 /**
@@ -58,14 +60,61 @@ async function must(run: RunCommand, file: string, args: readonly string[], opti
   return result;
 }
 
-/**
- * Checks the instance repository out at its base branch, runs the repository's own
- * `scripts/bump-core.sh` at the target commit, and pushes the result to a `core-bump/<sha>` branch.
- * Nothing is pushed unless the pin in `vendor/core.json` ends up on the target commit.
- */
+async function updateInstance(input: BumpInput, checkout: CommandOptions): Promise<boolean> {
+  const script = join(checkout.cwd, 'scripts', 'bump-core.sh');
+  if (
+    !(await access(script).then(
+      () => true,
+      () => false,
+    ))
+  )
+    return false;
+  await must(input.run, 'bash', ['scripts/bump-core.sh', input.targetSha], checkout, 'scripts/bump-core.sh');
+  const text = await readFile(join(checkout.cwd, 'vendor', 'core.json'), 'utf8').catch(() => null);
+  if (text === null) throw new Error('scripts/bump-core.sh left no vendor/core.json');
+  const read = readCorePin(text);
+  if (!read.ok) throw new Error(`scripts/bump-core.sh wrote an unreadable vendor/core.json: ${read.reason}`);
+  if (read.pin.sha !== input.targetSha.toLowerCase()) {
+    throw new Error(`scripts/bump-core.sh pinned ${shortSha(read.pin.sha)}, not ${shortSha(input.targetSha)}`);
+  }
+  return true;
+}
+
+async function standalonePaths(run: RunCommand, checkout: CommandOptions, mode: StandaloneBump['mode']) {
+  const { stdout } = await must(
+    run,
+    'git',
+    ['status', '--porcelain=v1', '-z', '--no-renames', '--untracked-files=all'],
+    checkout,
+    'git status',
+  );
+  const paths = stdout
+    .split('\0')
+    .filter(Boolean)
+    .map((entry) => entry.slice(3));
+  const tracked = new Set([
+    'package.json',
+    'pnpm-lock.yaml',
+    mode === 'vendor' ? 'vendor/core.json' : 'vendor/core-packages.json',
+  ]);
+  if (mode === 'registry') tracked.add('.npmrc');
+  for (const path of paths) {
+    if (tracked.has(path)) continue;
+    if (mode === 'vendor' && /^vendor\/core\/[0-9a-f]{12}\/(?:core\.json|[A-Za-z0-9_.-]+\.tgz)$/.test(path)) continue;
+    throw new Error(`the standalone bump changed ${path} outside its package, lock and pin files`);
+  }
+  return paths;
+}
+
+/** Build and verify a bump in an isolated clone before creating or reusing a remote branch. */
 export async function bumpInstance(input: BumpInput): Promise<BumpOutcome> {
   const dir = checkoutDir(input.workRoot, input.repo);
   const env = gitAuthEnv(input.token);
+  if (input.standalone) {
+    env.GIT_CONFIG_COUNT = '2';
+    env.GIT_CONFIG_KEY_1 = 'core.hooksPath';
+    env.GIT_CONFIG_VALUE_1 = '/dev/null';
+  }
   const cwd = { cwd: input.workRoot, env };
 
   await rm(dir, { recursive: true, force: true });
@@ -78,34 +127,56 @@ export async function bumpInstance(input: BumpInput): Promise<BumpOutcome> {
     `clone ${input.repo}`,
   );
 
-  const script = join(dir, 'scripts', 'bump-core.sh');
-  const present = await access(script).then(
-    () => true,
-    () => false,
-  );
-  if (!present) return { status: 'no-script' };
-
   const inClone = { cwd: dir, env };
-  await must(input.run, 'bash', ['scripts/bump-core.sh', input.targetSha], inClone, 'scripts/bump-core.sh');
-
-  const text = await readFile(join(dir, 'vendor', 'core.json'), 'utf8').catch(() => null);
-  if (text === null) throw new Error('scripts/bump-core.sh left no vendor/core.json');
-  const read = readCorePin(text);
-  if (!read.ok) throw new Error(`scripts/bump-core.sh wrote an unreadable vendor/core.json: ${read.reason}`);
-  if (read.pin.sha !== input.targetSha.toLowerCase()) {
-    throw new Error(`scripts/bump-core.sh pinned ${shortSha(read.pin.sha)}, not ${shortSha(input.targetSha)}`);
+  const pin = input.targetSha.toLowerCase();
+  if (input.standalone) {
+    await updateStandalone({
+      dir,
+      workRoot: input.workRoot,
+      targetSha: pin,
+      bump: input.standalone,
+      run: input.run,
+      gitEnv: env,
+    });
+  } else if (!(await updateInstance(input, inClone))) {
+    return { status: 'no-script' };
   }
+
+  const paths = input.standalone && (await standalonePaths(input.run, inClone, input.standalone.mode));
+  if (paths && paths.length === 0) return { status: 'no-change', pin };
+  const stage = paths ? ['add', '--all', '--', ...paths] : ['add', '--all'];
 
   const branch = branchFor(input.targetSha);
   const remote = await must(input.run, 'git', ['ls-remote', '--heads', 'origin', branch], inClone, 'git ls-remote');
   // An earlier tick that pushed and then failed to open the pull request leaves the branch in place. Reuse it
   // rather than pushing the same commit again, which git would refuse.
-  if (remote.stdout.trim() !== '') return { status: 'pushed', pin: read.pin.sha, branch, reused: true };
+  if (remote.stdout.trim() !== '') {
+    if (input.standalone) {
+      await must(input.run, 'git', stage, inClone, 'git add');
+      await must(
+        input.run,
+        'git',
+        ['fetch', '--depth', '1', 'origin', `refs/heads/${branch}`],
+        inClone,
+        'fetch existing bump',
+      );
+      await must(
+        input.run,
+        'git',
+        ['diff', '--cached', '--quiet', 'FETCH_HEAD', '--'],
+        inClone,
+        'verify existing bump tree',
+      );
+    }
+    return { status: 'pushed', pin, branch, reused: true };
+  }
 
-  const status = await must(input.run, 'git', ['status', '--porcelain'], inClone, 'git status');
-  if (status.stdout.trim() === '') return { status: 'no-change', pin: read.pin.sha };
+  if (!paths) {
+    const status = await must(input.run, 'git', ['status', '--porcelain'], inClone, 'git status');
+    if (status.stdout.trim() === '') return { status: 'no-change', pin };
+  }
 
-  await must(input.run, 'git', ['add', '--all'], inClone, 'git add');
+  await must(input.run, 'git', stage, inClone, 'git add');
   await must(
     input.run,
     'git',
@@ -123,5 +194,5 @@ export async function bumpInstance(input: BumpInput): Promise<BumpOutcome> {
   );
 
   await must(input.run, 'git', ['push', 'origin', `HEAD:refs/heads/${branch}`], inClone, 'git push');
-  return { status: 'pushed', pin: read.pin.sha, branch, reused: false };
+  return { status: 'pushed', pin, branch, reused: false };
 }

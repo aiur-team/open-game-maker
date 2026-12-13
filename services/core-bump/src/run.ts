@@ -1,8 +1,10 @@
+import { CORE_RELEASE_SET_PATH, type CoreReleaseSet, type VerifiedRegistryBump } from '@ogm/core-release';
+
 import { bumpInstance, type RunCommand } from './bump.js';
 import type { CommitIdentity, InstanceGitHub, PullRequestRef } from './github.js';
-import { branchFor, isCurrent, readCorePin, shortSha } from './pin.js';
+import { branchFor, readCorePin, readStandalonePin, shortSha, VENDOR_PIN_PATH } from './pin.js';
+import type { StandaloneBump } from './standalone.js';
 
-const PIN_PATH = 'vendor/core.json';
 const BRANCH_PREFIX = 'core-bump/';
 
 export type Outcome =
@@ -28,6 +30,7 @@ export type PassInput = {
   readonly workRoot: string;
   readonly github: InstanceGitHub;
   readonly run: RunCommand;
+  readonly selectRegistryRelease?: (set: CoreReleaseSet) => Promise<VerifiedRegistryBump>;
 };
 
 function pullTitle(targetSha: string): string {
@@ -40,12 +43,22 @@ export function pullBody(input: {
   coreBranch: string;
   targetSha: string;
   pinned: string;
+  mode?: StandaloneBump['mode'];
 }): string {
+  const details =
+    input.mode === 'registry'
+      ? [
+          `This branch bumps the standalone pin in \`${CORE_RELEASE_SET_PATH}\` from ${shortSha(input.pinned)} to ${shortSha(input.targetSha)}.`,
+          'The selected registry release is complete and the package aliases and lockfile integrities have been verified together.',
+        ]
+      : [
+          `This branch is \`scripts/bump-core.sh\` from ${input.repo} run at that commit: it moves the vendored core pin in`,
+          `\`${VENDOR_PIN_PATH}\` from ${shortSha(input.pinned)} to ${shortSha(input.targetSha)}.`,
+        ];
   return [
-    `Core \`${input.coreRepo}\` \`${input.coreBranch}\` is at ${input.targetSha}.`,
+    `Core source is \`${input.coreRepo}\` (\`${input.coreBranch}\`). The target commit is ${input.targetSha}.`,
     '',
-    `This branch is \`scripts/bump-core.sh\` from ${input.repo} run at that commit: it moves the vendored core pin in`,
-    `\`${PIN_PATH}\` from ${shortSha(input.pinned)} to ${shortSha(input.targetSha)}.`,
+    ...details,
     '',
     'The checks on this pull request gate the merge. The host job opens it and never merges it.',
     '',
@@ -56,12 +69,34 @@ export function pullBody(input: {
 
 async function bumpOne(input: PassInput, repo: string, identity: CommitIdentity): Promise<Outcome> {
   const base = await input.github.defaultBranch(repo);
-  const text = await input.github.readFile(repo, PIN_PATH, base);
-  if (text === null) return { repo, action: 'no-pin', detail: `${PIN_PATH} is not in ${repo} yet` };
-
-  const read = readCorePin(text);
-  if (!read.ok) return { repo, action: 'no-pin', detail: read.reason };
-  if (isCurrent(read.pin, input.targetSha)) return { repo, action: 'current', pin: read.pin.sha };
+  const text = await input.github.readFile(repo, VENDOR_PIN_PATH, base);
+  const root = (await input.github.readFile(repo, 'gm.manifest.json', base)) !== null;
+  let pinned: string;
+  let targetSha = input.targetSha.toLowerCase();
+  let standalone: StandaloneBump | undefined;
+  if (root) {
+    const registry = await input.github.readFile(repo, CORE_RELEASE_SET_PATH, base);
+    if (text === null && registry === null)
+      return { repo, action: 'no-pin', detail: `${repo} has no standalone core pin` };
+    const pin = readStandalonePin(text, registry);
+    if (pin.mode === 'vendor') {
+      pinned = pin.sha;
+      standalone = pin;
+    } else {
+      if (!input.selectRegistryRelease)
+        throw new Error('verified standalone registry release selection is unavailable');
+      const verified = await input.selectRegistryRelease(pin.set);
+      pinned = pin.set.sha;
+      targetSha = verified.target.sha;
+      standalone = { ...pin, verified };
+    }
+  } else {
+    if (text === null) return { repo, action: 'no-pin', detail: `${VENDOR_PIN_PATH} is not in ${repo} yet` };
+    const read = readCorePin(text);
+    if (!read.ok) return { repo, action: 'no-pin', detail: read.reason };
+    pinned = read.pin.sha;
+  }
+  if (pinned === targetSha) return { repo, action: 'current', pin: pinned };
 
   const open: PullRequestRef | null = await input.github.openPullWithPrefix(repo, BRANCH_PREFIX);
   if (open !== null) return { repo, action: 'pull-open', url: open.url };
@@ -69,11 +104,12 @@ async function bumpOne(input: PassInput, repo: string, identity: CommitIdentity)
   const bumped = await bumpInstance({
     repo,
     base,
-    targetSha: input.targetSha,
+    targetSha,
     workRoot: input.workRoot,
     token: await input.github.installationToken(),
     identity,
     run: input.run,
+    standalone,
   });
 
   if (bumped.status === 'no-script') return { repo, action: 'no-script' };
@@ -83,13 +119,14 @@ async function bumpOne(input: PassInput, repo: string, identity: CommitIdentity)
     repo,
     head: bumped.branch,
     base,
-    title: pullTitle(input.targetSha),
+    title: pullTitle(targetSha),
     body: pullBody({
       repo,
       coreRepo: input.coreRepo,
       coreBranch: input.coreBranch,
-      targetSha: input.targetSha,
-      pinned: read.pin.sha,
+      targetSha,
+      pinned,
+      mode: standalone?.mode,
     }),
   });
 
