@@ -101,7 +101,7 @@ export function buildRoutes(opts: {
     }
     const gitSha = c.req.header('x-gm-sha') ?? '';
     if (!SHA.test(gitSha)) return c.json({ error: { code: 'invalid_sha' } }, 400);
-    return { jobId: job.jobId, gitSha };
+    return { jobId: job.jobId, gitSha, repo };
   }
 
   return new Hono<ApiBindings>()
@@ -116,7 +116,8 @@ export function buildRoutes(opts: {
         .where(eq(schema.jobs.id, admitted.jobId))
         .get();
       if (!game) return c.json({ error: { code: 'not_found' } }, 404);
-      return c.json({ path: game.path, visibility: game.visibility });
+      const repositoryHash = createHash('sha256').update(admitted.repo.toLowerCase()).digest('hex');
+      return c.json({ path: game.path, visibility: game.visibility, slug: game.slug, repositoryHash });
     })
     .post('/jobs/by-ticket/:identifier/publish-checks', bodyLimit({ maxSize: 65536 }), async (c) => {
       const admitted = await admit(c);

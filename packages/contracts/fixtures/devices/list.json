@@ -1,0 +1,13 @@
+{
+  "devices": [
+    {
+      "deviceId": "dev_01JF0000000000000000000000",
+      "name": "Test handheld",
+      "kind": "miyoo",
+      "runtime": "0.3.0",
+      "pairedVia": "bundle",
+      "createdAt": "2026-12-11T14:00:00.000Z",
+      "lastSeenAt": "2026-12-12T14:00:00.000Z"
+    }
+  ]
+}
