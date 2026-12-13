@@ -369,6 +369,7 @@ export function mountGameFrame(options: MountGameFrameOptions): GameFrameControl
       playerIndex: 0,
       capabilities: [
         'scenes',
+        'events.achievement',
         ...(options.hostBack ? ['host.back'] : []),
         ...(options.onPauseRequest ? ['host.pause', 'host.menuResume'] : []),
         ...(options.runOptions ? ['host.runOptions'] : []),
